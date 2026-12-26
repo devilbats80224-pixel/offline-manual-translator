@@ -5,6 +5,17 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {compileSourceExtraction} from './source-extraction-closure.mjs';
+import {reviewedReconstructedGroup} from '../src/reviewed-reconstructed-reading.mjs';
+import {parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {maintenanceContext} from '../src/translation-quality.mjs';
+import {deriveConsumableTerms} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {unrelatedDomainSenseIssues} from '../src/domain-source-sense.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
@@ -85,7 +96,25 @@ export async function verifyAdjacentLogicalSourceFixture(root){
     let calls=0;const options={terms:new Map(),context:{...context,maintenanceContext:false},current:()=>live,translate:async()=>{calls++;return '錯誤 999999 nm';}};
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
-    assert.equal(calls,1);assert.equal(readAdjacentLogicalDraft(g,doc),null);assert.ok(section.units.every(u=>u.tr===null));negative++;
+    // This exact source now has an approved group relation. An empty
+    // glossary cannot bypass its current-term gate, even with an altered
+    // maintenance heuristic. No provider is authorized for this known hold.
+    const prior=reviewedReconstructedGroup({edition,page,first,group:g});assert.ok(prior&&prior.sourceSHA===expected);
+    assert.equal(calls,0);assert.equal(readAdjacentLogicalDraft(g,doc),null);
+    const profile=detectDocumentProfile(sections),defaults=parseGlossary(defaultTerms(profile)),terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}).terms;
+    const adjacent=offset=>{const q=sections[page-1+offset];return q?{page:q.p,lines:q.units.map(u=>u.text)}:null;};
+    const currentContext={documentDigest:edition,sourcePage:page,nativePageLines:section.units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:maintenanceContext(section.units.map(u=>u.text)),documentMaintenanceContext:maintenanceContext(sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text))),nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)}};
+    const known=prepareAdjacentLogicalReading(args);assert.ok(known);const accepted=await translateAdjacentLogicalReading(known,doc,{...options,terms,context:currentContext});
+    assert.equal(accepted?.targetSHA,prior.targetSHA);assert.equal(accepted?.reviewedRelation?.sourceSHA,expected);assert.equal(readAdjacentLogicalDraft(known,doc),accepted);assert.equal(calls,0);
+    // Keep the original one-provider/QA rejection regression for an unknown
+    // relation. Extract the actual function; only the registry lookup is
+    // absent in this controlled boundary. Native token proof remains real.
+    const sourceURL=new URL('../src/native-split-clip-runtime.mjs',import.meta.url),runtimeSource=await readFile(sourceURL,'utf8'),from=runtimeSource.indexOf('export async function translateAdjacentLogicalReading('),to=runtimeSource.indexOf('export function readAdjacentLogicalDraft(',from);assert.ok(from>=0&&to>from);
+    const same=runtimeSource.match(/^const same=.*;$/mu)?.[0];assert.ok(same);
+    const compile=await compileSourceExtraction({sourceURL,source:runtimeSource,body:runtimeSource.slice(from).replace(/export (async )?function /gu,(_m,a)=>a?'async function ':'function '),mockImports:['reviewedReconstructedGroup'],prelude:same+'\nconst {readAdjacentLogicalReading,token,section,page,first}=ctx;const adjacentLogicalDrafts=new WeakMap(),adjacentLogicalReadings=new WeakMap([[token,{section,page,first,count:token.members.length}]]);',suffix:'return {translateAdjacentLogicalReading,readAdjacentLogicalDraft};'});
+    const unknown=compile({reviewedReconstructedGroup:()=>null,readAdjacentLogicalReading,token:g,section,page,first});
+    assert.equal(await unknown.translateAdjacentLogicalReading(g,doc,options),null);assert.equal(await unknown.translateAdjacentLogicalReading(g,doc,options),null);assert.equal(calls,1);assert.equal(unknown.readAdjacentLogicalDraft(g,doc),null);
+    assert.ok(section.units.every(u=>u.tr===null));negative+=2;
     for(const changed of [{claims:[]},{claims:[{}]},{claims:[...claims,claims[0]]},{first:first+1},{doc:{...doc}}]){assert.equal(prepareAdjacentLogicalReading({...args,...changed}),null);negative++;}
     const box=section.units[first+1].boxes[0],x=box.x;box.x+=.1;assert.equal(readAdjacentLogicalReading(g,doc),null);box.x=x;assert.equal(readAdjacentLogicalReading(g,doc),null);negative++;
     for(const invalid of [Object.assign([...claims],{slice:()=>claims}),Object.assign([...claims],{every:()=>true}),Object.assign([...claims],{extra:true}),Array(claims.length),Object.defineProperty([...claims],'0',{get:()=>claims[0]})]){
