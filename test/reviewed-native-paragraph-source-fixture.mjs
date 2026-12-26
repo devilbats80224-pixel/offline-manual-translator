@@ -26,7 +26,7 @@ export async function verifyReviewedNativeParagraphSource(doc,app){
  const start=app.indexOf('async function paragraphDraft(u,lane)'),end=app.indexOf('async function resolveDraft(u,lane)',start);assert.ok(start>=0&&end>start);
  const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');
  const profile=detectDocumentProfile(owned.sections),scope=detectAutomaticMemoryScope(owned.sections),baseline=parseGlossary(defaultTerms(profile)),terms=resolveScopedLexicalTerms({defaults:baseline,current:baseline,catalogue:new Map(),reviewed:new Map()}).terms,docSource=captureDocumentSourceContext(owned);assert.equal(profile,'litho');assert.ok(docSource);
- let groups=0,membersCount=0,provider=0,negatives=0,lastGroup,lastReading;
+ let groups=0,membersCount=0,provider=0,negatives=0,lastGroup,lastReading;const conditionalFindModes=[];
  for(const pin of pins){
   const candidates=nativeSemanticGroupsForPage(owned,pin.page-1).filter(g=>g.role==='native-continued-paragraph'&&H(g.source)===pin.sourceSHA);assert.equal(candidates.length,1);const group=candidates[0],section=owned.sections[pin.page-1],members=group.members.map(m=>section.units[m.ordinal]);
   assert.deepEqual(group.members.map(m=>m.ordinal+1),pin.members.map(m=>m.ordinal));assert.equal(group.sourceProvenance,'native-item-bound');
@@ -37,6 +37,19 @@ export async function verifyReviewedNativeParagraphSource(doc,app){
   const draft=run(bindings),values=await Promise.all(members.map(u=>draft(u,0)));const read=values[0]?.nativeParagraph;
   assert.ok(read&&read.reviewedWholeParagraph===true,'reviewed whole source must recover through actual app '+pin.sourceSHA.slice(0,8));assert.equal(H(read.text),pin.targetSHA);assert.equal(read.paintAuthority,false);assert.equal(read.automaticMemory,false);assert.ok(values.every((v,i)=>v.nativeParagraph===read&&v.u===members[i]&&v.a.untranslated===true&&v.a.text===members[i].text));assert.ok(members.every(u=>u.tr===null));assert.equal(provider,0);
   assert.ok(commitContinuedParagraphReading(read,owned,values[0].paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(read,owned));
+  if(pin.sourceSHA==='c3062879b15dbf906f789cbe4a6ef988b2dbd7933140da6c65a7897cfb488f66'){
+   assert.notEqual(H(read.text),'202eecc59ee021df10fe8d73f9e71aa6d9324e201e92defa10e7df047aebace2');
+   assert.equal(bindings.j.sessionContextualEntries,undefined);conditionalFindModes.push('ordinary');
+   // Same actual shared paragraph branch, distinct SOP session and request
+   // cache with no private or durable memory. Do not simulate model success.
+   const session=[],sop={...bindings,paragraphPromises:new Map(),j:{...bindings.j,sessionContextualEntries:session},batchSession:session,batchSessionState:JSON.stringify(session)};
+   const sd=run(sop),sv=await Promise.all(members.map(u=>sd(u,0))),sr=sv[0]?.nativeParagraph;
+   assert.ok(sr&&sr!==read&&sr.reviewedWholeParagraph===true);assert.equal(H(sr.text),pin.targetSHA);assert.ok(sv.every((v,i)=>v.nativeParagraph===sr&&v.u===members[i]&&v.a.untranslated===true&&v.a.text===members[i].text));assert.equal(provider,0);assert.equal(sr.paintAuthority,false);assert.equal(sr.automaticMemory,false);
+   assert.ok(commitContinuedParagraphReading(sr,owned,sv[0].paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(sr,owned));conditionalFindModes.push('sop-session');
+   const changed=new Map(terms);changed.set('chuck','測試不同夾盤術語');let blockedCalls=0;
+   assert.equal(await translateNativeContinuedParagraph(group,owned,{current:()=>true,reviewedTerms:changed,reviewedProfile:profile,translate:async()=>{blockedCalls++;return null;}}),null);assert.ok(blockedCalls>=1);negatives++;
+   assert.ok(members.every(u=>u.tr===null));
+  }
   if(groups===0){
    // A changed relevant term is not replaced by the old reviewed target.
    const changed=new Map(terms);changed.set('wafer','測試自訂詞');let calls=0;
@@ -47,6 +60,6 @@ export async function verifyReviewedNativeParagraphSource(doc,app){
   groups++;membersCount+=members.length;lastGroup=group;lastReading=read;
  }
  const lastMember=lastGroup.members.at(-1),lastSection=owned.sections[lastMember.page-1],neighbor=lastSection.units[lastMember.ordinal+1]??owned.sections[lastMember.page]?.units?.[0];assert.ok(neighbor);const text=neighbor.text;neighbor.text=text+' drift';try{assert.equal(continuedParagraphReadingCurrent(lastReading,owned),false);}finally{neighbor.text=text;}assert.equal(continuedParagraphReadingCurrent(lastReading,owned),false);negatives++;
- assert.equal(groups,9);assert.equal(membersCount,20);assert.equal(provider,0);assert.equal(negatives,4);return {groups,members:membersCount,provider,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.equal(groups,10);assert.equal(membersCount,22);assert.equal(provider,0);assert.equal(negatives,5);assert.deepEqual(conditionalFindModes,['ordinary','sop-session']);return {groups,members:membersCount,provider,negatives,conditionalFindModes,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){const root=await realpath(process.argv[2]),manifest=await readFile(resolve(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');const m=JSON.parse(manifest).rows.find(r=>r.id==='asml-cornell-stepper-training'),bytes=new Uint8Array(await readFile(resolve(root,'fixtures',m.id+'.pdf')));assert.equal(H(bytes),m.sha256);assert.equal(bytes.length,m.bytes);const task=getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});try{const pdf=await task.promise,sections=[];for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent();sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section);}const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');console.log(JSON.stringify(await verifyReviewedNativeParagraphSource({fileDigest:m.sha256,sections,renderComparison(){}},app)));}finally{await task.destroy();}}
