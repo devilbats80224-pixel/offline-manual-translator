@@ -14,7 +14,7 @@ import {serializeAutomaticMemory} from '../src/automatic-translation-memory.mjs'
 const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
 export async function verifyNativeDamagedAppGroup({doc,section,tokens,terms,first,members,targetHash}){
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const a=app.indexOf('        const logicalGroupSourceBlocked='),b=app.indexOf('        const paragraphGroups=',a);
+ const a=app.indexOf('        const logicalGroupSourceBlocked='),b=app.indexOf('        const reviewedCompleteAssociations=',a);
  const c=app.indexOf('          const groupOwner=splitClipOwners.get(u)'),d=app.indexOf('          const grouped=await paragraphDraft',c);
  const e=app.indexOf('         const readings=splitClipDrafts.flatMap'),f=app.indexOf('         if(readings.length)nativeSplitClipReadings.set',e);
  assert.ok(a>=0&&b>a&&c>=0&&d>c&&e>=0&&f>e);

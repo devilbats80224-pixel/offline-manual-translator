@@ -299,8 +299,8 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  // edition/page/owner and with current relevant glossary compatibility.
  const maintenance=context?.maintenanceContext||context?.documentMaintenanceContext;
  const relation=reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source});
- if(!maintenance&&relation){
-  if(!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
+ if(relation){
+  if(!maintenance&&!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
   if(!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){attempt.state='active-override-or-source-conflict-held';return null;}
  }
  const deterministic=maintenance?recoveredMaintenanceReading(source):relation;
@@ -484,13 +484,18 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
    if(!same(logicalDocumentLines.slice(at,at+r.count),lines.slice(r.first,r.first+r.count)))return null;
    logicalDocumentLines.splice(at,r.count,source);
   }
+  const candidate=reviewedReconstructedGroup({edition:doc.fileDigest,page:r.page,first:r.first,group:token});
+  // Known reviewed group targets may not bypass a changed relevant glossary
+  // through deterministic maintenance classification. No alternate-provider
+  // call or old glossary retry can silently revive this exact held relation.
+  if(candidate&&!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source))return null;
   const deterministic=(context.maintenanceContext||context.documentMaintenanceContext)?recoveredMaintenanceReading(source):null;
   const options={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,documentScope:context.documentScope,chamberScope:context.chamberScope,cassetteFeedContext:context.cassetteFeedContext,documentDigest:doc.fileDigest,sourcePage:r.page,sourceOrdinal:r.first,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,nativeAdjacentPageLines:context.nativeAdjacentPageLines,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
   let valid=true,calls=0;const live=()=>{try{return valid=valid&&current()===true&&!!readAdjacentLogicalReading(token,doc)&&JSON.stringify([...terms])===termStamp&&contextStamp()===stamp;}catch{return valid=false;}};
   const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;
-   const relation=deterministic?reviewedReconstructedGroup({edition:doc.fileDigest,page:r.page,first:r.first,group:token}):null;
+   const relation=deterministic?candidate:null;
    const answer=deterministic?{text:relation?.text??deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
    if(!live()||!answer||answer.issue||answer.untranslated||!(deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true}))||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
    const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;

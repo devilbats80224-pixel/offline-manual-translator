@@ -6,6 +6,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,prepareAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
 import {verifiedEmbeddedBoldTi} from '../src/native-embedded-ti-constituent.mjs';
+import {compatibleReviewedParagraphTerms} from '../src/source-semantic-group.mjs';
 import {recoveredMaintenanceReading} from '../src/recovered-maintenance-reading.mjs';
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from '../src/reviewed-reconstructed-reading.mjs';
 import {parseGlossary} from '../src/core.mjs';
@@ -26,7 +27,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 export async function verifyExpandedDamagedGlyphFixture(root){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  let reviewedWithoutHeuristic=0,heuristicNegatives=0,currentCompatibleWithoutHeuristic=0,currentTermHeldWithoutHeuristic=0,sourceRows=0,translated=0,groupReadings=0,groupHeld=0,appGroups=0,appMembers=0,appIntact=0,appNegatives=0,opens=0,closes=0,providerCalls=0,negatives=0,retainedSingle=0,retainedGroups=0,associationNegatives=0,historySingle=0,historyGroups=0,historyNegative=0,historyOpens=0,historyCloses=0;
- const terms=parseGlossary(defaultTerms('fab')),currentCompatiblePins=[],currentHeldPins=[];
+ const terms=parseGlossary(defaultTerms('fab')),currentCompatiblePins=[],currentHeldPins=[];let maintenanceTermHeld=0,currentGroupTermHeld=0,currentGroupTermCompatible=0;
  for(const [id,edition,records] of expandedDamagedGlyphRows){
   const file=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(file),file);
   const bytes=new Uint8Array(await readFile(file));assert.equal(H(bytes),edition);
@@ -78,6 +79,12 @@ export async function verifyExpandedDamagedGlyphFixture(root){
        reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
       }
      }
+     if(!reading&&context.maintenanceContext||!reading&&context.documentMaintenanceContext){
+      assert.equal(compatibleReviewedParagraphTerms(activeTerms,profile,proof.source),false);
+      assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');maintenanceTermHeld++;
+      // Historical baseline readback only, never a production retry.
+      reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
+     }
      assert.equal(reading?.targetSHA,expected);assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(reading.reviewedRelation.targetSHA,expected);assert.equal(reading.reviewedRelation.sourceSHA,recovered);retainedSingle++;
      if(retainedSingle===1){
       const input={edition,page:p,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source:proof.source};
@@ -99,7 +106,15 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      assert.equal(group.sourceSHA,sourceHash);assert.deepEqual(group.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]),members);
      const adjacent=offset=>{const s=sections[p-1+offset];return s?{page:s.p,lines:s.units.map(u=>u.text)}:null;};
      const context={documentDigest:edition,sourcePage:p,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},nativePageLines:sections[p-1].units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:maintenanceContext(sections[p-1].units.map(u=>u.text)),documentMaintenanceContext:maintenanceContext(sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)))};
-     const draft=await translateAdjacentLogicalReading(group,doc,{terms,context,current:()=>true,translate:async()=>{providerCalls++;throw Error('deterministic group must not invoke provider');}});
+     const noProvider=async()=>{providerCalls++;throw Error('deterministic group must not invoke provider');};
+     const compatible=compatibleReviewedParagraphTerms(activeTerms,profile,group.source);
+     let draft=await translateAdjacentLogicalReading(group,doc,{terms:activeTerms,context,current:()=>true,translate:noProvider});
+     if(compatible){assert.equal(draft?.targetSHA,targetHash);currentGroupTermCompatible++;}
+     else{
+      assert.equal(draft,null);assert.equal(readAdjacentLogicalDraft(group,doc),null);currentGroupTermHeld++;
+      // This reproof establishes the historical baseline only.
+      draft=await translateAdjacentLogicalReading(group,doc,{terms,context,current:()=>true,translate:noProvider});
+     }
      assert.equal(draft?.targetSHA,targetHash);assert.equal(draft.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(draft.reviewedRelation.targetSHA,targetHash);retainedGroups++;
      if(retainedGroups===1){
       const input={edition,page:p,first,group};
@@ -146,5 +161,6 @@ export async function verifyExpandedDamagedGlyphFixture(root){
  }
  assert.equal(historySingle,56);assert.equal(historyGroups,7);assert.ok(historyNegative>=2);assert.equal(historyOpens,historyCloses);assert.equal(associationNegatives,9);assert.equal(retainedSingle,56);assert.equal(retainedGroups,7);assert.equal(sourceRows,67);assert.equal(translated,56);assert.equal(groupReadings,7);assert.equal(groupHeld,1);assert.equal(appGroups,7);assert.equal(opens,15);assert.equal(closes,opens);assert.equal(providerCalls,0);assert.equal(negatives,6);
  assert.equal(reviewedWithoutHeuristic,29);assert.equal(currentCompatibleWithoutHeuristic,20);assert.equal(currentTermHeldWithoutHeuristic,9);assert.equal(heuristicNegatives,5);assert.equal(H(JSON.stringify(currentCompatiblePins)),'e724474a5f2e830e2224fa1998d81c6bae717ae8826ef807cc14a1589492a797');assert.equal(H(JSON.stringify(currentHeldPins)),'225ce62c4f63725a28aaa766c06c3ae38407893c327366940342819de46ddb8f');
- return {reviewedWithoutHeuristic,heuristicNegatives,currentCompatibleWithoutHeuristic,currentTermHeldWithoutHeuristic,compatiblePinsSHA:H(JSON.stringify(currentCompatiblePins)),heldPinsSHA:H(JSON.stringify(currentHeldPins)),heldOrdinals:currentHeldPins.map(x=>[x[1],x[2]]),historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.ok(maintenanceTermHeld>=5);assert.equal(currentGroupTermHeld,5);assert.equal(currentGroupTermCompatible,2);
+ return {maintenanceTermHeld,currentGroupTermHeld,currentGroupTermCompatible,reviewedWithoutHeuristic,heuristicNegatives,currentCompatibleWithoutHeuristic,currentTermHeldWithoutHeuristic,compatiblePinsSHA:H(JSON.stringify(currentCompatiblePins)),heldPinsSHA:H(JSON.stringify(currentHeldPins)),heldOrdinals:currentHeldPins.map(x=>[x[1],x[2]]),historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
