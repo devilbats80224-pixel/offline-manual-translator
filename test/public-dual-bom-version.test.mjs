@@ -28,7 +28,7 @@ test('compact BOM, contextual emphasis and grouped source transitive sources cha
 
 test('stale compact BOM reviews never fall through to ordinary composition',async()=>{
  const src=await text('src/layout.mjs');
- const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent())return null;',a);
+ const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent()){observeGeneric(',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
  const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent',src.slice(a,b)+'return pendingCurrent;');
  const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent);
@@ -49,7 +49,7 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const end=src.indexOf('  }};',start);
  assert.ok(start>0&&end>start,'exercise actual outer fallback');
  const run=new Function('pending','pendingCurrent','attempt','rejected','staleProcedure','discardAdopted','scopedDiagnostic','explicitSave','retryTarget','artwork','nativeOnce','adoptedHostCanvas',
-  'return (async()=>{'+src.slice(start,end)+'})()');
+  'const observeGeneric=()=>{};return (async()=>{'+src.slice(start,end)+'})()');
  let calls=0;
  assert.equal(await run(null,gate(null,()=>false),async()=>{calls++;return 'ordinary';},Symbol(),Symbol(),()=>{},null,true,null,{stopped:()=>false},null,null),null);
  assert.equal(calls,0,'failed worker cannot restart stale original group');

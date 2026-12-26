@@ -75,11 +75,12 @@ test('actual export attempt dispatch never falls back or exposes a stale procedu
     {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,stage=>stages.push(stage));
   return {result,calls,discarded,stages};
  };
- assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1,stages:[]});
- assert.deepEqual(await run({scoped:true},[rejected,stale,good],true),{result:null,calls:2,discarded:1,stages:[]});
- assert.deepEqual(await run(null,[stale,good]),{result:null,calls:1,discarded:0,stages:[]});
+ assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1,stages:['native-export-null-pending-stale']});
+ assert.deepEqual(await run({scoped:true},[rejected,stale,good],true),{result:null,calls:2,discarded:1,stages:['native-export-null-retry-stale']});
+ assert.deepEqual(await run(null,[stale,good]),{result:null,calls:1,discarded:0,stages:['native-export-null-fallback-stale']});
  assert.deepEqual(await run({scoped:true},[null,good]),{result:good,calls:2,discarded:1,stages:['native-export-fallback-entered']});
  assert.deepEqual(await run({scoped:true},[good]),{result:good,calls:1,discarded:0,stages:[]});
+ assert.deepEqual(await run(null,[null]),{result:null,calls:1,discarded:0,stages:['native-export-null-fallback-empty']});
 });
 
 test('mixed stale plus competing native rejection or cleanup failure always keeps stale priority',async()=>{

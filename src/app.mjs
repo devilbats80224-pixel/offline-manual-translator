@@ -2029,9 +2029,12 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     }
     if(!current()||!reservation.current())throw new StaleRenderGenerationError();
     observe('native-export-entered');
-    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current,nativeGenericObserve:observe});
+    let nullStage=null;const nullStages=new Set(['native-export-null-atomic-current','native-export-null-bom-current','native-export-null-composite-current','native-export-null-display-current','native-export-null-fallback-empty','native-export-null-fallback-stale','native-export-null-fit-current','native-export-null-initial-current','native-export-null-kla-current','native-export-null-legacy-current','native-export-null-pending-current','native-export-null-pending-stale','native-export-null-retry-stale','native-export-null-scoped-current','native-export-null-tel-current','native-export-null-url-current']);
+    const genericStages=new Set(['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered']);
+    const observeNative=stage=>{if(nullStages.has(stage))nullStage=stage;else if(genericStages.has(stage))observe(stage);};
+    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current,nativeGenericObserve:observeNative});
     observe('native-export-returned');
-    if(result==null)observe('native-export-null-held');
+    if(result==null)observe(nullStage??'native-export-null-held');
     else if(typeof result==='symbol')observe('native-export-rejected-held');
     else if(typeof result!=='object')observe('native-export-invalid-held');
     if(!reservation.current())throw new StaleRenderGenerationError();return result;

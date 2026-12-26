@@ -62,7 +62,7 @@ async function hostSelectionCustody({source,sections,section,unit,host,token}){
  const dispatchStart=layout.lastIndexOf('    if(pending){'),dispatchEnd=layout.indexOf('  }};',dispatchStart);
  assert.ok(dispatchStart>d&&dispatchEnd>dispatchStart);
  const dispatch=new AsyncFunction('ctx',`const {pending,pendingCurrent,attempt,discardAdopted,rejected,staleProcedure}=ctx;
-  const adoptedHostCanvas=null,artwork={stopped:()=>false},nativeOnce=null,explicitSave=true,retryTarget=null,scopedDiagnostic=null;
+  const adoptedHostCanvas=null,artwork={stopped:()=>false},nativeOnce=null,explicitSave=true,retryTarget=null,scopedDiagnostic=null,observeGeneric=()=>{};
   ${layout.slice(dispatchStart,dispatchEnd)}`);
  for(const outcome of ['before','pending-null','pending-rejected','pending-exception','pending-result','fallback-result','fallback-exception']){
   let calls=0,ordinaryCalls=0,discards=0;
