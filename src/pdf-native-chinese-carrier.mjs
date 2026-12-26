@@ -1,5 +1,5 @@
 import {prepareTelCompositeOpticalFit,telCompositeWidthFactors} from './public-tel-composite.mjs';
-import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,degrees} from 'pdf-lib';
+import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,PDFImage,degrees,drawImage} from 'pdf-lib';
 import {tokenize} from './pdf-native-row-span-pilot.mjs';
 
 const N=PDFName.of;
@@ -499,7 +499,40 @@ export function* nativeDisplayPointAttempts(size,floor){
 // This visible foreground is drawn only on the physically omitted native PDF.
 // No white backing or arbitrary clean pixels are supplied by the caller.
 // The independent adapter must compare original, omitted, visible and final.
-export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget}={}){
+// PDFPage.drawImage() normalizes the entire PDFPageLeaf, inserting /Annots
+// and mutating an old indirect /Contents array. For the separately verified
+// logical-role append-only route, use the identical pdf-lib drawImage
+// operators without normalizing an existing source object. No general
+// painting caller or proof acquires authority from this assembly helper.
+export function appendNativeLogicalRoleImageOperators(doc,page,rows){
+ try{
+  if(!(doc instanceof PDFDocument)||!doc.getPages().includes(page)||page.getRotation().angle!==0||!Array.isArray(rows)||!rows.length||rows.length>24)return false;
+  const leaf=page.node,original=leaf.get(N('Contents')),resolved=original instanceof PDFRef?doc.context.lookup(original):original,refs=resolved instanceof PDFArray?resolved.asArray():[original];
+  if(!refs.length||refs.length>8||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return false;
+  const props=leaf.Resources(),images=props?.lookup(N('XObject'));
+  if(!(props instanceof PDFDict)||images!==undefined&&!(images instanceof PDFDict))return false;
+  const local=props.clone(doc.context),objects=images?.clone(doc.context)??doc.context.obj({}),operators=[],used=new Set();
+  for(const {image,x,y,width,height} of rows){
+   if(!(image instanceof PDFImage)||image.doc!==doc||!(image.ref instanceof PDFRef)||used.has(image.ref)||![x,y,width,height].every(boundedNumber)||width<=0||height<=0)return false;
+   used.add(image.ref);
+   const name=Array.from({length:192},(_,i)=>N('LocalRoleImage'+i)).find(k=>!objects.has(k));if(!name)return false;
+   objects.set(name,image.ref);
+   operators.push(...drawImage(name,{x,y,width,height,rotate:degrees(0),xSkew:degrees(0),ySkew:degrees(0)}));
+  }
+  // Same q/Q isolation as pdf-lib's normalized drawImage, but retain the
+  // old refs and old indirect container bytes. Only the selected page gets
+  // fresh direct pointers to cloned resources and appended streams.
+  const start=doc.context.register(doc.context.flateStream('q\n')),end=doc.context.register(doc.context.flateStream('Q\n'+operators.map(String).join('\n')+'\n'));
+  local.set(N('XObject'),objects);leaf.set(N('Resources'),local);leaf.set(N('Contents'),doc.context.obj([start,...refs,end]));
+  return true;
+ }catch{return false;}
+}
+export function paintDisplayNativeCjkCandidate(options={}){return paintDisplayNativeCjk(options,false);}
+export function paintAppendOnlyNativeLogicalRoleCandidate(options={}){
+ if(options.displayRotation!==0||options.telCompositeTarget!==undefined||!Array.isArray(options.rows)||options.rows.length>24)return null;
+ return paintDisplayNativeCjk(options,true);
+}
+async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget}={},appendOnly=false){
  if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||!hash(omissionSha)||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||![0,90,180,270].includes(displayRotation)||
     !Array.isArray(rows)||!rows.length||rows.length>192||signal?.aborted)return null;
@@ -522,8 +555,8 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
   const props=page.node.Resources();if(!(props instanceof PDFDict))return null;
   const local=props.clone(doc.context),images=props.lookup(N('XObject'));
   if(images!==undefined&&!(images instanceof PDFDict))return null;
-  local.set(N('XObject'),images?.clone(doc.context)??doc.context.obj({}));page.node.set(N('Resources'),local);
-  const outputs=[],matrix=displayMatrix(displayRotation),[a,b,c,d]=matrix;
+  if(!appendOnly){local.set(N('XObject'),images?.clone(doc.context)??doc.context.obj({}));page.node.set(N('Resources'),local);}
+  const outputs=[],appendImages=[],matrix=displayMatrix(displayRotation),[a,b,c,d]=matrix;
   for(const [index,row] of rows.entries()){
    if(signal?.aborted||!current())return null;
    if(index>0&&index%4===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted||!current())return null;}
@@ -588,10 +621,12 @@ export async function paintDisplayNativeCjkCandidate({omissionPdf,omissionSha,pa
     if(!current())return null;
     if(!png||png.size>4*1024*1024){note('visible-encoding');return null;}
     const img=await doc.embedPng(await png.arrayBuffer());if(!current())return null;
-    page.drawImage(img,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
+    if(appendOnly)appendImages.push({image:img,x:ax,y:ay,width:width/opticalScale,height:height/opticalScale});
+    else page.drawImage(img,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
     outputs.push({box,localized,placement:{x,y:fit.y,size:fit.points},measure:ch=>fit.metrics.get(ch),...(canCondenseTel?{telFit:{points:fit.points,widthFactor:fit.widthFactor}}:{})});
    }finally{if(canvas)canvas.width=canvas.height=1;}
   }
+  if(appendOnly&&!appendNativeLogicalRoleImageOperators(doc,page,appendImages))return null;
   const visiblePdf=await doc.save({useObjectStreams:false});
   if(!current()||signal?.aborted)return null;
   if(visiblePdf.length>32*1024*1024){if(canCondenseTel)note('visible-tel-output-size');return null;}

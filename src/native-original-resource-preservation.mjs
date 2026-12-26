@@ -95,18 +95,22 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
 // selected-page changes permitted are appended content and fresh local
 // Font/ExtGState/XObject entries. Rendering and carrier transcript are
 // mandatory independent checks; this function alone grants no authority.
-export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage,current=()=>false}={}){
+export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage,current=()=>false,onRefusal}={}){
+ const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};
  try{
-  if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
+  if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return hold('input-bound');
   const a=clean.slice(),b=candidate.slice();let valid=true;
   const live=()=>{try{return valid=valid&&current()===true&&unchanged(clean,a)&&unchanged(candidate,b);}catch{return valid=false;}};
-  if(!live()||await hash(a)!==cleanSha||!live())return null;
+  if(!live()||await hash(a)!==cleanSha||!live())return hold('source-current');
   const ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});
   const old=await objectInventory(ad,selectedPage,a.length,true),now=await objectInventory(bd,selectedPage,a.length+8*contentBytes,true);
-  if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.trailerSHA!==now.trailerSHA||!(old.resources instanceof PDFDict)||!(now.resources instanceof PDFDict))return null;
-  for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
+  if(!live())return hold('source-current');
+  if(!old||!now)return hold('object-inventory');
+  if(!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.trailerSHA!==now.trailerSHA)return hold('page-tree-or-trailer');
+  if(!(old.resources instanceof PDFDict)||!(now.resources instanceof PDFDict))return hold('resource-dictionary');
+  for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return hold(ref===old.selectedRef?'selected-page-metadata':'original-object-changed');
   const existing=old.contents.refs,refs=now.contents.refs,offset=refs.findIndex(r=>r===existing[0]);
-  if(offset<0||offset>1||!same(refs.slice(offset,offset+existing.length),existing)||refs.length<=existing.length||refs.filter(r=>!existing.includes(r)).some(r=>old.signatures.has(r)))return null;
+  if(offset<0||offset>1||!same(refs.slice(offset,offset+existing.length),existing)||refs.length<=existing.length||refs.filter(r=>!existing.includes(r)).some(r=>old.signatures.has(r)))return hold('content-prefix');
   const fresh=new Set([...now.signatures.keys()].filter(k=>!old.signatures.has(k))),reachable=new Set();
   let visited=0;
   const descend=v=>{
@@ -118,16 +122,17 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
   };
   for(const r of refs)if(fresh.has(r))descend([...bd.context.enumerateIndirectObjects()].find(([ref])=>key(ref)===r)?.[0]);
   if(now.contents.container&&fresh.has(now.contents.container))descend([...bd.context.enumerateIndirectObjects()].find(([ref])=>key(ref)===now.contents.container)?.[0]);
-  for(const k of old.resources.keys())if(!now.resources.has(k))return null;
+  for(const k of old.resources.keys())if(!now.resources.has(k))return hold('old-resource-missing');
   for(const k of now.resources.keys()){
    const name=key(k),n=now.resources.get(k),o=old.resources.get(k);
-   if(!['/Font','/ExtGState','/XObject'].includes(name)){if(!o||key(o)!==key(n))return null;continue;}
+   if(!['/Font','/ExtGState','/XObject'].includes(name)){if(!o||key(o)!==key(n))return hold('foreign-resource');continue;}
    const nd=now.resources.lookup(k),od=o?old.resources.lookup(k):null;
-   if(!(nd instanceof PDFDict)||od!==null&&!(od instanceof PDFDict))return null;
-   for(const child of od?.keys()??[])if(!nd.has(child)||key(od.get(child))!==key(nd.get(child)))return null;
-   for(const child of nd.keys())if(!od?.has(child)){const r=nd.get(child);if(!(r instanceof PDFRef)||!fresh.has(key(r)))return null;descend(r);}
+   if(!(nd instanceof PDFDict)||od!==null&&!(od instanceof PDFDict))return hold('resource-dictionary');
+   for(const child of od?.keys()??[])if(!nd.has(child)||key(od.get(child))!==key(nd.get(child)))return hold('old-resource-changed');
+   for(const child of nd.keys())if(!od?.has(child)){const r=nd.get(child);if(!(r instanceof PDFRef)||!fresh.has(key(r)))return hold('resource-not-fresh');descend(r);}
   }
-  if(reachable.size!==fresh.size||!live())return null;
+  if(reachable.size!==fresh.size)return hold('unreachable-append');
+  if(!live())return hold('source-current');
   return {candidateSHA:await hash(b),originalObjectsPreserved:true,nonselectedPagesPreserved:true,oldResourcesPreserved:true,sourceOnly:true,paintAuthority:false};
- }catch{return null;}
+ }catch(e){const reason=e?.message;return hold(['preservation-bound','missing-ref','stream-bound','unknown-object-type','direct-cycle','append-bound'].includes(reason)?reason:'graph-exception');}
 }

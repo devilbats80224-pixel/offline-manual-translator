@@ -50,3 +50,26 @@ test('actual exact source and signed regular/bold physical candidate stay mandat
  assert.match(harness,/assert\.ok\(counts\.provedRows>0/u);
  assert.match(harness,/saveAcceptance:'held'/u);
 });
+test('actual pdf-lib image assembly retains original page metadata and indirect contents for carrier append',async()=>{
+ const {PDFDocument,PDFName,PDFArray,degrees}=await import('pdf-lib'),{appendNativeLogicalRoleImageOperators,appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs'),{proveNativeLogicalRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
+ const N=PDFName.of,load=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true}),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+ const png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
+ for(const indirect of [false,true]){
+  const d=await PDFDocument.create(),p=d.addPage([40,30]),other=d.addPage([40,30]);
+  for(const page of [p,other]){const arr=d.context.obj([d.context.register(d.context.flateStream('q Q'))]);page.node.set(N('Contents'),indirect?d.context.register(arr):arr);page.node.set(N('Resources'),d.context.obj({Font:{}}));}
+  const clean=await d.save({useObjectStreams:false}),cleanSha=await sha(clean);
+  const reasons=[],check=candidate=>proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage:1,current:()=>true,onRefusal:r=>reasons.push(r)});
+  const legacy=await load(clean),lp=legacy.getPage(0),props=lp.node.Resources(),local=props.clone(legacy.context);
+  local.set(N('XObject'),legacy.context.obj({}));lp.node.set(N('Resources'),local);
+  lp.drawImage(await legacy.embedPng(png),{x:10,y:10,width:1,height:1,rotate:degrees(0)});
+  assert.equal(await check(await legacy.save({useObjectStreams:false})),null,'old page normalization RED');
+  assert.ok(['selected-page-metadata','original-object-changed'].includes(reasons.at(-1)));
+  const doc=await load(clean),page=doc.getPage(0),image=await doc.embedPng(png);
+  assert.ok(appendNativeLogicalRoleImageOperators(doc,page,[{image,x:10,y:10,width:1,height:1}]));
+  const visible=await doc.save({useObjectStreams:false});assert.ok(await check(visible),'exact append-only image graph');
+  const final=await appendDisplayScopedPageCarriers({visiblePdf:visible,visibleSha:await sha(visible),pageNumber:1,displayRotation:0,rows:[{box:[0,0,40,30],localized:'測試',placement:{x:10,y:10,size:8},measure:()=>1}]});
+  assert.ok(final);assert.ok(await check(final),'existing real searchable carrier append preserves the full clean graph');
+  const altered=await load(final);altered.getPage(0).node.set(N('Annots'),altered.context.obj([]));assert.equal(await check(await altered.save({useObjectStreams:false})),null);assert.equal(reasons.at(-1),'selected-page-metadata');
+  const modified=await load(final);modified.getPage(1).setCropBox(1,1,25,25);assert.equal(await check(await modified.save({useObjectStreams:false})),null);assert.equal(reasons.at(-1),'original-object-changed');
+ }
+});

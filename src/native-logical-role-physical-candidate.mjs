@@ -2,7 +2,7 @@
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
 import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent} from './native-logical-role-page-omission.mjs';
 import {proveNativeLogicalRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
-import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
+import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {readPage,carrierOwner} from './pdf-native-display-replacement.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
@@ -76,15 +76,17 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   const protectedSource=groups[0].protectedSource.filter(q=>groups.every(g=>g.protectedSource.some(p=>same(p,q))));
   const pageNumber=omission.binding.pageNumber,clean=omission.bytes;
   stage('visible');
-  const visible=await paintDisplayNativeCjkCandidate({omissionPdf:clean,omissionSha:omission.binding.sha,pageNumber,displayRotation:0,rows:plan.rows.map(r=>({...r,createCanvas})),signal});
+  const visible=await paintAppendOnlyNativeLogicalRoleCandidate({omissionPdf:clean,omissionSha:omission.binding.sha,pageNumber,displayRotation:0,rows:plan.rows.map(r=>({...r,createCanvas})),signal});
   if(!visible||visible.rows.length!==plan.rows.length||!await live())return null;
   stage('carrier');
   const final=await appendDisplayScopedPageCarriers({visiblePdf:visible.visiblePdf,visibleSha:await hash(visible.visiblePdf),pageNumber,displayRotation:0,rows:visible.rows,signal});
   if(!final||!await live())return null;
-  stage('graph-preservation');
-  const beforeFinal=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted});
-  const beforeVisible=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted});
-  if(!beforeFinal||!beforeVisible||!await live())return null;
+  stage('graph-visible');
+  const beforeVisible=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
+  if(!beforeVisible||!await live())return null;
+  stage('graph-carrier');
+  const beforeFinal=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
+  if(!beforeFinal||!await live())return null;
   const result=[],seenFrames=new WeakSet(),seenBuffers=new WeakSet();
   for(const [mode,disableFontFace] of [['default',false],['outline',true]]){
    stage('independent-'+mode);
