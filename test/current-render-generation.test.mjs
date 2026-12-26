@@ -361,7 +361,7 @@ test('Save reservation rejects foreign custody and never promotes a changed Save
   if(mode==='foreign'){assert.equal(reservePdfPreviewForSave(other,generation(other),()=>true),null);finish();await prior;continue;}
   if(mode==='stale-preview'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];const r=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(r);const ready=r.ready();try{finish();await assert.rejects(prior,StaleRenderGenerationError);assert.equal(await ready,true);}finally{r.release();}continue;}
   const reserve=reservePdfPreviewForSave(job,generation(job),()=>selected,abort.signal);assert.ok(reserve);const ready=reserve.ready();
-  try{if(mode==='source'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];}if(mode==='selection')selected=false;if(mode==='cancel')abort.abort();finish();assert.equal(await ready,false);await prior.catch(()=>{});assert.equal(await reserve.ready(),false);}finally{reserve.release();}
+  try{if(mode==='source'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];}if(mode==='selection')selected=false;if(mode==='cancel')abort.abort();finish();assert.equal(await ready,false);assert.equal(reserve.heldStage(),'preview-drain-current-held');await prior.catch(()=>{});assert.equal(await reserve.ready(),false);}finally{reserve.release();}
   assert.equal(pdfPreviewSaveReserved(),false);
  }
 });
@@ -371,7 +371,7 @@ test('existing native 9s bound also caps pre-dispatch Save wait without starting
  const {reservePdfPreviewForSave,pdfPreviewSaveReserved}=await import('../src/pdf-preview-scope.mjs'),{job}=unseen();let finish;const pending=new Promise(r=>{finish=r;});job.doc.export=async(_im,_rep,_p,cs)=>{await pending;return {direct:!!cs};};
  const prior=getPdfDirectPreview(job,1,allocate);await new Promise(r=>setImmediate(r));const reservation=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(reservation);
  t.mock.timers.enable({apis:['setTimeout']});
- try{const ready=reservation.ready();t.mock.timers.tick(9000);assert.equal(await ready,false);assert.equal(pdfPreviewSaveReserved(),true);assert.equal(await reservation.ready(),false);}
+ try{const ready=reservation.ready();t.mock.timers.tick(9000);assert.equal(await ready,false);assert.equal(reservation.heldStage(),'preview-drain-timeout-held');assert.equal(pdfPreviewSaveReserved(),true);assert.equal(await reservation.ready(),false);}
  finally{reservation.release();t.mock.timers.reset();finish();await prior;}
  assert.equal(pdfPreviewSaveReserved(),false);
 });
@@ -425,10 +425,10 @@ test('actual Save click after progressive image completion drains revoked previe
  const input={source,sourceSha,scopedPage:{pageNumber:1,view:[0,0,80,40],displayRotation:0,nativeSingleton:{edition:sourceSha,revision:1,cleanSHA:H(clean),rows:[row]}}},binding={sourceSha,cleanSha:H(clean),visibleSHA:H(visible),finalSha:H(bytes),pageNumber:1,scopes:[scope],used:[true],proofs:[1,1.8,2.7,4,5].map(scale=>({mode:'outline',scale,removed:[8],added:[8],omitted:[20],written:[20],unused:0,exteriorChanged:0,protectedChanged:0})),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-host-default',ordinal:2,targetSHA:row.targetSHA};
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
  const orchestration=extract('function documentSaveAvailable(','function setButtons()')+extract('async function exportResult(','let sopWarmComparison')+extract("$('save').onclick=async()=>{","$('reading').onclick");
- for(const scenario of ['stable','selection','source','cancelled-intent']){
+ for(const scenario of ['stable','stale-abort','selection','source','cancelled-intent']){
   const {job}=unseen(),events=new Map(),calls=[],replies=[],observed=[];job.file={name:'synthetic.pdf'};let channel;
   const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
-  job.doc.export=async(images,_rep,p,cs)=>{calls.push(p===null?'save':'preview');const receipt=await client(input);assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
+  job.doc.export=async(images,_rep,p,cs,control)=>{calls.push(p===null?'save':'preview');const receipt=await client({...input,signal:scenario==='stale-abort'?control?.signal:undefined});if(p!==null&&scenario==='stale-abort'){assert.equal(receipt,null);return {direct:!!cs};}assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
   const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
    readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
@@ -442,15 +442,33 @@ test('actual Save click after progressive image completion drains revoked previe
   job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
   let settled=false;const work=ui.click().finally(()=>{settled=true;});work.catch(()=>{});
   try{
-   await new Promise(r=>setImmediate(r));assert.equal(settled,false,'Save must drain exact same-doc old custody; not use the stale frame');assert.deepEqual(calls,['preview']);
+   await new Promise(r=>setImmediate(r));assert.equal(settled,false,'Save must drain exact same-doc old custody; not use the stale frame');assert.deepEqual(calls,scenario==='stale-abort'?['preview','save']:['preview']);
    if(scenario==='selection')ui.select();
    if(scenario==='source')job.sections[0].result[0]='變更譯文';
    if(scenario==='cancelled-intent')ui.replace();
    replies[0]();await assert.rejects(preview,StaleRenderGenerationError);
    await new Promise(r=>setImmediate(r));
-   if(scenario==='stable'){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
+   if(scenario==='stable'||scenario==='stale-abort'){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
    else {await work;assert.deepEqual(calls,['preview']);assert.deepEqual(observed,['held']);}
    assert.equal(ui.loading(),false);
   }finally{for(const reply of replies)reply();await preview.catch(()=>{});await work.catch(()=>{});}
+ }
+});
+
+test('Save cooperatively stops only an already stale same-document Preview and waits for actual resource release',async()=>{
+ const {reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
+ for(const mode of ['stale','current'])for(const route of ['direct','pdf']){
+  const {job}=unseen(),entered=Promise.withResolvers(),released=Promise.withResolvers();let signal,aborted=false;
+  job.doc.export=async(_im,_rep,p,cs,control)=>{signal=control.signal;signal?.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;return {direct:!!cs};};
+  const prior=route==='direct'?getPdfDirectPreview(job,1,allocate):getPdfPreviewOutput(job,1);prior.catch(()=>{});await entered.promise;
+  if(mode==='stale')job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
+  const reservation=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(reservation);let settled=false;
+  const wait=reservation.ready().finally(()=>{settled=true;});
+  try{
+   assert.ok(signal instanceof AbortSignal);assert.equal(aborted,mode==='stale');
+   await Promise.resolve();assert.equal(settled,false,'abort does not release the worker custody');
+   released.resolve();if(mode==='stale')await assert.rejects(prior,StaleRenderGenerationError);else await prior;
+   assert.equal(await wait,true);
+  }finally{released.resolve();await prior.catch(()=>{});await wait;reservation.release();}
  }
 });

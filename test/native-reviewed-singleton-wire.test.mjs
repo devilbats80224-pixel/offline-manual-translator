@@ -170,6 +170,7 @@ test('actual scoped worker stage reporter is opt-in, finite, source-stamped and 
 test('actual Save diagnosis projects only closed bounded stage and pointer/download flags',async()=>{
  const {projectUiSaveBoundary}=await import('./native-reviewed-singleton-packaged-split.mjs');
  assert.equal(projectUiSaveBoundary({stage:'preview-drain-held',failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-preview-drain-held-stale');
+ for(const stage of ['preview-drain-timeout-held','preview-drain-current-held'])assert.equal(projectUiSaveBoundary({stage,failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-stale');
  assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
  assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
  assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');

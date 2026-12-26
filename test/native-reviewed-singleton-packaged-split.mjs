@@ -28,7 +28,7 @@ export function projectSingletonPhaseTrace(records,wire,revision=null){
  return out;
  }catch{return [];}
 }
-const saveBoundaryStages=new Set(['intent-requested','intent-unavailable','intent-context-held','intent-generation-held','intent-source-held','intent-busy-held','intent-acquired','intent-queued','intent-batch-held','intent-handoff-source-held','intent-exception-held','preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-held','preview-drained','native-export-entered','native-export-returned','download-issued']);
+const saveBoundaryStages=new Set(['intent-requested','intent-unavailable','intent-context-held','intent-generation-held','intent-source-held','intent-busy-held','intent-acquired','intent-queued','intent-batch-held','intent-handoff-source-held','intent-exception-held','preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-held','preview-drain-timeout-held','preview-drain-current-held','preview-drained','native-export-entered','native-export-returned','download-issued']);
 export function projectUiSaveBoundary({stage,failure,pointerComplete,downloadObserved,domCurrent,trustedClicks,closedCause}={}){
  const phase=domCurrent===false?'dom-unavailable':domCurrent==='replaced'?'control-replaced':trustedClicks===2?'duplicate-trusted-click':saveBoundaryStages.has(stage)?stage:trustedClicks===0?'no-trusted-click':trustedClicks===1?'trusted-click-no-intent':'no-intent';
  const suffix=failure==='stale'||failure==='exception'?'-'+failure:closedCause==='page-crash'||closedCause==='page-closed'||closedCause==='frame-detached'||closedCause==='timeout'?'-'+closedCause:'';

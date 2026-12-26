@@ -1997,7 +1997,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
   observe('preview-reservation-acquired');
   try{return await currentDocumentExport(j,generation,async current=>{
     observe('preview-drain-wait');
-    if(!await reservation.ready()||!reservation.current()){observe('preview-drain-held');throw new StaleRenderGenerationError();}
+    if(!await reservation.ready()){observe(reservation.heldStage());throw new StaleRenderGenerationError();}
+    if(!reservation.current()){observe('preview-drain-current-held');throw new StaleRenderGenerationError();}
     observe('preview-drained');
     const snapshot=corrections,doc=generation.doc;
     const touched=new Set(snapshot.filter(q=>q.association?.role==='rotated-raster'&&q.association.edition===doc.fileDigest)

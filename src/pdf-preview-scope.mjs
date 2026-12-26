@@ -32,12 +32,16 @@ export function deferPdfPreviewSelection(job,current,render){
 }
 async function runPdfPreviewExport(job,generation,stopped,work){
  if(savePreviewReservation)throw new StaleRenderGenerationError();
- const doc=job.doc;let finish;
+ const doc=job.doc;let finish;const cancellation=new AbortController();
  const current=()=>{try{return job.doc===doc&&generation.current()===true&&!stopped?.();}catch{return false;}};
  if(!current()||savePreviewReservation)throw new StaleRenderGenerationError();
- const active=Object.freeze({job,doc,done:new Promise(r=>{finish=r;})});
+ const active=Object.freeze({job,doc,done:new Promise(r=>{finish=r;}),stopIfStale(){
+  // A valid current frame retains its existing right to complete. Only an
+  // already revoked generation may cooperatively cancel its own work.
+  if(generation.current()!==true)cancellation.abort();
+ }});
  activePreviewExports.add(active);
- try{return await work();}finally{activePreviewExports.delete(active);finish();}
+ try{return await work(cancellation.signal);}catch(e){if(cancellation.signal.aborted)throw new StaleRenderGenerationError();throw e;}finally{activePreviewExports.delete(active);finish();}
 }
 // The accepted click owns at most one wait, bounded by the existing native
 // worker's 9s limit. This does not extend either worker's deadline. If
@@ -48,7 +52,7 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
   if(savePreviewReservation||signal?.aborted||typeof writeCurrent!=='function'||generation?.current()!==true||writeCurrent()!==true)return null;
   const doc=job.doc,active=[...activePreviewExports];
   if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc)||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
-  const reservation={job,doc};savePreviewReservation=reservation;let valid=true,waited=false;
+  const reservation={job,doc};savePreviewReservation=reservation;let valid=true,waited=false,heldStage='preview-drain-current-held';
   const current=()=>{try{return valid=valid&&savePreviewReservation===reservation&&!signal?.aborted&&job.doc===doc&&generation.current()===true&&writeCurrent()===true;}catch{return valid=false;}};
   const release=()=>{
    valid=false;if(savePreviewReservation!==reservation)return;
@@ -56,14 +60,16 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
    const deferred=reservation.deferred;reservation.deferred=null;
    if(deferred)queueMicrotask(()=>{try{if(!savePreviewReservation&&deferred.current()===true)deferred.render();}catch{}});
   };
-  return Object.freeze({current,release,async ready(){
+  return Object.freeze({current,release,heldStage:()=>heldStage,async ready(){
    if(waited||!current())return false;waited=true;
    if(!active.length)return activePreviewExports.size===0&&current();
    const earlier=active[0];let timer,abort;
+   earlier.stopIfStale();
    try{
-    const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),9000);abort=()=>resolve(false);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
+    const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>{heldStage='preview-drain-timeout-held';resolve(false);},9000);abort=()=>{heldStage='preview-drain-current-held';resolve(false);};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
     // Completion is a resource release, not a proof about the old frame.
-    return settled&&current()&&earlier.job===job&&earlier.doc===doc&&activePreviewExports.size===0;
+    const live=current();if(!live)heldStage='preview-drain-current-held';
+    return settled&&live&&earlier.job===job&&earlier.doc===doc&&activePreviewExports.size===0;
    }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
   }});
  }catch{return null;}
@@ -84,7 +90,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
   cache.delete(page);cache.set(page,previous);return previous.promise;
  }
  cache.delete(page);
- const value={scope,generation,promise:Promise.resolve().then(()=>runPdfPreviewExport(job,generation,null,async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;}))};
+ const value={scope,generation,promise:Promise.resolve().then(()=>runPdfPreviewExport(job,generation,null,async signal=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted,nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;}))};
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
@@ -117,7 +123,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
-  const pdf=await runPdfPreviewExport(job,generation,stopped,()=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current}));
+  const pdf=await runPdfPreviewExport(job,generation,stopped,signal=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current}));
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);
