@@ -7,7 +7,11 @@ import {denseOwnDataArray} from './source-graphic-inventory.mjs';
 import {startsPdfIndependentRow,isPdfContentsRow} from './pdf-grouping.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
-import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {admitsDomainSentence,domainCandidateIndex} from './domain-candidate-admission.mjs';
+import {parseGlossary} from './core.mjs';
+import {defaultTerms} from './glossary.mjs';
+import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
+import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
 
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -328,7 +332,7 @@ const wholeParagraphReadings=new WeakMap();
 export function continuedParagraphReadingCurrent(reading,doc){
  const r=wholeParagraphReadings.get(reading);
  if(!r||r.doc!==doc||!r.valid)return false;
- try{r.valid=Boolean(r.current()&&nativeSemanticGroupCurrent(r.group,doc)&&reading.text===r.text);return r.valid;}
+ try{r.valid=Boolean(r.current()&&nativeSemanticGroupCurrent(r.group,doc)&&(!r.reviewProofCurrent||r.reviewProofCurrent())&&reading.text===r.text);return r.valid;}
  catch{r.valid=false;return false;}
 }
 // A grouped preview draft is not a durable source capability until the
@@ -343,10 +347,52 @@ export function commitContinuedParagraphReading(reading,doc,readCurrent){
  if(!r||r.committed||typeof readCurrent!=='function'||!continuedParagraphReadingCurrent(reading,doc))return false;
  try{if(!readCurrent())return false;r.current=readCurrent;r.committed=true;return continuedParagraphReadingCurrent(reading,doc);}catch{return false;}
 }
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true}={}){
+const reviewedParagraphByEdition=new Map();
+for(const pin of reviewedNativeParagraphPins){const group=reviewedParagraphByEdition.get(pin.edition)??[];group.push(pin);reviewedParagraphByEdition.set(pin.edition,group);}
+const paragraphDigest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
+function compatibleReviewedParagraphTerms(terms,profile,source){
+ if(!(terms instanceof Map)||!['fab','litho'].includes(profile))return false;
+ const baseline=domainCandidateIndex(parseGlossary(defaultTerms(profile))),normalized=source.toLowerCase();
+ // A changed relevant glossary term must not be bypassed by old reviewed
+ // wording. Unrelated vocabulary does not revoke this exact paragraph.
+ return [...new Set([...baseline.keys(),...terms.keys()])].every(k=>baseline.get(k)===terms.get(k)||typeof k==='string'&&k.length>0&&!normalized.includes(k.toLowerCase()));
+}
+async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
+ try{
+  const pins=reviewedParagraphByEdition.get(doc.fileDigest);if(!pins||!live()||group.members.length<2||group.members.some(m=>m.page!==group.members[0].page))return null;
+  const page=group.members[0].page,sections=doc.sections,section=sections[page-1],units=section.units;
+  const firstIndex=group.members[0].ordinal,lastIndex=group.members.at(-1).ordinal;
+  const before=()=>units[firstIndex-1]??sections[page-2]?.units?.at(-1)??null;
+  const after=()=>units[lastIndex+1]??sections[page]?.units?.[0]??null;
+  const prev=before(),next=after(),prevText=prev?.text,nextText=next?.text;
+  let stable=true;const reviewProofCurrent=()=>{if(!stable)return false;try{stable=doc.sections===sections&&sections[page-1]===section&&section.units===units&&before()===prev&&after()===next&&prev?.text===prevText&&next?.text===nextText;}catch{stable=false;}return stable;};
+  const valid=()=>live()&&reviewProofCurrent();
+  const sourceSHA=await paragraphDigest(group.source);if(!valid())return null;
+  const candidates=pins.filter(p=>p.page===page&&p.profile===profile&&p.sourceSHA===sourceSHA&&p.members.length===group.members.length&&p.members.every((m,i)=>m.ordinal===group.members[i].ordinal+1));
+  if(candidates.length!==1||!compatibleReviewedParagraphTerms(terms,profile,group.source))return null;
+  const pin=candidates[0],owner=nativeItemOwnershipForDocument(doc,page);if(!owner||!valid())return null;
+  for(const [i,m] of pin.members.entries()){
+   const ordinal=group.members[i].ordinal,u=section.units[ordinal];
+   if(u.orig!==u.text||owner.rows[ordinal]?.sourceSHA!==m.sourceSHA||owner.rows[ordinal]?.role!=='native-extraction-source-items-only'||await paragraphDigest(u.text)!==m.sourceSHA||!valid()||
+      await paragraphDigest(JSON.stringify(u.boxes.map(({x,y,w,h})=>[x,y,w,h])))!==m.boxSHA||!valid())return null;
+  }
+  if(await contextualSemanticPageDigest(section)!==pin.pageSHA||!valid())return null;
+  const first=await contextualUnitNeighbors(doc,section,group.members[0].ordinal);if(!first||first[0]!==pin.previousSHA||!valid())return null;
+  const last=await contextualUnitNeighbors(doc,section,group.members.at(-1).ordinal);if(!last||last[1]!==pin.nextSHA||!valid()||await paragraphDigest(pin.target)!==pin.targetSHA||!valid()||!compatibleReviewedParagraphTerms(terms,profile,group.source))return null;
+  return Object.freeze({text:pin.target,current:reviewProofCurrent});
+ }catch{return null;}
+}
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile}={}){
  if(group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const parts=completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  if(!parts||!live())return null;
+ const prior=await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
+ if(!live())return null;
+ if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
+  const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});
+  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:prior.current,valid:true});
+  return continuedParagraphReadingCurrent(reading,doc)?reading:null;
+ }
  const drafts=[];
  for(const part of parts){
   if(!live())return null;

@@ -2993,7 +2993,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            const relevantMemory=await captureAutomaticMemberMemory(paragraphMemory,j.automaticScope,members.map(unit=>unit.text));
            if(!relevantMemory||!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
            const paragraphReadCurrent=()=>paragraphSourceCurrent()&&relevantMemory(automaticMemory);
-           const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,
+           const reading=await translateNativeContinuedParagraph(group,coverageDoc,{current:paragraphCurrent,maintenance,reviewedTerms:terms,reviewedProfile:j.profile,
             translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,members[0],reason)),renderContext),
             accept:text=>acceptsApprovedEtchText(group.source,text)&&acceptsApprovedBrandText(group.source,text)});
            if(!paragraphCurrent())throw Error('原始段落來源或用語已變更，請重新翻譯。');
