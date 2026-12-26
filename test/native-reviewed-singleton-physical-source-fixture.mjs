@@ -72,9 +72,10 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
     assert.ok(plan&&nativeParagraphPhysicalSourceCurrent(plan));assert.equal(plan.omitted.binding.operators,e.operators);assert.equal(plan.rawItemCount,e.rawItems);assert.equal(plan.protectedSource.length,e.protected);assert.deepEqual(plan.protectedConflicts,[]);assert.equal(plan.omitted.binding.reviewedSingletonLigature,true);assert.equal(plan.omitted.binding.sourceOnly,true);assert.equal(plan.omitted.binding.paintAuthority,false);assert.equal(plan.sourceOnly,true);assert.equal(plan.paintAuthority,false);assert.equal(plan.physicalAcceptance,'held');
     if(id==='tel-oxs-sop'&&e.page===1){
      // Existing actual reviewed worker omission, not a synthetic identity.
-     // Prove only the independently exact disjoint single-box source cohort;
-     // duplicate searchable text with the unresolved original ligature
-     // offset remains held even though the worker-clean batch alone passes.
+     // Exact disjoint single-box source cohort. A duplicate searchable
+     // occurrence is now independently attributed to its original raw
+     // offset despite an unrelated standard fi presentation glyph.
+     // Original and worker-clean proofs must still agree, not just return.
      const box=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]),eligible=section.units.flatMap((u,i)=>i!==e.index&&u.boxes.length===1&&!u.boxes[0].noOverlay&&!plan.scopes.some(w=>overlap(w,box(u.boxes[0])))?[{ordinal:i,scope:box(u.boxes[0]),original:u.orig}]:[]);
      assert.deepEqual(eligible.map(q=>q.ordinal),[2,4,5,6,7,8,9,10,11,12,13,14,16]);
      const normal=s=>s.normalize('NFC').replace(/\s/gu,''),transcript=captureBoundedNativeLogicalOmissionTranscript(pg,await pg.getOperatorList(),OPS),search=normal(raw.items.filter(x=>typeof x.str==='string').map(x=>x.str).join('')),operators=normal(transcript.out.map(x=>x.text).join(''));
@@ -82,7 +83,20 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      const proof=targets=>preparePureNativeOwnerVisibility({source,sourceSha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)}),workerProof=targets=>preparePureNativeOwnerVisibility({source:plan.omitted.bytes,sourceSha:plan.omitted.binding.sha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)});
      const firstFive=eligible.slice(0,5).map(({scope,original})=>({scope,original})),a=await proof(firstFive),b=await workerProof(firstFive);
      assert.ok(a&&b);assert.deepEqual(a.selectedRawSHAs,b.selectedRawSHAs);assert.equal(a.selectedOperatorGroups.flat().length,19);assert.ok(a.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
-     const all=eligible.map(({scope,original})=>({scope,original}));assert.equal(await proof(all),null,'original duplicate searchable owner remains held without exact offset proof');assert.ok(await workerProof(all),'worker-clean only cannot authorize the unproved original owner');
+     const all=eligible.map(({scope,original})=>({scope,original})),full=await proof(all),clean=await workerProof(all);
+     assert.ok(full&&clean,'exact original and worker-clean source proof required');
+     assert.equal(full.sourceSHA,sourceSha);assert.equal(clean.sourceSHA,plan.omitted.binding.sha);
+     assert.deepEqual(full.selectedOrdinals,eligible.map(q=>q.ordinal));assert.equal(clean.selectedOrdinals.length,full.selectedOrdinals.length);
+     assert.deepEqual(full.selectedOperatorGroups,[[60],[140,148],[157,164,168,172,176,180],[189,196,200,204,208,214],[223,230,234,238],[247,254],[263,270,274,278],[287,294,298,302],[313],[324,334,343],[345],[357,367,376],[389]]);
+     assert.deepEqual(clean.selectedRawSHAs,full.selectedRawSHAs);assert.ok(full.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
+     assert.equal(full.sourceOnly,true);assert.equal(full.paintAuthority,false);assert.equal(full.physicalAcceptance,'held');
+     const duplicate=all[eligible.findIndex(q=>q.ordinal===11)],exact=await proof([duplicate]);assert.ok(exact);
+     assert.deepEqual(exact.selectedOrdinals,[11]);assert.deepEqual(exact.selectedOperatorGroups,[[313]]);assert.deepEqual(exact.selectedRawSHAs,[full.selectedRawSHAs[8]]);
+     assert.equal(await proof([duplicate,{...duplicate,scope:duplicate.scope.slice()}]),null);
+     assert.equal(await proof([{...duplicate,scope:duplicate.scope.map((v,i)=>i===0?v+.25:v)}]),null);
+     assert.equal(await proof([{...duplicate,original:duplicate.original+'?'}]),null);
+     assert.equal(await preparePureNativeOwnerVisibility({source,sourceSha:'0'.repeat(64),pageNumber:e.page,targets:[duplicate],open,OPS,current:()=>true}),null);
+     assert.equal(await preparePureNativeOwnerVisibility({source,sourceSha,pageNumber:e.page,targets:[duplicate],open,OPS,current:()=>false}),null);
     }
     // Full target reading stays one semantic unit; width proof is controlled,
     // not signed-font actual renderer or visual placement evidence.
