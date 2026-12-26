@@ -1,5 +1,5 @@
 import {prepareTelCompositeOpticalFit,telCompositeWidthFactors} from './public-tel-composite.mjs';
-import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,PDFImage,degrees,drawImage} from 'pdf-lib';
+import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,PDFImage,degrees,drawImage,drawSvgPath,rgb} from 'pdf-lib';
 import {tokenize} from './pdf-native-row-span-pilot.mjs';
 
 const N=PDFName.of;
@@ -632,4 +632,59 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
   if(visiblePdf.length>32*1024*1024){if(canCondenseTel)note('visible-tel-output-size');return null;}
   return {visiblePdf,rows:outputs};
  }catch{if(canCondenseTel)note('visible-tel-painter-exception');return null;}
+}
+
+// Geometry-only vector foreground diagnostic for a single regular Han glyph.
+// This accepts a caller-supplied outline, not a signed font or a paint grant.
+// The caller must independently attest the glyph/font source, re-open the
+// entire candidate, and prove exact source/target/neighbor pixels and graph.
+export function planBoundedNativeHanOutline({glyph,path,basis,advance,box,placement}={}){
+ try{
+  if(typeof glyph!=='string'||!/^\p{Script=Han}$/u.test(glyph)||glyph.length!==1||typeof path!=='string'||path.length<8||path.length>16384||!rect(box)||
+     ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||basis.size>2048||placement.size<8||placement.size>18||advance<.11||advance>1.8)return null;
+  const tokens=path.match(/[MCLZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu);if(!tokens||tokens.join('')!==path.replace(/\s/gu,'')||tokens.length>1536)return null;
+  const scale=placement.size/basis.size,x=placement.x-basis.x*scale,y=placement.y+basis.y*scale;
+  if(!displayGlyphInside(box,placement,advance*placement.size,placement.size,displayMatrix(0)))return null;
+  let open=false,count=0,segments=0;
+  for(let at=0;at<tokens.length;){
+   const op=tokens[at++],n=op==='M'||op==='L'?2:op==='C'?6:op==='Z'?0:-1;
+   if(n<0||at+n>tokens.length||++count>256)return null;
+   if(op==='M'){if(open)return null;open=true;segments=0;}
+   else if(!open)return null;
+   if(op==='Z'){if(segments<2)return null;open=false;}
+   else if(op!=='M')segments++;
+   for(let i=0;i<n;i+=2){
+    const a=Number(tokens[at+i]),b=Number(tokens[at+i+1]);if(!boundedNumber(a)||!boundedNumber(b))return null;
+    const px=x+a*scale,py=y-b*scale;
+    // Each cubic lies in its control-point convex hull. This bound is
+    // stricter than using the endpoint box or accepting an SVG transform.
+    if(px<box[0]+.25||px>box[2]-.25||py<box[1]+.25||py>box[3]-.25)return null;
+   }
+   at+=n;
+  }
+  if(open||count<4)return null;
+  return Object.freeze({glyph,path,placement:Object.freeze({...placement}),box:Object.freeze(box.slice()),advance,scale,x,y,commands:count,sourceOnly:true,paintAuthority:false});
+ }catch{return null;}
+}
+
+// Append vector fill only, without normalizing page metadata/resources or
+// changing any old content ref. Exact append-closure and independent visible
+// readback are deliberately outside this primitive.
+export async function appendBoundedNativeHanOutline({visiblePdf,visibleSha,pageNumber,outline,current=()=>false}={}){
+ try{
+  if(!(visiblePdf instanceof Uint8Array)||Object.getPrototypeOf(visiblePdf)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','every','slice','constructor'].some(k=>Object.hasOwn(visiblePdf,k))||!(visiblePdf.buffer instanceof ArrayBuffer)||visiblePdf.buffer.resizable===true||visiblePdf.length<14||visiblePdf.length>16*1024*1024||!hash(visibleSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||typeof current!=='function')return null;
+  const plan=planBoundedNativeHanOutline(outline);if(!plan||current()!==true)return null;
+  const sealed=visiblePdf.slice(),identity=JSON.stringify(plan),live=()=>current()===true&&visiblePdf.length===sealed.length&&Uint8Array.prototype.every.call(visiblePdf,(v,i)=>v===sealed[i])&&JSON.stringify(planBoundedNativeHanOutline(outline))===identity;
+  if(await sha(sealed)!==visibleSha||!live())return null;
+  const doc=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(pageNumber-1);
+  if(doc.getPageCount()>24||page.getRotation().angle!==0||!live())return null;
+  const old=page.node.get(N('Contents')),resolved=old instanceof PDFRef?doc.context.lookup(old):old,refs=resolved instanceof PDFArray?resolved.asArray():[old];
+  if(!refs.length||refs.length>=16||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return null;
+  const operators=drawSvgPath(plan.path,{x:plan.x,y:plan.y,scale:plan.scale,color:rgb(0,0,0),borderWidth:0}).map(String).join('\n');
+  if(!operators||operators.length>65536||!live())return null;
+  const ref=doc.context.register(doc.context.flateStream(operators+'\n'));page.node.set(N('Contents'),doc.context.obj([...refs,ref]));
+  const bytes=await doc.save({useObjectStreams:false});if(bytes.length>sealed.length+65536||!live())return null;
+  const candidateSHA=await sha(bytes);if(!live())return null;
+  return {bytes,binding:{candidateSHA,visibleSha,pageNumber,glyph:plan.glyph,commands:plan.commands,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}};
+ }catch{return null;}
 }

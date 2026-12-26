@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument,PDFName} from 'pdf-lib';
+import {planBoundedNativeHanOutline,appendBoundedNativeHanOutline} from '../src/pdf-native-chinese-carrier.mjs';
+import {proveNativeLogicalRoleCarrierPreservation} from '../src/native-original-resource-preservation.mjs';
+const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join(''),N=PDFName.of;
+// Invented geometry only, not a claim this shape is the actual Han glyph.
+const outline={glyph:'或',path:'M2 2L7 2C8 3 8 6 7 7L2 7Z',basis:{x:0,y:10,size:10},advance:1,box:[2,3,20,22],placement:{x:4,y:8,size:10}};
+test('bounded closed vector geometry is source-only and forbids outlying control points and foreign commands',()=>{
+ const p=planBoundedNativeHanOutline(outline);assert.ok(p);assert.equal(p.paintAuthority,false);assert.equal(p.commands,5);
+ for(const path of ['M2 2L7 2C100 3 8 6 7 7L2 7Z','M2 2L7 2C8 3 8 6 7 7L2 7','M2 2L7 2M8 3L8 6Z','M2 2Q7 2 7 7Z','M2 2L7 2L7 7Z q','M2 2L7 2L7 7Z<image/>','M2 2C7 2 7 7 Z','M2 2L7 2L7 7ZZ'])assert.equal(planBoundedNativeHanOutline({...outline,path}),null);
+ for(const bad of [{glyph:'或及'},{glyph:'A'},{advance:4},{placement:{...outline.placement,size:7}},{box:[2,3,10,22]}])assert.equal(planBoundedNativeHanOutline({...outline,...bad}),null);
+});
+test('append one fresh vector stream preserving all old resources and pages; modified source/target/current refuse',async()=>{
+ const d=await PDFDocument.create();for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}const visiblePdf=await d.save({useObjectStreams:false}),visibleSha=await sha(visiblePdf),args={visiblePdf,visibleSha,pageNumber:1,outline,current:()=>true};
+ const p=await appendBoundedNativeHanOutline(args);assert.ok(p);assert.equal(p.binding.paintAuthority,false);assert.equal(p.binding.candidateSHA,await sha(p.bytes));
+ assert.ok(await proveNativeLogicalRoleCarrierPreservation({clean:visiblePdf,cleanSha:visibleSha,candidate:p.bytes,selectedPage:1,current:()=>true}));
+ for(const bad of [{visibleSha:'0'.repeat(64)},{pageNumber:3},{current:()=>false},{outline:{...outline,glyph:'A'}}])assert.equal(await appendBoundedNativeHanOutline({...args,...bad}),null);
+ const mutable={...outline,placement:{...outline.placement}};let calls=0;assert.equal(await appendBoundedNativeHanOutline({...args,outline:mutable,current:()=>{if(++calls===2)mutable.placement.x+=1;return true;}}),null);
+});
