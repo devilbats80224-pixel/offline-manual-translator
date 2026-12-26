@@ -6,7 +6,7 @@ import * as labels from '../src/supply-labels.mjs';
 test('count notation and scope-native UltraSOLV names keep digits, SKU disjunction, separators and marks',async()=>{
  const examples=[
   ['• QZ4060: UltraSOLV™ Sponge','• QZ4060: 無塵清潔海綿（UltraSOLV™ Sponge）','• QZ4060: 無塵清潔海綿（UltraSOLV™）'],
-  ['• (3–6) QZ4061 or QZ4062 UltraSOLV® Wipers','• (3–6) QZ4061 或 QZ4062 無塵泡棉擦拭片（UltraSOLV® Wipers）','• (3–6) QZ4061 或 QZ4062 無塵泡棉擦拭片（UltraSOLV®）'],
+  ['• (3–6) QZ4061 or QZ4062 UltraSOLV® Wipers','• (3–6) QZ4061 或 QZ4062 UltraSOLV® 無塵泡棉擦拭片','• (3–6) QZ4061 或 QZ4062 UltraSOLV® 無塵泡棉擦拭片'],
   ['● (9-12) QZ4063 UltraSOLV® Swabs','● (9-12) QZ4063 無塵泡棉清潔棉棒（UltraSOLV® Swabs）','● (9-12) QZ4063 泡棉清潔棒（UltraSOLV®）'],
   ['• 2x QZ4064 UltraSOLV™ Sponge','• 2x QZ4064 無塵清潔海綿（UltraSOLV™ Sponge）','• 2x QZ4064 無塵清潔海綿（UltraSOLV™）'],
   ['• (4) QZ4065-7 UltraSOLV® Foam Wiper','• (4) QZ4065-7 無塵泡棉擦拭片（UltraSOLV® Foam Wiper）','• (4) QZ4065-7 無塵泡棉擦拭片（UltraSOLV®）'],
@@ -22,8 +22,8 @@ test('count notation and scope-native UltraSOLV names keep digits, SKU disjuncti
 
 test('UltraSOLV row does not infer unknown material or accept unsafe corrections',()=>{
  const source='• (5-7) ZX4401 or ZX4402 UltraSOLV® Wipers';
- const canonical='• (5-7) ZX4401 或 ZX4402 無塵泡棉擦拭片（UltraSOLV® Wipers）';
- const short=canonical.replace(' Wipers','');
+ const canonical='• (5-7) ZX4401 或 ZX4402 UltraSOLV® 無塵泡棉擦拭片';
+ const short='• (5-7) ZX4401 或 ZX4402 無塵泡棉擦拭片（UltraSOLV®）';
  assert.equal(labels.resolveNativeUltraSolvBom(source,short).manual,true);
  for(const invalid of [
     short.replace('5-7','7-8'),short.replace(' 或 ',' 與 '),short.replace('ZX4402','ZX4401'),short.replace('®',''),

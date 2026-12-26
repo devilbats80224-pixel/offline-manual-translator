@@ -1,3 +1,5 @@
+import {prepareRetainedNativePreview} from './native-retained-preview.mjs';
+import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
 import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,composeReviewedSingletonHosts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
@@ -3651,6 +3653,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(stampedRegions.some(box=>overlapsNativeReview(box,r.protectedScope??r.scope))){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'generic-stamp-overlap'};if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='generic-stamp-overlap';return rejected;}
           if(compositePage&&i!==0||(displayPage?.atomicPrimary||displayPage?.reviewedSingleton)&&r.line!==0)continue;
           layout.push({page:s.p,state:'adjusted',kind:r.kind==='reviewed-singleton'?'native-searchable-reviewed-singleton':r.kind==='disjoint-fit'?'native-searchable-disjoint-fit':r.kind==='atomic-primary'?'native-searchable-atomic-primary':r.kind==='trailing-url-prefix'?'native-searchable-url-prefix':r.kind==='trailing-url-companion'?'native-searchable-url-companion':r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(r.kind==='disjoint-fit'?{scope:r.scope.slice()}:{}) ,...(compositePage?{physicalMasks:6,telFit:displayPage.telFit}:displayPage?.reviewedSingleton?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length,targetMasks:displayRows.filter(v=>v.unit===r.unit&&v.used).length}:displayPage?.atomicPrimary?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length}:{})});
+        }
+        // Only after all existing preview owners and their protected-band
+        // checks have passed. The additional owner must be independently
+        // source-current and its entire selected crop still equal original.
+        if(direct&&nativeRegion&&canvasViewport?.rotation===0&&Array.isArray(canvasViewport.transform)){
+          const candidates=s.units.flatMap((u,ordinal)=>readRetainedNativeUltraSolvBom(u.orig)===u.tr&&u.tr!==u.orig?[{u,ordinal}]:[]);
+          if(candidates.length===1){
+            const {u,ordinal}=candidates[0],owner=nativeItemOwnershipForPage(s)?.rows[ordinal];
+            const proof=owner&&await prepareRetainedNativePreview({source:new Uint8Array(documentBuffer.slice(0)),sourceSha:activeEdition,pageNumber:s.p,ordinal,unit:u,ownerGeometrySHA:owner.geometrySHA,open:data=>pdfjs.getDocument({...pipePDF(),data}),OPS:pdfjs.OPS,viewport:canvasViewport,before:directCanvases[0],after:directCanvases[1],createCanvas:(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;},current:()=>pendingCurrent()&&!artwork.stopped()&&s.units[ordinal]===u&&nativeItemOwnershipForPage(s)?.rows[ordinal]?.geometrySHA===owner.geometrySHA});
+            if(proof){procedureGuards.push(proof.current);for(let i=overflow.length-1;i>=0;i--)if(overflow[i].page===s.p&&overflow[i].source===u.orig&&overflow[i].translation===u.tr)overflow.splice(i,1);for(let i=layout.length-1;i>=0;i--)if(layout[i].page===s.p&&layout[i].state==='unsupported-layout'&&layout[i].source===u.orig&&layout[i].translation===u.tr)layout.splice(i,1);nativeRegion.placements.push({rowId:ordinal,source:u.orig,translation:u.tr,boxes:proof.boxes,previewOnly:true});layout.push({page:s.p,state:'adjusted',kind:'native-retained-literal-preview-only',source:u.orig,translation:u.tr,previewOnly:true});}
+          }
         }
         if(displayPage?.reviewedSingleton){singletonStamps=stampedRegions.map(q=>q.slice());singletonStampPages.push({page:s.p,scopes:singletonStamps});}
         if(stampedRegions.length)singletonOtherWork=true;
