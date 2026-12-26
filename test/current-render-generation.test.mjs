@@ -321,6 +321,9 @@ test('actual asynchronously queued Save click retains the reserved source genera
   await work;assert.deepEqual(x.state(),{active:false,queued:false,loading:false},scenario);
   const expected=scenario==='direct-running'?[]:scenario==='handoff-microtask'?['retry']:scenario==='download-await'||scenario==='future-selection'?['export','retry']:['export','download','history','retry'];
   assert.deepEqual(calls,expected,scenario);
+  const stage=$('save').dataset.exportStage;
+  assert.equal(stage,scenario==='direct-running'?'intent-unavailable':scenario==='handoff-microtask'||scenario==='download-await'||scenario==='future-selection'?'intent-acquired':'download-issued',scenario);
+  if(['handoff-microtask','download-await','future-selection'].includes(scenario))assert.equal($('save').dataset.exportFailure,'stale');
  }
 });
 

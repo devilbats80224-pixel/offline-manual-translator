@@ -28,6 +28,12 @@ export function projectSingletonPhaseTrace(records,wire,revision=null){
  return out;
  }catch{return [];}
 }
+const saveBoundaryStages=new Set(['intent-requested','intent-unavailable','intent-context-held','intent-generation-held','intent-source-held','intent-busy-held','intent-acquired','intent-queued','intent-batch-held','intent-handoff-source-held','intent-exception-held','preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-held','preview-drained','native-export-entered','native-export-returned','download-issued']);
+export function projectUiSaveBoundary({stage,failure,pointerComplete,downloadObserved}={}){
+ const phase=saveBoundaryStages.has(stage)?stage:'no-intent';
+ const suffix=failure==='stale'||failure==='exception'?'-'+failure:'';
+ return 'save-'+(downloadObserved===true?'download-received':pointerComplete===true?'pointer-complete':'pointer-held')+'-'+phase+suffix;
+}
 export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  assert.ok(['ordinary','sop'].includes(mode));
  const html=await readFile('dist/維修手冊_離線翻譯.html'),manifest=await readFile('dist/SHA256SUMS','utf8'),packageSHA=H(html);assert.ok(manifest.split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
@@ -106,7 +112,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
   if(mode==='sop'){bootstrapStage='sop-parent-ready';await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
   bootstrapStage='packed-worker-ready';await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
   async function runUi({source,sourceSha,wire,pages}){
-   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null;const workerPhases={save:[],preview:[]};
+   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false;const workerPhases={save:[],preview:[]};
    const captureTrace=async phase=>{try{if(view)workerPhases[phase]=projectSingletonPhaseTrace(await view.evaluate(()=>globalThis.__takeReviewedSingletonPhaseTrace?.()??[]),wire);}catch{}};
    try{
     await ui.addInitScript({content:compiled});
@@ -137,7 +143,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
     const sourceReadingPresent=await sourceReading.count()===1;
     stage='save';await view.evaluate(()=>{globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('save');});
-    const [down]=await Promise.all([p.waitForEvent('download',{timeout:120000}),view.locator('#save').click({timeout:15000})]);let output;
+    const [down]=await Promise.all([p.waitForEvent('download',{timeout:120000}).then(d=>{downloadObserved=true;return d;}),view.locator('#save').click({timeout:15000}).then(()=>{pointerComplete=true;})]);let output;
     try{output=new Uint8Array(await readFile(await down.path()));}finally{await down.delete();}
     const save=await view.evaluate(()=>{window.__singletonObservePhase('');return window.__singletonObserved('save');});await captureTrace('save');
     stage='save-report';const [reportFile]=await Promise.all([p.waitForEvent('download',{timeout:30000}),(await openAdvanced(view,'layout-report',{timeout:15000})).click({timeout:15000})]);let report;
@@ -158,7 +164,9 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     const actualVisible=await view.evaluate(x=>window.__reviewedSingletonVisibleCheck(x),{original:Array.from(source),candidate:b.bytes,page:wire.pageNumber,scopes:b.binding.scopes});
     if(!actualVisible||outward!==0)return {stage:'visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
     return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:new Uint8Array(a.bytes),clean:new Uint8Array(a.clean),output,workerPhases};
-   }catch{if(stage==='save'||stage==='preview')await captureTrace(stage);return {stage,saveVerified:false,previewVerified:false,workerPhases};}finally{await ui.close();}
+   }catch{if(stage==='save'||stage==='preview')await captureTrace(stage);
+    if(stage==='save'){let diagnostic={};try{diagnostic=await view.evaluate(()=>({stage:document.getElementById('save')?.dataset.exportStage,failure:document.getElementById('save')?.dataset.exportFailure}));}catch{}stage=projectUiSaveBoundary({...diagnostic,pointerComplete,downloadObserved});}
+    return {stage,saveVerified:false,previewVerified:false,workerPhases};}finally{await ui.close();}
   }
   return {packageSHA,workerVersion,runUi,async run({source,sourceSha,wire}){
    const result=await frame.evaluate(async({sourceBytes,sourceSha,wire,version,metrics})=>globalThis.__reviewedSingletonSplitProbe({sourceBytes,sourceSha,wire,version,metrics}),{sourceBytes:Array.from(source),sourceSha,wire,version:workerVersion,metrics:glyphMetrics});

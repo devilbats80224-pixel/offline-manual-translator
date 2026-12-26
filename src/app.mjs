@@ -1154,28 +1154,29 @@ function documentSaveAvailable(job){
 }
 // The batch owns its entire lifetime, including early memory learning and
 // final history. A ready Save may queue, but never starts another writer.
-async function reserveDocumentExport(){
- const job=current;if(!documentSaveAvailable(job))return null;
+async function reserveDocumentExport(observe=()=>{}){
+ observe('intent-requested');const job=current;if(!documentSaveAvailable(job)){observe('intent-unavailable');return null;}
  const batch=activeBatch,doc=job.doc,epoch=nativeSelectionEpoch;
  let generation,context;
  try{
   generation=doc.renderComparison?captureDocumentRenderGeneration(job,coverageRevision):null;
   if(doc.renderComparison)requireCurrentRenderGeneration(generation);
   context=generation?.context??captureOutputCoverageContext(doc,job.sections,job.imageSections,coverageRevision(job));
-  if(!context)return null;
- }catch{return null;}
+  if(!context){observe('intent-context-held');return null;}
+ }catch{observe('intent-generation-held');return null;}
  let valid=true;
  const sourceCurrent=()=>{try{return valid=valid&&(!batch||!cancelled)&&current===job&&jobs.includes(job)&&job.doc===doc&&nativeSelectionEpoch===epoch&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job))&&(!generation||generation.current())&&outputCoverageCurrent(context,doc,job.sections,job.imageSections,coverageRevision(job));}catch{return valid=false;}};
  const intent=Object.freeze({batch,job,doc,epoch,generation,context,current:()=>sourceCurrent()&&loading&&!running&&!activeBatch});
- if(!sourceCurrent())return null;
- if(!batch){if(running||loading)return null;loading=true;return intent;}
+ if(!sourceCurrent()){observe('intent-source-held');return null;}
+ if(!batch){if(running||loading){observe('intent-busy-held');return null;}loading=true;observe('intent-acquired');return intent;}
  queuedExport=intent;let acquired=false;
  try{
-  setButtons();await batch.done;
-  if(!batch.completed||!batch.success||activeBatch!==batch||queuedExport!==intent||loading||running||!sourceCurrent())return null;
+  observe('intent-queued');setButtons();await batch.done;
+  if(!batch.completed||!batch.success||activeBatch!==batch||queuedExport!==intent||loading||running){observe('intent-batch-held');return null;}
+  if(!sourceCurrent()){observe('intent-handoff-source-held');return null;}
   // No await between releasing the active batch and reserving the export.
-  loading=true;acquired=true;return intent;
- }catch{return null;}finally{
+  loading=true;acquired=true;observe('intent-acquired');return intent;
+ }catch{observe('intent-exception-held');return null;}finally{
   if(queuedExport===intent)queuedExport=null;
   if(batch.completed&&activeBatch===batch){activeBatch=null;if(!acquired){redraw();void retrySettledEvidence();}}
  }
@@ -1988,12 +1989,15 @@ async function reviewedRasterNotes(j,page,base=j.imageSections?.[page-1]){
   cache.combined.set(page,{base,baseState,note,current:captureDerivedFigure(note)});
   return note;
 }
-async function exportResult(j,generation,writeCurrent=()=>generation?.current()){
+async function exportResult(j,generation,writeCurrent=()=>generation?.current(),observe=()=>{}){
   if(!j.doc.renderComparison)return j.doc.export(j.imageSections);
   const reservation=reservePdfPreviewForSave(j,generation,writeCurrent);
-  if(!reservation)throw new StaleRenderGenerationError();
+  if(!reservation){observe('preview-reservation-held');throw new StaleRenderGenerationError();}
+  observe('preview-reservation-acquired');
   try{return await currentDocumentExport(j,generation,async current=>{
-    if(!await reservation.ready()||!reservation.current())throw new StaleRenderGenerationError();
+    observe('preview-drain-wait');
+    if(!await reservation.ready()||!reservation.current()){observe('preview-drain-held');throw new StaleRenderGenerationError();}
+    observe('preview-drained');
     const snapshot=corrections,doc=generation.doc;
     const touched=new Set(snapshot.filter(q=>q.association?.role==='rotated-raster'&&q.association.edition===doc.fileDigest)
       .map(q=>q.association.page));
@@ -2003,7 +2007,9 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current())
       requireCurrentRenderGeneration(generation);
     }
     if(!current()||!reservation.current())throw new StaleRenderGenerationError();
+    observe('native-export-entered');
     const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current});
+    observe('native-export-returned');
     if(!reservation.current())throw new StaleRenderGenerationError();return result;
   });}finally{reservation.release();}
 }
@@ -4195,13 +4201,14 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
 $('ocr').onclick=async()=>{if(syntheticPublic||activeBatch)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const intent=await reserveDocumentExport();if(!intent)return;
+  const control=$('save'),observe=stage=>{try{control.dataset.exportStage=stage;}catch{}};delete control.dataset.exportFailure;
+  const intent=await reserveDocumentExport(observe);if(!intent)return;
   const {job:j,epoch:saveSelectionEpoch,generation,context:coverageContext}=intent;
   try{
     requireDocumentExportIntent(intent);
     setButtons();status('在本機重建 '+j.file.name+' 的格式…');
     requireDocumentExportIntent(intent);
-    const out=await exportResult(j,generation,intent.current);
+    const out=await exportResult(j,generation,intent.current,observe);
     requireDocumentExportIntent(intent);
     j.overflow=out.overflow??[];j.layout=out.layout??[];
     if((!generation||generation.current())&&outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
@@ -4218,7 +4225,7 @@ $('save').onclick=async()=>{
     requireDocumentExportIntent(intent);
     if(current===j)showLayoutResult(j);
     requireDocumentExportIntent(intent);
-    save(out.blob??out,translatedName(j.file,suffix+'.'+ext));
+    save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
     else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
@@ -4226,7 +4233,7 @@ $('save').onclick=async()=>{
     if(imageNotice)status($('status').textContent+' '+imageNotice);
     if(coverage.graphicSourceUnknown||sourceScreenPending)status($('status').textContent+' 來源／譯文檢查尚有 '+sourceScreenPending+' 段及 '+coverage.graphicSourceUnknown+' 頁圖像範圍待核對。');
     await saveHistory(j);
-  }catch(e){status('匯出失敗：'+e.message,true);}
+  }catch(e){try{control.dataset.exportFailure=e instanceof StaleRenderGenerationError?'stale':'exception';}catch{}status('匯出失敗：'+e.message,true);}
   finally{loading=false;redraw();void retrySettledEvidence();}
 };
 $('reading').onclick=async()=>{const j=current;if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;

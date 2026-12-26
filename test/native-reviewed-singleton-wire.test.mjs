@@ -166,3 +166,11 @@ test('actual scoped worker stage reporter is opt-in, finite, source-stamped and 
  }
  const stamp=buildRecipe.slice(buildRecipe.indexOf('const nativeWorkerFiles='),buildRecipe.indexOf('const nativeWorkerVersion='));assert.match(stamp,/'worker-boundary','worker','normal-witness'/u);assert.match(stamp,/'src\/bounded-source-sha\.mjs'/u);assert.match(stamp,/\.map\(x=>'src\/pdf-native-'\+x\+'\.mjs'\)/u);
 });
+
+test('actual Save diagnosis projects only closed bounded stage and pointer/download flags',async()=>{
+ const {projectUiSaveBoundary}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ assert.equal(projectUiSaveBoundary({stage:'preview-drain-held',failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-preview-drain-held-stale');
+ assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
+ assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
+ assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');
+});
