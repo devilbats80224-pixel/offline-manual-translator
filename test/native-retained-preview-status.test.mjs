@@ -60,14 +60,31 @@ test('actual retained clean render matches original existing raster context, nev
  const body=src.slice(start,end)+'return render;';
  const attrs={alpha:false,colorSpace:'srgb',colorType:'unorm8',desynchronized:false,willReadFrequently:true};
  const canvas=(initial=null,forced=null)=>{let current=initial&&{...initial},context;const c={width:10,height:10,requests:[],getContext(_kind,options){c.requests.push(options);if(!context){current={...attrs,...options,...(forced??{})};context={canvas:c,getContextAttributes:()=>({...current}),fillRect(){},fillStyle:''};}return context;},mutate(x){Object.assign(current,x);}};if(initial){context={canvas:c,getContextAttributes:()=>({...current}),fillRect(){throw Error('original changed');}};}return c;};
- for(const mode of ['opaque','alpha','mismatch-create','mismatch-after','original-context-drift','unsupported','foreign-colorspace','unknown-attribute','missing-attribute','legacy-unorm8']){
-  const original={...attrs,alpha:mode==='alpha',...(mode==='unsupported'?{colorType:'float16'}:mode==='foreign-colorspace'?{colorSpace:'display-p3'}:mode==='unknown-attribute'?{futureMode:true}:{})};if(mode==='missing-attribute')delete original.desynchronized;if(mode==='legacy-unorm8')delete original.colorType;
+ for(const mode of ['opaque','alpha','tone-standard','mismatch-create','mismatch-after','original-context-drift','unsupported','foreign-colorspace','unknown-attribute','missing-attribute','legacy-unorm8']){
+  const original={...attrs,alpha:mode==='alpha',...(mode==='tone-standard'?{toneMapping:{mode:'standard'}}:mode==='unsupported'?{colorType:'float16'}:mode==='foreign-colorspace'?{colorSpace:'display-p3'}:mode==='unknown-attribute'?{futureMode:true}:{})};if(mode==='missing-attribute')delete original.desynchronized;if(mode==='legacy-unorm8')delete original.colorType;
   const before=canvas(original),after=canvas(original),clean=canvas(null,mode==='mismatch-create'?{alpha:!original.alpha}:null),m=canvas(),canvases=[];
   if(mode==='legacy-unorm8'){const g=clean.getContext;clean.getContext=(kind,opts)=>{const result=g(kind,opts);const read=result.getContextAttributes;result.getContextAttributes=()=>{const a=read();delete a.colorType;return a;};return result;};}let renders=0,destroyed=0;
   const p={getTextContent:async()=>({items:[]}),render({canvas:c}){renders++;assert.equal(c,clean);if(mode==='mismatch-after')c.mutate({alpha:!original.alpha});if(mode==='original-context-drift')before.mutate({alpha:!original.alpha});return {promise:Promise.resolve()};}};
   const env={proof:{bytes:new Uint8Array([1])},open:()=>({promise:Promise.resolve({getPage:async()=>p}),destroy:async()=>destroyed++}),pageNumber:1,w:10,h:10,createCanvas:()=>clean,canvases,viewport:{},before,after,m,frame:c=>({attrs:c.getContext('2d').getContextAttributes()}),onRenderedSourceDiagnostic:undefined,prepareRetainedSourceRasterContext:api.prepareRetainedSourceRasterContext,stage:()=>{},live:()=>true};
   const result=await new Function(...Object.keys(env),body)(...Object.values(env))();
-  if(['alpha','opaque','legacy-unorm8'].includes(mode)){assert.deepEqual(result?.attrs,original);assert.equal(renders,1);}else{assert.equal(result,null);assert.equal(renders,['mismatch-after','original-context-drift'].includes(mode)?1:0);}
+  if(['alpha','opaque','legacy-unorm8','tone-standard'].includes(mode)){assert.deepEqual(result?.attrs,original);assert.equal(renders,1);}else{assert.equal(result,null);assert.equal(renders,['mismatch-after','original-context-drift'].includes(mode)?1:0);}
   assert.equal(destroyed,1);assert.deepEqual(before.getContext('2d').getContextAttributes(),mode==='original-context-drift'?{...original,alpha:!original.alpha}:original);assert.equal(before.requests.every(x=>x===undefined),true);
  }
+});
+
+test('Chromium 145 default tone mapping is semantic standard own-data only; closed first refusal and sticky drift',async()=>{
+ const {prepareRetainedSourceRasterContext,retainedNativePreviewStage}=await import('../src/native-retained-preview.mjs');
+ const attrs={alpha:false,colorSpace:'srgb',colorType:'unorm8',desynchronized:false,willReadFrequently:true};
+ function surfaces(sourceTone,cleanTone){let original=sourceTone,derived=cleanTone,requested,make=(read)=>{const c={width:10,height:10,getContext(_kind,options){if(options)requested=options;return ctx;}};const ctx={canvas:c,getContextAttributes:()=>({...attrs,toneMapping:read()})};return c;};const before=make(()=>typeof original==='function'?original():original),after=make(()=>typeof derived==='function'?derived():derived);return {before,after,requested:()=>requested,setSource:x=>original=x,setClean:x=>derived=x};}
+ const stages=[],report=s=>stages.push(s);
+ // Both spellings express the same default according to the exact browser IDL.
+ for(const [source,clean] of [[()=>({mode:'standard'}),()=>({mode:'standard'})],[()=>({}),()=>({mode:'standard'})],[()=>({mode:'standard'}),()=>({})]]){
+  const r=surfaces(source,clean),proof=prepareRetainedSourceRasterContext(r.before,r.after,report);assert.ok(proof);assert.deepEqual(r.requested(),{...attrs,toneMapping:{mode:'standard'}});assert.equal(proof.current(),true);
+  r.setClean({mode:'extended'});assert.equal(proof.current(),false);assert.deepEqual(stages.splice(0),['source-raster-context-tone-held']);r.setClean({mode:'standard'});assert.equal(proof.current(),false);assert.deepEqual(stages,[]);
+ }
+ let access=0;const getter=Object.defineProperty({},'mode',{get(){access++;return 'standard';},enumerable:true});
+ for(const bad of [{mode:'extended'},{mode:'standard',unknown:true},{mode:1},null,[],getter,Object.create({mode:'standard'})]){const r=surfaces(bad,{mode:'standard'});assert.equal(prepareRetainedSourceRasterContext(r.before,r.after,report),null);assert.deepEqual(stages.splice(0),['source-raster-context-tone-held']);}
+ assert.equal(access,0);const wrong=surfaces({mode:'standard'},{mode:'extended'});assert.equal(prepareRetainedSourceRasterContext(wrong.before,wrong.after,report),null);assert.deepEqual(stages.splice(0),['source-raster-context-tone-held']);
+ for(const k of ['attributes','unknown','tone','identity','mismatch','geometry','exception'])assert.equal(retainedNativePreviewStage('source-raster-context-'+k+'-held'),'source-raster-context-'+k+'-held');
+ assert.equal(retainedNativePreviewStage('source-raster-context-foreign-content-held'),'unknown');
 });

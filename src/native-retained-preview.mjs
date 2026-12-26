@@ -4,7 +4,7 @@ import {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedText
 import {proveNativeLogicalRoleSourceInkRenderScale} from './native-paragraph-physical-runtime.mjs';
 const eq=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
 // Closed passive diagnostic only. No raw source/target, geometry or pixels.
-const retainedStages=new Set(['not-candidate','ledger-held','multiple-candidates','target-not-current','owner-held','admission','source-omission','source-bytes','source-content','source-owner','source-show-match','source-plan','source-transcript','source-probe','source-clean','source-proved','alignment','existing-owner','protected-owner-overlap','independent-render','source-raster-context-held','pixel-proof','pixel-alpha','pixel-visible-carrier-delta','pixel-exterior-source','pixel-exterior-target','pixel-exterior-carrier','pixel-exterior-multiple','pixel-exterior-delta','pixel-protected-delta','pixel-source-ink-mixture','pixel-source-clean-nonwhite','pixel-source-dark-count','pixel-source-changed-count','pixel-target-dark-count','pixel-target-changed-count','pixel-target-ink-mixture','pixel-target-clean-nonwhite','pixel-unused-target-slot','pixel-unused-target-delta','pixel-scope-scope','pixel-scope-geometry','pixel-pixel-exception','merge','prior-owner-pixel-overlap','historical-blank-held','transaction-rolled-back','proved']);
+const retainedStages=new Set(['not-candidate','ledger-held','multiple-candidates','target-not-current','owner-held','admission','source-omission','source-bytes','source-content','source-owner','source-show-match','source-plan','source-transcript','source-probe','source-clean','source-proved','alignment','existing-owner','protected-owner-overlap','independent-render','source-raster-context-held','source-raster-context-geometry-held','source-raster-context-attributes-held','source-raster-context-unknown-held','source-raster-context-tone-held','source-raster-context-identity-held','source-raster-context-mismatch-held','source-raster-context-exception-held','pixel-proof','pixel-alpha','pixel-visible-carrier-delta','pixel-exterior-source','pixel-exterior-target','pixel-exterior-carrier','pixel-exterior-multiple','pixel-exterior-delta','pixel-protected-delta','pixel-source-ink-mixture','pixel-source-clean-nonwhite','pixel-source-dark-count','pixel-source-changed-count','pixel-target-dark-count','pixel-target-changed-count','pixel-target-ink-mixture','pixel-target-clean-nonwhite','pixel-unused-target-slot','pixel-unused-target-delta','pixel-scope-scope','pixel-scope-geometry','pixel-pixel-exception','merge','prior-owner-pixel-overlap','historical-blank-held','transaction-rolled-back','proved']);
 export function retainedNativePreviewStage(value){return retainedStages.has(value)?value:'unknown';}
 export function collectRetainedNativePreviewCandidates(units){
  const recognized=[],candidates=[];
@@ -74,21 +74,44 @@ export function alignRetainedPreviewAwayFromBand(row,transform,bands){
 // context attributes. The default PDF.js canvas-only path is opaque; a
 // separately initialized alpha surface can rasterize unchanged glyphs
 // differently. Never rerender, replace or modify the displayed source.
-export function prepareRetainedSourceRasterContext(before,clean){
+export function prepareRetainedSourceRasterContext(before,clean,onRefusal){
+ let valid=true;const hold=reason=>{if(valid){valid=false;try{onRefusal?.(reason);}catch{}}return null;};
  try{
-  if(!before||!clean||before===clean||before.width!==clean.width||before.height!==clean.height)return null;
-  const w=before.width,h=before.height,supported=new Set(['alpha','colorSpace','colorType','desynchronized','willReadFrequently']);
-  const read=ctx=>{
-   const a=ctx?.getContextAttributes?.();
-   if(!a||Reflect.ownKeys(a).some(k=>!supported.has(k))||a.colorSpace!=='srgb'||typeof a.alpha!=='boolean'||typeof a.desynchronized!=='boolean'||typeof a.willReadFrequently!=='boolean'||Object.hasOwn(a,'colorType')&&a.colorType!=='unorm8')return null;
-   return {alpha:a.alpha,colorSpace:a.colorSpace,desynchronized:a.desynchronized,willReadFrequently:a.willReadFrequently,...(Object.hasOwn(a,'colorType')?{colorType:a.colorType}:{})};
+  if(!before||!clean||before===clean||before.width!==clean.width||before.height!==clean.height)return hold('source-raster-context-geometry-held');
+  const w=before.width,h=before.height,supported=new Set(['alpha','colorSpace','colorType','desynchronized','willReadFrequently','toneMapping']);
+  const ownData=o=>{
+   if(!o||Object.getPrototypeOf(o)!==Object.prototype)return null;
+   const out=Object.create(null);for(const k of Reflect.ownKeys(o)){const d=Object.getOwnPropertyDescriptor(o,k);if(!d||!Object.hasOwn(d,'value')||typeof k!=='string')return null;out[k]=d.value;}return out;
   };
-  const original=before.getContext('2d'),attrs=read(original);if(!attrs||original.canvas!==before)return null;
-  const context=clean.getContext('2d',attrs);if(!context||context===original||context.canvas!==clean)return null;
-  const same=x=>x!==null&&Object.keys(x).length===Object.keys(attrs).length&&Object.keys(attrs).every(k=>Object.hasOwn(x,k)&&x[k]===attrs[k]);let valid=true;
-  const current=()=>{try{return valid=valid&&before.width===w&&before.height===h&&clean.width===w&&clean.height===h&&before.getContext('2d')===original&&clean.getContext('2d')===context&&same(read(original))&&same(read(context));}catch{return valid=false;}};
+  const read=ctx=>{
+   const a=ownData(ctx?.getContextAttributes?.());
+   if(!a)return hold('source-raster-context-attributes-held');
+   if(Reflect.ownKeys(a).some(k=>!supported.has(k)))return hold('source-raster-context-unknown-held');
+   if(a.colorSpace!=='srgb'||typeof a.alpha!=='boolean'||typeof a.desynchronized!=='boolean'||typeof a.willReadFrequently!=='boolean'||Object.hasOwn(a,'colorType')&&a.colorType!=='unorm8')return hold('source-raster-context-attributes-held');
+   // Chromium 145 returns defaulted CanvasToneMapping in its dictionary.
+   // Only the standardized SDR default (including its empty spelling) is
+   // supported. Treat the nested own-data value semantically, not by identity.
+   let tone;
+   if(Object.hasOwn(a,'toneMapping')){
+    const t=ownData(a.toneMapping),keys=t&&Reflect.ownKeys(t);
+    if(!t||keys.length>1||keys.length===1&&(keys[0]!=='mode'||t.mode!=='standard'))return hold('source-raster-context-tone-held');tone='standard';
+   }
+   return {alpha:a.alpha,colorSpace:a.colorSpace,desynchronized:a.desynchronized,willReadFrequently:a.willReadFrequently,...(Object.hasOwn(a,'colorType')?{colorType:a.colorType}:{}),...(tone?{toneMapping:tone}:{})};
+  };
+  const original=before.getContext('2d'),attrs=read(original);if(!attrs)return null;if(original.canvas!==before)return hold('source-raster-context-identity-held');
+  const options={...attrs,...(attrs.toneMapping?{toneMapping:{mode:attrs.toneMapping}}:{})};
+  const context=clean.getContext('2d',options);if(!context||context===original||context.canvas!==clean)return hold('source-raster-context-identity-held');
+  const same=x=>x!==null&&Object.keys(x).length===Object.keys(attrs).length&&Object.keys(attrs).every(k=>Object.hasOwn(x,k)&&x[k]===attrs[k]);
+  const current=()=>{
+   if(!valid)return false;
+   try{
+    if(before.width!==w||before.height!==h||clean.width!==w||clean.height!==h){hold('source-raster-context-geometry-held');return false;}
+    if(before.getContext('2d')!==original||clean.getContext('2d')!==context||original.canvas!==before||context.canvas!==clean){hold('source-raster-context-identity-held');return false;}
+    if(!same(read(original))||!same(read(context))){hold('source-raster-context-mismatch-held');return false;}return valid;
+   }catch{hold('source-raster-context-exception-held');return false;}
+  };
   return current()?Object.freeze({context,current}):null;
- }catch{return null;}
+ }catch{return hold('source-raster-context-exception-held');}
 }
 export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,onRenderedSourceDiagnostic,protectedPixelBoxes=[],protectedPixelGroups=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
  let rollbackHard=false;const canvases=[],stage=(x,detail)=>{try{onStage?.(x,detail);}catch{}};
@@ -105,7 +128,7 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
   const boxes=scopes.map(q=>{const a=point(q[0],q[3]),b=point(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];}),inside=(x,y)=>boxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   stage("existing-owner");const conflict=retainedPreviewHardConflict(boxes,protectedPixelBoxes,protectedPixelGroups);
   if(conflict){stage("protected-owner-overlap",{protectedKind:conflict});return null;}if(!Array.isArray(priorOwnerPixelBoxes)||priorOwnerPixelBoxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]))return null;
-  const render=async()=>{const task=open(proof.bytes.slice());try{const p=await(await task.promise).getPage(pageNumber);await p.getTextContent();const c=createCanvas(w,h);if(c===before||c===after){stage('source-raster-context-held');return null;}canvases.push(c);const raster=prepareRetainedSourceRasterContext(before,c);if(!raster){stage('source-raster-context-held');return null;}const g=raster.context;g.fillStyle='white';g.fillRect(0,0,w,h);const rendered=p.render({canvas:c,viewport,background:'white'});await rendered.promise;if(!raster.current()){stage('source-raster-context-held');return null;}const captured=frame(c);if(!raster.current()){stage('source-raster-context-held');return null;}
+  const render=async()=>{const task=open(proof.bytes.slice());try{const p=await(await task.promise).getPage(pageNumber);await p.getTextContent();const c=createCanvas(w,h);if(c===before||c===after){stage('source-raster-context-identity-held');return null;}canvases.push(c);const raster=prepareRetainedSourceRasterContext(before,c,stage);if(!raster)return null;const g=raster.context;g.fillStyle='white';g.fillRect(0,0,w,h);const rendered=p.render({canvas:c,viewport,background:'white'});await rendered.promise;if(!raster.current())return null;const captured=frame(c);if(!raster.current())return null;
     // Opt-in source-only observer sees the already completed render task;
     // no additional extraction, drawing or admission path.
     if(typeof onRenderedSourceDiagnostic==='function')try{onRenderedSourceDiagnostic({page:p,renderTask:rendered,canvas:m});}catch{}
