@@ -81,7 +81,7 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   await task.destroy();task=null;if(!current())return null;
   const protectedConflicts=shape.scopes.flatMap((q,i)=>protectedSource.some(r=>overlap(q,r))?[i]:[]);
   const plan=freeze({edition:sourceSha,page:shape.page,members:shape.ordinals.slice(),lines:shape.lines.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),
-   scopes:shape.scopes,protectedSource,protectedConflicts,rawItemCount:shape.selected.length,omitted,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown',physicalAcceptance:'held'});
+   scopes:shape.scopes,protectedSource,protectedConflicts,rawItemCount:shape.selected.length,rawIndices:shape.selected.slice(),omitted,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown',physicalAcceptance:'held'});
   plans.set(plan,{current,output:omitted.bytes.slice(),valid:true});return nativeParagraphPhysicalSourceCurrent(plan)?plan:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

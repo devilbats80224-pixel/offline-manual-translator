@@ -6,6 +6,11 @@
 import {committedContinuedParagraphReadingCurrent} from './source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from './native-paragraph-physical-source.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from './native-reviewed-singleton-effective-style.mjs';
+import {prepareReviewedNativeSingletonJointSourceOmission} from './pdf-native-scoped-omission.mjs';
+import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
+import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
+import {reviewedSingletonWireRequest,reviewedSingletonWireRawSHA} from './native-reviewed-singleton-wire.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b),finite=n=>typeof n==='number'&&Number.isFinite(n);
 const validBox=q=>Array.isArray(q)&&q.length===4&&q.every(finite)&&q[0]<q[2]&&q[1]<q[3];
 const inBox=([l,t,r,b],x,y)=>x>=l&&x<r&&y>=t&&y<b;
@@ -200,7 +205,8 @@ export function reviewedSingletonCarrierInputCurrent(input,source){
 // Keep the exact local source ref with its private reading proof; a
 // caller cannot substitute same-hash bytes or create a new target.
 export function reviewedSingletonCarrierSource(input){
- const r=singletonInputs.get(input);return r&&reviewedSingletonCarrierInputCurrent(input,r.source)?r.source:null;
+ const r=singletonInputs.get(input);if(r&&reviewedSingletonCarrierInputCurrent(input,r.source))return r.source;
+ const j=jointInputs.get(input);return j&&reviewedSingletonJointCarrierInputCurrent(input,j.source)?j.source:null;
 }
 // Separate diagnostic high-resolution oracle for reviewed singleton roles.
 // Identical strict alpha/source/target/protected/exterior checks and floors;
@@ -208,4 +214,59 @@ export function reviewedSingletonCarrierSource(input){
 export function proveReviewedSingletonRenderScale(input,scale,onRefusal){
  if(![1,1.8,2.7,4,5].includes(scale)||input?.original?.w>4096||input?.original?.h>4096)return null;
  return proveOwnedNativeRenderScale(input,1,Array.isArray(input?.scopes)?input.scopes.map(()=> '#000000'):null,onRefusal,13_000_000);
+}
+
+const jointInputs=new WeakMap(),jointHash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
+const immutable=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))immutable(v);Object.freeze(x);}return x;};
+const overlapScopes=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+export function reviewedSingletonJointCarrierInputCurrent(input,source){
+ const r=jointInputs.get(input);if(!r||!r.valid||r.source!==source)return false;
+ try{return r.valid=r.live()&&input.omitted.bytes.length===r.sealed.length&&Uint8Array.prototype.every.call(r.sealed,(v,i)=>input.omitted.bytes[i]===v);}
+ catch{return r.valid=false;}
+}
+// One original page, independently committed exact singleton readings.
+// All selected source rows are omitted in ONE transaction. No full-PDF
+// derivative chaining or last-writer-wins on same-page candidates.
+export async function prepareReviewedSingletonJointCarrierInput({inputs,source,open,OPS,signal}={}){
+ let task;
+ try{
+  if(!Array.isArray(inputs)||Object.getPrototypeOf(inputs)!==Array.prototype||inputs.length<2||inputs.length>4||Reflect.ownKeys(inputs).length!==inputs.length+1||
+    Array.from({length:inputs.length},(_,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))).some(d=>!d||!Object.hasOwn(d,'value'))||typeof open!=='function'||!OPS||signal?.aborted)return null;
+  const frozen=inputs.slice(),records=frozen.map(x=>singletonInputs.get(x));if(records.some(r=>!r)||frozen.some(x=>!reviewedSingletonCarrierInputCurrent(x,source)))return null;
+  const currentRecords=records.map(r=>owned.get(r.token)),doc=currentRecords[0]?.doc,groups=currentRecords.map(r=>r.reading.group),page=frozen[0].plan.page,edition=frozen[0].plan.edition;
+  if(currentRecords.some(r=>r.doc!==doc)||frozen.some((x,i)=>x.plan.page!==page||x.plan.edition!==edition||i&&x.plan.members[0]<=frozen[i-1].plan.members[0])||groups.some(g=>g.members[0].page!==page))return null;
+  let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&inputs.length===frozen.length&&frozen.every((x,i)=>Object.getOwnPropertyDescriptor(inputs,String(i))?.value===x&&reviewedSingletonCarrierInputCurrent(x,source));}catch{return valid=false;}};
+  const scopes=frozen.flatMap(x=>x.plan.scopes),indices=frozen.flatMap(x=>x.plan.rawIndices),selectedGroups=frozen.flatMap(x=>x.plan.omitted.binding.selectedOperatorGroups),selectedRaw=frozen.flatMap(x=>x.plan.omitted.binding.selectedRawSHAs);
+  if(scopes.length>24||new Set(indices).size!==indices.length||new Set(selectedGroups.flat()).size!==selectedGroups.flat().length||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlapScopes(q,r)))||!live())return null;
+  if(await jointHash(source)!==edition||!live())return null;
+  task=open(source.slice());const pdf=await task.promise,p=await pdf.getPage(page),raw=await p.getTextContent(),list=await p.getOperatorList();
+  if(!live()||p.rotate!==0||pdf.numPages!==doc.sections.length||!exact(p.view,doc.sections[page-1].view.viewBox))return null;
+  const protectedSource=atomicSourceProtectedGeometry(raw,new Set(indices),list,p.view,OPS),common=frozen[0].plan.protectedSource.filter(q=>frozen.every(x=>x.plan.protectedSource.some(r=>exact(q,r))));
+  const norm=a=>a.map(r=>JSON.stringify(r)).sort();
+  if(!protectedSource||!exact(norm(protectedSource),norm(common))||scopes.some(q=>protectedSource.some(r=>overlapScopes(q,r)))||!live())return null;
+  const targets=groups.flatMap(g=>doc.sections[page-1].units[g.members[0].ordinal].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
+  const omitted=await prepareReviewedNativeSingletonJointSourceOmission({source,sourceSha:edition,doc,groups,open,OPS,pageNumber:page,targets,displayRotation:0});
+  if(!omitted||!exact(omitted.binding.scopes,scopes)||!exact(omitted.binding.selectedOperatorGroups,selectedGroups)||!exact(omitted.binding.selectedRawSHAs,selectedRaw)||await jointHash(omitted.bytes)!==omitted.binding.sha||!live())return null;
+  const graph=await proveNativeOriginalResourcePreservation({source,sourceSha:edition,candidate:omitted.bytes,selectedPage:page,current:live});
+  if(!graph||!live())return null;
+  await task.destroy();task=null;if(!live())return null;
+  const data=immutable({edition,page,groups:frozen.map(x=>({ordinal:x.plan.members[0],target:x.target,lines:x.plan.lines,scopes:x.plan.scopes,style:x.style})),scopes,protectedSource,omitted,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+  jointInputs.set(data,{source,live,valid:true,sealed:omitted.bytes.slice(),inputs:frozen});return reviewedSingletonJointCarrierInputCurrent(data,source)?data:null;
+ }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+
+// Exact current host reading/geometry is reduced to a strictly bounded
+// digest-only wire. Worker independently reconstructs this recipe from the
+// original source. Reusing a same-hash source copy in this host state is denied.
+export function prepareReviewedSingletonCarrierWire(input,source,revision){
+ try{
+  const one=reviewedSingletonCarrierInputCurrent(input,source),joint=!one&&reviewedSingletonJointCarrierInputCurrent(input,source);if(!one&&!joint)return null;
+  const inputs=one?[input]:jointInputs.get(input).inputs,items=inputs.map(x=>{
+   const r=singletonInputs.get(x),q=owned.get(r.token);return {doc:q.doc,ordinal:x.plan.members[0],sourceSHA:boundedSourceSHA256(q.reading.source),targetSHA:boundedSourceSHA256(x.target),styleSHA:x.style.styleSHA,rawSHA:reviewedSingletonWireRawSHA(x.plan),scopes:x.plan.scopes};
+  });
+  const doc=items[0].doc,page=inputs[0].plan.page,edition=inputs[0].plan.edition;
+  if(items.some(x=>x.doc!==doc))return null;
+  const wire=reviewedSingletonWireRequest(edition,{pageNumber:page,view:doc.sections[page-1].view.viewBox,displayRotation:0,nativeSingleton:{edition,revision,cleanSHA:(one?input.plan:input).omitted.binding.sha,rows:items.map(({doc,...r})=>r)}});
+  return wire&&(one?reviewedSingletonCarrierInputCurrent(input,source):reviewedSingletonJointCarrierInputCurrent(input,source))?immutable(wire):null;
+ }catch{return null;}
 }

@@ -23,7 +23,7 @@ import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,rea
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted}={}){
+export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted,onCommittedBatch}={}){
  const expected=pin.groups.filter(g=>g.singletonBeforeProvider);if(!expected.length)return {groups:0,negatives:0};
  const owned={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===pin.page?proof:null},index=pin.page-1,s=owned.sections[index];
  const profile=detectDocumentProfile(owned.sections),scope=detectAutomaticMemoryScopeForDocument(owned,profile),groups=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
@@ -79,6 +79,19 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitt
 
    revision.push('changed');assert.equal(continuedParagraphReadingCurrent(reading,owned),false);revision.pop();assert.equal(continuedParagraphReadingCurrent(reading,owned),false);negatives++;
   }
+ }
+ // Actual simultaneous page reading/commit seam. Same job/revision,
+ // exact multi-member paragraph scheduler, one untouched physical body.
+ if(onCommittedBatch&&groups.length>1)for(const sop of [false,true]){
+  const revision=['fixed-native-source-batch'],memory=[],session=sop?[]:undefined,sourceToken=captureImageCoverageContext(owned,pin.page,revision,docSource),j={doc:owned,profile,automaticScope:scope,sessionContextualEntries:session};
+  const all=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
+  const paragraphs=new Map(all.map(group=>{const u=s.units[group.members[0].ordinal];return [u,{group,members:[u],shortCurrent:makeGate(group,[u],()=>false,()=>null,[],scope,'exact')}];}));
+  const draft=run({paragraphByUnit:paragraphs,paragraphPromises:new Map(),coverageRevision:()=>revision,j,signal:{aborted:false},coverageDoc:owned,index,s,automaticRevision:revision.slice(),terms,batchTerms:JSON.stringify([...terms]),batchSession:session,batchSessionState:JSON.stringify(session??null),automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext:sourceToken,paragraphBlocked:()=>false,currentAutomaticHit:async()=>null,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance:context.maintenanceContext,renderText,translateDraft:async()=>{provider++;throw Error('reviewed singleton batch must not call inference');},requestMeta:()=>null,renderContext:context,acceptsApprovedEtchText,acceptsApprovedBrandText});
+  const results=[];for(const u of paragraphs.keys()){const v=await draft(u,0);assert.ok(v?.nativeParagraph&&v.a.untranslated&&u.tr===null);results.push(v);}
+  for(const v of results)assert.ok(commitContinuedParagraphReading(v.nativeParagraph,owned,v.paragraphReadCurrent));
+  const body={label:s.label,lines:s.units.map(u=>u.text),result:s.units.map(u=>u.text),unresolved:s.units.map(u=>paragraphs.has(u))},job={doc:owned,sections:[body],profile,automaticScope:scope};
+  await onCommittedBatch({doc:owned,body,job,readings:results.map(v=>v.nativeParagraph),mode:sop?'sop':'ordinary',page:pin.page});
+  assert.ok(results.every(v=>continuedParagraphReadingCurrent(v.nativeParagraph,owned)));
  }
  assert.equal(provider,0);return {groups:groups.length,negatives};
 }

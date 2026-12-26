@@ -107,7 +107,7 @@ function glyphProof(page,list,OPS,groups){
  const shared=[...a.glyphs].filter(([u])=>b.glyphs.has(u));
  if(shared.length<2||shared.some(([u,s])=>b.glyphs.get(u)!==s))return null;
  const unresolved=[...records.values()].flatMap(r=>r.glyphs.map(u=>({r,u}))).filter(({r,u})=>!all.get(used.find(id=>id!==r.fontId)).glyphs.has(u));
- const fontRefs=used.map(id=>all.get(id).font),proofSHA=boundedSourceSHA256(JSON.stringify([used.map(id=>[all.get(id).font.name,...all.get(id).glyphs]),[...records]]));if(!proofSHA)return null;
+ const fontRefs=used.map(id=>all.get(id).font),proofSHA=boundedSourceSHA256(JSON.stringify([used.map(id=>[all.get(id).font.name,...all.get(id).glyphs]),[...records].map(([op,r])=>[op,{fontName:all.get(r.fontId).font.name,size:r.size,glyphs:r.glyphs,absentSpaces:r.absentSpaces}])]));if(!proofSHA)return null;
  return {names:fontRefs.map(f=>f.name),fontRefs,proofSHA,records,sharedGlyphs:shared.length,unresolvedSelectedGlyphs:unresolved.length,selectedAbsentSpaceAdvances:[...records.values()].reduce((n,r)=>n+r.absentSpaces,0)};
 }
 const proofs=new WeakMap();

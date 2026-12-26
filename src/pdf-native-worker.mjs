@@ -1,3 +1,5 @@
+import {prepareReviewedSingletonWorkerSource} from './native-reviewed-singleton-worker-source.mjs';
+import {prepareReviewedSingletonWorkerCarrier} from './native-reviewed-singleton-carrier.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {prepareFo17CompactNativeCandidate} from './pdf-native-fo17-compact-candidate.mjs';
 import {verifyTelCompositeWorker} from './public-tel-composite.mjs';
@@ -91,6 +93,15 @@ self.onmessage=async({data,ports})=>{
    scopedStage='source-page';
    const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
    const intent=safe.scopedPage;
+   if(intent.nativeSingleton){
+    scopedStage='singleton-source-wire';
+    const input=await prepareReviewedSingletonWorkerSource({source:safe.source,sourceSha:safe.sourceSha,scopedPage:intent,open,OPS:pdfjs.OPS,onStage:s=>{scopedStage='singleton-source-'+s;}});
+    if(!input)return miss();
+    scopedStage='singleton-carrier-target-fit';
+    const result=await prepareReviewedSingletonWorkerCarrier({input,source:safe.source,open,createCanvas:makeCanvas,onStage:s=>{scopedStage='singleton-carrier-'+s;}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||result.binding.cleanSha!==intent.nativeSingleton.cleanSHA||await hash(result.bytes)!==result.binding.finalSha)return miss();
+    return reply({kind:'singleton-scoped-reviewed',version:build,nonce,sourceSha:safe.sourceSha,pageNumber:intent.pageNumber,bytes:result.bytes,clean:result.clean,visible:result.visible,binding:result.binding},[result.bytes.buffer,result.clean.buffer,result.visible.buffer]);
+   }
    if(intent.nativeFit){
     const r=intent.rows[0];
     const result=await prepareNativeFitDisjointReplacement({source:safe.source,sourceSha:safe.sourceSha,pageNumber:intent.pageNumber,rowIndex:r.rowIndex,original:r.original,target:r.localized,expectedBox:r.boxes[0],open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:s=>{scopedStage=s;}});

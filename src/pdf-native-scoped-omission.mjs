@@ -348,12 +348,26 @@ export async function prepareAtomicPrimarySourceOmission({source,sourceSha,open,
 // presentation ligature only for source/search matching, never rewrite
 // raw slots, change geometry, or admit a different font/render mode.
 const reviewedSingletonLigatureMode=Symbol('reviewed-native-singleton-ligature-source-only');
-export async function prepareReviewedNativeSingletonSourceOmission({source,sourceSha,doc,group,open,OPS,pageNumber,targets,displayRotation,onStage}={}){
+export async function prepareReviewedNativeSingletonSourceOmission({group,...args}={}){
+ return prepareReviewedSingletonOmission({...args,groups:[group]});
+}
+// Multiple independently current reviewed singleton owners on one original
+// page use one raw-slot transaction. This is not assembly of separate
+// whole-document derivatives and does not grant a new paint authority.
+export async function prepareReviewedNativeSingletonJointSourceOmission({groups,...args}={}){
+ if(!Array.isArray(groups)||groups.length<2||groups.length>4)return null;
+ return prepareReviewedSingletonOmission({...args,groups});
+}
+async function prepareReviewedSingletonOmission({source,sourceSha,doc,groups,open,OPS,pageNumber,targets,displayRotation,onStage}={}){
  try{
-  if(group?.role!=='native-reviewed-singleton'||group.members.length!==1||group.members[0].page!==pageNumber||sourceSha!==doc?.fileDigest||displayRotation!==0||!nativeSemanticGroupCurrent(group,doc))return null;
-  const ordinal=group.members[0].ordinal,section=doc.sections[pageNumber-1],unit=section.units[ordinal],fence=exactTargetFence(targets,unit.boxes.length);if(!fence)return null;
-  const expected=()=>unit.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]}));
-  let valid=true;const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&section.units[ordinal]===unit&&nativeSemanticGroupCurrent(group,doc)&&fence.current()&&same(fence.snapshot,expected());}catch{valid=false;}return valid;};
+  if(!Array.isArray(groups)||Object.getPrototypeOf(groups)!==Array.prototype||!groups.length||groups.length>4||Reflect.ownKeys(groups).length!==groups.length+1||
+    Array.from({length:groups.length},(_,i)=>Object.getOwnPropertyDescriptor(groups,String(i))).some(d=>!d||!Object.hasOwn(d,'value'))||
+    sourceSha!==doc?.fileDigest||displayRotation!==0)return null;
+  const selected=groups.slice(),section=doc.sections[pageNumber-1],ordinals=selected.map(g=>g?.members?.[0]?.ordinal);
+  if(selected.some((g,i)=>g?.role!=='native-reviewed-singleton'||g.members.length!==1||g.members[0].page!==pageNumber||!nativeSemanticGroupCurrent(g,doc)||i>0&&ordinals[i]<=ordinals[i-1]))return null;
+  const units=ordinals.map(i=>section.units[i]),fence=exactTargetFence(targets,units.reduce((n,u)=>n+u.boxes.length,0));if(!fence)return null;
+  const expected=()=>units.flatMap(unit=>unit.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
+  let valid=true;const current=()=>{if(!valid)return false;try{valid=groups.length===selected.length&&selected.every((g,i)=>Object.getOwnPropertyDescriptor(groups,String(i))?.value===g&&section.units[ordinals[i]]===units[i]&&nativeSemanticGroupCurrent(g,doc))&&doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&fence.current()&&same(fence.snapshot,expected());}catch{valid=false;}return valid;};
   if(!current())return null;
   return await prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,onStage,[reviewedSingletonLigatureMode]:current});
  }catch{return null;}

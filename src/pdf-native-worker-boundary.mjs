@@ -1,3 +1,4 @@
+import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from './native-reviewed-singleton-wire.mjs';
 import {disjointFitWireRequest,disjointFitWireProof,freezeDisjointFitProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from './pdf-native-atomic-primary-wire.mjs';
 import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exactFo13Page4Scopes,fo13NativeEdition,sealFo13Source,isFo13PixelRefusalStage,readFo13RasterAttribution} from './public-fo13-native-binding.mjs';
@@ -44,6 +45,13 @@ function boundUnit(u){
 }
 export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,trailingUrlOriginal,priorFo13Page,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
  const joint=priorFo13Page!==undefined;
+ const singleton=Object.getOwnPropertyDescriptor(scopedPage??{},'nativeSingleton');
+ if(singleton){
+  if(!Object.hasOwn(singleton,'value')||joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype||
+    ['length','buffer','byteLength','byteOffset','slice','constructor',Symbol.iterator].some(k=>Object.hasOwn(source,k))||Object.getPrototypeOf(source.buffer)!==ArrayBuffer.prototype||Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable').get.call(source.buffer)!==false)return null;
+  const bound=reviewedSingletonWireRequest(sourceSha,scopedPage);if(!bound)return null;
+  return {source:new Uint8Array(source),sourceSha,version,renderMode,fractionalPreview,scopedPage:bound};
+ }
  const fit=Object.getOwnPropertyDescriptor(scopedPage??{},'nativeFit');
  if(fit){
   if(!Object.hasOwn(fit,'value')||joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
@@ -224,7 +232,9 @@ function fo13PriorProof(data,request){
  if(!request.priorFo13Page)return proof===undefined;
  return urlDataKeys(proof,['sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs'])&&proof.sourceSha===fo13NativeEdition&&hash(proof.finalSha)&&proof.finalSha!==proof.sourceSha&&proof.finalSha!==data.finalSha&&proof.pageNumber===5&&proof.displayRotation===0&&exactFo13NativeScopes(proof.scopes)&&urlDense(proof.proofs,2)&&proof.proofs.every((q,i)=>urlDataKeys(q,['scale','removed','written','finalDelta'])&&q.scale===[1,1.5][i]&&['removed','written','finalDelta'].every(k=>urlDense(q[k],2)&&q[k].every(n=>integer(n,20,2_000_000))));
 }
+function sameSingletonReply(data,request,nonce,version,proof){return JSON.stringify(reviewedSingletonWorkerReply(data,request,nonce,version))===JSON.stringify(proof);}
 function matchReply(data,request,nonce){
+ if(request.scopedPage?.nativeSingleton)return !!reviewedSingletonWorkerReply(data,request,nonce,request.version);
  if(!fo13PriorProof(data,request))return false;
  if(request.scopedPage?.nativeFit){
   const p=request.scopedPage;
@@ -354,6 +364,19 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
       seen=true;
+      if(safe.scopedPage?.nativeSingleton){
+       const proof=reviewedSingletonWorkerReply(data,safe,nonce,version);
+       if(!proof){
+        const stage=data?.kind==='scoped-no-op'&&data.nonce===nonce&&data.version===version&&data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&typeof data.stage==='string'&&/^singleton-(?:source-(?:wire|native|source-proof|context|reading|reading-commit|physical-input|wire-reproof|wire-input-held|wire-current-held|wire-clean-sha|wire-style-sha|wire-raw-sha|wire-other)|carrier-(?:target-fit|visible|carrier|graph-visible|graph-carrier|independent-outline-(?:1|1-8|2-7|4|5)-(?:original|clean|visible|carrier|native|pixels|pixel-[a-z-]{1,35}|(?:original|clean|visible|carrier)-(?:open|native-text|viewport|canvas|render|pixels|complete))))$/u.test(data.stage)?data.stage:'worker-reply-admission';
+        reportScoped(stage);done(null);return;
+       }
+       try{
+        const final=data.bytes.slice(),clean=data.clean.slice(),visible=data.visible.slice();
+        if(await sha(final)!==proof.finalSha||await sha(clean)!==proof.cleanSha||await sha(visible)!==proof.visibleSHA||!sameSingletonReply(data,safe,nonce,version,proof)||signal?.aborted){done(null);return;}
+        const receipt=Object.freeze({sourceSha:safe.sourceSha,finalSha:proof.finalSha,pageNumber:safe.scopedPage.pageNumber,version,nativeSingleton:deepFreezeAtomicPrimary(proof),nativeSingletonIntent:deepFreezeAtomicPrimary(safe.scopedPage),read:()=>final.slice(),readSingletonLayers:()=>({clean:clean.slice(),visible:visible.slice()})});
+        verifiedWorkerReplies.add(receipt);done(receipt);
+       }catch{done(null);}return;
+      }
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
         data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&(scopedNoOpStages.has(data.stage)||isFo13PixelRefusalStage(data.stage)&&safe.scopedPage.rows.length===1&&['fo13-two-line','fo13-page4'].includes(safe.scopedPage.rows[0]?.kind));

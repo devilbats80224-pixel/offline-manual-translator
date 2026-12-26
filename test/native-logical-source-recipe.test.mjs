@@ -30,7 +30,7 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
  const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
  assert.ok(wf>=0&&wl>wf&&sf>=0&&sl>sf&&rf>sl&&rl>rf);
  const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
- const names=['native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame'];
+ const names=['native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame','native-reviewed-singleton-wire','native-reviewed-singleton-worker-source','native-reviewed-singleton-carrier','native-logical-role-physical-candidate','native-logical-role-page-omission','native-logical-role-clip-geometry','logical-role-source-pins','verified-corpus-terms','layout-report'];
  const read=changed=>async name=>(await file(name))+(name===changed?'\n// synthetic source change':'');
  const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,readFile:read(changed)});
  // Execute the actual list/recipe expression for both semantic modes;
@@ -44,8 +44,6 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
   const changed=await Promise.all([workerVersion(source,false),workerVersion(source,true),semanticVersion(source,false),semanticVersion(source,true)]);
   for(let i=0;i<bases.length;i++)assert.notEqual(changed[i],bases[i],source+' recipe lane '+i);
  }
- // Diagnostic carrier is not a production source import and must not
- // masquerade as one of the stamped worker or semantic recipe inputs.
- assert.ok(!worker.includes('src/native-reviewed-singleton-carrier.mjs'));
- assert.ok(!semantic.includes('native-reviewed-singleton-carrier'));
+ // The carrier is now an actual scoped worker import, so its source
+ // must invalidate both the worker and semantic recipe above.
 });
