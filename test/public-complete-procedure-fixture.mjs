@@ -26,7 +26,10 @@ export async function verifyPublicCompleteProcedureFixture(doc,section,group,lex
  // the real live row notification is checked at the fixture boundary.
  const restoreStart=app.indexOf('const publicCurrent=publicPending.every(');
  const restoreEnd=app.indexOf('    }\n    // An approved reading',restoreStart);assert.ok(restoreStart>=0&&restoreEnd>restoreStart);
- const restore=new Function(...Object.keys(common),'receipt','j','publicPending','publicTechnical','keepOriginal','let provePublicResult=true,i=0;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;'+app.slice(restoreStart,restoreEnd));
+ // This isolated complete-procedure fixture stages no source-only
+ // logical row. Bind its genuine empty lane without removing the actual
+ // guard; the stale nonempty owner negative uses that same app seam.
+ const restore=new Function(...Object.keys(common),'receipt','j','publicPending','publicTechnical','keepOriginal','split','let provePublicResult=true,i=0;const originalReceipt=receipt[i],restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:[...originalReceipt.unresolved]},stagedMemory=true,stagedPuts=[],put=(u,t)=>stagedPuts.push(()=>u.put(t)),restoreFooterDrafts=[],receiptCurrent=()=>receipt[i]===originalReceipt;const restoreSplitUnits=split?.units??new Set(),restoreSplitReadings=[],restoreLogicalOwners=split?.owners??new Map(),restoreSplitCurrent=()=>true;'+app.slice(restoreStart,restoreEnd));
  const partial=new Function(...Object.keys(common),'publicPending','publicTechnical','revisedResults','revisedUnresolved','stagedPuts','signal','partial','let foreignHomeReview=false,addedIncomplete=0,keptOriginal=0;'+segment('const publicCurrent=publicPending.every(','if(addedIncomplete)j.incomplete=',restoreEnd));
  const fresh=new Function(...Object.keys(common),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','signal','s','i','return (async()=>{let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+segment('const publicPageDrafts=drafts.filter(','        if(!focus&&exactPrivateSlotsFor(j))')+'})()');
  const body=()=>({lines:section.units.map(u=>u.text),result:section.units.map(()=> 'old target'),unresolved:section.units.map(()=>false),review:false});
@@ -40,6 +43,10 @@ export async function verifyPublicCompleteProcedureFixture(doc,section,group,lex
   assert.deepEqual(texts,stale?units.map(u=>u.text):expected);assert.deepEqual(hints,[]);for(const [i,u] of units.entries())assert.equal(u.tr||null,stale?null:expected[i]);
  };
  try{
+  mark();const heldReceipt=[body()],heldBefore=heldReceipt[0];
+  assert.throws(()=>restore(...Object.values(common),heldReceipt,{},pending,token,()=>{},{units:new Set([pending[0].u]),owners:new Map([[pending[0].u,{current:()=>false}]])}),/原始字形來源已變更/);
+  assert.equal(heldReceipt[0],heldBefore,'stale logical guard cannot commit complete-procedure restore');
+  assert.ok(units.every(u=>u.tr==='old target'),'stale guard cannot commit staged native puts');
   await run(false);
   // Live correction against one member revokes the whole group, including
   // both companion steps in the original paired AppNote groups.
