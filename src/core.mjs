@@ -30,6 +30,7 @@ import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
 import {readReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
+import {readMaintenanceMethodContinuation} from './maintenance-method-continuation.mjs';
 import {readNarrativeZh,readSharedConsumableOutcome,verifiedConsumablePhaseDescription} from './narrative-zh.mjs';
 import {readProcedureZh,readCassetteFeedLimit,isCassetteFeedLimitStatement,readWaferTransferAfter} from './procedure-zh.mjs';
 export {fabGlossary as glossarySeed} from './glossary.mjs';
@@ -713,6 +714,9 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(chamberTitle&&!translationIssues(source,chamberTitle,fromPage).length)
     return {text:chamberTitle,caution:false,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
+  const methodContinuation=(fromPage||documentMaintenanceContext||chamberScope)?readMaintenanceMethodContinuation(source):null;
+  if(methodContinuation!==null&&!translationIssues(source,methodContinuation,fromPage).length&&printedNumericInvariant(source,methodContinuation).exact&&admitsDomainSentence(source,methodContinuation))
+    return {text:methodContinuation,caution:true,review:true,verifiedProcedure:false,untranslated:false};
   const sharedOutcome=(fromPage||documentMaintenanceContext||chamberScope)?readSharedConsumableOutcome(source):null;
   if(sharedOutcome)return {text:sharedOutcome,caution:false,review:false,verifiedProcedure:true};
   const phaseDescription=verifiedConsumablePhaseDescription(source,nativePageLines);
