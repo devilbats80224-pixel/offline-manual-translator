@@ -1,4 +1,5 @@
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
+import {verifyReviewedGroupAssociations} from './reviewed-group-association-source-fixture.mjs';
 // The existing mandatory public-source fixture calls this with the actual
 // untouched native page. No browser, inference, original text publication or
 // physical target segmentation.
@@ -18,8 +19,9 @@ const H=s=>createHash('sha256').update(s).digest('hex');
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
- if(!pin)return {groups:0,singletons:0,members:0,newAffected:0,negatives:0};
+ if(!pin)return {groups:0,singletons:0,members:0,newAffected:0,negatives:0,associations:{known:0,active:0,held:0,preprovider:0,provider:0,negatives:0,priorNoGroup:0,sourceContextHeld:0,currentTermConflict:0,wholeQualityHeld:0,currentContextHeld:0,memberProviderMiss:0}};
  const singleton=await verifyReviewedSingletonSource(doc,app,proof,pin);
+ const associations=await verifyReviewedGroupAssociations(doc,pin,proof);
  const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
  if(reviewed.pages.some(p=>p.edition===pin.edition&&p.groups.some(g=>g.beforeProvider))){const step=await verifyReviewedShortStepSource(doc,app,proof,pin);assert.equal(step.groups,pin.groups.some(g=>g.beforeProvider)?1:0);}
  assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
@@ -37,13 +39,13 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  assert.ok(start>0&&end>start);let revision=0,override=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+args.edition,scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,t)=>t===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
- const card=await run(job,body);assert.ok(card?.current());assert.equal(JSON.stringify(body),before);assert.ok(pin.groups.every(g=>card.section.result.map(H).includes(g.targetSHA)));
+ const card=await run(job,body);assert.ok(!card||card.current());assert.equal(JSON.stringify(body),before);const visible=(card?.section.result??[]).map(H);assert.ok(pin.groups.every(g=>visible.includes(g.targetSHA)===Boolean(g.beforeProvider||g.singletonBeforeProvider)));
  let negatives=singleton.negatives;
  const supersession=pin.groups.find(g=>g.supersedes);
  if(supersession){
   const old=supersession.supersedes,prior=proof.readings.find(r=>r.index===old.index&&r.sourceSHA===old.sourceSHA&&r.targetSHA===old.targetSHA);
   assert.ok(prior);assert.equal(proof.supersededReadings?.length,1);assert.equal(proof.supersededReadings[0],prior);
-  assert.ok(!card.section.result.map(H).includes(old.targetSHA));assert.ok(supersession.target.includes(prior.target));
+  assert.ok(!visible.includes(old.targetSHA));assert.ok(supersession.target.includes(prior.target));
   // Mutate only the independent reviewed registry, never a real original.
   // No supersession marker or a wrong old source/target must leave the
   // original source-only reading independently available and unsuppressed.
@@ -70,7 +72,7 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
   let calls=0;const accessor=doc.sections.slice();Object.defineProperty(accessor,String(boundary.page-1),{get(){calls++;return next;}});
   const wrong=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,sections:accessor}));assert.ok(wrong?.readings.length&&!wrong.readings.some(r=>r.reviewedCompleteNativeGroup));assert.equal(calls,0);negatives++;
  }
- override=s.units[pin.groups[0].rows[0].index].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);override=null;negatives++;
+ override=s.units[pin.groups[0].rows[0].index].text;revision++;assert.ok(!card||!card.current());assert.equal(await run(job,body),null);override=null;negatives++;
  const fake={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[s.p-1]=fake;
  const forged=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading({...args,section:fake,sections}));
  assert.ok(!forged?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
@@ -95,5 +97,5 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  negatives+=2;
  const reloaded=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));
  assert.deepEqual(reloaded?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
- return {groups:newRows.length,singletons:singleton.groups,members,newAffected:members-(proof.supersededReadings?.length??0),negatives};
+ return {groups:newRows.length,singletons:singleton.groups,members,newAffected:members-(proof.supersededReadings?.length??0),negatives:negatives+associations.negatives,associations};
 }

@@ -253,7 +253,7 @@ test('actual fresh app path reads exact source-bound memo and writes only after 
  const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('\n      async function computePageDrafts(first,count){',a);
  assert.ok(a>=0&&b>a,'exact draft-producing scope boundary');
  const body=app.slice(a,b);
- assert.match(body,/return \{units:s\.units,revision,resolveDraft,association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null,pairCommitCurrent\}\};/);
+ assert.match(body,/return \{units:s\.units,revision,resolveDraft,association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null,pairCommitCurrent\},reviewedCompleteAssociations\};/);
  assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
  assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
  assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);

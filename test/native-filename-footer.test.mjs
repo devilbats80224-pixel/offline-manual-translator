@@ -62,6 +62,7 @@ test('actual fresh page commit never yields between footer proof and result publ
  const run=new Function('state','return (async()=>{'+`
   const {drafts,j,s,signal}=state,lines=[],texts=[],hints=[],unresolved=[];
   const associationToken={},associationRows=state.associationRows;
+  const evidence={reviewedCompleteAssociations:state.reviewedCompleteAssociations??null},reviewedCompleteAssociationReadings=state.reviewedCompleteAssociationReadings??new WeakMap();
   let keptOriginal=0,review=false,caution=false;
   const syntheticPublic=false,speculative=false,automaticPage=false,focus=true,i=0,fullSopOffline=false;
   const verifiedPublicSource=()=>false;

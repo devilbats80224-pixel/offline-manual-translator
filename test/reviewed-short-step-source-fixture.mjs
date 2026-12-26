@@ -2,7 +2,7 @@
 // No model, browser, storage, placement or claim of complete physical reading.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {nativeSemanticGroupsForPage,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent,prepareReviewedCompleteNativeAssociations} from '../src/source-semantic-group.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -12,6 +12,7 @@ import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent} from '../src/upload-coverage.mjs';
 import {captureAutomaticMemberMemory,serializeAutomaticMemory,detectAutomaticMemoryScope} from '../src/automatic-translation-memory.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup} from '../src/public-reconstructed-body-reading.mjs';
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
@@ -38,9 +39,12 @@ export async function verifyReviewedShortStepSource(doc,app,proof,pin){
   assert.equal(H(reading.text),p.targetSHA);assert.ok(reading.reviewedWholeParagraph);assert.equal(reading.paintAuthority,false);assert.equal(reading.automaticMemory,false);assert.ok(values.every((v,i)=>v.nativeParagraph===reading&&v.a.text===members[i].text&&v.a.untranslated));assert.ok(members.every(u=>u.tr===null));
   assert.ok(commitContinuedParagraphReading(reading,owned,values[0].paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(reading,owned));admitted++;admittedGroups.push(g.members.map(m=>m.ordinal));
   const body={label:s.label,lines:s.units.map(u=>u.text),result:s.units.map(u=>u.text),unresolved:s.units.map(u=>members.includes(u))},job={doc:owned,sections:[body],profile,automaticScope:scope};let override=null;
-  const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),displayBindings={coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>scope,sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>source===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent};
+  const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),displayBindings={coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>profile,memoryPending:false,nativeSelectionEpoch:1,activePrivateEntriesFor:()=>[],reviewedMemoryOverridePresent,prepareReviewedCompleteNativeAssociations,sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>source===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent};
   const displays=new Function(...Object.keys(displayBindings),app.slice(a,b)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,r)=>nativeParagraphReadings.set(body,[r])};')(...Object.values(displayBindings));displays.put(body,reading);
-  const combined=await displays.reconstruct(job,body);assert.ok(combined?.current());assert.ok(!combined.section.result.includes(reading.text));assert.deepEqual(displays.paragraph(job,body).section.result,[reading.text]);
+  // The five other MIT whole readings are not current associations under
+  // this source-only short-step context. No supplemental card should leak
+  // them; the exact committed short reading remains visible exactly once.
+  const combined=await displays.reconstruct(job,body);assert.equal(combined,null);assert.deepEqual(displays.paragraph(job,body).section.result,[reading.text]);
   override=s.units[pin.groups[0].rows[0].index].text;assert.equal(await displays.reconstruct(job,body),null);assert.deepEqual(displays.paragraph(job,body).section.result,[reading.text]);negatives++;
 
   assert.equal(reviewedShortStepTarget(g,owned,{profile,scope:'foreign-scope'}),null);assert.equal(reviewedShortStepTarget(g,owned,{profile:profile==='fab'?'litho':'fab',scope}),null);negatives+=2;

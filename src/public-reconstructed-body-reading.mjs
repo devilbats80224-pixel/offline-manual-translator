@@ -12,7 +12,8 @@ import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {printedNumericInvariant,printedNumericTokens} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
-import {captureAutomaticSourceGraph} from './automatic-translation-memory.mjs';
+import {captureAutomaticSourceGraph,detectAutomaticMemoryScopeForDocument} from './automatic-translation-memory.mjs';
+import {detectDocumentProfile} from './document-profile.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
@@ -362,8 +363,8 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(prior)superseded.push(prior);
   if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||q.beforeProvider.scope!==null||indices.length<2||prior))return null;
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
-  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true});
-  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null}));
+  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:!q.beforeProvider&&!q.singletonBeforeProvider});
+  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,supersedes:prior}));
  }
  const boundCurrent=()=>{
   if(!ownerCurrent())return false;
@@ -505,6 +506,35 @@ export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,
   const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&g.indices.every((i,k)=>units[i]===refs[k])&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
   return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
  }catch{return null;}
+}
+
+// The remaining reviewed whole readings already have exact original native
+// owner, geometry, ordered neighbours and independently reviewed target
+// pins. Bind their current semantic lookup separately from physical rows.
+export function reviewedCompleteNativeAssociationCandidates(proof){
+ const p=proofs.get(proof);
+ return p&&proof.readings===p.reviewedScope?.readings?Object.freeze(p.reviewedGroups.filter(g=>!g.beforeProvider&&!g.singletonBeforeProvider).map(g=>g.reading)):Object.freeze([]);
+}
+export function reviewedCompleteNativeAssociationSupersessions(proof){
+ const p=proofs.get(proof);
+ return p&&proof.readings===p.reviewedScope?.readings?Object.freeze(p.reviewedGroups.filter(g=>g.supersedes&&!g.beforeProvider&&!g.singletonBeforeProvider).map(g=>Object.freeze({reading:g.reading,previous:g.supersedes}))):Object.freeze([]);
+}
+export function readReviewedCompleteNativeAssociations(proof,{doc,page,profile,scope}={}){
+ try{
+  const p=proofs.get(proof),section=doc?.sections?.[page-1];
+  if(!p||typeof doc?.renderComparison!=='function'||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||proof.readings!==p.reviewedScope?.readings||
+     !p.reviewedCurrent()||!p.current()||detectDocumentProfile(doc.sections)!==profile||detectAutomaticMemoryScopeForDocument(doc,profile)!==scope)return [];
+  const graph=captureAutomaticSourceGraph(doc,scope);if(!graph)return [];
+  const hasScans=Object.hasOwn(doc,'scannedPages'),scans=doc.scannedPages,units=section.units;if(hasScans&&(!own(doc,'scannedPages')||!plainCrossArray(scans,400)))return [];
+  const scanRefs=hasScans?scans.slice():null;
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&Object.hasOwn(doc,'scannedPages')===hasScans&&doc.scannedPages===scans&&(!hasScans||own(doc,'scannedPages')&&plainCrossArray(scans,400)&&equalRefs(scans,scanRefs))&&graph()&&p.reviewedCurrent()&&p.current();}catch{return valid=false;}};
+  if(!current())return [];
+  return p.reviewedGroups.filter(g=>!g.beforeProvider&&!g.singletonBeforeProvider).map(g=>{
+   const refs=g.indices.map(i=>units[i]);let live=true;
+   const bound=()=>{if(!live)return false;try{return live=current()&&g.indices.every((i,k)=>units[i]===refs[k]);}catch{return live=false;}};
+   return Object.freeze({reading:g.reading,ordinals:g.indices,source:g.reading.source,text:g.reading.target,current:bound,sourceOnly:true,automaticStore:false,paintAuthority:false});
+  });
+ }catch{return [];}
 }
 
 // Independently approved complete single native rows may offer a reading-only

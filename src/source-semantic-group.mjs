@@ -12,7 +12,7 @@ import {parseGlossary,nativeParagraphMemberEstablished} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
-import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
+import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCompleteNativeAssociations,reviewedCompleteNativeAssociationCandidates,reviewedCompleteNativeAssociationSupersessions,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
@@ -161,10 +161,51 @@ export function reviewedNativeSingletonGroupsForPage(doc,index,{profile,scope}={
   });
  }catch{return [];}
 }
+// One exact reviewed whole-source lookup serves both the supplemental
+// reading and the optional no-inference paragraph path. A changed relevant
+// term or active correction holds this particular association.
+const reviewedCompleteAssociationScopes=new WeakMap();
+export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,scope,terms,current,blocked}={}){
+ try{
+  const section=doc?.sections?.[index],proof=doc?.publicReconstructedBodyReadingAt?.(index+1);
+  if(!proof||typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||current()!==true)return null;
+  const known=reviewedCompleteNativeAssociationCandidates(proof);if(!known.length)return null;
+  const stamp=JSON.stringify([...terms]);
+  const sourceRelations=readReviewedCompleteNativeAssociations(proof,{doc,page:index+1,profile,scope}),held=[];
+  const active=known.flatMap(reading=>{
+   const prior=sourceRelations.find(r=>r.reading===reading),hold=reason=>{held.push(Object.freeze({reading,reason}));return [];};
+   if(!prior)return hold('source-context-held');
+   const members=prior.ordinals.map(i=>section.units[i]),source=prior.source;
+   if(!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
+   if(!clean(source,prior.text,true))return hold('whole-quality-held');
+   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&prior.current()&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
+   return live()?[Object.freeze({...prior,current:live})]:hold('current-context-held');
+  });
+  const result=Object.freeze({known,active:Object.freeze(active),held:Object.freeze(held),supersessions:reviewedCompleteNativeAssociationSupersessions(proof),sourceOnly:true,automaticStore:false,paintAuthority:false});
+  reviewedCompleteAssociationScopes.set(result,{doc,index});return result;
+ }catch{return null;}
+}
+export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
+ try{
+ const r=reviewedCompleteAssociationScopes.get(associations);if(r?.doc!==doc||r.index!==index)return [];
+ return associations.active.flatMap(prior=>{
+  // Independently approved source-only groups can bypass redundant model
+  // calls only when the exact whole source passes the existing complete
+  // paragraph grammar. Established individual routes still win in app.
+  if(!prior.current()||!completeParagraphParts(prior.source))return [];
+  const page=index+1,members=Object.freeze(prior.ordinals.map(ordinal=>Object.freeze({page,ordinal}))),token=Object.freeze({}),source=prior.source,role='native-reviewed-complete-reading',group=Object.freeze({token,source,members,role,sourceProvenance:'native-item-bound'});
+  receipts.set(token,{group,doc,edition:doc.fileDigest,source,members,role,prior});
+  return [group];
+ });}catch{return [];}
+}
+export function reviewedNativeCompleteGroupTarget(group,doc){
+ try{const r=receipts.get(group?.token);return r?.role==='native-reviewed-complete-reading'&&r.group===group&&r.doc===doc&&r.prior.current()?r.prior:null;}catch{return null;}
+}
 export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
  try{
   if(!r||r.group!==group||r.doc!==doc||r.edition!==own(doc,'fileDigest')||group.source!==r.source||group.members!==r.members||group.role!==r.role)return false;
+  if(r.role==='native-reviewed-complete-reading')return r.prior.current();
   if(r.role==='native-reviewed-singleton')return r.prior.current()&&doc.sections[r.members[0].page-1]?.units[r.members[0].ordinal]===r.unit&&r.unit.text===r.source;
   // One synchronous exact graph and owner proof per physical page per
   // invocation. Never retain these mutable-source observations across calls,
@@ -476,12 +517,12 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
  }catch{return null;}
 }
 export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext}={}){
- const singleton=group?.role==='native-reviewed-singleton',short=group?.role==='native-reviewed-short-step';
- if(!short&&!singleton&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
+ const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
+ if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const parts=short||singleton?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  if(!parts||!live())return null;
  const receipt=singleton?receipts.get(group.token):null;
- const prior=singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
+ const prior=completeReview?reviewedNativeCompleteGroupTarget(group,doc):singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
   const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});
@@ -490,7 +531,7 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  }
  // Unreviewed or stale short steps must use the existing independent row
  // pipeline. Never generate a new grouped draft or mark the rows translated.
- if(short||singleton)return null;
+ if(short||singleton||completeReview)return null;
  const drafts=[];
  for(const part of parts){
   if(!live())return null;
