@@ -273,6 +273,27 @@ function matchReply(data,request,nonce){
 // BroadcastChannel, queued retry, network fallback, or arbitrary RPC methods.
 export const nativePreviewWorkerStartFailed=Symbol("native preview worker start failed");
 
+// Passive singleton diagnostics only. Every possible value is from this
+// closed vocabulary (including the five existing outline scales). Nothing
+// from source text, a thrown exception, arbitrary reply keys or pixels can
+// reach the layout report. This is not a receipt or an admission gate.
+const singletonSourceStages=['wire','native','source-proof','context','reading','reading-commit','physical-input','wire-reproof','wire-input-held','wire-current-held','wire-clean-sha','wire-style-sha','wire-raw-sha','wire-other'];
+const singletonCarrierStages=['target-fit','visible','carrier','graph-visible','graph-carrier'];
+const singletonOutlineStages=['native','pixels','native-shape','visible-native-changed','original-native-changed','carrier-row-shape','carrier-fragment-shape','carrier-text','carrier-fragment-position','carrier-fragment-advance','carrier-text-incomplete','carrier-owner','carrier-extra','carrier-exception',
+ ...['frame-shape','scope-geometry','source-ink-identity','alpha','visible-carrier-delta','protected-delta','source-ink-mixture','source-clean-nonwhite','source-neutral-ink','unused-target-slot','target-ink-mixture','target-clean-nonwhite','target-neutral-ink','source-dark-count','source-changed-count','target-dark-count','target-changed-count','unused-target-delta','scope-scope','pixel-exception','exterior-source','exterior-target','exterior-carrier','exterior-multiple','exterior-delta'].map(s=>'pixel-'+s),
+ ...['original','clean','visible','carrier'].flatMap(role=>[role,...['open','native-text','viewport','canvas','render','pixels','complete'].map(s=>role+'-'+s)])];
+const singletonWorkerNoOpStages=new Set([...singletonSourceStages.map(s=>'singleton-source-'+s),...singletonCarrierStages.map(s=>'singleton-carrier-'+s),...['1','1-8','2-7','4','5'].flatMap(scale=>singletonOutlineStages.map(s=>'singleton-carrier-independent-outline-'+scale+'-'+s))]);
+const singletonWorkerDiagnosticStages=new Set([...singletonWorkerNoOpStages,'request-admission','worker-busy','worker-aborted','worker-unavailable','worker-start-held','worker-channel-held','worker-transport-held','worker-message-held','worker-timeout','worker-reply-admission','worker-receipt-hash-held','worker-receipt-recheck-held','worker-receipt-exception-held','worker-receipt-verified','worker-intent-stale','worker-result-held']);
+export const reviewedSingletonWorkerDiagnosticStage=stage=>typeof stage==='string'&&singletonWorkerDiagnosticStages.has(stage)?stage:null;
+export function reportReviewedSingletonWorkerStage(input,stage){
+ try{
+  const scoped=Object.getOwnPropertyDescriptor(input??{},'scopedPage')?.value;
+  if(!scoped||!Object.hasOwn(scoped,'nativeSingleton')||!reviewedSingletonWorkerDiagnosticStage(stage))return;
+  if(typeof input.onStage==='function')input.onStage(stage);
+ }catch{}
+}
+
+
 export function createNativePdfWorkerClient({version,start,newChannel=()=>new MessageChannel(),deadline=9000,prepareFor=0}={}){
  let busy=false,prepared=null;
  const discardPrepared=()=>{
@@ -323,8 +344,9 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
  const review=async input=>{
   const reportScoped=(code,detail)=>{if(input?.scopedPage&&typeof input.onStage==='function')try{input.onStage(code,detail);}catch{}};
   const signal=input?.signal,originRemaining=liveNativeReviewDeadline(signal);
-  if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle)return null;
-  let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{return null;}
+  const reportSingleton=stage=>reportReviewedSingletonWorkerStage(input,stage);
+  if(signal?.aborted||busy||typeof start!=='function'||!integer(deadline,1,12_000)||!globalThis.crypto?.subtle){reportSingleton(signal?.aborted?'worker-aborted':busy?'worker-busy':'worker-unavailable');return null;}
+  let safe;try{safe=input?.scopedPage?boundedScopedSaveWorkerRequest(input,version):boundedNativeWorkerRequest(input,version);}catch{reportSingleton('request-admission');return null;}
   if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
@@ -334,8 +356,9 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   try{
    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
    return await new Promise(resolve=>{
-    let worker,receive,transfer,timer,finished=false,seen=false;
-    const abort=()=>done(null);
+    let worker,receive,transfer,timer,finished=false,seen=false,startupStage='worker-start-held';
+    const finishSingleton=(stage,value=null)=>{if(finished)return;reportSingleton(stage);done(value);};
+    const abort=()=>finishSingleton('worker-aborted');
     const done=value=>{
      if(finished)return;
      finished=true;clearTimeout(timer);
@@ -350,32 +373,34 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     };
     timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},deadline);
     signal?.addEventListener('abort',abort,{once:true});
-    if(signal?.aborted){done(null);return;}
+    if(signal?.aborted){finishSingleton('worker-aborted');return;}
     try{
      worker=take();
-     if(worker===nativePreviewWorkerStartFailed){worker=null;done(nativePreviewWorkerStartFailed);return;}
-     if(!worker){done(null);return;}
-     const channel=newChannel();receive=channel.port1;transfer=channel.port2;
-     if(!receive||!transfer||receive===transfer){done(null);return;}
+     if(worker===nativePreviewWorkerStartFailed){worker=null;finishSingleton('worker-start-held',nativePreviewWorkerStartFailed);return;}
+     if(!worker){finishSingleton('worker-start-held');return;}
+     startupStage='worker-channel-held';const channel=newChannel();receive=channel.port1;transfer=channel.port2;
+     if(!receive||!transfer||receive===transfer){finishSingleton('worker-channel-held');return;}
      // PDF.js may send its own boot traffic on the Worker's default channel.
      // It never participates in the private per-job decision or integrity test.
-     worker.onerror=worker.onmessageerror=()=>done(null);
-     receive.onmessageerror=()=>done(null);
+     worker.onerror=worker.onmessageerror=()=>finishSingleton('worker-message-held');
+     receive.onmessageerror=()=>finishSingleton('worker-message-held');
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
       seen=true;
       if(safe.scopedPage?.nativeSingleton){
        const proof=reviewedSingletonWorkerReply(data,safe,nonce,version);
        if(!proof){
-        const stage=data?.kind==='scoped-no-op'&&data.nonce===nonce&&data.version===version&&data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&typeof data.stage==='string'&&/^singleton-(?:source-(?:wire|native|source-proof|context|reading|reading-commit|physical-input|wire-reproof|wire-input-held|wire-current-held|wire-clean-sha|wire-style-sha|wire-raw-sha|wire-other)|carrier-(?:target-fit|visible|carrier|graph-visible|graph-carrier|independent-outline-(?:1|1-8|2-7|4|5)-(?:original|clean|visible|carrier|native|pixels|pixel-[a-z-]{1,35}|(?:original|clean|visible|carrier)-(?:open|native-text|viewport|canvas|render|pixels|complete))))$/u.test(data.stage)?data.stage:'worker-reply-admission';
-        reportScoped(stage);done(null);return;
+        const stage=data?.kind==='scoped-no-op'&&data.nonce===nonce&&data.version===version&&data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&singletonWorkerNoOpStages.has(data.stage)?data.stage:'worker-reply-admission';
+        finishSingleton(stage);return;
        }
        try{
         const final=data.bytes.slice(),clean=data.clean.slice(),visible=data.visible.slice();
-        if(await sha(final)!==proof.finalSha||await sha(clean)!==proof.cleanSha||await sha(visible)!==proof.visibleSHA||!sameSingletonReply(data,safe,nonce,version,proof)||signal?.aborted){done(null);return;}
+        if(await sha(final)!==proof.finalSha||await sha(clean)!==proof.cleanSha||await sha(visible)!==proof.visibleSHA){finishSingleton('worker-receipt-hash-held');return;}
+        if(!sameSingletonReply(data,safe,nonce,version,proof)){finishSingleton('worker-receipt-recheck-held');return;}
+        if(signal?.aborted){finishSingleton('worker-aborted');return;}
         const receipt=Object.freeze({sourceSha:safe.sourceSha,finalSha:proof.finalSha,pageNumber:safe.scopedPage.pageNumber,version,nativeSingleton:deepFreezeAtomicPrimary(proof),nativeSingletonIntent:deepFreezeAtomicPrimary(safe.scopedPage),read:()=>final.slice(),readSingletonLayers:()=>({clean:clean.slice(),visible:visible.slice()})});
-        verifiedWorkerReplies.add(receipt);done(receipt);
-       }catch{done(null);}return;
+        verifiedWorkerReplies.add(receipt);finishSingleton('worker-receipt-verified',receipt);
+       }catch{finishSingleton('worker-receipt-exception-held');}return;
       }
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
@@ -418,9 +443,9 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
        done(receipt);
       }catch{done(null);}
      };
-     receive.start();
+     receive.start();startupStage='worker-transport-held';
      worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
-    }catch{done(null);}
+    }catch{finishSingleton(startupStage);}
    });
   }finally{busy=false;}
  };

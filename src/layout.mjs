@@ -38,7 +38,7 @@ import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
 import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginProtectedOwnerPdf,attemptProtectedOwnerPdf,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
-import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
+import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
@@ -1187,8 +1187,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       // preparation above never creates a second private worker slot.
       for(const {input,page} of candidates){
        const dispatch=beginReviewedSingletonHostDispatch(input,source,intent.revision,intent.current);if(!dispatch||!intent.current()){note('dispatch-held');return null;}
-       note('worker');const receipt=await nativeReplacementProducer({source,sourceSha:inventoryEdition,scopedPage:dispatch.wire,signal,directPreview:false});
-       if(!isNativeWorkerReceipt(receipt)||!intent.current()){note('worker-held');return null;}
+       note('worker');trace.workerStage='worker-result-held';
+       // This diagnostic belongs to this actual selected dispatch, not the
+       // first page of a multi-page Save. A mismatched page is never labeled.
+       const workerPage=dispatch.wire?.pageNumber;trace.workerPage=Number.isSafeInteger(workerPage)&&workerPage>0&&workerPage===page&&sections[page-1]?.p===page?workerPage:null;
+       const receipt=await nativeReplacementProducer({source,sourceSha:inventoryEdition,scopedPage:dispatch.wire,signal,directPreview:false,onStage:s=>{const typed=reviewedSingletonWorkerDiagnosticStage(s);if(typed)trace.workerStage=typed;}});
+       if(!isNativeWorkerReceipt(receipt)){if(trace.workerStage==='worker-receipt-verified')trace.workerStage='worker-result-held';note('worker-held');return null;}
+       if(!intent.current()){trace.workerStage='worker-intent-stale';note('worker-held');return null;}
        note('host');const host=await verifyReviewedSingletonHostCarrier({dispatch,input,source,receipt,open,createCanvas,signal,retainLayers:candidates.length>1});
        const current=()=>intent.current()&&reviewedSingletonHostCurrent(host)&&!signal?.aborted;
        if(!host||!current()){note('host-held');return null;}
@@ -3722,7 +3727,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         ...(scopedDiagnostic.hostNeighbor&&scopedDiagnostic.stage==='host-neighbor-pixels'?{hostNeighbor:scopedDiagnostic.hostNeighbor}:{}),
         ...(reflowTarget&&review?.scoped?{neighborRetry:'proved'}:scopedDiagnostic.neighborRetried?{neighborRetry:'rejected'}:{}),
         ...(scopedDiagnostic.retryPhase?{neighborRetryPhase:scopedDiagnostic.retryPhase,retryTile:scopedDiagnostic.retryTile}:{})});
-      if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary',state:'diagnostic',page:singletonTrace.page,stage:singletonPage?(direct?'preview-proved':'save-reopen-proved'):(singletonTrace.stage==='host-proved'?'composition-held':singletonTrace.stage),placed:singletonPage?new Set(review.displayPages.filter(p=>p.reviewedSingleton).flatMap(p=>p.rows.map(r=>r.unit))).size:0,...(singletonTrace.heldPages?{sourceHeldPages:singletonTrace.heldPages}: {})});
+      if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary',state:'diagnostic',page:singletonTrace.page,stage:singletonPage?(direct?'preview-proved':'save-reopen-proved'):(singletonTrace.stage==='host-proved'?'composition-held':singletonTrace.stage),placed:singletonPage?new Set(review.displayPages.filter(p=>p.reviewedSingleton).flatMap(p=>p.rows.map(r=>r.unit))).size:0,...(singletonTrace.heldPages?{sourceHeldPages:singletonTrace.heldPages}: {}),...(reviewedSingletonWorkerDiagnosticStage(singletonTrace.workerStage)&&Number.isSafeInteger(singletonTrace.workerPage)&&singletonTrace.workerPage>0&&sections[singletonTrace.workerPage-1]?.p===singletonTrace.workerPage?{workerStage:singletonTrace.workerStage,workerPage:singletonTrace.workerPage}:{})});
       if(procedureGuards.some(check=>!check()))return staleProcedure;
       return {blob:direct?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct};
     }

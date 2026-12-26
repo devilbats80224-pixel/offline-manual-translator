@@ -96,10 +96,10 @@ test('actual integration checks generation at output/download and tracks existin
 
 test('actual app Save orchestration invokes current generation rather than stale length-key output',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const start=app.indexOf('async function exportResult(j,generation){'),end=app.indexOf('let sopWarmComparison',start);
+ const start=app.indexOf('async function exportResult('),end=app.indexOf('let sopWarmComparison',start);
  assert.ok(start>=0&&end>start);
- const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt',app.slice(start,end)+'return exportResult;')
-   (currentDocumentExport,(await import('../src/current-render-generation.mjs')).requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,x)=>x,null,null);
+ const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave',app.slice(start,end)+'return exportResult;')
+   (currentDocumentExport,(await import('../src/current-render-generation.mjs')).requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,x)=>x,null,null,(await import('../src/pdf-preview-scope.mjs')).reservePdfPreviewForSave);
  const {job,a,calls}=unseen();
  const first=await run(job,generation(job));
  a.tr='量測 23 nm 後記錄';job.sections[0].result[0]=a.tr;
@@ -321,5 +321,94 @@ test('actual asynchronously queued Save click retains the reserved source genera
   await work;assert.deepEqual(x.state(),{active:false,queued:false,loading:false},scenario);
   const expected=scenario==='direct-running'?[]:scenario==='handoff-microtask'?['retry']:scenario==='download-await'||scenario==='future-selection'?['export','retry']:['export','download','history','retry'];
   assert.deepEqual(calls,expected,scenario);
+ }
+});
+
+test('actual progressive preview and explicit Save cannot compete for the same genuine private worker slot',async()=>{
+ const {createNativePdfWorkerClient,isNativeWorkerReceipt}=await import('../src/pdf-native-worker-boundary.mjs'),{createHash}=await import('node:crypto');
+ const H=b=>createHash('sha256').update(b).digest('hex'),pdf=s=>new TextEncoder().encode('%PDF-1.7\n'+s),version='a'.repeat(64);
+ const source=pdf('invented source'),clean=pdf('invented clean'),visible=pdf('invented visible'),bytes=pdf('invented final'),sourceSha=H(source),scope=[2,2,30,12],row={ordinal:2,sourceSHA:H('s'),targetSHA:H('t'),styleSHA:H('style'),rawSHA:H('raw'),scopes:[scope]};
+ const input={source,sourceSha,scopedPage:{pageNumber:1,view:[0,0,80,40],displayRotation:0,nativeSingleton:{edition:sourceSha,revision:1,cleanSHA:H(clean),rows:[row]}}},binding={sourceSha,cleanSha:H(clean),visibleSHA:H(visible),finalSha:H(bytes),pageNumber:1,scopes:[scope],used:[true],proofs:[1,1.8,2.7,4,5].map(scale=>({mode:'outline',scale,removed:[8],added:[8],omitted:[20],written:[20],unused:0,exteriorChanged:0,protectedChanged:0})),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-host-default',ordinal:2,targetSHA:row.targetSHA};
+ const replies=[],starts=[];let channel;const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){starts.push(r);const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
+ const {job}=unseen(),calls=[];job.doc.export=async(_im,_rep,p,cs)=>{calls.push(p===null?'save':'preview');const receipt=await client(input);return {direct:!!cs,receipt};};
+ const {requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('async function exportResult('),end=app.indexOf('let sopWarmComparison',start);assert.ok(start>=0&&end>start);
+ const {reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
+ const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave',app.slice(start,end)+'return exportResult;')(currentDocumentExport,requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,v)=>v,null,null,reservePdfPreviewForSave);
+ const first=getPdfDirectPreview(job,1,allocate);await new Promise(r=>setImmediate(r));assert.equal(starts.length,1);
+ let settled=false;const savePromise=run(job,generation(job),()=>true).finally(()=>{settled=true;});savePromise.catch(()=>{});
+ try{await new Promise(r=>setImmediate(r));assert.equal(settled,false,'explicit Save must wait for the active, current preview rather than receiving worker-busy');assert.deepEqual(calls,['preview']);replies[0]();assert.ok(isNativeWorkerReceipt((await first).pdf.receipt));await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['preview','save']);assert.equal(starts.length,2);replies[1]();assert.ok(isNativeWorkerReceipt((await savePromise).receipt));}
+ finally{for(const reply of replies)reply();await first.catch(()=>{});await savePromise.catch(()=>{});}
+});
+
+
+test('Save reservation gates new direct and fallback Preview, rejects duplicates and releases only its own current reservation',async()=>{
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved}=await import('../src/pdf-preview-scope.mjs'),{job}=unseen();let finish;const waiting=new Promise(r=>{finish=r;});const calls=[];job.doc.export=async(_im,_rep,p,cs)=>{calls.push(p);if(p===1)await waiting;return {direct:!!cs};};
+ const preview=getPdfDirectPreview(job,1,allocate);await new Promise(r=>setImmediate(r));assert.deepEqual(calls,[1]);
+ const reservation=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(reservation);assert.ok(pdfPreviewSaveReserved());assert.equal(reservePdfPreviewForSave(job,generation(job),()=>true),null);
+ try{const ready=reservation.ready();const queued=getPdfDirectPreview(job,2,allocate);await assert.rejects(getPdfPreviewOutput(job,2),StaleRenderGenerationError);finish();assert.equal((await preview).pdf.direct,true);assert.equal(await queued,null);assert.equal(await ready,true);assert.deepEqual(calls,[1]);assert.equal(await reservation.ready(),false);}
+ finally{reservation.release();}
+ assert.equal(pdfPreviewSaveReserved(),false);assert.equal((await getPdfDirectPreview(job,2,allocate)).pdf.direct,true);assert.deepEqual(calls,[1,2]);
+});
+
+test('Save reservation rejects foreign or stale Preview and never promotes a changed source/selection/cancelled wait',async()=>{
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved}=await import('../src/pdf-preview-scope.mjs');
+ for(const mode of ['foreign','source','selection','cancel','stale-preview']){
+  const {job,a}=unseen(),other=unseen().job;let finish;const pending=new Promise(r=>{finish=r;});let selected=true;const abort=new AbortController();job.doc.export=async(_im,_rep,_p,cs)=>{await pending;return {direct:!!cs};};
+  const prior=getPdfDirectPreview(job,1,allocate);prior.catch(()=>{});await new Promise(r=>setImmediate(r));
+  if(mode==='foreign'){assert.equal(reservePdfPreviewForSave(other,generation(other),()=>true),null);finish();await prior;continue;}
+  if(mode==='stale-preview'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];assert.equal(reservePdfPreviewForSave(job,generation(job),()=>true),null);finish();await assert.rejects(prior,StaleRenderGenerationError);continue;}
+  const reserve=reservePdfPreviewForSave(job,generation(job),()=>selected,abort.signal);assert.ok(reserve);const ready=reserve.ready();
+  try{if(mode==='source'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];}if(mode==='selection')selected=false;if(mode==='cancel')abort.abort();finish();assert.equal(await ready,false);await prior.catch(()=>{});assert.equal(await reserve.ready(),false);}finally{reserve.release();}
+  assert.equal(pdfPreviewSaveReserved(),false);
+ }
+});
+
+
+test('existing native 9s bound also caps pre-dispatch Save wait without starting a second worker',async t=>{
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved}=await import('../src/pdf-preview-scope.mjs'),{job}=unseen();let finish;const pending=new Promise(r=>{finish=r;});job.doc.export=async(_im,_rep,_p,cs)=>{await pending;return {direct:!!cs};};
+ const prior=getPdfDirectPreview(job,1,allocate);await new Promise(r=>setImmediate(r));const reservation=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(reservation);
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{const ready=reservation.ready();t.mock.timers.tick(9000);assert.equal(await ready,false);assert.equal(pdfPreviewSaveReserved(),true);assert.equal(await reservation.ready(),false);}
+ finally{reservation.release();t.mock.timers.reset();finish();await prior;}
+ assert.equal(pdfPreviewSaveReserved(),false);
+});
+
+test('actual page selection during reserved Save invalidates old UI ticket and renders only latest explicit page after release',async()=>{
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {requireCurrentRenderGeneration,effectiveFigureInput,bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
+ const onchange=app.slice(app.indexOf("$('pdf-compare-page').onchange="),app.indexOf('let nativeSelectionEpoch='));
+ for(const scenario of ['stable','latest','close','selection','cancel','document']){
+  const {job}=unseen(),entered=Promise.withResolvers(),done=Promise.withResolvers(),committed=[],calls=[];const elements=new Map();
+  job.doc.export=async(_im,_rep,p,cs)=>{calls.push(p);if(p===1&&calls.length===1){entered.resolve();await done.promise;}return {direct:!!cs,layout:[],overflow:[],laidOutPages:1};};
+  const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},value:'1',hidden:false,replaceWith(c){if(id==='pdf-compare-after')committed.push(c.page);}});return elements.get(id);};
+  const env={$,
+   compareJob:job,current:job,compareTicket:0,nativeSelectionEpoch:1,cancelled:false,syntheticPublic:false,fullSopOffline:false,__LITE__:false,
+   pdfPreviewSaveReserved,deferPdfPreviewSelection,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
+   effectiveFigureInput,corrections:[],captureReviewedFigureInput:()=>()=>true,reviewedRasterNotes:async(_j,_p,v)=>v,retainReviewedFigure:()=>{},
+   hasSourceReviewedRaster:()=>false,hasCommittedPdfPreviewPage:()=>false,imageOnlyPreviewCurrent:()=>true,
+   capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,getPdfPreviewOutput,bindCommittedRenderFrame,
+   document:{documentElement:{dataset:{}},createElement(){return {page:Number($('pdf-compare-page').value)};}},
+   publicTrailingUrlDiagnostic:()=>null,fo13NativeEdition:'foreign',contextualNativeSummary:()=>null,previewPartial:()=>'',setButtons:()=>{},refreshPdfPreviewProgress:()=>{},
+   historyOption:{checkbox:{checked:false}},historyStore:null,finished:()=>true};
+  const x=new Function(...Object.keys(env),render+onchange+`return {render:renderComparisonPage,select(p){$('pdf-compare-page').value=String(p);$('pdf-compare-page').onchange();},close(){compareJob=null;compareTicket++;},selection(){nativeSelectionEpoch++;},cancel(){cancelled=true;}}`)(...Object.values(env));
+  const first=x.render();await entered.promise;const r=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(r);
+  try{
+   const ready=r.ready();x.select(2);
+   if(scenario==='latest'){x.select(1);x.select(2);} // repeated explicit requests replace one slot
+   await x.render({preserveVisible:true}); // background progress cannot steal explicit ticket
+   done.resolve();await first;assert.equal(await ready,true);
+   assert.deepEqual(committed,[],scenario+' prior p1 must never commit after selection');assert.deepEqual(calls,[1]);assert.notEqual($('pdf-compare-stage').dataset.ready,'true');
+   if(scenario==='close')x.close();
+   if(scenario==='selection')x.selection();
+   if(scenario==='cancel')x.cancel();
+   if(scenario==='document')job.doc={...job.doc};
+   assert.equal(reservePdfPreviewForSave(job,generation(job),()=>true),null);
+  }finally{r.release();done.resolve();}
+  await new Promise(r=>setImmediate(r));const accepted=['stable','latest'].includes(scenario);
+  assert.deepEqual(calls,accepted?[1,2]:[1],scenario);
+  assert.deepEqual(committed,accepted?[2]:[],scenario);
+  if(accepted)assert.equal($('pdf-compare-stage').dataset.page,'2');
  }
 });

@@ -1,4 +1,4 @@
-import {capturePageRenderGeneration,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput} from './current-render-generation.mjs';
+import {capturePageRenderGeneration,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError} from './current-render-generation.mjs';
 export function pdfPreviewSections(sections,page){
  if(page==null)return sections;
  if(!Number.isInteger(page)||page<1||sections[page-1]?.p!==page)throw new RangeError('預覽頁碼不在原文件內。');
@@ -14,9 +14,63 @@ function previewImageNotes(job,page,figure){
  out[page-1]=figure;
  return out;
 }
+// A native document has one actual worker slot, shared by progressive
+// Preview and explicit Save. The existing preview-only queue cannot order
+// these two different consumers. Reserve a Save before its document export
+// captures a new native generation, which would revoke an active Preview.
+// Only already-running, same-document, still-current preview work may be
+// drained. No queued preview, extra worker, source bytes, or retry is added.
+const activePreviewExports=new Set();let savePreviewReservation=null;
+export const pdfPreviewSaveReserved=()=>savePreviewReservation!==null;
+// Only a latest explicit selection can request a frame after the Save.
+// The callback owns no source bytes and must recheck the actual UI ticket.
+export function deferPdfPreviewSelection(job,current,render){
+ const reservation=savePreviewReservation;
+ if(!reservation||reservation.job!==job||reservation.doc!==job.doc||typeof current!=='function'||typeof render!=='function')return false;
+ reservation.deferred={current,render};return true;
+}
+async function runPdfPreviewExport(job,generation,stopped,work){
+ if(savePreviewReservation)throw new StaleRenderGenerationError();
+ const doc=job.doc;let finish;
+ const current=()=>{try{return job.doc===doc&&generation.current()===true&&!stopped?.();}catch{return false;}};
+ if(!current()||savePreviewReservation)throw new StaleRenderGenerationError();
+ const active=Object.freeze({job,doc,current,done:new Promise(r=>{finish=r;})});
+ activePreviewExports.add(active);
+ try{return await work();}finally{activePreviewExports.delete(active);finish();}
+}
+// The accepted click owns at most one wait, bounded by the existing native
+// worker's 9s limit. This does not extend either worker's deadline. If
+// the earlier preview cannot settle in that window, Save is held; no second
+// worker is dispatched. The reservation remains held through actual export.
+export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
+ try{
+  if(savePreviewReservation||signal?.aborted||typeof writeCurrent!=='function'||generation?.current()!==true||writeCurrent()!==true)return null;
+  const doc=job.doc,active=[...activePreviewExports];
+  if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc||!a.current())||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
+  const reservation={job,doc};savePreviewReservation=reservation;let valid=true,waited=false;
+  const current=()=>{try{return valid=valid&&savePreviewReservation===reservation&&!signal?.aborted&&job.doc===doc&&generation.current()===true&&writeCurrent()===true;}catch{return valid=false;}};
+  const release=()=>{
+   valid=false;if(savePreviewReservation!==reservation)return;
+   savePreviewReservation=null;
+   const deferred=reservation.deferred;reservation.deferred=null;
+   if(deferred)queueMicrotask(()=>{try{if(!savePreviewReservation&&deferred.current()===true)deferred.render();}catch{}});
+  };
+  return Object.freeze({current,release,async ready(){
+   if(waited||!current())return false;waited=true;
+   if(!active.length)return activePreviewExports.size===0&&current();
+   const earlier=active[0];let timer,abort;
+   try{
+    const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),9000);abort=()=>resolve(false);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
+    return settled&&current()&&earlier.current()&&activePreviewExports.size===0;
+   }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
+  }});
+ }catch{return null;}
+}
+
 // Never hold a merged full-document preview in front of first-page paint.
 // Cache at most two pages from the exact current translation inputs.
 export function getPdfPreviewOutput(job,page,imageCurrent){
+ if(savePreviewReservation)return Promise.reject(new StaleRenderGenerationError());
  pdfPreviewSections(job.doc.sections??job.sections,page);
  const figure=figureFor(job,page);
  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent];
@@ -28,7 +82,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
   cache.delete(page);cache.set(page,previous);return previous.promise;
  }
  cache.delete(page);
- const value={scope,generation,promise:Promise.resolve().then(async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;})};
+ const value={scope,generation,promise:Promise.resolve().then(()=>runPdfPreviewExport(job,generation,null,async()=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;}))};
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
@@ -39,6 +93,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap();
 export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent}={}){
+ if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
  let state=directFrames.get(job);
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
@@ -55,12 +110,12 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
  value.promise=state.tail.then(async()=>{
-  if(directFrames.get(job)!==state||state.last!==value)return null;
+  if(savePreviewReservation||directFrames.get(job)!==state||state.last!==value)return null;
   requireCurrentRenderGeneration(generation);
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
-  const pdf=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current});
+  const pdf=await runPdfPreviewExport(job,generation,stopped,()=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{shouldStop:stopped,allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current}));
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);

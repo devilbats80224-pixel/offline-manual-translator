@@ -1,3 +1,4 @@
+import {observeLocalBodyModelFailure} from './local-body-failure-observation.mjs';
 import {readScopedVerifiedCatalogueLabel} from './scoped-lexical-resolution.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
@@ -630,7 +631,7 @@ export async function nativeParagraphMemberEstablished(source,terms,options={}){
   return true;
  }catch(error){return error!==unavailable;}
 }
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,[compactRetryBudgetKey]:compactBudget}={}) {
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,modelFailureProbe=null,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const foreignHome=renderUnscopedRobotAxisHomeDraft(source,{documentScope,nativePageLines});if(foreignHome)return foreignHome;
@@ -867,6 +868,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const natural=await call(source,'primary');
     const accepted=checkedNatural(natural);
     if(accepted)return accepted;
+    observeLocalBodyModelFailure(modelFailureProbe,'natural-primary',typeof natural!=='string'||!natural.trim()?'draft-empty':!/[\p{Script=Han}]/u.test(natural)?'draft-no-target-script':'natural-reading-screen-rejected');
     // Only a distinct bounded protected request remains for this same
     // source. No silent acceptance of the rejected natural reading.
     if(timed){
@@ -903,6 +905,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     return {text:source,caution:true,review:true,untranslated:true,issue:primaryIssues[0]??'scan-step-limit-unverified'};
   }
   if(!primaryIssues.length)return {text:whole,caution,review:false};
+  observeLocalBodyModelFailure(modelFailureProbe,lockedTerminology?'protected-primary':'primary',primaryIssues[0]);
 
   const hold=renderExplicitTemperatureHold(source);
   if(hold!==null&&!translationIssues(source,hold,fromPage).length)

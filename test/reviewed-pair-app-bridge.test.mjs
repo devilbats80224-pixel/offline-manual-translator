@@ -116,3 +116,80 @@ test('prior fallback passes the actual default glossary pre-provider seam but re
  const args={doc,units,terms,context,current:()=>true,overridden:()=>false};const good=await prepareContextBatchPage(index,args);assert.equal(good.get(u)?.reviewedFallback,true);assert.equal(contextBatchDraft(good.get(u),u).a.verifiedProcedure,false);
  const changed=new Map(terms);changed.set('chamber','測試現行詞義');assert.equal((await prepareContextBatchPage(index,{...args,terms:changed})).has(u),false);assert.equal((await prepareContextBatchPage(index,{...args,overridden:v=>v===u})).has(u),false);
 });
+
+test('one-use reviewed association commit distinguishes placement from current semantic reading and never grants generic learning',async()=>{
+ const {beginReviewedPairCommit}=await import('../src/reviewed-pair-index.mjs');
+ const ix=await fixtureIndex();
+ const fixture=async()=>{const doc=make(),unit=doc.sections[0].units[1];let running=true,revision=0;const receipts=await prepare(ix,doc,()=>running),receipt=receipts.get(unit);assert.ok(receipt);
+  return {doc,unit,receipt,stop:()=>{running=false;},change:()=>{revision++;},restore:()=>{revision=0;},current:()=>revision===0};};
+ for(const placed of [false,true]){
+  const x=await fixture(),{doc,unit,receipt,current}=x;
+  assert.equal(beginReviewedPairCommit(receipt,{doc:{...doc},unit,target,current}),null);
+  assert.equal(beginReviewedPairCommit(receipt,{doc,unit,target:'不同語義',current}),null);
+  assert.equal(beginReviewedPairCommit({...receipt},{doc,unit,target,current}),null);
+  const finish=beginReviewedPairCommit(receipt,{doc,unit,target,current});assert.ok(finish);if(placed)unit.tr=target;
+  const proof=finish({placed});assert.ok(proof?.current());assert.equal(finish({placed}),null);
+  assert.equal(proof.automaticStore,false);assert.equal(proof.paintAuthority,false);
+  x.stop();assert.equal(receipt.current(),false);assert.equal(proof.current(),true);
+  x.change();assert.equal(proof.current(),false);x.restore();assert.equal(proof.current(),false);
+ }
+ for(const mutation of ['wrong-target','foreign-source','nonselected-neighbor','revision','unplaced-target','wrong-placement-claim']){
+  const x=await fixture(),{doc,unit,receipt,current}=x,finish=beginReviewedPairCommit(receipt,{doc,unit,target,current});assert.ok(finish);
+  if(mutation==='wrong-target')unit.tr='不同語義';
+  if(mutation==='foreign-source')unit.text+=' drift';
+  if(mutation==='nonselected-neighbor')doc.sections[0].units[0].text+=' changed';
+  if(mutation==='revision')x.change();
+  if(mutation==='unplaced-target')unit.tr=target;
+  assert.equal(finish({placed:mutation!=='unplaced-target'}),null);assert.equal(finish({placed:false}),null);
+ }
+ // Later changes to either the current source or committed target revoke
+ // the privately minted witness, even after restoring the prior data.
+ for(const which of ['source','target','neighbor']){
+  const x=await fixture(),{doc,unit,receipt,current}=x,finish=beginReviewedPairCommit(receipt,{doc,unit,target,current});unit.tr=target;const proof=finish({placed:true});assert.ok(proof.current());
+  const u=which==='neighbor'?doc.sections[0].units[2]:unit,key=which==='target'?'tr':'text',old=u[key];u[key]+=' drift';assert.equal(proof.current(),false);u[key]=old;assert.equal(proof.current(),false);
+ }
+});
+
+test('actual app committed-pair guard retains the exact source policy after batch end but revokes selection, terms, correction and session ABA',async()=>{
+ const {beginReviewedPairCommit}=await import('../src/reviewed-pair-index.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('        const batchSelectionEpoch=nativeSelectionEpoch;'),b=app.indexOf('        const batchReadings=',a);assert.ok(a>0&&b>a);
+ const getGuard=new Function('bindings',`const {j,coverageDoc,s,index,terms,batchTerms,batchSession,batchSessionState,automaticRevision,jobs,scope,exactScope,correctionSnapshot,catalog,coverageRevision,reviewedMemoryOverride,reviewedMemoryOverridePresent,privateEntriesFor,sourceConflictFor,findScopedCorrection,activePrivateEntriesFor}=bindings;let nativeSelectionEpoch=1,running=j,cancelled=false;const signal={aborted:false};`+app.slice(a,b)+`return {batchCurrent,pairCommitCurrent,stop(){running=null;},selection(n){nativeSelectionEpoch=n;}};`);
+ const ix=await fixtureIndex();
+ for(const mode of ['selection','term','revision','correction','raw-private','session']){
+  const doc=make(),unit=doc.sections[0].units[1],j={doc,sessionContextualEntries:[]},terms=new Map(),rev=['current'];let correction=false,raw=false;
+  const guard=getGuard({j,coverageDoc:doc,s:doc.sections[0],index:0,terms,batchTerms:JSON.stringify([...terms]),batchSession:j.sessionContextualEntries,batchSessionState:'[]',automaticRevision:['current'],jobs:[j],scope:'test',exactScope:'exact',correctionSnapshot:[],catalog:[],coverageRevision:()=>rev,
+   reviewedMemoryOverride:()=>correction,reviewedMemoryOverridePresent:entries=>entries.length>0,privateEntriesFor:()=>[],sourceConflictFor:()=>false,findScopedCorrection:()=>null,activePrivateEntriesFor:()=>raw?[{scope:'exact',source:unit.text,association:{version:2,edition:doc.fileDigest,page:1}}]:[]});
+  const receipt=(await prepare(ix,doc,guard.batchCurrent)).get(unit);assert.ok(receipt);
+  const finish=beginReviewedPairCommit(receipt,{doc,unit,target,current:()=>guard.pairCommitCurrent(unit)});assert.ok(finish);unit.tr=target;
+  const proof=finish({placed:true});assert.ok(proof?.current());guard.stop();assert.equal(guard.batchCurrent(),false);assert.equal(proof.current(),true);
+  const changes={selection:()=>{guard.selection(2);return ()=>guard.selection(1);},term:()=>{terms.set('chamber','其他');return ()=>terms.delete('chamber');},revision:()=>{rev[0]='drift';return ()=>{rev[0]='current';};},correction:()=>{correction=true;return ()=>{correction=false;};},'raw-private':()=>{raw=true;return ()=>{raw=false;};},session:()=>{j.sessionContextualEntries.push({});return ()=>j.sessionContextualEntries.pop();}};
+  const restore=changes[mode]();assert.equal(proof.current(),false);restore();assert.equal(proof.current(),false);
+ }
+});
+
+test('actual active SOP raw wrong-sense exact private slot reserves the fallback before bundled/model, foreign or memory-off does not',async()=>{
+ const {unrelatedDomainSenseIssues}=await import('../src/domain-source-sense.mjs'),{reviewedMemoryOverridePresent}=await import('../src/reviewed-memory-revalidation.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const aa=app.indexOf('const activePrivateEntriesFor=');const ab=app.indexOf('const exactPrivateSlotsFor=',aa),a=app.indexOf('        const knownPrivateSlot='),b=app.indexOf('        // Only the committed exact pair',a),h=app.indexOf('          if(!abrasiveBath&&!nativeObjective&&remembered===null&&!lexicalLabel){const held=knownPrivateHold(u);if(held)return held;}'),he=app.indexOf('          const refreshedReviewed=',h);assert.ok(aa>=0&&ab>aa&&a>=0&&b>a&&h>=0&&he>h);
+ const gate=new Function('bindings',`const {fullSopOffline,memoryOption,corrections,unrelatedDomainSenseIssues,j,scope,exactScope,coverageDoc,s,reviewedMemoryOverride,reviewedMemoryOverridePresent,sourceConflictFor,catalog,terms,correctionSnapshot,findScopedCorrection,batchCurrent,nativeSelectionEpoch,batchSelectionEpoch,alternatePageContext,pageSourceContextCurrent,coverageRevision}=bindings;`+app.slice(aa,ab)+app.slice(a,b)+'return {knownPrivateSlot,knownPrivateHold,batchOverridden,privateEntriesFor};');
+ const fallback=new Function('coverageDoc','u','knownPrivateHold','provider','const abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null;'+app.slice(h,he)+'return provider();');
+ const doc=make(),u=doc.sections[0].units[1],ix=await fixtureIndex(),exactScope='fab:document-'+doc.fileDigest;
+ const {captureImageCoverageContext,pageSourceContextCurrent}=await import('../src/upload-coverage.mjs'),revision=['exact'],sourceToken=captureImageCoverageContext(doc,1,revision);assert.ok(sourceToken);
+ const conflictStart=app.indexOf('          if(conflict){\n            const held=knownPrivateHold(u);'),conflictEnd=app.indexOf('            let fallbackCurrent=null;',conflictStart);assert.ok(conflictStart>0&&conflictEnd>conflictStart);
+ const conflictInvoke=new Function('u','knownPrivateHold','translateDraft','readPrintedConflict','const conflict=true,catalog=null,terms=new Map(),renderContext={},lane=0,requestMeta=()=>null;return(async()=>{'+app.slice(conflictStart,conflictEnd)+'return a;}})();');
+ const raw={scope:exactScope,source,translation:'保養前檢查大學。',association:{version:2,edition:doc.fileDigest,page:1}};assert.ok(unrelatedDomainSenseIssues(raw.source,raw.translation).length);
+ for(const [mode,entry,expected] of [['sop',raw,true],['ordinary-off',raw,false],['sop',{...raw,association:{...raw.association,page:2}},false],['sop',{...raw,association:{...raw.association,edition:'f'.repeat(64)}},false],['sop',{...raw,source:'Other source.'},false]]){
+  const j={doc,sessionContextualEntries:[entry]},bindings={fullSopOffline:mode==='sop',memoryOption:{checkbox:{checked:false}},corrections:[entry],unrelatedDomainSenseIssues,j,scope:'fab',exactScope,coverageDoc:doc,s:doc.sections[0],reviewedMemoryOverride:()=>false,reviewedMemoryOverridePresent,sourceConflictFor:()=>false,catalog:[],terms:new Map(),correctionSnapshot:[],findScopedCorrection:()=>null,batchCurrent:()=>true,nativeSelectionEpoch:1,batchSelectionEpoch:1,alternatePageContext:sourceToken,pageSourceContextCurrent,coverageRevision:()=>revision};
+  const g=gate(bindings);assert.equal(g.privateEntriesFor(j).length,0);assert.equal(g.batchOverridden(u),expected);
+  const result=await prepare(ix,doc,()=>true,g.batchOverridden);assert.equal(result.has(u),!expected);
+  let provider=0;const draft=fallback(doc,u,g.knownPrivateHold,()=>{provider++;return null;});
+  assert.equal(provider,expected?0:1);
+  let conflictCalls=0;const conflictDraft=await conflictInvoke(u,g.knownPrivateHold,()=>{conflictCalls++;return 'ordinary conflict draft';},async(_text,_catalog,_terms,translate)=>translate(source,'primary'));
+  assert.equal(conflictCalls,expected?0:1);
+  if(expected){assert.equal(draft.a.text,source);assert.equal(draft.a.untranslated,true);assert.equal(draft.a.issue,'active-owner-known-held');assert.equal(draft.a.pageBoundRecovery,true);assert.ok(draft.fallbackCurrent());assert.ok(conflictDraft.fallbackCurrent());await Promise.resolve();
+   const active=j.sessionContextualEntries;active.pop();assert.equal(draft.fallbackCurrent(),false);assert.equal(conflictDraft.fallbackCurrent(),false);active.push(entry);assert.equal(draft.fallbackCurrent(),false);assert.equal(conflictDraft.fallbackCurrent(),false);
+  }else{assert.equal(conflictDraft,'ordinary conflict draft');}
+
+ }
+ const commitStart=app.indexOf('        const knownPrivateHeldDrafts='),publish=app.indexOf('        j.sections.push(entry);',commitStart),seal=app.indexOf('await sealTranslationAssociationPage(',commitStart);assert.ok(commitStart>0&&seal>commitStart&&publish>seal);
+ assert.match(app.slice(seal,publish),/if\(!knownPrivateHeldCurrent\(\)\)throw Error/u);
+
+});

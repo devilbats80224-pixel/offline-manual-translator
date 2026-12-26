@@ -37,7 +37,7 @@ const profileValid=r=>structural(r)?r.profile===null&&r.scope===null:
 // The physical occurrence evidence key is never the semantic lookup key.
 const contextKey=r=>JSON.stringify(['en','zh-Hant-TW',r.sourceSHA,r.contextSHA,r.profile,r.scope,r.role]);
 const occurrenceKey=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceNativeSHA,r.sourceGeometrySHA,r.nativeAnchorSHA]);
-const indexes=new WeakMap(),documents=new WeakMap();
+const indexes=new WeakMap(),documents=new WeakMap(),pairReceipts=new WeakMap();
 function snapshotList(list,fields){
  const refs=list.slice(),values=refs.map(r=>closed(r,fields)?Object.freeze(Object.fromEntries(fields.map(k=>[k,own(r,k)]))):null);
  return {values,current:()=>dense(list,20000)&&list.length===refs.length&&refs.every((r,i)=>list[i]===r&&
@@ -121,10 +121,12 @@ export function captureReviewedPairDocument(document,{current}={}){
    const entry={unit:u,page:s.p,ordinal:i+1,source:u.orig,target:u.tr};byUnit.set(u,flat.length);flat.push(entry);
   }
   if(flat.length>30000)return null;
-  let valid=true;const live=()=>{if(!valid)return false;try{valid=Boolean(current()&&sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));}catch{valid=false;}return valid;};
+  let sourceValid=true,valid=true;
+  const sourceLive=()=>{if(!sourceValid)return false;try{return sourceValid=Boolean(sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));}catch{return sourceValid=false;}};
+  const live=()=>{if(!valid)return false;try{return valid=Boolean(current()&&sourceLive());}catch{return valid=false;}};
   const token=Object.freeze({edition:document.fileDigest,profile,scope,current:live});
   if(!live())return null;
-  documents.set(token,{document,flat,byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:sections.map(s=>s.units.map(u=>u.orig)),live,profile,scope,pageCount:sections.length});return token;
+  documents.set(token,{document,flat,byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:sections.map(s=>s.units.map(u=>u.orig)),live,sourceLive,profile,scope,pageCount:sections.length});return token;
  }catch{return null;}
 }
 function sourceSafe(source,target,r={role,state:'approved-complete'}){
@@ -217,11 +219,11 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    }
    if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1)continue;
    const r=matched[0];if(!r)continue;let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
-   let occurrenceCurrent=null;
+   let occurrenceCurrent=null,occurrenceSourceCurrent=null;
    if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
     occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit);
     if(!requestCurrent()||!d.live())return null;
-    if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;
+    if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;occurrenceSourceCurrent=occurrenceCurrent;
    }
    let target=deterministic(r)?(typeof verifyRelation==='function'?await verifyRelation(entry.source,r.targetSHA,unit,r):null):r.target;
    if(!requestCurrent()||!d.live())return null;
@@ -236,16 +238,41 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
      const proof=await ix.verifyApprovedFallback(fallback,d.document,unit);
      if(!requestCurrent()||!d.live())return null;
      if(proof&&typeof proof.text==='string'&&typeof proof.current==='function'&&proof.current()){
-      target=proof.text;occurrenceCurrent=proof.current;disposition='approved-complete';selected=fallback;
+      target=proof.text;occurrenceCurrent=proof.current;occurrenceSourceCurrent=typeof proof.sourceCurrent==='function'?proof.sourceCurrent:proof.current;disposition='approved-complete';selected=fallback;
      }
     }
    }
    if(!sourceSafe(entry.source,target,disposition==='approved-complete'?{...selected,state:disposition}:selected))continue;const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==selected.targetSHA)continue;
-   const current=()=>requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent());
+   let valid=true;
+   const current=()=>{if(!valid)return false;try{return valid=Boolean(requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent()));}catch{return valid=false;}};
    if(!current())continue;
-   outputs.push(Object.freeze({unit,text:target,sourceSHA,targetSHA:selected.targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:selected.reviewEvidenceSHA,state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current}));
+   const receipt=Object.freeze({unit,text:target,sourceSHA,targetSHA:selected.targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:selected.reviewEvidenceSHA,state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current});
+   pairReceipts.set(receipt,{d,entry,target,requestCurrent,occurrenceSourceCurrent,used:false});
+   outputs.push(receipt);
   }
   return requestCurrent()&&d.live()&&outputs.every(x=>x.current())?Object.freeze(outputs):null;
+ }catch{return null;}
+}
+
+// A live exact reviewed lookup is already reusable bundled authority.
+// The final row commit may place its exact target or retain original ink.
+// Separately seal its observed association, without granting new memory or
+// paint rights. Consume once around the synchronous ordinary commit only.
+export function beginReviewedPairCommit(receipt,{doc,unit,target,current}={}){
+ try{
+  const r=pairReceipts.get(receipt);
+  if(!r||r.used||r.d.document!==doc||r.entry.unit!==unit||r.target!==target||typeof current!=='function'||current()!==true||!receipt.current())return null;
+  r.used=true;let finished=false;
+  return ({placed}={})=>{
+   if(finished)return null;finished=true;
+   if(typeof placed!=='boolean')return null;
+   const expected=placed?r.target:r.entry.target;let valid=true;
+   const live=()=>{if(!valid)return false;try{return valid=Boolean(current()===true&&r.requestCurrent()&&(!r.occurrenceSourceCurrent||r.occurrenceSourceCurrent())&&r.d.sourceLive()&&unit.tr===expected);}catch{return valid=false;}};
+   // Recheck the original pre-provider policy during the synchronous
+   // handoff. The renderer's running flag may end after this instant.
+   if(!r.d.live()||!live())return null;
+   return Object.freeze({current:live,automaticStore:false,paintAuthority:false});
+  };
  }catch{return null;}
 }
 

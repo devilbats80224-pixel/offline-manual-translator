@@ -14,6 +14,7 @@ import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch} from '../src/native-reviewed-singleton-carrier.mjs';
 import {prepareReviewedSingletonWorkerSource} from '../src/native-reviewed-singleton-worker-source.mjs';
+import {reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -44,7 +45,7 @@ function registerActualCollection({doc,body,job,readings,collection}){
   route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
  }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
 }
-const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
+const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -91,7 +92,7 @@ async function checkActualUi({source,edition,wire,input,view,pages,joint=false})
  const key=joint?'Joint':'Single';counts['ui'+key+'Attempted']++;
  try{
   const actual=await splitProbe.runUi({source,sourceSha:edition,wire,pages});
-  if(!actual.saveVerified||!actual.previewVerified){const reason=typeof actual.stage==='string'&&/^[a-z0-9-]{1,80}$/u.test(actual.stage)?actual.stage:'held';counts.held['ui-'+key.toLowerCase()+'-'+reason]=1;return;}
+  if(!actual.saveVerified||!actual.previewVerified){const reason=typeof actual.stage==='string'&&/^[a-z0-9-]{1,80}$/u.test(actual.stage)?actual.stage:'held';const workerStage=reviewedSingletonWorkerDiagnosticStage(actual.workerStage);const workerPage=Number.isSafeInteger(actual.workerPage)&&actual.workerPage>0&&actual.workerPage<=pages?actual.workerPage:null;if(workerStage&&workerPage)counts.uiWorkerFailures.push({kind:key.toLowerCase(),page:workerPage,stage:workerStage});counts.held['ui-'+key.toLowerCase()+'-'+reason+(workerStage&&workerPage?'-'+workerStage:'')]=1;return;}
   const {binding,output,bytes,clean}=actual;
   assert.equal(binding.sourceSha,edition);assert.equal(binding.finalSha,H(bytes));assert.equal(binding.cleanSha,H(clean));assert.equal(binding.cleanSha,(joint?input:input.plan).omitted.binding.sha);
   assert.deepEqual(joint?binding.targetSHAs:[binding.targetSHA],wire.nativeSingleton.rows.map(r=>r.targetSHA));assert.deepEqual(binding.proofs.map(p=>[p.mode,p.scale]),wantedScales.map(scale=>['outline',scale]));

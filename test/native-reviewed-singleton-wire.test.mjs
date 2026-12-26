@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from '../src/native-reviewed-singleton-wire.mjs';
-import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt} from '../src/pdf-native-worker-boundary.mjs';
+import {boundedScopedSaveWorkerRequest,createNativePdfWorkerClient,isNativeWorkerReceipt,nativePreviewWorkerStartFailed,reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
 import {verifyReviewedSingletonHostCarrier,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonComposedPixels} from '../src/native-reviewed-singleton-carrier.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex'),pdf=s=>new TextEncoder().encode('%PDF-1.7\n'+s),version='a'.repeat(64),nonce='b'.repeat(32);
 function fixture(){
@@ -71,4 +71,59 @@ test('actual normal UI singleton route is mandatory and uses current read, brand
  assert.match(ui,/a.binding.finalSha!==b.binding.finalSha/u);
  assert.match(runner,/assert\.equal\(counts.uiSingleVerified,lanes\);assert\.equal\(counts.uiJointVerified,lanes\)/u);
  assert.match(runner,/assert\.equal\(counts.uiSinglePoppler,lanes\);assert\.equal\(counts.uiJointPoppler,lanes\)/u);
+});
+
+test('actual singleton private-client refusal stages distinguish busy, abort, startup, channel, transport and reply',async()=>{
+ const x=fixture(),trace=[],request=(extra={})=>({...x.input,onStage:s=>trace.push(s),...extra});
+ const aborted=new AbortController();aborted.abort();let starts=0;
+ let client=createNativePdfWorkerClient({version,start:()=>{starts++;return null;}});
+ assert.equal(await client(request({signal:aborted.signal})),null);assert.deepEqual(trace.splice(0),['worker-aborted']);assert.equal(starts,0);
+ assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),['worker-start-held']);assert.equal(starts,1);
+ assert.equal(await client(request({sourceSha:'f'.repeat(64)})),null);assert.deepEqual(trace.splice(0),['request-admission']);
+ client=createNativePdfWorkerClient({version,start:()=>nativePreviewWorkerStartFailed});assert.equal(await client(request()),nativePreviewWorkerStartFailed);assert.deepEqual(trace.splice(0),['worker-start-held']);
+ const abort=new AbortController();let channel,worker,sent;
+ client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>worker={postMessage(r){sent=r;},terminate(){}}});
+ const pending=client(request({signal:abort.signal}));await Promise.resolve();assert.ok(sent);
+ assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),['worker-busy']);abort.abort();assert.equal(await pending,null);assert.deepEqual(trace.splice(0),['worker-aborted']);
+ for(const [newChannel,start,expected] of [
+  [()=>({port1:null,port2:{close(){}}}),()=>({terminate(){}}),'worker-channel-held'],
+  [()=>({port1:{start(){},close(){}},port2:{close(){}}}),()=>({postMessage(){throw Error('private marker must not leak');},terminate(){}}),'worker-transport-held'],
+ ]){client=createNativePdfWorkerClient({version,newChannel,start});assert.equal(await client(request()),null);assert.deepEqual(trace.splice(0),[expected]);}
+ client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({postMessage(r){sent=r;},terminate(){}})});
+ for(const [stage,expected] of [['singleton-source-context','singleton-source-context'],['singleton-carrier-independent-outline-1-pixel-sensitivedata','worker-reply-admission']]){
+  const p=client(request());await Promise.resolve();channel.port1.onmessage({data:{kind:'scoped-no-op',version,nonce:sent.nonce,sourceSha:x.input.sourceSha,pageNumber:1,stage}});assert.equal(await p,null);assert.deepEqual(trace.splice(0),[expected]);
+ }
+ for(const wrong of [{nonce:'c'.repeat(32)},{pageNumber:2}]){const held=client(request());await Promise.resolve();channel.port1.onmessage({data:{kind:'scoped-no-op',version,nonce:sent.nonce,sourceSha:x.input.sourceSha,pageNumber:1,stage:'singleton-source-context',...wrong}});assert.equal(await held,null);assert.deepEqual(trace.splice(0),['worker-reply-admission']);}
+ const y=fixture(),p=client({...y.input,onStage:s=>trace.push(s)});await Promise.resolve();y.reply.clean[14]^=1;channel.port1.onmessage({data:{...y.reply,nonce:sent.nonce}});assert.equal(await p,null);assert.deepEqual(trace.splice(0),['worker-receipt-hash-held']);
+ const verified=fixture(),good=client({...verified.input,onStage:s=>trace.push(s)});await Promise.resolve();channel.port1.onmessage({data:{...verified.reply,nonce:sent.nonce}});assert.ok(isNativeWorkerReceipt(await good));assert.deepEqual(trace.splice(0),['worker-receipt-verified']);
+ const invalidStage=Object.freeze({toString(){throw Error('no coercion');}});assert.equal(reviewedSingletonWorkerDiagnosticStage(invalidStage),null);assert.equal(reviewedSingletonWorkerDiagnosticStage('worker-receipt-hash-held'), 'worker-receipt-hash-held');
+ const lost=client(request());await Promise.resolve();channel.port1.onmessageerror();assert.equal(await lost,null);assert.deepEqual(trace.splice(0),['worker-message-held']);
+ const timeout=createNativePdfWorkerClient({version,deadline:1,newChannel:()=>({port1:{start(){},close(){}},port2:{close(){}}}),start:()=>({postMessage(){},terminate(){}})});
+ assert.equal(await timeout(request()),null);assert.deepEqual(trace.splice(0),['worker-timeout']);
+});
+
+test('actual checked singleton Save extraction transports only closed worker refusal stage, distinguishes stale intent',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('  async function checkedReviewedSingletonSave('),end=layout.indexOf('\n  const result={sections,',start);assert.ok(start>=0&&end>start);
+ const extract=new Function('bindings','const {documentBuffer,nativeReplacementProducer,inventoryEdition,pdfjs,pipePDF,document,sections,beginReviewedSingletonHostDispatch,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent}=bindings;'+layout.slice(start,end)+';return checkedReviewedSingletonSave;');
+ let current=true;const intent={current:()=>current,revision:1,prepare:async()=>({input:{},page:1})};
+ for(const [reported,stale,expected] of [['worker-busy',false,'worker-busy'],['arbitrary-private-marker',false,'worker-result-held'],['worker-receipt-verified',true,'worker-intent-stale']]){
+  current=true;const trace={};const run=extract({documentBuffer:new Uint8Array(30).buffer,nativeReplacementProducer:async input=>{input.onStage?.(reported);if(stale){current=false;return {};}return null;},inventoryEdition:'a'.repeat(64),pdfjs:{OPS:{}},pipePDF:()=>({}),document:{},sections:[{p:1}],beginReviewedSingletonHostDispatch:()=>({wire:{pageNumber:1}}),isNativeWorkerReceipt:receipt=>stale&&receipt!==null,reviewedSingletonWorkerDiagnosticStage});
+  assert.equal(await run(intent,null,undefined,trace),null);assert.equal(trace.stage,'worker-held');assert.equal(trace.workerStage,expected);assert.equal(trace.workerPage,1);
+ } const pages=[{p:1,units:[{tr:null}]},{p:2,units:[{tr:null}]}],multi={current:()=>true,revision:2,prepare:async()=>({pages:[{page:1,input:{page:1}},{page:2,input:{page:2}}]})},trace={};
+ const run=extract({documentBuffer:new Uint8Array(30).buffer,nativeReplacementProducer:async input=>{input.onStage?.(input.scopedPage.pageNumber===1?'worker-receipt-verified':'worker-timeout');return input.scopedPage.pageNumber===1?{}:null;},inventoryEdition:'a'.repeat(64),pdfjs:{OPS:{}},pipePDF:()=>({}),document:{},sections:pages,beginReviewedSingletonHostDispatch:input=>({wire:{pageNumber:input.page}}),isNativeWorkerReceipt:receipt=>receipt!==null,reviewedSingletonWorkerDiagnosticStage,verifyReviewedSingletonHostCarrier:async()=>({rows:[{ordinal:0,scope:[0,0,1,1],translation:'測試',line:0}],binding:{used:[true]}}),reviewedSingletonHostCurrent:()=>true});
+ assert.equal(await run(multi,null,undefined,trace),null);assert.equal(trace.page,1);assert.equal(trace.workerPage,2);assert.equal(trace.workerStage,'worker-timeout');assert.equal(trace.stage,'worker-held');
+});
+
+// The actual UI projection exposes no unrecognised diagnostic strings and
+// keeps the prior stage/placed gate authoritative.
+test('actual singleton Preview dataset emits only the closed worker-stage vocabulary',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('    const singletonDiagnostic=pdf.layout?.find('),b=app.indexOf('    const contextualProof=',a);assert.ok(a>=0&&b>a);
+ const run=new Function('pdf','p','stage','reviewedSingletonWorkerDiagnosticStage',app.slice(a,b));
+ const stage={dataset:{}};
+ for(const [input,expected] of [['worker-timeout','worker-timeout'],['singleton-carrier-independent-outline-1-pixel-private-marker',undefined]]){run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:input,workerPage:1}]},1,stage,reviewedSingletonWorkerDiagnosticStage);const q=JSON.parse(stage.dataset.reviewedSingletonStage);assert.equal(q.stage,'worker-held');assert.equal(q.placed,0);assert.equal(q.workerStage,expected);assert.equal(q.workerPage,expected?1:undefined);}
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:'worker-busy',workerPage:2}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(JSON.parse(stage.dataset.reviewedSingletonStage).workerPage,undefined);
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:5,workerStage:'worker-busy'}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(stage.dataset.reviewedSingletonStage,undefined);
+ assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(saveStage\?\.workerStage\)/u);assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(visual\?\.workerStage\)/u);assert.match(runner,/const workerStage=reviewedSingletonWorkerDiagnosticStage\(actual.workerStage\)/u);
 });

@@ -67,8 +67,20 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
  const terms=parseGlossary(defaultTerms('fab'));
  const {readReviewedLogicalContextBinding}=await import('../src/logical-contextual-source.mjs');
  const {contextualPageDigest}=await import('../src/private-contextual-reviewed-batch.mjs');
+ const {maintenanceContext}=await import('../src/translation-quality.mjs');
+ // The original provider success/QA/revocation tests must still exercise
+ // the no-reviewed-relation branch. These actual original rows now have
+ // reviewed pins, so execute the exact runtime implementation in a
+ // separate controlled dependency seam where only the relation is absent.
+ // Live source proofs, QA, budget, and result guards remain the real ones.
+ const runtimeCode=await readFile(new URL('../src/native-split-clip-runtime.mjs',import.meta.url),'utf8'),start=runtimeCode.indexOf('const logicalDrafts=new WeakMap()'),end=runtimeCode.indexOf('// A corrected logical fragment',start);assert.ok(start>0&&end>start);
+ const {nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs'),{renderText}=await import('../src/core.mjs'),{screenReading}=await import('../src/upload-coverage.mjs'),{admitsDomainSentence,guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs'),{recoveredMaintenanceReading}=await import('../src/recovered-maintenance-reading.mjs'),{completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms}=await import('../src/source-semantic-group.mjs'),{detectDocumentProfile}=await import('../src/document-profile.mjs');
+ const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+ const providerBindings={readSplitClipNativeInput,nativeItemOwnershipForPage,boundedSourceSHA256,renderText,screenReading,admitsDomainSentence,guardDomainSenseDraft,recoveredMaintenanceReading,completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms,detectDocumentProfile,maintenanceContext,same,reviewedReconstructedSingle:()=>null};
+ const providerRuntime=new Function(...Object.keys(providerBindings),runtimeCode.slice(start,end).replaceAll('export function ','function ').replaceAll('export async function ','async function ')+'return {translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome};')(...Object.values(providerBindings));
+
  const logicalBindingRows=[];
- let positive=0,chars=0,opens=0,closes=0,runtimeProved=0,runtimeProvedLigatures=0,syntheticProviderCalls=0,logicalDrafts=0,logicalHeld=0;
+ let positive=0,chars=0,opens=0,closes=0,runtimeProved=0,runtimeProvedLigatures=0,syntheticProviderCalls=0,logicalDrafts=0,logicalHeld=0,reviewedDrafts=0,reviewedHeld=0;
  for(const [id,edition,records] of cases){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS};
@@ -126,31 +138,48 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
       const reply='ESC 上蓋安裝：MiraSATS® 完全浸潤 IPA 後，將 ESC 上蓋放在 ESC 上，以確保 MiraSATS® 與 ESC 表面完全接觸。組合應略為緊密。';
       const translate=async(text,_reason,logical)=>{syntheticProviderCalls++;assert.ok(!text.includes('\ufffd'));assert.equal(logical.nativePageLines[ordinal-1],reading.source);return reply;};
       const args={terms,context:{...context,maintenanceContext:false},translate,current:()=>true};
-      const draft=await translateSplitClipLogicalInput(token,doc,p,unit,args);
+      const draft=await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args);
       assert.equal(draft?.targetSHA,'76a903c60e6cc9a8f552c4186d1f6321791da1f7da1f6705305ac0dafe3124c5');
       assert.equal(draft.sourceSHA,after);assert.equal(draft.paintAuthority,false);assert.equal(draft.semanticAccepted,false);assert.equal(draft.automaticStore,false);
-      assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'screened');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),draft);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),draft);
-      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:{...context}}),null);assert.equal(unit.tr,null);
+      assert.equal(providerRuntime.readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'screened');assert.equal(providerRuntime.readSplitClipLogicalDraft(token,doc,p,unit),draft);assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args),draft);
+      assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:{...context}}),null);assert.equal(unit.tr,null);
       logicalDrafts++;
      }
      if(id==='tel-oxs-appnote'&&p===3&&ordinal===5){
       let calls=0;const args={terms,context:{...context,maintenanceContext:false},current:()=>true,translate:async()=>{calls++;syntheticProviderCalls++;return '錯誤 999 nm';}};
-      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);
-      assert.equal(calls,1);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'draft-retry-budget-held');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);logicalHeld++;
+      assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args),null);
+      assert.equal(calls,1);assert.equal(providerRuntime.readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'draft-retry-budget-held');assert.equal(providerRuntime.readSplitClipLogicalDraft(token,doc,p,unit),null);logicalHeld++;
      }
      if(id==='tel-oxs-appnote'&&p===1&&ordinal===6){
       let live=true,calls=0;const args={terms,context:{...context,maintenanceContext:false},current:()=>live,translate:async()=>{calls++;syntheticProviderCalls++;live=false;return '來源已變動';}};
-      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);live=true;assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);
-      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
-      assert.equal(await translateSplitClipLogicalInput({},doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
+      assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(providerRuntime.readSplitClipLogicalOutcome(token,doc,p,unit),null);live=true;assert.equal(providerRuntime.readSplitClipLogicalOutcome(token,doc,p,unit),null);
+      assert.equal(await providerRuntime.translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
+      assert.equal(await providerRuntime.translateSplitClipLogicalInput({},doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
+     }
+     if(id==='tel-oxs-appnote'&&(p===1&&ordinal===6||p===3&&[5,6].includes(ordinal))){
+      const target=p===1?'fab94b7b2f8e4a9d912e44c0f3f65a642bf510647e61e3df1e390ef6c8248351':ordinal===5?'77f04b269817d397737e255955f5ece3341ce517bd500e5e043545f838771b09':'23886fa2242113d2a7cb408463c841482799de1b0821752ff94e4872f2722cb3';
+      let live=true,calls=0;const translate=async()=>{calls++;throw Error('reviewed source must not use inference');};
+      const args={terms,context:{...context,maintenanceContext:false},current:()=>live,translate};
+      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'source-context-held');assert.equal(calls,0);reviewedHeld++;
+      const adjacent=offset=>{const s=sections[p-1+offset];return s?{page:s.p,lines:s.units.map(u=>u.text)}:null;};
+      const exact={...context,maintenanceContext:maintenanceContext(context.nativePageLines),documentMaintenanceContext:maintenanceContext(context.nativeDocumentLines),nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)}};
+      assert.equal(exact.maintenanceContext||exact.documentMaintenanceContext,false);
+      const wrong={...exact,nativeAdjacentPageLines:{...exact.nativeAdjacentPageLines,next:{...exact.nativeAdjacentPageLines.next,page:p}}};
+      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:wrong}),null);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'source-context-held');assert.equal(calls,0);reviewedHeld++;
+      const approved=await translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:exact});
+      assert.equal(approved?.targetSHA,target);assert.equal(approved.sourceSHA,after);assert.equal(approved.reviewedRelation?.kind,'bundled-reviewed-complete-reading');
+      assert.equal(approved.paintAuthority,false);assert.equal(approved.semanticAccepted,false);assert.equal(approved.automaticStore,false);assert.equal(calls,0);assert.equal(unit.tr,null);
+      assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'screened');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),approved);reviewedDrafts++;
+      live=false;assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);live=true;assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);
+      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:exact}),null);assert.equal(calls,0);reviewedHeld++;
      }
     }
    }
   }finally{await active.destroy();}
  }
- assert.equal(positive,5);assert.equal(chars,13);assert.equal(runtimeProved,22);assert.equal(runtimeProvedLigatures,38);assert.equal(opens,closes);assert.equal(logicalDrafts,1);assert.equal(logicalHeld,3);assert.equal(syntheticProviderCalls,3);
+ assert.equal(positive,5);assert.equal(chars,13);assert.equal(runtimeProved,22);assert.equal(runtimeProvedLigatures,38);assert.equal(opens,closes);assert.equal(logicalDrafts,1);assert.equal(logicalHeld,3);assert.equal(syntheticProviderCalls,3);assert.equal(reviewedDrafts,3);assert.equal(reviewedHeld,9);
  assert.equal(logicalBindingRows.length,5);
  const logicalBindingProved=logicalBindingRows.filter(r=>r.state==='proved-logical-source-context').length;
- return {positive,chars,opens,closes,runtimeProved,runtimeProvedLigatures,logicalDrafts,logicalHeld,syntheticProviderCalls,
+ return {positive,chars,opens,closes,runtimeProved,runtimeProvedLigatures,logicalDrafts,logicalHeld,syntheticProviderCalls,reviewedDrafts,reviewedHeld,
   logicalBindingProved,logicalBindingHeld:5-logicalBindingProved,logicalBindingRows,sourceOnly:true,actualPaint:false,automaticStore:false};
 }

@@ -1,5 +1,5 @@
 import {allowParallelNativeOwnership,nativeOwnershipChildReady} from './pdf-native-ownership-parallel.mjs';
-import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed} from './pdf-native-worker-boundary.mjs';
+import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed,reportReviewedSingletonWorkerStage} from './pdf-native-worker-boundary.mjs';
 
 // Scope only the opportunistic byte-free preparation, not the existing
 // authenticated review path. Recheck selection at the delayed invocation.
@@ -116,7 +116,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   }
  });
  const review=input=>{
-  if(!eligible(input)){worker.discardPrepared();return null;}
+  if(!eligible(input)){worker.discardPrepared();reportReviewedSingletonWorkerStage(input,'worker-unavailable');return null;}
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };
