@@ -109,6 +109,10 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
   assert.equal(await historyAssociationTargetsMatch(evidence,saved.body,badEntries),false);
   const bad=structuredClone(evidence);bad[0].whole[0].members[0].sourceSHA='f'.repeat(64);
   assert.equal(historyAssociationEvidence(bad,coverageDoc.fileDigest,entries),undefined);
+  const priorStore=JSON.stringify([...stored.docs.values()]),changedBody=structuredClone(entries);
+  changedBody[index].result[0]='其他尚待核對的譯文';
+  await assert.rejects(history.save({...input,body:changedBody,associationEvidence:bad},{generation:0,associationCurrent:()=>true}),TypeError);
+  assert.equal(JSON.stringify([...stored.docs.values()]),priorStore);
   const overlapping=structuredClone(evidence);overlapping[0].whole.push({...overlapping[0].whole[0],targetSHA:'e'.repeat(64)});
   assert.equal(historyAssociationEvidence(overlapping,coverageDoc.fileDigest,entries),undefined);
   assert.ok(!JSON.stringify(saved.associationEvidence).includes(lookup.active[0].source));

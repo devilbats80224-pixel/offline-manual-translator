@@ -42,6 +42,11 @@ function savedRecord(input,at){
  const rows=packRepeat(input.body,input.images??[],input.repairs??[]);
  if(!rows.body.length&&!rows.images.length)throw TypeError('沒有可儲存的譯文。');
  const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type),associationEvidence=historyAssociationEvidence(input.associationEvidence,input.fileDigest,rows.body);
+ // An explicitly supplied receipt cannot be silently discarded before a
+ // write. Restoring an old record is separate, as is saving without one.
+ if(input.associationEvidence!=null&&(!Array.isArray(input.associationEvidence)||
+   input.associationEvidence.length>0&&associationEvidence?.length!==input.associationEvidence.length))
+  throw TypeError('譯文關聯紀錄格式不符。');
  return {key:input.key,fileDigest:input.fileDigest,recipe:input.recipe,name:input.name,type:input.type,
   createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
   body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta,...(associationEvidence?.length?{associationEvidence}:{})};
