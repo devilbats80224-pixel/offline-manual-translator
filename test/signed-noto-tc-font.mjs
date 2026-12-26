@@ -56,8 +56,14 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
    const advances=Array.from(target,ch=>g.measureText(ch).width),m=g.measureText(target);g.fillText(target,4,48);
    return {advances,width:m.width,right:m.actualBoundingBoxRight,pixels:g.getImageData(0,0,512,64).data};
   };
-  const explicit=capture('"'+alias+'"'),actual=capture(stack);
-  assert.ok(expected.every((v,i)=>Math.abs(explicit.advances[i]-32*v)<.03&&Math.abs(actual.advances[i]-32*v)<.03));
+  const explicit=capture('"'+variantAlias+'"'),actual=capture(stack);
+  const metricStats=values=>{
+   const errors=expected.map((v,i)=>Math.abs(values[i]-32*v));
+   return {mismatches:errors.filter(v=>!Number.isFinite(v)||v>=.03).length,maxError:errors.every(Number.isFinite)?Math.max(...errors):null};
+  };
+  const explicitStats=metricStats(explicit.advances),stackStats=metricStats(actual.advances);
+  assert.ok(expected.every((v,i)=>Math.abs(explicit.advances[i]-32*v)<.03&&Math.abs(actual.advances[i]-32*v)<.03),
+   JSON.stringify({stage:'signed-tc-advance-parity',style,glyphCount:expected.length,explicit:explicitStats,stack:stackStats,threshold:.03}));
   assert.deepEqual(explicit.advances,actual.advances);assert.equal(explicit.width,actual.width);assert.equal(explicit.right,actual.right);
   assert.ok(explicit.pixels.some((v,i)=>i%4===3&&v>0));assert.ok(explicit.pixels.every((v,i)=>v===actual.pixels[i]));
   return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
