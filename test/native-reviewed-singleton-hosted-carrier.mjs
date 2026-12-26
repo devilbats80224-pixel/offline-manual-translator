@@ -23,7 +23,7 @@ const root=await realpath(process.argv[2]),manifestBytes=await readFile(path.joi
 const rows=JSON.parse(manifestBytes).rows,app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const standardFontDataUrl=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra});
-const counts={sourceInputs:0,mixedHeld:0,attempted:0,physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
+const counts={sourceInputs:0,mixedHeld:0,attempted:0,fit:[],physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -79,13 +79,14 @@ try{
      assert.ok(input&&reviewedSingletonCarrierInputCurrent(input,source));assert.equal(H(input.target),H(reading.text));assert.equal(input.paintAuthority,false);assert.equal(doc.sections[page-1].units[ordinal].tr,null);counts.sourceInputs++;counts.modes[lane]++;
      assert.equal(reviewedSingletonCarrierInputCurrent({...input},source),false);
      if(sourceOnly)return;
-     counts.attempted++;let stage='initial',fontHealthy=true;
+     counts.attempted++;let stage='initial',fontHealthy=true,fitPassed=false;
      const {prepareExactEmbeddedNativeFonts}=await import('./native-role-embedded-fonts.mjs');
      const createCanvas=(w,h)=>{const c=fonts.canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;};
      const renderOpen=(b,extra={})=>open(b,{...extra,useSystemFonts:true,standardFontDataUrl});
      const prepareDefaultFonts=async (page,onRefusal)=>{const p=await prepareExactEmbeddedNativeFonts({page,OPS,GlobalFonts:fonts.GlobalFonts,canvas:fonts.canvas,onRefusal:reason=>{if(reason==='font-release')fontHealthy=false;onRefusal(reason);}});if(!p)return null;return {release:()=>{const ok=p.release();if(!ok)fontHealthy=false;return ok;}};};
-     const result=await prepareReviewedSingletonNativeCarrier({input,source,open:renderOpen,createCanvas,prepareDefaultFonts,onStage:s=>{stage=s;}});
+     const result=await prepareReviewedSingletonNativeCarrier({input,source,open:renderOpen,createCanvas,prepareDefaultFonts,onStage:s=>{stage=s;if(s==='visible')fitPassed=true;}});
      assert.ok(fontHealthy);
+     counts.fit.push({id,page,ordinal,targetSHA:H(input.target),passed:fitPassed});
      if(!result){counts.held[stage]=(counts.held[stage]??0)+1;return;}
      assert.ok(reviewedSingletonNativeCarrierCurrent(result));assert.equal(readReviewedSingletonNativeCarrier({...result}),null);const held=readReviewedSingletonNativeCarrier(result);assert.equal(H(held.bytes),result.binding.finalSha);assert.notEqual(held.bytes,result.bytes);assert.equal(H(result.bytes),result.binding.finalSha);assert.equal(result.binding.targetSHA,H(input.target));assert.equal(result.binding.paintAuthority,false);assert.equal(result.binding.physicalAcceptance,'held-until-host-save');assert.deepEqual(result.binding.proofs.map(p=>[p.mode,p.scale]),['default','outline'].flatMap(m=>[1,1.8,2.7,4,5].map(s=>[m,s])));counts.physical++;
      if(![144,216].every(dpi=>popplerProof(source,input,result,sections[page-1].view.viewBox,dpi))){counts.held['independent-poppler']=(counts.held['independent-poppler']??0)+1;return;}
@@ -98,7 +99,7 @@ try{
  const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);if(!sourceOnly)assert.equal(counts.attempted,3*lanes);
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.
- if(!sourceOnly)assert.ok(counts.poppler>0,'no actual independent candidate and Poppler proof');
+ if(!sourceOnly){assert.equal(counts.fit.length,3*lanes);assert.ok(counts.fit.every(r=>r.passed),'exact signed target flow did not fit all three original source scopes');assert.ok(counts.poppler>0,'no actual independent candidate and Poppler proof');}
 }catch{
  console.error(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,result:'held',physicalCandidateOnly:true,hostSaveAcceptance:'held'}));process.exitCode=1;
 }finally{fonts?.font.release();if(temp)await rm(temp,{recursive:true,force:false});}

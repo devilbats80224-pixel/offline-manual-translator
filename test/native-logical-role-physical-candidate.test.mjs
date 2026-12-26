@@ -110,3 +110,15 @@ test('actual Type3 carrier all ten reviewed headings preserve exact whitespace f
  }
  assert.equal(oldRedPages,8);assert.equal(newGreenRows,20);assert.equal(rejections,48);
 });
+
+test('bounded reviewed flow recovery preserves whitespace and protected atoms when maximal prefix strands the next line',()=>{
+ const {target,lines}={target:'甲乙丙丁 Food 戊己',lines:[line([0,0,34,20]),line([0,25,100,45])]};
+ const g={ordinal:9,target,lines},plan=planReviewedRoleTargetFlow([g],measure);
+ assert.ok(plan);assert.equal(plan.rows.map(r=>r.localized).join(''),target);
+ assert.equal(plan.rows[0].localized,'甲乙丙');assert.equal(plan.rows[1].localized,'丁 Food 戊己');
+ assert.deepEqual(plan.rows.map(r=>r.box),lines.map(l=>l.scope));
+ assert.ok(plan.rows.every(r=>r.localized.trim()===r.localized&&r.placement.size>=8&&r.placement.x===.75));
+ assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],line([0,25,20,45])]}],measure),null);
+ assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],{...lines[1],scope:[0,15,100,35]}]}],measure),null);
+ assert.equal(planReviewedRoleTargetFlow([{...g,target:'甲乙丙丁 100 mm 戊己'}],()=>({width:0,left:0,right:0,ascent:NaN,descent:0,carrier:0})),null);
+});

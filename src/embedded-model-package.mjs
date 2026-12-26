@@ -11,6 +11,7 @@ function waitForEmbeddedPackage(){
   const done=error=>{
    clearTimeout(timer);observer.disconnect();
    document.removeEventListener('DOMContentLoaded',read);
+   document.removeEventListener('readystatechange',read);
    if(error)reject(error);else resolve();
   };
   const read=()=>{
@@ -21,6 +22,10 @@ function waitForEmbeddedPackage(){
   const timer=setTimeout(()=>done(incompletePackage()),120000);
   observer.observe(document.body,{childList:true});
   document.addEventListener('DOMContentLoaded',read,{once:true});
+  // The parser may become interactive before DOMContentLoaded dispatches.
+  // An absent end-of-package marker at that native boundary is already
+  // conclusive: never wait for later script/job scheduling to reject it.
+  document.addEventListener('readystatechange',read);
   read();
  });
  packageWait=pending.finally(()=>{packageWait=null;});

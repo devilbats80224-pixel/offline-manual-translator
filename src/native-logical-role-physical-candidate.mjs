@@ -10,6 +10,46 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const box=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+// Fallback when a greedy maximum prefix strands a later whole atom or
+// whitespace at the next source line. Preserve old successful plans. Search
+// only the original ordered slots, existing 8pt attempts and exact atoms.
+// A failed state is memoized; a deterministic measurement budget bounds
+// malformed or unusually long inputs without a new rendering or inference.
+function recoverReviewedRoleFlow(atoms,lines,measure){
+ const failed=new Set();let remaining=24000;
+ const fit=(text,size,l)=>{
+  if(--remaining<0)throw Error('fit-search-budget');
+  const {scope,placement:original,traits}=l,p={...original,x:original.x+.75},m=measure(text,size,traits);
+  if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<0||m.carrier<0)throw Error('fit-measurement');
+  return p.x-m.left>=scope[0]+.5&&p.x+Math.max(m.width,m.right,m.carrier)<=scope[2]-.5&&p.y-m.descent>=scope[1]+.5&&p.y+m.ascent<=scope[3]-.5&&p.y-size*.2>=scope[1]&&p.y+size*.9<=scope[3];
+ };
+ function solve(slot,at){
+  if(at===atoms.length)return Array(lines.length-slot).fill(null);
+  if(slot===lines.length)return null;
+  const key=slot+':'+at;if(failed.has(key))return null;
+  const l=lines[slot],choices=new Map();
+  // A later valid boundary must not require trimming an original space.
+  // No splitting or synthesizing a protected atom, and no moving anchors.
+  for(const size of nativeDisplayPointAttempts(l.placement.size,8)){
+   let text='';
+   for(let n=at;n<atoms.length;n++){
+    text+=atoms[n];
+    if(!fit(text,size,l))break;
+    if(text.trim()!==text||!(/\p{Script=Han}/u.test(text))||n+1<atoms.length&&atoms[n+1].trimStart()!==atoms[n+1])continue;
+    if(!choices.has(n+1))choices.set(n+1,{text,n:n+1,size});
+   }
+   if(choices.has(atoms.length))break;
+  }
+  for(const c of [...choices.values()].sort((a,b)=>b.n-a.n)){
+   const tail=solve(slot+1,c.n);if(tail)return [c,...tail];
+  }
+  // An empty original line is legal in the existing physical contract;
+  // no target may paint in its inherited scope.
+  const tail=solve(slot+1,at);if(tail)return [null,...tail];
+  failed.add(key);return null;
+ }
+ return solve(0,0);
+}
 // Complete reviewed target flow; line slices are only physical flow, never
 // individual source/target associations. No expansion or reduction below 8pt.
 export function planReviewedRoleTargetFlow(groups,measure){
@@ -19,7 +59,7 @@ export function planReviewedRoleTargetFlow(groups,measure){
   for(const g of groups){
    if(typeof g.target!=='string'||!g.target.trim()||g.target.length>300||!Array.isArray(g.lines)||!g.lines.length||g.lines.length>4)return null;
    const atoms=pdfWrapAtoms(g.target);if(atoms.join('')!==g.target||!atoms.length)return null;
-   let at=0;
+   let at=0;const slotStart=slots.length,rowStart=rows.length;
    for(const l of g.lines){
     const {scope,placement:original,traits}=l;
     const p=original&&{...original,x:original.x+.75};
@@ -38,7 +78,16 @@ export function planReviewedRoleTargetFlow(groups,measure){
     slots.push({scope:scope.slice(),used:!!chosen,ink:l.ink});
     if(chosen){rows.push({box:scope.slice(),localized:chosen.text,placement:{x:p.x,y:p.y,size:chosen.size},ink:l.ink,traits:{...traits},ordinal:g.ordinal});at=chosen.n;}
    }
-   if(at!==atoms.length||rows.filter(r=>r.ordinal===g.ordinal).map(r=>r.localized).join('')!==g.target)return null;
+   if(at!==atoms.length){
+    const recovered=recoverReviewedRoleFlow(atoms,g.lines,measure);if(!recovered)return null;
+    rows.length=rowStart;slots.length=slotStart;
+    for(const [i,l] of g.lines.entries()){
+     const c=recovered[i],{scope,placement:p,traits}=l;
+     slots.push({scope:scope.slice(),used:!!c,ink:l.ink});
+     if(c)rows.push({box:scope.slice(),localized:c.text,placement:{x:p.x+.75,y:p.y,size:c.size},ink:l.ink,traits:{...traits},ordinal:g.ordinal});
+    }
+   }
+   if(rows.filter(r=>r.ordinal===g.ordinal).map(r=>r.localized).join('')!==g.target)return null;
   }
   return {rows,slots};
  }catch{return null;}
