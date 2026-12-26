@@ -1,3 +1,4 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from './native-reviewed-singleton-wire.mjs';
 import {disjointFitWireRequest,disjointFitWireProof,freezeDisjointFitProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from './pdf-native-atomic-primary-wire.mjs';
@@ -285,6 +286,30 @@ const singletonOutlineStages=['native','pixels','native-shape','visible-native-c
 const singletonWorkerNoOpStages=new Set([...singletonSourceStages.map(s=>'singleton-source-'+s),...singletonCarrierStages.map(s=>'singleton-carrier-'+s),...['1','1-8','2-7','4','5'].flatMap(scale=>singletonOutlineStages.map(s=>'singleton-carrier-independent-outline-'+scale+'-'+s))]);
 const singletonWorkerDiagnosticStages=new Set([...singletonWorkerNoOpStages,'request-admission','worker-busy','worker-aborted','worker-unavailable','worker-start-held','worker-channel-held','worker-transport-held','worker-message-held','worker-timeout','worker-reply-admission','worker-receipt-hash-held','worker-receipt-recheck-held','worker-receipt-exception-held','worker-receipt-verified','worker-intent-stale','worker-result-held']);
 export const reviewedSingletonWorkerDiagnosticStage=stage=>typeof stage==='string'&&singletonWorkerDiagnosticStages.has(stage)?stage:null;
+// Opt-in diagnostics on the very same private reply port. A trace cannot
+// stand in for a reply or extend the existing timer. No original/target text.
+export function reviewedSingletonPhaseRecipeSHA(wire){
+ try{return wire?.nativeSingleton?boundedSourceSHA256(JSON.stringify({...wire,nativeSingleton:{...wire.nativeSingleton,revision:0}})):null;}catch{return null;}
+}
+const singletonTraceKeys=['kind','nonce','version','sourceSha','pageNumber','revision','recipeSHA','stage','elapsedMs'];
+export function readReviewedSingletonPhaseTrace(value,expected){
+ try{if(!urlDataKeys(value,singletonTraceKeys)||value.kind!=='singleton-phase-trace'||value.nonce!==expected.nonce||value.version!==expected.version||value.sourceSha!==expected.sourceSha||value.pageNumber!==expected.pageNumber||value.revision!==expected.revision||value.recipeSHA!==expected.recipeSHA||!singletonWorkerNoOpStages.has(value.stage)||!integer(value.elapsedMs,0,12_000))return null;
+ return {stage:value.stage,workerElapsedMs:value.elapsedMs};}catch{return null;}
+}
+const singletonTraceHistory=[];
+function beginSingletonPhaseObservation(safe,nonce,version){
+ try{
+  if(globalThis.__observeReviewedSingletonWorkerPhases!==true||!safe.scopedPage?.nativeSingleton)return null;
+  const recipeSHA=reviewedSingletonPhaseRecipeSHA(safe.scopedPage);if(!recipeSHA)return null;
+  const identity={nonce,version,sourceSha:safe.sourceSha,pageNumber:safe.scopedPage.pageNumber,revision:safe.scopedPage.nativeSingleton.revision,recipeSHA};
+  const record={pageNumber:identity.pageNumber,revision:identity.revision,recipeSHA,phases:[]},seen=new Set(),start=performance.now();
+  singletonTraceHistory.push(record);if(singletonTraceHistory.length>8)singletonTraceHistory.shift();
+  if(!Object.hasOwn(globalThis,'__takeReviewedSingletonPhaseTrace'))Object.defineProperty(globalThis,'__takeReviewedSingletonPhaseTrace',{value:()=>globalThis.__observeReviewedSingletonWorkerPhases===true?singletonTraceHistory.splice(0).map(r=>({...r,phases:r.phases.map(p=>({...p}))})):[],configurable:false});
+  return raw=>{try{const p=readReviewedSingletonPhaseTrace(raw,identity),dispatchRelativeMs=Math.round(performance.now()-start);
+   if(!p||seen.has(p.stage)||seen.size>=256||!integer(dispatchRelativeMs,0,12_000)||p.workerElapsedMs<(record.phases.at(-1)?.workerElapsedMs??0))return;
+   seen.add(p.stage);record.phases.push({...p,dispatchRelativeMs});}catch{}};
+ }catch{return null;}
+}
 export function reportReviewedSingletonWorkerStage(input,stage){
  try{
   const scoped=Object.getOwnPropertyDescriptor(input??{},'scopedPage')?.value;
@@ -356,7 +381,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   try{
    const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
    return await new Promise(resolve=>{
-    let worker,receive,transfer,timer,finished=false,seen=false,startupStage='worker-start-held';
+    let worker,receive,transfer,timer,phaseObservation=null,finished=false,seen=false,startupStage='worker-start-held';
     const finishSingleton=(stage,value=null)=>{if(finished)return;reportSingleton(stage);done(value);};
     const abort=()=>finishSingleton('worker-aborted');
     const done=value=>{
@@ -386,6 +411,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      receive.onmessageerror=()=>finishSingleton('worker-message-held');
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
+      if(phaseObservation&&data?.kind==='singleton-phase-trace'){phaseObservation(data);return;}
       seen=true;
       if(safe.scopedPage?.nativeSingleton){
        const proof=reviewedSingletonWorkerReply(data,safe,nonce,version);
@@ -444,7 +470,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       }catch{done(null);}
      };
      receive.start();startupStage='worker-transport-held';
-     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
+     phaseObservation=beginSingletonPhaseObservation(safe,nonce,version);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer,...(phaseObservation?{reviewedSingletonPhaseTrace:true}:{})},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
     }catch{finishSingleton(startupStage);}
    });
   }finally{busy=false;}

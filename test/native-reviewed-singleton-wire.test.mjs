@@ -127,3 +127,42 @@ test('actual singleton Preview dataset emits only the closed worker-stage vocabu
  run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:5,workerStage:'worker-busy'}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(stage.dataset.reviewedSingletonStage,undefined);
  assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(saveStage\?\.workerStage\)/u);assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(visual\?\.workerStage\)/u);assert.match(runner,/const workerStage=reviewedSingletonWorkerDiagnosticStage\(actual.workerStage\)/u);
 });
+
+test('opt-in exact private scoped phase observations survive timeout without becoming a worker reply',async()=>{
+ const {reviewedSingletonPhaseRecipeSHA,readReviewedSingletonPhaseTrace}=await import('../src/pdf-native-worker-boundary.mjs');
+ const {projectSingletonPhaseTrace}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ let channel,sent,kills=0;const x=fixture(),client=createNativePdfWorkerClient({version,deadline:20,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({postMessage(r){sent=r;},terminate(){kills++;}})});
+ const stages=[];const input={...x.input,onStage:s=>stages.push(s)};
+ const old=client(input);await Promise.resolve();assert.equal(Object.hasOwn(sent,'reviewedSingletonPhaseTrace'),false);assert.equal(await old,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(globalThis.__takeReviewedSingletonPhaseTrace,undefined);
+ globalThis.__observeReviewedSingletonWorkerPhases=true;
+ try{
+  const pending=client(input);await Promise.resolve();assert.equal(sent.reviewedSingletonPhaseTrace,true);const actual=sent,deliver=channel.port1.onmessage;
+  const identity={nonce:actual.nonce,version,sourceSha:actual.sourceSha,pageNumber:actual.scopedPage.pageNumber,revision:actual.scopedPage.nativeSingleton.revision,recipeSHA:reviewedSingletonPhaseRecipeSHA(actual.scopedPage)};
+  const phase={kind:'singleton-phase-trace',...identity,stage:'singleton-source-wire',elapsedMs:3};assert.deepEqual(readReviewedSingletonPhaseTrace(phase,identity),{stage:phase.stage,workerElapsedMs:3});
+  for(const wrong of [{nonce:'f'.repeat(32)},{pageNumber:2},{revision:2},{sourceSha:'f'.repeat(64)},{recipeSHA:'f'.repeat(64)},{stage:'private raw marker'},{elapsedMs:-1},{extra:'private'}])deliver({data:{...phase,...wrong}});
+  deliver({data:phase});deliver({data:phase});deliver({data:{...phase,stage:'singleton-carrier-independent-outline-1-original-render',elapsedMs:4}});deliver({data:{...phase,stage:'singleton-source-native',elapsedMs:2}});
+  assert.equal(await pending,null);assert.deepEqual(stages.splice(0),['worker-timeout']);assert.equal(kills,2);
+  deliver({data:{...phase,stage:'singleton-source-context',elapsedMs:5}});
+  const records=globalThis.__takeReviewedSingletonPhaseTrace(),projected=projectSingletonPhaseTrace(records,x.input.scopedPage,1);
+  assert.deepEqual(projected.map(p=>[p.stage,p.workerElapsedMs]),[[phase.stage,3],['singleton-carrier-independent-outline-1-original-render',4]]);assert.doesNotMatch(JSON.stringify(projected),/nonce|sourceSha|recipeSHA|private/);assert.deepEqual(projectSingletonPhaseTrace(records,x.input.scopedPage,2),[]);
+  assert.deepEqual(projectSingletonPhaseTrace([...records,...records],x.input.scopedPage,1),[]);
+  const abort=new AbortController(),aborted=client({...input,signal:abort.signal});await Promise.resolve();const newDeliver=channel.port1.onmessage;abort.abort();assert.equal(await aborted,null);assert.deepEqual(stages.splice(0),['worker-aborted']);newDeliver({data:{...phase,nonce:sent.nonce}});assert.equal(globalThis.__takeReviewedSingletonPhaseTrace()[0].phases.length,0);
+  // A normal exact final reply remains independently admissible only through
+  // its existing byte/outline verification, even with a trace enabled.
+  const y=fixture(),good=client(y.input);await Promise.resolve();channel.port1.onmessage({data:{...y.reply,nonce:sent.nonce}});assert.ok(isNativeWorkerReceipt(await good));globalThis.__takeReviewedSingletonPhaseTrace();
+ }finally{delete globalThis.__observeReviewedSingletonWorkerPhases;}
+});
+
+test('actual scoped worker stage reporter is opt-in, finite, source-stamped and never emits raw or an acceptance receipt',async()=>{
+ const {readFile}=await import('node:fs/promises'),{reviewedSingletonPhaseRecipeSHA,readReviewedSingletonPhaseTrace}=await import('../src/pdf-native-worker-boundary.mjs');
+ const worker=await readFile(new URL('../src/pdf-native-worker.mjs',import.meta.url),'utf8'),buildRecipe=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
+ const a=worker.indexOf('    const trace=data.reviewedSingletonPhaseTrace===true?'),b=worker.indexOf("    report('singleton-source-wire');",a);assert.ok(a>0&&b>a);
+ const make=new Function('data','intent','performance','reviewedSingletonPhaseRecipeSHA','reviewedSingletonWorkerDiagnosticStage','channel','nonce','build','safe','let scopedStage;'+worker.slice(a,b)+'return {report,stage:()=>scopedStage};');
+ const x=fixture(),intent=x.input.scopedPage,identity={nonce,version,sourceSha:x.input.sourceSha,pageNumber:1,revision:1,recipeSHA:reviewedSingletonPhaseRecipeSHA(intent)};
+ for(const enabled of [false,true]){let now=0;const emitted=[],reporter=make({reviewedSingletonPhaseTrace:enabled},intent,{now:()=>now},reviewedSingletonPhaseRecipeSHA,reviewedSingletonWorkerDiagnosticStage,{postMessage:r=>emitted.push(r)},nonce,version,{sourceSha:x.input.sourceSha});
+  reporter.report('singleton-source-wire');reporter.report('singleton-source-wire');now=4;reporter.report('singleton-carrier-independent-outline-1-original-render');reporter.report('arbitrary-private');now=12001;reporter.report('singleton-source-context');
+  assert.equal(reporter.stage(),'singleton-source-context');assert.equal(emitted.length,enabled?2:0);
+  assert.deepEqual(emitted.map(r=>readReviewedSingletonPhaseTrace(r,identity)?.stage),enabled?['singleton-source-wire','singleton-carrier-independent-outline-1-original-render']:[]);assert.doesNotMatch(JSON.stringify(emitted),/arbitrary-private|paintAuthority|physicalAcceptance/);
+ }
+ const stamp=buildRecipe.slice(buildRecipe.indexOf('const nativeWorkerFiles='),buildRecipe.indexOf('const nativeWorkerVersion='));assert.match(stamp,/'worker-boundary','worker','normal-witness'/u);assert.match(stamp,/'src\/bounded-source-sha\.mjs'/u);assert.match(stamp,/\.map\(x=>'src\/pdf-native-'\+x\+'\.mjs'\)/u);
+});

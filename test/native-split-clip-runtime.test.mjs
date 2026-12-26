@@ -106,7 +106,7 @@ test('actual committed source-only card never shows revoked owner target or an o
  assert.equal(unit.tr,null);assert.equal(body.result[0],'Damaged');
  assert.match(app,/restoreLogicalOwners=restoreSplitByUnit.size\?await prepareLogicalOwnerPage/);
  assert.match(app,/restoreSplitReadings.some\(r=>!\(r.token\?readSplitClipNativeInput[\s\S]*?readAdjacentLogicalIntactMember[\s\S]*?r.logicalOwner&&!r.logicalOwner.current\(\)/);
- assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error\('原始字形來源或用語已變更。'\);\s*j.sections.push\(entry\)/);
+ assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error\('原始字形來源或用語已變更。'\);\s*if\(!knownPrivateHeldCurrent\(\)\)throw Error\('已核對句庫來源或詞庫已變動，請重新處理此頁。'\);\s*j.sections.push\(entry\)/);
 });
 
 test('actual absent-owner session guard rejects SOP slot arrival during pending provider and observed ABA; ordinary stable remains bounded',async()=>{

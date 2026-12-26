@@ -19,7 +19,7 @@ import {verifyPublicTrailingUrlWireText} from './public-trailing-url-host-intent
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
 import {bindScopedSavePage} from './pdf-native-scoped-layout.mjs';
-import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest} from './pdf-native-worker-boundary.mjs';
+import {boundedNativeWorkerRequest,boundedScopedSaveWorkerRequest,reviewedSingletonPhaseRecipeSHA,reviewedSingletonWorkerDiagnosticStage} from './pdf-native-worker-boundary.mjs';
 import {boundedNativeCanvasFactory,nativeCanvasFits} from './pdf-native-worker-canvas.mjs';
 
 globalThis.pdfjsWorker={WorkerMessageHandler};
@@ -94,11 +94,16 @@ self.onmessage=async({data,ports})=>{
    const open=(bytes,extra={})=>pdfjs.getDocument({...opts,...extra,data:bytes});
    const intent=safe.scopedPage;
    if(intent.nativeSingleton){
-    scopedStage='singleton-source-wire';
-    const input=await prepareReviewedSingletonWorkerSource({source:safe.source,sourceSha:safe.sourceSha,scopedPage:intent,open,OPS:pdfjs.OPS,onStage:s=>{scopedStage='singleton-source-'+s;}});
+    const trace=data.reviewedSingletonPhaseTrace===true?reviewedSingletonPhaseRecipeSHA(intent):null,traceStart=performance.now(),traceSeen=new Set();
+    const report=stage=>{scopedStage=stage;if(!trace||!reviewedSingletonWorkerDiagnosticStage(stage)||traceSeen.has(stage)||traceSeen.size>=256)return;
+     const elapsedMs=Math.round(performance.now()-traceStart);if(!Number.isSafeInteger(elapsedMs)||elapsedMs<0||elapsedMs>12000)return;
+     traceSeen.add(stage);try{channel.postMessage({kind:'singleton-phase-trace',nonce,version:build,sourceSha:safe.sourceSha,pageNumber:intent.pageNumber,revision:intent.nativeSingleton.revision,recipeSHA:trace,stage,elapsedMs});}catch{}
+    };
+    report('singleton-source-wire');
+    const input=await prepareReviewedSingletonWorkerSource({source:safe.source,sourceSha:safe.sourceSha,scopedPage:intent,open,OPS:pdfjs.OPS,onStage:s=>report('singleton-source-'+s)});
     if(!input)return miss();
-    scopedStage='singleton-carrier-target-fit';
-    const result=await prepareReviewedSingletonWorkerCarrier({input,source:safe.source,open,createCanvas:makeCanvas,onStage:s=>{scopedStage='singleton-carrier-'+s;}});
+    report('singleton-carrier-target-fit');
+    const result=await prepareReviewedSingletonWorkerCarrier({input,source:safe.source,open,createCanvas:makeCanvas,onStage:s=>report('singleton-carrier-'+s)});
     if(!result||result.binding.sourceSha!==safe.sourceSha||result.binding.cleanSha!==intent.nativeSingleton.cleanSHA||await hash(result.bytes)!==result.binding.finalSha)return miss();
     return reply({kind:'singleton-scoped-reviewed',version:build,nonce,sourceSha:safe.sourceSha,pageNumber:intent.pageNumber,bytes:result.bytes,clean:result.clean,visible:result.visible,binding:result.binding},[result.bytes.buffer,result.clean.buffer,result.visible.buffer]);
    }

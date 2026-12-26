@@ -18,8 +18,9 @@ function previewImageNotes(job,page,figure){
 // Preview and explicit Save. The existing preview-only queue cannot order
 // these two different consumers. Reserve a Save before its document export
 // captures a new native generation, which would revoke an active Preview.
-// Only already-running, same-document, still-current preview work may be
-// drained. No queued preview, extra worker, source bytes, or retry is added.
+// Only the already-running same-document worker custody may be drained.
+// A revoked frame stays revoked; its completion is not Save authority.
+// No queued preview, extra worker, source bytes, or retry is added.
 const activePreviewExports=new Set();let savePreviewReservation=null;
 export const pdfPreviewSaveReserved=()=>savePreviewReservation!==null;
 // Only a latest explicit selection can request a frame after the Save.
@@ -34,7 +35,7 @@ async function runPdfPreviewExport(job,generation,stopped,work){
  const doc=job.doc;let finish;
  const current=()=>{try{return job.doc===doc&&generation.current()===true&&!stopped?.();}catch{return false;}};
  if(!current()||savePreviewReservation)throw new StaleRenderGenerationError();
- const active=Object.freeze({job,doc,current,done:new Promise(r=>{finish=r;})});
+ const active=Object.freeze({job,doc,done:new Promise(r=>{finish=r;})});
  activePreviewExports.add(active);
  try{return await work();}finally{activePreviewExports.delete(active);finish();}
 }
@@ -46,7 +47,7 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
  try{
   if(savePreviewReservation||signal?.aborted||typeof writeCurrent!=='function'||generation?.current()!==true||writeCurrent()!==true)return null;
   const doc=job.doc,active=[...activePreviewExports];
-  if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc||!a.current())||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
+  if(active.length>1||active.some(a=>a.job!==job||a.doc!==doc)||savePreviewReservation||activePreviewExports.size!==active.length||active.some(a=>!activePreviewExports.has(a)))return null;
   const reservation={job,doc};savePreviewReservation=reservation;let valid=true,waited=false;
   const current=()=>{try{return valid=valid&&savePreviewReservation===reservation&&!signal?.aborted&&job.doc===doc&&generation.current()===true&&writeCurrent()===true;}catch{return valid=false;}};
   const release=()=>{
@@ -61,7 +62,8 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
    const earlier=active[0];let timer,abort;
    try{
     const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),9000);abort=()=>resolve(false);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
-    return settled&&current()&&earlier.current()&&activePreviewExports.size===0;
+    // Completion is a resource release, not a proof about the old frame.
+    return settled&&current()&&earlier.job===job&&earlier.doc===doc&&activePreviewExports.size===0;
    }finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);}
   }});
  }catch{return null;}

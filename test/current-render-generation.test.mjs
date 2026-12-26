@@ -350,13 +350,13 @@ test('Save reservation gates new direct and fallback Preview, rejects duplicates
  assert.equal(pdfPreviewSaveReserved(),false);assert.equal((await getPdfDirectPreview(job,2,allocate)).pdf.direct,true);assert.deepEqual(calls,[1,2]);
 });
 
-test('Save reservation rejects foreign or stale Preview and never promotes a changed source/selection/cancelled wait',async()=>{
+test('Save reservation rejects foreign custody and never promotes a changed Save source/selection/cancelled wait',async()=>{
  const {reservePdfPreviewForSave,pdfPreviewSaveReserved}=await import('../src/pdf-preview-scope.mjs');
  for(const mode of ['foreign','source','selection','cancel','stale-preview']){
   const {job,a}=unseen(),other=unseen().job;let finish;const pending=new Promise(r=>{finish=r;});let selected=true;const abort=new AbortController();job.doc.export=async(_im,_rep,_p,cs)=>{await pending;return {direct:!!cs};};
   const prior=getPdfDirectPreview(job,1,allocate);prior.catch(()=>{});await new Promise(r=>setImmediate(r));
   if(mode==='foreign'){assert.equal(reservePdfPreviewForSave(other,generation(other),()=>true),null);finish();await prior;continue;}
-  if(mode==='stale-preview'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];assert.equal(reservePdfPreviewForSave(job,generation(job),()=>true),null);finish();await assert.rejects(prior,StaleRenderGenerationError);continue;}
+  if(mode==='stale-preview'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];const r=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(r);const ready=r.ready();try{finish();await assert.rejects(prior,StaleRenderGenerationError);assert.equal(await ready,true);}finally{r.release();}continue;}
   const reserve=reservePdfPreviewForSave(job,generation(job),()=>selected,abort.signal);assert.ok(reserve);const ready=reserve.ready();
   try{if(mode==='source'){a.tr='已改';job.sections[0].result[0]=a.tr;job.revision=['changed'];}if(mode==='selection')selected=false;if(mode==='cancel')abort.abort();finish();assert.equal(await ready,false);await prior.catch(()=>{});assert.equal(await reserve.ready(),false);}finally{reserve.release();}
   assert.equal(pdfPreviewSaveReserved(),false);
@@ -410,5 +410,44 @@ test('actual page selection during reserved Save invalidates old UI ticket and r
   assert.deepEqual(calls,accepted?[1,2]:[1],scenario);
   assert.deepEqual(committed,accepted?[2]:[],scenario);
   if(accepted)assert.equal($('pdf-compare-stage').dataset.page,'2');
+ }
+});
+
+test('actual Save click after progressive image completion drains revoked preview custody but only exports freshly captured current document',async()=>{
+ const {createNativePdfWorkerClient,isNativeWorkerReceipt}=await import('../src/pdf-native-worker-boundary.mjs'),{createHash}=await import('node:crypto');
+ const {reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs'),{requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs');
+ const {captureOutputCoverageContext,outputCoverageCurrent}=await import('../src/upload-coverage.mjs');
+ const H=b=>createHash('sha256').update(b).digest('hex'),pdf=s=>new TextEncoder().encode('%PDF-1.7\n'+s),version='a'.repeat(64);
+ const source=pdf('invented source'),clean=pdf('invented clean'),visible=pdf('invented visible'),bytes=pdf('invented final'),sourceSha=H(source),scope=[2,2,30,12],row={ordinal:2,sourceSHA:H('s'),targetSHA:H('t'),styleSHA:H('style'),rawSHA:H('raw'),scopes:[scope]};
+ const input={source,sourceSha,scopedPage:{pageNumber:1,view:[0,0,80,40],displayRotation:0,nativeSingleton:{edition:sourceSha,revision:1,cleanSHA:H(clean),rows:[row]}}},binding={sourceSha,cleanSha:H(clean),visibleSHA:H(visible),finalSha:H(bytes),pageNumber:1,scopes:[scope],used:[true],proofs:[1,1.8,2.7,4,5].map(scale=>({mode:'outline',scale,removed:[8],added:[8],omitted:[20],written:[20],unused:0,exteriorChanged:0,protectedChanged:0})),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-host-default',ordinal:2,targetSHA:row.targetSHA};
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
+ const orchestration=extract('function documentSaveAvailable(','function setButtons()')+extract('async function exportResult(','let sopWarmComparison')+extract("$('save').onclick=async()=>{","$('reading').onclick");
+ for(const scenario of ['stable','selection','source','cancelled-intent']){
+  const {job}=unseen(),events=new Map(),calls=[],replies=[],observed=[];job.file={name:'synthetic.pdf'};let channel;
+  const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
+  job.doc.export=async(images,_rep,p,cs)=>{calls.push(p===null?'save':'preview');const receipt=await client(input);assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
+  const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
+  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
+   readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
+   currentDocumentExport,reservePdfPreviewForSave,corrections:[],reviewedRasterNotes:async(_j,_p,v)=>v,halt:null,
+   setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{},status:(msg,bad)=>{if(bad)observed.push('held');},
+   uploadOutputReceipts:new WeakMap(),imageReviewNotice:()=>'',imageReviewReport:()=>({}),untranslatedParagraphs:()=>[],uploadCoverage:()=>({body:0,counts:{},graphicSourceUnknown:0}),documentMaintenanceFor:()=>false,draftSuffix:()=>'',showLayoutResult:()=>{},save:()=>observed.push('download'),translatedName:()=>'',saveHistory:async()=>{}};
+  const ui=new Function(...Object.keys(env),orchestration+`return {click:$('save').onclick,select(){nativeSelectionEpoch++;},replace(){current=null;},loading:()=>loading};`)(...Object.values(env));
+  const preview=getPdfDirectPreview(job,1,allocate);preview.catch(()=>{});await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['preview']);
+  // Genuine current body may become ready while the same-document earlier
+  // frame still owns the worker. The old frame is permanently stale.
+  job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
+  let settled=false;const work=ui.click().finally(()=>{settled=true;});work.catch(()=>{});
+  try{
+   await new Promise(r=>setImmediate(r));assert.equal(settled,false,'Save must drain exact same-doc old custody; not use the stale frame');assert.deepEqual(calls,['preview']);
+   if(scenario==='selection')ui.select();
+   if(scenario==='source')job.sections[0].result[0]='變更譯文';
+   if(scenario==='cancelled-intent')ui.replace();
+   replies[0]();await assert.rejects(preview,StaleRenderGenerationError);
+   await new Promise(r=>setImmediate(r));
+   if(scenario==='stable'){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
+   else {await work;assert.deepEqual(calls,['preview']);assert.deepEqual(observed,['held']);}
+   assert.equal(ui.loading(),false);
+  }finally{for(const reply of replies)reply();await preview.catch(()=>{});await work.catch(()=>{});}
  }
 });
