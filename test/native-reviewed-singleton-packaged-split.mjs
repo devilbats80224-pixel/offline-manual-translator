@@ -27,12 +27,12 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  import {prepareReviewedSingletonCarrierWire} from './src/native-paragraph-physical-runtime.mjs';
  import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent} from './src/native-reviewed-singleton-carrier.mjs';
  import {isNativeWorkerReceipt} from './src/pdf-native-worker-boundary.mjs';
- import {readReviewedSingletonPageAtScale} from './src/pdf-native-display-replacement.mjs';
+ import {readReviewedSingletonHostPageAtScale} from './src/pdf-native-display-replacement.mjs';
  globalThis.__reviewedSingletonVisibleCheck=async ({original,candidate,page,scopes})=>{
   try{
    globalThis.pdfjsWorker={WorkerMessageHandler};
    const createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),open=data=>pdfjs.getDocument({...pipePDF(),disableFontFace:false,fontExtraProperties:true,data});
-   const [a,z]=await Promise.all([readReviewedSingletonPageAtScale(open,new Uint8Array(original),page,createCanvas,undefined,1),readReviewedSingletonPageAtScale(open,new Uint8Array(candidate),page,createCanvas,undefined,1)]),before=document.getElementById('pdf-compare-before'),after=document.getElementById('pdf-compare-after');
+   const [a,z]=await Promise.all([readReviewedSingletonHostPageAtScale(open,new Uint8Array(original),page,createCanvas,undefined,1),readReviewedSingletonHostPageAtScale(open,new Uint8Array(candidate),page,createCanvas,undefined,1)]),before=document.getElementById('pdf-compare-before'),after=document.getElementById('pdf-compare-after');
    if(!a||!z||!before||!after)return false;const [x]=a.renders,[y]=z.renders;
    if(before.width!==x.w||before.height!==x.h||after.width!==y.w||after.height!==y.h)return false;
    const b=before.getContext('2d').getImageData(0,0,x.w,x.h).data,c=after.getContext('2d').getImageData(0,0,y.w,y.h).data;

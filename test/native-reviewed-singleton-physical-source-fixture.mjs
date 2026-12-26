@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from '../src/public-reconstructed-body-reading.mjs';
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from '../src/native-paragraph-physical-source.mjs';
 import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from '../src/pdf-native-scoped-omission.mjs';
@@ -33,7 +33,7 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
    for(const e of expected.filter(e=>e.id===id)){
     const pg=await pdf.getPage(e.page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:e.page,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[e.page-1]=section;
     const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(token):null};
-    const group=reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:'fab',scope:null}).find(g=>g.members[0].ordinal===e.index);assert.ok(group);
+    const pin=publicReviewedNativeSingletonRows.find(p=>p.edition===sourceSha&&p.page===e.page&&p.ordinal===e.index);assert.ok(pin);const group=reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===e.index);assert.ok(group);
     const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);
     const args={source,sourceSha,doc,group,open,OPS},plan=await prepareNativeParagraphPhysicalSource(args);
     if(e.held){assert.equal(plan,null);held++;continue;}

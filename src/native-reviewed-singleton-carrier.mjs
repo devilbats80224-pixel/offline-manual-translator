@@ -6,7 +6,7 @@ import {planReviewedRoleTargetFlow,proveNativeLogicalRoleCarrierSequence} from '
 import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleCarrierPreservation,proveNativeMultiPageCarrierPreservation,proveNativeMultiPageOmissionPreservation,equalNativeOmittedPageContent,joinNativeMultiPageCarrierLayers} from './native-original-resource-preservation.mjs';
 import {isNativeWorkerReceipt} from './pdf-native-worker-boundary.mjs';
-import {readReviewedSingletonPageAtScale} from './pdf-native-display-replacement.mjs';
+import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from './pdf-native-display-replacement.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const scales=Object.freeze([1,1.8,2.7,4,5]),candidates=new WeakMap();
 const freeze=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
@@ -149,7 +149,7 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
   let preview=null;const proofs=[],seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const scale of scales){
    if(!live())return null;const prefix='host-default-'+String(scale).replace('.','-');
-   const read=async(data,role)=>{stage(prefix+'-'+role);const result=await readReviewedSingletonPageAtScale(opener,data,pageNumber,createCanvas,signal,scale,s=>stage(prefix+'-'+role+'-'+s));return live()?result:null;};
+   const read=async(data,role)=>{stage(prefix+'-'+role);const result=await readReviewedSingletonHostPageAtScale(opener,data,pageNumber,createCanvas,signal,scale,s=>stage(prefix+'-'+role+'-'+s));return live()?result:null;};
    const a=await read(source,'original');if(!a)return null;const cl=await read(clean,'clean');if(!cl)return null;
    const e=await read(expected.visiblePdf,'expected');if(!e)return null;const v=await read(visible,'visible');if(!v)return null;const f=await read(final,'final');if(!f)return null;
    if(a.rotation!==0||[cl,e,v,f].some(x=>x.rotation!==0||x.pages!==a.pages||!same(x.view,a.view))||!proveNativeLogicalRoleCarrierSequence(cl,v,f,expected.rows,r=>stage(prefix+'-'+r)))return null;
@@ -173,7 +173,7 @@ export async function verifyReviewedSingletonHostCarrier({dispatch,input,source,
 export async function reviewedSingletonHostPreviewMatches(host,before,after){
  try{
   const r=hostProofs.get(host),p=r?.preview;if(!p||!reviewedSingletonHostCurrent(host)||before===after||before.width!==p.w||after.width!==p.w||before.height!==p.h||after.height!==p.h)return false;
-  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,p.w,p.h).data;
+  const read=c=>{const ctx=c.getContext('2d',{willReadFrequently:true}),attrs=ctx?.getContextAttributes?.();if(attrs?.alpha!==true||attrs.colorSpace!=='srgb')throw Error('host-preview-raster-context');return ctx.getImageData(0,0,p.w,p.h).data;};
   const a=read(before),b=read(after);
   if(a.length!==p.w*p.h*4||b.length!==a.length||a.buffer===b.buffer)return false;
   return await hash(a)===p.original&&await hash(b)===p.final&&reviewedSingletonHostCurrent(host)&&await hash(read(before))===p.original&&await hash(read(after))===p.final&&reviewedSingletonHostCurrent(host);
@@ -199,7 +199,7 @@ export async function verifyReviewedSingletonComposedSave({host,output,stampedSc
   if(!stamps.every(valid)||stamps.some(q=>protectedScopes.some(s=>overlap(q,s))))return false;
   const opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const scale of scales){
-   const a=await readReviewedSingletonPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonPageAtScale(opener,output,page,createCanvas,signal,scale);
+   const a=await readReviewedSingletonHostPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonHostPageAtScale(opener,output,page,createCanvas,signal,scale);
    if(!live()||!a||!z||a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view)||!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return false;
    const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return false;
    if(!reviewedSingletonComposedPixels(frames[0],frames[1],protectedScopes,stamps))return false;
@@ -291,7 +291,8 @@ export async function composeReviewedSingletonHosts({hosts,source,open,createCan
   const seen=new WeakSet(),buffers=new WeakSet();
   for(const p of parts)for(const mode of ['default','outline'])for(const scale of scales){
    if(!live())return null;const disableFontFace=mode==='outline',opener=data=>open(data,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})});
-   const a=await readReviewedSingletonPageAtScale(opener,p.final,p.page,createCanvas,signal,scale),b=await readReviewedSingletonPageAtScale(opener,joined.final,p.page,createCanvas,signal,scale);
+   const read=disableFontFace?readReviewedSingletonPageAtScale:readReviewedSingletonHostPageAtScale;
+   const a=await read(opener,p.final,p.page,createCanvas,signal,scale),b=await read(opener,joined.final,p.page,createCanvas,signal,scale);
    if(!live()||!a||!b||a.pages!==b.pages||a.rotation!==0||b.rotation!==0||!same(a.view,b.view)||!same(a.nativeItems,b.nativeItems)||!same(a.rawItems,b.rawItems))return null;
    const all=[...a.renders,...b.renders];if(all.length!==2||!independentNativeParagraphFrames(all))return null;
    for(const f of all){if(seen.has(f)||buffers.has(f.pixels.buffer))return null;seen.add(f);buffers.add(f.pixels.buffer);}
@@ -321,7 +322,7 @@ export async function verifyReviewedMultiPageComposedSave({host,output,stampedPa
   }
   const seen=new WeakSet(),buffers=new WeakSet(),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true});
   for(const [i,page] of pages.entries())for(const scale of scales){
-   const a=await readReviewedSingletonPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonPageAtScale(opener,output,page,createCanvas,signal,scale);
+   const a=await readReviewedSingletonHostPageAtScale(opener,candidate,page,createCanvas,signal,scale),z=await readReviewedSingletonHostPageAtScale(opener,output,page,createCanvas,signal,scale);
    if(!live()||!a||!z||a.pages!==z.pages||a.rotation!==0||z.rotation!==0||!same(a.view,z.view)||!same(a.nativeItems,z.nativeItems)||!same(a.rawItems,z.rawItems))return false;
    const frames=[...a.renders,...z.renders];if(frames.length!==2||!independentNativeParagraphFrames(frames))return false;
    for(const f of frames){if(seen.has(f)||buffers.has(f.pixels.buffer))return false;seen.add(f);buffers.add(f.pixels.buffer);}

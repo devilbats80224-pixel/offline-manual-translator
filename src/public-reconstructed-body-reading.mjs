@@ -12,6 +12,7 @@ import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {printedNumericInvariant,printedNumericTokens} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {captureAutomaticSourceGraph} from './automatic-translation-memory.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
@@ -523,7 +524,18 @@ export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit
   if(!p||!Number.isSafeInteger(ordinal)||ordinal<0||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||section.units[ordinal]!==unit||proof.readings!==p.reviewedScope?.readings)return null;
   const source=unit?.text,found=p.reviewedGroups.filter(g=>g.singletonBeforeProvider&&g.singletonBeforeProvider.profile===profile&&g.singletonBeforeProvider.scope===scope&&g.indices.length===1&&g.indices[0]===ordinal&&g.reading.source===source);
   if(found.length!==1||!p.singletonCurrent()||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units;let valid=true;
-  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.text===source&&p.singletonCurrent()&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
+  // A layout/worker edition-local scope must match actual original native
+  // ownership and an exact empty scanned-page array. The separate sparse
+  // physical source replay lacks this array and only verifies source shape;
+  // the pre-provider reader below requires it before any target can commit.
+  const editionLocal=scope===profile+':edition-local-'+doc.fileDigest,hasScans=Object.hasOwn(doc,'scannedPages'),scans=editionLocal&&hasScans&&own(doc,'scannedPages')?doc.scannedPages:null;
+  const sparseSourceOnly=editionLocal&&!hasScans&&own(doc,'renderComparison')&&doc.renderComparison===true;
+  let graphCurrent=null;
+  if(editionLocal&&!sparseSourceOnly){
+   if(!plainCrossArray(scans,400)||scans.length)return null;
+   graphCurrent=captureAutomaticSourceGraph(doc,scope);if(!graphCurrent)return null;
+  }
+  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.text===source&&(!editionLocal||(sparseSourceOnly?!Object.hasOwn(doc,'scannedPages')&&own(doc,'renderComparison')&&doc.renderComparison===true:own(doc,'scannedPages')&&doc.scannedPages===scans&&plainCrossArray(scans,400)&&!scans.length&&graphCurrent()))&&p.singletonCurrent()&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
   return current()?Object.freeze({text:g.reading.target,reading:g.reading,structure:g.singletonBeforeProvider.structure??null,sourceGlossary:g.singletonBeforeProvider.sourceGlossary??null,current}):null;
  }catch{return null;}
 }

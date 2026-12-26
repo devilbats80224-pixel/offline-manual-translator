@@ -149,6 +149,9 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
  try{
   const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
   const doc={fileDigest:edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1}))};
+  // All existing singleton pins must use the real layout native/scanned
+  // document contract and current scope, including genuinely null scopes.
+  if(reviewedComplete.pages.some(q=>q.edition===edition&&q.groups.some(g=>g.singletonBeforeProvider)))doc.scannedPages=[];
   const bom=g.find(x=>x.group==='fo09-p1-complete-bom');
   const loaded=new Map(),crossRawPages=new Map(),fo13Primary=edition==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899',reviewedProcedurePrimaryPage=new Map([['6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',3],['9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',5]]).get(edition),fo14CaptionPrimary=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',ocrPrimary=new Map([["e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",[5,4,"b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154","76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b"]],["40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",[1,8,"d4327f5b2426e44b791156f66d922652087b1703ea01b5fe3dce14d22510ee2b","f66200d80a1ba93481c09da29593e15e7da756d13e39db494c5dd486d52db7f7"]],["5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",[1,6,"f7d4153898680447da7ce206c48b0cd66e95f93efb16614e619a49c230b673b7","e52fe66ad18c44456559474464fb691b745e06e70df27e8d819f93907728e4e8"]]]).get(edition),unityAtomic=edition==='5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630',lithiusRoleEdition=edition==='1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122';
   if(reviewedComplete.pages.some(p=>p.edition===edition&&p.groups.some(g=>g.beforeProvider||g.singletonBeforeProvider))||recoveryScopes.some(q=>q.edition===edition)||scrubScopes.some(q=>q.edition===edition)||wettingScopes.some(q=>q.edition===edition)||outcomeScopes.some(q=>q.edition===edition)||wipeScopes.some(q=>q.edition===edition)||completeNonChineseSourceEdition(edition)||edition==='f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793'||reconstructedCatalog.some(x=>x.edition===edition&&x.referenceModelSuffix)||g.some(x=>x.completeProcedure)||bom||fo13Primary||reviewedProcedurePrimaryPage||fo14CaptionPrimary||ocrPrimary||unityAtomic||lithiusRoleEdition||edition==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'){
@@ -157,7 +160,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
    // veto an otherwise valid complete group in the ordinary/SOP writer.
    for(let page=1;page<=m.pages;page++){
     const pg=await pdf.getPage(page);
-    try{const raw=await pg.getTextContent(),section=(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;loaded.set(page,section);doc.sections[page-1]=section;if(reviewedComplete.crossPageGroups?.some(g=>g.edition===edition&&(g.left.page===page||g.right.page===page)))crossRawPages.set(page,raw);}
+    try{const raw=await pg.getTextContent(),section=(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;if(Array.isArray(doc.scannedPages)&&!raw.items.some(x=>x.str?.trim()))doc.scannedPages.push(page);loaded.set(page,section);doc.sections[page-1]=section;if(reviewedComplete.crossPageGroups?.some(g=>g.edition===edition&&(g.left.page===page||g.right.page===page)))crossRawPages.set(page,raw);}
     finally{pg.cleanup();}
    }
   }

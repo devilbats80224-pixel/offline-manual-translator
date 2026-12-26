@@ -25,7 +25,7 @@ import {publicReviewedCrossPageSourcePages,prepareReviewedCrossPageSourcePage,re
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,rotatedNativeAsciiSpaceSource,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
 import {planNeutralNativeInk,recoverNeutralNativeInk} from './pdf-native-neutral-ink.mjs';
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
-import {verifyDisjointFitUrlSuccessor,verifyNativeFitDisjointHostCandidate,verifyAtomicPrimaryNativeHostCandidate,verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext,prepareFo13HostCleanSource} from './pdf-native-display-replacement.mjs';
+import {verifyDisjointFitUrlSuccessor,verifyNativeFitDisjointHostCandidate,verifyAtomicPrimaryNativeHostCandidate,verifyDisplayNativeAfterPaint,prepareTrailingUrlRasterContext,prepareReviewedSingletonHostRasterContext,prepareFo13HostCleanSource} from './pdf-native-display-replacement.mjs';
 import {disjointFitUrlCompatibility,preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,protectPublicTrailingUrlCanvas,publicTrailingUrlRows,composeTrailingUrlDefaultTiles} from './public-trailing-url-host-intent.mjs';
 import {renderText,parseGlossary} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -1411,6 +1411,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             try{
               const nextView=next.getViewport({scale:canvasViewport.scale});
               if(next.rotate!==originalPage.rotate||nextView.transform.some((v,i)=>v!==canvasViewport.transform[i]))return rejected;
+              // Same fresh, white-backed sRGB context used by the independently
+              // proved singleton host. Initialize actual displayed canvases
+              // before either PDF.js render; never recolor rendered pixels.
+              if(displayPage?.reviewedSingleton&&(!prepareReviewedSingletonHostRasterContext(before)||!prepareReviewedSingletonHostRasterContext(after)))return rejected;
               await originalPage.render({canvas:before,viewport:canvasViewport,background:'white'}).promise;
               await next.render({canvas:after,viewport:nextView,background:'white'}).promise;
               const fo13Trace=fo13Page?scopedDiagnostic?.displayTrace:null,fo13PageTrace=fo13Trace?.pages.find(p=>p.page===s.p);

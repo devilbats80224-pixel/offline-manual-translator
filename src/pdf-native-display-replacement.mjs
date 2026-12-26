@@ -77,6 +77,17 @@ export async function readReviewedSingletonPageAtScale(open,bytes,pageNumber,cre
  if(![1,1.8,2.7,4,5].includes(scale))return null;
  return readPageScales(open,bytes,pageNumber,createCanvas,signal,false,true,onStage,preparePage,[scale],13_000_000);
 }
+// Browser host default-font proof only. Reuse the existing independent
+// white-backed alpha sRGB renderer rather than trying to accept arbitrary
+// RGB fringes from an opaque destination. Source and target bytes are not
+// changed, and the full strict ink/exterior/protected proof is unchanged.
+export function prepareReviewedSingletonHostRasterContext(canvas){
+ return prepareTrailingUrlRasterContext(canvas);
+}
+export async function readReviewedSingletonHostPageAtScale(open,bytes,pageNumber,createCanvas,signal,scale,onStage){
+ if(![1,1.8,2.7,4,5].includes(scale))return null;
+ return readPageScales(open,bytes,pageNumber,createCanvas,signal,true,true,onStage,undefined,[scale],13_000_000);
+}
 async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha,includeRawItems,onStage,preparePage,scales,maxPixels){
  let task,prepared;const stage=s=>{try{onStage?.(s);}catch{}};
  try{

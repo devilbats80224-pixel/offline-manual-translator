@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {denseOwnDataArray} from '../src/source-graphic-inventory.mjs';
 import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
 import {domainCandidateIndex} from '../src/domain-candidate-admission.mjs';
-import {nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,nativeSemanticGroupCurrent,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -29,6 +29,21 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitt
  assert.equal(owned.sections,doc.sections);assert.equal(owned.fileDigest,doc.fileDigest);assert.equal(owned.publicReconstructedBodyReadingAt(pin.page),proof);
  const profile=detectDocumentProfile(owned.sections),scope=detectAutomaticMemoryScopeForDocument(owned,profile),groups=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
  assert.equal(groups.length,expected.length);
+ if(expected.some(g=>g.singletonBeforeProvider.scope?.includes(':edition-local-'))){
+  assert.ok(Array.isArray(owned.scannedPages));assert.equal(scope,profile+':edition-local-'+doc.fileDigest);assert.equal(owned.scannedPages.length,0);
+  assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope:null}).length,0);
+  assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope:profile+':edition-local-'+'0'.repeat(64)}).length,0);
+  assert.equal(reviewedNativeSingletonGroupsForPage({...owned,fileDigest:'0'.repeat(64)},index,{profile,scope}).length,0);
+  const scans=owned.scannedPages,stale=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});owned.scannedPages=[1];assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope}).length,0);assert.ok(stale.every(g=>!nativeSemanticGroupCurrent(g,owned)));owned.scannedPages=scans;assert.ok(stale.every(g=>!nativeSemanticGroupCurrent(g,owned)));assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope}).length,expected.length);
+  const emptyRefGroups=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});owned.scannedPages=[];assert.ok(emptyRefGroups.every(g=>!nativeSemanticGroupCurrent(g,owned)));owned.scannedPages=scans;assert.ok(emptyRefGroups.every(g=>!nativeSemanticGroupCurrent(g,owned)));
+  delete owned.scannedPages;try{assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope}).length,0);}finally{owned.scannedPages=scans;}
+  // The edition-local scope includes the complete native document, not only
+  // this selected page. Observe nonselected source drift before restoring it.
+  const otherSection=owned.sections.find((section,i)=>i!==index&&section.units.length);assert.ok(otherSection);
+  const otherUnit=otherSection.units[0],oldText=otherUnit.text,staleGraph=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
+  try{otherUnit.text=oldText+'Ω';assert.equal(detectAutomaticMemoryScopeForDocument(owned,profile),null);assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope}).length,0);assert.ok(staleGraph.every(g=>!nativeSemanticGroupCurrent(g,owned)));}finally{otherUnit.text=oldText;}
+  assert.ok(staleGraph.every(g=>!nativeSemanticGroupCurrent(g,owned)));assert.equal(reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope}).length,expected.length);
+ }
  const other=nativeSemanticGroupsForPage(owned,index,{includeReviewedShortSteps:true}).filter(g=>g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,owned,{profile,scope}));
  assert.ok(groups.every(g=>!other.some(o=>o.members.some(m=>m.page===pin.page&&m.ordinal===g.members[0].ordinal))));
  const baseline=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(owned.sections),owned.sections,[]),resolved=resolveScopedLexicalTerms({defaults:baseline,current:baseline,catalogue,reviewed:reviewedCorpusTerms(owned.sections,owned.fileDigest),reviewedAuthoritative:!!verifiedPublicSource(owned.fileDigest)}),terms=resolved.terms;
@@ -45,7 +60,7 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitt
  assert.equal(select(false,false,true,()=>profile==='fab'?'litho':'fab',selectedJob,reviewedNativeSingletonGroupsForPage,owned,index,[]).length,0);
  const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');
  const makeGate=new Function('g','members','logicalGroupSourceBlocked','findScopedCorrection','correctionSnapshot','scope','exactScope',app.slice(gateStart,gateEnd)+'return shortCurrent;');
- let provider=0,negatives=1;
+ let provider=0,negatives=1+(expected.some(g=>g.singletonBeforeProvider.scope?.includes(':edition-local-'))?14:0);
  for(const group of groups){
   const ordinal=group.members[0].ordinal,u=s.units[ordinal],g=expected.find(g=>g.rows[0].index===ordinal);assert.equal(H(group.source),g.sourceSHA);assert.equal(Boolean(catalogConflict(u.text,catalogue)??scopedLexicalConflict(u.text,resolved)),false);
   for(const sop of [false,true]){

@@ -29,12 +29,12 @@ export async function prepareReviewedSingletonWorkerSource({source,sourceSha,sco
   if(!live())return null;
   task=open(sealed.slice());const pdf=await task.promise;
   if(pdf.numPages>24||pdf.numPages<wire.pageNumber||!live())return null;
-  stage('native');const sections=[],p=wire.pageNumber;let selectedRaw;
+  stage('native');const sections=[],scannedPages=[],p=wire.pageNumber;let selectedRaw;
   for(let i=1;i<=pdf.numPages;i++){
-   const page=await pdf.getPage(i),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:i,OPS});if(!live())return null;
+   const page=await pdf.getPage(i),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:i,OPS});if(!live())return null;if(!raw.items.some(x=>x.str?.trim()))scannedPages.push(i);
    if(i===p){selectedRaw=raw;if(!same(page.view,wire.view)||page.rotate!==0)return null;}sections.push(section);
   }
-  const doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha)},section=sections[p-1];
+  const doc={fileDigest:sourceSha,sections,scannedPages,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha)},section=sections[p-1];
   stage('source-proof');const token=await preparePublicReconstructedBodyReading({source:sealed,edition:sourceSha,pageCount:pdf.numPages,raw:selectedRaw,section,sections});
   if(!token||!live())return null;doc.publicReconstructedBodyReadingAt=n=>n===p?readPublicReconstructedBodyReading(token):null;
   stage('context');const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(doc,profile),groups=reviewedNativeSingletonGroupsForPage(doc,p-1,{profile,scope});

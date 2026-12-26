@@ -429,6 +429,7 @@ function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins){
 export async function reviewedNativeSingletonReading({proof,doc,page,ordinal,unit,profile,scope,terms,context,current,blocked}={}){
  try{
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map))return null;
+  if(scope===profile+':edition-local-'+doc?.fileDigest&&(!denseOwnDataArray(own(doc,'scannedPages'))||own(doc,'scannedPages').length))return null;
   const source=unit?.text,stamp=JSON.stringify([...terms]),prior=readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope});
   if(!prior||typeof source!=='string')return null;
   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary):null;

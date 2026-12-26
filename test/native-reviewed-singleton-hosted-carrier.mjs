@@ -143,7 +143,7 @@ try{
   try{
    const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS});sections.push(section);raws.push(raw);}
-   const doc={fileDigest:edition,sections},proofs=new Map(),scopeTests=new Map();
+   const doc={fileDigest:edition,sections,scannedPages:raws.flatMap((raw,i)=>raw.items.some(x=>x.str?.trim())?[]:[i+1])},proofs=new Map(),scopeTests=new Map();
    const pages=new Set(wanted.filter(w=>w.id===id).map(w=>w.page));
    for(const page of pages){
     const args={source,edition,pageCount:pdf.numPages,raw:raws[page-1],section:sections[page-1],sections},proof=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(proof);proofs.set(page,proof);
