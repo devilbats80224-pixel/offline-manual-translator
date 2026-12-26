@@ -1,3 +1,4 @@
+import {readNativeTypedRole} from './native-typed-role-source.mjs';
 // Exact item-to-native-row provenance from the existing extraction path.
 // An item is not a visual owner and a bound row is not a translated row.
 import {denseOwnDataArray} from './source-graphic-inventory.mjs';
@@ -72,6 +73,30 @@ const viewBytes=v=>JSON.stringify(['width','height','rotation','viewBox','transf
 // Only exact original native line boxes are eligible. The specialized joined
 // bath box, recovered/unknown rows and blank raw items remain unmapped.
 // A separately typed cardinal single-run receipt carries source only.
+// For the finite typed reading lane, prove every nonmember nonblank
+// original raw item's measured source frame disjoint from every selected
+// native line. An unsupported/malformed foreign frame denies the reading.
+// This does not establish visual ink ownership.
+function typedRawFrame(item){
+ const t=own(item,'str');if(typeof t!=='string'||!t.trim())return null;
+ const m=own(item,'transform'),w=own(item,'width'),h=own(item,'height');
+ if(!plainArray(m)||m.length!==6||!m.every(Number.isFinite)||!Number.isFinite(w)||w<=0||!Number.isFinite(h)||h<=0)return false;
+ const a=Math.hypot(m[0],m[1]),b=Math.hypot(m[2],m[3]);
+ if(!a||!b||Math.abs((m[0]*m[2]+m[1]*m[3])/(a*b))>1e-7)return false;
+ const dx=w*m[0]/a,dy=w*m[1]/a,ex=h*m[2]/b,ey=h*m[3]/b,x=m[4],y=m[5];
+ const xs=[x,x+dx,x+ex,x+dx+ex],ys=[y,y+dy,y+ey,y+dy+ey];
+ return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+}
+function typedSourceExclusive(row,items){
+ const selected=new Set(row.indices),boxes=row.boxes.map(b=>[own(b,'x'),own(b,'y'),own(b,'x')+own(b,'w'),own(b,'y')+own(b,'h')]);
+ if(boxes.some(b=>!b.every(Number.isFinite)||b[0]>=b[2]||b[1]>=b[3]))return false;
+ for(const [i,item] of items.entries()){
+  if(selected.has(i))continue;
+  const frame=typedRawFrame(item);if(frame===false)return false;if(frame===null)continue;
+  if(boxes.some(b=>frame[0]<b[2]&&frame[2]>b[0]&&frame[1]<b[3]&&frame[3]>b[1]))return false;
+ }
+ return true;
+}
 export function recordNativeItemOwnership(raw,section,lineBindings){
  try{
   const items=own(raw,'items'),units=own(section,'units'),view=own(section,'view');
@@ -109,10 +134,11 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
    for(const i of indices)seen.add(i);
    rows.push({u,text,boxes,refs:boxes.slice(),boxReceipts,indices,sourceSHA,geometrySHA,oriented});
   }
-  const itemGraph=rows.some(r=>r?.oriented)?rawGraph(items):null;
+  const hasTyped=rows.some(r=>r&&!r.oriented&&readNativeTypedRole(r.text));
+  const itemGraph=rows.some(r=>r?.oriented)||hasTyped?rawGraph(items):null;
   if(itemGraph===null)for(let i=0;i<rows.length;i++)if(rows[i]?.oriented)rows[i]=null;
   const hasOriented=rows.some(r=>r?.oriented);if(rotation!==0&&!hasOriented)return;
-  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,nonblankItemCount:items.filter(x=>typeof own(x,'str')==='string'&&own(x,'str').trim()).length,...(hasOriented?{raw,items,itemRefs:items.slice(),itemGraph}:{})});
+  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,nonblankItemCount:items.filter(x=>typeof own(x,'str')==='string'&&own(x,'str').trim()).length,...(hasOriented||hasTyped&&itemGraph!==null?{raw,items,itemRefs:items.slice(),itemGraph}:{}),typed:hasTyped&&itemGraph!==null});
  }catch{/* no proof is better than inferred proof */}
 }
 export function nativeItemOwnershipForPage(section){
@@ -149,6 +175,18 @@ export function nativeItemOwnershipForDocument(doc,page){
  const section=b.sections[page-1];return own(section,'p')===page?nativeItemOwnershipForPage(section):null;
 }
 
+// Exact selected original source proof for only an already recognized
+// closed typed reading. Keep the raw item graph live; aliases are not part of
+// the portable reuse key, which is bound to immutable edition+source geometry.
+export function nativeTypedRoleOwnershipForDocument(doc,page,ordinal){
+ try{
+  if(!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+  const current=nativeItemOwnershipForDocument(doc,page),proof=current?.rows[ordinal],section=doc.sections[page-1],r=evidence.get(section),row=r?.rows[ordinal];
+  if(!r?.typed||!row||proof?.role!=='native-extraction-source-items-only'||!readNativeTypedRole(row.text)||
+     own(r.raw,'items')!==r.items||!same(r.itemRefs,r.items)||r.itemGraph!==rawGraph(r.items)||!typedSourceExclusive(row,r.items))return null;
+  return proof;
+ }catch{return null;}
+}
 // Cross-reader diagnostic identity for an exact multi-line extraction.
 // The original fontName remains in the private runSHA. PDF.js raw text
 // extraction does not expose a canonical original font identity; its

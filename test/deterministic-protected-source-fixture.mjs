@@ -1,3 +1,4 @@
+import {verifyDeterministicNativeAssociations} from './deterministic-native-association-fixture.mjs';
 // Exact current original-source regressions. No manual text or target is
 // published; the existing renderer must reproduce the pinned complete reading.
 import assert from 'node:assert/strict';
@@ -27,15 +28,16 @@ const cases=[
 export async function verifyDeterministicProtectedSourceFixture(root){
  root=await realpath(root);const manifest=await readFile(join(root,'manifest.json'));
  assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
- const registry=JSON.parse(manifest).rows;let positive=0,provider=0,negatives=0;
+ const registry=JSON.parse(manifest).rows;let positive=0,provider=0,negatives=0;const association={generic:0,typed:0,held:0,negatives:0,provider:0,observed:0,readback:0,reopenedHits:0};
  for(const id of new Set(cases.map(r=>r[0]))){
   const m=registry.find(r=>r.id===id),path=join(root,'fixtures',id+'.pdf');assert.ok(m);assert.equal(await realpath(path),path);
   const bytes=await readFile(path);assert.equal(H(bytes),m.sha256);assert.equal(bytes.length,m.bytes);
   const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
   try{
-   const pdf=await task.promise,selected=cases.filter(r=>r[0]===id);
+   const pdf=await task.promise,selected=cases.filter(r=>r[0]===id),sections=[];
+   for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections.push(section);}
    for(const page of new Set(selected.map(r=>r[1]))){
-    const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),lines=section.units.map(u=>u.text),owner=nativeItemOwnershipForPage(section);assert.ok(owner);
+    const section=sections[page-1],lines=section.units.map(u=>u.text),owner=nativeItemOwnershipForPage(section);assert.ok(owner);
     const terms=parseGlossary(defaultTerms('fab')),opts={nativePageLines:lines,sourcePage:page,documentDigest:m.sha256,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:true};
     for(const [,,ordinal,sourceSHA,targetSHA] of selected.filter(r=>r[1]===page)){
      const u=section.units[ordinal-1];assert.equal(H(u.text),sourceSHA);assert.equal(owner.rows[ordinal-1]?.sourceSHA,sourceSHA);
@@ -55,8 +57,13 @@ export async function verifyDeterministicProtectedSourceFixture(root){
      positive++;
     }
    }
+   if(id!=='tel-oxs-appnote'){const proof=await verifyDeterministicNativeAssociations({fileDigest:m.sha256,sections,scannedPages:[],renderComparison(){}},selected,async()=>{
+     const fresh=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+     try{const original=await fresh.promise,out=[];for(let p=1;p<=original.numPages;p++){const page=await original.getPage(p),raw=await page.getTextContent();out.push((await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS})).section);}return {fileDigest:m.sha256,sections:out,scannedPages:[],renderComparison(){}};}finally{await fresh.destroy();}
+    });for(const k of Object.keys(association))association[k]+=proof[k];}
   }finally{await task.destroy();}
  }
  assert.equal(positive,8);assert.equal(provider,0);assert.equal(negatives,32);
- return {positive,negatives,provider,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.deepEqual(association,{generic:4,typed:3,held:0,negatives:15,provider:0,observed:7,readback:7,reopenedHits:3});
+ return {positive,negatives,provider,association:{...association,inMemoryOnly:true},sourceOnly:true,paintAuthority:false,automaticStore:false};
 }

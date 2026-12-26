@@ -1,3 +1,4 @@
+import {readNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
 import {translationIssues} from './translation-quality.mjs';
@@ -213,6 +214,35 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
  }
  if(completeBatch&&allowed()&&typeof onReport==='function'){const oldKeys=new Set(base.map(r=>r.key));report.newPairs=memory.filter(r=>!r.blocked&&!oldKeys.has(r.key)).length;onReport(Object.freeze(report));}
  return memory;
+}
+// Domain-separated occurrence keys share the existing bounded local payload
+// and single CAS writer. They can never match a generic phrase key.
+export function learnNativeTypedOccurrenceTranslations(base,tokens,{allowed=()=>true,onReport}={}){
+ const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
+ if(!Array.isArray(tokens)||tokens.length>512||!allowed())return base;
+ let memory=base,used=serializeAutomaticMemory(base).length;
+ const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Set(),records=[];
+ for(const token of tokens){
+  const r=readNativeTypedOccurrence(token);if(!r||!acceptable(r.text))return base;
+  if(seen.has(r.key)){report.duplicateOrHeld++;continue;}seen.add(r.key);records.push(r);
+ }
+ const live=()=>allowed()&&records.every(r=>r.current());
+ if(!live())return base;
+ report.eligible=records.length;
+ for(const r of records){
+  if(!live())return base;
+  const position=index.get(r.key),old=position===undefined?null:memory[position];
+  if(old?.blocked){report.duplicateOrHeld++;continue;}
+  if(old?.translation===r.text){report.alreadyBound++;continue;}
+  if(old){
+   const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;
+  }
+  const addition={key:r.key,translation:r.text},size=JSON.stringify(addition).length+(memory.length?1:0);
+  if(memory.length>=limit||used+size>serializedLimit){report.capacityHeld++;continue;}
+  if(memory===base)memory=base.slice();index.set(r.key,memory.length);memory.push(addition);used+=size;report.newPairs++;
+ }
+ if(!live())return base;
+ onReport?.(Object.freeze(report));return live()?memory:base;
 }
 export async function getAutomaticTranslation(memory,scope,source,verify,sourceGuard){
  if(!memory.length||typeof verify!=='function'||!editionAllowed(scope,source,sourceGuard))return null;

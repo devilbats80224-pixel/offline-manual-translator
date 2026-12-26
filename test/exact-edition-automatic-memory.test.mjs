@@ -1,3 +1,4 @@
+import {readNativeTypedRole} from '../src/native-typed-role-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -41,7 +42,7 @@ test('unknown exact native edition persists verified whole relation via actual a
  const move=async f=>{if(f){const next=f(structuredClone(disk));if(next!==undefined)disk=structuredClone(next);}return structuredClone(disk);};
  const instance=()=>createDurableMemory({move,seed:()=>({}),validate:o=>({automatic:o?.automatic??'',corrections:o?.corrections??'',glossary:o?.glossary??''})});
  const vettedMemory=instance();await vettedMemory.start();
- const corrections=[],env={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=> 'fab',memoryEpoch:0,
+ const corrections=[],env={readNativeTypedRole,automaticReuseSourceEligible:m.automaticReuseSourceEligible,fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>true,cancelled:false,$:()=>({checked:false}),memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=> 'fab',memoryEpoch:0,
  automaticMemory:[],automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,corrections,serializeCorrections:JSON.stringify,
  sourceConflictFor:()=>false,findScopedCorrection:()=>null,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalsCurrent,
  learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation,maintenanceRenderingContext:()=>context,chamberScopeFor:()=>null,serializeAutomaticMemory:m.serializeAutomaticMemory,

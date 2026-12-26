@@ -1,3 +1,4 @@
+import {readNativeTypedRole} from '../src/native-typed-role-source.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -178,7 +179,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    case 'scope':job.automaticScope=other;break;
    case 'native-mode-change':delete doc.renderComparison;break;
   }};
-  const bindings={fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>!mutation.startsWith('partial-'),cancelled:false,$:()=>({checked:false}),
+  const bindings={readNativeTypedRole,automaticReuseSourceEligible:m.automaticReuseSourceEligible,fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>!mutation.startsWith('partial-'),cancelled:false,$:()=>({checked:false}),
    memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,
    corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalsCurrent,
    learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},

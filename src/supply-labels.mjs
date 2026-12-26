@@ -1,9 +1,10 @@
+import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
 import {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 export {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 import {readMeasuredConsumablePack,readRepeatedPrintedConsumablePack} from './measured-consumable-pack.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
-import {miraWipeComparison,miraWipeComparisonText,approvedBrandTerm} from './approved-consumable-brands.mjs';
+import {miraWipeComparison,miraWipeComparisonText} from './approved-consumable-brands.mjs';
 import {foamtecName,wilshireName} from './semiconductor-names.mjs';
 // Descriptions use product function in Taiwan Chinese; part numbers stay unchanged.
 // References: Foamtec ScrubPAD, ScrubWRIGHT, UltraSOLV and MiraSWAB maker catalogues.
@@ -1014,8 +1015,7 @@ export function renderCleaningGrammar(input){
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
  const part=x=>partNames[normalized(x)]??description(x);
  const fluid=x=>fluidNames[normalized(x)];
- const oldMethod=t.match(/^(\d{1,3}\+)\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
- if(oldMethod){const brand=approvedBrandTerm(oldMethod[2]);if(brand)return '耗時 '+oldMethod[1]+' 小時，使用 '+brand+' 和去離子水清潔。';}
+ const oldMethod=readPrintedScotchDuration(t);if(oldMethod)return oldMethod;
  if(/^recovery time:\s*varies with particle issues$/iu.test(t))return '復機時間：依微粒狀況而定。';
  if(/^lam 2300 oxide etch graphite electrode pm kit$/iu.test(t))return 'Lam 2300 氧化層蝕刻石墨電極保養套件';
  if(/^pm kit p\/n:$/iu.test(t))return '保養套件料號：';

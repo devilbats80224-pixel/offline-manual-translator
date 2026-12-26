@@ -1,3 +1,5 @@
+import {readNativeTypedRole} from './native-typed-role-source.mjs';
+import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
@@ -53,7 +55,7 @@ import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
-import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
+import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
@@ -2677,7 +2679,16 @@ async function learnFinishedJob(job){
  // the exact admission check below. Legacy non-native resumes stay held.
  const resumedWithoutNativeProof=()=>job.resumed&&!job.doc?.renderComparison;
  if(fullSopOffline||!memoryOption.checkbox.checked||!committedReadingAvailable()||cancelled||$('page-step').checked||
-    resumedWithoutNativeProof()||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
+    resumedWithoutNativeProof()||job.publicResultRevision)return;
+ // Unrelated unbound rows cannot certify a generic scope, but a closed
+ // exact original occurrence may have its own independent source proof.
+ const typedCandidates=job.doc.renderComparison?job.sections.flatMap((entry,page)=>entry.lines.flatMap((source,unit)=>{
+  if(entry.unresolved?.[unit])return [];
+  const role=readNativeTypedRole(source);if(!role||automaticReuseSourceEligible(job.automaticScope,source))return [];
+  const u=job.doc.sections[page]?.units[unit];
+  return role&&u?.text===source&&entry.result[unit]===role.target?[{page,unit,source,translation:role.target}]:[];
+ })):[];
+ if((!job.autoProposals?.rows.length||!job.automaticScope)&&!typedCandidates.length)return;
  job.associationBatchState='held';
  // A committed reading is ready. If the initial IndexedDB open timed out, reopen
  // once now, without delaying extraction or translation. Do not treat a
@@ -2690,25 +2701,43 @@ async function learnFinishedJob(job){
  const scope=job.automaticScope,manualScope=memoryScopeFor(job),epoch=memoryEpoch;
  const savedState=automaticMemory,savedBytes=automaticMemoryStoredBytes,savedBasis=automaticMemoryBasis;if(!savedBasis)return;
  const terms=termsFor(job),version=activeGlossary(job);
- const candidates=job.autoProposals.rows.filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
+ const candidates=(job.autoProposals?.rows??[]).filter(x=>x.scope===scope&&!job.sections[x.page]?.unresolved?.[x.unit]&&
   job.sections[x.page]?.result[x.unit]===x.translation&&!sourceConflictFor(x.source,job.docConsumables,terms)&&
   !findScopedCorrection(corrections,manualScope,x.source));
  const admission=job.doc.renderComparison?translationAssociationProposalsCurrent(job.doc,job.sections,candidates):null;
  const proposals=admission?candidates.filter((_x,i)=>admission[i]===true):candidates;
- if(!proposals.length){job.associationBatchState='no-current-proposals';return;}
+ const typedAdmission=typedCandidates.length<=512?translationAssociationProposalsCurrent(job.doc,job.sections,typedCandidates):[];
+ const typedRows=typedCandidates.filter((_x,i)=>typedAdmission[i]===true);
+ if(!proposals.length&&!typedRows.length){job.associationBatchState='no-current-proposals';return;}
  const doc=job.doc,sections=doc.sections,output=job.sections,correctionSnapshot=corrections,correctionBytes=serializeCorrections(corrections);
  const catalog=job.docConsumables,termSnapshot=JSON.stringify([...terms]),profile=job.profile,edition=doc.fileDigest;
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
- const currentSource=captureAutomaticSourceGraph(doc,scope);if(!currentSource)return;
- const allowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&automaticMemoryStoredBytes===savedBytes&&automaticMemoryBasis===savedBasis&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
-   committedReadingAvailable()&&!$('page-step').checked&&!resumedWithoutNativeProof()&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
+ const currentSource=proposals.length?captureAutomaticSourceGraph(doc,scope):null;if(proposals.length&&!currentSource)return;
+ const baseAllowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&automaticMemoryStoredBytes===savedBytes&&automaticMemoryBasis===savedBasis&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
+   committedReadingAvailable()&&!$('page-step').checked&&!resumedWithoutNativeProof()&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&(!proposals.length||currentSource())&&
    job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
    corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
    proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source))&&(!doc.renderComparison||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,proposals);return checks.length===proposals.length&&checks.every(Boolean);})());}catch{return false;}};
- if(!allowed())return;
- let batchReport=null;
- const memory=await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
-    verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))});
+ if(!baseAllowed())return;
+ const typedTokens=[],typedProofRows=[],typedSource=typedRows.length?captureDocumentSourceContext(doc):null,typedRevision=typedRows.length?coverageRevision(job):null;
+ const typedBlocked=u=>reviewedMemoryOverride(job,u)||Boolean(sourceConflictFor(u.text,catalog,terms))||findScopedCorrection(corrections,manualScope,u.text)!==null||findScopedCorrection(corrections,fileCorrectionScope(scopeFor(job),edition),u.text)!==null;
+ for(const row of typedRows){
+  if(!baseAllowed())return;
+  const u=sections[row.page]?.units[row.unit],entry=output[row.page],sourceContext=typedSource&&captureImageCoverageContext(doc,row.page+1,typedRevision,typedSource);
+  const context=maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope);
+  const typed=sourceContext&&await prepareNativeTypedOccurrence({doc,page:row.page+1,unit:u,profile,terms,context,sourceContext,readRevision:()=>coverageRevision(job),
+   current:()=>baseAllowed()&&output[row.page]===entry&&entry.result[row.unit]===row.translation&&!entry.unresolved?.[row.unit]&&translationAssociationProposalsCurrent(doc,output,[row])[0]===true,blocked:()=>typedBlocked(u)});
+  if(typed){typedTokens.push(typed);typedProofRows.push(row);}
+ }
+ // All typed capabilities and the original generic source gate are checked
+ // before the one existing compare-and-swap write. No separate ledger.
+ const allowed=()=>baseAllowed()&&typedTokens.every(t=>readNativeTypedOccurrence(t)!==null)&&(!typedProofRows.length||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,typedProofRows);return checks.length===typedProofRows.length&&checks.every(Boolean);})());
+ if(!allowed()||!proposals.length&&!typedTokens.length){job.associationBatchState='no-current-proposals';return;}
+ let batchReport=null,typedReport=null;
+ const ordinary=proposals.length?await learnFinishedTranslations(savedState,proposals,{completed:true,allowed,completeBatch:true,sourceGuard:currentSource,onReport:r=>{batchReport=r;},verify:(source,translation,row)=>
+    verifyAutomaticRelation(source,translation,terms,maintenanceRenderingContext(doc,row.page,chamberScope,undefined,cassetteFeedContext,scope))}):savedState;
+ const memory=typedTokens.length?learnNativeTypedOccurrenceTranslations(ordinary,typedTokens,{allowed,onReport:r=>{typedReport=r;}}):ordinary;
+ if(typedReport)batchReport=Object.fromEntries(Object.keys(typedReport).map(k=>[k,(batchReport?.[k]??0)+typedReport[k]]));
  if(!allowed())return;
  if(memory===savedState){if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:false,changed:false};job.associationBatchState='unchanged';}return;}
  try{
@@ -3217,8 +3246,14 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
         async function currentAutomaticHit(u,canonical=null){
-          if(!memoryOption.checkbox.checked||!automaticMemory.length||!automaticReuseSourceEligible(j.automaticScope,u.text)||
+          if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
+          if(!automaticReuseSourceEligible(j.automaticScope,u.text)){
+           if(syntheticPublic||!readNativeTypedRole(u.text)||batchOverridden(u))return null;
+           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+           const typed=await prepareNativeTypedOccurrence({doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceContext:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)});
+           const hit=typed&&lookupNativeTypedOccurrence(stored,typed);return hit&&(canonical===null||hit.text===canonical)?hit:null;
+          }
           const document=j.doc,source=u.text,namedScope=j.automaticScope,stored=automaticMemory;
           const currentSource=captureAutomaticSourceGraph(document,namedScope),unitIndex=s.units.indexOf(u);
           if(!currentSource||document.sections[index]!==s||unitIndex<0||(renderContext.automaticMemoryScope??renderContext.documentScope)!==namedScope||
