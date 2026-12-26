@@ -1,3 +1,4 @@
+import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
@@ -2113,6 +2114,8 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(singletonDiagnostic&&singletonStages.includes(singletonDiagnostic.stage)&&Number.isSafeInteger(singletonDiagnostic.placed)&&singletonDiagnostic.placed>=0&&singletonDiagnostic.placed<=4)
      stage.dataset.reviewedSingletonStage=JSON.stringify({stage:singletonDiagnostic.stage,placed:singletonDiagnostic.placed,...(reviewedSingletonWorkerDiagnosticStage(singletonDiagnostic.workerStage)&&Number.isSafeInteger(singletonDiagnostic.workerPage)&&singletonDiagnostic.workerPage===p&&p>0?{workerStage:singletonDiagnostic.workerStage,workerPage:p}:{})});
     else delete stage.dataset.reviewedSingletonStage;
+    const retainedPreviewDiagnostic=pdf.layout?.find(r=>r.page===p&&r.kind==='retained-native-preview-boundary');
+    if(retainedPreviewDiagnostic)stage.dataset.retainedPreviewStage=JSON.stringify(retainedNativePreviewDiagnostic(retainedPreviewDiagnostic.diagnostic));else delete stage.dataset.retainedPreviewStage;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

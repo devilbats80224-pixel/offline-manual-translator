@@ -3,6 +3,23 @@ import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale} from './native-paragraph-physical-runtime.mjs';
 const eq=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
+// Closed passive diagnostic only. No raw source/target, geometry or pixels.
+const retainedStages=new Set(['not-candidate','ledger-held','multiple-candidates','target-not-current','owner-held','admission','source-omission','source-bytes','source-content','source-owner','source-show-match','source-plan','source-transcript','source-probe','source-clean','source-proved','alignment','existing-owner','protected-owner-overlap','independent-render','pixel-proof','pixel-alpha','pixel-visible-carrier-delta','pixel-exterior-source','pixel-exterior-target','pixel-exterior-carrier','pixel-exterior-multiple','pixel-exterior-delta','pixel-protected-delta','pixel-source-ink-mixture','pixel-source-clean-nonwhite','pixel-source-dark-count','pixel-source-changed-count','pixel-target-dark-count','pixel-target-changed-count','pixel-target-ink-mixture','pixel-target-clean-nonwhite','pixel-unused-target-slot','pixel-unused-target-delta','pixel-scope-scope','pixel-scope-geometry','pixel-pixel-exception','merge','prior-owner-pixel-overlap','historical-blank-held','transaction-rolled-back','proved']);
+export function retainedNativePreviewStage(value){return retainedStages.has(value)?value:'unknown';}
+export function collectRetainedNativePreviewCandidates(units){
+ const recognized=[],candidates=[];
+ for(const [ordinal,u] of units.entries()){
+  const expected=readRetainedNativeUltraSolvBom(u.orig);
+  if(typeof expected!=='string'||!expected)continue;
+  const r={u,ordinal};recognized.push(r);
+  if(expected===u.tr&&u.tr!==u.orig)candidates.push(r);
+ }
+ return {recognized,candidates};
+}
+export function retainedNativePreviewDiagnostic(value){
+ const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000?n:0;
+ return {stage:retainedNativePreviewStage(value?.stage),recognized:count(value?.recognized),candidates:count(value?.candidates),targetCurrent:value?.targetCurrent===true,ownerGeometry:value?.ownerGeometry===true,exactOwnerLedger:value?.exactOwnerLedger===true,procedureCurrent:value?.procedureCurrent===true};
+}
 // A preview-only plate is not a downloadable PDF placement.
 export function noteRetainedNativePreview({layout,overflow,nativeRegion,page,ordinal,source,translation,boxes}){
  const record={page,state:'unsupported-layout',kind:'native-retained-literal-save-pending',source,translation,previewOnly:true,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};
