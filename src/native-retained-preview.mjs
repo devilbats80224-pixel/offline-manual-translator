@@ -3,6 +3,18 @@ import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale} from './native-paragraph-physical-runtime.mjs';
 const eq=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
+// A preview-only plate is not a downloadable PDF placement.
+export function noteRetainedNativePreview({layout,overflow,nativeRegion,page,ordinal,source,translation,boxes}){
+ const record={page,state:'unsupported-layout',kind:'native-retained-literal-save-pending',source,translation,previewOnly:true,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};
+ const matches=x=>x.page===page&&x.source===source&&x.translation===translation;
+ if(!overflow.some(matches))overflow.push(record);
+ else for(let i=0;i<overflow.length;i++)if(matches(overflow[i]))overflow[i]={...overflow[i],previewOnly:true,reason:record.reason};
+ nativeRegion.placements.push({rowId:ordinal,source,translation,boxes,previewOnly:true});
+ layout.push({...record,state:'preview-only',kind:'native-retained-literal-preview-only'});
+}
+export function historicalBandSourceRemoval(original,clean,candidate,i){
+ return !eq(original,clean,i)&&eq(candidate,clean,i)&&[0,1,2,3].every(k=>clean[i+k]===255);
+}
 // When a historical band covers blank target pixels, derive a single
 // device-pixel inward move from the authenticated glyph control-point hull.
 // No font/size/weight/advance change, no trying arbitrary offsets.
@@ -48,7 +60,7 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
   const inBand=(x,y)=>historicalSourceBands.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]),merged=new Uint8ClampedArray(base.pixels),changes=[];let historicalOwned=0;
   for(let i=0;i<merged.length;i+=4){const x=i/4%w,y=Math.floor(i/4/w);if(!inside(x,y)||eq(original.pixels,candidate.pixels,i))continue;
    if(priorOwnerPixelBoxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3])){stage("prior-owner-pixel-overlap");return null;}
-   if(inBand(x,y)){if(eq(original.pixels,clean.pixels,i)||clean.pixels[i]!==255||clean.pixels[i+1]!==255||clean.pixels[i+2]!==255||clean.pixels[i+3]!==255){stage("historical-blank-held");return null;}historicalOwned++;}
+   if(inBand(x,y)){if(!historicalBandSourceRemoval(original.pixels,clean.pixels,candidate.pixels,i)){stage("historical-blank-held");return null;}historicalOwned++;}
    if(!eq(base.pixels,original.pixels,i))return null;merged.set(candidate.pixels.subarray(i,i+4),i);changes.push(i);
   }
   if(!changes.length||!live())return null;

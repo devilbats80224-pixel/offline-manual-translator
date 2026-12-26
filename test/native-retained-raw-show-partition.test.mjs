@@ -10,3 +10,10 @@ test('coalesced raw item binds complete unique ordered source shows without card
  assert.equal(exactRetainedRawShowPartition([runs[0],{...runs[1],bounds:[100,97.36,140,110.56]}],{indices:[0]},[...items,{str:' ',transform:t(150),width:4,height:12}]),false);
  assert.equal(exactRetainedRawShowPartition([{...runs[0],bounds:[60,97.36,79,110.56]},{...runs[1],bounds:[20,97.36,59,110.56]}],{indices:[0]},items),false);
 });
+
+test('adjacent whitespace is bounded by actual font advance; foreign text overlapping it refuses extension',()=>{
+ const edge=[runs[0],{...runs[1],bounds:[39,97.36,84,110.56]}];
+ assert.equal(exactRetainedRawShowPartition(edge,{indices:[0]},[...items,{str:' ',transform:t(80),width:4,height:12}]),true);
+ assert.equal(exactRetainedRawShowPartition(edge,{indices:[0]},[...items,{str:' ',transform:t(80),width:80,height:12}]),false);
+ assert.equal(exactRetainedRawShowPartition(edge,{indices:[0]},[...items,{str:' ',transform:t(80),width:4,height:12},{str:'foreign',transform:t(81),width:20,height:12}]),false);
+});

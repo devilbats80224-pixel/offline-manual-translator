@@ -2119,9 +2119,10 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const marks=(pdf.layout??[]).filter(q=>q.page===p&&q.state.startsWith('manual-image-caption'));
     const placed=marks.filter(q=>q.state==='manual-image-caption').length,unplaced=marks.length-placed;
     const kept=j.keptOriginalByPage?.[p-1]??0;
-    const overflow=(pdf.overflow??[]).filter(x=>x.page===p).length;
+    const previewOnly=(pdf.layout??[]).filter(x=>x.page===p&&x.state==='preview-only'&&x.previewOnly===true).length;
+    const overflow=(pdf.overflow??[]).filter(x=>x.page===p&&x.previewOnly!==true).length;
     const pending=Math.max(kept,overflow);
-    const caveat=(syntheticPublic?'本機合成審核閱讀；原位待核對。':'自動翻譯預覽。')+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'');
+    const caveat=(syntheticPublic?'本機合成審核閱讀；原位待核對。':'自動翻譯預覽。')+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'')+(previewOnly?' '+previewOnly+' 處已在預覽原位顯示中文；PDF 原位匯出尚未驗證。':'');
     stage.dataset.imagesReady=String(imagesReady);
     const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&(x.state==='image-text-replaced'||x.kind==='verified-rotated-raster'||x.compact===true&&x.state==='ocr-image-text-replaced'));
     if(hasReviewedRaster){
@@ -2131,7 +2132,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
       $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;
       setButtons();return;
     }
-    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?(hasInPlaceImageText?'已核對位置的圖字已在原位替換；其餘圖字保留原圖，可看閱讀對照。':'目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'):'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
+    stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?(hasInPlaceImageText?'已核對位置的圖字已在原位替換；其餘圖字保留原圖，可看閱讀對照。':(previewOnly?'其餘排版沿用 PDF 匯出路徑。':'目前頁面套用與 PDF 匯出相同的排版。')+'可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'):'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
       (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     const controlNotes=(pdf.layout??[]).filter(q=>q.page===p&&(q.blocker==='reviewed-control-no-safe-fit'||q.blocker==='reviewed-bulk-source-reading-only'));
     if(controlNotes.length)stage.dataset.pageNote+=' 本頁控制圖字：'+controlNotes.map(q=>q.source+'＝'+q.translation+'（原圖保留，見圖字對照）').join('；')+'。';
