@@ -1209,7 +1209,27 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       }
       const multi=hosts.length>1?await composeReviewedSingletonHosts({hosts,source,open,createCanvas,signal,current:intent.current}):null;
       if(hosts.length>1&&!multi||!intent.current()||hosts.some(h=>!reviewedSingletonHostCurrent(h))){note('joint-held');return null;}
-      note('host-proved');return {display:true,displayPages,...(retainGeneric?{genericSource:source}:{}),displayUnresolved:prior?.displayUnresolved??[],read:multi?multi.read:hosts[0].read,...(multi?{reviewedSingletonMulti:multi,compositeGuard:()=>intent.current()&&reviewedMultiPageHostCurrent(multi)}:{})};
+      // Every genuine line of a single reviewed host is constructed above
+      // with the SAME whole-host/intent current predicate. Its carrier
+      // proves all original group members (not an independent line token).
+      // Keep exact private page and row identities; evaluate that predicate
+      // once per host per synchronous pending-current call. No result is
+      // cached across calls, no arbitrary row callback is deduplicated.
+      const ownValue=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+      const rowKeys=['unit','scope','translation','line','used','kind','current'],refs=displayPages.slice();
+      const pageSeals=refs.map(p=>({p,page:p.page,host:p.reviewedSingleton,rows:p.rows,guard:p.rows[0].current,lines:p.rows.map(r=>({r,values:rowKeys.map(k=>ownValue(r,k)),scope:r.scope.slice()}))}));
+      const result={display:true,displayPages,...(retainGeneric?{genericSource:source}:{}),displayUnresolved:prior?.displayUnresolved??[],read:multi?multi.read:hosts[0].read,...(multi?{reviewedSingletonMulti:multi,compositeGuard:()=>intent.current()&&reviewedMultiPageHostCurrent(multi)}:{})};
+      const exactArray=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length===n&&Reflect.ownKeys(a).length===n+1;
+      const matches=()=>ownValue(result,'displayPages')===displayPages&&exactArray(displayPages,refs.length)&&pageSeals.every(({p,page,host,rows,guard,lines},i)=>
+       ownValue(displayPages,String(i))===p&&ownValue(p,'page')===page&&ownValue(p,'reviewedSingleton')===host&&ownValue(p,'rows')===rows&&exactArray(rows,lines.length)&&typeof guard==='function'&&lines.every(({r,values,scope},j)=>
+        ownValue(rows,String(j))===r&&Object.getPrototypeOf(r)===Object.prototype&&Reflect.ownKeys(r).length===rowKeys.length&&rowKeys.every((k,n)=>{
+         const d=Object.getOwnPropertyDescriptor(r,k);return !!d&&Object.hasOwn(d,'value')&&d.value===values[n];
+        })&&ownValue(r,'kind')==='reviewed-singleton'&&ownValue(r,'current')===guard&&exactArray(ownValue(r,'scope'),4)&&scope.every((v,n)=>ownValue(r.scope,String(n))===v)));
+      let valid=true;const singletonDisplayCurrent=()=>{try{
+       return valid=valid&&matches()&&pageSeals.every(({guard})=>guard()===true)&&matches();
+      }catch{return valid=false;}};
+      Object.defineProperty(result,'singletonDisplayCurrent',{value:singletonDisplayCurrent});
+      note('host-proved');return result;
     }catch{note('exception-held');return null;}
   }
   const result={sections,publicManual,publicFigurePages,prepareNativeParagraphReadingSource,prepareNativeSingletonReadingSource,
@@ -1312,7 +1332,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       pendingCurrent.reason='native-export-null-url-current';if(!urlCurrent())return false;
       pendingCurrent.reason='native-export-null-composite-current';if(pending?.compositeGuard&&!pending.compositeGuard())return false;
       pendingCurrent.reason='native-export-null-display-current';
-      if((pending?.displayPages??[]).some(p=>p.rows.some(r=>['disjoint-fit','atomic-primary','public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion','reviewed-singleton'].includes(r.kind)||r.preservedRasterHeading===true? !r.current():false)))return false;
+      if(singletonPending&&pending===singletonPending){if(!singletonPending.singletonDisplayCurrent())return false;}else if((pending?.displayPages??[]).some(p=>p.rows.some(r=>['disjoint-fit','atomic-primary','public-bom','fo17-compact','fo13-two-line','fo13-page4','trailing-url-prefix','trailing-url-companion','reviewed-singleton'].includes(r.kind)||r.preservedRasterHeading===true? !r.current():false)))return false;
       pendingCurrent.reason=null;return true;
     }catch{return false;}};
     if(!pendingCurrent()){observeGeneric(pendingCurrent.reason??'native-export-null-pending-current');return null;}

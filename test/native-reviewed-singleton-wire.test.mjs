@@ -253,3 +253,38 @@ test('composed Save first refusal distinguishes actual nonselected page graph fr
  assert.equal(reviewedSingletonComposedPixels(a,b,[[4,4,10,10]],[],()=>{throw Error('observer');}),false);
  for(const x of [null,'raw sensitive value',{},'graph-nonselected-page-1'])assert.equal(reviewedSingletonReopenDiagnosticStage(x),null);
 });
+
+test('actual private reviewed-host display gate evaluates complete same-host current once, rejects stale/foreign slot substitution',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),carrier=await readFile(new URL('../src/native-reviewed-singleton-carrier.mjs',import.meta.url),'utf8'),runtime=await readFile(new URL('../src/native-paragraph-physical-runtime.mjs',import.meta.url),'utf8');
+ const a=layout.indexOf('  async function checkedReviewedSingletonSave('),b=layout.indexOf('\n  const result={sections,',a);assert.ok(a>=0&&b>a);
+ // Bind the exact current callback in the real carrier and its complete
+ // joint input membership check; the controlled host merely counts calls.
+ assert.match(layout,/beginReviewedSingletonHostDispatch\(input,source,intent\.revision,intent\.current\)/u);
+ assert.match(carrier,/hostDispatches\.get\(dispatch\)\?\.current\(\)===true&&\(single\?reviewedSingletonCarrierInputCurrent\(input,source\):joint&&reviewedSingletonJointCarrierInputCurrent\(input,source\)\)/u);
+ assert.match(runtime,/frozen\.every\(\(x,i\)=>Object\.getOwnPropertyDescriptor\(inputs,String\(i\)\)\?\.value===x&&reviewedSingletonCarrierInputCurrent\(x,source\)\)/u);
+ assert.match(layout,/singletonPending&&pending===singletonPending\)\{if\(!singletonPending\.singletonDisplayCurrent\(\)\)return false;\}/u);
+ const create=async()=>{
+  let generation=true,hostCalls=0,intentCalls=0;const accepted=[true,true],sections=[{p:1,units:[{tr:null},{tr:null}]}],controller=new AbortController();
+  const host={binding:{used:[true,true,true,false]},rows:[0,0,1,1].map((ordinal,line)=>({ordinal,line,scope:[1,line+1,4,line+2],translation:'測試'})),read:()=>new Uint8Array([1])};
+  const intent={current:()=>{intentCalls++;return generation;},revision:1,prepare:async()=>({page:1,input:{}})};
+  const env={documentBuffer:new ArrayBuffer(2),nativeReplacementProducer:async()=>({}),inventoryEdition:'abc',pdfjs:{OPS:{}},pipePDF:()=>({}),document:{},sections,beginReviewedSingletonHostDispatch:()=>({wire:{pageNumber:1}}),isNativeWorkerReceipt:()=>true,reviewedSingletonWorkerDiagnosticStage:()=>null,verifyReviewedSingletonHostCarrier:async()=>host,reviewedSingletonHostCurrent:h=>{hostCalls++;return h===host&&accepted.every(Boolean);}};
+  const actual=new Function(...Object.keys(env),layout.slice(a,b)+'\nreturn checkedReviewedSingletonSave;')(...Object.values(env));
+  const result=await actual(intent,null,controller.signal,{});assert.ok(result);
+  return {result,accepted,controller,revoke:()=>generation=false,restore:()=>generation=true,reset:()=>{hostCalls=intentCalls=0;},counts:()=>[hostCalls,intentCalls]};
+ };
+ let x=await create();x.reset();assert.equal(x.result.displayPages[0].rows.every(r=>r.current()),true);assert.deepEqual(x.counts(),[4,4],'old physical slot loop');
+ x.reset();assert.equal(x.result.singletonDisplayCurrent(),true);assert.deepEqual(x.counts(),[1,1],'one complete checked host gate');
+ x.reset();x.accepted[1]=false;assert.equal(x.result.singletonDisplayCurrent(),false);assert.deepEqual(x.counts(),[1,1]);x.accepted[1]=true;assert.equal(x.result.singletonDisplayCurrent(),false,'observed stale host never revives');
+ x=await create();x.revoke();assert.equal(x.result.singletonDisplayCurrent(),false);x.restore();assert.equal(x.result.singletonDisplayCurrent(),false);
+ x=await create();x.controller.abort();assert.equal(x.result.singletonDisplayCurrent(),false);
+ for(const change of [
+  r=>r.displayPages[0].rows[1].current=()=>true,
+  r=>r.displayPages[0].rows[1].scope[0]+=.25,
+  r=>r.displayPages[0].rows.reverse(),
+  r=>r.displayPages[0].reviewedSingleton={},
+  r=>r.displayPages[0]={...r.displayPages[0]},
+  r=>r.displayPages=r.displayPages.slice(),
+  r=>r.displayPages[0].rows[1].unit={tr:null}
+ ]){x=await create();x.reset();change(x.result);assert.equal(x.result.singletonDisplayCurrent(),false);assert.deepEqual(x.counts(),[0,0]);}
+ x=await create();assert.throws(()=>Object.defineProperty(x.result,'singletonDisplayCurrent',{value:()=>true}));assert.equal(x.result.singletonDisplayCurrent(),true);
+});

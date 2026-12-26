@@ -30,9 +30,9 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const src=await text('src/layout.mjs');
  const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent()){observeGeneric(',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
- const constructGate=new Function('pending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent',src.slice(a,b)+'return pendingCurrent;');
- const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent);
- assert.equal(constructGate(null,()=>true,()=>false,()=>true,()=>true,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
+ const constructGate=new Function('pending','singletonPending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent',src.slice(a,b)+'return pendingCurrent;');
+ const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,null,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent);
+ assert.equal(constructGate(null,null,()=>true,()=>false,()=>true,()=>true,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
  let live=true;const pending={displayPages:[{rows:[{kind:'public-bom',current:()=>live}]}]};
  assert.equal(gate(pending,()=>true)(),true);live=false;assert.equal(gate(pending,()=>true)(),false);
  assert.equal(gate(null,()=>false)(),false,'worker refusal cannot erase initial marker supersession');
