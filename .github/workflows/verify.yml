@@ -52,12 +52,13 @@ jobs:
         id: bundle
         run: |
           bash scripts/fetch-model.sh
-          node test/marian-target-tokenizer-custody.mjs
           npm run build
           npm run build -- --ci-test-fixture
           (cd dist && sha256sum *.html sop-contextual-session-v1.mjs > SHA256SUMS)
           wc -c dist/*.html
           printf 'publisher-manifest-sha=%s\n' "$(sha256sum dist/SHA256SUMS | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+      - name: Verify actual Marian target tokenizer custody
+        run: node test/marian-target-tokenizer-custody.mjs
       - uses: actions/upload-artifact@v4
         id: bundle-upload
         with:

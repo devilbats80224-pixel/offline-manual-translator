@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareMarianTraditionalInputs,translateMarianTraditional} from '../src/engine-wasm-core.mjs';
+import {prepareMarianPrimaryInputs,prepareMarianTraditionalInputs,translateMarianPrimary,translateMarianTraditional,estimateMarianDecoderBudget} from '../src/engine-wasm-core.mjs';
 const tensor=ids=>({dims:[1,ids.length],data:BigInt64Array.from(ids.map(BigInt))});
 function modelFixture(){
  const requests=[],generated=[],decoded=[];
- const tokenizer=Object.assign((text,opts)=>{requests.push({text,opts});const body=text.trimStart().replace(/^>>cmn_Hant<<\s*/u,'');const ids=[21,...Array.from(body).map(()=>17),0];return {input_ids:tensor(ids),attention_mask:tensor(ids.map(()=>1))};},{model_max_length:512,batch_decode:(ids,opts)=>{decoded.push({ids,opts});return ['检查腔室。'];}});
+ const tokenizer=Object.assign((text,opts)=>{requests.push({text,opts});const body=text.trimStart().replace(/^>>cmn_Hant<<\s*/u,'');const ids=[...(text.trimStart().startsWith('>>cmn_Hant<<')?[21]:[]),...Array.from(body).map(()=>17),0];return {input_ids:tensor(ids),attention_mask:tensor(ids.map(()=>1))};},{model_max_length:512,batch_decode:(ids,opts)=>{decoded.push({ids,opts});return ['检查腔室。'];}});
  const runner={tokenizer,model:{generate:async options=>{generated.push(options);return tensor([65000,31,32,0]);}}};
  return {runner,tokenizer,requests,generated,decoded};
 }
@@ -16,24 +16,30 @@ test('one explicit target control, unchanged source transport/markers, nontrunca
  for(const s of ['>>cmn_Hans<< Inspect.','>>cmn_Hant<< >>cmn_Hant<< Inspect.','>>cmn_Hant<< >>cmn_Hans<< Inspect.'])assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,s),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
  assert.equal(prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(510)).tokenCount,512);
  assert.throws(()=>prepareMarianTraditionalInputs(f.tokenizer,'x'.repeat(511)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
+ const primary=prepareMarianPrimaryInputs(f.tokenizer,'PRESSURE QZXMN004 CDXZQ LOAD');
+ assert.equal(f.requests.at(-1).text,'pressure QZXMN004 CDXZQ load');assert.equal(primary.inputs.input_ids.data[0],17n);
+ assert.equal(prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(511)).tokenCount,512);
+ assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'x'.repeat(512)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});
+ assert.throws(()=>prepareMarianPrimaryInputs(f.tokenizer,'>>cmn_Hant<< Inspect.'),{code:'MARIAN_TARGET_TOKEN_CONFLICT'});
 });
 test('exact same model receives one complete source and natural EOS, never forced capped EOS or partial decode',async()=>{
- const f=modelFixture();assert.equal(await translateMarianTraditional(f.runner,'Inspect the shield.'),'檢查腔室。');
- assert.equal(f.generated.length,1);assert.equal(f.generated[0].max_new_tokens,511);assert.equal(f.generated[0].forced_eos_token_id,null);
+ const f=modelFixture();assert.equal(await translateMarianPrimary(f.runner,'Inspect the shield.'),'檢查腔室。');
+ assert.equal(f.generated.length,1);assert.equal(f.generated[0].max_new_tokens,estimateMarianDecoderBudget('Inspect the shield.'.length+1));assert.ok(f.generated[0].max_new_tokens<511);assert.equal(f.generated[0].input_ids.data[0],17n);assert.equal(f.generated[0].forced_eos_token_id,null);
  for(const [k,v] of Object.entries({do_sample:false,num_beams:1,repetition_penalty:1.03,return_dict_in_generate:false}))assert.equal(f.generated[0][k],v);
  assert.equal(f.decoded.length,1);assert.deepEqual(f.decoded[0].opts,{skip_special_tokens:true});
- const g=modelFixture();g.runner.model.generate=async()=>tensor([65000,...Array(511).fill(31)]);
- await assert.rejects(translateMarianTraditional(g.runner,'Inspect.'),{code:'MARIAN_OUTPUT_TOKEN_LIMIT'});assert.equal(g.decoded.length,0);
- const h=modelFixture();h.runner.model.generate=async()=>tensor([65000,...Array(510).fill(31),0]);assert.equal(await translateMarianTraditional(h.runner,'Inspect.'),'檢查腔室。');
+ const g=modelFixture();g.runner.model.generate=async({max_new_tokens})=>tensor([65000,...Array(max_new_tokens).fill(31)]);
+ await assert.rejects(translateMarianPrimary(g.runner,'Inspect.'),{code:'MARIAN_OUTPUT_TOKEN_LIMIT'});assert.equal(g.decoded.length,0);
+ const h=modelFixture();h.runner.model.generate=async({max_new_tokens})=>tensor([65000,...Array(max_new_tokens-1).fill(31),0]);assert.equal(await translateMarianPrimary(h.runner,'Inspect.'),'檢查腔室。');
  const bad=modelFixture();bad.runner.model.generate=async()=>tensor([65000,31,0,32,0]);await assert.rejects(translateMarianTraditional(bad.runner,'Inspect.'),{code:'MARIAN_MODEL_CONTRACT'});assert.equal(bad.decoded.length,0);
- const long=modelFixture();await assert.rejects(translateMarianTraditional(long.runner,'x'.repeat(511)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});assert.equal(long.generated.length,0);
+ const long=modelFixture();await assert.rejects(translateMarianPrimary(long.runner,'x'.repeat(512)),{code:'MARIAN_INPUT_TOKEN_LIMIT'});assert.equal(long.generated.length,0);
  const aborted=modelFixture(),c=new AbortController();c.abort();await assert.rejects(translateMarianTraditional(aborted.runner,'Inspect.',{signal:c.signal}),{name:'AbortError'});assert.equal(aborted.generated.length,0);
  const late=modelFixture(),cc=new AbortController();late.runner.model.generate=async()=>{cc.abort();return tensor([65000,31,0]);};await assert.rejects(translateMarianTraditional(late.runner,'Inspect.',{signal:cc.signal}),{name:'AbortError'});assert.equal(late.decoded.length,0);
 });
 test('actual tokenizer and one-owner packaged A/B are required in existing producer/Linux browser, no alternate network',async()=>{
  const {readFile}=await import('node:fs/promises'),workflow=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
- assert.match(workflow,/bash scripts\/fetch-model\.sh\s+node test\/marian-target-tokenizer-custody\.mjs\s+npm run build/u);
+ assert.match(workflow,/bash scripts\/fetch-model\.sh\s+npm run build\s+npm run build -- --ci-test-fixture/u);
+ assert.match(workflow,/name: Verify actual Marian target tokenizer custody\s+run: node test\/marian-target-tokenizer-custody\.mjs\s+- uses: actions\/upload-artifact@v4\s+id: bundle-upload/u);
  assert.match(workflow,/name: Actual packed WASM Marian first-pass technical A\/B\s+if: matrix\.runner == 'ubuntu-24.04'\s+run: node test\/marian-first-pass-packaged-browser\.mjs/u);
  const worker=await readFile(new URL('./marian-first-pass-worker.mjs',import.meta.url),'utf8');
- assert.match(worker,/owner=await loadMarianWasmRunner/u);assert.equal((worker.match(/owner=await loadMarianWasmRunner/gu)??[]).length,1);assert.match(worker,/translateMarianTraditional\(owner\.runner,source\)/u);
+ assert.match(worker,/owner=await loadMarianWasmRunner/u);assert.equal((worker.match(/owner=await loadMarianWasmRunner/gu)??[]).length,1);assert.match(worker,/translateMarianTraditional\(owner\.runner,source\)/u);assert.match(worker,/translateMarianPrimary\(owner\.runner,source\)/u);const engine=await readFile(new URL('../src/engine-wasm-core.mjs',import.meta.url),'utf8');assert.match(engine,/translate\(t,opts\)\{return translateMarianPrimary\(owner\.runner,t,opts\);\}/u);
 });

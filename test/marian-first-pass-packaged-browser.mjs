@@ -19,5 +19,5 @@ try{
  const outcomes=await page.evaluate(({worker,allowed})=>globalThis.__marianFirstPassProof(worker,allowed),{worker,allowed});
  assert.equal(outcomes.length,2);assert.equal(outbound,0);
  console.log(JSON.stringify({stage:'actual-marian-first-pass-ab',oneModelOwner:true,provider:'packed-wasm-q8',outbound,outcomes}));
- for(const {current,naturalEOS} of outcomes){assert.equal(naturalEOS,true);assert.equal(current.hasChinese,true);assert.equal(current.nonempty,true);assert.equal(current.clauses,current.required,'actual unseen technical first-pass clause coverage');}
+ for(const {primary} of outcomes){assert.equal(primary.naturalEOS,true);assert.equal(primary.hasChinese,true);assert.equal(primary.nonempty,true);assert.equal(primary.clauses,primary.required,'actual unseen technical first-pass clause coverage');assert.ok(primary.elapsedMs<=primary.deadlineMs,'actual primary first-pass within existing owner deadline');}
 }finally{await b?.close();server.closeAllConnections();server.close();}
