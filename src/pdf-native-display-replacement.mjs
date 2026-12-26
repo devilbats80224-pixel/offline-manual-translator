@@ -69,6 +69,15 @@ export function prepareTrailingUrlRasterContext(canvas){
  }catch{return null;}
 }
 export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false,includeRawItems=false,onStage,preparePage){
+ return readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha,includeRawItems,onStage,preparePage,[1,1.5],2_000_000);
+}
+// Only the separate reviewed-singleton candidate can call this one-scale
+// readback. Original normal and dual renderer bounds are unchanged.
+export async function readReviewedSingletonPageAtScale(open,bytes,pageNumber,createCanvas,signal,scale,onStage,preparePage){
+ if(![1,1.8,2.7,4,5].includes(scale))return null;
+ return readPageScales(open,bytes,pageNumber,createCanvas,signal,false,true,onStage,preparePage,[scale],13_000_000);
+}
+async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha,includeRawItems,onStage,preparePage,scales,maxPixels){
  let task,prepared;const stage=s=>{try{onStage?.(s);}catch{}};
  try{
   stage('open');task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
@@ -78,10 +87,10 @@ export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBa
   const items=native.map(i=>[i.str,i.transform,i.width,i.height]);
   const nativeItems=native.map(i=>[i.str,i.dir,i.transform,i.width,i.height]);
   const renders=[];
-  for(const scale of [1,1.5]){
+  for(const scale of scales){
    if(signal?.aborted)return null;
    stage('viewport');const vp=page.getViewport({scale}),w=Math.ceil(vp.width),h=Math.ceil(vp.height);
-   if(!(w>0&&h>0&&w*h<=2_000_000))return null;
+   if(!(w>0&&h>0&&w*h<=maxPixels)||maxPixels===13_000_000&&(w>4096||h>4096))return null;
    stage('canvas');const canvas=createCanvas(w,h);
    try{
     const urlContext=whiteBackedAlpha?prepareTrailingUrlRasterContext(canvas):null;

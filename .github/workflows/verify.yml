@@ -1589,6 +1589,12 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual reviewed singleton carrier with five-scale and independent Poppler proof
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          NATIVE_SINGLETON_HOSTED_PHYSICAL: '1'
+          NATIVE_SINGLETON_LANE: ${{ matrix.lane }}
+        run: node test/native-reviewed-singleton-hosted-carrier.mjs fixed-public-fixtures "$NATIVE_SINGLETON_LANE"
       - name: Actual source-bound native fit in ordinary and SOP Preview and Save
         if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
         env:

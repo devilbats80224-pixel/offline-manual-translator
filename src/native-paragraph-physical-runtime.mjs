@@ -5,6 +5,7 @@
 // that a real carrier was produced. No model, OCR, learning or I/O here.
 import {committedContinuedParagraphReadingCurrent} from './source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from './native-paragraph-physical-source.mjs';
+import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from './native-reviewed-singleton-effective-style.mjs';
 const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b),finite=n=>typeof n==='number'&&Number.isFinite(n);
 const validBox=q=>Array.isArray(q)&&q.length===4&&q.every(finite)&&q[0]<q[2]&&q[1]<q[3];
 const inBox=([l,t,r,b],x,y)=>x>=l&&x<r&&y>=t&&y<b;
@@ -73,11 +74,11 @@ export function independentNativeParagraphFrames(frames){
 // and clean→target must be identical. No relaxed neighboring pixel or
 // alpha/color tolerance for empty slots, or source removal-only waiver for
 // a populated slot. Full page outside and every protected mask unchanged.
-function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal){
+function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal,maxPixels=2_000_000){
  const hold=(reason,detail)=>{try{onRefusal?.(reason,detail);}catch{}return null;};
  try{
   const frames=[original,clean,expected,candidate],a=original;
-  if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>2_000_000||
+  if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>maxPixels||
     !Array.isArray(scopes)||scopes.length<minimum||scopes.length>24||!Array.isArray(used)||used.length!==scopes.length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
     frames.some(f=>f?.w!==a.w||f.h!==a.h||!(f.pixels instanceof Uint8ClampedArray)||f.pixels.length!==a.w*a.h*4||typeof f.point!=='function'))return hold('frame-shape');
   const points=q=>[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]];
@@ -173,4 +174,38 @@ export function proveNativeParagraphRuntimePixels(candidate,witness){
   if(rows.some(r=>!r)||!nativeParagraphRuntimeSourceCurrent(candidate))return null;
   return {rows,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'};
  }catch{return null;}
+}
+
+// Exact committed reviewed singleton target custody. This is a separate
+// candidate recipe; neither an ordinary row nor a source-only reading may
+// be treated as primary native translation or a Save admission.
+const singletonInputs=new WeakMap();
+export async function prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha,open,OPS,signal}={}){
+ try{
+  const r=owned.get(token);if(r?.doc!==doc||r.reading.group.role!=='native-reviewed-singleton'||r.reading.reviewedWholeParagraph!==true||signal?.aborted||!nativeParagraphPhysicalReadingCurrent(token))return null;
+  const plan=await prepareNativeParagraphPhysicalSource({source,sourceSha,doc,group:r.reading.group,open,OPS,signal});
+  if(!plan||!nativeParagraphPhysicalReadingCurrent(token)||!nativeParagraphPhysicalSourceCurrent(plan))return null;
+  const style=await prepareReviewedSingletonEffectiveStyle({source,plan,open,OPS,signal});
+  if(!style||!nativeParagraphPhysicalReadingCurrent(token)||!reviewedSingletonEffectiveStyleCurrent(style))return null;
+  const input=Object.freeze({plan,style,target:r.reading.text,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+  singletonInputs.set(input,{token,source,valid:true});
+  return reviewedSingletonCarrierInputCurrent(input,source)?input:null;
+ }catch{return null;}
+}
+export function reviewedSingletonCarrierInputCurrent(input,source){
+ const r=singletonInputs.get(input);if(!r||!r.valid||source!==r.source)return false;
+ try{return r.valid=nativeParagraphPhysicalReadingCurrent(r.token)&&nativeParagraphPhysicalSourceCurrent(input.plan)&&reviewedSingletonEffectiveStyleCurrent(input.style)&&input.target===owned.get(r.token).reading.text;}
+ catch{return r.valid=false;}
+}
+// Keep the exact local source ref with its private reading proof; a
+// caller cannot substitute same-hash bytes or create a new target.
+export function reviewedSingletonCarrierSource(input){
+ const r=singletonInputs.get(input);return r&&reviewedSingletonCarrierInputCurrent(input,r.source)?r.source:null;
+}
+// Separate diagnostic high-resolution oracle for reviewed singleton roles.
+// Identical strict alpha/source/target/protected/exterior checks and floors;
+// five-scale normal worker dimensions, not the existing dual-scale cap.
+export function proveReviewedSingletonRenderScale(input,scale,onRefusal){
+ if(![1,1.8,2.7,4,5].includes(scale)||input?.original?.w>4096||input?.original?.h>4096)return null;
+ return proveOwnedNativeRenderScale(input,1,Array.isArray(input?.scopes)?input.scopes.map(()=> '#000000'):null,onRefusal,13_000_000);
 }

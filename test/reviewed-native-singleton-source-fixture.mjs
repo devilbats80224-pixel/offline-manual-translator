@@ -23,7 +23,7 @@ import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,rea
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyReviewedSingletonSource(doc,app,proof,pin){
+export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted}={}){
  const expected=pin.groups.filter(g=>g.singletonBeforeProvider);if(!expected.length)return {groups:0,negatives:0};
  const owned={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===pin.page?proof:null},index=pin.page-1,s=owned.sections[index];
  const profile=detectDocumentProfile(owned.sections),scope=detectAutomaticMemoryScopeForDocument(owned,profile),groups=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
@@ -55,6 +55,7 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin){
    const reading=v.nativeParagraph;assert.equal(H(reading.text),g.targetSHA);assert.equal(v.a.text,u.orig);assert.equal(v.a.untranslated,true);assert.equal(reading.paintAuthority,false);assert.equal(reading.automaticMemory,false);assert.equal(u.tr,null);
    assert.ok(commitContinuedParagraphReading(reading,owned,v.paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(reading,owned));
    const body={label:s.label,lines:s.units.map(x=>x.text),result:s.units.map(x=>x.text),unresolved:s.units.map(x=>x===u)},job={doc:owned,sections:[body],profile,automaticScope:scope};
+   if(onCommitted)await onCommitted({doc:owned,body,job,reading,mode:sop?'sop':'ordinary',ordinal,page:pin.page});
    const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),bindings={memoryPending:false,coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>profile,sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent};
    const displays=new Function(...Object.keys(bindings),app.slice(a,b)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,r)=>nativeParagraphReadings.set(body,[r])};')(...Object.values(bindings));displays.put(body,reading);
    const combined=await displays.reconstruct(job,body);assert.ok(!combined||!combined.section.result.includes(reading.text));assert.deepEqual(displays.paragraph(job,body,{singletonOnly:true}).section.result,[reading.text]);negatives++;

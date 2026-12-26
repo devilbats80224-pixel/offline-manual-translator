@@ -25,3 +25,27 @@ test('every logical source module invalidates the actual worker stamp and is sea
   }
  }
 });
+
+test('reviewed singleton style and actual native-resource dependencies invalidate worker and full/lite semantic recipes',async()=>{
+ const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
+ assert.ok(wf>=0&&wl>wf&&sf>=0&&sl>sf&&rf>sl&&rl>rf);
+ const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
+ const names=['native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame'];
+ const read=changed=>async name=>(await file(name))+(name===changed?'\n// synthetic source change':'');
+ const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,readFile:read(changed)});
+ // Execute the actual list/recipe expression for both semantic modes;
+ // unrelated dynamic approved-domain source values remain invariant.
+ const semanticVersion=(changed,lite)=>runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile:read(changed)});
+ const bases=await Promise.all([workerVersion(null,false),workerVersion(null,true),semanticVersion(null,false),semanticVersion(null,true)]);
+ for(const name of names){
+  const source='src/'+name+'.mjs';
+  assert.equal(worker.filter(v=>v===source).length,1,source+' worker membership');
+  assert.equal(semantic.filter(v=>v===name).length,1,name+' semantic membership');
+  const changed=await Promise.all([workerVersion(source,false),workerVersion(source,true),semanticVersion(source,false),semanticVersion(source,true)]);
+  for(let i=0;i<bases.length;i++)assert.notEqual(changed[i],bases[i],source+' recipe lane '+i);
+ }
+ // Diagnostic carrier is not a production source import and must not
+ // masquerade as one of the stamped worker or semantic recipe inputs.
+ assert.ok(!worker.includes('src/native-reviewed-singleton-carrier.mjs'));
+ assert.ok(!semantic.includes('native-reviewed-singleton-carrier'));
+});

@@ -26,10 +26,24 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  if(!archive)return null;
  const readRoot=stripeReader({archive,width,height,stripeRows:rows}),regions=[];
  const root=(...args)=>{if(closed)return null;if(timing!==true)return readRoot(...args);const started=clock();try{return readRoot(...args);}finally{baselineReadMs+=clock()-started;}};
- let active,closed=false,done=false,live=0,peak=0;
+ let active,closed=false,done=false,live=0,peak=0,baselineScratch=null,releaseBaselineScratch;
+ let reusedBaselineStripeReads=0,baselineStripeScratchAllocations=0;
+ const dropBaselineScratch=()=>{baselineScratch=null;releaseBaselineScratch?.();releaseBaselineScratch=undefined;};
+ // One exact private stripe scratch, reserved against the same shared
+ // archive budget. If not enough idle capacity, retain the old reader.
+ const prepareBaselineScratch=()=>{
+  const n=width*Math.min(rows,height)*4,release=budget.reserve(n);if(!release)return;
+  try{baselineScratch=new Uint8Array(n);releaseBaselineScratch=release;baselineStripeScratchAllocations++;}catch{release();}
+ };
+ const baselineStripe=(y,h)=>{
+  if(!baselineScratch)return root(0,y,width,h);
+  const started=clock(),out=baselineScratch.subarray(0,width*h*4);
+  try{if(!archive.readInto(y/rows,out))return null;reusedBaselineStripeReads++;return out;}
+  finally{if(timing===true)baselineReadMs+=clock()-started;}
+ };
  const close=(keep=false)=>{
   if(closed)return;
-  closed=true;for(const r of regions){r.release();r.pixels=null;}
+  closed=true;dropBaselineScratch();for(const r of regions){r.release();r.pixels=null;}
   if(!keep||!cache?.keep(meta,archive))archive.close();
  };
  const cancel=()=>{try{active?.cancel();}catch{}close();};
@@ -83,7 +97,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
     // plane retains the 4 MiB/double-headroom rule; no idle lease is evicted.
     const comparison=i!==0;
     const available=comparison
-     ?Math.min(6*1024*1024,Math.max(0,limit-held-width*rows*4))
+     ?Math.min(6*1024*1024,Math.max(0,limit-held-(baselineScratch?0:width*rows*4)))
      :Math.min(4*1024*1024,Math.floor((limit-held)/(i===0?2:1)));
     const candidate=Math.min(1024,Math.floor(available/(width*4*rows))*rows,height-y);
     // No await/callback between the headroom observation and reserve.
@@ -163,7 +177,7 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    // A uniform archive stripe intersecting the target has the same
    // exact constant evidence as an exterior-only stripe. No full source
    // RGBA allocation is needed merely to obtain that expected word.
-   const before=uniform===undefined?root(0,y,width,h):null;
+   const before=uniform===undefined?baselineStripe(y,h):null;
    if(uniform===undefined&&!before)return false;
    const expected=before&&view(before);
    if(!blank&&uniform!==undefined)elidedBaselineBytes+=rgba.byteLength;
@@ -208,11 +222,13 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
  try{
   if(!borrowed&&!await render(0,(a,y)=>{if(timing!==true)return archive.add(y/rows,a);const started=clock();try{return archive.add(y/rows,a);}finally{archiveAddMs+=clock()-started;}}))return null;
   const retained=createRegion(false);if(!retained)return null;
+  prepareBaselineScratch();
   let readers,proof;
   if(ownership){
    // R=O outside, D=O outside, D=R inside; exact equality D=R
    // everywhere may then be represented by one scoped retained reader.
    if(!await render(3,compareStripe(retained,false,false,'owned-retained'))||!await render(2,compareStripe(retained,false,true)))return null;
+   dropBaselineScratch(); // Owned exterior is independently white; no source decode required.
    const owned=createRegion(true);
    if(!owned||!await render(1,compareStripe(owned,true,false)))return null;
    const keep=readRegion(retained),own=readRegion(owned);readers=[root,own,keep,keep];
@@ -225,13 +241,14 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
    // V=O outside, F=O outside, F=V inside: still a full comparison of
    // independently rendered visual and final—not a cropped assumption.
    if(!await render(1,compareStripe(retained,false,false,'visible'))||!await render(2,compareStripe(retained,false,true)))return null;
+   dropBaselineScratch();
    const change=readRegion(retained);readers=[root,change,change];
    if(!changed)return null;
    proof=Object.freeze({changed});
   }
   if(signal?.aborted||closed)return null;
   done=true;
-  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
+  const capture=Object.freeze({readers:Object.freeze(readers),stats:()=>({...budget.stats(),peakAppCanvases:peak,liveAppCanvases:live,uniformExteriorComparisons,elidedBaselineBytes,elidedInteriorBaselineReads,reusedBaselineStripeReads,baselineStripeScratchAllocations,borrowedSourceBaseline:Boolean(borrowed),...(timing===true?{timing:{renderedPlanes,renderMs:Math.round(renderMs),readbackMs:Math.round(readbackMs),compareMs:Math.round(compareMs),archiveAddMs:Math.round(archiveAddMs),baselineReadMs:Math.round(baselineReadMs),exteriorCompareMs:Math.round(exteriorCompareMs),interiorCompareMs:Math.round(interiorCompareMs),roiMaterializeMs:Math.round(roiMaterializeMs)}}:{})}),
    close(keepSource=false){close(keepSource===true&&ownership&&!signal?.aborted);signal?.removeEventListener('abort',cancel);}});
   proofs.set(capture,{mode,width,height,scale,binding,group:group.slice(),proof,active:()=>!closed&&!signal?.aborted});
   return capture;

@@ -1,4 +1,4 @@
-import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent} from './native-paragraph-physical-runtime.mjs';
+import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput} from './native-paragraph-physical-runtime.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest} from './pdf-native-atomic-primary-wire.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
@@ -1164,9 +1164,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(!nativeParagraphPhysicalReadingCurrent(token)||signal?.aborted)return null;
     return prepareNativeParagraphRuntimeSource({token,doc:this,source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal,measure});
   }
+  // Same exact original upload and current private reading. No renderer
+  // receives this held recipe as a primary row or approved PDF output.
+  function prepareNativeSingletonReadingSource(token,signal){
+    if(!nativeParagraphPhysicalReadingCurrent(token)||signal?.aborted)return null;
+    return prepareReviewedSingletonCarrierInput({token,doc:this,source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal});
+  }
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   const inventoryEdition=digest?await digest:null;
-  const result={sections,publicManual,publicFigurePages,prepareNativeParagraphReadingSource,
+  const result={sections,publicManual,publicFigurePages,prepareNativeParagraphReadingSource,prepareNativeSingletonReadingSource,
     nativeSplitClipCandidatesAt(p){return this.fileDigest===inventoryEdition&&this.sections===sections?splitClipCandidateUnits(splitClipSourcePages.get(p),this,sections[p-1]):[];},
     async prepareNativeSplitClipInputs(p,{revision,readRevision,current,signal}={}){
       const candidate=splitClipSourcePages.get(p);

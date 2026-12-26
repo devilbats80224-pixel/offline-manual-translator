@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {proveNativeParagraphRenderScale,independentNativeParagraphFrames} from '../src/native-paragraph-physical-runtime.mjs';
+import {proveNativeParagraphRenderScale,independentNativeParagraphFrames,proveReviewedSingletonRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
 function fixture(){
  const w=80,h=40,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,y]});
  const original=frame(),clean=frame(),expected=frame(),candidate=frame(),scopes=[[2,2,30,12],[2,15,30,25]],protectedSource=[[24,2,29,12]],used=[true,false];
@@ -38,4 +38,29 @@ test('frame identity is independent across all roles, scales and rendering modes
  const groups=Array.from({length:4},()=>fixture()),frames=groups.flatMap(g=>[g.original,g.clean,g.expected,g.candidate]);assert.equal(independentNativeParagraphFrames(frames),true);
  const alias=frames.slice();alias[13]=frames[0];assert.equal(independentNativeParagraphFrames(alias),false);
  const backing=frames.map(f=>({...f}));backing[15].pixels=new Uint8ClampedArray(backing[0].pixels.buffer);assert.equal(independentNativeParagraphFrames(backing),false);
+});
+
+test('separate five-scale singleton proof retains exact ink, alpha and all protected/exterior gates',()=>{
+ for(const scale of [1,1.8,2.7,4,5]){
+  const x=fixture(),r=proveReviewedSingletonRenderScale(x,scale);assert.deepEqual(r.removed,[25,25]);assert.deepEqual(r.added,[25,0]);
+  for(const mutate of [
+   y=>y.original.pixels[3]=254,
+   y=>y.ink(y.original,40,8),
+   y=>{y.ink(y.expected,27,3);y.ink(y.candidate,27,3);},
+   y=>y.ink(y.candidate,10,3,255),
+   y=>{y.ink(y.clean,4,3,244);},
+   y=>{const k=(3*y.original.w+4)*4;y.original.pixels[k]=40;y.original.pixels[k+1]=20;},
+   y=>{y.ink(y.expected,5,20);y.ink(y.candidate,5,20);},
+   y=>y.expected.pixels=y.candidate.pixels,
+  ]){const y=fixture();mutate(y);assert.equal(proveReviewedSingletonRenderScale(y,scale),null);}
+ }
+ assert.equal(proveReviewedSingletonRenderScale(fixture(),1.5),null);
+ const x=fixture();x.scopes=x.scopes.slice(0,1);x.used=[true];
+ for(let y=16;y<21;y++)for(let c=4;c<9;c++)x.ink(x.original,c,y,255);
+ assert.equal(proveNativeParagraphRenderScale(x),null);assert.ok(proveReviewedSingletonRenderScale(x,5));
+});
+test('unbranded singleton candidate has no renderer or provider call',async()=>{
+ const {prepareReviewedSingletonNativeCarrier}=await import('../src/native-reviewed-singleton-carrier.mjs');let calls=0;const adapter=()=>{calls++;throw Error('must not run');};
+ assert.equal(await prepareReviewedSingletonNativeCarrier({input:{plan:{},style:{},target:'中文'},source:new Uint8Array(10),open:adapter,createCanvas:adapter,prepareDefaultFonts:adapter}),null);
+ assert.equal(calls,0);
 });

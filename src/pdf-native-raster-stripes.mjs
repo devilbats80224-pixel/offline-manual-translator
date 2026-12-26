@@ -76,6 +76,18 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   }catch{return null;}
   finally{if(consume){rows.delete(index);stripe.release();}}
  }
+ // The caller owns a private, budget-accounted fixed scratch buffer.
+ // Never return archive storage, and never retain the caller's output.
+ function readInto(index,out){
+  const stripe=closed?null:rows.get(index);
+  if(!stripe||!(out instanceof Uint8Array)||out.byteLength!==stripe.length||out.byteOffset%4)return false;
+  try{
+   if(stripe.uniform!==undefined){new Uint32Array(out.buffer,out.byteOffset,out.byteLength/4).fill(stripe.uniform);return true;}
+   if(!stripe.compressed){out.set(stripe.bytes);return true;}
+   const result=unzlibSync(stripe.bytes,{out});
+   return result.byteLength===stripe.length&&result.buffer===out.buffer&&result.byteOffset===out.byteOffset;
+  }catch{return false;}
+ }
  function close(){closed=true;for(const s of rows.values())s.release();rows.clear();}
  async function addPlatform(index,rgba,signal){
   if(closed||rows.has(index)||signal?.aborted)return false;
@@ -92,7 +104,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   const stripe=closed?null:rows.get(index);
   return stripe?.uniform;
  }
- return Object.freeze({total,geometry,add,addPlatform,read,uniformWord,close});
+ return Object.freeze({total,geometry,add,addPlatform,read,readInto,uniformWord,close});
 }
 
 // The stream consumes app-produced RGBA only. No source PDF or external

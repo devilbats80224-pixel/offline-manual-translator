@@ -100,3 +100,22 @@ test('unrolled exact RGBA words examine every lane and trailing pixel, including
  assert.equal(allNativeWordsEqual(new Uint8Array(8),0),false);
  assert.equal(allNativeWordsEqual(new Uint32Array(8),-1),false);
 });
+
+test('fixed caller scratch reuses one exact buffer for compressed, raw and partial stripes',()=>{
+ const budget=createNativeStripeBudget(),a=createNativeStripeArchive({width:97,height:65,budget});
+ const expected=[];
+ for(let i=0;i<a.total;i++){
+  const raw=new Uint8Array(a.geometry(i).bytes);
+  if(i===0){raw.fill(255);raw[13]=254;}
+  else if(i===1){let s=13281;for(let j=0;j<raw.length;j++){s^=s<<13;s^=s>>>17;s^=s<<5;raw[j]=s;}}
+  else{raw.fill(51);}
+  assert.ok(a.add(i,raw));expected.push(raw);
+ }
+ const scratch=new Uint8Array(a.geometry(0).bytes);
+ for(let trial=0;trial<3;trial++)for(let i=0;i<a.total;i++){
+  scratch.fill(17);const out=scratch.subarray(0,a.geometry(i).bytes);
+  assert.equal(a.readInto(i,out),true);assert.equal(out.buffer,scratch.buffer);assert.deepEqual(out,expected[i]);assert.deepEqual(a.read(i),expected[i]);
+  out[0]^=1;assert.deepEqual(a.read(i),expected[i],'caller scratch never aliases archive');
+ }
+ assert.equal(a.readInto(0,scratch.subarray(0,-4)),false);a.close();assert.equal(a.readInto(0,scratch),false);assert.equal(budget.stats().bytes,0);
+});

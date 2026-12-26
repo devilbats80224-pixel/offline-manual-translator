@@ -369,3 +369,15 @@ test('uniform baseline stripes intersecting the ROI avoid redundant source alloc
   }
  }
 });
+
+test('all five scales reuse one budget-accounted source decoder scratch rather than allocating per comparison stripe',async()=>{
+ for(const mode of ['ownership','final'])for(const scale of [1,1.8,2.7,4,5]){
+  const s=setup({mode}),cap=await captureNativeTransitiveScale({...s,width,height,group,scale});
+  assert.ok(cap);
+  // Both source stripes are nonuniform; each of the two independent
+  // source-comparison planes requires both exactly decoded stripes.
+  assert.equal(cap.stats().reusedBaselineStripeReads,4);assert.equal(cap.stats().baselineStripeScratchAllocations,1);
+  for(const [i,read] of cap.readers.entries())for(const xy of [[0,0,9,32],[0,32,9,8],[2,30,5,5]])assert.deepEqual(new Uint8ClampedArray(read(...xy)),s.set[i](...xy));
+  assert.ok(cap.stats().peak<=8*1024*1024);cap.close();assert.equal(cap.stats().bytes,0);
+ }
+});
