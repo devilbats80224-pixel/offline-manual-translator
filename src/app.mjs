@@ -78,7 +78,7 @@ import {glossarySeed,parseGlossary,splitLong,renderText,nativeParagraphMemberEst
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {composeSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,completeParagraphParts,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
@@ -1534,9 +1534,11 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
  const sourceContext={maintenance:context.maintenanceContext,documentDigest:doc.fileDigest,sourcePage:section.p,sourceOrdinal:ordinal,nativePageLines:context.nativePageLines,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view};
  return revalidateOrdinaryStoredDraft({source,target,context:sourceContext,proof:{token,doc,page:section.p,ordinal,revision},current:same,approved,
   repair:(session||signal)&&!reviewedMemoryOverride(j,u)?async text=>{
-   const pieces=(text.length>550?completeParagraphParts(text):null)??splitLong(text),drafts=[];
+   const pieces=(text.length>550?completeParagraphSentences(text):null)??splitLong(text),drafts=[];
    for(const part of pieces){if(!same())return null;drafts.push(await renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),context));}
-   const draft=composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
+   let draft=composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
+   if(draft.untranslated)draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
+     translate:part=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason==='primary'?'sentence-retry':reason)),context)});
    return draft&&{...draft,text:canonicalMiraWipeReading(text,draft.text)};
   }:undefined,accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
 }
@@ -2966,7 +2968,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
            // boundary for every original member, including its exact
            // sentence chunks. No alternate, provider or learning occurs here.
            for(const unit of members){
-            const source=unit.text,parts=(source.length>550?completeParagraphParts(source):null)??splitLong(source);
+            const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
             if(await nativeParagraphMemberEstablished(source,terms,renderContext))return undefined;
             if(parts.length>1){
              let allEstablished=true;
@@ -3131,6 +3133,8 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
             }else {
               chunkCurrent=()=>j.doc.renderComparison?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]);
               a=composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
+              if(a.untranslated)a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
+                translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
             }
             // Multi-piece composition needs its own whole-source receipt;
             // never borrow it as an ordinary single-row memo.

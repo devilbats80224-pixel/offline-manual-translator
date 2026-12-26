@@ -346,3 +346,29 @@ test('one synchronous current paragraph proof reads each complete native page sn
  box.x+=1;assert.equal(nativeSemanticGroupCurrent(g,d),false);box.x=before;
  assert.equal(nativeSemanticGroupCurrent(g,d),true,'fresh synchronous proof must recompute, not cache across calls');
 });
+
+test('failed closed multi-sentence chunk is repaired without repeating good chunks or exposing English',async()=>{
+ const {repairSemanticChunkDraft}=await import('../src/source-semantic-group.mjs');
+ const parts=['Clean the cover.',' Inspect the valve. Set the value to 5 V.'],source=parts.join('');
+ const good={text:'清潔蓋板。',verifiedProcedure:true},bad={text:parts[1],untranslated:true};
+ assert.equal(composeSemanticChunkDraft(source,parts,[good,bad]).untranslated,true);
+ const seen=[];
+ const out=await repairSemanticChunkDraft(source,parts,[good,bad],{async translate(part){seen.push(part.trim());return {text:part.includes('Inspect')?'檢查閥門。':'將數值設為 5 V。'};}});
+ assert.deepEqual(seen,['Inspect the valve.','Set the value to 5 V.']);assert.equal(out.untranslated,false);assert.equal(out.verifiedProcedure,false);assert.match(out.text,/清潔蓋板。.*檢查閥門。.*將數值設為 5 V。/u);
+});
+test('closed chunk retry does not invent or accept loss of protected units or stale source',async()=>{
+ const {repairSemanticChunkDraft}=await import('../src/source-semantic-group.mjs');
+ const parts=['Clean the cover.',' Inspect the valve. Set the value to 5 V.'],source=parts.join(''),good={text:'清潔蓋板。'},bad={text:parts[1],untranslated:true};
+ for(const mode of ['bad-unit','stale']){
+  let current=true;const out=await repairSemanticChunkDraft(source,parts,[good,bad],{current:()=>current,async translate(part){if(mode==='stale')current=false;return {text:part.includes('Inspect')?'檢查閥門。':'將數值設為 5 A。'};}});
+  assert.equal(out.untranslated,true);
+ }
+ let calls=0;const out=await repairSemanticChunkDraft('Before removing the cover, isolate power.',['Before removing the',' cover, isolate power.'],[{untranslated:true},{untranslated:true}],{async translate(){calls++;return {text:'不安全的片段'};}});assert.equal(calls,0);assert.equal(out.untranslated,true);
+});
+
+test('primary long paragraph plan preserves every closed sentence without arbitrary character splits',async()=>{
+ const {completeParagraphSentences,completeParagraphParts}=await import('../src/source-semantic-group.mjs');
+ const s=['Inspect the protective cover and confirm the mounting surface remains dry before beginning the maintenance operation.','Verify the pressure shown on the display and compare it against the approved value in the maintenance instruction.','Clean the exposed surface with a lint-free wipe and do not change the position of the aligned assembly.','Check the valve and confirm that all connections are secure without applying additional force to the fitting.','Record the observed value in the maintenance record before returning the equipment to the approved condition.','Remove the protective cover only after the authorized inspection has been completed and all conditions are confirmed.'].join(' ');
+ assert.ok(s.length>550);const plan=completeParagraphSentences(s);assert.ok(plan.length>completeParagraphParts(s).length);assert.equal(plan.join(''),s);assert.equal(plan.length,6);assert.ok(plan.every(x=>x.trim().endsWith('.')));
+ const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/source\.length>550\?completeParagraphSentences\(source\):null/);assert.match(app,/if\(a\.untranslated\)a=await repairSemanticChunkDraft/);
+});

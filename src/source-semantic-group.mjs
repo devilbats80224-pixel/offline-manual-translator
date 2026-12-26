@@ -210,13 +210,19 @@ const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]
 // A closed whole-source paragraph has an exact ordered sentence plan.
 // Prefer grouping complete sentences up to the existing per-request limit;
 // never split an actual sentence or omit any original whitespace.
-export function completeParagraphParts(source,limit=550){
+export function completeParagraphSentences(source,limit=550){
  try{
   if(typeof source!=='string'||source.length<2||source.length>2400||!Number.isSafeInteger(limit)||limit<80||limit>550||
      !paragraphStart(source)||!closedProse(source)||typeof Intl.Segmenter!=='function')return null;
   const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
   if(!sentences.length||sentences.join('')!==source||sentences.some((s,i)=>s.length>limit||!closedProse(s)||
      (i>0&&!boundary(sentences[i-1],s))))return null;
+  return Object.freeze(sentences);
+ }catch{return null;}
+}
+export function completeParagraphParts(source,limit=550){
+ try{
+  const sentences=completeParagraphSentences(source,limit);if(!sentences)return null;
   const chunks=[];
   for(const sentence of sentences){if(chunks.length&&chunks.at(-1).length+sentence.length<=limit)chunks[chunks.length-1]+=sentence;else chunks.push(sentence);}
   return Object.freeze(chunks);
@@ -262,6 +268,41 @@ export function composeSemanticChunkDraft(source,parts,drafts,{maintenance=false
   return {text,review:true,caution:drafts.some(d=>d.caution),verifiedProcedure:false,untranslated:false,sourceGroupReading:'whole-reading-screened'};
  }catch{return rejected();}
 }
+// After a grouped model failure, retry only the failed *complete* sentence
+// groups at a finer sentence boundary. A successful neighboring group is
+// neither discarded nor sent through the model twice. No new acceptance rule:
+// both the individual sentence and final ordered whole source still pass the
+// original semantic, protected-value, and live-source checks.
+export async function repairSemanticChunkDraft(source,parts,drafts,{maintenance=false,current=()=>true,translate}={}){
+ const initial=composeSemanticChunkDraft(source,parts,drafts,{maintenance,current});
+ if(!initial.untranslated||typeof translate!=='function')return initial;
+ try{
+  if(typeof source!=='string'||!denseOwnDataArray(parts)||!denseOwnDataArray(drafts)||parts.length<=1||parts.length!==drafts.length||
+     parts.join('')!==source||parts.some((p,i)=>typeof p!=='string'||!p.trim()||!closedProse(p)||i+1<parts.length&&!boundary(p,parts[i+1])))return initial;
+  const stable=captureDataGraph([parts,drafts]);const live=()=>stable&&current()&&stable();if(!live())return initial;
+  const refined=[],readings=[];let requests=0;
+  for(const [i,part] of parts.entries()){
+   if(!live())return initial;
+   const draft=drafts[i];
+   if(draft&&!draft.untranslated&&clean(part,draft.text,maintenance)){refined.push(part);readings.push(draft);continue;}
+   // Distinct, complete sentences only; never retry the identical paragraph
+   // or manufacture an operation from a cut clause. Keep the overall budget
+   // bounded; larger unresolved groups stay explicit review work.
+   if(typeof Intl.Segmenter!=='function')return initial;
+   const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(part),x=>x.segment);
+   if(sentences.length<2||sentences.length>8||sentences.join('')!==part||sentences.some((s,j)=>!s.trim()||!closedProse(s)||s.length>550||j+1<sentences.length&&!boundary(s,sentences[j+1]))||requests+sentences.length>12)return initial;
+   for(const sentence of sentences){
+    if(!live())return initial;requests++;
+    const d=await translate(sentence);
+    if(!live()||!d||d.untranslated||!clean(sentence,d.text,maintenance))return initial;
+    refined.push(sentence);readings.push(d);
+   }
+  }
+  if(!requests||!live())return initial;
+  return composeSemanticChunkDraft(source,refined,readings,{maintenance,current:live});
+ }catch{return initial;}
+}
+
 // The whole candidate must be from the exact live group. Never attribute a
 // whole translation to its individual members, learn it, or paint it.
 export function screenNativeSemanticGroup(group,doc,draft,{maintenance=false,current=()=>true}={}){
@@ -300,10 +341,13 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  for(const part of parts){
   if(!live())return null;
   const draft=await translate(part);
-  if(!live()||!draft||draft.untranslated||draft.issue||typeof draft.text!=='string')return null;
-  drafts.push(draft);
+  if(!live()||!draft||typeof draft.text!=='string')return null;
+  drafts.push(draft.issue?{...draft,untranslated:true}:draft);
  }
- const merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
+ let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
+ if(merged.untranslated)merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
+   const draft=await translate(part);return draft?.issue?{...draft,untranslated:true}:draft;
+ }});
  if(merged.untranslated||!accept(merged.text)||!live()||!screenNativeSemanticGroup(group,doc,merged,{maintenance,current:live}))return null;
  const reading=Object.freeze({group,text:merged.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
  wholeParagraphReadings.set(reading,{doc,group,text:merged.text,current,valid:true});
