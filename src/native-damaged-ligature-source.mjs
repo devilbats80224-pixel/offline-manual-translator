@@ -4,11 +4,17 @@
 // The existing source and physical owner remain unchanged. Each result must
 // be handled by the source-only reading route, never the ordinary TM key.
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {verifiedEmbeddedBoldTi} from './native-embedded-ti-constituent.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {nativeItemOwnershipForPage,nativeLineSourceProjection} from './native-item-ownership.mjs';
 const pins=Object.freeze([
- Object.freeze({width:557,shape:'a81d01419011d745388dce25f83877f0a2c3f7779c8e2b9430ab7f87c49e9298',t:[335,'a6a173465119c0d13799fd4cb4d60931461437f9b38766c5b6f05e4cf273dd17'],i:[229,'60d5fa05dd348bbb51dc93f20207a502f76943e8929b486f433bb575723504ee']}),
- Object.freeze({width:585,shape:'29cc0ee3d901a1c0ca5b8b1262153facab1a03e55fda8db4190e6d1bb991ab5e',t:[347,'e5e98c0bf024396b1a6c9dcff17e24051ce755ee616afb22bbab9b9b9c67ff1a'],i:[246,'f9e56f1f88d3b18f2ed3c560dd26d4fcc2dfecd7d68133be23d709767055e40c']})
+ Object.freeze({reading:'ti',width:557,shape:'a81d01419011d745388dce25f83877f0a2c3f7779c8e2b9430ab7f87c49e9298',t:[335,'a6a173465119c0d13799fd4cb4d60931461437f9b38766c5b6f05e4cf273dd17'],i:[229,'60d5fa05dd348bbb51dc93f20207a502f76943e8929b486f433bb575723504ee']}),
+ Object.freeze({reading:'ti',width:585,shape:'29cc0ee3d901a1c0ca5b8b1262153facab1a03e55fda8db4190e6d1bb991ab5e',t:[347,'e5e98c0bf024396b1a6c9dcff17e24051ce755ee616afb22bbab9b9b9c67ff1a'],i:[246,'f9e56f1f88d3b18f2ed3c560dd26d4fcc2dfecd7d68133be23d709767055e40c']}),
+ // Independently decoded outlines from the original embedded Calibri
+ // GID 014C (ft) and GID 01A9 (tt); its ToUnicode entry was FFFD.
+ // The required t/f identity is independently witnessed in the same font.
+ Object.freeze({reading:'ft',width:616,shape:'52ca5dbb2698f4806be59cc423ab77a8feb94d4137c2c9e587d89c523833feb3',t:[335,'a6a173465119c0d13799fd4cb4d60931461437f9b38766c5b6f05e4cf273dd17'],f:[305,'6f11d6f13f38f0c5226a13951f657e2cda015c6a2d8bc7dbee1234c9ee6f52b5']}),
+ Object.freeze({reading:'tt',width:634,shape:'8f13a8284fd0d9b375bf68eb7638b51e0ea64014631a1198c13d3ff31f002645',t:[335,'a6a173465119c0d13799fd4cb4d60931461437f9b38766c5b6f05e4cf273dd17']})
 ]);
 // Only the standard printed Latin ligatures that PDF.js text extraction
 // already decomposes are normalized for matching; no arbitrary NFKC.
@@ -78,7 +84,7 @@ export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,re
      if(typeof g==='number')continue;
      if(!g||typeof g.unicode!=='string')return null;
      for(const c of lexical(g.unicode)){if(seq.length>=30000)return null;seq.push({c,g,font,n});}
-     if(g.unicode==='i'||g.unicode==='t'){
+     if(['i','t','f'].includes(g.unicode)){
       const f=readFont(font),k=font+'|'+g.unicode,old=seen.get(k);
       const h=glyphOK(g)&&fontOK(f,font)?readPath(f,g.fontChar):null;
       const signature=h?g.width+'|'+h:null;
@@ -90,7 +96,7 @@ export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,re
   if(stack.length)return null;
   const literal=seq.map(x=>x.c).join(''); // UTF16 offsets must match stream indices.
   if(literal.length!==seq.length)return null;
-  const fixed=new Map(),occurrences=[];let lastEnd=-1;
+  const fixed=new Map(),occurrences=[],replacements=[];let lastEnd=-1;
   for(const rawIndex of owner.indices){
    const item=raw.items[rawIndex];if(typeof item?.str!=='string')return null;
    if(!count(item.str))continue;
@@ -103,19 +109,25 @@ export function recoverNativeDamagedLigatureSource({section,unit,raw,list,OPS,re
    lastEnd=positions[0]+needle.length;
    const damaged=seq.slice(positions[0],positions[0]+needle.length).filter(x=>x.c==='\ufffd');
    if(damaged.length!==count(item.str))return null;
+   const rowReplacements=[];
    for(const x of damaged){
     const g=x.g,f=readFont(x.font);if(!glyphOK(g)||g.unicode!=='\ufffd'||!fontOK(f,x.font))return null;
     const h=readPath(f,g.fontChar),pin=pins.find(p=>p.width===g.width&&p.shape===h);
-    if(!pin||seen.get(x.font+'|t')!==pin.t.join('|')||seen.get(x.font+'|i')!==pin.i.join('|'))return null;
+    if(!pin)return null;
+    const constituent=[...new Set(pin.reading)],mismatch=constituent.filter(c=>seen.get(x.font+'|'+c)!==pin[c].join('|'));
+    if(mismatch.length&&(mismatch.some(c=>seen.has(x.font+'|'+c))||pin.width!==585||!current()||!verifiedEmbeddedBoldTi(f,g)||!current()))return null;
+    rowReplacements.push(pin.reading);replacements.push(pin.reading);
     occurrences.push(Object.freeze({rawIndex,operator:x.n}));
    }
-   fixed.set(rawIndex,{...item,str:item.str.replace(/\ufffd/gu,'ti')});
+   let rowAt=0;fixed.set(rawIndex,{...item,str:item.str.replace(/\ufffd/gu,()=>rowReplacements[rowAt++])});
+   if(rowAt!==rowReplacements.length)return null;
   }
   if(occurrences.length!==count(unit.orig)||!fixed.size)return null;
   // Reconstruct exactly the existing row's raw owned box grouping. Each box
   // has its own independent raw span hash; no source character beyond the
   // proven replacement is changed and no old row key is reused.
-  let replaced=unit.orig.replace(/\ufffd/gu,'ti');
+  let replacementAt=0;const replaced=unit.orig.replace(/\ufffd/gu,()=>replacements[replacementAt++]);
+  if(replacementAt!==replacements.length)return null;
   if(count(replaced)||replaced===unit.orig||sha(replaced)===owner.sourceSHA)return null;
   // Validate full source partition against original box boundaries and
   // independently repeated projection before offering the new source.

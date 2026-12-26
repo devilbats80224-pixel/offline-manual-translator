@@ -36,6 +36,7 @@ import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mj
 import {verifyNativeSplitClipSourceFixture,verifyNativeSplitClipRuntimeFixture} from './native-split-clip-source-fixture.mjs';
 import {verifyAdjacentLogicalSourceFixture} from './native-logical-adjacent-source-fixture.mjs';
 import {verifyNativeLogicalRoleSourceFixture} from './native-logical-role-source-fixture.mjs';
+import {verifyExpandedDamagedGlyphFixture} from './native-damaged-ligature-expanded-fixture.mjs';
 import {verifyNativeDamagedLigatureSourceFixture,verifyNativeDamagedLigatureRuntimeFixture} from './native-damaged-ligature-source-fixture.mjs';
 import {verifyNativeRepeatedGlyphLogicalSourceFixture,verifyNativeRepeatedGlyphRuntimeFixture} from './native-repeated-glyph-logical-source-fixture.mjs';
 import {verifyRotatedNativeAsciiSpaceFixture} from './rotated-native-ascii-space-fixture.mjs';
@@ -106,6 +107,7 @@ console.log(JSON.stringify({reviewedLogicalRoles:logicalRoles}));
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));
+console.log(JSON.stringify({nativeDamagedLigatureExpanded:await verifyExpandedDamagedGlyphFixture(root)}));
 console.log(JSON.stringify({nativeRepeatedGlyphLogicalSource:await verifyNativeRepeatedGlyphLogicalSourceFixture(root)}));
 console.log(JSON.stringify({nativeRepeatedGlyphRuntime:await verifyNativeRepeatedGlyphRuntimeFixture(root)}));
 console.log(JSON.stringify({rotatedAsciiSpaceSource:await verifyRotatedNativeAsciiSpaceFixture(root)}));

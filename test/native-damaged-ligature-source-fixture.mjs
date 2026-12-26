@@ -148,7 +148,7 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
    }
   }finally{await active.destroy();}
  }
- assert.equal(positive,5);assert.equal(chars,13);assert.equal(runtimeProved,19);assert.equal(runtimeProvedLigatures,35);assert.equal(opens,closes);assert.equal(logicalDrafts,1);assert.equal(logicalHeld,3);assert.equal(syntheticProviderCalls,3);
+ assert.equal(positive,5);assert.equal(chars,13);assert.equal(runtimeProved,22);assert.equal(runtimeProvedLigatures,38);assert.equal(opens,closes);assert.equal(logicalDrafts,1);assert.equal(logicalHeld,3);assert.equal(syntheticProviderCalls,3);
  assert.equal(logicalBindingRows.length,5);
  const logicalBindingProved=logicalBindingRows.filter(r=>r.state==='proved-logical-source-context').length;
  return {positive,chars,opens,closes,runtimeProved,runtimeProvedLigatures,logicalDrafts,logicalHeld,syntheticProviderCalls,

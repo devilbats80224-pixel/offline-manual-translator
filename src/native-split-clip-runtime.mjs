@@ -13,6 +13,7 @@ import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
+import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {completeParagraphParts,screenClosedSourceOnlyDraft} from './source-semantic-group.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
@@ -35,7 +36,7 @@ const damaged=u=>typeof u.orig==='string'&&u.orig.length<=4096&&u.orig.includes(
 export function mayHaveSplitClipNativeRows(section){
  return Array.isArray(section?.units)&&(section.view?.rotation===90&&section.units.some(splits)||section.view?.rotation===0&&section.units.some(damaged));
 }
-// A cheap structural selector only. Actual shape, constituent t/i evidence
+// A cheap structural selector only. Actual shape, constituent t/i/f evidence
 // and full raw/native custody remain the independently reviewed helper.
 function damagedStructure(section,unit,items,stream){
  const ordinal=section.units.indexOf(unit),owner=nativeItemOwnershipForPage(section)?.rows[ordinal];
@@ -63,7 +64,7 @@ function damagedStream(list,OPS){
   else if([OPS.paintFormXObjectBegin,OPS.paintFormXObjectEnd,OPS.beginGroup,OPS.endGroup].includes(op))return null;
   else if(op===OPS.showText){if(!font||!Array.isArray(a?.[0]))return null;for(const g of a[0]){if(typeof g==='number')continue;if(typeof g?.unicode!=='string')return null;
    for(const c of damagedLexical(g.unicode)){if(seq.length>=30000)return null;seq.push({c,g,font,n});}
-   if(['t','i','\ufffd'].includes(g.unicode)){if(!needed.has(font))needed.set(font,new Set());needed.get(font).add(g.fontChar);}
+   if(['t','i','f','\ufffd'].includes(g.unicode)){if(!needed.has(font))needed.set(font,new Set());needed.get(font).add(g.fontChar);}
   }}
  }
  const literal=seq.map(x=>x.c).join('');if(stack.length||literal.length!==seq.length)return null;return {seq,literal,needed};}catch{return null;}
@@ -124,7 +125,7 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
   if(Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')!==edition||!live())return [];
   // The original active renderer options are not affected by this one fresh
   // document. Its pages are never rendered, and its font paths never persist.
-  task=open(bytes,{disableFontFace:true,useSystemFonts:false,isEvalSupported:false});
+  task=open(bytes,{disableFontFace:true,useSystemFonts:false,isEvalSupported:false,...(r.selected.some(x=>x.kind==='damaged-ligature')?{fontExtraProperties:true}:{})});
   const pdf=await wait(task.promise);if(pdf.numPages!==doc.sections.length)return [];
   pg=await wait(pdf.getPage(page));if(pg.rotate!==section.view.rotation)return [];
   const raw=await wait(pg.getTextContent()),list=await wait(pg.getOperatorList());
@@ -279,7 +280,8 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  let diagnosticValid=true;
  const attempt={state:null,live:()=>{try{return diagnosticValid=diagnosticValid&&current()===true&&!!readSplitClipNativeInput(token,doc,page,unit);}catch{return diagnosticValid=false;}}};
  logicalAttemptOutcomes.set(token,attempt);
- if(source.length>550||source.includes('\ufffd')||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1){attempt.state='source-not-admissible';return null;}
+ const deterministic=(context?.maintenanceContext||context?.documentMaintenanceContext)?recoveredMaintenanceReading(source):null;
+ if(source.length>550||source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
  const termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),contextBytes=contextStamp(),logicalLines=lines.slice();logicalLines[proof.ordinal]=source;
@@ -297,7 +299,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  record.promise=(async()=>{
   try{
    if(!live())return null;
-   const answer=await renderText(source,terms,async(text,reason)=>{
+   const answer=deterministic?{text:deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{
     if(!live())throw Error('logical source draft budget held');
     if(requests!==0){retryHeld=true;throw Error('logical source draft budget held');}
     requests++;let response;try{response=await translate(text,reason,logicalContext);}catch(e){providerFailed=true;throw e;}
@@ -306,7 +308,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext})){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
+     !admitsDomainSentence(source,answer.text)||!(deterministic?.role==='heading'&&deterministic.text===answer.text||screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';
@@ -426,7 +428,7 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
   const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;
-   const answer=await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
+   const answer=deterministic?{text:deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
    if(!live()||!answer||answer.issue||answer.untranslated||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true})||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
    const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;
    return record.target=Object.freeze({text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
