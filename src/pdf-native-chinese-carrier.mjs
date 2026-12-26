@@ -746,3 +746,17 @@ export async function appendAuthenticatedNativeRetainedTextOutlines({visiblePdf,
   return {bytes,rows:plans.map(p=>p.row),binding:{visibleSha,pageNumber,commands:plans.reduce((n,p)=>n+p.commands,0),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}};
  }catch{return null;}
 }
+
+// Preview-only device alignment, never a replacement for exact PDF Save.
+// Snap the whole approved row origin+baseline (not individual glyphs), no
+// size/weight/advance change. Only upright display and original scope fit.
+export function alignAuthenticatedRetainedPreviewRow(row,transform){
+ try{
+  if(!Array.isArray(transform)||transform.length!==6||!transform.every(Number.isFinite))return null;
+  const [a,b,c,d,e,f]=transform;if(a<=0||d!==-a||b!==0||c!==0)return null;
+  if(!planAuthenticatedNativeRetainedTextOutline(row))return null;
+  const p=row.placement,x=(Math.round(a*p.x+e)-e)/a,y=(Math.round(d*p.y+f)-f)/d;
+  if(Math.abs(x-p.x)*a>.500000001||Math.abs(y-p.y)*a>.500000001)return null;
+  const aligned={...row,placement:{...p,x,y}};return planAuthenticatedNativeRetainedTextOutline(aligned)?aligned:null;
+ }catch{return null;}
+}
