@@ -32,6 +32,8 @@ async function boundedStream(stream){
   try{return await decodeFlate(bytes.subarray(0,bytes.length-eol));}catch{return null;}
  }
 }
+// Existing bounded content decoder reused only for source-only page diagnostics.
+export const readBoundedNativeContentStream=boundedStream;
 async function decodeFlate(bytes){
  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
  const out=new Uint8Array(limit);let at=0;

@@ -68,7 +68,7 @@ export function prepareTrailingUrlRasterContext(canvas){
   return ctx;
  }catch{return null;}
 }
-async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false){
+export async function readPage(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha=false){
  let task;
  try{
   task=open(new Uint8Array(bytes));const doc=await task.promise,page=await doc.getPage(pageNumber);
@@ -133,7 +133,7 @@ export function preservedRasterHeadingPixels(before,clean,visible,scope){
  return removed>=8&&added>=8;
 }
 function sameFrame(a,b){return a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);}
-function carrierOwner(item,rows,rotation){
+export function carrierOwner(item,rows,rotation){
  const [text,tr,w,h]=item;if(!Array.isArray(tr)||tr.length!==6||!tr.every(number)||![w,h].every(number))return -1;
  const axis=matrix(rotation),owners=[];
  for(const [i,row] of rows.entries()){

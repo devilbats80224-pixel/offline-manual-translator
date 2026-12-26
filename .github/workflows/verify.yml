@@ -1570,6 +1570,8 @@ jobs:
           FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
         run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
       - name: All selected exact native source groups and canonical image-owner proof
+        env:
+          NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL: '1'
         if: matrix.lane == 'ordinary'
         run: node test/public-technical-phrase-fixtures.mjs fixed-public-fixtures
       - name: Exact rotated native glyph fringe and protected neighbours

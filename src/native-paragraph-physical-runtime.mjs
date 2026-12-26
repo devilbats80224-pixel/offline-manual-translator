@@ -73,11 +73,11 @@ export function independentNativeParagraphFrames(frames){
 // and clean→target must be identical. No relaxed neighboring pixel or
 // alpha/color tolerance for empty slots, or source removal-only waiver for
 // a populated slot. Full page outside and every protected mask unchanged.
-export function proveNativeParagraphRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={}){
+function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null){
  try{
   const frames=[original,clean,expected,candidate],a=original;
   if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>2_000_000||
-    !Array.isArray(scopes)||scopes.length<2||scopes.length>24||!Array.isArray(used)||used.length!==scopes.length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
+    !Array.isArray(scopes)||scopes.length<minimum||scopes.length>24||!Array.isArray(used)||used.length!==scopes.length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
     frames.some(f=>f?.w!==a.w||f.h!==a.h||!(f.pixels instanceof Uint8ClampedArray)||f.pixels.length!==a.w*a.h*4||typeof f.point!=='function'))return null;
   const points=q=>[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]];
   const project=q=>{
@@ -89,6 +89,16 @@ export function proveNativeParagraphRenderScale({original,clean,expected,candida
   const slots=scopes.map(project),protectedRegions=protectedSource.map(project);
   if(slots.some(q=>!validBox(q)||q[0]<0||q[1]<0||q[2]>a.w||q[3]>a.h)||protectedRegions.some(q=>!validBox(q))||
     slots.some((q,i)=>slots.some((r,j)=>i!==j&&Math.min(q[2],r[2])>Math.max(q[0],r[0])&&Math.min(q[3],r[3])>Math.max(q[1],r[1]))))return null;
+  const inks=sourceInks===null?null:(Array.isArray(sourceInks)&&sourceInks.length===slots.length?sourceInks.map(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/u.test(s)?[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)):null):null);
+  if(sourceInks!==null&&(!inks||inks.some(v=>!v||Math.max(...v)>200||Math.min(...v)>127)))return null;
+  // Exact authenticated source ink on strictly white, not a tolerance for
+  // arbitrary colored artwork. All RGB channels must agree on one alpha
+  // after the only allowed integer rounding. At least 75% source ink is
+  // needed for the dark/foreground count, stronger than black's old floor.
+  const coverage=(p,k,ink)=>{
+   const aa=ink.map((n,i)=>(255-p[k+i])/(255-n)),m=aa.reduce((a,b)=>a+b,0)/3;
+   return m>0&&m<=1&&ink.every((n,i)=>Math.abs(p[k+i]-(255-(255-n)*m))<=1)?m:0;
+  };
   const [o,c,e,f]=frames.map(v=>v.pixels),removed=slots.map(()=>0),added=slots.map(()=>0),omitted=slots.map(()=>0),written=slots.map(()=>0);
   for(let k=0;k<o.length;k+=4){
    // Explicit rendered target independently equals actual candidate,
@@ -98,18 +108,26 @@ export function proveNativeParagraphRenderScale({original,clean,expected,candida
    const x=k/4%a.w,y=Math.floor(k/4/a.w),owner=slots.findIndex(q=>inBox(q,x,y));
    if(owner<0||protectedRegions.some(q=>inBox(q,x,y)))return null;
    if(oc){
-    if(high(o,k)-low(o,k)>2||high(c,k)-low(c,k)>2||low(c,k)<244||[0,1,2].some(j=>o[k+j]>c[k+j]))return null;
-    omitted[owner]++;if(high(o,k)<128)removed[owner]++;
+    if(inks){const a=coverage(o,k,inks[owner]);if(!a||low(c,k)!==255)return null;omitted[owner]++;if(a>=.75)removed[owner]++;}
+    else {if(high(o,k)-low(o,k)>2||high(c,k)-low(c,k)>2||low(c,k)<244||[0,1,2].some(j=>o[k+j]>c[k+j]))return null;
+    omitted[owner]++;if(high(o,k)<128)removed[owner]++;}
    }
    if(ce){
-    if(!used[owner]||high(c,k)-low(c,k)>2||low(c,k)<244||high(e,k)-low(e,k)>2||[0,1,2].some(j=>c[k+j]<e[k+j]))return null;
-    written[owner]++;if(high(e,k)<128)added[owner]++;
+    if(inks){const a=coverage(e,k,inks[owner]);if(!used[owner]||!a||low(c,k)!==255)return null;written[owner]++;if(a>=.75)added[owner]++;}
+    else {if(!used[owner]||high(c,k)-low(c,k)>2||low(c,k)<244||high(e,k)-low(e,k)>2||[0,1,2].some(j=>c[k+j]<e[k+j]))return null;
+    written[owner]++;if(high(e,k)<128)added[owner]++;}
    }
   }
   if(slots.some((_,i)=>removed[i]<8||omitted[i]<20||(used[i]?added[i]<8||written[i]<20:added[i]!==0||written[i]!==0)))return null;
   return {removed,added,omitted,written,unused:used.filter(v=>!v).length,exteriorChanged:0,protectedChanged:0};
  }catch{return null;}
 }
+// Existing paragraph gate retains a minimum of two physical scopes.
+export function proveNativeParagraphRenderScale(input){return proveOwnedNativeRenderScale(input,2);}
+// Independently bound single-member reviewed native roles may have one
+// source line. All the same pixel thresholds and independence apply.
+export function proveNativeLogicalRoleRenderScale(input){return proveOwnedNativeRenderScale(input,1);}
+export function proveNativeLogicalRoleSourceInkRenderScale(input,sourceInks){if(!Array.isArray(sourceInks))return null;return proveOwnedNativeRenderScale(input,1,sourceInks);}
 // Both default and outline, at both original physical scales, remain
 // mandatory. These are supplied-frame diagnostics, never a worker receipt.
 export function proveNativeParagraphRuntimePixels(candidate,witness){

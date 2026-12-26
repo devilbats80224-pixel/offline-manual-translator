@@ -113,6 +113,17 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
  }
  return !stack.length?{out,modes}:null;
 }
+// Reuse exactly the existing renderer transcript and font eligibility, with
+// no graphics exception or paint grant. A separate source-only caller must
+// independently bind raw content slots and preserved original resources.
+export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS){
+ try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,false):null;}
+ catch{return null;}
+}
+export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
+ try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,true):null;}
+ catch{return null;}
+}
 async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDefault=false,seventh=false,styleProof=false){
  let task;
  try{

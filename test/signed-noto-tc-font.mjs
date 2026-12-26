@@ -39,17 +39,20 @@ export function sfntGlyphAdvance(font,ch){
   const advance=u16(hmtx,4*Math.min(matches[0],hcount-1));return advance/units;
  }catch{return null;}
 }
-export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas}){
+export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas,style='Regular'}){
+ assert.ok(style==='Regular'||style==='Bold');
+ const variantAlias=style==='Bold'?alias+'Bold':alias,fontPrefix=style==='Bold'?'bold ':'';
+
  const bytes=await readFile(fontPath),receipt=JSON.parse(await readFile(receiptPath,'utf8'));
  assert.equal(receipt.packageSHA,'7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c');
- assert.equal(receipt.faceSHA,H(bytes));assert.equal(receipt.family,family);assert.equal(receipt.style,'Regular');assert.equal(receipt.sameTables,true);
+ assert.equal(receipt.faceSHA,H(bytes));assert.equal(receipt.family,family);assert.equal(receipt.style,style);if(style==='Bold')assert.equal(receipt.weightClass,700);assert.equal(receipt.sameTables,true);
  assert.ok(!GlobalFonts.has('PingFang TC')&&!GlobalFonts.has('Microsoft JhengHei'));
- const a=GlobalFonts.register(bytes,alias),b=GlobalFonts.register(bytes,family);
- assert.ok(a&&b&&GlobalFonts.has(alias)&&GlobalFonts.has(family));
+ const a=GlobalFonts.register(bytes,variantAlias),b=GlobalFonts.register(bytes,family);
+ assert.ok(a&&b&&GlobalFonts.has(variantAlias)&&GlobalFonts.has(family));
  try{
   const expected=Array.from(target,ch=>sfntGlyphAdvance(bytes,ch));assert.ok(expected.every(x=>Number.isFinite(x)&&x>0));
   const capture=f=>{
-   const c=canvas(512,64),g=c.getContext('2d');g.font='32px '+f;g.fillStyle='#000';g.textBaseline='alphabetic';
+   const c=canvas(512,64),g=c.getContext('2d');g.font=fontPrefix+'32px '+f;g.fillStyle='#000';g.textBaseline='alphabetic';
    const advances=Array.from(target,ch=>g.measureText(ch).width),m=g.measureText(target);g.fillText(target,4,48);
    return {advances,width:m.width,right:m.actualBoundingBoxRight,pixels:g.getImageData(0,0,512,64).data};
   };
@@ -57,6 +60,6 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
   assert.ok(expected.every((v,i)=>Math.abs(explicit.advances[i]-32*v)<.03&&Math.abs(actual.advances[i]-32*v)<.03));
   assert.deepEqual(explicit.advances,actual.advances);assert.equal(explicit.width,actual.width);assert.equal(explicit.right,actual.right);
   assert.ok(explicit.pixels.some((v,i)=>i%4===3&&v>0));assert.ok(explicit.pixels.every((v,i)=>v===actual.pixels[i]));
-  return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
+  return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
  }catch(e){GlobalFonts.remove(a);GlobalFonts.remove(b);throw e;}
 }

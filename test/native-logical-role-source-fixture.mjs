@@ -5,6 +5,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
+import {PDFDocument,PDFName,PDFArray,PDFRef,PDFRawStream} from 'pdf-lib';
+import {prepareReviewedLogicalRolePageOmission,nativeLogicalRolePageOmissionCurrent} from '../src/native-logical-role-page-omission.mjs';
+import {prepareDisplayBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {proveNativeOriginalResourcePreservation} from '../src/native-original-resource-preservation.mjs';
+import {exactNonpaintingPageClips,reviewedLogicalRoleGeometryCensus} from '../src/native-logical-role-clip-geometry.mjs';
+import {readNativePageResourceWitness,sameAtomicPrimaryNonselectedPages} from '../src/pdf-native-resource-witness.mjs';
+import {readPreservedRasterResourceClosure} from '../src/pdf-preserved-raster-resource-closure.mjs';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput} from '../src/native-split-clip-runtime.mjs';
@@ -16,18 +23,90 @@ import {reviewedLogicalRolePins} from '../src/logical-role-source-pins.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
-const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyNativeLogicalRoleSourceFixture(root){
+const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
+const load=bytes=>PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
+function cloneContentReference(pdf,page){
+ const leaf=pdf.getPage(page-1).node,old=leaf.get(N('Contents')),array=old instanceof PDFRef?pdf.context.lookup(old):old,refs=array instanceof PDFArray?array.asArray():[old],stream=pdf.context.lookup(refs[0]);
+ assert.ok(stream instanceof PDFRawStream);refs[0]=pdf.context.register(stream.clone(pdf.context));
+ leaf.set(N('Contents'),array instanceof PDFArray?(old instanceof PDFRef?pdf.context.register(pdf.context.obj(refs)):pdf.context.obj(refs)):refs[0]);
+}
+export async function verifyNativeLogicalRoleSourceFixture(root,{physicalCandidate}={}){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  assert.equal(reviewedLogicalRolePins.length,28);
- let count=0,atomic=0,negatives=0;const targets=new Set();
+ let count=0,atomic=0,negatives=0,geometryRows=0,geometryClear=0,geometryHeld=0,geometryNegative=0,resourceOrdinary=0,resourcePreserved=0,resourceExact=0,preservationPages=0,preservationRows=0,preservationOldHeld=0,preservationNegatives=0,omissionPages=0,omissionRows=0,omissionOldHeld=0,omissionNegatives=0;const targets=new Set();
  for(const [id,edition] of [['foamtec-14','6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'],['tel-oxs-appnote','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03']]){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS},task=getDocument({...base,data:new Uint8Array(bytes)}),sections=[],candidates=new Map(),pins=reviewedLogicalRolePins.filter(p=>p.edition===edition);
   try{
-   const pdf=await task.promise;
+   const pdf=await task.promise,metadata=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
    for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p);try{const raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS});sections.push(section);
-     if(pins.some(x=>x.page===p))candidates.set(p,captureSplitClipNativePage({section,items:raw.items,list:await pg.getOperatorList(),OPS}));}finally{pg.cleanup();}}
+     if(pins.some(x=>x.page===p)){
+      const list=await pg.getOperatorList();candidates.set(p,captureSplitClipNativePage({section,items:raw.items,list,OPS}));
+      const single=pins.filter(x=>x.page===p&&x.members.length===1);
+      if(single.length){
+       const annotations=await pg.getAnnotations({intent:'any'}),originalList=JSON.stringify(list.fnArray),[ordinary,preserved,exact]=await Promise.all([readNativePageResourceWitness({document:metadata,pageNumber:p,ordered:true}),readPreservedRasterResourceClosure(metadata,p),readNativePageResourceWitness({document:metadata,pageNumber:p,ordered:true,scopedOriginalSha:edition})]);
+       let clearOnPage=0;const clearOrdinals=[],clearTargets=[];
+       for(const pin of single){
+        const input={section,raw,list,OPS,memberOrdinals:[pin.ordinal],annotationCount:annotations.length},geometry=reviewedLogicalRoleGeometryCensus(input);
+        assert.ok(geometry);assert.equal(geometry.sourceOnly,true);assert.equal(geometry.paintAuthority,false);assert.equal(geometry.physicalAcceptance,'held');assert.ok(geometry.oldConflicts.length>0);assert.ok(geometry.nonpaintingClips.length>0);
+        assert.equal(JSON.stringify(list.fnArray),originalList);geometryRows++;if(geometry.conflicts.length)geometryHeld++;else{geometryClear++;clearOnPage++;clearOrdinals.push(pin.ordinal);clearTargets.push(...section.units[pin.ordinal].boxes.map((b,i)=>({original:b.text,scope:geometry.scopes[i]})));}
+        resourceOrdinary+=Number(!!ordinary);resourcePreserved+=Number(!!preserved);resourceExact+=Number(!!exact);
+        if(geometryRows===1){
+         const i=geometry.nonpaintingClips[0],args=list.argsArray[i],painted={fnArray:list.fnArray.slice(),argsArray:list.argsArray.slice()};
+         painted.argsArray[i]=[OPS.fill,args[1],args[2]];assert.ok(!exactNonpaintingPageClips(painted,section.view.viewBox,OPS).includes(i));geometryNegative++;
+         const malformed={fnArray:list.fnArray.slice(),argsArray:list.argsArray.slice()},path=new Float32Array(args[1][0]);path[4]+=1;malformed.argsArray[i]=[OPS.endPath,[path],args[2]];assert.ok(!exactNonpaintingPageClips(malformed,section.view.viewBox,OPS).includes(i));geometryNegative++;
+         const noClip={fnArray:list.fnArray.slice(),argsArray:list.argsArray.slice()};noClip.fnArray[i-1]=OPS.endPath;assert.ok(!exactNonpaintingPageClips(noClip,section.view.viewBox,OPS).includes(i));geometryNegative++;
+         const unbalanced={fnArray:[OPS.save,...list.fnArray],argsArray:[[],...list.argsArray]};assert.equal(exactNonpaintingPageClips(unbalanced,section.view.viewBox,OPS),null);geometryNegative++;
+         assert.equal(reviewedLogicalRoleGeometryCensus({...input,annotationCount:1}),null);geometryNegative++;
+        }
+       }
+       if(clearOnPage){
+        // Existing full-file omission limit must still refuse the original.
+        // New source-only lane uses bounded selected-page streams, not a
+        // full-file worker waiver. Both probe and omission require resource
+        // preservation, and the exact native readback remains mandatory.
+        const original=new Uint8Array(bytes),open=data=>getDocument({...base,disableFontFace:true,data}),sourceInput={source:original,sourceSha:edition,pageNumber:p,ordinals:clearOrdinals,open,OPS,current:()=>true};
+        let oldOpens=0;assert.equal(await prepareDisplayBoundPageOmission({source:original,sourceSha:edition,pageNumber:p,displayRotation:0,targets:clearTargets,OPS,open:()=>{oldOpens++;throw Error('existing budget bypass');}}),null);assert.equal(oldOpens,0);omissionOldHeld++;
+        const omitted=await prepareReviewedLogicalRolePageOmission(sourceInput);assert.ok(omitted,'source-only bounded page omission');
+        assert.equal(omitted.binding.sourceOnly,true);assert.equal(omitted.binding.paintAuthority,false);assert.equal(omitted.binding.physicalAcceptance,'held');assert.equal(omitted.binding.selectedContentAcceptance,'native-source-omission-only');
+        assert.deepEqual(omitted.binding.ordinals,clearOrdinals);assert.ok(omitted.binding.operators>=clearOnPage&&omitted.binding.slotCount<=192&&omitted.binding.decodedBytes<=65536);
+        assert.ok(await nativeLogicalRolePageOmissionCurrent(omitted,original));assert.equal(H(omitted.bytes),omitted.binding.sha);
+        const reopened=await load(omitted.bytes);assert.equal(await sameAtomicPrimaryNonselectedPages(metadata,reopened,p),false);preservationOldHeld++;
+        assert.equal(omitted.binding.originalRefs,id==='foamtec-14'?413:457);assert.equal(omitted.binding.originalStreamBytes,id==='foamtec-14'?14747471:14732836);assert.equal(H(original),edition);
+        preservationPages++;preservationRows+=clearOnPage;omissionPages++;omissionRows+=clearOnPage;
+        if(physicalCandidate)await physicalCandidate({source:original,omission:omitted,pageNumber:p,ordinals:clearOrdinals,open:(data,extra={})=>getDocument({...base,...extra,data}),OPS});
+        if(omissionPages===1){
+         // Actual original negative: duplicate selection, unknown role,
+         // changed source digest and observed stale current are not omissions.
+         for(const invalid of [{ordinals:[...clearOrdinals,clearOrdinals.at(-1)]},{ordinals:[0]},{sourceSha:'0'.repeat(64)},{current:()=>false}]){
+          assert.equal(await prepareReviewedLogicalRolePageOmission({...sourceInput,...invalid}),null);omissionNegatives++;
+         }
+         // Controlled ambiguity in the real renderer boundary: duplicate a
+         // selected native show instance. Raw-slot/owner proof must refuse,
+         // never treat another matching glyph as the selected original.
+         const ambiguousOpen=data=>{const task=open(data);return {promise:task.promise.then(doc=>({numPages:doc.numPages,getPage:async n=>{const page=await doc.getPage(n),get=page.getOperatorList.bind(page);page.getOperatorList=async()=>{const list=await get(),at=list.fnArray.findIndex(x=>x===OPS.showText);return {...list,fnArray:[...list.fnArray.slice(0,at),OPS.showText,...list.fnArray.slice(at)],argsArray:[...list.argsArray.slice(0,at),list.argsArray[at],...list.argsArray.slice(at)]};};return page;}})),destroy:()=>task.destroy()};};
+         assert.equal(await prepareReviewedLogicalRolePageOmission({...sourceInput,open:ambiguousOpen}),null);omissionNegatives++;
+         const byte=omitted.bytes[0];omitted.bytes[0]^=1;assert.equal(await nativeLogicalRolePageOmissionCurrent(omitted,original),false);omitted.bytes[0]=byte;assert.equal(await nativeLogicalRolePageOmissionCurrent(omitted,original),false);omissionNegatives++;
+         // Retain one independent no-op clone regression for resource mutation
+         // tests, not a duplicate clone for every already-proved page.
+         const candidateDoc=await load(original);cloneContentReference(candidateDoc,p);
+         const candidate=await candidateDoc.save({useObjectStreams:false});let current=true;const input={source:original,sourceSha:edition,candidate,selectedPage:p,current:()=>current},preservation=await proveNativeOriginalResourcePreservation(input);
+         assert.ok(preservation?.originalResourcesPreserved&&preservation.nonselectedPagesPreserved&&preservation.metadataPreserved);assert.equal(preservation.selectedContentReferencesChanged,1);assert.equal(preservation.selectedContentAcceptance,'unknown');assert.equal(preservation.paintAuthority,false);
+         const negative=async mutate=>{const d=await load(candidate);await mutate(d);const changed=await d.save({useObjectStreams:false});assert.equal(await proveNativeOriginalResourcePreservation({...input,candidate:changed}),null);preservationNegatives++;};
+         // Existing original object/resource, nonselected page and metadata
+         // edits must all be caught; no reconstruction or special-case alias.
+         await negative(d=>{const obj=d.getPage(p-1).node.Resources().lookup(N('XObject'));const image=obj.lookup(obj.keys()[0]);assert.ok(image instanceof PDFRawStream);image.getContents()[0]^=1;});
+         await negative(d=>d.getPage(p===1?1:0).setCropBox(1,1,610,790));
+         await negative(d=>d.getPage(p-1).setCropBox(1,1,610,790));
+         await negative(d=>d.setTitle('synthetic-metadata-drift'));
+         await negative(d=>d.context.register(d.context.obj({Probe:1})));
+         await negative(d=>{const other=d.getPage(p===1?1:0).node.get(N('Contents'));d.getPage(p-1).node.set(N('Contents'),other);});
+         assert.equal(await proveNativeOriginalResourcePreservation({...input,sourceSha:'0'.repeat(64)}),null);preservationNegatives++;
+         current=false;assert.equal(await proveNativeOriginalResourcePreservation(input),null);current=true;preservationNegatives++;
+        }
+       }
+      }
+     }}finally{pg.cleanup();}}
    const doc={fileDigest:edition,sections,renderComparison(){}},revision=['fixture'],groupNegatives=[];
    for(const [page,candidate] of candidates){
     const section=sections[page-1];assert.ok(candidate&&bindSplitClipNativePage(candidate,doc,edition));
@@ -87,5 +166,8 @@ export async function verifyNativeLogicalRoleSourceFixture(root){
   }finally{await task.destroy();}
  }
  assert.equal(count,28);assert.equal(atomic,8);assert.equal(targets.size,10);
- return {count,atomic,uniqueTargets:targets.size,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.deepEqual({geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact},{geometryRows:20,geometryClear:13,geometryHeld:7,geometryNegative:5,resourceOrdinary:0,resourcePreserved:0,resourceExact:1});
+ assert.deepEqual({preservationPages,preservationRows,preservationOldHeld,preservationNegatives},{preservationPages:9,preservationRows:13,preservationOldHeld:9,preservationNegatives:8});
+ assert.deepEqual({omissionPages,omissionRows,omissionOldHeld,omissionNegatives},{omissionPages:9,omissionRows:13,omissionOldHeld:9,omissionNegatives:6});
+ return {count,atomic,uniqueTargets:targets.size,negatives,geometryRows,geometryClear,geometryHeld,geometryNegative,resourceOrdinary,resourcePreserved,resourceExact,preservationPages,preservationRows,preservationOldHeld,preservationNegatives,omissionPages,omissionRows,omissionOldHeld,omissionNegatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }

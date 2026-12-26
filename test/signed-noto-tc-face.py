@@ -17,6 +17,7 @@ import os
 
 PACKAGE_SHA="7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c"
 MEMBER="usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+MEMBERS={"Regular":MEMBER,"Bold":"usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"}
 FAMILY="Noto Sans CJK TC"
 LIMIT=32*1024*1024
 def sha(b): return hashlib.sha256(b).hexdigest()
@@ -53,18 +54,21 @@ def names(t):
   value=checked_slice(t,base+offset,size).decode("utf-16-be")
   out.setdefault(key,set()).add(value)
  return out
-def chosen_face(b):
+def chosen_face(b,style="Regular"):
+ if style not in MEMBERS:raise ValueError("unsupported TC style")
  if checked_slice(b,0,4)!=b"ttcf" or len(b)>LIMIT or u32(b,4) not in (0x10000,0x20000): raise ValueError("not known collection")
  n=u32(b,8)
  if not 1<=n<=20: raise ValueError("face count")
  found=[]
  for i in range(n):
   o=u32(b,12+4*i); ts=tables(b,o); ns=names(ts[b"name"])
-  if FAMILY in ns.get(1,set())|ns.get(16,set()) and "Regular" in ns.get(2,set())|ns.get(17,set()): found.append((i,o,ts))
- if len(found)!=1: raise ValueError("TC regular identity ambiguous or missing")
+  if FAMILY in ns.get(1,set())|ns.get(16,set()) and style in ns.get(2,set())|ns.get(17,set()):
+   if style=="Bold" and (len(ts.get(b"OS/2",b""))<8 or u16(ts[b"OS/2"],4)!=700):raise ValueError("TC bold weight mismatch")
+   found.append((i,o,ts))
+ if len(found)!=1: raise ValueError("TC style identity ambiguous or missing")
  return found[0]
-def project_sfnt(b):
- i,o,original=chosen_face(b);n=len(original);head=bytearray(original[b"head"])
+def project_sfnt(b,style="Regular"):
+ i,o,original=chosen_face(b,style);n=len(original);head=bytearray(original[b"head"])
  if len(head)<54: raise ValueError("invalid head")
  head[8:12]=b"\0"*4
  ts={**original,b"head":bytes(head)}; power=1<<(n.bit_length()-1)
@@ -83,7 +87,8 @@ def project_sfnt(b):
   if tag==b"head":p=p[:8]+t[8:12]+p[12:]
   if p!=t:raise ValueError("face table changed")
  return i,face
-def package_member(package):
+def package_member(package,style="Regular"):
+ if style not in MEMBERS:raise ValueError("unsupported package style")
  if package.is_symlink() or not package.is_file() or package.stat().st_size!=61229778:raise ValueError("package shape")
  h=hashlib.sha256()
  with package.open("rb") as f:
@@ -94,7 +99,7 @@ def package_member(package):
   found=[]
   with tarfile.open(fileobj=p.stdout,mode="r|*") as t:
    for m in t:
-    if m.name.removeprefix("./")==MEMBER:
+    if m.name.removeprefix("./")==MEMBERS[style]:
      if not m.isfile() or not 1<=m.size<=LIMIT:raise ValueError("member shape")
      found.append(t.extractfile(m).read(LIMIT+1))
   if p.wait(timeout=20)!=0 or len(found)!=1:raise ValueError("package member")
@@ -102,17 +107,18 @@ def package_member(package):
  finally:
   if p.poll() is None:p.kill();p.wait()
 def main():
- if len(sys.argv)!=3:return 2
- package=pathlib.Path(sys.argv[1]);target=pathlib.Path(sys.argv[2])
+ if len(sys.argv) not in (3,4):return 2
+ package=pathlib.Path(sys.argv[1]);target=pathlib.Path(sys.argv[2]);style=sys.argv[3] if len(sys.argv)==4 else "Regular"
+ if style not in MEMBERS:return 2
  try:
-  font=package_member(package);installed=pathlib.Path("/")/MEMBER
+  font=package_member(package,style);installed=pathlib.Path("/")/MEMBERS[style]
   if installed.is_symlink() or installed.stat().st_size!=len(font) or installed.read_bytes()!=font:raise ValueError("installed member mismatch")
-  idx,face=project_sfnt(font)
+  idx,face=project_sfnt(font,style)
   if target.exists() or target.is_symlink():raise ValueError("temporary face already exists")
   fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
   with os.fdopen(fd,"wb") as f:f.write(face);f.flush();os.fsync(f.fileno())
   if target.read_bytes()!=face:raise ValueError("projected face readback")
-  print(json.dumps({"packageSHA":PACKAGE_SHA,"collectionSHA":sha(font),"faceSHA":sha(face),"faceIndex":idx,"family":FAMILY,"style":"Regular","sameTables":True}))
+  print(json.dumps({"packageSHA":PACKAGE_SHA,"collectionSHA":sha(font),"faceSHA":sha(face),"faceIndex":idx,"family":FAMILY,"style":style,"sameTables":True,**({"weightClass":700} if style=="Bold" else {})}))
   return 0
  except (OSError,ValueError,struct.error,UnicodeError,subprocess.SubprocessError,tarfile.TarError):
   print("signed TC face proof held",file=sys.stderr);return 1

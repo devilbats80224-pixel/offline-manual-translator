@@ -99,7 +99,10 @@ const paragraphPhysicalSource=await verifyNativeParagraphPhysicalSourceFixture(r
 const flatnessProof=await verifyRotatedFlatnessFixture(root);assert.equal(flatnessProof.positive,7);assert.equal(flatnessProof.terminalCursor.positive,11);console.log(JSON.stringify({rotatedFlatness:flatnessProof}));
 console.log(JSON.stringify({nativeSplitClipSource:await verifyNativeSplitClipSourceFixture(root)}));
 console.log(JSON.stringify({adjacentLogicalSource:await verifyAdjacentLogicalSourceFixture(root)}));
-console.log(JSON.stringify({reviewedLogicalRoles:await verifyNativeLogicalRoleSourceFixture(root)}));
+const logicalRoles=process.env.NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL==='1'
+ ?await (await import('./native-logical-role-hosted-physical.mjs')).withNativeLogicalRoleHostedPhysical(options=>verifyNativeLogicalRoleSourceFixture(root,options))
+ :await verifyNativeLogicalRoleSourceFixture(root);
+console.log(JSON.stringify({reviewedLogicalRoles:logicalRoles}));
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));
