@@ -73,16 +73,26 @@ test('paired request order is canonical after exact own-data identity checks',as
 test('actual synthetic preview handler has no pre-ACK side effects and renders after parent activation',()=>{
  const src=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function openPdfPreview(j'),b=src.indexOf("$('pdf-compare-open').onclick",a);assert(a>=0&&b>a);
  const body=src.slice(a,b),run=new Function('syntheticPublic','Option',`
- let live=false,complete=true,rendered=0,compareJob=null,loading=false;
- const current={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':{replaceChildren(){}}};
- const $=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},syncPdfPreviewOptions=()=>{},renderComparisonPage=()=>rendered++;
+ let live=false,complete=true,rendered=0,promoted=0,compareJob=null,loading=false;
+ const current={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':{replaceChildren(){}},'pdf-compare-stage':{dataset:{ready:'true'}}};
+ const $=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},syncPdfPreviewOptions=()=>{},promotePdfPreview=()=>promoted++,renderComparisonPage=()=>rendered++;
  const finished=()=>complete,syntheticFixtureCurrent=()=>live,document={querySelectorAll:()=>[]};
  ${body}
- const snapshot=()=>({opened:!nodes['pdf-compare'].hidden,bound:compareJob===current,rendered,everOpened:!!current.previewWasOpened});
+ const snapshot=()=>({opened:!nodes['pdf-compare'].hidden,bound:compareJob===current,rendered,promoted,everOpened:!!current.previewWasOpened});
  openPdfPreview(current,{automatic:true});const before=snapshot();
  live=true;complete=false;openPdfPreview(current);const incomplete=snapshot();
  complete=true;openPdfPreview(current);return [before,incomplete,snapshot()];`);
- const closed={opened:false,bound:false,rendered:0,everOpened:false},opened={opened:true,bound:true,rendered:1,everOpened:true};
+ const closed={opened:false,bound:false,rendered:0,promoted:0,everOpened:false},opened={opened:true,bound:true,rendered:1,promoted:0,everOpened:true};
  assert.deepEqual(run(true,class{}),[closed,closed,opened]);
- assert.deepEqual(run(false,class{}),[opened,opened,opened],'ordinary page retains prior auto-preview behavior');
+ assert.deepEqual(run(false,class{}),[opened,{...opened,promoted:1},{...opened,promoted:2}],'ordinary page retains completed frame and explicit open protects pending same-page work');
+});
+
+test('actual user document-tab click keeps automatic split presentation but synchronously promotes same-page Preview',()=>{
+ const src=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function openPdfPreview(j'),b=src.indexOf("$('pdf-compare-open').onclick",a);assert(a>=0&&b>a);
+ const tab=src.match(/b\.addEventListener\('click',\(\)=>\{current=j;redraw\(\);openPdfPreview\(j,\{[^}]+\}\);\}\);/u)?.[0];assert.ok(tab);
+ const run=new Function('Option',`${src.slice(a,b)}
+ const j={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:false},'pdf-compare-range':{},'pdf-compare-page':{value:'1'},'pdf-compare-stage':{dataset:{ready:'false'}}};
+ let current=j,compareJob=j,loading=false,click;const calls=[],syntheticPublic=false,$=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},redraw=()=>{},promotePdfPreview=(job,p)=>calls.push(['promote',job===j,p]),renderComparisonPage=x=>calls.push(['render',x]),b={addEventListener(_e,fn){click=fn;}};
+ ${tab} click();return {calls,range:nodes['pdf-compare-range'].value};`);
+ assert.deepEqual(run(class{}),{calls:[['promote',true,1],['render',{preserveVisible:true,explicitSelection:true}]],range:'0'});
 });

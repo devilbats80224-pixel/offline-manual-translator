@@ -91,7 +91,7 @@ test('committed SOP page invalidates an original-only preview even when image re
  job.sections[0]={lines:['other completed page']};assert.deepEqual(invoke(actual),[]);
  job.sections[2]={lines:['Notes'],result:['注意事項']};
  assert.deepEqual(invoke(prior),[],'RED: old refresh misses committed source while imagesReady remains true');
- assert.deepEqual(invoke(actual),[{preserveVisible:true}]);
+ assert.deepEqual(invoke(actual),[{preserveVisible:true,background:true}]);
  stage.dataset.updating='true';assert.deepEqual(invoke(actual),[],'do not duplicate an in-flight paint');
  delete stage.dataset.updating;stage.dataset.renderPath='direct';assert.deepEqual(invoke(actual),[]);
 });

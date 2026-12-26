@@ -223,8 +223,8 @@ test('image-only committed frame and cache latch exact OCR-current predicate aft
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/imageCurrent=j\.doc\.hasEnglish===false&&!hasReviewedRaster\?imageOnlyPreviewCurrent:undefined/u);
  assert.match(app,/capturePdfPageRenderGeneration\(j,p,imageCurrent\)/u);
- assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent\}/u);
- assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent\)/u);
+ assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent,background\}/u);
+ assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background\}\)/u);
  const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
  const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
  const image={lines:['FOCUS'],result:['對焦']};let calls=0,live=true;
@@ -377,7 +377,7 @@ test('existing native 9s bound also caps pre-dispatch Save wait without starting
 });
 
 test('actual page selection during reserved Save invalidates old UI ticket and renders only latest explicit page after release',async()=>{
- const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration,promotePdfPreview}=await import('../src/pdf-preview-scope.mjs');
  const {requireCurrentRenderGeneration,effectiveFigureInput,bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
@@ -388,7 +388,7 @@ test('actual page selection during reserved Save invalidates old UI ticket and r
   const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},value:'1',hidden:false,replaceWith(c){if(id==='pdf-compare-after')committed.push(c.page);}});return elements.get(id);};
   const env={$,
    compareJob:job,current:job,compareTicket:0,nativeSelectionEpoch:1,cancelled:false,syntheticPublic:false,fullSopOffline:false,__LITE__:false,
-   pdfPreviewSaveReserved,deferPdfPreviewSelection,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
+   pdfPreviewSaveReserved,deferPdfPreviewSelection,promotePdfPreview,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
    effectiveFigureInput,corrections:[],captureReviewedFigureInput:()=>()=>true,reviewedRasterNotes:async(_j,_p,v)=>v,retainReviewedFigure:()=>{},
    hasSourceReviewedRaster:()=>false,hasCommittedPdfPreviewPage:()=>false,imageOnlyPreviewCurrent:()=>true,
    capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,getPdfPreviewOutput,bindCommittedRenderFrame,
@@ -425,10 +425,10 @@ test('actual Save click after progressive image completion drains revoked previe
  const input={source,sourceSha,scopedPage:{pageNumber:1,view:[0,0,80,40],displayRotation:0,nativeSingleton:{edition:sourceSha,revision:1,cleanSHA:H(clean),rows:[row]}}},binding={sourceSha,cleanSha:H(clean),visibleSHA:H(visible),finalSha:H(bytes),pageNumber:1,scopes:[scope],used:[true],proofs:[1,1.8,2.7,4,5].map(scale=>({mode:'outline',scale,removed:[8],added:[8],omitted:[20],written:[20],unused:0,exteriorChanged:0,protectedChanged:0})),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-host-default',ordinal:2,targetSHA:row.targetSHA};
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),extract=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)));
  const orchestration=extract('function documentSaveAvailable(','function setButtons()')+extract('async function exportResult(','let sopWarmComparison')+extract("$('save').onclick=async()=>{","$('reading').onclick");
- for(const scenario of ['stable','stale-abort','selection','source','cancelled-intent']){
+ for(const scenario of ['stable','stale-abort','background-abort','selection','source','cancelled-intent']){
   const {job}=unseen(),events=new Map(),calls=[],replies=[],observed=[];job.file={name:'synthetic.pdf'};let channel;
   const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
-  job.doc.export=async(images,_rep,p,cs,control)=>{calls.push(p===null?'save':'preview');const receipt=await client({...input,signal:scenario==='stale-abort'?control?.signal:undefined});if(p!==null&&scenario==='stale-abort'){assert.equal(receipt,null);return {direct:!!cs};}assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
+  job.doc.export=async(images,_rep,p,cs,control)=>{calls.push(p===null?'save':'preview');const receipt=await client({...input,signal:['stale-abort','background-abort'].includes(scenario)?control?.signal:undefined});if(p!==null&&['stale-abort','background-abort'].includes(scenario)){assert.equal(receipt,null);return {direct:!!cs};}assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
   const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,
    readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
@@ -436,19 +436,20 @@ test('actual Save click after progressive image completion drains revoked previe
    setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{},status:(msg,bad)=>{if(bad)observed.push('held');},
    uploadOutputReceipts:new WeakMap(),imageReviewNotice:()=>'',imageReviewReport:()=>({}),untranslatedParagraphs:()=>[],uploadCoverage:()=>({body:0,counts:{},graphicSourceUnknown:0}),documentMaintenanceFor:()=>false,draftSuffix:()=>'',showLayoutResult:()=>{},save:()=>observed.push('download'),translatedName:()=>'',saveHistory:async()=>{}};
   const ui=new Function(...Object.keys(env),orchestration+`return {click:$('save').onclick,select(){nativeSelectionEpoch++;},replace(){current=null;},loading:()=>loading};`)(...Object.values(env));
-  const preview=getPdfDirectPreview(job,1,allocate);preview.catch(()=>{});await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['preview']);
+  if(scenario==='background-abort')job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
+  const preview=getPdfDirectPreview(job,1,allocate,{background:scenario==='background-abort'});preview.catch(()=>{});await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['preview']);
   // Genuine current body may become ready while the same-document earlier
   // frame still owns the worker. The old frame is permanently stale.
-  job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
+  if(scenario!=='background-abort')job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
   let settled=false;const work=ui.click().finally(()=>{settled=true;});work.catch(()=>{});
   try{
-   await new Promise(r=>setImmediate(r));assert.equal(settled,false,'Save must drain exact same-doc old custody; not use the stale frame');assert.deepEqual(calls,scenario==='stale-abort'?['preview','save']:['preview']);
+   await new Promise(r=>setImmediate(r));assert.equal(settled,false,'Save must drain exact same-doc old custody; not use the stale frame');assert.deepEqual(calls,['stale-abort','background-abort'].includes(scenario)?['preview','save']:['preview']);
    if(scenario==='selection')ui.select();
    if(scenario==='source')job.sections[0].result[0]='變更譯文';
    if(scenario==='cancelled-intent')ui.replace();
    replies[0]();await assert.rejects(preview,StaleRenderGenerationError);
    await new Promise(r=>setImmediate(r));
-   if(scenario==='stable'||scenario==='stale-abort'){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
+   if(['stable','stale-abort','background-abort'].includes(scenario)){assert.deepEqual(calls,['preview','save']);replies[1]();await work;assert.equal(observed.length,2);assert.ok(isNativeWorkerReceipt(observed[0]));assert.equal(observed[1],'download');}
    else {await work;assert.deepEqual(calls,['preview']);assert.deepEqual(observed,['held']);}
    assert.equal(ui.loading(),false);
   }finally{for(const reply of replies)reply();await preview.catch(()=>{});await work.catch(()=>{});}
@@ -470,5 +471,43 @@ test('Save cooperatively stops only an already stale same-document Preview and w
    released.resolve();if(mode==='stale')await assert.rejects(prior,StaleRenderGenerationError);else await prior;
    assert.equal(await wait,true);
   }finally{released.resolve();await prior.catch(()=>{});await wait;reservation.release();}
+ }
+});
+
+test('accepted Save cooperatively yields only current background Preview, including explicit promotion of a shared pending frame',async()=>{
+ const {reservePdfPreviewForSave,promotePdfPreview}=await import('../src/pdf-preview-scope.mjs');
+ for(const route of ['direct','pdf'])for(const mode of ['background','explicit','promoted','promoted-sync']){
+  const {job}=unseen(),entered=Promise.withResolvers(),released=Promise.withResolvers();let signal,aborted=false;
+  job.doc.export=async(_im,_rep,p,cs,control)=>{signal=control.signal;signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;return {direct:!!cs};};
+  const request=background=>route==='direct'?getPdfDirectPreview(job,1,allocate,{background}):getPdfPreviewOutput(job,1,undefined,{background});
+  const prior=request(mode!=='explicit');prior.catch(()=>{});await entered.promise;
+  if(mode==='promoted')assert.equal(request(false),prior);
+  if(mode==='promoted-sync')promotePdfPreview(job,1);
+  const reservation=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(reservation);let settled=false;
+  const wait=reservation.ready().finally(()=>{settled=true;});
+  try{
+   assert.equal(aborted,mode==='background');await Promise.resolve();assert.equal(settled,false);
+   released.resolve();if(mode==='background')await assert.rejects(prior,StaleRenderGenerationError);else await prior;
+   assert.equal(await wait,true);
+  }finally{released.resolve();await prior.catch(()=>{});await wait;reservation.release();}
+ }
+});
+
+test('actual canceled background Preview preserves only a still-current previously committed frame during accepted Save',async()=>{
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {requireCurrentRenderGeneration,effectiveFigureInput,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
+ for(const stale of [false,true]){
+  const {job}=unseen(),entered=Promise.withResolvers(),released=Promise.withResolvers(),elements=new Map(),replaced=[];
+  const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},value:'1',hidden:false,replaceWith(c){replaced.push(c);}});return elements.get(id);};
+  const stage=$('pdf-compare-stage');stage.dataset={ready:'true',page:'1',imagesReady:'true'};
+  const before=$('pdf-compare-before'),after=$('pdf-compare-after'),old=capturePdfPageRenderGeneration(job,1);bindCommittedRenderFrame(before,old);bindCommittedRenderFrame(after,old);
+  if(stale)job.imageSections[0]={lines:['GAUGE'],result:['最新圖字']};
+  job.doc.export=async(_im,_rep,_p,cs,control)=>{assert.equal(control.signal.aborted,false);entered.resolve();await released.promise;assert.equal(control.signal.aborted,true);return {direct:!!cs};};
+  const env={$,compareJob:job,current:job,compareTicket:0,nativeSelectionEpoch:1,cancelled:false,syntheticPublic:false,fullSopOffline:false,__LITE__:false,
+   pdfPreviewSaveReserved,deferPdfPreviewSelection,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},effectiveFigureInput,corrections:[],captureReviewedFigureInput:()=>()=>true,reviewedRasterNotes:async(_j,_p,v)=>v,retainReviewedFigure:()=>{},hasSourceReviewedRaster:()=>false,hasCommittedPdfPreviewPage:()=>true,imageOnlyPreviewCurrent:()=>true,capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,getPdfPreviewOutput,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,document:{createElement:()=>({})}};
+  const run=new Function(...Object.keys(env),render+'return renderComparisonPage;')(...Object.values(env)),pending=run({background:true});await entered.promise;
+  const r=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(r);const ready=r.ready();
+  try{released.resolve();await pending;assert.equal(await ready,true);assert.deepEqual(replaced,[]);assert.equal(stage.dataset.ready,stale?'false':'true');assert.equal(stage.dataset.page,stale?undefined:'1');assert.equal(stage.dataset.updating,undefined);assert.equal(committedRenderFrameCurrent(before),!stale);assert.equal(committedRenderFrameCurrent(after),!stale);}finally{released.resolve();await pending;r.release();}
  }
 });

@@ -30,18 +30,18 @@ export function deferPdfPreviewSelection(job,current,render){
  if(!reservation||reservation.job!==job||reservation.doc!==job.doc||typeof current!=='function'||typeof render!=='function')return false;
  reservation.deferred={current,render};return true;
 }
-async function runPdfPreviewExport(job,generation,stopped,work){
+async function runPdfPreviewExport(job,generation,stopped,mayYield,work){
  if(savePreviewReservation)throw new StaleRenderGenerationError();
  const doc=job.doc;let finish;const cancellation=new AbortController();
  const current=()=>{try{return job.doc===doc&&generation.current()===true&&!stopped?.();}catch{return false;}};
  if(!current()||savePreviewReservation)throw new StaleRenderGenerationError();
- const active=Object.freeze({job,doc,done:new Promise(r=>{finish=r;}),stopIfStale(){
-  // A valid current frame retains its existing right to complete. Only an
-  // already revoked generation may cooperatively cancel its own work.
-  if(generation.current()!==true)cancellation.abort();
+ const active=Object.freeze({job,doc,done:new Promise(r=>{finish=r;}),stopForSave(){
+  // Explicit preview retains its right to complete. The same-document
+  // accepted Save may yield only this background or already revoked work.
+  if(generation.current()!==true||mayYield()===true)cancellation.abort();
  }});
  activePreviewExports.add(active);
- try{return await work(cancellation.signal);}catch(e){if(cancellation.signal.aborted)throw new StaleRenderGenerationError();throw e;}finally{activePreviewExports.delete(active);finish();}
+ try{const result=await work(cancellation.signal);if(cancellation.signal.aborted)throw new StaleRenderGenerationError();return result;}catch(e){if(cancellation.signal.aborted)throw new StaleRenderGenerationError();throw e;}finally{activePreviewExports.delete(active);finish();}
 }
 // The accepted click owns at most one wait, bounded by the existing native
 // worker's 9s limit. This does not extend either worker's deadline. If
@@ -64,7 +64,7 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
    if(waited||!current())return false;waited=true;
    if(!active.length)return activePreviewExports.size===0&&current();
    const earlier=active[0];let timer,abort;
-   earlier.stopIfStale();
+   earlier.stopForSave();
    try{
     const settled=await Promise.race([earlier.done.then(()=>true),new Promise(resolve=>{timer=setTimeout(()=>{heldStage='preview-drain-timeout-held';resolve(false);},9000);abort=()=>{heldStage='preview-drain-current-held';resolve(false);};signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();})]);
     // Completion is a resource release, not a proof about the old frame.
@@ -77,7 +77,7 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
 
 // Never hold a merged full-document preview in front of first-page paint.
 // Cache at most two pages from the exact current translation inputs.
-export function getPdfPreviewOutput(job,page,imageCurrent){
+export function getPdfPreviewOutput(job,page,imageCurrent,{background=false}={}){
  if(savePreviewReservation)return Promise.reject(new StaleRenderGenerationError());
  pdfPreviewSections(job.doc.sections??job.sections,page);
  const figure=figureFor(job,page);
@@ -87,10 +87,11 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
  const cache=job.pagePreview??=new Map();
  const previous=cache.get(page);
  if(previous&&previous.generation.current()&&scope.every((item,i)=>item===previous.scope[i])){
+  if(background!==true)previous.background=false;
   cache.delete(page);cache.set(page,previous);return previous.promise;
  }
  cache.delete(page);
- const value={scope,generation,promise:Promise.resolve().then(()=>runPdfPreviewExport(job,generation,null,async signal=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted,nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;}))};
+ const value={scope,generation,background:background===true,promise:Promise.resolve().then(()=>runPdfPreviewExport(job,generation,null,()=>value.background,async signal=>{requireCurrentRenderGeneration(generation);const result=await job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted,nativeReviewedCurrent:generation.current});requireCurrentRenderGeneration(generation);return result;}))};
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
  value.promise.catch(()=>{if(cache.get(page)===value)cache.delete(page);});
@@ -100,7 +101,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent){
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap();
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent}={}){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false}={}){
  if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
  let state=directFrames.get(job);
@@ -111,10 +112,11 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
  if(old&&old.generation.current()&&scope.every((item,i)=>item===old.scope[i])){
+  if(background!==true)old.background=false;
   state.cache.delete(page);state.cache.set(page,old);state.last=old;
   return old.promise;
  }
- const value={scope,generation,promise:null};
+ const value={scope,generation,background:background===true,promise:null};
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
  value.promise=state.tail.then(async()=>{
@@ -123,7 +125,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
-  const pdf=await runPdfPreviewExport(job,generation,stopped,signal=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current}));
+  const pdf=await runPdfPreviewExport(job,generation,stopped,()=>value.background,signal=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current})).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);
@@ -140,6 +142,13 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   if(state.cache.get(page)===value)state.cache.delete(page);
  });
  return value.promise;
+}
+// An explicit UI request can protect an already pending same-page cache
+// before its own asynchronous preparation reaches getPdf*Preview.
+export function promotePdfPreview(job,page){
+ if(!job||!Number.isSafeInteger(page)||page<1)return;
+ const direct=directFrames.get(job)?.cache.get(page),fallback=job.pagePreview?.get(page);
+ for(const slot of [direct,fallback])if(slot?.generation.current()===true)slot.background=false;
 }
 export function clearPdfDirectPreview(job){if(job)directFrames.delete(job);}
 
