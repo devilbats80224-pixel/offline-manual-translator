@@ -74,6 +74,12 @@ export const printedNumericTokens=s=>s.normalize('NFKC').match(/(?:[-+−±][ \t
 const decadeSource=/(?<![A-Za-z0-9_/-])(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)(?![A-Za-z0-9])/gu;
 const subLengthSource=/(?<![A-Za-z0-9._/-])sub-[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])(?=[ \t]+(?:step heights?|feature widths?|line widths?|features?|dimensions?|thickness(?:es)?|resolution|gaps?|distances?|particles?)\b)/gu;
 const decadeTarget=/(?<![0-9])((?:18|19|20)\d0)[ \t]*年代[ \t]*(初期|中期|末期|晚期)/gu;
+// Reviewed bilingual reading with Chinese digit-by-digit year and its
+// exact English temporal label. The parenthetical hyphen is lexical only
+// when the independent Chinese phase/year agree with the printed label.
+const bilingualDecadeTarget=/(?<![0-9零〇○一二三四五六七八九])([一二][零〇○一二三四五六七八九]{3})[ \t]*年代[ \t]*(初期|中期|末期|晚期)[ \t]*（(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)）/gu;
+const chineseYearDigits=Object.freeze({'零':'0','〇':'0','○':'0','一':'1','二':'2','三':'3','四':'4','五':'5','六':'6','七':'7','八':'8','九':'9'});
+
 const subLengthTarget=/(低於|小於)[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
 const phase={初期:'early',中期:'mid',末期:'late',晚期:'late'};
 const numericOrdinal=(s,at)=>printedNumericTokens(s.slice(0,at)).length;
@@ -82,8 +88,15 @@ function lexicalNumericQualification(source,target){
  for(const m of source.matchAll(decadeSource))found.push({at:m.index,hyphen:m.index+m[1].length,role:['decade',m[1],m[2]]});
  for(const m of source.matchAll(subLengthSource))if(Number.isFinite(Number(m[1]))&&Number(m[1])>0)found.push({at:m.index,hyphen:m.index+3,role:['strict-below',m[1],m[2]]});
  if(!found.length)return {source,target,match:true};
- const observed=[];
+ const observed=[],targetChars=target.split('');
  for(const m of target.matchAll(decadeTarget))observed.push({at:m.index,role:['decade',phase[m[2]],m[1]]});
+ for(const m of target.matchAll(bilingualDecadeTarget)){
+  const year=[...m[1]].map(ch=>chineseYearDigits[ch]).join('');
+  if(year!==m[4]||phase[m[2]]!==m[3])continue;
+  const role=['decade',m[3],year];if(!found.some(x=>same(x.role,role)))continue;
+  const hyphen=m.index+m[0].indexOf('（')+1+m[3].length;
+  targetChars[hyphen]=' ';observed.push({at:m.index,role});
+ }
  for(const m of target.matchAll(subLengthTarget)){
   // Do not mistake a negated/forbidden lower threshold for a positive one.
   if(/(?:不|非|無|不得|不能|不可|不應|不宜|不會|並非|並不|不是)[ \t]*$/u.test(target.slice(0,m.index))||!Number.isFinite(Number(m[2]))||Number(m[2])<=0)continue;
@@ -92,7 +105,7 @@ function lexicalNumericQualification(source,target){
  const witness=(text,items)=>items.sort((a,b)=>a.at-b.at).map(x=>[numericOrdinal(text,x.at),...x.role]);
  const chars=source.split('');for(const x of found)chars[x.hyphen]=' ';
  const normalized=chars.join('');
- return {source:normalized,target:source===target?normalized:target,match:source===target||same(witness(source,found),witness(target,observed))};
+ return {source:normalized,target:source===target?normalized:targetChars.join(''),match:source===target||same(witness(source,found),witness(target,observed))};
 }
 const operators=s=>Array.from(s.matchAll(/(?:<=|>=|≤|≥|<|>|=|±)\s*[-+−]?(?:\d+(?:\.\d+)?|\.\d+)/gu),m=>m[0].replace(/\s+/gu,'').replace('−','-'));
 const measurements=s=>printedEngineeringLiteralRanges(s).map(([a,b])=>s.slice(a,b).replace(/\s+/gu,''));

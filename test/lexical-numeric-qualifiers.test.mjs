@@ -28,3 +28,14 @@ test('lexical threshold only for exact positive dimensional form; true sign/rang
  }
  for(const [s,t] of [['Maintain -10 nm step height.','維持 10 nm 階差高度。'],['Maintain 2-10 nm step heights.','維持 2 至 10 nm 階差高度。'],['A SUB-10 nm step height.','低於 10 nm 的階差高度。'],['A sub- -10 nm step height.','低於 10 nm 的階差高度。'],['Use separate 10 nm and sub-10 nm step heights.','使用低於 10 nm 及 10 nm 的階差高度。']])assert.equal(printedNumericInvariant(s,t).exact,false);
 });
+
+test('reviewed bilingual decade spelling proves matching Chinese year/phase and original parenthetical temporal label',()=>{
+ const source='A late-1990’s tool uses 10W at -2 V.',target='一九九○年代末期（late-1990’s）的機台在 -2 V 時使用 10W。';
+ // Order of actual engineering quantities remains mandatory.
+ const right='一九九○年代末期（late-1990’s）的機台使用 10W，電壓為 -2 V。';
+ assert.equal(printedNumericInvariant(source,right).exact,true);
+ assert.equal(printedNumericInvariant(source,right).rawOrderMatch,true);
+ assert.equal(printedNumericInvariant(source,target).exact,false);
+ for(const wrong of [right.replace('一九九○','一九八○'),right.replace('末期','初期'),right.replace('late-1990','early-1990'),right.replace('late-1990','late-1980'),right.replace('一九九○年代末期',''),right.replace('-2 V','2 V'),right.replace('10W','10mW')])assert.equal(printedNumericInvariant(source,wrong).exact,false);
+ for(const s of ['Apply -1990 V.','Use 1980-1990 V.','A late-1990’s tool has -1990 V.'])assert.equal(printedNumericInvariant(s,s.replace(/-1990/gu,'1990')).exact,false);
+});

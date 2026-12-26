@@ -14,6 +14,10 @@ import {detectAutomaticMemoryScope} from '../src/automatic-translation-memory.mj
 import {detectDocumentChamber} from '../src/chamber-context.mjs';
 import {cassetteFeedProcedureContext} from '../src/procedure-zh.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
 import {reviewedTargetFallbackPins} from '../src/reviewed-pair-reviewed-target-fallback-pins.mjs';
 import {verifiedPriorTargetOccurrence} from '../src/reviewed-pair-reviewed-target-fallback.mjs';
 import {captureReviewedPairDocument,lookupReviewedPairs,beginReviewedPairCommit} from '../src/reviewed-pair-index.mjs';
@@ -86,12 +90,18 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
   const doc={fileDigest:edition,sections,renderComparison(){}},profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScope(sections);
   if(reviewedNativeParagraphPins.some(p=>p.edition===edition))reviewedWholeParagraphs=await verifyReviewedNativeParagraphSource(doc,app);
   const terms=parseGlossary(defaultTerms(profile)),documentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
+  const approvedCatalogue=pins.some(r=>r.edition===edition&&approvedComplete.has(r))?applyCatalogFacts(deriveConsumableTerms(sections),sections,[]):null;
+  const currentApprovedTerms=approvedCatalogue?resolveScopedLexicalTerms({defaults:terms,current:terms,catalogue:approvedCatalogue,reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}):null;
   const chamberScope=profile==='fab'?detectDocumentChamber(sections,profile)?.scope??null:null,cassetteFeedContext=cassetteFeedProcedureContext(sections,verifiedPublicSource(edition));
   for(const page of new Set(pins.filter(r=>r.edition===edition).map(r=>r.page))){
    const records=pins.filter(r=>r.edition===edition&&r.page===page),section=sections[page-1],units=section.units,lines=units.map(u=>u.orig);
    const adjacent=offset=>{const part=sections[page-1+offset];return part?{page:part.p,lines:part.units.map(u=>u.orig)}:null;};
    const context={nativePageLines:lines,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},chamberScope,cassetteFeedContext,documentDigest:edition,sourcePage:page,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageRotation:section.view?.rotation,nativePageView:section.view,nativeDocumentLines:documentLines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(documentLines),documentScope:scope};
    const args={doc,units,current:()=>true,terms,context,overridden:()=>false},receipts=await prepareContextBatchPage(index,args);
+   // Ordinary/SOP use the actual resolved document catalogue, not the
+   // bare-default fixture terms. Verify the same independently reviewed
+   // occurrence under that context without another original-source read.
+   const actualApproved=records.some(r=>approvedComplete.has(r))?await prepareContextBatchPage(index,{...args,terms:currentApprovedTerms.terms,overridden:u=>Boolean(catalogConflict(u.text,approvedCatalogue)??scopedLexicalConflict(u.text,currentApprovedTerms))}):null;
    // One real prior-target fallback occurrence on an already loaded page
    // exercises the same exact post-placement transition. Keep the separate
    // original fallback gate and explicitly control only deterministic miss.
@@ -156,6 +166,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
      }
     }
     if(approvedComplete.has(r)){
+     const actual=actualApproved.get(u);assert.ok(actual?.current());assert.equal(H(actual.text),r.targetSHA);assert.equal(actual.automaticStore,false);assert.equal(actual.paintAuthority,false);
      const native=occurrenceNative.get(page);assert.equal(native.native,r.sourceNativeSHA);assert.equal(native.geometry,r.sourceGeometrySHA);assert.equal(exactSourceAnchor(native.items,u.orig),r.nativeAnchorSHA);
      approvedCompleteHits++;assert.equal(draft.a.verifiedProcedure,false);
      if(bundledApprovedCompletePins.indexOf(r)>=18){
