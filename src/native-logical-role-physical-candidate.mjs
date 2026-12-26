@@ -152,7 +152,7 @@ export function planRetainedNativeLiteralGroups({source,target,runs,placement,ri
    last.scope[2]+=extension;flow=planReviewedRoleTargetFlow(groups.map(toFlow),measure);
   }
   if(!flow||groups.some(g=>protectedScopes.some(q=>overlap(q,g.scope))))return null;
-  return {sourceOnly:true,paintAuthority:false,groups,retainedOperators:retained.map(r=>r.i),protectedScopes,extension,flow};
+  return {sourceOnly:true,paintAuthority:false,groups,retainedOperators:retained.map(r=>r.i),protectedScopes,extension,flow:{...flow,rows:flow.rows.map(r=>({...r,retainedNativeLiteral:true}))}};
  }catch{return null;}
 }
 // PDF.js may emit a distinct, physically measured whitespace item inside

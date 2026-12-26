@@ -24,6 +24,9 @@ const variants=[
  [/^scrubtips?[®™]?$/iu,'研磨頭'],
  [/^scrubdisks?[®™]?$/iu,'研磨盤'],
 ];
+// Generic source vocabulary, not an edition/manual lookup. Used only to
+// index already authenticated visible glyph shapes.
+export function nativeConsumableRoleGlyphs(){return Array.from(new Set(variants.flatMap(([,zh])=>Array.from(zh)))).sort();}
 function description(t,sku){
  for(const [re,zh] of variants){
    const m=t.match(re);if(!m)continue;

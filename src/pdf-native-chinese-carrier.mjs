@@ -1,3 +1,4 @@
+import {readAuthenticatedNativeConnectiveOutline} from './native-connective-outline-provider.mjs';
 import {prepareTelCompositeOpticalFit,telCompositeWidthFactors} from './public-tel-composite.mjs';
 import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,PDFImage,degrees,drawImage,drawSvgPath,rgb} from 'pdf-lib';
 import {tokenize} from './pdf-native-row-span-pilot.mjs';
@@ -530,7 +531,22 @@ export function appendNativeLogicalRoleImageOperators(doc,page,rows){
 export function paintDisplayNativeCjkCandidate(options={}){return paintDisplayNativeCjk(options,false);}
 export function paintAppendOnlyNativeLogicalRoleCandidate(options={}){
  if(options.displayRotation!==0||options.telCompositeTarget!==undefined||!Array.isArray(options.rows)||options.rows.length>24)return null;
- return paintDisplayNativeCjk(options,true);
+ const selected=options.rows.filter(r=>r?.retainedNativeLiteral===true&&planAuthenticatedNativeRetainedTextOutline(r));
+ if(!selected.length)return paintDisplayNativeCjk(options,true);
+ return paintAuthenticatedRetainedRows(options,selected);
+}
+async function paintAuthenticatedRetainedRows(options,selected){
+ // This is an opt-in exact retained-literal flow only. Other existing
+ // reviewed paragraph/worker paths keep their original raster behavior.
+ const bitmap=options.rows.filter(r=>!selected.includes(r)),current=()=>!options.signal?.aborted;
+ const painted=bitmap.length?await paintDisplayNativeCjk({...options,rows:bitmap},true):{visiblePdf:options.omissionPdf,rows:[]};
+ if(!painted||!current())return null;
+ const visibleSha=bitmap.length?await sha(painted.visiblePdf):options.omissionSha;
+ const vector=await appendAuthenticatedNativeRetainedTextOutlines({visiblePdf:painted.visiblePdf,visibleSha,pageNumber:options.pageNumber,rows:selected,wrapOriginal:bitmap.length===0,current});
+ if(!vector||!current())return null;
+ const combined=[...painted.rows,...vector.rows],index=r=>options.rows.findIndex(p=>p.localized===r.localized&&sameRect(p.box,r.box));
+ if(combined.some(r=>index(r)<0)||new Set(combined.map(index)).size!==options.rows.length)return null;
+ return {visiblePdf:vector.bytes,rows:combined.sort((a,b)=>index(a)-index(b))};
 }
 async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget}={},appendOnly=false){
  if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||!hash(omissionSha)||
@@ -638,9 +654,9 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
 // This accepts a caller-supplied outline, not a signed font or a paint grant.
 // The caller must independently attest the glyph/font source, re-open the
 // entire candidate, and prove exact source/target/neighbor pixels and graph.
-export function planBoundedNativeHanOutline({glyph,path,basis,advance,box,placement}={}){
+function planBoundedNativeGlyphOutline({glyph,path,basis,advance,box,placement}={}){
  try{
-  if(typeof glyph!=='string'||!/^\p{Script=Han}$/u.test(glyph)||glyph.length!==1||typeof path!=='string'||path.length<8||path.length>16384||!rect(box)||
+  if(typeof glyph!=='string'||glyph.length!==1||typeof path!=='string'||path.length<8||path.length>16384||!rect(box)||
      ![basis?.x,basis?.y,basis?.size,placement?.x,placement?.y,placement?.size,advance].every(boundedNumber)||basis.size<=0||basis.size>2048||placement.size<8||placement.size>18||advance<.11||advance>1.8)return null;
   const tokens=path.match(/[MCLZ]|[-+]?(?:\d+(?:\.\d*)?|\.\d+)/gu);if(!tokens||tokens.join('')!==path.replace(/\s/gu,'')||tokens.length>1536)return null;
   const scale=placement.size/basis.size,x=placement.x-basis.x*scale,y=placement.y+basis.y*scale;
@@ -667,6 +683,8 @@ export function planBoundedNativeHanOutline({glyph,path,basis,advance,box,placem
  }catch{return null;}
 }
 
+export function planBoundedNativeHanOutline(outline){return /^\p{Script=Han}$/u.test(outline?.glyph??'')?planBoundedNativeGlyphOutline(outline):null;}
+
 // Append vector fill only, without normalizing page metadata/resources or
 // changing any old content ref. Exact append-closure and independent visible
 // readback are deliberately outside this primitive.
@@ -686,5 +704,45 @@ export async function appendBoundedNativeHanOutline({visiblePdf,visibleSha,pageN
   const bytes=await doc.save({useObjectStreams:false});if(bytes.length>sealed.length+65536||!live())return null;
   const candidateSHA=await sha(bytes);if(!live())return null;
   return {bytes,binding:{candidateSHA,visibleSha,pageNumber,glyph:plan.glyph,commands:plan.commands,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}};
+ }catch{return null;}
+}
+
+// Generic verified retained material/connector segment. Only the static
+// independently authenticated face can supply outlines; exact source,
+// complete target approval and final renderer remain separate gates.
+export function planAuthenticatedNativeRetainedTextOutline(row){
+ try{
+  const {box,localized,placement,ink,traits,retainedNativeLiteral}=row??{};
+  if(retainedNativeLiteral!==true||typeof localized!=='string'||localized.length<1||localized.length>96||localized.trim()!==localized||!/\p{Script=Han}/u.test(localized)||
+     !rect(box)||ink!=='#000000'||traits?.bold!==false||traits?.italic!==false||![placement?.x,placement?.y,placement?.size].every(boundedNumber)||placement.size<8||placement.size>18)return null;
+  const outlines=[],metrics=new Map();let x=placement.x,commands=0;
+  for(const glyph of localized){
+   const entry=readAuthenticatedNativeConnectiveOutline(glyph);if(!entry)return null;metrics.set(glyph,entry.advance);
+   if(glyph!==' '){
+    const p=planBoundedNativeGlyphOutline({...entry,box,placement:{...placement,x}});if(!p)return null;outlines.push(p);commands+=p.commands;if(commands>2048)return null;
+   }
+   x+=entry.advance*placement.size;
+  }
+  if(!outlines.length||!displayGlyphInside(box,placement,x-placement.x,placement.size,displayMatrix(0)))return null;
+  return {outlines,commands,row:{box:box.slice(),localized,placement:{...placement},measure:g=>metrics.get(g)},wire:[localized,box.slice(),{...placement},ink,traits.bold,traits.italic],sourceOnly:true,paintAuthority:false};
+ }catch{return null;}
+}
+export async function appendAuthenticatedNativeRetainedTextOutlines({visiblePdf,visibleSha,pageNumber,rows,wrapOriginal=false,current=()=>false}={}){
+ try{
+  if(!(visiblePdf instanceof Uint8Array)||Object.getPrototypeOf(visiblePdf)!==Uint8Array.prototype||['length','buffer','byteLength','byteOffset','every','slice','constructor'].some(k=>Object.hasOwn(visiblePdf,k))||!(visiblePdf.buffer instanceof ArrayBuffer)||visiblePdf.buffer.resizable===true||visiblePdf.length<14||visiblePdf.length>16*1024*1024||!hash(visibleSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||typeof current!=='function'||typeof wrapOriginal!=='boolean'||!Array.isArray(rows)||!rows.length||rows.length>24)return null;
+  const plans=rows.map(planAuthenticatedNativeRetainedTextOutline);if(plans.some(p=>!p)||plans.reduce((n,p)=>n+p.commands,0)>4096||current()!==true)return null;
+  const wires=JSON.stringify(plans.map(p=>p.wire)),sealed=visiblePdf.slice(),live=()=>current()===true&&visiblePdf.length===sealed.length&&Uint8Array.prototype.every.call(visiblePdf,(v,i)=>v===sealed[i])&&JSON.stringify(rows.map(r=>[r.localized,r.box,r.placement,r.ink,r.traits?.bold,r.traits?.italic]))===wires&&rows.every(r=>r.retainedNativeLiteral===true);
+  if(await sha(sealed)!==visibleSha||!live())return null;
+  const doc=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(pageNumber-1);if(doc.getPageCount()>24||page.getRotation().angle!==0||!live())return null;
+  const old=page.node.get(N('Contents')),resolved=old instanceof PDFRef?doc.context.lookup(old):old,refs=resolved instanceof PDFArray?resolved.asArray():[old];
+  if(!refs.length||refs.length+(wrapOriginal?2:1)>16||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(String)).size!==refs.length)return null;
+  const boxes=plans.map(p=>p.row.box);
+  if(boxes.some((a,i)=>boxes.some((b,j)=>i!==j&&Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]))))return null;
+  const ops=plans.flatMap(p=>p.outlines.flatMap(v=>drawSvgPath(v.path,{x:v.x,y:v.y,scale:v.scale,color:rgb(0,0,0),borderWidth:0}))).map(String).join('\n');
+  if(!ops||ops.length>65536||!live())return null;
+  const ref=doc.context.register(doc.context.flateStream((wrapOriginal?'Q\n':'')+ops+'\n')),prefix=wrapOriginal?[doc.context.register(doc.context.flateStream('q\n'))]:[];
+  page.node.set(N('Contents'),doc.context.obj([...prefix,...refs,ref]));
+  const bytes=await doc.save({useObjectStreams:false});if(bytes.length>sealed.length+65536||!live())return null;
+  return {bytes,rows:plans.map(p=>p.row),binding:{visibleSha,pageNumber,commands:plans.reduce((n,p)=>n+p.commands,0),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}};
  }catch{return null;}
 }

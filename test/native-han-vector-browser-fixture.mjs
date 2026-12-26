@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,realpath} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {dirname,join} from 'node:path';
+import {build} from 'esbuild';
+import {chromium} from '@playwright/test';
+import {proveReviewedSingletonRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
+import {verifyRetainedNativeLiteralFo17} from './native-retained-literal-physical-fixture.mjs';
+const req=createRequire(import.meta.url),pdfRoot=dirname(dirname(dirname(req.resolve('pdfjs-dist/legacy/build/pdf.mjs'))));
+export async function verifyVectorBrowserPreview(root,{executablePath}={}){
+ const previewSource=[
+  'import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from "./src/pdf-native-display-replacement.mjs";',
+  'import {planAuthenticatedNativeRetainedTextOutline} from "./src/pdf-native-chinese-carrier.mjs";',
+  'import * as pdf from "/legacy/build/pdf.mjs";',
+  'pdf.GlobalWorkerOptions.workerSrc="/legacy/build/pdf.worker.mjs";',
+  'export async function render(data,outline,rows){const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),open=b=>pdf.getDocument({data:b,disableFontFace:outline,useSystemFonts:true,isEvalSupported:false,useWorkerFetch:false,standardFontDataUrl:"/standard_fonts/",wasmUrl:"/wasm/",verbosity:pdf.VerbosityLevel.ERRORS});const createCanvas=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c;};const fn=outline?readReviewedSingletonPageAtScale:readReviewedSingletonHostPageAtScale,actual=await fn(open,bytes,1,createCanvas,null,1);if(!actual)return null;const r=actual.renders[0],points=[[0,0],[1,0],[0,1]].map(q=>r.point(...q));let pixels=r.pixels;if(rows){const c=createCanvas(r.w,r.h),g=c.getContext("2d",{alpha:true,colorSpace:"srgb"});g.putImageData(new ImageData(new Uint8ClampedArray(pixels),r.w,r.h),0,0);const [o,u,v]=points;for(const row of rows){const plan=planAuthenticatedNativeRetainedTextOutline(row);if(!plan)return null;for(const p of plan.outlines){g.save();g.setTransform(u[0]-o[0],u[1]-o[1],v[0]-o[0],v[1]-o[1],o[0],o[1]);g.translate(p.x,p.y);g.scale(p.scale,-p.scale);g.fillStyle="#000000";g.fill(new Path2D(p.path));g.restore();}}pixels=g.getImageData(0,0,r.w,r.h).data;}let binary="";for(let i=0;i<pixels.length;i+=32768)binary+=String.fromCharCode(...pixels.subarray(i,i+32768));return {w:r.w,h:r.h,pixels:btoa(binary),points,view:actual.view,rotation:actual.rotation,pages:actual.pages};}'
+ ].join('\n');
+ const bundled=await build({stdin:{contents:previewSource,resolveDir:process.cwd(),loader:'js'},bundle:true,write:false,format:'esm',platform:'browser',external:['/legacy/build/pdf.mjs'],target:'chrome138'}),previewModule=bundled.outputFiles[0].text;
+ const server=createServer(async(req,res)=>{try{
+  const p=new URL(req.url,'http://127.0.0.1').pathname;
+  if(p==='/preview.mjs'){res.setHeader('Content-Type','text/javascript');res.end(previewModule);return;}
+  if(p==='/'){res.setHeader('Content-Type','text/html');res.end('<!doctype html><html><body></body></html>');return;}
+  if(!/^\/(?:legacy\/build\/pdf(?:\.worker)?\.mjs|standard_fonts\/[A-Za-z0-9_.-]+|wasm\/[A-Za-z0-9_.-]+)$/u.test(p)){res.statusCode=404;res.end();return;}
+  const f=join(pdfRoot,p);if(!((await realpath(f)).startsWith(pdfRoot+'/'))){res.statusCode=403;res.end();return;}
+  res.setHeader('Content-Type',p.endsWith('.mjs')?'text/javascript':p.endsWith('.wasm')?'application/wasm':'application/octet-stream');res.end(await readFile(f));
+ }catch{res.statusCode=404;res.end();}});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+ let browser;
+ try{
+  browser=await chromium.launch({headless:true,...(executablePath?{executablePath}:{}),args:['--disable-background-networking']});const context=await browser.newContext();let outside=0;
+  await context.route('**/*',route=>{if(route.request().url().startsWith(origin+'/'))return route.continue();outside++;return route.abort();});
+  const page=await context.newPage();await page.goto(origin);await page.evaluate(async()=>{window.renderNativePreview=(await import('/preview.mjs')).render;});
+  const checks=[];
+  const local=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false],scales:[1],useAuthenticatedVector:true,onCandidate:async p=>{
+   const render=async(bytes,outline,rows)=>{
+    const r=await page.evaluate(async ({data,outline,rows})=>window.renderNativePreview(data,outline,rows),{data:Buffer.from(bytes).toString('base64'),outline,rows});assert.ok(r);
+    const [o,u,v]=r.points,pixels=Uint8ClampedArray.from(Buffer.from(r.pixels,'base64'));return {w:r.w,h:r.h,pixels,point:(x,y)=>[o[0]+(u[0]-o[0])*x+(v[0]-o[0])*y,o[1]+(u[1]-o[1])*x+(v[1]-o[1])*y],view:r.view,rotation:r.rotation,pages:r.pages};
+   };
+   for(const outline of [true,false]){
+    const original=await render(p.source,outline),repeat=await render(p.source,outline),sameSource=Buffer.from(original.pixels).equals(Buffer.from(repeat.pixels)),clean=await render(p.clean,outline),expected=await render(p.visible,outline),candidate=await render(p.final,outline);
+    assert.equal(original.rotation,0);for(const f of [clean,expected,candidate]){assert.deepEqual(f.view,original.view);assert.equal(f.rotation,original.rotation);assert.equal(f.pages,original.pages);}
+    let hold;const proof=proveReviewedSingletonRenderScale({original,clean,expected,candidate,scopes:p.scopes,used:p.scopes.map(()=>true),protectedSource:p.protectedSource},1,(reason,detail)=>hold={reason,detail});
+    const boxes=p.scopes.map(q=>{const [a,b]=[sourcePoint(q[0],q[1]),sourcePoint(q[2],q[3])];return [Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.ceil(Math.max(a[0],b[0])),Math.ceil(Math.max(a[1],b[1]))];});function sourcePoint(x,y){return original.point(x,y)}let near=0,far=0,max=0,minX=original.w,minY=original.h,maxX=0,maxY=0;const samples=[];for(let i=0;i<clean.pixels.length;i+=4){const x=i/4%original.w,y=Math.floor(i/4/original.w);if(boxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]))continue;const delta=Math.max(...[0,1,2,3].map(k=>Math.abs(clean.pixels[i+k]-expected.pixels[i+k])));if(!delta)continue;if(delta<=1)near++;else far++;max=Math.max(max,delta);minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);if(samples.length<5)samples.push([x,y,delta]);}const preview=await render(p.clean,outline,p.rows),expectedPreview=await render(p.clean,outline,p.rows);let previewHold;const previewProof=proveReviewedSingletonRenderScale({original,clean,expected:expectedPreview,candidate:preview,scopes:p.scopes,used:p.scopes.map(()=>true),protectedSource:p.protectedSource},1,(reason,detail)=>previewHold={reason,detail});checks.push({outline,sameSource,...(proof??{hold,delta:{near,far,max,bounds:[minX,minY,maxX,maxY],samples}}),directPathPreview:previewProof??{hold:previewHold}});
+   }
+  }});
+  await context.close();return {sourceSha:local.sourceSha,targetSHA:local.targetSHA,browser:browser.version(),checks,outside,hostPreview:false,isolatedBrowserPreview:true,paintAuthority:false};
+ }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+}

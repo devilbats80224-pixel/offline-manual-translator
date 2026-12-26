@@ -2,7 +2,7 @@
 // this host-only Napi SVG feature as a browser or production provider.
 import assert from 'node:assert/strict';
 import {createCanvas,SvgExportFlag,GlobalFonts} from '@napi-rs/canvas';
-import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
@@ -22,17 +22,17 @@ export function nativeHanSvgGlyph(row,{signedFace=false}={}){
  const actual=extract(family);if(signedFace)assert.deepEqual(extract(alias),actual,'actual vector outline must equal independently authenticated face');
  return {glyph:row.localized,path:actual.path,basis,advance:actual.advance};
 }
-export async function verifyActualFo17VectorOutline(root,{signedFace=false}={}){
+export async function verifyActualFo17VectorOutline(root,{signedFace=false,onCandidate,scales}={}){
  let temp,proof;
  try{
   if(signedFace){
    const runTemp=process.env.RUNNER_TEMP;assert.ok(process.env.CI==='true'&&runTemp);
    temp=await mkdtemp(join(runTemp,'retained-han-vector-font-'));const fontPath=join(temp,'tc-Regular.otf'),receiptPath=join(temp,'face-Regular.json');
    const receipt=execFileSync('python3',['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),join(runTemp,'ubuntu-cjk-font','font.deb'),fontPath,'Regular'],{encoding:'utf8',timeout:30000});
-   await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});proof=await attestSignedNotoTc({fontPath,receiptPath,target:'或UltraSOLV® 無塵泡棉擦拭片',GlobalFonts,canvas:createCanvas});
+   await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});const {generateNativeConnectiveOutlines}=await import('./generate-native-connective-outlines.mjs'),generated=await generateNativeConnectiveOutlines(fontPath,receiptPath),pinned=JSON.parse(await readFile(new URL('../src/native-connective-outlines.json',import.meta.url),'utf8'));assert.deepEqual(generated,pinned,'signed font must independently reproduce the exact bundled generic outline corpus');proof=await attestSignedNotoTc({fontPath,receiptPath,target:'或UltraSOLV® 無塵泡棉擦拭片',GlobalFonts,canvas:createCanvas});
   }
-  const actual=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false],vectorOutlineProvider:row=>nativeHanSvgGlyph(row,{signedFace})});
-  assert.equal(actual.vectorEvidence.length,1);assert.equal(actual.hostPreview,false);assert.equal(actual.paintAuthority,false);assert.equal(actual.checks.length+actual.holds.length,10);
+  const actual=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false],...(scales?{scales}:{}),onCandidate,...(signedFace?{useAuthenticatedVector:true}:{vectorOutlineProvider:row=>nativeHanSvgGlyph(row,{signedFace})})});
+  if(signedFace)assert.equal(actual.useAuthenticatedVector,true);else assert.equal(actual.vectorEvidence.length,1);assert.equal(actual.hostPreview,false);assert.equal(actual.paintAuthority,false);assert.equal(actual.checks.length+actual.holds.length,(scales?.length??5)*2);
   // The physical result is still explicitly held on any actual refusal. A
   // hosted signed face can differ from the local renderer; never conceal it.
   return {...actual,signedFace:proof?.receipt??null,physicalAcceptance:actual.holds.length?'held':'candidate-only'};
