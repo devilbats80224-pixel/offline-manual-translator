@@ -108,7 +108,28 @@ test('actual selected-region source route uses the same guarded core and marks u
  const r=await run('Prepare the sample.',{docConsumables:new Map()});assert.equal(r.review,true);assert.doesNotMatch(r.translation,/大學/u);
  assert.match(app,/const sense=guardDomainSenseDraft\(u\.text,\{text:relation/);
  assert.match(app,/if\(!sense.issue&&\(relation!==null\|\|foreignHome\)\)revisedUnresolved/);
- assert.match(app,/let a=guardDomainSenseDraft\(u\.text,text===draft.text/);
+ // The only commit-time special route is the actual native split/clip
+ // source-only held record. Execute the real current row-selection seam;
+ // ordinary drafts must still pass through the domain guard.
+ const start=app.indexOf('const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);'),
+  end=app.indexOf('const publicTechnicalValid=',start);
+ assert.ok(start>=0&&end>start);
+ const {canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
+ const {splitClipHeldPhysicalDraft}=await import('../src/native-split-clip-runtime.mjs');
+ const guardedCalls=[];
+ const commit=new Function('canonicalMiraWipeReading','guardDomainSenseDraft','u','draft',app.slice(start,end)+'\nreturn a;');
+ const apply=(u,draft)=>commit(canonicalMiraWipeReading,(source,value)=>{guardedCalls.push([source,value]);return guardDomainSenseDraft(source,value);},u,draft);
+ const ordinary={text:'Prepare the sample.'},bad={text:'準備大學。',verifiedProcedure:true};
+ const checked=apply(ordinary,bad);
+ assert.equal(guardedCalls.length,1);assert.deepEqual(guardedCalls[0],[ordinary.text,bad]);
+ assert.equal(checked.text,ordinary.text);assert.equal(checked.issue,'unsupported-institution-sense');assert.equal(checked.untranslated,true);assert.equal(checked.verifiedProcedure,false);
+ const safe={text:'晶圓',review:false},good={text:'Wafer'};
+ assert.equal(apply(good,safe),safe);assert.equal(guardedCalls.length,2);
+ const physical={text:'PrintedPrinted'},held=splitClipHeldPhysicalDraft(physical,null,null,1).a;
+ assert.equal(apply(physical,held),held);assert.equal(guardedCalls.length,2);
+ assert.equal(held.text,physical.text);assert.equal(held.untranslated,true);assert.equal(held.review,true);assert.equal(held.sourceOnlyCandidate,true);
+ assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
+ assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
 });
 
 test('official TEL LITHIUS CLEANTRACK identity is literal only, not a wrong chemical or generic procedure',async()=>{
