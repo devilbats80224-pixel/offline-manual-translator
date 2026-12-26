@@ -143,20 +143,30 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
  const {defaultTerms}=await import('../src/glossary.mjs');
  const {sealTranslationAssociationPage,translationAssociationProposalsCurrent}=await import('../src/translation-time-association.mjs');
  const {captureImageCoverageContext}=await import('../src/upload-coverage.mjs');
- for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt','partial-committed','partial-unsealed']){
+ for(const mutation of ['none','nonnative','source','target','terms','corrections','scope','transaction','preexisting-selected','preexisting-distant','missing-native-original','native-mode-change','missing-receipt','context-only-receipt','revoked-receipt','partial-committed','partial-unsealed','resumed-current','resumed-unsealed','resumed-nonnative']){
   const title='AMAT P5000 PE-CVD SOP',head={text:title,orig:title},unit={text:source,orig:source},doc={fileDigest:'a'.repeat(64),renderComparison:()=>{},sections:[{p:1,units:[head,unit]}]};
   if(mutation==='preexisting-selected')unit.orig='foreign original source';
   if(mutation==='preexisting-distant')head.orig='foreign distant original';
   if(mutation==='missing-native-original')delete unit.orig;
-  if(mutation==='nonnative'){delete doc.renderComparison;delete head.orig;delete unit.orig;}
+  if(mutation==='nonnative'||mutation==='resumed-nonnative'){delete doc.renderComparison;delete head.orig;delete unit.orig;}
   const job={doc,sections:[{lines:['AMAT P5000 PE-CVD SOP',source],result:['AMAT P5000 PE-CVD SOP',translation],unresolved:[false,false]}],
    autoProposals:{rows:[{...proposal,page:0,unit:1}]},automaticScope:same,profile:'fab',docConsumables:new Map(),glossary:'known'};
   const terms=parseGlossary(defaultTerms('fab')),corrections=[],automaticMemory=[],saved=[];
   let receiptLive=true;
+  if(mutation.startsWith('resumed-'))job.resumed=true;
+  // A restored first page is an ordinary serialized entry, never a live
+  // association receipt. Only the newly translated page gets its current seal.
+  const resumedNative=mutation==='resumed-current'||mutation==='resumed-unsealed';
+  if(resumedNative){
+   const restored={text:'Reference information',orig:'Reference information'};
+   doc.sections[0].p=2;doc.sections.unshift({p:1,units:[restored]});
+   job.sections.unshift({lines:[restored.text],result:['參考資訊'],unresolved:[false]});
+   job.autoProposals.rows[0].page=1;
+  }
   if(mutation.startsWith('partial-'))doc.sections.push({p:2,units:[{text:'Next page still pending.',orig:'Next page still pending.'}]});
-  if(doc.renderComparison&&mutation!=='missing-receipt'&&mutation!=='partial-unsealed'){
-   const revision=['terms-current'],entry=job.sections[0],rows=[{unit:head,source:title,target:title,disposition:'not-verified'},{unit,source,target:translation,disposition:mutation==='context-only-receipt'?'existing-reviewed-context':'verified-current-relation',proofCurrent:()=>receiptLive}];
-   await sealTranslationAssociationPage({doc,section:doc.sections[0],entry,rows,token:captureImageCoverageContext(doc,1,revision),revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,{documentScope:same})});
+  if(doc.renderComparison&&mutation!=='missing-receipt'&&mutation!=='partial-unsealed'&&mutation!=='resumed-unsealed'){
+   const pageIndex=resumedNative?1:0,revision=['terms-current'],entry=job.sections[pageIndex],rows=[{unit:head,source:title,target:title,disposition:'not-verified'},{unit,source,target:translation,disposition:mutation==='context-only-receipt'?'existing-reviewed-context':'verified-current-relation',proofCurrent:()=>receiptLive}];
+   await sealTranslationAssociationPage({doc,section:doc.sections[pageIndex],entry,rows,token:captureImageCoverageContext(doc,pageIndex+1,revision),revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,{documentScope:same})});
    if(mutation==='revoked-receipt')entry.result[1]='changed after receipt';
   }
 
@@ -176,7 +186,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    vettedMemory:{save:async(patch,{allowed})=>{if(mutation==='transaction')unit.text+=' changed';if(allowed())saved.push(patch);}},queueFolderBackup:()=>{},refreshMemory:()=>{}};
   const run=new Function(...Object.keys(bindings),actual+'\nreturn learnFinishedJob;')(...Object.values(bindings));
   await run(job);
-  assert.equal(saved.length,['none','nonnative','partial-committed'].includes(mutation)?1:0,mutation);
+  assert.equal(saved.length,['none','nonnative','partial-committed','resumed-current'].includes(mutation)?1:0,mutation);
  }
 });
 
@@ -284,4 +294,30 @@ test('group postcommit memory projection preserves unrelated CAS but rejects exa
  assert.equal(relevant.length,2);assert.equal(member(relevant),false);
  assert.equal(member([{key:relevant[1].key,blocked:true}]),false);
  assert.equal(member(m.readAutomaticMemory(m.serializeAutomaticMemory(unrelated))),true);
+});
+
+test('actual batch commits validated body relations before slow figures, once, and retains final history receipt',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('async function runBatch('),b=app.indexOf("$('file').addEventListener",a);assert.ok(a>=0&&b>a);
+ for(const scenario of ['ordinary','body-failed','stale-body','reenter']){
+  const bodyFailed=scenario==='body-failed';
+  const calls=[],events=new Map(),wait=Promise.withResolvers(),started=Promise.withResolvers(),learningWait=Promise.withResolvers(),learningStarted=Promise.withResolvers();
+  const job={doc:{fileDigest:'a'.repeat(64),hasEnglish:false,sections:[{}],renderComparison:()=>{}},sections:[],imageSections:[]};
+  let imagesDone=false; const revision=['current'];
+  const node=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
+  const env={memoryBootstrap:Promise.resolve(),loading:false,running:null,current:job,cancelled:false,pendingImagePrefetch:null,activeBatch:null,jobs:[job],__LITE__:false,$:node,setButtons:()=>{},redraw:()=>{},coverageRevision:()=>revision,readTranslationAssociationEvidence:()=>[{rows:[{sourceSHA:'a',targetSHA:'b'}]}],
+   refreshDocumentCatalog:()=>{},finished:()=>false,awaitingImages:()=>!imagesDone,activeGlossary:()=>'',publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),
+   translateJobs:async()=>{calls.push('body');job.sections=[{lines:['A'],result:['甲'],unresolved:[false]}];if(bodyFailed)node('status').dataset.bad='true';},
+   learnFinishedJob:async()=>{calls.push('learning');learningStarted.resolve();if(scenario==='reenter'&&calls.filter(x=>x==='learning').length===1)await learningWait.promise;job.associationBatchState='readback-confirmed';job.automaticBatchSummary={durableReadback:true};},
+   translateImages:async()=>{calls.push('figures');started.resolve();await wait.promise;if(scenario==='stale-body')job.sections[0].result[0]='乙';imagesDone=true;},readyDocument:()=>imagesDone,
+   offerProgressivePreview:()=>{},saveHistory:async()=>{calls.push('history');return true;},saveRepeat:async()=>{},captureAssociationBatchTerminalCurrent:()=>()=>true,updateAssociationBatchTerminal:()=>{},retrySettledEvidence:async()=>{}};
+  const fn=new Function(...Object.keys(env),app.slice(a,b)+'return runBatch;')(...Object.values(env));
+  const work=fn([job]);let duplicate=null;
+  if(scenario==='reenter'){await learningStarted.promise;duplicate=fn([job]);await Promise.resolve();try{assert.deepEqual(calls,['body','learning']);}finally{learningWait.resolve();}}
+  if(!bodyFailed){await started.promise;try{assert.deepEqual(calls,['body','learning','figures']);}finally{wait.resolve();}}
+  await work;await duplicate;
+  assert.deepEqual(calls,bodyFailed?['body','learning']:['body','learning','figures','history']);
+  if(scenario==='stale-body'){assert.equal(job.associationBatchTerminal.state,'held');assert.equal(job.associationBatchTerminal.batch,null);}
+  else if(!bodyFailed)assert.equal(job.associationBatchTerminal.batch.durableReadback,true);
+ }
 });

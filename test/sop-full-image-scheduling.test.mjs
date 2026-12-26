@@ -67,11 +67,11 @@ test('actual Save button and handler admit only the OCR-ready zero-native draft 
  // Execute the actual app's predicates and initial click guard. No fake
  // export result: the mandatory full packaged ordinary/SOP gate separately
  // verifies actual PDF Save, protected output and re-open.
- const actual=new Function('current','loading','syntheticPublic','syntheticFixtureCurrent','$',rules+button+';return {disabled:$(\'save\').disabled,finished:finished(current),ready:readyDocument(current),enter:()=>{const j=current;'+guard+'return true;}};');
+ const actual=new Function('current','loading','activeBatch','syntheticPublic','syntheticFixtureCurrent','$',rules+button+';return {disabled:$(\'save\').disabled,finished:finished(current),ready:readyDocument(current),enter:()=>{const j=current;'+guard+'return true;}};');
  const numeric={doc:{hasEnglish:false,scanIllustrations(){},sections:[{units:[]}]},sections:[],imageSections:[{}],autoOcr:true};
- const evaluate=(j,loading=false,synthetic=false,approved=true)=>{const control={};return actual(j,loading,synthetic,()=>approved,()=>control);};
- function check(j,save,finished=false,loading=false,synthetic=false,approved=true){
-  const a=evaluate(j,loading,synthetic,approved);assert.equal(!a.disabled,save);assert.equal(a.enter()===true,save);assert.equal(a.finished,finished);
+ const evaluate=(j,loading=false,synthetic=false,approved=true,activeBatch=null)=>{const control={};return actual(j,loading,activeBatch,synthetic,()=>approved,()=>control);};
+ function check(j,save,finished=false,loading=false,synthetic=false,approved=true,activeBatch=null){
+  const a=evaluate(j,loading,synthetic,approved,activeBatch);assert.equal(!a.disabled,save);assert.equal(a.enter()===true,save);assert.equal(a.finished,finished);
  }
  check(numeric,true); // same input used to be refused by both Save gates
  check({...numeric,imageSections:[]},false);
@@ -79,6 +79,7 @@ test('actual Save button and handler admit only the OCR-ready zero-native draft 
  check({...numeric,error:'failed'},false);
  check({...numeric,doc:{...numeric.doc,scanIllustrations:null}},false);
  check(numeric,false,false,true);
+ check(numeric,false,false,false,false,true,{});
  check(numeric,false,false,false,true,false);
  const native={...numeric,doc:{...numeric.doc,hasEnglish:true,sections:[{units:[{}]}]},sections:[{}]};
  check(native,true,true);

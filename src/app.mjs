@@ -236,7 +236,7 @@ let pendingImagePrefetch=null;
 const activeDocumentOCR=new WeakMap();
 let standaloneRegionSelection=null;
 let viewSide='translation', compareJob=null, compareTicket=0, repairDraft=null, regionBusy=false;
-let jobs=[],current=null, session, loading=false, running=null, halt, cancelled=false, lastPreset='auto', seq=0;
+let jobs=[],current=null, session, loading=false, running=null, activeBatch=null, halt, cancelled=false, lastPreset='auto', seq=0;
 const visibleReviewedCrossPageCards=new Map();
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
@@ -247,7 +247,7 @@ let consentUI=null;
 const consumedExcerptJobs=new WeakSet();
 function refreshConsentedExcerpts(){
  const box=$('short-network-option');
- if(__LITE__||fullSopOffline||!current?.doc||running||loading){
+ if(__LITE__||fullSopOffline||!current?.doc||running||loading||activeBatch){
   if(consentUI){consentedExcerpts.revoke();consentUI=null;box.open=false;}
   box.hidden=true;return;
  }
@@ -566,12 +566,12 @@ function refreshMemory(){
   ?Array.from(current.privateSlotMatches.pages.values()).reduce((a,b)=>a+b,0):0;
  $('memory-count').textContent='本機 '+(ordinary.length-legacy)+' 筆可套用的修正（手動），'+learned.eligible+' 筆自動驗過的句子。'+(slots?' 原文件位置修正已匯入 '+slots+' 筆；這份文件本次已套用 '+matches+' 筆。':'')+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'')+(learned.blocked?' '+learned.blocked+' 筆有衝突，不會套用。':'')+(learned.full?' 自動句庫已滿，仍沿用已驗證的句子，但不再新增。':'')+' 共用核對句庫本次精確命中 '+(current?.batchMemoryHits??0)+' 筆；缺少上下文或仍待核對的不自動套用。';
  $('memory-export').disabled=$('memory-md').disabled=!corrections.length;
- $('memory-import').disabled=memoryPending||loading||!!running;
- memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running;
- $('memory-clear').disabled=fullSopOffline||memoryPending||loading;
+ $('memory-import').disabled=memoryPending||loading||!!running||!!activeBatch;
+ memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running||!!activeBatch;
+ $('memory-clear').disabled=fullSopOffline||memoryPending||loading||!!activeBatch;
 }
 async function saveCorrections(items){
- if(fullSopOffline||memoryPending)return false;
+ if(fullSopOffline||memoryPending||activeBatch)return false;
  ocrConfirmationRevision++;corrections=items;localCache.clear();refreshReviewedCrossPageCards();refreshMemory();
  if(!memoryOption.checkbox.checked)return false;
  try{const exact=serializeCorrections(corrections),readback=await vettedMemory.save({corrections:exact});if(readback?.data?.corrections!==exact)throw Error('Correction readback');
@@ -622,7 +622,7 @@ $('memory-md').onclick=()=>{if(fullSopOffline)return;if(corrections.length)save(
 $('memory-import').onchange=async e=>{
  if(fullSopOffline)return;
  const f=e.target.files?.[0];e.target.value='';
- if(!f||loading||running||memoryPending)return;
+ if(!f||loading||running||activeBatch||memoryPending)return;
  try{
   if(f.size>2_000_000)throw Error('修正檔太大。');
   const raw=await f.text(),before=corrections.length;
@@ -727,7 +727,7 @@ function queueVerifiedTermRetry(digest,sections){
  queueMicrotask(()=>{void retrySettledEvidence();});
 }
 async function retrySettledEvidence(){
- if(loading||running||pendingImagePrefetch||cancelled||$('page-step').checked)return;
+ if(loading||running||activeBatch||pendingImagePrefetch||cancelled||$('page-step').checked)return;
  for(const [job,before] of lateEvidenceJobs){
   if(!jobs.includes(job)||job.error||job.reviewedAtlas||job.resumed){lateEvidenceJobs.delete(job);continue;}
   if(!finished(job)||awaitingImages(job))continue;
@@ -1146,25 +1146,25 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  }catch{return false;}
 }
 function setButtons(){
-  $('go').disabled=syntheticPublic&&!publicSyntheticCurrent(current?.syntheticBinding)||loading||!!running||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!running||!halt;
+  $('go').disabled=syntheticPublic&&!publicSyntheticCurrent(current?.syntheticBinding)||loading||!!running||!!activeBatch||!jobs.some(j=>j.doc&&(awaitingImages(j)||j.doc.hasEnglish!==false&&!finished(j)));$('stop').disabled=!activeBatch&&(!running||!halt);
   $('go').hidden=$('go').disabled; $('stop').hidden=$('stop').disabled;
   $('view-source').disabled=$('view-translation').disabled=!current?.sections?.length&&!current?.imageSections?.length;
   $('pdf-compare-open').hidden=!current?.doc?.renderComparison;
   $('pdf-compare-open').disabled=syntheticPublic&&(!finished(current)||!syntheticFixtureCurrent(current))||loading||!previewReadyCount(current);
   if(compareJob===current)syncPdfPreviewOptions(current);
-  $('save').disabled=syntheticPublic&&!syntheticFixtureCurrent(current)||loading||!readyDocument(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!session;
-  $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running;$('profile').disabled=$('terms').disabled;
-  $('page-step').disabled=loading||!!running;
+  $('save').disabled=syntheticPublic&&!syntheticFixtureCurrent(current)||loading||!!activeBatch||!readyDocument(current);$('reading').disabled=syntheticPublic||loading||awaitingImages(current)||(!finished(current)&&!ocrReady(current));$('prep').disabled=loading||!!running||!!activeBatch||!!session;
+  $('file').disabled=syntheticPublicChild||memoryPending||loading||!!running||!!activeBatch||jobs.length>=LIMIT;$('terms').disabled=memoryPending||loading||!!running||!!activeBatch;$('profile').disabled=$('terms').disabled;
+  $('page-step').disabled=loading||!!running||!!activeBatch;
   $('ocr').hidden=__LITE__;
-  $('ocr').disabled=syntheticPublic||loading||!!running||!current?.doc?.scanIllustrations;
+  $('ocr').disabled=syntheticPublic||loading||!!running||!!activeBatch||!current?.doc?.scanIllustrations;
   $('region-mode').hidden=__LITE__;
-  $('region-mode').disabled=syntheticPublic||loading||!!running||regionBusy||!compareJob||fullSopOffline&&!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
-  $('region-translate').disabled=$('region-save').disabled=regionBusy||!repairDraft;
-  $('region-remember').hidden=fullSopOffline;$('region-remember').disabled=fullSopOffline||regionBusy||!repairDraft;
+  $('region-mode').disabled=syntheticPublic||loading||!!running||!!activeBatch||regionBusy||!compareJob||fullSopOffline&&!!compareJob.reviewedAtlas||$('pdf-compare-stage').dataset.ready!=='true';
+  $('region-translate').disabled=$('region-save').disabled=!!activeBatch||regionBusy||!repairDraft;
+  $('region-remember').hidden=fullSopOffline;$('region-remember').disabled=fullSopOffline||!!activeBatch||regionBusy||!repairDraft;
   $('ocr-save').hidden=!current?.imageSections?.length;
   $('ocr-download-option').hidden=$('ocr-save').hidden;
-  $('ocr-save').disabled=loading||!!running;
-  $('workspace-save').disabled=syntheticPublic||loading||!!running||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running;
+  $('ocr-save').disabled=loading||!!running||!!activeBatch;
+  $('workspace-save').disabled=syntheticPublic||loading||!!running||!!activeBatch||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running||!!activeBatch;
   refreshMemory();
   refreshLearning();
   refreshConsentedExcerpts();
@@ -1189,7 +1189,7 @@ function showQueue(){
     const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
     b.textContent=j.file.name+(recognized?' · 符合公開手冊文字：'+recognized.title:'')+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??'?');
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true});});
-    const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
+    const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running||!!activeBatch;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
     li.append(b,x);buttons.push(li);
   }
   body.replaceChildren(...buttons);
@@ -1566,7 +1566,7 @@ function card(s,j=null){
       const select=()=>{translation.value=s.result[Number(selector.value)]??'';hint.textContent='適用範圍：'+(memoryScopeFor(j).includes(':document-')?'僅同一份原檔':memoryScopeFor(j))+'。僅在遇到相同原文時沿用。';};
       selector.addEventListener('change',select);
       confirm.addEventListener('click',async()=>{
-        if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
+        if(loading||running||activeBatch){hint.textContent='請等目前文件處理完成。';return;}
         try{
           const persisted=await saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
           hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次分頁有效，未保存到瀏覽器；需要可匯出。';
@@ -2510,7 +2510,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
 }
 async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(!fullSopOffline)await memoryBootstrap;
-  if(loading||running||!files?.length)return;
+  if(loading||running||activeBatch||!files?.length)return;
   const available=LIMIT-jobs.length;
   if(files.length>available){status('每次工作可同時放 '+LIMIT+' 份文件；請縮小這批。',true);return;}
   if(totalBytes()+Array.from(files).reduce((s,f)=>s+f.size,0)>125*1024*1024){status('同批文件合計超過 125 MB，請分批。',true);return;}
@@ -2554,8 +2554,12 @@ async function learnFinishedJob(job){
  // unrelated unfinished page or image must not withhold an already
  // verified complete sentence. Legacy inputs still require whole readiness.
  const committedReadingAvailable=()=>readyDocument(job)||Boolean(job.doc?.renderComparison&&!job.error&&Array.isArray(job.sections)&&job.sections.length>0&&job.sections.length<=job.doc.sections.length);
+ // A restored snapshot is not learning authority. Fresh native pages in a
+ // resumed job do have private current receipts; only those rows can enter
+ // the exact admission check below. Legacy non-native resumes stay held.
+ const resumedWithoutNativeProof=()=>job.resumed&&!job.doc?.renderComparison;
  if(fullSopOffline||!memoryOption.checkbox.checked||!committedReadingAvailable()||cancelled||$('page-step').checked||
-    job.resumed||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
+    resumedWithoutNativeProof()||job.publicResultRevision||!job.autoProposals?.rows.length||!job.automaticScope)return;
  job.associationBatchState='held';
  // A committed reading is ready. If the initial IndexedDB open timed out, reopen
  // once now, without delaying extraction or translation. Do not treat a
@@ -2579,7 +2583,7 @@ async function learnFinishedJob(job){
  const chamberScope=chamberScopeFor(job),cassetteFeedContext=job.cassetteFeedContext;
  const currentSource=captureAutomaticSourceGraph(doc,scope);if(!currentSource)return;
  const allowed=()=>{try{return memoryEpoch===epoch&&automaticMemory===savedState&&automaticMemoryStoredBytes===savedBytes&&automaticMemoryBasis===savedBasis&&jobs.includes(job)&&memoryOption.checkbox.checked&&!cancelled&&
-   committedReadingAvailable()&&!$('page-step').checked&&!job.resumed&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
+   committedReadingAvailable()&&!$('page-step').checked&&!resumedWithoutNativeProof()&&!job.publicResultRevision&&job.doc===doc&&doc.fileDigest===edition&&doc.sections===sections&&job.sections===output&&currentSource()&&
    job.automaticScope===scope&&chamberScopeFor(job)===chamberScope&&job.cassetteFeedContext===cassetteFeedContext&&memoryScopeFor(job)===manualScope&&job.profile===profile&&activeGlossary(job)===version&&
    corrections===correctionSnapshot&&serializeCorrections(corrections)===correctionBytes&&job.docConsumables===catalog&&JSON.stringify([...termsFor(job)])===termSnapshot&&
    proposals.every(x=>sections[x.page]?.units[x.unit]?.text===x.source&&output[x.page]?.lines[x.unit]===x.source&&output[x.page]?.result[x.unit]===x.translation&&!output[x.page]?.unresolved?.[x.unit]&&!sourceConflictFor(x.source,catalog,terms)&&!findScopedCorrection(corrections,manualScope,x.source))&&(!doc.renderComparison||(()=>{const checks=translationAssociationProposalsCurrent(doc,output,proposals);return checks.length===proposals.length&&checks.every(Boolean);})());}catch{return false;}};
@@ -2597,7 +2601,10 @@ async function learnFinishedJob(job){
 }
 async function runBatch(eligible){
   await memoryBootstrap;
-  if(loading||running)return;
+  if(loading||running||activeBatch)return;
+  const batchToken={};activeBatch=batchToken;
+  try{
+  setButtons();
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
   if(eligible.includes(current))publicCatalog.startFor(current?.doc?.sections);
   cancelled=false;
@@ -2623,8 +2630,30 @@ async function runBatch(eligible){
     });
   })):null;
   pendingImagePrefetch=prefetch;
+  const attemptedLearning=new Set(),learnedBodyCurrent=new Map();
+  const learnCommittedOnce=async job=>{
+    if(attemptedLearning.has(job))return;
+    attemptedLearning.add(job);
+    // The early durable receipt may be displayed only with the exact body
+    // generation that was observed at the time of learning. Figures can
+    // update their own output without granting changed body source/target.
+    const doc=job.doc,body=job.sections;
+    const stamp=()=>JSON.stringify(body.map(e=>[e.lines,e.result,e.unresolved]));
+    const originalStamp=stamp(),revision=coverageRevision(job);
+    const evidence=()=>JSON.stringify(readTranslationAssociationEvidence(doc,body));
+    const originalEvidence=doc?.renderComparison?evidence():null;
+    const current=()=>{try{const rev=coverageRevision(job);return activeBatch===batchToken&&jobs.includes(job)&&job.doc===doc&&job.sections===body&&stamp()===originalStamp&&Array.isArray(rev)&&Array.isArray(revision)&&rev.length===revision.length&&rev.every((v,i)=>v===revision[i])&&(!doc?.renderComparison||evidence()===originalEvidence);}catch{return false;}};
+    await learnFinishedJob(job);
+    let valid=current();const summary=job.automaticBatchSummary,state=job.associationBatchState;
+    learnedBodyCurrent.set(job,()=>valid=valid&&current()&&job.automaticBatchSummary===summary&&job.associationBatchState===state);
+  };
   try{
     await translateJobs(eligible);
+    // Native body work already owns source/target receipts. Store the
+    // independently verified complete readings now, even when figures take
+    // much longer. No figure draft or restored unsealed row enters this CAS.
+    if(!cancelled&&!$('page-step').checked)
+      for(const job of eligible)if(job.doc?.renderComparison)await learnCommittedOnce(job);
     if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const job of eligible.filter(awaitingImages)){
       if(job===selectedAtStart&&current!==job)continue;
       await translateImages(job,job===j?prefetch:null);
@@ -2637,7 +2666,7 @@ async function runBatch(eligible){
     // body or figure fails. A cancelled or intentionally single-page run
     // still stays excluded; no unsealed rows enter the existing CAS gate.
     if(!cancelled&&$('status').dataset.bad==='true'&&!$('page-step').checked)
-      for(const job of eligible)await learnFinishedJob(job);
+      for(const job of eligible)await learnCommittedOnce(job);
     if(!cancelled&&$('status').dataset.bad!=='true'){
       const whole=!$('page-step').checked;
       if(whole&&eligible.includes(current)){
@@ -2646,18 +2675,19 @@ async function runBatch(eligible){
       }
       for(const job of eligible){
        const edition=job.doc?.fileDigest,doc=job.doc,output=job.sections,revision=activeGlossary(job),outputStamp=JSON.stringify(output.map(e=>[e.lines,e.result,e.unresolved]));
-       if(whole)await learnFinishedJob(job);
+       if(whole)await learnCommittedOnce(job);
        const historySaved=await saveHistory(job);
        if(whole)await saveRepeat(job);
        if(whole&&job.doc===doc&&job.sections===output&&JSON.stringify(output.map(e=>[e.lines,e.result,e.unresolved]))===outputStamp&&activeGlossary(job)===revision&&!cancelled&&readyDocument(job)&&/^[a-f0-9]{64}$/u.test(edition??'')){
         job.associationBatchTerminalCurrent=captureAssociationBatchTerminalCurrent(job);
-        job.associationBatchTerminal={edition,historySaved:historySaved===true,state:job.associationBatchState??'held',batch:job.automaticBatchSummary??null};
+        const learningCurrent=learnedBodyCurrent.get(job)?.()===true;
+        job.associationBatchTerminal={edition,historySaved:historySaved===true,state:learningCurrent?job.associationBatchState??'held':'held',batch:learningCurrent?job.automaticBatchSummary??null:null};
         if(job===current)updateAssociationBatchTerminal(job);
        }
       }
     }
-    void retrySettledEvidence();
   }
+  }finally{if(activeBatch===batchToken){activeBatch=null;redraw();void retrySettledEvidence();}}
 }
 $('file').addEventListener('change',e=>{if(syntheticPublicChild)return;const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';addFiles(files);});
 function contextualNativeSummary(j,page,pdf){
@@ -4043,10 +4073,10 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
    if(current===j)status(interrupted?'已暫停圖片辨識。可按同一按鈕繼續。':'圖片辨識未完成：'+e.message+'。仍保留已辨識頁。',!interrupted);}
   finally{closeRawFigureJob(rawFigureJob);running=null;halt=null;persistLearning();redraw();}
 }
-$('ocr').onclick=async()=>{if(syntheticPublic)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
+$('ocr').onclick=async()=>{if(syntheticPublic||activeBatch)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const j=current;if(!readyDocument(j)||loading||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
+  const j=current;if(!readyDocument(j)||loading||activeBatch||syntheticPublic&&!syntheticFixtureCurrent(j))return;loading=true;setButtons();status('在本機重建 '+j.file.name+' 的格式…');
   try{
     const saveSelectionEpoch=nativeSelectionEpoch;
     const generation=j.doc.renderComparison?captureDocumentRenderGeneration(j,coverageRevision):null;
@@ -4088,7 +4118,7 @@ $('reading').onclick=async()=>{const j=current;if(awaitingImages(j)||!(finished(
 $('overflow').onclick=()=>{const j=current;if(j?.overflow?.length)save(new Blob([JSON.stringify(j.overflow,null,2)],{type:'application/json'}),translatedName(j.file,'_待排版清單.json'));};
 $('layout-report').onclick=()=>{const j=current,report=reportFor(j);if(report.length)save(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),translatedName(j.file,'_排版檢查.json'));};
 $('workspace-save').onclick=async()=>{if(syntheticPublic)return;
-  if(loading||running||!jobs.length)return;
+  if(loading||running||activeBatch||!jobs.length)return;
   loading=true;setButtons();
   try{
     const b=await makeWorkspace(jobs.filter(j=>j.doc),$('terms').value,lastPreset);
@@ -4100,7 +4130,7 @@ $('workspace-save').onclick=async()=>{if(syntheticPublic)return;
 $('workspace-open').onchange=async e=>{if(syntheticPublic)return;
   const f=e.currentTarget.files?.[0];e.currentTarget.value='';
   await memoryBootstrap;
-  if(!f||loading||running)return;
+  if(!f||loading||running||activeBatch)return;
   if(jobs.length&&!confirm('開啟快照會換掉畫面上的工作；確認已另外儲存？'))return;
   loading=true;setButtons();
   try{

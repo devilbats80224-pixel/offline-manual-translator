@@ -33,9 +33,9 @@ test('actual late verified-term retry holds structural source-only rows and rech
  const actual=app.slice(begin,end);
  const {lateVerifiedTermPlan,retryLateVerifiedTerms}=await import('../src/late-verified-term-plan.mjs');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const run=new AsyncFunction('lateEvidenceJobs','jobs','lateVerifiedTermPlan','retryLateVerifiedTerms','activeGlossary','refreshDocumentCatalog','termsFor','findScopedCorrection','memoryScopeFor','maintenanceRenderingContext','chamberScopeFor','sourceConflictFor','renderText','saveHistory','saveRepeat','$', 'setButtons','redraw', 'finished','awaitingImages','current','refreshReviewedCrossPageCards',
+ const run=new AsyncFunction('lateEvidenceJobs','jobs','lateVerifiedTermPlan','retryLateVerifiedTerms','activeGlossary','refreshDocumentCatalog','termsFor','findScopedCorrection','memoryScopeFor','maintenanceRenderingContext','chamberScopeFor','sourceConflictFor','renderText','saveHistory','saveRepeat','$', 'setButtons','redraw', 'finished','awaitingImages','current','refreshReviewedCrossPageCards','activeBatch',
  'let loading=false,running=null,pendingImagePrefetch=false,cancelled=false,corrections=[],halt=null,compareJob=null;'+actual+'return retrySettledEvidence();');
- for(const drift of [null,'candidate','identity','glossary','background']){
+ for(const drift of [null,'candidate','identity','glossary','background','batch-active']){
   const writes=[],calls=[],refreshes=[],candidate=new Set();let glossary='current';
   const units=['Wafer malformed','Wafer ordinary','Wafer evolving'].map(text=>({text,orig:text,put:value=>writes.push([text,value])}));
   candidate.add(units[0]);
@@ -43,7 +43,8 @@ test('actual late verified-term retry holds structural source-only rows and rech
   const doc={sections:[section],nativeSplitClipCandidatesAt:p=>p===1?[...candidate]:[]};
   const job={doc,sections:[{lines:units.map(u=>u.text),result:units.map(u=>u.text),unresolved:[true,true,true]}],glossary:'current',incomplete:3,docConsumables:before};
   await run(new Map([[job,before]]),[job],lateVerifiedTermPlan,retryLateVerifiedTerms,()=>glossary,j=>{j.docConsumables=after;},()=>after,()=>null,()=>null,()=>({}),()=>null,()=>false,
-   async source=>{calls.push(source);if(source===units[2].text){if(drift==='candidate')candidate.add(units[2]);if(drift==='identity')section.units[2]={...units[2]};if(drift==='glossary')glossary='changed';}return {text:'晶圓',untranslated:false};},async()=>{},async()=>{},()=>({checked:false}),()=>{},()=>{},()=>true,()=>false,drift==='background'?null:job,()=>refreshes.push(job.sections[0].unresolved.slice()));
+   async source=>{calls.push(source);if(source===units[2].text){if(drift==='candidate')candidate.add(units[2]);if(drift==='identity')section.units[2]={...units[2]};if(drift==='glossary')glossary='changed';}return {text:'晶圓',untranslated:false};},async()=>{},async()=>{},()=>({checked:false}),()=>{},()=>{},()=>true,()=>false,drift==='background'?null:job,()=>refreshes.push(job.sections[0].unresolved.slice()),drift==='batch-active'?{}:null);
+  if(drift==='batch-active'){assert.deepEqual(calls,[]);assert.deepEqual(writes,[]);assert.deepEqual(job.sections[0].unresolved,[true,true,true]);continue;}
   const rejected=!!drift&&drift!=='background';
   assert.deepEqual(calls,[units[1].text,units[2].text]);
   assert.deepEqual(writes,rejected?[[units[1].text,'晶圓']]:[[units[1].text,'晶圓'],[units[2].text,'晶圓']]);
