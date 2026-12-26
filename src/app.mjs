@@ -71,6 +71,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
+import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
@@ -3709,6 +3710,7 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
         requireConfirmation();
         const coverageDoc=imageJobDocument,coverageContext=captureImageCoverageContext(coverageDoc,index,imageJobRevision,imageDocumentContext),ocrContext=captureOcrSourceContext(data.labels);
         const alternateSourceCurrent=()=>!stopped()&&j.doc===coverageDoc&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
+        const closedOcrReadings=!__LITE__&&!reviewedNativeOcrPage(j,index)&&!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(j.doc.fileDigest,index)?prepareOwnedOcrContextReadings(data.labels,{current:alternateSourceCurrent,overridden:x=>bulkClaimOverride(j,{source:x.text},terms)||[...(terms.userKeys??[])].some(k=>typeof k==='string'&&x.text.toLowerCase().includes(k.toLowerCase()))}):new Map();
         let alternateAccepted=false,acceptedNativeOcrReading=null;
         const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
@@ -3728,6 +3730,12 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
           if(publicImageTarget!==null){
            publicImageSourceReadings.push({i:lines.length,owner:publicImageRecovery.marker.owner,box:[...publicImageRecovery.marker.box]});
            observations.push({ordinal:lines.length,source:x.text,target:publicImageTarget,ownerBound:true,placement:"reading-only",unresolved:false});lines.push(x.text);result.push(publicImageTarget);unresolved.push(false);unplaced++;continue;
+          }
+          const closedOcr=closedOcrReadings.get(x);
+          if(closedOcr){
+           if(!closedOcr.current())throw Error('圖中文字原始群組或詞庫已變動，請重新辨識。');
+           observations.push({ordinal:lines.length,source:x.text,target:closedOcr.text,ownerBound:true,placement:'reading-only',unresolved:false});
+           lines.push(x.text);result.push(closedOcr.text);unresolved.push(false);unplaced++;continue;
           }
           if(!__LITE__&&x.sourceGroupedObservation===true){const ordinal=lines.length;observations.push({ordinal,source:x.text,target:x.text,ownerBound:false,placement:"reading-only",unresolved:true});publicImageOcrObservations.push(ordinal);sourceObservationUncertain++;lines.push(x.text);result.push(x.text);unresolved.push(true);continue;}
           const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
