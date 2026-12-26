@@ -87,7 +87,7 @@ import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelG
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {createResidualAssociationAudit} from './residual-association-queue.mjs';
-import {composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from './translation-time-association.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
@@ -3335,12 +3335,6 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           break;
          }
         }
-        const reviewedCompleteAssociations=!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile?
-         prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile:j.profile,scope:j.automaticScope,terms,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch,blocked:logicalGroupSourceBlocked}):null;
-        const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index,{includeReviewedShortSteps:true}).filter(g=>(g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,coverageDoc,{profile:j.profile,scope:j.automaticScope}))):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
-        if(!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile)for(const g of reviewedNativeSingletonGroupsForPage(coverageDoc,index,{profile:j.profile,scope:j.automaticScope}))if(!paragraphGroups.some(other=>other.members.some(m=>m.page===g.members[0].page&&m.ordinal===g.members[0].ordinal)))paragraphGroups.push(g);
-        if(reviewedCompleteAssociations)for(const g of reviewedNativeCompleteGroupsForPage(coverageDoc,index,reviewedCompleteAssociations))if(!paragraphGroups.some(other=>other.members.some(m=>g.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal))))paragraphGroups.push(g);
-        const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         const paragraphBlocked=u=>splitClipUnits.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
           exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines)||resolveVerifiedWipeDraft(u.text,renderContext)||verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,null)||
@@ -3348,6 +3342,24 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           resolveChamberEvaluationDraft(u.text,renderContext.nativePageLines,null)||resolveDiamondScrubTipSupply(u.text,null)||resolveNativeUltraSolvBom(u.text,null)||
           p15CursorReading(coverageDoc.fileDigest,s.p,u.text)||opticalPanelLabel(pageSources,u.text)||currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||
           verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)});
+        const reviewedCompleteAssociations=!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile?
+         prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile:j.profile,scope:j.automaticScope,terms,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch,blocked:logicalGroupSourceBlocked}):null;
+        const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index,{includeReviewedShortSteps:true}).filter(g=>(g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,coverageDoc,{profile:j.profile,scope:j.automaticScope}))):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
+        if(!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile)for(const g of reviewedNativeSingletonGroupsForPage(coverageDoc,index,{profile:j.profile,scope:j.automaticScope}))if(!paragraphGroups.some(other=>other.members.some(m=>m.page===g.members[0].page&&m.ordinal===g.members[0].ordinal)))paragraphGroups.push(g);
+        if(reviewedCompleteAssociations)for(const g of reviewedNativeCompleteGroupsForPage(coverageDoc,index,reviewedCompleteAssociations))if(!paragraphGroups.some(other=>other.members.some(m=>g.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal))))paragraphGroups.push(g);
+        if(reviewedCompleteAssociations)await preferReviewedNativeCompleteOverlap(coverageDoc,index,paragraphGroups,reviewedCompleteAssociations,async g=>{
+         const members=g.members.map(m=>s.units[m.ordinal]),memory=automaticMemory,stamp=serializeAutomaticMemory(memory);
+         const current=()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&automaticMemory===memory&&serializeAutomaticMemory(memory)===stamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j))&&!logicalGroupSourceBlocked(g.source)&&!sourceConflictFor(g.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null&&members.every(u=>u&&!paragraphBlocked(u));
+         if(!current())return false;
+         for(const unit of members){
+          const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
+          if(await nativeParagraphMemberEstablished(source,terms,renderContext)||!current())return false;
+          if(parts.length>1){let allEstablished=true;for(const part of parts){if(!await nativeParagraphMemberEstablished(part,terms,renderContext)){allEstablished=false;break;}if(!current())return false;}if(allEstablished||!current())return false;}
+          if(await currentAutomaticHit(unit)||!current())return false;
+         }
+         return current();
+        });
+        const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         for(const g of paragraphGroups){
          const members=g.members.map(m=>s.units[m.ordinal]);
          if(g.members.some(m=>m.page!==s.p)||members.some(u=>!u||paragraphBlocked(u))||sourceConflictFor(g.source,catalog,terms))continue;

@@ -223,6 +223,38 @@ export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
   return [group];
  });}catch{return [];}
 }
+// An independently reviewed complete reading may displace one generic
+// continued-paragraph strict ordered subset, never a sibling, singleton,
+// conflicting reviewed owner, foreign source, or already established member.
+// This changes only which whole reading is attempted, not physical ownership.
+export async function preferReviewedNativeCompleteOverlap(doc,index,selected,associations,canDisplace){
+ try{
+  const validSelection=()=>Array.isArray(selected)&&Object.getPrototypeOf(selected)===Array.prototype&&selected.length<=4096&&Reflect.ownKeys(selected).length===selected.length+1&&denseOwnDataArray(selected)&&selected.every(g=>{const r=receipts.get(own(g,'token'));return r?.group===g&&r.doc===doc;});
+  if(!validSelection()||typeof canDisplace!=='function')return;
+  const approved=reviewedNativeCompleteGroupsForPage(doc,index,associations),page=index+1;
+  const overlaps=(a,b)=>a.members.some(m=>b.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal));
+  const exact=(g)=>{
+   if(g.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(g,doc)||!denseOwnDataArray(g.members)||!g.members.length||g.members.length>4)return false;
+   const units=doc.sections[index].units,owner=nativeItemOwnershipForDocument(doc,page),indices=[];
+   const rows=g.members.map((m,i)=>{
+    if(m.page!==page||!Number.isSafeInteger(m.ordinal)||i&&m.ordinal!==g.members[i-1].ordinal+1)return null;
+    const u=units[m.ordinal],r=owner?.rows[m.ordinal];if(!u||u.text!==u.orig||r?.role!=='native-extraction-source-items-only'||r.sourceSHA!==boundedSourceSHA256(u.text)||!denseOwnDataArray(r.indices)||!r.indices.length)return null;
+    indices.push(...r.indices);return u.text;
+   });
+   return rows.every(x=>typeof x==='string')&&rows.join(' ')===g.source&&indices.every((n,i)=>!i||n>indices[i-1]);
+  };
+  for(const g of approved){
+   if(selected.some(x=>x.role==='native-reviewed-complete-reading'&&x.source===g.source&&x.members.length===g.members.length&&x.members.every((m,i)=>m.page===g.members[i].page&&m.ordinal===g.members[i].ordinal)))continue;
+   const overlap=selected.filter(x=>overlaps(x,g));if(overlap.length!==1||approved.some(x=>x!==g&&overlaps(x,g)))continue;
+   const old=overlap[0];if(old.role!=='native-continued-paragraph'||old.members.length>=g.members.length)continue;
+   const proper=()=>{const prior=reviewedNativeCompleteGroupTarget(g,doc),offset=g.members.findIndex(m=>m.page===old.members[0]?.page&&m.ordinal===old.members[0]?.ordinal);return prior?.reading?.sourceSHA===boundedSourceSHA256(g.source)&&exact(g)&&exact(old)&&offset>=0&&old.members.every((m,i)=>m.page===g.members[offset+i]?.page&&m.ordinal===g.members[offset+i]?.ordinal);};
+   if(!proper())continue;
+   const before=selected.slice(),where=before.indexOf(old);
+   if(await canDisplace(g)!==true||!validSelection()||!same(selected,before)||!proper())continue;
+   selected.splice(where,1,g);
+  }
+ }catch{/* keep the existing generic group on every refused proof */}
+}
 export function reviewedNativeCompleteGroupTarget(group,doc){
  try{const r=receipts.get(group?.token);return r?.role==='native-reviewed-complete-reading'&&r.group===group&&r.doc===doc&&r.prior.current()?r.prior:null;}catch{return null;}
 }

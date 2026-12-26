@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {nativeSemanticGroupsForPage,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,reviewedNativeCompleteGroupTarget,reviewedShortStepTarget,translateNativeContinuedParagraph,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,reviewedShortStepTarget,translateNativeContinuedParagraph,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {detectAutomaticMemoryScopeForDocument,captureAutomaticMemberMemory,serializeAutomaticMemory} from '../src/automatic-translation-memory.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
@@ -28,7 +28,7 @@ const start=app.indexOf('async function paragraphDraft(u,lane)'),end=app.indexOf
 const selectStart=app.indexOf('        const reviewedCompleteAssociations='),selectEnd=app.indexOf('        const paragraphMemory=',selectStart);
 const cardStart=app.indexOf('async function reconstructedBodySection('),cardEnd=app.indexOf('function card(',cardStart);
 assert.ok(start>0&&end>start&&selectStart>0&&selectEnd>selectStart&&cardStart>0&&cardEnd>cardStart);
-const choose=new Function('bindings','const {syntheticPublic,__LITE__,alternatePageContext,scopeFor,j,coverageDoc,index,terms,batchContextCurrent,nativeSelectionEpoch,batchSelectionEpoch,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage}=bindings;'+app.slice(selectStart,selectEnd)+'return {reviewedCompleteAssociations,paragraphGroups};');
+const choose=new Function('bindings','return (async()=>{const {syntheticPublic,__LITE__,alternatePageContext,scopeFor,j,coverageDoc,index,terms,batchContextCurrent,nativeSelectionEpoch,batchSelectionEpoch,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory,serializeAutomaticMemory,batchCurrent,pageSourceContextCurrent,coverageRevision,sourceConflictFor,catalog,paragraphBlocked,nativeParagraphMemberEstablished,completeParagraphSentences,splitLong,renderContext,currentAutomaticHit,s,findScopedCorrection,correctionSnapshot,scope,exactScope}=bindings;'+app.slice(selectStart,selectEnd)+'return {reviewedCompleteAssociations,paragraphGroups};})();');
 const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 export async function verifyReviewedGroupAssociations(doc,pin,proof){
@@ -41,9 +41,27 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
  const renderContext={nativePageLines,nativeDocumentLines,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines),sourcePage:pin.page,documentScope:scope,documentDigest:doc.fileDigest,nativeDocumentRef:coverageDoc,nativeSectionRef:s,nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view};
  const revision=['current-reviewed-groups'],docSource=captureDocumentSourceContext(coverageDoc),alternatePageContext=captureImageCoverageContext(coverageDoc,pin.page,revision,docSource);assert.ok(alternatePageContext);
  let blocked=null,live=true;const logicalGroupSourceBlocked=source=>source===blocked,j={doc:coverageDoc,profile,automaticScope:scope,sessionContextualEntries:[]};
- const selection=()=>choose({syntheticPublic:false,__LITE__:false,alternatePageContext,scopeFor:()=>profile,j,coverageDoc,index,terms,batchContextCurrent:()=>live,nativeSelectionEpoch:1,batchSelectionEpoch:1,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage});
- const {reviewedCompleteAssociations:lookup,paragraphGroups}=selection();assert.ok(lookup);assert.equal(lookup.known.length,wanted.length);
+ const selection=({blockedMember=null,establishedMember=null,reuseMember=null}={})=>choose({syntheticPublic:false,__LITE__:false,alternatePageContext,scopeFor:()=>profile,j,coverageDoc,index,terms,batchContextCurrent:()=>live,nativeSelectionEpoch:1,batchSelectionEpoch:1,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory:[],serializeAutomaticMemory,batchCurrent:()=>live,pageSourceContextCurrent,coverageRevision:()=>revision,sourceConflictFor:()=>false,catalog:null,paragraphBlocked:u=>u===blockedMember,nativeParagraphMemberEstablished:(source,...args)=>source===establishedMember?.text?true:nativeParagraphMemberEstablished(source,...args),completeParagraphSentences,splitLong,renderContext,currentAutomaticHit:async u=>u===reuseMember?{text:"fixture existing relation"}:null,s,findScopedCorrection:()=>null,correctionSnapshot:new Map(),scope,exactScope:scope});
+ const {reviewedCompleteAssociations:lookup,paragraphGroups}=await selection();assert.ok(lookup);assert.equal(lookup.known.length,wanted.length);
  for(const h of lookup.held){const key={'source-context-held':'sourceContextHeld','current-term-conflict':'currentTermConflict','whole-quality-held':'wholeQualityHeld','current-context-held':'currentContextHeld'}[h.reason];assert.ok(key);stats[key]++;}
+ // Actual previously shadowed reviewed whole source, with the original
+ // generic proper subset still independently valid. Neither a foreign
+ // object nor any established extra member may displace that subset.
+ if(doc.fileDigest==='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899'&&pin.page===1){
+  const generic=nativeSemanticGroupsForPage(coverageDoc,index).find(g=>H(g.source)==='1223098a3bbf2d9b5d71e3ac8b5532860bdffa181454ca04682a4be43f680ae1');
+  const complete=paragraphGroups.find(g=>H(g.source)==='a0a867cdbcabb0ad5c74714098801fa710b88ad1cb2adf31ba69a7997816cd61');
+  assert.deepEqual(generic?.members.map(m=>m.ordinal),[17,18]);assert.deepEqual(complete?.members.map(m=>m.ordinal),[16,17,18]);assert.equal(complete.role,'native-reviewed-complete-reading');assert.ok(!paragraphGroups.some(g=>H(g.source)===H(generic.source)));
+  for(const opts of [{blockedMember:s.units[16]},{establishedMember:s.units[16]},{reuseMember:s.units[16]}]){const held=await selection(opts);assert.ok(held.paragraphGroups.some(g=>H(g.source)===H(generic.source)));assert.ok(!held.paragraphGroups.some(g=>H(g.source)===H(complete.source)));}
+  const foreign=[{...generic}];let attempted=0;await preferReviewedNativeCompleteOverlap(coverageDoc,index,foreign,lookup,async()=>{attempted++;return true;});assert.equal(attempted,0);assert.equal(foreign.length,1);assert.notEqual(foreign[0],complete);
+  let foreignReads=0;const untrusted=[{get members(){foreignReads++;return generic.members;}}];await preferReviewedNativeCompleteOverlap(coverageDoc,index,untrusted,lookup,async()=>{attempted++;return true;});assert.equal(foreignReads,0);assert.equal(attempted,0);
+  class ForeignList extends Array{splice(){foreignReads++;throw Error('foreign dispatch');}}const custom=new ForeignList(generic);await preferReviewedNativeCompleteOverlap(coverageDoc,index,custom,lookup,async()=>{attempted++;return true;});assert.equal(foreignReads,0);assert.equal(attempted,0);assert.equal(custom[0],generic);
+
+  const old=[generic];await preferReviewedNativeCompleteOverlap(coverageDoc,index,old,lookup,async()=>false);assert.equal(old[0],generic);
+  const ambiguous=[generic,generic];await preferReviewedNativeCompleteOverlap(coverageDoc,index,ambiguous,lookup,async()=>{attempted++;return true;});assert.equal(attempted,0);assert.deepEqual(ambiguous,[generic,generic]);
+  const separate=(await selection({blockedMember:s.units[16]})).reviewedCompleteAssociations,stale=[generic];
+  await preferReviewedNativeCompleteOverlap(coverageDoc,index,stale,separate,async()=>{blocked=complete.source;return true;});blocked=null;assert.equal(stale[0],generic);assert.equal(separate.active[0].current(),false);
+
+ }
  const candidates=paragraphGroups.filter(g=>g.role==='native-reviewed-complete-reading');
  const memory=[],session=j.sessionContextualEntries;
  let rawEntries=[];
@@ -126,7 +144,7 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
  assert.equal(readTranslationAssociationEvidence(coverageDoc,entries)[0].whole,undefined);
  assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:lookup,committedReadings:readings}),true);
  if(lookup.active.length){
-  const fresh=selection().reviewedCompleteAssociations,a=fresh.active[0];
+  const fresh=(await selection()).reviewedCompleteAssociations,a=fresh.active[0];
   assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:fresh}),true);
   blocked=a.source;
   assert.ok(!(readTranslationAssociationEvidence(coverageDoc,entries)[0]?.whole??[]).some(g=>g.targetSHA===a.reading.targetSHA));
@@ -150,10 +168,10 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
  }
  assert.ok(s.units.every(u=>u.tr===null));assert.deepEqual(body.lines,body.result);
  if(lookup.active.length){
-  const fresh=selection().reviewedCompleteAssociations,one=fresh.active[0];assert.ok(one?.current());
+  const fresh=(await selection()).reviewedCompleteAssociations,one=fresh.active[0];assert.ok(one?.current());
   blocked=one.source;assert.equal(one.current(),false);blocked=null;assert.equal(one.current(),false);stats.negatives+=2;
   const foreign=prepareReviewedCompleteNativeAssociations({...coverageDoc,fileDigest:'f'.repeat(64)},index,{profile,scope,terms,current:()=>true,blocked:()=>false});assert.equal(foreign?.active.length??0,0);stats.negatives++;
-  const stale=selection().reviewedCompleteAssociations,f=stale.active[0],old=terms.get('chamber');
+  const stale=(await selection()).reviewedCompleteAssociations,f=stale.active[0],old=terms.get('chamber');
   assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:stale}),true);
   const stamped=readTranslationAssociationEvidence(coverageDoc,entries);assert.ok(stamped[0]?.whole?.length);
   assert.equal(liveWholeHistoryEvidenceCurrent(stamped,coverageDoc.fileDigest,entries),true);
