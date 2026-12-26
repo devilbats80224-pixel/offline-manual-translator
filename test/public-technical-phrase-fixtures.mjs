@@ -111,6 +111,8 @@ const logicalRoles=process.env.NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL==='1'
  ?await (await import('./native-logical-role-hosted-physical.mjs')).withNativeLogicalRoleHostedPhysical(options=>verifyNativeLogicalRoleSourceFixture(root,options))
  :await verifyNativeLogicalRoleSourceFixture(root);
 console.log(JSON.stringify({reviewedLogicalRoles:logicalRoles}));
+const {verifyChunkedNativeResourcePreservationFixture,verifyFo17ChunkedResourceFixture}=await import('./native-chunked-resource-preservation-fixture.mjs');
+console.log(JSON.stringify({chunkedNativeResource:await verifyChunkedNativeResourcePreservationFixture(root),fo17ChunkedNativeResource:await verifyFo17ChunkedResourceFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));

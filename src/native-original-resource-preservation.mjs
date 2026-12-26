@@ -18,18 +18,10 @@ function contentInfo(doc,p,maxContentRefs=8){
  if(!refs.length||refs.length>maxContentRefs||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(key)).size!==refs.length)return null;
  return {refs:refs.map(key),kind:resolved instanceof PDFArray?(value instanceof PDFRef?'indirect-array':'direct-array'):'single',container:resolved instanceof PDFArray&&value instanceof PDFRef?key(value):null};
 }
-async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false){
- const selectedPages=Array.isArray(selectedPage)?selectedPage:[selectedPage];
- if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return null;
- const entries=doc.context.enumerateIndirectObjects(),objects=new Map(entries.map(([r,o])=>[key(r),o]));
- if(entries.length!==objects.size||entries.length>maxRefs||!entries.length)return null;
- const pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPages[0]-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,paintAppend?16:8);
- const selections=new Map(selectedPages.map(p=>[p,{ref:pageRefs[p-1],contents:contentInfo(doc,pages[p-1],paintAppend?16:8),resources:pages[p-1].node.Resources()}]));
- if(new Set(pageRefs).size!==pages.length||!contents)return null;
- for(const [n,selection] of selections){if(!selection.contents)return null;for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,selectedPages.includes(i+1)&&paintAppend?16:8);if(!other||other.refs.some(r=>selection.contents.refs.includes(r))||selection.contents.container&&other.container===selection.contents.container)return null;}}
- const signatures=new Map(),active=new Set();let nodes=0,bytes=0;
+function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppend,withinBudget=()=>true){
+ const active=new Set();let nodes=0,bytes=0;
  async function visit(v,depth=0,ignoreContents=false){
-  if(++nodes>maxNodes||depth>maxDepth||active.has(v))throw Error('preservation-bound');
+  if(!withinBudget()||++nodes>maxNodes||depth>maxDepth||active.has(v))throw Error('preservation-bound');
   if(v instanceof PDFRef){const k=key(v);if(!objects.has(k))throw Error('missing-ref');return ['ref',k];}
   if(v instanceof PDFRawStream){
    const b=v.getContents(),length=v.dict.lookup(N('Length'));
@@ -49,10 +41,22 @@ async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=fa
    for(const k of keys)out.push([key(k),await visit(v.get(k),depth+1)]);return out;
   }finally{active.delete(v);}
  }
- for(const [ref,o] of entries){const k=key(ref);signatures.set(k,await textHash(JSON.stringify(await visit(o,0,[...selections.values()].some(s=>s.ref===k)))));}
- const trailer=[];
- for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}
- return {objects,signatures,pageRefs,selectedRef,contents,selections,resources:selected.node.Resources(),trailerSHA:await textHash(JSON.stringify(trailer)),bytes,refs:entries.length};
+ return {signature:async (k,o)=>textHash(JSON.stringify(await visit(o,0,selectedRefs.has(k)))),
+  trailer:async doc=>{const trailer=[];for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}return textHash(JSON.stringify(trailer));},
+  bytes:()=>bytes,nodes:()=>nodes};
+}
+async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false){
+ const selectedPages=Array.isArray(selectedPage)?selectedPage:[selectedPage];
+ if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return null;
+ const entries=doc.context.enumerateIndirectObjects(),objects=new Map(entries.map(([r,o])=>[key(r),o]));
+ if(entries.length!==objects.size||entries.length>maxRefs||!entries.length)return null;
+ const pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPages[0]-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,paintAppend?16:8);
+ const selections=new Map(selectedPages.map(p=>[p,{ref:pageRefs[p-1],contents:contentInfo(doc,pages[p-1],paintAppend?16:8),resources:pages[p-1].node.Resources()}]));
+ if(new Set(pageRefs).size!==pages.length||!contents)return null;
+ for(const [n,selection] of selections){if(!selection.contents)return null;for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,selectedPages.includes(i+1)&&paintAppend?16:8);if(!other||other.refs.some(r=>selection.contents.refs.includes(r))||selection.contents.container&&other.container===selection.contents.container)return null;}}
+ const signatures=new Map(),visitor=objectSignatureVisitor(objects,new Set([...selections.values()].map(s=>s.ref)),sourceStreamLimit,paintAppend);
+ for(const [ref,o] of entries){const k=key(ref);signatures.set(k,await visitor.signature(k,o));}
+ return {objects,signatures,pageRefs,selectedRef,contents,selections,resources:selected.node.Resources(),trailerSHA:await visitor.trailer(doc),bytes:visitor.bytes(),refs:entries.length};
 }
 export async function proveNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false}={}){
  try{
@@ -288,4 +292,71 @@ export async function joinNativeMultiPageCarrierLayers({source,sourceSha,parts,c
   for(const row of data)if(!await equalNativeOmittedPageContent({joint:out.clean,single:row.clean,page:row.page,current:live}))return null;
   return live()?{...out,sourceSha,cleanSha,visibleSHA,finalSha,pages,sourceOnly:true,paintAuthority:false}:null;
  }catch{return null;}
+}
+
+// A distinct bounded source-only path, not an increase to maxRefs nor an
+// exemption for unverifiable pages. At most two original 512-ref batches,
+// one exact fresh-content closure; candidate total also <= two batches.
+// Total node/depth/source-byte/stream limits are NOT reset between chunks.
+const chunkBatches=2,chunkDeadlineMs=5000;
+function chunkInventory(doc,selectedPage){
+ if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPage<1||selectedPage>doc.getPageCount()||doc.context.trailerInfo.Encrypt!==undefined)return null;
+ const entries=doc.context.enumerateIndirectObjects();if(!entries.length||entries.length>maxRefs*chunkBatches)return null;
+ const objects=new Map(entries.map(([r,o])=>[key(r),o]));if(entries.length!==objects.size)return null;
+ const keys=[...objects.keys()].sort(order),pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPage-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected);
+ if(new Set(pageRefs).size!==pages.length||!contents||!objects.has(selectedRef))return null;
+ for(const [i,p] of pages.entries())if(i!==selectedPage-1){const other=contentInfo(doc,p);if(!other||other.refs.some(r=>contents.refs.includes(r))||contents.container&&other.container===contents.container)return null;}
+ return {objects,keys,pageRefs,selectedRef,contents};
+}
+export async function proveChunkedNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false}={}){
+ try{
+  if(!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||source.length>limit||candidate.length<1||candidate.length>source.length+8*contentBytes||typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
+  const deadline=performance.now()+chunkDeadlineMs,a=source.slice(),b=candidate.slice();let valid=true;
+  const withinBudget=()=>valid&&performance.now()<deadline;
+  const live=()=>{try{return valid=withinBudget()&&current()===true&&unchanged(source,a)&&unchanged(candidate,b);}catch{return valid=false;}};
+  if(!live()||await hash(a)!==sourceSha||!live())return null;
+  const original=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),derivative=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
+  const old=chunkInventory(original,selectedPage),now=chunkInventory(derivative,selectedPage);
+  if(!old||!now||old.keys.length<=maxRefs||!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.contents.kind!==now.contents.kind||old.contents.refs.length!==now.contents.refs.length||old.keys.some(k=>!now.objects.has(k)))return null;
+  const fresh=[];
+  for(const [i,ref] of now.contents.refs.entries()){
+   if(ref===old.contents.refs[i])continue;
+   if(old.objects.has(ref))return null;const stream=now.objects.get(ref);
+   if(!(stream instanceof PDFRawStream)||stream.getContents().length<1||stream.getContents().length>contentBytes||stream.dict.keys().some(k=>!['/Length','/Filter'].includes(key(k)))||stream.dict.has(N('Filter'))&&key(stream.dict.get(N('Filter')))!=='/FlateDecode')return null;
+   fresh.push(ref);
+  }
+  const expectedAdditions=fresh.slice();
+  if(old.contents.kind==='indirect-array'){
+   if(fresh.length){if(!now.contents.container||old.objects.has(now.contents.container)||!(now.objects.get(now.contents.container) instanceof PDFArray))return null;expectedAdditions.push(now.contents.container);}
+   else if(now.contents.container!==old.contents.container)return null;
+  }
+  const additions=now.keys.filter(k=>!old.objects.has(k));
+  if(!same(additions,expectedAdditions.sort(order))||old.keys.length+additions.length!==now.keys.length||new Set([...old.keys,...additions]).size!==now.keys.length||!same([...old.keys,...additions].sort(order),now.keys)||!live())return null;
+  const oldManifestSHA=await textHash(JSON.stringify(old.keys)),candidateManifestSHA=await textHash(JSON.stringify(now.keys));if(!live())return null;
+  // Only the signatures in one batch are materialized. Both visitors retain
+  // one cumulative resource budget for the entire original/candidate graph.
+  const av=objectSignatureVisitor(old.objects,new Set([old.selectedRef]),a.length,false,withinBudget),bv=objectSignatureVisitor(now.objects,new Set([now.selectedRef]),a.length+8*contentBytes,false,withinBudget);
+  const chunks=[];let compared=0,candidateVerified=0;
+  for(let index=0,indexStart=0;indexStart<old.keys.length;index++,indexStart+=maxRefs){
+   if(index>=chunkBatches||!live())return null;const refs=old.keys.slice(indexStart,indexStart+maxRefs),signatures=[];
+   if(!refs.length||refs.length>maxRefs||indexStart!==compared)return null;
+   for(const ref of refs){if(!withinBudget())return null;const x=await av.signature(ref,old.objects.get(ref)),y=await bv.signature(ref,now.objects.get(ref));if(x!==y||!withinBudget())return null;signatures.push([ref,x]);compared++;candidateVerified++;}
+   chunks.push(Object.freeze({index,start:indexStart,count:refs.length,refManifestSHA:await textHash(JSON.stringify(refs)),signatureSHA:await textHash(JSON.stringify(signatures))}));if(!live())return null;
+  }
+  if(compared!==old.keys.length||chunks.some((c,i)=>c.index!==i||c.start!==i*maxRefs)||chunks.reduce((n,c)=>n+c.count,0)!==old.keys.length||additions.length>maxRefs)return null;
+  const freshSignatures=[];
+  for(const ref of additions){if(!withinBudget())return null;freshSignatures.push([ref,await bv.signature(ref,now.objects.get(ref))]);candidateVerified++;}
+  if(candidateVerified!==now.keys.length||!live())return null;
+  const trailerSHA=await av.trailer(original);if(trailerSHA!==await bv.trailer(derivative)||!live())return null;
+  const freshChunk=Object.freeze({index:chunks.length,start:compared,count:additions.length,refManifestSHA:await textHash(JSON.stringify(additions)),signatureSHA:await textHash(JSON.stringify(freshSignatures))});
+  const originalGraphSHA=await textHash(JSON.stringify(['native-chunked-object-graph-v1',oldManifestSHA,chunks,trailerSHA])),candidateSHA=await hash(b);
+  if(!live())return null;
+  return Object.freeze({sourceSha,candidateSHA,selectedPage,originalGraphSHA,originalRefs:compared,candidateRefs:candidateVerified,originalStreamBytes:av.bytes(),candidateStreamBytes:bv.bytes(),originalNodes:av.nodes(),candidateNodes:bv.nodes(),oldManifestSHA,candidateManifestSHA,chunks:Object.freeze(chunks),freshChunk,nonselectedPages:old.pageRefs.length-1,selectedContentReferencesChanged:fresh.length,originalObjectsPreserved:true,originalResourcesPreserved:true,nonselectedPagesPreserved:true,metadataPreserved:true,sourceOnly:true,paintAuthority:false,selectedContentAcceptance:'unknown',physicalAcceptance:'held'});
+ }catch{return null;}
+}
+
+// Ordinary exact proof remains unchanged. Only the source-only caller can
+// opt into the same exact graph proof via bounded deterministic chunks.
+export async function proveBoundedNativePageGraphPreservation(args){
+ return await proveNativeOriginalResourcePreservation(args)??await proveChunkedNativeOriginalResourcePreservation(args);
 }

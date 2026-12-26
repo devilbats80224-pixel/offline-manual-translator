@@ -11,7 +11,7 @@ import {recoverNativeDamagedLigatureSource} from './native-damaged-ligature-sour
 import {reviewedLogicalRoleGeometryCensus} from './native-logical-role-clip-geometry.mjs';
 import {readBoundedNativeContentStream} from './pdf-native-resource-witness.mjs';
 import {captureBoundedNativeLogicalOmissionTranscript,captureBoundedNativeLogicalStyleTranscript} from './pdf-native-scoped-omission.mjs';
-import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
+import {proveBoundedNativePageGraphPreservation} from './native-original-resource-preservation.mjs';
 import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 const N=PDFName.of,utf=new TextEncoder(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),raw=b=>Array.from(b,c=>String.fromCharCode(c)).join(''),bytes=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
@@ -47,7 +47,7 @@ async function stage({sealed,pageNumber,expectedText,edits,sourceSha,live}){
  const result=await doc.save({useObjectStreams:false});if(!live())return null;
  const reopened=await PDFDocument.load(result,{updateMetadata:false,throwOnInvalidObject:true}),check=await content(reopened,pageNumber);
  if(!check||check.text!==expected||!live())return null;
- const preservation=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha,candidate:result,selectedPage:pageNumber,current:live});
+ const preservation=await proveBoundedNativePageGraphPreservation({source:sealed,sourceSha,candidate:result,selectedPage:pageNumber,current:live});
  return preservation?.selectedContentReferencesChanged===byPart.size&&live()?{bytes:result,preservation}:null;
 }
 async function inspect(open,OPS,source,pageNumber,withSource=false){
