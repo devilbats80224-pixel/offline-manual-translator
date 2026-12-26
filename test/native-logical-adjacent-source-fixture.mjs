@@ -85,7 +85,7 @@ export async function verifyAdjacentLogicalSourceFixture(root){
     let calls=0;const options={terms:new Map(),context,current:()=>live,translate:async()=>{calls++;return '錯誤 999999 nm';}};
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
-    assert.ok(calls<=1);assert.equal(readAdjacentLogicalDraft(g,doc),null);assert.ok(section.units.every(u=>u.tr===null));negative++;
+    assert.equal(calls,1);assert.equal(readAdjacentLogicalDraft(g,doc),null);assert.ok(section.units.every(u=>u.tr===null));negative++;
     for(const changed of [{claims:[]},{claims:[{}]},{claims:[...claims,claims[0]]},{first:first+1},{doc:{...doc}}]){assert.equal(prepareAdjacentLogicalReading({...args,...changed}),null);negative++;}
     const box=section.units[first+1].boxes[0],x=box.x;box.x+=.1;assert.equal(readAdjacentLogicalReading(g,doc),null);box.x=x;assert.equal(readAdjacentLogicalReading(g,doc),null);negative++;
     for(const invalid of [Object.assign([...claims],{slice:()=>claims}),Object.assign([...claims],{every:()=>true}),Object.assign([...claims],{extra:true}),Array(claims.length),Object.defineProperty([...claims],'0',{get:()=>claims[0]})]){

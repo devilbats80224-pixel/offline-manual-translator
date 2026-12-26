@@ -428,7 +428,7 @@ export async function translateAdjacentLogicalReading(token,doc,{terms,context,t
   const record={terms,context,live,promise:null,target:null};adjacentLogicalDrafts.set(token,record);
   record.promise=(async()=>{try{
    if(!live())return null;
-   const answer=deterministic?{text:deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
+   const answer=await renderText(source,terms,async(text,reason)=>{if(!live()||calls++!==0)throw Error('group reading held');const x=await translate(text,reason,options);if(!live())throw Error('group reading changed');return x;},options);
    if(!live()||!answer||answer.issue||answer.untranslated||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:context.maintenanceContext===true})||guardDomainSenseDraft(source,answer).issue||screenReading(source,answer.text,{maintenance:context.maintenanceContext===true,nativePageLines:logicalLines}).state!=='reading-screen-clear')return null;
    const targetSHA=boundedSourceSHA256(answer.text);if(!targetSHA||!live())return null;
    return record.target=Object.freeze({text:answer.text,targetSHA,sourceSHA:token.sourceSHA,sourceOnly:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
