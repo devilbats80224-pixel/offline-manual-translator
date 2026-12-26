@@ -55,6 +55,8 @@ export function currentReviewedReconstructedCatalogue(prior,{doc,source,terms,cu
   if(!target||sha(target)!==pin.targetSHA||recoveredMaintenanceReading(source)?.text!==prior.text)return null;
   const profile=detectDocumentProfile(doc.sections),defaults=parseGlossary(defaultTerms(profile)),baseline=domainCandidateIndex(defaults),catalogue=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)});
   const normalized=source.toLowerCase(),relevant=k=>typeof k==='string'&&k.length&&normalized.includes(k.toLowerCase()),seen=new Set(),stamp=JSON.stringify([...terms]);
+  const userKeys=terms.userKeys,userStamp=userKeys===undefined?null:JSON.stringify([...Set.prototype.values.call(userKeys)]);
+  const currentUserKeys=()=>terms.userKeys===userKeys&&(userKeys===undefined||JSON.stringify([...Set.prototype.values.call(userKeys)])===userStamp);
   const keys=new Set([...baseline.keys(),...trusted.terms.keys(),...terms.keys()]);
   for(const k of keys){
    if(!relevant(k))continue;
@@ -74,7 +76,7 @@ export function currentReviewedReconstructedCatalogue(prior,{doc,source,terms,cu
    seen.add(evidence);
   }
   if(seen.size!==pin.terms.length||!seen.size||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length||!admitsDomainSentence(source,target)||!acceptsApprovedBrandText(source,target)||!acceptsApprovedEtchText(source,target)||!conditionScreen(source,target)||!exactBrandOrder(source,target))return null;
-  let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp;}catch{return valid=false;}};
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&currentUserKeys();}catch{return valid=false;}};
   if(!live())return null;
   return Object.freeze({...prior,text:target,targetSHA:pin.targetSHA,currentCatalogue:true,current:live});
  }catch{return null;}
