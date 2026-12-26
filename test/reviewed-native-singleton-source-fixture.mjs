@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {denseOwnDataArray} from '../src/source-graphic-inventory.mjs';
+import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
+import {domainCandidateIndex} from '../src/domain-candidate-admission.mjs';
 import {nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
@@ -57,6 +61,21 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin){
    assert.equal(await build({hit:{text:'已有核准內容'}})(u,0),undefined);negatives++;
    ownerBlocked=true;assert.equal(await build()(u,0),undefined);ownerBlocked=false;negatives++;
    const altered=new Map(terms),word=group.source.match(/[A-Za-z]{3,}/u)[0].toLowerCase();altered.set(word,'測試術語');assert.equal(await build({effectiveTerms:altered})(u,0),undefined);negatives++;
+   const glossaryPins=g.singletonBeforeProvider.sourceGlossary;
+   if(glossaryPins){
+    // Actual document-derived approved term values, not a user baseline.
+    const sourceModule=await readFile(new URL('../src/source-semantic-group.mjs',import.meta.url),'utf8'),gstart=sourceModule.indexOf('function reviewedSingletonSourceGlossary('),gend=sourceModule.indexOf('// Source-only pre-provider reading.',gstart);assert.ok(gstart>0&&gend>gstart);
+    const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+    const bindings={own,verifiedPublicSource,denseOwnDataArray,parseGlossary,defaultTerms,domainCandidateIndex,applyCatalogFacts,deriveConsumableTerms,reviewedCorpusTerms,resolveScopedLexicalTerms,boundedSourceSHA256};
+    const check=new Function(...Object.keys(bindings),sourceModule.slice(gstart,gend)+'return reviewedSingletonSourceGlossary;')(...Object.values(bindings));
+    assert.ok(check(owned,profile,group.source,g.target,terms,glossaryPins)?.current());
+    for(const pin of glossaryPins){
+     const key=[...terms.keys()].find(k=>H(k)===pin.keySHA);assert.ok(key);const core=terms.get(key).split('（',1)[0].trim();assert.equal(H(core),pin.targetTermSHA);
+     assert.equal(check(owned,profile,group.source,g.target.replace(core,'其他'),terms,glossaryPins),null);negatives++;
+     const changed=new Map(terms);changed.set(key,'自訂不同術語');assert.equal(await build({effectiveTerms:changed})(u,0),undefined);changed.delete(key);assert.equal(await build({effectiveTerms:changed})(u,0),undefined);negatives+=2;
+    }
+   }
+
    revision.push('changed');assert.equal(continuedParagraphReadingCurrent(reading,owned),false);revision.pop();assert.equal(continuedParagraphReadingCurrent(reading,owned),false);negatives++;
   }
  }

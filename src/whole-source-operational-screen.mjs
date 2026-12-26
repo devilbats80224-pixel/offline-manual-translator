@@ -14,7 +14,7 @@ const conditions=[
 // order without treating ordinary material names (e.g. 不鏽鋼) as negation.
 const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
- /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|cannot|can['’]t)\b/giu)].length;
+ /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
  const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|向上|往上|向下|往下/gu:
  /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?)\b/giu;
@@ -27,7 +27,12 @@ const directionRoles=(s,zh)=>{
  });
 };
 export function conditionScreen(source,target){
- return operationalPolarity(source,false)===operationalPolarity(target,true)&&JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
+ // Explicit inability is not a prohibition. Preserve the established
+ // polarity count and require the corresponding inability wording only
+ // when this exact English role is present; other sources retain old rules.
+ const inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length,aliases=inability?[...target.matchAll(/未能|不能/gu)].length:0;
+ if(inability&&[...target.matchAll(/無法|未能|不能/gu)].length<inability)return false;
+ return operationalPolarity(source,false)===operationalPolarity(target,true)+aliases&&JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
 }

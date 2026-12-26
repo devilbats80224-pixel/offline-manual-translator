@@ -510,7 +510,11 @@ export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,
 // draft to the current caller. This does not grant any physical or durable
 // authority. Explicit per-record opt-in and exact current scope are required.
 function validReviewedSingletonRole(role,edition){
- if(!role||Reflect.ownKeys(role).length!==2||!['profile','scope'].every(k=>own(role,k))||!['fab','litho'].includes(role.profile))return false;
+ if(!role||!['profile','scope'].every(k=>own(role,k))||!['fab','litho'].includes(role.profile)||Reflect.ownKeys(role).some(k=>!['profile','scope','structure','sourceGlossary'].includes(k)||!own(role,k)))return false;
+ if(Object.hasOwn(role,'structure')&&!['closed-standalone','closed-printed-observation'].includes(role.structure))return false;
+ if(Object.hasOwn(role,'sourceGlossary')){
+  const pins=role.sourceGlossary;if(!dense(pins,12)||!pins.length||pins.some(p=>!p||Reflect.ownKeys(p).length!==3||!['keySHA','valueSHA','targetTermSHA'].every(k=>own(p,k)&&typeof p[k]==='string'&&/^[a-f0-9]{64}$/u.test(p[k])))||new Set(pins.map(p=>p.keySHA)).size!==pins.length)return false;
+ }
  return role.scope===null||typeof role.scope==='string'&&role.scope.length<=120&&role.scope.startsWith(role.profile+':')&&/^[a-z0-9:-]+$/u.test(role.scope)&&(!role.scope.includes(':edition-local-')||role.scope===role.profile+':edition-local-'+edition);
 }
 export const publicReviewedNativeSingletonRows=Object.freeze(reviewedComplete.pages.flatMap(p=>p.groups.filter(g=>g.singletonBeforeProvider).map(g=>Object.freeze({edition:p.edition,page:p.page,ordinal:g.rows[0].index,profile:g.singletonBeforeProvider.profile,scope:g.singletonBeforeProvider.scope}))));
@@ -520,7 +524,7 @@ export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit
   const source=unit?.text,found=p.reviewedGroups.filter(g=>g.singletonBeforeProvider&&g.singletonBeforeProvider.profile===profile&&g.singletonBeforeProvider.scope===scope&&g.indices.length===1&&g.indices[0]===ordinal&&g.reading.source===source);
   if(found.length!==1||!p.singletonCurrent()||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units;let valid=true;
   const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.text===source&&p.singletonCurrent()&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
-  return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
+  return current()?Object.freeze({text:g.reading.target,reading:g.reading,structure:g.singletonBeforeProvider.structure??null,sourceGlossary:g.singletonBeforeProvider.sourceGlossary??null,current}):null;
  }catch{return null;}
 }
 

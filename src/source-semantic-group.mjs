@@ -14,6 +14,13 @@ import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-c
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
 import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {deriveConsumableTerms} from './document-consumables.mjs';
+import {applyCatalogFacts} from './public-catalog.mjs';
+import {reviewedCorpusTerms} from './verified-corpus-terms.mjs';
+import {verifiedPublicSource} from './verified-public-query.mjs';
+import {resolveScopedLexicalTerms} from './scoped-lexical-resolution.mjs';
+
 
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -215,6 +222,32 @@ const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
 export function screenClosedSourceOnlyDraft(source,target,{maintenance=false}={}){
  try{const parts=completeParagraphParts(source);return parts?.length===1&&parts[0]===source&&clean(source,target,maintenance)&&source!==target;}catch{return false;}
 }
+// Reviewed native standalone instructions can omit printed final punctuation
+// or use an original open-circle 'o' bullet. Only a separately approved
+// singleton role may use this structural screen; never append punctuation
+// to source identity, target text, native transcript or provider input.
+function closedReviewedStandaloneLexicalBoundary(source){
+ if(typeof source!=='string'||source.length>550||source.trim()!==source||/[\r\n]/u.test(source))return false;
+ const lexical=/^o [A-Z]/u.test(source)?source.slice(2):source;
+ if(!lexical||/(?:\b(?:and|or|but|because|that|which|who|then|so|except|including|such|where|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|before|after|until|without|into|onto)|[,;:])$/iu.test(lexical.replace(/[.!?]$/u,'')))return false;
+ const virtual=/[.!?]$/u.test(lexical)?lexical:lexical+'.';
+ const sentences=completeParagraphSentences(virtual);if(!sentences||sentences.length>3)return false;
+ const verb='(?:place|remove|replace|clean|maintain|follow|return|use|inspect|verify|ensure|run|perform|install|rinse|wipe|scrub|PM)';
+ const command=new RegExp('^(?:(?:properly|effectively|carefully|thoroughly)\\s+)?'+verb+'\\b\\s+\\S','iu');
+ const conditional=new RegExp('^(?:if|using)\\b[^,]{3,180},\\s*'+verb+'\\b\\s+\\S','iu');
+ const declarative=/^(?:(?:the|this|these|initial)\b.{2,180}\b(?:helps?|requires?|may require|reduces?|improves?|prevents?|is|are|will|can)\b\s+\S|it is recommended to\s+\S|important to use\s+.+\bas\b.+\bwill\s+\S|[A-Z]{2}\d{2,}[A-Z0-9-]*\s+.+\bshould be used\s+\S)/iu;
+ return sentences.every(s=>{const t=s.trim();return command.test(t)||conditional.test(t)||declarative.test(t);});
+}
+export function screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance=false}={}){
+ try{return source!==target&&closedReviewedStandaloneLexicalBoundary(source)&&clean(source,target,maintenance);}catch{return false;}
+}
+// A reviewed printed problem observation may combine an exact elapsed
+// quantity/material heading with a complete inability clause. The label is
+// not an invented sentence; all original tokens still enter the same QA.
+function screenReviewedPrintedObservation(source,target,maintenance){
+ const label=/^(?:[<>≤≥]\s*)?\d+(?:\.\d+)?\s+(?:hours?|minutes?|seconds?)\s+with\s+[^:]{3,180}\s+PROBLEMS?:\s+Not able to\s+[^:]{8,280}$/iu;
+ return label.test(source)&&!/\b(?:and|or|with|to|of|the|a|an|because)$/iu.test(source)&&source!==target&&clean(source,target,maintenance);
+}
 // Only an exact, fully specified deterministic reading may use the
 // existing whole-role checks without paragraph-boundary heuristics. This
 // is separate from the general model/source-only path, and grants no paint.
@@ -362,15 +395,48 @@ export function compatibleReviewedParagraphTerms(terms,profile,source){
  // wording. Unrelated vocabulary does not revoke this exact paragraph.
  return [...new Set([...baseline.keys(),...terms.keys()])].every(k=>baseline.get(k)===terms.get(k)||typeof k==='string'&&k.length>0&&!normalized.includes(k.toLowerCase()));
 }
+// Compare against the exact document-authoritative default resolution,
+// never a caller-selected glossary baseline. Only independently pinned
+// relevant term additions may differ from global defaults. The current
+// term value, trusted source value and exact approved Chinese target term
+// must all agree. Literal SKU/brand/numeric guards continue separately.
+function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins){
+ try{
+  if(!verifiedPublicSource(doc.fileDigest)||!(terms instanceof Map)||!Array.isArray(pins)||!pins.length)return null;
+  const plain=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&denseOwnDataArray(a);
+  const sections=own(doc,'sections');if(!plain(sections))return null;
+  const rows=[];for(const section of sections){const units=own(section,'units');if(!plain(units))return null;const members=[];for(const unit of units){const text=own(unit,'text');if(typeof text!=='string')return null;members.push({unit,text});}rows.push({section,units,members});}
+  let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'sections')===sections&&plain(sections)&&sections.length===rows.length&&rows.every(({section,units,members},i)=>sections[i]===section&&own(section,'units')===units&&plain(units)&&units.length===members.length&&members.every(({unit,text},j)=>units[j]===unit&&own(unit,'text')===text));}catch{valid=false;}return valid;};
+  const defaults=parseGlossary(defaultTerms(profile)),baseline=domainCandidateIndex(defaults),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed=reviewedCorpusTerms(sections,doc.fileDigest),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:true}).terms;
+  if(!current())return null;
+  const normalized=source.toLowerCase(),relevant=k=>typeof k==='string'&&k.length&&normalized.includes(k.toLowerCase()),seen=new Set();
+  const keys=new Set([...baseline.keys(),...trusted.keys(),...terms.keys()]);
+  for(const k of keys){
+   if(!relevant(k))continue;
+   if(terms.get(k)!==trusted.get(k))return null;
+   if(trusted.get(k)===baseline.get(k))continue;
+   const value=trusted.get(k),pin=pins.find(q=>q.keySHA===boundedSourceSHA256(k));
+   if(typeof value!=='string'||!pin||pin.valueSHA!==boundedSourceSHA256(value))return null;
+   const core=value.split('（',1)[0].trim();
+   if(!core||!/[\p{Script=Han}]/u.test(core)||pin.targetTermSHA!==boundedSourceSHA256(core)||!target.includes(core)||seen.has(pin))return null;
+   seen.add(pin);
+  }
+  return seen.size===pins.length&&current()?{current}:null;
+ }catch{return null;}
+}
 // Source-only pre-provider reading. Existing established member routes and
 // explicit owner/correction holds take precedence. Never a row draft or paint.
 export async function reviewedNativeSingletonReading({proof,doc,page,ordinal,unit,profile,scope,terms,context,current,blocked}={}){
  try{
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map))return null;
   const source=unit?.text,stamp=JSON.stringify([...terms]),prior=readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope});
-  if(!prior||typeof source!=='string'||!compatibleReviewedParagraphTerms(terms,profile,source))return null;
-  let valid=true;const live=()=>{if(!valid)return false;try{valid=current()===true&&blocked()===false&&prior.current()&&JSON.stringify([...terms])===stamp;}catch{valid=false;}return valid;};
-  if(!live()||!screenClosedSourceOnlyDraft(source,prior.text,{maintenance:context?.maintenanceContext===true||context?.documentMaintenanceContext===true}))return null;
+  if(!prior||typeof source!=='string')return null;
+  const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary):null;
+  if(prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{valid=current()===true&&blocked()===false&&prior.current()&&(!glossary||glossary.current())&&JSON.stringify([...terms])===stamp;}catch{valid=false;}return valid;};
+  const maintenance=context?.maintenanceContext===true||context?.documentMaintenanceContext===true;
+  const passes=prior.structure==='closed-printed-observation'?screenReviewedPrintedObservation(source,prior.text,maintenance):(prior.structure==='closed-standalone'?screenReviewedStandaloneSourceOnlyDraft:screenClosedSourceOnlyDraft)(source,prior.text,{maintenance});
+  if(!live()||!passes)return null;
   const established=await nativeParagraphMemberEstablished(source,terms,{...context,sourceOrdinal:ordinal,sourcePage:page,documentDigest:doc.fileDigest,documentScope:scope});
   if(!live()||established)return null;
   return Object.freeze({source,text:prior.text,current:live,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});

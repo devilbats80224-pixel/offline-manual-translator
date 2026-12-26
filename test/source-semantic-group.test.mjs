@@ -386,3 +386,22 @@ test('hanging short ordered steps need exact sequential source, font and physica
  for(const mutate of [raw=>{raw.items[2].transform[4]+=100;},raw=>{raw.items[2].transform[5]-=35;},raw=>{raw.items[2].fontName='Foreign';},raw=>{raw.items[2].str='2. Inspect another panel.';},raw=>{raw.items[2].str='is within the permitted range';},raw=>{raw.items[3].str='d. Inspect the panel.';}])assert.equal((await fixture(mutate)).groups.length,0);
  p.units[2].boxes[0].styleRuns[0].fontName='foreign';assert.equal(nativeSemanticGroupCurrent(g,d),false);
 });
+
+test('reviewed standalone lexical boundary accepts original unpunctuated imperative or printed bullet only with strict whole-source evidence',async()=>{
+ const {screenClosedSourceOnlyDraft,screenReviewedStandaloneSourceOnlyDraft}=await import('../src/source-semantic-group.mjs');
+ const source='If time allows, place the part in the oven for 4 hours',target='若時間允許，將零件放入烤箱中 4 小時。';
+ assert.equal(screenClosedSourceOnlyDraft(source,target),false);
+ assert.equal(screenReviewedStandaloneSourceOnlyDraft(source,target),true);
+ assert.equal(screenReviewedStandaloneSourceOnlyDraft(source,'將零件放入烤箱中 4 小時。'),false);
+ assert.equal(screenReviewedStandaloneSourceOnlyDraft(source,'若時間允許，將零件放入烤箱中 5 小時。'),false);
+ assert.equal(screenReviewedStandaloneSourceOnlyDraft('o Clean and maintain the pad.','o 清潔並維護研磨墊。'),true);
+ for(const bad of ['Use the pad with','Use the pad because','Use the pad and','Using the pad,','x Clean the pad.','The pad and the cover','The user is ready because'])assert.equal(screenReviewedStandaloneSourceOnlyDraft(bad,'清潔研磨墊。'),false,bad);
+});
+
+test('explicit original not-able-to inability has exact operational polarity rather than a false missing-language hold',async()=>{
+ const {conditionScreen}=await import('../src/whole-source-operational-screen.mjs');
+ assert.equal(conditionScreen('Not able to remove the residue','無法去除殘留物'),true);assert.equal(conditionScreen('Not able to remove the residue','未能去除殘留物'),true);assert.equal(conditionScreen('Not able to remove the residue','不得去除殘留物'),false);
+ assert.equal(conditionScreen('Not able to remove the residue','去除殘留物'),false);
+ assert.equal(conditionScreen('Able to remove the residue','無法去除殘留物'),false);
+ assert.equal(conditionScreen('Do not remove the residue','去除殘留物'),false);
+});
