@@ -406,6 +406,30 @@ test('explicit original not-able-to inability has exact operational polarity rat
  assert.equal(conditionScreen('Do not remove the residue','去除殘留物'),false);
 });
 
+test('conditional lexical inability is paired across the same original sentence and numeric clause',async()=>{
+ const {conditionScreen}=await import('../src/whole-source-operational-screen.mjs');
+ const a='If you cannot find a 15 mm clamp, ask staff. Check the bracket.',b='如果找不到 15 mm 夾具，請詢問工作人員。檢查支架。';
+ assert.equal(conditionScreen(a,b),true);
+ assert.equal(conditionScreen("If we can't find an adapter, ask staff.",'若我們找不到轉接器，請詢問工作人員。'),true);
+ assert.equal(conditionScreen('If you cannot find a 15 mm clamp you will need to contact staff.','如果找不到 15 mm 夾具，須聯絡工作人員。'),true);
+ assert.equal(conditionScreen('If you cannot find a 15 mm clamp contact staff.','如果找不到 15 mm 夾具，須聯絡工作人員。'),false);
+ assert.equal(conditionScreen('If you cannot find a 15 mm clamp you will need to contact staff.','如果找不到 15 mm 夾具，聯絡工作人員。'),false);
+ assert.equal(conditionScreen('If you cannot find a 15 mm clamp you will need to ask what you must select.','如果找不到 15 mm 夾具，須詢問如何選擇。'),false);
+ for(const bad of [
+  '如果找到 15 mm 夾具，請詢問工作人員。檢查支架。',
+  '如果找到 15 mm 夾具，請詢問工作人員。找不到支架。',
+  '找不到 15 mm 夾具。如果有人在這裡，請詢問工作人員。檢查支架。',
+  '如果找不到 16 mm 夾具，請詢問工作人員。檢查支架。',
+  '如果找不到夾具，請詢問 15 mm 工作人員。檢查支架。',
+  '如果找不到 15 mm 夾具，不能詢問工作人員。檢查支架。',
+  '如果找不到 15 mm 夾具，請詢問工作人員。找不到支架。',
+  '如果找不到 15 mm 夾具，找不到工作人員。檢查支架。'
+ ])assert.equal(conditionScreen(a,bad),false);
+ assert.equal(conditionScreen('If you cannot remove the pad, ask staff.','如果找不到墊片，請詢問工作人員。'),false);
+ assert.equal(conditionScreen('If you cannot find a clamp and must not open the lid, ask staff.','如果找不到夾具且不能打開蓋子，請詢問工作人員。'),false);
+ assert.equal(conditionScreen('If you cannot find a clamp, ask staff.','如果無法找到夾具，請詢問工作人員。'),true);
+});
+
 test('exact printed brand order canonicalizes only registered brand casing',async()=>{
  const {exactBrandOrder}=await import('../src/whole-source-operational-screen.mjs');
  const {acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');

@@ -1,6 +1,7 @@
 // Common exact operational polarity, direction, conditions and printed brand-order
 // checks for independently scoped whole-source readings. No authority or provider.
 import {approvedBrandTerm} from './approved-consumable-brands.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const conditions=[
  [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
  [/\bafter\b/giu,/(?:之後|以後|後)/gu],
@@ -30,6 +31,47 @@ const directionRoles=(s,zh)=>{
  if(/上|upward/u.test(x))return 'up';return 'down';
  });
 };
+// The target lexical inability 找不到 is not a prohibition, nor an
+// interchangeable negative for any other verb. Permit this exact spelling
+// only when its original conditional find role is independently paired at
+// the same whole-sentence boundary, with no competing polarity in that pair.
+// Never use a count alone to repair missing or displaced semantic content.
+function conditionalFindInability(source,target){
+ try{
+  const en=/^if\s+(you|we)\s+(?:cannot|can['’]t)\s+find\b/iu;
+  const zh=/^(?:如果|若|假如|倘若)\s*(?:(?:您|你|我們)\s*)?找不到/u;
+  if(!/\b(?:cannot|can['’]t)\s+find\b/iu.test(source)||!target.includes('找不到')||
+     source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  let count=0,expected=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],prefix=a.match(en),alias=b.match(zh),occurrences=[...b.matchAll(/找不到/gu)].length;
+   if(prefix)expected++;
+   if(!prefix&&!occurrences)continue;
+   if(!prefix||!alias||occurrences!==1||operationalPolarity(a,false)!==1||operationalPolarity(b,true)!==0||
+      /\b(?:not|never|cannot|can['’]t|without|unless|unable|avoid)\b/iu.test(a.slice(prefix[0].length))||
+      /未能|不能|不可能|沒有|沒法|無法/u.test(b.slice(alias[0].length)))return 0;
+   const comma=a.indexOf(','),other=b.search(/[，,]/u);
+   let boundary=comma,next=comma+1;
+   // Some original instructions omit the comma. Only an unambiguous
+   // repeated subject + obligation modal can supply that exact boundary.
+   // It must still be an obligation at the Chinese main-clause start.
+   if(comma<0){
+    const later=[...a.matchAll(/\b(you|we)\s+(?:will\s+need\s+to|must|need\s+to|have\s+to)\b/giu)].filter(m=>m.index>prefix[0].length);
+    if(later.length!==1||later[0][1].toLowerCase()!==prefix[1].toLowerCase()||
+       !/^(?:(?:則|就)\s*)?(?:(?:您|你|我們)\s*)?(?:必須|須|需要|需)/u.test(b.slice(other+1).trim()))return 0;
+    boundary=next=later[0].index;
+   }
+   if(boundary<=prefix[0].length||other<=alias[0].length||!a.slice(next).trim()||!b.slice(other+1).trim()||
+      !printedNumericInvariant(a,b).exact||!printedNumericInvariant(a.slice(0,boundary),b.slice(0,other)).exact||
+      !printedNumericInvariant(a.slice(next),b.slice(other+1)).exact)return 0;
+   count++;
+  }
+  return count===expected?count:0;
+ }catch{return 0;}
+}
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
@@ -37,9 +79,14 @@ export function conditionScreen(source,target){
  const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
- return operationalPolarity(source,false)+fit===operationalPolarity(target,true)+aliases&&JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
+ const sourceCount=operationalPolarity(source,false)+fit,targetCount=operationalPolarity(target,true)+aliases;
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
+ if(!otherExact)return false;
+ if(sourceCount===targetCount)return true; // preserve every old acceptance
+ const exactFind=conditionalFindInability(source,target);
+ return exactFind>0&&sourceCount===targetCount+exactFind;
 }
 export const exactBrandOrder=(source,target)=>{
  const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>{

@@ -8,7 +8,8 @@ import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '..
 import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
-import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph,screenNativeSemanticGroup} from '../src/source-semantic-group.mjs';
+import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
 const expected=[
  [1,[5,6,7],'69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf'],
@@ -53,6 +54,26 @@ export async function verifyShortNativeContinuationFixture(root){
   const first=members[0].boxes[0],old=first.x;first.x+=.01;assert.equal(nativeSemanticGroupCurrent(group,doc),false);first.x=old;
   return {groups:1,members:2,controlledNoResponseObservation:typed[0],sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
+}
+// Source-only proof of an existing, still-unapproved full target. This
+// fixture binds the actual original members and catalog target by hashes;
+// it grants neither a reviewed pin nor physical or automatic memory authority.
+export async function verifyConditionalFindNativeParagraph(doc){
+ assert.equal(doc.fileDigest,edition);
+ const page=10,ordinals=[8,9],sourceSHA='c3062879b15dbf906f789cbe4a6ef988b2dbd7933140da6c65a7897cfb488f66',targetSHA='202eecc59ee021df10fe8d73f9e71aa6d9324e201e92defa10e7df047aebace2';
+ const section=doc.sections[page-1],members=ordinals.map(i=>section.units[i]);
+ const group=nativeSemanticGroupsForPage(doc,page-1).find(g=>g.role==='native-continued-paragraph'&&JSON.stringify(g.members.map(m=>m.ordinal))===JSON.stringify(ordinals));
+ assert.ok(group);assert.equal(H(group.source),sourceSHA);assert.equal(nativeSemanticGroupCurrent(group,doc),true);
+ const catalogue=JSON.parse(await readFile(new URL('../src/public-reconstructed-body-catalog.json',import.meta.url),'utf8'));
+ const pages=catalogue.filter(p=>p.edition===edition&&p.page===page);assert.equal(pages.length,1);
+ const rows=pages[0].members.filter(m=>m.sourceSHA===sourceSHA);assert.equal(rows.length,1);
+ const row=rows[0];assert.equal(row.targetSHA,targetSHA);assert.equal(H(row.target),targetSHA);assert.deepEqual(row.nativeIndices,ordinals);
+ const owner=nativeItemOwnershipForDocument(doc,page);
+ for(const [i,u] of members.entries()){assert.equal(owner.rows[ordinals[i]].sourceSHA,H(u.text));assert.equal(u.tr,null);}
+ assert.equal(conditionScreen(group.source,row.target),true);
+ const proof=screenNativeSemanticGroup(group,doc,{text:row.target},{maintenance:maintenanceContext(section.units.map(u=>u.text))});
+ assert.equal(proof?.reading,'whole-reading-screened');assert.equal(proof.semanticAcceptance,'unknown');assert.equal(proof.placementAcceptance,'unknown');assert.equal(proof.automaticMemory,false);
+ assert.ok(members.every(u=>u.tr===null));return {sourceSHA,targetSHA,sourceOnly:true,semanticAcceptance:'unknown',paintAuthority:false,automaticMemory:false};
 }
 export async function verifyNativeContinuedParagraphFixture(root){
  root=await realpath(root);
@@ -104,7 +125,8 @@ export async function verifyNativeContinuedParagraphFixture(root){
   },{nativePageLines:partialLines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentDigest:edition,sourcePage:1,maintenanceContext:maintenanceContext(partialLines)});
   const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
   assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
+  const conditionalFind=await verifyConditionalFindNativeParagraph(doc);
   const shortBody=await verifyShortNativeContinuationFixture(root);assert.equal(shortBody.members,2);
-  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,conditionalFind,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }
