@@ -714,11 +714,11 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(chamberTitle&&!translationIssues(source,chamberTitle,fromPage).length)
     return {text:chamberTitle,caution:false,review:false,verifiedProcedure:true};
   const caution = preserveInstruction(source);
+  const sharedOutcome=(fromPage||documentMaintenanceContext||chamberScope)?readSharedConsumableOutcome(source):null;
+  if(sharedOutcome)return {text:sharedOutcome,caution:false,review:false,verifiedProcedure:true};
   const methodContinuation=(fromPage||documentMaintenanceContext||chamberScope)?readMaintenanceMethodContinuation(source):null;
   if(methodContinuation!==null&&!translationIssues(source,methodContinuation,fromPage).length&&printedNumericInvariant(source,methodContinuation).exact&&admitsDomainSentence(source,methodContinuation))
     return {text:methodContinuation,caution:true,review:true,verifiedProcedure:false,untranslated:false};
-  const sharedOutcome=(fromPage||documentMaintenanceContext||chamberScope)?readSharedConsumableOutcome(source):null;
-  if(sharedOutcome)return {text:sharedOutcome,caution:false,review:false,verifiedProcedure:true};
   const phaseDescription=verifiedConsumablePhaseDescription(source,nativePageLines);
   if(phaseDescription&&!translationIssues(source,phaseDescription,fromPage).length)return {text:phaseDescription,caution:false,review:false};
   const narrative=readNarrativeZh(source);
