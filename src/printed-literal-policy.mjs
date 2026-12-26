@@ -52,7 +52,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
- if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage}))role='verified-scope-equipment-title';
+ if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}

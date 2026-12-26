@@ -192,6 +192,7 @@ test('actual fresh-scope PDF headings use exact current equipment identity befor
  const {defaultTerms}=await import('../src/glossary.mjs');
  const {maintenanceContext}=await import('../src/translation-quality.mjs');
  const {printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ const {pageCoverage,uploadCoverage,screenReading,ordinaryStoredQualityNeedsCheck}=await import('../src/upload-coverage.mjs');
  async function actual(lines){
   const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([520,360]);lines.forEach((line,i)=>p.drawText(line,{x:40,y:315-i*38,size:13,font}));
   const bytes=await pdf.save(),digest=createHash('sha256').update(bytes).digest('hex'),task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
@@ -230,4 +231,42 @@ test('actual fresh-scope PDF headings use exact current equipment identity befor
  const x=await actual(cases[1][0]);const changed=new Map(x.defaults);changed.set('etch','自訂蝕刻術語');const custom=resolveScopedLexicalTerms({defaults:x.defaults,current:changed,catalogue:new Map(),reviewed:x.reviewed}).terms;
  let calls=0;await renderText(cases[1][0][0],custom,async()=>{calls++;return null;},x.context);assert.ok(calls>0);
  calls=0;await renderText(cases[1][0][0],x.terms,async()=>{calls++;return null;},{...x.context,documentDigest:'0'.repeat(64)});assert.ok(calls>0);
+ // Actual complete native PDF body and its unchanged known literal target.
+ // Coverage must use exactly that source occurrence, not an apparent
+ // English label or a caller's shape-only matching target.
+ const literal=await actual(cases[3][0]),source=cases[3][0][0],lines=literal.context.nativePageLines;
+ const result=[source,...await Promise.all(lines.slice(1).map(v=>renderText(v,literal.terms,()=>{throw Error('existing known SKU cannot infer');},literal.context).then(r=>r.text)))];
+ const body={lines:lines.slice(),result,unresolved:lines.map(()=>false)};
+ assert.equal(pageCoverage(literal.doc,0,body).rows[0].state,'exact-printed-literal');
+ const audit=uploadCoverage(literal.doc,[body],[]);assert.equal(audit.counts['exact-printed-literal'],1);assert.equal(audit.counts['unchanged-needs-role-review']??0,0);assert.equal(audit.semanticAccepted,false);assert.equal(audit.visualAccepted,false);
+ assert.equal(screenReading(source,source,{...literal.context,sourceOrdinal:1}).state,'unchanged-needs-role-review');
+ assert.equal(screenReading(source,'AMAT PVD TxZ 腔室',literal.context).state,'quality-screen');
+ assert.equal(screenReading(source,source,{...literal.context,nativeDocumentRef:null}).state,'unchanged-needs-role-review');
+ assert.equal(pageCoverage({...literal.doc,nativeSourceItemAt:null},0,body).rows[0].state,'unchanged-needs-role-review');
+ assert.equal(pageCoverage({...literal.doc,fileDigest:'0'.repeat(64)},0,body).rows[0].state,'unchanged-needs-role-review');
+ assert.equal(pageCoverage(literal.doc,0,{...body,lines:[lines[1],...lines.slice(1)]}).rows[0].state,'source-unknown');
+ const stored={maintenance:literal.context.maintenanceContext,scopedEquipmentTitleContext:{...literal.context,sourceOrdinal:0},scopedEquipmentTitleTerms:literal.terms};
+ assert.equal(ordinaryStoredQualityNeedsCheck(source,source,stored),false);
+ assert.equal(ordinaryStoredQualityNeedsCheck(source,source,{maintenance:stored.maintenance}),true);
+ assert.equal(ordinaryStoredQualityNeedsCheck(source,source,{...stored,scopedEquipmentTitleContext:{...stored.scopedEquipmentTitleContext,sourceOrdinal:1}}),true);
+ const newTerms=new Map(literal.defaults);newTerms.set('chamber','自訂機台詞');
+ const customLiteral=resolveScopedLexicalTerms({defaults:literal.defaults,current:newTerms,catalogue:new Map(),reviewed:literal.reviewed}).terms;
+ assert.equal(ordinaryStoredQualityNeedsCheck(source,source,{...stored,scopedEquipmentTitleTerms:customLiteral}),true);
+ // Execute the exact three application restore/partial predicates, not a
+ // second imitation of their option wiring. The old app's maintenance-only
+ // call is recognized by the extractor but cannot pass the bound title.
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const seam=[...app.matchAll(/ordinaryStoredQualityNeedsCheck\(u\.text,(?:originalReceipt\.result\[k\]|target|result),\{maintenance:(?:restoredContext|partialContext)\.maintenanceContext(?:,scopedEquipmentTitleContext:\{\.\.\.(?:restoredContext|partialContext),sourceOrdinal:k\},scopedEquipmentTitleTerms:(?:restoreTerms|terms))?\}\)/gu)];
+ assert.equal(seam.length,3);
+ for(const [expression] of seam){
+  const check=new Function('ordinaryStoredQualityNeedsCheck','u','k','originalReceipt','target','result','restoredContext','partialContext','restoreTerms','terms','return '+expression+';');
+  const run=(k,ctx,terms)=>check(ordinaryStoredQualityNeedsCheck,literal.doc.sections[0].units[0],k,{result:[source,source]},source,source,ctx,ctx,terms,terms);
+  assert.equal(run(0,literal.context,literal.terms),false);
+  assert.equal(run(1,literal.context,literal.terms),true);
+  assert.equal(run(0,{...literal.context,nativeDocumentRef:null},literal.terms),true);
+  assert.equal(run(0,literal.context,customLiteral),true);
+ }
+ const box=literal.doc.sections[0].units[0].boxes[0],x0=box.x;box.x+=.01;
+ try{assert.notEqual(pageCoverage(literal.doc,0,body).rows[0].state,'exact-printed-literal');assert.equal(ordinaryStoredQualityNeedsCheck(source,source,stored),true);}finally{box.x=x0;}
+ assert.ok(literal.doc.sections[0].units.every(u=>u.tr===null));
 });

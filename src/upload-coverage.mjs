@@ -1,4 +1,5 @@
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {verifiedScopedCorpusEquipmentLiteral,renderScopedCorpusEquipmentTitle} from './maintenance-title-roles.mjs';
 import {nativeSemanticGroupsForPage,screenNativeSemanticGroup} from './source-semantic-group.mjs';
 import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
@@ -27,14 +28,16 @@ const shortEnglishResidual=(source,target)=>{
  // parentheses. This is a warning only, not a language/semantic verdict.
  return han.test(target)&&action.test(source)&&source.trim().match(/[A-Za-z]+/gu)?.length>=3&&plain.toLowerCase().includes(source.trim().toLowerCase());
 };
-export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null}={}){
+export function screenReading(source,target,{unresolved=false,maintenance=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null,nativeDocumentRef=null,nativeSectionRef=null}={}){
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
  if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
+ const literalContext={maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef};
+ if(source!==target&&verifiedScopedCorpusEquipmentLiteral(source,literalContext))return {state:'quality-screen',issues:['printed-equipment-title-changed']};
  if(source===target){
-  if(!latin.test(source)||printedLiteralPolicy(source,{maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView}).approved)return {state:'exact-printed-literal',issues:[]};
+  if(!latin.test(source)||printedLiteralPolicy(source,literalContext).approved)return {state:'exact-printed-literal',issues:[]};
   return {state:'unchanged-needs-role-review',issues:[]};
  }
  const issues=[...new Set([...translationIssues(source,target,maintenance),...sourceOrderFlags(source,target),...(shortEnglishResidual(source,target)?['exact-procedure-english-left']:[])])];
@@ -95,7 +98,7 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
-  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
+  const r=bound?screenReading(u.text,target,{unresolved:!!section.unresolved?.[ordinal],maintenance,nativePageLines,documentDigest:doc.fileDigest,sourcePage:native.p??pageIndex+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?units:null,nativePageRotation:doc.renderComparison?native.view?.rotation:null,nativePageView:doc.renderComparison?native.view:null,nativeDocumentRef:doc.renderComparison?doc:null,nativeSectionRef:doc.renderComparison?native:null}):{state:!exactShape||section?'source-unknown':'missing-target',issues:[]};
   const group=groupByOrdinal.get(ordinal);
   const semantic=semanticByOrdinal.get(ordinal);
   const itemReceipt=itemOwnership?.rows[ordinal];
@@ -124,6 +127,13 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
 // Unbound or stale data remains held, not an inferred replacement.
 const storedAttempts=new WeakMap();
 export function ordinaryStoredQualityNeedsCheck(source,target,context){
+ // Historical ordinary quality screens deliberately lacked native context.
+ // Supply the current source and glossary only to this exact equipment
+ // literal exception, not to unrelated stored-draft literal policies.
+ if(source===target&&context?.scopedEquipmentTitleContext){
+  const title=renderScopedCorpusEquipmentTitle(source,context.scopedEquipmentTitleTerms,context.scopedEquipmentTitleContext);
+  if(title?.literal===true&&title.text===source)return false;
+ }
  const reading=screenReading(source,target,context);
  if(reading.state==='quality-screen'&&reading.issues.length===1&&reading.issues[0]==='printed-numeric-order-screen'&&sameThicknessPartRoles(source,target))return false;
  return ['quality-screen','missing-target','target-needs-role-review','unchanged-needs-role-review'].includes(reading.state);

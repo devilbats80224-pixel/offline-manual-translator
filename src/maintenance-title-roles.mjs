@@ -50,7 +50,7 @@ const scopedCorpusTitles=[
  {id:'lam-rainbow-9600-metal-etch',pattern:/^(LAM[ \t]+RAINBOW[ \t]+9600)[ \t]+METAL[ \t]+ETCH[ \t]+SYSTEM$/iu,role:types.get('metal etch')+'系統',roleKeys:[['etch','蝕刻'],['metal etch','金屬蝕刻'],['system','系統'],['etch system','蝕刻系統'],['metal etch system','金屬蝕刻系統']]},
  {id:'amat-pvd-txz',pattern:/^(AMAT[ \t]+PVD[ \t]+TXZ)[ \t]+CHAMBER$/iu,role:'Chamber',roleKeys:[['chamber','Chamber']],literal:true}
 ];
-function exactScopedCorpusTitle(source,{nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageLines:lines,documentDigest,sourcePage}={}){
+function exactScopedCorpusTitle(source,{nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageLines:lines,documentDigest,sourcePage,sourceOrdinal}={}){
  try{
   if(typeof source!=='string'||source.length>110)return null;
   const candidates=scopedCorpusTitles.map(rule=>({rule,match:source.match(rule.pattern)})).filter(x=>x.match);
@@ -61,7 +61,7 @@ function exactScopedCorpusTitle(source,{nativeDocumentRef:doc,nativeSectionRef:s
      !Array.isArray(units)||!Array.isArray(lines)||units.length!==lines.length||units.some((u,i)=>u.text!==lines[i])||
      lines.filter(t=>t===source).length!==1||reviewedCorpusScopeId(doc.sections)!==rule.id)return null;
   const i=lines.indexOf(source),unit=units[i],owner=nativeItemOwnershipForDocument(doc,sourcePage)?.rows[i];
-  if(i<0||i>=28||unit.orig!==source||unit.boxes?.length!==1||unit.noOverlay===true||owner?.role!=='native-extraction-source-items-only'||
+  if(i<0||i>=28||sourceOrdinal!=null&&sourceOrdinal!==i||unit.orig!==source||unit.boxes?.length!==1||unit.noOverlay===true||owner?.role!=='native-extraction-source-items-only'||
      owner.sourceSHA!==boundedSourceSHA256(source))return null;
   const text=match[1]+' '+rule.role;
   return {rule,text};

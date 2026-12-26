@@ -2481,7 +2481,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
      const publicPending=sourcePage.units.flatMap((u,k)=>{if(restoreSplitUnits.has(u))return [];const reading=publicTechnicalPhraseReading(publicTechnical,u);return reading?[{u,k,reading}]:[];});
      const publicPendingUnits=new Set(publicPending.map(x=>x.u)),restoreFooterDrafts=sourcePage.units.flatMap((u,k)=>!restoreSplitUnits.has(u)&&!publicPendingUnits.has(u)&&currentFilenameFooter(j,u,restoredContext,k,restoreTerms)?[{u,k,current:captureFilenameFooterCurrent(j,u,restoredContext,k,restoreTerms)}]:[]);
      const restoreFooterUnits=new Set(restoreFooterDrafts.map(x=>x.u));
-     const storedScreened=Boolean(j.doc.renderComparison)&&sourcePage.units.some((u,k)=>ordinaryStoredQualityNeedsCheck(u.text,originalReceipt.result[k],{maintenance:restoredContext.maintenanceContext}));
+     const storedScreened=Boolean(j.doc.renderComparison)&&sourcePage.units.some((u,k)=>ordinaryStoredQualityNeedsCheck(u.text,originalReceipt.result[k],{maintenance:restoredContext.maintenanceContext,scopedEquipmentTitleContext:{...restoredContext,sourceOrdinal:k},scopedEquipmentTitleTerms:restoreTerms}));
      const stagedMemory=Boolean(originalReceipt.nativeLabelReadings?.length)||reviewedMemory.actions.size>0||restoreFooterDrafts.length>0||storedScreened||restoreSplitUnits.size>0;
      let storedChecked=false;
      const restoredRow={...originalReceipt,result:[...originalReceipt.result],unresolved:originalReceipt.unresolved?[...originalReceipt.unresolved]:undefined};
@@ -2554,7 +2554,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       }
       else {
        const target=restoredRow.result[k];
-       if(j.doc.renderComparison&&ordinaryStoredQualityNeedsCheck(u.text,target,{maintenance:restoredContext.maintenanceContext})){
+       if(j.doc.renderComparison&&ordinaryStoredQualityNeedsCheck(u.text,target,{maintenance:restoredContext.maintenanceContext,scopedEquipmentTitleContext:{...restoredContext,sourceOrdinal:k},scopedEquipmentTitleTerms:restoreTerms})){
        const approved=Boolean(provePublicResult&&j.publicResultRevision)||relation===target||canonicalMiraWipeReading(u.text,builtin.get(u))===target||
         isReviewedCorrection(corrections,memoryScopeFor(j),u.text,target)||Boolean(refreshedMemory&&!refreshedMemory.draft.untranslated&&refreshedMemory.draft.text===target)||
         Boolean(preserveInstruction(u.text)&&await verifySavedProcedure(u.text,target,restoreTerms,restoredContext));
@@ -3667,7 +3667,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           }
           revisedResults[k]=result;
           if(!sense.issue&&(relation!==null||foreignHome))revisedUnresolved[k]=false;
-          if(j.doc.renderComparison&&ordinaryStoredQualityNeedsCheck(u.text,result,{maintenance:partialContext.maintenanceContext})){
+          if(j.doc.renderComparison&&ordinaryStoredQualityNeedsCheck(u.text,result,{maintenance:partialContext.maintenanceContext,scopedEquipmentTitleContext:{...partialContext,sourceOrdinal:k},scopedEquipmentTitleTerms:terms})){
           const approved=Boolean(j.reviewedPackCheck==='partial'&&partial===j.pageReuse)||relation===result||canonicalMiraWipeReading(u.text,reviewedMemory.readings.get(u))===result||
            isReviewedCorrection(corrections,memoryScopeFor(j),u.text,result)||Boolean(refreshedMemory&&!refreshedMemory.draft.untranslated&&refreshedMemory.draft.text===result)||
            Boolean(preserveInstruction(u.text)&&await verifySavedProcedure(u.text,result,terms,partialContext));
