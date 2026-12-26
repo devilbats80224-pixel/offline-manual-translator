@@ -6,6 +6,7 @@ import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
 import {pdfFontTraits} from '../src/pdf-style.mjs';
 import {fitPdfRows,pdfWrapAtoms} from '../src/layout-report.mjs';
 import {prepareRetainedSourceRasterContext} from '../src/native-retained-preview.mjs';
+import {exactRectVectorSourceWitness} from '../src/native-rect-vector-source.mjs';
 const shaBytes=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
 const sha=text=>shaBytes(new TextEncoder().encode(text));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -44,6 +45,7 @@ export async function verifyGenericUiVisible({original,output,page,reported,body
   if(scales.length!==1)return false;const v=p.getViewport({scale:scales[0]}),other=q.getViewport({scale:scales[0]});
   if(!same(v.transform,other.transform))return false;
   const raw=await p.getTextContent(),{section}=await extractNativePdfPageText({pg:p,raw,view:base,p:page,OPS:pdfjs.OPS}),owners=nativeItemOwnershipForPage(section);
+  const vectorList=await p.getOperatorList(),vectorAnnotations=await p.getAnnotations({intent:'any'}),vector=exactRectVectorSourceWitness({list:vectorList,OPS:pdfjs.OPS,view:p.view,annotationCount:Array.isArray(vectorAnnotations)?vectorAnnotations.length:null});
   if(!owners||owners.unboundNonblankItemCount!==0||body.source.length!==section.units.length||body.target.length!==section.units.length||!current())return false;
   // Bind only the independently extracted actual page and exact original
   // edition; other document slots are not asserted as observed.
@@ -74,7 +76,14 @@ export async function verifyGenericUiVisible({original,output,page,reported,body
   }
   const old=before.getContext('2d').getImageData(0,0,w,h).data,now=after.getContext('2d').getImageData(0,0,w,h).data;
   if(!aPixels.every((n,i)=>n===old[i]&&(!(i%4===3)||n===255)))return false;
-  if(multi.length&&!bPixels.every((n,i)=>n===now[i]&&(!(i%4===3)||n===255)))return false;
+  if((multi.length||vector)&&!bPixels.every((n,i)=>n===now[i]&&(!(i%4===3)||n===255)))return false;
+  if(vector)for(const rect of vector.rects){
+   const [l,t]=v.convertToViewportPoint(rect[0],rect[3]),[r,b]=v.convertToViewportPoint(rect[2],rect[1]);
+   const bounds=[Math.max(0,Math.floor(l)-1),Math.max(0,Math.floor(t)-1),Math.min(w,Math.ceil(r)+1),Math.min(h,Math.ceil(b)+1)];
+   for(let y=bounds[1];y<bounds[3];y++)for(let x=bounds[0];x<bounds[2];x++){
+    const i=(y*w+x)*4;if([0,1,2,3].some(k=>old[i+k]!==now[i+k]))return false;
+   }
+  }
   for(const {box:[l,t,r,b],used} of scopes){
    let changed=0,removed=0,added=0;
    for(let y=t;y<b;y++)for(let x=l;x<r;x++){
