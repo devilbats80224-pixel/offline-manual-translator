@@ -15,7 +15,9 @@ import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from './reviewed-reconstructed-reading.mjs';
-import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft} from './source-semantic-group.mjs';
+import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
+import {detectDocumentProfile} from './document-profile.mjs';
+import {maintenanceContext} from './translation-quality.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -272,6 +274,16 @@ export function readSplitClipLogicalOutcome(token,doc,page,unit){
   return identity?Object.freeze({...identity,state:attempt.state}):null;
  }catch{return null;}
 }
+// Only the exact reviewed fallback may use a false heuristic. Rebuild
+// its original page, adjacent pages and first-two-page context from the
+// independently bound document, never from a caller's asserted domain.
+function exactReviewedReconstructedContext(doc,page,context){
+ try{const sections=doc.sections,lines=sections[page-1].units.map(u=>u.text),documentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text));
+  const adjacent=offset=>{const s=sections[page-1+offset];return s?{page:s.p,lines:s.units.map(u=>u.text)}:null;};
+  return context.documentDigest===doc.fileDigest&&context.sourcePage===page&&same(context.nativePageLines,lines)&&same(context.nativeDocumentLines,documentLines)&&
+   JSON.stringify(context.nativeAdjacentPageLines)===JSON.stringify({prev:adjacent(-1),next:adjacent(1)})&&context.maintenanceContext===maintenanceContext(lines)&&context.documentMaintenanceContext===maintenanceContext(documentLines);
+ }catch{return false;}
+}
 export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
@@ -281,7 +293,17 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  let diagnosticValid=true;
  const attempt={state:null,live:()=>{try{return diagnosticValid=diagnosticValid&&current()===true&&!!readSplitClipNativeInput(token,doc,page,unit);}catch{return diagnosticValid=false;}}};
  logicalAttemptOutcomes.set(token,attempt);
- const deterministic=(context?.maintenanceContext||context?.documentMaintenanceContext)?recoveredMaintenanceReading(source):null;
+ // A damaged maintenance heading can hide the page/document keyword
+ // heuristic. An existing independently reviewed exact reconstructed
+ // relation is stronger than that heuristic, but only at its original
+ // edition/page/owner and with current relevant glossary compatibility.
+ const maintenance=context?.maintenanceContext||context?.documentMaintenanceContext;
+ const relation=reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source});
+ if(!maintenance&&relation){
+  if(!exactReviewedReconstructedContext(doc,page,context)){attempt.state='source-context-held';return null;}
+  if(!compatibleReviewedParagraphTerms(terms,detectDocumentProfile(doc.sections),source)){attempt.state='active-override-or-source-conflict-held';return null;}
+ }
+ const deterministic=maintenance?recoveredMaintenanceReading(source):relation;
  if(source.length>550||source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
@@ -300,7 +322,6 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  record.promise=(async()=>{
   try{
    if(!live())return null;
-   const relation=deterministic?reviewedReconstructedSingle({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source}):null;
    const answer=deterministic?{text:relation?.text??deterministic.text,review:true,verifiedProcedure:false,untranslated:false}:await renderText(source,terms,async(text,reason)=>{
     if(!live())throw Error('logical source draft budget held');
     if(requests!==0){retryHeld=true;throw Error('logical source draft budget held');}

@@ -10,6 +10,13 @@ import {recoveredMaintenanceReading} from '../src/recovered-maintenance-reading.
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from '../src/reviewed-reconstructed-reading.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
+import {maintenanceContext} from '../src/translation-quality.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {deriveConsumableTerms} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {verifyNativeReconstructedHistory} from './native-reconstructed-history-fixture.mjs';
 import {verifyNativeDamagedAppGroup} from './native-damaged-logical-app-selection-fixture.mjs';
 import {expandedDamagedGroups} from './native-damaged-ligature-expanded-groups.mjs';
@@ -18,8 +25,8 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 
 export async function verifyExpandedDamagedGlyphFixture(root){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
- let sourceRows=0,translated=0,groupReadings=0,groupHeld=0,appGroups=0,appMembers=0,appIntact=0,appNegatives=0,opens=0,closes=0,providerCalls=0,negatives=0,retainedSingle=0,retainedGroups=0,associationNegatives=0,historySingle=0,historyGroups=0,historyNegative=0,historyOpens=0,historyCloses=0;
- const terms=parseGlossary(defaultTerms('fab'));
+ let reviewedWithoutHeuristic=0,heuristicNegatives=0,currentCompatibleWithoutHeuristic=0,currentTermHeldWithoutHeuristic=0,sourceRows=0,translated=0,groupReadings=0,groupHeld=0,appGroups=0,appMembers=0,appIntact=0,appNegatives=0,opens=0,closes=0,providerCalls=0,negatives=0,retainedSingle=0,retainedGroups=0,associationNegatives=0,historySingle=0,historyGroups=0,historyNegative=0,historyOpens=0,historyCloses=0;
+ const terms=parseGlossary(defaultTerms('fab')),currentCompatiblePins=[],currentHeldPins=[];
  for(const [id,edition,records] of expandedDamagedGlyphRows){
   const file=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(file),file);
   const bytes=new Uint8Array(await readFile(file));assert.equal(H(bytes),edition);
@@ -34,6 +41,7 @@ export async function verifyExpandedDamagedGlyphFixture(root){
     pg.cleanup();
    }
    const doc={fileDigest:edition,sections},revision=['exact'];
+   const profile=detectDocumentProfile(sections),defaults=parseGlossary(defaultTerms(profile)),activeTerms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:verifiedPublicSource(edition)}).terms;
    for(const [p,candidate] of candidates){
     assert.ok(candidate&&bindSplitClipNativePage(candidate,doc,edition));
     const tokens=await prepareSplitClipNativeInputs({candidate,doc,section:sections[p-1],edition,source:bytes,OPS,revision,readRevision:()=>revision,current:()=>true,open(data,extra){
@@ -50,8 +58,26 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      assert.equal(proof.sourceOnly,true);assert.equal(proof.paintAuthority,false);assert.equal(proof.automaticStore,false);
      assert.ok(!proof.source.includes('\ufffd')&&unit.orig.includes('\ufffd'));sourceRows++;
      if(expected===null){assert.equal(recoveredMaintenanceReading(proof.source),null);continue;}
-     const context={documentDigest:edition,sourcePage:p,nativePageLines:sections[p-1].units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:true};
-     const reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate:async()=>{providerCalls++;throw Error('deterministic reading must not invoke provider');}});
+     const adjacent=offset=>{const s=sections[p-1+offset];return s?{page:s.p,lines:s.units.map(u=>u.text)}:null;};
+     const context={documentDigest:edition,sourcePage:p,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},nativePageLines:sections[p-1].units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:maintenanceContext(sections[p-1].units.map(u=>u.text)),documentMaintenanceContext:maintenanceContext(sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)))};
+     if(!context.maintenanceContext&&!context.documentMaintenanceContext){
+      reviewedWithoutHeuristic++;
+      if(reviewedWithoutHeuristic===1){
+       const held=async(overrides,heldTerms=activeTerms)=>translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms:heldTerms,context:{...context,...overrides},current:()=>true,translate:async()=>{providerCalls++;throw Error('held reviewed source must not invoke provider');}});
+       for(const changed of [{documentDigest:'0'.repeat(64)},{sourcePage:p+1},{nativeDocumentLines:['foreign']},{nativeAdjacentPageLines:{prev:null,next:null}}]){assert.equal(await held(changed),null);heuristicNegatives++;}
+       const key=[...activeTerms.keys()].find(k=>k.length>2&&proof.source.toLowerCase().includes(k.toLowerCase()));assert.ok(key);const changedTerms=new Map(activeTerms);changedTerms.set(key,'非核准用語');assert.equal(await held({},changedTerms),null);assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');heuristicNegatives++;
+      }
+     }
+     const translate=async()=>{providerCalls++;throw Error('deterministic reading must not invoke provider');};
+     let reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms:activeTerms,context,current:()=>true,translate});
+     if(!context.maintenanceContext&&!context.documentMaintenanceContext){
+      if(reading){currentCompatibleWithoutHeuristic++;currentCompatiblePins.push([edition,p,ordinal,original,expected]);}else{
+       assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');currentTermHeldWithoutHeuristic++;currentHeldPins.push([edition,p,ordinal,original,expected]);
+       // Explicit standalone baseline proof only; production never retries
+       // a known refused current term with the old glossary.
+       reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
+      }
+     }
      assert.equal(reading?.targetSHA,expected);assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(reading.reviewedRelation.targetSHA,expected);assert.equal(reading.reviewedRelation.sourceSHA,recovered);retainedSingle++;
      if(retainedSingle===1){
       const input={edition,page:p,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source:proof.source};
@@ -71,7 +97,8 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      if(targetHash===null){assert.equal(group,null);groupHeld++;continue;}
      assert.ok(group&&group.sourceOnly&&!group.paintAuthority&&!group.automaticStore);
      assert.equal(group.sourceSHA,sourceHash);assert.deepEqual(group.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]),members);
-     const context={documentDigest:edition,sourcePage:p,nativePageLines:sections[p-1].units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:true};
+     const adjacent=offset=>{const s=sections[p-1+offset];return s?{page:s.p,lines:s.units.map(u=>u.text)}:null;};
+     const context={documentDigest:edition,sourcePage:p,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},nativePageLines:sections[p-1].units.map(u=>u.text),nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),maintenanceContext:maintenanceContext(sections[p-1].units.map(u=>u.text)),documentMaintenanceContext:maintenanceContext(sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)))};
      const draft=await translateAdjacentLogicalReading(group,doc,{terms,context,current:()=>true,translate:async()=>{providerCalls++;throw Error('deterministic group must not invoke provider');}});
      assert.equal(draft?.targetSHA,targetHash);assert.equal(draft.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(draft.reviewedRelation.targetSHA,targetHash);retainedGroups++;
      if(retainedGroups===1){
@@ -118,5 +145,6 @@ export async function verifyExpandedDamagedGlyphFixture(root){
   }
  }
  assert.equal(historySingle,56);assert.equal(historyGroups,7);assert.ok(historyNegative>=2);assert.equal(historyOpens,historyCloses);assert.equal(associationNegatives,9);assert.equal(retainedSingle,56);assert.equal(retainedGroups,7);assert.equal(sourceRows,67);assert.equal(translated,56);assert.equal(groupReadings,7);assert.equal(groupHeld,1);assert.equal(appGroups,7);assert.equal(opens,15);assert.equal(closes,opens);assert.equal(providerCalls,0);assert.equal(negatives,6);
- return {historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.equal(reviewedWithoutHeuristic,29);assert.equal(currentCompatibleWithoutHeuristic,20);assert.equal(currentTermHeldWithoutHeuristic,9);assert.equal(heuristicNegatives,5);assert.equal(H(JSON.stringify(currentCompatiblePins)),'e724474a5f2e830e2224fa1998d81c6bae717ae8826ef807cc14a1589492a797');assert.equal(H(JSON.stringify(currentHeldPins)),'225ce62c4f63725a28aaa766c06c3ae38407893c327366940342819de46ddb8f');
+ return {reviewedWithoutHeuristic,heuristicNegatives,currentCompatibleWithoutHeuristic,currentTermHeldWithoutHeuristic,compatiblePinsSHA:H(JSON.stringify(currentCompatiblePins)),heldPinsSHA:H(JSON.stringify(currentHeldPins)),heldOrdinals:currentHeldPins.map(x=>[x[1],x[2]]),historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
