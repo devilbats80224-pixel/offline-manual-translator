@@ -8,7 +8,7 @@ import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'
 import reviewedComplete from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,139);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
+ assert.equal(publicReconstructedBodyPages.length,145);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -34,7 +34,9 @@ test('independently reviewed native complete groups add exact whole readings, ne
  assert.equal(reviewedComplete.ritFo21ReviewReceiptSHA,'c129b8d50e4ad53f5d5ebd962f336d49a4b4e633a173486e099da9eeb9dac56a');
  assert.equal(reviewedComplete.arizonaP5000ReviewReceiptSHA,'3972961a6e6db915e68a6f58f5e95a8abd568eb0d1609de3cffcbd989c539f2c');
  assert.equal(reviewedComplete.remainingPartialReviewReceiptSHA,'60b0aad20389f09221d1f03ce95794bf3997830e3d9e9424a1adf646a543f137');
- assert.equal(reviewedComplete.pages.length,54);let groups=0,members=0,coexisting=0;
+ assert.equal(reviewedComplete.nonoverlapEightReviewReceiptSHA,'07c7f3aa89b5cca63e6e67ff9c402a53314cd903f2f1c3dc6a85460cc9ea890a');
+ assert.equal(reviewedComplete.nonoverlapOrderedNumericReviewReceiptSHA,'292085612fb872c89f8451445405cb667dad79f82c059aca8c884f40e44b2935');
+ assert.equal(reviewedComplete.pages.length,62);let groups=0,members=0,coexisting=0;
  for(const page of reviewedComplete.pages){
   assert.ok(Object.isFrozen(page));assert.ok([page.edition,page.rawSHA,page.nativeSHA,page.fontPartitionSHA].every(valid));const old=catalog.find(g=>g.edition===page.edition&&g.page===page.page);
   if(old){coexisting++;assert.equal(old.rawSHA,page.rawSHA);assert.equal(old.nativeSHA,page.nativeSHA);}
@@ -44,7 +46,7 @@ test('independently reviewed native complete groups add exact whole readings, ne
    groups++;
   }
  }
- assert.equal(groups,72);assert.equal(members,117);assert.equal(coexisting,15);
+ assert.equal(groups,81);assert.equal(members,126);assert.equal(coexisting,17);
 });
 test('actual app reading-only adapter keeps canonical rows, vetoes stale companion and correction, no stored authority',async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
