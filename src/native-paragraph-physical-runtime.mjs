@@ -214,7 +214,7 @@ export function createReviewedSingletonPageCollection(){
     if(!items.length)return false;
     items.sort((a,b)=>a.ordinal-b.ordinal);const page=items[0].page,section=doc.sections[page-1];
     if(items.some((x,i)=>x.page!==page||i&&x.ordinal===items[i-1].ordinal)||!section)return false;
-    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));revision++;return true;
+    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));return true;
    }catch{return false;}
   },
   snapshot(doc,selected){
@@ -226,10 +226,17 @@ export function createReviewedSingletonPageCollection(){
   },
   captureOnly(doc,selected,current=()=>false){
    try{
-    const slots=selected.map(page=>pages.get(page)).filter(slot=>slot?.doc===doc);
-    if(!slots.length||slots.length>4||slots.some(s=>s.items.length>4)||typeof current!=='function')return null;
+    if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1||typeof current!=='function')return null;
+    const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
+    if(chosen.some((page,i)=>!Number.isSafeInteger(page)||page<1||doc.sections[page-1]?.p!==page||i&&page<=chosen[i-1]))return null;
+    // Capture absence as well as presence for every page in this operation.
+    // A newly registered unrelated page is not part of a single-page
+    // Preview, but is part of the original whole-document Save snapshot.
+    const captured=chosen.map(page=>({page,section:doc.sections[page-1],slot:pages.get(page)}));
+    const slots=captured.map(x=>x.slot).filter(slot=>slot?.doc===doc);
+    if(!slots.length||slots.length>4||slots.some(s=>s.items.length>4)||captured.some(x=>x.slot&&x.slot.doc!==doc))return null;
     const generation=++revision;let valid=true;
-    const live=()=>{try{return valid=valid&&current()===true&&revision===generation&&slots.every(slot=>pages.get(slot.section.p)===slot&&doc.sections[slot.section.p-1]===slot.section&&slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;}));}catch{return valid=false;}};
+    const live=()=>{try{return valid=valid&&current()===true&&revision===generation&&captured.every(x=>pages.get(x.page)===x.slot&&doc.sections[x.page-1]===x.section)&&slots.every(slot=>slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;}));}catch{return valid=false;}};
     if(!live())return null;
     return Object.freeze({page:slots[0].section.p,revision:generation,current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
      try{

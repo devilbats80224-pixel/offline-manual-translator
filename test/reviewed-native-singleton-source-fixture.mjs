@@ -23,9 +23,10 @@ import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,rea
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted,onCommittedBatch}={}){
+export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted,onCommittedBatch,ownedDocument}={}){
  const expected=pin.groups.filter(g=>g.singletonBeforeProvider);if(!expected.length)return {groups:0,negatives:0};
- const owned={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===pin.page?proof:null},index=pin.page-1,s=owned.sections[index];
+ const owned=ownedDocument??{...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===pin.page?proof:null},index=pin.page-1,s=owned.sections[index];
+ assert.equal(owned.sections,doc.sections);assert.equal(owned.fileDigest,doc.fileDigest);assert.equal(owned.publicReconstructedBodyReadingAt(pin.page),proof);
  const profile=detectDocumentProfile(owned.sections),scope=detectAutomaticMemoryScopeForDocument(owned,profile),groups=reviewedNativeSingletonGroupsForPage(owned,index,{profile,scope});
  assert.equal(groups.length,expected.length);
  const other=nativeSemanticGroupsForPage(owned,index,{includeReviewedShortSteps:true}).filter(g=>g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,owned,{profile,scope}));

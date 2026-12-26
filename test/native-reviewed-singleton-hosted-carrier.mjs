@@ -9,6 +9,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 import {bindNativeParagraphPhysicalReading,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch} from '../src/native-reviewed-singleton-carrier.mjs';
@@ -24,7 +25,7 @@ const root=await realpath(process.argv[2]),manifestBytes=await readFile(path.joi
 const rows=JSON.parse(manifestBytes).rows,app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const standardFontDataUrl=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra});
-const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
+const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -123,10 +124,15 @@ try{
   try{
    const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
    for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p,OPS});sections.push(section);raws.push(raw);}
-   const doc={fileDigest:edition,sections};
-   for(const page of new Set(wanted.filter(w=>w.id===id).map(w=>w.page))){
-    const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===page),args={source,edition,pageCount:pdf.numPages,raw:raws[page-1],section:sections[page-1],sections},proof=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(proof);
-    await verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
+   const doc={fileDigest:edition,sections},proofs=new Map(),scopeTests=new Map();
+   const pages=new Set(wanted.filter(w=>w.id===id).map(w=>w.page));
+   for(const page of pages){
+    const args={source,edition,pageCount:pdf.numPages,raw:raws[page-1],section:sections[page-1],sections},proof=readPublicReconstructedBodyReading(await preparePublicReconstructedBodyReading(args));assert.ok(proof);proofs.set(page,proof);
+   }
+   const ownedDocument={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>proofs.get(p)??null};
+   for(const page of pages){
+    const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===page),proof=proofs.get(page);
+    await verifyReviewedSingletonSource(doc,app,proof,pin,{ownedDocument,onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
      const expected=wanted.find(w=>w.id===id&&w.page===page&&w.ordinal===ordinal);if(!expected||mode!=='both'&&lane!==mode)return;
      const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
      let input;
@@ -140,7 +146,19 @@ try{
       const prepared=await next.prepare({source,sourceSha:edition,open,OPS});assert.equal(prepared?.page,page);input=prepared.input;counts.uiCollectionSingle++;
       live=false;assert.equal(next.current(),false);live=true;assert.equal(next.current(),false);
      }else input=await prepareReviewedSingletonCarrierInput({token,doc,source,sourceSha:edition,open,OPS});
-     if(!expected.ready){assert.equal(input,null);counts.mixedHeld++;return;}
+     if(!expected.ready){
+      assert.equal(input,null);counts.mixedHeld++;
+      const check=scopeTests.get(lane);assert.ok(check&&check.doc===doc);
+      assert.ok(check.preview.current()&&check.save.current()&&check.previewSnapshot()&&check.saveSnapshot());
+      const tokens=Object.freeze([token]);assert.ok(check.previewCollection.register(doc,body,tokens));assert.ok(check.saveCollection.register(doc,body,tokens));
+      assert.equal(check.preview.current(),true,'new unrelated actual page must not supersede exact page Preview');assert.equal(check.previewSnapshot(),true);counts.uiUnrelatedPreviewKept++;
+      assert.equal(check.save.current(),false,'new actual page is part of the whole Save source snapshot');assert.equal(check.saveSnapshot(),false);counts.uiWholeSaveInvalidated++;
+      let opened=0;assert.equal(await check.save.prepare({source,sourceSha:edition,open(){opened++;},OPS}),null);assert.equal(opened,0);
+      // A same-page registration still revokes both source-generation
+      // intents forever; no replay of the earlier dispatch revision.
+      assert.ok(check.previewCollection.register(doc,check.body,check.tokens));assert.equal(check.preview.current(),false);assert.equal(check.previewSnapshot(),false);
+      return;
+     }
      assert.ok(input&&reviewedSingletonCarrierInputCurrent(input,source));assert.equal(H(input.target),H(reading.text));assert.equal(input.paintAuthority,false);assert.equal(doc.sections[page-1].units[ordinal].tr,null);counts.sourceInputs++;counts.modes[lane]++;
      assert.equal(reviewedSingletonCarrierInputCurrent({...input},source),false);
      const wire=prepareReviewedSingletonCarrierWire(input,source,1);assert.ok(wire);assert.equal(wire.nativeSingleton.rows.length,1);
@@ -178,6 +196,10 @@ try{
      const collection=createReviewedSingletonPageCollection();assert.ok(collection.register(doc,body,Object.freeze(tokens)));
      const intent=collection.captureOnly(doc,[page],()=>true),prepared=await intent.prepare({source,sourceSha:edition,open,OPS});assert.equal(prepared?.page,page);
      const joint=prepared.input;assert.ok(joint&&reviewedSingletonJointCarrierInputCurrent(joint,source));counts.uiCollectionJoint++;
+     const previewCollection=createReviewedSingletonPageCollection(),saveCollection=createReviewedSingletonPageCollection(),sealed=Object.freeze(tokens);
+     assert.ok(previewCollection.register(doc,body,sealed));assert.ok(saveCollection.register(doc,body,sealed));
+     const all=doc.sections.map(s=>s.p),preview=previewCollection.captureOnly(doc,[page],()=>true),save=saveCollection.captureOnly(doc,all,()=>true);
+     assert.ok(preview?.current()&&save?.current());scopeTests.set(lane,{doc,body,tokens:sealed,previewCollection,saveCollection,preview,save,previewSnapshot:previewCollection.snapshot(doc,[page]),saveSnapshot:saveCollection.snapshot(doc,all)});
      assert.equal(joint.omitted.binding.operators,inputs.reduce((n,x)=>n+x.plan.omitted.binding.operators,0));assert.equal(joint.paintAuthority,false);
      assert.equal(await prepareReviewedSingletonJointCarrierInput({inputs:inputs.slice().reverse(),source,open,OPS}),null);
      assert.equal(await prepareReviewedSingletonJointCarrierInput({inputs:[inputs[0],inputs[0]],source,open,OPS}),null);
@@ -205,7 +227,7 @@ try{
    }
   }finally{await task.destroy();}
  }
- const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.
  if(!sourceOnly){
