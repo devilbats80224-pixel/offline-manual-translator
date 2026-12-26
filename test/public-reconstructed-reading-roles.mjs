@@ -32,7 +32,11 @@ export function exactFoam10ReconstructedRoles(groups){
  need(plan.members===17&&plan.primary.length===1&&plan.primary[0].page===5&&plan.primary[0].index===4&&
   plan.primary[0].sourceSHA==='b9ca42d0d48d396d82ea045f3d6eedf300684ecdb3d21c364987b9895b9b3154'&&plan.primary[0].targetSHA==='76907a1ac23764bfefce11a1ec022662d44df7d2461e97482fd73cdfd326db2b'&&
   plan.supplemental.length===3&&JSON.stringify(plan.supplemental.map(g=>[g.page,g.members.length]).sort((a,b)=>a[0]-b[0]))==='[[1,13],[2,1],[7,2]]','Foam10 exact reconstructed roles');
- return plan;
+ // The runtime-only source reconstruction is not a catalogue member or
+ // new primary. Its independently proved exact source/target pair must
+ // appear once at the end of p1 in BOTH ordinary/SOP card and download.
+ const duration=Object.freeze({sourceSHA:'a1137cdae452b4d2df749464dd5a73de74d5fcf3c17fb2ff839350a536ebc580',targetSHA:'d42617a58d67f90d92f8f8c8e4b4c7657fe2a02a2e61b91de85383c16d128247'});
+ return {...plan,members:plan.members+1,supplemental:plan.supplemental.map(g=>g.page===1?{...g,members:[...g.members,duration]}:g)};
 }
 export function verifyReconstructedPrimaryRows(plan,body){
  for(const r of plan.primary){
