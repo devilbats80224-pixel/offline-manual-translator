@@ -165,14 +165,14 @@ export async function readNativeLogicalRolePaintInputs(result,source,open,OPS){
 export function exactRetainedRawShowPartition(runs,owner,items){
  try{
   if(!Array.isArray(runs)||!runs.length||runs.length>24||!Array.isArray(owner?.indices)||!owner.indices.length||owner.indices.length>24||!Array.isArray(items))return false;
-  let at=0,prev=-1;for(const i of owner.indices){
+  let at=0,prev=-1,priorRight=-Infinity;for(const i of owner.indices){
    if(!Number.isSafeInteger(i)||i<=prev||i>=items.length)return false;prev=i;
    const item=items[i],t=item?.transform,needle=typeof item?.str==='string'?normal(item.str):'';
    if(!needle||!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite)||t[1]!==0||t[2]!==0||t[0]<=0||t[3]<=0||!Number.isFinite(item.width)||item.width<=0||!Number.isFinite(item.height)||item.height<=0)return false;
-   const q=[t[4],t[5]-item.height*.22,t[4]+item.width,t[5]+item.height*.88];
-   for(const j of [i-1,i+1]){const n=items[j],v=n?.transform;if(typeof n?.str==='string'&&n.str.length>0&&!n.str.trim()&&Array.isArray(v)&&v.length===6&&v.every(Number.isFinite)&&v[1]===0&&v[2]===0&&Math.abs(v[5]-t[5])<=.25&&Number.isFinite(n.width)&&n.width>=0){q[0]=Math.min(q[0],v[4]);q[2]=Math.max(q[2],v[4]+n.width);}}
+   const q=[t[4],t[5]-item.height*.22,t[4]+item.width,t[5]+item.height*.88],left=q[0],right=q[2];
+   for(const j of [i-1,i+1]){const n=items[j],v=n?.transform;if(typeof n?.str==='string'&&n.str.length>0&&!n.str.trim()&&Array.isArray(v)&&v.length===6&&v.every(Number.isFinite)&&v[1]===0&&v[2]===0&&Math.abs(v[5]-t[5])<=.25&&Number.isFinite(n.width)&&n.width>=0){if(j===i-1&&Math.abs(v[4]+n.width-left)<=.25&&v[4]<=left)q[0]=Math.min(q[0],v[4]);if(j===i+1&&Math.abs(v[4]-right)<=.25&&v[4]+n.width>=right)q[2]=Math.max(q[2],v[4]+n.width);}}
    let text='',count=0;
-   while(at<runs.length&&text!==needle){const r=runs[at++],part=normal(r.text);if(!part||!r.eligible||!inside(r.bounds,q,.25))return false;text+=part;count++;if(!needle.startsWith(text))return false;}
+   while(at<runs.length&&text!==needle){const r=runs[at++],part=normal(r.text);if(!part||!r.eligible||!inside(r.bounds,q,.25)||r.bounds[0]<priorRight-.25)return false;priorRight=r.bounds[2];text+=part;count++;if(!needle.startsWith(text))return false;}
    if(!count||text!==needle)return false;
   }
   return at===runs.length;

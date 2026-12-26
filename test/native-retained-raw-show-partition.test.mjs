@@ -7,4 +7,6 @@ test('coalesced raw item binds complete unique ordered source shows without card
  assert.equal(exactRetainedRawShowPartition(runs,{indices:[0]},items),true);
  for(const bad of [runs.slice(1),runs.slice().reverse(),runs.map((r,i)=>i===1?{...r,bounds:[90,97,130,110]}:r),runs.map((r,i)=>i===1?{...r,text:'ZX4403'}:r)])assert.equal(exactRetainedRawShowPartition(bad,{indices:[0]},items),false);
  assert.equal(exactRetainedRawShowPartition(runs,{indices:[0,0]},items),false);
+ assert.equal(exactRetainedRawShowPartition([runs[0],{...runs[1],bounds:[100,97.36,140,110.56]}],{indices:[0]},[...items,{str:' ',transform:t(150),width:4,height:12}]),false);
+ assert.equal(exactRetainedRawShowPartition([{...runs[0],bounds:[60,97.36,79,110.56]},{...runs[1],bounds:[20,97.36,59,110.56]}],{indices:[0]},items),false);
 });
