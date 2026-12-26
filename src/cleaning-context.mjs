@@ -128,7 +128,7 @@ export function renderCleaningProcedure(input){
  if(rotate){
   const belt=cleaningTool(rotate[1]),pen=cleaningTool(rotate[2]);
   if(belt&&pen&&/\bscrubbelt[®™]?$/iu.test(rotate[1])&&/\bscrubwright[®™]? pen$/iu.test(rotate[2]))
-   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，避免 '+rotate[3]+' 研磨帶的單一區域一直受力而斷裂。';
+   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，使各處輪流受力，避免 '+rotate[3]+' 研磨帶的單一區域一直受力而斷裂。';
  }
  const ports=input.match(/^1[.)] make sure to wipe all pump ports, slit valves and o[- ]ring surfaces[.]?\s+2[.)] wipe (?:the )?top reflector plate with (?:an? )?freshly (DI water|IPA|UPW)[ -]saturated (.+)$/iu);
  if(ports){
