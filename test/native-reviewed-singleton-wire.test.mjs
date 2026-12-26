@@ -179,6 +179,7 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  assert.equal(projectUiSaveBoundary({stage:'preview-drain-held',failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-preview-drain-held-stale');
  for(const stage of ['preview-drain-timeout-held','preview-drain-current-held'])assert.equal(projectUiSaveBoundary({stage,failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-stale');
  assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
+ for(const stage of ['native-export-null-held','native-export-rejected-held','native-export-invalid-held','native-export-result-ready','native-output-receipt-entered','native-output-coverage-entered','native-output-layout-entered','native-download-entered'])assert.equal(projectUiSaveBoundary({stage,failure:'exception',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-exception');
  assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
  assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:false,closedCause:'page-crash'}),'save-pointer-complete-dom-unavailable-page-crash');
@@ -187,6 +188,20 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:'replaced',trustedClicks:1,stage:'download-issued'}),'save-pointer-complete-control-replaced');
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:2,stage:'download-issued'}),'save-pointer-complete-duplicate-trusted-click');
 
+});
+
+test('actual export boundary distinguishes refused output types without changing return or rejection',async()=>{
+ const {readFile}=await import('node:fs/promises'),{currentDocumentExport}=await import('../src/current-render-generation.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function exportResult('),to=app.indexOf('let sopWarmComparison=',from);assert.ok(from>=0&&to>from);
+ const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt',app.slice(from,to)+'\nreturn exportResult;');
+ const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null);
+ const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
+ for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
+  const stages=[],doc={renderComparison:true,export:async()=>value},job={doc,imageSections:[]},generation={doc,current:()=>true};
+  const pending=exportResult(job,generation,generation.current,s=>stages.push(s));
+  if(value===null)await assert.rejects(pending);else assert.equal(await pending,value);
+  assert.equal(stages.at(-1),stage);assert.ok(!stages.some(s=>s.includes('private')));
+ }
 });
 
 test('composed Save first refusal distinguishes actual nonselected page graph from input and pixel failure without new rendering',async()=>{

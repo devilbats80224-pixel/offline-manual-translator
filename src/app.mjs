@@ -2031,6 +2031,9 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     observe('native-export-entered');
     const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current});
     observe('native-export-returned');
+    if(result==null)observe('native-export-null-held');
+    else if(typeof result==='symbol')observe('native-export-rejected-held');
+    else if(typeof result!=='object')observe('native-export-invalid-held');
     if(!reservation.current())throw new StaleRenderGenerationError();return result;
   });}finally{reservation.release();}
 }
@@ -4291,11 +4294,15 @@ $('save').onclick=async()=>{
     setButtons();status('在本機重建 '+j.file.name+' 的格式…');
     requireDocumentExportIntent(intent);
     const out=await exportResult(j,generation,intent.current,observe);
+    const observeOutput=stage=>{if(out&&typeof out==='object')observe(stage);};
+    observeOutput('native-export-result-ready');
     requireDocumentExportIntent(intent);
+    observeOutput('native-output-receipt-entered');
     j.overflow=out.overflow??[];j.layout=out.layout??[];
     if((!generation||generation.current())&&outputCoverageCurrent(coverageContext,j.doc,j.sections,j.imageSections,coverageRevision(j)))
      uploadOutputReceipts.set(j,{context:coverageContext,generation,selectionEpoch:saveSelectionEpoch,overflow:j.overflow.length,layoutRows:j.layout.length});
     else uploadOutputReceipts.delete(j);
+    observeOutput('native-output-coverage-entered');
     const ext=j.file.name.split('.').at(-1).toLowerCase();
     const imageNotice=imageReviewNotice(imageReviewReport(j.imageSections));
     const gaps=untranslatedParagraphs(j.sections);
@@ -4305,8 +4312,10 @@ $('save').onclick=async()=>{
     // The visible layout report belongs to this download, not to the later IndexedDB commit.
     if(syntheticPublic&&(!await syntheticOutputCurrent(j,'save')||current!==j))throw Error('Synthetic source held');
     requireDocumentExportIntent(intent);
+    observeOutput('native-output-layout-entered');
     if(current===j)showLayoutResult(j);
     requireDocumentExportIntent(intent);
+    observeOutput('native-download-entered');
     save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
