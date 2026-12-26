@@ -26,7 +26,15 @@ function assertFontUnitGate(wf){
  for (const id of ['ubuntu-font-cache-key','ubuntu-font-cache-restore','ubuntu-font-cache-save']) assert.ok(font.includes(`steps.${id}.outcome`));
  assert.match(font,/name: ubuntu-cjk-font\s+path: \$\{\{ runner\.temp \}\}\/ubuntu-cjk-font\/\s+if-no-files-found: error\s+retention-days: 1/u);
  const technical=wf.slice(wf.indexOf('name: Exact public technical reading and Save'),wf.indexOf('\n  offline-regression:'));
- assert.match(technical,/needs: \[bundle, ubuntu-font\]/u);
+ const backup=wf.slice(wf.indexOf('\n  folder-backup:'),wf.indexOf('\n  public-publisher-native:'));
+ for(const lane of [technical,backup]){
+  assert.match(lane,/needs: \[bundle, ubuntu-font\]/u);
+  assert.match(lane,/artifact-ids: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-id \}\}\s+digest-mismatch: error/u);
+  assert.match(lane,/FONT_PACKAGE_SHA: \$\{\{ needs\.ubuntu-font\.outputs\.ubuntu-font-package-sha \}\}/u);
+  assert.match(lane,/run: python3 -B scripts\/ubuntu-cjk-font-artifact\.py install "\$\{RUNNER_TEMP\}\/ubuntu-cjk-font" "\$FONT_PACKAGE_SHA"/u);
+  assert.doesNotMatch(lane,/continue-on-error|ensure-ubuntu-zh-tw-font\.sh/u);
+ }
+ assert.match(backup,/id: retained_public_font[\s\S]*id: retained_public_preview/u);
  const aggregate=wf.slice(wf.indexOf('  offline-regression:'),wf.indexOf('\n  pages-deploy:'));
  assert.match(aggregate,/needs: \[.*public-technical-reading, ubuntu-font, ubuntu-units\]/u);
  assert.match(aggregate,/FONT_RESULT: \$\{\{ needs\.ubuntu-font\.result \}\}/u);
@@ -47,7 +55,11 @@ test('independent required font job preserves exact unit gates and the immutable
  const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  assertFontUnitGate(wf);
  const unitStart=wf.indexOf('\n  ubuntu-units:'),unitEnd=wf.indexOf('\n  browser:');
- const mutate=(before,after)=>wf.slice(0,unitStart)+wf.slice(unitStart,unitEnd).replace(before,after)+wf.slice(unitEnd);
+ const mutateLane=(start,end,before,after)=>wf.slice(0,start)+wf.slice(start,end).replace(before,after)+wf.slice(end);
+ const mutate=(before,after)=>mutateLane(unitStart,unitEnd,before,after);
+ const technicalStart=wf.indexOf('name: Exact public technical reading and Save'),technicalEnd=wf.indexOf('\n  offline-regression:');
+ const backupStart=wf.indexOf('\n  folder-backup:'),backupEnd=wf.indexOf('\n  public-publisher-native:');
+ const removeExactFontDependency=(start,end)=>mutateLane(start,end,'needs: [bundle, ubuntu-font]','needs: [bundle, ubuntu-font, ubuntu-units]');
  for(const changed of [
   mutate('needs: ubuntu-font','needs: bundle'),
   mutate('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
@@ -55,7 +67,10 @@ test('independent required font job preserves exact unit gates and the immutable
   mutate('FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}','FONT_PACKAGE_SHA: invalid'),
   mutate('run: python3 -B scripts/ubuntu-cjk-font-artifact.py install','run: true # ignored install'),
   mutate('npm ci --ignore-scripts && npm test','npm ci --ignore-scripts && true'),
-  wf.replace('needs: [bundle, ubuntu-font]','needs: [bundle, ubuntu-font, ubuntu-units]'),
+  removeExactFontDependency(technicalStart,technicalEnd),
+  removeExactFontDependency(backupStart,backupEnd),
+  mutateLane(backupStart,backupEnd,'digest-mismatch: error','digest-mismatch: warn'),
+  mutateLane(backupStart,backupEnd,'FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}','FONT_PACKAGE_SHA: invalid'),
   wf.replace('test "$UNIT_RESULT" = success','true'),
   wf.replace('python3 -B scripts/ubuntu-cjk-font-artifact.py cache-key','true'),
   wf.replace('path: ${{ runner.temp }}/ubuntu-cjk-package-cache/font.deb','path: ${{ runner.temp }}/ubuntu-cjk-font/'),
