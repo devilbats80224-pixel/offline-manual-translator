@@ -20,7 +20,7 @@ import {contextualPackSchema,admitContextualReviewPack,reconfirmStoredContextual
 import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
-import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
+import {readSplitClipNativeInput,splitClipHeldPhysicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome,readSplitClipLogicalIdentity,readSplitClipPrintedManufacturer,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from './native-split-clip-runtime.mjs';
 import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
@@ -1266,7 +1266,7 @@ function registerNativeParagraphPhysicalReadings(j,entry){
 function nativeParagraphPhysicalReadingsFor(j,entry){
  const tokens=nativeParagraphPhysicalTokens.get(entry);return j.sections.includes(entry)&&tokens?.every(nativeParagraphPhysicalReadingCurrent)?tokens:null;
 }
-const nativeSplitClipReadings=new WeakMap();
+const nativeSplitClipReadings=new WeakMap(),nativeSplitClipAttempts=new WeakMap(),revokedNativeSplitClipAttempts=new WeakSet();
 // Session entries are not part of coverageRevision. Bind presence *and
 // absence* before any source or bounded provider await; observed drift is
 // irreversible for the current page, even if the old value is restored.
@@ -1409,6 +1409,22 @@ function card(s,j=null){
     const target=document.createElement('pre');target.textContent=reading.text;
     const source=document.createElement('pre');source.textContent=group.source;extra.append(title,target,source);el.append(extra);
    }
+  }
+  // Fresh committed attempt metadata only. No source or target text, no
+  // inferred meaning/placement, and no marker from a restored history row.
+  if(j)for(const attempt of nativeSplitClipAttempts.get(s)??[]){
+   if(revokedNativeSplitClipAttempts.has(attempt))continue;
+   const attemptDoc=j.doc,u=attemptDoc?.sections[attempt.page-1]?.units[attempt.ordinal];
+   if(!j.sections.includes(s)||!u||s.lines[attempt.ordinal]!==u.orig||s.result[attempt.ordinal]!==u.orig||s.unresolved?.[attempt.ordinal]!==true){revokedNativeSplitClipAttempts.add(attempt);continue;}
+   // One fresh owner projection for this synchronous observation. The
+   // standalone runtime returns identity with its diagnostic state; group
+   // and owner states use their own current proof before the one identity read.
+   const r=attempt.observe();
+   if(!r||r.page!==attempt.page||r.ordinal!==attempt.ordinal||r.logicalSourceSHA!==attempt.logicalSourceSHA||r.originalSourceSHA!==attempt.originalSourceSHA||r.ownerSHA!==attempt.ownerSHA||r.edition!==attempt.edition||j.doc!==attemptDoc||j.doc.sections[attempt.page-1]?.units[attempt.ordinal]!==u||s.lines[attempt.ordinal]!==u.orig||s.result[attempt.ordinal]!==u.orig||s.unresolved?.[attempt.ordinal]!==true){revokedNativeSplitClipAttempts.add(attempt);continue;}
+   const state=r.state;if(!state)continue;
+   const node=document.createElement('aside');node.hidden=true;node.dataset.nativeLogicalAttempt=state;
+   node.dataset.page=String(attempt.page);node.dataset.ordinal=String(attempt.ordinal);
+   node.dataset.edition=attempt.edition;node.dataset.ownerSha=attempt.ownerSHA;node.dataset.originalSourceSha=attempt.originalSourceSHA;node.dataset.logicalSourceSha=attempt.logicalSourceSHA;el.append(node);
   }
   const paragraph=j&&nativeParagraphSection(j,s);
   if(paragraph?.current()){
@@ -3001,7 +3017,15 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
                translate:(text,reason,logicalContext)=>translateDraft(text,lane,requestMeta('body',logicalContext,token,reason))});
              if(!splitClipCurrent())throw Error('原始字形來源或用語已變更。');
             }
-            return {...held,splitClipInput:permitted?token:null,splitClipCurrent,logicalOwner};
+            const attemptCurrent=()=>splitClipCurrent()&&(!logicalOwner||logicalOwner.current());
+            const observeAttempt=()=>{if(!attemptCurrent())return null;
+             if(permitted&&!logicalOwner)return readSplitClipLogicalOutcome(token,coverageDoc,s.p,u);
+             const state=!permitted?'active-override-or-source-conflict-held':logicalOwner?.group?(readAdjacentLogicalDraft(logicalOwner.group,coverageDoc)?'whole-group-screened':'whole-group-held'):(logicalOwner.reviewed?'owner-reviewed':'active-owner-known-held');
+             const identity=readSplitClipLogicalIdentity(token,coverageDoc,s.p,u);return identity?Object.freeze({...identity,state}):null;
+            };
+            const attemptIdentity=reading?.kind==='damaged-ligature'?readSplitClipLogicalIdentity(token,coverageDoc,s.p,u):null;
+            const logicalAttempt=attemptIdentity?Object.freeze({token,...attemptIdentity,current:attemptCurrent,observe:observeAttempt}):null;
+            return {...held,splitClipInput:permitted?token:null,splitClipCurrent,logicalOwner,logicalAttempt};
           }
           const grouped=await paragraphDraft(u,lane);if(grouped!==undefined)return grouped;
           if(currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)){
@@ -3400,6 +3424,14 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           return [{token:d.splitClipInput,page:s.p,ordinal:r.ordinal,source:r.source,sourceSHA:r.sourceSHA,logicalOwner:d.logicalOwner}];
          });
          if(readings.length)nativeSplitClipReadings.set(entry,Object.freeze(readings.map(Object.freeze)));
+         const attempts=splitClipDrafts.flatMap(d=>{
+          const a=d.logicalAttempt;if(!a)return [];
+          if(!a.current())throw Error('原始字形實體列已變更。');
+          const r=readSplitClipLogicalIdentity(a.token,j.doc,a.page,d.u);
+          if(!r||r.ordinal!==a.ordinal||r.edition!==a.edition||r.ownerSHA!==a.ownerSHA||r.originalSourceSHA!==a.originalSourceSHA||r.logicalSourceSHA!==a.logicalSourceSHA||entry.lines[a.ordinal]!==d.u.orig||entry.result[a.ordinal]!==d.u.orig||entry.unresolved?.[a.ordinal]!==true)throw Error('原始字形實體列已變更。');
+          return [a];
+         });
+         if(attempts.length)nativeSplitClipAttempts.set(entry,Object.freeze(attempts));
         }
         if(focus)return entry;
         if(associationToken&&associationRows.length===s.units.length){

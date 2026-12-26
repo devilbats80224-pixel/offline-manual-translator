@@ -8,7 +8,7 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {unrelatedDomainSenseIssues} from '../src/domain-source-sense.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
+import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,prepareAdjacentLogicalReading,readAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft,translateSplitClipLogicalInput,readSplitClipLogicalIdentity,readSplitClipLogicalOutcome} from '../src/native-split-clip-runtime.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 export async function verifyAdjacentLogicalSourceFixture(root){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
@@ -28,7 +28,8 @@ export async function verifyAdjacentLogicalSourceFixture(root){
     }finally{pg.cleanup();}
    }
    const doc={fileDigest:edition,sections},revision=['fixture'],section=sections[page-1];assert.ok(candidate&&bindSplitClipNativePage(candidate,doc,edition));
-   const claims=await prepareSplitClipNativeInputs({candidate,doc,section,edition,source:new Uint8Array(bytes),OPS,revision,readRevision:()=>revision,current:()=>true,open:(data,extra)=>getDocument({...base,...extra,data})});
+   let sourceChecks=0;
+   const claims=await prepareSplitClipNativeInputs({candidate,doc,section,edition,source:new Uint8Array(bytes),OPS,revision,readRevision:()=>revision,current:()=>{sourceChecks++;return true;},open:(data,extra)=>getDocument({...base,...extra,data})});
    assert.ok(claims.length);
    let live=true;const args={doc,page,first,claims,current:()=>live};
    if(expected){
@@ -64,6 +65,23 @@ export async function verifyAdjacentLogicalSourceFixture(root){
      negative++;
     }
     const context={documentDigest:edition,sourcePage:page,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true};
+    // Actual first damaged member is incomplete standalone. The distinct
+    // current attempt marker is sourced from the real runtime outcome, not
+    // inferred from an empty target or a historical row.
+    const memberToken=claims.find(t=>readSplitClipNativeInput(t,doc,page,member));
+    let attemptLive=true,attemptCalls=0;
+    const attemptOptions={terms:new Map(),context,current:()=>attemptLive,translate:async()=>{attemptCalls++;return '不得推論';}};
+    assert.equal(await translateSplitClipLogicalInput(memberToken,doc,page,member,attemptOptions),null);assert.equal(attemptCalls,0);
+    const identity=readSplitClipLogicalIdentity(memberToken,doc,page,member),outcome=()=>readSplitClipLogicalOutcome(memberToken,doc,page,member);
+    assert.equal(outcome()?.state,'source-not-admissible');assert.match(identity.ownerSHA,/^[a-f0-9]{64}$/u);
+    const body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig),unresolved:section.units.map(()=>true)},job={doc,sections:[body]};
+    const attempt={...identity,token:memberToken,current:()=>attemptLive,observe:outcome},map=new WeakMap([[body,[attempt]]]);
+    const markerStart=app.indexOf('  if(j)for(const attempt of nativeSplitClipAttempts.get(s)'),markerEnd=app.indexOf('  const paragraph=j&&nativeParagraphSection',markerStart);assert.ok(markerStart>=0&&markerEnd>markerStart);
+    const marker=new Function('j','s','nativeSplitClipAttempts','revokedNativeSplitClipAttempts','readSplitClipLogicalIdentity','el','document',app.slice(markerStart,markerEnd));
+    const revoked=new WeakSet();const observe=()=>{const nodes=[];marker(job,body,map,revoked,readSplitClipLogicalIdentity,{append:x=>nodes.push(x)},{createElement:()=>({dataset:{}})});return nodes;};
+    sourceChecks=0;const observed=observe();assert.equal(sourceChecks,3);assert.equal(observed.length,1);assert.deepEqual(observed[0].dataset,{nativeLogicalAttempt:'source-not-admissible',page:String(page),ordinal:String(identity.ordinal),edition,ownerSha:identity.ownerSHA,originalSourceSha:identity.originalSourceSHA,logicalSourceSha:identity.logicalSourceSHA});
+    body.result[identity.ordinal]='different';assert.equal(observe().length,0);body.result[identity.ordinal]=member.orig;assert.equal(observe().length,0);
+    attemptLive=false;assert.equal(outcome(),null);assert.equal(observe().length,0);attemptLive=true;assert.equal(outcome(),null);assert.equal(observe().length,0);negative+=3;
     let calls=0;const options={terms:new Map(),context,current:()=>live,translate:async()=>{calls++;return '錯誤 999999 nm';}};
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);
     assert.equal(await translateAdjacentLogicalReading(g,doc,options),null);

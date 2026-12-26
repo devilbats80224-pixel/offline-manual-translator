@@ -250,43 +250,69 @@ export function splitClipHeldPhysicalDraft(unit,token,doc,page){
 // without ever making the damaged physical text a TM key. Short recovered
 // fragments are not complete translation inputs; hold until grouped context
 // is proved. Nothing here can create a verified/automatic/placement result.
-const logicalDrafts=new WeakMap();
+const logicalDrafts=new WeakMap(),logicalAttemptOutcomes=new WeakMap();
+export function readSplitClipLogicalIdentity(token,doc,page,unit){
+ try{
+  const proof=readSplitClipNativeInput(token,doc,page,unit);
+  if(proof?.kind!=='damaged-ligature')return null;
+  const owner=nativeItemOwnershipForPage(doc.sections[page-1])?.rows[proof.ordinal];
+  if(!owner||owner.sourceSHA!==proof.originalSourceSHA||!proof.rawIndices.every(i=>owner.indices.includes(i)))return null;
+  const ownerSHA=boundedSourceSHA256(JSON.stringify(['native-logical-attempt-v1',doc.fileDigest,page,proof.ordinal,owner.sourceSHA,owner.geometrySHA,owner.indices,owner.lineItemSHAs]));
+  if(!ownerSHA||!readSplitClipNativeInput(token,doc,page,unit))return null;
+  return Object.freeze({edition:doc.fileDigest,page,ordinal:proof.ordinal,ownerSHA,originalSourceSHA:proof.originalSourceSHA,logicalSourceSHA:proof.sourceSHA});
+ }catch{return null;}
+}
+export function readSplitClipLogicalOutcome(token,doc,page,unit){
+ try{
+  const attempt=logicalAttemptOutcomes.get(token);
+  if(!attempt?.state||!attempt.live())return null;
+  const identity=readSplitClipLogicalIdentity(token,doc,page,unit);
+  return identity?Object.freeze({...identity,state:attempt.state}):null;
+ }catch{return null;}
+}
 export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
  if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||!current())return null;
  if(logicalDrafts.has(token)){const prior=logicalDrafts.get(token);return prior.terms===terms&&prior.context===context&&prior.live()?prior.promise:null;}
  const source=proof.source;
- if(source.length>550||source.includes('\ufffd')||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)return null;
+ let diagnosticValid=true;
+ const attempt={state:null,live:()=>{try{return diagnosticValid=diagnosticValid&&current()===true&&!!readSplitClipNativeInput(token,doc,page,unit);}catch{return diagnosticValid=false;}}};
+ logicalAttemptOutcomes.set(token,attempt);
+ if(source.length>550||source.includes('\ufffd')||(source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
- if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig)return null;
+ if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
  const termStamp=JSON.stringify([...terms]),contextStamp=()=>JSON.stringify([context.nativePageLines,context.nativeAdjacentPageLines,context.nativeDocumentLines,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext,context.documentScope,context.documentDigest,context.sourcePage]),contextBytes=contextStamp(),logicalLines=lines.slice();logicalLines[proof.ordinal]=source;
  const logicalDocumentLines=Array.isArray(context.nativeDocumentLines)?context.nativeDocumentLines.slice():null;
- if(logicalDocumentLines&&page<=2){const offset=page===2?doc.sections[0].units.length:0;if(logicalDocumentLines[offset+proof.ordinal]!==unit.orig)return null;logicalDocumentLines[offset+proof.ordinal]=source;}
+ if(logicalDocumentLines&&page<=2){const offset=page===2?doc.sections[0].units.length:0;if(logicalDocumentLines[offset+proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}logicalDocumentLines[offset+proof.ordinal]=source;}
  const logicalContext={maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,chamberScope:context.chamberScope,
   cassetteFeedContext:context.cassetteFeedContext,documentScope:context.documentScope,documentDigest:doc.fileDigest,sourcePage:page,
   nativeAdjacentPageLines:context.nativeAdjacentPageLines,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
- let valid=true,requests=0;
+ let valid=true,requests=0,providerFailed=false,retryHeld=false;
  const live=()=>{if(!valid)return false;try{valid=current()&&!!readSplitClipNativeInput(token,doc,page,unit)&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
  const record={live,terms,context,target:null,promise:null};logicalDrafts.set(token,record);
+ // This is already a sticky exact source, terms and context guard.
+ attempt.live=live;
  record.promise=(async()=>{
   try{
    if(!live())return null;
    const answer=await renderText(source,terms,async(text,reason)=>{
-    if(!live()||requests!==0)throw Error('logical source draft budget held');
-    requests++;const response=await translate(text,reason,logicalContext);
+    if(!live())throw Error('logical source draft budget held');
+    if(requests!==0){retryHeld=true;throw Error('logical source draft budget held');}
+    requests++;let response;try{response=await translate(text,reason,logicalContext);}catch(e){providerFailed=true;throw e;}
     if(!live())throw Error('logical source changed');return response;
    },logicalContext);
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))return null;
+     !admitsDomainSentence(source,answer.text)||!screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext})){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
+   attempt.state='screened';
    record.target=Object.freeze({sourceSHA:proof.sourceSHA,targetSHA,text:answer.text,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,automaticStore:false,oldMemoryEligible:false});
    return record.target;
-  }catch{return null;}
+  }catch{if(live())attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempt-error':'provider-not-asked';return null;}
  })();
  return record.promise;
  }catch{return null;}

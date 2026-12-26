@@ -62,7 +62,7 @@ export async function verifyNativeDamagedLigatureSourceFixture(root){
 }
 
 export async function verifyNativeDamagedLigatureRuntimeFixture(root){
- const {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalDraft}=await import('../src/native-split-clip-runtime.mjs');
+ const {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalDraft,readSplitClipLogicalOutcome}=await import('../src/native-split-clip-runtime.mjs');
  const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
  const terms=parseGlossary(defaultTerms('fab'));
  const {readReviewedLogicalContextBinding}=await import('../src/logical-contextual-source.mjs');
@@ -129,18 +129,18 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
       const draft=await translateSplitClipLogicalInput(token,doc,p,unit,args);
       assert.equal(draft?.targetSHA,'76a903c60e6cc9a8f552c4186d1f6321791da1f7da1f6705305ac0dafe3124c5');
       assert.equal(draft.sourceSHA,after);assert.equal(draft.paintAuthority,false);assert.equal(draft.semanticAccepted,false);assert.equal(draft.automaticStore,false);
-      assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),draft);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),draft);
+      assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'screened');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),draft);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),draft);
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,{...args,context:{...context}}),null);assert.equal(unit.tr,null);
       logicalDrafts++;
      }
      if(id==='tel-oxs-appnote'&&p===3&&ordinal===5){
       let calls=0;const args={terms,context,current:()=>true,translate:async()=>{calls++;syntheticProviderCalls++;return '錯誤 999 nm';}};
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);
-      assert.equal(calls,1);assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);logicalHeld++;
+      assert.equal(calls,1);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit)?.state,'draft-retry-budget-held');assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);logicalHeld++;
      }
      if(id==='tel-oxs-appnote'&&p===1&&ordinal===6){
       let live=true,calls=0;const args={terms,context,current:()=>live,translate:async()=>{calls++;syntheticProviderCalls++;live=false;return '來源已變動';}};
-      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);live=true;
+      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);live=true;assert.equal(readSplitClipLogicalOutcome(token,doc,p,unit),null);
       assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
       assert.equal(await translateSplitClipLogicalInput({},doc,p,unit,args),null);assert.equal(calls,1);logicalHeld++;
      }
