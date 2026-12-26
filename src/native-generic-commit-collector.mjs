@@ -5,7 +5,7 @@ import {readReviewedWorkerJoinParts} from './native-reviewed-singleton-carrier.m
 // verification is still mandatory before any application Save can accept.
 import {PDFDocument} from 'pdf-lib';
 import {beginProtectedOwnerPdf,stageProtectedOwnerPdfCommit,protectedOwnerPdfCommitState} from './pdf-native-scoped-layout.mjs';
-import {readReviewedGenericNativeTargetTile,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTileBounds} from './native-generic-target-tile.mjs';
+import {readReviewedGenericNativeTargetTile,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTileBounds,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
 import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 const max=512,hex=/^[a-f0-9]{64}$/u;
@@ -85,14 +85,14 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   const tileCurrent=r=>{
    const t=readReviewedGenericNativeTargetTile(r.token);
    const o=owners.get(r.tx);
-   return !!o&&o.still()&&o.pageToken===r.pageToken&&reviewedGenericNativeTargetTileMatchesOwner(r.token,o.owner.doc,o.owner.unit)&&!!t&&t.current()===true&&t.edition===sourceSha&&t.page===r.page&&t.ordinal===r.ordinal&&t.tile===r.tile&&t.width===r.width&&t.height===r.height&&same(t.bounds,r.bounds)&&same(t.scope,r.scope)&&same(t.clip,r.clip)?t:null;
+   return !!o&&o.still()&&o.pageToken===r.pageToken&&reviewedGenericNativeTargetTileMatchesOwner(r.token,o.owner.doc,o.owner.unit)&&!!t&&t.current()===true&&t.edition===sourceSha&&t.page===r.page&&t.ordinal===r.ordinal&&t.tile===r.tile&&t.groupToken===r.groupToken&&t.used===r.used&&t.fragmentSHA===r.fragmentSHA&&t.lineItemSHA===r.lineItemSHA&&t.stableLineSHA===r.stableLineSHA&&(!r.groupToken||reviewedGenericNativeTargetGroupCurrent(r.groupToken))&&t.width===r.width&&t.height===r.height&&same(t.bounds,r.bounds)&&same(t.scope,r.scope)&&same(t.clip,r.clip)?t:null;
   };
   const stage=(tx,pageToken,token)=>{
    try{
     if(started||!live()||protectedOwnerPdfCommitState(tx)!=='pending'||!pageToken||typeof pageToken!=='object'||!token||typeof token!=='object'||seen.has(token)||staged.length>=max)return invalid();
     const o=owners.get(tx),t=readReviewedGenericNativeTargetTile(token);
-    if(!o||!o.still()||o.pageToken!==pageToken||!reviewedGenericNativeTargetTileMatchesOwner(token,o.owner.doc,o.owner.unit)||!t||o.owner.page!==t.page||o.owner.ordinal!==t.ordinal||t.current()!==true||t.edition!==sourceSha||!Number.isSafeInteger(t.page)||t.page<1||t.page>24||!Number.isSafeInteger(t.ordinal)||t.ordinal<0||t.tile!==0||!Number.isSafeInteger(t.width)||!Number.isSafeInteger(t.height)||t.width<1||t.height<1||!box(t.bounds)||!box(t.scope)||!same(t.bounds,t.scope)||t.clip!==null)return invalid();
-    const r={tx,pageToken,token,page:t.page,ordinal:t.ordinal,tile:t.tile,width:t.width,height:t.height,bounds:t.bounds.slice(),scope:t.scope.slice(),clip:null,applied:false};
+    if(!o||!o.still()||o.pageToken!==pageToken||!reviewedGenericNativeTargetTileMatchesOwner(token,o.owner.doc,o.owner.unit)||!t||o.owner.page!==t.page||o.owner.ordinal!==t.ordinal||t.current()!==true||t.edition!==sourceSha||!Number.isSafeInteger(t.page)||t.page<1||t.page>24||!Number.isSafeInteger(t.ordinal)||t.ordinal<0||!Number.isSafeInteger(t.tile)||t.tile<0||t.tile>=o.owner.unit.boxes.length||typeof t.used!=='boolean'||(o.owner.unit.boxes.length===1?(t.tile!==0||t.groupToken!==null||!t.used):!reviewedGenericNativeTargetGroupCurrent(t.groupToken))||!Number.isSafeInteger(t.width)||!Number.isSafeInteger(t.height)||t.width<1||t.height<1||!box(t.bounds)||!box(t.scope)||!same(t.bounds,t.scope)||t.clip!==null)return invalid();
+    const r={tx,pageToken,token,page:t.page,ordinal:t.ordinal,tile:t.tile,groupToken:t.groupToken,used:t.used,fragmentSHA:t.fragmentSHA,lineItemSHA:t.lineItemSHA,stableLineSHA:t.stableLineSHA,width:t.width,height:t.height,bounds:t.bounds.slice(),scope:t.scope.slice(),clip:null,applied:false};
     // Nothing is embedded or copied from the PNG at this point. The genuine
     // transaction applies this callback only through its existing finish;
     // rewind/held owner never calls it. Finalize also checks actual state.
@@ -122,8 +122,19 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
     // owners. Nothing outside this ledger can later become an operation.
     const members=committed.slice();
     const allCurrent=()=>live()&&wantCurrent()&&states.every(r=>protectedOwnerPdfCommitState(r.tx)===r.state)&&committed.length===members.length&&members.every((r,i)=>committed[i]===r&&protectedOwnerPdfCommitState(r.tx)==='committed'&&!!tileCurrent(r));
-    const pageRows=Object.freeze(order.map(page=>Object.freeze({page,ordinals:Object.freeze(grouped.get(page).map(r=>r.ordinal))})));
-    if(pageRows.some(p=>new Set(p.ordinals).size!==p.ordinals.length))return null;
+    // Every actual committed multi-line source owner is atomic: the
+    // complete ordered original tile set belongs to the same live row,
+    // transaction and whole-target group. A partial/duplicate tile holds.
+    const pageRows=[];
+    for(const page of order){const byOwner=new Map();
+     for(const r of grouped.get(page)){const entry=byOwner.get(r.ordinal)??[];entry.push(r);byOwner.set(r.ordinal,entry);}
+     for(const rows of byOwner.values()){const first=rows[0],owner=owners.get(first.tx)?.owner;
+      if(!owner||rows.length!==owner.unit.boxes.length||rows.some((r,i)=>r.tile!==i||r.tx!==first.tx||r.groupToken!==first.groupToken)||!rows.some(r=>r.used))return null;
+     }
+     const ordinals=[...byOwner.keys()];if(ordinals.some((v,i)=>i>0&&v<=ordinals[i-1]))return null;
+     pageRows.push(Object.freeze({page,ordinals:Object.freeze(ordinals)}));
+    }
+    Object.freeze(pageRows);
     return allCurrent()?{grouped,order,allCurrent,pageRows}:null;
    }catch{return null;}
   };
@@ -134,11 +145,17 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    try{
     const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
     const pages=[];
-    for(const page of f.order){const rows=[];
-     for(const r of f.grouped.get(page)){const owner=owners.get(r.tx)?.owner,g=reviewedGenericNativeTileBounds(owner?.unit.boxes?.[0]);if(!current()||!owner?.current()||!g||!same(g.bounds,r.bounds))return false;
-      const source=owner.unit.orig,target=owner.unit.tr,sourceSHA=await hash(source),targetSHA=await hash(target);
+    for(const page of f.order){const rows=[],byOwner=new Map();
+     for(const r of f.grouped.get(page)){const entry=byOwner.get(r.ordinal)??[];entry.push(r);byOwner.set(r.ordinal,entry);}
+     for(const members of byOwner.values()){const first=members[0],owner=owners.get(first.tx)?.owner;
+      if(!current()||!owner?.current())return false;
+      const source=owner.unit.orig,target=owner.unit.tr,sourceSHA=await hash(source),targetSHA=await hash(target),tiles=[];
       if(!current()||!owner.current()||owner.unit.orig!==source||owner.unit.tr!==target)return false;
-      rows.push(Object.freeze({ordinal:r.ordinal,sourceSHA,targetSHA,bounds:Object.freeze(r.bounds.slice()),scope:Object.freeze(g.allowed.slice())}));
+      for(const r of members){const g=reviewedGenericNativeTileBounds(owner.unit.boxes[r.tile]);if(!g||!same(g.bounds,r.bounds))return false;
+       if(members.length>1&&(!tileCurrent(r)||!(/^[a-f0-9]{64}$/u.test(r.fragmentSHA)&&/^[a-f0-9]{64}$/u.test(r.lineItemSHA)&&/^[a-f0-9]{64}$/u.test(r.stableLineSHA))))return false;
+       tiles.push(Object.freeze({tile:r.tile,used:r.used,fragmentSHA:r.fragmentSHA,stableLineSHA:r.stableLineSHA,bounds:Object.freeze(r.bounds.slice()),scope:Object.freeze(g.allowed.slice())}));
+      }
+      rows.push(Object.freeze(tiles.length===1?{ordinal:first.ordinal,sourceSHA,targetSHA,bounds:tiles[0].bounds,scope:tiles[0].scope}:{ordinal:first.ordinal,sourceSHA,targetSHA,tiles:Object.freeze(tiles)}));
      }
      pages.push(Object.freeze({page,ordinals:Object.freeze(rows.map(r=>r.ordinal)),rows:Object.freeze(rows)}));
     }

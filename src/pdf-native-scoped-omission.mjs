@@ -575,8 +575,18 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   task=open(sourceSeal.slice(),{disableFontFace:true});const pdf=await task.promise,pg=await pdf.getPage(pageNumber),rawItems=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw:rawItems,view:pg.getViewport({scale:1}),p:pageNumber,OPS}),receipts=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>receipts.push(r)}),annotations=await pg.getAnnotations({intent:'any'}),inventory=sourceGraphicInventory(list,OPS,raster,receipts,Array.isArray(annotations)?annotations.length:null),owners=nativeItemOwnershipForPage(section);
   const vector=vectorOnly&&exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:Array.isArray(annotations)?annotations.length:null});
   if(!live()||pg.rotate!==0||inventory.vector!==vectorOnly||vectorOnly&&(!vector||!rectVectorDisjointFromScopes(vector,fence.snapshot.map(t=>t.scope)))||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.annotationCount!==0||inventory.rasterCount!==0||inventory.unboundRaster!==false||inventory.needsQuickScan!==vectorOnly||owners?.unboundNonblankItemCount!==0||owners.rows.some(r=>r?.role!=='native-extraction-source-items-only'))return null;
-  const matched=new Set();
-  for(const t of fence.snapshot){const indices=section.units.flatMap((u,i)=>{const b=u.boxes?.length===1&&u.boxes[0];return b&&u.orig===t.original&&same([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],t.scope)?[i]:[];});if(indices.length!==1||matched.has(indices[0])||section.units[indices[0]].boxes[0].noOverlay===true)return null;matched.add(indices[0]);}
+  // A complete native text owner may span multiple independently extracted
+  // source lines. Match each exact original line/geometry once, in original
+  // order, then require *all* lines of every selected owner. No partial row
+  // or coincident same-text neighboring owner can borrow the source mask.
+  const matched=new Map();let previous=-1;
+  for(const t of fence.snapshot){
+   const matches=section.units.flatMap((u,i)=>u.boxes.flatMap((b,j)=>{const original=u.boxes.length===1?u.orig:b.text;return original===t.original&&same([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],t.scope)?[{ordinal:i,tile:j,b}]:[];}));
+   if(matches.length!==1)return null;const {ordinal,tile,b}=matches[0],u=section.units[ordinal],owner=owners.rows[ordinal];
+   if(b.noOverlay===true||u.boxes.length>24||vectorOnly&&u.boxes.length!==1||owner?.lineItemSHAs?.length!==u.boxes.length||u.orig!==u.text||u.boxes.length>1&&u.boxes.map(b=>b.text).join(' ')!==u.orig||ordinal<previous)return null;
+   const count=matched.get(ordinal)??0;if(tile!==count)return null;matched.set(ordinal,count+1);previous=ordinal;
+  }
+  if([...matched].some(([i,n])=>n!==section.units[i].boxes.length))return null;
   await task.destroy();task=null;if(!live())return null;
   const omission=await prepareSourceBoundPageOmission({source:sourceSeal,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation:0,contextualFontDefaults:true,[genericSourceVisibilityMode]:live}),r=genericSourceVisibilityLeases.get(omission);if(!r||!live())return null;
   genericSourceVisibilityLeases.delete(omission);
@@ -603,6 +613,6 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   }
   for(const [candidate,digest] of [[omission.bytes,r.finalSha],[v.bytes,hiddenSHA]])if((await proveNativeOriginalResourcePreservation({source:sourceSeal,sourceSha,candidate,selectedPage:pageNumber,current:live}))?.candidateSHA!==digest)return null;
   if(!live())return null;
-  const omitted=omission.bytes.slice(),visibility=v.bytes.slice();return Object.freeze({sourceSHA:sourceSha,pageNumber,omissionSHA:r.finalSha,visibilitySHA:hiddenSHA,selectedOrdinals:Object.freeze([...matched]),selectedOperatorGroups:Object.freeze(r.groups.map(g=>Object.freeze(g.map(i=>r.before.out[i].i)))),selectedRawSHAs:Object.freeze(r.selectedRawSHAs.map(g=>Object.freeze(g.slice()))),...(vectorOnly?{protectedVectorScopes:vector.rects,vectorCount:vector.vectorCount,vectorWitness:vector}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',readOmission:()=>live()?omitted.slice():null,readVisibility:()=>live()?visibility.slice():null,current:live});
+  const omitted=omission.bytes.slice(),visibility=v.bytes.slice();return Object.freeze({sourceSHA:sourceSha,pageNumber,omissionSHA:r.finalSha,visibilitySHA:hiddenSHA,selectedOrdinals:Object.freeze([...matched.keys()]),selectedOperatorGroups:Object.freeze(r.groups.map(g=>Object.freeze(g.map(i=>r.before.out[i].i)))),selectedRawSHAs:Object.freeze(r.selectedRawSHAs.map(g=>Object.freeze(g.slice()))),...(vectorOnly?{protectedVectorScopes:vector.rects,vectorCount:vector.vectorCount,vectorWitness:vector}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',readOmission:()=>live()?omitted.slice():null,readVisibility:()=>live()?visibility.slice():null,current:live});
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

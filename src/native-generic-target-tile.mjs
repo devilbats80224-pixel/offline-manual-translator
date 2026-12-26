@@ -1,14 +1,15 @@
 // Exact current single-line generic tile evidence, only for the composed
 // reviewed-worker Save path. Existing ordinary painting remains independent.
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
-import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForDocument,nativeStableLineSourceSHAForDocument} from './native-item-ownership.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {renderUnitRevision} from './render-unit-revision.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,pdfFontTraits} from './pdf-style.mjs';
 import {prepareRetainedSourceRasterContext} from './native-retained-preview.mjs';
 import {PDFImage,PngEmbedder} from 'pdf-lib';
-const originals=new WeakMap(),filters=new WeakMap(),rasters=new WeakMap(),tiles=new WeakMap();
+import {pdfWrapAtoms} from './layout-report.mjs';
+const originals=new WeakMap(),filters=new WeakMap(),rasters=new WeakMap(),tiles=new WeakMap(),groups=new WeakMap();
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const bytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
@@ -24,6 +25,29 @@ export const reviewedGenericNativeTileScale=2.5;
 export function reviewedGenericNativeTileBounds(box){
  try{const {x,y,w,h}=box,scale=reviewedGenericNativeTileScale;if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0||box.noOverlay===true)return null;const width=Math.ceil((w+.4)*scale),height=Math.ceil(h*1.12*scale),bottom=y-h*.22;if(width<1||height<1||width*height>65_536)return null;return Object.freeze({width,height,bounds:Object.freeze([x,bottom,x+width/scale,bottom+height/scale]),allowed:Object.freeze([x,bottom,x+w,y+h])});}catch{return null;}
 }
+// A multi-line target is one current approved translation, not a series of
+// independently translated fragments. The exact existing fit draws every
+// original box once; every displayed fragment consumes whole canonical
+// atoms in order, with only existing line-edge whitespace trimming.
+export function bindReviewedGenericNativeTargetGroup({doc,page,ordinal,draw,current=()=>false}={}){
+ try{
+  const section=doc?.sections?.[page-1],unit=section?.units?.[ordinal],target=unit?.tr,source=unit?.orig,boxes=unit?.boxes,owned=nativeItemOwnershipForDocument(doc,page)?.rows?.[ordinal];
+  if(!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||current()!==true||!Array.isArray(boxes)||boxes.length<2||boxes.length>24||!Array.isArray(draw)||draw.length!==boxes.length||typeof target!=='string'||!target.trim()||target.trim()!==target||/[\r\n]/u.test(target)||target===source||source!==unit.text||boxes.map(b=>b.text).join(' ')!==source||owned?.role!=='native-extraction-source-items-only'||owned.lineItemSHAs?.length!==boxes.length)return null;
+  const geometries=boxes.map(reviewedGenericNativeTileBounds),ratio=[1,.93,.86,.79,.72,.65].find(q=>draw.every((d,i)=>d?.box===boxes[i]&&d.size===boxes[i].h*q&&d.size>=4.8));
+  if(!ratio||geometries.some(g=>!g)||draw.some(d=>typeof d.s!=='string'||d.s.trim()!==d.s))return null;
+  const atoms=pdfWrapAtoms(target);if(!atoms.length||atoms.length>3000||atoms.join('')!==target)return null;
+  let at=0,empty=false;
+  for(const d of draw){if(!d.s){empty=true;continue;}if(empty)return null;
+   let line='';while(at<atoms.length&&line.trim()!==d.s){line+=atoms[at++];if(!d.s.startsWith(line.trim()))return null;}
+   if(line.trim()!==d.s)return null;
+  }
+  if(at!==atoms.length)return null;
+  const refs=draw.slice(),boxRefs=boxes.slice(),lines=draw.map(d=>d.s),sizes=draw.map(d=>d.size),edition=doc.fileDigest,revision=renderUnitRevision(unit),graph=JSON.stringify(nativeSourceGraph(section));let valid=true;
+  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision&&unit.boxes===boxes&&boxes.length===boxRefs.length&&boxRefs.every((b,i)=>boxes[i]===b&&same(reviewedGenericNativeTileBounds(b),geometries[i]))&&draw.length===refs.length&&refs.every((d,i)=>draw[i]===d&&d.box===boxRefs[i]&&d.s===lines[i]&&d.size===sizes[i])&&JSON.stringify(nativeSourceGraph(section))===graph;}catch{return valid=false;}};
+  if(!live())return null;const token=Object.freeze({});groups.set(token,{doc,unit,page,ordinal,refs,lines,sizes,live});return token;
+ }catch{return null;}
+}
+export function reviewedGenericNativeTargetGroupCurrent(token){return groups.get(token)?.live()===true;}
 // Bind source PDF.js document to exact original bytes once for this composed
 // attempt. getData is in-memory on the already-open actual reader, no new PDF.
 export async function bindReviewedGenericOriginalDocument({doc,source,originalDocument,current=()=>false}={}){
@@ -57,59 +81,63 @@ export function captureReviewedGenericNativeSourceRaster({originalToken,page,ori
   // the later source of independently replayed pixels.
   const crops=new Map();let total=0;
   for(const [ordinal,u] of section.units.entries()){
-   if(u.boxes?.length!==1)continue;const g=reviewedGenericNativeTileBounds(u.boxes[0]);if(!g)continue;
+   if(!u.boxes?.length||u.boxes.length>24)continue;for(const [tile,box] of u.boxes.entries()){const g=reviewedGenericNativeTileBounds(box);if(!g)continue;
    const [l,t]=viewport.convertToViewportPoint(g.bounds[0],g.bounds[3]),[r,b]=viewport.convertToViewportPoint(g.bounds[2],g.bounds[1]),x=Math.max(0,Math.floor(l)-2),y=Math.max(0,Math.floor(t)-2),rw=Math.min(w,Math.ceil(r)+2)-x,rh=Math.min(h,Math.ceil(b)+2)-y;
    if(rw<1||rh<1||rw*rh>70_000||total+rw*rh>2_000_000)continue;total+=rw*rh;
    const first=beforeCtx.getImageData(x,y,rw,rh).data,second=cleanCtx.getImageData(x,y,rw,rh).data;if(!rgba(first)||!rgba(second)||first.length!==rw*rh*4||second.length!==first.length||first.buffer===second.buffer)return null;
-   crops.set(ordinal,{x,y,rw,rh,first:first.slice(),second:second.slice(),unit:u,box:u.boxes[0],geometry:g});
-  }
+   crops.set(ordinal+':'+tile,{x,y,rw,rh,first:first.slice(),second:second.slice(),unit:u,box,geometry:g});
+  }}
   if(!live()||!crops.size)return null;
-  const cropCurrent=(ordinal)=>{try{const c=crops.get(ordinal);return valid=valid&&!!c&&section.units[ordinal]===c.unit&&c.unit.boxes[0]===c.box&&same(reviewedGenericNativeTileBounds(c.box),c.geometry)&&sameRGBA(beforeCtx.getImageData(c.x,c.y,c.rw,c.rh).data,c.first)&&sameRGBA(cleanCtx.getImageData(c.x,c.y,c.rw,c.rh).data,c.second);}catch{return valid=false;}};
+  const cropCurrent=(ordinal,tile=0)=>{try{const c=crops.get(ordinal+':'+tile);return valid=valid&&!!c&&section.units[ordinal]===c.unit&&c.unit.boxes[tile]===c.box&&same(reviewedGenericNativeTileBounds(c.box),c.geometry)&&sameRGBA(beforeCtx.getImageData(c.x,c.y,c.rw,c.rh).data,c.first)&&sameRGBA(cleanCtx.getImageData(c.x,c.y,c.rw,c.rh).data,c.second);}catch{return valid=false;}};
   const vectorCurrent=()=>{try{return valid=valid&&(!vector||exactRectVectorSourcesEqual(vector,exactRectVectorSourceWitness({list:a.operatorList,OPS,view:originalPage.view,annotationCount:inventory.annotationCount})));}catch{return valid=false;}};
   const token=Object.freeze({});rasters.set(token,{o,page,originalPage,viewport,before,clean,beforeCtx,cleanCtx,w,h,live,crops,cropCurrent,vector,vectorCurrent});return token;
  }catch{return null;}
 }
-function localPixels(source,clean,target,actual,w,h,box,geometry){
+function localPixels(source,clean,target,actual,w,h,box,geometry,used=true){
  if(![source,clean,target,actual].every(p=>rgba(p)&&p.length===w*h*4)||new Set([source,clean,target,actual].map(p=>p.buffer)).size!==4||!sameRGBA(target,actual))return false;
  const right=Math.ceil(box.w*reviewedGenericNativeTileScale),top=Math.max(0,Math.floor((geometry.bounds[3]-geometry.allowed[3])*reviewedGenericNativeTileScale));let removed=0,sourceInk=0,added=0,targetInk=0;
  for(let i=0;i<source.length;i+=4){if(source[i+3]!==255||!white(clean,i)||target[i+3]!==255)return false;const x=i/4%w,y=Math.floor(i/4/w);if(x>=right||y<top){if(!white(source,i)||!white(target,i))return false;continue;}
   if(!white(source,i)){removed++;if(Math.max(source[i],source[i+1],source[i+2])<128)sourceInk++;}if(!white(target,i)){added++;if(Math.max(target[i],target[i+1],target[i+2])<128)targetInk++;}
- }return removed>=20&&sourceInk>=8&&added>=20&&targetInk>=8;
+ }return removed>=20&&sourceInk>=8&&(used?added>=20&&targetInk>=8:added===0);
 }
 // Exact full single-line target only. Source ink/style and background are
 // derived from the actual completed source render. Replay a fresh independent
 // tile, not the caller's mutable bitmap, and retain one PNG after proof.
-export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current=()=>false}={}){
+export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,tile=0,groupToken=null,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current=()=>false}={}){
  const scratch=[];try{
-  const r=rasters.get(sourceRaster),section=doc?.sections?.[page-1],unit=section?.units?.[ordinal],box=unit?.boxes?.[0],target=unit?.tr,source=unit?.orig,geometry=reviewedGenericNativeTileBounds(box),owners=nativeItemOwnershipForDocument(doc,page);
-  if(!r?.live()||!r.vectorCurrent()||r.o.doc!==doc||r.page!==page||r.originalPage!==originalPage||current()!==true||!Number.isSafeInteger(ordinal)||ordinal<0||unit?.boxes?.length!==1||!geometry||r.vector&&!rectVectorDisjointFromScopes(r.vector,[geometry.bounds])||owners?.unboundNonblankItemCount!==0||owners.rows[ordinal]?.role!=='native-extraction-source-items-only'||!target||typeof target!=='string'||target.trim()!==target||/[\r\n]/u.test(target)||target===source||source!==unit.text||draw?.box!==box||draw.s!==target||!Number.isFinite(draw.size)||draw.size<4.8||![1,.93,.86,.79,.72,.65].some(v=>draw.size===box.h*v)||scale!==reviewedGenericNativeTileScale||canvas?.width!==geometry.width||canvas.height!==geometry.height||typeof createCanvas!=='function'||style?.background!==r.clean||typeof style.bold!=='boolean'||typeof style.italic!=='boolean'||run?.v!==target||run.at!==.2||baseline!==geometry.height*.79)return null;
+  const r=rasters.get(sourceRaster),section=doc?.sections?.[page-1],unit=section?.units?.[ordinal],box=unit?.boxes?.[tile],group=groups.get(groupToken),wholeTarget=unit?.tr,target=group?group.lines[tile]:wholeTarget,used=typeof target==='string'&&target.length>0,source=unit?.orig,geometry=reviewedGenericNativeTileBounds(box),owners=nativeItemOwnershipForDocument(doc,page);
+  if(!r?.live()||!r.vectorCurrent()||r.o.doc!==doc||r.page!==page||r.originalPage!==originalPage||current()!==true||!Number.isSafeInteger(ordinal)||ordinal<0||!Number.isSafeInteger(tile)||tile<0||(!group&&(unit?.boxes?.length!==1||tile!==0||groupToken!==null))||(group&&(!group.live()||group.doc!==doc||group.unit!==unit||group.page!==page||group.ordinal!==ordinal||group.refs[tile]!==draw))||!geometry||r.vector&&(unit.boxes.length!==1||!rectVectorDisjointFromScopes(r.vector,[geometry.bounds]))||owners?.unboundNonblankItemCount!==0||owners.rows[ordinal]?.role!=='native-extraction-source-items-only'||(!group&&!target)||typeof target!=='string'||target.trim()!==target||/[\r\n]/u.test(target)||wholeTarget===source||source!==unit.text||draw?.box!==box||draw.s!==target||!Number.isFinite(draw.size)||draw.size<4.8||![1,.93,.86,.79,.72,.65].some(v=>draw.size===box.h*v)||scale!==reviewedGenericNativeTileScale||canvas?.width!==geometry.width||canvas.height!==geometry.height||typeof createCanvas!=='function'||style?.background!==r.clean||typeof style.bold!=='boolean'||typeof style.italic!=='boolean'||(used?(run?.v!==target||run.at!==.2):run!==null)||baseline!==geometry.height*.79)return null;
   const [left,top]=r.viewport.convertToViewportPoint(geometry.bounds[0],geometry.bounds[3]),[right,bottom]=r.viewport.convertToViewportPoint(geometry.bounds[2],geometry.bounds[1]);if(style.left!==left||style.top!==top||style.width!==right-left||style.height!==bottom-top||left<0||top<0||right>r.w||bottom>r.h)return null;
   const x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;if(rw<1||rh<1||rw*rh>65_536||x+rw>r.w||y+rh>r.h)return null;
-  const sealedCrop=r.crops.get(ordinal);if(!sealedCrop||!r.cropCurrent(ordinal)||!r.vectorCurrent())return null;
+  const sealedCrop=r.crops.get(ordinal+':'+tile);if(!sealedCrop||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent())return null;
   const readCrop=plane=>{const out=new Uint8ClampedArray(rw*rh*4);for(let i=0;i<rh;i++){const start=((y-sealedCrop.y+i)*sealedCrop.rw+x-sealedCrop.x)*4;out.set(plane.subarray(start,start+rw*4),i*rw*4);}return out;};
-  const normalCrop=readCrop(sealedCrop.first),cleanCrop=readCrop(sealedCrop.second);if(!rgba(normalCrop)||!rgba(cleanCrop)||pdfInk(normalCrop,cleanCrop)!==style.ink||run.ink!==style.ink)return null;
-  const actualItems=(await originalPage.getTextContent()).items,renderedFontName=indexPdfPageFonts(actualItems);if(!r.live()||!r.cropCurrent(ordinal)||!r.vectorCurrent()||current()!==true)return null;
+  const normalCrop=readCrop(sealedCrop.first),cleanCrop=readCrop(sealedCrop.second);if(!rgba(normalCrop)||!rgba(cleanCrop)||pdfInk(normalCrop,cleanCrop)!==style.ink||used&&run.ink!==style.ink)return null;
+  const actualItems=(await originalPage.getTextContent()).items,renderedFontName=indexPdfPageFonts(actualItems);if(!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||current()!==true)return null;
   if(!Array.isArray(box.styleRuns)||!box.styleRuns.length||box.styleRuns.some(v=>{const f=originalPage.commonObjs.get(renderedFontName(v)),t=pdfFontTraits(f);return !f||t.bold!==style.bold||t.italic!==style.italic;}))return null;
-  const type=(style.italic?'italic ':'')+(style.bold?'bold ':'')+(draw.size*scale)+'px '+targetFamily;if(run.type!==type)return null;
+  const type=(style.italic?'italic ':'')+(style.bold?'bold ':'')+(draw.size*scale)+'px '+targetFamily;if(used&&run.type!==type)return null;
   const originalGraph=JSON.stringify(nativeSourceGraph(section)),revision=renderUnitRevision(unit),edition=doc.fileDigest;let valid=true;
   // After tile proof completes, page-local scratch renders may be retired;
   // the exact source/target/owner/current graph must still be current.
-  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision&&JSON.stringify(nativeSourceGraph(section))===originalGraph;}catch{return valid=false;}};
+  const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===wholeTarget&&(!group||group.live())&&renderUnitRevision(unit)===revision&&JSON.stringify(nativeSourceGraph(section))===originalGraph;}catch{return valid=false;}};
   const make=background=>{const c=createCanvas(geometry.width,geometry.height);if(!c||c===canvas||c===r.before||c===r.clean||scratch.includes(c))throw Error('tile-context');scratch.push(c);const context=prepareRetainedSourceRasterContext(canvas,c);if(!context)throw Error('tile-context');const g=context.context;g.drawImage(background,left-sealedCrop.x,top-sealedCrop.y,right-left,bottom-top,0,0,c.width,c.height);if(!context.current())throw Error('tile-context');return {c,g,current:context.current};};
   const replayPlane=plane=>{const c=createCanvas(sealedCrop.rw,sealedCrop.rh);if(!c||c===canvas||c===r.before||c===r.clean||scratch.includes(c)||c.width!==sealedCrop.rw||c.height!==sealedCrop.rh)throw Error('sealed-source-context');scratch.push(c);const g=c.getContext('2d',{alpha:false}),data=g.createImageData(c.width,c.height);data.data.set(plane);g.putImageData(data,0,0);if(!sameRGBA(g.getImageData(0,0,c.width,c.height).data,plane))throw Error('sealed-source-pixels');return c;};
   const sourcePlane=replayPlane(sealedCrop.first),cleanPlane=replayPlane(sealedCrop.second);
   const original=make(sourcePlane),expected=make(cleanPlane),cleanPixels=expected.g.getImageData(0,0,geometry.width,geometry.height).data;
-  expected.g.font=type;const metrics=expected.g.measureText(target);if(metrics.width!==run.width||metrics.width>box.w*scale-.6||.2-metrics.actualBoundingBoxLeft<0||.2+metrics.actualBoundingBoxRight>box.w*scale||baseline-metrics.actualBoundingBoxAscent<0||baseline+metrics.actualBoundingBoxDescent>geometry.height)return null;
-  expected.g.fillStyle=style.ink;expected.g.textBaseline='alphabetic';expected.g.fillText(target,.2,baseline);
+  if(used){expected.g.font=type;const metrics=expected.g.measureText(target);if(metrics.width!==run.width||metrics.width>box.w*scale-.6||.2-metrics.actualBoundingBoxLeft<0||.2+metrics.actualBoundingBoxRight>box.w*scale||baseline-metrics.actualBoundingBoxAscent<0||baseline+metrics.actualBoundingBoxDescent>geometry.height)return null;expected.g.fillStyle=style.ink;expected.g.textBaseline='alphabetic';expected.g.fillText(target,.2,baseline);}
   const originalPixels=original.g.getImageData(0,0,geometry.width,geometry.height).data,expectedPixels=expected.g.getImageData(0,0,geometry.width,geometry.height).data,actual=canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data;
-  if(!live()||!r.live()||!r.cropCurrent(ordinal)||!r.vectorCurrent()||!original.current()||!expected.current()||!localPixels(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry))return null;
-  const sealed=actual.slice(),blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob||blob.type!=='image/png'||!live()||!r.live()||!r.cropCurrent(ordinal)||!r.vectorCurrent()||!sameRGBA(canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data,sealed))return null;
-  const png=new Uint8Array(await blob.arrayBuffer());if(!png.length||png.length>1_048_576||!live()||!r.live()||!r.cropCurrent(ordinal)||!r.vectorCurrent()||!sameRGBA(canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data,sealed))return null;
-  const token=Object.freeze({});tiles.set(token,{edition,page,ordinal,tile:0,doc,unit,geometry,png,sealed,live,image:null});return token;
+  if(!live()||!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||!original.current()||!expected.current()||!localPixels(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry,used))return null;
+  const sealed=actual.slice(),blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob||blob.type!=='image/png'||!live()||!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||!sameRGBA(canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data,sealed))return null;
+  const png=new Uint8Array(await blob.arrayBuffer());if(!png.length||png.length>1_048_576||!live()||!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||!sameRGBA(canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data,sealed))return null;
+  // Hash the exact privately bound drawn fragment, including a deliberately
+  // empty trailing line, and its independently owned original line-item run.
+  // This is only a closed diagnostic projection, not new paint authority.
+  const fragmentSHA=group?await sha(new TextEncoder().encode(target)):null,lineItemSHA=group?owners.rows[ordinal].lineItemSHAs[tile]:null,stableLineSHA=group?nativeStableLineSourceSHAForDocument(doc,page,ordinal,tile):null;
+  if(group&&(!/^[a-f0-9]{64}$/u.test(lineItemSHA)||!/^[a-f0-9]{64}$/u.test(stableLineSHA)||!live()||!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||!sameRGBA(canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data,sealed)))return null;
+  const token=Object.freeze({});tiles.set(token,{edition,page,ordinal,tile,groupToken,used,fragmentSHA,lineItemSHA,stableLineSHA,doc,unit,geometry,png,sealed,live,image:null});return token;
  }catch{return null;}finally{for(const c of scratch)c.width=c.height=0;}
 }
 export function readReviewedGenericNativeTargetTile(token){
- const r=tiles.get(token);return r?.live()?Object.freeze({edition:r.edition,page:r.page,ordinal:r.ordinal,tile:0,bounds:r.geometry.bounds,scope:r.geometry.bounds,clip:null,width:r.geometry.width,height:r.geometry.height,readPng:()=>r.live()?r.png.slice():null,current:r.live}):null;
+ const r=tiles.get(token);return r?.live()?Object.freeze({edition:r.edition,page:r.page,ordinal:r.ordinal,tile:r.tile,groupToken:r.groupToken,used:r.used,fragmentSHA:r.fragmentSHA,lineItemSHA:r.lineItemSHA,stableLineSHA:r.stableLineSHA,bounds:r.geometry.bounds,scope:r.geometry.bounds,clip:null,width:r.geometry.width,height:r.geometry.height,readPng:()=>r.live()?r.png.slice():null,current:r.live}):null;
 }
 // Private tile owner identity, not a placement grant. A retained tile cannot
 // be rebound to a different live source document or row with equal geometry.
@@ -126,6 +154,6 @@ export function bindReviewedGenericTargetImage(token,image){
   for(let i=0,j=0;i<r.sealed.length;i+=4,j++){if(r.sealed[i]!==rgb[j*3]||r.sealed[i+1]!==rgb[j*3+1]||r.sealed[i+2]!==rgb[j*3+2]||r.sealed[i+3]!==(alpha?.[j]??255))return null;}
   const rgbSeal=rgb.slice(),alphaSeal=alpha?.slice(),ref=image.ref;let valid=true;
   const live=()=>{try{return valid=valid&&r.live()&&image.ref===ref&&(own(image,'embedder')===e||own(image,'embedder')===undefined)&&own(e,'image')===p&&own(p,'rgbChannel')===rgb&&equal(rgb,rgbSeal)&&own(p,'alphaChannel')===alpha&&(alpha===undefined||equal(alpha,alphaSeal));}catch{return valid=false;}};
-  if(!live())return null;r.image=image;r.sealed=null;return Object.freeze({current:live,doc:r.doc,unit:r.unit,allowed:r.geometry.allowed});
+  if(!live())return null;r.image=image;r.sealed=null;return Object.freeze({current:live,doc:r.doc,unit:r.unit,allowed:r.geometry.allowed,used:r.used,groupToken:r.groupToken});
  }catch{return null;}
 }

@@ -1,6 +1,6 @@
 import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFullOwnerPages} from './native-generic-commit-collector.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
-import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile} from './native-generic-target-tile.mjs';
+import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile,bindReviewedGenericNativeTargetGroup} from './native-generic-target-tile.mjs';
 import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
 import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,composeReviewedSingletonHosts,readReviewedWorkerJoinParts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
@@ -3488,6 +3488,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(expanded)layout.push({page:s.p,state:'adjusted',reason:'沿原位延伸到已確認的白色留白，避開原圖及線條',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(compact)layout.push({page:s.p,state:'adjusted',reason:nativeMaterial?'耗材清單原位簡寫保留原印商標及材料次序；閱讀版保留完整名稱':compactMethod?'窄欄簡寫保留所有耗材、商標與液體縮寫；閱讀版保留完整譯名':'窄欄採用純中文，雙語全名保留於對照版',source:t.orig,translation:t.tr,originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
           else if(fittedAt<1||usedLines!==originalLines)layout.push({page:s.p,state:'adjusted',anchor:{x:t.boxes[0].x,y:t.boxes[0].y},originalLines,linesAtOriginalSize,usedLines,fontPercent:Math.round(fittedAt*100)});
+          let genericTargetGroup=null;
+          if(genericPageToken&&t.boxes.length>1){
+            const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
+            if(!vectorScopes||vectorScopes.length||compact||expanded||emphasis||draw.length!==t.boxes.length){genericCollector.holdUnsupported();return rejected;}
+            genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
+            if(!genericTargetGroup){genericCollector.holdUnsupported();return rejected;}
+          }
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);
           const removedUnderlines=Array.from(repeatedSet,({mark,knockoutPad:pad})=>{
@@ -3675,8 +3682,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             let reviewedTile=null;
             if(genericPageToken){
-              if(draw.length!==1||t.boxes.length!==1||box!==t.boxes[0]||line!==t.tr||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||inkRuns.length!==1||!genericRaster){genericCollector.holdUnsupported();return rejected;}
-              reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0],baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent()});
+              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){genericCollector.holdUnsupported();return rejected;}
+              reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,tile:i,groupToken:genericTargetGroup,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0]??null,baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent()});
               if(!reviewedTile){genericCollector.holdUnsupported();return rejected;}
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile)){
@@ -3880,7 +3887,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!directCanvases.every(c=>c.width===Math.ceil(viewport.width)&&c.height===Math.ceil(viewport.height)))return rejected;
           const pixel=q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};
           nativeRegion={page:previewPage,width:directCanvases[0].width,height:directCanvases[0].height,rows:section.units.map((u,rowId)=>({rowId,source:u.orig,boxes:u.boxes.map(b=>pixel([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]))})),placements:[],protectedPaint:[]};
-          for(const r of ledger.pages.find(p=>p.page===previewPage)?.rows??[]){const u=section.units[r.ordinal];nativeRegion.placements.push({rowId:r.ordinal,source:u.orig,translation:u.tr,boxes:[pixel(r.bounds)]});}
+          for(const r of ledger.pages.find(p=>p.page===previewPage)?.rows??[]){const u=section.units[r.ordinal];nativeRegion.placements.push({rowId:r.ordinal,source:u.orig,translation:u.tr,boxes:r.tiles?r.tiles.filter(t=>t.used).map(t=>pixel(t.bounds)):[pixel(r.bounds)]});}
           const selectedDisplay=review.displayPages.find(p=>p.page===previewPage);
           for(const row of selectedDisplay.rows.filter(r=>r.line===0)){const boxes=selectedDisplay.rows.filter(r=>r.unit===row.unit&&r.used).map(r=>pixel(r.scope));if(!boxes.length)return rejected;nativeRegion.placements.push({rowId:section.units.indexOf(row.unit),source:row.unit.orig,translation:row.translation,boxes});}
           if(!display.current()||!genericJoined.current()||!genericCurrent()||!ledger.current())return rejected;

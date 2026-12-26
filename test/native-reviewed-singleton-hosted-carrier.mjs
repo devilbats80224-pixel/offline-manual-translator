@@ -1,3 +1,8 @@
+import {completeNativeRowTargetFixture} from './native-generic-complete-row-fixture.mjs';
+import {prepareReviewedGenericFullOwnerSource} from '../src/native-generic-stamped-page-verification.mjs';
+import {readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
 // Actual original source, actual ordinary/SOP paragraphDraft/commit seam,
 // signed CJK carrier and independent candidate readback. This is not a
 // packaged host Save admission; the candidate stays held until that proof.
@@ -46,7 +51,7 @@ function registerActualCollection({doc,body,job,readings,collection}){
   route.registerNativeParagraphPhysicalReadings(job,body);assert.ok(route.nativeParagraphPhysicalReadingsFor(job,body)?.length===readings.length);
  }finally{if(previousPrepare===undefined)delete doc.prepareNativeParagraphReadingSource;else doc.prepareNativeParagraphReadingSource=previousPrepare;if(previousRegister===undefined)delete doc.registerNativeSingletonReadings;else doc.registerNativeSingletonReadings=previousRegister;}
 }
-const counts={sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
+const counts={completeMultiOwnerSource:0,completeMultiOwnerTiles:0,sourceInputs:0,mixedHeld:0,jointSource:0,workerSource:0,jointWorkerSource:0,uiCollectionSingle:0,uiCollectionJoint:0,uiUnrelatedPreviewKept:0,uiWholeSaveInvalidated:0,uiSingleAttempted:0,uiJointAttempted:0,uiSingleVerified:0,uiJointVerified:0,uiSinglePoppler:0,uiJointPoppler:0,uiSingleGeneric:0,uiJointGeneric:0,uiGenericModes:{ordinary:0,sop:0},splitSingleAttempted:0,splitJointAttempted:0,splitSingleVerified:0,splitJointVerified:0,splitSinglePoppler:0,splitJointPoppler:0,jointAttempted:0,jointPhysical:0,jointPoppler:0,attempted:0,fit:[],physical:0,poppler:0,held:{},uiWorkerFailures:[],uiReopenFailures:[],jointWorkerPhaseTraces:[],modes:{ordinary:0,sop:0}};
 function raster(bytes,dpi,page){
  const r=spawnSync('pdftoppm',['-f',String(page),'-l',String(page),'-r',String(dpi),'-singlefile','-'],{input:bytes,maxBuffer:32*1024*1024,timeout:20000});
  if(r.status!==0||!Buffer.isBuffer(r.stdout))return null;
@@ -157,6 +162,18 @@ try{
  for(const id of new Set(wanted.map(w=>w.id))){
   const entry=rows.find(r=>r.id===id),filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);
   const source=new Uint8Array(await readFile(filename)),edition=H(source);assert.equal(edition,entry.sha256);
+  if(id==='tel-oxs-sop'){
+   const expected=new Map([[0,'8b0a78579bb67217d3e7eb18b5c62a9653f7365e0e81641ba66ac5310c76a57b'],[15,'a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
+   const fixture=await completeNativeRowTargetFixture({source,sourceSha:edition,ordinals:[...expected.keys()],opener:open,targets:async(unit,ordinal,section)=>{
+    let calls=0;const draft=await renderText(unit.orig,terms,()=>{calls++;throw Error('complete native owner source fixture never calls provider');},{nativePageLines:section.units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
+    assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);assert.equal(H(draft.text),expected.get(ordinal));return draft.text;
+   }});
+   try{for(const o of fixture.owners){const tokens=o.tiles.map(t=>t.tileToken),views=tokens.map(readReviewedGenericNativeTargetTile),args={pageToken:fixture.pageToken,targetTokens:tokens,source,open,OPS,current:fixture.current};
+    assert.equal(views.length,o.ordinal===0?3:2);assert.ok(views.some(t=>t.used));assert.ok(await prepareReviewedGenericFullOwnerSource(args));
+    assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice(0,-1)}),null);
+    assert.equal(await prepareReviewedGenericFullOwnerSource({...args,targetTokens:tokens.slice().reverse()}),null);counts.completeMultiOwnerSource++;counts.completeMultiOwnerTiles+=views.length;
+   }}finally{await fixture.close();}
+  }
   const task=browserSourceOpen(source.slice());
   try{
    const pdf=await task.promise;assert.equal(pdf.numPages,entry.pages);const sections=[],raws=[];
@@ -264,7 +281,7 @@ try{
    }
   }finally{await task.destroy();}
  }
- const lanes=mode==='both'?2:1;assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
  if(!sourceOnly)for(const lane of missingGenericUiModes(mode,counts.uiGenericModes))counts.held['ui-generic-positive-missing-'+lane]=1;
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.

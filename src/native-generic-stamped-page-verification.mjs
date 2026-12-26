@@ -9,7 +9,7 @@ import {rasterBounds} from './pdf-image-bounds.mjs';
 import {reviewedSingletonHostCurrent,reviewedMultiPageHostCurrent,readReviewedWorkerJoinParts,readReviewedWorkerSamePageLayers} from './native-reviewed-singleton-carrier.mjs';
 import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from './pdf-native-scoped-omission.mjs';
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
-import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage} from './native-generic-target-tile.mjs';
+import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
 import {readReviewedGenericMixedBatch} from './native-generic-commit-collector.mjs';
 import {readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 import {joinNativeMultiPageCarrierLayers,transplantNativeSamePageCleanPrefix,joinNativeDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
@@ -82,7 +82,7 @@ export function readReviewedGenericNativeVectorScopes(token){
 export function captureReviewedGenericNativeTransactionOwner(pageToken,ordinal){
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],row=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===0),source=unit?.orig,target=unit?.tr,revision=renderUnitRevision(unit),view=p?.section.view;
-  if(!p?.live()||!Number.isSafeInteger(ordinal)||ordinal<0||!row||unit?.boxes?.length!==1||typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||source===target)return null;
+  if(!p?.live()||!Number.isSafeInteger(ordinal)||ordinal<0||!row||!unit?.boxes?.length||unit.boxes.length>24||p.vector&&unit.boxes.length!==1||p.owners.rows[ordinal]?.lineItemSHAs?.length!==unit.boxes.length||unit.boxes.length>1&&unit.boxes.map(b=>b.text).join(' ')!==source||typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||source===target)return null;
   const viewState=JSON.stringify([view.viewBox,view.rotation,view.userUnit,view.transform,view.scale]);let valid=true;const current=()=>{try{return valid=valid&&p.live()&&p.section.view===view&&JSON.stringify([view.viewBox,view.rotation,view.userUnit,view.transform,view.scale])===viewState&&p.section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision;}catch{return valid=false;}};
   return current()?Object.freeze({doc:p.doc,unit,edition:p.edition,page:p.page,ordinal,view,current}):null;
  }catch{return null;}
@@ -95,16 +95,16 @@ export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operat
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],owned=p?.owners.rows?.[ordinal],line=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===tile),scope=own(operation,'scope'),bounds=own(operation,'bounds'),clip=own(operation,'clip'),identity=own(operation,'operationIdentity'),image=own(operation,'image');
   if(!p?.live()||typeof current!=='function'||current()!==true||!unit||!owned||!line||!Number.isSafeInteger(ordinal)||!Number.isSafeInteger(tile)||tile<0||own(operation,'kind')!=='image'||!operation||Object.getPrototypeOf(operation)!==Object.prototype||operationTokens.has(operation)||!identity||typeof identity!=='object'||Object.getPrototypeOf(identity)!==Object.prototype||!Object.isFrozen(identity)||Reflect.ownKeys(identity).length!==0||identityTokens.has(identity)||!image||typeof image!=='object'||!box(scope)||!box(bounds)||clip!==null&&!box(clip)||!same(scope,clip??bounds)||!within(scope,bounds)||(!targetToken&&!within(scope,line.scope))||!within(bounds,p.section.view.viewBox)||p.rows.some(r=>r!==line&&overlap(r.scope,scope)))return null;
-  if(p.vector&&(!targetToken||!rectVectorDisjointFromScopes(p.vector,[bounds])))return null;
+  if(p.vector&&(unit.boxes.length!==1||!targetToken||!rectVectorDisjointFromScopes(p.vector,[bounds])))return null;
   const source=unit.orig,target=unit.tr,revision=renderUnitRevision(unit),scopeState=JSON.stringify(scope),boundsState=JSON.stringify(bounds),clipState=JSON.stringify(clip);if(typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||target===source)return null;
   const targetProof=targetToken&&readReviewedGenericNativeTargetTile(targetToken);
-  if(targetToken&&(!targetProof||targetProof.edition!==p.edition||targetProof.page!==p.page||targetProof.ordinal!==ordinal||targetProof.tile!==tile||!same(targetProof.scope,scope)||!same(targetProof.bounds,bounds)||clip!==null))return null;
+  if(targetToken&&(!targetProof||!reviewedGenericNativeTargetTileMatchesOwner(targetToken,p.doc,unit)||(unit.boxes.length>1&&!reviewedGenericNativeTargetGroupCurrent(targetProof.groupToken))||targetProof.edition!==p.edition||targetProof.page!==p.page||targetProof.ordinal!==ordinal||targetProof.tile!==tile||!same(targetProof.scope,scope)||!same(targetProof.bounds,bounds)||clip!==null))return null;
   const binding=targetProof&&bindReviewedGenericTargetImage(targetToken,image);if(targetProof&&(!binding||binding.doc!==p.doc||binding.unit!==unit||!same(binding.allowed,line.scope)))return null;
   const allowed=binding?[Math.max(scope[0],line.scope[0]),Math.max(scope[1],line.scope[1]),Math.min(scope[2],line.scope[2]),Math.min(scope[3],line.scope[3])]:scope.slice();
   if(!box(allowed))return null;
   const token=Object.freeze({});let valid=true;
   const live=()=>{try{return valid=valid&&(!binding||binding.current())&&current()===true&&p.section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision&&own(operation,'kind')==='image'&&own(operation,'ownerReceipt')===token&&own(operation,'operationIdentity')===identity&&own(operation,'image')===image&&own(operation,'scope')===scope&&own(operation,'bounds')===bounds&&own(operation,'clip')===clip&&JSON.stringify(scope)===scopeState&&JSON.stringify(bounds)===boundsState&&JSON.stringify(clip)===clipState;}catch{return valid=false;}};
-  stamps.set(token,{p,pageToken,ordinal,tile,owned,operation,identity,allowed,binding,targetToken,scope:scope.slice(),bounds:bounds.slice(),clip:clip?.slice()??null,live});operationTokens.add(operation);identityTokens.add(identity);return token;
+  stamps.set(token,{p,pageToken,ordinal,tile,owned,operation,identity,allowed,binding,targetToken,used:binding?.used??true,scope:scope.slice(),bounds:bounds.slice(),clip:clip?.slice()??null,live});operationTokens.add(operation);identityTokens.add(identity);return token;
  }catch{return null;}
 }
 export function reviewedGenericNativeStampCurrent(token){const r=stamps.get(token);return !!r&&r.p.live()&&r.live();}
@@ -116,9 +116,10 @@ function hostInfo(host){
 // Pure five-scale pixel predicate: no acceptance authority without the
 // independently sealed host/assembly/source path below.
 export function reviewedGenericStampPixels(a,b,scopes,protectedScopes){return verifyStampPixels(a,b,scopes,protectedScopes,null);}
-function verifyStampPixels(a,b,scopes,protectedScopes,declaredScopes){
+function verifyStampPixels(a,b,scopes,protectedScopes,declaredScopes,used=null){
  try{
   if(!independentNativeParagraphFrames([a,b])||!Number.isSafeInteger(a.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>13_000_000||a.w!==b.w||a.h!==b.h||a.pixels.length!==a.w*a.h*4||a.pixels.length!==b.pixels.length||typeof a.point!=='function'||typeof b.point!=='function'||!dense(scopes)||!scopes.length||scopes.length>512||!scopes.every(box)||!dense(protectedScopes)||protectedScopes.length>1024||!protectedScopes.every(box))return false;
+  if(used!==null&&(!dense(used)||used.length!==scopes.length||!used.every(v=>typeof v==='boolean')||!used.some(Boolean)))return false;
   const project=(q,halo=0)=>{const pts=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(([x,y])=>{const p=a.point(x,y);if(!same(p,b.point(x,y)))throw Error('viewport');return p;});return [Math.floor(Math.min(...pts.map(p=>p[0])))-halo,Math.floor(Math.min(...pts.map(p=>p[1])))-halo,Math.ceil(Math.max(...pts.map(p=>p[0])))+halo,Math.ceil(Math.max(...pts.map(p=>p[1])))+halo];};
   const allowed=scopes.map(q=>project(q)),protectedPixels=protectedScopes.map(q=>project(q,1)),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
   if(!protectedPixels.every(box)||allowed.some((q,i)=>!box(q)||q[0]<0||q[1]<0||q[2]>a.w||q[3]>a.h||allowed.slice(0,i).some(r=>overlap(r,q))||protectedPixels.some(r=>overlap(r,q))))return false;
@@ -126,7 +127,7 @@ function verifyStampPixels(a,b,scopes,protectedScopes,declaredScopes){
   const changes=allowed.map(()=>0);
   for(let i=0;i<a.pixels.length;i+=4){if(a.pixels[i+3]!==255||b.pixels[i+3]!==255)return false;
    const x=i/4%a.w,y=Math.floor(i/4/a.w);if(declared&&declared.some((q,j)=>inside(q,x,y)&&!inside(allowed[j],x,y))&&[0,1,2].some(k=>a.pixels[i+k]!==255||b.pixels[i+k]!==255))return false;
-   if(a.pixels[i]===b.pixels[i]&&a.pixels[i+1]===b.pixels[i+1]&&a.pixels[i+2]===b.pixels[i+2])continue;const owner=allowed.findIndex(q=>inside(q,x,y));if(owner<0||protectedPixels.some(q=>inside(q,x,y)))return false;changes[owner]++;}return !declared||changes.every(n=>n>0);
+   if(a.pixels[i]===b.pixels[i]&&a.pixels[i+1]===b.pixels[i+1]&&a.pixels[i+2]===b.pixels[i+2])continue;const owner=allowed.findIndex(q=>inside(q,x,y));if(owner<0||protectedPixels.some(q=>inside(q,x,y)))return false;changes[owner]++;}return !declared||changes.every((n,i)=>used?.[i]===false?n===0:n>0);
  }catch{return false;}
 }
 // Read-only source equivalence, no paint approval. The final verifier calls
@@ -184,11 +185,16 @@ const fullOwnerSources=new WeakMap(),fullOwnerParts=new WeakMap();
 export async function prepareReviewedGenericFullOwnerSource({pageToken,targetTokens,source,open,OPS,signal,current=()=>false}={}){
  try{
   const p=pages.get(pageToken);if(!p?.live()||!dense(targetTokens)||!targetTokens.length||targetTokens.length>192||!bytes(source)||typeof open!=='function'||typeof current!=='function'||current()!==true||!OPS||signal?.aborted)return null;
-  const records=targetTokens.map(token=>({token,view:readReviewedGenericNativeTargetTile(token)})),ordinals=records.map(r=>r.view?.ordinal);
-  if(new Set(ordinals).size!==ordinals.length||records.some(r=>!r.view||r.view.edition!==p.edition||r.view.page!==p.page||r.view.tile!==0||!p.rows.some(q=>q.ordinal===r.view.ordinal&&q.tile===0)))return null;
+  const records=targetTokens.map(token=>({token,view:readReviewedGenericNativeTargetTile(token)})),selected=new Map();
+  for(const r of records){const v=r.view,u=p.section.units[v?.ordinal];if(!v||!u||p.vector&&u.boxes.length!==1||v.edition!==p.edition||v.page!==p.page||!reviewedGenericNativeTargetTileMatchesOwner(r.token,p.doc,u)||!p.rows.some(q=>q.ordinal===v.ordinal&&q.tile===v.tile))return null;
+   const group=selected.get(v.ordinal)??{rows:[],token:v.groupToken};
+   if(v.tile!==group.rows.length||v.groupToken!==group.token||u.boxes.length>1&&!reviewedGenericNativeTargetGroupCurrent(group.token)||u.boxes.length===1&&group.token!==null)return null;
+   group.rows.push(r);selected.set(v.ordinal,group);
+  }
+  const ordinals=[...selected.keys()];if(ordinals.some((i,n)=>n&&i<=ordinals[n-1]||selected.get(i).rows.length!==p.section.units[i].boxes.length))return null;
   const refs=targetTokens.slice(),original=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&p.live()&&dense(targetTokens)&&targetTokens.length===refs.length&&refs.every((r,i)=>targetTokens[i]===r&&records[i].view.current())&&equalBytes(source,original);}catch{return valid=false;}};
   if(!live()||await sha(original)!==p.edition||!live())return null;
-  const targets=ordinals.map(i=>({scope:p.rows.find(r=>r.ordinal===i&&r.tile===0).scope.slice(),original:p.section.units[i].orig}));
+  const targets=ordinals.flatMap(i=>p.rows.filter(r=>r.ordinal===i).map(r=>({scope:r.scope.slice(),original:p.section.units[i].boxes.length===1?p.section.units[i].orig:p.section.units[i].boxes[r.tile].text})));
   const proof=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:original,sourceSha:p.edition,pageNumber:p.page,targets,open,OPS,current:live});
   if(!proof||!live()||!same(proof.selectedOrdinals,ordinals)||p.vector&&!exactRectVectorSourcesEqual(p.vector,proof.vectorWitness))return null;
   const token=Object.freeze({});fullOwnerSources.set(token,{p,pageToken,records,ordinals,original,proof,live});return token;
@@ -201,7 +207,7 @@ export function readReviewedGenericFullOwnerSource(token){
 // omission everywhere. Every removed pixel is tied to the exact selected
 // raw operand group; margin isn't a rectangle grant. Target-only paint
 // remains inside original fit, and all neighboring owners stay immutable.
-function fullOwnerPixels(a,hidden,clean,output,sourceScopes,targetScopes,declaredScopes,protectedScopes){
+function fullOwnerPixels(a,hidden,clean,output,sourceScopes,targetScopes,declaredScopes,protectedScopes,used=null){
  try{
   const frames=[a,hidden,clean,output];if(!independentNativeParagraphFrames(frames)||frames.some(f=>f.w!==a.w||f.h!==a.h||f.pixels.length!==a.pixels.length)||a.w*a.h>13_000_000)return false;
   const project=(q,halo=0)=>{const points=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(([x,y])=>{const p=a.point(x,y);if(frames.some(f=>!same(f.point(x,y),p)))throw Error('viewport');return p;});return [Math.floor(Math.min(...points.map(p=>p[0])))-halo,Math.floor(Math.min(...points.map(p=>p[1])))-halo,Math.ceil(Math.max(...points.map(p=>p[0])))+halo,Math.ceil(Math.max(...points.map(p=>p[1])))+halo];};
@@ -213,7 +219,7 @@ function fullOwnerPixels(a,hidden,clean,output,sourceScopes,targetScopes,declare
    const x=i/4%a.w,y=Math.floor(i/4/a.w);if(protectedPixels.some(q=>inside(q,x,y))||[0,1,2].some(k=>clean.pixels[i+k]!==255))return false;
    const owner=removed.find(r=>inside(r.bounds,x,y));if(owner)owner.count++;else marginInk++;
   }
-  if(removed.some(r=>r.count<1)||!verifyStampPixels(clean,output,targetScopes,protectedScopes,declaredScopes))return false;
+  if(removed.some(r=>r.count<1)||!verifyStampPixels(clean,output,targetScopes,protectedScopes,declaredScopes,used))return false;
   return Object.freeze({sourceOnly:true,independentVisibilityEqual:true,removedExteriorPixels:marginInk,paintAuthority:false});
  }catch{return false;}
 }
@@ -234,7 +240,7 @@ export async function verifyReviewedGenericFullOwnerPage({sourceToken,assembly,o
    const results=[];for(const data of [r.original,visibility,clean,final]){if(!live())return null;const v=await readReviewedSingletonHostPageAtScale(opener,data,r.p.page,createCanvas,signal,scale);if(!v||!live()||v.rotation!==0||v.pages!==r.p.doc.sections.length||!same(v.view,r.p.section.view.viewBox)||v.renders.length!==1)return null;results.push(v);}
    if(!same(results[0].nativeItems,results[1].nativeItems)||!same(results[0].rawItems,results[1].rawItems)||!same(results[2].nativeItems,results[3].nativeItems)||!same(results[2].rawItems,results[3].rawItems))return null;
    const frames=results.flatMap(v=>v.renders);for(const f of frames){if(seen.has(f)||buffers.has(f.pixels.buffer))return null;seen.add(f);buffers.add(f.pixels.buffer);}
-   const proof=fullOwnerPixels(...frames,sourceScopes,targetScopes,records.map(q=>q.scope),protectedScopes);if(!proof||!live())return null;proofs.push(Object.freeze({scale,...proof}));
+   const proof=fullOwnerPixels(...frames,sourceScopes,targetScopes,records.map(q=>q.scope),protectedScopes,records.map(q=>q.used));if(!proof||!live())return null;proofs.push(Object.freeze({scale,...proof}));
   }
   if(!live())return null;const token=Object.freeze({});fullOwnerParts.set(token,{doc:r.p.doc,original:r.original,page:r.p.page,sourceSHA:r.p.edition,cleanSHA:r.proof.omissionSHA,finalSHA:a.outputSHA,proofs:Object.freeze(proofs),clean,final,live});return token;
  }catch{return null;}
@@ -285,7 +291,7 @@ export async function prepareReviewedGenericSamePageSource({host,pageToken,targe
   const rows=p.rows.filter(q=>r.ordinals.includes(q.ordinal));
   if(rows.some(q=>w.scopes.some(s=>overlap(q.scope,s))))return null;
   const clean=w.readClean(),workerFinal=w.readFinal();if(!bytes(clean)||!bytes(workerFinal)||await sha(clean)!==w.cleanSHA||await sha(workerFinal)!==w.finalSHA||!live())return null;
-  const targets=r.ordinals.map(i=>({scope:p.rows.find(q=>q.ordinal===i&&q.tile===0).scope.slice(),original:p.section.units[i].orig})),surviving=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:clean,sourceSha:w.cleanSHA,pageNumber:p.page,targets,open,OPS,current:()=>live()&&r.live()});
+  const targets=r.ordinals.flatMap(i=>p.rows.filter(q=>q.ordinal===i).map(q=>({scope:q.scope.slice(),original:p.section.units[i].boxes.length===1?p.section.units[i].orig:p.section.units[i].boxes[q.tile].text}))),surviving=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:clean,sourceSha:w.cleanSHA,pageNumber:p.page,targets,open,OPS,current:()=>live()&&r.live()});
   if(!surviving||!live()||!r.live()||!same(surviving.selectedRawSHAs,r.proof.selectedRawSHAs)||p.vector&&!exactRectVectorSourcesEqual(p.vector,surviving.vectorWitness))return null;
   const omitted=surviving.readOmission(),visibility=surviving.readVisibility(),common={clean,cleanSha:w.cleanSHA,workerFinal,workerFinalSHA:w.finalSHA,selectedPage:p.page,current:()=>live()&&r.live()&&surviving.current()};
   const combined=await transplantNativeSamePageCleanPrefix({...common,omitted,omittedSha:surviving.omissionSHA}),hidden=await transplantNativeSamePageCleanPrefix({...common,omitted:visibility,omittedSha:surviving.visibilitySHA});
@@ -363,7 +369,7 @@ export async function verifyReviewedGenericSamePageOutput({sourceToken,assembly,
    if(!worker||!workerHidden||!workerClean||!same(worker.nativeItems,workerHidden.nativeItems)||!same(worker.rawItems,workerHidden.rawItems))return null;
    const proof=matchSamePageWorkerMask(mask,worker.renders[0],workerHidden.renders[0],workerClean.renders[0]);if(!proof||!live())return null;worker=workerHidden=null;
    const result=await read(final);
-   if(!result||!same(workerClean.nativeItems,result.nativeItems)||!same(workerClean.rawItems,result.rawItems)||!verifyStampPixels(workerClean.renders[0],result.renders[0],targetScopes,protectedScopes,declaredScopes)||!live())return null;
+   if(!result||!same(workerClean.nativeItems,result.nativeItems)||!same(workerClean.rawItems,result.rawItems)||!verifyStampPixels(workerClean.renders[0],result.renders[0],targetScopes,protectedScopes,declaredScopes,records.map(q=>q.used))||!live())return null;
    if(scale===1){const f=result.renders[0];if(!originalSHA||!same(displayBasis,[[0,0],[1,0],[0,1]].map(q=>f.point(...q)))||f.w!==displaySize[0]||f.h!==displaySize[1]||!live())return null;
     const viewport=r.p.section.view.clone({scale:1,rotation:0,offsetX:0,offsetY:0,dontFlip:false});
     if(!Array.isArray(viewport.transform)||viewport.transform.length!==6||!viewport.transform.every(Number.isFinite)||!same(displayBasis,[[0,0],[1,0],[0,1]].map(q=>viewport.convertToViewportPoint(...q)))||Math.ceil(viewport.width)!==f.w||Math.ceil(viewport.height)!==f.h)return null;

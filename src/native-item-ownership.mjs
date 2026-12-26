@@ -100,7 +100,8 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
        lineBytes({...nativeLineSourceProjection(runs),noOverlay:oriented})!==lineBytes(box)){eligible=false;break;}
     const runSHA=boundedSourceSHA256(JSON.stringify(fields));
     if(!runSHA){eligible=false;break;}
-    indices.push(...matched);boxReceipts.push({box,bytes:lineBytes(box),indices:matched.slice(),runSHA,...(oriented?{frame}:{})});
+    const boxBytes=lineBytes(box),stableLineSHA=boxes.length>1?boundedSourceSHA256(JSON.stringify(['native-line-source-v1',own(section,'p'),ordinal,boxReceipts.length,boxBytes,matched,fields.map(f=>f.slice(0,6))])):null;
+    indices.push(...matched);boxReceipts.push({box,bytes:boxBytes,indices:matched.slice(),runSHA,stableLineSHA,...(oriented?{frame}:{})});
    }
    if(!eligible){rows.push(null);continue;}
    const sourceSHA=boundedSourceSHA256(text),geometrySHA=boundedSourceSHA256(JSON.stringify(oriented?boxReceipts.map(b=>[b.bytes,b.frame,viewBytes(view)]):boxReceipts.map(b=>b.bytes)));
@@ -146,6 +147,20 @@ export function nativeItemOwnershipForDocument(doc,page){
  if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!same(b.refs,b.sections)||
     !Number.isSafeInteger(page)||page<1||page>b.sections.length)return null;
  const section=b.sections[page-1];return own(section,'p')===page?nativeItemOwnershipForPage(section):null;
+}
+
+// Cross-reader diagnostic identity for an exact multi-line extraction.
+// The original fontName remains in the private runSHA. PDF.js raw text
+// extraction does not expose a canonical original font identity; its
+// document-local alias cannot be compared between independent readers.
+// This excludes only that alias, includes exact original line membership,
+// and is never used to authorize original source style or physical paint.
+export function nativeStableLineSourceSHAForDocument(doc,page,ordinal,tile){
+ try{
+  if(!Number.isSafeInteger(ordinal)||ordinal<0||!Number.isSafeInteger(tile)||tile<0)return null;
+  const current=nativeItemOwnershipForDocument(doc,page),r=current?.rows[ordinal],saved=evidence.get(doc.sections[page-1])?.rows[ordinal]?.boxReceipts[tile];
+  return r?.role==='native-extraction-source-items-only'&&r.lineItemSHAs.length>1&&saved?.runSHA===r.lineItemSHAs[tile]&&saved.stableLineSHA?saved.stableLineSHA:null;
+ }catch{return null;}
 }
 
 // Validate the same document binding once for the whole ordered native
