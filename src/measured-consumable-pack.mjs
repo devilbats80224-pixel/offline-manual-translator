@@ -32,3 +32,15 @@ export function repeatedPrintedConsumablePackConflict(source,target){
  }
  return false;
 }
+
+// The large measured wiper is a closed complete BOM, not a generic material
+// synonym. Both previously recognized printed forms share exact source-owned
+// count, SKU, trademark, and dimensions; retain their old rendering order.
+export function readMeasuredLargeWiperPack(source){
+ if(typeof source!=='string')return null;
+ const t=source.trim().replace(/\s+/gu,' ');
+ const plain=t.match(/^([1-9]\d{0,3}[x×]) ((?:HT|FT|PT)\d{1,8}[A-Z0-9]{0,8}(?:-[A-Z0-9]{1,8}){1,3}) Large (MiraWIPE[®™]?) Wiper (\([1-9]\d{0,2}[”″"]x[1-9]\d{0,2}[”″"]\))$/iu);
+ if(plain)return plain[1]+' '+plain[2]+' 大型 '+plain[3]+' 高纖無塵布 '+plain[4];
+ const bullet=t.match(/^• ((?:\(\d+\)|\d+x)) ((?:HT|FT|PT)[0-9]+[A-Z0-9-]*) Large (MiraWIPE[®™]?) Wiper (\(\d+[”″"]x\d+[”″"]\))$/iu);
+ return bullet?'• '+bullet[1]+' '+bullet[2]+' '+bullet[3]+' 大尺寸高纖無塵布 '+bullet[4]:null;
+}

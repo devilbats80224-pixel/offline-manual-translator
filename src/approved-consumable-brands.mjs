@@ -1,4 +1,4 @@
-import {repeatedPrintedConsumablePackConflict} from './measured-consumable-pack.mjs';
+import {repeatedPrintedConsumablePackConflict,readMeasuredLargeWiperPack} from './measured-consumable-pack.mjs';
 // Reviewed consumable aliases, not a list of forbidden Chinese words.
 // Preserve the brand's identity and the printed trademark mark.
 const approved = [
@@ -174,6 +174,7 @@ function attachedMiraWipeConflict(source,target){
 // ordinary unrelated sponge text must not inherit a cloth role.
 export function miraWipeMaterialRoleConflict(source,candidate){
  if(typeof source!=='string'||typeof candidate!=='string')return false;
+ const large=readMeasuredLargeWiperPack(source);if(large!==null)return candidate!==large;
  const raw=source.trim(),address=raw.match(follow);
  const compare=miraWipeComparison(address?address[1]:raw);
  if(compare){

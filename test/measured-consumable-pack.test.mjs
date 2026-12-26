@@ -55,3 +55,28 @@ test('complete unbulleted multiplied wipe BOM preserves printed quantity, SKU, b
  const bullet='• 3x HT9999X-7 Large MiraWIPE® Wiper (12”x24”)';
  assert.equal(readApprovedDomainRelation(bullet,[bullet]),'• 3x HT9999X-7 MiraWIPE® 大尺寸高纖無塵布 (12”x24”)');
 });
+
+test('whole bullet measured large-wiper role agrees with canonical renderer and rejects changed printed identity',async()=>{
+ const {miraWipeMaterialRoleConflict,acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ const {translationIssues}=await import('../src/translation-quality.mjs');
+ const terms=parseGlossary(defaultTerms('fab'));
+ for(const [source,target] of [
+  ['• (2) HT9999X-7 Large MiraWIPE® Wiper (12”x24”)','• (2) HT9999X-7 MiraWIPE® 大尺寸高纖無塵布 (12”x24”)'],
+  ['• 3x FT1234-2 Large MiraWIPE™ Wiper (8″x11″)','• 3x FT1234-2 MiraWIPE™ 大尺寸高纖無塵布 (8″x11″)'],
+  ['1× PT7856-3 Large MiraWIPE® Wiper (2"x9")','1× PT7856-3 大型 MiraWIPE® 高纖無塵布 (2"x9")']
+ ]){
+  const opts={maintenanceContext:true,nativePageLines:[source]};
+  assert.equal(readApprovedDomainRelation(source,opts.nativePageLines),target);
+  assert.equal(miraWipeMaterialRoleConflict(source,target),false);
+  assert.equal(acceptsApprovedBrandText(source,target),true);
+  assert.deepEqual(translationIssues(source,target,true),[]);
+  const actual=await renderText(source,terms,()=>assert.fail('canonical measured BOM reached model'),opts);
+  assert.equal(actual.text,target);assert.equal(actual.verifiedProcedure,true);assert.equal(await verifySavedProcedure(source,target,terms,opts),true);
+  for(const wrong of [target.replace('高纖無塵布','海綿'),target.replace(/大型 |大尺寸/u,''),target.replace(/大型|大尺寸/u,'小型'),target.replace(/MiraWIPE[®™]/u,'MiraWIPE'),target.replace(/\d+(?=[”″"]\))/u,'99'),target.replace(/(?:HT|FT|PT)\d+[A-Z0-9]*-[0-9]+/u,'HT1111-2'),target+'，請勿使用。']){
+   assert.notEqual(wrong,target);assert.equal(miraWipeMaterialRoleConflict(source,wrong),true);
+  }
+ }
+ // The exact BOM guard cannot establish a foreign or incomplete source.
+ const unrelated='Do not use a MiraWIPE cloth.';
+ assert.equal(miraWipeMaterialRoleConflict(unrelated,'使用 MiraWIPE 高纖無塵布。'),true);
+});

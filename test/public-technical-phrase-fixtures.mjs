@@ -1,3 +1,4 @@
+import {verifyDeterministicProtectedSourceFixture} from './deterministic-protected-source-fixture.mjs';
 import {verifyDisjointIccRasterSourceFixture} from './native-disjoint-icc-raster-source-fixture.mjs';
 import {verifyReviewedSingletonPhysicalSourceFixture} from './native-reviewed-singleton-physical-source-fixture.mjs';
 import {verifyReviewedCrossPageSource} from './reviewed-cross-page-source-fixture.mjs';
@@ -90,6 +91,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
+console.log(JSON.stringify({deterministicProtectedSource:await verifyDeterministicProtectedSourceFixture(root)}));
 console.log(JSON.stringify({nativeRasterHeadingReproofSource:await verifyNativeRasterHeadingReproofSource(root)}));
 console.log(JSON.stringify({preservedRasterResourceSource:await verifyPreservedRasterResourceSource(root)}));
 const protectedOperational=await verifyProtectedOperationalFixture(root);assert.equal(protectedOperational.positive,7);console.log(JSON.stringify({protectedOperational}));

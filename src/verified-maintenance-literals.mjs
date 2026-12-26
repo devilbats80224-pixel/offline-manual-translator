@@ -68,7 +68,7 @@ export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}=
   return '當鑽石研磨墊（'+codedChamber[1]+'）看起來開始堆積沉積物時，把 '+codedChamber[2]+' 研磨墊拉過沾濕的 '+codedChamber[3]+' '+codedChamber[4]+' 無塵清潔海綿表面。這樣可讓研磨墊維持清除 Chamber 內氧化物沉積的效果。';
  const twistDisk=s.match(/^as (ScrubDISK[®™]?) loads up with deposition, pull (?:&|and) twist (ScrubDISK[®™]?) across dampened (UltraSOLV[®™]?) Sponge to unload (ScrubDISK[®™]?)$/iu);
  if(twistDisk&&twistDisk[1]===twistDisk[2]&&twistDisk[2]===twistDisk[4])
-  return twistDisk[1]+' 研磨盤積上沉積物時，在沾濕的 '+twistDisk[3]+' 無塵清潔海綿表面拉動並轉動研磨盤，清除盤上的沉積物。';
+  return twistDisk[1]+' 研磨盤積上沉積物時，將 '+twistDisk[2]+' 研磨盤拉過沾濕的 '+twistDisk[3]+' 無塵清潔海綿表面並轉動，以清除 '+twistDisk[4]+' 研磨盤上的沉積物。';
  const onePass=s.match(/^as ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?) becomes loaded with deposition, pull in one motion across (UltraSOLV[®™]?) Sponge( to unload)?$/iu);
  if(onePass)return '當 '+onePass[1]+' 鑽石研磨墊（'+onePass[2]+'）上堆積沉積物時，把研磨墊一次拉過 '+onePass[3]+' 無塵清潔海綿表面'+(onePass[4]?'，清除墊上的沉積物。':'。');
  const fold=s.match(/^as (\d{2,4} Grit) (Diamond ScrubPAD[®™]?) becomes softer throughout PM fold in half and gently clean slotted areas on (buffer) lid$/iu);

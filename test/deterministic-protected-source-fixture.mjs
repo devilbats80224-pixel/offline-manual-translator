@@ -1,0 +1,62 @@
+// Exact current original-source regressions. No manual text or target is
+// published; the existing renderer must reproduce the pinned complete reading.
+import assert from 'node:assert/strict';
+import {readFile,realpath} from 'node:fs/promises';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
+import {parseGlossary,renderText,verifySavedProcedure} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {translationIssues,maintenanceContext} from '../src/translation-quality.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const cases=[
+ ['foamtec-08',11,5,'a532dd644cd3f0242e706c3ac1d9477a31e0e48b4029924d6985d4879fa210c1','16416b433a9ed87386248a3a64112e35a4845187929b640e43f9cb5c3384d175'],
+ ['foamtec-08',13,7,'5eb41f056b1c6bf9c4484b49e62969a253c1151dcf10f8ec34accbce5de73777','b0634918429402b4d1de26643676e7bb15915a354baa1bc8db579b9f716f6791'],
+ ['foamtec-07',10,5,'a8b33c99b165e41f7262d6306e15cd77a64bce25bd4659b7a9e954d62c94805f','72014e65a1831a1ff0848cda3c9ba025aaf7307f8c22f84ff662a22b84f8abe1'],
+ ['foamtec-07',10,8,'a532dd644cd3f0242e706c3ac1d9477a31e0e48b4029924d6985d4879fa210c1','16416b433a9ed87386248a3a64112e35a4845187929b640e43f9cb5c3384d175'],
+ ['foamtec-10',4,5,'f083cf169aa1aefd0a703a55e7b9c1c3bc325b723f7794cd9d7fbdcd1bcfee49','ead3359aeab249c7209fef298640023e79ebc741be3f89dca6fa8179044964c4'],
+ ['foamtec-24',1,18,'10fb857cdafac9b03e7d3185cffd7fd6dd3b4beac6ebf1563fd25db4f478e4ed','42c98546c92b0e4c874da62b3c66a8b75f19ed0e52cf3b35dd4ee4865d8f6f9a'],
+ ['tel-oxs-sop',1,11,'8c590d0302230b83ffaf74be54d22113c06fea110a49eefcaa634f942df4ddbc','3cc4b4bdd73e313643fcedcf0797924d88e5564228093141c51d4129ea2c2ed5'],
+ // Distinct actual unbulleted original preserves its already-correct result.
+ ['tel-oxs-appnote',1,15,'05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13','7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc'],
+];
+export async function verifyDeterministicProtectedSourceFixture(root){
+ root=await realpath(root);const manifest=await readFile(join(root,'manifest.json'));
+ assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
+ const registry=JSON.parse(manifest).rows;let positive=0,provider=0,negatives=0;
+ for(const id of new Set(cases.map(r=>r[0]))){
+  const m=registry.find(r=>r.id===id),path=join(root,'fixtures',id+'.pdf');assert.ok(m);assert.equal(await realpath(path),path);
+  const bytes=await readFile(path);assert.equal(H(bytes),m.sha256);assert.equal(bytes.length,m.bytes);
+  const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pdf=await task.promise,selected=cases.filter(r=>r[0]===id);
+   for(const page of new Set(selected.map(r=>r[1]))){
+    const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),lines=section.units.map(u=>u.text),owner=nativeItemOwnershipForPage(section);assert.ok(owner);
+    const terms=parseGlossary(defaultTerms('fab')),opts={nativePageLines:lines,sourcePage:page,documentDigest:m.sha256,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:true};
+    for(const [,,ordinal,sourceSHA,targetSHA] of selected.filter(r=>r[1]===page)){
+     const u=section.units[ordinal-1];assert.equal(H(u.text),sourceSHA);assert.equal(owner.rows[ordinal-1]?.sourceSHA,sourceSHA);
+     const a=await renderText(u.text,terms,()=>{provider++;throw Error('closed original relation cannot invoke provider');},opts);
+     assert.equal(H(a.text),targetSHA);assert.notEqual(a.text,u.text);assert.equal(!!a.untranslated,false);
+     assert.deepEqual(translationIssues(u.text,a.text,true),[]);assert.equal(printedNumericInvariant(u.text,a.text).exact,true);assert.equal(acceptsApprovedBrandText(u.text,a.text),true);
+     assert.equal(await verifySavedProcedure(u.text,a.text,terms,opts),true);assert.equal(u.tr,null);
+     // A changed target cannot pass the same current verified recipe.
+     assert.equal(await verifySavedProcedure(u.text,a.text+'額外操作。',terms,opts),false);negatives++;
+     const mark=a.text.match(/[A-Za-z][A-Za-z0-9-]*[®™℠]/u)?.[0];
+     assert.ok(mark);const withoutMark=a.text.replace(mark,mark.slice(0,-1));
+     assert.equal(await verifySavedProcedure(u.text,withoutMark,terms,opts),false);negatives++;
+     const missingBrand=a.text.replace(mark,'');assert.equal(await verifySavedProcedure(u.text,missingBrand,terms,opts),false);negatives++;
+     const changedNumeric=a.text+' 9999';assert.equal(printedNumericInvariant(u.text,changedNumeric).exact,false);
+     assert.equal(await verifySavedProcedure(u.text,changedNumeric,terms,opts),false);negatives++;
+
+     positive++;
+    }
+   }
+  }finally{await task.destroy();}
+ }
+ assert.equal(positive,8);assert.equal(provider,0);assert.equal(negatives,32);
+ return {positive,negatives,provider,sourceOnly:true,paintAuthority:false,automaticStore:false};
+}
