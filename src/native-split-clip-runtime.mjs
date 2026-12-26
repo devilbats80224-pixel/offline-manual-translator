@@ -14,7 +14,7 @@ import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
-import {completeParagraphParts,screenClosedSourceOnlyDraft} from './source-semantic-group.mjs';
+import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft} from './source-semantic-group.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -308,7 +308,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!(deterministic?.role==='heading'&&deterministic.text===answer.text||screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
+     !admitsDomainSentence(source,answer.text)||!(deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';

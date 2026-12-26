@@ -1,3 +1,4 @@
+import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 // Reading scope, not semantic approval or paint ownership. The only automatic
 // cross-unit candidates here are explicit interrupted conditional clauses.
@@ -204,6 +205,15 @@ const clean=(s,t,maintenance)=>typeof t==='string'&&!!t.trim()&&
 // quality screen without claiming a physical native group or placement.
 export function screenClosedSourceOnlyDraft(source,target,{maintenance=false}={}){
  try{const parts=completeParagraphParts(source);return parts?.length===1&&parts[0]===source&&clean(source,target,maintenance)&&source!==target;}catch{return false;}
+}
+// Only an exact, fully specified deterministic reading may use the
+// existing whole-role checks without paragraph-boundary heuristics. This
+// is separate from the general model/source-only path, and grants no paint.
+export function screenRecoveredStructuredSourceOnlyDraft(source,target,{maintenance=false}={}){
+ try{
+  const expected=recoveredMaintenanceReading(source);
+  return !!expected&&expected.text===target&&source!==target&&clean(source,target,maintenance);
+ }catch{return false;}
 }
 const boundary=(left,right)=>/[.!?][ \t\r\n]*$/u.test(left)&&/^[ \t\r\n]*[A-Z\d]/u.test(right)&&
  (/\s$/u.test(left)||/^\s/u.test(right))&&!/\b(?:Fig|No|Dr|Mr|Mrs|Ms|vs|e\.g|i\.e|approx|min|sec)\.[ \t\r\n]*$/iu.test(left);

@@ -76,6 +76,6 @@ export async function verifyExpandedDamagedGlyphFixture(root){
    }finally{await isolated.destroy();}
   }
  }
- assert.equal(sourceRows,67);assert.equal(translated,30);assert.equal(opens,15);assert.equal(closes,opens);assert.equal(providerCalls,0);assert.equal(negatives,6);
+ assert.equal(sourceRows,67);assert.equal(translated,47);assert.equal(opens,15);assert.equal(closes,opens);assert.equal(providerCalls,0);assert.equal(negatives,6);
  return {sourceRows,translated,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }

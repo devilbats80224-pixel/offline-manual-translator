@@ -23,7 +23,7 @@ export const expandedDamagedGlyphRows = [
     12,
     "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
     "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
-    null
+    "be4881e3a4d72dece83321369d4d02b2cc4cc5d536ef050a376d70205b6b3ea0"
    ],
    [
     1,
@@ -51,21 +51,21 @@ export const expandedDamagedGlyphRows = [
     5,
     "4cdbc095f6f7ce1a44c499887492ec51ed6cd150dfc789547ab5852441a854d2",
     "fa8f6bc1ef94266006f5af83fb980b36e0e703227178189da10560d45ced406c",
-    null
+    "c9763d6c8502656cf4728a607db45180e82e45a93d4cafc4b8f812dab64db244"
    ],
    [
     2,
     6,
     "0ed5e26323f1cc083a120bbcf710833b0c6a172e65034c5fcbf9309b6c872a51",
     "ff44ab7b7b0e5923425b2f15a491c2869bf6199fc0c550745e36a7caf6920ffa",
-    null
+    "1e151c655d545a712e78c0e734fc5ca0447e1bc36b53aad60212232af2eb30fa"
    ],
    [
     2,
     9,
     "5443415ba4063c7a8986dd7900fe1f3deada39d7cb6a2994716ca443e1b9875b",
     "14f71d498c3da36bb69bf01d1064e6160a371b261262a772d317dd2923ab4443",
-    null
+    "6d87010e7b09ed891934ba3472585ed38753b19825aeb9b32184ca96cbd96aff"
    ],
    [
     3,
@@ -121,14 +121,14 @@ export const expandedDamagedGlyphRows = [
     5,
     "a965709ec13fcc1d8e8ea182757bd03570f1b8db8cd71e98c61f9e92f114861b",
     "3efadc1b4be7793d851a821db56f6790ed7aa524e17206e960b0fcd768cdd09c",
-    null
+    "2b9358c98ce401b585c1ce5aa74d72953b984145e25c683393523979965d873e"
    ],
    [
     4,
     6,
     "2f72d70c8359e9a8d0feb58ed6c34815984a44595859cdfb2afa0a2849fcf76b",
     "34e8c653dbafe1cd9b82ce39ada523bed9fb0e24e9a0de83727e688d5c99f0a4",
-    null
+    "d85c8f4bd5eaa9fc32980d6e4ecf9ac8d1152dea5a6269510091fb0c3712097d"
    ],
    [
     5,
@@ -177,7 +177,7 @@ export const expandedDamagedGlyphRows = [
     7,
     "4269490199ac65b31b7bb245f5e45ec35027bd1bcdcc1a5e4dbbd399999c57e0",
     "56990213cf4122cbd8d7f38671833a956fffb838aa5594f1f3139c8f7968591f",
-    null
+    "6440a731b2977bbfda7080daeb394e19f4349dadcc3869361e1fba688991d064"
    ],
    [
     7,
@@ -198,7 +198,7 @@ export const expandedDamagedGlyphRows = [
     8,
     "b1149a5c8e1e915b8a4c532342122cb6e83bde81d73c101736ef3b9e8d5f5817",
     "876c58dc15507c697c9a6bfc5e74e9ce4aa22a930db4193d4970b18ac0ef00e5",
-    null
+    "594e9ef1f1ec226e787b6e1fa44b72b6b0c59ea85ed8dbaa295c9c8ea0eff518"
    ],
    [
     7,
@@ -246,7 +246,7 @@ export const expandedDamagedGlyphRows = [
     6,
     "4c09aa3791153d06104b9c6f75e358153e5abf39825dc73c8c366d27d4e495c1",
     "60d7037b42b49bfae2c54ef5e40f5e8444483af18635c66f50b59ede3fa4edfa",
-    null
+    "269eba121d4990bab7a1a5eebbb587ff41355128d0e6833bfc7342aadeb9c9ff"
    ],
    [
     2,
@@ -267,14 +267,14 @@ export const expandedDamagedGlyphRows = [
     13,
     "b77e6a263f3533537cc1b1261621e52593b95ae50a6e7ac2a7d5f8148ef0e5e7",
     "4215ff5c242c59758b6e21c74d1d5fb08a96b010852d902ceea9691ad949b052",
-    null
+    "eec33db3faf873aa4a2d363b6485674a0f84bcf1c155af76aac3c5da0cf84694"
    ],
    [
     2,
     14,
     "855e3f822e7fbbcab717e7a7037d23a80d662efd6118b216116178c5a44159d1",
     "f3db931ba70ba0e9ad66e4b0e36b91b538f8c6389a68b2d6859c42c21cc815bd",
-    null
+    "d8b9dd85087b37d33a6f28374cbe15a853be419f0bc8ffbeb06033a05396ba69"
    ],
    [
     3,
@@ -302,7 +302,7 @@ export const expandedDamagedGlyphRows = [
     12,
     "27c5e1ff13482c4df8576fb03b10a2010c1e5c57c67330a2bbe6cbabe0964c36",
     "cb7287ef0cb729c071d48365b0a8c817537ce451c3fb733d41dad1203a265ca5",
-    null
+    "c88cd7382eb11b6b9f893f99b96de5a03a61d86355d437b68fcd6265d911bad0"
    ],
    [
     4,
@@ -323,7 +323,7 @@ export const expandedDamagedGlyphRows = [
     13,
     "cc7a6b987ffa3f5789da144e7661b6ba03e615697ebb96ad1f70a6d9590f81b6",
     "074fc40c24b0b0c81ef88f5e2f7f7221a0cc6e7a534cb44acfe2ed66f14b6889",
-    null
+    "69ba663c3ccb4a55b48bd7ee4dec8ef470f06d38484fc4a33e996ab49afec0a3"
    ],
    [
     4,
@@ -393,7 +393,7 @@ export const expandedDamagedGlyphRows = [
     7,
     "cb8026669cdc17a6051e868de504d1deb23df5e25785bb0a12a868412a60be80",
     "e6678a0a4ea0d1ca3a279c2c2ac84e519f52ea41ed4a586fb0b21e784d81b1a6",
-    null
+    "827b3471085a01a3baa1bd1f4d25b83d3c2cba029a6ba10d5d2bbcb52077ff4e"
    ],
    [
     7,
@@ -428,14 +428,14 @@ export const expandedDamagedGlyphRows = [
     12,
     "c3486a90f93fbb3ee415ccef00ae4d9649551161dc6a79c55eeb7c2412242122",
     "c2e051f6e2b67248e6d0098203e51684984b1a26a3d964a05aa11d45310b670e",
-    null
+    "e8bf018a74b15c87319769bf10401a975a7e10b0df2d00717af9630d49f3d713"
    ],
    [
     7,
     14,
     "c5155ae6afa46fd6e2c78548af1a9b37f9a6e265d21e5e93ead28507450c21c6",
     "44195d48e6a5c609ce8b8232a4fba446d198c5584e391c1fb12290dd4c543beb",
-    null
+    "26582e73799fe95e32585ae150226195b28f540f7cca952e36a9cb06d3dd3c6e"
    ],
    [
     8,
@@ -456,7 +456,7 @@ export const expandedDamagedGlyphRows = [
     7,
     "0e4845da41f4ffd0075ba8a0622f6d5eb2246ebf55bb9983e59a14405d7ade42",
     "244714fa80c60ee5b0baa09a8a07a1f0f31bfdc45d36215181d50597dda3e537",
-    null
+    "903dde5e533d9ba8261985cce4e92794850ccbf2ceefb99946d62e7bdd1eaf83"
    ],
    [
     8,
