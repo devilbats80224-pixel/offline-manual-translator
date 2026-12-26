@@ -28,7 +28,7 @@ const assetSHA=digest.digest('hex'),manifest=await readFile(join(dist,'SHA256SUM
 assert.equal(assetSHA,manifest.split('\n').find(l=>l.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0]);
 const independentSource=`
 import * as pdf from '/legacy/build/pdf.mjs';
-import {prepareRetainedNativePreview} from './src/native-retained-preview.mjs';
+import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview} from './src/native-retained-preview.mjs';
 import {retainedRenderedFontDiagnostic,retainedExteriorDiagnostic} from './test/native-retained-browser-font-diagnostic.mjs';
 import {extractNativePdfPageText} from './src/native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './src/native-item-ownership.mjs';
@@ -50,6 +50,7 @@ export async function verify({data,sourceSha,beforeData,afterData,width,height,r
  if(found.length!==1)return fail('source-reading-count',{count:found.length});
  const {unit,ordinal}=found[0],owner=nativeItemOwnershipForPage(section)?.rows[ordinal];unit.tr=readRetainedNativeUltraSolvBom(unit.orig);
  const before=createCanvas(width,height),base=createCanvas(width,height),actualCanvas=createCanvas(width,height);
+ const initialized=await prepareRetainedInitialPreviewPair({page:pg,ordinal,expectedSource:unit.orig,target:unit.tr,ownerGeometrySHA:owner?.geometrySHA,OPS:pdf.OPS,current:()=>true,before,after:base});if(initialized!==true)return fail('initial-source-raster');
  const sourceRender=pg.render({canvas:before,viewport,background:'white'});await sourceRender.promise;
  const sourceFont=retainedRenderedFontDiagnostic({page:pg,renderTask:sourceRender,OPS:pdf.OPS,canvas:before,fontSet:document.fonts});
  const g=before.getContext('2d'),independent=g.getImageData(0,0,width,height).data;

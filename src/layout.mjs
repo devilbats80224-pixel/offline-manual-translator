@@ -1,4 +1,4 @@
-import {prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
+import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
 import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
 import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,composeReviewedSingletonHosts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
@@ -1372,6 +1372,22 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             after.width=before.width;after.height=before.height;return after;
           }
           if(after&&!backdrop())return rejected;
+          // Selected retained-literal text only, with no competing native
+          // route. The pre-first-render surface choice is not permission to
+          // paint: the original full omission and pixel gates still apply.
+          if(scopedPreview&&!accepted&&!scoped.length&&displayRows.every(r=>r.kind==='fo17-compact')){
+            const {candidates}=collectRetainedNativePreviewCandidates(s.units);
+            if(candidates.length===1){
+              const {u,ordinal}=candidates[0],owner=nativeItemOwnershipForPage(s)?.rows[ordinal];
+              if(owner?.role==='native-extraction-source-items-only'){
+                if(!after&&!backdrop())return rejected;
+                const expectedSource=u.orig,target=u.tr;
+                const current=()=>pendingCurrent()&&!artwork.stopped()&&s.units[ordinal]===u&&u.orig===expectedSource&&u.text===expectedSource&&u.tr===target&&nativeItemOwnershipForPage(s)?.rows[ordinal]?.geometrySHA===owner.geometrySHA;
+                const prepared=await prepareRetainedInitialPreviewPair({page:originalPage,ordinal,expectedSource,target,ownerGeometrySHA:owner.geometrySHA,OPS:pdfjs.OPS,current,before,after});
+                if(prepared===null)return rejected;if(!current())return staleProcedure;
+              }
+            }
+          }
           if(accepted&&fractional){
             const {width,height}=before;
             const [x0,y0]=canvasViewport.convertToViewportPoint(accepted.box[0],accepted.box[3]);

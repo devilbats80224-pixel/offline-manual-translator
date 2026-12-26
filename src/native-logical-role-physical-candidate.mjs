@@ -1,6 +1,6 @@
 // Hosted candidate only: one current exact reviewed role page. No app
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
-import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent} from './native-logical-role-page-omission.mjs';
+import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent,retainedLiteralAnchor} from './native-logical-role-page-omission.mjs';
 import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
 import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
@@ -99,7 +99,7 @@ export function planReviewedRoleTargetFlow(groups,measure){
 // Retained literal operators stay untouched; no color or font approximation.
 export function planRetainedNativeLiteralGroups({source,target,runs,placement,rightLimit,measure,neighborScopes=[]}={}){
  try{
-  const normal=x=>x.normalize('NFC').replace(/\s/gu,''),literal=x=>/^(?:[•●]|\(\d+(?:[-–]\d+)?\)|[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u.test(x);
+  const normal=x=>x.normalize('NFC').replace(/\s/gu,''),literal=retainedLiteralAnchor;
   if(typeof source!=='string'||typeof target!=='string'||source.length>300||target.length>300||!Array.isArray(runs)||runs.length<3||runs.length>24||runs.some((r,i)=>!r?.eligible||!box(r.bounds)||typeof r.text!=='string'||!r.text.trim()||!Number.isSafeInteger(r.i)||i&&r.i<=runs[i-1].i)||normal(runs.map(r=>r.text).join(''))!==normal(source)||typeof measure!=='function'||!Number.isFinite(rightLimit)||!Number.isFinite(placement?.y)||!Number.isFinite(placement?.size))return null;
   const protectedLiteralSequence=x=>[x.match(/\d+(?:[.,]\d+)*/gu)??[],x.match(/[®™]/gu)??[],printedEngineeringLiteralRanges(x).map(([a,b])=>normal(x.slice(a,b)))];
   if(!same(protectedLiteralSequence(source),protectedLiteralSequence(target)))return null;

@@ -6,6 +6,8 @@
 import {PDFDocument,PDFName,PDFArray,PDFRef,PDFRawStream} from 'pdf-lib';
 import {reviewedLogicalRolePins,reviewedLogicalRoleTargets} from './logical-role-source-pins.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
+import {sourceInkFont} from './native-artwork-source.mjs';
+import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {recoverNativeDamagedLigatureSource} from './native-damaged-ligature-source.mjs';
 import {reviewedLogicalRoleGeometryCensus} from './native-logical-role-clip-geometry.mjs';
@@ -182,17 +184,43 @@ export function exactRetainedRawShowPartition(runs,owner,items){
   return at===runs.length;
  }catch{return false;}
 }
+// Use the same closed anchor grammar for initial host raster admission
+// and the later source-omission plan. This is not physical ownership.
+export const retainedLiteralAnchor=x=>typeof x==='string'&&/^(?:[•●]|\(\d+(?:[-–]\d+)?\)|[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u.test(x);
+function retainedShowMatch(out,expectedSource,owner,raw){
+ const needle=normal(expectedSource),matches=[];
+ for(let i=0;i<out.length;i++){if(!normal(out[i].text))continue;let text='',g=[];for(let j=i;j<Math.min(i+24,out.length);j++){const part=normal(out[j].text);if(!part)continue;if(!out[j].eligible)break;text+=part;g.push(j);if(text===needle){matches.push(g);break;}if(!needle.startsWith(text))break;}}
+ if(matches.length!==1)return null;const indexes=matches[0],runs=indexes.map(i=>out[i]);
+ return indexes.length===owner.indices.length||exactRetainedRawShowPartition(runs,owner,raw.items)?{indexes,runs}:null;
+}
+function exactRetainedBlackOperators(list,runs,OPS){
+ const editable=runs.filter(r=>!retainedLiteralAnchor(r.text.trim()));
+ return editable.length>0&&editable.length<runs.length&&editable.every(r=>sourceInkFont(list,[r.i],OPS)?.ink==='#000000');
+}
+// Pre-first-render only: verify the live original page's exact owned row
+// and editable authored black shows, never convert a raster or authorize
+// paint. The subsequent full source omission and physical proof still run.
+export async function retainedBlackSourceInitialRaster({page,ordinal,expectedSource,target,ownerGeometrySHA,OPS,current=()=>false}={}){
+ try{
+  if(!current()||page?.rotate!==0||!Number.isSafeInteger(ordinal)||ordinal<0||!target||readRetainedNativeUltraSolvBom(expectedSource)!==target||!/^[a-f0-9]{64}$/u.test(ownerGeometrySHA??''))return false;
+  const raw=await page.getTextContent(),list=await page.getOperatorList(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:page.pageNumber,OPS}),unit=section.units[ordinal],owner=nativeItemOwnershipForPage(section)?.rows[ordinal],transcript=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
+  const annotations=await page.getAnnotations({intent:'any'});
+  if(!current()||!unit||unit.orig!==expectedSource||unit.text!==expectedSource||unit.boxes.length!==1||owner?.sourceSHA!==sha(expectedSource)||owner.geometrySHA!==ownerGeometrySHA||owner.role!=='native-extraction-source-items-only'||!transcript||transcript.modes.length||!Array.isArray(annotations)||annotations.length)return false;
+  const match=retainedShowMatch(transcript.out,expectedSource,owner,raw);
+  return !!match&&exactRetainedBlackOperators(list,match.runs,OPS)&&current();
+ }catch{return false;}
+}
 // Exact original retained-literal source transaction; no paint grant.
 export async function prepareRetainedNativeLiteralOmission({source,sourceSha,pageNumber,ordinal,expectedSource,target,open,OPS,current,measure,ownerGeometrySHA,onStage}={}){
  const stageNote=x=>{try{onStage?.(x);}catch{}};let task;try{
-  const {readRetainedNativeUltraSolvBom}=await import('./supply-labels.mjs'),{planRetainedNativeLiteralGroups}=await import('./native-logical-role-physical-candidate.mjs'),{pdfVectorMarks}=await import('./pdf-style.mjs');
+  const {planRetainedNativeLiteralGroups}=await import('./native-logical-role-physical-candidate.mjs'),{pdfVectorMarks}=await import('./pdf-style.mjs');
   if(!plainBytes(source)||source.length<1||source.length>MAX_SOURCE||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||typeof measure!=='function'||readRetainedNativeUltraSolvBom(expectedSource)!==target)return null;
   stageNote("source-bytes");const sealed=source.slice(),live=()=>current()===true&&equalBytes(source,sealed);if(!live()||await hash(sealed)!==sourceSha)return null;
   stageNote("source-content");const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true}),c=await content(pdf,pageNumber),slots=c&&quotedShowOps(tokenize(c.text));if(!slots?.length||slots.length>MAX_SLOTS)return null;
   stageNote("source-owner");task=open(sealed.slice());const p=await(await task.promise).getPage(pageNumber),raw=await p.getTextContent(),list=await p.getOperatorList(),{section}=await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:pageNumber,OPS}),unit=section.units[ordinal],owner=nativeItemOwnershipForPage(section)?.rows[ordinal],transcript=captureBoundedNativeLogicalOmissionTranscript(p,list,OPS);
   if(p.rotate!==0||!unit||unit.orig!==expectedSource||unit.text!==expectedSource||unit.boxes.length!==1||owner?.sourceSHA!==sha(expectedSource)||owner.geometrySHA!==ownerGeometrySHA||owner.role!=='native-extraction-source-items-only'||!transcript||transcript.modes.length||transcript.out.length!==slots.length||(await p.getAnnotations({intent:'any'})).length)return null;
-  stageNote("source-show-match");const out=transcript.out,needle=normal(expectedSource),matches=[];for(let i=0;i<out.length;i++){if(!normal(out[i].text))continue;let text='',g=[];for(let j=i;j<Math.min(i+24,out.length);j++){const part=normal(out[j].text);if(!part)continue;if(!out[j].eligible)break;text+=part;g.push(j);if(text===needle){matches.push(g);break;}if(!needle.startsWith(text))break;}}
-  if(matches.length!==1)return null;const indexes=matches[0],runs=indexes.map(i=>out[i]);if(indexes.length!==owner.indices.length&&!exactRetainedRawShowPartition(runs,owner,raw.items))return null;const marks=pdfVectorMarks(list,OPS),box=unit.boxes[0],right=Math.max(...runs.map(r=>r.bounds[2])),vertical=[Math.min(...runs.map(r=>r.bounds[1])),Math.max(...runs.map(r=>r.bounds[3]))],next=out.filter((r,i)=>!indexes.includes(i)&&r.text.trim()&&r.bounds[0]>right&&r.bounds[1]<vertical[1]&&r.bounds[3]>vertical[0]),rightLimit=Math.min(p.view[2],...next.map(r=>r.bounds[0]))-.75;
+  stageNote("source-show-match");const out=transcript.out,match=retainedShowMatch(out,expectedSource,owner,raw);if(!match)return null;const {indexes,runs}=match;
+  if(!exactRetainedBlackOperators(list,runs,OPS))return null;const marks=pdfVectorMarks(list,OPS),box=unit.boxes[0],right=Math.max(...runs.map(r=>r.bounds[2])),vertical=[Math.min(...runs.map(r=>r.bounds[1])),Math.max(...runs.map(r=>r.bounds[3]))],next=out.filter((r,i)=>!indexes.includes(i)&&r.text.trim()&&r.bounds[0]>right&&r.bounds[1]<vertical[1]&&r.bounds[3]>vertical[0]),rightLimit=Math.min(p.view[2],...next.map(r=>r.bounds[0]))-.75;
   stageNote("source-plan");const plan=planRetainedNativeLiteralGroups({source:expectedSource,target,runs,placement:{y:box.y,size:box.h},rightLimit,measure,neighborScopes:[...out.filter((r,i)=>r.text.trim()&&!indexes.includes(i)).map(r=>r.bounds),...marks.map(m=>m.box)]});if(!plan||!live())return null;
   const chosen=new Set(plan.groups.flatMap(g=>g.sourceOperators)),selected=indexes.filter(i=>chosen.has(out[i].i));if(!selected.length||selected.length===indexes.length)return null;
   stageNote("source-transcript");const before=await inspect(open,OPS,sealed,pageNumber);if(!before||!same(before.transcript.out,out)||!live())return null;

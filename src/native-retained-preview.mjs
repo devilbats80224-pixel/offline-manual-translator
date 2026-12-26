@@ -1,4 +1,5 @@
-import {prepareRetainedNativeLiteralOmission} from './native-logical-role-page-omission.mjs';
+import {prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
+import {prepareRetainedNativeLiteralOmission,retainedBlackSourceInitialRaster} from './native-logical-role-page-omission.mjs';
 import {readRetainedNativeUltraSolvBom} from './supply-labels.mjs';
 import {alignAuthenticatedRetainedPreviewRow,planAuthenticatedNativeRetainedTextOutline} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale} from './native-paragraph-physical-runtime.mjs';
@@ -112,6 +113,15 @@ export function prepareRetainedSourceRasterContext(before,clean,onRefusal){
   };
   return current()?Object.freeze({context,current}):null;
  }catch{return hold('source-raster-context-exception-held');}
+}
+// Called only on fresh comparison canvases before the first PDF.js source
+// or reviewed-carrier render. Same established white-alpha sRGB primitive;
+// exact attribute custody of both surfaces is demanded before rendering.
+export async function prepareRetainedInitialPreviewPair({page,ordinal,expectedSource,target,ownerGeometrySHA,OPS,current,before,after}={}){
+ if(!await retainedBlackSourceInitialRaster({page,ordinal,expectedSource,target,ownerGeometrySHA,OPS,current}))return false;
+ if(!current()||!before||!after||before===after||!prepareReviewedSingletonHostRasterContext(before)||!prepareReviewedSingletonHostRasterContext(after))return null;
+ const matched=prepareRetainedSourceRasterContext(before,after);
+ return matched?.current()&&current()?true:null;
 }
 export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,onRenderedSourceDiagnostic,protectedPixelBoxes=[],protectedPixelGroups=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
  let rollbackHard=false;const canvases=[],stage=(x,detail)=>{try{onStage?.(x,detail);}catch{}};

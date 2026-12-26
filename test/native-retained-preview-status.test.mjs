@@ -88,3 +88,45 @@ test('Chromium 145 default tone mapping is semantic standard own-data only; clos
  for(const k of ['attributes','unknown','tone','identity','mismatch','geometry','exception'])assert.equal(retainedNativePreviewStage('source-raster-context-'+k+'-held'),'source-raster-context-'+k+'-held');
  assert.equal(retainedNativePreviewStage('source-raster-context-foreign-content-held'),'unknown');
 });
+
+test('actual invented native black-owner pre-first-render route removes simulated LCD fringe without relaxing any pixel gate',async()=>{
+ const {makeIndependentRetainedLiteralSyntheticSource}=await import('./native-retained-synthetic-source-fixture.mjs');
+ const pdf=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{readRetainedNativeUltraSolvBom}=await import('../src/supply-labels.mjs');
+ const {prepareRetainedInitialPreviewPair,prepareRetainedSourceRasterContext}=await import('../src/native-retained-preview.mjs'),{proveNativeLogicalRoleSourceInkRenderScale}=await import('../src/native-paragraph-physical-runtime.mjs');
+ const w=40,h=30,point=(x,y)=>[x,y],scopes=[[2,2,25,15]],protectedSource=[[20,2,24,15]],used=[true];
+ function canvas(forced={}){
+  const pixels=new Uint8ClampedArray(w*h*4).fill(255),events=[];let attributes,ctx;
+  const c={width:w,height:h,events,getContext(_kind,options){if(!ctx){attributes={alpha:false,colorSpace:'srgb',colorType:'unorm8',desynchronized:false,willReadFrequently:true,...options,...forced};ctx={canvas:c,getContextAttributes:()=>({...attributes}),fillRect(){events.push('white');pixels.fill(255);}};events.push('initialize');}return ctx;},render(role){const g=c.getContext('2d',{alpha:false});events.push('render');let x=role==='source'?4:12;if(role!=='clean')for(let y=3;y<8;y++)for(let i=x;i<x+5;i++)pixels.set([0,0,0,255],(y*w+i)*4);if(role==='source'&&!g.getContextAttributes().alpha)pixels.set([32,5,0,255],(3*w+4)*4);},frame:()=>({w,h,point,pixels:pixels.slice()})};return c;
+ }
+ async function withPage(foreignEditedInk,run){
+  const source=await makeIndependentRetainedLiteralSyntheticSource({foreignEditedInk}),task=pdf.getDocument({data:new Uint8Array(source),useSystemFonts:false,verbosity:pdf.VerbosityLevel.ERRORS});
+  try{const page=await(await task.promise).getPage(1),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:1,OPS:pdf.OPS});
+   const ordinal=section.units.findIndex(u=>readRetainedNativeUltraSolvBom(u.orig)),unit=section.units[ordinal],owner=nativeItemOwnershipForPage(section)?.rows[ordinal];assert.ok(owner);
+   await run({page,ordinal,expectedSource:unit.orig,target:readRetainedNativeUltraSolvBom(unit.orig),ownerGeometrySHA:owner.geometrySHA,OPS:pdf.OPS,current:()=>true});
+  }finally{await task.destroy();}
+ }
+ function compare(before,clean,why){
+  const expected=canvas(),candidate=canvas();expected.render('target');candidate.render('target');
+  return proveNativeLogicalRoleSourceInkRenderScale({original:before.frame(),clean:clean.frame(),expected:expected.frame(),candidate:candidate.frame(),scopes,protectedSource,used},['#000000'],r=>why.push(r));
+ }
+ await withPage(false,async args=>{
+  const old=canvas(),oldClean=canvas(),why=[];old.render('source');assert.ok(prepareRetainedSourceRasterContext(old,oldClean));oldClean.render('clean');assert.equal(compare(old,oldClean,why),null);assert.equal(why.at(-1),'source-ink-mixture');
+  const before=canvas(),after=canvas(),clean=canvas();
+  assert.equal(await prepareRetainedInitialPreviewPair({...args,before,after}),true);
+  before.render('source');assert.ok(prepareRetainedSourceRasterContext(before,clean));clean.render('clean');
+  assert.deepEqual(compare(before,clean,[])?.removed,[25]);assert.deepEqual(before.events,['initialize','white','render']);
+  assert.equal(before.getContext('2d').getContextAttributes().alpha,true);
+  assert.equal(await prepareRetainedInitialPreviewPair({...args,before:canvas({alpha:false}),after:canvas()}),null);
+  assert.equal(await prepareRetainedInitialPreviewPair({...args,before:canvas({futureMode:true}),after:canvas()}),null);
+  for(const bad of [{ownerGeometrySHA:'a'.repeat(64)},{target:'錯誤'},{current:()=>false}]){
+   const unrelated=canvas(),other=canvas();assert.equal(await prepareRetainedInitialPreviewPair({...args,...bad,before:unrelated,after:other}),false);assert.deepEqual(unrelated.events,[]);assert.deepEqual(other.events,[]);
+  }
+ });
+ await withPage(true,async args=>{const before=canvas(),after=canvas();assert.equal(await prepareRetainedInitialPreviewPair({...args,before,after}),false);assert.deepEqual(before.events,[]);assert.deepEqual(after.events,[]);});
+ // Actual production paths and packaged independent verifier must both
+ // bind the same source plane before their only initial source render.
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),host=await readFile(new URL('./native-retained-packaged-preview.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('if(scopedPreview&&!accepted&&!scoped.length&&displayRows.every'),end=layout.indexOf('if(accepted&&fractional)',start);assert.ok(start>=0&&end>start);
+ assert.match(layout.slice(start,end),/collectRetainedNativePreviewCandidates\(s\.units\)[\s\S]*?owner\?\.role==='native-extraction-source-items-only'[\s\S]*?await prepareRetainedInitialPreviewPair\(\{page:originalPage,[\s\S]*?if\(prepared===null\)return rejected;if\(!current\(\)\)return staleProcedure;/u);
+ assert.match(host,/await prepareRetainedInitialPreviewPair\(\{page:pg,[^\n]*\n const sourceRender=pg\.render\(\{canvas:before,viewport,background:'white'\}\);/u);
+});
