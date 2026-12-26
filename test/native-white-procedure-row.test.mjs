@@ -67,19 +67,19 @@ test('actual export attempt dispatch never falls back or exposes a stale procedu
  assert.ok(start>=0&&end>start,'actual dispatch boundary');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const dispatch=new AsyncFunction('pending','attempt','staleProcedure','rejected','discardAdopted','adoptedHostCanvas',
-   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent',layout.slice(start,end));
+   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric',layout.slice(start,end));
  const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
  const run=async(pending,responses,retry=false)=>{
-  let calls=0,discarded=0;
+  let calls=0,discarded=0;const stages=[];
   const result=await dispatch(pending,async()=>responses[calls++],stale,rejected,()=>discarded++,null,
-    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true);
-  return {result,calls,discarded};
+    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,stage=>stages.push(stage));
+  return {result,calls,discarded,stages};
  };
- assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1});
- assert.deepEqual(await run({scoped:true},[rejected,stale,good],true),{result:null,calls:2,discarded:1});
- assert.deepEqual(await run(null,[stale,good]),{result:null,calls:1,discarded:0});
- assert.deepEqual(await run({scoped:true},[null,good]),{result:good,calls:2,discarded:1});
- assert.deepEqual(await run({scoped:true},[good]),{result:good,calls:1,discarded:0});
+ assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1,stages:[]});
+ assert.deepEqual(await run({scoped:true},[rejected,stale,good],true),{result:null,calls:2,discarded:1,stages:[]});
+ assert.deepEqual(await run(null,[stale,good]),{result:null,calls:1,discarded:0,stages:[]});
+ assert.deepEqual(await run({scoped:true},[null,good]),{result:good,calls:2,discarded:1,stages:['native-export-fallback-entered']});
+ assert.deepEqual(await run({scoped:true},[good]),{result:good,calls:1,discarded:0,stages:[]});
 });
 
 test('mixed stale plus competing native rejection or cleanup failure always keeps stale priority',async()=>{

@@ -84,7 +84,7 @@ test('actual pending export and direct preview discard stale target and edit-res
 test('actual integration checks generation at output/download and tracks existing native put route',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(app,/generation=doc\.renderComparison\?captureDocumentRenderGeneration\(job,coverageRevision\):null/u);
- assert.match(app,/requireDocumentExportIntent\(intent\);\s*if\(current===j\)showLayoutResult\(j\);\s*requireDocumentExportIntent\(intent\);\s*save\(/u);
+ assert.match(app,/requireDocumentExportIntent\(intent\);\s*observeOutput\('native-output-layout-entered'\);\s*if\(current===j\)showLayoutResult\(j\);\s*requireDocumentExportIntent\(intent\);\s*observeOutput\('native-download-entered'\);\s*save\(/u);
  assert.match(app,/valid=output&&\(output\.generation\?output\.generation\.current\(\):outputCoverageCurrent/u);
  assert.match(app,/requireCurrentRenderGeneration\(generation\);\s*if\(j\.doc\.hasEnglish===false&&!hasReviewedRaster&&!imageOnlyPreviewCurrent\(j,p\)\)throw new StaleRenderGenerationError\(\);\s*for\(const \[i,id\] of \['pdf-compare-before','pdf-compare-after'\]/u);
  const instrument=await compileLayoutUnitPutHook(layout);
@@ -322,7 +322,7 @@ test('actual asynchronously queued Save click retains the reserved source genera
   const expected=scenario==='direct-running'?[]:scenario==='handoff-microtask'?['retry']:scenario==='download-await'||scenario==='future-selection'?['export','retry']:['export','download','history','retry'];
   assert.deepEqual(calls,expected,scenario);
   const stage=$('save').dataset.exportStage;
-  assert.equal(stage,scenario==='direct-running'?'intent-unavailable':scenario==='handoff-microtask'||scenario==='download-await'||scenario==='future-selection'?'intent-acquired':'download-issued',scenario);
+  assert.equal(stage,scenario==='direct-running'?'intent-unavailable':scenario==='handoff-microtask'?'intent-acquired':scenario==='download-await'||scenario==='future-selection'?'native-export-result-ready':'download-issued',scenario);
   if(['handoff-microtask','download-await','future-selection'].includes(scenario))assert.equal($('save').dataset.exportFailure,'stale');
  }
 });
