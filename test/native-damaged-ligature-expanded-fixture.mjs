@@ -4,8 +4,9 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,prepareAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
+import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft,prepareAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
 import {verifiedEmbeddedBoldTi} from '../src/native-embedded-ti-constituent.mjs';
+import {currentCatalogueReadingPins} from '../src/reviewed-reconstructed-reading-pins.mjs';
 import {compatibleReviewedParagraphTerms} from '../src/source-semantic-group.mjs';
 import {recoveredMaintenanceReading} from '../src/recovered-maintenance-reading.mjs';
 import {reviewedReconstructedSingle,reviewedReconstructedGroup} from '../src/reviewed-reconstructed-reading.mjs';
@@ -27,7 +28,7 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 export async function verifyExpandedDamagedGlyphFixture(root){
  assert.equal(H(await readFile(path.join(root,'manifest.json'))),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  let reviewedWithoutHeuristic=0,heuristicNegatives=0,currentCompatibleWithoutHeuristic=0,currentTermHeldWithoutHeuristic=0,sourceRows=0,translated=0,groupReadings=0,groupHeld=0,appGroups=0,appMembers=0,appIntact=0,appNegatives=0,opens=0,closes=0,providerCalls=0,negatives=0,retainedSingle=0,retainedGroups=0,associationNegatives=0,historySingle=0,historyGroups=0,historyNegative=0,historyOpens=0,historyCloses=0;
- const terms=parseGlossary(defaultTerms('fab')),currentCompatiblePins=[],currentHeldPins=[];let maintenanceTermHeld=0,currentGroupTermHeld=0,currentGroupTermCompatible=0;
+ const terms=parseGlossary(defaultTerms('fab')),currentCompatiblePins=[],currentHeldPins=[];let maintenanceTermHeld=0,currentGroupTermHeld=0,currentGroupTermCompatible=0,catalogueSingle=0,catalogueGroup=0,catalogueNegatives=0;
  for(const [id,edition,records] of expandedDamagedGlyphRows){
   const file=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(file),file);
   const bytes=new Uint8Array(await readFile(file));assert.equal(H(bytes),edition);
@@ -71,29 +72,34 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      }
      const translate=async()=>{providerCalls++;throw Error('deterministic reading must not invoke provider');};
      let reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms:activeTerms,context,current:()=>true,translate});
+     const cataloguePin=currentCatalogueReadingPins.find(q=>q.edition===edition&&q.page===p&&q.ordinal===proof.ordinal&&q.sourceSHA===proof.sourceSHA),newTarget=cataloguePin?.targetSHA??expected;
+     if(cataloguePin){assert.equal(reading?.targetSHA,newTarget);assert.equal(reading.reviewedRelation?.currentCatalogue,true);catalogueSingle++;}
+
      if(!context.maintenanceContext&&!context.documentMaintenanceContext){
-      if(reading){currentCompatibleWithoutHeuristic++;currentCompatiblePins.push([edition,p,ordinal,original,expected]);}else{
-       assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');currentTermHeldWithoutHeuristic++;currentHeldPins.push([edition,p,ordinal,original,expected]);
+      if(reading&&!cataloguePin){currentCompatibleWithoutHeuristic++;currentCompatiblePins.push([edition,p,ordinal,original,expected]);}else{
+       if(!cataloguePin)assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');currentTermHeldWithoutHeuristic++;currentHeldPins.push([edition,p,ordinal,original,expected]);
        // Explicit standalone baseline proof only; production never retries
        // a known refused current term with the old glossary.
-       reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
+       if(!cataloguePin)reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
       }
      }
-     if(!reading&&context.maintenanceContext||!reading&&context.documentMaintenanceContext){
+     if(cataloguePin&&(context.maintenanceContext||context.documentMaintenanceContext))maintenanceTermHeld++;
+     if(!reading&&(context.maintenanceContext||context.documentMaintenanceContext)){
       assert.equal(compatibleReviewedParagraphTerms(activeTerms,profile,proof.source),false);
       assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'active-override-or-source-conflict-held');maintenanceTermHeld++;
       // Historical baseline readback only, never a production retry.
       reading=await translateSplitClipLogicalInput(matches[0],doc,p,unit,{terms,context,current:()=>true,translate});
      }
-     assert.equal(reading?.targetSHA,expected);assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(reading.reviewedRelation.targetSHA,expected);assert.equal(reading.reviewedRelation.sourceSHA,recovered);retainedSingle++;
+     assert.equal(reading?.targetSHA,newTarget);assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(reading.reviewedRelation.targetSHA,newTarget);assert.equal(reading.reviewedRelation.sourceSHA,recovered);retainedSingle++;
      if(retainedSingle===1){
       const input={edition,page:p,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source:proof.source};
       for(const changed of [{edition:'0'.repeat(64)},{page:p+100},{ordinal:proof.ordinal+100},{originalSourceSHA:'0'.repeat(64)},{source:proof.source+' x'}]){assert.equal(reviewedReconstructedSingle({...input,...changed}),null);associationNegatives++;}
       // Exact readback is observed through the already live native runtime.
       assert.equal(reading.reviewedRelation.text,reading.text);
      }
-     assert.equal(H(reading.text),expected);assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'screened');
+     assert.equal(H(reading.text),newTarget);assert.equal(readSplitClipLogicalOutcome(matches[0],doc,p,unit)?.state,'screened');
      assert.ok(reading.sourceOnly&&!reading.paintAuthority&&!reading.automaticStore&&!reading.semanticAccepted);assert.equal(unit.tr,null);translated++;
+     if(cataloguePin){const k=[...activeTerms.keys()].find(k=>cataloguePin.terms.some(t=>t[0]===H(k)));assert.ok(k);const old=activeTerms.get(k);activeTerms.set(k,'非核准用語');assert.equal(readSplitClipLogicalDraft(matches[0],doc,p,unit),null);activeTerms.set(k,old);assert.equal(readSplitClipLogicalDraft(matches[0],doc,p,unit),null);catalogueNegatives+=2;}
     }
     // Use the very same exact source tokens, not a reconstructed test text
     // or a second page worker. The first heading/body indent is measured
@@ -109,23 +115,26 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      const noProvider=async()=>{providerCalls++;throw Error('deterministic group must not invoke provider');};
      const compatible=compatibleReviewedParagraphTerms(activeTerms,profile,group.source);
      let draft=await translateAdjacentLogicalReading(group,doc,{terms:activeTerms,context,current:()=>true,translate:noProvider});
-     if(compatible){assert.equal(draft?.targetSHA,targetHash);currentGroupTermCompatible++;}
+     const cataloguePin=currentCatalogueReadingPins.find(q=>q.edition===edition&&q.page===p&&q.ordinal===first&&q.sourceSHA===group.sourceSHA),newTarget=cataloguePin?.targetSHA??targetHash;
+     if(cataloguePin){assert.equal(draft?.targetSHA,newTarget);assert.equal(draft.reviewedRelation?.currentCatalogue,true);catalogueGroup++;currentGroupTermHeld++;}
+     else if(compatible){assert.equal(draft?.targetSHA,targetHash);currentGroupTermCompatible++;}
      else{
       assert.equal(draft,null);assert.equal(readAdjacentLogicalDraft(group,doc),null);currentGroupTermHeld++;
       // This reproof establishes the historical baseline only.
       draft=await translateAdjacentLogicalReading(group,doc,{terms,context,current:()=>true,translate:noProvider});
      }
-     assert.equal(draft?.targetSHA,targetHash);assert.equal(draft.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(draft.reviewedRelation.targetSHA,targetHash);retainedGroups++;
+     assert.equal(draft?.targetSHA,newTarget);assert.equal(draft.reviewedRelation?.kind,'bundled-reviewed-complete-reading');assert.equal(draft.reviewedRelation.targetSHA,newTarget);retainedGroups++;
      if(retainedGroups===1){
       const input={edition,page:p,first,group};
       const changedMembers=group.members.map((m,i)=>i?m:{...m,geometrySHA:'0'.repeat(64)});
       for(const changed of [{edition:'0'.repeat(64)},{first:first+100},{group:{...group,members:group.members.slice(1)}},{group:{...group,members:changedMembers}}]){assert.equal(reviewedReconstructedGroup({...input,...changed}),null);associationNegatives++;}
      }
-     assert.equal(H(draft.text),targetHash);assert.equal(readAdjacentLogicalDraft(group,doc),draft);
+     assert.equal(H(draft.text),newTarget);assert.equal(readAdjacentLogicalDraft(group,doc),draft);
      assert.ok(draft.sourceOnly&&!draft.paintAuthority&&!draft.automaticStore&&!draft.semanticAccepted);
      for(const m of group.members)assert.equal(sections[p-1].units[m.ordinal].tr,null);
      groupReadings++;
      const app=await verifyNativeDamagedAppGroup({doc,section:sections[p-1],tokens,terms,first,members,targetHash});appGroups++;appMembers+=app.members;appIntact+=app.intact;appNegatives+=app.negativeCompetitors;
+     if(cataloguePin){const k=[...activeTerms.keys()].find(k=>cataloguePin.terms.some(t=>t[0]===H(k)));assert.ok(k);const old=activeTerms.get(k);activeTerms.set(k,'非核准用語');assert.equal(readAdjacentLogicalDraft(group,doc),null);activeTerms.set(k,old);assert.equal(readAdjacentLogicalDraft(group,doc),null);catalogueNegatives+=2;}
     }
     const openRestore=()=>prepareSplitClipNativeInputs({candidate,doc,section:sections[p-1],edition,source:bytes,OPS,revision,readRevision:()=>revision,current:()=>true,open(data,extra){
      historyOpens++;const task=getDocument({...base,...extra,data});return {promise:task.promise,destroy(){historyCloses++;return task.destroy();}};
@@ -162,5 +171,6 @@ export async function verifyExpandedDamagedGlyphFixture(root){
  assert.equal(historySingle,56);assert.equal(historyGroups,7);assert.ok(historyNegative>=2);assert.equal(historyOpens,historyCloses);assert.equal(associationNegatives,9);assert.equal(retainedSingle,56);assert.equal(retainedGroups,7);assert.equal(sourceRows,67);assert.equal(translated,56);assert.equal(groupReadings,7);assert.equal(groupHeld,1);assert.equal(appGroups,7);assert.equal(opens,15);assert.equal(closes,opens);assert.equal(providerCalls,0);assert.equal(negatives,6);
  assert.equal(reviewedWithoutHeuristic,29);assert.equal(currentCompatibleWithoutHeuristic,20);assert.equal(currentTermHeldWithoutHeuristic,9);assert.equal(heuristicNegatives,5);assert.equal(H(JSON.stringify(currentCompatiblePins)),'e724474a5f2e830e2224fa1998d81c6bae717ae8826ef807cc14a1589492a797');assert.equal(H(JSON.stringify(currentHeldPins)),'225ce62c4f63725a28aaa766c06c3ae38407893c327366940342819de46ddb8f');
  assert.ok(maintenanceTermHeld>=5);assert.equal(currentGroupTermHeld,5);assert.equal(currentGroupTermCompatible,2);
- return {maintenanceTermHeld,currentGroupTermHeld,currentGroupTermCompatible,reviewedWithoutHeuristic,heuristicNegatives,currentCompatibleWithoutHeuristic,currentTermHeldWithoutHeuristic,compatiblePinsSHA:H(JSON.stringify(currentCompatiblePins)),heldPinsSHA:H(JSON.stringify(currentHeldPins)),heldOrdinals:currentHeldPins.map(x=>[x[1],x[2]]),historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
+ assert.equal(catalogueSingle+catalogueGroup,currentCatalogueReadingPins.length);assert.equal(catalogueNegatives,2*currentCatalogueReadingPins.length);
+ return {catalogueSingle,catalogueGroup,catalogueNegatives,maintenanceTermHeld,currentGroupTermHeld,currentGroupTermCompatible,reviewedWithoutHeuristic,heuristicNegatives,currentCompatibleWithoutHeuristic,currentTermHeldWithoutHeuristic,compatiblePinsSHA:H(JSON.stringify(currentCompatiblePins)),heldPinsSHA:H(JSON.stringify(currentHeldPins)),heldOrdinals:currentHeldPins.map(x=>[x[1],x[2]]),historySingle,historyGroups,historyNegative,historyOpens,historyCloses,retainedSingle,retainedGroups,associationNegatives,sourceRows,translated,groupReadings,groupHeld,appGroups,appMembers,appIntact,appNegatives,providerCalls,opens,closes,negatives,sourceOnly:true,paintAuthority:false,automaticStore:false};
 }
