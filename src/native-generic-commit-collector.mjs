@@ -52,7 +52,9 @@ export function readReviewedGenericMixedBatch(token){
 }
 // Exact current worker carrier candidate and its existing PDFDocument.
 // No caller-supplied reader, arbitrary commit callback or operation scope.
-export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,candidateSha,current=()=>false}={}){
+export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,candidateSha,current=()=>false,onStage}={}){
+ const stages=new Set(['generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered']);
+ const note=stage=>{if(stages.has(stage))try{onStage?.(stage);}catch{/* diagnostic only */}};
  try{
   if(!(doc instanceof PDFDocument)||typeof sourceSha!=='string'||typeof candidateSha!=='string'||!hex.test(sourceSha)||!hex.test(candidateSha)||!plainBytes(candidate)||candidate.length<1||candidate.length>16*1024*1024||typeof current!=='function'||current()!==true)return null;
   const source=candidate.slice(),staged=[],committed=[],seen=new WeakSet(),transactions=new Set(),owners=new WeakMap(),ownerKeys=new Set();
@@ -105,6 +107,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    }catch{return invalid();}
   };
   const freezeCommitted=expected=>{
+   note('generic-collector-freeze');
    if(started||!live())return null;started=true;
    try{
     const want=expectedPages(expected);
@@ -143,6 +146,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   // never caller text/scope. It is not a placement grant or an acceptance
   // input; the independent hosted audit reconstructs these identities.
   const sealLedger=async(f,current)=>{
+   note('generic-ledger-seal');
    try{
     const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
     const pages=[];
@@ -194,13 +198,16 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    if(!rows?.length||rows.some(r=>r.pageToken!==pageToken)||!current())return null;
    const prepare=samePage?prepareReviewedGenericSamePageSource:prepareReviewedGenericFullOwnerSource,readSource=samePage?readReviewedGenericSamePageSource:readReviewedGenericFullOwnerSource,
      verify=samePage?verifyReviewedGenericSamePageOutput:verifyReviewedGenericFullOwnerPage,readPart=samePage?readReviewedGenericSamePageOutput:readReviewedGenericFullOwnerPart;
+   note('generic-source-prepare');
    const sourceToken=await prepare({...(samePage?{host}:{}),pageToken,targetTokens,source:original,open,OPS,signal,current}),proof=readSource(sourceToken);
    if(!proof||proof.page!==page||proof.sourceSHA!==sourceSha||!current())return null;
    const clean=proof.readClean();if(!plainBytes(clean)||!current())return null;
    const cleanDoc=await PDFDocument.load(clean.slice(),{updateMetadata:false,throwOnInvalidObject:true}),exact=()=>current()&&proof.current();
    if(!exact())return null;
+   note('generic-materialize');
    const assembly=await materialize(f,[page],cleanDoc,clean,proof.cleanSHA,exact),sealed=readOwnedGenericPagePaint(assembly),output=sealed?.readOutput();
    if(!plainBytes(output)||!exact())return null;
+   note('generic-physical-verify');
    const result=await verify({sourceToken,assembly,output,open,createCanvas,signal,current:exact}),verified=readPart(result);
    return verified?.page===page&&verified.sourceSHA===sourceSha&&(samePage||verified.cleanSHA===proof.cleanSHA)&&exact()?result:null;
   };
@@ -265,6 +272,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
     // Static private batch reader is the only input to the mixed verifier.
     // No caller-supplied part list, and no substitute if that proof is absent.
     if(typeof composeReviewedGenericMixedOwnerPages!=='function'||typeof readReviewedGenericMixedOwnerOutput!=='function'||!live())return null;
+    note('generic-join-entered');
     const result=await composeReviewedGenericMixedOwnerPages({batchToken:token,source:original,open,createCanvas,signal,current:live}),verified=readReviewedGenericMixedOwnerOutput(result);
     if(!verified||!same(verified.pages,expectedPages)||!live())return null;
     if(!await sealLedger(f,()=>live()&&!!readReviewedGenericMixedOwnerOutput(result)))return null;success=true;return result;

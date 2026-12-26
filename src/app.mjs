@@ -2029,7 +2029,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     }
     if(!current()||!reservation.current())throw new StaleRenderGenerationError();
     observe('native-export-entered');
-    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current});
+    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current,nativeGenericObserve:observe});
     observe('native-export-returned');
     if(result==null)observe('native-export-null-held');
     else if(typeof result==='symbol')observe('native-export-rejected-held');

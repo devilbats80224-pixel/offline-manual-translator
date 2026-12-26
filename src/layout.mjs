@@ -1268,6 +1268,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
       typeof artworkControl.allocateTarget==='function'&&typeof artworkControl.shouldStop==='function'&&directCanvases[1]===null;
     const explicitSave=!direct&&previewPage===null&&artworkControl.nativeExplicitSave===true;
+    const observeGeneric=stage=>{if(explicitSave)try{artworkControl.nativeGenericObserve?.(stage);}catch{/* passive closed stage only */}};
     const activeEdition=exactEdition;
     const fitAdmission=[],fitRouteEnabled=(explicitSave||direct&&artworkControl.nativeScopedPreview===true)&&typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024&&!atomicStart;
     const fitCandidates=fitRouteEnabled?
@@ -1325,6 +1326,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const genericPageTokens=new Map(),genericStampPages=[];
       let genericMode=null;
       if(genericWorker&&genericCurrent()){
+        observeGeneric('generic-plan-entered');
         const workPages=[],paintable=s=>s.units.some(u=>u.tr&&u.tr!==u.orig&&!readPublicPrimaryBodyReading(u));
         const artworkAt=s=>{const notes=ocrNotes[s.p-1],claim=exactPublicTechnicalImageClaim(exactEdition,s.p,s.view.rotation??0);return !!(notes?.imageAnchor||notes?.labelBoxes?.length||((claim?.regionPixels||bulkImageClaimsAt(exactEdition,s.p,s.view.rotation??0).length)&&notes?.publicImageSourceReadings?.length)||repairs.some(r=>r.page===s.p)||imageGeometry.get(s.p)?.potentialWordmark);};
         let eligible=true;
@@ -1338,6 +1340,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const vectorPages=[];
           for(const page of workPages){const token=captureReviewedGenericNativePage({doc:sourceOwnerDocument,page,current:genericCurrent});if(token)genericPageTokens.set(page,token);else if(sourceOwnerDocument.graphicInventoryAt?.(page)?.vector===true)vectorPages.push(page);else{eligible=false;break;}}
           if(eligible&&vectorPages.length){
+            observeGeneric('generic-vector-source');
             const proven=await prepareReviewedRectVectorNativePages({doc:sourceOwnerDocument,pages:vectorPages,source:review.genericSource,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),data,...extra}),OPS:pdfjs.OPS,current:genericCurrent});
             if(!proven||!genericCurrent())eligible=false;else for(const [page,token] of proven)genericPageTokens.set(page,token);
           }
@@ -1365,12 +1368,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(reviewedDoc&&reviewedDoc.numPages!==sections.length)return rejected;
       let genericCollector=null,genericOriginalToken=null,genericJoined=null,genericPreviewToken=null;
       if(genericMode&&genericCurrent()){
+        observeGeneric('generic-document-bind');
         genericOriginalToken=await bindReviewedGenericOriginalDocument({doc:sourceOwnerDocument,source:review.genericSource,originalDocument:sourceDoc,current:genericCurrent});
         if(!genericCurrent())return staleProcedure;
-        if(genericOriginalToken)genericCollector=createReviewedGenericCommitCollector({doc:out,sourceSha:exactEdition,candidate:payload,candidateSha:genericHost.binding.finalSha,current:genericCurrent});
+        if(genericOriginalToken)genericCollector=createReviewedGenericCommitCollector({doc:out,sourceSha:exactEdition,candidate:payload,candidateSha:genericHost.binding.finalSha,current:genericCurrent,onStage:observeGeneric});
       }
       if(!genericCollector){if(genericDirect)return rejected;genericPageTokens.clear();genericMode=null;}
       for(const s of pdfPreviewSections(sections,previewPage)) {
+        if(genericCollector)observeGeneric('generic-stamp-page');
         let seedPlacement=null;
         const accepted=review?.page===s.p&&!review.scoped?review:null;
         const scoped=review?.page===s.p&&review.scoped?review.rows:[];
@@ -3786,6 +3791,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const singletonPage=review?.displayPages?.find(p=>p.reviewedSingleton);
       let output;
       if(genericCollector){
+        observeGeneric('generic-finalize-entered');
         const open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),signal=artworkControl.signal;
         if(genericMode==='same-page'){
           const samePage=await genericCollector.finalizeSamePage(genericStampPages,{host:genericHost,source:review.genericSource,open,OPS:pdfjs.OPS,createCanvas,signal});
@@ -3793,6 +3799,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }else if(genericMode==='disjoint'){
           const batch=await genericCollector.finalizeFullOwnerPages(genericStampPages,{source:review.genericSource,open,OPS:pdfjs.OPS,createCanvas,signal});
           if(!batch||!genericCurrent())return rejected;
+          observeGeneric('generic-join-entered');
           const join=await composeReviewedGenericCommittedFullOwnerPages({batch,host:genericHost,source:review.genericSource,open,createCanvas,signal,current:genericCurrent});
           genericJoined=readReviewedGenericDisjointJoin(join);
         }else if(genericMode==='mixed'){
@@ -3932,6 +3939,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
     if(!pendingCurrent()){discardAdopted();return null;}
     try{
+     if(pending)observeGeneric('native-export-fallback-entered');
      const final=await attempt(null);
      return final===staleProcedure||!pendingCurrent()?null:final;
     }catch(e){if(!pendingCurrent()){discardAdopted();return null;}throw e;}
