@@ -1,4 +1,4 @@
-import {observeLocalBodyModelFailure} from './local-body-failure-observation.mjs';
+import {observeLocalBodyModelFailure,childLocalBodyFailureProbe,observeLocalBodyTerminalSubtype} from './local-body-failure-observation.mjs';
 import {readScopedVerifiedCatalogueLabel} from './scoped-lexical-resolution.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
@@ -94,6 +94,21 @@ export function restore(raw, seq) {
   if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) return null;
   const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
   return leakedMarker(out)?null:out;
+}
+// Diagnostic-only classification of the already refused first response.
+// This examines the exact marker transport; never restores or accepts it.
+function anchorFailureSubtype(raw,protectedInput){
+ if(typeof raw!=='string'||!raw.trim())return null;
+ if(badRepeat(raw))return 'repeated-output';
+ if(!protectedInput)return leakedMarker(raw)?'unexpected-marker':'natural-align-unmatched';
+ const expected=new Set(protectedInput.seq.map(([mark])=>mark));
+ const rx=/QZXMNAB\d{4,}CDXZQ/giu,matches=[...raw.matchAll(rx)].map(m=>m[0].toUpperCase());
+ if(matches.some(m=>!expected.has(m)))return 'marker-foreign';
+ if(new Set(matches).size!==matches.length)return 'marker-duplicate';
+ if(leakedMarker(raw.replace(rx,'')))return 'marker-malformed';
+ if(matches.length!==expected.size)return 'marker-missing';
+ if(!/\p{Script=Han}/u.test(raw))return 'marker-no-target-script';
+ return 'marker-restore-refused';
 }
 // A second protected encoding reduces marker length, without exposing a
 // protected term to inference. It is a distinct bounded retry, not fuzzy
@@ -732,7 +747,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // A tightly defined prohibition preserves both the action and the prerequisite.
   const rule=source.trim().match(/^(?:(.+[.!?])\s+)?never\s+load\s+(?:a|the)\s+(mask|reticle)\s+without\s+first\s+(?:stripping\s+off|removing)\s+the\s+(photoresist)[.!]?$/iu);
   if(rule){
-    const lead=rule[1]?await renderText(rule[1],terms,call,{[compactRetryBudgetKey]:compactBudget}):null;
+    const lead=rule[1]?await renderText(rule[1],terms,call,{modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'rule-lead'),[compactRetryBudgetKey]:compactBudget}):null;
     const prerequisite='未先去除光阻（'+rule[3]+'），不得裝載光罩（'+rule[2]+'）。';
     return {text:(lead?lead.text.trim()+' ':'')+prerequisite,caution:true,review:!!lead?.review,untranslated:!!lead?.untranslated};
   }
@@ -777,7 +792,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(slotWipe)return {text:slotWipe,caution:true,review:false,verifiedProcedure:true};
   const follow=source.trim().match(new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$', 'iu'));
   if(follow){
-    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
+    const body=await renderText(follow[1].replace(/[.]$/u,'')+'.',terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'figure-follow'),[compactRetryBudgetKey]:compactBudget});
     if(!body.untranslated&&/[\p{Script=Han}]/u.test(body.text)){
       return {...body,caution:caution||body.caution,text:body.text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(follow[2])+'）。'};
     }
@@ -796,7 +811,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
-    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});}
+    try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'caption-body'),[compactRetryBudgetKey]:compactBudget});}
     catch(error){if(!rps?.conflict||error?.name==='AbortError')throw error;}
     if(rps?.conflict){
       // Keep ordinary translation available, but the conflicting page cannot
@@ -905,7 +920,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     return {text:source,caution:true,review:true,untranslated:true,issue:primaryIssues[0]??'scan-step-limit-unverified'};
   }
   if(!primaryIssues.length)return {text:whole,caution,review:false};
-  observeLocalBodyModelFailure(modelFailureProbe,lockedTerminology?'protected-primary':'primary',primaryIssues[0]);
+  const primarySubtype=modelFailureProbe&&primaryIssues[0]==='protected-anchor-unmatched'&&whole===null?anchorFailureSubtype(raw,protectedInput):null;
+  observeLocalBodyModelFailure(modelFailureProbe,lockedTerminology?'protected-primary':'primary',primaryIssues[0],primarySubtype);
 
   const hold=renderExplicitTemperatureHold(source);
   if(hold!==null&&!translationIssues(source,hold,fromPage).length)
@@ -1016,7 +1032,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(sentences.length){
       const result=[];
       for(const sentence of sentences){
-        const part=await renderText(sentence,terms,(text,reason)=>call(text,reason==='primary'?'sentence-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext,[compactRetryBudgetKey]:compactBudget});
+        const part=await renderText(sentence,terms,(text,reason)=>call(text,reason==='primary'?'sentence-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,chamberScope,verifiedFailedAnchorRetry,nativePageLines,nativeDocumentLines,cassetteFeedContext,modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'sentence-retry'),[compactRetryBudgetKey]:compactBudget});
         if(part.untranslated||!/[\p{Script=Han}]/u.test(part.text))break;
         result.push(part);
       }
@@ -1031,7 +1047,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const rewritten=allowInstructionRetry&&fromPage&&source.trim().match(/^ensure to\s+((?:clean|scrub|wipe|rinse|inspect|check|remove|place)\b.{9,320})$/iu);
   if(rewritten&&!/\b(?:unless|not|never|no|except|only|before|after|until|without|do not)\b/i.test(rewritten[1])){
     const body=rewritten[1][0].toUpperCase()+rewritten[1].slice(1);
-    const retry=await renderText(body,terms,(text,reason)=>call(text,reason==='primary'?'instruction-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry,[compactRetryBudgetKey]:compactBudget});
+    const retry=await renderText(body,terms,(text,reason)=>call(text,reason==='primary'?'instruction-retry':reason),{maintenanceContext:fromPage,allowSentenceRetry:false,allowInstructionRetry:false,chamberScope,verifiedFailedAnchorRetry,modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'instruction-retry'),[compactRetryBudgetKey]:compactBudget});
     if(!retry.untranslated&&/\p{Script=Han}/u.test(retry.text)){
       const marked=/^(?:務必|必須)/u.test(retry.text)?retry.text:'務必'+retry.text;
       if(!modelIssues(marked).length)return {text:marked,caution,review:true};
@@ -1040,6 +1056,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // Never translate isolated gaps: without their object or condition they can invert the operation.
   let explained=source;
   for(const token of [...spans].reverse())explained=explained.slice(0,token.start)+token.value+explained.slice(token.end);
+  observeLocalBodyTerminalSubtype(modelFailureProbe,source,primaryIssues[0],primarySubtype);
   return {text:explained,caution,review:true,untranslated:true,issue:primaryIssues[0]};
 
 }
