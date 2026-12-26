@@ -6,6 +6,8 @@ import {extractNativePdfPageText} from './native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
 import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from './pdf-native-scoped-omission.mjs';
+import {proveDisjointNativeIccRasterSource} from './native-disjoint-icc-raster-source.mjs';
+import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -69,19 +71,26 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   if(members.length!==1||!same(paragraphShape(original,members[0]),shape))return null;
   const rasterNames=['paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintSolidColorImageMask','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat'];
   const raster=new Set(rasterNames.map(n=>OPS[n]).filter(Number.isInteger));
-  if(list.fnArray.some(n=>raster.has(n)))return null;
-  const protectedSource=atomicSourceProtectedGeometry(raw,new Set(shape.selected),list,shape.view,OPS);
-  if(!protectedSource||!current())return null;
+  const hasRaster=list.fnArray.some(n=>raster.has(n));
+  // Native source only. Raster-bearing pages cannot borrow the generic
+  // paragraph proof; a dedicated direct RGB ICC/disabled-overprint closure
+  // must establish exact disjoint source geometry before omission.
+  const rasterProof=hasRaster&&singleton?await proveDisjointNativeIccRasterSource({source:sealed,sourceSha,pageNumber:shape.page,list,OPS,view:shape.view,scopes:shape.scopes,current}):null;
+  if(hasRaster&&!rasterProof||!current())return null;
+  const nativeProtected=atomicSourceProtectedGeometry(raw,new Set(shape.selected),list,shape.view,OPS);
+  if(!nativeProtected||!current())return null;
+  const protectedSource=[...nativeProtected,...(rasterProof?.protectedRaster??[])];
   const targets=freeze(shape.lines.map((b,i)=>({scope:shape.scopes[i].slice(),original:b.source})));
   if(singleton&&shape.scopes.some(q=>protectedSource.some(r=>overlap(q,r))))return null;
   const args={source:sealed.slice(),sourceSha,open,OPS,pageNumber:shape.page,targets,displayRotation:0};
   const omitted=singleton?await prepareReviewedNativeSingletonSourceOmission({...args,doc:original,group:members[0]}):await prepareDisplayBoundPageOmission(args);
   if(!current()||!omitted||omitted.binding.sourceSha!==sourceSha||omitted.binding.pageNumber!==shape.page||!same(omitted.binding.scopes,shape.scopes)||
      !Number.isSafeInteger(omitted.binding.operators)||omitted.binding.operators<shape.lines.length||await sha(omitted.bytes)!==omitted.binding.sha||!current())return null;
+  if(rasterProof){const graph=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha,candidate:omitted.bytes,selectedPage:shape.page,current});if(graph?.candidateSHA!==omitted.binding.sha||!current())return null;}
   await task.destroy();task=null;if(!current())return null;
   const protectedConflicts=shape.scopes.flatMap((q,i)=>protectedSource.some(r=>overlap(q,r))?[i]:[]);
   const plan=freeze({edition:sourceSha,page:shape.page,members:shape.ordinals.slice(),lines:shape.lines.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),
-   scopes:shape.scopes,protectedSource,protectedConflicts,rawItemCount:shape.selected.length,rawIndices:shape.selected.slice(),omitted,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown',physicalAcceptance:'held'});
+   scopes:shape.scopes,protectedSource,protectedConflicts,...(rasterProof?{rasterProof}:{}),rawItemCount:shape.selected.length,rawIndices:shape.selected.slice(),omitted,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown',physicalAcceptance:'held'});
   plans.set(plan,{current,output:omitted.bytes.slice(),valid:true});return nativeParagraphPhysicalSourceCurrent(plan)?plan:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
