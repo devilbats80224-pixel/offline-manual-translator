@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {verifyReviewedShortStepSource} from './reviewed-short-step-source-fixture.mjs';
 import {compileSourceExtraction} from './source-extraction-closure.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups} from '../src/public-reconstructed-body-reading.mjs';
@@ -18,6 +19,7 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
  if(!pin)return {groups:0,members:0,newAffected:0,negatives:0};
  const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
+ if(reviewed.pages.some(p=>p.edition===pin.edition&&p.groups.some(g=>g.beforeProvider))){const step=await verifyReviewedShortStepSource(doc,app,proof,pin);assert.equal(step.groups,pin.groups.some(g=>g.beforeProvider)?1:0);}
  assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
  assert.equal(readPublicReconstructedPrimaryGroups(proof,{edition:args.edition,section:s,sections:doc.sections}),null);
  let members=0;

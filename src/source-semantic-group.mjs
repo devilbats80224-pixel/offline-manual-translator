@@ -12,6 +12,7 @@ import {parseGlossary} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
+import {readReviewedCompleteNativeGroup} from './public-reconstructed-body-reading.mjs';
 
 const own=(v,k)=>{const d=v&&Object.getOwnPropertyDescriptor(v,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>denseOwnDataArray(a)&&denseOwnDataArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -106,6 +107,26 @@ function continuedParagraphs(doc,index,s){
  }
  return groups;
 }
+// A short step may have a distinct hanging-indent continuation even though
+// its first physical row is not a long paragraph. Only sequential printed
+// bullet context, single-font native ownership and a closed second row
+// produce this source proposal; no unmatched step enters the group model.
+const bullet=t=>/^(?:([a-z])|([1-9]\d{0,2}))\.\s+[A-Z]/u.exec(t);
+const bulletNumber=m=>m[1]?m[1].charCodeAt(0):Number(m[2]);
+function shortOrderedSteps(doc,index,s){
+ const out=[];
+ for(let i=1;i+2<s.rows.length;i++){
+  const a=s.rows[i],b=s.rows[i+1],start=bullet(a.text),next=s.rows[i+2],following=bullet(next.text);
+  if(!start||a.members.length!==1||a.text.length<55||closedProse(a.text)||!paragraphContinuation(b.text)||!closedProse(b.text)||b.members.length>3||a.text.length+b.text.length>549||!sameParagraphFont([a,b])||!completeNativeOwners(doc,index+1,[i,i+1])||!exclusive(s,[i,i+1]))continue;
+  const first=a.members[0],second=b.members[0],end=b.members.at(-1),indent=second[1]-first[1],h=first[4];
+  const alignedBullet=(row,m,offset)=>!!m&&!!m[1]===!!start[1]&&bulletNumber(m)===bulletNumber(start)+offset&&Math.abs(row.members[0][1]-first[1])<=Math.min(2,h*.2)&&Math.abs(row.members[0][4]-h)<=Math.min(2,h*.2);
+  const prev=s.rows.slice(Math.max(0,i-3),i).reverse().find(row=>bullet(row.text));
+  if(!alignedBullet(next,following,1)&&!(prev&&alignedBullet(prev,bullet(prev.text),-1)))continue;
+  if(indent<h*.8||indent>h*2.4||first[3]<h*6||first[2]-second[2]<h||first[2]-second[2]>h*1.65||b.members.some((line,k)=>Math.abs(line[1]-second[1])>Math.min(2,h*.2)||Math.abs(line[4]-h)>Math.min(2,h*.2)||line[1]+line[3]>first[1]+first[3]+h*1.5||k>0&&!adjacent(b.members[k-1],line))||end[2]-next.members[0][2]<h)continue;
+  out.push([i,i+1]);i++;
+ }
+ return out;
+}
 const receipts=new WeakMap();
 function make(doc,edition,role,pages,occurrences){
  const members=Object.freeze(occurrences.map(([index,ordinal])=>Object.freeze({page:index+1,ordinal})));
@@ -113,7 +134,7 @@ function make(doc,edition,role,pages,occurrences){
  const itemProof=members.map(m=>nativeItemOwnershipForDocument(doc,m.page)?.rows[m.ordinal]??null);
  const sourceProvenance=itemProof.every(Boolean)?'native-item-bound':'native-geometry-only';
  const itemGraph=JSON.stringify(itemProof);
- const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph,...(role==='native-continued-paragraph'?{fontStamp:paragraphFonts(occurrences.map(([i,n])=>pages.get(i).rows[n]))}:{})});
+ const token=Object.freeze({}),group=Object.freeze({token,source,members,role,sourceProvenance});receipts.set(token,{group,doc,edition,pages,source,members,role,itemGraph,...(['native-continued-paragraph','native-reviewed-short-step'].includes(role)?{fontStamp:paragraphFonts(occurrences.map(([i,n])=>pages.get(i).rows[n]))}:{})});
  return group;
 }
 export function nativeSemanticGroupCurrent(group,doc){
@@ -133,13 +154,13 @@ export function nativeSemanticGroupCurrent(group,doc){
    return owners.get(m.page)?.rows[m.ordinal]??null;
   });
   return JSON.stringify(itemProof)===r.itemGraph&&
-   (r.role!=='native-continued-paragraph'||paragraphFonts(r.members.map(m=>pages.get(m.page-1)?.rows[m.ordinal]).filter(Boolean))===r.fontStamp);
+   (!['native-continued-paragraph','native-reviewed-short-step'].includes(r.role)||paragraphFonts(r.members.map(m=>pages.get(m.page-1)?.rows[m.ordinal]).filter(Boolean))===r.fontStamp);
  }catch{return false;}
 }
 // New groups are scoped read proposals, never replacement of two native units
 // with a synthetic row. Cross-page proposals require a simple one-column page
 // frame, the actual terminal/initial native units, and near-boundary geometry.
-export function nativeSemanticGroupsForPage(doc,index){
+export function nativeSemanticGroupsForPage(doc,index,{includeReviewedShortSteps=false}={}){
  try{
   const edition=own(doc,'fileDigest');
   if(typeof edition!=='string'||!/^[a-f0-9]{64}$/u.test(edition)||!Number.isSafeInteger(index)||index<0||!own(doc,'renderComparison'))return [];
@@ -160,6 +181,7 @@ export function nativeSemanticGroupsForPage(doc,index){
    if(openCondition(a.text)&&closedContinuation(b.text)&&adjacent(a.members.at(-1),b.members[0])&&exclusive(s,[i,i+1]))
     add('adjacent-native-clause',[[index,i],[index,i+1]],pages);
   }
+  if(includeReviewedShortSteps===true)for(const members of shortOrderedSteps(doc,index,s))add('native-reviewed-short-step',members.map(n=>[index,n]),pages);
   for(const members of continuedParagraphs(doc,index,s))add('native-continued-paragraph',members.map(n=>[index,n]),pages);
   for(let i=0;i<s.rows.length;i++)if(s.rows[i].members.length>1&&exclusive(s,[i]))add('native-multiline-unit',[[index,i]],pages);
   return groups;
@@ -382,17 +404,28 @@ async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
   return Object.freeze({text:pin.target,current:reviewProofCurrent});
  }catch{return null;}
 }
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile}={}){
- if(group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
- const parts=completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
+ try{if(group?.role!=='native-reviewed-short-step'||group.members.length!==2||receipts.get(group.token)?.group!==group)return null;
+  const page=group.members[0].page;if(group.members.some(m=>m.page!==page))return null;
+  const prior=readReviewedCompleteNativeGroup(doc.publicReconstructedBodyReadingAt?.(page),{doc,page,ordinals:group.members.map(m=>m.ordinal),source:group.source,profile,scope});
+  return prior&&nativeSemanticGroupCurrent(group,doc)&&prior.current()?prior:null;
+ }catch{return null;}
+}
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope}={}){
+ const short=group?.role==='native-reviewed-short-step';
+ if(!short&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
+ const parts=short?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  if(!parts||!live())return null;
- const prior=await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
+ const prior=short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
   const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});
   wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:prior.current,valid:true});
   return continuedParagraphReadingCurrent(reading,doc)?reading:null;
  }
+ // Unreviewed or stale short steps must use the existing independent row
+ // pipeline. Never generate a new grouped draft or mark the rows translated.
+ if(short)return null;
  const drafts=[];
  for(const part of parts){
   if(!live())return null;

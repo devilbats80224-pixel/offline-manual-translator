@@ -313,7 +313,7 @@ function reviewedNextBoundary(pin,s,sections){
 }
 function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sections){
  if(reviewedComplete.ownerProofVersion!==2||!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
- const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),newlyOwned=new Set(),superseded=[],proofs=[],boundaries=[];
+ const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),newlyOwned=new Set(),superseded=[],proofs=[],boundaries=[],reviewedGroups=[];
  const owner=nativeItemOwnershipForPage(s.section),fontNames=reviewedFontNames(s);if(!owner||!fontNames||fontPartitionSHA(fontNames)!==pin.fontPartitionSHA)return null;
  const ownerCurrent=()=>{
   const now=nativeItemOwnershipForPage(s.section);
@@ -358,7 +358,9 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   }
   if(owned.some((n,i)=>i>0&&n<=owned[i-1]))return null;
   if(prior)superseded.push(prior);
-  readings.push(Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true}));
+  if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||q.beforeProvider.scope!==null||indices.length<2||prior))return null;
+  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true});
+  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null}));
  }
  const boundCurrent=()=>{
   if(!ownerCurrent())return false;
@@ -366,7 +368,7 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
  };
  // A pending following page is not evidence and emits no reading until
  // exact owner proof is present. Existing independent groups stay usable.
- return current()&&ownerCurrent()?{readings,affected,superseded,current:boundCurrent}:null;
+ return current()&&ownerCurrent()?{readings,affected,superseded,reviewedGroups:Object.freeze(reviewedGroups),current:boundCurrent}:null;
 }
 export async function preparePublicReconstructedBodyReading({source,edition,pageCount,raw,section,sections=null}={}){
  try{
@@ -466,7 +468,7 @@ export async function preparePublicReconstructedBodyReading({source,edition,page
   let reviewedValid=!!complete;
   const reviewedScope=complete?{...scope([...readings,...complete.readings],[...affected,...complete.affected]),supersededReadings:Object.freeze(complete.superseded.slice())}:null;
   const reviewedCurrent=()=>{if(!reviewedValid)return false;try{if(!current()){reviewedValid=false;return false;}const state=complete.current();if(state===null)return false;reviewedValid=state===true;}catch{reviewedValid=false;}return reviewedValid;};
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedCurrent});return token;
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,primaryGroups:Object.freeze(primaryGroups),ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
@@ -485,4 +487,17 @@ export function sealPublicReconstructedBodyDocument(token,sections){
 }
 export function readPublicReconstructedPrimaryGroups(proof,{edition,section,sections}={}){
  try{const p=proofs.get(proof);return p?.edition===edition&&p.section===section&&p.graph&&primaryDocumentCurrent(p,sections)&&p.current()?p.primaryGroups:null;}catch{return null;}
+}
+
+// The private original-source receipt supplies only an exact complete group
+// reading. No caller-created source/target or ordinary memory entry may mint
+// this association; no physical member target is inferred.
+export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,profile,scope}={}){
+ try{const p=proofs.get(proof),section=doc?.sections?.[page-1];
+  if(!p||typeof source!=='string'||!dense(ordinals,20)||ordinals.length<2||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||proof.readings!==p.reviewedScope?.readings)return null;
+  const found=p.reviewedGroups.filter(g=>g.beforeProvider&&g.beforeProvider.profile===profile&&g.beforeProvider.scope===scope&&g.reading.source===source&&equalRefs(g.indices,ordinals));
+  if(found.length!==1||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units,refs=g.indices.map(i=>units[i]);let valid=true;
+  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&g.indices.every((i,k)=>units[i]===refs[k])&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
+  return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
+ }catch{return null;}
 }

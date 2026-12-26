@@ -372,3 +372,17 @@ test('primary long paragraph plan preserves every closed sentence without arbitr
  assert.ok(s.length>550);const plan=completeParagraphSentences(s);assert.ok(plan.length>completeParagraphParts(s).length);assert.equal(plan.join(''),s);assert.equal(plan.length,6);assert.ok(plan.every(x=>x.trim().endsWith('.')));
  const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');assert.match(app,/source\.length>550\?completeParagraphSentences\(source\):null/);assert.match(app,/if\(a\.untranslated&&!pieces\.some\(isMarianBudgetHold\)\)a=await repairSemanticChunkDraft/);
 });
+
+test('hanging short ordered steps need exact sequential source, font and physical lines; no reviewed relation means no group provider',async()=>{
+ async function fixture(mutate=()=>{}){
+  const v=page(1,[]).view,raw={items:[pdfRun('Procedure overview.',40,740,110,true),pdfRun('a. Start the prepared equipment only after confirming the pressure',100,700,400,true),pdfRun('is within the permitted range.',118,687,155,true),pdfRun('b. Inspect the panel.',100,674,150,true)]};
+  mutate(raw);
+  const {section:p}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}}),d=source(p);d.nativeSourceItemAt=bindNativeItemOwnershipDocument(d.sections,d.fileDigest);
+  return {d,p,groups:nativeSemanticGroupsForPage(d,0,{includeReviewedShortSteps:true}).filter(g=>g.role==='native-reviewed-short-step')};
+ }
+ const {d,p,groups}=await fixture();assert.equal(groups.length,1);const g=groups[0];assert.deepEqual(g.members.map(m=>m.ordinal),[1,2]);assert.equal(g.sourceProvenance,'native-item-bound');
+ assert.equal(nativeSemanticGroupsForPage(d,0).some(g=>g.role==='native-reviewed-short-step'),false);
+ let provider=0;assert.equal(await translateNativeContinuedParagraph(g,d,{current:()=>true,translate:async()=>{provider++;return null;}}),null);assert.equal(provider,0);assert.ok(p.units.every(u=>u.tr===null));
+ for(const mutate of [raw=>{raw.items[2].transform[4]+=100;},raw=>{raw.items[2].transform[5]-=35;},raw=>{raw.items[2].fontName='Foreign';},raw=>{raw.items[2].str='2. Inspect another panel.';},raw=>{raw.items[2].str='is within the permitted range';},raw=>{raw.items[3].str='d. Inspect the panel.';}])assert.equal((await fixture(mutate)).groups.length,0);
+ p.units[2].boxes[0].styleRuns[0].fontName='foreign';assert.equal(nativeSemanticGroupCurrent(g,d),false);
+});
