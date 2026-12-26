@@ -143,3 +143,14 @@ test('plain proposal and entry boundary rejects caller methods, field/ref drift 
  entries[0]=x.entry;change=()=>{proposals[0]={...p};};
  assert.deepEqual(translationAssociationProposalsCurrent(x.doc,entries,proposals),[false]);
 });
+
+test('whole relation overlap is ambiguous; exact same members/source/target/context deduplicate only',async()=>{
+ const {disjointApprovedWholeRelations}=await import('../src/translation-time-association.mjs');
+ const e=(members,sourceSHA='a',targetSHA='b',contextSHA='c')=>({evidence:{members:members.map(ordinal=>({ordinal,sourceSHA:'same'})),sourceSHA,targetSHA,contextSHA},current:()=>true});
+ const a=e([1,2]),duplicate=e([1,2]),b=e([2,3]),c=e([3,4]),unrelated=e([7]),otherTarget=e([1,2],'a','different');
+ assert.deepEqual(disjointApprovedWholeRelations([a,duplicate,unrelated]),[a,unrelated]);
+ assert.deepEqual(disjointApprovedWholeRelations([a,b,unrelated]),[unrelated]);
+ assert.deepEqual(disjointApprovedWholeRelations([a,b,c,unrelated]),[unrelated]);
+ assert.deepEqual(disjointApprovedWholeRelations([a,otherTarget,unrelated]),[unrelated]);
+ assert.deepEqual(disjointApprovedWholeRelations([a,e([1,2],'a','b','foreign-context')]),[]);
+});

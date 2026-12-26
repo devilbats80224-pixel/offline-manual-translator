@@ -21,6 +21,8 @@ import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,rea
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,historyAssociationTargetsMatch,translationAssociationProposalCurrent,liveWholeHistoryEvidenceCurrent} from '../src/translation-time-association.mjs';
+import {makeDocumentHistory} from '../src/document-history.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const start=app.indexOf('async function paragraphDraft(u,lane)'),end=app.indexOf('async function resolveDraft(u,lane)',start);
 const selectStart=app.indexOf('        const reviewedCompleteAssociations='),selectEnd=app.indexOf('        const paragraphMemory=',selectStart);
@@ -72,6 +74,61 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
  const visible=[...(card?.section.result??[]),...(paragraph?.section.result??[])].map(H);
  for(const a of lookup.active)assert.equal(visible.filter(x=>x===a.reading.targetSHA).length,1,'one exact current source reading; no duplicate per physical member');
  for(const g of wanted.filter(g=>!lookup.active.some(a=>a.reading.targetSHA===g.targetSHA)))assert.ok(!visible.includes(g.targetSHA),'incompatible current relation held');
+ // Source-proven original current group: previously the translation-time
+ // evidence had only individual unresolved rows. Seal the actual approved
+ // whole target separately without putting Chinese into a physical row.
+ let historyCustody=null;const entries=coverageDoc.sections.map(p=>p===s?body:{label:p.label,lines:p.units.map(u=>u.text),result:p.units.map(u=>u.text)});
+ const rows=s.units.map((unit,i)=>Object.freeze({unit,source:body.lines[i],target:body.result[i],disposition:'untranslated'}));
+ const args={doc:coverageDoc,section:s,entry:body,rows,token:alternatePageContext,revision,readRevision:()=>revision,current:()=>live,verify:()=>{throw Error('group receipt never infers');}};
+ assert.equal(await sealTranslationAssociationPage(args),true);
+ const originalEvidence=readTranslationAssociationEvidence(coverageDoc,entries);assert.equal(originalEvidence.length,1);assert.equal(originalEvidence[0].whole,undefined);
+ assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:lookup,committedReadings:readings}),true);
+ const evidence=readTranslationAssociationEvidence(coverageDoc,entries),whole=evidence[0]?.whole??[];
+ assert.equal(whole.length,lookup.active.length);
+ for(const a of lookup.active){
+  const g=whole.find(x=>x.targetSHA===a.reading.targetSHA&&x.sourceSHA===a.reading.sourceSHA);assert.ok(g);
+  assert.deepEqual(g.members.map(m=>m.ordinal),a.ordinals);assert.ok(g.members.every(m=>m.sourceSHA===H(s.units[m.ordinal].text)));
+  assert.equal(g.automaticStore,false);assert.equal(g.paintAuthority,false);assert.equal(g.state,'approved-current-whole-reading');
+  assert.equal(translationAssociationProposalCurrent({doc:coverageDoc,entry:body,page:s.p,ordinal:a.ordinals[0],source:a.source,target:a.text}),false);
+ }
+ if(whole.length){
+  assert.deepEqual(historyAssociationEvidence(evidence,coverageDoc.fileDigest,entries),evidence);
+  const stored={docs:new Map(),meta:new Map()},history=makeDocumentHistory(async(_mode,fn)=>fn({get:(s,k)=>structuredClone(stored[s].get(k)),all:s=>[...stored[s].values()].map(v=>structuredClone(v)),put:(s,k,v)=>stored[s].set(k,structuredClone(v))}));
+  const identity={key:H('reviewed group fixture'),fileDigest:coverageDoc.fileDigest,recipe:H('reviewed whole relation fixture')};
+  const input={...identity,name:'synthetic-receipt.pdf',type:'pdf',completed:true,status:'draft',body:entries,associationEvidence:evidence};historyCustody={history,input,stored};
+  const forged=structuredClone(evidence);forged[0].whole[0].targetSHA='e'.repeat(64);
+  assert.equal(liveWholeHistoryEvidenceCurrent(forged,coverageDoc.fileDigest,entries),false);
+  assert.equal(liveWholeHistoryEvidenceCurrent(evidence,coverageDoc.fileDigest,entries.slice()),false);
+  for(const invalid of [forged,structuredClone(evidence)])await assert.rejects(history.save({...input,associationEvidence:invalid},{generation:0,associationCurrent:()=>true}),TypeError);
+  assert.equal(stored.docs.size,0);
+  assert.equal((await history.save(input,{generation:0,associationCurrent:()=>JSON.stringify(readTranslationAssociationEvidence(coverageDoc,entries))===JSON.stringify(evidence)})).saved,true);
+  const saved=(await history.get(identity)).record;
+  assert.deepEqual(saved.associationEvidence,evidence);assert.ok(saved.body.every(p=>!Object.hasOwn(p,'lines')));
+  assert.equal(await historyAssociationTargetsMatch(evidence,saved.body,entries),true);
+  const badEntries=structuredClone(entries);badEntries[index].lines[whole[0].members[0].ordinal]='different source';
+  assert.equal(await historyAssociationTargetsMatch(evidence,saved.body,badEntries),false);
+  const bad=structuredClone(evidence);bad[0].whole[0].members[0].sourceSHA='f'.repeat(64);
+  assert.equal(historyAssociationEvidence(bad,coverageDoc.fileDigest,entries),undefined);
+  const overlapping=structuredClone(evidence);overlapping[0].whole.push({...overlapping[0].whole[0],targetSHA:'e'.repeat(64)});
+  assert.equal(historyAssociationEvidence(overlapping,coverageDoc.fileDigest,entries),undefined);
+  assert.ok(!JSON.stringify(saved.associationEvidence).includes(lookup.active[0].source));
+  assert.ok(!JSON.stringify(saved.associationEvidence).includes(lookup.active[0].text));
+  assert.deepEqual(readTranslationAssociationEvidence(coverageDoc,structuredClone(entries)),[]);
+ }
+ // A structurally identical caller object and changed target have no
+ // original private approval; neither may create a group receipt.
+ const copied={...lookup,active:lookup.active.map(a=>({...a,text:'其他譯文'}))};
+ assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:copied,committedReadings:readings.map(r=>({...r}))}),true);
+ assert.equal(readTranslationAssociationEvidence(coverageDoc,entries)[0].whole,undefined);
+ assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:lookup,committedReadings:readings}),true);
+ if(lookup.active.length){
+  const fresh=selection().reviewedCompleteAssociations,a=fresh.active[0];
+  assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:fresh}),true);
+  blocked=a.source;
+  assert.ok(!(readTranslationAssociationEvidence(coverageDoc,entries)[0]?.whole??[]).some(g=>g.targetSHA===a.reading.targetSHA));
+  blocked=null;
+  assert.ok(!(readTranslationAssociationEvidence(coverageDoc,entries)[0]?.whole??[]).some(g=>g.targetSHA===a.reading.targetSHA));
+ }
  // A restored body has no batch receipt. Current exact active targets
  // remain visible, whereas every already-held target must stay absent.
  const restored=makeCard(),restoredCard=await restored.reconstruct(job,body),restoredTargets=(restoredCard?.section.result??[]).map(H);
@@ -92,7 +149,14 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
   const fresh=selection().reviewedCompleteAssociations,one=fresh.active[0];assert.ok(one?.current());
   blocked=one.source;assert.equal(one.current(),false);blocked=null;assert.equal(one.current(),false);stats.negatives+=2;
   const foreign=prepareReviewedCompleteNativeAssociations({...coverageDoc,fileDigest:'f'.repeat(64)},index,{profile,scope,terms,current:()=>true,blocked:()=>false});assert.equal(foreign?.active.length??0,0);stats.negatives++;
-  const f=selection().reviewedCompleteAssociations.active[0],old=terms.get('chamber');terms.set('chamber','其他');assert.equal(f.current(),false);if(old===undefined)terms.delete('chamber');else terms.set('chamber',old);assert.equal(f.current(),false);stats.negatives+=2;
+  const stale=selection().reviewedCompleteAssociations,f=stale.active[0],old=terms.get('chamber');
+  assert.equal(await sealTranslationAssociationPage({...args,approvedAssociations:stale}),true);
+  const stamped=readTranslationAssociationEvidence(coverageDoc,entries);assert.ok(stamped[0]?.whole?.length);
+  assert.equal(liveWholeHistoryEvidenceCurrent(stamped,coverageDoc.fileDigest,entries),true);
+  terms.set('chamber','其他');assert.equal(f.current(),false);assert.equal(liveWholeHistoryEvidenceCurrent(stamped,coverageDoc.fileDigest,entries),false);
+  if(historyCustody){const {history,input,stored}=historyCustody,prior=JSON.stringify([...stored.docs.values()]);await assert.rejects(history.save({...input,associationEvidence:stamped},{generation:0,associationCurrent:()=>true}),TypeError);assert.equal(JSON.stringify([...stored.docs.values()]),prior);}
+  if(old===undefined)terms.delete('chamber');else terms.set('chamber',old);
+  assert.equal(f.current(),false);assert.equal(liveWholeHistoryEvidenceCurrent(stamped,coverageDoc.fileDigest,entries),false);stats.negatives+=2;
  }
  assert.equal(stats.provider,0);
  return stats;

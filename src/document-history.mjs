@@ -1,4 +1,4 @@
-import {historyAssociationEvidence,historyAssociationTargetsMatch} from './translation-time-association.mjs';
+import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
@@ -101,16 +101,17 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
   async save(input,{generation,associationCurrent}={}){
    const row=savedRecord(input,now());
-   if(row.associationEvidence&&(!await historyAssociationTargetsMatch(row.associationEvidence,row.body)||typeof associationCurrent!=='function'||associationCurrent()!==true))throw TypeError('譯文關聯指紋與儲存內容不符。');
+   const wholeCurrent=()=>!row.associationEvidence?.some(p=>p.whole?.length)||liveWholeHistoryEvidenceCurrent(input.associationEvidence,row.fileDigest,input.body);
+   if(row.associationEvidence&&(!await historyAssociationTargetsMatch(row.associationEvidence,row.body,input.body)||typeof associationCurrent!=='function'||associationCurrent()!==true||!wholeCurrent()))throw TypeError('譯文關聯指紋與儲存內容不符。');
    return using('readwrite',async (db,s)=>{
     check(s,generation);const old=await db.get('docs',row.key);
-    const verifyAssociation=()=>{if(row.associationEvidence&&associationCurrent?.()!==true)throw TypeError('譯文關聯來源已變動。');};
+    const verifyAssociation=()=>{if(row.associationEvidence&&(associationCurrent?.()!==true||!wholeCurrent()))throw TypeError('譯文關聯來源已變動。');};
     if(row.associationEvidence)verifyAssociation();
     if(old?.state==='deleted')return {saved:false,reason:'deleted'};
     if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
-    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence;
+    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>page);
     await db.put('docs',row.key,row);if(input.associationEvidence?.length)verifyAssociation();return {saved:true,record:summary(row)};
    });
   },

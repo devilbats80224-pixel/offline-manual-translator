@@ -3790,7 +3790,7 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
         if(focus)return entry;
         if(associationToken&&associationRows.length===s.units.length){
          const associationTerms=termsFor(j),associationContext=maintenanceRenderingContext(associationDoc,i,chamberScopeFor(j),documentMaintenanceFor(associationDoc),j.cassetteFeedContext,j.automaticScope);
-         await sealTranslationAssociationPage({doc:associationDoc,section:s,entry,rows:associationRows,token:associationToken,revision:associationRevision,readRevision:()=>coverageRevision(j),current:currentAssociation,
+         await sealTranslationAssociationPage({doc:associationDoc,section:s,entry,rows:associationRows,token:associationToken,revision:associationRevision,readRevision:()=>coverageRevision(j),current:currentAssociation,approvedAssociations:evidence.reviewedCompleteAssociations,committedReadings:nativeParagraphReadings.get(entry)??[],
           verify:(source,target,ordinal)=>verifySavedProcedure(source,target,associationTerms,{...associationContext,sourceOrdinal:ordinal})});
          if(!currentAssociation())throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
         }

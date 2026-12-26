@@ -266,7 +266,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const {d,p,groups}=await continuedFixture(),group=groups[0],members=p.units;
  const {captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent}=await import('../src/upload-coverage.mjs');
  const {captureAutomaticMemberMemory,serializeAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
- const {commitContinuedParagraphReading}=await import('../src/source-semantic-group.mjs');
+ const {commitContinuedParagraphReading,currentApprovedCommittedParagraphReading}=await import('../src/source-semantic-group.mjs');
  const {nativeParagraphMemberEstablished,splitLong,renderText:actualRender}=await import('../src/core.mjs');
  const revision=['exact'],token=captureImageCoverageContext(d,1,revision,captureDocumentSourceContext(d)),terms=new Map();assert.ok(token);
  const target='紅色蓋板在整個程序期間留在桌上。灰色托盤將乾淨的零件放在桌旁的獨立區域。黃色盒子用於目視檢查時辨識已準備的零件。藍色標籤表示零件尚未檢查。白色標籤列有核准料號，從前方可看見。移動蓋板之前，請確認托盤保持穩定，並可從桌子前方清楚看見對位標記。指示燈持續亮著，直到電表讀值為 5 V。';
@@ -284,7 +284,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const view=new Function('continuedParagraphReadingCurrent','nativeSemanticGroupCurrent','document',sr+'return {nativeParagraphSection,nativeParagraphReadings,nativeParagraphObservation,nativeParagraphAttempts,appendNativeParagraphObservation};')(continuedParagraphReadingCurrent,nativeSemanticGroupCurrent,{createElement:tag=>({tag,dataset:{},children:[],append(...nodes){this.children.push(...nodes);}})});
  assert.ok(commitContinuedParagraphReading(reading,d,values[0].paragraphReadCurrent));view.nativeParagraphReadings.set(body,Object.freeze([reading]));
  const {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent}=await import('../src/native-paragraph-physical-runtime.mjs');
- const {committedContinuedParagraphReadingCurrent}=await import('../src/source-semantic-group.mjs');assert.equal(committedContinuedParagraphReadingCurrent(reading,d),true);
+ const {committedContinuedParagraphReadingCurrent}=await import('../src/source-semantic-group.mjs');assert.equal(committedContinuedParagraphReadingCurrent(reading,d),true);assert.equal(currentApprovedCommittedParagraphReading(reading,d,1),null,'screened model draft never becomes independently approved');
  d.prepareNativeParagraphReadingSource=()=>null; // The source-only binder is tested at the actual app commit seam, without rendering.
  const actualPhysical=new Function('continuedParagraphReadingCurrent','bindNativeParagraphPhysicalReading','nativeParagraphPhysicalReadingCurrent',sr+'return {nativeParagraphReadings,registerNativeParagraphPhysicalReadings,nativeParagraphPhysicalReadingsFor};')(continuedParagraphReadingCurrent,bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent);
  actualPhysical.nativeParagraphReadings.set(body,Object.freeze([reading]));actualPhysical.registerNativeParagraphPhysicalReadings(bindings.j,body);

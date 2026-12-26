@@ -39,6 +39,13 @@ export async function verifyReviewedShortStepSource(doc,app,proof,pin){
   assert.equal(H(reading.text),p.targetSHA);assert.ok(reading.reviewedWholeParagraph);assert.equal(reading.paintAuthority,false);assert.equal(reading.automaticMemory,false);assert.ok(values.every((v,i)=>v.nativeParagraph===reading&&v.a.text===members[i].text&&v.a.untranslated));assert.ok(members.every(u=>u.tr===null));
   assert.ok(commitContinuedParagraphReading(reading,owned,values[0].paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(reading,owned));admitted++;admittedGroups.push(g.members.map(m=>m.ordinal));
   const body={label:s.label,lines:s.units.map(u=>u.text),result:s.units.map(u=>u.text),unresolved:s.units.map(u=>members.includes(u))},job={doc:owned,sections:[body],profile,automaticScope:scope};let override=null;
+  const {sealTranslationAssociationPage,readTranslationAssociationEvidence}=await import('../src/translation-time-association.mjs');
+  const entries=owned.sections.map(x=>x===s?body:{}),rows=s.units.map((unit,i)=>Object.freeze({unit,source:body.lines[i],target:body.result[i],disposition:'untranslated'}));
+  assert.equal(await sealTranslationAssociationPage({doc:owned,section:s,entry:body,rows,token,revision,readRevision:()=>revision,current:()=>true,verify:()=>false,committedReadings:[reading]}),true);
+  const whole=readTranslationAssociationEvidence(owned,entries)[0]?.whole;
+  assert.equal(whole?.length,1);assert.equal(whole[0].sourceSHA,p.sourceSHA);assert.equal(whole[0].targetSHA,p.targetSHA);
+  assert.deepEqual(whole[0].members.map(m=>m.ordinal),g.members.map(m=>m.ordinal));
+  assert.equal(whole[0].automaticStore,false);assert.equal(whole[0].paintAuthority,false);
   const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),displayBindings={coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>profile,memoryPending:false,nativeSelectionEpoch:1,activePrivateEntriesFor:()=>[],reviewedMemoryOverridePresent,prepareReviewedCompleteNativeAssociations,sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,source)=>source===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent};
   const displays=new Function(...Object.keys(displayBindings),app.slice(a,b)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,r)=>nativeParagraphReadings.set(body,[r])};')(...Object.values(displayBindings));displays.put(body,reading);
   // The five other MIT whole readings are not current associations under

@@ -185,6 +185,15 @@ export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,sco
   reviewedCompleteAssociationScopes.set(result,{doc,index});return result;
  }catch{return null;}
 }
+// This reader accepts only a private, already-current association lookup.
+// No caller-supplied source/target pair or serialized history may mint it.
+export function currentApprovedCompleteAssociationReadings(associations,doc,page){
+ try{
+  const r=reviewedCompleteAssociationScopes.get(associations);
+  if(!r||r.doc!==doc||r.index!==page-1)return [];
+  return associations.active.filter(a=>a.current()===true);
+ }catch{return [];}
+}
 export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
  try{
  const r=reviewedCompleteAssociationScopes.get(associations);if(r?.doc!==doc||r.index!==index)return [];
@@ -418,6 +427,18 @@ export function continuedParagraphReadingCurrent(reading,doc){
 // existing live page commit has succeeded. This is still reading-only.
 export function committedContinuedParagraphReadingCurrent(reading,doc){
  const r=wholeParagraphReadings.get(reading);return !!r?.committed&&continuedParagraphReadingCurrent(reading,doc);
+}
+// A whole reading from model inference is not independently approved.
+// Only the genuine reviewed target selected above and committed by the
+// existing page transaction may be observed as an approved association.
+export function currentApprovedCommittedParagraphReading(reading,doc,page){
+ try{
+  const r=wholeParagraphReadings.get(reading);
+  if(!r?.committed||r.doc!==doc||typeof r.reviewProofCurrent!=='function'||reading.reviewedWholeParagraph!==true||
+    reading.members.some(m=>m.page!==page)||!committedContinuedParagraphReadingCurrent(reading,doc))return null;
+  return Object.freeze({source:r.group.source,text:r.text,ordinals:Object.freeze(r.group.members.map(m=>m.ordinal)),
+    current:()=>committedContinuedParagraphReadingCurrent(reading,doc)});
+ }catch{return null;}
 }
 // Only a still-current pending reading can cross the page commit boundary.
 // This merely retains its review reading; no native paint or TM grant.
