@@ -69,3 +69,13 @@ for(const which of ['source','target','abort']){
  finally{Object.defineProperty(proto,'digest',d);}
 }
 console.log(JSON.stringify({sourceSha,positive:1,negative:13,measuredPoints:b.measuredPoints,changes:b.changes,paintAuthority:false,saveAuthority:false}));
+// Independent retained literal route: the source-only chunk graph must
+// verify the actual protected adjacent row and all retained native colors.
+// A low-scale physical hold is explicit, never a host/Save acceptance.
+const {verifyRetainedNativeLiteralFo17}=await import('./native-retained-literal-physical-fixture.mjs');
+const retained=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false]});
+assert.equal(retained.graphs.length,2);assert.equal(retained.hostPreview,false);assert.equal(retained.paintAuthority,false);
+assert.equal(retained.checks.length+retained.holds.length,10);
+assert.ok(retained.holds.every(h=>h.scale===1&&h.hold?.r==='target-dark-count'));
+assert.equal(retained.physicalAcceptance,retained.holds.length?'held':'candidate-only');
+console.log(JSON.stringify({retainedLiteralSourceAndPhysical:retained}));

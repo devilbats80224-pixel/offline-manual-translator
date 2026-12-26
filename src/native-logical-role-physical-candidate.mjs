@@ -1,11 +1,12 @@
 // Hosted candidate only: one current exact reviewed role page. No app
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
 import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent} from './native-logical-role-page-omission.mjs';
-import {proveNativeLogicalRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
+import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
 import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 import {readPage,carrierOwner} from './pdf-native-display-replacement.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
+import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const box=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
@@ -92,6 +93,68 @@ export function planReviewedRoleTargetFlow(groups,measure){
   return {rows,slots};
  }catch{return null;}
 }
+// Source-only planning for a native row with printed literal operators.
+// An independently verified complete source/target, original operator ownership,
+// actual styles, and exact pixel/graph witnesses are still required to paint.
+// Retained literal operators stay untouched; no color or font approximation.
+export function planRetainedNativeLiteralGroups({source,target,runs,placement,rightLimit,measure,neighborScopes=[]}={}){
+ try{
+  const normal=x=>x.normalize('NFC').replace(/\s/gu,''),literal=x=>/^(?:[•●]|\(\d+(?:[-–]\d+)?\)|[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})$/u.test(x);
+  if(typeof source!=='string'||typeof target!=='string'||source.length>300||target.length>300||!Array.isArray(runs)||runs.length<3||runs.length>24||runs.some((r,i)=>!r?.eligible||!box(r.bounds)||typeof r.text!=='string'||!r.text.trim()||!Number.isSafeInteger(r.i)||i&&r.i<=runs[i-1].i)||normal(runs.map(r=>r.text).join(''))!==normal(source)||typeof measure!=='function'||!Number.isFinite(rightLimit)||!Number.isFinite(placement?.y)||!Number.isFinite(placement?.size))return null;
+  const protectedLiteralSequence=x=>[x.match(/\d+(?:[.,]\d+)*/gu)??[],x.match(/[®™]/gu)??[],printedEngineeringLiteralRanges(x).map(([a,b])=>normal(x.slice(a,b)))];
+  if(!same(protectedLiteralSequence(source),protectedLiteralSequence(target)))return null;
+  const retained=runs.filter(r=>literal(r.text.trim()));if(retained.length<2||!retained.some(r=>/^[A-Z]/u.test(r.text.trim())))return null;
+  // Unique, exact printed anchors in source and target, ordered without
+  // crossing any other literal. Standalone quantities and bullets remain native.
+  let cursor=0,prior=0,editing=[],groups=[],ordered=[];
+  const flush=end=>{
+   if(!editing.length){if(target.slice(prior,end).trim())return false;return true;}
+   const translated=target.slice(prior,end).trim();if(!translated||!/\p{Script=Han}/u.test(translated))return false;
+   const q=editing.map(r=>r.bounds),scope=[Math.min(...q.map(v=>v[0])),Math.min(...q.map(v=>v[1])),Math.max(...q.map(v=>v[2])),Math.max(...q.map(v=>v[3]))];
+   groups.push({ordinal:groups.length,sourceOperators:editing.map(r=>r.i),target:translated,scope});ordered.push(translated);editing=[];return true;
+  };
+  for(const r of runs){
+   const a=r.text.trim();if(!literal(a)){editing.push(r);continue;}
+   // Never align a substring of a different printed identifier.
+   const at=target.indexOf(a,cursor);if(at<0||target.indexOf(a,at+a.length)>=0||target.indexOf(a)!==at||normal(source).split(normal(a)).length!==2||
+      /[A-Z0-9]/u.test(a[0])&&(at>0&&/[A-Z0-9_-]/u.test(target[at-1])||/[A-Z0-9_-]/u.test(target[at+a.length]??'')))return null;
+   if(!flush(at))return null;ordered.push(a);cursor=prior=at+a.length;
+  }
+  if(!flush(target.length)||!groups.length||normal(ordered.join(''))!==normal(target))return null;
+  const protectedScopes=retained.map(r=>r.bounds.slice()),toFlow=g=>({ordinal:g.ordinal,target:g.target,lines:[{scope:g.scope,placement:{...placement,x:g.scope[0]},ink:'#000000',traits:{bold:false,italic:false}}]});
+  // A single translated connector between two original printed SKU
+  // owners may occupy the measured native inter-owner whitespace corridor.
+  // Keep the original baseline and never exceed the source font size. Any
+  // actual retained ink or nonwhite backing in it still vetoes physical proof.
+  if(Array.isArray(neighborScopes)&&neighborScopes.length&&neighborScopes.every(box)){
+   for(const g of groups){
+    if(g.sourceOperators.length!==1||!/^\p{Script=Han}$/u.test(g.target))continue;
+    const at=runs.findIndex(r=>r.i===g.sourceOperators[0]),a=runs[at-1],b=runs[at+1];
+    if(!a||!b||!retained.includes(a)||!retained.includes(b)||!(/^[A-Z]/u.test(a.text.trim())&&/^[A-Z]/u.test(b.text.trim())))continue;
+    const left=a.bounds[2]+.75,right=b.bounds[0]-.75;if(left>=g.scope[0]||right<=g.scope[2])continue;
+    let bottom=g.scope[1],top=g.scope[3];
+    const above=neighborScopes.filter(q=>q[0]<right&&q[2]>left&&q[1]>=top),below=neighborScopes.filter(q=>q[0]<right&&q[2]>left&&q[3]<=bottom);
+    if(above.length)top=Math.max(top,Math.min(...above.map(q=>q[1]))-.5);
+    if(below.length)bottom=Math.min(bottom,Math.max(...below.map(q=>q[3]))+.5);
+    const expanded=[left,bottom,right,top];
+    if(!neighborScopes.some(q=>overlap(q,expanded))&&box(expanded))g.scope=expanded;
+   }
+  }
+  let flow=planReviewedRoleTargetFlow(groups.map(toFlow),measure),extension=0;
+  if(!flow){
+   // Only the last edited group at the end of the original row can request
+   // a minimal measured right extension. The caller must prove this whole
+   // extension is clean and that retained/current neighboring pixels survive.
+   const last=groups.at(-1);if(last.sourceOperators.at(-1)!==runs.at(-1).i)return null;
+   const m=measure(last.target,8,{bold:false,italic:false});if(!m||![m.width,m.right,m.carrier].every(Number.isFinite))return null;
+   extension=Math.ceil(Math.max(0,last.scope[0]+.75+Math.max(m.width,m.right,m.carrier)+.5-last.scope[2])*4)/4;
+   if(extension<=0||last.scope[2]+extension>rightLimit||neighborScopes.some(q=>overlap(q,[last.scope[2],last.scope[1],last.scope[2]+extension,last.scope[3]])))return null;
+   last.scope[2]+=extension;flow=planReviewedRoleTargetFlow(groups.map(toFlow),measure);
+  }
+  if(!flow||groups.some(g=>protectedScopes.some(q=>overlap(q,g.scope))))return null;
+  return {sourceOnly:true,paintAuthority:false,groups,retainedOperators:retained.map(r=>r.i),protectedScopes,extension,flow};
+ }catch{return null;}
+}
 // PDF.js may emit a distinct, physically measured whitespace item inside
 // a Type3 carrier. Retain the real fragment, never synthesize a space or
 // normalize a target, and prove the complete original prefix unchanged.
@@ -162,10 +225,10 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   const final=await appendDisplayScopedPageCarriers({visiblePdf:visible.visiblePdf,visibleSha:await hash(visible.visiblePdf),pageNumber,displayRotation:0,rows:visible.rows,signal});
   if(!final||!await live())return null;
   stage('graph-visible');
-  const beforeVisible=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
+  const beforeVisible=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
   if(!beforeVisible||!await live())return null;
   stage('graph-carrier');
-  const beforeFinal=await proveNativeLogicalRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
+  const beforeFinal=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
   if(!beforeFinal||!await live())return null;
   const result=[],seenFrames=new WeakSet(),seenBuffers=new WeakSet();
   for(const [mode,disableFontFace] of [['default',false],['outline',true]]){

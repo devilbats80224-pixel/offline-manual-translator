@@ -299,14 +299,14 @@ export async function joinNativeMultiPageCarrierLayers({source,sourceSha,parts,c
 // one exact fresh-content closure; candidate total also <= two batches.
 // Total node/depth/source-byte/stream limits are NOT reset between chunks.
 const chunkBatches=2,chunkDeadlineMs=5000;
-function chunkInventory(doc,selectedPage){
+function chunkInventory(doc,selectedPage,paintAppend=false){
  if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPage<1||selectedPage>doc.getPageCount()||doc.context.trailerInfo.Encrypt!==undefined)return null;
  const entries=doc.context.enumerateIndirectObjects();if(!entries.length||entries.length>maxRefs*chunkBatches)return null;
  const objects=new Map(entries.map(([r,o])=>[key(r),o]));if(entries.length!==objects.size)return null;
- const keys=[...objects.keys()].sort(order),pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPage-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected);
+ const keys=[...objects.keys()].sort(order),pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPage-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,paintAppend?16:8);
  if(new Set(pageRefs).size!==pages.length||!contents||!objects.has(selectedRef))return null;
  for(const [i,p] of pages.entries())if(i!==selectedPage-1){const other=contentInfo(doc,p);if(!other||other.refs.some(r=>contents.refs.includes(r))||contents.container&&other.container===contents.container)return null;}
- return {objects,keys,pageRefs,selectedRef,contents};
+ return {objects,keys,pageRefs,selectedRef,contents,resources:selected.node.Resources()};
 }
 export async function proveChunkedNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false}={}){
  try{
@@ -359,4 +359,73 @@ export async function proveChunkedNativeOriginalResourcePreservation({source,sou
 // opt into the same exact graph proof via bounded deterministic chunks.
 export async function proveBoundedNativePageGraphPreservation(args){
  return await proveNativeOriginalResourcePreservation(args)??await proveChunkedNativeOriginalResourcePreservation(args);
+}
+
+// A separate, source-only append closure for a larger exact native page.
+// Same limits and currentness as bounded omission; no renderer/Save grant.
+export async function proveChunkedNativeRoleCarrierPreservation({clean,cleanSha,candidate,selectedPage,current=()=>false}={}){
+ try{
+  if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
+  const deadline=performance.now()+chunkDeadlineMs,a=clean.slice(),b=candidate.slice();let valid=true;
+  const withinBudget=()=>valid&&performance.now()<deadline,live=()=>{try{return valid=withinBudget()&&current()===true&&unchanged(clean,a)&&unchanged(candidate,b);}catch{return valid=false;}};
+  if(!live()||await hash(a)!==cleanSha||!live())return null;
+  const ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
+  const old=chunkInventory(ad,selectedPage,true),now=chunkInventory(bd,selectedPage,true);
+  if(!old||!now||old.keys.length<=maxRefs||!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.keys.some(k=>!now.objects.has(k))||!(old.resources instanceof PDFDict)||!(now.resources instanceof PDFDict))return null;
+  const existing=old.contents.refs,refs=now.contents.refs,offset=refs.indexOf(existing[0]);
+  if(offset<0||offset>1||!same(refs.slice(offset,offset+existing.length),existing)||refs.length<=existing.length+offset||refs.filter(r=>!existing.includes(r)).some(r=>old.objects.has(r)))return null;
+  const fresh=now.keys.filter(k=>!old.objects.has(k)),freshSet=new Set(fresh),reachable=new Set(),refsByKey=new Map(bd.context.enumerateIndirectObjects().map(([r])=>[key(r),r]));
+  if(!fresh.length||fresh.length>maxRefs||old.keys.length+fresh.length!==now.keys.length||!same([...old.keys,...fresh].sort(order),now.keys))return null;
+  if(now.contents.container&&now.contents.container!==old.contents.container&&!freshSet.has(now.contents.container))return null;
+  // The only allowed prefix: the exact q wrapper used by the painter.
+  if(offset===1){
+   const wrapper=bd.context.flateStream('q\n'),o=now.objects.get(refs[0]);if(!(o instanceof PDFRawStream)||!o.dict.keys().every(k=>['/Length','/Filter'].includes(key(k)))||key(o.dict.get(N('Filter')))!=='/FlateDecode'||!same(Array.from(o.getContents()),Array.from(wrapper.getContents())))return null;
+  }
+  let visited=0;
+  const descend=v=>{
+   if(!withinBudget()||++visited>maxNodes)throw Error('append-bound');
+   if(v instanceof PDFRef){const k=key(v);if(!freshSet.has(k)||reachable.has(k))return;reachable.add(k);descend(now.objects.get(k));}
+   else if(v instanceof PDFDict)for(const k of v.keys())descend(v.get(k));
+   else if(v instanceof PDFArray)for(const x of v.asArray())descend(x);
+   else if(v instanceof PDFRawStream)descend(v.dict);
+  };
+  for(const r of refs)if(freshSet.has(r))descend(refsByKey.get(r));
+  if(now.contents.container&&freshSet.has(now.contents.container))descend(refsByKey.get(now.contents.container));
+  for(const k of old.resources.keys())if(!now.resources.has(k))return null;
+  for(const k of now.resources.keys()){
+   const name=key(k),n=now.resources.get(k),o=old.resources.get(k);
+   if(!['/Font','/ExtGState','/XObject'].includes(name)){if(!o||key(o)!==key(n))return null;continue;}
+   const nd=now.resources.lookup(k),od=o?old.resources.lookup(k):null;
+   if(!(nd instanceof PDFDict)||od!==null&&!(od instanceof PDFDict))return null;
+   for(const child of od?.keys()??[])if(!nd.has(child)||key(od.get(child))!==key(nd.get(child)))return null;
+   for(const child of nd.keys())if(!od?.has(child)){const r=nd.get(child);if(!(r instanceof PDFRef)||!freshSet.has(key(r)))return null;descend(r);}
+  }
+  if(reachable.size!==fresh.length||!live())return null;
+  const av=objectSignatureVisitor(old.objects,new Set([old.selectedRef]),a.length,true,withinBudget),bv=objectSignatureVisitor(now.objects,new Set([now.selectedRef]),a.length+8*contentBytes,true,withinBudget),chunks=[];
+  let compared=0,verified=0;
+  for(let start=0;start<old.keys.length;start+=maxRefs){
+   const keys=old.keys.slice(start,start+maxRefs),pairs=[];if(chunks.length>=chunkBatches||!keys.length||start!==compared||!live())return null;
+   for(const k of keys){if(!withinBudget())return null;const x=await av.signature(k,old.objects.get(k)),y=await bv.signature(k,now.objects.get(k));if(x!==y)return null;pairs.push([k,x]);compared++;verified++;}
+   chunks.push(Object.freeze({start,count:keys.length,manifest:await textHash(JSON.stringify(keys)),sha:await textHash(JSON.stringify(pairs))}));
+  }
+  if(compared!==old.keys.length||chunks.reduce((n,c)=>n+c.count,0)!==compared||!live())return null;
+  const freshSignatures=[];for(const k of fresh){if(!withinBudget())return null;freshSignatures.push([k,await bv.signature(k,now.objects.get(k))]);verified++;}
+  const trailer=await av.trailer(ad);if(trailer!==await bv.trailer(bd)||verified!==now.keys.length||!live())return null;
+  const originalGraphSHA=await textHash(JSON.stringify(['native-chunked-carrier-v1',chunks,trailer])),freshSHA=await textHash(JSON.stringify(freshSignatures)),candidateSHA=await hash(b);if(!live())return null;
+  return Object.freeze({candidateSHA,originalGraphSHA,freshSHA,originalRefs:compared,candidateRefs:verified,chunks:Object.freeze(chunks),freshRefs:fresh.length,nonselectedPages:old.pageRefs.length-1,originalObjectsPreserved:true,nonselectedPagesPreserved:true,oldResourcesPreserved:true,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+ }catch{return null;}
+}
+
+// Existing independently checked role carrier may use the chunked structural
+// proof only at the legacy inventory gate. Any other original refusal stays
+// refused. Do not emit a false legacy hold on the successful alternate route.
+export async function proveBoundedNativeRoleCarrierPreservation(args={}){
+ let reason;
+ const before=await proveNativeLogicalRoleCarrierPreservation({...args,onRefusal:r=>{reason=r;}});
+ if(before)return before;
+ if(reason==='object-inventory'){
+  const proof=await proveChunkedNativeRoleCarrierPreservation(args);if(proof)return proof;
+ }
+ try{args.onRefusal?.(reason);}catch{}
+ return null;
 }
