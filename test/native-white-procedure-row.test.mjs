@@ -109,10 +109,12 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
   const result=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:compose},compose,{destroy:dispose},
    {getDocument:()=>({promise:Promise.resolve({}),destroy:dispose})},()=>({}),new ArrayBuffer(0),[()=>live],stale,null);
   assert.equal(result,stale);assert.equal(cleanup,1);
-  let retainedLive=true,retainedCleanup=0;
-  const good=async()=>ok,discard=async()=>{retainedLive=false;retainedCleanup++;};
-  const retained=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:good},good,{destroy:discard},
-   {getDocument:()=>({promise:Promise.resolve({}),destroy:discard})},()=>({}),new ArrayBuffer(0),[()=>true],stale,()=>retainedLive);
-  assert.equal(retained,stale);assert.equal(retainedCleanup,1);
+  for(const invalidate of [false,true]){
+   let retainedLive=true,retainedCleanup=0;
+   const good=async()=>ok,discard=async()=>{if(invalidate)retainedLive=false;retainedCleanup++;};
+   const retained=await invoke(settleNativeWhiteProcedureAttempt,direct,{withDocument:good},good,{destroy:discard},
+    {getDocument:()=>({promise:Promise.resolve({}),destroy:discard})},()=>({}),new ArrayBuffer(0),[()=>true],stale,()=>retainedLive);
+   assert.equal(retained,invalidate?stale:ok);assert.equal(retainedCleanup,1);
+  }
  }
 });
