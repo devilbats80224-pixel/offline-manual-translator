@@ -70,7 +70,7 @@ export function alignRetainedPreviewAwayFromBand(row,transform,bands){
  if(moves.length!==1)return null;const candidate={...aligned,placement:{...aligned.placement,y:aligned.placement.y+moves[0]/transform[3]}},h=hull(candidate);
  return h&&!bands.some(b=>overlap(h,b))?candidate:null;
 }
-export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,protectedPixelBoxes=[],protectedPixelGroups=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
+export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,ordinal,unit,ownerGeometrySHA,open,OPS,viewport,before,after,createCanvas,current=()=>false,onStage,onRenderedSourceDiagnostic,protectedPixelBoxes=[],protectedPixelGroups=[],priorOwnerPixelBoxes=[],historicalSourceBands=[],postCommit=()=>true}={}){
  let rollbackHard=false;const canvases=[],stage=(x,detail)=>{try{onStage?.(x,detail);}catch{}};
  try{
   stage("admission");const expectedSource=unit?.orig,target=unit?.tr;
@@ -85,8 +85,11 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
   const boxes=scopes.map(q=>{const a=point(q[0],q[3]),b=point(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];}),inside=(x,y)=>boxes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
   stage("existing-owner");const conflict=retainedPreviewHardConflict(boxes,protectedPixelBoxes,protectedPixelGroups);
   if(conflict){stage("protected-owner-overlap",{protectedKind:conflict});return null;}if(!Array.isArray(priorOwnerPixelBoxes)||priorOwnerPixelBoxes.some(q=>!Array.isArray(q)||q.length!==4||!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3]))return null;
-  const render=async()=>{const task=open(proof.bytes.slice());try{const p=await(await task.promise).getPage(pageNumber);await p.getTextContent();const c=createCanvas(w,h);canvases.push(c);const g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);await p.render({canvas:c,viewport,background:'white'}).promise;
-    return frame(c);}finally{await task.destroy();}};
+  const render=async()=>{const task=open(proof.bytes.slice());try{const p=await(await task.promise).getPage(pageNumber);await p.getTextContent();const c=createCanvas(w,h);canvases.push(c);const g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);const rendered=p.render({canvas:c,viewport,background:'white'});await rendered.promise;const captured=frame(c);
+    // Opt-in source-only observer sees the already completed render task;
+    // no additional extraction, drawing or admission path.
+    if(typeof onRenderedSourceDiagnostic==='function')try{onRenderedSourceDiagnostic({page:p,renderTask:rendered,canvas:m});}catch{}
+    return captured;}finally{await task.destroy();}};
   stage("independent-render");const clean=await render();if(!clean)return null;
   // Freeze the independently rendered clean plate before foreground
   // composition. A fresh raster surface prevents deferred Canvas text/image
@@ -95,7 +98,7 @@ export async function prepareRetainedNativePreview({source,sourceSha,pageNumber,
     for(const row of rows){const plan=planAuthenticatedNativeRetainedTextOutline(row);if(!plan)return null;for(const q of plan.outlines){g.save();g.setTransform(...viewport.transform);g.translate(q.x,q.y);g.scale(q.scale,-q.scale);g.fillStyle='#000';g.fill(new Path2D(q.path));g.restore();}}
     return frame(c);};
   const expect=overlay(),candidate=overlay();if(!clean||!expect||!candidate||!live()||!proof.current())return null;
-  stage("pixel-proof");const pixels=proveNativeLogicalRoleSourceInkRenderScale({original,clean,expected:expect,candidate,scopes,used:scopes.map(()=>true),protectedSource:proof.protectedSource},scopes.map(()=>'#000000'),reason=>stage("pixel-"+reason));if(!pixels)return null;
+  stage("pixel-proof");const pixels=proveNativeLogicalRoleSourceInkRenderScale({original,clean,expected:expect,candidate,scopes,used:scopes.map(()=>true),protectedSource:proof.protectedSource},scopes.map(()=>'#000000'),(reason,detail)=>stage("pixel-"+reason,detail));if(!pixels)return null;
   stage("merge");const now=frame(after);if(!now.pixels.every((n,i)=>n===base.pixels[i])||!live())return null;
   // A historical broad veto band is distinct from a protected owner/halo.
   // Admit ONLY independently removed, nonwhite source pixels of this exact

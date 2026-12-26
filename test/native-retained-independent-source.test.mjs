@@ -50,3 +50,27 @@ test('invented public PDF alone proves six ordered native shows and exact retain
   assert.equal(await prepareRetainedNativeLiteralOmission({...args,target:target.replace('ZX4402','ZX4403')}),null);
  }finally{await task.destroy();}
 });
+
+// Exact already-rendered glyphs only. The Node registrar verifies the
+// actual embedded SFNT; the status list below is a controlled diagnostic
+// input, not proof of Chromium FontFace loading.
+test('existing retained source render diagnostic distinguishes unbound and exactly bound native metrics without extra rendering',async()=>{
+ const {createCanvas,GlobalFonts}=await import('@napi-rs/canvas');
+ const {prepareExactEmbeddedNativeFonts}=await import('./native-role-embedded-fonts.mjs');
+ const {retainedRenderedFontDiagnostic,retainedExteriorDiagnostic}=await import('./native-retained-browser-font-diagnostic.mjs');
+ const source=await makeIndependentRetainedLiteralSyntheticSource(),task=getDocument({data:source,isEvalSupported:false,disableFontFace:false,fontExtraProperties:true,useSystemFonts:true,standardFontDataUrl:root+'/standard_fonts/',verbosity:VerbosityLevel.ERRORS});
+ try{
+  const page=await(await task.promise).getPage(1),viewport=page.getViewport({scale:1.8}),canvas=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height)),ctx=canvas.getContext('2d'),renderTask=page.render({canvas,canvasContext:ctx,viewport,background:'white'});await renderTask.promise;
+  const id=(await page.getTextContent()).items[0].fontName; // existing source font ID only in process
+  const args={page,renderTask,OPS,canvas,fontSet:[]},unbound=retainedRenderedFontDiagnostic(args);
+  assert.equal(unbound.status,'unloaded');assert.equal(unbound.faces,1);assert.equal(unbound.loaded,0);assert.equal(unbound.unloaded,1);
+  const mismatch=retainedRenderedFontDiagnostic({...args,fontSet:[{family:id,status:'loaded'}]});
+  assert.equal(mismatch.status,'metric-mismatch');assert.ok(mismatch.sfntMismatch>0);
+  const bound=await prepareExactEmbeddedNativeFonts({page,OPS,GlobalFonts,canvas:createCanvas});assert.ok(bound);
+  try{const exact=retainedRenderedFontDiagnostic({...args,fontSet:[{family:id,status:'loaded'}]});assert.equal(exact.status,'fully-bound');assert.equal(exact.glyphs,29);assert.equal(exact.sfntMeasured,29);assert.equal(exact.sfntMismatch,0);assert.equal(exact.loaded,1);}finally{assert.equal(bound.release(),true);}
+  assert.equal(retainedRenderedFontDiagnostic({...args,renderTask:{}}).status,'unavailable');
+  const pairs={source:{exterior:152,protectedPixels:0,maxDistance:4},target:{exterior:0,protectedPixels:0,maxDistance:0},carrier:{exterior:0,protectedPixels:0,maxDistance:0},raw:'do not report'};
+  assert.deepEqual(retainedExteriorDiagnostic(pairs),{source:pairs.source,target:pairs.target,carrier:pairs.carrier});
+  assert.equal(retainedExteriorDiagnostic({...pairs,source:{...pairs.source,maxDistance:-1}}),null);
+ }finally{await task.destroy();}
+});

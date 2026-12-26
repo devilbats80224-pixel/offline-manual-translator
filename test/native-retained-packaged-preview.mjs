@@ -29,6 +29,7 @@ assert.equal(assetSHA,manifest.split('\n').find(l=>l.endsWith('  維修手冊_�
 const independentSource=`
 import * as pdf from '/legacy/build/pdf.mjs';
 import {prepareRetainedNativePreview} from './src/native-retained-preview.mjs';
+import {retainedRenderedFontDiagnostic,retainedExteriorDiagnostic} from './test/native-retained-browser-font-diagnostic.mjs';
 import {extractNativePdfPageText} from './src/native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './src/native-item-ownership.mjs';
 import {readRetainedNativeUltraSolvBom} from './src/supply-labels.mjs';
@@ -38,7 +39,7 @@ const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const same=(a,b,i)=>[0,1,2,3].every(k=>a[i+k]===b[i+k]);
 export async function verify({data,sourceSha,beforeData,afterData,width,height,real}){
  const source=decode(data),original=decode(beforeData),actual=decode(afterData);
- const open=data=>pdf.getDocument({data,disableFontFace:false,useSystemFonts:true,isEvalSupported:false,useWorkerFetch:false,standardFontDataUrl:'/standard_fonts/',wasmUrl:'/wasm/',verbosity:pdf.VerbosityLevel.ERRORS});
+ const open=data=>pdf.getDocument({data,disableFontFace:false,fontExtraProperties:true,useSystemFonts:true,isEvalSupported:false,useWorkerFetch:false,standardFontDataUrl:'/standard_fonts/',wasmUrl:'/wasm/',verbosity:pdf.VerbosityLevel.ERRORS});
  const task=open(source.slice()),createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
  const fail=(stage,detail={})=>({stage,...detail});
  try{
@@ -49,7 +50,8 @@ export async function verify({data,sourceSha,beforeData,afterData,width,height,r
  if(found.length!==1)return fail('source-reading-count',{count:found.length});
  const {unit,ordinal}=found[0],owner=nativeItemOwnershipForPage(section)?.rows[ordinal];unit.tr=readRetainedNativeUltraSolvBom(unit.orig);
  const before=createCanvas(width,height),base=createCanvas(width,height),actualCanvas=createCanvas(width,height);
- await pg.render({canvas:before,viewport,background:'white'}).promise;
+ const sourceRender=pg.render({canvas:before,viewport,background:'white'});await sourceRender.promise;
+ const sourceFont=retainedRenderedFontDiagnostic({page:pg,renderTask:sourceRender,OPS:pdf.OPS,canvas:before,fontSet:document.fonts});
  const g=before.getContext('2d'),independent=g.getImageData(0,0,width,height).data;
  const a=actualCanvas.getContext('2d'),b=base.getContext('2d');
  a.putImageData(new ImageData(new Uint8ClampedArray(actual),width,height),0,0);
@@ -59,9 +61,9 @@ export async function verify({data,sourceSha,beforeData,afterData,width,height,r
  for(const [l,t,r,z] of prior)b.putImageData(a.getImageData(l,t,r-l,z-t),l,t);
  if(real&&!fo17CompactProtectedPreview(before,base,viewport))return fail('prior-compact-proof');
  const priorPixels=b.getImageData(0,0,width,height).data;
- let stage;
- const proof=await prepareRetainedNativePreview({source,sourceSha,pageNumber:1,ordinal,unit,ownerGeometrySHA:owner?.geometrySHA,open,OPS:pdf.OPS,viewport,before,after:base,createCanvas,current:()=>true,priorOwnerPixelBoxes:prior,historicalSourceBands:historical,postCommit:()=>!real||fo17CompactProtectedPreview(before,base,viewport),onStage:x=>stage=x});
- if(!proof)return fail('independent-preview-'+stage);
+ let stage,exterior=null,cleanFont=null;
+ const proof=await prepareRetainedNativePreview({source,sourceSha,pageNumber:1,ordinal,unit,ownerGeometrySHA:owner?.geometrySHA,open,OPS:pdf.OPS,viewport,before,after:base,createCanvas,current:()=>true,priorOwnerPixelBoxes:prior,historicalSourceBands:historical,postCommit:()=>!real||fo17CompactProtectedPreview(before,base,viewport),onStage:(x,d)=>{stage=x;if(x.startsWith('pixel-exterior-'))exterior=retainedExteriorDiagnostic(d);},onRenderedSourceDiagnostic:d=>{cleanFont=retainedRenderedFontDiagnostic({...d,OPS:pdf.OPS,fontSet:document.fonts});}});
+ if(!proof)return fail('independent-preview-'+stage,{sourceFont,cleanFont,exterior});
  const expected=b.getImageData(0,0,width,height).data;
  let changed=0,originalMismatch=0,actualMismatch=0,priorMismatch=0;
  for(const [l,t,r,z] of proof.boxes)for(let y=t;y<z;y++)for(let x=l;x<r;x++){
