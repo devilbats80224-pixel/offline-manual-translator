@@ -58,7 +58,7 @@ async function checkedRecord(input,verifyReview){
  if(await verifyReview(r)!==r.state)return null;
  return r;
 }
-export async function buildReviewedPairIndex(records,{verifyReview,verifyApprovedOccurrence}={}){
+export async function buildReviewedPairIndex(records,{verifyReview,verifyApprovedOccurrence,verifyApprovedFallback}={}){
  try{
   if(!dense(records,20000)||typeof verifyReview!=='function')return null;
   const byContext=new Map(),bySource=new Map(),byOccurrence=new Map();
@@ -82,7 +82,7 @@ export async function buildReviewedPairIndex(records,{verifyReview,verifyApprove
   // A physical source witness cannot furnish two distinct contexts/targets.
   for(const rows of byOccurrence.values())if(new Set(rows.map(r=>JSON.stringify([contextKey(r),r.targetSHA]))).size>1)for(const r of rows)conflicts.add(contextKey(r));
   const token=Object.freeze({records:admitted,held,sourceKeys:bySource.size,contextKeys:byContext.size,conflicts:conflicts.size,automaticStore:false,paintAuthority:false});
-  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview,verifyApprovedOccurrence});return token;
+  if(!snapshot.current())return null;indexes.set(token,{byContext,bySource,conflicts,verifyReview,verifyApprovedOccurrence,verifyApprovedFallback});return token;
  }catch{return null;}
 }
 
@@ -216,19 +216,34 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
     if(ix.conflicts.has(k)){conflict=true;break;}matched.push(...(ix.byContext.get(k)??[]).filter(r=>physical(r)&&approved(r)));
    }
    if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1)continue;
-   const r=matched[0];if(!r)continue;const {contextSHA}=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
+   const r=matched[0];if(!r)continue;let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
    let occurrenceCurrent=null;
    if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
     occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit);
     if(!requestCurrent()||!d.live())return null;
     if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;
    }
-   const target=deterministic(r)?(typeof verifyRelation==='function'?await verifyRelation(entry.source,r.targetSHA,unit,r):null):r.target;
+   let target=deterministic(r)?(typeof verifyRelation==='function'?await verifyRelation(entry.source,r.targetSHA,unit,r):null):r.target;
    if(!requestCurrent()||!d.live())return null;
-   if(!sourceSafe(entry.source,target,r))continue;const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==r.targetSHA)continue;
+   let disposition=r.state;
+   // Do not replace a successful deterministic relation (including equivalent
+   // contexts in other manuals). Only a missing deterministic reading may use
+   // the separately confirmed exact occurrence; never relabel it as a procedure.
+   if(target===null&&deterministic(r)&&r.role===role&&typeof verifyRelation==='function'&&typeof ix.verifyApprovedFallback==='function'){
+    const fallback=matched.find(candidate=>deterministic(candidate)&&candidate.role===role&&candidate.edition===document.edition&&candidate.page===entry.page&&candidate.ordinal===entry.ordinal&&candidate.targetSHA===r.targetSHA);
+    if(fallback&&await ix.verifyReview(fallback)===fallback.state){
+     if(!requestCurrent()||!d.live())return null;
+     const proof=await ix.verifyApprovedFallback(fallback,d.document,unit);
+     if(!requestCurrent()||!d.live())return null;
+     if(proof&&typeof proof.text==='string'&&typeof proof.current==='function'&&proof.current()){
+      target=proof.text;occurrenceCurrent=proof.current;disposition='approved-complete';selected=fallback;
+     }
+    }
+   }
+   if(!sourceSafe(entry.source,target,disposition==='approved-complete'?{...selected,state:disposition}:selected))continue;const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==selected.targetSHA)continue;
    const current=()=>requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent());
    if(!current())continue;
-   outputs.push(Object.freeze({unit,text:target,sourceSHA,targetSHA:r.targetSHA,contextSHA,reviewEvidenceSHA:r.reviewEvidenceSHA,state:r.state,sourceOnly:false,automaticStore:false,paintAuthority:false,current}));
+   outputs.push(Object.freeze({unit,text:target,sourceSHA,targetSHA:selected.targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:selected.reviewEvidenceSHA,state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current}));
   }
   return requestCurrent()&&d.live()&&outputs.every(x=>x.current())?Object.freeze(outputs):null;
  }catch{return null;}

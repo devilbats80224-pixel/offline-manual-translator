@@ -107,3 +107,12 @@ test('corrected printed LAM model case explicitly revokes the single stale previ
  assert.notEqual(rows[0].targetSHA,'567dbb247b56341d416b91993185d370c7eb79e8815bd8beaa0c467c997c21a6');
  assert.equal(rows[0].reviewEvidenceSHA,'371c624ef118f3474bed5e820d2719b0ee81eda0a8105c64df68850cac5759e1');assert.equal(rows[0].target,null);
 });
+
+test('prior fallback passes the actual default glossary pre-provider seam but rejects current glossary changes and corrections',async()=>{
+ const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const row={edition:'a'.repeat(64),page:1,ordinal:2,sourceSHA:H(source),targetSHA:H(target),target:null,sourceNativeSHA:H('source-native'),sourceGeometrySHA:H('source-geometry'),nativeAnchorSHA:H('native-anchor'),contextSHA:await reviewedPairContextSHA({profile:'fab',scope:null,previousSHA:H(previous),sourceSHA:H(source),nextSHA:H(next)}),profile:'fab',scope:null,role:'complete-native-prose',state:'context-verified-relation',reviewEvidenceSHA:H('synthetic-prior-independent-review')};
+ const index=await buildReviewedPairIndex([row],{verifyReview:r=>JSON.stringify(r)===JSON.stringify(row)?row.state:null,verifyApprovedFallback:async(r,doc,unit)=>({text:target,current:()=>doc.sections[0].units[1]===unit})});
+ const doc=make([previous,source,next],row.edition),units=doc.sections[0].units,u=units[1],terms=parseGlossary(defaultTerms('fab')),context={nativePageLines:units.map(u=>u.text),maintenanceContext:true,documentScope:null};
+ const args={doc,units,terms,context,current:()=>true,overridden:()=>false};const good=await prepareContextBatchPage(index,args);assert.equal(good.get(u)?.reviewedFallback,true);assert.equal(contextBatchDraft(good.get(u),u).a.verifiedProcedure,false);
+ const changed=new Map(terms);changed.set('chamber','測試現行詞義');assert.equal((await prepareContextBatchPage(index,{...args,terms:changed})).has(u),false);assert.equal((await prepareContextBatchPage(index,{...args,overridden:v=>v===u})).has(u),false);
+});

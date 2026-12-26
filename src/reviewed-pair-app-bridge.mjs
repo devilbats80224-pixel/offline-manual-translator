@@ -98,12 +98,21 @@ export async function prepareContextBatchPage(index,{doc,units,current,terms,con
  for(const receipt of receipts){
   if(!receipt.current()||overridden(receipt.unit))continue;
   if(receipt.state==='approved-complete'){
+   // A prior-target recovery never substitutes a changed user glossary. The
+   // existing deterministic route still supports active custom terms normally.
+   if(receipt.reviewedFallback){
+    const profile=context?.documentScope?.startsWith('litho:')?'litho':token.profile;
+    if(!['fab','litho'].includes(profile))continue;
+    const baseline=parseGlossary(defaultTerms(profile));
+    if(!(terms instanceof Map)||terms.size!==baseline.size||[...baseline].some(([k,v])=>terms.get(k)!==v))continue;
+   }
    // Current deterministic conflict or different authoritatively verified
    // reading still wins. A reviewed complete target never invokes inference.
    let canonical=null;try{canonical=await renderText(receipt.unit.orig,terms,()=>{throw Error('Approved complete review cannot invoke inference');},
     {...context,sourceOrdinal:units.indexOf(receipt.unit),allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{}
    if(!receipt.current()||!current()||overridden(receipt.unit)||['source-context-conflict','inconsistent-procedure-source'].includes(canonical?.issue)||
-     canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==receipt.text)continue;
+     canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==receipt.text||
+     receipt.reviewedFallback&&typeof canonical?.text==='string'&&!canonical.untranslated&&!canonical.review&&canonical.text!==receipt.text)continue;
   }
   result.set(receipt.unit,receipt);
  }

@@ -132,3 +132,16 @@ test('new contextual label without named scope is re-used only in the exact phys
  assert.equal((await take(ix,make([before,s,'Foreign'],edition),opts)).length,0);
  assert.equal((await take(ix,make(lines,edition),{verifyRelation:()=>t+'錯'})).length,0);
 });
+
+test('separately reviewed prior target only recovers missing deterministic reading at exact occurrence, never changes existing reuse or procedure status',async()=>{
+ const r=await record({state:'context-verified-relation'});let fallback=0,liveProof=true;
+ const ix=await buildReviewedPairIndex([r],{verifyReview:authority([r]),verifyApprovedFallback:async(row,doc,u)=>{fallback++;assert.equal(row.sourceSHA,H(source));return {text:target,current:()=>liveProof&&doc.sections[0].units[1]===u};}});
+ const doc=make();let calls=0;const good=await take(ix,doc,{verifyRelation:()=>{calls++;return target;}});assert.equal(good[0].state,r.state);assert.equal(fallback,0);assert.equal(calls,1);
+ const held=await take(ix,doc,{verifyRelation:()=>null});assert.equal(held.length,1);assert.equal(held[0].state,'approved-complete');assert.equal(held[0].reviewedFallback,true);assert.equal(held[0].automaticStore,false);assert.equal(held[0].paintAuthority,false);assert.equal(fallback,1);
+ const {contextBatchDraft}=await import('../src/reviewed-pair-app-bridge.mjs');assert.equal(contextBatchDraft(held[0],doc.sections[0].units[1]).a.verifiedProcedure,false);liveProof=false;assert.equal(held[0].current(),false);
+ assert.deepEqual(await take(ix,make([previous,source,next],'b'.repeat(64)),{verifyRelation:()=>null}),[]);assert.equal(fallback,1);
+ assert.equal((await take(ix,make([previous,source,next],'b'.repeat(64)),{verifyRelation:()=>target}))[0].state,r.state);assert.equal(fallback,1);
+ assert.deepEqual(await take(ix,make([previous+' changed',source,next]),{verifyRelation:()=>null}),[]);assert.equal(fallback,1);
+ assert.deepEqual(await take(ix,make(),{verifyRelation:()=> '其他有效翻譯。'}),[]);assert.equal(fallback,1);
+ assert.deepEqual(await take(ix,make(),{}),[]);assert.equal(fallback,1);
+});
