@@ -20,7 +20,7 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.match(app,/if\(cached&&j\.doc\.nativeSplitClipCandidatesAt\?\.\(s\.p\)\?\.length\)cached=null/);
  assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip/);
  assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
- assert.match(app,/const paragraphBlocked=u=>splitClipUnits\.has\(u\)\|\|batchOverridden/);
+ assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|batchOverridden/);
  assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
  assert.match(actual,/await translateSplitClipLogicalInput\(token,coverageDoc,s\.p,u/);
  assert.match(actual,/requestMeta\('body',logicalContext,token,reason\)/);
