@@ -1,10 +1,12 @@
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {prepareNativeAuthoredColorWitness} from './native-authored-color-witness.mjs';
 // Hosted candidate only: one current exact reviewed role page. No app
 // placement, Save or memory promotion. Ordinary workers retain their budgets.
-import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent,retainedLiteralAnchor} from './native-logical-role-page-omission.mjs';
+import {readNativeLogicalRolePaintInputs,nativeLogicalRolePageOmissionCurrent,nativeReviewedDamagedPageOmissionCurrent,captureReviewedDamagedAuthoredInkRows,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedCombinedVisibility,reviewedDamagedSemanticEmphasisSegments,retainedLiteralAnchor} from './native-logical-role-page-omission.mjs';
 import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
-import {paintAppendOnlyNativeLogicalRoleCandidate,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
-import {proveNativeLogicalRoleSourceInkRenderScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
-import {readPage,carrierOwner} from './pdf-native-display-replacement.mjs';
+import {paintAppendOnlyNativeLogicalRoleCandidate,readReviewedDamagedOpticalTiles,appendDisplayScopedPageCarriers,nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
+import {proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale,independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
+import {readPage,readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale,readReviewedVisiblePreviewPageAtScale,carrierOwner} from './pdf-native-display-replacement.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -59,7 +61,8 @@ export function planReviewedRoleTargetFlow(groups,measure){
   const slots=[],rows=[];
   for(const g of groups){
    if(typeof g.target!=='string'||!g.target.trim()||g.target.length>300||!Array.isArray(g.lines)||!g.lines.length||g.lines.length>4)return null;
-   const atoms=pdfWrapAtoms(g.target);if(atoms.join('')!==g.target||!atoms.length)return null;
+   const atoms=pdfWrapAtoms(g.target,g.emphasis?[g.emphasis.span]:[]);if(atoms.join('')!==g.target||!atoms.length)return null;
+   const measureGroup=(text,size,traits)=>measure(text,size,traits,g.emphasis?reviewedDamagedSemanticEmphasisSegments(text,g.emphasis,traits,g.lines[0].ink):null);
    let at=0;const slotStart=slots.length,rowStart=rows.length;
    for(const l of g.lines){
     const {scope,placement:original,traits}=l;
@@ -68,7 +71,7 @@ export function planReviewedRoleTargetFlow(groups,measure){
     let chosen=null;
     if(at<atoms.length)for(const size of nativeDisplayPointAttempts(p.size,8)){
      let text='',n=at;
-     while(n<atoms.length){const next=text+atoms[n];const m=measure(next,size,traits);
+     while(n<atoms.length){const next=text+atoms[n];const m=measureGroup(next,size,traits);
       if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(Number.isFinite)||m.width<0||m.carrier<0)return null;
       if(p.x-m.left<scope[0]+.5||p.x+Math.max(m.width,m.right,m.carrier)>scope[2]-.5||p.y-m.descent<scope[1]+.5||p.y+m.ascent>scope[3]-.5||p.y-size*.2<scope[1]||p.y+size*.9>scope[3])break;
       text=next;n++;
@@ -80,7 +83,7 @@ export function planReviewedRoleTargetFlow(groups,measure){
     if(chosen){rows.push({box:scope.slice(),localized:chosen.text,placement:{x:p.x,y:p.y,size:chosen.size},ink:l.ink,traits:{...traits},ordinal:g.ordinal});at=chosen.n;}
    }
    if(at!==atoms.length){
-    const recovered=recoverReviewedRoleFlow(atoms,g.lines,measure);if(!recovered)return null;
+    const recovered=recoverReviewedRoleFlow(atoms,g.lines,measureGroup);if(!recovered)return null;
     rows.length=rowStart;slots.length=slotStart;
     for(const [i,l] of g.lines.entries()){
      const c=recovered[i],{scope,placement:p,traits}=l;
@@ -158,6 +161,12 @@ export function planRetainedNativeLiteralGroups({source,target,runs,placement,ri
 // PDF.js may emit a distinct, physically measured whitespace item inside
 // a Type3 carrier. Retain the real fragment, never synthesize a space or
 // normalize a target, and prove the complete original prefix unchanged.
+// Preview has no searchable carrier. Preserve the exact complete native
+// transcript of the clean original in two independently rendered visible frames.
+export function proveReviewedDamagedVisibleNativeSequence(clean,visible,repeat){
+ try{const bound=f=>Array.isArray(f?.items)&&Array.isArray(f.rawItems)&&f.rawItems.every(item=>Array.isArray(item)&&item.length===4&&typeof item[0]==='string'&&item[0].length>0)&&same(f.items,f.rawItems.filter(item=>item[0].trim()));
+ return clean!==visible&&visible!==repeat&&clean!==repeat&&[clean,visible,repeat].every(bound)&&same(clean.rawItems,visible.rawItems)&&same(clean.rawItems,repeat.rawItems)&&same(clean.items,visible.items)&&same(clean.items,repeat.items);}catch{return false;}
+}
 export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,onRefusal){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return false;};
  try{
@@ -195,10 +204,91 @@ export function proveNativeLogicalRoleCarrierSequence(clean,visible,final,rows,o
 // The actual source omission must be branded. Both full-document graph
 // preservation and native target transcript are checked independently of
 // the visible painter. Any failure stays held, including unsupported fonts.
-export async function prepareReviewedLogicalRolePhysicalCandidate({source,omission,open,OPS,createCanvas,signal,onStage,prepareDefaultFonts}={}){
- const stage=(s,detail)=>{try{onStage?.(s,detail);}catch{}},live=async()=>!signal?.aborted&&await nativeLogicalRolePageOmissionCurrent(omission,source);
+export async function prepareReviewedLogicalRolePhysicalCandidate(options={}){return prepareLogicalRoleCandidate(options,false);}
+const damagedCarriers=new WeakMap(),damagedPreviews=new WeakMap(),damagedScales=Object.freeze([1,1.8,2.7,4,5]);
+export async function prepareReviewedDamagedLogicalRolePreview(options={}){
+ if(!await nativeReviewedDamagedPageOmissionCurrent(options.omission,options.source)){try{options.onStage?.('carrier-omission-current-held');}catch{}return null;}
+ return prepareLogicalRoleCandidate(options,true,true);
+}
+export async function prepareReviewedDamagedLogicalRoleCarrier(options={}){
+ if(!await nativeReviewedDamagedPageOmissionCurrent(options.omission,options.source))return null;
+ return prepareLogicalRoleCandidate(options,true);
+}
+// Distinct genuine current logical-role carrier brand: composition readers
+// use the exact independently rendered source/clean/visible/final layers,
+// never impersonate a regular singleton worker receipt.
+export function reviewedDamagedLogicalRoleHostCurrent(token){
+ const r=damagedCarriers.get(token);if(!r?.valid)return false;try{return r.valid=r.sync()===true;}catch{return r.valid=false;}
+}
+export function readReviewedDamagedLogicalRoleJoinParts(token,source){
+ const r=damagedCarriers.get(token);if(!r||r.source!==source||!reviewedDamagedLogicalRoleHostCurrent(token))return null;
+ const current=()=>reviewedDamagedLogicalRoleHostCurrent(token);return Object.freeze({role:'reviewed-damaged-logical-carrier',sourceSHA:token.binding.sourceSha,pages:Object.freeze([token.binding.pageNumber]),current,readParts:()=>current()?[{page:token.binding.pageNumber,clean:copyReviewedFixedBytes(r.clean),visible:copyReviewedFixedBytes(r.visible),final:copyReviewedFixedBytes(r.sealed)}]:null});
+}
+export function readReviewedDamagedLogicalRoleSamePageLayers(token,source,page){
+ const r=damagedCarriers.get(token);if(!r||r.source!==source||token.binding.pageNumber!==page||!reviewedDamagedLogicalRoleHostCurrent(token))return null;
+ const current=()=>reviewedDamagedLogicalRoleHostCurrent(token);return Object.freeze({role:'reviewed-damaged-logical-carrier',page,sourceSHA:token.binding.sourceSha,cleanSHA:token.binding.cleanSha,finalSHA:token.binding.finalSha,scopes:token.binding.scopes,selectedOperators:r.selectedOperators,selectedRawSHAs:r.selectedRawSHAs,readClean:()=>current()?copyReviewedFixedBytes(r.clean):null,readFinal:()=>current()?copyReviewedFixedBytes(r.sealed):null,current});
+}
+// Physical line fragments are never repeated whole-group translations.
+// All actual used slots must correspond to exactly one planned fragment;
+// the complete target occurs once in the independent group metadata.
+export function reviewedDamagedCarrierRowsForPlan(groups,plan){
+ try{const rows=[],whole=[],used=new Set();let slot=0;
+  for(const g of groups){const groupRows=[];for(const [line,l] of g.lines.entries()){
+   const s=plan.slots[slot++];if(!s||!same(s.scope,l.scope)||typeof s.used!=='boolean'||s.ink!==l.ink)return null;
+   const hits=plan.rows.filter(r=>r.ordinal===g.ordinal&&same(r.box,l.scope));
+   if(hits.length!==(s.used?1:0)||hits.some(r=>used.has(r)||typeof r.localized!=='string'||!r.localized.length))return null;
+   for(const h of hits)used.add(h);const fragment=hits[0]?.localized??null;
+   const row=Object.freeze({ordinal:g.ordinal,line,scope:Object.freeze(l.scope.slice()),translation:fragment,used:s.used,targetSHA:g.targetSHA});rows.push(row);groupRows.push(row);
+  }
+   if(groupRows.filter(r=>r.used).map(r=>r.translation).join('')!==g.target)return null;
+   whole.push(Object.freeze({ordinal:g.ordinal,target:g.target,targetSHA:g.targetSHA}));
+  }
+  if(slot!==plan.slots.length||used.size!==plan.rows.length)return null;
+  return Object.freeze({rows:Object.freeze(rows),groups:Object.freeze(whole)});
+ }catch{return null;}
+}
+export function readReviewedDamagedLogicalRoleHost(token,source){
+ const r=damagedCarriers.get(token);if(!r||r.source!==source||!reviewedDamagedLogicalRoleHostCurrent(token))return null;
+ const current=()=>reviewedDamagedLogicalRoleHostCurrent(token);return Object.freeze({binding:token.binding,rows:r.rows,groups:r.groups,current,read:()=>current()?copyReviewedFixedBytes(r.sealed):null,token});
+}
+export async function readReviewedDamagedLogicalRoleCarrier(token,source){
+ const r=damagedCarriers.get(token);if(!r||source!==r.source||!await r.live())return null;
+ return Object.freeze({binding:token.binding,read:async()=>await r.live()?copyReviewedFixedBytes(r.sealed):null,current:r.live});
+}
+export function readReviewedDamagedLogicalRolePreviewHost(token,source){
+ try{const r=damagedPreviews.get(token);if(!r||r.source!==source||!r.current())return null;
+ return Object.freeze({binding:token.binding,rows:r.rows,groups:r.groups,current:r.current,read:()=>r.current()?copyReviewedFixedBytes(r.sealed):null,previewOnly:true});}catch{return null;}
+}
+export async function verifyReviewedDamagedLogicalRoleCarrierPreview(options={}){
+ return verifyDamagedDisplayFrame(damagedCarriers.get(options.token),options);
+}
+export async function verifyReviewedDamagedLogicalRoleVisiblePreview(options={}){
+ return verifyDamagedDisplayFrame(damagedPreviews.get(options.token),options);
+}
+async function verifyDamagedDisplayFrame(r,{source,before,after}){
+ try{const p=r?.reopen.get(r.displayScale??1);if(!r||source!==r.source||!p||!await r.live()||before===after||before.width!==p.w||after.width!==p.w||before.height!==p.h||after.height!==p.h)return false;
+  const read=c=>{const ctx=c.getContext('2d',{willReadFrequently:true}),attrs=ctx?.getContextAttributes?.();if(attrs?.alpha!==true||attrs.colorSpace!=='srgb')throw Error('host-preview-raster-context');const data=ctx.getImageData(0,0,p.w,p.h).data;if(!reviewedFixedBytes(data,true))throw Error('fixed-pixels');return data;};
+  const a=read(before),b=read(after);if(a.length!==p.w*p.h*4||b.length!==a.length||a.buffer===b.buffer)return false;
+  const sa=copyReviewedFixedBytes(a,true),sb=copyReviewedFixedBytes(b,true);
+  if(await hash(sa)!==p.sourcePixelsSHA||await hash(sb)!==p.pixelsSHA||!await r.live()||await hash(read(before))!==p.sourcePixelsSHA||await hash(read(after))!==p.pixelsSHA||!await r.live())return false;
+  return equalReviewedFixedBytes(copyReviewedFixedBytes(read(before),true),sa)&&equalReviewedFixedBytes(copyReviewedFixedBytes(read(after),true),sb);
+ }catch{return false;}
+}
+export async function verifyReviewedDamagedLogicalRoleCarrierReopen({token,source,output,open,createCanvas,signal}={}){
+ try{const r=damagedCarriers.get(token);if(!r||source!==r.source||!reviewedFixedBytes(output)||!await r.live()||await hash(output)!==token.binding.sha||!await r.live())return false;
+ const current=async()=>!signal?.aborted&&await r.live()&&equalReviewedFixedBytes(output,r.sealed);
+ if(!await current())return false;const actual=copyReviewedFixedBytes(output);if(!await current())return false;for(const scale of damagedScales){
+  if(!await current())return false;
+  const page=await readReviewedSingletonHostPageAtScale(b=>open(b,{disableFontFace:false,fontExtraProperties:true}),actual,token.binding.pageNumber,createCanvas,signal,scale);
+  if(!page||page.renders.length!==1||!await current())return false;
+  const frame=page.renders[0],expected=r.reopen.get(scale);
+  if(!expected||frame.w!==expected.w||frame.h!==expected.h||await hash(frame.pixels)!==expected.pixelsSHA||await hash(new TextEncoder().encode(JSON.stringify(page.rawItems)))!==expected.textSHA||!await current())return false;
+ }return await hash(actual)===token.binding.sha&&await current();}catch{return false;}
+}
+async function prepareLogicalRoleCandidate({source,omission,open,OPS,createCanvas,signal,onStage,prepareDefaultFonts,displayScale=1}={},damaged,previewOnly=false){
+ const stage=(s,detail)=>{try{onStage?.(s,detail);}catch{}},live=async()=>!signal?.aborted&&await (damaged?nativeReviewedDamagedPageOmissionCurrent:nativeLogicalRolePageOmissionCurrent)(omission,source);
  try{
-  if(typeof createCanvas!=='function'||typeof open!=='function'||typeof prepareDefaultFonts!=='function'||!await live())return null;
+  if(typeof createCanvas!=='function'||typeof open!=='function'||!damaged&&typeof prepareDefaultFonts!=='function'||previewOnly&&(!Number.isFinite(displayScale)||displayScale<=0||displayScale>1.8)){if(previewOnly)stage('carrier-input-held');return null;}if(!await live()){if(previewOnly)stage('carrier-omission-current-held');return null;}
   stage('source-style');
   const groups=await readNativeLogicalRolePaintInputs(omission,source,(b,extra={})=>open(b,{...extra,disableFontFace:true}),OPS);
   if(!groups||groups.some(g=>g.lines.some(l=>l.traits.italic))||!await live())return null;
@@ -206,7 +296,11 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   let plan;
   try{
    measureCanvas=createCanvas(8,8);const ctx=measureCanvas.getContext('2d');
-   plan=planReviewedRoleTargetFlow(groups,(text,size,tr)=>{
+   plan=planReviewedRoleTargetFlow(groups,(text,size,tr,segments)=>{
+    if(segments){let width=0,left=Infinity,right=-Infinity,ascent=0,descent=0,carrier=0;for(const s of segments){
+     ctx.font=(s.traits.italic?'italic ':'')+(s.traits.bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';const m=ctx.measureText(s.text);
+     left=Math.min(left,width-m.actualBoundingBoxLeft);right=Math.max(right,width+m.actualBoundingBoxRight);ascent=Math.max(ascent,m.actualBoundingBoxAscent);descent=Math.max(descent,m.actualBoundingBoxDescent);width+=m.width;carrier+=[...s.text].reduce((n,ch)=>n+Math.round(ctx.measureText(ch).width/size*1000),0)*size/1000;
+    }return {width,left:-left,right,ascent,descent,carrier};}
     ctx.font=(tr.italic?'italic ':'')+(tr.bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
     const m=ctx.measureText(text),carrier=[...text].reduce((n,ch)=>n+Math.round(ctx.measureText(ch).width/size*1000),0)*size/1000;
     return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent,carrier};
@@ -219,17 +313,59 @@ export async function prepareReviewedLogicalRolePhysicalCandidate({source,omissi
   const protectedSource=groups[0].protectedSource.filter(q=>groups.every(g=>g.protectedSource.some(p=>same(p,q))));
   const pageNumber=omission.binding.pageNumber,clean=omission.bytes;
   stage('visible');
-  const visible=await paintAppendOnlyNativeLogicalRoleCandidate({omissionPdf:clean,omissionSha:omission.binding.sha,pageNumber,displayRotation:0,rows:plan.rows.map(r=>({...r,createCanvas})),signal});
+  const rows=plan.rows.map(r=>({...r,createCanvas}));
+  const authoredInk=damaged?await captureReviewedDamagedAuthoredInkRows({groups,rows,omission,source}):undefined;if(damaged&&!authoredInk)return null;
+  const visible=await paintAppendOnlyNativeLogicalRoleCandidate({omissionPdf:clean,omissionSha:omission.binding.sha,pageNumber,displayRotation:0,rows,signal,...(damaged?{reviewedDamagedAuthoredInk:authoredInk}:{})});
   if(!visible||visible.rows.length!==plan.rows.length||!await live())return null;
-  stage('carrier');
-  const final=await appendDisplayScopedPageCarriers({visiblePdf:visible.visiblePdf,visibleSha:await hash(visible.visiblePdf),pageNumber,displayRotation:0,rows:visible.rows,signal});
-  if(!final||!await live())return null;
+  if(!previewOnly)stage('carrier');
+  const final=previewOnly?null:await appendDisplayScopedPageCarriers({visiblePdf:visible.visiblePdf,visibleSha:await hash(visible.visiblePdf),pageNumber,displayRotation:0,rows:visible.rows,signal});
+  if(!previewOnly&&!final||!await live())return null;
   stage('graph-visible');
   const beforeVisible=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:visible.visiblePdf,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-visible-'+reason)});
   if(!beforeVisible||!await live())return null;
-  stage('graph-carrier');
-  const beforeFinal=await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
-  if(!beforeFinal||!await live())return null;
+  if(!previewOnly)stage('graph-carrier');
+  const beforeFinal=previewOnly?null:await proveBoundedNativeRoleCarrierPreservation({clean,cleanSha:omission.binding.sha,candidate:final,selectedPage:pageNumber,current:()=>!signal?.aborted,onRefusal:reason=>stage('graph-carrier-'+reason)});
+  if(!previewOnly&&!beforeFinal||!await live())return null;
+  if(damaged){
+   const combinedVisibility=await readReviewedDamagedCombinedVisibility(omission,source);if(!await live())return null;
+   stage('authored-witness');const optical=await readReviewedDamagedOpticalTiles(visible,authoredInk);
+   if(!optical||!await live())return null;
+   const authored=await prepareNativeAuthoredColorWitness({clean,cleanSha:omission.binding.sha,pageNumber,tiles:optical.tiles,actualVisible:visible.visiblePdf,actualVisibleSha:optical.visibleSha,current:()=>!signal?.aborted&&reviewedDamagedAuthoredInkRowsCurrent(authoredInk),signal});
+   if(!authored?.current()||!await live())return null;
+   const pixels=[],reopen=new Map(),seenFrames=new WeakSet(),seenBuffers=new WeakSet();
+   for(const [mode,disableFontFace] of previewOnly?[['default',false]]:[['outline',true],['default',false]])for(const scale of previewOnly?[displayScale]:damagedScales){
+    if(!authored.current()||!await live())return null;const prefix='independent-'+mode+'-'+scale,opener=b=>open(b,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})});
+    const reader=previewOnly?readReviewedVisiblePreviewPageAtScale:disableFontFace?readReviewedSingletonPageAtScale:readReviewedSingletonHostPageAtScale;
+    const read=async(data,role)=>{stage(prefix+'-'+role);const r=await reader(opener,data,pageNumber,createCanvas,signal,scale,s=>stage(prefix+'-'+role+'-'+s));return authored.current()&&await live()?r:null;};
+    const a=await read(source,'original');if(!a)return null;const b=await read(clean,'clean');if(!b)return null;
+    if(combinedVisibility){const h=await read(combinedVisibility,'combined-hidden');if(!h||h.pages!==b.pages||h.rotation!==b.rotation||!same(h.view,b.view)||h.renders.length!==1||b.renders.length!==1||!independentNativeParagraphFrames([h.renders[0],b.renders[0]])||h.renders[0].w!==b.renders[0].w||h.renders[0].h!==b.renders[0].h||!reviewedFixedBytes(h.renders[0].pixels,true)||!reviewedFixedBytes(b.renders[0].pixels,true)||Uint8ClampedArray.prototype.some.call(h.renders[0].pixels,(v,i)=>v!==b.renders[0].pixels[i]))return null;}
+    const v=await read(visible.visiblePdf,'visible');if(!v)return null;const f=await read(previewOnly?visible.visiblePdf:final,previewOnly?'visible-independent-repeat':'carrier');if(!f)return null;
+    const e=await read(authored.expected,'authored-color');if(!e)return null;const m=await read(authored.mask,'authored-mask');if(!m)return null;
+    if(a.rotation!==0||[b,v,f,e,m].some(x=>x.rotation!==0||x.pages!==a.pages||!same(x.view,a.view))||!same(b.rawItems,e.rawItems)||!same(b.rawItems,m.rawItems)||(previewOnly?!proveReviewedDamagedVisibleNativeSequence(b,v,f):!proveNativeLogicalRoleCarrierSequence(b,v,f,visible.rows,reason=>stage(prefix+'-'+reason))))return null;
+    const frames=[a,b,e,f,v,m].flatMap(x=>x.renders);if(frames.length!==6||!independentNativeParagraphFrames(frames))return null;
+    for(const frame of frames){if(seenFrames.has(frame)||seenBuffers.has(frame.pixels.buffer))return null;seenFrames.add(frame);seenBuffers.add(frame.pixels.buffer);}
+    const proof=proveNativeReviewedDamagedCompositorScale({original:frames[0],clean:frames[1],expected:frames[2],candidate:frames[3],scopes:plan.slots.map(s=>s.scope),used:plan.slots.map(s=>s.used),protectedSource},plan.slots.map(s=>s.ink),{visible:frames[4],mask:frames[5]},(reason,detail)=>stage(prefix+'-pixel-'+reason,detail));if(!proof||!await live())return null;
+    if(!disableFontFace){const frame=frames[3];reopen.set(scale,{w:frame.w,h:frame.h,sourcePixelsSHA:await hash(frames[0].pixels),pixelsSHA:await hash(frame.pixels),textSHA:await hash(new TextEncoder().encode(JSON.stringify(f.rawItems)))});}
+    pixels.push(Object.freeze({mode,scale,...proof}));if(!await live())return null;
+   }
+   if(previewOnly){
+    const sealed=copyReviewedFixedBytes(visible.visiblePdf),physical=reviewedDamagedCarrierRowsForPlan(groups,plan);
+    if(!physical||pixels.length!==1||reopen.size!==1||await hash(sealed)!==beforeVisible.candidateSHA||!authored.current()||!await live()||!equalReviewedFixedBytes(visible.visiblePdf,sealed))return null;
+    let valid=true;const current=()=>{try{return valid=valid&&!signal?.aborted&&reviewedDamagedAuthoredInkRowsCurrent(authoredInk)&&authored.current()&&equalReviewedFixedBytes(visible.visiblePdf,sealed);}catch{return valid=false;}};
+    const token=Object.freeze({binding:Object.freeze({sourceSha:omission.binding.sourceSha,pageNumber,ordinals:omission.binding.ordinals,visibleSHA:beforeVisible.candidateSHA,previewOnly:true,displayScale,saveAuthority:false})});
+    if(!current())return null;damagedPreviews.set(token,{source,sealed,rows:physical.rows,groups:physical.groups,current,reopen,displayScale,live:async()=>current()&&await live()&&current()});return token;
+   }
+   const sealedFinal=copyReviewedFixedBytes(final);
+   if(pixels.length!==10||reopen.size!==5||await hash(sealedFinal)!==beforeFinal.candidateSHA||await hash(authored.expected)!==authored.expectedSha||await hash(authored.mask)!==authored.maskSha||!reviewedDamagedAuthoredInkRowsCurrent(authoredInk)||!authored.current()||!await live()||!equalReviewedFixedBytes(final,sealedFinal))return null;
+   const selectedOperators=omission.binding.selectedOperatorGroups?.flat(),selectedRawSHAs=omission.binding.selectedRawSHAs?.flat();
+   if(!selectedOperators?.length||selectedOperators.length!==new Set(selectedOperators).size||selectedRawSHAs?.length!==selectedOperators.length||selectedRawSHAs.some(h=>!/^[a-f0-9]{64}$/u.test(h)))return null;
+   const token=Object.freeze({binding:Object.freeze({sourceSha:omission.binding.sourceSha,pageNumber,ordinals:omission.binding.ordinals,sha:beforeFinal.candidateSHA,finalSha:beforeFinal.candidateSHA,cleanSha:omission.binding.sha,visibleSHA:beforeVisible.candidateSHA,scopes:Object.freeze(plan.slots.map(s=>Object.freeze(s.scope.slice()))),used:Object.freeze(plan.slots.map(s=>s.used)),scales:damagedScales,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held-until-exact-host-reopen'})});
+   const physical=reviewedDamagedCarrierRowsForPlan(groups,plan);if(!physical)return null;
+   const sync=()=>!signal?.aborted&&reviewedDamagedAuthoredInkRowsCurrent(authoredInk);
+   const sealedClean=copyReviewedFixedBytes(clean),sealedVisible=copyReviewedFixedBytes(visible.visiblePdf);
+   if(await hash(sealedClean)!==token.binding.cleanSha||await hash(sealedVisible)!==token.binding.visibleSHA||!sync()||!equalReviewedFixedBytes(clean,sealedClean)||!equalReviewedFixedBytes(visible.visiblePdf,sealedVisible)||!equalReviewedFixedBytes(final,sealedFinal))return null;
+   damagedCarriers.set(token,{source,sealed:sealedFinal,clean:sealedClean,visible:sealedVisible,live,reopen,sync,valid:true,rows:physical.rows,groups:physical.groups,selectedOperators:Object.freeze(selectedOperators),selectedRawSHAs:Object.freeze(selectedRawSHAs)});return token;
+  }
   const result=[],seenFrames=new WeakSet(),seenBuffers=new WeakSet();
   for(const [mode,disableFontFace] of [['default',false],['outline',true]]){
    stage('independent-'+mode);
