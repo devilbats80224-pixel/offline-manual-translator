@@ -86,12 +86,34 @@ export function protect(text, terms) {
   return {text:v+text.slice(i),seq};
 }
 const leakedMarker=t=>/\b(?:Q{3,}|CD[ -]?XZ(?:Q)?|QZ[ -]?X[ -]?MN)\b|QZXMN|CDXZQ/iu.test(t);
+// The local decoder may separate the known marker components with ASCII
+// spaces without losing a single identifier character. This is a lossless
+// alternate wire spelling, not fuzzy marker repair: normalize only complete,
+// bounded, explicitly ordered marker occurrences, never surrounding prose.
+// The existing exact parser and all downstream source QA still re-run.
+function exactMarkerPartWhitespace(raw,seq,mode){
+ try{
+  if(typeof raw!=='string'||raw.length>2200||!Array.isArray(seq)||!seq.length||seq.length>24||!['legacy','compact','letter'].includes(mode))return null;
+  const canonical=mode==='legacy'?/^QZXMNAB\d{4,}CDXZQ$/u:mode==='compact'?/^QZXMN\d{4}XZQ$/u:/^QZXMNK[A-HJ-NP-Z]XZQ$/u;
+  const ids=seq.map(x=>x?.[0]);if(ids.some(x=>typeof x!=='string'||!canonical.test(x))||new Set(ids).size!==ids.length)return null;
+  const rx=mode==='legacy'?/(?<![A-Za-z0-9])QZXMN {0,3}AB {0,3}\d{4,} {0,3}CDXZQ(?![A-Za-z0-9])/giu:mode==='compact'?/(?<![A-Za-z0-9])QZXMN {0,3}\d{4} {0,3}XZQ(?![A-Za-z0-9])/giu:/(?<![A-Za-z0-9])QZXMN {0,3}K {0,3}[A-HJ-NP-Z] {0,3}XZQ(?![A-Za-z0-9])/gu;
+  const matches=[...raw.matchAll(rx)],unspace=s=>mode==='letter'?s.replace(/ /gu,''):s.replace(/ /gu,'').toUpperCase();
+  if(matches.length!==ids.length||!matches.some(m=>m[0].includes(' '))||matches.some((m,i)=>unspace(m[0])!==ids[i]))return null;
+  const remainder=raw.replace(rx,'');
+  if(!/\p{Script=Han}/u.test(remainder)||leakedMarker(remainder)||/Q[\s-]*Z[\s-]*X|C[\s-]*D[\s-]*X[\s-]*Z|X[\s-]*Z[\s-]*Q|\bAB[\s-]*\d+\b/iu.test(remainder))return null;
+  return raw.replace(rx,m=>unspace(m));
+ }catch{return null;}
+}
 export function restore(raw, seq) {
   if (!raw?.trim()) throw Error('翻譯引擎沒有回傳內容。');
   const expected = new Map(seq);
-  const matches = [...raw.matchAll(/QZXMNAB\d{4,}CDXZQ/giu)];
-  const seen=matches.map(m=>m[0].toUpperCase());
-  if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) return null;
+  let matches = [...raw.matchAll(/QZXMNAB\d{4,}CDXZQ/giu)];
+  let seen=matches.map(m=>m[0].toUpperCase());
+  if (seen.length!==expected.size || new Set(seen).size!==expected.size || seen.some(m=>!expected.has(m))) {
+    const alternate=exactMarkerPartWhitespace(raw,seq,'legacy');if(alternate===null)return null;
+    raw=alternate;matches=[...raw.matchAll(/QZXMNAB\d{4,}CDXZQ/giu)];seen=matches.map(m=>m[0].toUpperCase());
+    if(seen.length!==expected.size||new Set(seen).size!==expected.size||seen.some(m=>!expected.has(m)))return null;
+  }
   const out=raw.replace(/QZXMNAB\d{4,}CDXZQ/giu,m=>expected.get(m.toUpperCase()));
   return leakedMarker(out)?null:out;
 }
@@ -181,10 +203,14 @@ function restoreCompactSentence(raw,compact){
   const {text,seq}=compact;
   const rx=compact.letter?/\bQZXMNK[A-HJ-NP-Z]XZQ\b/gu:/(?<![A-Za-z0-9])QZXMN\d{4}XZQ(?![A-Za-z0-9])/giu;
   if(typeof raw!=='string'||!raw.trim()||raw.length>2200||badRepeat(raw)||!/[\p{Script=Han}]/u.test(raw))return null;
-  const marks=[...raw.matchAll(rx)];
+  let marks=[...raw.matchAll(rx)];
   // A retry is accepted only when each exact anchor occurs once, in its
   // original order. Never recover by guessing a missing or malformed ID.
-  if(marks.length!==seq.length||marks.some((m,i)=>(compact.letter?m[0]:m[0].toUpperCase())!==seq[i][0]))return null;
+  if(marks.length!==seq.length||marks.some((m,i)=>(compact.letter?m[0]:m[0].toUpperCase())!==seq[i][0])){
+    const alternate=exactMarkerPartWhitespace(raw,seq,compact.letter?'letter':'compact');if(alternate===null)return null;
+    raw=alternate;marks=[...raw.matchAll(rx)];
+    if(marks.length!==seq.length||marks.some((m,i)=>(compact.letter?m[0]:m[0].toUpperCase())!==seq[i][0]))return null;
+  }
   const remainder=raw.replace(rx,'');
   if(leakedMarker(remainder)||/XZQ/iu.test(remainder)||!/[\p{Script=Han}]/u.test(remainder)||compact.letter&&/\p{Script=Latin}/u.test(remainder))return null;
   // All residual Latin letters must belong to an exact, still-unprotected

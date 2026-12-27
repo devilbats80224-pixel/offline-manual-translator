@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderText,parseGlossary} from '../src/core.mjs';
+import {renderText,parseGlossary,protect,restore} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
@@ -185,5 +185,35 @@ test('noncontiguous ordered known IDs may select letters but malformed or reorde
  for(const bad of ['檢查 QZXMNAB2CDXZQ，與 QZXMNAB0CDXZQ。','檢查 QZXMNAB0CDXZQ，與 QZXMNAB0CDXZQ。',
   '檢查 QZXMNAB0CDXZQ QZXMAB1CD。','檢查 QZXMNAB0CDXZQ QZXMNAB2CDXZQx。','檢查 QZXMNAB0CDXZQ QZXMNAB0003CDXZQ。']){
   assert.match(await run(bad),compact);
+ }
+});
+
+test('complete exact marker components separated only by ASCII spaces rebind all IDs, without a new retry',async()=>{
+ const seq=protect(source,terms).seq,exact='使用 QZXMNAB0000CDXZQ，並等待 QZXMNAB0001CDXZQ。',spaced='使用 QZXMN AB 0000 CDXZQ，並等待 QZXMNAB 0001 CDXZQ。';
+ assert.equal(restore(spaced,seq),restore(exact,seq));assert.ok(restore(exact,seq));
+ const calls=[],out=await renderText(source,terms,async q=>{calls.push(q);return spaced;},{maintenanceContext:true});
+ assert.equal(calls.length,1);assert.equal(out.text,restore(exact,seq));assert.deepEqual(translationIssues(source,out.text,true),[]);assert.equal(printedNumericInvariant(source,out.text).exact,true);
+ const compactSpaced='使用 QZXMN 0000 XZQ，並等待 QZXMN0001 XZQ。',a=await trial(source,compactSpaced),b=await trial(source,valid);
+ assert.equal(a.calls.length,2);assert.deepEqual(a.out,b.out);assert.equal(a.out.retryKind,'compact-protected-whole');
+ const letterSpaced='使用 QZXMN K A XZQ，並等待 QZXMNK B XZQ。';
+ const padded=await renderText(source,terms,async q=>long.test(q)?'中文 QZXMNAB0CDXZQ。':letterSpaced,{maintenanceContext:true});
+ assert.equal(padded.retryKind,'letter-protected-whole');assert.equal(padded.text,b.out.text);assert.equal(padded.verifiedProcedure,false);
+ for(const wrong of [
+  spaced.replace('0000','000'),spaced.replace('0000','00 00'),spaced.replace('0001','0000'),spaced.replace('0001','0002'),
+  '等待 QZXMN AB 0001 CDXZQ，使用 QZXMN AB 0000 CDXZQ。',spaced.replace('0001 CDXZQ','0001 CDXZ'),
+  spaced+' QZXMNAB0002CDXZQ',spaced+' QZXMN AB 0000 CDXZQ',spaced+' AB0099',spaced+' Q Z X MN',spaced.replace('AB 0000','AB\n0000'),spaced.replace('AB 0000','AB    0000'),spaced.replace('QZXMN AB','XQZXMN AB'),
+  spaced.replace('AB 0000','AB 00\t00'),spaced.replace('使用','Use').replace('並等待','wait')
+ ])assert.equal(restore(wrong,seq),null);
+ // Residual partial markers remain ambiguous even if their letters are
+ // divided by several spaces, tabs/newlines or hyphen runs. Rejection only:
+ // accepted marker spelling still permits only bounded ASCII component spaces.
+ for(const residue of [' Q  Z X MN',' X  Z Q',' Q\tZ X MN',' C -- D\nX  Z',' X- -Z\tQ',' AB\n0099']){
+  assert.equal(restore(spaced+residue,seq),null);
+  const c=await trial(source,compactSpaced+residue);assert.equal(c.out.untranslated,true);assert.equal(c.calls.length,2);
+  const calls=[];const l=await renderText(source,terms,async q=>{calls.push(q);return long.test(q)?'中文 QZXMNAB0CDXZQ。':letterSpaced+residue;},{maintenanceContext:true});
+  assert.equal(l.untranslated,true);assert.equal(calls.length,2);
+ }
+ for(const wrong of [compactSpaced.replace('0000','00 00'),compactSpaced.replace('0001','0000'),compactSpaced.replace('0001','0002'),'等待 QZXMN 0001 XZQ，使用 QZXMN 0000 XZQ。',compactSpaced+' QZXMN AB 0002 CDXZQ',compactSpaced+' 20 s',compactSpaced+' stop now',compactSpaced.replace('XZQ','XZ')]){
+  const r=await trial(source,wrong);assert.equal(r.out.untranslated,true);assert.equal(r.calls.length,2);
  }
 });
