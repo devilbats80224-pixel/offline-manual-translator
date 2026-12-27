@@ -37,7 +37,7 @@ const profileValid=r=>structural(r)?r.profile===null&&r.scope===null:
 // The physical occurrence evidence key is never the semantic lookup key.
 const contextKey=r=>JSON.stringify(['en','zh-Hant-TW',r.sourceSHA,r.contextSHA,r.profile,r.scope,r.role]);
 const occurrenceKey=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceNativeSHA,r.sourceGeometrySHA,r.nativeAnchorSHA]);
-const indexes=new WeakMap(),documents=new WeakMap(),pairReceipts=new WeakMap();
+const indexes=new WeakMap(),documents=new WeakMap(),pairReceipts=new WeakMap(),committedReviewedAssociations=new WeakMap();
 function snapshotList(list,fields){
  const refs=list.slice(),values=refs.map(r=>closed(r,fields)?Object.freeze(Object.fromEntries(fields.map(k=>[k,own(r,k)]))):null);
  return {values,current:()=>dense(list,20000)&&list.length===refs.length&&refs.every((r,i)=>list[i]===r&&
@@ -195,7 +195,21 @@ export async function compileReviewedPairRecords(document,entries,{verifySourceR
   return Object.freeze({records:Object.freeze(records),held,automaticStore:false,paintAuthority:false});
  }catch{return null;}
 }
-export async function lookupReviewedPairs(index,document,units,{verifyRelation}={}){
+// Physical reuse needs the actual current relevant lexical snapshot, not
+// a generic hash-only relation or a prior same-value explicit override.
+function physicalPairTermsCurrent(terms,source){
+ try{if(!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype)return null;
+  const lower=source.toLowerCase(),relevant=k=>typeof k==='string'&&k.trim()!==''&&lower.includes(k.toLowerCase());
+  const desc=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=desc?.value;
+  if(desc&&!Object.hasOwn(desc,'value')||keys!==undefined&&(!(keys instanceof Set)||Object.getPrototypeOf(keys)!==Set.prototype))return null;
+  const stamp=()=>{const now=Object.getOwnPropertyDescriptor(terms,'userKeys');if(!!now!==!!desc||now&&(!Object.hasOwn(now,'value')||now.value!==keys))return null;
+   if(keys&&[...Set.prototype.values.call(keys)].some(k=>typeof k!=='string'||!k.trim()||relevant(k)))return null;
+   const rows=[];for(const [k,v] of Map.prototype.entries.call(terms)){if(typeof k!=='string'||typeof v!=='string'||!k.trim())return null;if(relevant(k))rows.push([k,v]);}return JSON.stringify(rows);
+  };
+  const initial=stamp();if(initial===null)return null;let valid=true;return ()=>{try{return valid=valid&&stamp()===initial;}catch{return valid=false;}};
+ }catch{return null;}
+}
+export async function lookupReviewedPairs(index,document,units,{verifyRelation,terms,verifyFallbackPolicy}={}){
  try{
   const ix=indexes.get(index),d=documents.get(document);
   if(!ix||!d||!dense(units,1500)||new Set(units).size!==units.length||!d.live())return null;
@@ -221,7 +235,7 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    const r=matched[0];if(!r)continue;let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
    let occurrenceCurrent=null,occurrenceSourceCurrent=null;
    if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
-    occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit);
+    occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit,{terms});
     if(!requestCurrent()||!d.live())return null;
     if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;occurrenceSourceCurrent=occurrenceCurrent;
    }
@@ -238,7 +252,12 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
      const proof=await ix.verifyApprovedFallback(fallback,d.document,unit);
      if(!requestCurrent()||!d.live())return null;
      if(proof&&typeof proof.text==='string'&&typeof proof.current==='function'&&proof.current()){
-      target=proof.text;occurrenceCurrent=proof.current;occurrenceSourceCurrent=typeof proof.sourceCurrent==='function'?proof.sourceCurrent:proof.current;disposition='approved-complete';selected=fallback;
+      const policy=typeof verifyFallbackPolicy==='function'?verifyFallbackPolicy(entry.source,unit,fallback):()=>true;
+      if(typeof policy==='function'&&policy()===true){
+       target=proof.text;occurrenceCurrent=()=>proof.current()&&policy()===true;
+       const sourceCurrent=typeof proof.sourceCurrent==='function'?proof.sourceCurrent:proof.current;
+       occurrenceSourceCurrent=()=>sourceCurrent()&&policy()===true;disposition='approved-complete';selected=fallback;
+      }
      }
     }
    }
@@ -247,10 +266,21 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
    const current=()=>{if(!valid)return false;try{return valid=Boolean(requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent()));}catch{return valid=false;}};
    if(!current())continue;
    const receipt=Object.freeze({unit,text:target,sourceSHA,targetSHA:selected.targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:selected.reviewEvidenceSHA,state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current});
-   pairReceipts.set(receipt,{d,entry,target,requestCurrent,occurrenceSourceCurrent,used:false});
+   let explicitPhysicalPolicy=null;if(disposition==='approved-complete'&&typeof verifyFallbackPolicy==='function')try{const policy=verifyFallbackPolicy(entry.source,unit,selected);if(typeof policy==='function'&&policy()===true)explicitPhysicalPolicy=policy;}catch{/* old lookup authority unchanged */}
+   pairReceipts.set(receipt,{index,d,entry,target,requestCurrent,occurrenceSourceCurrent,physicalTermsRef:terms,explicitPhysicalPolicy,physicalTermsCurrent:disposition==='approved-complete'?physicalPairTermsCurrent(terms,entry.source):null,used:false});
    outputs.push(receipt);
   }
   return requestCurrent()&&d.live()&&outputs.every(x=>x.current())?Object.freeze(outputs):null;
+ }catch{return null;}
+}
+
+// Separate current physical candidate source read. A caller-supplied
+// receipt/target or prior commit never grants paint or persistence.
+export function readReviewedPairCandidateForExactIndex(receipt,{index,doc,unit,target,terms,policy}={}){
+ try{
+  const r=pairReceipts.get(receipt);if(!r||r.index!==index||r.physicalTermsRef!==terms||typeof policy!=='function'||typeof r.explicitPhysicalPolicy!=='function'||r.d.document!==doc||r.entry.unit!==unit||r.target!==target||receipt.state!=='approved-complete'||typeof r.occurrenceSourceCurrent!=='function'||typeof r.physicalTermsCurrent!=='function'||unit.tr!==target||unit.orig!==r.entry.source||unit.text!==r.entry.source)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&receipt.current()===true&&r.occurrenceSourceCurrent()===true&&r.explicitPhysicalPolicy()===true&&policy()===true&&r.d.sourceLive()===true&&r.physicalTermsCurrent()===true&&r.d.document===doc&&r.entry.unit===unit&&unit.tr===target&&unit.orig===r.entry.source&&unit.text===r.entry.source;}catch{return valid=false;}};
+  if(!current())return null;return Object.freeze({doc,unit,page:r.entry.page,ordinal:r.entry.ordinal-1,sourceSHA:receipt.sourceSHA,targetSHA:receipt.targetSHA,contextSHA:receipt.contextSHA,target,current,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }catch{return null;}
 }
 
@@ -271,8 +301,22 @@ export function beginReviewedPairCommit(receipt,{doc,unit,target,current}={}){
    // Recheck the original pre-provider policy during the synchronous
    // handoff. The renderer's running flag may end after this instant.
    if(!r.d.live()||!live())return null;
+   committedReviewedAssociations.set(live,{doc,unit,source:r.entry.source,target,page:r.entry.page,ordinal:r.entry.ordinal-1,entry:null,sourceSHA:receipt.sourceSHA,targetSHA:receipt.targetSHA,contextSHA:receipt.contextSHA,reviewEvidenceSHA:receipt.reviewEvidenceSHA});
    return Object.freeze({current:live,automaticStore:false,paintAuthority:false});
   };
+ }catch{return null;}
+}
+
+// Only a genuine one-use post-draft commit can attach its existing reviewed
+// context to the exact live page entry. Old/history or generic callbacks
+// remain observations; this does not mint reusable generic TM authority.
+export function readCommittedReviewedPairAssociation(proof,{doc,unit,source,target,entry,page,ordinal,sourceSHA,targetSHA}={}){
+ try{
+  const r=committedReviewedAssociations.get(proof);
+  if(!r||r.doc!==doc||r.unit!==unit||r.source!==source||r.target!==target||r.page!==page||r.ordinal!==ordinal||
+   r.sourceSHA!==sourceSHA||r.targetSHA!==targetSHA||!entry||typeof entry!=='object'||r.entry!==null&&r.entry!==entry||proof()!==true||r.entry!==null&&r.entry!==entry)return null;
+  r.entry=entry;
+  return Object.freeze({contextSHA:r.contextSHA,reviewEvidenceSHA:r.reviewEvidenceSHA});
  }catch{return null;}
 }
 
