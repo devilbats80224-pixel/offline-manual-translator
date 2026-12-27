@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {captureImageCoverageContext,captureDocumentSourceContext} from '../src/upload-coverage.mjs';
-import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,translationAssociationProposalCurrent,translationAssociationProposalsCurrent,translationAssociationProposalsEvaluation} from '../src/translation-time-association.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,liveWholeHistoryEvidenceCurrent,translationAssociationProposalCurrent,translationAssociationProposalsCurrent,translationAssociationProposalsEvaluation} from '../src/translation-time-association.mjs';
 import {verifySavedProcedure,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 const source='LAM 4520 OXIDE ETCHER',target='LAM 4520 氧化物蝕刻機';
@@ -153,4 +153,16 @@ test('whole relation overlap is ambiguous; exact same members/source/target/cont
  assert.deepEqual(disjointApprovedWholeRelations([a,b,c,unrelated]),[unrelated]);
  assert.deepEqual(disjointApprovedWholeRelations([a,otherTarget,unrelated]),[unrelated]);
  assert.deepEqual(disjointApprovedWholeRelations([a,e([1,2],'a','b','foreign-context')]),[]);
+});
+
+test('serialized reviewed damaged logical whole role is retained as history only, never live authority',async()=>{
+ const x=fixture();assert.equal(await sealTranslationAssociationPage(x),true);
+ const entries=[x.entry],current=readTranslationAssociationEvidence(x.doc,entries),serialized=structuredClone(current);
+ serialized[0].whole=[{state:'approved-current-whole-reading',sourceSHA:'1'.repeat(64),targetSHA:'2'.repeat(64),contextSHA:'3'.repeat(64),members:[{ordinal:2,sourceSHA:current[0].rows[2].sourceSHA}],automaticStore:false,paintAuthority:false,sourceRole:'reviewed-damaged-logical-reading'}];
+ assert.deepEqual(historyAssociationEvidence(serialized,x.doc.fileDigest,entries),serialized);
+ assert.equal(liveWholeHistoryEvidenceCurrent(serialized,x.doc.fileDigest,entries),false);
+ assert.equal(translationAssociationProposalCurrent({doc:x.doc,entry:x.entry,page:1,ordinal:2,source:x.entry.lines[2],target:x.entry.result[2]}),false);
+ assert.equal(await sealTranslationAssociationPage({...x,splitProjection:{sourceOnly:true,splitGroups:serialized[0].whole,current:()=>true}}),true);
+ assert.equal(readTranslationAssociationEvidence(x.doc,entries)[0].whole,undefined);
+ const foreign=structuredClone(serialized);foreign[0].whole[0].sourceRole='foreign';assert.equal(historyAssociationEvidence(foreign,x.doc.fileDigest,entries),undefined);
 });

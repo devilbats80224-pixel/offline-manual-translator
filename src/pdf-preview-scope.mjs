@@ -101,22 +101,28 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false}={})
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap();
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false}={}){
+function currentDamagedPreviewCover(cover){
+ try{const descriptor=Object.getOwnPropertyDescriptor(cover,'current');return !!descriptor&&Object.hasOwn(descriptor,'value')&&typeof descriptor.value==='function'&&descriptor.value()===true&&Object.getOwnPropertyDescriptor(cover,'current')?.value===descriptor.value;}catch{return false;}
+}
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null}={}){
  if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
  let state=directFrames.get(job);
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
+ const note=phase=>{try{nativeOrdinaryAdaptiveObserve?.(phase);}catch{}};
  const figure=figureFor(job,page);
- const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent];
+ const cover=currentDamagedPreviewCover(nativeReviewedDamagedCover)?nativeReviewedDamagedCover:null;
+ const adaptive=currentDamagedPreviewCover(nativeOrdinaryAdaptiveCover)?nativeOrdinaryAdaptiveCover:null;
+ const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent,cover,adaptive];
  const generation=capturePageRenderGeneration(job,page,figureFor,imageCurrent);
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
- if(old&&old.generation.current()&&scope.every((item,i)=>item===old.scope[i])){
+ if(old&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])){
   if(background!==true)old.background=false;
   state.cache.delete(page);state.cache.set(page,old);state.last=old;
-  return old.promise;
+  note("direct-cache-hit");return old.promise;
  }
- const value={scope,generation,background:background===true,promise:null};
+ const value={scope,generation,cover,background:background===true,promise:null};
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
  value.promise=state.tail.then(async()=>{
@@ -125,7 +131,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||shouldStop?.();
-  const pdf=await runPdfPreviewExport(job,generation,stopped,()=>value.background,signal=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current})).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
+  const pdf=await runPdfPreviewExport(job,generation,stopped,()=>value.background,signal=>job.doc.export(previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativeReviewedDamagedCover:currentDamagedPreviewCover(cover)?cover:null,nativeOrdinaryAdaptiveCover:currentDamagedPreviewCover(adaptive)?adaptive:null,nativeOrdinaryAdaptiveObserve:note})).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);
@@ -134,7 +140,27 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    return null;
   }
-  return pdf?.direct?{pdf,canvases,generation}:null;
+  if(!pdf?.direct){note("direct-export-no-frame");return null;}
+  // One sticky generation binds both independently proved native frame
+  // receipts; neither can erase the other or be replaced after observation.
+  const proofFields=[['nativeOrdinaryAdaptiveCurrent',adaptive],['nativeReviewedDamagedCurrent',cover]];
+  const proofs=proofFields.map(([key,lease])=>({key,lease,descriptor:Object.getOwnPropertyDescriptor(pdf,key)}));
+  if(proofs.some(p=>p.descriptor)){
+   let valid=true;
+   const sameProof=({key,descriptor:d})=>{const now=Object.getOwnPropertyDescriptor(pdf,key);return d===undefined?now===undefined:!!now&&Object.hasOwn(d,'value')&&Object.hasOwn(now,'value')&&typeof d.value==='function'&&now.value===d.value&&now.configurable===d.configurable&&now.enumerable===d.enumerable&&now.writable===d.writable;};
+   const structural=()=>proofs.every(sameProof);
+   const current=()=>{if(!valid)return false;try{
+    if(!structural()||generation.current()!==true||!structural())return valid=false;
+    for(const p of proofs){if(!p.descriptor)continue;
+     if(!structural()||!currentDamagedPreviewCover(p.lease)||!structural())return valid=false;
+     if(p.descriptor.value()!==true||!structural()||!currentDamagedPreviewCover(p.lease)||!structural())return valid=false;
+    }
+    return valid=generation.current()===true&&structural();
+   }catch{return valid=false;}};
+   if(!current()){for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
+   value.generation=Object.freeze({current});
+  }
+  return {pdf,canvases,generation:value.generation};
  });
  state.tail=value.promise.then(frame=>{
   if(!frame&&state.cache.get(page)===value)state.cache.delete(page);
