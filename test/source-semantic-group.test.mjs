@@ -302,7 +302,46 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const after=[{key:'b'.repeat(64),translation:'無關內容'}];replaceMemory(after);
  assert.equal(values[0].paragraphCurrent(),false);
  assert.equal(view.nativeParagraphSection(bindings.j,body)?.section.result[0],target);
- assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s,\{excludeSingleton:true\}\)\)/);assert.match(app,/body.map\(s=>nativeParagraphSection\(j,s,\{singletonOnly:true\}\)\)/);
+ // Execute the actual reading-export handler and actual native supplemental
+ // selector together. The projection callback is controlled here so this
+ // tests only routing (the source authority and projection have separate
+ // native fixtures), including its current and unavailable transitions.
+ assert.equal(view.nativeParagraphSection(bindings.j,body,{excludeSingleton:true,excludedRecords:[reading]}),null);
+ assert.equal(view.nativeParagraphSection(bindings.j,body,{excludeSingleton:true,excludedRecords:[]})?.section.result[0],target);
+ const handlerStart=app.indexOf("$('reading').onclick=async()=>"),handlerEnd=app.indexOf("$('overflow').onclick=",handlerStart);
+ assert.ok(handlerStart>=0&&handlerEnd>handlerStart);
+ const unrelated={label:'other',lines:['other'],result:['other']},singleton={label:'singleton',lines:['third'],result:['third']};
+ const exportJob={...bindings.j,file:{name:'fixture.pdf'},sections:[body,unrelated,singleton]};
+ let projectionLive=true,projectionAvailable=true,exported=null;
+ const projection={records:[reading],result:[target,''],current:()=>projectionLive};
+ const flags=[];
+ const selector=(job,row,options)=>{
+   flags.push({row,options});
+   if(row===body)return view.nativeParagraphSection(job,row,options);
+   if(row===unrelated&&options.excludeSingleton)return {current:()=>true,section:{...row,result:['獨立補充']}};
+   if(row===singleton&&options.singletonOnly)return {current:()=>true,section:{...row,result:['獨立單列']}};
+   return null;
+ };
+ const controls={reading:{}};
+ new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard',app.slice(handlerStart,handlerEnd))(
+   id=>controls[id],exportJob,()=>false,()=>true,()=>true,async()=>null,(rowJob,row)=>rowJob===exportJob&&row===body&&projectionAvailable?projection:null,
+   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x);
+ async function checkReadingExport(live,available){
+   projectionLive=live;projectionAvailable=available;flags.length=0;exported=null;
+   await controls.reading.onclick();
+   assert.ok(exported);
+   assert.equal(exported.length,live&&available?5:6);
+   assert.deepEqual(exported[0].result,live&&available?projection.result:body.result);
+   assert.equal(exported.flatMap(s=>s.result).filter(x=>x===target).length,1,'whole target is visible exactly once');
+   assert.equal(exported.flatMap(s=>s.result).filter(x=>x==='獨立補充').length,1,'unrelated supplemental reading retained');
+   assert.equal(exported.flatMap(s=>s.result).filter(x=>x==='獨立單列').length,1,'singleton reading retained');
+   assert.equal(flags.find(x=>x.row===body&&x.options.excludeSingleton).options.excludedRecords,live&&available?projection.records:null);
+   assert.ok(flags.some(x=>x.row===body&&x.options.singletonOnly));
+ }
+ await checkReadingExport(true,true);
+ await checkReadingExport(false,true);
+ await checkReadingExport(false,false);
+
  blocked=true;const stale=view.nativeParagraphObservation(bindings.j,body);assert.deepEqual(stale,[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-stale',source:group.source,target:null}]);assert.equal(view.nativeParagraphSection(bindings.j,body),null);assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),stale,'redraw retains attempted stale marker');
  const redraw={children:[],append(...nodes){this.children.push(...nodes);}};
  view.appendNativeParagraphObservation(redraw,bindings.j,body);
@@ -330,7 +369,15 @@ test('actual app shared grouped reader schedules complete source once, never pub
  const alignedRun=run(alignedBindings);assert.deepEqual(await Promise.all(aligned.p.units.map(u=>alignedRun.draft(u,0))),[undefined,undefined]);
  assert.equal(calls,1);
  assert.match(app,/if\(readings.length\)nativeParagraphReadings.set\(entry,Object.freeze\(readings\)\)/);
- assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&\$\('learning-collect'\)\.checked/);
+ const guard=app.match(/if\((!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader[^\n]+?\$\('learning-collect'\)\.checked)\)\{/);
+ assert.ok(guard,'actual automatic-learning gate');
+ const eligible=new Function('draft','a','$','return '+guard[1]);
+ assert.equal(eligible({},{},()=>({checked:true})),true);
+ assert.equal(eligible({reviewedMemoryRefresh:true},{},()=>({checked:true})),false);
+ for(const flag of ['sourceInstitutionHeader','privateReviewedSlot','publicTechnicalToken','sourceConflict','nativeContinuedParagraph','nativeSplitClip','sourceFilenameFooter','reviewedPair','nativeClosedLabelGroup','nativeClosedStepBody','nativeOldProcedureCell']){
+   assert.equal(eligible({},{[flag]:true},()=>({checked:true})),false,flag+' may not enter general automatic learning');
+ }
+ assert.equal(eligible({},{},()=>({checked:false})),false);
 });
 
 test('one synchronous current paragraph proof reads each complete native page snapshot and owner only once',async()=>{
@@ -504,4 +551,36 @@ test('whole-source conditional preference keeps its exact negation and zero sett
  assert.equal(conditionScreen(s.replace('any variations','the door open'),t),false);
  assert.equal(conditionScreen(s.replace('zero','one'),t),false);
  assert.equal(conditionScreen('Do not inspect the panel.','檢查面板。'),false);
+});
+
+// Prefix grammar is only a source-role diagnostic; private current group
+// membership and exact reviewed target are still required in production.
+test('numbered reviewed paragraph syntax preserves exact printed numbering without treating open fragments as complete',async()=>{
+ const {reviewedNumberedParagraphPrefix,completeParagraphParts}=await import('../src/source-semantic-group.mjs');
+ const prose='Remove the cover. Inspect the valve.';
+ for(const prefix of ['6.4.11 ','16. ']){
+  const source=prefix+prose,target=prefix+'取下蓋板。檢查閥門。';
+  assert.equal(completeParagraphParts(source),null);assert.equal(reviewedNumberedParagraphPrefix(source,target),prefix);
+  for(const wrong of ['6.4.12 取下蓋板。','16 取下蓋板。','取下蓋板。',prefix+' Remove the cover.'])assert.equal(reviewedNumberedParagraphPrefix(source,wrong),null);
+  assert.equal(reviewedNumberedParagraphPrefix(prefix+'Remove the cover with',target),null);
+ }
+ assert.equal(reviewedNumberedParagraphPrefix('5 V remains on the meter.','5 V 電表保持顯示。'),null);
+});
+
+test('reviewed alphabetic substep grammar keeps literal marker and only closed remainder',async()=>{
+ const {reviewedLetterParagraphPrefix}=await import('../src/source-semantic-group.mjs');
+ assert.equal(reviewedLetterParagraphPrefix('f. Remove the cover. Inspect the valve.','f. 取下蓋板。檢查閥門。'),'f. ');
+ assert.equal(reviewedLetterParagraphPrefix('a.) Remove the cover','a.) 取下蓋板。'),'a.) ');
+ for(const [src,target] of [['a.) Remove the cover with','a.) 取下蓋板。'],['a.) Remove the cover','b.) 取下蓋板。'],['a. Remove the cover','a. 取下蓋板。'],['a.) Remove the cover','a.) 取下蓋板'],['a.) Remove the cover.','a.) Remove the cover.']])assert.equal(reviewedLetterParagraphPrefix(src,target),null);
+});
+
+
+test('closed reviewed compound reach-and-wipe may have an unpunctuated terminal command; unknown/dangling roles held',async()=>{
+ const {screenReviewedSingleMemberMainRole}=await import('../src/source-semantic-group.mjs');
+ const source='Using the pad, proceed to reach into the VAT valve and wipe out as much of the VAT valve as possible. Replace the pad as it becomes dirty';
+ const target='使用擦拭墊，伸入 VAT 閥內，盡可能擦拭 VAT 閥。擦拭墊髒污時請更換。';
+ assert.equal(screenReviewedSingleMemberMainRole(source,target,'closed-standalone-v1'),true);
+ assert.equal(screenReviewedSingleMemberMainRole(source.replace('VAT valve as possible','isolation valve as possible'),target,'closed-standalone-v1'),false);
+ assert.equal(screenReviewedSingleMemberMainRole(source+' and',target,'closed-standalone-v1'),false);
+ assert.equal(screenReviewedSingleMemberMainRole(source.replace('reach into','open'),target,'closed-standalone-v1'),false);
 });

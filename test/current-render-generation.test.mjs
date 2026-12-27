@@ -273,7 +273,7 @@ test('actual ready Save queues once across batch learning/history and acquires l
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
   const env={memoryBootstrap:Promise.resolve(),loading:false,running:null,activeBatch:null,queuedExport:null,current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,pendingImagePrefetch:null,__LITE__:false,$,syntheticPublic:false,syntheticFixtureCurrent:()=>true,
    captureDocumentRenderGeneration,requireCurrentRenderGeneration,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
-   readyDocument:j=>j===job&&ready,finished:()=>true,awaitingImages:()=>false,activeGlossary:j=>j.glossary,refreshDocumentCatalog:()=>{},publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),readTranslationAssociationEvidence:()=>[],setButtons:()=>{},redraw:()=>{},offerProgressivePreview:()=>{},
+   readyDocument:j=>j===job&&ready,finished:()=>true,awaitingImages:()=>false,activeGlossary:j=>j.glossary,refreshDocumentCatalog:()=>{},publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),startImagePipelineTiming:()=>{},readTranslationAssociationEvidence:()=>[],setButtons:()=>{},redraw:()=>{},offerProgressivePreview:()=>{},
    translateJobs:async()=>{calls.push('body');},learnFinishedJob:async()=>{calls.push('learning');entered.resolve();await learning.promise;if(scenario==='batch-throw')throw Error('synthetic batch failure');},translateImages:async()=>{assert.fail('no images pending');},saveHistory:async()=>{calls.push('history');return true;},saveRepeat:async()=>{},captureAssociationBatchTerminalCurrent:()=>()=>true,updateAssociationBatchTerminal:()=>{},retrySettledEvidence:async()=>{calls.push('retry');}};
   const x=new Function(...Object.keys(env),reservation+batch+`
    return {runBatch,reserveDocumentExport,disabled:()=>{${button};return $('save').disabled;},state:()=>({active:!!activeBatch,queued:!!queuedExport,loading}),
@@ -510,4 +510,44 @@ test('actual canceled background Preview preserves only a still-current previous
   const r=reservePdfPreviewForSave(job,generation(job),()=>true);assert.ok(r);const ready=r.ready();
   try{released.resolve();await pending;assert.equal(await ready,true);assert.deepEqual(replaced,[]);assert.equal(stage.dataset.ready,stale?'false':'true');assert.equal(stage.dataset.page,stale?undefined:'1');assert.equal(stage.dataset.updating,undefined);assert.equal(committedRenderFrameCurrent(before),!stale);assert.equal(committedRenderFrameCurrent(after),!stale);}finally{released.resolve();await pending;r.release();}
  }
+});
+
+test('actual source-bound ahead figure is visible in page Preview while ordered Save stays incomplete; stale or copied source never survives',async()=>{
+ const {captureImageCoverageContext,recordImageCoverage}=await import('../src/upload-coverage.mjs');
+ const {retainStagedFigurePreview,stagedFigurePreviewCurrent,clearStagedFigurePreviews,effectiveFigureInput}=await import('../src/current-render-generation.mjs');
+ const {job,calls}=unseen(),doc=job.doc;doc.fileDigest='a'.repeat(64);
+ doc.graphicInventoryAt=()=>({rasterCount:1,needsQuickScan:true,vector:false,annotation:false,annotationCount:0,annotationUnknown:false,tiny:0,unboundRaster:false});
+ // Third page has already processed native body; first two figure pages
+ // still pending. One exact source PNG reading receipt, not a fake atlas.
+ doc.sections.push({p:3,units:[{text:'A panel is visible.',orig:'A panel is visible.',tr:null,boxes:[{x:1,y:10,w:32,h:10}]}]});
+ job.sections.push({lines:['A panel is visible.'],result:['面板可見。'],unresolved:[false]});
+ job.imageSections.length=1;
+ const section={label:'image',lines:['AFTER'],result:['之後'],unresolved:[false],imageReview:{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1}};
+ const observations=[{ordinal:0,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}];
+ const revision=()=>job.revision;
+ assert.equal(recordImageCoverage(doc,3,section,observations,{context:captureImageCoverageContext(doc,3,revision()),revision:revision(),diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}),true);
+ let live=true;const options={current:()=>live,revision};
+ assert.equal(retainStagedFigurePreview(job,3,{...section},options),false);
+ assert.equal(retainStagedFigurePreview(job,3,section,options),true);
+ assert.equal(stagedFigurePreviewCurrent(job,3),true);
+ assert.equal(job.imageSections.length,1);
+ assert.equal((await getPdfDirectPreview(job,3,allocate)).pdf.figure,'之後');
+ assert.equal(calls.at(-1).p,3);
+ live=false;assert.equal(retainStagedFigurePreview(job,3,section,{current:()=>true,revision}),false);live=true;
+ assert.equal(stagedFigurePreviewCurrent(job,3),false);assert.equal(effectiveFigureInput(job,3),undefined);
+ assert.equal(retainStagedFigurePreview(job,3,section,options),false);
+ const fresh=structuredClone(section);
+ assert.equal(recordImageCoverage(doc,3,fresh,observations,{context:captureImageCoverageContext(doc,3,revision()),revision:revision(),diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}),true);
+ assert.equal(retainStagedFigurePreview(job,3,fresh,options),true);
+ clearStagedFigurePreviews(job);assert.equal(effectiveFigureInput(job,3),undefined);
+ assert.equal(retainStagedFigurePreview(job,3,fresh,options),false);
+ assert.equal(job.imageSections.length,1);
+ // Ordered commit hands over a freshly source-proved same object, without
+ // another derived figure or claim of physical acceptance.
+ const final=structuredClone(section);
+ assert.equal(recordImageCoverage(doc,3,final,observations,{context:captureImageCoverageContext(doc,3,revision()),revision:revision(),diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}),true);
+ assert.equal(retainStagedFigurePreview(job,3,final,options),true);
+ job.imageSections.push({lines:[],result:[]},final);
+ assert.equal(effectiveFigureInput(job,3),final);
+ assert.equal(stagedFigurePreviewCurrent(job,3),false);
 });
