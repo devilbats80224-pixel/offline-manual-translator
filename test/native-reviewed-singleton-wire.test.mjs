@@ -392,3 +392,57 @@ test('older browser without resizable ArrayBuffer descriptor imports source modu
  `],{encoding:'utf8',timeout:30000});
  assert.equal(run.status,0,run.stderr);
 });
+
+test('passive singleton receipt transport exact single phase, typed chunk hash and duplicate payload release',async()=>{
+ const {installSingletonReceiptObserver,readSingletonReceiptPart,readSingletonSaveReceipt}=await import('./native-reviewed-singleton-receipt-transfer.mjs'),{createHash}=await import('node:crypto'),{runInNewContext}=await import('node:vm');
+ const H=b=>createHash('sha256').update(b).digest('hex'),edition='a'.repeat(64),sandbox={Uint8Array,btoa,atob,structuredClone,crypto:globalThis.crypto,MessageChannel:class{constructor(){this.port1={addEventListener:(_kind,fn)=>this.emit=fn};}}};
+ runInNewContext('('+installSingletonReceiptObserver.toString()+')('+JSON.stringify(edition)+');',sandbox);
+ const channel=new sandbox.MessageChannel(),bytes=new Uint8Array(1024*1024+17).fill(37),clean=new Uint8Array(73).fill(91),binding={sourceSha:edition,finalSha:H(bytes),cleanSha:H(clean),scopes:[[1,2,3,4]]},emit=(over={})=>channel.emit({data:{kind:'singleton-scoped-reviewed',sourceSha:edition,binding,bytes,clean,...over}});
+ sandbox.__singletonObservePhase('save');emit({sourceSha:'b'.repeat(64)});emit();bytes[0]=9;clean[0]=3;sandbox.__singletonObservePhase('');
+ const a=sandbox.__singletonObserved('save');assert.equal(a.count,1);assert.equal(a.observedBytes,1024*1024+90);assert.equal(a.retainedBytes,a.observedBytes);assert.equal(a.peakRetainedBytes,a.retainedBytes);assert.equal(Object.hasOwn(a,'bytes'),false);
+ const view={evaluate:async(_fn,arg)=>sandbox.__singletonObservedChunk(arg)},f=await readSingletonReceiptPart(view,'save','bytes',a.bytesLength,a.binding.finalSha,{retain:true}),c=await readSingletonReceiptPart(view,'save','clean',a.cleanLength,a.binding.cleanSha,{retain:true});
+ assert.ok(f&&c);assert.equal(f.bytes[0],37);assert.equal(c.bytes[0],91);assert.equal(f.chunks,2);assert.equal(f.largestChunk,1024*1024);assert.equal(f.transferredBytes,a.bytesLength);
+ assert.equal(await readSingletonReceiptPart(view,'save','bytes',a.bytesLength,'0'.repeat(64)),null);
+ const foreign={evaluate:async(_fn,arg)=>sandbox.__singletonObservedChunk({...arg,phase:'preview'})};assert.equal(await readSingletonReceiptPart(foreign,'save','bytes',a.bytesLength,a.binding.finalSha),null);
+ let releases=0;const releaseHeld={evaluate:async(_fn,arg)=>arg===undefined?(releases++,false):sandbox.__singletonObservedChunk(arg)};
+ assert.equal((await readSingletonSaveReceipt(releaseHeld,{...a,binding:{...a.binding,sourceSha:'b'.repeat(64)}},edition)).saveVerified,false);assert.equal(releases,0);
+ assert.equal((await readSingletonSaveReceipt(releaseHeld,{...a,binding:{...a.binding,finalSha:'0'.repeat(64)}},edition)).saveVerified,false);assert.equal(releases,0);
+ assert.equal((await readSingletonSaveReceipt(releaseHeld,{...a,binding:{...a.binding,cleanSha:'0'.repeat(64)}},edition)).saveVerified,false);assert.equal(releases,0);
+ assert.equal((await readSingletonSaveReceipt(releaseHeld,{...a,count:0},edition)).saveVerified,false);assert.equal(releases,0);
+ assert.equal((await readSingletonSaveReceipt(releaseHeld,a,edition)).saveVerified,false);assert.equal(releases,1);
+ const caller=await (await import('node:fs/promises')).readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');assert.match(caller,/if\(!receipt\.saveVerified\)return \{stage:'same-carrier-held',saveVerified:false,previewVerified:false,workerPhases\}/u);
+ const released={evaluate:async(_fn,arg)=>arg===undefined?sandbox.__singletonRelease('save'):sandbox.__singletonObservedChunk(arg)},accepted=await readSingletonSaveReceipt(released,a,edition);
+ assert.equal(accepted.saveVerified,true);assert.equal(H(accepted.saveBytes.bytes),a.binding.finalSha);assert.equal(H(accepted.saveClean.bytes),a.binding.cleanSha);
+ assert.equal(sandbox.__singletonObserved('save').retainedBytes,0);assert.equal(sandbox.__singletonObservedChunk({phase:'save',part:'bytes',offset:0,length:1}),null);
+ // Fresh Preview record in a separate controlled realm. Browser-local visual
+ // consumes exact captured bytes only after independent Node stream hash.
+ const second={Uint8Array,btoa,atob,structuredClone,crypto:globalThis.crypto,MessageChannel:class{constructor(){this.port1={addEventListener:(_kind,fn)=>this.emit=fn};}}};
+ runInNewContext('('+installSingletonReceiptObserver.toString()+')('+JSON.stringify(edition)+');',second);
+ const currentBinding={...binding,finalSha:H(bytes),cleanSha:H(clean)},ch=new second.MessageChannel();
+ second.__singletonObservePhase('preview');ch.emit({data:{kind:'singleton-scoped-reviewed',sourceSha:edition,binding:currentBinding,bytes,clean}});second.__singletonObservePhase('');
+ const meta=second.__singletonObserved('preview');meta.binding.scopes[0][0]=999;assert.equal(second.__singletonObserved('preview').binding.scopes[0][0],1);
+ const p=await readSingletonReceiptPart({evaluate:async(_f,arg)=>second.__singletonObservedChunk(arg)},'preview','bytes',meta.bytesLength,currentBinding.finalSha);assert.ok(p);assert.equal(p.bytes,null);
+ let visualCalls=0;second.__reviewedSingletonVisibleCheck=async x=>{visualCalls++;return H(x.candidate)===currentBinding.finalSha&&x.original[0]===1&&x.page===2;};
+ const visible={original:'AQID',page:2,scopes:currentBinding.scopes,expectedSHA:currentBinding.finalSha};assert.equal(await second.__singletonVisiblePreview(visible),true);assert.equal(visualCalls,1);
+ second.__reviewedSingletonVisibleCheck=async x=>{x.candidate[0]^=1;return true;};assert.equal(await second.__singletonVisiblePreview(visible),false);
+ sandbox.__singletonObservePhase('preview');emit();emit();emit();sandbox.__singletonObservePhase('');const b=sandbox.__singletonObserved('preview');
+ assert.equal(b.count,3);assert.equal(b.observedBytes,3*a.observedBytes);assert.equal(b.retainedBytes,0);assert.equal(b.peakRetainedBytes,a.observedBytes);assert.equal(sandbox.__singletonObservedChunk({phase:'preview',part:'bytes',offset:0,length:1}),null);
+});
+
+test('preview-only short lane uses actual independent visible proof before any Save and keeps full Save regression',async()=>{
+ const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
+ const start=code.indexOf('    const provePreview=async(save=null)=>{'),end=code.indexOf("    stage='save';await view.evaluate(",start),short=code.slice(start,end);
+ assert.ok(start>=0&&end>start);assert.match(short,/if\(previewOnly===true\)/u);assert.match(short,/saveVerified:false,scope:'selected-page-visible-only',wholeDocumentSemanticAcceptance:false/u);
+ assert.doesNotMatch(short,/waitForEvent\('download'|layout-report|#save\)\.click/u);
+ assert.match(code,/const previewResult=await provePreview\(save\)/u);assert.match(code,/readSingletonSaveReceipt\(view,save,sourceSha\)/u);
+ // Execute the exact exposed helper+short route with controlled browser UI
+ // seams; no real browser, PDF or physical acceptance claimed.
+ const source=new Uint8Array([1,2,3]),sourceSha='a'.repeat(64),binding={sourceSha,finalSha:'b'.repeat(64),cleanSha:'c'.repeat(64),scopes:[[1,2,3,4]]},wire={pageNumber:2,nativeSingleton:{rows:[{}]}};
+ let current,opened=0,trace=0,visible=0,release=0,streams=[],stage='translation';
+ const select={inputValue:async()=> '1',selectOption:async p=>{assert.equal(p,'2');}};
+ const view={locator:id=>id==='#pdf-compare'?{isVisible:async()=>false}:id==='#pdf-compare-open'?{click:async()=>{opened++;}}:id==='#pdf-compare-page'?select:id==='#pdf-compare-stage'?{evaluate:async()=>({stage:'preview-proved',placed:1})}:{},waitForFunction:async()=>true,evaluate:async(fn,arg)=>{const text=fn.toString();if(text.includes('__singletonObserved'))return {count:1,binding,bytesLength:3,cleanLength:2};if(text.includes('__singletonVisiblePreview')){assert.equal(arg.expectedSHA,binding.finalSha);visible++;return current;}if(text.includes('__singletonRelease')){release++;return true;}return true;}};
+ const preview=new Function('view','wire','source','sourceSha','workerPhases','captureTrace','logReceipt','readSingletonReceiptPart','reviewedSingletonCompositionDiagnostic','reviewedSingletonWorkerDiagnosticStage','openAdvanced','outward','previewOnly','mobilePreview','stage', 'return (async()=>{'+short+'})()');
+ const run=async flag=>{current=flag;streams=[];return preview(view,wire,source,sourceSha,{},async phase=>{assert.equal(phase,'preview');trace++;},()=>{},async(_v,phase,part,length,sha)=>{assert.equal(phase,'preview');assert.equal(sha,part==='bytes'?binding.finalSha:binding.cleanSha);streams.push(part);return {sha,transferredBytes:length};},()=>null,()=>null,()=>{throw Error('unexpected close');},0,true,true,stage);};
+ const ok=await run(true);assert.equal(ok.previewVerified,true);assert.equal(ok.saveVerified,false);assert.equal(ok.scope,'selected-page-visible-only');assert.equal(ok.wholeDocumentSemanticAcceptance,false);assert.equal(ok.viewportMode,'mobile-chromium-emulation');assert.deepEqual(streams,['bytes','clean']);assert.equal(opened,1);assert.equal(trace,1);assert.equal(visible,1);assert.equal(release,1);
+ const held=await run(false);assert.equal(held.previewVerified,false);assert.equal(held.saveVerified,false);assert.equal(held.stage,'visible-independent-held');assert.equal(release,1);
+});

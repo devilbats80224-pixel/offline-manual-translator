@@ -19,6 +19,18 @@ const partition=claims=>{
 };
 const completeGroup=(token,group,overridden)=>group.every(c=>catalog.includes(c)&&readVerifiedPublicImageOwner(token,c)&&!overridden(c))&&(!group[0]?.group||group.length===groupSizes[group[0].group]);
 const protectedAt=(edition,page,rotation)=>[...pageClaims(edition,page,rotation).map(c=>c.sourceReadingBox),...[...publicGraphicHeldRegions,...publicImageProtectedContexts].filter(([e,p])=>e===edition&&p===page).map(([, ,b])=>b)];
+// A different raster owner may have a complete grammatical OCR reading
+// even when this page also has exact reviewed graphic claims. Unknown
+// unlocalized sources and the entire claimed owner remain protected.
+export function disjointBulkClosedOcrOwner(label,edition,page,rotation){
+ try{
+  if(graphicSourceUnknownAt(edition,page)||!pageClaims(edition,page,rotation).length)return false;
+  const owner=own(label,'figure'),box=own(label,'box');
+  if(!rectangle(owner)||!rectangle(box)||box[0]<owner[0]||box[1]<owner[1]||box[2]>owner[2]||box[3]>owner[3])return false;
+  const regions=[...pageClaims(edition,page,rotation).map(c=>c.anchor),...protectedAt(edition,page,rotation)];
+  return regions.length>0&&regions.every(b=>rectangle(b)&&!overlap(owner,b));
+ }catch{return false;}
+}
 export function protectUnverifiedBulkImageLabels(labels,edition,page,rotation){
  const protectedBoxes=protectedAt(edition,page,rotation);
  const claims=pageClaims(edition,page,rotation);

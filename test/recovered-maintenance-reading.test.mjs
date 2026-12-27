@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {recoveredMaintenanceReading} from '../src/recovered-maintenance-reading.mjs';
+import {recoveredMaintenanceReading,recoveredMaintenanceStructuredFieldLabels} from '../src/recovered-maintenance-reading.mjs';
 import {screenReading} from '../src/upload-coverage.mjs';
 import {screenClosedSourceOnlyDraft} from '../src/source-semantic-group.mjs';
 test('general recovered heading forms preserve the full printed section ID and continuation',()=>{
@@ -47,4 +47,23 @@ test('the complete polymer sentence requires the explicit DI Water and visible a
  assert.equal(recoveredMaintenanceReading(s.replace('DI Water.','DI')),null);
  assert.equal(recoveredMaintenanceReading(s.replace('without dripping','while dripping')),null);
  assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,a.text.replace('不會滴入','會滴入'),{maintenance:true}),false);
+});
+
+test('actual complete TEL and AMAT structured headings use current vacuum chamber/component roles and exact original pins',async()=>{
+ const {boundedSourceSHA256:H}=await import('../src/bounded-source-sha.mjs'),{reviewedReconstructedSingle}=await import('../src/reviewed-reconstructed-reading.mjs'),{currentCatalogueReadingTargets,currentCatalogueReadingPins}=await import('../src/reviewed-reconstructed-reading-pins.mjs'),{translationIssues}=await import('../src/translation-quality.mjs'),{screenReading}=await import('../src/upload-coverage.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs'),{admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs');
+ const rows=[
+ ['Model: TEL OXS ETCH Process Residue: Process-induced residue from etch process Vacuum Chamber Component: Electrostatic Chuck (ESC)','機型：TEL OXS ETCH；製程殘留物：蝕刻製程產生的殘留物；真空腔室零組件：靜電吸盤（ESC）。','74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',1,11,'a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949','9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72','a22ca6a620aeecc5711a6915b3c51fd3abf33195d6d21dddb79072bdc9109d79'],
+ ['Model: AMAT PVD TxZ Chamber Process Residue: Process-induced residue from PVD process Vacuum Chamber Component: Chamber, Lid, Gas Box, Electrostatic Chuck (ESC)','機型：AMAT PVD TxZ Chamber；製程殘留物：PVD製程產生的殘留物；真空腔室零組件：腔室、上蓋、氣體箱、靜電吸盤（ESC）。','6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',2,5,'4c09aa3791153d06104b9c6f75e358153e5abf39825dc73c8c366d27d4e495c1','60d7037b42b49bfae2c54ef5e40f5e8444483af18635c66f50b59ede3fa4edfa','3931c53370c0ff8d93a4cde5e91efc0377c5d9ce92fe8ad0cc83df042ae99e60']];
+ for(const [source,target,edition,page,ordinal,originalSourceSHA,sourceSHA,targetSHA] of rows){
+  assert.equal(H(source),sourceSHA);assert.equal(H(target),targetSHA);
+  assert.deepEqual(recoveredMaintenanceReading(source),{role:'heading',text:target});const r=reviewedReconstructedSingle({edition,page,ordinal,originalSourceSHA,source});assert.ok(r);assert.equal(r.targetSHA,targetSHA);assert.equal(r.paintAuthority,false);assert.equal(r.automaticStore,false);
+  assert.deepEqual(translationIssues(source,target,true),[]);assert.equal(screenReading(source,target,{maintenance:true}).state,'reading-screen-clear');assert.ok(printedNumericInvariant(source,target).exact&&admitsDomainSentence(source,target));
+  assert.deepEqual(recoveredMaintenanceStructuredFieldLabels(source,target),[{sourceLabel:'Model:',targetLabel:'機型：'},{sourceLabel:'Process Residue:',targetLabel:'製程殘留物：'},{sourceLabel:'Vacuum Chamber Component:',targetLabel:'真空腔室零組件：'}]);
+  for(const wrong of [target.replace('真空腔室零組件：','真空 Chamber 部件：'),target.replace('靜電吸盤','其他零件'),target+'額外字'])assert.equal(recoveredMaintenanceStructuredFieldLabels(source,wrong),null);
+  assert.equal(recoveredMaintenanceStructuredFieldLabels(source.replace('Model:','Equipment:'),target),null);assert.equal(recoveredMaintenanceStructuredFieldLabels(source.replace('Process Residue:',''),target),null);
+  assert.equal(reviewedReconstructedSingle({edition,page,ordinal:ordinal+1,originalSourceSHA,source}),null);
+ }
+ const am=rows[1],catalogueTarget=am[1].replace('氣體箱','氣體分配盒'),pin=currentCatalogueReadingPins.find(p=>p.edition===am[2]&&p.page===am[3]&&p.ordinal===am[4]);
+ assert.equal(pin.priorTargetSHA,am[7]);assert.equal(pin.targetSHA,H(catalogueTarget));assert.equal(currentCatalogueReadingTargets[pin.targetSHA],catalogueTarget);assert.deepEqual(translationIssues(am[0],catalogueTarget,true),[]);
+ assert.equal(recoveredMaintenanceStructuredFieldLabels(am[0],catalogueTarget),null,'noncanonical catalogue variant needs its own current style proof');
 });

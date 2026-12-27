@@ -1,3 +1,4 @@
+import {isOfficeSourceDocument,officeSourceContext,officePlacementState} from './office-source.mjs';
 // Live source and result ledger; only existing source/reading/OCR receipts.
 // No inference, document reads, rescan, approval, or paint authority here.
 import {pageCoverage,screenReading,imageCoverage} from './upload-coverage.mjs';
@@ -9,7 +10,7 @@ const outputStamp=x=>x?JSON.stringify([x.lines,x.result,x.unresolved]):null;
 const stateOf=(r,processed)=>({...r,processed,action:r.state==='exact-printed-literal'?'protected-literal':r.state==='reading-screen-clear'?r.sourceSemanticGroupReading==='whole-reading-not-proved'||r.sourceGroupReading==='whole-reading-not-proved'?'whole-group-pending':'draft-reading':processed?'target-reproof-pending':'not-processed'});
 export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
  try{
- const rev=stamp(revision),edition=doc.fileDigest,pages=doc.sections.map((section,i)=>{
+ const office=officeSourceContext(doc),rev=stamp(revision),edition=doc.fileDigest,pages=doc.sections.map((section,i)=>{
   const graph=stamp(nativeSourceGraph(section)),original=pageCoverage(doc,i,null,{maintenance});
   if(!original)throw Error('source inventory unavailable');
   const ownership=doc.renderComparison?nativeItemOwnershipForDocument(doc,i+1):null;
@@ -17,7 +18,7 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
    items:ownership?{total:ownership.itemCount,bound:ownership.boundItemCount,unbound:ownership.unboundItemCount}:null,imageRows:null,graphic:null};
  });
  const current=(r=revision)=>doc.fileDigest===edition&&stamp(r)===rev&&doc.sections.length===pages.length;
- const pageCurrent=i=>pages[i]?.section===doc.sections[i]&&pages[i].graph===stamp(nativeSourceGraph(doc.sections[i]))&&pages[i].units.length===doc.sections[i].units.length&&pages[i].units.every((u,k)=>u===doc.sections[i].units[k]);
+ const pageCurrent=i=>pages[i]?.section===doc.sections[i]&&pages[i].graph===stamp(nativeSourceGraph(doc.sections[i]))&&pages[i].units.length===doc.sections[i].units.length&&pages[i].units.every((u,k)=>u===doc.sections[i].units[k]&&(!isOfficeSourceDocument(doc)||office?.current(u,doc.sections[i])===true));
  function currentGraphicWork(i,inventory){
   const p=pages[i],scan=p.scan;
   if(!scan||!p.actualRegions)return;
@@ -93,7 +94,7 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
  function row(i,ordinal,unit,target,unresolved,r=revision){
   const p=pages[i],prior=p?.rows[ordinal];if(typeof target!=='string'||typeof unresolved!=='boolean'||!current(r)||!prior||p.section!==doc.sections[i]||p.units[ordinal]!==unit||p.section.units[ordinal]!==unit||unit.text!==p.texts[ordinal]||doc.renderComparison&&unit.orig!==unit.text)return false;
   const result=screenReading(unit.text,target,{unresolved,maintenance,nativePageLines:p.texts,documentDigest:edition,sourcePage:i+1,sourceOrdinal:ordinal,nativePageUnits:doc.renderComparison?p.units:null,nativePageRotation:p.section.view?.rotation,nativePageView:p.section.view});
-  p.rows[ordinal]=stateOf({...prior,...result,placement:doc.renderComparison&&typeof target==='string'&&target!==unit.text?(unit.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'},target.trim().length>0);
+  p.rows[ordinal]=stateOf({...prior,...result,placement:isOfficeSourceDocument(doc)?officePlacementState(unit,target):doc.renderComparison&&typeof target==='string'&&target!==unit.text?(unit.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'},target.trim().length>0);
   return true;
  }
  function recordGraphicScan(i,image,census,r=revision){
@@ -134,7 +135,7 @@ export function createLiveReaderLedger(doc,revision,{maintenance=false}={}){
   const sections=pages.map((p,i)=>{
    foreignOutputRows+=p.foreignOutputRows;mismatchedSourceRows+=p.mismatchedSourceRows;
    for(const x of p.rows){total++;if(x.processed)processed++;counts[x.action]=(counts[x.action]??0)+1;if(x.action==='whole-group-pending')groupPending++;
-    if(doc.renderComparison&&x.processed&&x.action!=='protected-literal')placementPending++;}
+    if((doc.renderComparison||isOfficeSourceDocument(doc))&&x.processed&&x.action!=='protected-literal')placementPending++;}
    if(!p.items&&doc.renderComparison)unknownItems++;else if(p.items){sourceItems+=p.items.total;unboundItems+=p.items.unbound;}
    if(p.actualRegions)currentGraphicWork(i,doc.graphicInventoryAt?.(i+1));
    const graphic=p.graphic??{state:doc.scanIllustrations?'graphic-source-unknown':'not-applicable',rasterCount:null};
