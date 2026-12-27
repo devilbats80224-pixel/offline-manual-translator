@@ -66,6 +66,9 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof,sourceBytes)
   assert.equal(prepareReviewedCompleteGroupTargetFlow({...flowArgs,measure:()=>({width:10000,left:0,right:10000,ascent:8,descent:1,carrier:10000})}),null);
   assert.equal(prepareReviewedCompleteGroupTargetFlow({...flowArgs,measure:()=>({width:0,left:0,right:0,ascent:1,descent:1,carrier:0})}),null);
   let fitLive=true;assert.equal(prepareReviewedCompleteGroupTargetFlow({...flowArgs,current:()=>fitLive,measure:(...args)=>{fitLive=false;return measure(...args);}}),null);
+  let getterReads=0;assert.equal(prepareReviewedCompleteGroupTargetFlow({...flowArgs,measure:(...args)=>{const m=measure(...args);Object.defineProperty(m,'width',{get(){getterReads++;return getterReads<=2?10:NaN;}});return m;}}),null);assert.equal(getterReads,0);
+  let callbackLive=true,callbackCalls=0;assert.equal(prepareReviewedCompleteGroupTargetFlow({...flowArgs,current:()=>callbackLive,measure:(...args)=>{callbackLive=++callbackCalls!==1;return measure(...args);}}),null);assert.equal(callbackCalls,1);
+
   assert.equal(await prepareReviewedCompleteGroupEmphasis({plan:{...plan},source:sourceBytes,open,OPS}),null);const wrong=sourceBytes.slice();wrong[0]^=1;assert.equal(await prepareReviewedCompleteGroupEmphasis({plan,source:wrong,open,OPS}),null);
   // The ordinary source cap is unchanged; neither a foreign group nor an
   // independently established member can enter the new source-only lane.

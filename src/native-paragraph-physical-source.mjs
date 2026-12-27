@@ -197,8 +197,16 @@ export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current
    let next=x,previousRight=x;const runs=[];
    for(const seg of emphasis.segments){
     const start=Math.max(seg.start,fromOffset),end=Math.min(seg.end,toOffset);if(start>=end)continue;
-    const value=target.slice(start,end),m=measure(value,size,traits(seg.bold));
-    if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(finite)||m.width<=0||m.carrier<=0||m.ascent<0||m.descent<0)throw Error('whole-group-fit-metric');
+    const value=target.slice(start,end),result=measure(value,size,traits(seg.bold));
+    // A measurement callback may revoke source/selection or return an
+    // accessor. Observe currentness immediately, then snapshot only the
+    // six own finite data fields. Do not invoke a getter or trust a second
+    // read, even when the preceding measurement looked valid.
+    if(!live())throw Error('whole-group-fit-stale');
+    const names=['width','left','right','ascent','descent','carrier'],m={};
+    if(!result||Object.getPrototypeOf(result)!==Object.prototype||Reflect.ownKeys(result).length!==names.length)throw Error('whole-group-fit-metric');
+    for(const name of names){const descriptor=Object.getOwnPropertyDescriptor(result,name);if(!descriptor||!Object.hasOwn(descriptor,'value')||!finite(descriptor.value))throw Error('whole-group-fit-metric');m[name]=descriptor.value;}
+    if(!live()||m.width<=0||m.carrier<=0||m.ascent<0||m.descent<0)throw Error('whole-group-fit-metric');
     const l=next-m.left,r=next+Math.max(m.width,m.right,m.carrier);
     if(r>scope[2]-.5)return {overflow:true};
     if(l<scope[0]+.5||y-m.descent<scope[1]+.5||y+m.ascent>scope[3]-.5||runs.length&&l<previousRight)return null;
@@ -232,7 +240,7 @@ export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current
   for(const cap of nativeDisplayPointAttempts(Math.max(...plan.lines.map(l=>l.h)),8)){rows=solve(0,0,cap);if(rows)break;}
   if(!rows||!live()||rows.length!==plan.lines.length||!rows.some(r=>r.used)||rows.map(r=>target.slice(r.start,r.end)).join('')!==target||
     rows.some((r,i)=>r.line!==i||!same(r.scope,plan.scopes[i])||r.used!==Boolean(r.runs.length)||r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==rows[i-1].end)||
-    rows.flatMap(r=>r.runs).some((r,i,a)=>r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==a[i-1].end||r.size<8||!emphasis.segments.some(seg=>seg.bold===r.bold&&seg.start<=r.start&&seg.end>=r.end)))return null;
+    rows.flatMap(r=>r.runs).some((r,i,a)=>r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==a[i-1].end||![r.x,r.y,r.size,r.width,r.carrier].every(finite)||r.width<=0||r.carrier<=0||r.size<8||!emphasis.segments.some(seg=>seg.bold===r.bold&&seg.start<=r.start&&seg.end>=r.end)))return null;
   const token=freeze({edition:emphasis.edition,page:emphasis.page,members:emphasis.members.slice(),sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,sourcePlanSHA:emphasis.sourcePlanSHA,styleTranscriptSHA:emphasis.styleTranscriptSHA,rows,fontFamily:'Noto Serif CJK TC',fontAuthority:false,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
   groupTargetFlows.set(token,{current:live,valid:true});return reviewedCompleteGroupTargetFlowCurrent(token)?token:null;
  }catch{return null;}
