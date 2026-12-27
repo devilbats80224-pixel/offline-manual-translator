@@ -389,6 +389,59 @@ function alignWholeSentence(raw,spans){
  }
  return edits.sort((a,b)=>b.start-a.start).reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
 }
+// A complete natural descriptive response may place a short glossary noun
+// after its longer compound. The ordinary aligner chooses the first short
+// occurrence and can consume part of the longer one before failing. Only
+// after that refusal, recover an exact disjoint assignment: the contained
+// occurrence must belong to a unique longer original noun AND its exact
+// glossary compound. Limit this recovery to an exact, complete positive
+// display-location relation. A different sentence role, additional noun
+// modifiers or modal cannot be inferred from a substring match.
+function alignNestedDescriptiveGlossary(source,raw,spans){
+ try{
+  if(typeof source!=='string'||typeof raw!=='string'||source.length>360||raw.length>1600||!/^\s*(?:the|an?|this|that|these|those)\s+/iu.test(source)||
+     !/^[\p{Script=Han}\p{P}\s]+$/u.test(raw)||!/[。.!?]$/u.test(raw.trim())||badRepeat(raw)||leakedMarker(raw)||
+     spans.length!==2)return null;
+  const [first,second]=spans;
+  if(first.end>second.start||!Number.isSafeInteger(first.start)||!Number.isSafeInteger(first.end)||!Number.isSafeInteger(second.start)||!Number.isSafeInteger(second.end))return null;
+  const sourceRole=source.slice(0,first.start)+'A'+source.slice(first.end,second.start)+'B'+source.slice(second.end);
+  if(!/^(?:the|an?|this|that) A is displayed beside (?:the|an?|this|that) B[.]$/iu.test(sourceRole))return null;
+  const entries=spans.map((token,i)=>{
+   const old=token.old,gloss=token.value?.split('（',1)[0];
+   if(typeof old!=='string'||!/^([A-Za-z]+)(?: [A-Za-z]+)*$/u.test(old)||
+      typeof gloss!=='string'||!/^\p{Script=Han}{2,}$/u.test(gloss)||
+      token.value!==gloss+'（'+old+'）'||source.slice(token.start,token.end)!==old||
+      !/\b(?:the|an?|this|that|these|those)\s+$/iu.test(source.slice(0,token.start)))return null;
+   return {old:old.toLowerCase(),gloss,value:token.value,role:i===0?'A':'B'};
+  });
+  if(entries.some(t=>!t)||new Set(entries.map(t=>t.old)).size!==entries.length||new Set(entries.map(t=>t.gloss)).size!==entries.length)return null;
+  const selected=[];let contained=false;
+  for(const entry of entries.sort((a,b)=>b.gloss.length-a.gloss.length)){
+   const candidates=[];let nestedCopies=0;
+   for(let at=raw.indexOf(entry.gloss);at>=0;at=raw.indexOf(entry.gloss,at+1)){
+    const end=at+entry.gloss.length,overlap=selected.filter(q=>at<q.end&&end>q.start);
+    if(overlap.length){
+     const q=overlap[0];
+     if(overlap.length!==1||at<q.start||end>q.end||entry.gloss.length>=q.gloss.length||
+        !(' '+q.old+' ').includes(' '+entry.old+' ')||q.gloss.split(entry.gloss).length!==2||++nestedCopies!==1)return null;
+     contained=true;
+    }else candidates.push({start:at,end});
+   }
+   if(candidates.length!==1)return null;
+   selected.push({...entry,...candidates[0]});
+  }
+  if(!contained||selected.length!==entries.length)return null;
+  selected.sort((a,b)=>b.start-a.start);
+  // Every target character outside the exact allocated nouns must belong
+  // to the independently paired relation. In particular no inferred
+  // standalone noun boundary, omitted word, qualifier or modal survives.
+  const targetRole=selected.reduce((out,e)=>out.slice(0,e.start)+e.role+out.slice(e.end),raw).trim();
+  if(!/^(?:B旁(?:邊)?顯示(?:著)?A|A顯示(?:於|在)B旁(?:邊)?)[。.]$/u.test(targetRole))return null;
+  // Keep every non-anchor character and exact occurrence intact. This is
+  // not a source rewrite, translation completion or permission to learn.
+  return selected.reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
+ }catch{return null;}
+}
 function catalogIdentity(source,terms){
  const s=source.trim();
  if(terms.has(s.toLowerCase()))return formatTerm(s,terms);
@@ -931,6 +984,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const whole=protectedInput
     ? (typeof raw==='string'&&/\p{Script=Han}/u.test(raw)&&!badRepeat(raw)?restore(raw,protectedInput.seq):null)
     : alignWholeSentence(raw,spans);
+  // Closed ordinary descriptive shape only. All existing primary,
+  // protected, numeric, role and retry guards remain unchanged.
+  if(whole===null&&!lockedTerminology&&!contextual&&!scanLimit&&input===source&&descriptive){
+    const nested=alignNestedDescriptiveGlossary(source,raw,spans);
+    if(nested!==null&&!modelIssues(nested).length&&admitsDomainSentence(source,nested))
+      return {text:nested,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'natural-nested-exact-alignment'};
+  }
   const failedDraftReason=()=>{
     if(typeof raw!=='string'||!raw.trim())return 'draft-empty';
     if(leakedMarker(raw)||badRepeat(raw))return 'protected-anchor-unmatched';

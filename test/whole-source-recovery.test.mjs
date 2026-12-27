@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {renderText} from '../src/core.mjs';
+import {renderText,parseGlossary} from '../src/core.mjs';
 
 test('natural complete descriptive source succeeds once without marker-encoded inference',async()=>{
  const source='The MiraWIPE cloth is available on the workbench.';
@@ -71,4 +71,42 @@ test('unsafe natural response never advances closed timed operation, even if a c
   assert.equal(r.untranslated,true,target);
   assert.deepEqual(calls,['primary','compact-retry']);
  }
+});
+
+
+test('exact nested ordinary glossary compounds do not steal the distinct natural noun occurrence',async()=>{
+ const source='The indicator is displayed beside the status indicator.';
+ const terms=parseGlossary('indicator = 指示器\nstatus indicator = 狀態指示器'),raw='狀態指示器旁顯示指示器。',calls=[];
+ const result=await renderText(source,terms,async(q,r)=>{calls.push([q,r]);return r==='primary'?raw:null;});
+ assert.deepEqual(calls,[[source,'primary']]);assert.equal(result.text,'狀態指示器（status indicator）旁顯示指示器（indicator）。');
+ assert.equal(result.untranslated,false);assert.equal(result.review,true);assert.equal(result.verifiedProcedure,false);assert.equal(result.retryKind,'natural-nested-exact-alignment');
+ // The ordinary nonoverlapping successful route remains unchanged.
+ const direct=await renderText(source,terms,async()=> '指示器顯示於狀態指示器旁。');assert.equal(direct.untranslated,undefined);assert.equal(direct.review,false);assert.equal(direct.retryKind,undefined);
+});
+test('nested fallback never guesses duplicate, omitted, cross-role, unknown, numeric or conditional anchors',async()=>{
+ const terms=parseGlossary('indicator = 指示器\nstatus indicator = 狀態指示器');
+ const source='The indicator is displayed beside the status indicator.';
+ const cases=[
+  [source,'狀態指示器旁顯示指示器及指示器。',terms], // duplicate standalone
+  [source,'狀態指示器旁顯示其他設備。',terms], // missing short
+  [source,'狀態指示器和指示器。',terms], // noun list only, no translated clause
+  ['The indicator is displayed beside the status indicator and the fault indicator.','狀態指示器旁顯示指示器及故障指示器。',parseGlossary('indicator = 指示器\nstatus indicator = 狀態指示器\nfault indicator = 故障指示器')], // multiple nested copies
+  [source,'狀態指示器旁顯示指示配件。',terms], // partial only
+  [source,'狀態指示器旁顯示指示器 X9。',terms], // unknown printed residue
+  [source,'狀態指示器旁不顯示指示器。',terms], // invented negative
+  [source,'狀態指示器旁必須顯示指示器。',terms], // added obligation
+  [source,'狀態指示器旁務必顯示指示器。',terms],
+  [source,'狀態指示器旁須顯示指示器。',terms],
+  [source,'狀態指示器旁顯示主指示器。',terms], // embedded standalone noun
+  [source,'狀態指示器旁顯示指示器配件。',terms],
+  [source,'狀態指示器旁安裝指示器。',terms], // verb reversal
+  [source,'狀態指示器上方顯示指示器。',terms], // location changed
+  [source,'狀態指示器旁顯示指示器之後移動。',terms], // extra operation
+  ['The indicator is located beside the status indicator.','狀態指示器旁顯示指示器。',terms], // unsupported relation
+  ['The indicator is displayed beside the register.','狀態指示器旁顯示指示器。',parseGlossary('indicator = 指示器\nregister = 狀態指示器')], // no original compound relation
+  ['The indicator is displayed beside the status indicator at 12 mm.','狀態指示器旁顯示指示器。',terms], // missing unit/quantity
+  ['The indicator is not displayed beside the status indicator.','狀態指示器旁顯示指示器。',terms], // explicit negative
+  ['Inspect the indicator displayed beside the status indicator.','狀態指示器旁顯示指示器。',terms], // imperative
+ ];
+ for(const [s,raw,t] of cases){const result=await renderText(s,t,async(q,r)=>r==='primary'?raw:null);assert.equal(result.untranslated,true);assert.notEqual(result.retryKind,'natural-nested-exact-alignment');}
 });
