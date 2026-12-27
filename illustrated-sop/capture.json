@@ -170,5 +170,682 @@
   "captureCommit": "ddfdde9c300c07b668e26d12eaead1ea3fbd2962",
   "deployedCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
   "visualReview": "All fourteen original actual red callouts individually checked. Mobile history explicitly unavailable; no completed download claim.",
-  "sourceShellSHA": "be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5"
+  "sourceShellSHA": "be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5",
+  "completeWorkflow": {
+    "schema": "translator-complete-workflow-v1",
+    "captureCommit": "df7427d87b205a65200bd7d53481fffe782ccf9d",
+    "captureArtifactSHA": "589bbce6ed91578d4673f5ade5a5e43efafbf6608efa3529b713b334fb661f3e",
+    "setupCommit": "55399c2fcbdb2c6410e7d17d430db51d81869934",
+    "setupArtifactSHA": "5659e97ed5636443d718362ca55344c9fc6fc65ec4d9bc4bb968fff0d7f57a3f",
+    "workflow": {
+      "schema": "translator-illustrated-synthetic-v1",
+      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
+      "originalSHA": "3254a62721d50bb1f2e339fa1c1df3621c4916cb393e19d6aaa22ef7907312d6",
+      "syntheticOnly": true,
+      "physicalPhone": false,
+      "outwardRequests": 0,
+      "errors": 0,
+      "verifiedTranslation": true,
+      "regionPreviewOnly": true,
+      "downloadNotClaimed": true,
+      "captures": [
+        {
+          "name": "05-page-step-desktop.png",
+          "sha256": "3f248e7d795def8a61394bbbb04779fea74078baa58436deacd8c5379be34848",
+          "bytes": 104122,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 183,
+            "y": 741.6875,
+            "width": 914,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "05-auto-start-desktop.png",
+          "sha256": "5f093999b803d6224b52570c1c523a983bdab3462dcc31e029c8b31cb9989f70",
+          "bytes": 113073,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 183,
+            "y": 243.796875,
+            "width": 430,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "06-memory-desktop.png",
+          "sha256": "8825d37706cbf184570c1d45e767016c1a4f5f9d516fa9aa7d2cf8ed0e4bbfc9",
+          "bytes": 300604,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 667,
+            "y": 488.59375,
+            "width": 430,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "06-public-desktop.png",
+          "sha256": "b45bf1e35925a86f2494cd0ac6d9079bd3728a1d3fe6403ab1bf53fb408b4004",
+          "bytes": 154957,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 667,
+            "y": 406.359375,
+            "width": 430,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "05-completion-desktop.png",
+          "sha256": "9ce56e22f7a1c9a34f0990054add20e3f689ffc4750d9cd560706b9fcef13a73",
+          "bytes": 115882,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 451,
+            "y": 406.84375,
+            "width": 73.015625,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "05-page-desktop.png",
+          "sha256": "4b3e86454d27a1d7a9b85888de6f7a26dd83c5001f9567e58828801d4b9f54f8",
+          "bytes": 78523,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 252,
+            "y": 217.0625,
+            "width": 63,
+            "height": 26.390625
+          }
+        },
+        {
+          "name": "06-reading-desktop.png",
+          "sha256": "0565fc0f1fe640f9eab70bdf107541a668131c411b36e96fcfd1cd76587f0b8a",
+          "bytes": 123042,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 183,
+            "y": 396.921875,
+            "width": 124,
+            "height": 46.390625
+          }
+        },
+        {
+          "name": "06-workspace-desktop.png",
+          "sha256": "bbabe8ab18c6eedfd6b7f38c6ef892d74892ce7659ccbcbfd47d251ec0bda51e",
+          "bytes": 122402,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 491.65625,
+            "y": 396.921875,
+            "width": 140,
+            "height": 46.390625
+          }
+        },
+        {
+          "name": "05-page-step-mobile.png",
+          "sha256": "ddb7b730c2d51114b8e22751058a59de8bf3d255899c12b0790f845b95bd1882",
+          "bytes": 79762,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 362.828125,
+            "width": 326,
+            "height": 26
+          }
+        },
+        {
+          "name": "05-auto-start-mobile.png",
+          "sha256": "90df4c3850b01a4bb3d63a1d32537ca80b83245b252f3882c341c1f8a9f843c2",
+          "bytes": 62622,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 405.671875,
+            "width": 326,
+            "height": 26
+          }
+        },
+        {
+          "name": "06-memory-mobile.png",
+          "sha256": "0a0222d2eddbfb113c1b83928878ed9205a9d93f294f75ac7055cd5505fd88d1",
+          "bytes": 108049,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 344.828125,
+            "width": 326,
+            "height": 26
+          }
+        },
+        {
+          "name": "06-public-mobile.png",
+          "sha256": "5e497795675192f0088062a2acf9fdbd977ca3a575eb1164685786c6722cced1",
+          "bytes": 111128,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 318.5625,
+            "width": 326,
+            "height": 26
+          }
+        },
+        {
+          "name": "05-completion-mobile.png",
+          "sha256": "2acec7ff9730f3efca0a909a46dec38d642942f5259b3c7ed6252f4c197ddff2",
+          "bytes": 82161,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 268.1875,
+            "y": 318.40625,
+            "width": 73.015625,
+            "height": 26
+          }
+        },
+        {
+          "name": "05-page-mobile.png",
+          "sha256": "518049672fa08cf9a74266de4421e5a8f6b4acb34079090589510d76973ca22f",
+          "bytes": 44450,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 101,
+            "y": 71.1875,
+            "width": 81,
+            "height": 33
+          }
+        },
+        {
+          "name": "06-reading-mobile.png",
+          "sha256": "edc6d44099dc087ee3e6526cb9304ab42d6c2eb5601dc978f5b80bcea5fb7290",
+          "bytes": 79320,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 308.40625,
+            "width": 124,
+            "height": 46
+          }
+        },
+        {
+          "name": "06-workspace-mobile.png",
+          "sha256": "9ec3a67efcae50d9f950b25d96013bd1cf665824214666b631c0900ce5a01a8a",
+          "bytes": 78054,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 32,
+            "y": 388.40625,
+            "width": 140,
+            "height": 46
+          }
+        }
+      ]
+    },
+    "setup": {
+      "schema": "translator-setup-actual-controls-v1",
+      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
+      "originalSHA": "8e2275159f185a06735630384206a90a38977f3da5d33a7291bedb93566b175c",
+      "syntheticOnly": true,
+      "physicalPhone": false,
+      "outwardRequests": 0,
+      "errors": 0,
+      "verifiedTranslation": false,
+      "regionPreviewOnly": false,
+      "downloadNotClaimed": true,
+      "captures": [
+        {
+          "name": "05-page-step-desktop.png",
+          "sha256": "301cdf60e797cb7de8394558cb7f44fa9b2a857a304a701c9084d46a09da6042",
+          "bytes": 104072,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 187,
+            "y": 744.6875,
+            "width": 160,
+            "height": 19
+          }
+        },
+        {
+          "name": "05-auto-start-desktop.png",
+          "sha256": "b357543e19476cd401790e0aa318e65d9f434d357b36cc3952be4f659708d71e",
+          "bytes": 113611,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 187,
+            "y": 246.796875,
+            "width": 133.09375,
+            "height": 19
+          }
+        },
+        {
+          "name": "06-memory-desktop.png",
+          "sha256": "3a389356a84821cb8ef8f36676c6db1109b4c096232987622be1be07092d8cb5",
+          "bytes": 300857,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 671,
+            "y": 491.59375,
+            "width": 261.09375,
+            "height": 19
+          }
+        },
+        {
+          "name": "06-public-desktop.png",
+          "sha256": "6c8c1e2cc04976d6a6fa2c21da6e40872a8803d9d97ce528936ff5ed4818d358",
+          "bytes": 155416,
+          "dimensions": [
+            1280,
+            840
+          ],
+          "mode": "desktop",
+          "control": {
+            "x": 671,
+            "y": 409.359375,
+            "width": 277.09375,
+            "height": 19
+          }
+        },
+        {
+          "name": "05-page-step-mobile.png",
+          "sha256": "e2c340fd4440765caaf3c1df2e834467910417ab7689c98fd9a91ae735bfd47b",
+          "bytes": 80307,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 34,
+            "y": 365.828125,
+            "width": 158,
+            "height": 19
+          }
+        },
+        {
+          "name": "05-auto-start-mobile.png",
+          "sha256": "f098582bac5643f35fb8cd25cae7f52c4cbf0a7a7c15018fd0571b4df9da61c8",
+          "bytes": 62787,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 34,
+            "y": 408.671875,
+            "width": 131.0859375,
+            "height": 19
+          }
+        },
+        {
+          "name": "06-memory-mobile.png",
+          "sha256": "ff47c8253a590eb705724bbe997492e0b02621960ccd58d3c86f38ea85eb312f",
+          "bytes": 108304,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 34,
+            "y": 347.828125,
+            "width": 259.0859375,
+            "height": 19
+          }
+        },
+        {
+          "name": "06-public-mobile.png",
+          "sha256": "1ae83f0db57d1ca941c929a69bac83fdeea12a569e01b7e9a4759c6578429eba",
+          "bytes": 111762,
+          "dimensions": [
+            390,
+            664
+          ],
+          "mode": "mobile",
+          "control": {
+            "x": 34,
+            "y": 321.5625,
+            "width": 275.0859375,
+            "height": 19
+          }
+        }
+      ]
+    },
+    "captures": [
+      {
+        "name": "05-page-step-desktop.png",
+        "sha256": "301cdf60e797cb7de8394558cb7f44fa9b2a857a304a701c9084d46a09da6042",
+        "bytes": 104072,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 187,
+          "y": 744.6875,
+          "width": 160,
+          "height": 19
+        }
+      },
+      {
+        "name": "05-auto-start-desktop.png",
+        "sha256": "b357543e19476cd401790e0aa318e65d9f434d357b36cc3952be4f659708d71e",
+        "bytes": 113611,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 187,
+          "y": 246.796875,
+          "width": 133.09375,
+          "height": 19
+        }
+      },
+      {
+        "name": "06-memory-desktop.png",
+        "sha256": "3a389356a84821cb8ef8f36676c6db1109b4c096232987622be1be07092d8cb5",
+        "bytes": 300857,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 671,
+          "y": 491.59375,
+          "width": 261.09375,
+          "height": 19
+        }
+      },
+      {
+        "name": "06-public-desktop.png",
+        "sha256": "6c8c1e2cc04976d6a6fa2c21da6e40872a8803d9d97ce528936ff5ed4818d358",
+        "bytes": 155416,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 671,
+          "y": 409.359375,
+          "width": 277.09375,
+          "height": 19
+        }
+      },
+      {
+        "name": "05-completion-desktop.png",
+        "sha256": "9ce56e22f7a1c9a34f0990054add20e3f689ffc4750d9cd560706b9fcef13a73",
+        "bytes": 115882,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 451,
+          "y": 406.84375,
+          "width": 73.015625,
+          "height": 26.390625
+        }
+      },
+      {
+        "name": "05-page-desktop.png",
+        "sha256": "4b3e86454d27a1d7a9b85888de6f7a26dd83c5001f9567e58828801d4b9f54f8",
+        "bytes": 78523,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 252,
+          "y": 217.0625,
+          "width": 63,
+          "height": 26.390625
+        }
+      },
+      {
+        "name": "06-reading-desktop.png",
+        "sha256": "0565fc0f1fe640f9eab70bdf107541a668131c411b36e96fcfd1cd76587f0b8a",
+        "bytes": 123042,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 183,
+          "y": 396.921875,
+          "width": 124,
+          "height": 46.390625
+        }
+      },
+      {
+        "name": "06-workspace-desktop.png",
+        "sha256": "bbabe8ab18c6eedfd6b7f38c6ef892d74892ce7659ccbcbfd47d251ec0bda51e",
+        "bytes": 122402,
+        "dimensions": [
+          1280,
+          840
+        ],
+        "mode": "desktop",
+        "control": {
+          "x": 491.65625,
+          "y": 396.921875,
+          "width": 140,
+          "height": 46.390625
+        }
+      },
+      {
+        "name": "05-page-step-mobile.png",
+        "sha256": "e2c340fd4440765caaf3c1df2e834467910417ab7689c98fd9a91ae735bfd47b",
+        "bytes": 80307,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 34,
+          "y": 365.828125,
+          "width": 158,
+          "height": 19
+        }
+      },
+      {
+        "name": "05-auto-start-mobile.png",
+        "sha256": "f098582bac5643f35fb8cd25cae7f52c4cbf0a7a7c15018fd0571b4df9da61c8",
+        "bytes": 62787,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 34,
+          "y": 408.671875,
+          "width": 131.0859375,
+          "height": 19
+        }
+      },
+      {
+        "name": "06-memory-mobile.png",
+        "sha256": "ff47c8253a590eb705724bbe997492e0b02621960ccd58d3c86f38ea85eb312f",
+        "bytes": 108304,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 34,
+          "y": 347.828125,
+          "width": 259.0859375,
+          "height": 19
+        }
+      },
+      {
+        "name": "06-public-mobile.png",
+        "sha256": "1ae83f0db57d1ca941c929a69bac83fdeea12a569e01b7e9a4759c6578429eba",
+        "bytes": 111762,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 34,
+          "y": 321.5625,
+          "width": 275.0859375,
+          "height": 19
+        }
+      },
+      {
+        "name": "05-completion-mobile.png",
+        "sha256": "2acec7ff9730f3efca0a909a46dec38d642942f5259b3c7ed6252f4c197ddff2",
+        "bytes": 82161,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 268.1875,
+          "y": 318.40625,
+          "width": 73.015625,
+          "height": 26
+        }
+      },
+      {
+        "name": "05-page-mobile.png",
+        "sha256": "518049672fa08cf9a74266de4421e5a8f6b4acb34079090589510d76973ca22f",
+        "bytes": 44450,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 101,
+          "y": 71.1875,
+          "width": 81,
+          "height": 33
+        }
+      },
+      {
+        "name": "06-reading-mobile.png",
+        "sha256": "edc6d44099dc087ee3e6526cb9304ab42d6c2eb5601dc978f5b80bcea5fb7290",
+        "bytes": 79320,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 32,
+          "y": 308.40625,
+          "width": 124,
+          "height": 46
+        }
+      },
+      {
+        "name": "06-workspace-mobile.png",
+        "sha256": "9ec3a67efcae50d9f950b25d96013bd1cf665824214666b631c0900ce5a01a8a",
+        "bytes": 78054,
+        "dimensions": [
+          390,
+          664
+        ],
+        "mode": "mobile",
+        "control": {
+          "x": 32,
+          "y": 388.40625,
+          "width": 140,
+          "height": 46
+        }
+      }
+    ]
+  }
 }
