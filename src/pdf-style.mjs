@@ -1,3 +1,8 @@
+import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {nativeItemOwnershipForDocument,nativeSingleLineRawSourceMatches} from './native-item-ownership.mjs';
+import {sourceInkFont} from './native-artwork-source.mjs';
+import {nativeLineMatrix} from './rotated-native-frame.mjs';
+import {renderUnitRevision} from './render-unit-revision.mjs';
 import {contextualEmphasisMapper,pairedReservationPreconditionEmphasis} from './pdf-contextual-emphasis.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
@@ -914,4 +919,59 @@ export function pdfNativeLegacyDescriptiveTail(operators,ops,marks,box,source,tr
   tiles.push({rect:[from,lo,end,hi],bodyRight:end-.65,paint:'片',operators:[i+14]});
  }else if(stop>box.x+box.w+.85)return null;
  return {tiles,code:prefix+suffix,baseline:box.y};
+}
+
+const nativeCountedSkuInkSources=new WeakSet();
+// Exact counted BOM producer: one current native run contains a black count,
+// a separately authored blue full SKU/underline, and a black brand restart.
+// This is source/style attribution only, never source removal or paint.
+export function prepareNativeCountedSkuInkSource({doc,section,unit,box,run,rawItems,list,ops,marks,edition,current=()=>false}={}){
+ try{
+  const page=section?.p,ordinal=section?.units?.indexOf(unit),source=unit?.orig,target=unit?.tr;
+  if(typeof current!=='function'||current()!==true||doc?.fileDigest!==edition||doc.sections?.[page-1]!==section||!Number.isSafeInteger(ordinal)||ordinal<0||unit.text!==source||unit.boxes?.length!==1||unit.boxes[0]!==box||!Array.isArray(marks)||!Array.isArray(rawItems)||!list?.fnArray||list.fnArray.length>6000||!ops)return null;
+  const m=source.match(/^([•●])\s*(\(\d{1,4}\))\s+([A-Z]{2,8}\d[A-Z0-9-]{0,20})\s+([A-Za-z][A-Za-z0-9-]{1,31})([®™])\s+[\p{L}][\p{L} -]{1,48}$/u);
+  if(!m||typeof target!=='string')return null;
+  const [,bullet,count,code,brand,mark]=m,normalize=x=>x.trim().replace(/\s+/gu,' '),runText=count+' '+code+' '+brand;
+  const lines=section.units.map(u=>u.orig),linesSeal=JSON.stringify(lines);
+  if(lines.filter(s=>normalize(s)===normalize(source)).length!==1||readApprovedDomainRelation(source,lines,{documentDigest:edition,sourcePage:page})!==target||!target.startsWith(bullet+' '+count+' '+code+' '+brand+mark+' ')||target.split(code).length!==2||source.split(code).length!==2||normalize(run.text)!==runText||run.bold!==false||run.italic!==false)return null;
+  const owner=nativeItemOwnershipForDocument(doc,page)?.rows[ordinal];
+  if(owner?.role!=='native-extraction-source-items-only'||!nativeSingleLineRawSourceMatches(doc,page,ordinal,rawItems))return null;
+  const itemIndices=owner.indices.filter(i=>{const x=rawItems[i];return x?.str===run.text&&x.transform?.[4]===run.x&&x.transform?.[5]===run.y&&x.width===run.w;});
+  if(itemIndices.length!==1)return null;
+  const itemIndex=itemIndices[0],item=[rawItems[itemIndex]];
+  const choices=marks.filter(z=>z.provenCombined===true&&z.code===code&&z.mark?.boundSku?.code===code&&Number.isSafeInteger(z.mark.pathIndex));
+  if(choices.length!==1)return null;
+  const candidate=choices[0],p=candidate.mark.pathIndex,actual=pdfVectorMarks(list,ops).filter(q=>q.pathIndex===p&&q.boundSku?.code===code);
+  if(actual.length!==1||actual[0].ink!==candidate.mark.ink||JSON.stringify(actual[0].box)!==JSON.stringify(candidate.mark.box)||actual[0].boundSku.baseY!==candidate.mark.boundSku.baseY)return null;
+  const [left,,right]=actual[0].box,near=(a,b,d=.16)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=d;
+  if(!near(candidate.baseY,box.y)||!near(actual[0].boundSku.baseY,box.y)||left<run.x+3||right<=left+4||right>run.x+run.w-4)return null;
+  const f=list.fnArray,a=list.argsArray,at=(i,k)=>f[i]===ops[k],exact=(start,seq)=>seq.every((k,j)=>at(start+j,k));
+  if(!exact(p-6,['showText','setFillRGBColor','setLeadingMoveText','setCharSpacing','showText','endText','constructPath','beginText','setTextMatrix','setFillRGBColor','setCharSpacing']))return null;
+  const tailOp=p+(at(p+5,'setWordSpacing')?6:5);
+  const glyph=i=>{const g=a[i]?.[0];return at(i,'showText')&&Array.isArray(g)&&g.length>0&&g.length<=256&&g.every(x=>typeof x==='number'&&Number.isFinite(x)||x&&typeof x.unicode==='string')?g.map(x=>typeof x==='number'?'':x.unicode).join(''):null;};
+  if(glyph(p-6)?.trim()!==count||glyph(p-2)!==code||glyph(tailOp)?.trim()!==brand||a[p-5]?.[0]!==actual[0].ink||a[p+3]?.[0]!=='#000000')return null;
+  const ids=[p-6,p-2,tailOp],styles=ids.map(i=>sourceInkFont(list,[i],ops));
+  if(styles.some(z=>!z||z.font!==item[0].fontName)||styles[0].ink!=='#000000'||styles[1].ink!==actual[0].ink||styles[2].ink!=='#000000')return null;
+  const matrices=ids.map(i=>nativeLineMatrix(f,a,ops,i,true)?.matrix);
+  if(matrices.some(q=>!q||q[1]!==0||q[2]!==0||!near(q[5],box.y)||q[0]<=0||q[3]<=0)||!near(matrices[0][4],run.x)||!near(matrices[1][4],left)||!near(matrices[2][4],right))return null;
+  const revision=renderUnitRevision(unit),runSeal=JSON.stringify([run.text,run.x,run.y,run.w,run.bold,run.italic]),font=item[0].fontName,operatorSeal=()=>JSON.stringify([f.slice(p-6,tailOp+1),a.slice(p-6,tailOp+1)]),opSeal=operatorSeal(),seal=JSON.stringify([p,actual[0].box,actual[0].ink,actual[0].boundSku]),markSeal=JSON.stringify([candidate.code,candidate.baseY,candidate.provenCombined,candidate.mark.pathIndex,candidate.mark.box,candidate.mark.ink,candidate.mark.boundSku]);
+  let live=true;const still=()=>{try{
+   if(!live||current()!==true||doc.fileDigest!==edition||doc.sections[page-1]!==section||section.units[ordinal]!==unit||unit.orig!==source||unit.text!==source||unit.tr!==target||unit.boxes.length!==1||unit.boxes[0]!==box||renderUnitRevision(unit)!==revision||JSON.stringify(section.units.map(u=>u.orig))!==linesSeal||JSON.stringify([run.text,run.x,run.y,run.w,run.bold,run.italic])!==runSeal||rawItems[itemIndex]!==item[0]||item[0].fontName!==font||list.fnArray!==f||list.argsArray!==a||operatorSeal()!==opSeal||!nativeSingleLineRawSourceMatches(doc,page,ordinal,rawItems)||JSON.stringify([candidate.code,candidate.baseY,candidate.provenCombined,candidate.mark.pathIndex,candidate.mark.box,candidate.mark.ink,candidate.mark.boundSku])!==markSeal)return live=false;
+   const nextMarks=pdfVectorMarks(list,ops).filter(q=>q.pathIndex===p&&q.boundSku?.code===code),q=nextMarks[0];
+   return live=nextMarks.length===1&&JSON.stringify([p,q.box,q.ink,q.boundSku])===seal&&ids.every((i,k)=>{const z=sourceInkFont(list,[i],ops),mx=nativeLineMatrix(f,a,ops,i,true)?.matrix;return z?.font===styles[k].font&&z?.ink===styles[k].ink&&JSON.stringify(mx)===JSON.stringify(matrices[k]);});
+  }catch{return live=false;}};
+  if(!still())return null;
+  const proof=Object.freeze({code,prefix:count,tail:brand,left,right,ink:actual[0].ink,runText:run.text,runX:run.x,runY:run.y,runW:run.w,sourceSHA:owner.sourceSHA,geometrySHA:owner.geometrySHA,sourceOnly:true,paintAuthority:false,current:still,matchesMark:m=>m===candidate&&still()});nativeCountedSkuInkSources.add(proof);return proof;
+ }catch{return null;}
+}
+
+// Actual source crop samples are still mandatory. The exact authored color
+// must also agree with the observed local foreground, not a dominant hue.
+export function nativeCountedSkuInkRuns(proof,run,sampled){
+ try{
+  if(!nativeCountedSkuInkSources.has(proof)||!proof.current()||run.text!==proof.runText||run.x!==proof.runX||run.y!==proof.runY||run.w!==proof.runW||run.bold!==false||run.italic!==false||!Array.isArray(sampled)||sampled.length!==3)return null;
+  const code=proof.ink.slice(1).match(/../gu).map(v=>parseInt(v,16)),expected=['rgb(0, 0, 0)','rgb('+code.join(', ')+')','rgb(0, 0, 0)'];
+  if(sampled.some((s,i)=>s!==expected[i])||!proof.current())return null;
+  return [proof.prefix,proof.code,proof.tail].map((text,i)=>({...run,text,ink:expected[i]}));
+ }catch{return null;}
 }

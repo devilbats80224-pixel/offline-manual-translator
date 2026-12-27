@@ -1,3 +1,7 @@
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {readReviewedDamagedAuthoredInkRows,reviewedDamagedAuthoredInkRowsCurrent,readReviewedDamagedAuthoredInkSegments} from './native-logical-role-page-omission.mjs';
+import {encodeNativeStraightAlphaPng} from './native-straight-alpha-png.mjs';
+import {legacyPrimaryTrademarkCurrent,legacyPrimaryTrademarkRowCurrent,legacyPrimaryEmphasisCurrent,legacyPrimaryEmphasisSegments} from './native-legacy-primary-multiline.mjs';
 import {readAuthenticatedNativeConnectiveOutline} from './native-connective-outline-provider.mjs';
 import {prepareTelCompositeOpticalFit,telCompositeWidthFactors} from './public-tel-composite.mjs';
 import {PDFArray,PDFDict,PDFDocument,PDFName,PDFRawStream,PDFRef,PDFImage,degrees,drawImage,drawSvgPath,rgb} from 'pdf-lib';
@@ -241,7 +245,8 @@ function displayGlyphInside(scope,line,width,size,matrix){
  const corners=[[0,-size*.2],[width,-size*.2],[0,size*.9],[width,size*.9]].map(([u,v])=>[line.x+a*u+c*v,line.y+b*u+d*v]);
  return corners.every(([x,y])=>x>=scope[0]&&x<=scope[2]&&y>=scope[1]&&y<=scope[3]);
 }
-export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber,rows,displayRotation,signal,typedPageBatch=false}={}){
+export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber,rows,displayRotation,signal,typedPageBatch=false,legacyPrimaryTrademarkLease}={}){
+ const legacy=legacyPrimaryTrademarkLease!==undefined;if(legacy&&(displayRotation!==0||typedPageBatch||!legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease)))return null;
  if(!(visiblePdf instanceof Uint8Array)||visiblePdf.length<14||visiblePdf.length>32*1024*1024||!hash(visibleSha)||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||!Array.isArray(rows)||!rows.length||rows.length>(displayRotation===undefined&&!typedPageBatch?4:192)||signal?.aborted)return null;
  const bytes=new Uint8Array(visiblePdf);
@@ -255,11 +260,12 @@ export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber
   const refs=original instanceof PDFArray?original.asArray():[original];
   if(!refs.length||refs.length>16||refs.some(ref=>!(ref instanceof PDFRef))||new Set(refs.map(String)).size!==refs.length)return null;
   const codes=[];
-  for(const [index,{box,localized,lines,placement,measure}] of rows.entries()){
-   if(signal?.aborted)return null;
+  for(const [index,row] of rows.entries()){
+   const {box,localized,lines,placement,measure}=row;
+   if(signal?.aborted||legacy&&!legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row))return null;
    if((matrix||typedPageBatch)&&index>0&&index%4===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted)return null;}
    if(!rect(box)||typeof measure!=='function'||typeof localized!=='string'||localized.length>96||localized.trim()!==localized||
-      !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized))return null;
+      !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)||legacy&&ch==='*'&&legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row)))||!/\p{Script=Han}/u.test(localized))return null;
    const scope=box.slice(),{x,y,size}=placement??{},pieces=Array.isArray(lines)?lines:[{text:localized,x,y}];
    if(![...scope,size].every(boundedNumber)||size<5||size>18||!pieces.length||pieces.length>6||
       pieces.map(line=>line?.text).join('')!==localized||pieces.some(line=>!line?.text||
@@ -287,7 +293,7 @@ export async function appendScopedPageCarriers({visiblePdf,visibleSha,pageNumber
   }
   const stream=doc.context.register(doc.context.flateStream(encode(codes.join(''))));
   page.node.set(N('Contents'),doc.context.obj([...refs,stream]));
-  return await doc.save({useObjectStreams:false});
+  const output=await doc.save({useObjectStreams:false});return !legacy||legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease)?output:null;
  }catch{return null;}
 }
 
@@ -528,10 +534,18 @@ export function appendNativeLogicalRoleImageOperators(doc,page,rows){
   return true;
  }catch{return false;}
 }
+const authoredOpticalWitnesses=new WeakMap();
+export async function readReviewedDamagedOpticalTiles(result,token){
+ const r=authoredOpticalWitnesses.get(result);if(!r?.valid||token!==r.token)return null;
+ try{if(!(r.valid=reviewedDamagedAuthoredInkRowsCurrent(token)&&equalReviewedFixedBytes(result.visiblePdf,r.sealedVisible)&&await sha(result.visiblePdf)===r.visibleSha&&reviewedDamagedAuthoredInkRowsCurrent(token)&&equalReviewedFixedBytes(result.visiblePdf,r.sealedVisible)))return null;
+  return Object.freeze({visibleSha:r.visibleSha,tiles:Object.freeze(r.tiles.map(t=>Object.freeze({...t,alpha:copyReviewedFixedBytes(t.alpha)})))});
+ }catch{r.valid=false;return null;}
+}
 export function paintDisplayNativeCjkCandidate(options={}){return paintDisplayNativeCjk(options,false);}
 export function paintAppendOnlyNativeLogicalRoleCandidate(options={}){
  if(options.displayRotation!==0||options.telCompositeTarget!==undefined||!Array.isArray(options.rows)||options.rows.length>24)return null;
  const selected=options.rows.filter(r=>r?.retainedNativeLiteral===true&&planAuthenticatedNativeRetainedTextOutline(r));
+ if(options.reviewedDamagedAuthoredInk!==undefined&&selected.length)return null;
  if(!selected.length)return paintDisplayNativeCjk(options,true);
  return paintAuthenticatedRetainedRows(options,selected);
 }
@@ -548,7 +562,12 @@ async function paintAuthenticatedRetainedRows(options,selected){
  if(combined.some(r=>index(r)<0)||new Set(combined.map(index)).size!==options.rows.length)return null;
  return {visiblePdf:vector.bytes,rows:combined.sort((a,b)=>index(a)-index(b))};
 }
-async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget}={},appendOnly=false){
+async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,displayRotation,rows,signal,onStage,telCompositeTarget,legacyPrimaryTrademarkLease,legacyPrimaryEmphasisLease,reviewedDamagedAuthoredInk}={},appendOnly=false){
+ const legacy=legacyPrimaryTrademarkLease!==undefined,emphasis=legacyPrimaryEmphasisLease!==undefined,damaged=reviewedDamagedAuthoredInk!==undefined;
+ const damageCurrent=()=>readReviewedDamagedAuthoredInkRows(reviewedDamagedAuthoredInk,{rows,omissionPdf,omissionSha,pageNumber});
+ if(damaged&&(!appendOnly||legacy||emphasis||displayRotation!==0||telCompositeTarget!==undefined||!await damageCurrent()))return null;
+ if(legacy&&(displayRotation!==0||appendOnly||telCompositeTarget!==undefined||!legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease)))return null;
+ if(emphasis&&(displayRotation!==0||appendOnly||telCompositeTarget!==undefined||!legacyPrimaryEmphasisCurrent(legacyPrimaryEmphasisLease)))return null;
  if(!(omissionPdf instanceof Uint8Array)||omissionPdf.length<14||omissionPdf.length>32*1024*1024||!hash(omissionSha)||
     !Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||![0,90,180,270].includes(displayRotation)||
     !Array.isArray(rows)||!rows.length||rows.length>192||signal?.aborted)return null;
@@ -557,7 +576,7 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
  const note=stage=>{try{onStage?.(stage);}catch{}};
  if(telCompositeTarget!==undefined&&!optical){note('visible-tel-fit-scope');return null;}
  if(optical)rows=optical.rows;
- const current=()=>!optical||optical.current();
+ const current=()=> (!optical||optical.current())&&(!legacy||legacyPrimaryTrademarkCurrent(legacyPrimaryTrademarkLease))&&(!emphasis||legacyPrimaryEmphasisCurrent(legacyPrimaryEmphasisLease));
  try{
   if(!current())return null;
   const actualSha=await sha(omissionPdf);if(!current())return null;
@@ -572,13 +591,15 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
   const local=props.clone(doc.context),images=props.lookup(N('XObject'));
   if(images!==undefined&&!(images instanceof PDFDict))return null;
   if(!appendOnly){local.set(N('XObject'),images?.clone(doc.context)??doc.context.obj({}));page.node.set(N('Resources'),local);}
-  const outputs=[],appendImages=[],matrix=displayMatrix(displayRotation),[a,b,c,d]=matrix;
+  const outputs=[],appendImages=[],authoredTiles=[],matrix=displayMatrix(displayRotation),[a,b,c,d]=matrix;
   for(const [index,row] of rows.entries()){
-   if(signal?.aborted||!current())return null;
+   if(signal?.aborted||!current()||legacy&&!legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row))return null;
    if(index>0&&index%4===0){await new Promise(resolve=>setTimeout(resolve,0));if(signal?.aborted||!current())return null;}
    const {box,localized,placement,ink,traits,createCanvas}=row??{};
+   const damagedSegments=damaged?readReviewedDamagedAuthoredInkSegments(reviewedDamagedAuthoredInk,row):null;if(damaged&&!damagedSegments)return null;
+   const segments=emphasis?legacyPrimaryEmphasisSegments(legacyPrimaryEmphasisLease,row):damagedSegments?.length?damagedSegments:null;if(emphasis&&!segments)return null;
    if(!rect(box)||typeof localized!=='string'||localized.length>96||localized.trim()!==localized||
-      !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)))||!/\p{Script=Han}/u.test(localized)||
+      !Array.from(localized).every(ch=>ch.length===1&&(word(ch)||/^[•●"”″™，]$/u.test(ch)||legacy&&ch==='*'&&legacyPrimaryTrademarkRowCurrent(legacyPrimaryTrademarkLease,row)))||!/\p{Script=Han}/u.test(localized)||
       !/^#[\da-f]{6}$/iu.test(ink??'')||typeof traits?.bold!=='boolean'||typeof traits?.italic!=='boolean'||typeof createCanvas!=='function'){if(canCondenseTel)note('visible-tel-member-admission');return null;}
    const [L,B,R,T]=box,{x,y,size}=placement??{};
    if(![...box,x,y,size].every(boundedNumber)||size<6||size>40){if(canCondenseTel)note('visible-tel-member-admission');return null;}
@@ -603,7 +624,21 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
      for(const points of nativeDisplayPointAttempts(size,floor)){
       const px=points*opticalScale;
       g.font=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+px+'px '+cjkFont;
-      const actual=g.measureText(localized),metrics=new Map([...new Set(localized)].map(ch=>[ch,g.measureText(ch).width/px*widthFactor]));
+      let actual,metrics,paintRuns=null;
+      if(!segments){actual=g.measureText(localized);metrics=new Map([...new Set(localized)].map(ch=>[ch,g.measureText(ch).width/px*widthFactor]));}
+      else{
+       metrics=new Map();paintRuns=[];let pen=0,left=Infinity,right=-Infinity,ascent=0,descent=0,valid=true;
+       for(const part of segments){
+        const font=(part.traits.italic?'italic ':'')+(part.traits.bold?'bold ':'')+px+'px '+cjkFont;g.font=font;
+        const m=g.measureText(part.text);if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)){valid=false;break;}
+        for(const ch of part.text){const v=g.measureText(ch).width/px;if(metrics.has(ch)&&metrics.get(ch)!==v){valid=false;break;}metrics.set(ch,v);}
+        if(!valid)break;
+        left=Math.min(left,pen-m.actualBoundingBoxLeft);right=Math.max(right,pen+m.actualBoundingBoxRight);ascent=Math.max(ascent,m.actualBoundingBoxAscent);descent=Math.max(descent,m.actualBoundingBoxDescent);
+        paintRuns.push({text:part.text,font,ink:part.ink,pen,bold:part.traits.bold,width:m.width});pen+=m.width;
+       }
+       if(!valid||!paintRuns.length)continue;
+       actual={width:pen,actualBoundingBoxLeft:-left,actualBoundingBoxRight:right,actualBoundingBoxAscent:ascent,actualBoundingBoxDescent:descent};
+      }
       if(![actual.width,actual.actualBoundingBoxLeft,actual.actualBoundingBoxRight,actual.actualBoundingBoxAscent,actual.actualBoundingBoxDescent].every(Number.isFinite)||
          [...metrics.values()].some(v=>!Number.isFinite(v)||v<.110||v>1.8))continue;
       const total=Array.from(localized).reduce((n,ch)=>n+Math.round(metrics.get(ch)*1000),0)*points/1000;
@@ -618,35 +653,80 @@ async function paintDisplayNativeCjk({omissionPdf,omissionSha,pageNumber,display
        if(start-actual.actualBoundingBoxLeft*widthFactor<2||start+Math.max(actual.width,actual.actualBoundingBoxRight)*widthFactor>width-2||
           fittedBaseline-actual.actualBoundingBoxAscent<2||fittedBaseline+actual.actualBoundingBoxDescent>height-2||
           !displayGlyphInside(box,{x,y:fittedY},total,points,matrix))continue;
-       fit={points,metrics,widthFactor,y:fittedY,baseline:fittedBaseline};break attempts;
+       fit={points,metrics,widthFactor,y:fittedY,baseline:fittedBaseline,paintRuns};break attempts;
       }
      }
     }
     if(!fit){note('visible-fit-floor');return null;}
     g.clearRect(0,0,width,height);g.fillStyle=ink;g.textAlign='left';g.textBaseline='alphabetic';
-    if(fit.widthFactor===1)g.fillText(localized,start,fit.baseline);
+    if(fit.paintRuns){
+     // Independent same-face normal control for the exact emphasized run.
+     // A font fallback that visually loses the bold role is not sufficient.
+     for(const run of fit.paintRuns.filter(r=>r.bold)){
+      let probe;try{probe=createCanvas(Math.ceil(run.width+16),height);const h=probe.getContext('2d',{willReadFrequently:true});h.textAlign='left';h.textBaseline='alphabetic';h.fillStyle=run.ink;h.font=run.font;h.fillText(run.text,8,fit.baseline);const b=h.getImageData(0,0,probe.width,probe.height).data;h.clearRect(0,0,probe.width,probe.height);h.font=fit.points*opticalScale+'px '+cjkFont;h.fillText(run.text,8,fit.baseline);const n=h.getImageData(0,0,probe.width,probe.height).data;if(!b.some((v,i)=>i%4===3&&v>0)||!n.some((v,i)=>i%4===3&&v>0)||!b.some((v,i)=>v!==n[i]))return null;}finally{if(probe)probe.width=probe.height=1;}
+     }
+     for(const run of fit.paintRuns){g.font=run.font;g.fillStyle=run.ink;g.fillText(run.text,start+run.pen,fit.baseline);}
+    }else if(fit.widthFactor===1)g.fillText(localized,start,fit.baseline);
     else {g.save();g.translate(start,fit.baseline);g.scale(fit.widthFactor,1);g.fillText(localized,0,0);g.restore();}
     const pixels=g.getImageData(0,0,width,height).data;
+    if(damaged&&!reviewedFixedBytes(pixels,true))return null;
     let count=0;
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
      const xx=(i-3)/4%width,yy=Math.floor((i-3)/4/width);
      if(xx<2||xx>=width-2||yy<2||yy>=height-2){note('visible-ink-boundary');return null;}count++;
     }
     if(count<12||count>width*height*.55){note('visible-ink-density');return null;}
-    const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-    if(!current())return null;
-    if(!png||png.size>4*1024*1024){note('visible-encoding');return null;}
-    const img=await doc.embedPng(await png.arrayBuffer());if(!current())return null;
+    let pngBytes;
+    if(damaged){
+     if(!await damageCurrent())return null;
+     const alpha=Uint8Array.from({length:width*height},(_,i)=>pixels[i*4+3]);
+     pngBytes=await encodeNativeStraightAlphaPng({rgba:pixels,width,height,ink,signal});
+     if(!reviewedFixedBytes(pngBytes)||!pngBytes.length||pngBytes.length>4*1024*1024||!await damageCurrent()||!reviewedFixedBytes(pixels,true)||!alpha.every((v,i)=>pixels[i*4+3]===v))return null;
+     authoredTiles.push(Object.freeze({width,height,x:ax,y:ay,drawWidth:width/opticalScale,drawHeight:height/opticalScale,ink,alpha}));
+    }else{
+     const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+     if(!current())return null;
+     if(!png||png.size>4*1024*1024){note('visible-encoding');return null;}
+     pngBytes=new Uint8Array(await png.arrayBuffer());if(!current())return null;
+    }
+    let exactInkWitness,exactInkMaskPdf;
+    // Only the private exact semantic emphasis lease can request a
+    // colored foreground witness. Derive binary exact authored-RGB
+    // opaque cells from the actual optical glyph tile, not a near-color
+    // classifier and not caller-supplied geometry.
+    if(emphasis&&ink!=='#000000'){
+     const rgb=ink.slice(1).match(/../gu).map(v=>parseInt(v,16));if(!segments?.every(r=>r.ink===ink))return null;
+     const owned=new Uint8ClampedArray(pixels.length);let exact=0;
+     for(let k=0;k<pixels.length;k+=4)if(pixels[k+3]===255&&rgb.every((v,j)=>pixels[k+j]===v)){owned.set(pixels.subarray(k,k+4),k);exact++;}
+     if(exact<8||!current())return null;
+     exactInkWitness=Object.freeze({ink,width,height,x:ax,y:ay,points:fit.points,baseline:fit.baseline,exact,tileSHA:await sha(new Uint8Array(pixels)),maskSHA:await sha(new Uint8Array(owned)),pngSHA:await sha(pngBytes)});
+     if(!current())return null;
+     if(rows.length===1){
+      let maskCanvas;try{
+       maskCanvas=createCanvas(width,height);const mg=maskCanvas.getContext('2d',{willReadFrequently:true}),data=mg.createImageData(width,height);data.data.set(owned);mg.putImageData(data,0,0);
+       const actual=mg.getImageData(0,0,width,height).data;if(actual.length!==owned.length||actual.some((v,i)=>v!==owned[i]))return null;
+       const maskPNG=await new Promise(resolve=>maskCanvas.toBlob(resolve,'image/png'));if(!maskPNG||maskPNG.size>4*1024*1024||!current())return null;
+       const maskDoc=await PDFDocument.load(omissionPdf.slice(),{updateMetadata:false,throwOnInvalidObject:true});if(!current()||maskDoc.getPageCount()!==doc.getPageCount())return null;
+       const maskPage=maskDoc.getPage(pageNumber-1);if(maskPage.getRotation().angle!==0)return null;
+       const maskImg=await maskDoc.embedPng(await maskPNG.arrayBuffer());if(!current())return null;
+       maskPage.drawImage(maskImg,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
+       exactInkMaskPdf=await maskDoc.save({useObjectStreams:false});if(!current()||exactInkMaskPdf.length>32*1024*1024)return null;
+      }finally{if(maskCanvas)maskCanvas.width=maskCanvas.height=1;}
+     }
+    }
+    const img=await doc.embedPng(pngBytes);if(!current()||damaged&&!await damageCurrent())return null;
     if(appendOnly)appendImages.push({image:img,x:ax,y:ay,width:width/opticalScale,height:height/opticalScale});
     else page.drawImage(img,{x:ax,y:ay,width:width/opticalScale,height:height/opticalScale,rotate:degrees(displayRotation)});
-    outputs.push({box,localized,placement:{x,y:fit.y,size:fit.points},measure:ch=>fit.metrics.get(ch),...(canCondenseTel?{telFit:{points:fit.points,widthFactor:fit.widthFactor}}:{})});
+    outputs.push({box,localized,placement:{x,y:fit.y,size:fit.points},measure:ch=>fit.metrics.get(ch),...(exactInkWitness?{exactInkWitness,...(exactInkMaskPdf?{exactInkMaskPdf}:{})}:{}),...(canCondenseTel?{telFit:{points:fit.points,widthFactor:fit.widthFactor}}:{})});
    }finally{if(canvas)canvas.width=canvas.height=1;}
   }
   if(appendOnly&&!appendNativeLogicalRoleImageOperators(doc,page,appendImages))return null;
   const visiblePdf=await doc.save({useObjectStreams:false});
-  if(!current()||signal?.aborted)return null;
+  if(!current()||signal?.aborted||damaged&&!await damageCurrent())return null;
   if(visiblePdf.length>32*1024*1024){if(canCondenseTel)note('visible-tel-output-size');return null;}
-  return {visiblePdf,rows:outputs};
+  const result={visiblePdf,rows:outputs};
+  if(damaged){if(!reviewedFixedBytes(visiblePdf))return null;const sealedVisible=copyReviewedFixedBytes(visiblePdf),visibleSha=await sha(sealedVisible);if(authoredTiles.length!==rows.length||!await damageCurrent()||!equalReviewedFixedBytes(visiblePdf,sealedVisible))return null;authoredOpticalWitnesses.set(result,{token:reviewedDamagedAuthoredInk,visibleSha,sealedVisible,tiles:authoredTiles,valid:true});}
+  return result;
  }catch{if(canCondenseTel)note('visible-tel-painter-exception');return null;}
 }
 
