@@ -3,10 +3,11 @@
 // are bundled; separately approved complete targets contain reviewed Chinese only; no English original, paths, owner approvals or corpus
 // receipt content. Runtime independently reproves in the current context.
 import {verifiedPriorTargetOccurrence} from './reviewed-pair-reviewed-target-fallback.mjs';
-import {bundledApprovedCompletePins,approvedCompletePageSHA} from './reviewed-pair-approved-complete-pins.mjs';
+import {bundledApprovedCompletePins,approvedCompletePageSHA,approvedCompleteMultilineProof} from './reviewed-pair-approved-complete-pins.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
-import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
-import {buildReviewedPairIndex} from './reviewed-pair-index.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {nativeItemOwnershipForPage,nativeOwnedMultilineAnchorForDocument} from './native-item-ownership.mjs';
+import {buildReviewedPairIndex,readReviewedPairCandidateForExactIndex} from './reviewed-pair-index.mjs';
 import {bundledBulkSourcePins} from './reviewed-pair-bulk-source-pins.mjs';
 import {bundledResidualSourcePins,bundledResidualRoleProof} from './reviewed-pair-bulk-residual-pins.mjs';
 import {bundledOccurrenceSourcePins,bundledOccurrenceRoleProof} from './reviewed-pair-occurrence-source-pins.mjs';
@@ -1182,10 +1183,26 @@ const allReviewed=Object.freeze([...reviewed,...bundledBulkSourcePins,...bundled
 const pins=new Map(allReviewed.map(r=>[JSON.stringify(r),r.state]));
 // Exact original owner must remain current even after the page hash and
 // later semantic awaits. No owner proof can be reconstructed from a target.
-async function approvedCompleteOccurrence(r,doc,unit){
+function exactMultilineTermPolicy(source,terms,pin){
+ try{
+  if(!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype)return null;
+  const norm=x=>x.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim(),normalized=' '+norm(source)+' ',relevant=k=>typeof k==='string'&&!!norm(k)&&normalized.includes(' '+norm(k)+' ');
+  const d=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=d?.value;let valid=true;
+  const live=()=>{if(!valid)return false;try{
+   const now=Object.getOwnPropertyDescriptor(terms,'userKeys');
+   if(!!now!==!!d||now&&(!Object.hasOwn(now,'value')||now.value!==keys)||keys!==undefined&&(!(keys instanceof Set)||Object.getPrototypeOf(keys)!==Set.prototype)||keys&&[...Set.prototype.values.call(keys)].some(k=>typeof k!=='string'||relevant(k)))return valid=false;
+   const values=[];for(const [k,v] of Map.prototype.entries.call(terms)){if(typeof k!=='string'||typeof v!=='string')return valid=false;if(relevant(k))values.push([boundedSourceSHA256(k),boundedSourceSHA256(v)]);}
+   return valid=JSON.stringify(values.sort((a,b)=>a[0].localeCompare(b[0])))===JSON.stringify(pin.glossary);
+  }catch{return valid=false;}};
+  return live()?live:null;
+ }catch{return null;}
+}
+async function approvedCompleteOccurrence(r,doc,unit,{terms}={}){
+ const multiline=approvedCompleteMultilineProof(r),lexical=multiline?exactMultilineTermPolicy(unit.orig,terms,multiline):null;
+ if(multiline&&(!lexical||multiline.anchorSHA!==r.nativeAnchorSHA))return null;
  const section=doc.sections[r.page-1],owner=nativeItemOwnershipForPage(section)?.rows[r.ordinal-1],stamp=JSON.stringify(owner);
  let valid=true;const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===r.edition&&doc.sections[r.page-1]===section&&section.units[r.ordinal-1]===unit&&
-  JSON.stringify(nativeItemOwnershipForPage(section)?.rows[r.ordinal-1])===stamp;}catch{valid=false;}return valid;};
+  JSON.stringify(nativeItemOwnershipForPage(section)?.rows[r.ordinal-1])===stamp&&(!multiline||lexical()&&nativeOwnedMultilineAnchorForDocument(doc,r.page,r.ordinal-1)===multiline.anchorSHA);}catch{valid=false;}return valid;};
  if(!approvedCompletePageSHA(r)||unit.orig!==unit.text||owner?.sourceSHA!==r.sourceSHA||owner.role!=='native-extraction-source-items-only'||!current()||
    await contextualPageDigest(section)!==approvedCompletePageSHA(r)||!current())return null;
  return current;
@@ -1195,6 +1212,16 @@ export function bundledReviewedPairIndex(){
  // This exact bundled registry is the only authority; not local storage,
  // imported JSON, a typed QA row, or an external result.
  return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence,verifyApprovedFallback:verifiedPriorTargetOccurrence}));
+}
+// Only this immutable trusted bundled index may authorize the current
+// exact reviewed occurrence for the separate physical source candidate.
+export async function readCurrentReviewedPairPhysicalCandidate(receipt,{doc,unit,target,terms}={}){
+ try{
+  const trusted=await bundledReviewedPairIndex(),{captureReviewedFallbackGlossary}=await import('./reviewed-pair-app-bridge.mjs'),{detectDocumentProfile}=await import('./document-profile.mjs');
+  const policy=captureReviewedFallbackGlossary(unit?.orig,terms,detectDocumentProfile(doc?.sections??[]));
+  if(!trusted||!policy?.())return null;
+  return readReviewedPairCandidateForExactIndex(receipt,{index:trusted,doc,unit,target,terms,policy});
+ }catch{return null;}
 }
 // Seven exact context proofs have a protected/sensitive neighboring source.
 // Kept as source-only hash observations; not an active lookup or learned pair.

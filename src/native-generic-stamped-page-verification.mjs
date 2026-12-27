@@ -8,12 +8,14 @@ import {renderUnitRevision} from './render-unit-revision.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {reviewedSingletonHostCurrent,reviewedMultiPageHostCurrent,readReviewedWorkerJoinParts,readReviewedWorkerSamePageLayers} from './native-reviewed-singleton-carrier.mjs';
+import {readReviewedDamagedHostBoundCarrier,readReviewedDamagedHostBoundCarriers} from './native-reviewed-damaged-host.mjs';
+import {readReviewedDamagedLogicalRoleJoinParts,readReviewedDamagedLogicalRoleSamePageLayers} from './native-logical-role-physical-candidate.mjs';
 import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from './pdf-native-scoped-omission.mjs';
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
 import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTargetGroupCurrent,reviewedGenericNativeTargetTileOwnerVisibilityCurrent} from './native-generic-target-tile.mjs';
 import {readReviewedGenericMixedBatch} from './native-generic-commit-collector.mjs';
 import {readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
-import {joinNativeMultiPageCarrierLayers,transplantNativeSamePageCleanPrefix,joinNativeDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
+import {joinNativeMultiPageCarrierLayers,joinBoundedReviewedDamagedCarrierLayers,transplantNativeSamePageCleanPrefix,joinNativeDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
 import {readReviewedSingletonHostPageAtScale,readReviewedSingletonPageAtScale,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
 import {independentNativeParagraphFrames} from './native-paragraph-physical-runtime.mjs';
 const pages=new WeakMap(),stamps=new WeakMap(),operationTokens=new WeakSet(),identityTokens=new WeakSet(),scales=Object.freeze([1,1.8,2.7,4,5]);
@@ -258,6 +260,43 @@ export async function verifyReviewedGenericFullOwnerPage({sourceToken,assembly,o
  }catch{return null;}
 }
 
+// Only the authentic singleton/multi brand or the distinct damaged-logical
+// carrier can supply native worker layers. No shape, claimed role or copied
+// host object is authority. A private reader must bind the same source object.
+// Generic ledgers and full native graph/pixel verification are unchanged.
+export function readReviewedGenericWorkerJoinParts(host,source,doc){
+ try{
+  const singleton=readReviewedWorkerJoinParts(host,source),carrier=doc&&readReviewedDamagedHostBoundCarrier(host,doc,source),collection=doc&&readReviewedDamagedHostBoundCarriers(host,doc,source);
+  if([singleton,carrier,collection].filter(Boolean).length!==1)return null;
+  if(singleton)return singleton.current()?singleton:null;
+  if(collection){
+   if(!dense(collection)||!Object.isFrozen(collection)||collection.length<2||collection.length>4||new Set(collection).size!==collection.length)return null;
+   const refs=collection.slice(),records=refs.map(t=>readReviewedDamagedLogicalRoleJoinParts(t,source));
+   if(records.some(r=>!r||r.role!=='reviewed-damaged-logical-carrier'||r.pages.length!==1||!r.current()||r.sourceSHA!==records[0]?.sourceSHA))return null;
+   const pages=Object.freeze(records.map(r=>r.pages[0])),sourceSHA=records[0].sourceSHA;
+   if(pages.some((p,i)=>!Number.isSafeInteger(p)||p<1||i&&p<=pages[i-1]))return null;
+   let valid=true;const current=()=>{try{const next=readReviewedDamagedHostBoundCarriers(host,doc,source);return valid=valid&&dense(next)&&Object.isFrozen(next)&&refs.length===next.length&&refs.every((t,i)=>t===next[i]&&records[i].current());}catch{return valid=false;}};
+   const readParts=()=>{if(!current())return null;const parts=[];for(const [i,r] of records.entries()){
+    const rows=r.readParts();if(!dense(rows)||rows.length!==1||rows[0]?.page!==pages[i]||!current()){valid=false;return null;}parts.push(rows[0]);
+   }return current()?parts:null;};
+   return current()?Object.freeze({role:'reviewed-damaged-logical-collection',sourceSHA,pages,current,readParts}):null;
+  }
+  const r=readReviewedDamagedLogicalRoleJoinParts(carrier,source);if(!r?.current())return null;
+  let valid=true;const current=()=>{try{return valid=valid&&readReviewedDamagedHostBoundCarrier(host,doc,source)===carrier&&r.current();}catch{return valid=false;}};
+  return current()?Object.freeze({...r,current,readParts:()=>current()?r.readParts():null}):null;
+ }catch{return null;}
+}
+export function readReviewedGenericWorkerSamePageLayers(host,source,page,doc){
+ try{
+  // No single-page subset of a multi-page collection may enter this route.
+  if(doc&&readReviewedDamagedHostBoundCarriers(host,doc,source))return null;
+  const singleton=readReviewedWorkerSamePageLayers(host,source,page),carrier=doc&&readReviewedDamagedHostBoundCarrier(host,doc,source),damaged=carrier?readReviewedDamagedLogicalRoleSamePageLayers(carrier,source,page):null;
+  if(!!singleton===!!damaged)return null;
+  const r=singleton??damaged;if(!r.current())return null;if(!damaged)return r;
+  let valid=true;const current=()=>{try{return valid=valid&&readReviewedDamagedHostBoundCarrier(host,doc,source)===carrier&&r.current();}catch{return valid=false;}};
+  return current()?Object.freeze({...r,current,readClean:()=>current()?r.readClean():null,readFinal:()=>current()?r.readFinal():null}):null;
+ }catch{return null;}
+}
 // Join exact previously proved worker layers and independently proved full
 // generic owner pages only when disjoint. Existing four-part graph bound,
 // all original object/resource guards and currentness retained. This token
@@ -268,13 +307,19 @@ export function readReviewedGenericDisjointJoin(token){
 }
 export async function composeReviewedGenericDisjointOwnerPages({host,parts,source,open,createCanvas,signal,current=()=>false}={}){
  try{
-  const w=readReviewedWorkerJoinParts(host,source);if(!w||!dense(parts)||!parts.length||w.pages.length+parts.length>4||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!bytes(source)||signal?.aborted)return null;
-  const records=parts.map(t=>fullOwnerParts.get(t));if(records.some(r=>!r?.live()||r.sourceSHA!==w.sourceSHA||w.pages.includes(r.page))||new Set(records.map(r=>r.page)).size!==records.length)return null;
+  if(!dense(parts)||!parts.length||parts.length>3||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!bytes(source)||signal?.aborted)return null;
+  const records=parts.map(t=>fullOwnerParts.get(t));if(records.some(r=>!r?.live()))return null;
+  const w=readReviewedGenericWorkerJoinParts(host,source,records[0].doc);if(!w||w.pages.length+parts.length>4||records.some(r=>!r?.live()||r.sourceSHA!==w.sourceSHA||!equalBytes(r.original,source)||r.doc!==records[0]?.doc||w.pages.includes(r.page))||new Set(records.map(r=>r.page)).size!==records.length)return null;
   const refs=parts.slice(),original=source.slice();let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&w.current()&&dense(parts)&&parts.length===refs.length&&refs.every((t,i)=>parts[i]===t&&fullOwnerParts.get(t)===records[i]&&records[i].live())&&equalBytes(source,original);}catch{return valid=false;}};
   if(!live()||await sha(original)!==w.sourceSHA||!live())return null;
-  const worker=w.readParts();if(!worker||worker.length!==w.pages.length)return null;
+  const worker=w.readParts();if(!worker||worker.length!==w.pages.length||worker.some((p,i)=>p.page!==w.pages[i]))return null;
   const joinedParts=[...worker,...records.map(r=>({page:r.page,clean:r.clean.slice(),visible:r.final.slice(),final:r.final.slice()}))].sort((a,b)=>a.page-b.page);
-  const joined=await joinNativeMultiPageCarrierLayers({source:original,sourceSha:w.sourceSHA,parts:joinedParts,current:live});if(!joined||!live())return null;
+  const damaged=w.role==='reviewed-damaged-logical-carrier'||w.role==='reviewed-damaged-logical-collection';
+  // A true private damaged host is the only route to its larger graph
+  // inventory. Pass the exact bound source reference, not the snapshot copy.
+  // The verifier independently remints the private document/layer evidence.
+  const joined=damaged?await joinBoundedReviewedDamagedCarrierLayers({host,doc:records[0].doc,source,sourceSha:w.sourceSHA,parts:joinedParts,current:live}):await joinNativeMultiPageCarrierLayers({source:original,sourceSha:w.sourceSHA,parts:joinedParts,current:live});
+  if(!joined||!live())return null;
   const seen=new WeakSet(),buffers=new WeakSet();
   for(const part of joinedParts)for(const scale of scales)for(const mode of ['default','outline']){
    const disableFontFace=mode==='outline',read=disableFontFace?readReviewedSingletonPageAtScale:readReviewedSingletonHostPageAtScale,opener=data=>open(data,{disableFontFace,...(!disableFontFace?{fontExtraProperties:true}:{})});
@@ -294,7 +339,7 @@ export async function composeReviewedGenericDisjointOwnerPages({host,parts,sourc
 const samePageSources=new WeakMap(),samePageOutputs=new WeakMap();
 export async function prepareReviewedGenericSamePageSource({host,pageToken,targetTokens,source,open,OPS,signal,current=()=>false}={}){
  try{
-  const p=pages.get(pageToken),w=p&&readReviewedWorkerSamePageLayers(host,source,p.page);
+  const p=pages.get(pageToken),w=p&&readReviewedGenericWorkerSamePageLayers(host,source,p.page,p.doc);
   if(!w||w.sourceSHA!==p.edition||!dense(w.scopes)||!w.scopes.length||!w.scopes.every(box)||!dense(targetTokens)||!targetTokens.length||typeof current!=='function'||!p.live())return null;
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&p.live()&&w.current();}catch{return valid=false;}};
   if(!live())return null;
