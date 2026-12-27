@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createReviewedSingletonCompositionTrace} from '../src/native-reviewed-singleton-carrier.mjs';
 import {readFileSync} from 'node:fs';
 import {nativeWhiteProcedureRowPlan,sameNativeWhiteProcedureRow,nativeWhiteProcedureCropProof,bindNativeWhiteProcedureRow,nativeWhiteProcedureAnnotationBoxes,settleNativeWhiteProcedureAttempt} from '../src/native-white-procedure-row.mjs';
 const ops=Object.fromEntries(['save','restore','paintFormXObjectBegin','paintFormXObjectEnd','transform','setTextRenderingMode','setTextMatrix','endText','showText','setCharSpacing','setStrokeRGBColor','setFillRGBColor','setFont','beginText','dependency'].map((k,i)=>[k,i+10]));
@@ -67,12 +68,13 @@ test('actual export attempt dispatch never falls back or exposes a stale procedu
  assert.ok(start>=0&&end>start,'actual dispatch boundary');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const dispatch=new AsyncFunction('pending','attempt','staleProcedure','rejected','discardAdopted','adoptedHostCanvas',
-   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric',layout.slice(start,end));
+   'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric','singletonCompositionTrace',layout.slice(start,end));
  const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
  const run=async(pending,responses,retry=false)=>{
-  let calls=0,discarded=0;const stages=[];
+  let calls=0,discarded=0;const stages=[],trace=pending?createReviewedSingletonCompositionTrace():null;trace?.begin();
   const result=await dispatch(pending,async()=>responses[calls++],stale,rejected,()=>discarded++,null,
-    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,stage=>stages.push(stage));
+    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,stage=>stages.push(stage),trace);
+  if(trace){assert.equal(trace.begin(),null);assert.deepEqual(trace.read('composition-held'),{plan:null,stage:'composition-entered'});}
   return {result,calls,discarded,stages};
  };
  assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1,stages:['native-export-null-pending-stale']});

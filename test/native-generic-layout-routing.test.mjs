@@ -9,6 +9,7 @@ import {makeInventedGenericTargetTileFixture} from './native-generic-target-tile
 import {readReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
 import {readReviewedGenericNativeVectorScopes} from '../src/native-generic-stamped-page-verification.mjs';
 import {createReviewedGenericCommitCollector,readReviewedGenericCommittedFullOwnerPages} from '../src/native-generic-commit-collector.mjs';
+import {createReviewedSingletonCompositionTrace} from '../src/native-reviewed-singleton-carrier.mjs';
 import {beginProtectedOwnerPdf} from '../src/pdf-native-scoped-layout.mjs';
 const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
 const piece=(a,b)=>{const i=layout.indexOf(a),j=layout.indexOf(b,i);assert.ok(i>=0&&j>i);return layout.slice(i,j);};
@@ -17,8 +18,8 @@ const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFont
 
 test('actual layout route chooses exact disjoint and single same-page set; mixed exact full ledger and foreign artwork not admitted',()=>{
  const code=piece('const workPages=[],paintable=', '        if(eligible&&genericMode){');
- const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage', 'let genericMode=null;'+code+'return {eligible,workPages,genericMode};');
- const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null];
+ const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage','composition', 'let genericMode=null;'+code+'return {eligible,workPages,genericMode};');
+ const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null,createReviewedSingletonCompositionTrace().begin()];
  assert.deepEqual(plan(...args([2,3],[1])),{eligible:true,workPages:[2,3],genericMode:'disjoint'});
  assert.deepEqual(plan(...args([1],[1])),{eligible:true,workPages:[1],genericMode:'same-page'});
  assert.deepEqual(plan(...args([1,2],[1])),{eligible:true,workPages:[1,2],genericMode:'mixed'});
@@ -71,7 +72,7 @@ test('actual generic layout refuses an untyped stamp or clip before any PNG embe
 });
 
 test('actual final proof lease remains independent of its owner transaction guards instead of recursive self-check',()=>{
- const register=piece('retainedGenericFinalCurrent=genericJoined.current;', '\n      }else output='),finish=layout.match(/return retainedGenericFinalCurrent&&!retainedGenericFinalCurrent\(\)\?staleProcedure:settled;/u)?.[0];
+ const register=piece('retainedGenericFinalCurrent=genericJoined.current;', '\n      }else{composition?.stage('),finish=layout.match(/return retainedGenericFinalCurrent&&!retainedGenericFinalCurrent\(\)\?staleProcedure:settled;/u)?.[0];
  assert.ok(finish);
  let ownerLive=true;
  const run=new Function('ownerCurrent',`let retainedGenericFinalCurrent=null;const procedureGuards=[ownerCurrent],genericJoined={current:()=>procedureGuards.every(g=>g())};const staleProcedure='held',settled='completed';${register}${finish}`);
