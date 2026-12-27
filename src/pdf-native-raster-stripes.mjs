@@ -2,6 +2,7 @@
 // Never treat source PDFs, external encodings, or digest equality as pixel
 // evidence. Inflate only bytes produced here with known exact output lengths.
 import {zlibSync,unzlibSync} from 'fflate';
+import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 
 const size=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const maxArchiveBytes=8*1024*1024;
@@ -34,10 +35,11 @@ export function compareNativeWordRange(a,b,start,end,alphaMask,countInk){
  for(;i<end;i++){const word=a[i];if(word!==b[i]||((word&alphaMask)>>>0)!==alphaMask)return null;if(countInk&&word!==0xffffffff)ink++;}
  return ink;
 }
+const nativeStripeBudgets=new WeakSet();
 export function createNativeStripeBudget(limit=maxArchiveBytes){
  if(!size(limit,1,maxArchiveBytes))return null;
  let bytes=0,peak=0;
- return Object.freeze({
+ const budget=Object.freeze({
   reserve(n){
    if(!size(n,1,limit)||bytes+n>limit)return null;
    bytes+=n;peak=Math.max(peak,bytes);
@@ -46,6 +48,7 @@ export function createNativeStripeBudget(limit=maxArchiveBytes){
   },
   stats(){return {bytes,peak,limit};}
  });
+ nativeStripeBudgets.add(budget);return budget;
 }
 export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}){
  if(![width,height].every(n=>size(n,1,4096))||width*height>13_000_000||
@@ -57,19 +60,54 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   const row=index*stripeRows,h=Math.min(stripeRows,height-row);
   return {row,height:h,bytes:width*h*4};
  }
+ // Lossless compact backing for a stripe whose first RGBA word is
+ // representative of almost all pixels. Admission is a storage/time
+ // optimization only: every word is checked, and every differing word
+ // is kept with its exact index and value. Dense/unaligned stripes retain
+ // the same previous lossless codec. Never evict prior evidence for the
+ // sake of this optional representation.
+ function compact(index,rgba,g){
+  if(!reviewedFixedBytes(rgba,rgba instanceof Uint8ClampedArray)||rgba.byteOffset%4!==0)return null;
+  const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
+  if(allNativeWordsEqual(words,word)){
+   const release=budget.reserve(4);
+   if(typeof release!=='function')return false;
+   rows.set(index,{uniform:word,release,length:g.bytes});return true;
+  }
+  // Only a genuine local budget can supply the pure occupancy read.
+  // A foreign reserve/stats adapter takes the prior codec; no callback
+  // may mutate the source before the optional sparse snapshot.
+  if(!nativeStripeBudgets.has(budget))return null;
+  const stats=budget.stats();
+  if(!stats||!size(stats.bytes,0,stats.limit)||!size(stats.limit,1,maxArchiveBytes))return null;
+  const maximum=Math.min(1024,Math.floor(words.length/64),Math.floor((stats.limit-stats.bytes-4)/8));let count=0;
+  if(maximum<1||!reviewedFixedBytes(rgba,rgba instanceof Uint8ClampedArray)||words[0]!==word)return null;
+  // No callbacks or await between the complete count and snapshot. Exact
+  // fixed storage cannot be shared/resized, and the snapshot fits the
+  // already observed free backing budget. Reserve before publication.
+  for(let i=0;i<words.length;i++)if(words[i]!==word&&++count>maximum)return null;
+  if(!count)return null;
+  const needed=4+count*8;
+  let exceptions;
+  try{
+   exceptions=new Uint32Array(count*2);let at=0;
+   for(let i=0;i<words.length;i++)if(words[i]!==word){exceptions[at++]=i;exceptions[at++]=words[i];}
+   if(at!==exceptions.length)return null;
+  }catch{return null;}
+  const release=budget.reserve(needed);if(typeof release!=='function')return null;
+  rows.set(index,{baseWord:word,exceptions,release,length:g.bytes});return true;
+ }
+ function restoreSparse(stripe,out){
+  const words=new Uint32Array(out.buffer,out.byteOffset,out.byteLength/4).fill(stripe.baseWord);
+  for(let i=0;i<stripe.exceptions.length;i+=2)words[stripe.exceptions[i]]=stripe.exceptions[i+1];
+  return out;
+ }
  function add(index,rgba){return store(index,rgba);}
- function store(index,rgba,packed){
+ function store(index,rgba,packed,compactChecked=false){
   if(closed||rows.has(index)||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray))return false;
   const g=geometry(index);
   if(!g||rgba.byteLength!==g.bytes)return false;
-  if(rgba.byteOffset%4===0){
-   const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
-   if(allNativeWordsEqual(words,word)){
-    const release=budget.reserve(4);
-    if(typeof release!=='function')return false;
-    rows.set(index,{uniform:word,release,length:g.bytes});return true;
-   }
-  }
+  if(!compactChecked){const candidate=compact(index,rgba,g);if(candidate!==null)return candidate;}
   const raw=new Uint8Array(rgba);
   // undefined requests the previous synchronous codec; null is exact raw fallback.
   if(packed===undefined)packed=zlibSync(raw,{level:1});
@@ -86,6 +124,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
     const words=new Uint32Array(stripe.length/4).fill(stripe.uniform);
     return new Uint8Array(words.buffer);
    }
+   if(stripe.exceptions)return restoreSparse(stripe,new Uint8Array(stripe.length));
    if(!stripe.compressed)return stripe.bytes.slice();
    const out=unzlibSync(stripe.bytes,{out:new Uint8Array(stripe.length)});
    return out.byteLength===stripe.length?out:null;
@@ -99,6 +138,7 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   if(!stripe||!(out instanceof Uint8Array)||out.byteLength!==stripe.length||out.byteOffset%4)return false;
   try{
    if(stripe.uniform!==undefined){new Uint32Array(out.buffer,out.byteOffset,out.byteLength/4).fill(stripe.uniform);return true;}
+   if(stripe.exceptions){restoreSparse(stripe,out);return true;}
    if(!stripe.compressed){out.set(stripe.bytes);return true;}
    const result=unzlibSync(stripe.bytes,{out});
    return result.byteLength===stripe.length&&result.buffer===out.buffer&&result.byteOffset===out.byteOffset;
@@ -109,12 +149,9 @@ export function createNativeStripeArchive({width,height,stripeRows=32,budget}={}
   if(closed||rows.has(index)||signal?.aborted)return false;
   const g=geometry(index);
   if(!g||rgba?.byteLength!==g.bytes)return false;
-  if(rgba.byteOffset%4===0){
-   const words=new Uint32Array(rgba.buffer,rgba.byteOffset,g.bytes/4),word=words[0];
-   if(allNativeWordsEqual(words,word))return add(index,rgba);
-  }
+  const candidate=compact(index,rgba,g);if(candidate!==null)return candidate;
   const bytes=await compressNativeStripe(rgba,budget,signal);
-  return !signal?.aborted&&store(index,rgba,bytes===undefined?null:bytes??undefined);
+  return !signal?.aborted&&store(index,rgba,bytes===undefined?null:bytes??undefined,true);
  }
  function uniformWord(index){
   const stripe=closed?null:rows.get(index);

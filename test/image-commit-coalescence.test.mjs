@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {createOrderedImageCommitBuffer} from '../src/image-prefetch.mjs';
 import {createLiveReaderLedger} from '../src/live-reader-coverage.mjs';
 import {captureImageCoverageContext,recordImageCoverage} from '../src/upload-coverage.mjs';
 
@@ -8,8 +9,8 @@ import {captureImageCoverageContext,recordImageCoverage} from '../src/upload-cov
 // geometry only; no provider, PDF paint, browser or fake export acceptance.
 export function verifyActualImageCommitCoalescence(app){
  const appendStart=app.indexOf('function appendImageSection('),appendEnd=app.indexOf('async function translateImages',appendStart);
- const storeStart=app.indexOf('const store=',appendEnd),storeEnd=app.indexOf('\n',storeStart);
- const terminalStart=app.indexOf('const recorded=alternateSourceCurrent()&&recordImageCoverage',storeEnd),terminalEnd=app.indexOf('\n    };',terminalStart);
+ const storeStart=app.indexOf('const commit=(index,section,scan)',appendEnd),storeEnd=app.indexOf('const consume=async',storeStart);
+ const terminalStart=app.indexOf('const recorded=alternateSourceCurrent()&&recordImageCoverage',storeEnd),terminalEnd=app.indexOf('}finally{readingTiming',terminalStart);
  const readyStart=app.indexOf('const finished=j=>'),readyEnd=app.indexOf('const hasSourceReviewedRaster',readyStart);
  const saveStart=app.indexOf('const readyDocument=j=>'),saveEnd=app.indexOf('\n',saveStart);
  assert.ok(appendStart>0&&appendEnd>appendStart&&storeStart>appendEnd&&terminalStart>storeEnd&&terminalEnd>terminalStart&&readyStart>0&&readyEnd>readyStart&&saveStart>0);
@@ -28,7 +29,7 @@ export function verifyActualImageCommitCoalescence(app){
    if(page!==null){counts.refresh++;assert.ok(ledger.refreshPage(page,j.sections[page],j.imageSections[page],revision));}
    counts.snapshots++;latest=ledger.snapshot({bodyFinished:true});assert.ok(latest);return latest;
   };
-  const common={j,current:j,liveReader,$:()=>({append(){counts.cards++;}}),card:s=>s,showImageProgress:()=>{},offerProgressivePreview:()=>{counts.preview++;}};
+  const common={j,current:j,liveReader,$:()=>({append(){counts.cards++;}}),card:s=>s,showImageProgress:()=>{},offerProgressivePreview:()=>{counts.preview++;},publishCurrentNativePageCompletion:()=>{}};
   const create=(index)=>{
    const section={label:'image',lines:['AFTER'],result:['之後'],unresolved:[false],imageReview:{images:1,labels:1,uncertain:0,untranslated:0,unplaced:1}};
    const observations=[{ordinal:0,source:'AFTER',target:'之後',ownerBound:false,placement:'unplaced'}];
@@ -37,7 +38,7 @@ export function verifyActualImageCommitCoalescence(app){
   };
   function run(index,{reference=false,stale=false,focus=false,reviewedRevisit=false}={}){
    const {section,observations,sourceCoverage,coverageContext}=create(index),data={sourceCoverage};
-   const bindings={...common,section,index,data,observations,coverageContext,alternateSourceCurrent:()=>!stale,recordImageCoverage,coverageRevision:()=>revision,empty:null,uncertainRows:0,sourceHeld:0,untranslated:0,focus,reviewedRevisit,reviewedNativeOcrPage:()=>reviewedRevisit,acceptedNativeOcrReading:null,start:2,replaceFreshNativeOcrSection:()=> 'held',redraw:()=>{},requireConfirmation:()=>{},status:()=>{},total:13,stopped:()=>false};
+   const bindings={...common,section,index,data,observations,coverageContext,alternateSourceCurrent:()=>!stale,recordImageCoverage,coverageRevision:()=>revision,empty:null,uncertainRows:0,sourceHeld:0,untranslated:0,focus,reviewedRevisit,reviewedNativeOcrPage:()=>reviewedRevisit,acceptedNativeOcrReading:null,start:2,replaceFreshNativeOcrSection:()=> 'held',redraw:()=>{},requireConfirmation:()=>{},status:()=>{},total:13,stopped:()=>false,createOrderedImageCommitBuffer,pipelineTiming:null,reportImagePipelineTiming:()=>{},retainStagedFigurePreview:()=>false,nativeTitleGuards:[],nativeDuplicateGuards:[],closedOcrGuards:[],bulkRecovery:null,publicImageRecovery:null,publicImageSourceReadings:[]};
    if(reference){
     assert.ok(recordImageCoverage(doc,index,section,observations,{context:coverageContext,revision,diagnostics:{empty:null,uncertainRows:0,sourceHeld:0,untranslated:0}}));
     liveReader(j,{scan:[index-1,section,sourceCoverage]});
@@ -56,10 +57,10 @@ export function verifyActualImageCommitCoalescence(app){
  assert.equal(before.counts.snapshots,26);assert.equal(after.counts.snapshots,13);
  assert.deepEqual({...before.counts,snapshots:13},after.counts);assert.equal(after.counts.scans,13);assert.equal(after.counts.preview,13);
  assert.equal(after.latest().semanticAccepted,false);assert.equal(after.latest().visualAccepted,false);
- const stale=make();stale.run(1,{stale:true});assert.equal(stale.counts.scans,0);assert.equal(stale.counts.snapshots,1);assert.equal(stale.latest().sections[0].regions,null);assert.equal(stale.ready(),false);
+ const stale=make();assert.throws(()=>stale.run(1,{stale:true}),/來源已變動/);assert.equal(stale.counts.scans,0);assert.equal(stale.counts.snapshots,0);assert.equal(stale.j.imageSections.length,0);assert.equal(stale.ready(),false);
  const focus=make();focus.run(1,{focus:true});assert.equal(focus.j.imageSections.length,0);assert.equal(focus.counts.snapshots,0);
  const revisit=make();const original=revisit.run(1);revisit.run(1,{reviewedRevisit:true});assert.equal(revisit.counts.scans,2);assert.equal(revisit.counts.snapshots,2);assert.equal(revisit.j.imageSections.length,1);assert.equal(revisit.j.imageSections[0],original);assert.equal(revisit.counts.preview,1);
- const foreign=make();foreign.run(2);assert.equal(foreign.counts.snapshots,2);assert.equal(foreign.latest().sections[0].regions,null);assert.equal(foreign.ready(),false);
+ const foreign=make();foreign.run(2);assert.equal(foreign.counts.snapshots,0);assert.equal(foreign.j.imageSections.length,0);assert.equal(foreign.ready(),false);
  return {before:before.counts.snapshots,after:after.counts.snapshots,scanned:after.counts.scans,preview:after.counts.preview,rejected:4};
 }
 test('actual accepted OCR append coalesces only exact scan/page snapshots; coverage and readiness stay identical',async()=>{
