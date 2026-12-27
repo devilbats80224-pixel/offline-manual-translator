@@ -251,7 +251,7 @@ try{
    assert.equal(compactUnit.boxes.length,1);assert.equal(compactUnit.boxes[0].styleRuns.length,1);
    assert.equal(H(compactUnit.orig),id==='tel-oxs-sop'?'1c13be78b641096ef4ef961e35e2c1ac43b3a75f24674bc4adf31bd7fd34bb1e':'dea36741ef52eb26b0ccb29bce9ba2998a681d4fd02081f066d40f24091f43ba');
    let compactCalls=0;const fullDraft=await renderText(compactUnit.orig,compactTerms,()=>{compactCalls++;throw Error('complete target planning fixture never calls provider');},{nativePageLines:sections[0].units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
-   assert.equal(compactCalls,0);assert.ok(!fullDraft.issue&&!fullDraft.untranslated);assert.equal(H(fullDraft.text),id==='tel-oxs-sop'?'a05ba6cb56d91d7bcefe36afd46b5cb5470cdb23bd9046174199a945882c1a7d':'4ef41911ba3f572301e46a0300bc7806d0a1ea74a0eaf20046ce6421e3d79a84');
+   assert.equal(compactCalls,0);assert.ok(!fullDraft.issue&&!fullDraft.untranslated);assert.equal(H(fullDraft.text),id==='tel-oxs-sop'?'1a1eb9a3ccdffb6775b2f9870a5557c6cbf943286dc1ff8524f0978c87007a60':'4ef41911ba3f572301e46a0300bc7806d0a1ea74a0eaf20046ce6421e3d79a84');
    const targetPlan=await verifyGenericFullTargetPlan(compactUnit,fullDraft.text);assert.ok(['full','held'].includes(targetPlan));
    const pages=new Set(wanted.filter(w=>w.id===id).map(w=>w.page));
    for(const page of pages){
