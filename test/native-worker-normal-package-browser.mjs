@@ -106,7 +106,7 @@ try{
    }
    if(trace&&!workerClock&&accept)page.on('console',message=>{
     const raw=message.text(),prefix=normalSavePhaseTag+' ',scalePrefix=normalSaveScaleTag+' ';
-    if(raw.startsWith(scalePrefix)&&raw.length<=240){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
+    if(raw.startsWith(scalePrefix)&&raw.length<=320){try{const metric=readNormalSaveScaleTiming(JSON.parse(raw.slice(scalePrefix.length)));if(metric)normalScaleTimings.set(metric.phase+':'+metric.scale,metric);}catch{}return;}
     if(!raw.startsWith(prefix)||raw.length>120)return;
     try{
      const row=readNormalSavePhase(JSON.parse(raw.slice(prefix.length)));

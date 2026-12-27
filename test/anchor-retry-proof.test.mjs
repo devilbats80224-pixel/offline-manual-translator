@@ -10,16 +10,24 @@ test('an invalid masked retry can be omitted without changing the draft or hidin
  const calls=[];
  const request=async t=>{calls.push(t);return t===mask?'沒有保留原文標記。':raw;};
  const normal=await renderer.renderText(source,terms,request);
- assert.equal(calls.length,2);
+ assert.equal(calls.length,3);
+ const compact=calls[2];
+ assert.deepEqual(calls,[source,mask,compact]);
+ assert.match(compact,/QZXMN\d{4}XZQ/u);
+ assert.equal(compact.replace(/QZXMN\d{4}XZQ/u,'AB-042'),source);
  calls.length=0;
  const fast=await renderer.renderText(source,terms,request,{verifiedFailedAnchorRetry:t=>t===mask});
  assert.deepEqual(fast,normal);
  assert.equal(fast.review,true);
- assert.deepEqual(calls,[source],'once the exact masked attempt is confirmed ineffective it need not run twice');
+ assert.deepEqual(calls,[source,compact],'only the proved ineffective request is omitted; the distinct compact alternative remains eligible');
+ calls.length=0;
+ const both=await renderer.renderText(source,terms,request,{verifiedFailedAnchorRetry:t=>t===mask||t===compact});
+ assert.deepEqual(both,normal);
+ assert.deepEqual(calls,[source],'each exact failed encoding is independently omitted');
  calls.length=0;
  const safe=await renderer.renderText(source,terms,request,{verifiedFailedAnchorRetry:()=>{throw Error('proof unavailable');}});
  assert.deepEqual(safe,normal);
- assert.equal(calls.length,2);
+ assert.deepEqual(calls,[source,mask,compact]);
 });
 
 test('a different edition, engine, or masked request takes the normal inference path',async()=>{

@@ -42,3 +42,117 @@ test('a normal detached small dot aligned over its own stem still permits repain
   };
   assert.deepEqual(review.ocrFlatLabelBackdrop(...sample(letter)),{background:[249,248,240],ink:[30,40,150]});
 });
+
+test('exact verified bilingual label fits first, otherwise only canonical compact artwork may fit',()=>{
+ const full='晶圓（WAFER）';
+ const measure=(text,size)=>text.length*size;
+ assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:100,h:12},measure),{text:full,size:10,compact:false});
+ assert.deepEqual(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},measure),{text:'晶圓',size:9,compact:true});
+ for(const [source,translation] of [['FOCUS','對焦（FOCUS）'],['WAFER','其他（WAFER）'],['WAFER 2','晶圓（WAFER）'],['MiraWIPE®','高纖無塵布（MiraWIPE®）']])
+  assert.equal(review.fitFlatOcrLabel({source,translation,w:20,h:12},measure),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:7},measure),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},()=>NaN),null);
+ assert.equal(review.fitFlatOcrLabel({source:'WAFER',translation:full,w:20,h:12},(text,size)=>text===full?NaN:text.length*size),null);
+});
+
+test('minimal balanced height expansion proves exactly white source bands without widening the readable floor',()=>{
+ const box=[10,10,29,13.6],figure=[0,0,50,50],frame=review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[]});
+ assert.ok(frame);assert.deepEqual(frame.base,[8.4,8.4,30.6,15.2]);
+ assert.ok(Math.abs(frame.rect[3]-frame.rect[1]-8)<1e-8);
+ assert.deepEqual([frame.rect[0],frame.rect[2]],[frame.base[0],frame.base[2]]);
+ for(const args of [{translation:'別的（WAFER）'},{source:'FOCUS',translation:'對焦（FOCUS）'},{box:[10,10,29,11]},{figure:[9,0,50,50]},{protectedBoxes:[[9,7,11,8.3]]},{protectedBoxes:[[NaN,0,1,1]]}])
+  assert.equal(review.smallFlatLabelFrame({box,figure,source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes:[],...args}),null);
+ const data=new Uint8ClampedArray(24*24*4).fill(255);
+ const args={pixels:data,width:24,height:24,inner:[0,3,24,21]};
+ data[(10*24+10)*4]=0; // original OCR footprint ink
+ assert.equal(review.exactWhiteFlatExtension(args),true);
+ data[(2*24+10)*4]=254; // a single nonwhite pixel in the new strip blocks
+ assert.equal(review.exactWhiteFlatExtension(args),false);
+ data[(2*24+10)*4]=255;data[(23*24+10)*4+3]=254;
+ assert.equal(review.exactWhiteFlatExtension(args),false);
+ assert.equal(review.exactWhiteFlatExtension({...args,inner:[0,0,24,24]}),false);
+});
+
+test('small label expansion consults all original annotation intents and preserves hidden print-only geometry',async()=>{
+ const printOnly={rect:[9,7,11,8.3],viewable:false,printable:true};
+ const flags=[];
+ const page={getAnnotations:async options=>{flags.push(options);return options?.intent==='any'?[printOnly]:[];}};
+ const protectedBoxes=await review.allFlatLabelAnnotationBoxes(page);
+ assert.deepEqual(flags,[{intent:'any'}]);assert.deepEqual(protectedBoxes,[printOnly.rect]);
+ assert.equal(review.smallFlatLabelFrame({box:[10,10,29,13.6],figure:[0,0,50,50],source:'WAFER',translation:'晶圓（WAFER）',protectedBoxes}),null);
+ for(const invalid of [[{rect:[9,7,NaN,8]}],[{}],[{rect:[1,2,1,5]}],null,new Array(1)])
+  assert.equal(await review.allFlatLabelAnnotationBoxes({getAnnotations:async()=>invalid}),null);
+});
+
+test('higher sampling retains equivalent physical perimeter, ink area and foreign-color guards',()=>{
+ const sample=(scale,edge=false)=>{
+  const w=Math.round(52*scale),h=Math.round(20*scale),pixels=new Uint8ClampedArray(w*h*4).fill(255);
+  for(let y=Math.ceil(5*scale);y<Math.floor(15*scale);y++)for(let x=0;x<w;x++)if([8,15,22,29,37].some(v=>x>=Math.ceil(v*scale)&&x<Math.floor((v+3)*scale)))pixels.set([0,0,0,255],(y*w+x)*4);
+  if(edge)pixels.set([0,0,0,255],(Math.floor(h/2)*w+4)*4);
+  return {pixels,w,h};
+ };
+ for(const scale of [4,5.4]){
+  const r=sample(scale/2.7);assert.ok(review.normalizedFlatLabelBackdrop(r.pixels,r.w,r.h,scale));
+  const a=sample(scale/2.7,true);assert.equal(review.normalizedFlatLabelBackdrop(a.pixels,a.w,a.h,scale),null,'4px edge cannot satisfy the original 1.11pt physical clearance');
+ }
+ assert.equal(review.normalizedFlatLabelBackdrop(new Uint8ClampedArray(10),1,1,2.7),null);
+});
+test('independent high resolution ink only inside old footprint determines a bounded physical frame',()=>{
+ const pixels=new Uint8ClampedArray(40*30*4).fill(255);
+ for(let y=8;y<21;y++)for(let x=10;x<30;x++)pixels[(y*40+x)*4]=0;
+ assert.deepEqual(review.flatOwnedInkBounds({pixels,width:40,height:30,inner:[5,5,35,25]}),[10,8,30,21]);
+ pixels[(4*40+10)*4]=254;
+ assert.equal(review.flatOwnedInkBounds({pixels,width:40,height:30,inner:[5,5,35,25]}),null);
+ const base={base:[10,10,32,16.8],rect:[10,9.4,32,17.4]};
+ const common={frame:base,figure:[0,0,50,50],protectedBoxes:[],inkBounds:[[11,11,30,15],[11.1,11.1,30.1,15.1],[11.05,11.05,30.05,15.05]]};
+ const refined=review.refinedSmallFlatLabelFrame(common);assert.ok(refined);assert.ok(refined.rect[0]<10&&refined.rect[3]-refined.rect[1]>=8-1e-8);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:[[11,11,30,15],[12,11,30,15],[11,11,30,15]]}),null);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,inkBounds:common.inkBounds.slice(0,2)}),null);
+ assert.equal(review.refinedSmallFlatLabelFrame({...common,protectedBoxes:[[9.4,10,9.8,12]]}),null);
+});
+
+test('low sampling preflight checks all opacity, pigment and detached ink after an earlier edge/density failure',()=>{
+ const connectedEdge=set=>{for(let x=1;x<=8;x++)set(x,8,[30,40,150]);};
+ const inspect=a=>{let reason;const color=review.inspectLowFlatLabelBackdrop(...a,x=>reason=x);return {color,reason};};
+ assert.equal(inspect(sample(connectedEdge)).reason,'edge');
+ const alpha=sample(connectedEdge);alpha[0][alpha[0].length-1]=254;
+ assert.equal(inspect(alpha).reason,'alpha');
+ assert.equal(inspect(sample(set=>{connectedEdge(set);set(20,15,[155,40,28]);})).reason,'mixed-pigment');
+ assert.equal(inspect(sample(set=>{connectedEdge(set);set(44,16,[30,40,150]);})).reason,'detached-ink');
+ const dense=set=>{for(let x=3;x<49;x++)set(x,10,[30,40,150]);};
+ assert.equal(inspect(sample(dense)).reason,'ink-density-or-contrast');
+ const denseAlpha=sample(dense);denseAlpha[0][denseAlpha[0].length-1]=254;
+ assert.equal(inspect(denseAlpha).reason,'alpha');
+ assert.equal(inspect(sample(set=>{dense(set);set(20,15,[155,40,28]);})).reason,'mixed-pigment');
+ assert.equal(inspect(sample(set=>{dense(set);set(44,16,[30,40,150]);})).reason,'detached-ink');
+ const unknown=sample(set=>{for(let y=5;y<=14;y++)for(let x=6;x<41;x++)set(x,y,[249,248,240]);});
+ assert.equal(inspect(unknown).reason,'ink-unresolved');
+ // Ordinary low-resolution route remains unchanged and early edge still
+ // refuses. The new complete inspection is only for high-sample eligibility.
+ assert.equal(review.ocrFlatLabelBackdrop(...alpha),null);
+});
+
+test('4x row alias remains rejected; both independently higher physical samples must pass unchanged limits',()=>{
+ const make=(scale,row)=>{
+  const w=Math.ceil(22.4*scale),h=Math.ceil(8*scale),pixels=new Uint8ClampedArray(w*h*4).fill(255);
+  const margin=Math.ceil(3*scale/2.7),top=margin+2,height=Math.ceil(3*scale);
+  // A connected line row is a real rejection at the 4x sample; all
+  // other glyphs are separated and keep their physical margins.
+  for(let y=top;y<top+height;y++)for(let x=margin+2;x<margin+2+row;x++){
+   if(y===top+Math.floor(height/2)||x%8<3)pixels.set([0,0,0,255],(y*w+x)*4);
+  }
+  return [pixels,w,h];
+ };
+ let reason;
+ assert.equal(review.normalizedFlatLabelBackdrop(...make(4,68),4,x=>reason=x),null);
+ assert.equal(reason,'ink-density-or-contrast');
+ assert.equal(review.inspectIntermediateFlatLabelBackdrop(...make(4,68),x=>reason=x),null);assert.equal(reason,'ink-density-or-contrast');
+ for(const [kind,rgba] of [['alpha',[255,255,255,254]],['mixed-pigment',[155,40,28,255]],['detached-ink',[0,0,0,255]]]){
+  const [pixels,w,h]=make(4,68);pixels.set(rgba,(25*w+80)*4);
+  assert.equal(review.inspectIntermediateFlatLabelBackdrop(pixels,w,h,x=>reason=x),null);
+  assert.equal(reason,kind);
+ }
+ assert.ok(review.normalizedFlatLabelBackdrop(...make(5.4,81),5.4));
+ assert.ok(review.normalizedFlatLabelBackdrop(...make(8.1,120),8.1));
+ assert.equal(review.normalizedFlatLabelBackdrop(...make(8.1,142),8.1),null);
+});

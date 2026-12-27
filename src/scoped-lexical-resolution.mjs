@@ -1,3 +1,4 @@
+import {verifiedCatalogReadingRecords} from './public-catalog.mjs';
 import {domainCandidateIndex,excludedDomainCandidateKey} from './domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from './approved-domain-relations.mjs';
 import {equivalentVerifiedConsumableRole} from './consumable-role-equivalence.mjs';
@@ -6,7 +7,17 @@ const fixed=new Set(verifiedLexicalLabels.filter(row=>!row[2].endsWith('-context
 const carrier=new Set(['wafer cassette','wafer cassettes','cassette','cassettes']);
 const equivalent=(key,a,b)=>a===b||carrier.has(key)&&[a,b].every(x=>/^(?:晶圓匣|晶圓盒)$/u.test(x));
 export const scopedLexicalRevision='scoped-lexical-precedence-v3';
+const scopedCatalogueReadings=new WeakMap();
+// The exact bare printed family label is a complete reading, not permission
+// to infer grade for prose, a foreign SKU, or a contradictory printed spec.
+export function readScopedVerifiedCatalogueLabel(source,terms){
+ const match=typeof source==='string'&&source.trim().match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(Scrub(PAD|TIP)[®™]?)$/iu);
+ if(!match)return null;
+ const [,sku,family,kind]=match,key=sku.toLowerCase(),row=scopedCatalogueReadings.get(terms)?.get(key);
+ return row&&(row.kind??'PAD')===kind.toUpperCase()&&terms.get(key)===row.zh+'（'+row.sku+'）'&&!terms.userKeys?.has(key)?row.zh+'（'+sku+' '+family+'）':null;
+}
 export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true}){
+ const admittedRecords=verifiedCatalogReadingRecords(catalogue);
  defaults=domainCandidateIndex(defaults);current=domainCandidateIndex(current);catalogue=domainCandidateIndex(catalogue);reviewed=domainCandidateIndex(reviewed);
  const terms=new Map(current);
  const conflicts=new Set(),canonicalConsumableKeys=new Set();
@@ -27,6 +38,7 @@ export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,r
  Object.defineProperty(terms,'userKeys',{value:userKeys});
  Object.defineProperty(terms,'canonicalConsumableKeys',{value:canonicalConsumableKeys});
  const admitted=domainCandidateIndex(terms);
+ scopedCatalogueReadings.set(admitted,new Map([...admittedRecords].filter(([key,row])=>!userKeys.has(key)&&!conflicts.has(key)&&!catalogue?.conflicts?.has(key)&&admitted.get(key)===row.zh+'（'+row.sku+'）')));
  return {terms:admitted,conflicts,userKeys:admitted.userKeys??userKeys};
 }
 const escaped=s=>s.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&');

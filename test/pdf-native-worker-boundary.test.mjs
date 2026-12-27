@@ -301,7 +301,7 @@ test('first selected body slice renews an idle native Worker before a delayed pr
   }});
   try{
    assert.equal(worker.prepare(),true);
-   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare(true),isActive:()=>epoch===0,signal:abort.signal});
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>worker.prepare('active-body'),isActive:()=>epoch===0,signal:abort.signal});
    t.mock.timers.tick(5000);
    if(mode==='switch'){epoch++;worker.discardPrepared();}
    if(mode==='aborted')abort.abort();
@@ -379,5 +379,38 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
   }finally{worker.discardPrepared();}
  }
  assert.ok(method,'new source offer exists as the actual layout method');
- assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareReadyNativeSave,regionCanvas'));
+ assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareActiveBodyNativeSave,prepareReadyNativeSave,regionCanvas'));
+});
+
+test('a long genuine selected first body retains one byte-free worker over initial expiry, then boundedly retires',async t=>{
+ const {scheduleNativeWorkerBodyWarm,bindNativeWorkerPreparation}=await import('../src/pdf-native-browser-worker-client.mjs');
+ t.mock.timers.enable({apis:['setTimeout']});
+ let now=0;t.mock.method(performance,'now',()=>now);
+ const advance=ms=>{now+=ms;t.mock.timers.tick(ms);};
+ for(const mode of ['active','switch','abort','body-finished','never-started']){
+  let births=0,kills=0,posts=0,offered=0,owner=true;
+  const ac=new AbortController(),worker=createNativePdfWorkerClient({version,prepareFor:15000,start(){births++;return {terminate(){kills++;},postMessage(){posts++;}};}});
+  const selected=bindNativeWorkerPreparation(worker,()=>owner&&!ac.signal.aborted);
+  try{
+   if(mode!=='never-started')assert.equal(selected.prepare(),true);
+   const stop=scheduleNativeWorkerBodyWarm({renew:()=>{offered++;return selected.prepare('active-body');},isActive:()=>owner,signal:ac.signal});
+   advance(8000);
+   if(mode==='switch'){owner=false;worker.discardPrepared();}
+   if(mode==='abort')ac.abort();
+   if(mode==='body-finished')stop();
+   advance(8000); // genuine active second bounded renewal at 16s
+   advance(10000); // actual failed reading needed ~27s from initial file
+   assert.equal(posts,0);
+   if(mode==='active'){
+    assert.deepEqual([births,kills,offered],[1,0,2],'same prewarmed worker survives the real long reading path, not a new cold start');
+    assert.equal(selected.prepare(true),true); // final ready, still the same slot
+    advance(15000);assert.equal(kills,1,'absolute slot lifetime stays bounded');
+   }else if(mode==='never-started'){
+    assert.deepEqual([births,kills,offered],[0,0,1],'body refresh never starts a new worker');
+   }else{
+    assert.deepEqual([births,kills,offered],[1,1,1],mode+' must not renew stale or stopped source');
+    if(mode==='switch')assert.equal(selected.prepare('active-body'),false);
+   }
+  }finally{worker.discardPrepared();}
+ }
 });

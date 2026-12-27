@@ -102,12 +102,12 @@ export function renderCleaningProcedure(input){
  // never inherits this stopping condition. Do not relax "saturated".
  const replace=input.match(/^replace (deposition|residue)[ -]saturated (.+?) with a fresh (.+?) as (?:necessary|needed),?\s*and (?:continue|keep) wiping (?:the )?(.+?) until (.+?) (?:is no longer able to remove|no longer removes) process film from (?:the )?(.+)$/iu);
  if(replace){
-  const tool=cleaningTool(replace[2]),part=cleaningPart(replace[4]);
-  if(tool&&part&&/miraWIPE[®™]?$/iu.test(replace[2])&&/chamber$/iu.test(replace[4])
+  const tool=cleaningTool(replace[2]),fresh=cleaningTool(replace[3]),stopping=cleaningTool(replace[5]),part=cleaningPart(replace[4]);
+  if(tool&&fresh&&stopping&&part&&/miraWIPE[®™]?$/iu.test(replace[2])&&/chamber$/iu.test(replace[4])
     &&same(replace[2],replace[3])&&same(replace[2],replace[5])
     &&(same(replace[4],replace[6])||same(replace[6],'chamber'))){
    const dirt=/^residue$/iu.test(replace[1])?'殘留物':'沉積物';
-   return '視需要更換沾滿'+dirt+'的'+tool+'，換上新的後繼續擦拭'+part+'，直到擦拭布不再從腔室擦下製程薄膜。';
+   return '視需要更換沾滿'+dirt+'的'+tool+'，換上新的'+fresh+'後繼續擦拭'+part+'，直到'+stopping+'不再從腔室擦下製程薄膜。';
   }
  }
  const reinstall=input.match(/^when (?:the )?lift ring has been properly reinstalled into (?:the )?(.+?),\s*perform a final wipe using (?:an? )?(DI water|IPA|UPW)[ -]saturated (.+)$/iu);
@@ -128,7 +128,7 @@ export function renderCleaningProcedure(input){
  if(rotate){
   const belt=cleaningTool(rotate[1]),pen=cleaningTool(rotate[2]);
   if(belt&&pen&&/\bscrubbelt[®™]?$/iu.test(rotate[1])&&/\bscrubwright[®™]? pen$/iu.test(rotate[2]))
-   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，讓研磨帶各處輪流受力，避免某一處一直受力而斷裂。';
+   return '刷洗時務必把 '+belt+'繞著'+pen+'轉動，使各處輪流受力，避免 '+rotate[3]+' 研磨帶的單一區域一直受力而斷裂。';
  }
  const ports=input.match(/^1[.)] make sure to wipe all pump ports, slit valves and o[- ]ring surfaces[.]?\s+2[.)] wipe (?:the )?top reflector plate with (?:an? )?freshly (DI water|IPA|UPW)[ -]saturated (.+)$/iu);
  if(ports){
@@ -190,9 +190,9 @@ export function renderCleaningProcedure(input){
 
  // The two printed 360-grit belt SKUs are distinct; never normalize the W.
  const attachBelt=input.match(/^put (HT4536DW?-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen),? and (?:proceed to )?scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
- if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2]+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
+ if(attachBelt)return '把 '+attachBelt[1]+' 360 號鑽石研磨帶（'+attachBelt[2].replace(/^360 grit /iu,'')+'）套在 '+attachBelt[3]+' 清潔筆（'+attachBelt[4]+'）上，再刷洗除氣腔室（'+attachBelt[5]+'）各處的邊緣和狹窄角落。';
  const pen=input.match(/^put (HT4536DW-1) (360 grit Diamond ScrubBELT[®™]?) onto (?:the )?(FTPEN-1) (ScrubWRIGHT[®™]? Pen) and,? using the same technique as (Diamond ScrubPAD[®™]?),? scrub the edges and tight corners throughout (?:the )?(Degas Chamber)$/iu);
- if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2]+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
+ if(pen)return '把 '+pen[1]+' 360 號鑽石研磨帶（'+pen[2].replace(/^360 grit /iu,'')+'）套在 '+pen[3]+' 筆身（'+pen[4]+'）上。照前面用鑽石研磨墊（'+pen[5]+'）的方式，握住筆身，用研磨帶那一端刷洗除氣腔室（'+pen[6]+'）各處的邊緣和狹窄角落。';
  const pads=input.match(/^carefully place \(?(\d{1,2})\)? to \(?(\d{1,2})\)? standard fab wipers underneath (?:the )?(Degas Heater Assembly) to capture any excess moisture$/iu);
  if(pads&&+pads[1]>0&&+pads[1]<=+pads[2]){
   const count=pads[1]===pads[2]?pads[1]:pads[1]+'～'+pads[2];

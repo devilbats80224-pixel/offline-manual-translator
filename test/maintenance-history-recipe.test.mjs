@@ -5,6 +5,7 @@ import test from 'node:test';
 import {runInNewContext} from 'node:vm';
 import {build} from 'esbuild';
 import {repeatKeyCandidates} from '../src/repeat-cache.mjs';
+import {packagerFixtureRead,verifiedPackagerSerifIdentity} from './packager-serif-identity-fixture.mjs';
 
 const pinnedFile='src/maintenance-headings.mjs';
 const files=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -12,9 +13,10 @@ async function buildIdentity(lite,overrides={},syntheticPublic=false){
  const packager=await files('build.mjs');
  const first=packager.indexOf('const semanticFiles='),last=packager.indexOf('const auditedLegacyRecipe=');
  assert.ok(first>=0&&last>first,'exercise the exact semantic identity code in the real packager');
+ const read=packagerFixtureRead(overrides),nativeSerif=await verifiedPackagerSerifIdentity(packager,read);
  const recipe=runInNewContext('(async()=>{'+packager.slice(first,last)+'return recipe;})()',{
-  readFile:path=>Object.hasOwn(overrides,path)?Promise.resolve(overrides[path]):files(path),
-  createHash,build,RegExp,lite,syntheticPublic,codec:{length:7},lock:{},ocrAssets:{}
+  readFile:read,
+  createHash,build,RegExp,lite,syntheticPublic,codec:{length:7},lock:{},ocrAssets:{},nativeSerif
  });
  return await recipe;
 }
@@ -61,7 +63,7 @@ test('heading, grit wording and PDF grouping wire edits invalidate automatic reu
 });
 
 test('approved-domain source rules and transitive material and publisher modules invalidate old history, preview observation does not',async()=>{
- const variants=['approved-domain-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations'];
+ const variants=['approved-domain-relations','protected-operational-relations','publisher-vat-maintenance-relations','publisher-extended-cleaning-relations','printed-abrasive-role','repeated-maintenance-relations','reviewed-pair-bulk-source-pins','reviewed-pair-bulk-residual-pins','reviewed-pair-occurrence-source-pins','native-split-clip-runtime','native-split-clip-source','native-damaged-ligature-source','native-repeated-glyph-logical-source','logical-contextual-source'];
  for(const lite of [false,true]){
   const current=await buildIdentity(lite);
   for(const path of variants.map(n=>'src/'+n+'.mjs')){
@@ -142,4 +144,39 @@ test('source-only group target or recovery rule changes invalidate actual full a
 test('compact descriptor rule invalidates actual full and lite semantic recipe',async()=>{
  const rule='src/public-dual-bom-descriptor.mjs',previous=(await files(rule))+'\n// compact visual rule revision';
  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[rule]:previous}),await buildIdentity(lite));
+});
+
+
+test('local quality and source egress gates are part of each actual semantic recipe',async()=>{
+ for(const file of ['src/native-sentence-fallback.mjs','src/public-sentence-fallback.mjs','src/document-egress-scope.mjs']){
+  const changed=(await files(file))+'\n// alternate reading guard revision';
+  for(const lite of [false,true])assert.notEqual(await buildIdentity(lite,{[file]:changed}),await buildIdentity(lite));
+ }
+});
+
+test('exact-edition automatic reading and native ownership change both full and lite semantic identities',async()=>{
+ for(const lite of [false,true]){
+  const current=await buildIdentity(lite);
+  for(const file of ['src/core.mjs','src/automatic-translation-memory.mjs','src/native-item-ownership.mjs']){
+   assert.notEqual(await buildIdentity(lite,{[file]:(await files(file))+'\n// exact-edition ownership change'}),current,file);
+  }
+ }
+});
+
+
+test('exact authenticated compact Serif manifest and binary assets participate in both packaged recipe identities',async()=>{
+ const manifestPath='src/native-reviewed-serif-fonts.json',manifest=JSON.parse(await files(manifestPath));
+ for(const style of ['Regular','Bold']){
+  const path='assets/native-reviewed-serif-'+style.toLowerCase()+'.otf',bytes=await readFile(new URL('../'+path,import.meta.url));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),manifest.faces[style].sha);assert.equal(bytes.length,manifest.faces[style].bytes);
+  const changed=Buffer.from(bytes);changed[changed.length-1]^=1;
+  const changedManifest=structuredClone(manifest);changedManifest.faces[style].sha=createHash('sha256').update(changed).digest('hex');
+  for(const lite of [false,true]){
+   const identity=await buildIdentity(lite);
+   await assert.rejects(buildIdentity(lite,{[path]:changed}),/Native reviewed Serif asset mismatch/u);
+   assert.notEqual(await buildIdentity(lite,{[path]:changed,[manifestPath]:JSON.stringify(changedManifest)}),identity);
+  }
+ }
+ const wrongScope=structuredClone(manifest);wrongScope.scopeSHA='0'.repeat(64);
+ await assert.rejects(buildIdentity(false,{[manifestPath]:JSON.stringify(wrongScope)}),/Native reviewed Serif scope mismatch/u);
 });

@@ -102,13 +102,34 @@ test('actual saved OCR refresh holds only unsupported historical reading, repair
 });
 test('actual selected-region source route uses the same guarded core and marks unsupported model sense',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),first=app.indexOf('async function renderPatch('),last=app.indexOf('async function recognizeRegion(',first);
- const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs');
- const run=new Function('termsFor','activeGlossary','splitLong','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText',actual+'\nreturn renderPatch;')(
-  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText);
+ const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs'),{requestMeta}=await import('../src/local-model-request-observation.mjs');
+ const run=new Function('termsFor','activeGlossary','splitLong','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText','requestMeta',actual+'\nreturn renderPatch;')(
+  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText,requestMeta);
  const r=await run('Prepare the sample.',{docConsumables:new Map()});assert.equal(r.review,true);assert.doesNotMatch(r.translation,/大學/u);
  assert.match(app,/const sense=guardDomainSenseDraft\(u\.text,\{text:relation/);
  assert.match(app,/if\(!sense.issue&&\(relation!==null\|\|foreignHome\)\)revisedUnresolved/);
- assert.match(app,/let a=guardDomainSenseDraft\(u\.text,text===draft.text/);
+ // The only commit-time special route is the actual native split/clip
+ // source-only held record. Execute the real current row-selection seam;
+ // ordinary drafts must still pass through the domain guard.
+ const start=app.indexOf('const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);'),
+  end=app.indexOf('const publicTechnicalValid=',start);
+ assert.ok(start>=0&&end>start);
+ const {canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
+ const {splitClipHeldPhysicalDraft}=await import('../src/native-split-clip-runtime.mjs');
+ const guardedCalls=[];
+ const commit=new Function('canonicalMiraWipeReading','guardDomainSenseDraft','u','draft',app.slice(start,end)+'\nreturn a;');
+ const apply=(u,draft)=>commit(canonicalMiraWipeReading,(source,value)=>{guardedCalls.push([source,value]);return guardDomainSenseDraft(source,value);},u,draft);
+ const ordinary={text:'Prepare the sample.'},bad={text:'準備大學。',verifiedProcedure:true};
+ const checked=apply(ordinary,bad);
+ assert.equal(guardedCalls.length,1);assert.deepEqual(guardedCalls[0],[ordinary.text,bad]);
+ assert.equal(checked.text,ordinary.text);assert.equal(checked.issue,'unsupported-institution-sense');assert.equal(checked.untranslated,true);assert.equal(checked.verifiedProcedure,false);
+ const safe={text:'晶圓',review:false},good={text:'Wafer'};
+ assert.equal(apply(good,safe),safe);assert.equal(guardedCalls.length,2);
+ const physical={text:'PrintedPrinted'},held=splitClipHeldPhysicalDraft(physical,null,null,1).a;
+ assert.equal(apply(physical,held),held);assert.equal(guardedCalls.length,2);
+ assert.equal(held.text,physical.text);assert.equal(held.untranslated,true);assert.equal(held.review,true);assert.equal(held.sourceOnlyCandidate,true);
+ assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
+ assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
 });
 
 test('official TEL LITHIUS CLEANTRACK identity is literal only, not a wrong chemical or generic procedure',async()=>{
@@ -248,28 +269,38 @@ test('attached unknown model variants remain whole opaque unresolved identities,
 
 test('first mixed equipment prose inference protects exact model, rejects corrupt markers and unchanged surrounding prose',async()=>{
  const model='TEL Lithius Cleantrack',source='The '+model+' is idle.',options={allowSentenceRetry:false,allowInstructionRetry:false};
- const seen=[];const marker=q=>{assert.ok(!q.includes(model));const names=q.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(names.length,1);return names[0];};
+ const seen=[];const marker=q=>{assert.ok(!q.includes(model));const names=q.match(/QZXMN(?:AB\d{4}CD|\d{4})XZQ/gu);assert.equal(names?.length,1);return names[0];};
  const good=await renderText(source,new Map(),q=>{seen.push(q);return marker(q)+' 處於閒置狀態。';},options);
  assert.equal(seen.length,1);assert.equal(good.text,model+' 處於閒置狀態。');assert.notEqual(good.verifiedProcedure,true);assert.notEqual(good.untranslated,true);
- for(const reply of [
-  q=>{marker(q);return '設備處於閒置狀態。';},
-  q=>marker(q).replace('AB','XY')+' 處於閒置狀態。',
-  q=>marker(q)+' '+marker(q)+' 處於閒置狀態。',
-  q=>marker(q)+' '+model+' 處於閒置狀態。',
-  q=>{marker(q);return model+' 處於閒置狀態。';},
-  q=>{marker(q);return q+' 中文。';},
-  q=>marker(q)+'（The is idle.）中文。',
-  q=>marker(q)+' (The is idle.) 中文。',
-  q=>marker(q)+'（The）is idle. 中文。',
-
-  q=>{marker(q);return q;},
+ // The compact retry is a distinct full-source encoding, never a
+ // permission to accept a missing or corrupted entity. Cases that fail only
+ // surrounding-prose validation must still take exactly one call. The exact
+ // provider echo takes the single compact retry but remains rejected if echoed again.
+ for(const [reply,expectedCalls] of [
+  [q=>{marker(q);return '設備處於閒置狀態。';},2],
+  [q=>marker(q).replace('QZXMN','QZXMX')+' 處於閒置狀態。',2],
+  [q=>marker(q)+' '+marker(q)+' 處於閒置狀態。',2],
+  [q=>marker(q)+' '+model+' 處於閒置狀態。',1],
+  [q=>{marker(q);return model+' 處於閒置狀態。';},2],
+  [q=>{marker(q);return q+' 中文。';},1],
+  [q=>marker(q)+'（The is idle.）中文。',1],
+  [q=>marker(q)+' (The is idle.) 中文。',1],
+  [q=>marker(q)+'（The）is idle. 中文。',1],
+  [q=>{marker(q);return q;},2],
  ]){
-  let calls=0;const bad=await renderText(source,new Map(),q=>{calls++;return reply(q);},options);
-  assert.equal(calls,1);assert.equal(bad.text,source);assert.equal(bad.untranslated,true);assert.equal(bad.review,true);assert.notEqual(bad.verifiedProcedure,true);
+  const calls=[];const bad=await renderText(source,new Map(),q=>{calls.push(q);return reply(q);},options);
+  assert.equal(calls.length,expectedCalls);assert.match(calls[0],/QZXMNAB\d{4}CDXZQ/u);
+  if(expectedCalls===2){assert.match(calls[1],/QZXMN\d{4}XZQ/u);assert.equal(calls[1].replace(marker(calls[1]),model),source);}
+  assert.equal(bad.text,source);assert.equal(bad.untranslated,true);assert.equal(bad.review,true);assert.notEqual(bad.verifiedProcedure,true);
  }
  const upper='INSPECT THE TEL LITHIUS CLEANTRACK BEFORE MAINTENANCE.',retryPrompts=[];
- const retry=await renderText(upper,new Map(),q=>{retryPrompts.push(q);const m=q.match(/QZXMNAB\d{4}CDXZQ/u)?.[0];assert.ok(m);assert.ok(!q.includes('TEL LITHIUS CLEANTRACK'));return retryPrompts.length===1?'設備':('保養前檢查 '+m+'。');},{...options,maintenanceContext:true});
- assert.equal(retryPrompts.length,2);assert.notEqual(retryPrompts[0],retryPrompts[1]);assert.equal(retry.text,'保養前檢查 TEL LITHIUS CLEANTRACK。');assert.equal(retry.review,true);
+ const retry=await renderText(upper,new Map(),q=>{retryPrompts.push(q);const m=q.match(/QZXMN(?:AB\d{4}CD|\d{4})XZQ/u)?.[0];assert.ok(m);assert.ok(!q.includes('TEL LITHIUS CLEANTRACK'));return retryPrompts.length===1?'設備':('保養前檢查 '+m+'。');},{...options,maintenanceContext:true});
+ assert.equal(retryPrompts.length,2);assert.match(retryPrompts[0],/QZXMNAB\d{4}CDXZQ/u);assert.match(retryPrompts[1],/QZXMN\d{4}XZQ/u);assert.equal(retry.text,'保養前檢查 TEL LITHIUS CLEANTRACK。');assert.equal(retry.review,true);assert.equal(retry.retryKind,'compact-protected-whole');assert.equal(retry.verifiedProcedure,false);
+ // If compact inference fails, retain the prior bounded case-normalized
+ // original-marker retry and its exact entity/whole-prose gate.
+ retryPrompts.length=0;
+ const normalized=await renderText(upper,new Map(),q=>{retryPrompts.push(q);const m=q.match(/QZXMN(?:AB\d{4}CD|\d{4})XZQ/u)?.[0];assert.ok(m);assert.ok(!q.includes('TEL LITHIUS CLEANTRACK'));return retryPrompts.length<=2?'設備':('保養前檢查 '+m+'。');},{...options,maintenanceContext:true});
+ assert.equal(retryPrompts.length,3);assert.match(retryPrompts[2],/QZXMNAB\d{4}CDXZQ/u);assert.notEqual(retryPrompts[0],retryPrompts[2]);assert.equal(normalized.text,retry.text);assert.equal(normalized.review,true);assert.notEqual(normalized.verifiedProcedure,true);
  const bilingualTerms=new Map([['wafer','晶圓']]),bilingualSource='The '+model+' transports a wafer.';
  const bilingual=await renderText(bilingualSource,bilingualTerms,q=>{
   const restored=q.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(restored.length,2);

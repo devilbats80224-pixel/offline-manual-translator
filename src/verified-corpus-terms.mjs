@@ -941,8 +941,9 @@ function exactAmatEtchersWiper(sections,digest){
   box?.noOverlay!==true&&[box?.x,box?.y,box?.w,box?.h].every((n,i)=>typeof n==='number'&&Number.isFinite(n)&&Math.round(n*1000)===[72000,260520,194376,13500][i]);
 }
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
-export function reviewedCorpusTerms(sections,documentDigest){
- const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());
+function reviewedCorpusHeadings(sections){return (sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());}
+export function reviewedCorpusScopeId(sections){
+ const headings=reviewedCorpusHeadings(sections);
  const ids=new Set();
  const utahP10Revision=sections?.length===7&&[0,1].every(i=>{
   const h=(sections[i]?.units??[]).slice(0,5).map(u=>String(u.text??'').trim().replace(/\s+/gu,' '));
@@ -967,8 +968,23 @@ export function reviewedCorpusTerms(sections,documentDigest){
  const reference=/^(?:see also|related(?: equipment| models?)?|other (?:equipment|models?)|compatible with|reference(?: only)?)(?:\b|:)/iu;
  for(const [id,rule] of groups)if((id!=='utah-tencor-p10'||utahP10Revision)&&(id!=='amat-cmp-tungsten-oxide'||cmpGuide)&&(id!=='penn-profilm3d-met05-v1'||pennProfilmRev)&&(id!=='lam-2300-exelan-graphite-electrode'||lamGraphiteEdition)&&(id!=='cornell-asml-job-cheat-sheet'||cornellJobGuide)&&headings.some(h=>h.length<=140&&!reference.test(h)&&
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
- if(ids.size!==1)return new Map();
- const [id]=ids,seen=new Map(),conflicts=new Set();
+ return ids.size===1?[...ids][0]:null;
+}
+// Reprove a lexical value from its exact independently documented
+// corpus edition, page and unique live equipment scope. This is not a
+// general glossary match or a permission to publish a target sentence.
+export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,value){
+ try{
+  if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
+     typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
+  const id=reviewedCorpusScopeId(sections);if(!id)return null;
+  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
+  return found.length===1?id:null;
+ }catch{return null;}
+}
+export function reviewedCorpusTerms(sections,documentDigest){
+ const id=reviewedCorpusScopeId(sections);if(!id)return new Map();
+ const seen=new Map(),conflicts=new Set();
  for(const [candidate,,,entries] of groups)if(candidate===id){
   for(const [key,value] of Object.entries(entries)){
    if(seen.has(key)&&seen.get(key)!==value)conflicts.add(key);
@@ -981,7 +997,7 @@ export function reviewedCorpusTerms(sections,documentDigest){
  if(id==='amat-5500-txz'&&sections?.length===5&&documentDigest===amatTxzDeepCleanEdition)
   for(const [en,[zh]] of Object.entries(amatTxzDeepCleanTerms))if(!seen.has(en)&&!conflicts.has(en))seen.set(en,zh);
  if(id==='lam-9600'&&sections?.length===6&&documentDigest===lam9600MetalEtchEdition&&
-  headings.some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
+  reviewedCorpusHeadings(sections).some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
   !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
   seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
  return seen;

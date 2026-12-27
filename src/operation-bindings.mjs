@@ -33,6 +33,10 @@ const scalarUnit=String.raw`N\s*[·⋅-]\s*m|lbf[·⋅-](?:in|ft)|°\s*[CF]|mTor
 const termPattern=new RegExp(String.raw`^(?:(square|cubic)\s+|(平方|立方))?(${scalarUnit})(?:(\^[0-9]+|[0-9]+)|\s+(squared|cubed))?(?![A-Za-z0-9])`,'u');
 const quantityPattern=/(?<![A-Za-z0-9.,])([-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+−]?\d+)?)\s*/gu;
 const compoundSeparator=/^\s*(?:\/|per(?![A-Za-z])|每)\s*/u;
+// Explicit wafer count per hour is one rate, not a scalar wafer count.
+// Keep this narrowly closed to the witnessed English and Taiwan unit forms;
+// no inferred denominator, alternate time base, or generic count exemption.
+const waferThroughput=/^(?:wafers?\s+(?:per\s+hour)(?![A-Za-z])|wafers?\s*\/\s*hour(?![A-Za-z])|片\s*晶圓\s*\/\s*小時)/iu;
 // Exact existing engineering-density notation plus bounded common explicit
 // rates. No arbitrary unit algebra, no conversion or inferred denominator.
 const areaBases=['nm','μm','mm','cm','m'];
@@ -90,6 +94,12 @@ function unitPairs(value){
  const pairs=[];let consumed=0;
  for(const m of plain.matchAll(quantityPattern)){
   if(m.index<consumed)continue;const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  const throughput=waferThroughput.exec(plain.slice(start));
+  if(throughput){
+   const end=start+throughput[0].length,rest=plain.slice(end);
+   const valid=Number.isFinite(Number(m[1]))&&Number(m[1])>0&&!prefix&&separatorAt(plain,end)===null&&!/^\s*(?:\^[0-9]+|squared\b|cubed\b)/u.test(rest);
+   pairs.push({index:m.index,pair:[normNum(m[1]),valid?'wafer/h':'unresolved-compound']});consumed=end;continue;
+  }
   if(!t){
    // An explicit lexical numerator/denominator shape is evidence of an
    // unreviewed compound, even when its numerator is outside our unit set.

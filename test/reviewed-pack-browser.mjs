@@ -18,6 +18,10 @@ const rasterPack=partialMode||protectedMode||process.env.FIGURE_PACK_MODE==='1';
 const atlasMode=process.env.ATLAS_PACK_MODE==='1';
 const conflictMode=process.env.CONFLICT_PACK_MODE==='1';
 const conflictSku='HT99123';
+// The isolated recovery-time row must preserve its actual printed unit.
+const conflictRecoverySource='Recovery Time: 135 hours.';
+const conflictRecoveryTarget='恢復時間：135 小時。';
+const conflictRecoveryOrdinary='機台恢復時間：135 小時';
 const nPages=conflictMode?5:atlasMode||protectedMode||partialMode?18:2;
 const atlasReference=atlasMode?JSON.parse(await readFile(new URL('./reviewed-atlas-18page-synthetic.fixture.json',import.meta.url),'utf8')):null;
 const pair=['UklGRioAAABXRUJQVlA4TB4AAAAvF8ADAA8w//M///MfeCCTtqH+PS/3HET0P9A+AAA=','UklGRiwAAABXRUJQVlA4TB8AAAAvF8ADAA8w//M///MfeCDMNsr8Zc+g7zOI6H+gfQAAAA=='].map(x=>Buffer.from(x,'base64'));
@@ -84,7 +88,7 @@ async function make(editedText=false,editedFigure=false){
   if(conflictMode&&i===0){
    p.drawText(conflictSku+' 360 Grit Diamond ScrubPAD',{x:24,y:210,font:f,size:14});
    p.drawText(conflictSku+' 800 Grit Diamond ScrubPAD',{x:24,y:160,font:f,size:14});
-  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':'Recovery Time: 135 hours.',{x:24,y:210,font:f,size:14});
+  }else if(conflictMode&&i===1)p.drawText(editedText?'Recovery Time: 136 hours.':conflictRecoverySource,{x:24,y:210,font:f,size:14});
   else p.drawText(i===0?(protectedMode?'Do not proceed until the access cover is installed.':'Flow cell'):partialMode?'Recovery Time: '+(i===7&&editedText?136:135+i)+' hours.':editedText?'Blue label 136':'Blue label 135',{x:24,y:210,font:f,size:14});
   p.drawRectangle({x:24,y:90,width:20,height:20,color:rgb(i===1&&editedFigure&&!rasterPack?.2:.7,.2,.5)});
   if(rasterPack&&(i===(partialMode?7:1)||fullOcr&&i===8))p.drawImage(await d.embedPng(Buffer.from(rasterData[+(editedFigure&&i===(partialMode?7:1))],'base64')),{x:110,y:60,width:70,height:46});
@@ -109,7 +113,7 @@ try {
    const fixed=protectedMode||partialMode||conflictMode?proof:atlasMode?atlasReference:rasterPack?{...reference,visual:[reference.visual[0],'d3debbb428c09218b2fcdaf99e84ca4d64fe979e165a8721332513c561086a3e']}:reference;
    assert.deepEqual(proof,fixed,name+' must use the same fixed pack');
    const id={id:'test-build-only',kind:'PDF',count:nPages,key:fixed.key,title:'自製測試'};
-   const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):'測試用藍色標籤 135']))})))};
+   const pack={schema:rasterPack||conflictMode?2:1,id:id.id,edition:id.key,revision:'fixture-v1',distribution:'approved',pages:await Promise.all(fixed.lines.map(async (p,i)=>({visual:fixed.visual[i],units:await Promise.all(p.map(async l=>[await reviewedResultUnitKey(l),i===0?(protectedMode?'裝好護蓋前，不得繼續。':'測試用流槽'):conflictMode&&i===1?conflictRecoveryTarget:'測試用藍色標籤 135']))})))};
    if(rasterPack){
     for(const p of pack.pages)p.figureCoverage='none';
     if(fullOcr){
@@ -200,7 +204,8 @@ try {
      const translatedConflict=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
      assert.match(translatedConflict,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(translatedConflict,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((translatedConflict.match(new RegExp(conflictSku,'gu'))??[]).length,2);
      const changedSection=p.locator('#results section').nth(1).locator('pre[data-side="translation"]');
-     assert.doesNotMatch(await changedSection.innerText(),/測試用藍色標籤 135/u,'changed page cannot copy approved overlay');
+     assert.equal((await changedSection.innerText()).trim(),conflictRecoveryOrdinary,'changed page must use its actual ordinary unit-preserving reading, never the old approved overlay');
+     assert.notEqual(conflictRecoveryOrdinary,conflictRecoveryTarget);
     }else if(reused){
      const candidate=p.locator('.doc-tab[data-reviewed-pack-check]');
      await candidate.waitFor({timeout:15000});
@@ -217,6 +222,7 @@ try {
       assert.match(await warning.innerText(),new RegExp(conflictSku));
       const row=await p.locator('#results section').first().locator('pre[data-side="translation"]').innerText();
       assert.notEqual(row,fixed.lines[0].join('\n'));assert.match(row,/360 Grit[^\n]*鑽石研磨墊/u);assert.match(row,/800 Grit[^\n]*鑽石研磨墊/u);assert.equal((row.match(new RegExp(conflictSku,'gu'))??[]).length,2);
+      assert.equal((await p.locator('#results section').nth(1).locator('pre[data-side="translation"]').innerText()).trim(),conflictRecoveryTarget,'disjoint reviewed recovery-time page retains the exact printed unit');
       assert.equal(await p.locator('[data-public-atlas]').count(),0);
       await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:10000});
       assert.equal(await p.evaluate(()=>document.querySelector('#pdf-compare-before').toDataURL()!==document.querySelector('#pdf-compare-after').toDataURL()),true,'printed product descriptions visibly replace English while exact disputed SKU and grit survive');
@@ -243,7 +249,10 @@ try {
       for(let pageNo=2;pageNo<nPages;pageNo++){
        await p.locator('#pdf-compare-page').selectOption(String(pageNo));
        await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+pageNo+'"]').waitFor({timeout:10000});
-       assert.notEqual(await p.locator('#pdf-compare-before').evaluate(c=>c.toDataURL()),await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()));
+       assert.equal(await p.evaluate(pageNo=>{
+        const stage=document.getElementById('pdf-compare-stage'),a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+        return stage?.dataset.page===String(pageNo)&&stage.dataset.ready==='true'&&a?.width>0&&a.width===b?.width&&a.height===b?.height&&a.toDataURL()!==b.toDataURL();
+       },pageNo),true,'disjoint reviewed page '+pageNo+' must visibly translate at unchanged geometry');
       }
      }
      if(rasterPack)assert.match(await p.locator('#repair-results').textContent(),/圖中的量測標記/u);

@@ -18,6 +18,12 @@ function group(rows){
   if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM IMPLANT'&&rows[1]==='DECEL COLUMN')return [lead+critical+'植入設備','減速柱上的'+end];
   if(/^ DURING (?:THE FINAL WIPE PROCEDURE|THE FINAL WIPE PORTION OF THE PROCEDURE) IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE$/u.test(tail)){
    const q=rows[1].match(/^DEFECTS FROM (HEATER ASSEMBLY|AMAT WxP BUFFER)$/u);if(q)return [lead+critical,target(q[1])+' 的'+end];}
+  // Closed cross-row note grammar: the publisher's grammatical variation
+  // changes neither the cleanup action nor its OEM/model identity. Require
+  // the entire material/critical/particle and equipment continuation roles.
+  const finalPair=new RegExp(['^ DURING (?:THE )?FINAL WIPE ','(?:PROCEDURE|PORTION OF (?:THE )?PROCEDURE)',' IS A CRITICAL STEP TO EFFECTIVELY REMOV(?:E|ING) PARTICLE$'].join(''),'u');
+  const equipment=rows[1].match(/^DEFECTS FROM ((?:AMAT|LAM|TEL) [A-Z0-9][A-Z0-9-]{1,11}) CHAMBER[.]?$/u);
+  if(finalPair.test(tail)&&equipment)return [lead+critical,equipment[1]+' Chamber 內粒子缺陷的關鍵步驟。'];
   if(tail===' DURING THE FINAL WIPE PORTION OF THE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE'&&m[2]&&rows[1]==='PARTICLE DEFECTS FROM ETCH HOT PLATE')return [lead+critical,'蝕刻加熱板上的'+end];
  }
  if(rows.length===3){

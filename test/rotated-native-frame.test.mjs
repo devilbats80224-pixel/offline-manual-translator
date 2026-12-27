@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rotatedNativeFrame,rotatedNativeAdjacentGlyphCandidate,rotatedPredecessorInkWitness,sameRotatedAdjacentGlyph,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang,captureRotatedPaperRow,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
+import {rotatedNativeFrame,rotatedTerminalNativeFrame,sameRotatedTerminalCursor,rotatedNativeAdjacentGlyphCandidate,rotatedPredecessorInkWitness,sameRotatedAdjacentGlyph,splitNativeFromWhitePage,createRotatedNativeBatches,displayProtectedRect,clipRotatedPaperToProtectedNative,recoverRotatedPaperInkOverhang,captureRotatedPaperRow,displayRectPdfBounds} from '../src/rotated-native-frame.mjs';
 const ops={beginText:1,setTextMatrix:2,showText:3,endText:4};
 const source='Sample label',glyphs=[...source].map(unicode=>({unicode}));
 test('alternate rotated viewport normalizes a unique horizontal glyph operation only',()=>{
@@ -296,4 +296,68 @@ test('separate rotated line with one unmapped preceding glyph requires its own p
  const nonopaque=clean.slice();nonopaque[pix(40,40)+3]=1;
  assert.equal(rotatedPredecessorInkWitness(before,nonopaque,300,frame,1),'unproved');
  assert.equal(rotatedPredecessorInkWitness(before,clean,300,{...frame,adjacentGlyph:frame.only},1),'unproved');
+});
+
+test('terminal-only rotated cursor derives preceding glyph advance without omitting another owner',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8,dependency:9,setHScale:10,setTextRise:11,setTextRenderingMode:12,setGState:13};
+ const glyph=(unicode,width,isSpace=false)=>({unicode,fontChar:unicode,width,isSpace,isInFont:true,isRotated:false,accent:null});
+ const a=[glyph('X',500),glyph('P',500),glyph('Y',500),glyph(' ',250,true)],b=[glyph('X',500),glyph('Y',500)];
+ const tm=[0,-1,1,0,80,210],source='XY',font={fontMatrix:[.001,0,0,.001,0,0],vertical:false,isType3Font:false};
+ // 20*.001*(500+500+500+250)+4*1=39; text cursor y=210-39.
+ const items=[{str:source,dir:'ltr',transform:[0,-20,20,0,80,171],width:20}];
+ const viewport={width:300,height:200,scale:1,transform:[0,-1,-1,0,300,200],convertToPdfPoint:(x,y)=>[200-y,300-x]};
+ const list={fnArray:[o.beginText,o.setFont,o.setCharSpacing,o.setWordSpacing,o.setTextMatrix,o.showText,o.setCharSpacing,o.showText,o.endText],argsArray:[null,['f',20],[1],[0],[tm],[a],[0],[b],null]};
+ const read=(candidate=list,owner=items,resolve=()=>font)=>rotatedTerminalNativeFrame(source,owner,candidate,o,viewport,270,resolve);
+ assert.equal(rotatedNativeFrame(source,items,list,o,viewport,270),null);
+ const frame=read();assert.equal(frame?.terminalCursor,true);assert.equal(frame?.only,7);assert.equal(frame?.group,undefined);assert.equal(sameRotatedTerminalCursor(frame,list,list),true);
+ const arg=(i,value)=>{const argsArray=list.argsArray.slice();argsArray[i]=value;return {...list,argsArray};};
+ const fn=(i,op)=>{const fnArray=list.fnArray.slice();fnArray[i]=op;return {...list,fnArray};};
+ assert.equal(read(fn(8,o.showText)),null); // no following same-BT glyph
+ assert.equal(read(fn(3,o.setHScale)),null);
+ assert.equal(read(fn(3,o.setTextRise)),null);
+ assert.equal(read(arg(2,[Infinity])),null);
+ assert.equal(read(arg(5,[[{...a[0],width:505},...a.slice(1)]])),null);
+ assert.equal(read(arg(5,[[a[0],20,...a.slice(1)]])),null); // unproved TJ operand
+ assert.equal(read(list,items,()=>({...font,vertical:true})),null);
+ assert.equal(read(list,items,()=>({...font,isType3Font:true})),null);
+ assert.equal(read(list,items,()=>({...font,fontMatrix:[.002,0,0,.001,0,0]})),null);
+ assert.equal(read(list,[...items,...items]),null);
+ assert.equal(sameRotatedTerminalCursor(frame,list,arg(6,[1])),false);
+ // Prior implementation accepted all of these selected-show substitutions.
+ for(const bad of [
+  [[...b,{...b[0],unicode:'',fontChar:'Z'}]],[[...b,20]],
+  [[{...b[0],isRotated:true},b[1]]],[b,[]],
+  [[{...b[0],width:501},b[1]]],[[{...b[0],fontChar:'Z'},b[1]]],
+  [[{...b[0],isInFont:false},b[1]]],[[{...b[0],accent:{}},b[1]]],
+  [[{...b[0],vmetric:[1,2,3]},b[1]]],[[{...b[0],operatorListId:'x'},b[1]]],
+ ])assert.equal(read(arg(7,bad)),null);
+ assert.equal(read(list,[{...items[0],width:20.001}]),null);
+});
+
+import {rotatedNativeAsciiSpaceFrame,sameRotatedAsciiSpaceSource} from '../src/rotated-native-frame.mjs';
+import {rotatedNativeAsciiSpaceSource} from '../src/native-artwork-source.mjs';
+test('collapsed ASCII spaces bind one whole native glyph operation, not visual whitespace or extra paint',()=>{
+ const o={...ops,moveText:5,setCharSpacing:6,setWordSpacing:7,setFont:8,setFillRGBColor:9,clip:10};
+ const text='Sample label',transform=[0,-18,18,0,80,200],items=[{str:text,dir:'ltr',transform,width:54,fontName:'font'}];
+ const viewport={width:300,height:200,scale:1,transform:[0,-1,-1,0,300,200],convertToPdfPoint:(x,y)=>[200-y,300-x],convertToViewportPoint:(x,y)=>[300-y,200-x]};
+ const chars=s=>[...s].map(unicode=>({unicode,width:278,isSpace:false,isInFont:false}));
+ const list={fnArray:[1,8,2,3,6,4],argsArray:[[],['font',18],[new Float32Array(transform)],[chars('Sample  label')],[0],[]]};
+ assert.equal(rotatedNativeFrame(text,items,list,o,viewport,270),null);
+ const proof=rotatedNativeAsciiSpaceSource(text,items,list,o,viewport,270);assert.ok(proof);assert.equal(proof.only,3);assert.equal(proof.normalizedAsciiSpaces,true);assert.equal(sameRotatedAsciiSpaceSource(proof,list,structuredClone(list)),true);
+ for(const raw of ['Sample\t label','Sample\u00a0 label','Sample  Xlabel']){const changed=structuredClone(list);changed.argsArray[3]=[chars(raw)];assert.equal(rotatedNativeAsciiSpaceSource(text,items,changed,o,viewport,270),null);}
+ const duplicate={fnArray:[...list.fnArray,...list.fnArray],argsArray:[...list.argsArray,...list.argsArray]};assert.equal(rotatedNativeAsciiSpaceFrame(text,items,duplicate,o,viewport,270),null);
+ const foreign=structuredClone(list);foreign.argsArray[1]=['other',18];assert.equal(rotatedNativeAsciiSpaceSource(text,items,foreign,o,viewport,270),null);assert.equal(sameRotatedAsciiSpaceSource(proof,list,foreign),false);
+ const shifted=structuredClone(list);shifted.argsArray[2][0][4]+=1;assert.equal(sameRotatedAsciiSpaceSource(proof,list,shifted),false);
+ const hidden=structuredClone(list);hidden.argsArray[3][0].splice(1,0,{unicode:'',width:556,isSpace:false,isInFont:false});assert.equal(rotatedNativeAsciiSpaceSource(text,items,hidden,o,viewport,270),null);
+ const width=16,A=[4,4,12,12],clean=new Uint8Array(width*width*4).fill(255),before=clean.slice();for(let y=6;y<10;y++)for(let x=6;x<10;x++)before.fill(0,(y*width+x)*4,(y*width+x)*4+3);
+ assert.ok(clipRotatedPaperToProtectedNative(before,clean,width,A,[],{blackInk:true}));
+ assert.equal(clipRotatedPaperToProtectedNative(before,clean,width,A,[[6,6,8,8]],{blackInk:true}),null);
+ before[0]=0;assert.equal(clipRotatedPaperToProtectedNative(before,clean,width,A,[],{blackInk:true}),null);
+});
+test('actual rotated layout first-incomplete phase stays typed and normalized unknown ink never reaches physical paint',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),start=src.indexOf('async function placeRotatedNativePaper(t)'),end=src.indexOf('let recoveredRaw',start),body=src.slice(start,end);
+ assert.deepEqual([...body.matchAll(/stage\('([^']+)'\)/gu)].map(x=>x[1]),['source-precondition','source-current','source-render','source-frame','normalized-space-ink-held','protected-region','predecessor-omission','selected-omission','source-pixels','target-geometry','target-fit','target-stamp']);
+ assert.match(body,/if\(frame\.normalizedAsciiSpaces===true\)\{stage\('normalized-space-ink-held'\);return false;\}[\s\S]*?await originalPage\.render/u);
+ assert.match(body,/clipRotatedPaperToProtectedNative\(before,after,canvas\.width,frame\.rect,blockers,/u);
+ assert.match(src,/rotatedStage\?\{rotatedDiagnostic:\{stage:rotatedStage\}\}:\{\}/u);
 });

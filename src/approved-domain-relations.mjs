@@ -1,3 +1,4 @@
+import {readProtectedOperationalRelation} from './protected-operational-relations.mjs';
 import {renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {readInterleavedSupplyRole} from './pdf-interleaved-supply-rows.mjs';
 import {readPublisherCoaterCleaning} from './publisher-coater-cleaning-relations.mjs';
@@ -115,6 +116,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ const protectedOperation=readProtectedOperationalRelation(source,lines,context);if(protectedOperation!==null)return protectedOperation;
  // This printed maintenance temperature grammar has an independently
  // confirmed raised 'o' between the numeric value and C, not an item label.
  const cleaningDegree=(rows,i)=>rows[i]==='o'&&/^based ScrubPAD with an UltraSOLV® HT[0-9A-Z-]+ SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber[.] Since the chamber is normally cleaned at [0-9]+$/u.test(rows[i-1]??'')&&

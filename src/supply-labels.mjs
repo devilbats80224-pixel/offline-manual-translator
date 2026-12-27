@@ -1,6 +1,7 @@
+import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
 import {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
 export {readPrintedAbrasiveRole} from './printed-abrasive-role.mjs';
-import {readMeasuredConsumablePack} from './measured-consumable-pack.mjs';
+import {readMeasuredConsumablePack,readRepeatedPrintedConsumablePack} from './measured-consumable-pack.mjs';
 import {readLegacyCountedBomRow} from './pdf-legacy-counted-bom.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 import {miraWipeComparison,miraWipeComparisonText} from './approved-consumable-brands.mjs';
@@ -24,6 +25,9 @@ const variants=[
  [/^scrubtips?[®™]?$/iu,'研磨頭'],
  [/^scrubdisks?[®™]?$/iu,'研磨盤'],
 ];
+// Generic source vocabulary, not an edition/manual lookup. Used only to
+// index already authenticated visible glyph shapes.
+export function nativeConsumableRoleGlyphs(){return Array.from(new Set(variants.flatMap(([,zh])=>Array.from(zh)))).sort();}
 function description(t,sku){
  for(const [re,zh] of variants){
    const m=t.match(re);if(!m)continue;
@@ -114,17 +118,22 @@ function nativeUltraSolvBom(source){
  // Swabs prints no cleanliness qualifier. A tight visual row may use
  // the short foam tool name while full reading retains the approved gloss.
  const shortName=/^Swabs?$/iu.test(name)?'泡棉清潔棒':names.replace(/（[^）]+）$/u,'');
- return {full:lead+names,compact:lead+shortName+'（'+brand+'）'};
+ // Only an explicit multiplied count + one Sponge role has this complete
+ // brand-first reading. Keep the separately proved retained-paint cohort unchanged.
+ const canonical=multiplied&&!other&&!colon&&/^Sponge$/iu.test(name)?lead+brand+' '+shortName:null;
+ return {full:lead+names,compact:lead+shortName+'（'+brand+'）',canonical,retained:other&&range&&/^(?:Foam )?Wipers?$/iu.test(name)?lead+brand+' '+shortName:null};
 }
 export function resolveNativeUltraSolvBom(source,reviewedCorrection=null){
  const names=nativeUltraSolvBom(source);
  if(!names)return null;
- const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact;
- return {draft:{text:manual?reviewedCorrection:names.full,review:false,caution:false},manual};
+ const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact||typeof names.canonical==='string'&&reviewedCorrection===names.canonical||typeof names.retained==='string'&&reviewedCorrection===names.retained;
+ return {draft:{text:manual?reviewedCorrection:names.retained??names.canonical??names.full,review:false,caution:false},manual};
 }
+export function readRetainedNativeUltraSolvBom(source){return nativeUltraSolvBom(source)?.retained??null;}
 export function preferredVerifiedUltraSolvRow(source,translation){
  const names=nativeUltraSolvBom(source);
- return names&&(translation===names.full||translation===names.compact)?names.compact:null;
+ if(names&&typeof names.canonical==='string'&&translation===names.canonical)return names.canonical;
+ return names&&(translation===names.full||translation===names.compact||translation===names.retained)?names.retained??names.compact:null;
 }
 // This closed counted BOM label is displayed by function, not by brand.
 export function nativeMiraWipeBom(source){
@@ -239,6 +248,11 @@ export function readSupplyLabel(input,exactTerms){
  const entries=t.split(/\s+(?=[•●]\s*\()/u);
  if(entries.every(x=>/^[•●]\s*\(/u.test(x))||entries.length===1&&/^\(\d+\)\s/u.test(t)){
   const translated=entries.map(entry=>{
+   const repeated=readRepeatedPrintedConsumablePack(entry);
+   if(repeated){
+    const sku=entry.match(/^.*?\)\s+([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)/iu)?.[1]?.toLowerCase();
+    return /^[•●]/u.test(entry)&&exactTerms?.canonicalConsumableKeys?.has(sku)?repeated.tagged:repeated.full;
+   }
    const m=entry.match(/^((?:[•●]\s*)?\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/iu);
    if(!m)return null;
    const pack=m[3].match(/^(.+?)\s+\((\d+)\s+([A-Za-z®™ ]+)\)$/u);
@@ -257,6 +271,7 @@ export function readSupplyLabel(input,exactTerms){
    }else if(!trailing&&/^[•●]/u.test(m[1])&&fixed?.endsWith('（'+m[2].toUpperCase()+'）')&&fixed.includes('（'))
      name=name.replace(/^[^（]+(?=（)/u,fixed.slice(0,fixed.indexOf('（')));
    if(!pack)return m[1]+m[2]+' '+name;
+   if(/^Mira(?:WIPEs?|SWABs?)[®™]?$/iu.test(pack[3]))return null;
    const kind=pack[3].toLowerCase().replace(/[®™]/gu,'').trim();
    const listed=pack[1].toLowerCase().replace(/[®™]/gu,'').trim();
    if(kind!==listed&&!['swabs','wipers'].some(k=>kind===k&&listed.endsWith(' '+k)))return null;
@@ -1004,8 +1019,7 @@ export function renderCleaningGrammar(input){
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
  const part=x=>partNames[normalized(x)]??description(x);
  const fluid=x=>fluidNames[normalized(x)];
- const oldMethod=t.match(/^(\d{1,3})\+\s+hours? using ScotchBrite®?\s*&\s*DI water$/iu);
- if(oldMethod)return '用 Scotch-Brite 和去離子水清潔，耗時 '+oldMethod[1]+' 小時以上。';
+ const oldMethod=readPrintedScotchDuration(t);if(oldMethod)return oldMethod;
  if(/^recovery time:\s*varies with particle issues$/iu.test(t))return '復機時間：依微粒狀況而定。';
  if(/^lam 2300 oxide etch graphite electrode pm kit$/iu.test(t))return 'Lam 2300 氧化層蝕刻石墨電極保養套件';
  if(/^pm kit p\/n:$/iu.test(t))return '保養套件料號：';

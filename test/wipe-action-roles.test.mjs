@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {createHash} from 'node:crypto';
 import {renderText} from '../src/core.mjs';
 import {verifiedFinalWipeAction} from '../src/wipe-action-roles.mjs';
 const page=['The process chamber needs a final wipe using an IPA-saturated MiraWIPE®.'];
@@ -27,4 +28,20 @@ test('post-scrub wet-clean suggestion stays a suggestion, conditions stay upstre
   const r=await renderText(source,new Map(),async()=> '不明',{nativePageLines:[...context.slice(0,-1),source]});
   assert.notEqual(r.text, '因此建議立即用 ScrubPAD® 的背面或 UltraSOLV® HT4790 擦拭片，擦拭剛刷洗過的區域，以免殘留物重新附著在 Chamber 上。');
  }
+});
+
+test('actual controlled-wipe queue fixture preserves printed 7. prefix in full target receipt',()=>{
+ const source='7. Be sure to wipe every pump port, slit valve, and O-ring surface.';
+ const heading='Process chamber – final wipe: IPA-saturated MiraWIPE®';
+ const next='8) Use a freshly IPA-saturated MiraWIPE® to wipe the upper reflector plate.';
+ const phrase='務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。';
+ const H=x=>createHash('sha256').update(x).digest('hex');
+ // Exact fixed synthetic input from the actual packaged fixture; the
+ // independent established authority returns its full numbered target.
+ const result=verifiedFinalWipeAction(source,[heading,source,next]);
+ assert.equal(result,'7. '+phrase);
+ assert.equal(H(result),'87ed4ba9c970befd737e0553ad240aacfa813a36281d41fd466e3d4d2bfa1072');
+ assert.equal(H(phrase),'cd6aa4d58df7276de4bcec4bdddd2c60aeca00049d6d94ec5426cf32a89ad423');
+ assert.notEqual(H(result),H(phrase),'unnumbered receipt would drop original printed step number');
+ assert.equal(verifiedFinalWipeAction(source,[source,next]),null);
 });

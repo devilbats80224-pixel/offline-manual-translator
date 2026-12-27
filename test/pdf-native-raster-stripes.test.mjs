@@ -100,3 +100,36 @@ test('unrolled exact RGBA words examine every lane and trailing pixel, including
  assert.equal(allNativeWordsEqual(new Uint8Array(8),0),false);
  assert.equal(allNativeWordsEqual(new Uint32Array(8),-1),false);
 });
+
+test('fixed caller scratch reuses one exact buffer for compressed, raw and partial stripes',()=>{
+ const budget=createNativeStripeBudget(),a=createNativeStripeArchive({width:97,height:65,budget});
+ const expected=[];
+ for(let i=0;i<a.total;i++){
+  const raw=new Uint8Array(a.geometry(i).bytes);
+  if(i===0){raw.fill(255);raw[13]=254;}
+  else if(i===1){let s=13281;for(let j=0;j<raw.length;j++){s^=s<<13;s^=s>>>17;s^=s<<5;raw[j]=s;}}
+  else{raw.fill(51);}
+  assert.ok(a.add(i,raw));expected.push(raw);
+ }
+ const scratch=new Uint8Array(a.geometry(0).bytes);
+ for(let trial=0;trial<3;trial++)for(let i=0;i<a.total;i++){
+  scratch.fill(17);const out=scratch.subarray(0,a.geometry(i).bytes);
+  assert.equal(a.readInto(i,out),true);assert.equal(out.buffer,scratch.buffer);assert.deepEqual(out,expected[i]);assert.deepEqual(a.read(i),expected[i]);
+  out[0]^=1;assert.deepEqual(a.read(i),expected[i],'caller scratch never aliases archive');
+ }
+ assert.equal(a.readInto(0,scratch.subarray(0,-4)),false);a.close();assert.equal(a.readInto(0,scratch),false);assert.equal(budget.stats().bytes,0);
+});
+
+test('exact pair range checks all words and opacity, returns exact retained ink without sampling',async()=>{
+ const {compareNativeWordRange}=await import('../src/pdf-native-raster-stripes.mjs');
+ const alpha=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0];
+ const a=new Uint32Array(37).fill(0xffffffff);for(const i of [3,8,16,23,35])a[i]=alpha;
+ const b=a.slice();assert.equal(compareNativeWordRange(a,b,2,36,alpha,true),5);
+ assert.equal(compareNativeWordRange(a,b,2,36,alpha,false),0);
+ for(let i=2;i<36;i++){const changed=b.slice();changed[i]^=1;assert.equal(compareNativeWordRange(a,changed,2,36,alpha,true),null,i);}
+ const transparent=a.slice();transparent[19]=0;assert.equal(compareNativeWordRange(transparent,transparent,2,36,alpha,true),null);
+ assert.equal(compareNativeWordRange(transparent,transparent,2,36,0,false),0);
+ assert.equal(compareNativeWordRange(a,b,-1,36,alpha,true),null);
+ assert.equal(compareNativeWordRange(a,b,36,38,alpha,true),null);
+ assert.equal(compareNativeWordRange(a,b.subarray(1),2,36,alpha,true),null);
+});

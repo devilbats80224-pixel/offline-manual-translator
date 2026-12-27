@@ -11,6 +11,7 @@ test('publisher-only witness does not alter queued work or expose any message da
  const g={Worker:FakeWorker,performance:{now:()=>t}};
  let t=100;
  installPublisherInferenceWitness(g);
+ assert.equal(g.__observeLocalModelRequests,true);
  const w=new g.Worker('blob:local',{name:'offline-translation-aux'});
  const m={type:'translate',id:44,text:'private phrase'};
  const transfer=[{}];
@@ -41,6 +42,7 @@ test('Lam and VAT exact fixtures enable the same private inference observer',asy
  const harness=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
  assert.match(harness,/if\(publisherNeedsInferenceWitness\(id\)\)await context\.addInitScript\(installPublisherInferenceWitness\)/u);
  assert.match(harness,/const inference=publisherNeedsInferenceWitness\(id\)\?/u);
+ assert.match(harness,/typedModelRequestObservation\(await page\.evaluate\(\(\)=>window\.__readLocalModelRequests/u);
 });
 
 test('selected body observation reports only the first requested card timestamp, not neighboring rows or text',async()=>{

@@ -24,6 +24,35 @@ const path=x=>{
 };
 const printed=(prefix,text)=>prefix+text;
 const match=(v,s)=>v===s;
+// Complete adjacent UI role only. Individual PDF cells or OCR words do
+// not confer authority; consumers must bind the original native page.
+const denseReticleLines=lines=>Array.isArray(lines)&&lines.length<=1500&&Array.from({length:lines.length},(_,i)=>Object.getOwnPropertyDescriptor(lines,String(i))).every(d=>!!d&&Object.hasOwn(d,'value')&&typeof d.value==='string');
+const nextReticleStep=(first,following)=>{
+ const next=following.match(/^(\d+(?:\.\d+)+) Remove the box by lifting straight up /u);
+ if(!next)return false;
+ const steps=first.split('.'),n=next[1].split('.');
+ return n.length===steps.length&&steps.slice(0,-1).every((x,i)=>x===n[i])&&Number(n.at(-1))===Number(steps.at(-1))+1;
+};
+const reticleExchange=(number,exchange,unlock)=>'再選取「'+number+' – '+exchange+'」（更換光罩匣）。點選畫面中央的'+label(unlock)+'按鈕，解除光罩匣鎖定。';
+export function readReticleUnloadUiPair(lines,index){
+ if(!denseReticleLines(lines)||!Number.isSafeInteger(index)||index<1||index+2>=lines.length||
+  new Set(lines.slice(index-1,index+3)).size!==4)return null;
+ const [heading,first,second,following]=lines.slice(index-1,index+3);
+ const lead=first.match(/^(\d+(?:\.\d+)+) To remove the reticle box from the machine, under (Main Menu), select (Mat Hdl)$/u);
+ const tail=second.match(/^from the top of the screen and then (3) – (Exchange Reticle Box)\. Click the (Unlock) button in the middle of the screen to unlock the reticle box\.$/u);
+ if(heading!=='Unloading Reticles'||!lead||!tail||lines.filter(x=>x===first).length!==1||lines.filter(x=>x===second).length!==1||!nextReticleStep(lead[1],following))return null;
+ return Object.freeze([lead[1]+' 若要從機台取出光罩匣，在'+label(lead[2])+'中選取'+label(lead[3]),
+  '（位於畫面上方），'+reticleExchange(tail[1],tail[2],tail[3])]);
+}
+// The loading section's complete printed removal sentence omits the menu
+// after "under". Never infer Main Menu from its neighboring workflow.
+export function readReticleUnloadUiWhole(lines,index){
+ if(!denseReticleLines(lines)||!Number.isSafeInteger(index)||index<1||index+1>=lines.length)return null;
+ const [heading,source,following]=lines.slice(index-1,index+2);
+ const m=source.match(/^(\d+(?:\.\d+)+) To remove the reticle box from the machine, under select (Mat Hdl) from the top of the screen and then (3) – (Exchange Reticle Box)\. Click the (Unlock) button in the middle of the screen to unlock the reticle box\.$/u);
+ if(heading!=='Loading the Reticles'||!m||lines.filter(x=>x===source).length!==1||!nextReticleStep(m[1],following))return null;
+ return m[1]+' 若要從機台取出光罩匣，從畫面上方選取'+label(m[2])+'，'+reticleExchange(m[3],m[4],m[5]);
+}
 export function readPublisherEquipmentUiRelation(t,ctx){
  if(!ctx)return null;
  let m;

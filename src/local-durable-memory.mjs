@@ -49,7 +49,7 @@ export function createDurableMemory({move,seed,validate}){
    const existing=await move(r=>r===undefined?{version,revision:1,cleared:false,data:validate(seed())}:undefined);
    return read(checked(existing));
   }),
-  save:(patch,{allowed=()=>true}={})=>enqueue(async()=>{
+  save:(patch,{allowed=()=>true,expected=null}={})=>enqueue(async()=>{
    if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
    if(!state)throw Error('Memory not ready');
    try{
@@ -57,6 +57,7 @@ export function createDurableMemory({move,seed,validate}){
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);
      if(current.revision!==state.revision)throw Error('Memory changed in another tab');
+     if(expected!==null&&(!expected||typeof expected!=='object'||Object.keys(expected).some(k=>!Object.hasOwn(current.data,k)||current.data[k]!==expected[k])))throw Error('Memory payload changed in another tab');
      return {...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};
     });
     return await read(checked(committed));
