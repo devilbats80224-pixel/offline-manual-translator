@@ -63,7 +63,7 @@ try{
    if(typeof listener!=='function')return d.set.call(this,listener);
    return d.set.call(this,event=>{
     const m=event.data;
-    if(matchedPorts.has(this)&&state.matchedReplyAt===null){
+    if(m?.kind!=='native-review-progress'&&matchedPorts.has(this)&&state.matchedReplyAt===null){
      state.matchedReplyAt=now();
      state.matchedReplyKind=m?.kind==='reviewed'?'reviewed':m?.kind==='no-op'?'no-op':'other';
     }

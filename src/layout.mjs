@@ -65,6 +65,10 @@ import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,conti
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
+// Live PDF unit mutation generation, not a persisted memory record.
+const unitRevisions=new WeakMap();
+function noteRenderUnitChange(unit){if(unitRevisions.has(unit))unitRevisions.set(unit,unitRevisions.get(unit)+1);}
+const renderUnitRevision=u=>{if(!unitRevisions.has(u))unitRevisions.set(u,0);return unitRevisions.get(u);};
 const limit=160*1024*1024;
 const childs=(a,n)=>Array.from(a.children).filter(x=>x.localName===n);
 const at=(a,n)=>Array.from(a.attributes).find(x=>x.localName===n)?.value;
@@ -295,7 +299,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(token)reconstructedBodyProofs.set(p,{edition,section,token});
         }
       }
-      for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}
+      for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{noteRenderUnitChange(unit);clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}
       let operatorList=extracted.operatorList;
       if(!raw.items.some(x=>x.str?.trim()))missing.push(p);
       if(allowOcr||recognizePublic){
@@ -589,6 +593,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     if(explicit||typeof nativeReplacementProducer!=='function'||!sourceSha||documentBuffer.byteLength>8*1024*1024)return explicit;
     const candidate=pickNormalNativeCandidate(sections,previewPage);
     if(!candidate)return null;
+    // Bind ongoing native work to the exact source/target page revision,
+    // independently of unrelated figure progress. A changed native owner
+    // or edition cannot renew the private worker or reuse its result.
+    const admission=JSON.stringify(candidate),sourceSection=sections[candidate.pageNumber-1],sourceUnits=sourceSection?.units;
+    const refs=sourceUnits?.slice()??[],revisions=refs.map(renderUnitRevision);
+    const snapshot=()=>JSON.stringify(refs.map(u=>[u.orig,u.tr,u.text,u.boxes.map(b=>[b.text,b.x,b.y,b.w,b.h,b.noOverlay])]));
+    let state;try{state=snapshot();}catch{return null;}let valid=true;
+    const progressCurrent=()=>{if(!valid)return false;try{return valid=sections[candidate.pageNumber-1]===sourceSection&&sourceSection.units===sourceUnits&&sourceUnits.length===refs.length&&sourceUnits.every((u,i)=>u===refs[i]&&renderUnitRevision(u)===revisions[i])&&snapshot()===state&&JSON.stringify(pickNormalNativeCandidate(sections,previewPage))===admission;}catch{return valid=false;}};
     async function produce(signal){
       let task,plan;
       const stopSource=()=>{if(task)void task.destroy().catch(()=>{});};
@@ -605,34 +617,34 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         signal.removeEventListener('abort',stopSource);
         if(task&&!signal.aborted)await task.destroy().catch(()=>{});
       }
-      if(!plan||signal.aborted)return null;
+      if(!plan||signal.aborted||!progressCurrent())return null;
       try{
         const allPageUnits=sections.find(s=>s.p===plan.pageNumber).units.map(u=>({text:u.text,
          boxes:u.boxes.map(v=>({text:v.text,x:v.x,y:v.y,w:v.w,h:v.h}))}));
         const result=await nativeReplacementProducer({source:new Uint8Array(documentBuffer.slice(0)),sourceSha,plan,allPageUnits,signal,directPreview,
          ...(allowHost?{hostRenderer}:{})});
-        if(allowHost&&result&&!signal.aborted)nativeOnce.recipe={sourceSha,plan,allPageUnits};
+        if(!progressCurrent()||signal.aborted)return null;
+        if(allowHost&&result)nativeOnce.recipe={sourceSha,plan,allPageUnits};
         return result;
       }
       catch{return null;}
     }
     // One bounded attempt per opened file. Reusing a result still requires
     // the original/translations and exact target to agree on this invocation.
-    const admission=JSON.stringify(candidate);
-    nativeOnce??={admission,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost})};
+    nativeOnce??={admission,current:progressCurrent,borrowedPreview:directPreview&&!allowHost,...startNativeReviewJob({work:produce,keepSignalForHost:allowHost,progressCurrent})};
     let attempt=nativeOnce;
-    if(attempt.admission!==admission)return null;
+    if(attempt.admission!==admission||!attempt.current()){attempt.cancel();return null;}
     let result=await attempt.pending;
     // Only an actual constructor failure before dispatch can be transient.
     // No retry on disallowed profiles, malformed proof, cancellation or timeout.
     if(result===nativePreviewWorkerStartFailed&&explicitSave&&attempt.borrowedPreview&&!attempt.signal.aborted&&attempt.remaining()>=1){
-     if(nativeOnce===attempt)nativeOnce={admission,borrowedPreview:false,
+     if(nativeOnce===attempt)nativeOnce={admission,current:progressCurrent,borrowedPreview:false,
       ...startNativeReviewJob({work:produce,remainingCap:attempt.remaining})};
      attempt=nativeOnce;
      result=await attempt.pending;
     }
     if(result===nativePreviewWorkerStartFailed)return null;
-    return attempt.signal.aborted?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
+    return attempt.signal.aborted||!attempt.current()?null:nativePageReviewFor(result,{sourceSha,sections,previewPage});
   }
   let lastScopedReview;
   async function checkedScopedSave(signal,previewPage=null,diagnostic){
