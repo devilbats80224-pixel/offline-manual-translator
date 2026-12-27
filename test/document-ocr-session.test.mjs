@@ -73,3 +73,30 @@ test('rejecting one worker closes it and cannot submit later bands with a poison
  await assert.rejects(owner.recognize(0,2,7),{name:'AbortError'});
  owner.close();assert.deepEqual([opens,closes,calls],[1,1,1]);
 });
+
+test('ordinary exact crop results reuse only identical pixels and mode, clone rows, and never replace confirmation or other sessions',async()=>{
+ const source=new Uint8ClampedArray(8*8*4).fill(255);
+ const c=()=>({width:8,height:8,getContext(){return {getImageData:()=>({data:source.slice()})};}});
+ let calls=0;
+ const open=async()=>({recognize:async()=>{calls++;return [{text:'LABEL',confidence:95,bbox:{x0:1,y0:1,x1:4,y1:4}}];},close(){}});
+ const owner=need()(open);
+ const first=await owner.recognize(0,c(),11,true);first[0].text='changed';
+ assert.equal((await owner.recognize(1,c(),undefined,true))[0].text,'LABEL');
+ assert.equal(calls,1);assert.equal(owner.cropReuseHits(),1);
+ source[5]=0;await owner.recognize(1,c(),11,true);assert.equal(calls,2);
+ source[5]=255;await owner.recognize(0,c(),7,true);assert.equal(calls,3);
+ await owner.recognize(0,c(),11,false);assert.equal(calls,4);
+ owner.close();
+ const other=need()(open);await other.recognize(0,c(),11,true);assert.equal(calls,5);other.close();
+});
+test('changed crop during inference, empty or oversized result cannot seed a later recognition',async()=>{
+ const source=new Uint8ClampedArray(8*8*4).fill(255);
+ const c={width:8,height:8,getContext(){return {getImageData:()=>({data:source.slice()})};}};
+ let calls=0;const owner=need()(async()=>({recognize:async()=>{calls++;if(calls===1)source[9]=0;return calls===2?[]:[{text:'LABEL'}];},close(){}}));
+ await owner.recognize(0,c,11,true);source[9]=255;
+ await owner.recognize(0,c,11,true);
+ await owner.recognize(0,c,11,true);assert.equal(calls,3);
+ await owner.recognize(0,c,11,true);assert.equal(calls,3);
+ const big={width:1000,height:1000,getContext(){assert.fail('oversized pixel read');}};
+ await owner.recognize(0,big,11,true);assert.equal(calls,4);owner.close();
+});
