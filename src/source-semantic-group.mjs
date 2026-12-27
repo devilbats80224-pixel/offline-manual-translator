@@ -17,7 +17,7 @@ import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
 import {applyCatalogFacts} from './public-catalog.mjs';
-import {reviewedCorpusTerms} from './verified-corpus-terms.mjs';
+import {reviewedCorpusTerms,verifiedReviewedCorpusLexicalOccurrence} from './verified-corpus-terms.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {resolveScopedLexicalTerms} from './scoped-lexical-resolution.mjs';
 
@@ -191,7 +191,7 @@ export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,sco
    const prior=sourceRelations.find(r=>r.reading===reading),hold=reason=>{held.push(Object.freeze({reading,reason}));return [];};
    if(!prior)return hold('source-context-held');
    const members=prior.ordinals.map(i=>section.units[i]),source=prior.source;
-   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior}):null;
+   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior,page:index+1}):null;
    if(prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
    if(!clean(source,prior.text,true))return hold('whole-quality-held');
    let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&prior.current()&&(!glossary||glossary.current())&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
@@ -518,7 +518,7 @@ export function catalogueIdentityTokensPreserved(value,core,k,source,target){
     const occurrences=(text,t)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9-])'+t.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&')+'(?![A-Za-z0-9-])','giu'))].map(m=>m[0].toLowerCase());
     return parts.every(t=>{const a=occurrences(source,t),b=occurrences(target,t);return a.length>0&&JSON.stringify(a)===JSON.stringify(b);});
 }
-function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins,{strictAssociation=false}={}){
+function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins,{strictAssociation=false,page=null}={}){
  try{
   // A whole association already comes from an exact native proof, whose
   // edition need not be in the separate network-query allowlist. It never
@@ -542,10 +542,17 @@ function reviewedSingletonSourceGlossary(doc,profile,source,target,terms,pins,{s
    if(typeof value!=='string'||!pin||pin.valueSHA!==boundedSourceSHA256(value))return null;
    const core=value.split('（',1)[0].trim();
    if(!core||!/[\p{Script=Han}]/u.test(core)||pin.targetTermSHA!==boundedSourceSHA256(core)||!target.includes(core)||seen.has(pin))return null;
-   // Whole approved group equivalence is limited to a fully pinned catalogue
-   // value whose printed SKU and every parenthetical brand/identity token
-   // are present as complete literals in both original and approved target.
-   if(strictAssociation&&!catalogueIdentityTokensPreserved(value,core,k,source,target))return null;
+   // Keep the existing catalogue identity rule unchanged. A separate
+   // explicitly typed pin can prove a plain independently reviewed corpus
+   // lexical term, but only at its exact documented edition/page/scope and
+   // complete original/target occurrence. Never infer a new glossary sense.
+   if(strictAssociation&&pin.kind==='reviewed-scoped-source-lexical'){
+    const scopeID=verifiedReviewedCorpusLexicalOccurrence(sections,doc.fileDigest,page,k,value);
+    const literal=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    if(!verifiedPublicSource(doc.fileDigest)||!scopeID||boundedSourceSHA256(scopeID)!==pin.scopeSHA||
+       reviewed.get(k)!==value||catalogue.has(k)||catalogue.conflicts?.has(k)||value!==core||
+       [...source.matchAll(new RegExp('(?<![A-Za-z0-9])'+literal+'(?![A-Za-z0-9])','giu'))].length!==1||target.split(core).length!==2)return null;
+   }else if(strictAssociation&&!catalogueIdentityTokensPreserved(value,core,k,source,target))return null;
    seen.add(pin);
   }
   return seen.size===pins.length&&current()?{current}:null;

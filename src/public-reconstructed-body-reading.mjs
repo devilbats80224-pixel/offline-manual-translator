@@ -369,7 +369,7 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(prior)superseded.push(prior);
   if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||q.beforeProvider.scope!==null||indices.length<2||prior))return null;
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
-  if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary)))return null;
+  if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
   const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:!q.beforeProvider&&!q.singletonBeforeProvider});
   readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior}));
  }
@@ -584,8 +584,10 @@ export function readReviewedCompleteNativeAssociations(proof,{doc,page,profile,s
 // Independently approved complete single native rows may offer a reading-only
 // draft to the current caller. This does not grant any physical or durable
 // authority. Explicit per-record opt-in and exact current scope are required.
-function validReviewedSourceGlossary(pins){
- return dense(pins,12)&&pins.length&&pins.every(p=>p&&Reflect.ownKeys(p).length===3&&['keySHA','valueSHA','targetTermSHA'].every(k=>own(p,k)&&typeof p[k]==='string'&&/^[a-f0-9]{64}$/u.test(p[k])))&&new Set(pins.map(p=>p.keySHA)).size===pins.length;
+function validReviewedSourceGlossary(pins,allowScopedLexical=false){
+ const hash=(p,k)=>own(p,k)&&typeof p[k]==='string'&&/^[a-f0-9]{64}$/u.test(p[k]);
+ return dense(pins,12)&&pins.length&&pins.every(p=>p&&['keySHA','valueSHA','targetTermSHA'].every(k=>hash(p,k))&&
+  (Reflect.ownKeys(p).length===3||allowScopedLexical&&Reflect.ownKeys(p).length===5&&own(p,'kind')&&p.kind==='reviewed-scoped-source-lexical'&&hash(p,'scopeSHA')))&&new Set(pins.map(p=>p.keySHA)).size===pins.length;
 }
 function validReviewedSingletonRole(role,edition){
  if(!role||!['profile','scope'].every(k=>own(role,k))||!['fab','litho'].includes(role.profile)||Reflect.ownKeys(role).some(k=>!['profile','scope','structure','sourceGlossary'].includes(k)||!own(role,k)))return false;

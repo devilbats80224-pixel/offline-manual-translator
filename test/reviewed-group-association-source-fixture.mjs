@@ -12,7 +12,7 @@ import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 import {applyCatalogFacts} from '../src/public-catalog.mjs';
 import {deriveConsumableTerms} from '../src/document-consumables.mjs';
-import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {reviewedCorpusTerms,verifiedReviewedCorpusLexicalOccurrence} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
 import {captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent} from '../src/upload-coverage.mjs';
 import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
@@ -89,6 +89,35 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof){
   assert.ok(!old.some(g=>g.source===source&&g.members.length===members.length&&g.members.every((m,i)=>m.ordinal===native.members[i].ordinal)));stats.priorNoGroup++;
  }
  const view=makeCard();view.put(body,lookup,readings);const card=await view.reconstruct(job,body),paragraph=view.paragraph(job,body,{excludeSingleton:true});
+ // Actual Fo05 incomplete objective + independently established CMP
+ // equipment label: enable the exact approved whole card without taking
+ // either member's physical or individual reading authority.
+ if(doc.fileDigest==='165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b'&&pin.page===1){
+  const sourceSHA='d9e47ffce241b31fb4f40c5cbbdf147e49783147864967c574d9f4a58075a0c4',targetSHA='ce017722fbc54d7d3f632eee5572a1e1e7dc547f0bfa2a48fa0e18c9459c70d5';
+  const group=lookup.active.find(a=>a.reading.sourceSHA===sourceSHA);
+  assert.ok(group?.current());assert.equal(H(group.text),targetSHA);assert.deepEqual(group.ordinals,[4,5]);assert.ok(!group.paintAuthority&&!group.automaticStore);
+  assert.ok(!candidates.some(g=>H(g.source)===sourceSHA),'existing independent member and unfinished fragment keep old row routes');
+  const member=await renderText(s.units[5].text,terms,()=>{throw Error('established individual member cannot infer');},renderContext);
+  assert.equal(H(member.text),'fd478611f5596478aa94e29280992fd5a856a601584afcbdd371d24930721206');assert.ok(member.verifiedProcedure);
+  const bodyWithMember={...body,result:body.result.slice(),unresolved:body.unresolved.slice()};bodyWithMember.result[5]=member.text;bodyWithMember.unresolved[5]=false;
+  const unchanged=JSON.stringify(bodyWithMember),ordinary={...job,sections:[bodyWithMember]},sop={...job,sessionContextualEntries:[],sections:[bodyWithMember]};
+  const ordinaryView=makeCard();ordinaryView.put(bodyWithMember,lookup,[]);const a=await ordinaryView.reconstruct(ordinary,bodyWithMember);
+  const b=await makeCard().reconstruct(sop,bodyWithMember);
+  for(const view of [a,b]){assert.ok(view?.current());assert.equal(view.section.result.map(H).filter(h=>h===targetSHA).length,1);}
+  assert.equal(JSON.stringify(bodyWithMember),unchanged);assert.equal(bodyWithMember.result[4],s.units[4].text);assert.equal(bodyWithMember.unresolved[4],true);assert.equal(bodyWithMember.result[5],member.text);assert.equal(bodyWithMember.unresolved[5],false);
+  assert.ok(s.units.every(u=>u.tr===null));
+  assert.equal(verifiedReviewedCorpusLexicalOccurrence(doc.sections,doc.fileDigest,1,'oxide slurry','氧化物研磨液'),'amat-cmp-tungsten-oxide');
+  assert.equal(verifiedReviewedCorpusLexicalOccurrence(doc.sections,doc.fileDigest,4,'oxide slurry','氧化物研磨液'),'amat-cmp-tungsten-oxide');
+  assert.equal(verifiedReviewedCorpusLexicalOccurrence(doc.sections,doc.fileDigest,2,'oxide slurry','氧化物研磨液'),null);
+  assert.equal(verifiedReviewedCorpusLexicalOccurrence(doc.sections,'f'.repeat(64),1,'oxide slurry','氧化物研磨液'),null);
+  assert.equal(verifiedReviewedCorpusLexicalOccurrence(doc.sections,doc.fileDigest,1,'oxide slurry','其他用語'),null);
+  const edited=new Map(terms);edited.set('oxide slurry','其他研磨液');Object.defineProperty(edited,'userKeys',{value:new Set(['oxide slurry'])});
+  const sameValueOverride=new Map(terms);Object.defineProperty(sameValueOverride,'userKeys',{value:new Set(['oxide slurry'])});
+  for(const currentTerms of [edited,sameValueOverride]){
+   const refused=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms:currentTerms,current:()=>true,blocked:()=>false});assert.ok(!refused?.active.some(x=>x.reading.sourceSHA===sourceSHA));
+  }
+  const refused=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms,current:()=>true,blocked:t=>t===s.units[5].text});assert.ok(!refused?.active.some(x=>x.reading.sourceSHA===sourceSHA));
+ }
  const visible=[...(card?.section.result??[]),...(paragraph?.section.result??[])].map(H);
  for(const a of lookup.active)assert.equal(visible.filter(x=>x===a.reading.targetSHA).length,1,'one exact current source reading; no duplicate per physical member');
  for(const g of wanted.filter(g=>!lookup.active.some(a=>a.reading.targetSHA===g.targetSHA)))assert.ok(!visible.includes(g.targetSHA),'incompatible current relation held');

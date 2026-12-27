@@ -970,6 +970,18 @@ export function reviewedCorpusScopeId(sections){
    !(id==='amat-hdp'&&/\b(?!200\s*mm\b)\d{2,4}\s*mm\b/iu.test(h))&&new RegExp(rule,'iu').test(h)))ids.add(id);
  return ids.size===1?[...ids][0]:null;
 }
+// Reprove a lexical value from its exact independently documented
+// corpus edition, page and unique live equipment scope. This is not a
+// general glossary match or a permission to publish a target sentence.
+export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,value){
+ try{
+  if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
+     typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
+  const id=reviewedCorpusScopeId(sections);if(!id)return null;
+  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
+  return found.length===1?id:null;
+ }catch{return null;}
+}
 export function reviewedCorpusTerms(sections,documentDigest){
  const id=reviewedCorpusScopeId(sections);if(!id)return new Map();
  const seen=new Map(),conflicts=new Set();
