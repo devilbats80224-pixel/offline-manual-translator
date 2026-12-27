@@ -11,7 +11,7 @@ function gate(workflow){
  const [,job]=workflow.split(/^  offline-regression:\s*$/mu);
  assert.ok(job);
  const section=job.split(/^  pages-deploy:\s*$/mu)[0];
- assert.match(section,/^    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
+ assert.match(section,/^    needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\]$/mu);
  for(const [name,job] of Object.entries(requiredOfflineResults))assert.ok(section.split('\n').includes('          '+name+': ${{ needs.'+job+'.result }}'),name+' must consume the actual required job result');
  const command=section.split('\n').find(l=>l.includes('test "$BUNDLE_RESULT"'))?.trim();
  // Run only this exact static, side-effect-free test-command grammar.
@@ -27,7 +27,7 @@ function publisherGate(workflow){
  assert.match(native,/^    needs: bundle$/mu);
  assert.match(native,/^    runs-on: macos-26$/mu);
  assert.match(native,/^    timeout-minutes: 55$/mu);
- assert.match(shards,/^    needs: \[bundle, public-publisher-native\]$/mu);
+ assert.match(shards,/^    needs: \[release-scope, bundle, public-publisher-native\]$/mu);
  assert.match(shards,/^    name: Public publisher Save \(\$\{\{ matrix\.shard \}\}\)$/mu);
  assert.match(shards,/^      fail-fast: false$/mu);
  assert.match(shards,/^        shard: \[core, lam9400, vat\]$/mu);
@@ -78,8 +78,8 @@ function publisherGate(workflow){
  assert.doesNotMatch(native+shards,/continue-on-error/u);
  assert.match(shards,/plan-verify[\s\S]*?artifact-ids: \$\{\{ steps\.plan\.outputs\.ids \}\}\s+skip-decompress: true\s+digest-mismatch: error[\s\S]*?name: Verify exact shard proof[\s\S]*?validate-verify[\s\S]*?publisher-proof\.py pin[\s\S]*?name: Upload independent shard pin[\s\S]*?overwrite: false/u);
  assert.match(gate,/^    name: Authenticated public-source normal Save and independent reopen$/mu);
- assert.match(gate,/^    needs: \[public-publisher-native, public-publisher-shard\]$/mu);
- assert.match(gate,/^    if: always\(\)$/mu);
+ assert.match(gate,/^    needs: \[release-scope, public-publisher-native, public-publisher-shard\]$/mu);
+ assert.match(gate,/^    if: \$\{\{ always\(\) && needs\.release-scope\.outputs\.lane != 'docs-candidate' \}\}$/mu);
  assert.match(gate,/^          NATIVE_RESULT: \$\{\{ needs\.public-publisher-native\.result \}\}$/mu);
  assert.match(gate,/^          SHARDS_RESULT: \$\{\{ needs\.public-publisher-shard\.result \}\}$/mu);
  const command=gate.split('\n').find(x=>x.trim().startsWith('test "$PUBLISHER_RESULT"'))?.trim();
@@ -112,14 +112,14 @@ test('public publisher shards stay bound to the exact candidate and the original
   original.replace("steps.actual-core.outcome == 'success'","steps.actual-core.outcome != 'success'"),
   original.replace('python3 -B scripts/publisher-proof.py validate-verify','true'),
   original.replace('skip-decompress: true\n          digest-mismatch: error','skip-decompress: true\n          digest-mismatch: warn'),
-  original.replace('needs: [public-publisher-native, public-publisher-shard]','needs: public-publisher-shard'),
+  original.replace('needs: [release-scope, public-publisher-native, public-publisher-shard]','needs: public-publisher-shard'),
   original.replace('test "$PUBLISHER_RESULT" = success && { test "$NATIVE_RESULT" = success || test "$NATIVE_RESULT" = failure; } && test "$SHARDS_RESULT" = success','test "$SHARDS_RESULT" = success'),
  ]){assert.notEqual(reduced,original,'mutation must change exact current workflow');assert.throws(()=>publisherGate(reduced));}
 });
 
 test('release gate rejects missing dependency, omitted result, and unsucceeded lane',()=>{
  for(const [name,job] of Object.entries(requiredOfflineResults)){
-  const missing=original.replace(/^(    needs: \[bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
+  const missing=original.replace(/^(    needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\])$/mu,match=>match.replace(new RegExp('(?:, )?'+job+'(?=,|\\])'),'').replace('[, ','['));
   assert.notEqual(missing,original,'mutate '+job+' dependency');
   assert.throws(()=>gate(missing));
   const marker='\n  offline-regression:\n';
@@ -218,4 +218,49 @@ test('the actual ordinary publisher harness and its imports compile before provi
   assert.equal(result.status,0,result.stderr);
  }
  assert.match(original,/^      - run: node --check test\/public-publisher-save-browser\.mjs$/mu);
+});
+
+function releaseLaneContract(workflow){
+ const job=name=>workflow.split(new RegExp('^  '+name+':\\s*$','mu'))[1]?.split(/^  [a-z][a-z0-9-]*:\s*$/mu)[0]??'';
+ const scope=job('release-scope'), docs=job('sop-docs'), offline=job('offline-regression'), prod=job('pages-deploy'), publish=job('pages-sop-deploy');
+ for(const f of ['ci','observe','scope'])assert.ok(scope.includes('git show "$SOP_BASE:scripts/sop-release-'+f+'.mjs"'));
+ assert.ok(scope.includes('node "$temp/sop-release-ci.mjs"')&&scope.includes("printf 'lane=product\\n'"));
+ assert.ok(scope.includes('git rev-parse HEAD'));
+ for(const name of ['bundle','mobile-retrieval','mobile-iphone','public-publisher-shard','public-publisher-save']){
+  assert.ok(job(name).includes("    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}"));
+  assert.match(job(name),/^    needs: (?:\[)?release-scope(?:,|$)/mu);
+ }
+ for(const name of ['browser','mobile','folder-backup','public-publisher-native','public-synthetic-semantic-pair','public-technical-reading'])assert.match(job(name),/^    needs: bundle$/mu);
+ assert.match(docs,/^    needs: release-scope$/mu);
+ assert.ok(docs.includes("    if: needs.release-scope.outputs.lane == 'docs-candidate'"));
+ for(const evidence of ['test/static-sop-policy.test.mjs','test/sop-release-scope.test.mjs','test/stage-pinned-sop-runtime.test.mjs','test/illustrated-sop-package.test.mjs','await stageIllustratedGuide("sop-check")','node test/sop-only-visual.mjs'])assert.ok(docs.includes(evidence),evidence);
+ assert.match(offline,/^    if: always\(\)$/mu);
+ assert.ok(offline.includes("if: needs.release-scope.outputs.lane == 'docs-candidate'")&&offline.includes('SOP_RESULT: ${{ needs.sop-docs.result }}')&&offline.includes('run: test "$SOP_RESULT" = success'));
+ assert.ok(offline.includes("if: needs.release-scope.outputs.lane != 'docs-candidate'"));gate(workflow);
+ assert.match(prod,/^    needs: \[release-scope, bundle, browser, offline-regression\]$/mu);
+ assert.match(publish,/^    needs: \[release-scope, sop-docs, offline-regression\]$/mu);
+ for(const p of [prod,publish])assert.ok(p.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'")&&p.includes("needs.offline-regression.result == 'success'")&&p.includes('group: paperflow-production-pages')&&p.includes('name: github-pages'));
+ assert.ok(prod.includes("needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success'"));
+ assert.ok(publish.includes("needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success'"));
+ for(const evidence of ['git ls-remote origin refs/heads/main','assert.deepEqual(scope.runtimePin,pin)','await stagePinnedTranslatorRuntime({dest:',"await stageIllustratedGuide('pages-output')",'node scripts/stage-illustrated-sop.mjs --readback','index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs','test "$expected" = "$actual"'])assert.ok(publish.includes(evidence),evidence);
+}
+test('independent SOP lane preserves all old product gates and exact live runtime custody',()=>{
+ releaseLaneContract(original);
+ for(const [before,after] of [
+  ['git show "$SOP_BASE:scripts/sop-release-ci.mjs"','cat scripts/sop-release-ci.mjs'],
+  ["printf 'lane=product\\n'","printf 'lane=docs-candidate\\n'"],
+  ['needs: [release-scope, bundle, public-publisher-native]','needs: [bundle, public-publisher-native]'],
+  ["if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}","if: always()"],
+  ['node test/sop-only-visual.mjs','true'],
+  ['run: test "$SOP_RESULT" = success','run: true'],
+  ["if: needs.release-scope.outputs.lane != 'docs-candidate'","if: false"],
+  ['needs: [release-scope, sop-docs, offline-regression]','needs: release-scope'],
+  ["needs.sop-docs.result == 'success' && needs.offline-regression.result","needs.offline-regression.result"],
+  ['assert.deepEqual(scope.runtimePin,pin)','void pin'],
+  ['await stagePinnedTranslatorRuntime({dest:', 'await unrelated({dest:'],
+  ['node scripts/stage-illustrated-sop.mjs --readback','true'],
+  ['test "$expected" = "$actual"','true']
+ ]){
+  const mutant=original.replaceAll(before,after);assert.notEqual(mutant,original,before);assert.throws(()=>releaseLaneContract(mutant),undefined,before);
+ }
 });
