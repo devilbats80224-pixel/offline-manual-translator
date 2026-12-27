@@ -1,0 +1,117 @@
+// Independently authored raw-color and opacity reference. This verifies
+// the decoded actual visible image, then builds two separate PDF reference
+// streams on the same proven clean page. No paint/Save authority is granted.
+import {PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFRawStream,drawImage,degrees} from 'pdf-lib';
+import {proveBoundedNativeRoleCarrierPreservation} from './native-original-resource-preservation.mjs';
+import {reviewedFixedBytes as bytes,copyReviewedFixedBytes as copy,equalReviewedFixedBytes as exact,reviewedFixedByteLength as length} from './native-reviewed-fixed-bytes.mjs';
+const N=PDFName.of,enc=new TextEncoder(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const finite=v=>Number.isFinite(v)&&Math.abs(v)<16384;
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+const sha=s=>typeof s==='string'&&/^[0-9a-f]{64}$/u.test(s);
+// Never dispatch a supplied typed-array accessor/method, including before
+// checking descriptors. Intrinsic typed-array getters reject proxies and
+// detached views; the copy always allocates fresh non-resizable storage.
+const typed=Object.getPrototypeOf(Uint8Array.prototype),bufferGet=Object.getOwnPropertyDescriptor(typed,'buffer').get;
+const backing=b=>bufferGet.call(b);
+const any=(b,p)=>bytes(b)&&Uint8Array.prototype.some.call(b,p);
+const own=(v,keys)=>v&&Object.getPrototypeOf(v)===Object.prototype&&Reflect.ownKeys(v).length===keys.length&&keys.every(k=>Object.hasOwn(Object.getOwnPropertyDescriptor(v,k)??{},'value'));
+const dense=(v,n)=>Array.isArray(v)&&Object.getPrototypeOf(v)===Array.prototype&&v.length===n&&Reflect.ownKeys(v).length===n+1&&Array.from({length:n},(_,i)=>Object.hasOwn(Object.getOwnPropertyDescriptor(v,String(i))??{},'value')).every(Boolean);
+const keys=['width','height','x','y','drawWidth','drawHeight','ink','alpha'];
+const dictKeys=(d,list)=>d instanceof PDFDict&&same(d.keys().map(String).sort(),[...list].sort());
+const refs=page=>{const c=page.node.get(N('Contents')),r=c instanceof PDFRef?page.doc.context.lookup(c):c;return r instanceof PDFArray?r.asArray():[c];};
+const imageNames=(objects,prefix,n)=>{const used=new Set(objects?.keys().map(String)??[]),names=[];for(let i=0;i<n;i++){const name=Array.from({length:192},(_,j)=>N(prefix+j)).find(k=>!used.has(String(k)));if(!name)return null;used.add(String(name));names.push(name);}return names;};
+const draw=(names,tiles)=>'Q\n'+tiles.flatMap((t,i)=>drawImage(names[i],{x:t.x,y:t.y,width:t.drawWidth,height:t.drawHeight,rotate:degrees(0),xSkew:degrees(0),ySkew:degrees(0)})).map(String).join('\n')+'\n';
+const values=t=>keys.slice(0,-1).map(k=>t[k]);
+const rgba=t=>t.ink.slice(1).match(/../gu).map(v=>parseInt(v,16));
+const streamKeys=['/Type','/Subtype','/BitsPerComponent','/Width','/Height','/ColorSpace','/SMask','/Length','/Filter'];
+async function decode(stream,size,live){
+ let reader,writer,writing;
+ const cancel=()=>{if(reader)void reader.cancel().catch(()=>{});if(writer)void writer.abort().catch(()=>{});};
+ try{
+  if(!(stream instanceof PDFRawStream)||String(stream.dict.get(N('Filter')))!=='/FlateDecode'||!integer(size,1,900000)||!live()||typeof DecompressionStream!=='function')return null;
+  const input=stream.getContents();if(!bytes(input)||length(input)<6||length(input)>size+Math.ceil(size/100)+1024)return null;
+  const codec=new DecompressionStream('deflate');reader=codec.readable.getReader();writer=codec.writable.getWriter();writing=(async()=>{await writer.write(input);await writer.close();})();void writing.catch(()=>{});
+  const output=new Uint8Array(size);let at=0;
+  for(;;){if(!live())return null;const {value,done}=await reader.read();if(done)break;if(!bytes(value)||at+length(value)>size)return null;Uint8Array.prototype.set.call(output,value,at);at+=length(value);}
+  await writing;return live()&&at===size?output:null;
+ }catch{return null;}finally{cancel();}
+}
+function images(page){const res=page.node.Resources(),obj=res?.lookup(N('XObject'));return res instanceof PDFDict&&(obj===undefined||obj instanceof PDFDict)?{res,obj}:null;}
+function validRefStream(d,r){return r instanceof PDFRef&&d.context.lookup(r) instanceof PDFRawStream;}
+function validImage(d,image,t,mask=false){
+ const allowed=mask?streamKeys.filter(k=>k!=='/SMask').concat('/Decode'):streamKeys;
+ return image instanceof PDFRawStream&&dictKeys(image.dict,allowed)&&String(image.dict.get(N('Type')))==='/XObject'&&String(image.dict.get(N('Subtype')))==='/Image'&&String(image.dict.get(N('BitsPerComponent')))==='8'&&String(image.dict.get(N('Width')))===String(t.width)&&String(image.dict.get(N('Height')))===String(t.height)&&String(image.dict.get(N('ColorSpace')))===(mask?'/DeviceGray':'/DeviceRGB')&&String(image.dict.get(N('Filter')))==='/FlateDecode'&&(!mask||String(image.dict.get(N('Decode')))==='[ 0 1 ]');
+}
+async function verify(cleanDoc,output,tiles,pageNumber,prefix,black,live){
+ const doc=await PDFDocument.load(output,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||doc.getPageCount()!==cleanDoc.getPageCount())return null;
+ const old=cleanDoc.getPage(pageNumber-1),page=doc.getPage(pageNumber-1),a=images(old),b=images(page),original=refs(old),now=refs(page);
+ if(!a||!b||!(b.obj instanceof PDFDict)||page.getRotation().angle!==0||!same(old.getMediaBox(),page.getMediaBox())||now.length!==original.length+2||!same(original.map(String),now.slice(1,-1).map(String))||!validRefStream(doc,now[0])||!validRefStream(doc,now.at(-1)))return null;
+ const names=imageNames(a.obj,prefix,tiles.length);if(!names||!same(b.obj.keys().map(String).sort(),[...(a.obj?.keys()??[]),...names].map(String).sort()))return null;
+ for(const k of a.obj?.keys()??[])if(String(a.obj.get(k))!==String(b.obj.get(k)))return null;
+ const prefixBytes=await decode(doc.context.lookup(now[0]),2,live),expectedDraw=enc.encode(draw(names,tiles)),suffix=await decode(doc.context.lookup(now.at(-1)),expectedDraw.length,live);
+ if(!prefixBytes||!exact(prefixBytes,enc.encode('q\n'))||!suffix||!exact(suffix,expectedDraw)||!live())return null;
+ const seen=new Set(),records=[];
+ for(const [i,name] of names.entries()){
+  const t=tiles[i],ref=b.obj.get(name),image=doc.context.lookup(ref);if(!validRefStream(doc,ref)||!validImage(doc,image,t)||seen.has(String(ref)))return null;
+  seen.add(String(ref));const maskRef=image.dict.get(N('SMask')),mask=doc.context.lookup(maskRef);if(!validRefStream(doc,maskRef)||!validImage(doc,mask,t,true)||seen.has(String(maskRef)))return null;
+  seen.add(String(maskRef));const rgb=await decode(image,t.width*t.height*3,live),alpha=await decode(mask,t.width*t.height,live),ink=black?[0,0,0]:rgba(t);
+  if(!rgb||!alpha||!exact(alpha,t.alpha)||!Uint8Array.prototype.every.call(rgb,(v,j)=>v===ink[j%3])||!live())return null;
+  records.push(Object.freeze({imageRef:String(ref),maskRef:String(maskRef),rgbSHA:await hash(rgb),alphaSHA:await hash(alpha),width:t.width,height:t.height,draw:Object.freeze([t.x,t.y,t.drawWidth,t.drawHeight])}));
+  if(!live())return null;
+ }
+ return Object.freeze(records);
+}
+async function construct(clean,tiles,pageNumber,prefix,black,live){
+ const doc=await PDFDocument.load(copy(clean),{updateMetadata:false,throwOnInvalidObject:true});if(!live())return null;
+ const page=doc.getPage(pageNumber-1),old=images(page),original=refs(page);if(!old||!original.length||original.length>8||original.some(r=>!validRefStream(doc,r))||new Set(original.map(String)).size!==original.length)return null;
+ const names=imageNames(old.obj,prefix,tiles.length);if(!names)return null;
+ const res=old.res.clone(doc.context),objects=old.obj?.clone(doc.context)??doc.context.obj({});
+ for(const [i,t] of tiles.entries()){
+  const rgb=new Uint8Array(t.width*t.height*3),ink=black?[0,0,0]:rgba(t);for(let k=0;k<rgb.length;k+=3)rgb.set(ink,k);
+  const mask=doc.context.register(doc.context.flateStream(copy(t.alpha),{Type:'XObject',Subtype:'Image',BitsPerComponent:8,Width:t.width,Height:t.height,ColorSpace:'DeviceGray',Decode:[0,1]}));
+  const image=doc.context.register(doc.context.flateStream(rgb,{Type:'XObject',Subtype:'Image',BitsPerComponent:8,Width:t.width,Height:t.height,ColorSpace:'DeviceRGB',SMask:mask}));
+  objects.set(names[i],image);
+ }
+ if(!live())return null;
+ res.set(N('XObject'),objects);page.node.set(N('Resources'),res);
+ const before=doc.context.register(doc.context.flateStream('q\n')),after=doc.context.register(doc.context.flateStream(draw(names,tiles)));
+ page.node.set(N('Contents'),doc.context.obj([before,...original,after]));
+ const output=await doc.save({useObjectStreams:false});return live()?output:null;
+}
+// Only a caller holding independently authenticated source ink/current
+// optical glyph alpha can supply a positive witness. Verify the actual
+// visible PDF, then derive independent raw reference PDFs from that alpha;
+// never sample the actual rendered colors to construct expected pixels.
+export async function prepareNativeAuthoredColorWitness({clean,cleanSha,actualVisible,actualVisibleSha,pageNumber,tiles,current,signal,onStage}={}){
+ try{
+  if(!bytes(clean)||!bytes(actualVisible)||clean===actualVisible||backing(clean)===backing(actualVisible)||length(clean)<14||length(clean)>32*1024*1024||length(actualVisible)<14||length(actualVisible)>32*1024*1024||!sha(cleanSha)||!sha(actualVisibleSha)||cleanSha===actualVisibleSha||!integer(pageNumber,1,24)||!Array.isArray(tiles)||!integer(tiles.length,1,24)||!dense(tiles,tiles.length)||typeof current!=='function'||signal?.aborted)return null;
+  const cs=copy(clean),vs=copy(actualVisible),snapshot=[];let pixels=0;
+  for(const t of tiles){
+   if(!own(t,keys)||!integer(t.width,1,2000)||!integer(t.height,1,400)||t.width*t.height>300000||(pixels+=t.width*t.height)>1200000||![t.x,t.y,t.drawWidth,t.drawHeight].every(finite)||t.drawWidth!==t.width/4||t.drawHeight!==t.height/4||typeof t.ink!=='string'||!/^#[0-9a-f]{6}$/u.test(t.ink)||!bytes(t.alpha)||length(t.alpha)!==t.width*t.height||!any(t.alpha,v=>v>0))return null;
+   snapshot.push({...t,alpha:copy(t.alpha),ref:t,alphaRef:t.alpha});
+  }
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=!signal?.aborted&&current()===true&&exact(clean,cs)&&exact(actualVisible,vs)&&dense(tiles,snapshot.length)&&snapshot.every((t,i)=>tiles[i]===t.ref&&own(t.ref,keys)&&t.ref.alpha===t.alphaRef&&same(values(t.ref),values(t))&&exact(t.alphaRef,t.alpha));}catch{return valid=false;}};
+  if(!live()||await hash(cs)!==cleanSha||await hash(vs)!==actualVisibleSha||!live())return null;
+  const stage=s=>{try{onStage?.(s);}catch{}return live();};
+  const original=await PDFDocument.load(cs,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||pageNumber>original.getPageCount()||original.getPageCount()>24)return null;
+  const page=original.getPage(pageNumber-1),box=page.getMediaBox();if(page.getRotation().angle!==0||snapshot.some(t=>t.x<box.x||t.y<box.y||t.x+t.drawWidth>box.x+box.width||t.y+t.drawHeight>box.y+box.height))return null;
+  if(!stage('authored-actual-decode'))return null;
+  const actual=await verify(original,vs,snapshot,pageNumber,'LocalRoleImage',false,live);
+  if(!actual||!stage('authored-actual-graph'))return null;
+  const actualGraph=await proveBoundedNativeRoleCarrierPreservation({clean:cs,cleanSha,candidate:vs,selectedPage:pageNumber,current:live});
+  if(!actualGraph||actualGraph.candidateSHA!==actualVisibleSha||!stage('authored-actual-graph-current'))return null;
+  if(!stage('authored-reference-construction'))return null;
+  const expected=await construct(cs,snapshot,pageNumber,'AuthoredWitnessColor',false,live),mask=await construct(cs,snapshot,pageNumber,'AuthoredWitnessMask',true,live);
+  if(!bytes(expected)||!bytes(mask)||length(expected)>32*1024*1024||length(mask)>32*1024*1024||length(cs)+length(vs)+length(expected)+length(mask)>96*1024*1024||backing(expected)===backing(mask)||backing(expected)===backing(vs)||backing(mask)===backing(vs)||!live())return null;
+  if(!stage('authored-reference-decode'))return null;
+  const expectedProof=await verify(original,expected,snapshot,pageNumber,'AuthoredWitnessColor',false,live),maskProof=await verify(original,mask,snapshot,pageNumber,'AuthoredWitnessMask',true,live);
+  if(!expectedProof||!maskProof||!expectedProof.every((p,i)=>p.rgbSHA===actual[i].rgbSHA&&p.alphaSHA===actual[i].alphaSHA&&maskProof[i].alphaSHA===p.alphaSHA&&same(p.draw,actual[i].draw)&&same(maskProof[i].draw,p.draw))||!live())return null;
+  if(!stage('authored-reference-graph'))return null;
+  const expectedGraph=await proveBoundedNativeRoleCarrierPreservation({clean:cs,cleanSha,candidate:expected,selectedPage:pageNumber,current:live}),maskGraph=await proveBoundedNativeRoleCarrierPreservation({clean:cs,cleanSha,candidate:mask,selectedPage:pageNumber,current:live});
+  if(!expectedGraph||!maskGraph||expectedGraph.candidateSHA===actualVisibleSha||maskGraph.candidateSHA===actualVisibleSha||expectedGraph.candidateSHA===maskGraph.candidateSHA||!stage('authored-reference-current'))return null;
+  const sealedExpected=copy(expected),sealedMask=copy(mask);let outputCurrent=true;
+  const currentOutput=()=>{if(!outputCurrent)return false;try{return outputCurrent=live()&&exact(expected,sealedExpected)&&exact(mask,sealedMask);}catch{return outputCurrent=false;}};
+  return currentOutput()?Object.freeze({expected,mask,expectedSha:expectedGraph.candidateSHA,maskSha:maskGraph.candidateSHA,actualSha:actualVisibleSha,actual,expectedProof,maskProof,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',current:currentOutput}):null;
+ }catch{return null;}
+}
