@@ -1,3 +1,4 @@
+import {reviewedGenericTileRefusalReason} from './native-generic-target-tile.mjs';
 // Candidate only. Exact reviewed committed reading, source omission and
 // effective source style are prerequisites, not native placement permission.
 // Existing strict uniform role and normal blue-SKU routes remain separate.
@@ -190,16 +191,27 @@ export async function reviewedSingletonHostPreviewMatches(host,before,after){
 // Normal fallback, a second attempt, and arbitrary data cannot overwrite it.
 const singletonCompositionPlans=new Set(['generic-not-applicable','generic-worker-join-held','generic-artwork-held','generic-mode-held','generic-source-held','generic-vector-held','generic-plan-ready','generic-current-held','generic-preview-held','generic-document-bind-held']);
 const singletonCompositionStages=new Set(['composition-entered','generic-plan-entered','generic-vector-source','generic-document-bind','generic-document-bind-held','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','composition-legacy-document','composition-legacy-page','composition-output']);
+// Closed hash-only identity for the first actual rejected tile. No raw PDF
+// text/geometry or arbitrary callback values enter the transport.
+function reviewedGenericTileDiagnostic(detail){
+ try{const names=['page','ordinal','tile','sourceSHA','targetSHA','reason'];if(!detail||Object.getPrototypeOf(detail)!==Object.prototype||Reflect.ownKeys(detail).length!==names.length)return null;
+ const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(detail,k)?.value]));
+ return Number.isSafeInteger(d.page)&&d.page>0&&d.page<=10000&&Number.isSafeInteger(d.ordinal)&&d.ordinal>=0&&d.ordinal<=1023&&Number.isSafeInteger(d.tile)&&d.tile>=0&&d.tile<24&&[d.sourceSHA,d.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))&&reviewedGenericTileRefusalReason(d.reason)?Object.freeze(d):null;
+ }catch{return null;}
+}
 export function reviewedSingletonCompositionDiagnostic(stage,detail){
  try{
-  if(stage!=='composition-held'||!detail||Object.getPrototypeOf(detail)!==Object.prototype||Reflect.ownKeys(detail).length!==2)return null;
+  if(stage!=='composition-held'||!detail||Object.getPrototypeOf(detail)!==Object.prototype||![2,3].includes(Reflect.ownKeys(detail).length))return null;
   const plan=Object.getOwnPropertyDescriptor(detail,'plan')?.value,last=Object.getOwnPropertyDescriptor(detail,'stage')?.value;
-  return (plan===null||singletonCompositionPlans.has(plan))&&singletonCompositionStages.has(last)?Object.freeze({plan,stage:last}):null;
+  if(!(plan===null||singletonCompositionPlans.has(plan))||!singletonCompositionStages.has(last))return null;
+  if(Reflect.ownKeys(detail).length===2)return Object.freeze({plan,stage:last});
+  const tile=last==='generic-stamp-tile-proof-held'&&plan==='generic-plan-ready'&&reviewedGenericTileDiagnostic(Object.getOwnPropertyDescriptor(detail,'tile')?.value);
+  return tile?Object.freeze({plan,stage:last,tile}):null;
  }catch{return null;}
 }
 export function createReviewedSingletonCompositionTrace(){
- let started=false,sealed=false,plan=null,stage=null;
- return Object.freeze({begin(){if(started||sealed)return null;started=true;stage='composition-entered';return Object.freeze({plan(value){if(!sealed&&singletonCompositionPlans.has(value))plan=value;},stage(value){if(!sealed&&singletonCompositionStages.has(value)&&!(stage?.startsWith('generic-stamp-')&&stage.endsWith('-held')))stage=value;}});},seal(){sealed=true;},read(boundary){return started&&sealed?reviewedSingletonCompositionDiagnostic(boundary,{plan,stage}):null;}});
+ let started=false,sealed=false,plan=null,stage=null,tile=null;
+ return Object.freeze({begin(){if(started||sealed)return null;started=true;stage='composition-entered';return Object.freeze({plan(value){if(!sealed&&singletonCompositionPlans.has(value))plan=value;},stage(value,detail){if(!sealed&&singletonCompositionStages.has(value)&&!(stage?.startsWith('generic-stamp-')&&stage.endsWith('-held'))){stage=value;tile=value==='generic-stamp-tile-proof-held'&&plan==='generic-plan-ready'?reviewedGenericTileDiagnostic(detail):null;}}});},seal(){sealed=true;},read(boundary){return started&&sealed?reviewedSingletonCompositionDiagnostic(boundary,{plan,stage,...(tile&&plan==='generic-plan-ready'?{tile}: {})}):null;}});
 }
 const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
 export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;

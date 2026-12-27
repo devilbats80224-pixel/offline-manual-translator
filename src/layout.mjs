@@ -1,3 +1,4 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {acquireReviewedNativeSerifFonts} from './native-reviewed-serif-fonts.mjs';
 import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFullOwnerPages} from './native-generic-commit-collector.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
@@ -1363,7 +1364,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const sourceOwnerDocument=this,directRequested=direct;
     async function attempt(review,reflowTarget=null){
     const composition=review?.displayPages?.some(p=>p.reviewedSingleton)?singletonCompositionTrace?.begin():null;
-    const noteGeneric=stage=>{composition?.stage(stage);observeGeneric(stage);};
+    const noteGeneric=(stage,detail)=>{composition?.stage(stage,detail);observeGeneric(stage);};
     const fo13Attempt=review?.displayPages?.find(p=>p.page===previewPage&&(p.fo13TwoLine===true||p.fo13PageFour===true));
     fo13AttemptPage=fo13Attempt?.page??null;
     if(!pendingCurrent())return staleProcedure;
@@ -3176,7 +3177,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!t.tr||t.tr===t.orig)continue;
           const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint,...(protectSavedOwners?[procedureGuards]:[])].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
           let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null;
-          const rejectGenericOwner=stage=>{noteGeneric(stage);genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
+          const rejectGenericOwner=(stage,detail)=>{noteGeneric(stage,detail);genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
           if(protectSavedOwners){pdfOwner=beginSavedOwner(rowId);if(!pdfOwner||savedOwner){if(genericCollector)noteGeneric('generic-stamp-owner-bind-held');return rejected;}savedOwner=pdfOwner;}
           if(protectBodyOwners){
             const ownerCurrent=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
@@ -3748,8 +3749,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             let reviewedTile=null;
             if(genericPageToken){
               if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){return rejectGenericOwner('generic-stamp-tile-shape-held');}
-              reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,tile:i,groupToken:genericTargetGroup,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0]??null,baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent()});
-              if(!reviewedTile){return rejectGenericOwner('generic-stamp-tile-proof-held');}
+              let tileRefusal=null;const tileSource=t.orig,tileTarget=t.tr;reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,tile:i,groupToken:genericTargetGroup,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0]??null,baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent(),onRefusal:reason=>{tileRefusal=reason;}});
+              if(!reviewedTile){const detail=composition&&tileRefusal?{page:s.p,ordinal:rowId,tile:i,sourceSHA:boundedSourceSHA256(tileSource),targetSHA:boundedSourceSHA256(tileTarget),reason:tileRefusal}:null;return rejectGenericOwner('generic-stamp-tile-proof-held',detail);}
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile)){
               if(!styleCurrent())return staleProcedure;

@@ -18,10 +18,10 @@ test('actual independent native target tile proof, exact PNG image and append-on
 });
 test('wrong target, other canvas and changed bytes do not become target proof',async()=>{
  const f=await makeInventedGenericTargetTileFixture();try{
- const p=f.pages[0],a=p.args;assert.equal(await prepareReviewedGenericNativeTargetTile({...a,run:{...a.run,v:'其他'}}),null);assert.equal(await prepareReviewedGenericNativeTargetTile({...a,canvas:a.createCanvas(a.canvas.width,a.canvas.height)}),null);
+ const p=f.pages[0],a=p.args,refusals=[];assert.equal(await prepareReviewedGenericNativeTargetTile({...a,run:{...a.run,v:'其他'},onRefusal:r=>refusals.push(r)}),null);assert.deepEqual(refusals,['run-baseline']);refusals.length=0;assert.equal(await prepareReviewedGenericNativeTargetTile({...a,canvas:a.createCanvas(a.canvas.width,a.canvas.height),onRefusal:r=>refusals.push(r)}),null);assert.deepEqual(refusals,['target-pixels']);
  const t=readReviewedGenericNativeTargetTile(p.tileToken),pdf=await PDFDocument.load(f.source.slice()),dummy=a.createCanvas(t.width,t.height);dummy.getContext('2d').fillRect(0,0,t.width,t.height);assert.equal(bindReviewedGenericTargetImage(p.tileToken,await pdf.embedPng(dummy.toBuffer('image/png'))),null);dummy.width=dummy.height=0;assert.ok(t);
  const tiny=a.createCanvas(1,1);assert.equal(bindReviewedGenericTargetImage(p.tileToken,await pdf.embedPng(tiny.toBuffer('image/png'))),null);tiny.width=tiny.height=0;
- const g=a.canvas.getContext('2d');g.fillStyle='red';g.fillRect(0,0,2,2);assert.equal(await prepareReviewedGenericNativeTargetTile(a),null);
+ const g=a.canvas.getContext('2d');g.fillStyle='red';g.fillRect(0,0,2,2);refusals.length=0;assert.equal(await prepareReviewedGenericNativeTargetTile({...a,onRefusal:r=>refusals.push(r)}),null);assert.deepEqual(refusals,['target-pixels']);
  const original=t.readPng();const copy=t.readPng();copy[0]^=1;assert.deepEqual(t.readPng(),original);
  }finally{await f.close();}
 });
