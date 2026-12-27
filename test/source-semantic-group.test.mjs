@@ -493,3 +493,15 @@ test('held whole native paragraph exposes only live closed-vocabulary failure, n
  const seen=[];let live=true;
  assert.equal(await translateNativeContinuedParagraph(group,d,{current:()=>live,translate:async()=>{live=false;return {text:'foreign',untranslated:true,issue:'draft-empty'};},observeFailure:value=>seen.push(value)}),null);assert.deepEqual(seen,[]);
 });
+
+test('whole-source conditional preference keeps its exact negation and zero setting',async()=>{
+ const {conditionScreen}=await import('../src/whole-source-operational-screen.mjs');
+ // Invented separate technical sentence, not the original manual.
+ const s='If we do not want any variations, set increment to zero. Inspect the panel.',t='若我們不希望有任何變異，請將增量設定為零。檢查面板。';
+ assert.equal(conditionScreen(s,t),true);
+ for(const wrong of [t.replace('不希望','希望'),t.replace('零','一'),t.replace('我們','你'),t.replace('。檢查面板。','且不要檢查。'),t.replace('檢查面板','不希望檢查面板'),t+'不希望有任何變異。',t.split('。').filter(Boolean).reverse().join('。')+'。'])assert.equal(conditionScreen(s,wrong),false);
+ assert.equal(conditionScreen(s.replace('do not want','want'),t),false);
+ assert.equal(conditionScreen(s.replace('any variations','the door open'),t),false);
+ assert.equal(conditionScreen(s.replace('zero','one'),t),false);
+ assert.equal(conditionScreen('Do not inspect the panel.','檢查面板。'),false);
+});

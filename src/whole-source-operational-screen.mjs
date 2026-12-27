@@ -72,6 +72,33 @@ function conditionalFindInability(source,target){
   return count===expected?count:0;
  }catch{return 0;}
 }
+// A conditional preference about variations is not a prohibition. The
+// exact negative desire, zero increment and conditional/action boundary
+// must align in the same sentence; no credit for a displaced/mixed role.
+function conditionalNoVariationPreference(source,target){
+ try{
+  const en=/^if\s+(you|we)\s+do\s+not\s+want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
+  const opposite=/^if\s+(?:you|we)\s+(?:do\s+)?want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
+  const zh=/^(?:如果|若|假如|倘若)\s*(?:(您|你|我們)\s*)?不希望有任何變異[，,]\s*請?(?:將)?增量設定為零。$/u;
+  if(source.length>2400||target.length>4800||!target.includes('不希望')||!/\bif\s+(?:you|we)\s+(?:do\s+not\s+|(?:do\s+)?)want\s+any\s+variations?\b/iu.test(source)||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  const pairedIntent=left.some(a=>en.test(a))&&target.includes('不希望');
+  if(!left.length||left.length!==right.length||left.length>64)return pairedIntent?-1:0;
+  let expected=0,count=0,mismatch=false;
+  for(const [i,a] of left.entries()){
+   const b=right[i],from=a.match(en),to=b.match(zh),desires=[...b.matchAll(/不希望/gu)].length;
+   if(to&&opposite.test(a))return -1;
+   if(from)expected++;
+   if(from||to||pairedIntent&&desires){
+    if(!from||!to||desires!==1||to[1]&&((from[1].toLowerCase()==='we')!==(to[1]==='我們'))||
+       operationalPolarity(a,false)!==1||operationalPolarity(b,true)!==0||!printedNumericInvariant(a,b).exact){mismatch=true;continue;}
+    count++;
+   }
+  }
+  return !mismatch&&count===expected?count:pairedIntent?-1:0;
+ }catch{return 0;}
+}
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
@@ -79,8 +106,9 @@ export function conditionScreen(source,target){
  const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
- const sourceCount=operationalPolarity(source,false)+fit,targetCount=operationalPolarity(target,true)+aliases;
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh])=>[...source.matchAll(en)].length<=[...target.matchAll(zh)].length)&&
+ const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit-preference,targetCount=operationalPolarity(target,true)+aliases;
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)<=[...target.matchAll(zh)].length)&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;
