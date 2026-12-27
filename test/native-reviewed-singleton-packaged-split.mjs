@@ -46,7 +46,9 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
  import {pipePDF} from './src/layout.mjs';
  import {embeddedNativePdfWorker} from './src/pdf-native-browser-worker-client.mjs';
- import {prepareReviewedSingletonWorkerSource} from './src/native-reviewed-singleton-worker-source.mjs';
+ import {prepareReviewedSingletonWorkerSource,prepareReviewedCompleteGroupWorkerSource,readReviewedCompleteGroupWorkerSource} from './src/native-reviewed-singleton-worker-source.mjs';
+ import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent} from './src/native-paragraph-physical-source.mjs';
+ import {sfntGlyphAdvance} from './test/sfnt-glyph-advance.mjs';
  import {prepareReviewedSingletonCarrierWire} from './src/native-paragraph-physical-runtime.mjs';
  import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent} from './src/native-reviewed-singleton-carrier.mjs';
  import {isNativeWorkerReceipt} from './src/pdf-native-worker-boundary.mjs';
@@ -65,6 +67,47 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
    for(const q of scopes){const [l,t]=y.point(q[0],q[3]),[r,d]=y.point(q[2],q[1]);for(let row=Math.floor(t);row<Math.ceil(d);row++)for(let col=Math.floor(l);col<Math.ceil(r);col++){const at=(row*y.w+col)*4;if([0,1,2,3].some(k=>c[at+k]!==y.pixels[at+k]))return false;}}
    return true;
   }catch{return false;}
+ };
+ // Test-only exact projected Serif faces in this already existing
+ // ordinary Chromium context: no URL/font fetch, no production hook.
+ const groupFaces=new Map(),groupHash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
+ globalThis.__clearReviewedCompleteGroupFonts=()=>{let ok=true;for(const r of groupFaces.values()){try{if(document.fonts.has(r.face))ok=document.fonts.delete(r.face)&&ok;}catch{ok=false;}}groupFaces.clear();return ok;};
+ globalThis.__loadReviewedCompleteGroupFont=async ({style,faceSHA,base64,advances})=>{
+  try{
+   if(!['Regular','Bold'].includes(style)||groupFaces.has(style)||!(/^[a-f0-9]{64}$/u.test(faceSHA))||typeof base64!=='string'||base64.length>44739244||!Array.isArray(advances)||!advances.length||advances.length>3000)return false;
+   const alias='ReviewedCompleteGroupSerif'+style;
+   if([...document.fonts].some(f=>f.family===alias))return false;
+   const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));if(bytes.length<12||bytes.length>32*1024*1024||await groupHash(bytes)!==faceSHA)return false;
+   const actual=new Map();for(const row of advances){if(!Array.isArray(row)||row.length!==2||typeof row[0]!=='string'||[...row[0]].length!==1||actual.has(row[0])||!Number.isFinite(row[1])||row[1]<=0||sfntGlyphAdvance(bytes,row[0])!==row[1])return false;actual.set(row[0],row[1]);}
+   const face=new FontFace(alias,bytes.buffer,{weight:style==='Bold'?'700':'400',style:'normal'});await face.load();if(face.status!=='loaded'||face.family!==alias)return false;
+   groupFaces.set(style,{face,alias,faceSHA,advances:actual});document.fonts.add(face);return document.fonts.has(face);
+  }catch{return false;}
+ };
+ globalThis.__reviewedCompleteGroupBrowserFit=async ({sourceBase64,wire})=>{
+  let stage='font-custody',live=true;const result={sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'},c=document.createElement('canvas');c.width=512;c.height=64;
+  try{
+   if(groupFaces.size!==2||!groupFaces.has('Regular')||!groupFaces.has('Bold')||[...groupFaces.values()].some(r=>!document.fonts.has(r.face)||r.face.status!=='loaded'))return {...result,stage};
+   globalThis.pdfjsWorker={WorkerMessageHandler};const source=Uint8Array.from(atob(sourceBase64),c=>c.charCodeAt(0)),open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),disableFontFace:true,...extra,data});
+   stage='source-rebind';const token=await prepareReviewedCompleteGroupWorkerSource({source,wire,open,OPS:pdfjs.OPS,current:()=>live,onStage:s=>{stage='source-'+s;}}),bound=readReviewedCompleteGroupWorkerSource(token);
+   if(!bound||JSON.stringify(bound.wire)!==JSON.stringify(wire))return {...result,stage};
+   stage='canvas-metrics';const ctx=c.getContext('2d');let calls=0;const font=(bold,size,family)=> (bold?'bold ':'')+size+'px '+family;
+   const flow=prepareReviewedCompleteGroupTargetFlow({emphasis:bound.emphasis,current:()=>live&&bound.current(),measure:(text,size,traits)=>{
+    calls++;if(traits.family!=='Noto Serif CJK TC'||traits.italic)return null;const face=groupFaces.get(traits.bold?'Bold':'Regular');
+    const read=family=>{ctx.font=font(traits.bold,size,family);const m=ctx.measureText(text);return {metric:[m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent],advances:[...text].map(ch=>ctx.measureText(ch).width)};};
+    const actual=read('"Noto Serif CJK TC",serif'),explicit=read('"'+face.alias+'"'),advances=[...text].map(ch=>face.advances.get(ch));
+    if(JSON.stringify(actual)!==JSON.stringify(explicit)||advances.some((a,i)=>!Number.isFinite(a)||Math.abs(a*size-actual.advances[i])>=.03))return null;
+    const [width,left,right,ascent,descent]=actual.metric,carrier=advances.reduce((n,a)=>n+Math.round(a*1000),0)*size/1000;return {width,left,right,ascent,descent,carrier};
+   }});
+   if(!flow||!reviewedCompleteGroupTargetFlowCurrent(flow))return {...result,stage};
+   stage='used-run-font-pixels';let runs=0;
+   for(const r of flow.rows.flatMap(q=>q.runs)){
+    const text=bound.target.slice(r.start,r.end),face=groupFaces.get(r.bold?'Bold':'Regular');
+    const capture=family=>{ctx.clearRect(0,0,512,64);ctx.font=font(r.bold,r.size,family);ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';const m=ctx.measureText(text);if(8-m.actualBoundingBoxLeft<0||8+m.actualBoundingBoxRight>=512||36-m.actualBoundingBoxAscent<0||36+m.actualBoundingBoxDescent>=64)return null;ctx.fillText(text,8,36);return ctx.getImageData(0,0,512,64).data;};
+    const a=capture('"Noto Serif CJK TC",serif'),b=capture('"'+face.alias+'"');if(!a||!b||!a.every((v,i)=>v===b[i])||text.trim()&&!a.some((v,i)=>i%4===3&&v>0))return {...result,stage};runs++;
+   }
+   if(!bound.current()||!reviewedCompleteGroupTargetFlowCurrent(flow))return {...result,stage:'source-current-held'};
+   return {...result,stage:'browser-signed-fit-proved',wire:bound.wire,rows:flow.rows,faceSHAs:[...groupFaces.values()].map(f=>f.faceSHA),calls,pixelRuns:runs,fontAuthority:false};
+  }catch{return {...result,stage};}finally{live=false;c.width=c.height=1;}
  };
  globalThis.__observeReviewedSingletonWorkerPhases=true;
  globalThis.__reviewedSingletonSplitProbe=async ({sourceBytes,sourceSha,wire,version,metrics})=>{
@@ -199,7 +242,13 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     }
     return {stage,saveVerified:false,previewVerified:false,workerPhases};}finally{await ui.close();}
   }
-  return {packageSHA,workerVersion,runUi,async run({source,sourceSha,wire}){
+  return {packageSHA,workerVersion,runUi,async runCompleteGroupFit({source,wire,faces}){
+   assert.equal(mode,'ordinary');assert.deepEqual(faces.map(f=>f.style),['Regular','Bold']);let cleared=false;
+   try{
+    for(const f of faces){const bytes=await readFile(f.fontPath);assert.equal(H(bytes),f.faceSHA);assert.ok(await frame.evaluate(x=>globalThis.__loadReviewedCompleteGroupFont(x),{style:f.style,faceSHA:f.faceSHA,base64:bytes.toString('base64'),advances:f.advances}),'actual Chromium signed Serif face load held');}
+    const result=await frame.evaluate(x=>globalThis.__reviewedCompleteGroupBrowserFit(x),{sourceBase64:Buffer.from(source).toString('base64'),wire});assert.equal(outward,0);return result;
+   }finally{cleared=await frame.evaluate(()=>globalThis.__clearReviewedCompleteGroupFonts());assert.equal(cleared,true);assert.equal(outward,0);}
+  },async run({source,sourceSha,wire}){
    const result=await frame.evaluate(async({sourceBytes,sourceSha,wire,version,metrics})=>globalThis.__reviewedSingletonSplitProbe({sourceBytes,sourceSha,wire,version,metrics}),{sourceBytes:Array.from(source),sourceSha,wire,version:workerVersion,metrics:glyphMetrics});
    assert.equal(outward,0);const {phaseTrace,...safeResult}=result;return {...safeResult,workerPhases:projectSingletonPhaseTrace(phaseTrace,wire,wire.nativeSingleton.revision+1),...(result.bytes?{bytes:new Uint8Array(result.bytes)}:{})};
   },async close(){try{assert.equal(outward,0);}finally{await context.close();await browser.close();await new Promise(r=>server.close(r));}}};

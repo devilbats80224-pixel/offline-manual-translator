@@ -25,7 +25,7 @@ import {reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-b
 import {proveGenericUiNativeTranscript,genericUiPopplerPixels,missingGenericUiModes} from './native-reviewed-generic-ui-proof.mjs';
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
 import {verifyReviewedGroupAssociations} from './reviewed-group-association-source-fixture.mjs';
-import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent} from '../src/native-paragraph-physical-source.mjs';
+import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent,prepareReviewedCompleteGroupSourceWire} from '../src/native-paragraph-physical-source.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
 const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:20,ready:false}];
@@ -154,7 +154,7 @@ async function checkSplit({source,edition,wire,input,view,joint=false}){
 // One actual signed Serif regular/bold source-fit witness. Reuses the
 // already authenticated package and existing hosted temporary directory;
 // no production font/paint grant, no model/browser, no duplicate package.
-async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp}){
+async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp,splitProbe}){
  const id='asml-cornell-stepper-training',entry=rows.find(r=>r.id===id),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
  assert.equal(entry?.sha256,edition);const filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename));assert.equal(H(source),edition);
  const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===3),expected=pin.groups.find(g=>g.sourceSHA==='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac');assert.equal(expected.targetSHA,'af1f2797e17ed764fea1ee40055206c3759f656e41c2433bbfd4ba4084a5095d');
@@ -195,7 +195,14 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
     const actual=capture('"Noto Serif CJK TC",serif'),explicit=capture('"'+alias+'"');assert.ok(actual.every((v,i)=>v===explicit[i]));if(text.trim())assert.ok(actual.some((v,i)=>i%4===3&&v>0));pixelRuns++;
    }}finally{c.width=c.height=1;}
    assert.equal(pixelRuns,flow.rows.flatMap(q=>q.runs).length);
-   fitReceipt={edition,page:3,pixelRuns,targetSHA:flow.targetSHA,sourcePlanSHA:flow.sourcePlanSHA,styleTranscriptSHA:flow.styleTranscriptSHA,used:flow.rows.filter(r=>r.used).length,unused:flow.rows.filter(r=>!r.used).length,points:flow.rows.flatMap(r=>r.runs.map(x=>x.size)),calls,faces:faces.map(f=>f.font.receipt),sourceOnly:true,physicalAcceptance:'held'};return flow;
+   stage='chromium-signed-group-fit';const wire=prepareReviewedCompleteGroupSourceWire(emphasis,1);assert.ok(wire);
+   const browser=await splitProbe.runCompleteGroupFit({source,wire,faces:faces.map(f=>({style:f.style,faceSHA:f.font.receipt.faceSHA,fontPath:path.join(temp,'serif-'+f.style+'.otf'),advances:[...f.advances]}))});
+   if(browser?.stage!=='browser-signed-fit-proved'){console.error(JSON.stringify({stage:'reviewed-complete-group-chromium-fit',firstHeld:typeof browser?.stage==='string'&&/^[a-z-]{1,48}$/u.test(browser.stage)?browser.stage:'no-result',edition,page:3}));assert.fail('actual Chromium signed whole-group fit held');}
+   assert.deepEqual(browser.wire,wire);assert.deepEqual(browser.faceSHAs,faces.map(f=>f.font.receipt.faceSHA));assert.equal(browser.sourceOnly,true);assert.equal(browser.paintAuthority,false);assert.equal(browser.fontAuthority,false);assert.equal(browser.physicalAcceptance,'held');assert.equal(browser.rows.length,plan.lines.length);
+   assert.equal(browser.rows.map(r=>target.slice(r.start,r.end)).join(''),target);assert.ok(browser.rows.every((r,i)=>r.line===i&&JSON.stringify(r.scope)===JSON.stringify(plan.scopes[i])&&Number.isSafeInteger(r.start)&&Number.isSafeInteger(r.end)&&r.start>=0&&r.end>=r.start&&r.end<=target.length&&r.sha===H(target.slice(r.start,r.end))&&r.used===Boolean(r.runs.length)&&r.used===(r.end>r.start)&&(!i?r.start===0:r.start===browser.rows[i-1].end)));
+   for(const [i,slot] of browser.rows.entries()){const q=plan.scopes[i],l=plan.lines[i];for(const [j,r] of slot.runs.entries()){assert.equal(r.y,l.y);assert.ok(r.size<=l.h&&r.x>=q[0]+.5&&r.x+Math.max(r.width,r.carrier)<=q[2]-.5&&r.y-r.size*.2>=q[1]&&r.y+r.size*.9<=q[3]);assert.equal(r.x,j?slot.runs[j-1].x+Math.max(slot.runs[j-1].width,slot.runs[j-1].carrier):l.x+.75);}}
+   const browserRuns=browser.rows.flatMap(r=>r.runs);assert.ok(browserRuns.every((r,i)=>r.sha===H(target.slice(r.start,r.end))&&r.size>=8&&Number.isFinite(r.x)&&Number.isFinite(r.y)&&Number.isFinite(r.width)&&Number.isFinite(r.carrier)&&r.width>0&&r.carrier>0&&(!i||r.start===browserRuns[i-1].end)));assert.deepEqual(browserRuns.filter(r=>r.bold).map(r=>[r.start,r.end,r.sha]),emphasis.mapped.map(r=>[r.start,r.end,r.targetSHA]));assert.equal(browser.pixelRuns,browserRuns.length);
+   fitReceipt={edition,page:3,pixelRuns,browser:{used:browser.rows.filter(r=>r.used).length,unused:browser.rows.filter(r=>!r.used).length,pixelRuns:browser.pixelRuns,calls:browser.calls,faceSHAs:browser.faceSHAs},targetSHA:flow.targetSHA,sourcePlanSHA:flow.sourcePlanSHA,styleTranscriptSHA:flow.styleTranscriptSHA,used:flow.rows.filter(r=>r.used).length,unused:flow.rows.filter(r=>!r.used).length,points:flow.rows.flatMap(r=>r.runs.map(x=>x.size)),calls,faces:faces.map(f=>f.font.receipt),sourceOnly:true,physicalAcceptance:'held'};return flow;
   });
   assert.ok(fitReceipt);assert.equal(result.preprovider,1);assert.equal(result.provider,0);console.log(JSON.stringify({stage:'reviewed-complete-group-signed-fit',...fitReceipt}));return fitReceipt;
  }catch(e){console.error(JSON.stringify({stage:'reviewed-complete-group-signed-fit',firstHeld:stage,edition,page:3,result:'held'}));throw e;}
@@ -211,9 +218,9 @@ try{
   const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.rows[0].index===w.ordinal);return [...g.target];});
   const unique=[...new Set(targets)],fontBytes=await readFile(fontPath),metrics=unique.map(ch=>[ch,sfntGlyphAdvance(fontBytes,ch)]);assert.ok(metrics.every(([,advance])=>Number.isFinite(advance)&&advance>0));
   fonts={font:await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas}),canvas,GlobalFonts};
-  if(mode==='ordinary')await verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp});
   assert.ok(['ordinary','sop'].includes(mode),'hosted split is one actual packaged mode per lane');
   const {createPackagedSingletonSplitProbe}=await import('./native-reviewed-singleton-packaged-split.mjs');splitProbe=await createPackagedSingletonSplitProbe(mode,metrics);
+  if(mode==='ordinary')await verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp,splitProbe});
  }
  for(const id of new Set(wanted.map(w=>w.id))){
   const entry=rows.find(r=>r.id===id),filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);
