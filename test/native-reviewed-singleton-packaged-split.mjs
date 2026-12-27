@@ -36,6 +36,12 @@ export function projectUiSaveBoundary({stage,failure,pointerComplete,downloadObs
  const suffix=failure==='stale'||failure==='exception'?'-'+failure:closedCause==='page-crash'||closedCause==='page-closed'||closedCause==='frame-detached'||closedCause==='timeout'?'-'+closedCause:'';
  return 'save-'+(downloadObserved===true?'download-received':pointerComplete===true?'pointer-complete':'pointer-held')+'-'+phase+suffix;
 }
+export function projectUiSaveFallbackComposition(diagnostic){
+ try{
+  if(diagnostic?.domCurrent!==true||diagnostic.trustedClicks!==1||typeof diagnostic.composition!=='string'||diagnostic.composition.length>1024)return null;
+  return reviewedSingletonCompositionDiagnostic('composition-held',JSON.parse(diagnostic.composition));
+ }catch{return null;}
+}
 export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  assert.ok(['ordinary','sop'].includes(mode));
  const html=await readFile('dist/維修手冊_離線翻譯.html'),manifest=await readFile('dist/SHA256SUMS','utf8'),packageSHA=H(html);assert.ok(manifest.split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
@@ -171,7 +177,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
   bootstrapStage='packed-worker-ready';await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
   bootstrapStage='reviewed-serif-package';const compactAssets=await frame.evaluate(()=>globalThis.__inspectReviewedSerifPackage());assert.ok(compactAssets&&compactAssets.faces.length===2&&compactAssets.paintAuthority===false);for(const face of compactAssets.faces){const bytes=await readFile('assets/native-reviewed-serif-'+face.role.toLowerCase()+'.otf');assert.equal(H(bytes),face.sha);assert.equal(bytes.length,face.bytes);}console.log(JSON.stringify({stage:'reviewed-serif-packaged-custody',mode,schema:compactAssets.schema,scopeSHA:compactAssets.scopeSHA,faces:compactAssets.faces,paintAuthority:false}));
   async function runUi({source,sourceSha,wire,pages}){
-   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};
+   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};let fallbackComposition=null;
    const captureTrace=async phase=>{try{if(view)workerPhases[phase]=projectSingletonPhaseTrace(await view.evaluate(()=>globalThis.__takeReviewedSingletonPhaseTrace?.()??[]),wire);}catch{}};
    try{
     await ui.addInitScript({content:compiled});
@@ -206,7 +212,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
      const control=document.getElementById('save');let clicks=0;
      if(!control)throw Error('Save control unavailable');
      document.addEventListener('click',e=>{if(e.isTrusted&&e.composedPath().includes(control))clicks=Math.min(clicks+1,2);},true);
-     Object.defineProperty(globalThis,'__singletonSaveDispatchState',{value:()=>({domCurrent:document.getElementById('save')===control?true:'replaced',trustedClicks:clicks,stage:control.dataset.exportStage,failure:control.dataset.exportFailure})});
+     Object.defineProperty(globalThis,'__singletonSaveDispatchState',{value:()=>({domCurrent:document.getElementById('save')===control?true:'replaced',trustedClicks:clicks,stage:control.dataset.exportStage,failure:control.dataset.exportFailure,composition:control.dataset.exportComposition})});
     });
     const [down]=await Promise.all([p.waitForEvent('download',{timeout:120000}).then(d=>{downloadObserved=true;return d;}),view.locator('#save').click({timeout:15000}).then(()=>{pointerComplete=true;})]);let output;
     try{output=new Uint8Array(await readFile(await down.path()));}finally{await down.delete();}
@@ -251,8 +257,9 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
      let diagnostic={domCurrent:false};try{diagnostic=await view.evaluate(()=>globalThis.__singletonSaveDispatchState?.()??{domCurrent:false});}catch{}
      const closedCause=pageCrashed?'page-crash':pageClosed?'page-closed':frameDetached?'frame-detached':error?.name==='TimeoutError'?'timeout':null;
      stage=projectUiSaveBoundary({...diagnostic,pointerComplete,downloadObserved,closedCause});
+     fallbackComposition=projectUiSaveFallbackComposition(diagnostic);
     }
-    return {stage,saveVerified:false,previewVerified:false,workerPhases};}finally{await ui.close();}
+    return {stage,saveVerified:false,previewVerified:false,workerPhases,...(fallbackComposition?{fallbackComposition}: {})};}finally{await ui.close();}
   }
   return {packageSHA,workerVersion,runUi,async runCompleteGroupFit({source,wire,faces}){
    assert.equal(mode,'ordinary');assert.deepEqual(faces.map(f=>f.style),['Regular','Bold']);let cleared=false;

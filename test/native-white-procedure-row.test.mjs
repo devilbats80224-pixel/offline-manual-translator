@@ -63,7 +63,7 @@ test('all-intent annotation rectangles are retained even when hidden or print-on
 
 test('actual export attempt dispatch never falls back or exposes a stale procedure result',async()=>{
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=layout.lastIndexOf('    if(pending){');
+ const start=layout.lastIndexOf('\n    if(pending){')+1;
  const end=layout.indexOf('\n  }};',start);
  assert.ok(start>=0&&end>start,'actual dispatch boundary');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
@@ -71,10 +71,10 @@ test('actual export attempt dispatch never falls back or exposes a stale procedu
    'artwork','nativeOnce','explicitSave','retryTarget','scopedDiagnostic','pendingCurrent','observeGeneric','singletonCompositionTrace',layout.slice(start,end));
  const stale=Symbol('stale'),rejected=Symbol('review rejection'),good={blob:'fixture'};
  const run=async(pending,responses,retry=false)=>{
-  let calls=0,discarded=0;const stages=[],trace=pending?createReviewedSingletonCompositionTrace():null;trace?.begin();
-  const result=await dispatch(pending,async()=>responses[calls++],stale,rejected,()=>discarded++,null,
-    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,stage=>stages.push(stage),trace);
-  if(trace){assert.equal(trace.begin(),null);assert.deepEqual(trace.read('composition-held'),{plan:null,stage:'composition-entered'});}
+  let calls=0,discarded=0;const stages=[],details=[],trace=pending?createReviewedSingletonCompositionTrace():null;const composition=trace?.begin();
+  const result=await dispatch(pending,async()=>{if(calls===0&&responses[0]===null){composition?.plan('generic-plan-ready');composition?.stage('generic-stamp-fit-held');composition?.stage('composition-output');}return responses[calls++];},stale,rejected,()=>discarded++,null,
+    {stopped:()=>false},null,retry,retry?{}:null,{},()=>true,(stage,detail)=>{if(stage==='native-export-fallback-composition-held')details.push(detail);else stages.push(stage);},trace);
+  if(trace){assert.equal(trace.begin(),null);const first=responses[0]===null?{plan:'generic-plan-ready',stage:'generic-stamp-fit-held'}:{plan:null,stage:'composition-entered'};assert.deepEqual(trace.read('composition-held'),first);assert.deepEqual(details,stages.includes('native-export-fallback-entered')?[first]:[]);}else assert.deepEqual(details,[]);
   return {result,calls,discarded,stages};
  };
  assert.deepEqual(await run({scoped:true},[stale,good]),{result:null,calls:1,discarded:1,stages:['native-export-null-pending-stale']});

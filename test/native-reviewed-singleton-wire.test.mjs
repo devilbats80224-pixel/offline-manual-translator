@@ -176,7 +176,7 @@ test('actual scoped worker stage reporter is opt-in, finite, source-stamped and 
 });
 
 test('actual Save diagnosis projects only closed bounded stage and pointer/download flags',async()=>{
- const {projectUiSaveBoundary}=await import('./native-reviewed-singleton-packaged-split.mjs');
+ const {projectUiSaveBoundary,projectUiSaveFallbackComposition}=await import('./native-reviewed-singleton-packaged-split.mjs');
  assert.equal(projectUiSaveBoundary({stage:'preview-drain-held',failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-preview-drain-held-stale');
  for(const stage of ['preview-drain-timeout-held','preview-drain-current-held'])assert.equal(projectUiSaveBoundary({stage,failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-stale');
  assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
@@ -190,14 +190,19 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:1}),'save-pointer-complete-trusted-click-no-intent');
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:'replaced',trustedClicks:1,stage:'download-issued'}),'save-pointer-complete-control-replaced');
  assert.equal(projectUiSaveBoundary({pointerComplete:true,domCurrent:true,trustedClicks:2,stage:'download-issued'}),'save-pointer-complete-duplicate-trusted-click');
+ const first={plan:'generic-plan-ready',stage:'generic-stamp-fit-held'},same={domCurrent:true,trustedClicks:1,composition:JSON.stringify(first)};
+ assert.deepEqual(projectUiSaveFallbackComposition(same),first);
+ for(const invalid of [{...same,domCurrent:false},{...same,domCurrent:'replaced'},{...same,trustedClicks:0},{...same,trustedClicks:2},{...same,trustedClicks:'1'},{...same,composition:JSON.stringify({...first,raw:'unknown'})},{...same,composition:'invalid'}, {...same,composition:'x'.repeat(1025)}])assert.equal(projectUiSaveFallbackComposition(invalid),null);
+
 
 });
 
 test('actual export boundary distinguishes refused output types without changing return or rejection',async()=>{
  const {readFile}=await import('node:fs/promises'),{currentDocumentExport}=await import('../src/current-render-generation.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function exportResult('),to=app.indexOf('let sopWarmComparison=',from);assert.ok(from>=0&&to>from);
- const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt',app.slice(from,to)+'\nreturn exportResult;');
- const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null);
+ const {reviewedSingletonCompositionDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic',app.slice(from,to)+'\nreturn exportResult;');
+ const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic);
  const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
  for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
   const stages=[],doc={renderComparison:true,export:async()=>value},job={doc,imageSections:[]},generation={doc,current:()=>true};
@@ -206,6 +211,15 @@ test('actual export boundary distinguishes refused output types without changing
   assert.equal(stages.at(-1),stage);assert.ok(!stages.some(s=>s.includes('private')));
  }
  for(const reason of ['native-export-null-display-current','native-export-null-fallback-stale','generic-stamp-page','private-content']){const stages=[],doc={renderComparison:true,export:async(_a,_b,_c,_d,o)=>{o.nativeGenericObserve(reason);return null;}},job={doc,imageSections:[]},generation={doc,current:()=>true};await assert.rejects(exportResult(job,generation,generation.current,s=>stages.push(s)));assert.equal(stages.at(-1),reason.startsWith('native-export-null-')?reason:'native-export-null-held');assert.equal(stages.includes('private-content'),false);if(reason==='generic-stamp-page')assert.ok(stages.includes(reason));}
+ const first={plan:'generic-plan-ready',stage:'generic-stamp-fit-held'},stages=[],details=[];
+ const doc={renderComparison:true,export:async(_a,_b,_c,_d,o)=>{
+   o.nativeGenericObserve('native-export-fallback-composition-held',{...first,raw:'private'});
+   o.nativeGenericObserve('native-export-fallback-composition-held',first);
+   o.nativeGenericObserve('native-export-fallback-composition-held',{plan:'generic-not-applicable',stage:'composition-output'});
+   o.nativeGenericObserve('native-export-fallback-entered');return good;
+ }},job={doc,imageSections:[]},generation={doc,current:()=>true};
+ assert.equal(await exportResult(job,generation,generation.current,(stage,detail)=>detail?details.push(detail):stages.push(stage)),good);
+ assert.deepEqual(details,[first]);assert.ok(stages.includes('native-export-fallback-entered'));assert.equal(stages.at(-1),'native-export-returned');
 });
 
 test('composed Save first refusal distinguishes actual nonselected page graph from input and pixel failure without new rendering',async()=>{
@@ -346,6 +360,9 @@ test('actual composition-held diagnostic survives original attempt, fallback, Sa
  const runnerLine=runner.split('\n').find(l=>l.includes('if(!actual.saveVerified||!actual.previewVerified)'));assert.ok(runnerLine);
  const counts={uiWorkerFailures:[],uiReopenFailures:[],uiCompositionFailures:[],held:{}};new Function('actual','counts','key','pages','reviewedSingletonCompositionDiagnostic','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage',runnerLine)(actual,counts,'Single',1,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage);
  assert.deepEqual(counts.uiCompositionFailures,[{kind:'single',...expected}]);assert.equal(counts.held['ui-single-composition-held-worker-receipt-verified'],1);
+ const fallbackCounts={uiWorkerFailures:[],uiReopenFailures:[],uiCompositionFailures:[],held:{}};
+ new Function('actual','counts','key','pages','reviewedSingletonCompositionDiagnostic','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage',runnerLine)({saveVerified:false,stage:'save-pointer-complete-native-export-fallback-entered-timeout',fallbackComposition:expected},fallbackCounts,'Joint',1,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage);
+ assert.deepEqual(fallbackCounts.uiCompositionFailures,[{kind:'joint',boundary:'save-fallback',...expected}]);assert.equal(fallbackCounts.held['ui-joint-save-pointer-complete-native-export-fallback-entered-timeout'],1);
  for(const detail of [{plan:'raw text',stage:'generic-materialize'},{plan:'generic-plan-ready',stage:'raw text'},{...expected,raw:'private'},null,[]])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',detail),null);
  for(const bad of [{...tile,reason:'raw text'},{...tile,sourceSHA:'private'},{...tile,ordinal:-1},{...tile,tile:24},{...tile,page:0},{...tile,raw:'private'},{...tile,get reason(){throw Error('accessor')}}])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:bad}),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,stage:'generic-stamp-group-held'}),null);assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',{plan:expected.plan,stage:expected.stage}),{plan:expected.plan,stage:expected.stage});
  assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{get plan(){throw Error('accessor')},stage:expected.stage}),null);

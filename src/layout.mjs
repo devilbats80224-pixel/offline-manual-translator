@@ -1316,7 +1316,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const telUnit=telSection?.units?.[13],telBound=telSection?prepareTelCompositeHostPlan(telUnit,{section:telSection,edition:exactEdition}):null;
     const telStart=telBound?{section:telSection,unit:telUnit,bound:telBound}:null;
     const telStartCurrent=()=>{try{return !telStart||sections[0]===telStart.section&&telStart.bound.current()&&!artworkControl.signal?.aborted;}catch{return false;}};
-    const observeGeneric=stage=>{if(previewPage===null&&artworkControl.nativeExplicitSave===true)try{artworkControl.nativeGenericObserve?.(stage);}catch{/* passive closed stage only */}};
+    const observeGeneric=(stage,detail)=>{if(previewPage===null&&artworkControl.nativeExplicitSave===true)try{artworkControl.nativeGenericObserve?.(stage,detail);}catch{/* passive closed stage only */}};
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current()&&atomicCurrent())){observeGeneric('native-export-null-initial-current');return null;}
     const direct=Array.isArray(directCanvases)&&directCanvases.length===2&&previewPage!==null;
     const allowHost=direct&&typeof hostRenderer==='function'&&typeof nativeHostPreview?.review==='function'&&
@@ -4026,7 +4026,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
     if(!pendingCurrent()){discardAdopted();observeGeneric(pendingCurrent.reason??'native-export-null-pending-current');return null;}
     try{
-     if(pending)observeGeneric('native-export-fallback-entered');
+     if (pending) {
+       // The first scoped attempt is already sealed. Report its closed
+       // diagnostic before fallback can replace the last-stage indicator.
+       const first=singletonCompositionTrace?.read('composition-held');
+       if(first)observeGeneric('native-export-fallback-composition-held',first);
+       observeGeneric('native-export-fallback-entered');
+     }
      const final=await attempt(null);
      if(final===staleProcedure){observeGeneric('native-export-null-fallback-stale');return null;}
      if(!pendingCurrent()){observeGeneric(pendingCurrent.reason??'native-export-null-pending-current');return null;}

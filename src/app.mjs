@@ -2048,7 +2048,12 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     observe('native-export-entered');
     let nullStage=null;const nullStages=new Set(['native-export-null-atomic-current','native-export-null-bom-current','native-export-null-composite-current','native-export-null-display-current','native-export-null-fallback-empty','native-export-null-fallback-stale','native-export-null-fit-current','native-export-null-initial-current','native-export-null-kla-current','native-export-null-legacy-current','native-export-null-pending-current','native-export-null-pending-stale','native-export-null-retry-stale','native-export-null-scoped-current','native-export-null-tel-current','native-export-null-url-current']);
     const genericStages=new Set(['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered']);
-    const observeNative=stage=>{if(nullStages.has(stage))nullStage=stage;else if(genericStages.has(stage))observe(stage);};
+    let firstComposition=false;
+    const observeNative=(stage,detail)=>{
+      if(stage==='native-export-fallback-composition-held'){
+        try{const first=reviewedSingletonCompositionDiagnostic('composition-held',detail);if(!firstComposition&&first&&current()&&reservation.current()){firstComposition=true;observe(stage,first);}}catch{/* passive only */}
+      }else if(nullStages.has(stage))nullStage=stage;else if(genericStages.has(stage))observe(stage);
+    };
     const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeReviewedCurrent:current,nativeGenericObserve:observeNative});
     observe('native-export-returned');
     if(result==null)observe(nullStage??'native-export-null-held');
@@ -4318,8 +4323,13 @@ async function translateImages(j,prefetch=null,{focusPage=0}={}){
 $('ocr').onclick=async()=>{if(syntheticPublic||activeBatch)return;const j=current;if(!loading&&!running)refreshDocumentCatalog(j);await translateImages(j);if(!cancelled)await saveHistory(j);};
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
-  const control=$('save'),observe=stage=>{try{control.dataset.exportStage=stage;}catch{}};delete control.dataset.exportFailure;
+  const control=$('save'),observe=(stage,detail)=>{try{
+    if(stage==='native-export-fallback-composition-held'){
+      if($('save')===control&&!control.dataset.exportComposition)control.dataset.exportComposition=JSON.stringify(detail);
+    }else control.dataset.exportStage=stage;
+  }catch{}};delete control.dataset.exportFailure;
   const intent=await reserveDocumentExport(observe);if(!intent)return;
+  delete control.dataset.exportComposition;
   const {job:j,epoch:saveSelectionEpoch,generation,context:coverageContext}=intent;
   try{
     requireDocumentExportIntent(intent);
