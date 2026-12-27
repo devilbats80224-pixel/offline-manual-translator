@@ -92,6 +92,10 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const root=await realpath(process.argv[2]??'');
 const manifest=await readFile(path.join(root,'manifest.json'));
 assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5','fixed public originals required');
+const {hostedPairSourceParallelReady,startReviewedPairSourceChild}=await import('./parallel-reviewed-pair-source.mjs');
+const pairSourceChild=hostedPairSourceParallelReady()?startReviewedPairSourceChild(root):null;
+try{
+console.log(JSON.stringify({stage:'reviewed-pair-source-schedule',mode:pairSourceChild?'parallel':'serial'}));
 console.log(JSON.stringify({deterministicProtectedSource:await verifyDeterministicProtectedSourceFixture(root)}));
 console.log(JSON.stringify({nativeRasterHeadingReproofSource:await verifyNativeRasterHeadingReproofSource(root)}));
 console.log(JSON.stringify({preservedRasterResourceSource:await verifyPreservedRasterResourceSource(root)}));
@@ -125,7 +129,7 @@ console.log(JSON.stringify({nativeRepeatedGlyphRuntime:await verifyNativeRepeate
 console.log(JSON.stringify({rotatedAsciiSpaceSource:await verifyRotatedNativeAsciiSpaceFixture(root)}));
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
-console.log(JSON.stringify({reviewedPairAppSource:await verifyReviewedPairAppPublicFixture(root)}));
+if(!pairSourceChild)console.log(JSON.stringify({reviewedPairAppSource:await verifyReviewedPairAppPublicFixture(root)}));
 const fixtures=await realpath(path.join(root,'fixtures'));
 console.log(JSON.stringify({reviewedMemorySource:await verifyReviewedMemorySourceFixture(root)}));
 console.log(JSON.stringify({trailingUrlSource:await verifyTrailingUrlSourceFixture(root)}));
@@ -624,4 +628,7 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  compositedImageOwners+=p.length;
 }
 assert.equal(sharedPmRecommendations,2);assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,72);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.deepEqual(reviewedGroupAssociations,{known:65,active:45,held:20,preprovider:5,provider:0,negatives:190,priorNoGroup:5,sourceContextHeld:0,currentTermConflict:15,wholeQualityHeld:5,currentContextHeld:0,memberProviderMiss:9});assert.equal(reviewedNativeSingletons,18);assert.equal(reviewedCrossPageGroups,3);assert.equal(reviewedCompleteGroups,83);assert.equal(reviewedCompleteMembers,130);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+if(pairSourceChild)console.log(JSON.stringify({reviewedPairAppSource:await pairSourceChild.finish()}));
 console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,reviewedGroupAssociations,reviewedNativeSingletons,reviewedCrossPageGroups,reviewedCompleteGroups,reviewedCompleteMembers,sharedPmRecommendations,recoveryGroups,scrubGroups,wettingGroups,consumableOutcomeGroups,additionalWipeGroups,fo14FinalWipeGroups,nonChineseCompleteGroups,klaUtahRecipeReference,ritAsmlReferenceRoles,fo11DegreeSupplement,fo32CompleteCondition,ritReticleUnloadGroups,ritAlignmentFiveReadings,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
+
+}finally{await pairSourceChild?.close();}
