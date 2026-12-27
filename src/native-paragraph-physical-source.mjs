@@ -13,6 +13,7 @@ import {pdfWrapAtoms} from './layout-report.mjs';
 import {reviewedEquipmentEmphasisRanges} from './pdf-contextual-emphasis.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {nativeDisplayPointAttempts} from './pdf-native-chinese-carrier.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const bytes=v=>v instanceof Uint8Array&&Object.getPrototypeOf(v)===Uint8Array.prototype&&ArrayBuffer.isView(v)&&!['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k));
@@ -166,8 +167,75 @@ export async function prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS
   await task.destroy();task=null;if(!current())return null;
   const token=freeze({edition:plan.edition,page:plan.page,members:plan.members.slice(),sourceSHA:boundedSourceSHA256(p.group.source),targetSHA:boundedSourceSHA256(target),sourcePlanSHA:plan.omitted.binding.sha,styleTranscriptSHA:boundedSourceSHA256(JSON.stringify(styles)),mapped,segments:segmentsWithHashes,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',fontAuthority:false});
   if(!token.styleTranscriptSHA||!token.sourceSHA||!token.targetSHA)return null;
-  groupEmphasisPlans.set(token,{current,valid:true});return reviewedCompleteGroupEmphasisCurrent(token)?token:null;
+  groupEmphasisPlans.set(token,{current,valid:true,plan,target});return reviewedCompleteGroupEmphasisCurrent(token)?token:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+// Exact complete-group physical flow contract. This is not a renderer or a
+// font witness: even precise caller measurements cannot grant paint. The
+// signed Serif Regular/Bold host and worker must independently reproduce
+// every fragment, original glyph omission, and all five scale comparisons.
+const groupTargetFlows=new WeakMap();
+export function reviewedCompleteGroupTargetFlowCurrent(token){
+ const r=groupTargetFlows.get(token);if(!r||!r.valid)return false;
+ try{return r.valid=r.current()===true;}catch{return r.valid=false;}
+}
+export function prepareReviewedCompleteGroupTargetFlow({emphasis,measure,current=()=>false}={}){
+ try{
+  const record=groupEmphasisPlans.get(emphasis),plan=record?.plan,target=record?.target;
+  if(!record||!reviewedCompleteGroupEmphasisCurrent(emphasis)||typeof measure!=='function'||typeof current!=='function'||current()!==true||!target||target.length>3000||plan.lines.length<2||plan.lines.length>24||plan.members.length<2||plan.members.length>4||plan.protectedConflicts.length)return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&reviewedCompleteGroupEmphasisCurrent(emphasis);}catch{return valid=false;}};
+  const styleTargets=emphasis.mapped.map(r=>target.slice(r.start,r.end)),atoms=pdfWrapAtoms(target,styleTargets),pieces=[];let offset=0;
+  if(!atoms.length||atoms.length>3000||atoms.join('')!==target)return null;
+  for(const text of atoms){const end=offset+text.length,segment=emphasis.segments.find(s=>s.start<=offset&&s.end>=end);if(!segment||!text)return null;pieces.push({start:offset,end,bold:segment.bold});offset=end;}
+  if(offset!==target.length)return null;
+  const traits=bold=>Object.freeze({family:'Noto Serif CJK TC',bold,italic:false}),budget={left:24000},failed=new Set();
+  const fit=(line,from,to,size)=>{
+   if(--budget.left<0)throw Error('whole-group-fit-budget');
+   const b=plan.lines[line],scope=plan.scopes[line],x=b.x+.75,y=b.y,fromOffset=pieces[from].start,toOffset=pieces[to-1].end,text=target.slice(fromOffset,toOffset);
+   if(text.trim()!==text||!(/\p{Script=Han}/u.test(text)))return null;
+   if(y-size*.2<scope[1]||y+size*.9>scope[3])return null;
+   let next=x,previousRight=x;const runs=[];
+   for(const seg of emphasis.segments){
+    const start=Math.max(seg.start,fromOffset),end=Math.min(seg.end,toOffset);if(start>=end)continue;
+    const value=target.slice(start,end),m=measure(value,size,traits(seg.bold));
+    if(!m||![m.width,m.left,m.right,m.ascent,m.descent,m.carrier].every(finite)||m.width<=0||m.carrier<=0||m.ascent<0||m.descent<0)throw Error('whole-group-fit-metric');
+    const l=next-m.left,r=next+Math.max(m.width,m.right,m.carrier);
+    if(r>scope[2]-.5)return {overflow:true};
+    if(l<scope[0]+.5||y-m.descent<scope[1]+.5||y+m.ascent>scope[3]-.5||runs.length&&l<previousRight)return null;
+    runs.push({start,end,bold:seg.bold,sha:boundedSourceSHA256(value),x:next,y,size,width:m.width,carrier:m.carrier});
+    previousRight=next+Math.max(m.right,m.width,m.carrier);next+=Math.max(m.width,m.carrier);
+   }
+   if(!runs.length||runs.some(r=>!r.sha)||runs[0].start!==fromOffset||runs.at(-1).end!==toOffset||runs.some((r,i)=>i&&r.start!==runs[i-1].end))return null;
+   return {line,used:true,scope:scope.slice(),start:fromOffset,end:toOffset,sha:boundedSourceSHA256(text),runs};
+  };
+  function solve(line,from,cap){
+   if(!live())throw Error('whole-group-fit-stale');
+   if(from===pieces.length)return plan.lines.slice(line).map((_,i)=>({line:line+i,used:false,scope:plan.scopes[line+i].slice(),start:target.length,end:target.length,sha:boundedSourceSHA256(''),runs:[]}));
+   if(line===plan.lines.length)return null;
+   const key=cap+':'+line+':'+from;if(failed.has(key))return null;
+   const choices=new Map(),size=Math.min(plan.lines[line].h,cap),b=plan.lines[line],scope=plan.scopes[line];
+   if(b.y-size*.2<scope[1]||b.y+size*.9>scope[3]){failed.add(key);return null;}
+   // A measured overflowing prefix ends this conservative search only.
+   // A missed longer fitting prefix remains held rather than being
+   // guessed. Every accepted candidate is measured in full and exact.
+   for(let to=from+1;to<=pieces.length;to++){
+    const r=fit(line,from,to,size);if(r?.overflow)break;if(r)choices.set(to,r);
+   }
+   if(!live())throw Error('whole-group-fit-stale');
+   for(const [to,r] of [...choices].sort((a,b)=>b[0]-a[0])){const tail=solve(line+1,to,cap);if(tail)return [r,...tail];}
+   const empty=solve(line+1,from,cap);if(empty)return [{line,used:false,scope:plan.scopes[line].slice(),start:pieces[from].start,end:pieces[from].start,sha:boundedSourceSHA256(''),runs:[]},...empty];
+   failed.add(key);return null;
+  }
+  // Try the highest permitted common point cap first. Do not choose the
+  // smallest fonts just to pack all target into fewer original lines.
+  let rows=null;
+  for(const cap of nativeDisplayPointAttempts(Math.max(...plan.lines.map(l=>l.h)),8)){rows=solve(0,0,cap);if(rows)break;}
+  if(!rows||!live()||rows.length!==plan.lines.length||!rows.some(r=>r.used)||rows.map(r=>target.slice(r.start,r.end)).join('')!==target||
+    rows.some((r,i)=>r.line!==i||!same(r.scope,plan.scopes[i])||r.used!==Boolean(r.runs.length)||r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==rows[i-1].end)||
+    rows.flatMap(r=>r.runs).some((r,i,a)=>r.sha!==boundedSourceSHA256(target.slice(r.start,r.end))||i&&r.start!==a[i-1].end||r.size<8||!emphasis.segments.some(seg=>seg.bold===r.bold&&seg.start<=r.start&&seg.end>=r.end)))return null;
+  const token=freeze({edition:emphasis.edition,page:emphasis.page,members:emphasis.members.slice(),sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,sourcePlanSHA:emphasis.sourcePlanSHA,styleTranscriptSHA:emphasis.styleTranscriptSHA,rows,fontFamily:'Noto Serif CJK TC',fontAuthority:false,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+  groupTargetFlows.set(token,{current:live,valid:true});return reviewedCompleteGroupTargetFlowCurrent(token)?token:null;
+ }catch{return null;}
 }
 // Diagnostic only: flow one complete target through the original ordered
 // line widths with unchanged source anchors. No word/number-unit atom split,
