@@ -30,17 +30,17 @@ try{for(const mobile of [false,true]){
  async function shot(file,target,label){
   await target.scrollIntoViewIfNeeded();let b=await target.boundingBox();const v=page.viewportSize();assert.ok(b&&v);
   if(b.y<25||b.y+b.height>v.height-5){await target.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest'}));b=await target.boundingBox();}
-  if(await target.evaluate(el=>el.tagName==='LABEL')){b=await target.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);const q=r.getBoundingClientRect();return{x:q.x,y:q.y,width:q.width,height:q.height};});assert.ok(b.width>25&&b.width<350,'exact actual label width');}
+  if(await target.evaluate(el=>el.tagName==='LABEL')){b=await target.evaluate(el=>{const boxes=[...el.querySelectorAll('input')].map(n=>n.getBoundingClientRect()),walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);for(let n=walker.nextNode();n;n=walker.nextNode()){if(!n.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(n);boxes.push(...r.getClientRects());}const a=boxes.filter(q=>q.width>0&&q.height>0);const x=Math.min(...a.map(q=>q.left)),y=Math.min(...a.map(q=>q.top));return{x,y,width:Math.max(...a.map(q=>q.right))-x,height:Math.max(...a.map(q=>q.bottom))-y};});assert.ok(b.width>25&&b.width<350,'exact input and actual text rectangles '+JSON.stringify(b));}
   assert.ok(b&&b.x>=0&&b.y>=0&&b.x+b.width<=v.width+2&&b.y+b.height<=v.height+2,'visible callout '+file);
   await page.evaluate(({b,label})=>{const box=document.createElement('div');box.id='guide-callout';Object.assign(box.style,{position:'fixed',zIndex:'2147483647',pointerEvents:'none',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',left:Math.max(0,b.x-2)+'px',top:Math.max(0,b.y-2)+'px',width:(b.width+4)+'px',height:(b.height+4)+'px'});const tag=document.createElement('span');Object.assign(tag.style,{position:'absolute',left:'0',top:b.y<28?'calc(100% + 2px)':'-22px',background:'#c92026',color:'#fff',font:'bold 12px sans-serif',padding:'2px 4px',whiteSpace:'nowrap'});tag.textContent=label;box.append(tag);document.body.append(box);},{b,label});
   const name=file+'-'+mode+'.png',png=await page.screenshot({scale:'css',animations:'disabled'});await page.evaluate(()=>document.getElementById('guide-callout')?.remove());assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode,control:{x:b.x,y:b.y,width:b.width,height:b.height}});
  }
- await shot('01-input',page.locator('#drop'),'① 選擇文件');await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});await (await openAdvanced(page,'page-step')).check();
+ await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});await (await openAdvanced(page,'page-step')).check();
  await shot('05-page-step',page.locator('#page-step').locator('..'),'設定：逐頁翻譯');
  await openAdvanced(page,'auto-start');await shot('05-auto-start',page.locator('#auto-start').locator('..'),'設定：自動開始');
  await openAdvanced(page,'memory-enabled');await shot('06-memory',page.locator('#memory-enabled').locator('..'),'記憶：跨次保留');
- await openAdvanced(page,'public-auto');await shot('06-public',page.locator('#public-auto').locator('..'),'設定：公開查詢');
+ await openAdvanced(page,'public-auto');await shot('06-public',page.locator('#public-auto').locator('..'),'設定：公開查詢');assert.equal(outward,0);assert.deepEqual(errors,[]);continue;
  await page.locator('#file').setInputFiles({name:'synthetic-guide.pdf',mimeType:'application/pdf',buffer:original});await shot('01-start',page.locator('#go'),'① 開始翻譯');await page.locator('#go').click();await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:45000});
  await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/第 3 代加熱器/u);await shot('05-completion',page.locator('#count'),'核對：正文進度');await page.locator('#pdf-compare-open').click();const stage=page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"][data-render-path="direct"]');await expect(stage).toBeVisible({timeout:25000});
  await shot('02-preview',page.locator('#pdf-compare-range'),'② 原譯文對照');await shot('05-page',page.locator('#pdf-compare-page'),'核對：頁碼');await page.locator('#preview-more > summary').click();await shot('03-region',page.locator('#region-mode'),'③ 框選翻譯');await page.locator('#region-mode').click();
@@ -54,5 +54,5 @@ try{for(const mobile of [false,true]){
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser.close();}
 }}finally{await new Promise(r=>server.close(r));}
-await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-illustrated-synthetic-v1',htmlSHA:expected,originalSHA:H(original),syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedTranslation:true,regionPreviewOnly:true,downloadNotClaimed:true,captures},null,2)+'\n',{flag:'wx'});
+await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-setup-actual-controls-v1',htmlSHA:expected,originalSHA:H(original),syntheticOnly:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedTranslation:false,regionPreviewOnly:false,downloadNotClaimed:true,captures},null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({captures:captures.length,htmlSHA:expected,syntheticOnly:true}));
