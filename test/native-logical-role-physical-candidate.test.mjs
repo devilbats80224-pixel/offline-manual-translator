@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {planReviewedRoleTargetFlow} from '../src/native-logical-role-physical-candidate.mjs';
-import {proveNativeLogicalRoleRenderScale,proveNativeLogicalRoleSourceInkRenderScale,proveNativeParagraphRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
+import {planReviewedRoleTargetFlow,reviewedDamagedCarrierRowsForPlan,proveReviewedDamagedVisibleNativeSequence,readReviewedDamagedLogicalRolePreviewHost,readReviewedDamagedLogicalRoleHost,verifyReviewedDamagedLogicalRoleCarrierReopen} from '../src/native-logical-role-physical-candidate.mjs';
+import {proveNativeLogicalRoleRenderScale,proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale,proveNativeParagraphRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
 const line=(scope=[0,0,100,20])=>({scope,placement:{x:scope[0],y:scope[1]+5,size:12},ink:'#000000',traits:{bold:false,italic:false}});
 const measure=(text,size)=>({width:text.length*size,left:0,right:text.length*size,ascent:size*.7,descent:size*.1,carrier:text.length*size});
 test('complete reviewed target fits only owned scopes with exact lossless flow and 8pt floor',()=>{
@@ -121,4 +121,295 @@ test('bounded reviewed flow recovery preserves whitespace and protected atoms wh
  assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],line([0,25,20,45])]}],measure),null);
  assert.equal(planReviewedRoleTargetFlow([{...g,lines:[lines[0],{...lines[1],scope:[0,15,100,35]}]}],measure),null);
  assert.equal(planReviewedRoleTargetFlow([{...g,target:'甲乙丙丁 100 mm 戊己'}],()=>({width:0,left:0,right:0,ascent:NaN,descent:0,carrier:0})),null);
+});
+
+test('separate exact authored compositor pixel witness retains every old foreground/exterior/source gate',()=>{
+ const w=40,h=30,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,y]});
+ const make=()=>{const original=frame(),clean=frame(),expected=frame(),candidate=frame(),visible=frame(),mask=frame();
+  const pixel=(f,x,y,rgb)=>f.pixels.set(rgb,(y*w+x)*4);
+  for(let y=3;y<8;y++)for(let x=4;x<9;x++)pixel(original,x,y,[44,46,53]);
+  for(let y=3;y<8;y++)for(let x=12;x<17;x++){
+   const color=x===12?[168,169,170]:[44,46,53];
+   for(const f of [expected,candidate,visible])pixel(f,x,y,color);
+   pixel(mask,x,y,x===12?[160,160,160]:[0,0,0]);
+  }
+  return {original,clean,expected,candidate,visible,mask,scopes:[[2,2,25,15]],protectedSource:[[20,2,24,15]],used:[true],pixel};
+ };
+ const first=make();assert.equal(proveNativeLogicalRoleSourceInkRenderScale(first,['#2c2e35']),null);
+ const run=v=>proveNativeReviewedDamagedCompositorScale(v,['#2c2e35'],{visible:v.visible,mask:v.mask});
+ assert.deepEqual(run(first)?.added,[20]);assert.deepEqual(run(first)?.written,[25]);
+ for(const mutate of [
+  v=>v.pixel(v.visible,12,3,[167,169,170]),
+  v=>v.pixel(v.expected,12,3,[167,169,170]),
+  v=>v.pixel(v.mask,12,3,[255,255,255]),
+  v=>v.pixel(v.mask,12,3,[160,161,160]),
+  v=>v.pixel(v.mask,30,20,[1,1,1]),
+  v=>{for(const f of [v.expected,v.candidate,v.visible,v.mask])v.pixel(f,21,3,[0,0,0]);},
+  v=>{for(const f of [v.expected,v.candidate,v.visible,v.mask])v.pixel(f,30,20,[0,0,0]);},
+  v=>v.pixel(v.original,4,3,[0,80,90]),
+  v=>{v.mask=v.expected;},
+  v=>{v.visible=v.candidate;},
+  v=>{v.mask.pixels[3]=254;},
+  v=>{for(let y=3;y<8;y++)for(let x=12;x<17;x++)v.pixel(v.mask,x,y,[64,64,64]);}
+ ]){const v=make();mutate(v);assert.equal(run(v),null);}
+});
+
+test('reviewed fixed native byte admission rejects grouped typed/backing overrides before access',async()=>{
+ const {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs');
+ const typed=['buffer','length','byteLength','byteOffset','slice','subarray','some','every','set','constructor',Symbol.iterator],backing=['byteLength','maxByteLength','resizable','detached','slice','resize','transfer','transferToFixedLength','constructor',Symbol.iterator];
+ for(const clamped of [false,true]){
+  const Type=clamped?Uint8ClampedArray:Uint8Array;
+  for(const [isBacking,keys] of [[false,typed],[true,backing]])for(const k of keys){const bytes=new Type([1,2,3]);let calls=0;const object=isBacking?bytes.buffer:bytes;Object.defineProperty(object,k,{configurable:true,get(){calls++;throw Error('must not invoke');}});
+   assert.equal(reviewedFixedBytes(bytes,clamped),false);assert.throws(()=>copyReviewedFixedBytes(bytes,clamped));assert.equal(calls,0);
+  }
+ }
+ const clean=new Uint8Array([1,2,3]),copy=copyReviewedFixedBytes(clean);assert.notEqual(clean.buffer,copy.buffer);assert.equal(equalReviewedFixedBytes(clean,copy),true);
+});
+
+test('reviewed damaged carrier stores full group once and only actual used fragments per line',()=>{
+ const g={ordinal:3,target:'完整中文',targetSHA:'a'.repeat(64),lines:[line([0,0,100,20]),line([0,21,100,41]),line([0,42,100,62])]},p={rows:[{ordinal:3,box:g.lines[0].scope,localized:'完整'},{ordinal:3,box:g.lines[1].scope,localized:'中文'}],slots:g.lines.map((l,i)=>({scope:l.scope,ink:l.ink,used:i<2}))};
+ const out=reviewedDamagedCarrierRowsForPlan([g],p);assert.deepEqual(out?.rows.map(r=>[r.translation,r.used]),[['完整',true],['中文',true],[null,false]]);assert.deepEqual(out?.groups,[{ordinal:3,target:'完整中文',targetSHA:g.targetSHA}]);
+ assert.equal(reviewedDamagedCarrierRowsForPlan([g],{...p,rows:p.rows.map(r=>({...r,localized:g.target}))}),null);
+ assert.equal(reviewedDamagedCarrierRowsForPlan([g],{...p,rows:[...p.rows,{ordinal:3,box:g.lines[2].scope,localized:g.target}]}),null);
+ assert.equal(reviewedDamagedCarrierRowsForPlan([g],{...p,slots:p.slots.map(s=>({...s,used:true}))}),null);
+});
+
+test('reviewed fixed byte equality compares every aligned word, unaligned byte and tail',async()=>{
+ const {equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs');let checked=0;
+ for(let n=0;n<80;n++)for(let offset=0;offset<4;offset++){const a=new Uint8Array(n+4).subarray(offset,offset+n),b=new Uint8Array(n+4).subarray(offset,offset+n);assert.equal(equalReviewedFixedBytes(a,b),true);for(let i=0;i<n;i++){b[i]=1;assert.equal(equalReviewedFixedBytes(a,b),false);b[i]=0;checked++;}}
+ assert.equal(checked,12640);
+});
+test('reviewed emphasized target is one indivisible atom and measured with actual span traits',()=>{
+ const span='完整中文',g={ordinal:1,target:span+'測試內文',emphasis:{span},lines:[line([0,0,100,20]),line([0,21,100,41])]},seen=[];
+ const p=planReviewedRoleTargetFlow([g],(text,size,tr,segments)=>{seen.push(segments);return measure(text,size);});
+ assert.ok(p);assert.equal(p.rows.map(r=>r.localized).join(''),g.target);assert.equal(p.rows.filter(r=>r.localized.includes(span)).length,1);assert.ok(seen.some(s=>s?.some(r=>r.text===span&&r.traits.bold===true)));
+});
+
+
+test('generic damaged join requires exact private prepared host doc/source; copied raw carrier and same original second doc denied',async()=>{
+ const {readReviewedGenericWorkerJoinParts,readReviewedGenericWorkerSamePageLayers}=await import('../src/native-generic-stamped-page-verification.mjs');
+ const source=new Uint8Array([1,2,3]),docA={fileDigest:'0'.repeat(64)},docB={fileDigest:docA.fileDigest},fake=Object.freeze({role:'reviewed-damaged-logical-carrier',binding:Object.freeze({pageNumber:1,sourceSha:docA.fileDigest,finalSha:'1'.repeat(64),scopes:Object.freeze([[1,2,3,4]])}),current:()=>true,read:()=>source});
+ for(const t of [fake,{...fake},null,{},Object.freeze({hosts:[fake]})]){assert.equal(readReviewedGenericWorkerJoinParts(t,source,docA),null);assert.equal(readReviewedGenericWorkerSamePageLayers(t,source,1,docA),null);}
+ const code=await (await import('node:fs/promises')).readFile(new URL('../src/native-generic-stamped-page-verification.mjs',import.meta.url),'utf8'),start=code.indexOf('export function readReviewedGenericWorkerJoinParts('),end=code.indexOf('// Join exact previously proved worker layers',start);
+ assert.ok(start>=0&&end>start);
+ // Controlled two-private-reader seam only; no real carrier minted here.
+ const a=Object.freeze({}),b=Object.freeze({}),carrier=Object.freeze({}),state={a:true,b:true,host:true},viewA={current:()=>state.a,pages:[1]},viewB={current:()=>state.b,pages:[2],readParts:()=>['exact'],readClean:()=>source,readFinal:()=>source},single=(h,s)=>h===a&&s===source?viewA:null,damaged=(h,s)=>h===carrier&&s===source?viewB:null,bind=(h,d,s)=>state.host&&h===b&&d===docA&&s===source?carrier:null;
+ const route=new Function('readReviewedWorkerJoinParts','readReviewedDamagedLogicalRoleJoinParts','readReviewedWorkerSamePageLayers','readReviewedDamagedLogicalRoleSamePageLayers','readReviewedDamagedHostBoundCarrier','readReviewedDamagedHostBoundCarriers','dense',code.slice(start,end).replaceAll('export function','function')+'return {readReviewedGenericWorkerJoinParts,readReviewedGenericWorkerSamePageLayers};')(single,damaged,(h,s,p)=>p===1?single(h,s):null,(h,s,p)=>p===2?damaged(h,s):null,bind,()=>null,Array.isArray);
+ assert.equal(route.readReviewedGenericWorkerJoinParts(a,source),viewA);
+ const joined=route.readReviewedGenericWorkerJoinParts(b,source,docA),samePage=route.readReviewedGenericWorkerSamePageLayers(b,source,2,docA);
+ assert.ok(joined?.current()&&samePage?.current());assert.deepEqual(joined.readParts(),['exact']);assert.equal(samePage.readClean(),source);
+ assert.equal(route.readReviewedGenericWorkerSamePageLayers(a,source,1),viewA);
+ assert.equal(route.readReviewedGenericWorkerJoinParts(b,source.slice(),docA),null);assert.equal(route.readReviewedGenericWorkerJoinParts(b,source,docB),null);assert.equal(route.readReviewedGenericWorkerJoinParts(carrier,source,docA),null);assert.equal(route.readReviewedGenericWorkerJoinParts(b,source),null);assert.equal(route.readReviewedGenericWorkerSamePageLayers(b,source,2,docB),null);assert.equal(route.readReviewedGenericWorkerSamePageLayers(b,source,1,docA),null);
+ state.host=false;assert.equal(joined.readParts(),null);assert.equal(samePage.readFinal(),null);state.host=true;assert.equal(joined.current(),false);assert.equal(samePage.current(),false);
+ const ambiguous=new Function('readReviewedWorkerJoinParts','readReviewedDamagedLogicalRoleJoinParts','readReviewedDamagedHostBoundCarrier','readReviewedDamagedHostBoundCarriers',code.slice(start,code.indexOf('export function readReviewedGenericWorkerSamePageLayers',start)).replace('export function','function')+'return readReviewedGenericWorkerJoinParts;')(()=>viewA,()=>viewA,()=>carrier,()=>null);
+ assert.equal(ambiguous(a,source,docA),null);
+});
+
+test('complete genuine damaged collection reads every unique sorted page, rejects subset/foreign/stale and cannot masquerade as same-page host',async()=>{
+ const code=await (await import('node:fs/promises')).readFile(new URL('../src/native-generic-stamped-page-verification.mjs',import.meta.url),'utf8'),start=code.indexOf('export function readReviewedGenericWorkerJoinParts('),end=code.indexOf('// Join exact previously proved worker layers',start);
+ const doc={},foreign={},source=new Uint8Array([1]),host={},carriers=Object.freeze([{},{}]),views=carriers.map((_,i)=>({role:'reviewed-damaged-logical-carrier',sourceSHA:'0'.repeat(64),pages:[i+1],current:()=>true,readParts:()=>[{page:i+1}]}));let current=carriers,active=true;
+ const bind=(h,d,s)=>active&&h===host&&d===doc&&s===source?Object.freeze(current.slice()):null,read=(h,s)=>s===source?views[carriers.indexOf(h)]??null:null;
+ const route=new Function('readReviewedWorkerJoinParts','readReviewedDamagedLogicalRoleJoinParts','readReviewedWorkerSamePageLayers','readReviewedDamagedLogicalRoleSamePageLayers','readReviewedDamagedHostBoundCarrier','readReviewedDamagedHostBoundCarriers','dense',code.slice(start,end).replaceAll('export function','function')+'return {readReviewedGenericWorkerJoinParts,readReviewedGenericWorkerSamePageLayers};')(()=>null,read,()=>null,()=>null,()=>null,bind,Array.isArray);
+ const view=route.readReviewedGenericWorkerJoinParts(host,source,doc);assert.ok(view?.current());assert.deepEqual(view.pages,[1,2]);assert.deepEqual(view.readParts(),[{page:1},{page:2}]);
+ assert.equal(route.readReviewedGenericWorkerJoinParts(host,source,foreign),null);assert.equal(route.readReviewedGenericWorkerJoinParts(host,source.slice(),doc),null);assert.equal(route.readReviewedGenericWorkerJoinParts(carriers,source,doc),null);assert.equal(route.readReviewedGenericWorkerSamePageLayers(host,source,1,doc),null);
+ current=Object.freeze([carriers[0]]);assert.equal(view.readParts(),null);assert.equal(route.readReviewedGenericWorkerJoinParts(host,source,doc),null);current=carriers;assert.equal(view.current(),false);
+ current=Object.freeze([carriers[1],carriers[0]]);assert.equal(route.readReviewedGenericWorkerJoinParts(host,source,doc),null);
+ current=Object.freeze([carriers[0],carriers[0]]);assert.equal(route.readReviewedGenericWorkerJoinParts(host,source,doc),null);
+ current=carriers;views[1].readParts=()=>[];const incomplete=route.readReviewedGenericWorkerJoinParts(host,source,doc);assert.ok(incomplete?.current());assert.equal(incomplete.readParts(),null);views[1].readParts=()=>[{page:2}];assert.equal(incomplete.current(),false);
+});
+
+test('display-only native transcript requires two independent exact visible readings, never searchable additions',async()=>{
+ const frame=()=>{const rawItems=[['original',[12,0,0,12,1,2],10,12],[' ',[12,0,0,12,11,2],3,12]];return {rawItems,items:rawItems.filter(i=>i[0].trim())};};
+ const clean=frame(),visible=frame(),repeat=frame();
+ assert.equal(proveReviewedDamagedVisibleNativeSequence(clean,visible,repeat),true);
+ assert.equal(proveReviewedDamagedVisibleNativeSequence(clean,visible,visible),false);
+ repeat.rawItems[0][1][4]++;assert.equal(proveReviewedDamagedVisibleNativeSequence(clean,visible,repeat),false);
+ const added=frame();added.rawItems.push(['中文',[12,0,0,12,20,2],24,12]);added.items=added.rawItems.filter(i=>i[0].trim());assert.equal(proveReviewedDamagedVisibleNativeSequence(clean,visible,added),false);
+ const fake={binding:{previewOnly:true,displayScale:1,saveAuthority:false}};assert.equal(readReviewedDamagedLogicalRolePreviewHost(fake,new Uint8Array()),null);assert.equal(readReviewedDamagedLogicalRoleHost(fake,new Uint8Array()),null);assert.equal(await verifyReviewedDamagedLogicalRoleCarrierReopen({token:fake,source:new Uint8Array(),output:new Uint8Array()}),false);
+});
+test('actual direct host dispatch bypasses searchable carrier and all-scale loop only for display-only path',async()=>{
+ const {readFile}=await import('node:fs/promises'),physical=await readFile(new URL('../src/native-logical-role-physical-candidate.mjs',import.meta.url),'utf8'),host=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layout,/damageDirect\?damagedIntent\.preparePreview:damagedIntent\.prepare/);
+ assert.match(physical,/const final=previewOnly\?null:await appendDisplayScopedPageCarriers/);
+ assert.match(physical,/previewOnly\?\[\['default',false\]\]/);
+ assert.match(physical,/previewOnly\?\[displayScale\]:damagedScales/);
+ assert.match(physical,/damagedPreviews\.set\(token/);
+ assert.match(host,/\(previewOnly\?preparedPreviews:preparedHosts\)\.set/);
+ assert.match(host,/saveReviewedDamagedHost[\s\S]*?!preparedHosts\.has\(prepared\)/);
+});
+
+import {mergeReviewedDamagedPreviewPixels} from '../src/native-reviewed-damaged-host.mjs';
+test('visible damaged delta preserves ordinary pixels and holds any prior owner or protected overlap',()=>{
+ const original=new Uint8Array(16).fill(255),base=original.slice(),visible=original.slice();base.set([12,34,56,255],0);visible.set([80,90,100,255],8);
+ const proof=mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[0,0,1,1]]);assert.ok(proof);assert.equal(proof.changed,1);assert.deepEqual([...proof.merged],[12,34,56,255,255,255,255,255,80,90,100,255,255,255,255,255]);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[2,0,3,1]]),null);
+ const conflict=base.slice();conflict[8]=0;assert.equal(mergeReviewedDamagedPreviewPixels(original,conflict,visible,4,1,[]),null);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,original,4,1,[]),null);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[2.9,0,3.5,1]]),null);
+ // Pixel 2 is still original blank in C, but the adjacent prior owner
+ // at pixel 1 has a one-pixel protection halo containing pixel 2.
+ assert.ok(mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[1,0,2,1]]));
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[0,0,3,1]]),null);
+});
+
+test('retained visual prior plate snapshots before callbacks and stops the first observed mutation without invoking restoring callback',async()=>{
+ const {readFile}=await import('node:fs/promises'),{reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs');
+ const text=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=text.indexOf('export async function mergeReviewedDamagedHostPreview('),b=text.indexOf('export async function saveReviewedDamagedHost(',a);assert.ok(a>=0&&b>a);
+ const A=new Uint8ClampedArray(4).fill(255),C=A.slice();let calls=0,created=0,restored=0;
+ const canvas=p=>({width:1,height:1,getContext:()=>({getImageData:()=>({data:p.slice()})})});
+ const prepared={current:()=>{if(++calls===1)C[0]=7;return true;},host:{read:()=>new Uint8Array(1),binding:{displayScale:1}}};
+ const merge=new Function('preparedPreviews','exactArray','snapshotArray','arrayCurrent','reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes','prepareReviewedSingletonHostRasterContext',text.slice(a,b).replace('export async function','async function')+'\nreturn mergeReviewedDamagedHostPreview;')(new WeakSet([prepared]),Array.isArray,x=>x.slice(),(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]),reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes,()=>false);
+ await assert.rejects(merge({prepared,before:canvas(A),after:canvas(C),viewport:{scale:1,transform:[1,0,0,1,0,0]},protectedBoxes:[],current:()=>{C[0]=255;restored++;return true;},createCanvas:()=>{created++;return {width:1,height:1};}}),/damaged-preview-prior-frame-drift/);
+ assert.equal(created,0);assert.equal(restored,0);assert.equal(calls,1);
+ C[0]=255;prepared.current=()=>{C[0]=9;throw Error('callback');};
+ await assert.rejects(merge({prepared,before:canvas(A),after:canvas(C),viewport:{scale:1,transform:[1,0,0,1,0,0]},protectedBoxes:[],current:()=>{restored++;return true;},createCanvas:()=>{created++;return {width:1,height:1};}}),/damaged-preview-prior-frame-drift/);
+ assert.equal(created,0);assert.equal(restored,0);
+});
+
+test('retained damaged preview includes all prior protected visual footprints and checks existing owners on merged plate',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),host=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8');
+ const a=layout.indexOf('const boxes=[...stampedRegions.map(q=>physical(q)),...placements.flatMap'),b=layout.indexOf('const source=new Uint8Array(documentBuffer.slice(0))',a);assert.ok(a>=0&&b>a);const block=layout.slice(a,b);
+ for(const role of ['displayRows.map(r=>physical(r.protectedScope??r.scope))','compositeProtected.map(q=>physical(q))','directProtectedHalos.map(q=>physical(q,1))','fo13PageRasters.map(q=>physical(q))','displayPage?.mixedScopes','scoped.map(r=>physical(r.scope))','scopedDirect?.ranges','fo17CompactProtectedBand()','dualBomProtectedBand()'])assert.ok(block.includes(role),role);
+ assert.ok(layout.includes('postCommit:()=>!displayRows.length||verifyProtectedOwners()'));
+ assert.ok(host.includes('const priorProtected=postCommit();if(!frameCurrent()||priorProtected!==true){rollback();rollback=null;return null;}'));
+});
+
+test('complete approved leading label transfers exact authored bold prefix only, never arbitrary punctuation or style',async()=>{
+ const {matchReviewedLeadingLabelEmphasis,reviewedDamagedSemanticEmphasisSegments}=await import('../src/native-logical-role-page-omission.mjs');
+ const {boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const H=boundedSourceSHA256;
+ const bold={ink:'#2c2e35',font:'Authored-Bold',bold:true,italic:false},plain={ink:'#2c2e35',font:'Authored-Regular',bold:false,italic:false};
+ const source='Sample label: Complete text continues.',target='範例標籤：完整中文內容。';
+ const good=()=>({originalSourceSHA:H(source),logicalSource:source,logicalSourceSHA:H(source),target,targetSHA:H(target),rawLines:['Sample label: Complete text','continues.'],lineRecords:[[{i:1,text:'Sample label:',eligible:true,style:{...bold}},{i:2,text:' Complete text',eligible:true,style:{...plain}}],[{i:3,text:'continues.',eligible:true,style:{...plain}}]]});
+ const x=matchReviewedLeadingLabelEmphasis(good());assert.equal(x?.span,'範例標籤：');
+ assert.deepEqual(reviewedDamagedSemanticEmphasisSegments(target,x,{bold:false,italic:false},plain.ink).map(s=>[s.text,s.traits.bold]),[['範例標籤：',true],['完整中文內容。',false]]);
+ for(const mutate of [
+  v=>v.originalSourceSHA='0'.repeat(64),v=>v.logicalSourceSHA='0'.repeat(64),v=>{v.logicalSource='Other label: Complete text continues.';v.logicalSourceSHA=H(v.logicalSource)},v=>v.targetSHA='0'.repeat(64),v=>v.rawLines[0]='Other label: Complete text',
+  v=>v.lineRecords[0][0].text='Sample',v=>v.lineRecords[0][0].style.bold=false,
+  v=>v.lineRecords[0][1].style.italic=true,v=>v.lineRecords[1][0].style.bold=true,
+  v=>v.lineRecords[1][0].style.ink='#000000',v=>v.lineRecords[1][0].style.font='Foreign-Regular',
+  v=>v.lineRecords[0][0].eligible=false,v=>v.lineRecords[1][0].i=2,
+  v=>{v.target='範例標籤：另一標籤：內容。';v.targetSHA=H(v.target)},v=>{v.target='範例標籤：範例標籤';v.targetSHA=H(v.target+'：')},
+  v=>{v.logicalSource='Sample label: Another: text';v.logicalSourceSHA=H(v.logicalSource)}
+ ]){const v=good();mutate(v);assert.equal(matchReviewedLeadingLabelEmphasis(v),null);}
+ const lig=good();lig.logicalSource='Office label: Complete text continues.';lig.logicalSourceSHA=H(lig.logicalSource);lig.rawLines[0]='Office label: Complete text';lig.originalSourceSHA=H(lig.rawLines.join(' '));lig.lineRecords[0][0].text='Oﬃce label:';
+ assert.equal(matchReviewedLeadingLabelEmphasis(lig),null);lig.observedLigatureExpansion=true;assert.equal(matchReviewedLeadingLabelEmphasis(lig)?.span,'範例標籤：');
+});
+
+test('reviewed logical visible alphabet admits exact approved separator and quotation marks; ordinary alphabet unchanged',async()=>{
+ const {reviewedLogicalVisibleGlyphSupported,scopedReviewedLogicalPunctuationCoverage}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const {reviewedReadingTargets}=await import('../src/reviewed-reconstructed-reading-pins.mjs');
+ const {boundedSourceSHA256:H}=await import('../src/bounded-source-sha.mjs');
+ const hashes=['1e151c655d545a712e78c0e734fc5ca0447e1bc36b53aad60212232af2eb30fa','6440a731b2977bbfda7080daeb394e19f4349dadcc3869361e1fba688991d064'];
+ for(const h of hashes){const target=reviewedReadingTargets[h];assert.equal(H(target),h);assert.ok([...target].some(ch=>!reviewedLogicalVisibleGlyphSupported(ch,false)));assert.ok([...target].every(ch=>reviewedLogicalVisibleGlyphSupported(ch,true)));}
+ for(const ch of ['*','�','\u0378','\n','\u202e','🧪','','||'])assert.equal(reviewedLogicalVisibleGlyphSupported(ch,true),false);
+ const canvasFactory=mode=>(width,height)=>{let text='';const ctx={clearRect(){},fillText(t){text=t},getImageData(){const data=new Uint8ClampedArray(64*64*4);const at=mode==='tofu'?0:text==='|'?32:text==='「'?64:text==='」'?128:0;if(mode!=='blank')for(let i=at;i<at+24;i++)data[i*4+3]=255;return {data}}};return {width,height,getContext:()=>ctx};};
+ assert.equal(scopedReviewedLogicalPunctuationCoverage(canvasFactory('good'),['|','「','」']),true);
+ for(const mode of ['tofu','blank'])assert.equal(scopedReviewedLogicalPunctuationCoverage(canvasFactory(mode),['|','「','」']),false);
+ assert.equal(scopedReviewedLogicalPunctuationCoverage(canvasFactory('good'),['|','|']),false);
+ assert.equal(scopedReviewedLogicalPunctuationCoverage(canvasFactory('good'),['*']),false);
+});
+
+test('reviewed optical planning and painter share actual 4x rounded geometry and per-style occurrence advances',async()=>{
+ const {measureReviewedLogicalRoleOpticalRow}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const {reviewedRoleOpticalFit}=await import('../src/native-logical-role-physical-candidate.mjs');
+ const regular={bold:false,italic:false},bold={bold:true,italic:false},text='標籤：標記',segments=[{text:'標籤：',traits:bold,ink:'#2c2e35'},{text:'標記',traits:regular,ink:'#2c2e35'}];
+ let measured=[];const context={font:'',measureText(s){measured.push(this.font);let width=[...s].reduce((n,ch)=>n+(ch==='標'&&this.font.startsWith('bold ')?37:32),0);return {width,actualBoundingBoxLeft:0,actualBoundingBoxRight:width,actualBoundingBoxAscent:30,actualBoundingBoxDescent:7};}};
+ assert.equal(measureReviewedLogicalRoleOpticalRow({context,text,points:8,traits:regular,segments}),null);
+ const m=measureReviewedLogicalRoleOpticalRow({context,text,points:8,traits:regular,segments,previewOnly:true});
+ assert.ok(m);assert.equal(m.selectable,false);assert.equal(m.paintRuns.length,2);assert.equal(m.paintRuns[1].pen,101);assert.equal(m.actual.width,165);assert.ok(measured.every(f=>/32px/u.test(f)));
+ const dims={width:m.actual.width/4,left:m.actual.actualBoundingBoxLeft/4,right:m.actual.actualBoundingBoxRight/4,ascent:m.actual.actualBoundingBoxAscent/4,descent:m.actual.actualBoundingBoxDescent/4,carrier:m.carrier};
+ assert.equal(reviewedRoleOpticalFit([0,0,44,13],{x:.75,y:4},8,dims),true);
+ const edge={...dims,width:42.12,right:42.12,carrier:42.12};assert.equal(reviewedRoleOpticalFit([0,0,43.49,13],{x:.75,y:4},8,edge),false);
+ assert.equal(reviewedRoleOpticalFit([0,0,43.5,13],{x:.75,y:4},8,edge),true);
+ assert.equal(measureReviewedLogicalRoleOpticalRow({context,text,points:8,traits:regular,segments:[{...segments[0],text:'丟失'},{...segments[1]}],previewOnly:true}),null);
+});
+
+test('reviewed damaged adaptive compositor proves independent source and target rows in both reflow directions',async()=>{
+ const {proveReviewedDamagedAdaptiveCompositorScale:prove}=await import('../src/native-paragraph-physical-runtime.mjs');
+ const w=90,h=80,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,y]}),color=[44,46,53];
+ const make=(sourceCount,targetCount)=>{const original=frame(),clean=frame(),expected=frame(),candidate=frame(),visible=frame(),mask=frame(),sourceScopes=[],targetScopes=[],protectedSource=[[70,0,80,80]];
+  const ink=(f,x,y,rgb)=>f.pixels.set(rgb,(y*w+x)*4);
+  for(let i=0;i<sourceCount;i++){const q=[5,5+i*15,50,15+i*15];sourceScopes.push(q);for(let y=q[1]+2;y<q[1]+7;y++)for(let x=8;x<14;x++)ink(original,x,y,color);}
+  for(let i=0;i<targetCount;i++){const q=[5,5+i*12,55,13+i*12];targetScopes.push(q);for(let y=q[1]+1;y<q[1]+6;y++)for(let x=22;x<28;x++){for(const f of [expected,candidate,visible])ink(f,x,y,color);ink(mask,x,y,[0,0,0]);}}
+  return {original,clean,expected,candidate,visible,mask,sourceScopes,targetScopes,protectedSource,inks:sourceScopes.map(()=> '#2c2e35'),ink};
+ };
+ const run=v=>prove({original:v.original,clean:v.clean,expected:v.expected,candidate:v.candidate,sourceScopes:v.sourceScopes,targetScopes:v.targetScopes,protectedSource:v.protectedSource},v.inks,{visible:v.visible,mask:v.mask});
+ for(const [a,b] of [[2,3],[3,2]]){const v=make(a,b),p=run(v);assert.ok(p);assert.equal(p.removed.length,a);assert.equal(p.added.length,b);assert.equal(p.exteriorChanged,0);assert.equal(p.protectedChanged,0);}
+ for(const mutate of [
+  v=>v.ink(v.original,58,30,color),v=>v.ink(v.candidate,72,10,color),v=>v.ink(v.visible,22,6,[0,0,0]),
+  v=>v.ink(v.mask,22,6,[255,255,255]),v=>v.targetScopes.push(v.targetScopes[0]),v=>v.ink(v.clean,22,30,[250,250,250]),
+  v=>{const i=(30*w+22)*4;for(const f of [v.original,v.clean,v.expected,v.candidate,v.visible,v.mask])f.pixels[i+3]=254;}
+ ]){const v=make(2,3);mutate(v);assert.equal(run(v),null);}
+});
+
+test('adaptive source and target region union is exact, disjoint and never fills gaps',async()=>{
+ const {unionReviewedDamagedRegions:union}=await import('../src/native-reviewed-damaged-host.mjs');
+ const input=[[1,1,5,4],[3,2,7,6],[8,2,10,4]],out=union(input);assert.ok(out);
+ const covered=(rs,x,y)=>rs.filter(([l,t,r,b])=>x>=l&&x<r&&y>=t&&y<b).length;
+ for(let y=0;y<8;y++)for(let x=0;x<12;x++)assert.equal(covered(out,x,y),Number(covered(input,x,y)>0));
+ assert.equal(union([[1,1,1,4]]),null);
+});
+
+test('private reviewed adaptive plan requires complete current owner and exact independently vacant frames',async()=>{
+ const {readFile}=await import('node:fs/promises'),{planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy}=await import('../src/pdf-paragraph-reflow.mjs'),{equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs');
+ const code=await readFile(new URL('../src/native-logical-role-page-omission.mjs',import.meta.url),'utf8'),start=code.indexOf('export async function prepareReviewedDamagedAdaptivePaintPlan'),end=code.indexOf('// Exact private source style',start);assert.ok(start>=0&&end>start);
+ const map=new WeakMap(),proofs=new WeakMap(),plans=new WeakMap(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),freezePlain=o=>{if(o&&typeof o==='object'){for(const v of Object.values(o))freezePlain(v);Object.freeze(o);}return o;};
+ const get=new Function('reviewedDamagedPaintInputs','proofs','reviewedDamagedAdaptivePlans','nativeReviewedDamagedPageOmissionCurrent','readReviewedVisiblePreviewFrameGeometry','prepareAdaptiveParagraphPixelOccupancy','prepareAdaptiveParagraphVacancy','planAdaptivePdfParagraph','equalReviewedFixedBytes','same','sha','freezePlain',code.slice(start,end).replaceAll('export ','')+'return {prepareReviewedDamagedAdaptivePaintPlan,reviewedDamagedAdaptivePaintPlanCurrent}')(map,proofs,plans,async(o,s)=>proofs.get(o)?.source===s&&proofs.get(o).valid,()=>null,()=>null,prepareAdaptiveParagraphVacancy,planAdaptivePdfParagraph,equalReviewedFixedBytes,same,sha,freezePlain);
+ const w=100,h=120,frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point:(x,y)=>[x,h-y]}),make=()=>{
+  const source=Uint8Array.of(1,2,3),omission={bytes:Uint8Array.of(4,5,6)},before=frame(),clean=frame(),page=[0,0,w,h],target='自然排列完整測試內容文字符號保留原始語意';
+  const groups=freezePlain([{ordinal:0,target,targetSHA:sha(target),protectedSource:[[60,0,100,120]],lines:[line([5,70,49,85]),line([5,53,49,68])]}]);
+  map.set(groups,{valid:true,result:omission,source,stamp:JSON.stringify(groups)});proofs.set(omission,{source,valid:true,reviewed:true,live:()=>true,sealedReviewedOutput:omission.bytes.slice()});
+  const args={groups,omission,source,before,clean,page,measure:(text,size)=>({width:text.length*size*.45,left:0,right:text.length*size*.45,ascent:size*.8,descent:size*.15}),current:()=>true};return {args};
+ };
+ const {prepareReviewedDamagedAdaptivePaintPlan:prepare,reviewedDamagedAdaptivePaintPlanCurrent:current}=get;
+ const x=make(),a=x.args;const plan=await prepare(a);assert.ok(plan);assert.equal(plan.rows.map(r=>r.localized).join(''),a.groups[0].target);assert.equal(plan.sourceScopes.length,2);assert.equal(plan.targetScopes.length,3);assert.ok(plan.targetScopes.every(q=>q[2]<60));assert.equal(current(plan,a.groups,a.omission,a.source),true);
+ assert.equal(current({...plan},a.groups,a.omission,a.source),false);assert.equal(await prepare({...a,groups:[...a.groups]}),null);
+ a.clean.pixels[0]=254;assert.equal(current(plan,a.groups,a.omission,a.source),false);a.clean.pixels[0]=255;assert.equal(current(plan,a.groups,a.omission,a.source),false);
+ const y=make();assert.equal(await prepare({...y.args,current:()=>false}),null);
+ const z=make();z.args.clean=z.args.before;assert.equal(await prepare(z.args),null);
+});
+
+test('direct Canvas independently renders three target rows, preserves two source rows and protected graphic pixels',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{proveReviewedDamagedDirectCanvas:prove}=await import('../src/native-logical-role-physical-candidate.mjs');
+ const w=100,h=100,sourceScopes=[[5,70,60,85],[5,50,60,65]],targetScopes=[[5,70,60,85],[5,50,60,65],[5,30,60,45]],protectedSource=[[70,20,90,45]],point=(x,y)=>[x,h-y];
+ const frame=source=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);g.fillStyle='#ab6000';g.fillRect(75,60,8,8);if(source){g.fillStyle='#000000';g.font='12px sans-serif';g.fillText('ABC',9,26);g.fillText('XYZ',9,46);}
+  const pixels=g.getImageData(0,0,w,h).data;c.width=c.height=1;return {w,h,pixels,point};};
+ const tiles=()=>targetScopes.map((q,i)=>{const width=(q[2]-q[0])*4,height=(q[3]-q[1])*4,c=createCanvas(width,height),g=c.getContext('2d');g.font='40px "PingFang TC","Noto Sans CJK TC",sans-serif';g.fillStyle='#2c2e35';g.fillText(['完整','自然','排列'][i],8,45);const raw=g.getImageData(0,0,width,height).data,alpha=Uint8Array.from({length:width*height},(_,k)=>raw[k*4+3]);c.width=c.height=1;return {width,height,x:q[0],y:q[1],drawWidth:width/4,drawHeight:height/4,ink:'#2c2e35',alpha};});
+ const make=()=>({original:frame(true),clean:frame(false),actualTiles:tiles(),independentTiles:tiles(),sourceScopes,targetScopes,sourceInks:['#000000','#000000'],protectedSource,createCanvas,current:()=>true});
+ const input=make(),p=prove(input);assert.ok(p);assert.equal(p.proof.removed.length,2);assert.equal(p.proof.added.length,3);assert.equal(p.proof.protectedChanged,0);assert.equal(p.proof.exteriorChanged,0);assert.equal(p.saveAuthority,false);
+ // Common wrong hue in every independently composited color frame
+ // must not pass merely because their RGBA bytes mutually agree.
+ const corrupt=(kind)=>(width,height)=>{const c=createCanvas(width,height),get=c.getContext.bind(c);c.getContext=(...args)=>{const g=get(...args);if(g.__reviewCorrupt)return g;g.__reviewCorrupt=true;const read=g.getImageData.bind(g);g.getImageData=(...q)=>{const data=read(...q);if(kind==='tile'&&width!==w||kind==='final'&&width===w)for(let k=0;k<data.data.length;k+=4)if(data.data[k]===44&&data.data[k+1]===46&&data.data[k+2]===53&&data.data[k+3]===255)data.data[k]=80;return data;};return g;};return c;};
+ for(const kind of ['tile','final']){const v=make();v.createCanvas=corrupt(kind);assert.equal(prove(v)===null,true,kind+' common wrong authored RGB');}
+
+ for(const mutate of [v=>v.independentTiles=v.actualTiles,v=>v.independentTiles[2].alpha[0]^=1,v=>{v.clean.pixels[0]=254;},v=>{v.current=()=>{v.original.pixels[0]=254;return true;};},v=>{v.protectedSource=[[5,30,60,45],...protectedSource];}]){
+  const v=make();mutate(v);assert.equal(prove(v),null);
+ }
+});
+
+test('direct private host frame uses no candidate PDF open, preserves existing plate and rolls back failed terminal owner',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createCanvas,ImageData}=await import('@napi-rs/canvas'),{reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{mergeReviewedDamagedPreviewPixels,unionReviewedDamagedRegions,projectReviewedDamagedMergedRegions}=await import('../src/native-reviewed-damaged-host.mjs');
+ const text=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=text.indexOf('export async function mergeReviewedDamagedHostPreview('),b=text.indexOf('export async function saveReviewedDamagedHost(',a);assert.ok(a>=0&&b>a);
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),current=(a,b)=>same(a,b),w=40,h=40,canvas=()=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});g.fillStyle='white';g.fillRect(0,0,w,h);return c;},read=c=>copyReviewedFixedBytes(c.getContext('2d').getImageData(0,0,w,h).data,true);
+ const make=()=>{const before=canvas(),after=canvas(),original=read(before),base=read(after),candidate=original.slice(),transform=Object.freeze([1,0,0,-1,0,h]);
+  for(let y=18;y<24;y++)for(let x=8;x<18;x++)candidate.set([0,0,0,255],(y*w+x)*4);
+  const prior=after.getContext('2d');prior.fillStyle='#123456';prior.fillRect(30,30,4,4);const priorBytes=read(after);
+  const source=Uint8Array.of(1,2),carrier=Object.freeze({}),target='測試',host=Object.freeze({binding:Object.freeze({sourceSha:'a'.repeat(64),directCanvas:true,displayScale:1}),read:()=>{throw Error('PDF read forbidden');},readFrame:()=>({w,h,transform,pixels:candidate.slice()}),groups:[{ordinal:0,target,targetSHA:sha(target),sourceScopes:[[6,15,20,24]],targetScopes:[[6,15,20,24]]}],rows:[]});
+  const prepared=Object.freeze({host,carrier,source,page:1,current:()=>true,section:{units:[{orig:'source'}]}}),viewport={scale:1,transform,convertToViewportPoint(){throw Error('direct transform must be exact affine');}};
+  const map=new WeakMap([[prepared,{}]]),observations=new WeakMap(),verify=async({token,source:s,before:x,after:y})=>token===carrier&&s===source&&equalReviewedFixedBytes(read(x),original)&&equalReviewedFixedBytes(read(y),candidate);
+  const merge=new Function('preparedPreviews','exactArray','snapshotArray','arrayCurrent','reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes','prepareReviewedSingletonHostRasterContext','same','verifyReviewedDamagedLogicalRoleVisiblePreview','mergeReviewedDamagedPreviewPixels','unionReviewedDamagedRegions','projectReviewedDamagedMergedRegions','sha','damagedPreviewFrames','ImageData',text.slice(a,b).replace('export async function','async function')+'return mergeReviewedDamagedHostPreview;')(map,Array.isArray,x=>x.slice(),current,reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes,c=>!!c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true}),same,verify,mergeReviewedDamagedPreviewPixels,unionReviewedDamagedRegions,projectReviewedDamagedMergedRegions,sha,observations,ImageData);
+  return {before,after,original,priorBytes,candidate,merge,observations,args:{prepared,before,after,viewport,protectedBoxes:[[29,29,35,35]],open(){throw Error('PDF open forbidden');},createCanvas,current:()=>true}};
+ };
+ const positive=make(),p=await positive.merge(positive.args);assert.ok(p?.current());assert.equal(p.changed,60);assert.ok(positive.observations.get(positive.after));assert.deepEqual([...read(positive.after).subarray((30*w+30)*4,(30*w+30)*4+4)],[18,52,86,255]);assert.deepEqual([...read(positive.after).subarray((18*w+8)*4,(18*w+8)*4+4)],[0,0,0,255]);
+ const neg=make();assert.equal(await neg.merge({...neg.args,postCommit:()=>false}),null);assert.deepEqual(read(neg.after),neg.priorBytes);assert.equal(neg.observations.get(neg.after),undefined);
+});
+
+test('direct Save native readback requires every exact occurrence, original prefix and actual geometry; forged token cannot write',async()=>{
+ const {proveReviewedDirectSaveNativeReadback,proveReviewedDamagedDirectLayoutSave}=await import('../src/native-logical-role-physical-candidate.mjs');
+ const original=[['retained',[10,0,0,10,2,5],8,10]],rows=[{localized:'同同 | 字',placement:{x:20,y:35,size:10},advances:[1000,950,250,400,250,1000]}];
+ const addition=[['同',[10,0,0,10,20,35],10,10],['同 | 字',[10,0,0,10,30,35],28.5,10]],good=[...original,...addition];
+ assert.equal(proveReviewedDirectSaveNativeReadback(original,good,rows),true);
+ for(const bad of [[...original,addition[0]],[...original,...addition,['x',[10,0,0,10,60,35],10,10]],[...original,addition[0],['同 | 字',[10,0,0,10,30,35],29,10]],[...original,addition[0],['同 | 字',[10,0,0,10,31,35],28.5,10]],[['changed',...original[0].slice(1)],...addition]])assert.equal(proveReviewedDirectSaveNativeReadback(original,bad,rows),false);
+ let calls=0;assert.equal(await proveReviewedDamagedDirectLayoutSave({token:{binding:{}},source:new Uint8Array(20),open:()=>calls++,createCanvas:()=>calls++}),null);assert.equal(calls,0);
 });
