@@ -1,4 +1,7 @@
+import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
+import {isOfficeSourceDocument,officePlacementState} from './office-source.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {verifiedScopedCorpusEquipmentLiteral,renderScopedCorpusEquipmentTitle} from './maintenance-title-roles.mjs';
 import {nativeSemanticGroupsForPage,screenNativeSemanticGroup} from './source-semantic-group.mjs';
 import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
@@ -32,6 +35,7 @@ export function screenReading(source,target,{unresolved=false,maintenance=false,
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
+ const printedRole=reconstructedPrintedRoleScreen(source,target);if(printedRole&&!printedRole.accepted)return {state:'quality-screen',issues:[printedRole.reason]};
  if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  const literalContext={maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef};
@@ -68,7 +72,7 @@ function sameThicknessPartRoles(source,target){
 // relation or an ambiguous short unchanged string. Existing transport policy
 // determines if the real alternate route is supplied by the caller.
 export async function tryTargetRepair({source,draft,maintenance,eligible,current,alternate,accept}){
- if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||!current())return draft;
+ if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||['structured-safety-list-review','dense-technical-exclusion-list'].includes(draft.issue)||!current())return draft;
  // The existing native/public sentence fallback only admits a real failed
  // draft (untranslated=true). Quality-only observations remain review flags.
  if(printedLiteralPolicy(source,{maintenanceContext:maintenance}).preserve||!/[A-Za-z]{2,}/u.test(source))return draft;
@@ -113,14 +117,14 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
    ...(group?{sourceGroupRole:group.role,sourceGroupMemberOrdinals:group.memberOrdinals,sourceGroupReading:'whole-reading-not-proved'}:{}),
    ...(itemReceipt?{nativeSourceItems:itemReceipt}:{}),
    ...(semantic?{sourceSemanticGroupRole:semantic.role,sourceSemanticGroupMembers:semantic.members,sourceSemanticGroupProvenance:semantic.sourceProvenance,sourceSemanticGroupReading:groupReading?.reading??'whole-reading-not-proved'}:{}),
-   placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
+   placement:isOfficeSourceDocument(doc)?officePlacementState(u,target):!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
  });
  // Extra result rows must be explicit unknown, not invisible.
  const foreignRows=Math.max(0,(Array.isArray(section?.lines)?section.lines.length:0)-units.length,(Array.isArray(section?.result)?section.result.length:0)-units.length);
  for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
  const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
  const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
- return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+ return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held'||r.placement==='office-placement-held').length};
 }
 // A saved ordinary draft is not authority. Only current exact approved roles
 // are exempt; quality failures may use the existing local translator once.
@@ -346,6 +350,7 @@ export function recordImageCoverage(doc,page,section,observations,{context,revis
     suffix.some(([source,target],i)=>section.lines[observations.length+i]!==source||section.result[observations.length+i]!==target))return false;
  const sourceObservations=readPublicImageOcrObservations(section);
  if(sourceObservations===null||sourceObservations.some(i=>observations[i]?.unresolved!==true||observations[i].ownerBound!==false||observations[i].placement!=='reading-only'))return false;
+ if(observations.filter(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved').length>1||observations.some(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved'?r.placement!=='printed-literal-preserved'||r.ownerBound!==true||r.unresolved!==false||!currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target,true):false))return false;
  const bytes=imageSectionBytes(section);if(bytes===null)return false;
  imageObservations.set(section,{context,bytes,observations:observations.map(r=>({...r}))});return true;
 }
@@ -353,7 +358,7 @@ function readImageCoverage(doc,page,section,revision,memo){
  const receipt=section&&imageObservations.get(section);
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
  return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
-  ...screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance}),
+  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance})),
   placement:r.placement,ownerBound:r.ownerBound}));
 }
 export function imageCoverage(doc,page,section,revision){return readImageCoverage(doc,page,section,revision);}
