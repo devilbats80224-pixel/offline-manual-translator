@@ -44,7 +44,9 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  assert.deepEqual(proof.affectedRows.map(({index,sourceSHA})=>({index,sourceSHA})),expectedRows.map(({index,sourceSHA})=>({index,sourceSHA})));
  const baseTargets=g.members.map(r=>r.targetSHA),expectedTargets=[...baseTargets,...(supplement?[supplement.targetSHA]:[])];
  assert.equal(baseTargets.length,joinedPair?3:1);assert.deepEqual(proof.readings.map(r=>r.targetSHA),expectedTargets);
- assert.deepEqual(proof.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),supplement?[supplement.targetSHA]:[]);
+ const joinedAlias=joinedPair||rawStart!==undefined;
+ assert.deepEqual(proof.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),[...(joinedAlias?[targetSHA]:[]),...(supplement?[supplement.targetSHA]:[])]);
+ if(joinedAlias){const r=proof.readings.find(r=>r.targetSHA===targetSHA);assert.equal(r.reviewedAssociationRequired,true);assert.equal(r.paintAuthority,false);assert.equal(r.automaticStore,false);}
  if(supplement){const r=proof.readings.at(-1);assert.equal(H(s.units[supplement.index].text),supplement.sourceSHA);assert.equal(H(r.source),supplement.sourceSHA);assert.equal(H(r.target),supplement.targetSHA);assert.equal(r.paintAuthority,false);assert.equal(r.ownerApproved,false);assert.equal(r.automaticStore,false);}
 
  const reading=proof.readings.find(r=>r.targetSHA===targetSHA),member=g.members.find(r=>r.targetSHA===targetSHA),parts=indices.map(i=>s.units[i].text),source=parts.join(' ');
@@ -86,20 +88,59 @@ export async function verifyNonChineseCompleteSourceFixture({doc,args,token,proo
  // original bytes are restored. Only a freshly re-proved original may
  // participate in the combined display oracle.
  if(supplement){assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.targetSHA===supplement.targetSHA));negatives++;}
- const freshToken=await preparePublicReconstructedBodyReading(args);assert.deepEqual(readPublicReconstructedBodyReading(freshToken)?.readings.map(r=>r.targetSHA),expectedTargets);
+ const freshToken=await preparePublicReconstructedBodyReading(args);const freshProof=readPublicReconstructedBodyReading(freshToken);assert.deepEqual(freshProof?.readings.map(r=>r.targetSHA),expectedTargets);
+ if(joinedAlias){
+  const {readReviewedCompleteNativeAssociations}=await import('../src/public-reconstructed-body-reading.mjs');
+  const {detectAutomaticMemoryScopeForDocument}=await import('../src/automatic-translation-memory.mjs');
+  const {bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+  const {bindNativeRaisedDegreeDocument}=await import('../src/native-raised-degree-groups.mjs');
+  const {prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,translateNativeContinuedParagraph,commitContinuedParagraphReading}=await import('../src/source-semantic-group.mjs');
+  const {prepareNativeMainBodyProjection}=await import('../src/native-main-body-projection.mjs');
+  const {prepareReviewedClosedFragmentGroup,closedPublisherCaptionMember}=await import('../src/native-closed-caption-group.mjs');
+  const {nativeParagraphMemberEstablished}=await import('../src/core.mjs');
+  const {maintenanceContext}=await import('../src/translation-quality.mjs');
+  const coverageDoc={...doc,renderComparison(){throw Error('source-only fixture');},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===page?freshProof:null};
+  if(!Array.isArray(coverageDoc.scannedPages)&&doc.sections.every(s=>s.units.length))coverageDoc.scannedPages=[];
+  bindNativeRaisedDegreeDocument(coverageDoc);
+  const profile=detectDocumentProfile(coverageDoc.sections),scope=detectAutomaticMemoryScopeForDocument(coverageDoc,profile),current=readReviewedCompleteNativeAssociations(freshProof,{doc:coverageDoc,page,profile,scope}).find(r=>r.reading.targetSHA===targetSHA);
+  assert.ok(current?.current(),'original native whole association');assert.deepEqual(current.ordinals,indices);assert.equal(current.joinedNativeAliasRole,rawStart!==undefined?'raised-celsius-native-v1':'reviewed-joined-native-procedure-v1');
+  assert.equal(current.paintAuthority,false);assert.equal(current.automaticStore,false);
+  const terms=resolution.terms,lookup=prepareReviewedCompleteNativeAssociations(coverageDoc,page-1,{profile,scope,terms,current:()=>true,blocked:x=>!!lexical(x)}),group=reviewedNativeCompleteGroupsForPage(coverageDoc,page-1,lookup).find(q=>q.source===source);
+  assert.ok(group,'original whole reading accepted under current glossary');
+  const lines=s.units.map(u=>u.text),context={documentDigest:edition,sourcePage:page,nativePageLines:lines,nativeDocumentRef:coverageDoc,nativeSectionRef:s,nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view,maintenanceContext:maintenanceContext(lines),documentScope:scope};
+  const fragment=rawStart!==undefined?await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group,context,terms,current:()=>true}):null;
+  if(rawStart!==undefined){assert.ok(fragment?.current());assert.deepEqual(group.members.map(m=>closedPublisherCaptionMember(fragment,s.units[m.ordinal])),indices.map(()=>true));}
+  const established=[];for(const m of group.members){const u=s.units[m.ordinal];if(!fragment||!closedPublisherCaptionMember(fragment,u))established.push(await nativeParagraphMemberEstablished(u.text,terms,{...context,sourceOrdinal:m.ordinal}));}
+  if(joinedPair){
+   // Actual full native context still exposes an independently established
+   // member. The current catalogue-equivalent whole association is valid,
+   // but must NOT override separate existing reading or be counted as main.
+   assert.ok(established.some(Boolean),'Fo29 current independent-member hold');
+   assert.ok(indices.every(i=>s.units[i].tr===null));
+  }else{
+   assert.ok(!established.some(Boolean),'unrelated independent prose must remain held');
+  const whole=await translateNativeContinuedParagraph(group,coverageDoc,{current:()=>true,maintenance:true,reviewedTerms:terms,reviewedProfile:profile,reviewedScope:scope,reviewedContext:context,translate:()=>{throw Error('No model inference for reviewed original');},accept:()=>true});
+  assert.ok(whole);assert.equal(H(whole.text),targetSHA);assert.ok(commitContinuedParagraphReading(whole,coverageDoc,()=>true));
+  const body={label:s.label,lines,result:lines.slice(),unresolved:lines.map((_x,i)=>indices.includes(i))},main=prepareNativeMainBodyProjection({doc:coverageDoc,body,records:[whole],current:()=>true});
+  assert.ok(main?.current());assert.equal(H(main.result[indices[0]]),targetSHA);assert.ok(indices.slice(1).every(i=>main.result[i]===''));assert.deepEqual(main.raw,body.result);assert.ok(indices.every(i=>s.units[i].tr===null));
+  if(rawStart!==undefined)assert.equal(main.groups[0].closedFragmentRole,'raised-celsius-native-v1');
+  }
+ }
  const clone={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[page-1]=clone;
  const restoredArgs={...args,raw:structuredClone(args.raw),section:clone,sections},restoredToken=await preparePublicReconstructedBodyReading(restoredArgs);
  assert.equal(readPublicReconstructedBodyReading(restoredToken)?.readings.find(r=>r.targetSHA===targetSHA)?.targetSHA,targetSHA);
  // A plain clone does not carry the private original native owner token.
  // Its independently established legacy group stays available, but the
  // original-owner-only supplement must not be manufactured from clone data.
- assert.deepEqual(readPublicReconstructedBodyReading(restoredToken)?.readings.map(r=>r.targetSHA),baseTargets);if(supplement)negatives++;
+ assert.deepEqual(readPublicReconstructedBodyReading(restoredToken)?.readings.map(r=>r.targetSHA),baseTargets);
+ if(joinedAlias){assert.ok(!readPublicReconstructedBodyReading(restoredToken)?.readings.some(r=>r.targetSHA===targetSHA&&r.reviewedAssociationRequired));negatives++;}
+ if(supplement)negatives++;
  const removed=clone.units.splice(indices.at(-1),1)[0];assert.equal(await preparePublicReconstructedBodyReading(restoredArgs),null);clone.units.splice(indices.at(-1),0,removed);negatives++;
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);assert.ok(a>=0&&b>a);
  let revision=0,correction=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+edition,scopeFor:()=> 'fab',sourceConflictFor:lexical,findScopedCorrection:(_c,_scope,source)=>source===correction?'explicit correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading:()=>null};
  const run=new Function(...Object.keys(bindings),app.slice(a,b)+'return reconstructedBodySection;')(...Object.values(bindings));
- for(const [section,graph,t,targets] of [[s,doc.sections,freshToken,expectedTargets],[clone,sections,restoredToken,baseTargets]]){
+ for(const [section,graph,t,targets] of [...(joinedAlias?[]:[[s,doc.sections,freshToken,expectedTargets]]),[clone,sections,restoredToken,baseTargets]]){
   const body={label:section.label,lines:section.units.map(u=>u.text),result:section.units.map(u=>u.orig)},job={doc:{fileDigest:edition,sections:graph,publicReconstructedBodyReadingAt:p=>p===page?readPublicReconstructedBodyReading(t):null},sections:[body]};
   const before=H(JSON.stringify(body)),card=await run(job,body);assert.ok(card?.current());assert.deepEqual(card.section.result.map(H),targets);assert.equal(H(JSON.stringify(body)),before);
   correction=section.units[indices[0]].text;revision++;assert.equal(card.current(),false);assert.equal(await run(job,body),null);correction=null;negatives++;

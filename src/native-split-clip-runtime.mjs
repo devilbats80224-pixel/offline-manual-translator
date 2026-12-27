@@ -7,17 +7,21 @@ import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeSourceGraph} from './source-graphic-inventory.mjs';
-import {nativeAssociationGraphOwn,captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,screenReading} from './upload-coverage.mjs';
+import {nativeAssociationGraphOwn,captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,ownPageSourceContextCurrent,screenReading} from './upload-coverage.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
 import {parseGlossary,renderText} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {admitsDomainSentence,guardDomainSenseDraft} from './domain-candidate-admission.mjs';
 import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
-import {reviewedReconstructedSingle,reviewedReconstructedGroup,currentReviewedReconstructedCatalogue} from './reviewed-reconstructed-reading.mjs';
+import {reviewedReconstructedSingle,reviewedReconstructedGroup,currentReviewedReconstructedCatalogue,reviewedReconstructedSingleTargetCompatible} from './reviewed-reconstructed-reading.mjs';
 import {completeParagraphParts,screenClosedSourceOnlyDraft,screenRecoveredStructuredSourceOnlyDraft,compatibleReviewedParagraphTerms} from './source-semantic-group.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
+import technicalPhrases from './public-technical-phrase-pack.json' with {type:'json'};
+import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
+import {captureScopedLexicalResultCurrent} from './scoped-lexical-resolution.mjs';
+import {comparisonCaptionPair,createComparisonCaptionCurrent} from './native-comparison-caption-source.mjs';
 const candidates=new WeakMap(),draftInputs=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -104,11 +108,11 @@ export async function prepareSplitClipNativeInputs({candidate,doc,section,editio
  if(!r||r.doc!==doc||r.edition!==edition||r.section!==section||doc?.fileDigest!==edition||!/^[a-f0-9]{64}$/u.test(edition??'')||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||
    typeof open!=='function'||typeof readRevision!=='function'||signal?.aborted)return [];
  const page=section.p,whole=captureDocumentSourceContext(doc),context=captureImageCoverageContext(doc,page,revision,whole);
- let active=true;
+ let active=true,graphBound=false;
  const live=()=>{
   if(!active)return false;
   try{active=!signal?.aborted&&current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&same(r.units,section.units)&&
-    nativeAssociationGraphOwn(doc)&&graph(section)===r.graph&&pageSourceContextCurrent(context,doc,page,readRevision());}catch{active=false;}
+    ownPageSourceContextCurrent(context,doc,page,readRevision())&&(graphBound||graph(section)===r.graph);if(active)graphBound=true;}catch{active=false;}
   return active;
  };
  if(!live())return [];
@@ -284,7 +288,52 @@ function exactReviewedReconstructedContext(doc,page,context){
    JSON.stringify(context.nativeAdjacentPageLines)===JSON.stringify({prev:adjacent(-1),next:adjacent(1)})&&context.maintenanceContext===maintenanceContext(lines)&&context.documentMaintenanceContext===maintenanceContext(documentLines);
  }catch{return false;}
 }
-export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false}={}){
+// A public technical pack may include an exact reviewed non-sentence label.
+// Re-prove the paired native caption instead of converting arbitrary pack
+// members to primary readings. The returned role is only the current logical
+// reading; the normal independently scoped damaged renderer owns all paint.
+function comparisonCaptionPin(doc,page,proof){
+ const source=proof?.source,target=source==='Before'?'之前':source==='After'?'之後':null;
+ if(!target||proof.kind!=='damaged-ligature')return null;
+ const pins=technicalPhrases.filter(g=>g.edition===doc.fileDigest&&g.page===page&&g.pageCount===doc.sections.length&&g.rotation===0&&g.rows?.length===1);
+ const candidates=pins.filter(g=>g.rows[0].index===proof.ordinal&&g.rows[0].sourceSHA===proof.originalSourceSHA&&g.rows[0].target===target&&g.rows[0].targetSHA===boundedSourceSHA256(target));
+ return candidates.length===1?candidates[0]:null;
+}
+export function hasReviewedComparisonCaptionCandidate(token,doc,page,unit){
+ try{return !!comparisonCaptionPin(doc,page,readSplitClipNativeInput(token,doc,page,unit));}catch{return false;}
+}
+async function prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms,context,current,companionCurrent}){
+ try{
+  const pin=comparisonCaptionPin(doc,page,proof),source=proof.source,target=pin?.rows[0].target;
+  if(!pin||typeof companionCurrent!=='function'||!current()||!exactReviewedReconstructedContext(doc,page,context)||
+    !reviewedReconstructedSingleTargetCompatible({edition:doc.fileDigest,page,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source,targetSHA:pin.rows[0].targetSHA}))return null;
+  const section=doc.sections[page-1],units=section.units,ordinal=proof.ordinal,before=source==='Before',mateOrdinal=ordinal+(before?1:-1),mate=units[mateOrdinal],mateText=before?'After':'Before';
+  if(!mate||mate.orig!==mate.text||mate.text!==mateText||units[ordinal]!==unit||unit.orig!==unit.text||
+    units.filter(u=>u.orig===unit.orig).length!==1||units.filter(u=>u.orig===mateText).length!==1||units.some(u=>u!==unit&&u.orig===source)||
+    !comparisonCaptionPair({left:'Before',right:'After',leftBoxes:(before?unit:mate).boxes,rightBoxes:(before?mate:unit).boxes,source,target}))return null;
+  const native=nativeItemOwnershipForPage(section),a=native?.rows?.[ordinal],b=native?.rows?.[mateOrdinal],hash=boundedSourceSHA256(mateText);
+  if(!a||!b||a.role!=='native-extraction-source-items-only'||b.role!=='native-extraction-source-items-only'||a.sourceSHA!==proof.originalSourceSHA||b.sourceSHA!==hash||
+    !a.indices?.length||!b.indices?.length||!proof.rawIndices?.length||!proof.rawIndices.every(i=>a.indices.includes(i))||a.indices.some(i=>b.indices.includes(i)))return null;
+  const lexicalCurrent=captureScopedLexicalResultCurrent(terms);if(!lexicalCurrent?.())return null;
+  const snapshotTerms=new Map(Map.prototype.entries.call(terms)),profile=detectDocumentProfile(doc.sections);
+  if(!compatibleReviewedParagraphTerms(snapshotTerms,profile,source)||!compatibleReviewedParagraphTerms(snapshotTerms,profile,mateText)||!lexicalCurrent())return null;
+  const roleGeometry=JSON.stringify([unit.boxes,mate.boxes,a.geometrySHA,b.geometrySHA,a.indices,b.indices]),termBytes=JSON.stringify([...Map.prototype.entries.call(terms)]),descriptor=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=descriptor?.value;
+  const relevant=k=>typeof k!=='string'||!k.trim()||source.toLowerCase().includes(k.toLowerCase())||mateText.toLowerCase().includes(k.toLowerCase());
+  const sealed=()=>{try{
+   const d=Object.getOwnPropertyDescriptor(terms,'userKeys'),now=nativeItemOwnershipForPage(section);
+   return doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&units[mateOrdinal]===mate&&
+    unit.orig===unit.text&&mate.orig===mateText&&mate.text===mateText&&
+    now?.rows?.[ordinal]?.role===a.role&&now?.rows?.[ordinal]?.sourceSHA===a.sourceSHA&&now?.rows?.[mateOrdinal]?.role===b.role&&now?.rows?.[mateOrdinal]?.sourceSHA===b.sourceSHA&&JSON.stringify([unit.boxes,mate.boxes,now.rows[ordinal].geometrySHA,now.rows[mateOrdinal].geometrySHA,now.rows[ordinal].indices,now.rows[mateOrdinal].indices])===roleGeometry&&
+    Object.getPrototypeOf(terms)===Map.prototype&&JSON.stringify([...Map.prototype.entries.call(terms)])===termBytes&&!!d===!!descriptor&&(!d||Object.hasOwn(d,'value')&&d.value===keys)&&
+    (keys===undefined||keys instanceof Set&&Object.getPrototypeOf(keys)===Set.prototype&&![...Set.prototype.values.call(keys)].some(relevant))&&
+    exactReviewedReconstructedContext(doc,page,context)&&detectDocumentProfile(doc.sections)===profile&&lexicalCurrent();
+  }catch{return false;}};
+  const live=createComparisonCaptionCurrent(sealed,[current,()=>companionCurrent(mate),()=>readSplitClipNativeInput(token,doc,page,unit)?.sourceSHA===proof.sourceSHA]);
+  if(!live()||await contextualPageDigest(section)!==pin.pageSHA||!live())return null;
+  return Object.freeze({kind:'bundled-reviewed-comparison-caption',edition:doc.fileDigest,page,ordinal,sourceSHA:proof.sourceSHA,targetSHA:pin.rows[0].targetSHA,text:target,current:live,sourceOnly:true,paintAuthority:false,automaticStore:false});
+ }catch{return null;}
+}
+export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,context,translate,current=()=>false,companionCurrent=()=>false}={}){
  try{
  const proof=readSplitClipNativeInput(token,doc,page,unit);
  if(!proof||proof.kind!=='damaged-ligature'||typeof translate!=='function'||!(terms instanceof Map)||!current())return null;
@@ -309,7 +358,9 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    relation=catalogueReading;
   }
  }
- const deterministic=maintenance?recoveredMaintenanceReading(source):relation;
+ const comparisonRelation=!relation?await prepareComparisonCaptionRelation(token,doc,page,unit,proof,{terms,context,current,companionCurrent}):null;
+ if(comparisonRelation)relation=comparisonRelation;
+ const deterministic=comparisonRelation??(maintenance?recoveredMaintenanceReading(source):relation);
  if(source.length>550||source.includes('\ufffd')||!deterministic&&((source.match(/[A-Za-z]{2,}/gu)?.length??0)<4||completeParagraphParts(source)?.length!==1)){attempt.state='source-not-admissible';return null;}
  const section=doc.sections[page-1],lines=section.units.map(u=>u.text);
  if(!same(context?.nativePageLines,lines)||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||lines[proof.ordinal]!==unit.orig){attempt.state='source-context-held';return null;}
@@ -321,7 +372,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
   nativeAdjacentPageLines:context.nativeAdjacentPageLines,nativePageLines:Object.freeze(logicalLines),nativeDocumentLines:logicalDocumentLines?Object.freeze(logicalDocumentLines):null,
   allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null};
  let valid=true,requests=0,providerFailed=false,retryHeld=false;
- const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
+ const live=()=>{if(!valid)return false;try{valid=(catalogueReading?catalogueReading.current():current()&&!!readSplitClipNativeInput(token,doc,page,unit))&&(!comparisonRelation||comparisonRelation.current())&&JSON.stringify([...terms])===termStamp&&contextStamp()===contextBytes;}catch{valid=false;}return valid;};
  const record={live,terms,context,target:null,promise:null};logicalDrafts.set(token,record);
  // This is already a sticky exact source, terms and context guard.
  attempt.live=live;
@@ -337,7 +388,7 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
    if(!live()||!answer||answer.untranslated||answer.issue||typeof answer.text!=='string'||!answer.text.trim()||
      answer.text===source||!/[\p{Script=Han}]/u.test(answer.text)||guardDomainSenseDraft(source,answer).issue||
      screenReading(source,answer.text,{maintenance:logicalContext.maintenanceContext,nativePageLines:logicalContext.nativePageLines}).state!=='reading-screen-clear'||
-     !admitsDomainSentence(source,answer.text)||!(catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
+     !admitsDomainSentence(source,answer.text)||!(comparisonRelation?comparisonRelation.current()&&answer.text===comparisonRelation.text:catalogueReading?catalogueReading.current()&&answer.text===catalogueReading.text:deterministic?screenRecoveredStructuredSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}):screenClosedSourceOnlyDraft(source,answer.text,{maintenance:logicalContext.maintenanceContext}))){attempt.state=providerFailed?'provider-attempt-failed':retryHeld?'draft-retry-budget-held':requests?'draft-attempted-qa-reject':'provider-not-asked';return null;}
    const targetSHA=boundedSourceSHA256(answer.text);
    if(!targetSHA||!live())return null;
    attempt.state='screened';
@@ -351,8 +402,11 @@ export async function translateSplitClipLogicalInput(token,doc,page,unit,{terms,
  }catch{return null;}
 }
 export function readSplitClipLogicalDraft(token,doc,page,unit){
- const proof=readSplitClipNativeInput(token,doc,page,unit),r=logicalDrafts.get(token);
- return proof&&r?.target&&r.live()&&r.target.sourceSHA===proof.sourceSHA?r.target:null;
+ // The private draft live fence already re-reads this exact original
+ // input (including catalogue/companion callbacks), so a separate full
+ // source graph read immediately before it is redundant.
+ const input=draftInputs.get(token),r=logicalDrafts.get(token);
+ return input?.doc===doc&&input.page===page&&input.row.unit===unit&&r?.target&&r.live()&&r.target.sourceSHA===input.row.sourceSHA?r.target:null;
 }
 
 // A corrected logical fragment may acquire only a *whole adjacent reading*
