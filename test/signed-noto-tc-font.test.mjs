@@ -73,3 +73,19 @@ test('Serif fit binds metric bytes to the returned attested face and releases ev
  const bytes=Uint8Array.of(1,2,3);assert.throws(()=>retainAttestedSerifFace(faces,{style:'Regular',font:make('Regular'),bytes,glyphs:['A']}));assert.equal(faces.length,1);assert.equal(faces[0].advances,null);
  assert.throws(()=>retainAttestedSerifFace(faces,{style:'Bold',font:make('Bold',true),bytes,glyphs:['B']}));assert.equal(faces.length,2);assert.throws(()=>releaseAttestedSerifFaces(faces),e=>e===error);assert.deepEqual(released,['Bold','Regular']);assert.equal(faces.length,0);releaseAttestedSerifFaces(faces);
 });
+
+test('actual signed Serif attester attempts both owned alias removals even when the first throws',async()=>{
+ const {attestSignedNotoTc}=await import('./signed-noto-tc-font.mjs'),{mkdtemp,writeFile,rm}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),path=await import('node:path');
+ const dir=await mkdtemp(path.join(process.cwd(),'.signed-serif-release-test-'));
+ try{
+  const bytes=fixture(),fontPath=path.join(dir,'test.otf'),receiptPath=path.join(dir,'receipt.json'),alias='PokadotVerifiedNotoSerifTc',family='Noto Serif CJK TC',error=Error('explicit alias removal failed');
+  await writeFile(fontPath,bytes);await writeFile(receiptPath,JSON.stringify({packageSHA:'7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c',faceSHA:createHash('sha256').update(bytes).digest('hex'),family,style:'Regular',weightClass:400,sameTables:true}));
+  for(const drift of [false,true]){
+   const registered=new Set(['Foreign']),removed=[],GlobalFonts={has:s=>registered.has(s),register:(b,s)=>{registered.add(s);return s;},remove:s=>{removed.push(s);if(s===alias)throw error;registered.delete(s);}};
+   const canvas=()=>({getContext:()=>({font:'',fillText(){},measureText(){const width=drift?29:30.4;return {width,actualBoundingBoxRight:width};},getImageData:()=>({data:new Uint8ClampedArray([0,0,0,255])})})});
+   if(drift)await assert.rejects(attestSignedNotoTc({fontPath,receiptPath,target:'一',GlobalFonts,canvas,family:'Serif'}),e=>e!==error);
+   else{const result=await attestSignedNotoTc({fontPath,receiptPath,target:'一',GlobalFonts,canvas,family:'Serif'});assert.throws(()=>result.release(),e=>e===error);result.release();}
+   assert.deepEqual(removed,[alias,family]);assert.deepEqual([...registered],['Foreign',alias]);
+  }
+ }finally{await rm(dir,{recursive:true,force:false});}
+});

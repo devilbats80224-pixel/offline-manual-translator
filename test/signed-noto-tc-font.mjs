@@ -22,6 +22,7 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
  assert.ok(!GlobalFonts.has('PingFang TC')&&!GlobalFonts.has('Microsoft JhengHei'));
  if(familyKey==='Serif')assert.ok(!GlobalFonts.has(variantAlias),'foreign explicit serif alias');
  let a,b;
+ const release=()=>{const owned=[...new Set([a,b].filter(Boolean))];a=b=null;let first=null;for(const handle of owned){try{GlobalFonts.remove(handle);}catch(e){first??=e;}}if(first)throw first;};
  try{
   a=GlobalFonts.register(bytes,variantAlias);assert.ok(a&&GlobalFonts.has(variantAlias));
   b=GlobalFonts.register(bytes,family);assert.ok(b&&GlobalFonts.has(family));
@@ -41,8 +42,8 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
    JSON.stringify({stage:'signed-tc-advance-parity',style,glyphCount:expected.length,explicit:explicitStats,stack:stackStats,threshold:.03}));
   assert.deepEqual(explicit.advances,actual.advances);assert.equal(explicit.width,actual.width);assert.equal(explicit.right,actual.right);
   assert.ok(explicit.pixels.some((v,i)=>i%4===3&&v>0));assert.ok(explicit.pixels.every((v,i)=>v===actual.pixels[i]));
-  return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
- }catch(e){if(a)GlobalFonts.remove(a);if(b)GlobalFonts.remove(b);throw e;}
+  return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release};
+ }catch(e){try{release();}catch{/* preserve the original attestation failure after both removals were attempted */}throw e;}
 }
 
 // Register custody of a newly returned attestation before any subsequent
