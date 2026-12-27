@@ -78,10 +78,16 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   assert.equal(commitPublicPrimaryBodyReadings(token,pending),true);
   // Execute the real layout unit.put wrapper, including a null put on one
   // member. The group is invalidated even when no target was written.
-  const wrapStart=nativeLayout.indexOf('for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}');
+  const wrapStart=nativeLayout.indexOf('for(const unit of section.units){const put=unit.put.bind(unit);unit.put=v=>{noteRenderUnitChange(unit);clearReviewedContextualNative(unit);clearPublicPrimaryBodyReading(unit);put(v);};}');
   assert.ok(wrapStart>0);const wrapEnd=nativeLayout.indexOf('\n',wrapStart);
-  new Function('section','clearReviewedContextualNative','clearPublicPrimaryBodyReading',nativeLayout.slice(wrapStart,wrapEnd))({units:[companion]},()=>{},clearPublicPrimaryBodyReading);
-  companion.put(null);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+  const revStart=nativeLayout.indexOf('const unitRevisions=new WeakMap();'),revEnd=nativeLayout.indexOf('const limit=',revStart);
+  assert.ok(revStart>0&&revEnd>revStart);
+  const revision=new Function('section','clearReviewedContextualNative','clearPublicPrimaryBodyReading',nativeLayout.slice(revStart,revEnd)+nativeLayout.slice(wrapStart,wrapEnd)+'\nreturn renderUnitRevision;')({units:[companion]},()=>{},clearPublicPrimaryBodyReading);
+  const beforeRevision=revision(companion),neighborRevisions=disjoint.map(x=>revision(x.u));
+  companion.put(null);assert.equal(revision(companion),beforeRevision+1);assert.deepEqual(disjoint.map(x=>revision(x.u)),neighborRevisions);
+  assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+  companion.put('foreign target');companion.put(null);assert.equal(revision(companion),beforeRevision+3,'same-value restore must not revive earlier native custody');assert.deepEqual(disjoint.map(x=>revision(x.u)),neighborRevisions);
+  assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
   assert.equal((await supplemental(job,finalBody))?.section.result.length,1);
   // Changed live scope after preparation rejects all pending members before
   // the respective actual application loops; no stale translated native tr.
