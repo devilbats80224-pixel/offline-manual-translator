@@ -275,6 +275,12 @@ jobs:
           else
             npx playwright install "$ENGINE"
           fi
+      - name: Verify readable illustrated guide at four phone widths
+        if: matrix.engine == 'chromium'
+        run: |
+          guide_tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$guide_tmp"' EXIT
+          GUIDE_ENGINE=chromium GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
       - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
         id: mobile_webkit_host
         if: matrix.engine == 'webkit'
@@ -1464,6 +1470,7 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           node scripts/verify-dist.mjs
           node scripts/stage-pages.mjs pages-output
+          node scripts/stage-illustrated-sop.mjs pages-output
       - name: Choose an artifact name unique to this run attempt
         id: pages-artifact-name
         run: node --input-type=module -e 'import {pagesArtifactName} from "./scripts/stage-pages.mjs"; console.log("name="+pagesArtifactName(process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT));' >> "$GITHUB_OUTPUT"
@@ -1504,7 +1511,8 @@ jobs:
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual"; then
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
+              node scripts/stage-illustrated-sop.mjs --readback pages-output "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

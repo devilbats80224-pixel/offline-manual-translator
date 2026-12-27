@@ -1,0 +1,174 @@
+{
+  "schema": "translator-illustrated-synthetic-v1",
+  "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
+  "originalSHA": "7d693b7e533fede5e42b3cadad7bec47c432d814c9b149f536380d7bb0e48d99",
+  "syntheticOnly": true,
+  "physicalPhone": false,
+  "outwardRequests": 0,
+  "errors": 0,
+  "verifiedTranslation": true,
+  "regionPreviewOnly": true,
+  "downloadNotClaimed": true,
+  "captures": [
+    {
+      "name": "01-input-desktop.png",
+      "sha256": "3c2e34dc52996209d9d66ed80a9be5398173dc8078579979dd2cfeefee7500c6",
+      "bytes": 184555,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "5fedf18fb3ae203d76a7c345c897dbd918bf7600"
+    },
+    {
+      "name": "01-start-desktop.png",
+      "sha256": "8eb806f0e4c51030223c7dd84a7e4750f0cb74f70bdaaf91f5832bd8fcc8d280",
+      "bytes": 134036,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "1792290c52df410c4a713ba7753d81921f0bffc0"
+    },
+    {
+      "name": "02-preview-desktop.png",
+      "sha256": "9ed830b7695109769cad890dd8e502d37e513168d7aca2e32b5d02ba6def27c6",
+      "bytes": 117306,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "4c5b9e0c337c7f2fc3b29371ae06d55023c8a08b"
+    },
+    {
+      "name": "03-region-desktop.png",
+      "sha256": "75db3cbabb3257a3c54cc47178e3aa09d56341f6c91e6924ca9c75aec07843f1",
+      "bytes": 128288,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "38a20131c50bdd76aab6a89b09ae1e78a684a07e"
+    },
+    {
+      "name": "03-region-result-desktop.png",
+      "sha256": "84f9812abd2a47529643efca192175605cfb23cb76795d4831e3e3c2bef251f1",
+      "bytes": 44723,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "4f199caacf3bcefdc4a66f8c0bf3e51a727b653e"
+    },
+    {
+      "name": "04-export-desktop.png",
+      "sha256": "01f8bcc3c45d32ee8117bab661e6dcba4a4a02bd43041df721dcd85fe163c8fa",
+      "bytes": 135998,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "38d4abf0712e0a3e022ff7b99994e5fb73e781ef"
+    },
+    {
+      "name": "04-history-desktop.png",
+      "sha256": "e204185255fa34890c7c96731bbd0f5969b30854fc90bae68dca572c93d0d421",
+      "bytes": 185773,
+      "dimensions": [
+        1280,
+        840
+      ],
+      "mode": "desktop",
+      "blob": "6e10103a45c8360668444f295f422030bda6e1d6"
+    },
+    {
+      "name": "01-input-mobile.png",
+      "sha256": "9d2f3b54f5f1e3b0ff0c999d338818f812e8a81108e4f7a9f022d221b3c01e99",
+      "bytes": 78058,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "badc700b4dee12bc9e1aa95822ebc987d8489137"
+    },
+    {
+      "name": "01-start-mobile.png",
+      "sha256": "143759a14aaae31dba7bc0d1ae0f40a32699d58045d94f8aec2d38b67a7fff07",
+      "bytes": 79460,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "e86e97ce676380d6b46531e7cf2182bc3e817fb1"
+    },
+    {
+      "name": "02-preview-mobile.png",
+      "sha256": "57d504858f2ec0c3474e84573337703adc98c34d00bd9f6b428d68a024a12c2a",
+      "bytes": 44309,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "6fb5336e7acf185e97b7c63aa664c2e74b4cad4e"
+    },
+    {
+      "name": "03-region-mobile.png",
+      "sha256": "d12937f26c7443780f0fff17521e84c40691d6af97b4c554d94926a380fc55ba",
+      "bytes": 58777,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "6d46c278223728580e4b421c8b01dd923d3a9b28"
+    },
+    {
+      "name": "03-region-result-mobile.png",
+      "sha256": "8dbeca6e022b791e43677275850ca07e86fc2bd0e23b29d7f2c2da79df4fc437",
+      "bytes": 48507,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "ef81061d4ff815e3b5eaaee6cb1810079f4f88ec"
+    },
+    {
+      "name": "04-export-mobile.png",
+      "sha256": "c84225a6a725d21776e7ce2297a29dc6510b84d01635e56d5f72992b3a126333",
+      "bytes": 69481,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "9eb2245bb5c7c90eecf8e2f2beca50999a186c06"
+    },
+    {
+      "name": "04-history-mobile.png",
+      "sha256": "c2dedf4d594e0144c295494eed524ae494fac212cb655774e5dee2d0b58add88",
+      "bytes": 88607,
+      "dimensions": [
+        390,
+        664
+      ],
+      "mode": "mobile",
+      "blob": "03fd0f1018cc0e440662be60ab7c18976dd03bc0"
+    }
+  ],
+  "artifactId": 17970369403,
+  "artifactSHA": "2f3f3eadb2b9036dfb433efe85750b076620b59ef784957c6bf5cb65cf89165a",
+  "captureCommit": "ddfdde9c300c07b668e26d12eaead1ea3fbd2962",
+  "deployedCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
+  "visualReview": "All fourteen original actual red callouts individually checked. Mobile history explicitly unavailable; no completed download claim.",
+  "sourceShellSHA": "be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5"
+}
