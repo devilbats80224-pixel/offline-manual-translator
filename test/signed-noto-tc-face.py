@@ -115,16 +115,19 @@ def main():
  if len(sys.argv) not in (3,4,5):return 2
  package=pathlib.Path(sys.argv[1]);target=pathlib.Path(sys.argv[2]);style=sys.argv[3] if len(sys.argv)>=4 else "Regular";family=sys.argv[4] if len(sys.argv)==5 else "Sans"
  if family not in FAMILY_MEMBERS or style not in FAMILY_MEMBERS[family]:return 2
+ phase="package-member"
  try:
-  font=package_member(package,style,family);installed=pathlib.Path("/")/member_path(style,family)
+  font=package_member(package,style,family);phase="installed-member";installed=pathlib.Path("/")/member_path(style,family)
   if installed.is_symlink() or installed.stat().st_size!=len(font) or installed.read_bytes()!=font:raise ValueError("installed member mismatch")
-  idx,face=project_sfnt(font,style,family)
+  phase="project-face";idx,face=project_sfnt(font,style,family)
+  phase="write-face"
   if target.exists() or target.is_symlink():raise ValueError("temporary face already exists")
   fd=os.open(target,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
   with os.fdopen(fd,"wb") as f:f.write(face);f.flush();os.fsync(f.fileno())
+  phase="readback-face"
   if target.read_bytes()!=face:raise ValueError("projected face readback")
   print(json.dumps({"packageSHA":PACKAGE_SHA,"collectionSHA":sha(font),"faceSHA":sha(face),"faceIndex":idx,"family":FAMILIES[family],"style":style,"sameTables":True,**({"weightClass":700 if style=="Bold" else 400} if family=="Serif" or style=="Bold" else {})}))
   return 0
  except (OSError,ValueError,struct.error,UnicodeError,subprocess.SubprocessError,tarfile.TarError):
-  print("signed TC face proof held",file=sys.stderr);return 1
+  print("signed TC face proof held: "+phase,file=sys.stderr);return 1
 if __name__=="__main__":sys.exit(main())

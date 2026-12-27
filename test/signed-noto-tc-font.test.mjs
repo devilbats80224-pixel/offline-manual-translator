@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sfntGlyphAdvance} from './signed-noto-tc-font.mjs';
+import {sfntGlyphAdvance,projectSignedFace} from './signed-noto-tc-font.mjs';
+test('projector captures child stderr and returns only a closed refusal',()=>{
+ const raw='invented-private-output-marker',write=process.stderr.write,echo=[];
+ process.stderr.write=function(chunk){echo.push(String(chunk));return true;};
+ try{
+  const refused=projectSignedFace(['-c','import sys;sys.stderr.write("'+raw+'");sys.exit(7)']);
+  assert.deepEqual(refused,{ok:false,held:'projection-process'});
+  const held=projectSignedFace(['-c','import sys;sys.stderr.write("signed TC face proof held: project-face\\n");sys.exit(1)']);
+  assert.deepEqual(held,{ok:false,held:'projection-project-face'});
+  const success=projectSignedFace(['-c','print("invented-receipt")']);assert.deepEqual(success,{ok:true,receipt:'invented-receipt\n'});
+ }finally{process.stderr.write=write;}
+ assert.deepEqual(echo,[]);
+});
 function fixture(glyph=1){
  const head=Buffer.alloc(54),hhea=Buffer.alloc(36),maxp=Buffer.alloc(6),hmtx=Buffer.alloc(8),cmap=Buffer.alloc(40);
  head.writeUInt16BE(1000,18);hhea.writeUInt16BE(2,34);maxp.writeUInt16BE(2,4);
@@ -45,7 +57,9 @@ test('selected signed Bold uses its own explicit variant alias and actual stack 
 
 
 test('explicit signed Serif TC Regular/Bold separate exact aliases, no fallback or wrong receipt',async()=>{
- const {attestSignedNotoTc}=await import('./signed-noto-tc-font.mjs');
+ const {attestSignedNotoTc,signedFaceProjectionHeld}=await import('./signed-noto-tc-font.mjs');
+ for(const s of ['package-member','installed-member','project-face','write-face','readback-face'])assert.equal(signedFaceProjectionHeld('signed TC face proof held: '+s+'\n'),'projection-'+s);
+ for(const raw of ['raw path','signed TC face proof held: unknown','signed TC face proof held: project-face\nraw path',null])assert.equal(signedFaceProjectionHeld(raw),'projection-process');
  const {mkdtemp,writeFile,rm}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),path=await import('node:path');
  const dir=await mkdtemp(path.join(process.cwd(),'.signed-serif-test-'));
  try{
@@ -53,16 +67,17 @@ test('explicit signed Serif TC Regular/Bold separate exact aliases, no fallback 
   const base={packageSHA:'7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c',faceSHA:createHash('sha256').update(bytes).digest('hex'),family:'Noto Serif CJK TC',sameTables:true};
   for(const style of ['Regular','Bold']){
    const alias='PokadotVerifiedNotoSerifTc'+(style==='Bold'?'Bold':''),prefix=style==='Bold'?'bold ':'',receipt={...base,style,weightClass:style==='Bold'?700:400};
-   const run=async({changed={},family='Serif',fallback=false,pixels=false,foreignAlias=false,partialRegistration=false}={})=>{
+   const run=async({changed={},family='Serif',fallback=false,pixels=false,foreignAlias=false,partialRegistration=false,expectedHeld=null,observerThrows=false}={})=>{
+    const traces=[];
     await writeFile(receiptPath,JSON.stringify({...receipt,...changed}));
     const registered=new Set(foreignAlias?[alias]:[]),calls=[],GlobalFonts={has:s=>registered.has(s),register:(b,s)=>{assert.deepEqual(b,bytes);if(partialRegistration&&s===receipt.family)return null;registered.add(s);return s;},remove:s=>registered.delete(s)};
     const canvas=()=>({getContext:()=>({font:'',fillText(){},measureText(){calls.push(this.font);const width=this.font.includes('serif')&&fallback?29:30.4;return {width,actualBoundingBoxRight:width};},getImageData(){return {data:new Uint8ClampedArray([this.font.includes('serif')&&pixels?1:0,0,0,255])};}})});
-    try{const result=await attestSignedNotoTc({fontPath,receiptPath,target:'一',GlobalFonts,canvas,style,family});result.release();
+    try{const result=await attestSignedNotoTc({fontPath,receiptPath,target:'一',GlobalFonts,canvas,style,family,onStage:s=>{traces.push(s);if(observerThrows)throw Error('observer');}});result.release();
      assert.ok(calls.includes(prefix+'32px "'+alias+'"'));assert.ok(calls.includes(prefix+'32px "Noto Serif CJK TC",serif'));assert.equal(result.receipt.family,receipt.family);return result;
-    }finally{assert.equal(registered.size,foreignAlias?1:0);}
+    }finally{assert.equal(registered.size,foreignAlias?1:0);if(expectedHeld)assert.equal(traces.at(-1),expectedHeld);}
    };
-   assert.equal((await run()).receipt.exactStackPixels,true);
-   for(const opts of [{changed:{family:'Noto Sans CJK TC'}},{changed:{style:style==='Bold'?'Regular':'Bold'}},{changed:{weightClass:style==='Bold'?400:700}},{changed:{faceSHA:'0'.repeat(64)}},{family:'Unknown'},{fallback:true},{pixels:true},{foreignAlias:true},{partialRegistration:true}])await assert.rejects(run(opts));
+   assert.equal((await run({observerThrows:true,expectedHeld:'face-pixel-parity'})).receipt.exactStackPixels,true);
+   for(const opts of [{changed:{family:'Noto Sans CJK TC'},expectedHeld:'face-pin'},{changed:{style:style==='Bold'?'Regular':'Bold'},expectedHeld:'face-pin'},{changed:{weightClass:style==='Bold'?400:700},expectedHeld:'face-pin'},{changed:{faceSHA:'0'.repeat(64)},expectedHeld:'face-pin'},{family:'Unknown',expectedHeld:'face-role'},{fallback:true,expectedHeld:'face-advance-parity'},{pixels:true,expectedHeld:'face-pixel-parity'},{foreignAlias:true,expectedHeld:'face-foreign-alias'},{partialRegistration:true,expectedHeld:'face-register-family'}])await assert.rejects(run(opts));
   }
  }finally{await rm(dir,{recursive:true,force:false});}
 });
