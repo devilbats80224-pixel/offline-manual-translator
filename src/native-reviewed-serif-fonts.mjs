@@ -1,11 +1,14 @@
 import manifest from './native-reviewed-serif-fonts.json' with {type:'json'};
+import registry from './reviewed-complete-native-source-groups.json' with {type:'json'};
+import {resolveReviewedSerifScope,reviewedSerifCurrentTargetRoute} from './native-reviewed-serif-scope.mjs';
 import {reviewedCompleteGroupEmphasisCurrent} from './native-paragraph-physical-source.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const roles=Object.freeze(['Regular','Bold']),schema='reviewed-native-serif-v1';
 const selector='script[data-native-serif-font]',sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const scopeValid=manifest.schema===schema&&boundedSourceSHA256(JSON.stringify(manifest.records))===manifest.scopeSHA;
-const approved=e=>reviewedCompleteGroupEmphasisCurrent(e)&&scopeValid&&manifest.records.some(r=>r.edition===e.edition&&r.page===e.page&&same(r.members,e.members)&&r.sourceSHA===e.sourceSHA&&r.targetSHA===e.targetSHA);
+const activeScope=resolveReviewedSerifScope(manifest,registry,boundedSourceSHA256),scopeValid=!!activeScope;
+export function reviewedNativeSerifRoute(emphasis){return reviewedCompleteGroupEmphasisCurrent(emphasis)&&scopeValid?reviewedSerifCurrentTargetRoute(activeScope,emphasis):null;}
+const approved=e=>reviewedNativeSerifRoute(e)==='reviewed-subset';
 function projectNodes(doc){
  const nodes=Array.from(doc.querySelectorAll(selector));if(nodes.length!==2)return null;
  const out=[];
@@ -34,7 +37,7 @@ async function decoded(assets,current){
 // Read-only package witness. It never installs a font or grants source,
 // physical, semantic or Save authority.
 export async function inspectNativeReviewedSerifAssets(doc=globalThis.document){
- try{if(!scopeValid)return null;const assets=projectNodes(doc);if(!assets)return null;const value=await decoded(assets,()=>nodesCurrent(doc,assets));return value?Object.freeze({schema,scopeSHA:manifest.scopeSHA,faces:Object.freeze(value.map(({role,pin})=>Object.freeze({role,alias:pin.alias,weight:pin.weight,sha:pin.sha,bytes:pin.bytes,originalSHA:pin.originalSHA}))),sourceOnly:true,paintAuthority:false}):null;}catch{return null;}
+ try{if(!scopeValid)return null;const assets=projectNodes(doc);if(!assets)return null;const value=await decoded(assets,()=>nodesCurrent(doc,assets));return value?Object.freeze({schema,scopeSHA:manifest.scopeSHA,activeScopeSHA:activeScope.activeScopeSHA,activeRecords:activeScope.active.length,retiredRecords:activeScope.retired.length,faces:Object.freeze(value.map(({role,pin})=>Object.freeze({role,alias:pin.alias,weight:pin.weight,sha:pin.sha,bytes:pin.bytes,originalSHA:pin.originalSHA}))),sourceOnly:true,paintAuthority:false}):null;}catch{return null;}
 }
 const reserved=new WeakSet();
 export async function acquireReviewedNativeSerifFonts({emphases,current,signal}={}){
