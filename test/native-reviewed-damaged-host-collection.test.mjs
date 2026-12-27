@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {denseOwnDataArray} from '../src/source-graphic-inventory.mjs';
+import {retainedDamagedPreviewEligible,mergeReviewedDamagedPreviewPixels,projectReviewedDamagedMergedRegions} from '../src/native-reviewed-damaged-host.mjs';
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from '../src/native-reviewed-fixed-bytes.mjs';
+// This exercises the actual collection admission/ledger code at its private
+// reader seam. It intentionally supplies no carrier, PDF, or paint authority.
+test('complete registered multi-page host scope refuses caller subsets, reordered pages and replay before any renderer opens',async()=>{
+ const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),code=raw.replace(/^import .*?;$/gm,'').replace(/^export /gm,'');
+ const doc={fileDigest:'a'.repeat(64),sections:[]},views=[],bodies=[],brands=new WeakMap();
+ for(let p=1;p<=3;p++){
+  const unit={orig:'source'+p,text:'source'+p,tr:null,boxes:[{x:1,y:2,w:3,h:4,noOverlay:false,text:'source'+p}]},body={label:'p'+p,lines:[unit.orig],result:[unit.orig],unresolved:[true]},view={groups:[],splitGroups:[{sourceSHA:'logical'+p,targetSHA:'target'+p,members:[{page:p,ordinal:1,originalSourceSHA:'raw'+p,logicalSourceSHA:'logical'+p}]}],result:['中文'+p]};
+  doc.sections.push({label:body.label,p,units:[unit]});views.push({page:p,view});bodies.push(body);brands.set(view,{doc,body});
+ }
+ const reader=(v,d,b)=>brands.get(v)?.doc===d&&brands.get(v)?.body===b?v:null;
+ const {createReviewedDamagedHostCollection,readReviewedDamagedHostBoundCarriers,readReviewedDamagedHostBoundOmission}=new Function('readNativeMainBodyProjection','denseOwnDataArray','reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes',code+'\nreturn {createReviewedDamagedHostCollection,readReviewedDamagedHostBoundCarriers,readReviewedDamagedHostBoundOmission};')(reader,denseOwnDataArray,reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes);
+ const c=createReviewedDamagedHostCollection();for(let i=0;i<3;i++)assert.ok(c.register(doc,bodies[i],views[i].view,async()=>null));
+ let live=true,opens=0;const cover={selection:null,pages:views.slice(),current:()=>live};
+ const token=c.captureMany(doc,null,cover,()=>true);assert.ok(token);assert.deepEqual(token.pages.map(p=>p.page),[1,2,3]);
+ assert.equal(c.captureMany(doc,null,{...cover,pages:views.slice(0,2)},()=>true),null);
+ assert.equal(c.captureMany(doc,null,{...cover,pages:[views[1],views[0],views[2]]},()=>true),null);
+ assert.equal(c.captureMany({...doc},null,cover,()=>true),null);
+ const source=new Uint8Array(8),base={source,sourceSha:doc.fileDigest,open:()=>{opens++;}};
+ assert.equal(await token.prepare({...base,ordinaryByPage:[{page:1,ordinals:[]},{page:2,ordinals:[]}]}),null);
+ assert.equal(await token.prepare({...base,ordinaryByPage:[{page:1,ordinals:[]},{page:2,ordinals:[]},{page:3,ordinals:[]}]}),null);
+ assert.equal(opens,0);assert.equal(readReviewedDamagedHostBoundCarriers({current:()=>true},doc,source),null);assert.equal(readReviewedDamagedHostBoundOmission({current:()=>true},doc,source,1),null);
+ live=false;assert.equal(token.current(),false);live=true;assert.equal(token.current(),false);
+});
+test('whole app cover keeps every current registered damaged page and refuses unrelated independent group',async()=>{
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=source.indexOf('const reviewedDamagedBodyViews='),b=source.indexOf('function clearMainBodyProjection(',a);assert.ok(a>=0&&b>a);
+ const paragraphs=new WeakMap(),splits=new WeakMap(),registrations=new WeakMap(),j={sections:[],doc:{sections:[]}};
+ for(let p=1;p<=3;p++){const body={label:'p'+p};j.sections.push(body);j.doc.sections.push({label:body.label,p});splits.set(body,[{}]);}
+ j.doc.nativeReviewedDamagedBodyViewCurrent=(body,view)=>registrations.get(body)===view&&view.current();
+ j.doc.registerNativeReviewedDamagedBodyView=(body,view)=>(registrations.set(body,view),true);
+ const main=()=>({groups:[],splitGroups:[{members:[{}]}],current:()=>true});
+ const coverFor=new Function('mainBodyProjection','nativeParagraphReadings','nativeSplitClipReadings',source.slice(a,b)+'\nreturn prepareReviewedDamagedExportCover;')(main,paragraphs,splits);
+ const cover=coverFor(j,null);assert.ok(cover?.current());assert.deepEqual(cover.pages.map(p=>p.page),[1,2,3]);assert.equal(cover.selection,null);assert.equal(coverFor(j,null),cover);assert.equal(cover.page,undefined);
+ const single=coverFor(j,2);assert.equal(single.page,2);assert.equal(single.selection,2);assert.equal(single.view,cover.pages[1].view);assert.ok(cover.current());
+ paragraphs.set(j.sections[2],[{}]);assert.equal(cover.current(),false);paragraphs.delete(j.sections[2]);assert.equal(cover.current(),false);assert.ok(single.current());
+});
+
+// Exact current application host selection against the independently retained
+// TEL shape (7 pages, 16 main + 14 independently reviewed side records).
+// The private native readers are controlled at their seams; this grants no
+// real paint. The existing renderer still independently re-proves pixels.
+test('preview retains separately reviewed source groups without requiring equal main/readings counts or granting Save',async()=>{
+ const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),code=raw.replace(/^import .*?;$/gm,'').replace(/^export /gm,'');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const reviewedDamagedBodyViews='),b=app.indexOf('function clearMainBodyProjection(',a);assert.ok(a>=0&&b>a);
+ const brands=new WeakMap(),sources=new WeakMap(),owners=new WeakMap(),reviews=new WeakMap(),paragraphs=new WeakMap(),splits=new WeakMap(),registrations=new WeakMap(),views=new WeakMap(),j={sections:[],doc:{fileDigest:'f'.repeat(64),sections:[]}};
+ const sha=x=>'hash:'+x,doc=j.doc,reader=(v,d,b)=>brands.get(v)?.doc===d&&brands.get(v)?.body===b?v:null,native=(t,d,p,u)=>{const r=sources.get(t);return r?.doc===d&&r.page===p&&r.unit===u?r.proof:null;},role=({doc,page,unit,tokens})=>{const t=tokens[0]?.token,r=reviews.get(t);return r&&native(t,doc,page,unit)?r.exact:null;};
+ const api=new Function('readNativeMainBodyProjection','readSplitClipNativeInput','reviewedLogicalRoleProjection','nativeItemOwnershipForDocument','sha','denseOwnDataArray','reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes',code+'\nreturn {captureReviewedDamagedPreviewSubset,readReviewedDamagedPreviewSubset};')(reader,native,role,(d,p)=>d===doc?owners.get(doc.sections[p-1]):null,sha,denseOwnDataArray,reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes);
+ const shapes=[[[4,5,9,11],[0]],[[4,5,8],[0,3]],[[4,5],[0,2]],[[3,4],[0,2,5]],[[3,4],[0,2]],[[6],[0,2]],[[5,7],[0,11]]];
+ for(const [k,[selected,retained]] of shapes.entries()){
+  const page=k+1,units=Array.from({length:16},(_,i)=>({orig:'raw'+page+':'+i,text:'raw'+page+':'+i,tr:null,boxes:[{x:1,y:10+i*10,w:5,h:8,noOverlay:false,text:'raw'+page+':'+i}]})),body={label:'p'+page,lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:units.map(()=>true)},records=[],groups=[],result=body.result.slice(),section={p:page,label:body.label,units};
+  doc.sections.push(section);j.sections.push(body);owners.set(section,{rows:units.map((u,i)=>({role:'native-extraction-source-items-only',sourceSHA:sha(u.orig),geometrySHA:'geom'+i,indices:[i]}))});
+  for(const i of [...selected,...retained]){
+   const u=units[i],source='logical'+page+':'+i,sourceSHA=sha(source),target='譯'+page+':'+i,targetSHA=sha(target),token={},member={page,ordinal:i,originalSourceSHA:sha(u.orig),logicalSourceSHA:sourceSHA},record={token,page,ordinal:i,source,sourceSHA,logicalOwner:null};
+   sources.set(token,{doc,page,unit:u,proof:{kind:'damaged-ligature',ordinal:i,originalSourceSHA:sha(u.orig),source,sourceSHA}});
+   if(selected.includes(i)){groups.push({sourceSHA,targetSHA,members:[{...member,ordinal:i+1}]});result[i]=target;}
+   else {const review={sourceSHA,targetSHA,text:target,reviewedLogicalRole:'running-title',members:[member],bundledReviewedReading:true,sourceOnly:true,paintAuthority:false,automaticStore:false,current:()=>true};record.logicalOwner={reviewed:review,current:()=>true};reviews.set(token,{exact:{sourceSHA,targetSHA,target,role:'running-title',members:[member]}});}
+   records.push(record);
+  }
+  const view={groups:[],splitGroups:groups,result,current:()=>true};brands.set(view,{doc,body});views.set(body,view);splits.set(body,records);
+ }
+ j.doc.nativeReviewedDamagedBodyViewCurrent=(body,view)=>registrations.get(body)===view&&view.current();
+ j.doc.registerNativeReviewedDamagedBodyView=(body,view)=>(registrations.set(body,view),true);
+ const coverFor=new Function('mainBodyProjection','nativeParagraphReadings','nativeSplitClipReadings','captureReviewedDamagedPreviewSubset','readReviewedDamagedPreviewSubset',app.slice(a,b)+'\nreturn prepareReviewedDamagedExportCover;')((j,body)=>views.get(body),paragraphs,splits,api.captureReviewedDamagedPreviewSubset,api.readReviewedDamagedPreviewSubset);
+ assert.equal(coverFor(j,null),null); // Save never receives an incomplete cover
+ let selectedCount=0,retainedCount=0;
+ for(const [k,[selected,retained]] of shapes.entries()){
+  const cover=coverFor(j,k+1),t=cover?.previewSubset;assert.ok(cover?.current()&&t?.previewOnly&&!t.saveAuthority);assert.deepEqual(t.selected,selected);assert.deepEqual(t.retained,retained);selectedCount+=t.selected.length;retainedCount+=t.retained.length;
+  assert.equal(api.readReviewedDamagedPreviewSubset({...t},doc,cover.view),null);assert.equal(api.readReviewedDamagedPreviewSubset(t,{...doc},cover.view),null);
+ }
+ assert.equal(selectedCount,16);assert.equal(retainedCount,14);
+ const focus={...j,sections:[]};focus.sections[4]=j.sections[4];
+ assert.deepEqual(coverFor(focus,5)?.previewSubset?.selected,shapes[4][0]);
+ assert.match(app,/getPdfDirectPreview\(paintJob,page,[\s\S]{0,320}nativeReviewedDamagedCover:prepareReviewedDamagedExportCover\(paintJob,page\)/u);
+ const p1=j.sections[0],cover=coverFor(j,1),view=cover.view,records=splits.get(p1),side=records.find(r=>r.logicalOwner),member=side.logicalOwner.reviewed.members[0];
+ const extra=doc.sections[0].units[1],extraMember={page:1,ordinal:1,originalSourceSHA:sha(extra.orig),logicalSourceSHA:sha(extra.orig)};
+ side.logicalOwner.reviewed.members.push(extraMember);reviews.get(side.token).exact.members.push(extraMember);
+ assert.equal(cover.current(),false);const grouped=coverFor(j,1);assert.deepEqual(grouped?.previewSubset?.retained,[0,1]);
+ side.logicalOwner.reviewed.members[1]={...member,ordinal:4};reviews.get(side.token).exact.members[1]=side.logicalOwner.reviewed.members[1];assert.equal(grouped.current(),false);assert.equal(coverFor(j,1),null);
+});
+
+test('partial retained preview does not require unrelated completion, but exact owner and pixel identity remain mandatory',async()=>{
+ const args={partial:true,selected:[2],placements:[{rowId:0}],ordinaryComplete:false,unrelatedOverflow:true};
+ assert.equal(retainedDamagedPreviewEligible(args),true);assert.equal(retainedDamagedPreviewEligible({...args,partial:false}),false);assert.equal(retainedDamagedPreviewEligible({...args,placements:[{rowId:2}]}),false);
+ const original=new Uint8Array(16).fill(255),base=original.slice(),visible=original.slice();base[0]=15;visible[8]=30;
+ const delta=mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[0,0,1,1],[1,0,2,1]]);assert.ok(delta);assert.equal(delta.merged[0],base[0]);assert.equal(delta.merged[8],30);assert.equal(delta.changed,1);
+ const g={ordinal:2,sourceSHA:'a'.repeat(64),targetSHA:'b'.repeat(64),rects:[[2,0,3,1]]},inputs={original,base,merged:delta.merged,width:4,height:1,groups:[g],changed:delta.changed};
+ const receipt=await projectReviewedDamagedMergedRegions(inputs);assert.equal(receipt?.[0].changedPixels,1);assert.notEqual(receipt[0].beforeRegionSha,receipt[0].afterRegionSha);
+ assert.equal(await projectReviewedDamagedMergedRegions({...inputs,groups:[{...g,rects:[[0,0,3,1]]}]}),null);
+ const wrong=delta.merged.slice();wrong[12]=5;assert.equal(await projectReviewedDamagedMergedRegions({...inputs,merged:wrong,changed:2}),null);assert.equal(await projectReviewedDamagedMergedRegions({...inputs,merged:wrong,changed:1}),null);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[2,0,3,1]]),null);
+});
+
+test('current damaged preview retries only a genuinely named held owner and preserves its source, not arbitrary unknown failures',async()=>{
+ const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=raw.indexOf('async function prepareRetainedHostPreview('),b=raw.indexOf('async function prepareHost(',a);assert.ok(a>=0&&b>a);
+ const brands=new WeakMap(),source=new Uint8Array([1,2,3]),doc={fileDigest:'a'.repeat(64)},r={doc,ordinals:Object.freeze([4,5,9,11])},args={source,sourceSha:doc.fileDigest,ordinaryOrdinals:[]};
+ let mode='known',current=true,attempts=[];
+ const stub=async(row,live,options,seal,previewOnly)=>{assert.ok(previewOnly&&live()&&equalReviewedFixedBytes(source,seal));attempts.push([...row.ordinals]);
+  if(mode==='unknown'){options.onOwnerHold('source-owner',9);return null;}
+  if(mode==='foreign'){options.onOwnerHold('source-geometry-protected-conflict',99);return null;}
+  if(mode==='stale'){options.onOwnerHold('source-geometry-protected-conflict',9);current=false;return null;}
+  if(row.ordinals.includes(9)){options.onOwnerHold('source-geometry-protected-conflict',9);return null;}
+  if(mode==='second'&&row.ordinals.includes(5)){options.onOwnerHold('omission-line-unique-show',5);return null;}
+  const prepared=Object.freeze({current:live,host:{binding:{ordinals:row.ordinals}}});brands.set(prepared,{doc,source});return prepared;
+ };
+ const exact=a=>Array.isArray(a)&&denseOwnDataArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1;
+ const run=new Function('reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes','own','exactArray','arrayCurrent','same','prepareHost','preparedPreviews',raw.slice(a,b)+'return prepareRetainedHostPreview;')(reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes,(o,k)=>o[k],exact,(a,b)=>exact(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]),(a,b)=>JSON.stringify(a)===JSON.stringify(b),stub,brands);
+ const result=await run(r,()=>current,args);assert.deepEqual(attempts,[[4,5,9,11],[4,5,11]]);assert.deepEqual(result.heldOrdinals,[9]);assert.ok(brands.has(result)&&result.current());assert.deepEqual(r.ordinals,[4,5,9,11]);
+ mode='second';attempts=[];const two=await run(r,()=>current,args);assert.deepEqual(attempts,[[4,5,9,11],[4,5,11],[4,11]]);assert.deepEqual(two.heldOrdinals,[5,9]);
+ for(const m of ['unknown','foreign','stale']){mode=m;attempts=[];current=true;assert.equal(await run(r,()=>current,args),null,m);assert.equal(attempts.length,1);}
+ assert.equal(result.current(),false);
+});
+
+test('exact raw native owner selects whole show operators by complete original text stream, not guessed nearby bounds',async()=>{
+ const {compileExactNativeOwnedShowTranscript:compile}=await import('../src/native-logical-role-page-omission.mjs'),row=(i,text,eligible=true)=>({i,text,eligible,bounds:[0,0,1,1]});
+ const items=[{str:'same'},{str:' '},{str:'same source'},{str:'end'}],out=[row(1,'same'),row(2,' '),row(3,'same '),row(4,'source'),row(5,'end')],m=compile(items,out);
+ assert.deepEqual(m.line([2],'same source')?.indexes,[2,3]);assert.equal(m.line([2],'same source').offset,4);
+ assert.equal(m.line([0,2],'samesamesource')?.offset,0);
+ assert.equal(m.line([0,3],'sameend'),null);
+ assert.equal(m.line([2],'same'),null);
+ assert.equal(compile(items,[row(1,'samesame'),row(2,'source'),row(3,'end')]).line([2],'same source'),null);
+ assert.equal(compile(items,[row(1,'same'),row(2,'same ',false),row(3,'source'),row(4,'end')]).line([2],'same source'),null);
+ const wrong=compile(items,[row(1,'same'),row(2,'wrong source'),row(3,'end')]);assert.equal(wrong.diagnostics.streamEquivalent,false);assert.equal(wrong.line([2],'same source'),null);
+ assert.equal(compile(items,[row(2,'same'),row(1,'same source'),row(3,'end')]),null);
+});
