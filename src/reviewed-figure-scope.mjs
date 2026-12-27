@@ -82,6 +82,35 @@ export function verifiedRasterWordmark({asset,anchor,occupied=[],catalog=wordmar
  return out.some(({box})=>occupied.some(q=>overlaps(q,box)))?null:out;
 }
 
+// A verified wordmark is one graphic owner, not a whole-page OCR receipt.
+// The current source inventory, never the logo count alone, decides whether
+// an exact reviewed wordmark-only page has no additional graphic work.
+export function reviewedWordmarkPageMaySkipScan(mark,inventory){
+ return mark?.imageCount===1&&goodBox(mark.anchor)&&inventory?.rasterCount===1&&
+  inventory.vector===false&&inventory.annotation===false&&inventory.annotationCount===0&&
+  inventory.annotationUnknown===false&&inventory.unboundRaster===false&&inventory.tiny===0;
+}
+// Suppression is only for exact printed members of the already approved
+// native asset, fully contained in its own verified lettering strip. An
+// inferred OCR wordmark, partial overlap, nearby source or phrase containing
+// a brand word must remain available to the ordinary OCR reading pipeline.
+export function wordmarkOcrMemberCovered(label,logo,viewportRect){
+ try{
+  const approved=logo?.approved;
+  if(!approved||reviewedRasterWordmarkAsset(approved)!==approved||
+     approved.source!=='Foamtec International · Wilshire Contamination Control Division · cleaning critical surfaces'||
+     !Array.isArray(logo.tiles)||logo.tiles.length!==3||typeof viewportRect!=='function')return false;
+  const expected=verifiedRasterWordmark({asset:approved,anchor:logo.anchor});
+  if(!expected||!logo.tiles.every((t,i)=>goodBox(t?.box)&&t.box.every((v,j)=>v===expected[i].box[j])&&
+     t.labels?.length===1&&t.labels[0].text===expected[i].labels[0].text))return false;
+  const text=typeof label?.text==='string'?label.text.trim().replace(/\s+/gu,' ').toLowerCase():null;
+  const roles=[new Set(['foamtec international','foamtec','international']),new Set(['wilshire contamination control division']),new Set(['cleaning critical surfaces'])];
+  const i=roles.findIndex(xs=>xs.has(text));if(i<0)return false;
+  const src=label.rect,strip=viewportRect(expected[i].box),valid=x=>x&&[x.x,x.y,x.w,x.h].every(Number.isFinite)&&x.w>0&&x.h>0;
+  return valid(src)&&valid(strip)&&src.x>=strip.x&&src.y>=strip.y&&src.x+src.w<=strip.x+strip.w&&src.y+src.h<=strip.y+strip.h;
+ }catch{return false;}
+}
+
 // Test the page rendered with exactly this image's paint op removed.
 export function isWordmarkPaperBackdrop(pixels){
  return Boolean(pixels?.length&&pixels.length%4===0&&pixels.every(value=>value===255));
