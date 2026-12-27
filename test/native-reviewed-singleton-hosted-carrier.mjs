@@ -24,6 +24,8 @@ import {prepareReviewedSingletonWorkerSource} from '../src/native-reviewed-singl
 import {reviewedSingletonWorkerDiagnosticStage} from '../src/pdf-native-worker-boundary.mjs';
 import {proveGenericUiNativeTranscript,genericUiPopplerPixels,missingGenericUiModes} from './native-reviewed-generic-ui-proof.mjs';
 import {verifyReviewedSingletonSource} from './reviewed-native-singleton-source-fixture.mjs';
+import {verifyReviewedGroupAssociations} from './reviewed-group-association-source-fixture.mjs';
+import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent} from '../src/native-paragraph-physical-source.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
 const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:20,ready:false}];
@@ -149,6 +151,57 @@ async function checkSplit({source,edition,wire,input,view,joint=false}){
  }catch{counts.held['split-'+key.toLowerCase()+'-proof-held']=1;}
 }
 
+// One actual signed Serif regular/bold source-fit witness. Reuses the
+// already authenticated package and existing hosted temporary directory;
+// no production font/paint grant, no model/browser, no duplicate package.
+async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,sfntGlyphAdvance,temp}){
+ const id='asml-cornell-stepper-training',entry=rows.find(r=>r.id===id),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
+ assert.equal(entry?.sha256,edition);const filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename));assert.equal(H(source),edition);
+ const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===3),expected=pin.groups.find(g=>g.sourceSHA==='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac');assert.equal(expected.targetSHA,'af1f2797e17ed764fea1ee40055206c3759f656e41c2433bbfd4ba4084a5095d');
+ let stage='source';const task=open(source.slice()),faces=[],measureCanvas=canvas(8,8);
+ try{
+  const pdf=await task.promise,sections=[];let raw;
+  assert.equal(pdf.numPages,entry.pages);
+  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),r=await page.getTextContent();sections.push((await extractNativePdfPageText({pg:page,raw:r,view:page.getViewport({scale:1}),p,OPS})).section);if(p===3)raw=r;page.cleanup();}
+  const token=await preparePublicReconstructedBodyReading({source,edition,pageCount:pdf.numPages,raw,section:sections[2],sections}),proof=readPublicReconstructedBodyReading(token);assert.ok(proof);
+  let fitReceipt=null;
+  const result=await verifyReviewedGroupAssociations({fileDigest:edition,sections,renderComparison(){}},pin,proof,source,async({plan,emphasis,target})=>{
+   assert.equal(H(target),expected.targetSHA);assert.equal(plan.page,3);
+   for(const style of ['Regular','Bold']){
+    stage='signed-serif-'+style.toLowerCase();
+    const fontPath=path.join(temp,'serif-'+style+'.otf'),receiptPath=path.join(temp,'serif-'+style+'.json');
+    const receipt=execFileSync('python3',['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,style,'Serif'],{encoding:'utf8',timeout:30000});await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});
+    const texts=emphasis.segments.filter(s=>s.bold===(style==='Bold')).flatMap(s=>[...target.slice(s.start,s.end)]),unique=[...new Set(texts)],bytes=await readFile(fontPath),font=await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas,style,family:'Serif'});
+    const advances=new Map(unique.map(ch=>[ch,sfntGlyphAdvance(bytes,ch)]));assert.ok([...advances.values()].every(v=>Number.isFinite(v)&&v>0));faces.push({style,font,advances});assert.equal(font.receipt.family,'Noto Serif CJK TC');assert.equal(font.receipt.style,style);assert.equal(font.receipt.exactMetrics,true);assert.equal(font.receipt.exactStackPixels,true);
+   }
+   stage='signed-serif-whole-fit';let calls=0;const ctx=measureCanvas.getContext('2d');
+   const flow=prepareReviewedCompleteGroupTargetFlow({emphasis,current:()=>true,measure:(text,size,traits)=>{
+    calls++;assert.equal(traits.family,'Noto Serif CJK TC');assert.equal(traits.italic,false);const face=faces[traits.bold?1:0],prefix=(traits.bold?'bold ':'')+size+'px ',alias=traits.bold?'PokadotVerifiedNotoSerifTcBold':'PokadotVerifiedNotoSerifTc';
+    const read=family=>{ctx.font=prefix+family;const m=ctx.measureText(text),advances=[...text].map(ch=>ctx.measureText(ch).width);return {metrics:[m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent],advances};};
+    const explicit=read('"'+alias+'"'),actual=read('"Noto Serif CJK TC",serif');
+    assert.deepEqual(actual,explicit);const expected=[...text].map(ch=>face.advances.get(ch));assert.ok(expected.every((a,i)=>Number.isFinite(a)&&a>0&&Math.abs(a*size-actual.advances[i])<.03));
+    const [width,left,right,ascent,descent]=actual.metrics,carrier=expected.reduce((n,a)=>n+Math.round(a*1000),0)*size/1000;
+    return {width,left,right,ascent,descent,carrier};
+   }});
+   assert.ok(flow,'actual signed Serif Regular/Bold target fit held');assert.ok(reviewedCompleteGroupTargetFlowCurrent(flow));assert.deepEqual(flow.members,[1,2]);assert.equal(flow.rows.length,12);assert.equal(flow.rows.map(r=>target.slice(r.start,r.end)).join(''),target);assert.deepEqual(flow.rows.flatMap(r=>r.runs).filter(r=>r.bold).map(r=>[r.start,r.end,r.sha]),emphasis.mapped.map(r=>[r.start,r.end,r.targetSHA]));assert.equal(flow.fontAuthority,false);assert.equal(flow.paintAuthority,false);assert.equal(flow.physicalAcceptance,'held');
+   // Exact used-run font pixels at the actual selected point size. The
+   // full approved target is covered, rather than relying on a clipped
+   // long glyph inventory strip. This is font parity, NOT page painting.
+   stage='signed-serif-used-run-pixels';let pixelRuns=0;
+   const c=canvas(512,64),g=c.getContext('2d');
+   try{for(const r of flow.rows.flatMap(q=>q.runs)){
+    const text=target.slice(r.start,r.end),prefix=(r.bold?'bold ':'')+r.size+'px ',alias=r.bold?'PokadotVerifiedNotoSerifTcBold':'PokadotVerifiedNotoSerifTc';
+    const capture=family=>{g.clearRect(0,0,512,64);g.font=prefix+family;g.fillStyle='#000000';g.textBaseline='alphabetic';const m=g.measureText(text);assert.ok(8-m.actualBoundingBoxLeft>=0&&8+m.actualBoundingBoxRight<512&&36-m.actualBoundingBoxAscent>=0&&36+m.actualBoundingBoxDescent<64);g.fillText(text,8,36);return g.getImageData(0,0,512,64).data;};
+    const actual=capture('"Noto Serif CJK TC",serif'),explicit=capture('"'+alias+'"');assert.ok(actual.every((v,i)=>v===explicit[i]));if(text.trim())assert.ok(actual.some((v,i)=>i%4===3&&v>0));pixelRuns++;
+   }}finally{c.width=c.height=1;}
+   assert.equal(pixelRuns,flow.rows.flatMap(q=>q.runs).length);
+   fitReceipt={edition,page:3,pixelRuns,targetSHA:flow.targetSHA,sourcePlanSHA:flow.sourcePlanSHA,styleTranscriptSHA:flow.styleTranscriptSHA,used:flow.rows.filter(r=>r.used).length,unused:flow.rows.filter(r=>!r.used).length,points:flow.rows.flatMap(r=>r.runs.map(x=>x.size)),calls,faces:faces.map(f=>f.font.receipt),sourceOnly:true,physicalAcceptance:'held'};return flow;
+  });
+  assert.ok(fitReceipt);assert.equal(result.preprovider,1);assert.equal(result.provider,0);console.log(JSON.stringify({stage:'reviewed-complete-group-signed-fit',...fitReceipt}));return fitReceipt;
+ }catch(e){console.error(JSON.stringify({stage:'reviewed-complete-group-signed-fit',firstHeld:stage,edition,page:3,result:'held'}));throw e;}
+ finally{measureCanvas.width=measureCanvas.height=1;for(const f of faces.reverse())f.font.release();await task.destroy();}
+}
+
 try{
  if(!sourceOnly){
   assert.ok(process.env.RUNNER_TEMP);temp=await mkdtemp(path.join(process.env.RUNNER_TEMP,'native-singleton-font-'));
@@ -158,6 +211,7 @@ try{
   const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.rows[0].index===w.ordinal);return [...g.target];});
   const unique=[...new Set(targets)],fontBytes=await readFile(fontPath),metrics=unique.map(ch=>[ch,sfntGlyphAdvance(fontBytes,ch)]);assert.ok(metrics.every(([,advance])=>Number.isFinite(advance)&&advance>0));
   fonts={font:await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas}),canvas,GlobalFonts};
+  if(mode==='ordinary')await verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,sfntGlyphAdvance,temp});
   assert.ok(['ordinary','sop'].includes(mode),'hosted split is one actual packaged mode per lane');
   const {createPackagedSingletonSplitProbe}=await import('./native-reviewed-singleton-packaged-split.mjs');splitProbe=await createPackagedSingletonSplitProbe(mode,metrics);
  }
