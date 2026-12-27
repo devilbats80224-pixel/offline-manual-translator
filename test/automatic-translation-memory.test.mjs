@@ -310,7 +310,7 @@ test('actual batch commits validated body relations before slow figures, once, a
   let imagesDone=false; const revision=['current'];
   const node=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
   const env={memoryBootstrap:Promise.resolve(),loading:false,running:null,current:job,cancelled:false,pendingImagePrefetch:null,activeBatch:null,queuedExport:null,jobs:[job],__LITE__:false,$:node,setButtons:()=>{},redraw:()=>{},coverageRevision:()=>revision,readTranslationAssociationEvidence:()=>[{rows:[{sourceSHA:'a',targetSHA:'b'}]}],
-   refreshDocumentCatalog:()=>{},finished:()=>false,awaitingImages:()=>!imagesDone,activeGlossary:()=>'',publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),
+   refreshDocumentCatalog:()=>{},finished:()=>false,awaitingImages:()=>!imagesDone,activeGlossary:()=>'',publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),startImagePipelineTiming:()=>{},
    translateJobs:async()=>{calls.push('body');job.sections=[{lines:['A'],result:['甲'],unresolved:[false]}];if(bodyFailed)node('status').dataset.bad='true';},
    learnFinishedJob:async()=>{calls.push('learning');learningStarted.resolve();if(scenario==='reenter'&&calls.filter(x=>x==='learning').length===1)await learningWait.promise;job.associationBatchState='readback-confirmed';job.automaticBatchSummary={durableReadback:true};},
    translateImages:async()=>{calls.push('figures');started.resolve();await wait.promise;if(scenario==='stale-body')job.sections[0].result[0]='乙';imagesDone=true;},readyDocument:()=>imagesDone,
