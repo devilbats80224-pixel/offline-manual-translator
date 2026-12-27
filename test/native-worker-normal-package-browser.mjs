@@ -217,7 +217,7 @@ try{
      return receive.set.call(this,event=>{
       const reviewed=event.data?.kind==='reviewed'&&event.data.sourceSha===fixtureSha;
       if(reviewed)stats.reviewed++;
-      if(custody?.replyAt===null&&nativePorts.has(this)){
+      if(event.data?.kind!=='native-review-progress'&&custody?.replyAt===null&&nativePorts.has(this)){
        custody.replyAt=now();custody.reply=reviewed?'reviewed-match':'other';
       }
       return listener.call(this,event);

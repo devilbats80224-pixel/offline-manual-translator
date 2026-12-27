@@ -4,7 +4,7 @@ import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} fr
 import {exactDualBomScopedRequest,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
 import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
-import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
+import {liveNativeReviewDeadline,matchesNativeReviewDeadline,claimNativeReviewProgress,reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
@@ -252,6 +252,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
+  const progress=!safe.scopedPage&&safe.renderMode==='standard'&&!safe.fractionalPreview?claimNativeReviewProgress(signal):null;
   const renderer=input.hostRenderer;
   const recipeKey=originRemaining&&safe.fractionalPreview&&typeof renderer==='function'?JSON.stringify([safe.plan,safe.allPageUnits]):null;
   busy=true;
@@ -262,7 +263,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     const abort=()=>done(null);
     const done=value=>{
      if(finished)return;
-     finished=true;clearTimeout(timer);
+     finished=true;clearTimeout(timer);progress?.close();
      signal?.removeEventListener('abort',abort);
      if(receive){receive.onmessage=receive.onmessageerror=null;try{receive.close();}catch{}}
      if(transfer)try{transfer.close();}catch{}
@@ -272,7 +273,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      }
      resolve(value);
     };
-    timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},deadline);
+    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},progress?Math.min(deadline,progress.remaining()):deadline);};
+    arm();
     signal?.addEventListener('abort',abort,{once:true});
     if(signal?.aborted){done(null);return;}
     try{
@@ -287,7 +289,13 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      receive.onmessageerror=()=>done(null);
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
-      seen=true;
+      if(progress&&data?.kind==='native-review-progress'){
+       if(!progress.current()){done(null);return;}
+       if(urlDataKeys(data,['kind','version','nonce','sourceSha','pageNumber','phase'])&&data.version===version&&data.nonce===nonce&&data.sourceSha===safe.sourceSha&&data.pageNumber===safe.plan.pageNumber&&reviewedNativeProgressStage(data.phase)&&progress.advance(data.phase))arm();
+       return; // no milestone is a result or acceptance
+      }
+      if(progress&&!progress.current()){done(null);return;}
+      seen=true;progress?.close();
       if(!matchReply(data,safe,nonce)){
        const boundNoOp=safe.scopedPage&&data?.kind==='scoped-no-op'&&data.version===version&&data.nonce===nonce&&
         data.sourceSha===safe.sourceSha&&data.pageNumber===safe.scopedPage.pageNumber&&scopedNoOpStages.has(data.stage);
@@ -308,7 +316,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const protectedScope=safe.scopedPage?.rows[0]?.kind==='tel-composite'?Object.freeze(data.protectedScope.slice()):null;
       const telFit=protectedScope?Object.freeze(data.telFit.map(r=>Object.freeze({...r}))):null;
       try{
-       if(await sha(snapshot)!==finalSha||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(await sha(snapshot)!==finalSha||progress&&!progress.current()||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        const receipt=Object.freeze({...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
@@ -322,7 +330,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       }catch{done(null);}
      };
      receive.start();
-     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer,...(progress?{nativeReviewProgress:true}:{})},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
     }catch{done(null);}
    });
   }finally{busy=false;}

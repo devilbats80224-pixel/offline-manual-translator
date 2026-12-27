@@ -6,8 +6,74 @@ on:
 permissions:
   contents: read
 jobs:
+  release-scope:
+    name: Prove current release scope
+    runs-on: ubuntu-24.04
+    outputs:
+      lane: ${{ steps.scope.outputs.lane }}
+      runtime: ${{ steps.scope.outputs.runtime }}
+      runtime_pin: ${{ steps.scope.outputs.runtime_pin }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Classify with the previously committed guard, fail closed
+        id: scope
+        env:
+          SOP_PROJECT: translator
+          SOP_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SOP_HEAD: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf -- "$temp"' EXIT
+          # Never execute a proposed classifier to authorize its own reduced scope.
+          if [[ "$SOP_BASE" =~ ^[a-f0-9]{40}$ ]] && [[ "$(git rev-parse HEAD)" = "$SOP_HEAD" ]] &&
+             git show "$SOP_BASE:scripts/sop-release-ci.mjs" > "$temp/sop-release-ci.mjs" &&
+             git show "$SOP_BASE:scripts/sop-release-observe.mjs" > "$temp/sop-release-observe.mjs" &&
+             git show "$SOP_BASE:scripts/sop-release-scope.mjs" > "$temp/sop-release-scope.mjs" &&
+             node "$temp/sop-release-ci.mjs" > "$temp/result"; then
+            cat "$temp/result" >> "$GITHUB_OUTPUT"
+          else
+            printf 'lane=product\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  sop-docs:
+    name: SOP-only actual package and dual-device acceptance
+    needs: release-scope
+    if: needs.release-scope.outputs.lane == 'docs-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: node --test test/static-sop-policy.test.mjs test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
+      - name: Stage the exact guide and actual candidate package
+        env:
+          SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}
+        run: |
+          node --input-type=module -e 'import {mkdir,writeFile} from "node:fs/promises";import {stageIllustratedGuide} from "./scripts/stage-illustrated-sop.mjs";const p=JSON.parse(process.env.SOP_RUNTIME_PIN);await mkdir("sop-check");await writeFile("sop-check/build.json",JSON.stringify(p));await stageIllustratedGuide("sop-check");'
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual Chromium and WebKit package view, links and responsive sizes
+        env:
+          SOP_PROJECT: translator
+          SOP_PACKAGE_ROOT: sop-check/sop
+        run: node test/sop-only-visual.mjs
+
   bundle:
     name: Build pinned HTML once
+    needs: release-scope
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -503,8 +569,8 @@ jobs:
 
   mobile-retrieval:
     name: Cold mobile on iPhone WebKit retrieval
-    needs: [bundle, public-publisher-native]
-    if: always()
+    needs: [release-scope, bundle, public-publisher-native]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     env:
@@ -540,8 +606,8 @@ jobs:
 
   mobile-iphone:
     name: Cold mobile on iPhone WebKit
-    needs: [public-publisher-native, mobile-retrieval]
-    if: always()
+    needs: [release-scope, public-publisher-native, mobile-retrieval]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -1238,11 +1304,11 @@ jobs:
 
   public-publisher-shard:
     name: Public publisher Save (${{ matrix.shard }})
-    needs: [bundle, public-publisher-native]
+    needs: [release-scope, bundle, public-publisher-native]
     permissions:
       contents: read
       actions: read
-    if: always()
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1291,8 +1357,8 @@ jobs:
 
   public-publisher-save:
     name: Authenticated public-source normal Save and independent reopen
-    needs: [public-publisher-native, public-publisher-shard]
-    if: always()
+    needs: [release-scope, public-publisher-native, public-publisher-shard]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Require native host and each independent publisher shard
@@ -1417,11 +1483,17 @@ jobs:
 
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
+    needs: [release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading]
     if: always()
     runs-on: ubuntu-24.04
     steps:
+      - name: Require actual guide-only package acceptance
+        if: needs.release-scope.outputs.lane == 'docs-candidate'
+        env:
+          SOP_RESULT: ${{ needs.sop-docs.result }}
+        run: test "$SOP_RESULT" = success
       - name: Require the build and every OS
+        if: needs.release-scope.outputs.lane != 'docs-candidate'
         env:
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
@@ -1439,8 +1511,8 @@ jobs:
 
   pages-deploy:
     name: Deploy verified GitHub Pages
-    needs: [bundle, browser, offline-regression]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [release-scope, bundle, browser, offline-regression]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
@@ -1528,3 +1600,88 @@ jobs:
           READ_BACK: ${{ steps.readback.outcome }}
         run: |
           printf 'Expected: exact main bundle staged, upload visible, deployed and read back. Actual: stage=%s, visible=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$VISIBLE" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  pages-sop-deploy:
+    name: Deploy only verified SOP on the unchanged official Pages runtime
+    needs: [release-scope, sop-docs, offline-regression]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: paperflow-production-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Recheck actual current runtime and stage verified guide
+        env:
+          SOP_BASE: ${{ github.event.before }}
+          SOP_HEAD: ${{ github.sha }}
+          SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          import {observeReleaseScope} from './scripts/sop-release-observe.mjs';
+          import {stagePinnedTranslatorRuntime} from './scripts/stage-pinned-sop-runtime.mjs';
+          import {stageIllustratedGuide} from './scripts/stage-illustrated-sop.mjs';
+          const pin=JSON.parse(process.env.SOP_RUNTIME_PIN);
+          const scope=await observeReleaseScope({cwd:process.cwd(),project:'translator',base:process.env.SOP_BASE,head:process.env.SOP_HEAD});
+          assert.equal(scope.lane,'docs-candidate');assert.deepEqual(scope.runtimePin,pin);
+          await stagePinnedTranslatorRuntime({dest:'pages-output',expectedRuntime:pin});
+          const guide=await stageIllustratedGuide('pages-output');
+          await writeFile('pages-output/guide-build.json',JSON.stringify({guide_commit:process.env.GITHUB_SHA,runtime_commit:pin.commit,guide})+'\n',{flag:'wx'});
+          NODE
+      - name: Choose immutable current artifact name
+        id: pages-artifact-name
+        run: node --input-type=module -e 'import {pagesArtifactName} from "./scripts/stage-pages.mjs"; console.log("name="+pagesArtifactName(process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT));' >> "$GITHUB_OUTPUT"
+      - id: pages-upload
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: ${{ steps.pages-artifact-name.outputs.name }}
+          path: pages-output
+      - name: Wait for that exact uploaded artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_ARTIFACT_NAME: ${{ steps.pages-artifact-name.outputs.name }}
+          PAGE_ARTIFACT_ID: ${{ steps.pages-upload.outputs.artifact_id }}
+        run: node scripts/await-pages-artifact.mjs
+      - name: Publish verified guide and byte-identical runtime
+        uses: actions/deploy-pages@v4
+        id: deployment
+        with:
+          artifact_name: ${{ steps.pages-artifact-name.outputs.name }}
+      - name: Verify all live runtime and guide bytes and new guide source identity
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="https://devilbats80224-pixel.github.io/offline-manual-translator"
+          test "${PAGE_URL%/}" = "$base"
+          for delay in 0 3 8 15; do
+            sleep "$delay"
+            if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
+               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base"; then
+              for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
+                expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"
+                actual="$(curl -fsS --max-time 180 "$base/$file?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1)"
+                test "$expected" = "$actual"
+              done
+              exit 0
+            fi
+          done
+          echo 'SOP-only publish failed exact guide/runtime readback' >&2; exit 1

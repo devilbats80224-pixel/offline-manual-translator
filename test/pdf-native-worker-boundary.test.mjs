@@ -381,3 +381,52 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
  assert.ok(method,'new source offer exists as the actual layout method');
  assert.ok(layout.includes('cancelNativeWorkerReview,prepareSelectedNativeSave,prepareReadyNativeSave,regionCanvas'));
 });
+
+test('one current private normal worker can finish verified progress after the old absolute deadline; actual host text reproof is still required',async()=>{
+ const {startNativeReviewJob}=await import('../src/pdf-native-review-budget.mjs');
+ const {readWorkerNativeReplacement}=await import('../src/pdf-native-final-review.mjs');
+ const progressStages=['source-bound',...['1','1-8','2-7','4','5'].map(x=>'omission-serial-scale-'+x),'omission-proved','final-readback-proved',...['1','1-8','2-7','4','5'].map(x=>'final-verified-scale-'+x),'scales-proved'];
+ for(const scenario of ['legacy','current','wrong-host','forged','replay','idle','stale','abort','wrong-sequence','mixed-partition','finite-total']){
+  let now=0,live=true,endpoint,channel,opens=0,closes=0;
+  const client=createNativePdfWorkerClient({version,newChannel:()=>channel=fakeChannel(),start(){
+   return endpoint={postMessage(r){this.request=r;},terminate(){this.ended=true;}};
+  }});
+  // Run the existing receiving-side independent text reader on distinct
+  // controlled source/final PDF inputs. Both must be opened and geometry,
+  // translated source and protected neighbor are checked by production.
+  const item=(str,x,y,w)=>({str,transform:[1,0,0,1,x,y],width:w,height:8});
+  const job=startNativeReviewJob({clock:()=>now,...(scenario==='legacy'?{}:{progressCurrent:()=>live}),
+   work:async signal=>{
+    const receipt=await client({...input,signal});if(!receipt)return null;
+    return readWorkerNativeReplacement({...input,receipt,version,signal,open(b){
+     opens++;const original=sha(b)===input.sourceSha,neighbor=original||scenario!=='wrong-host'?'Neighbor retained':'WRONG neighbor';
+     const items=[item(original?text:localized,20,40,55),item(neighbor,100,40,30)];
+     return {promise:Promise.resolve({numPages:2,getPage:async()=>({rotate:0,view:[0,0,200,200],getTextContent:async()=>({items}),cleanup(){}})}),destroy:async()=>{closes++;}};
+    }});
+   }});
+  await Promise.resolve();assert.ok(endpoint?.request);
+  const packet=(phase,extra={})=>({kind:'native-review-progress',version,nonce:endpoint.request.nonce,sourceSha:input.sourceSha,pageNumber:1,phase,...extra});
+  const send=(phase,extra)=>channel.port1.onmessage?.({data:packet(phase,extra)});
+  const reply=()=>channel.port1.onmessage?.({data:{kind:'reviewed',renderMode:'standard',nonce:endpoint.request.nonce,version,sourceSha:input.sourceSha,finalSha:sha(out),pageNumber:1,bytes:out,proofs:[1,1.8,2.7,4,5].map(scale=>({scale,changed:2}))}});
+  assert.equal(endpoint.request.nativeReviewProgress,scenario==='legacy'?undefined:true);
+  if(['current','wrong-host'].includes(scenario)){
+   now=7000;for(const stage of progressStages){send(stage);now+=1000;}
+   assert.ok(now>9000);assert.equal(job.signal.aborted,false);reply();
+  }else if(scenario==='finite-total'){
+   // Every meaningful stage nearly consumes its watchdog; the fixed total
+   // derives from their finite count and cannot be extended by replay.
+   for(const stage of progressStages){now+=8999;send(stage);}
+   now=135001;send('scales-proved');reply();
+  }else if(scenario==='abort'){now=7000;send('source-bound');job.cancel();reply();}
+  else if(scenario==='stale'){now=7000;send('source-bound');live=false;send('omission-serial-scale-1');live=true;reply();}
+  else if(scenario==='replay'){now=1000;send('source-bound');now=8000;send('source-bound');now=10001;reply();}
+  else if(scenario==='forged'){now=7000;send('source-bound',{nonce:'f'.repeat(32)});send('source-bound',{version:'b'.repeat(64)});send('source-bound',{sourceSha:'c'.repeat(64)});send('source-bound',{pageNumber:2});now=9001;reply();}
+  else if(scenario==='wrong-sequence'){now=7000;send('omission-proved');send('final-verified-scale-5');now=9001;reply();}
+  else if(scenario==='mixed-partition'){now=1000;send('source-bound');now=2000;send('omission-serial-scale-1');now=10000;send('omission-child-scale-1');now=11001;reply();}
+  else {now=9001;reply();}
+  const result=await job.pending;
+  if(scenario==='current'){assert.equal(result?.status,'worker-scoped-replacement-review-only');assert.deepEqual([opens,closes],[2,2]);}
+  else {assert.equal(result,null,scenario);if(scenario==='wrong-host')assert.deepEqual([opens,closes],[2,2]);}
+  assert.equal(endpoint.ended,true,scenario);
+ }
+});

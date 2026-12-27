@@ -8,6 +8,7 @@ import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
 import {normalSaveScaleTag,readNormalSaveScaleTiming,recordNormalSavePhases} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
+import {reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -72,7 +73,8 @@ self.onmessage=async({data,ports})=>{
  const record=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
   recordNormalSavePhases({clock:()=>phaseTime,emit:(...parts)=>console.info(...parts)}):undefined;
  record?.('bundle-ready');
- const note=record?phase=>{phaseTime=performance.timeOrigin+performance.now();record(phase);}:undefined;
+ let progress=null;
+ const note=record||data.nativeReviewProgress===true?phase=>{if(record){phaseTime=performance.timeOrigin+performance.now();record(phase);}progress?.(phase);}:undefined;
  const timing=record?value=>{try{const row=readNormalSaveScaleTiming({phase:value.phase,scale:value.scale,...value.timing});if(row)console.info(normalSaveScaleTag,JSON.stringify(row));}catch{}}:undefined;
  note?.('request-delivered');
  const nonce=typeof data?.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
@@ -151,6 +153,12 @@ self.onmessage=async({data,ports})=>{
   const safe=boundedNativeWorkerRequest(data,build);
   if(!safe||safe.renderMode==='opaque'&&!__NATIVE_PDF_OPAQUE_REVIEW__||await hash(safe.source)!==safe.sourceSha)return miss();
   note?.('request-admitted');
+  if(data.nativeReviewProgress===true&&safe.renderMode==='standard'&&!safe.fractionalPreview){
+   const seen=new Set();progress=phase=>{
+    if(!reviewedNativeProgressStage(phase)||seen.has(phase))return;seen.add(phase);
+    try{channel.postMessage({kind:'native-review-progress',version:build,nonce,sourceSha:safe.sourceSha,pageNumber:safe.plan.pageNumber,phase});}catch{}
+   };
+  }
   let fractional;
   if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
