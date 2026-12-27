@@ -626,6 +626,15 @@ export async function prepareAtomicPrimaryVisibilityVariants(omitted,{open,OPS,s
 // Separate pure-native source-only visibility witness. No existing atomic
 // overprint exception is generalized. The outer source owner route must
 // independently rebind native geometry and protect target/worker scopes.
+const pureNativeOwnerVisibilityProofs=new WeakMap();
+// Exact source-only selected single-line owner proof. This brand carries no
+// paint or placement authority; a copied result/callback cannot supply it.
+export function reviewedPureNativeOwnerVisibilityMatches(proof,owner){
+ try{
+  const r=pureNativeOwnerVisibilityProofs.get(proof);
+  return !!r&&proof.current()===true&&owner.edition===r.edition&&owner.page===r.page&&r.rows.some(q=>q.ordinal===owner.ordinal&&q.tile===owner.tile&&q.sourceSHA===owner.sourceSHA&&q.geometrySHA===owner.geometrySHA&&same(q.scope,owner.scope));
+ }catch{return false;}
+}
 export async function preparePureNativeOwnerVisibility(args={}){return prepareNativeOwnerVisibility(args,false);}
 // Separate exact nontext rectangle lane. No change to pure-native admission,
 // no graphics recognition/completeness or paint grant.
@@ -645,12 +654,13 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   // source lines. Match each exact original line/geometry once, in original
   // order, then require *all* lines of every selected owner. No partial row
   // or coincident same-text neighboring owner can borrow the source mask.
-  const matched=new Map();let previous=-1;
+  const matched=new Map(),singleOwners=[];let previous=-1;
   for(const t of fence.snapshot){
    const matches=section.units.flatMap((u,i)=>u.boxes.flatMap((b,j)=>{const original=u.boxes.length===1?u.orig:b.text;return original===t.original&&same([b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],t.scope)?[{ordinal:i,tile:j,b}]:[];}));
    if(matches.length!==1)return null;const {ordinal,tile,b}=matches[0],u=section.units[ordinal],owner=owners.rows[ordinal];
    if(b.noOverlay===true||u.boxes.length>24||owner?.lineItemSHAs?.length!==u.boxes.length||u.orig!==u.text||u.boxes.length>1&&u.boxes.map(b=>b.text).join(' ')!==u.orig||ordinal<previous)return null;
    const count=matched.get(ordinal)??0;if(tile!==count)return null;matched.set(ordinal,count+1);previous=ordinal;
+   if(!vectorOnly&&u.boxes.length===1&&tile===0&&owner.sourceSHA===boundedSourceSHA256(t.original))singleOwners.push(Object.freeze({ordinal,tile,sourceSHA:owner.sourceSHA,geometrySHA:owner.geometrySHA,scope:Object.freeze(t.scope.slice())}));
   }
   if([...matched].some(([i,n])=>n!==section.units[i].boxes.length))return null;
   await task.destroy();task=null;if(!live())return null;
@@ -679,6 +689,6 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   }
   for(const [candidate,digest] of [[omission.bytes,r.finalSha],[v.bytes,hiddenSHA]])if((await proveNativeOriginalResourcePreservation({source:sourceSeal,sourceSha,candidate,selectedPage:pageNumber,current:live}))?.candidateSHA!==digest)return null;
   if(!live())return null;
-  const omitted=omission.bytes.slice(),visibility=v.bytes.slice();return Object.freeze({sourceSHA:sourceSha,pageNumber,omissionSHA:r.finalSha,visibilitySHA:hiddenSHA,selectedOrdinals:Object.freeze([...matched.keys()]),selectedOperatorGroups:Object.freeze(r.groups.map(g=>Object.freeze(g.map(i=>r.before.out[i].i)))),selectedRawSHAs:Object.freeze(r.selectedRawSHAs.map(g=>Object.freeze(g.slice()))),...(vectorOnly?{protectedVectorScopes:vector.rects,vectorCount:vector.vectorCount,vectorWitness:vector}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',readOmission:()=>live()?omitted.slice():null,readVisibility:()=>live()?visibility.slice():null,current:live});
+  const omitted=omission.bytes.slice(),visibility=v.bytes.slice(),proof=Object.freeze({sourceSHA:sourceSha,pageNumber,omissionSHA:r.finalSha,visibilitySHA:hiddenSHA,selectedOrdinals:Object.freeze([...matched.keys()]),selectedOperatorGroups:Object.freeze(r.groups.map(g=>Object.freeze(g.map(i=>r.before.out[i].i)))),selectedRawSHAs:Object.freeze(r.selectedRawSHAs.map(g=>Object.freeze(g.slice()))),...(vectorOnly?{protectedVectorScopes:vector.rects,vectorCount:vector.vectorCount,vectorWitness:vector}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',readOmission:()=>live()?omitted.slice():null,readVisibility:()=>live()?visibility.slice():null,current:live});if(!vectorOnly)pureNativeOwnerVisibilityProofs.set(proof,{edition:sourceSha,page:pageNumber,rows:Object.freeze(singleOwners)});return proof;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

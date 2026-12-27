@@ -10,7 +10,7 @@ import {rasterBounds} from './pdf-image-bounds.mjs';
 import {reviewedSingletonHostCurrent,reviewedMultiPageHostCurrent,readReviewedWorkerJoinParts,readReviewedWorkerSamePageLayers} from './native-reviewed-singleton-carrier.mjs';
 import {preparePureNativeOwnerVisibility,prepareRectVectorOwnerVisibility} from './pdf-native-scoped-omission.mjs';
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
-import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
+import {readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTargetGroupCurrent,reviewedGenericNativeTargetTileOwnerVisibilityCurrent} from './native-generic-target-tile.mjs';
 import {readReviewedGenericMixedBatch} from './native-generic-commit-collector.mjs';
 import {readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 import {joinNativeMultiPageCarrierLayers,transplantNativeSamePageCleanPrefix,joinNativeDisjointPartsIntoProvedBase} from './native-original-resource-preservation.mjs';
@@ -92,7 +92,7 @@ export function captureReviewedGenericNativeTransactionOwner(pageToken,ordinal){
 // never mints a new target or accepts an unowned rectangle/graphic. Caller
 // installs returned token on the same exact op before append; copied op is
 // rejected by the sealed assembly's private reference matcher.
-export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operation,targetToken,current=()=>false}={}){
+export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operation,targetToken,fullOwnerSourceToken=null,current=()=>false}={}){
  try{
   const p=pages.get(pageToken),unit=p?.section.units?.[ordinal],owned=p?.owners.rows?.[ordinal],line=p?.rows.find(r=>r.ordinal===ordinal&&r.tile===tile),scope=own(operation,'scope'),bounds=own(operation,'bounds'),clip=own(operation,'clip'),identity=own(operation,'operationIdentity'),image=own(operation,'image');
   if(!p?.live()||typeof current!=='function'||current()!==true||!unit||!owned||!line||!Number.isSafeInteger(ordinal)||!Number.isSafeInteger(tile)||tile<0||own(operation,'kind')!=='image'||!operation||Object.getPrototypeOf(operation)!==Object.prototype||operationTokens.has(operation)||!identity||typeof identity!=='object'||Object.getPrototypeOf(identity)!==Object.prototype||!Object.isFrozen(identity)||Reflect.ownKeys(identity).length!==0||identityTokens.has(identity)||!image||typeof image!=='object'||!box(scope)||!box(bounds)||clip!==null&&!box(clip)||!same(scope,clip??bounds)||!within(scope,bounds)||(!targetToken&&!within(scope,line.scope))||!within(bounds,p.section.view.viewBox)||p.rows.some(r=>r!==line&&overlap(r.scope,scope)))return null;
@@ -100,12 +100,14 @@ export function captureReviewedGenericNativeStamp({pageToken,ordinal,tile,operat
   const source=unit.orig,target=unit.tr,revision=renderUnitRevision(unit),scopeState=JSON.stringify(scope),boundsState=JSON.stringify(bounds),clipState=JSON.stringify(clip);if(typeof source!=='string'||source!==unit.text||typeof target!=='string'||!target.trim()||target===source)return null;
   const targetProof=targetToken&&readReviewedGenericNativeTargetTile(targetToken);
   if(targetToken&&(!targetProof||!reviewedGenericNativeTargetTileMatchesOwner(targetToken,p.doc,unit)||(unit.boxes.length>1&&!reviewedGenericNativeTargetGroupCurrent(targetProof.groupToken))||targetProof.edition!==p.edition||targetProof.page!==p.page||targetProof.ordinal!==ordinal||targetProof.tile!==tile||!same(targetProof.scope,scope)||!same(targetProof.bounds,bounds)||clip!==null))return null;
-  const binding=targetProof&&bindReviewedGenericTargetImage(targetToken,image);if(targetProof&&(!binding||binding.doc!==p.doc||binding.unit!==unit||!same(binding.allowed,line.scope)))return null;
+  const fringeVisibility=targetProof?.sourceFringePending===true?readReviewedGenericFullOwnerVisibilityForTile(fullOwnerSourceToken,targetToken):null;
+  if(targetProof?.sourceFringePending===true&&!fringeVisibility)return null;
+  const binding=targetProof&&bindReviewedGenericTargetImage(targetToken,image,fringeVisibility);if(targetProof&&(!binding||binding.doc!==p.doc||binding.unit!==unit||!same(binding.allowed,line.scope)))return null;
   const allowed=binding?[Math.max(scope[0],line.scope[0]),Math.max(scope[1],line.scope[1]),Math.min(scope[2],line.scope[2]),Math.min(scope[3],line.scope[3])]:scope.slice();
   if(!box(allowed))return null;
   const token=Object.freeze({});let valid=true;
   const live=()=>{try{return valid=valid&&(!binding||binding.current())&&current()===true&&p.section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===target&&renderUnitRevision(unit)===revision&&own(operation,'kind')==='image'&&own(operation,'ownerReceipt')===token&&own(operation,'operationIdentity')===identity&&own(operation,'image')===image&&own(operation,'scope')===scope&&own(operation,'bounds')===bounds&&own(operation,'clip')===clip&&JSON.stringify(scope)===scopeState&&JSON.stringify(bounds)===boundsState&&JSON.stringify(clip)===clipState;}catch{return valid=false;}};
-  stamps.set(token,{p,pageToken,ordinal,tile,owned,operation,identity,allowed,binding,targetToken,used:binding?.used??true,scope:scope.slice(),bounds:bounds.slice(),clip:clip?.slice()??null,live});operationTokens.add(operation);identityTokens.add(identity);return token;
+  stamps.set(token,{p,pageToken,ordinal,tile,owned,operation,identity,allowed,binding,targetToken,fringeSourceToken:targetProof?.sourceFringePending===true?fullOwnerSourceToken:null,used:binding?.used??true,scope:scope.slice(),bounds:bounds.slice(),clip:clip?.slice()??null,live});operationTokens.add(operation);identityTokens.add(identity);return token;
  }catch{return null;}
 }
 export function reviewedGenericNativeStampCurrent(token){const r=stamps.get(token);return !!r&&r.p.live()&&r.live();}
@@ -158,7 +160,7 @@ async function verifyGenericStampedPages({host,assembly,doc,source,output,open,O
   const groups=[];let total=0;
   for(const [i,page] of a.pages.entries()){
    if(!Number.isSafeInteger(page.page)||page.page<1||i&&page.page<=a.pages[i-1].page||!dense(page.operations)||!page.operations.length||(total+=page.operations.length)>512)return false;
-   const records=[],keys=new Set();for(const op of page.operations){const r=stamps.get(op.ownerReceipt),key=r&&ownerKey(r.ordinal,r.tile);if(!r||targetRequired&&!r.binding||!targetRequired&&r.binding||r.p.doc!==doc||r.p.page!==page.page||r.p.edition!==h.sourceSHA||r.identity!==op.operationIdentity||op.kind!=='image'||!same(r.scope,op.scope)||!same(r.bounds,op.bounds)||!same(r.clip,op.clip)||keys.has(key)||!a.matchesOperation(page.page,op.ownerReceipt,op.operationIdentity,r.operation))return false;keys.add(key);records.push(r);}
+   const records=[],keys=new Set();for(const op of page.operations){const r=stamps.get(op.ownerReceipt),key=r&&ownerKey(r.ordinal,r.tile);if(!r||r.fringeSourceToken||targetRequired&&!r.binding||!targetRequired&&r.binding||r.p.doc!==doc||r.p.page!==page.page||r.p.edition!==h.sourceSHA||r.identity!==op.operationIdentity||op.kind!=='image'||!same(r.scope,op.scope)||!same(r.bounds,op.bounds)||!same(r.clip,op.clip)||keys.has(key)||!a.matchesOperation(page.page,op.ownerReceipt,op.operationIdentity,r.operation))return false;keys.add(key);records.push(r);}
    if(records.some(r=>r.pageToken!==records[0].pageToken)||!same(page.scopes,records.map(r=>r.scope)))return false;groups.push({page:page.page,records,keys,p:records[0].p});
   }
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&h.live()&&a.current()===true&&doc.fileDigest===h.sourceSHA&&equalBytes(source,original)&&equalBytes(output,result)&&groups.every(g=>g.p.live()&&g.records.every(r=>r.live()));}catch{return valid=false;}};
@@ -197,8 +199,17 @@ export async function prepareReviewedGenericFullOwnerSource({pageToken,targetTok
   if(!live()||await sha(original)!==p.edition||!live())return null;
   const targets=ordinals.flatMap(i=>p.rows.filter(r=>r.ordinal===i).map(r=>({scope:r.scope.slice(),original:p.section.units[i].boxes.length===1?p.section.units[i].orig:p.section.units[i].boxes[r.tile].text})));
   const proof=await (p.vector?prepareRectVectorOwnerVisibility:preparePureNativeOwnerVisibility)({source:original,sourceSha:p.edition,pageNumber:p.page,targets,open,OPS,current:live});
-  if(!proof||!live()||!same(proof.selectedOrdinals,ordinals)||p.vector&&!exactRectVectorSourcesEqual(p.vector,proof.vectorWitness))return null;
+  if(!proof||!live()||!same(proof.selectedOrdinals,ordinals)||p.vector&&!exactRectVectorSourcesEqual(p.vector,proof.vectorWitness)||records.some(r=>!reviewedGenericNativeTargetTileOwnerVisibilityCurrent(r.token,proof)))return null;
   const token=Object.freeze({});fullOwnerSources.set(token,{p,pageToken,records,ordinals,original,proof,live});return token;
+ }catch{return null;}
+}
+// Only a genuine exact full/same-page source lease for this tile exposes
+// the already proved native visibility binding. Materialization still
+// awaits the independent final five-scale source/worker/target proof.
+export function readReviewedGenericFullOwnerVisibilityForTile(token,targetToken){
+ try{
+  const samePage=samePageSources.get(token),r=samePage?.r??fullOwnerSources.get(token);
+  return r?.live()&&(!samePage||samePage.live())&&r.proof.current()===true&&r.records.some(q=>q.token===targetToken)&&reviewedGenericNativeTargetTileOwnerVisibilityCurrent(targetToken,r.proof)?r.proof:null;
  }catch{return null;}
 }
 export function readReviewedGenericFullOwnerSource(token){
@@ -233,7 +244,7 @@ export async function verifyReviewedGenericFullOwnerPage({sourceToken,assembly,o
   const clean=r.proof.readOmission(),visibility=r.proof.readVisibility(),final=output.slice();
   if(!equalBytes(clean,a.readCandidate())||!equalBytes(final,a.readOutput()))return null;
   const ops=a.pages[0].operations,records=[];
-  for(const op of ops){const stamp=stamps.get(op.ownerReceipt);if(!stamp?.binding||stamp.pageToken!==r.pageToken||!r.records.some(q=>q.token===stamp.targetToken)||records.some(q=>q.targetToken===stamp.targetToken)||!a.matchesOperation(r.p.page,op.ownerReceipt,op.operationIdentity,stamp.operation))return null;records.push(stamp);}
+  for(const op of ops){const stamp=stamps.get(op.ownerReceipt);if(!stamp?.binding||stamp.fringeSourceToken&&stamp.fringeSourceToken!==sourceToken||stamp.pageToken!==r.pageToken||!r.records.some(q=>q.token===stamp.targetToken)||records.some(q=>q.targetToken===stamp.targetToken)||!a.matchesOperation(r.p.page,op.ownerReceipt,op.operationIdentity,stamp.operation))return null;records.push(stamp);}
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&r.live()&&r.proof.current()&&a.current()===true&&equalBytes(output,final)&&records.every(q=>q.live());}catch{return valid=false;}};
   if(!live()||await sha(clean)!==r.proof.omissionSHA||await sha(visibility)!==r.proof.visibilitySHA||await sha(final)!==a.outputSHA||!live())return null;
   const protectedScopes=[...r.p.rows.filter(q=>!r.ordinals.includes(q.ordinal)).map(q=>q.scope),...(r.p.vector?.rects??[])],sourceScopes=r.p.rows.filter(q=>r.ordinals.includes(q.ordinal)).map(q=>q.scope),targetScopes=records.map(q=>q.allowed),opener=data=>open(data,{disableFontFace:false,fontExtraProperties:true}),seen=new WeakSet(),buffers=new WeakSet(),proofs=[];
@@ -348,7 +359,7 @@ export async function verifyReviewedGenericSamePageOutput({sourceToken,assembly,
  try{
   const s=samePageSources.get(sourceToken),a=readOwnedGenericPagePaint(assembly),r=s?.r;if(!s?.live()||!a||a.candidateSHA!==s.combined.outputSHA||!bytes(output)||typeof current!=='function'||typeof open!=='function'||typeof createCanvas!=='function'||a.pages.length!==1||a.pages[0].page!==r.p.page||a.pages[0].operations.length!==r.records.length)return null;
   const clean=s.combined.bytes,final=output.slice();if(!equalBytes(clean,a.readCandidate())||!equalBytes(final,a.readOutput()))return null;
-  const records=[];for(const op of a.pages[0].operations){const stamp=stamps.get(op.ownerReceipt);if(!stamp?.binding||stamp.pageToken!==r.pageToken||!r.records.some(q=>q.token===stamp.targetToken)||records.some(q=>q.targetToken===stamp.targetToken)||!a.matchesOperation(r.p.page,op.ownerReceipt,op.operationIdentity,stamp.operation))return null;records.push(stamp);}
+  const records=[];for(const op of a.pages[0].operations){const stamp=stamps.get(op.ownerReceipt);if(!stamp?.binding||stamp.fringeSourceToken&&stamp.fringeSourceToken!==sourceToken||stamp.pageToken!==r.pageToken||!r.records.some(q=>q.token===stamp.targetToken)||records.some(q=>q.targetToken===stamp.targetToken)||!a.matchesOperation(r.p.page,op.ownerReceipt,op.operationIdentity,stamp.operation))return null;records.push(stamp);}
   let valid=true;const live=()=>{try{return valid=valid&&!signal?.aborted&&current()===true&&s.live()&&a.current()===true&&equalBytes(output,final)&&records.every(q=>q.live());}catch{return valid=false;}};
   const originalOmission=r.proof.readOmission(),originalHidden=r.proof.readVisibility();
   if(!live()||await sha(originalOmission)!==r.proof.omissionSHA||await sha(originalHidden)!==r.proof.visibilitySHA||await sha(s.workerFinal)!==s.w.finalSHA||await sha(clean)!==s.combined.outputSHA||await sha(s.hidden.bytes)!==s.hidden.outputSHA||await sha(final)!==a.outputSHA||!live())return null;

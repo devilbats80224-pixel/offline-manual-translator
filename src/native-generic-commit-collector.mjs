@@ -7,7 +7,7 @@ import {readReviewedWorkerJoinParts} from './native-reviewed-singleton-carrier.m
 import {PDFDocument} from 'pdf-lib';
 import {beginProtectedOwnerPdf,stageProtectedOwnerPdfCommit,protectedOwnerPdfCommitState} from './pdf-native-scoped-layout.mjs';
 import {readReviewedGenericNativeTargetTile,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTileBounds,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
-import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
+import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerVisibilityForTile,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 const max=512,hex=/^[a-f0-9]{64}$/u;
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
@@ -100,14 +100,14 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
   const tileCurrent=r=>{
    const t=readReviewedGenericNativeTargetTile(r.token);
    const o=owners.get(r.tx);
-   return !!o&&o.still()&&o.pageToken===r.pageToken&&reviewedGenericNativeTargetTileMatchesOwner(r.token,o.owner.doc,o.owner.unit)&&!!t&&t.current()===true&&t.edition===sourceSha&&t.page===r.page&&t.ordinal===r.ordinal&&t.tile===r.tile&&t.groupToken===r.groupToken&&t.used===r.used&&t.fragmentSHA===r.fragmentSHA&&t.lineItemSHA===r.lineItemSHA&&t.stableLineSHA===r.stableLineSHA&&(!r.groupToken||reviewedGenericNativeTargetGroupCurrent(r.groupToken))&&t.width===r.width&&t.height===r.height&&same(t.bounds,r.bounds)&&same(t.scope,r.scope)&&same(t.clip,r.clip)?t:null;
+   return !!o&&o.still()&&o.pageToken===r.pageToken&&reviewedGenericNativeTargetTileMatchesOwner(r.token,o.owner.doc,o.owner.unit)&&!!t&&t.current()===true&&t.edition===sourceSha&&t.page===r.page&&t.ordinal===r.ordinal&&t.tile===r.tile&&t.groupToken===r.groupToken&&t.used===r.used&&!!t.sourceFringePending===r.sourceFringePending&&t.fragmentSHA===r.fragmentSHA&&t.lineItemSHA===r.lineItemSHA&&t.stableLineSHA===r.stableLineSHA&&(!r.groupToken||reviewedGenericNativeTargetGroupCurrent(r.groupToken))&&t.width===r.width&&t.height===r.height&&same(t.bounds,r.bounds)&&same(t.scope,r.scope)&&same(t.clip,r.clip)?t:null;
   };
   const stage=(tx,pageToken,token)=>{
    try{
     if(started||!live()||protectedOwnerPdfCommitState(tx)!=='pending'||!pageToken||typeof pageToken!=='object'||!token||typeof token!=='object'||seen.has(token)||staged.length>=max)return invalid();
     const o=owners.get(tx),t=readReviewedGenericNativeTargetTile(token);
     if(!o||!o.still()||o.pageToken!==pageToken||!reviewedGenericNativeTargetTileMatchesOwner(token,o.owner.doc,o.owner.unit)||!t||o.owner.page!==t.page||o.owner.ordinal!==t.ordinal||t.current()!==true||t.edition!==sourceSha||!Number.isSafeInteger(t.page)||t.page<1||t.page>24||!Number.isSafeInteger(t.ordinal)||t.ordinal<0||!Number.isSafeInteger(t.tile)||t.tile<0||t.tile>=o.owner.unit.boxes.length||typeof t.used!=='boolean'||(o.owner.unit.boxes.length===1?(t.tile!==0||t.groupToken!==null||!t.used):!reviewedGenericNativeTargetGroupCurrent(t.groupToken))||!Number.isSafeInteger(t.width)||!Number.isSafeInteger(t.height)||t.width<1||t.height<1||!box(t.bounds)||!box(t.scope)||!same(t.bounds,t.scope)||t.clip!==null)return invalid();
-    const r={tx,pageToken,token,page:t.page,ordinal:t.ordinal,tile:t.tile,groupToken:t.groupToken,used:t.used,fragmentSHA:t.fragmentSHA,lineItemSHA:t.lineItemSHA,stableLineSHA:t.stableLineSHA,width:t.width,height:t.height,bounds:t.bounds.slice(),scope:t.scope.slice(),clip:null,applied:false};
+    const r={tx,pageToken,token,page:t.page,ordinal:t.ordinal,tile:t.tile,groupToken:t.groupToken,used:t.used,sourceFringePending:!!t.sourceFringePending,fragmentSHA:t.fragmentSHA,lineItemSHA:t.lineItemSHA,stableLineSHA:t.stableLineSHA,width:t.width,height:t.height,bounds:t.bounds.slice(),scope:t.scope.slice(),clip:null,applied:false};
     // Nothing is embedded or copied from the PNG at this point. The genuine
     // transaction applies this callback only through its existing finish;
     // rewind/held owner never calls it. Finalize also checks actual state.
@@ -179,7 +179,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
     if(!current())return false;acceptedLedger={pages:Object.freeze(pages),current};return true;
    }catch{return false;}
   };
-  const materialize=async (f,order,doc,candidate,candidateSha,extraCurrent=()=>true)=>{
+  const materialize=async (f,order,doc,candidate,candidateSha,extraCurrent=()=>true,fullOwnerSourceToken=null)=>{
    try{
     const {grouped,allCurrent}=f,exactCurrent=()=>allCurrent()&&extraCurrent()===true;
     if(!exactCurrent())return null;
@@ -190,10 +190,11 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
      const operations=[];
      for(const r of grouped.get(page)){
       const t=tileCurrent(r);if(!exactCurrent()||!t||protectedOwnerPdfCommitState(r.tx)!=='committed')return null;
-      const png=t.readPng();if(!plainBytes(png)||png.length<1||png.length>4*1024*1024||!exactCurrent()||!tileCurrent(r))return null;
+      const visibility=t.sourceFringePending===true?readReviewedGenericFullOwnerVisibilityForTile(fullOwnerSourceToken,r.token):null;if(t.sourceFringePending===true&&!visibility)return null;
+      const png=t.readPng(visibility);if(!plainBytes(png)||png.length<1||png.length>4*1024*1024||!exactCurrent()||!tileCurrent(r))return null;
       const image=await PDFDocument.prototype.embedPng.call(doc,png.slice());if(!exactCurrent()||!tileCurrent(r))return null;
       const operation={kind:'image',bounds:r.bounds.slice(),scope:r.scope.slice(),clip:null,image,ownerReceipt:null,operationIdentity:Object.freeze({})};
-      const ownerReceipt=captureReviewedGenericNativeStamp({pageToken:r.pageToken,ordinal:r.ordinal,tile:r.tile,operation,targetToken:r.token,current:()=>exactCurrent()&&protectedOwnerPdfCommitState(r.tx)==='committed'&&!!tileCurrent(r)});
+      const ownerReceipt=captureReviewedGenericNativeStamp({pageToken:r.pageToken,ordinal:r.ordinal,tile:r.tile,operation,targetToken:r.token,fullOwnerSourceToken,current:()=>exactCurrent()&&protectedOwnerPdfCommitState(r.tx)==='committed'&&!!tileCurrent(r)});
       if(!ownerReceipt)return null;operation.ownerReceipt=ownerReceipt;if(!reviewedGenericNativeStampCurrent(ownerReceipt)||!exactCurrent())return null;
       stamps.push(ownerReceipt);operations.push(operation);
      }
@@ -217,14 +218,14 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    const cleanDoc=await PDFDocument.load(clean.slice(),{updateMetadata:false,throwOnInvalidObject:true}),exact=()=>current()&&proof.current();
    if(!exact())return null;
    note('generic-materialize');
-   const assembly=await materialize(f,[page],cleanDoc,clean,proof.cleanSHA,exact),sealed=readOwnedGenericPagePaint(assembly),output=sealed?.readOutput();
+   const assembly=await materialize(f,[page],cleanDoc,clean,proof.cleanSHA,exact,sourceToken),sealed=readOwnedGenericPagePaint(assembly),output=sealed?.readOutput();
    if(!plainBytes(output)||!exact())return null;
    note('generic-physical-verify');
    const result=await verify({sourceToken,assembly,output,open,createCanvas,signal,current:exact}),verified=readPart(result);
    return verified?.page===page&&verified.sourceSHA===sourceSha&&(samePage||verified.cleanSHA===proof.cleanSHA)&&exact()?result:null;
   };
   const finalize=async expected=>{
-   const f=freezeCommitted(expected);return f?materialize(f,f.order,doc,candidate,candidateSha):null;
+   const f=freezeCommitted(expected);return f&&!f.order.some(page=>f.grouped.get(page).some(r=>r.sourceFringePending))?materialize(f,f.order,doc,candidate,candidateSha):null;
   };
   // Full source omission route. Never first embed against a worker candidate
   // then rebind the same target token to different clean bytes. The private

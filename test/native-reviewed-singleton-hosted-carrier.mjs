@@ -224,6 +224,10 @@ try{
   const entry=rows.find(r=>r.id===id),filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);
   const source=new Uint8Array(await readFile(filename)),edition=H(source);assert.equal(edition,entry.sha256);
   if(id==='tel-oxs-sop'){
+   if(mode==='ordinary'){
+    const {verifyActualTelSourceFringe}=await import('./native-generic-source-fringe-fixture.mjs');
+    const fringe=await verifyActualTelSourceFringe({source,open,canvas:fonts?.canvas});console.log(JSON.stringify({stage:'actual-native-source-fringe',...fringe}));
+   }
    const expected=new Map([[0,'8b0a78579bb67217d3e7eb18b5c62a9653f7365e0e81641ba66ac5310c76a57b'],[15,'a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
    const fixture=await completeNativeRowTargetFixture({source,sourceSha:edition,ordinals:[...expected.keys()],opener:open,targets:async(unit,ordinal,section)=>{
     let calls=0;const draft=await renderText(unit.orig,terms,()=>{calls++;throw Error('complete native owner source fixture never calls provider');},{nativePageLines:section.units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
