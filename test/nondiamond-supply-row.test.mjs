@@ -8,7 +8,7 @@ test('count notation and scope-native UltraSOLV names keep digits, SKU disjuncti
   ['• QZ4060: UltraSOLV™ Sponge','• QZ4060: 無塵清潔海綿（UltraSOLV™ Sponge）','• QZ4060: 無塵清潔海綿（UltraSOLV™）'],
   ['• (3–6) QZ4061 or QZ4062 UltraSOLV® Wipers','• (3–6) QZ4061 或 QZ4062 UltraSOLV® 無塵泡棉擦拭片','• (3–6) QZ4061 或 QZ4062 UltraSOLV® 無塵泡棉擦拭片'],
   ['● (9-12) QZ4063 UltraSOLV® Swabs','● (9-12) QZ4063 無塵泡棉清潔棉棒（UltraSOLV® Swabs）','● (9-12) QZ4063 泡棉清潔棒（UltraSOLV®）'],
-  ['• 2x QZ4064 UltraSOLV™ Sponge','• 2x QZ4064 無塵清潔海綿（UltraSOLV™ Sponge）','• 2x QZ4064 無塵清潔海綿（UltraSOLV™）'],
+  ['• 2x QZ4064 UltraSOLV™ Sponge','• 2x QZ4064 UltraSOLV™ 無塵清潔海綿','• 2x QZ4064 UltraSOLV™ 無塵清潔海綿'],
   ['• (4) QZ4065-7 UltraSOLV® Foam Wiper','• (4) QZ4065-7 無塵泡棉擦拭片（UltraSOLV® Foam Wiper）','• (4) QZ4065-7 無塵泡棉擦拭片（UltraSOLV®）'],
  ];
  for(const [source,full,compact] of examples){
@@ -34,4 +34,27 @@ test('UltraSOLV row does not infer unknown material or accept unsafe corrections
   source.replace('5-7','7-5'),source+' on the platform',source.replace('UltraSOLV®','Different'),
   '• ZX4401 UltraSOLV® Wipers','• (1) ZX4401 UltraSOLV® Sponge','• (1) ZX4401 MiraWIPE®',
  ])assert.equal(labels.resolveNativeUltraSolvBom(unknown),null);
+});
+
+test('complete multiplied Sponge reading has no redundant untranslated common noun and no retained-paint grant',async()=>{
+ const source='● 12× QZ6791-4 UltraSOLV® Sponge',canonical='● 12× QZ6791-4 UltraSOLV® 無塵清潔海綿';
+ const full='● 12× QZ6791-4 無塵清潔海綿（UltraSOLV® Sponge）',compact='● 12× QZ6791-4 無塵清潔海綿（UltraSOLV®）';
+ const {acceptsApprovedBrandText}=await import('../src/approved-consumable-brands.mjs');
+ let provider=0;
+ const r=await renderText(source,new Map(),async()=>{provider++;throw Error('closed printed role needs no model');});
+ assert.equal(r.text,canonical);assert.equal(provider,0);assert.equal(acceptsApprovedBrandText(source,canonical),true);
+ assert.deepEqual(labels.resolveNativeUltraSolvBom(source),{draft:{text:canonical,review:false,caution:false},manual:false});
+ for(const prior of [canonical,full,compact])assert.deepEqual(labels.resolveNativeUltraSolvBom(source,prior),{draft:{text:prior,review:false,caution:false},manual:true});
+ assert.equal(labels.preferredVerifiedUltraSolvRow(source,canonical),canonical);
+ assert.equal(labels.preferredVerifiedUltraSolvRow(source,full),compact);
+ assert.equal(labels.readRetainedNativeUltraSolvBom(source),null);
+ for(const incorrect of [canonical.replace('12×','13×'),canonical.replace('QZ6791-4','QZ6791-5'),canonical.replace('®',''),canonical.replace('UltraSOLV','Different'),canonical.replace('無塵清潔海綿','研磨墊')]){
+  assert.equal(labels.resolveNativeUltraSolvBom(source,incorrect).manual,false);
+  assert.equal(labels.resolveNativeUltraSolvBom(source,incorrect).draft.text,canonical);
+ }
+ for(const foreign of [source+' on bracket',source.replace('Sponge','Sponge Pump'),source.replace('UltraSOLV','Different'),source.replace('12× ','')])assert.equal(labels.resolveNativeUltraSolvBom(foreign),null);
+ // A different admitted role and the existing colon dialect are not silently
+ // normalized by this counted Sponge grammar.
+ assert.equal(labels.resolveNativeUltraSolvBom(source.replace('Sponge','Swabs')).draft.text,'● 12× QZ6791-4 無塵泡棉清潔棉棒（UltraSOLV® Swabs）');
+ assert.equal(labels.resolveNativeUltraSolvBom('● QZ6791-4: UltraSOLV® Sponge').draft.text,'● QZ6791-4: 無塵清潔海綿（UltraSOLV® Sponge）');
 });

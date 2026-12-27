@@ -118,17 +118,21 @@ function nativeUltraSolvBom(source){
  // Swabs prints no cleanliness qualifier. A tight visual row may use
  // the short foam tool name while full reading retains the approved gloss.
  const shortName=/^Swabs?$/iu.test(name)?'泡棉清潔棒':names.replace(/（[^）]+）$/u,'');
- return {full:lead+names,compact:lead+shortName+'（'+brand+'）',retained:other&&range&&/^(?:Foam )?Wipers?$/iu.test(name)?lead+brand+' '+shortName:null};
+ // Only an explicit multiplied count + one Sponge role has this complete
+ // brand-first reading. Keep the separately proved retained-paint cohort unchanged.
+ const canonical=multiplied&&!other&&!colon&&/^Sponge$/iu.test(name)?lead+brand+' '+shortName:null;
+ return {full:lead+names,compact:lead+shortName+'（'+brand+'）',canonical,retained:other&&range&&/^(?:Foam )?Wipers?$/iu.test(name)?lead+brand+' '+shortName:null};
 }
 export function resolveNativeUltraSolvBom(source,reviewedCorrection=null){
  const names=nativeUltraSolvBom(source);
  if(!names)return null;
- const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact||typeof names.retained==='string'&&reviewedCorrection===names.retained;
- return {draft:{text:manual?reviewedCorrection:names.retained??names.full,review:false,caution:false},manual};
+ const manual=reviewedCorrection===names.full||reviewedCorrection===names.compact||typeof names.canonical==='string'&&reviewedCorrection===names.canonical||typeof names.retained==='string'&&reviewedCorrection===names.retained;
+ return {draft:{text:manual?reviewedCorrection:names.retained??names.canonical??names.full,review:false,caution:false},manual};
 }
 export function readRetainedNativeUltraSolvBom(source){return nativeUltraSolvBom(source)?.retained??null;}
 export function preferredVerifiedUltraSolvRow(source,translation){
  const names=nativeUltraSolvBom(source);
+ if(names&&typeof names.canonical==='string'&&translation===names.canonical)return names.canonical;
  return names&&(translation===names.full||translation===names.compact||translation===names.retained)?names.retained??names.compact:null;
 }
 // This closed counted BOM label is displayed by function, not by brand.

@@ -9,6 +9,8 @@ import {preparePureNativeOwnerVisibility,reviewedPureNativeOwnerVisibilityMatche
 import {reviewedGenericNativeTileBounds} from '../src/native-generic-target-tile.mjs';
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
+import {resolveNativeUltraSolvBom,readRetainedNativeUltraSolvBom} from '../src/supply-labels.mjs';
+import {acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {pdfInk,pdfFontTraits} from '../src/pdf-style.mjs';
 import {pdfWrapAtoms,fitPdfRows} from '../src/layout-report.mjs';
 import {fileURLToPath} from 'node:url';
@@ -25,7 +27,17 @@ export async function verifyActualTelSourceFringe({source,open=defaultOpen,canva
   u=section.units[ordinal];b=u.boxes[0];g=reviewedGenericNativeTileBounds(b);owner=nativeItemOwnershipForPage(section).rows[ordinal];assert.equal(H(u.orig),'53e193bfcdd872f7e0c3a51d21a207164f5463ae2c6c7b34b4ac4eebbeccf104');
   let calls=0;const draft=await renderText(u.orig,parseGlossary(defaultTerms('fab')),()=>{calls++;throw Error('no provider');},{nativePageLines:section.units.map(x=>x.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
   assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);target=draft.text;assert.equal(H(target),'5922250fe4752a53dc3202e43105628e89f299995623f123beb7577eb63ebade');
-  const list=await origPage.getOperatorList();assert.ok(list.lastChunk);assert.ok(owner.indices.every(i=>origPage.commonObjs.get(raw.items[i].fontName)?.disableFontFace===false));traits=pdfFontTraits(origPage.commonObjs.get(raw.items[owner.indices.at(-1)].fontName));viewport=origPage.getViewport({scale:2.7});
+  const list=await origPage.getOperatorList();assert.ok(list.lastChunk);
+  // Reuse this already-open exact source page and one 1px measuring canvas.
+  // Counted Sponge canonical is a full reading, not a new paint/geometry grant.
+  const counted=section.units[8],countedOwner=nativeItemOwnershipForPage(section).rows[8],countedBox=counted.boxes[0];
+  assert.equal(counted.boxes.length,1);assert.equal(H(counted.orig),'1c13be78b641096ef4ef961e35e2c1ac43b3a75f24674bc4adf31bd7fd34bb1e');assert.equal(countedOwner.geometrySHA,'f3f11ae6477b962b593a7e3fd36b3b29d77c566c6aa937fe73c37df5871b7d3a');assert.deepEqual(countedOwner.indices,[44,46]);
+  let countedCalls=0;const countedDraft=await renderText(counted.orig,parseGlossary(defaultTerms('fab')),()=>{countedCalls++;throw Error('no provider');},{nativePageLines:section.units.map(x=>x.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
+  const countedTargetSHA=H(countedDraft.text);assert.equal(countedCalls,0);assert.equal(countedTargetSHA,'1a1eb9a3ccdffb6775b2f9870a5557c6cbf943286dc1ff8524f0978c87007a60');assert.ok(!countedDraft.issue&&!countedDraft.review&&!countedDraft.untranslated&&acceptsApprovedBrandText(counted.orig,countedDraft.text));assert.equal(resolveNativeUltraSolvBom(counted.orig)?.draft.text,countedDraft.text);assert.equal(readRetainedNativeUltraSolvBom(counted.orig),null);
+  const countedTraits=pdfFontTraits(origPage.commonObjs.get(raw.items[countedOwner.indices.at(-1)].fontName)),countedMeasure=make(1,1).getContext('2d'),countedFit=fitPdfRows({boxes:[countedBox],glyphs:pdfWrapAtoms(countedDraft.text),scale:2.5,measureFor:(b,size)=>{countedMeasure.font=(countedTraits.italic?'italic ':'')+(countedTraits.bold?'bold ':'')+size*2.5+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';return text=>countedMeasure.measureText(text).width;}});
+  if(countedFit)assert.ok(countedFit.draw.length===1&&countedFit.draw[0].box===countedBox&&countedFit.draw[0].s===countedDraft.text);
+  const countedSpongeSemantic={ordinal:8,sourceSHA:countedOwner.sourceSHA,targetSHA:countedTargetSHA,geometrySHA:countedOwner.geometrySHA,fitRatio:countedFit?.ratio??null,sourceOnly:true,paintAuthority:false};
+assert.ok(owner.indices.every(i=>origPage.commonObjs.get(raw.items[i].fontName)?.disableFontFace===false));traits=pdfFontTraits(origPage.commonObjs.get(raw.items[owner.indices.at(-1)].fontName));viewport=origPage.getViewport({scale:2.7});
   const proof=await preparePureNativeOwnerVisibility({source,sourceSha,pageNumber,targets:[{scope:g.allowed,original:u.orig}],open,OPS,current:()=>current});assert.ok(proof?.current());assert.deepEqual(proof.selectedOrdinals,[ordinal]);assert.equal(proof.selectedOperatorGroups.flat().length,2);
   const identity={edition:sourceSha,page:pageNumber,ordinal,tile:0,sourceSHA:owner.sourceSHA,geometrySHA:owner.geometrySHA,scope:g.allowed.slice()};
   assert.equal(reviewedPureNativeOwnerVisibilityMatches(proof,identity),true);assert.equal(reviewedPureNativeOwnerVisibilityMatches({...proof},identity),false);for(const bad of [{...identity,ordinal:5},{...identity,sourceSHA:'0'.repeat(64)},{...identity,geometrySHA:'0'.repeat(64)},{...identity,scope:[...identity.scope.slice(0,3),identity.scope[3]+.1]},{...identity,get sourceSHA(){throw Error('get');}}])assert.equal(reviewedPureNativeOwnerVisibilityMatches(proof,bad),false);
@@ -46,6 +58,6 @@ export async function verifyActualTelSourceFringe({source,open=defaultOpen,canva
   if(exterior){assert.equal(old,false);assert.deepEqual(oldReasons,['source-exterior']);assert.equal(fringe.count,exterior);assert.ok(pending||newReasons.length===1&&['target-exterior','target-ink'].includes(newReasons[0]),'only the later strict target condition may hold the source-fringe case');}else{assert.equal(old,pending);assert.deepEqual(oldReasons,newReasons);assert.equal(fringe.count,0);}
   if(pending)assert.deepEqual(newReasons,[]);
   current=false;assert.equal(reviewedPureNativeOwnerVisibilityMatches(proof,identity),false);current=true;assert.equal(reviewedPureNativeOwnerVisibilityMatches(proof,identity),false);
-  return {edition:sourceSha,page:1,ordinal,sourceSHA:identity.sourceSHA,targetSHA:H(target),exteriorPixels:exterior,ownedExteriorPixels:owned,foreignExteriorPixels:0,oldHeld:!old,sourceFringeObserved:exterior>0,targetTileProved:pending,...(!pending?{targetHeld:newReasons[0]??null}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'};
+  return {edition:sourceSha,page:1,ordinal,sourceSHA:identity.sourceSHA,targetSHA:H(target),countedSpongeSemantic,exteriorPixels:exterior,ownedExteriorPixels:owned,foreignExteriorPixels:0,oldHeld:!old,sourceFringeObserved:exterior>0,targetTileProved:pending,...(!pending?{targetHeld:newReasons[0]??null}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'};
  }finally{for(const c of scratch)c.width=c.height=0;await task.destroy();}
 }
