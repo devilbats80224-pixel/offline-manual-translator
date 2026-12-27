@@ -5,11 +5,14 @@ import {nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSin
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
-import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,prepareReviewedCompleteGroupSourceOmission} from './pdf-native-scoped-omission.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,prepareReviewedCompleteGroupSourceOmission,captureBoundedNativeLogicalStyleTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {proveDisjointNativeIccRasterSource} from './native-disjoint-icc-raster-source.mjs';
 import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
+import {reviewedEquipmentEmphasisRanges} from './pdf-contextual-emphasis.mjs';
+import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const bytes=v=>v instanceof Uint8Array&&Object.getPrototypeOf(v)===Uint8Array.prototype&&ArrayBuffer.isView(v)&&!['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k));
@@ -113,7 +116,57 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   const protectedConflicts=shape.scopes.flatMap((q,i)=>protectedSource.some(r=>overlap(q,r))?[i]:[]);
   const plan=freeze({edition:sourceSha,page:shape.page,members:shape.ordinals.slice(),lines:shape.lines.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),
    scopes:shape.scopes,protectedSource,protectedConflicts,...(rasterProof?{rasterProof}:{}),rawItemCount:shape.selected.length,rawIndices:shape.selected.slice(),omitted,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown',physicalAcceptance:'held'});
-  plans.set(plan,{current,output:omitted.bytes.slice(),valid:true});return nativeParagraphPhysicalSourceCurrent(plan)?plan:null;
+  plans.set(plan,{current,output:omitted.bytes.slice(),valid:true,...(complete?{prior,group,doc}: {})});return nativeParagraphPhysicalSourceCurrent(plan)?plan:null;
+ }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+// Source-only complete-group emphasis proof; no authenticated serif glyph
+// face is granted here. Replay the exact selected operators from original
+// bytes and bind every actual bold span to one ordered approved target range.
+export function reviewedNativeEmphasisBoundary(left,right,lineHeight){
+ try{
+  if(!left||!right||typeof left.text!=='string'||typeof right.text!=='string'||!left.text||!right.text||!box(left.bounds)||!box(right.bounds)||!finite(lineHeight)||lineHeight<8||lineHeight>18||Math.abs(left.bounds[1]-right.bounds[1])>.25||Math.abs(left.bounds[3]-right.bounds[3])>.25)return false;
+  const gap=right.bounds[0]-left.bounds[2];if(gap<-.25)return false;
+  // For two word glyph edges, only a measured native spacing boundary
+  // suffices. Merely changing font/style does not create a word boundary.
+  return !/[\p{L}\p{N}_-]$/u.test(left.text)||!/^[\p{L}\p{N}_-]/u.test(right.text)||gap>=lineHeight*.22;
+ }catch{return false;}
+}
+const groupEmphasisPlans=new WeakMap();
+export function reviewedCompleteGroupEmphasisCurrent(token){
+ const record=groupEmphasisPlans.get(token);if(!record||!record.valid)return false;
+ try{return record.valid=record.current()===true;}catch{return record.valid=false;}
+}
+export async function prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS,signal}={}){
+ let task;
+ try{
+  const p=plans.get(plan),prior=p?.prior,groups=plan?.omitted?.binding?.selectedOperatorGroups;
+  if(!prior?.current()||!nativeParagraphPhysicalSourceCurrent(plan)||plan.omitted.binding.reviewedCompleteGroup!==true||plan.protectedConflicts.length||!bytes(source)||typeof open!=='function'||!OPS||signal?.aborted||!Array.isArray(groups)||groups.length!==plan.lines.length||groups.some(g=>!g.length)||new Set(groups.flat()).size!==plan.omitted.binding.operators)return null;
+  const sealed=source.slice(),target=prior.text,current=()=>!signal?.aborted&&nativeParagraphPhysicalSourceCurrent(plan)&&prior.current()&&prior.text===target&&eqBytes(source,sealed);
+  if(await sha(sealed)!==plan.edition||!current())return null;
+  task=open(sealed.slice(),{disableFontFace:true,fontExtraProperties:true});const pdf=await task.promise,page=await pdf.getPage(plan.page),list=await page.getOperatorList(),snapshot=adjacentOperatorSnapshot(list);
+  if(!current()||page.rotate!==0||!snapshot||!same(reviewedSingletonSelectedRawSHAs(snapshot.list,OPS,groups),plan.omitted.binding.selectedRawSHAs))return null;
+  const transcript=captureBoundedNativeLogicalStyleTranscript(page,snapshot.list,OPS);
+  if(!transcript||transcript.modes.length||adjacentOperatorSnapshot(list)?.seal!==snapshot.seal)return null;
+  const spans=[],styles=[];
+  for(let line=0;line<groups.length;line++){
+   const rows=groups[line].map(i=>transcript.out.find(r=>r.i===i)),q=plan.scopes[line];let bold=null;
+   for(let i=0;i<rows.length;i++){const r=rows[i];
+    if(!r?.eligible||typeof r.text!=='string'||r.style?.ink!=='#000000'||typeof r.style.bold!=='boolean'||r.style.italic!==false||typeof r.style.font!=='string'||!r.bounds||r.bounds[0]<q[0]-.25||r.bounds[1]<q[1]-.25||r.bounds[2]>q[2]+.25||r.bounds[3]>q[3]+.25)return null;
+    styles.push([r.i,r.style.font,r.style.bold,r.style.italic,r.style.ink]);
+    if(r.style.bold){if(!bold&&i>0&&!reviewedNativeEmphasisBoundary(rows[i-1],r,plan.lines[line].h))return null;bold??={line,ops:[],source:''};bold.ops.push(r.i);bold.source+=r.text;}
+    else if(bold){if(!reviewedNativeEmphasisBoundary(rows[i-1],r,plan.lines[line].h))return null;spans.push(bold);bold=null;}
+   }
+   if(bold)spans.push(bold);
+  }
+  if(styles.length!==plan.omitted.binding.operators||!spans.length||!styles.some(r=>r[2]===false))return null;
+  const ranges=reviewedEquipmentEmphasisRanges(p.group.source,target,spans.map(r=>r.source));if(!ranges||ranges.length!==spans.length)return null;
+  const segments=[];let at=0;for(const r of ranges){if(r.start>at)segments.push({start:at,end:r.start,bold:false});segments.push({...r,bold:true});at=r.end;}if(at<target.length)segments.push({start:at,end:target.length,bold:false});
+  const segmentsWithHashes=segments.map(r=>({...r,sha:boundedSourceSHA256(target.slice(r.start,r.end))})),mapped=spans.map((r,i)=>({line:r.line,ops:r.ops,sourceSHA:boundedSourceSHA256(r.source),targetSHA:boundedSourceSHA256(target.slice(ranges[i].start,ranges[i].end)),...ranges[i]}));
+  if(segmentsWithHashes.some(r=>!r.sha)||mapped.some(r=>!r.sourceSHA||!r.targetSHA)||segments.map(r=>target.slice(r.start,r.end)).join('')!==target||!current()||adjacentOperatorSnapshot(list)?.seal!==snapshot.seal)return null;
+  await task.destroy();task=null;if(!current())return null;
+  const token=freeze({edition:plan.edition,page:plan.page,members:plan.members.slice(),sourceSHA:boundedSourceSHA256(p.group.source),targetSHA:boundedSourceSHA256(target),sourcePlanSHA:plan.omitted.binding.sha,styleTranscriptSHA:boundedSourceSHA256(JSON.stringify(styles)),mapped,segments:segmentsWithHashes,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',fontAuthority:false});
+  if(!token.styleTranscriptSHA||!token.sourceSHA||!token.targetSHA)return null;
+  groupEmphasisPlans.set(token,{current,valid:true});return reviewedCompleteGroupEmphasisCurrent(token)?token:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
 // Diagnostic only: flow one complete target through the original ordered

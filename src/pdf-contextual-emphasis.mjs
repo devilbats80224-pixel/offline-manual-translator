@@ -63,6 +63,35 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
  };
 }
 
+// Source-only alignment for a complete approved native group's equipment-name
+// emphasis. This helper has no approval/paint authority; the caller must first
+// bind the entire current reviewed relation and independently replay all runs.
+export function reviewedEquipmentEmphasisRanges(source,target,boldSpans){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||source.length>3000||target.length>3000||!printedNumericInvariant(source,target).exact||!Array.isArray(boldSpans)||Object.getPrototypeOf(boldSpans)!==Array.prototype||boldSpans.length<1||boldSpans.length>24||Reflect.ownKeys(boldSpans).length!==boldSpans.length+1)return null;
+  const full=normalize(source),ranges=[];let sourceEnd=0,targetEnd=0;
+  for(let i=0;i<boldSpans.length;i++){
+   const raw=Object.getOwnPropertyDescriptor(boldSpans,String(i))?.value;if(typeof raw!=='string')return null;
+   const atom=normalize(raw),role=/^([A-Z][A-Za-z0-9 .-]{2,70} [gi]-line) Wafer Stepper$/u.exec(atom);
+   if(!role||!/\d/u.test(role[1]))return null;
+   // PDF.js may insert one digit/DSW boundary space in its searchable
+   // item while the exact bold show operators retain the original glyphs.
+   // Accept only this closed model boundary; every identifier character
+   // and wavelength remains byte-for-byte exact in the resulting role.
+   const prefixes=[...new Set([role[1],role[1].replace(/(?<=\d)DSW\b/u,' DSW'),role[1].replace(/(?<=\d) DSW\b/u,'DSW')])];
+   const sourceForms=prefixes.map(p=>p+' Wafer Stepper').filter(v=>full.includes(v));
+   if(sourceForms.length!==1||!once(full,sourceForms[0]))return null;
+   const matches=[...full.matchAll(new RegExp('(?<![\\p{L}\\p{N}_-])'+quote(sourceForms[0])+'(?![\\p{L}\\p{N}_-])','gu'))];
+   if(matches.length!==1)return null;const at=matches[0].index;if(at<sourceEnd)return null;
+   const names=prefixes.map(p=>p+' 晶圓步進式曝光機').filter(t=>target.includes(t));
+   if(names.length!==1||!once(target,names[0])||!printedNumericInvariant(atom,names[0]).exact)return null;
+   const name=names[0],start=target.indexOf(name);if(start<targetEnd||/[A-Za-z0-9._/-]/u.test(target[start-1]??''))return null;
+   sourceEnd=at+sourceForms[0].length;targetEnd=start+name.length;ranges.push(Object.freeze({start,end:targetEnd}));
+  }
+  return Object.freeze(ranges);
+ }catch{return null;}
+}
+
 // A repeated emphasis word is not generally a unique target span. Only the
 // complete, previously reviewed paired reservation/engagement role can
 // bind the two identical preconditions (Before -> 前). The two distinct

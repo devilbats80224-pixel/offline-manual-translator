@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
-import {contextualEmphasisMapper,bindContextualEmphasisRow} from '../src/pdf-contextual-emphasis.mjs';
+import {contextualEmphasisMapper,bindContextualEmphasisRow,reviewedEquipmentEmphasisRanges} from '../src/pdf-contextual-emphasis.mjs';
 import {pdfEmphasisPlan} from '../src/pdf-style.mjs';
 
 const run=(text,bold=false,italic=false)=>({text,bold,italic});
@@ -100,4 +100,20 @@ test('paired reservation controls retain two identical source preconditions and 
   [ink.map((q,i)=>i===4?{...q,ink:'rgb(0, 0, 255)'}:q),target,opts],
   [ink.map((q,i)=>i===5?{...q,ink:undefined}:q),target,opts],
  ]) assert.equal(pdfEmphasisPlan(rr,tt,oo),null);
+});
+
+test('reviewed whole equipment-name emphasis preserves both complete ordered model roles, never changes an identifier',()=>{
+ const a='TEST 710 DSW 4X g-line Wafer Stepper',b='DEMO 920DSW i-line Wafer Stepper',x='TEST 710 DSW 4X g-line 晶圓步進式曝光機',y='DEMO 920 DSW i-line 晶圓步進式曝光機';
+ const src='Both '+a+' and '+b.replace('920DSW','920 DSW')+' are calibrated.',target='兩台 '+x+' 與 '+y+' 均已校正。';
+ const ranges=reviewedEquipmentEmphasisRanges(src,target,[a,b]);assert.deepEqual(ranges?.map(r=>target.slice(r.start,r.end)),[x,y]);assert.ok(ranges[0].end<ranges[1].start);
+ for(const [source,translated,spans] of [[src,target,[b,a]],[src,target,[a,a]],[src,target,[a,b+' ERROR']],[src,target.replace(y,'機台'),[a,b]],[src,target.replace('920 DSW','921 DSW'),[a,b]],[src,target.replace('i-line','g-line'),[a,b]],[src,target.replace(y,x),[a,b]],[src,'兩台 '+y+' 與 '+x+' 均已校正。',[a,b]],[src,target+' '+y,[a,b]],[src+' '+b,target,[a,b]]])assert.equal(reviewedEquipmentEmphasisRanges(source,translated,spans),null);
+});
+
+test('embedded foreign role and alternate DSW source alias cannot select a later standalone name',()=>{
+ const a='TEST 710 DSW 4X g-line Wafer Stepper',x='TEST 710 DSW 4X g-line 晶圓步進式曝光機';
+ const src='X'+a+' and '+a+' are calibrated.',target='XTEST 710 DSW 4X g-line 原機，'+x+' 已校正。';
+ assert.equal(reviewedEquipmentEmphasisRanges(src,target,[a]),null);
+ const b='DEMO 920DSW i-line Wafer Stepper',y='DEMO 920 DSW i-line 晶圓步進式曝光機';
+ const aliasSrc='X'+b+' and '+b.replace('920DSW','920 DSW')+' are calibrated.',aliasTarget='XDEMO 920DSW i-line 原機，'+y+' 已校正。';
+ assert.equal(reviewedEquipmentEmphasisRanges(aliasSrc,aliasTarget,[b]),null);
 });
