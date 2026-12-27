@@ -1360,9 +1360,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const genericWorker=(explicitSave||directRequested&&scopedPreview)&&!reflowTarget&&review?.genericSource&&readReviewedWorkerJoinParts(genericHost,review.genericSource);
       const genericPageTokens=new Map(),genericStampPages=[];
       let genericMode=null;
+      const genericPlanCurrent=!!(genericWorker&&genericCurrent());
       if(!genericWorker)composition?.plan((explicitSave||directRequested&&scopedPreview)&&!reflowTarget&&review?.genericSource?'generic-worker-join-held':'generic-not-applicable');
-      else if(!genericCurrent())composition?.plan('generic-current-held');
-      if(genericWorker&&genericCurrent()){
+      else if(!genericPlanCurrent)composition?.plan('generic-current-held');
+      if(genericPlanCurrent){
         noteGeneric('generic-plan-entered');
         const workPages=[],paintable=s=>s.units.some(u=>u.tr&&u.tr!==u.orig&&!readPublicPrimaryBodyReading(u));
         const artworkAt=s=>{const notes=ocrNotes[s.p-1],claim=exactPublicTechnicalImageClaim(exactEdition,s.p,s.view.rotation??0);return !!(notes?.imageAnchor||notes?.labelBoxes?.length||((claim?.regionPixels||bulkImageClaimsAt(exactEdition,s.p,s.view.rotation??0).length)&&notes?.publicImageSourceReadings?.length)||repairs.some(r=>r.page===s.p)||imageGeometry.get(s.p)?.potentialWordmark);};

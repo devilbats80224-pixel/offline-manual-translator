@@ -316,3 +316,15 @@ test('actual composition-held diagnostic survives original attempt, fallback, Sa
  for(const detail of [{plan:'raw text',stage:'generic-materialize'},{plan:'generic-plan-ready',stage:'raw text'},{...expected,raw:'private'},null,[]])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',detail),null);
  assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{get plan(){throw Error('accessor')},stage:expected.stage}),null);
 });
+
+// Execute the actual candidate-plan gate with changing currentness. The
+// diagnostic must observe the identical single synchronous decision, never
+// consume a second guard result or retain currentness through later awaits.
+test('generic composition plan diagnostic uses the original single live decision',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const a=source.indexOf('      let genericMode=null;'),b=source.indexOf("        noteGeneric('generic-plan-entered');",a);assert.ok(a>=0&&b>a);
+ const gate=new Function('genericWorker','genericCurrent','composition','explicitSave','directRequested','scopedPreview','reflowTarget','review',source.slice(a,b)+'return true;}return false;');
+ for(const first of [false,true]){let calls=0;const notes=[],guard=()=>++calls===1?first:!first;
+  assert.equal(gate({},guard,{plan:s=>notes.push(s)},true,false,false,null,{genericSource:true}),first);assert.equal(calls,1);assert.deepEqual(notes,first?[]:['generic-current-held']);}
+ let calls=0;const notes=[];assert.equal(gate(null,()=>{calls++;throw Error('absent worker guard');},{plan:s=>notes.push(s)},true,false,false,null,{genericSource:true}),false);assert.equal(calls,0);assert.deepEqual(notes,['generic-worker-join-held']);
+});
