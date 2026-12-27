@@ -1,0 +1,46 @@
+name: SOP independent actual package qualification
+on:
+  push:
+    branches: ['ci/sop-release-scope-proof']
+permissions:
+  contents: read
+jobs:
+  actual-static-guide:
+    name: Actual package dual-engine and unchanged runtime evidence (no deployment)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: node --test test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
+      - name: Verify actual currently deployed runtime identity and stage exact guide
+        run: |
+          set -euo pipefail
+          mkdir sop-check
+          curl -fsS --max-time 15 https://devilbats80224-pixel.github.io/offline-manual-translator/build.json > sop-check/build.json
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {stageIllustratedGuide} from './scripts/stage-illustrated-sop.mjs';
+          const pin=JSON.parse(await readFile('sop-check/build.json','utf8'));
+          assert.deepEqual(pin,{commit:'58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1',index_sha256:'ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554',sop_pdf_sha256:'5c062edc546e79b078f389272527e81086e702ca942a4b8b9a2d5a81be944f72',sop_full_sha256:'a26537f2189ae39d774e325ad20e6f46e4040c7d7eae9e131f076557193dfb7e',sop_contextual_session_sha256:'c3fa3498777ea3017ea506e2e8b5827ee40333c29c453928b456449950bf8d97'});
+          await stageIllustratedGuide('sop-check');const after=JSON.parse(await readFile('sop-check/build.json','utf8'));for(const k of Object.keys(pin))assert.equal(after[k],pin[k]);
+          NODE
+      - name: Assert workflow bootstrap cannot authorize itself as docs-only
+        env:
+          SOP_PROJECT: translator
+          SOP_BASE: ae2c23b677881ffb0845c7efaa236d52550ee029
+          SOP_HEAD: ${{ github.sha }}
+        run: test "$(node scripts/sop-release-ci.mjs)" = 'lane=product'
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual exact staged guide, both engines, no egress
+        env:
+          SOP_PROJECT: translator
+          SOP_PACKAGE_ROOT: sop-check/sop
+        run: node test/sop-only-visual.mjs

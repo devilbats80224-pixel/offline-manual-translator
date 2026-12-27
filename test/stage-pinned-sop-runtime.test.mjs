@@ -33,4 +33,3 @@ test('snapshot pin before awaited fetch, reject accessor or changed mutable sour
   assert.equal(invoked,false);
  }finally{await rm(d,{recursive:true,force:true});}
 });
-
