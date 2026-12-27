@@ -1,0 +1,34 @@
+name: Actual final public manual SOP viewport
+on:
+  push:
+    branches: [docs/translator-public-guide-final-visual]
+permissions:
+  contents: read
+jobs:
+  guide:
+    strategy:
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps ${{ matrix.engine }}
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - run: node --test test/illustrated-sop-package.test.mjs
+      - name: Actual phone and desktop guide interaction and all image contexts
+        env:
+          GUIDE_ENGINE: ${{ matrix.engine }}
+          GUIDE_OUTPUT: ${{ runner.temp }}/guide-visual
+        run: node test/illustrated-guide-viewport.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-manual-guide-${{ matrix.engine }}
+          path: ${{ runner.temp }}/guide-visual
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Final real public guide viewport check failed; exact case above. No guide deployment acceptance.' >> "$GITHUB_STEP_SUMMARY"
