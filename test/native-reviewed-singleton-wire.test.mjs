@@ -181,7 +181,7 @@ test('actual Save diagnosis projects only closed bounded stage and pointer/downl
  for(const stage of ['preview-drain-timeout-held','preview-drain-current-held'])assert.equal(projectUiSaveBoundary({stage,failure:'stale',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-stale');
  assert.equal(projectUiSaveBoundary({stage:'intent-handoff-source-held',pointerComplete:true}),'save-pointer-complete-intent-handoff-source-held');
  for(const stage of ['native-export-null-atomic-current','native-export-null-bom-current','native-export-null-composite-current','native-export-null-display-current','native-export-null-fallback-empty','native-export-null-fallback-stale','native-export-null-fit-current','native-export-null-initial-current','native-export-null-kla-current','native-export-null-legacy-current','native-export-null-pending-current','native-export-null-pending-stale','native-export-null-retry-stale','native-export-null-scoped-current','native-export-null-tel-current','native-export-null-url-current','native-export-null-held','native-export-rejected-held','native-export-invalid-held','native-export-result-ready','native-output-receipt-entered','native-output-coverage-entered','native-output-layout-entered','native-download-entered'])assert.equal(projectUiSaveBoundary({stage,failure:'exception',pointerComplete:true,downloadObserved:false}),'save-pointer-complete-'+stage+'-exception');
- for(const stage of ['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered'])
+ for(const stage of ['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered'])
   assert.equal(projectUiSaveBoundary({stage,pointerComplete:true,domCurrent:true,trustedClicks:1,closedCause:'timeout'}),'save-pointer-complete-'+stage+'-timeout');
  assert.equal(projectUiSaveBoundary({stage:'download-issued',downloadObserved:true}),'save-download-received-download-issued');
  assert.equal(projectUiSaveBoundary({stage:'raw sensitive text',failure:'raw failure',pointerComplete:'true',downloadObserved:'true'}),'save-pointer-held-no-intent');
@@ -297,8 +297,41 @@ test('actual composition-held diagnostic survives original attempt, fallback, Sa
  const {readFile}=await import('node:fs/promises'),{createReviewedSingletonCompositionTrace,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
  const {reviewedSingletonWorkerDiagnosticStage}=await import('../src/pdf-native-worker-boundary.mjs');
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
- const trace=createReviewedSingletonCompositionTrace(),first=trace.begin();first.plan('generic-plan-ready');first.stage('generic-stamp-page');first.stage('generic-materialize');trace.seal();first.stage('composition-output');first.plan('generic-source-held');assert.equal(trace.begin(),null);assert.equal(trace.read('save-reopen-proved'),null);
- const expected={plan:'generic-plan-ready',stage:'generic-materialize'};assert.deepEqual(trace.read('composition-held'),expected);
+ const trace=createReviewedSingletonCompositionTrace(),first=trace.begin();first.plan('generic-plan-ready');first.stage('generic-stamp-page');first.stage('generic-stamp-source-raster');first.stage('generic-stamp-tile-proof-held');first.stage('generic-stamp-owner-finish-held');first.stage('generic-materialize');trace.seal();first.stage('composition-output');first.plan('generic-source-held');assert.equal(trace.begin(),null);assert.equal(trace.read('save-reopen-proved'),null);
+ const expected={plan:'generic-plan-ready',stage:'generic-stamp-tile-proof-held'};assert.deepEqual(trace.read('composition-held'),expected);
+ const rejectLine=layout.split('\n').find(l=>l.includes('if(genericPageToken&&!found)return rejectGenericOwner('));assert.ok(rejectLine);
+ const fitTrace=createReviewedSingletonCompositionTrace(),fit=fitTrace.begin(),rejected=Object.freeze({});let refusals=0;
+ const fitCheck=new Function('genericPageToken','found','rejectGenericOwner',rejectLine+'return true;');
+ assert.equal(fitCheck({},true,()=>{refusals++;}),true);
+ assert.equal(fitCheck({},false,stage=>{refusals++;fit.stage(stage);return rejected;}),rejected);
+ fit.stage('generic-stamp-owner-finish-held');fitTrace.seal();assert.equal(refusals,1);assert.deepEqual(fitTrace.read('composition-held'),{plan:null,stage:'generic-stamp-fit-held'});
+ const stampStart=layout.indexOf('          if(genericCollector){\n            if(!genericPageToken'),stampEnd=layout.indexOf('          const png=await',stampStart);assert.ok(stampStart>=0&&stampEnd>stampStart);
+ const stampCheck=new Function('genericCollector','genericPageToken','savedOwner','reviewedTile','clipRect','noteGeneric','stampedRegions','saveBounds','actual',layout.slice(stampStart,stampEnd));
+ for(const [tile,ok,want,stageCalls] of [[null,false,'generic-stamp-legacy-paint-held',0],[{},false,'generic-stamp-collector-stage-held',1],[{},true,null,1]]){
+  let stages=0,holds=0;const observed=[],scopes=[],collector={stage(){stages++;return ok;},holdUnsupported(){holds++;}};
+  assert.equal(stampCheck(collector,{},{},tile,null,s=>observed.push(s),scopes,r=>r,[1,2,3,4]),ok);
+  assert.equal(stages,stageCalls);assert.equal(holds,ok?0:1);assert.deepEqual(observed,want?[want]:[]);assert.equal(scopes.length,ok?1:0);
+ }
+ // Preserve the actual held owner's unchanged rollback bookkeeping and
+ // prove exact raster null refusal before any later tile or style attempt.
+ const heldLine=layout.split('\n').find(l=>l.includes("if(state==='held')")&&l.includes("generic-stamp-owner-finish-held"));assert.ok(heldLine);
+ for(const [state,genericCollector,want] of [['held',{},true],['held',null,false],['committed',{},false]]){
+  const trace=createReviewedSingletonCompositionTrace(),attempt=trace.begin(),layoutRows=[],overflow=[];
+  const finish=new Function('state','genericCollector','noteGeneric','s','t','layout','overflow',heldLine);
+  finish(state,genericCollector,x=>attempt.stage(x),{p:1},{orig:'invented',tr:'譯文'},layoutRows,overflow);
+  attempt.stage('generic-stamp-tile-shape-held');trace.seal();
+  assert.equal(layoutRows.length,state==='held'?1:0);assert.deepEqual(layoutRows,overflow);
+  assert.equal(trace.read('composition-held').stage,want?'generic-stamp-owner-finish-held':'generic-stamp-tile-shape-held');
+ }
+ const rasterLine=layout.split('\n').find(l=>l.includes('if(genericPageToken){')&&l.includes("generic-stamp-source-raster-held"));assert.ok(rasterLine);
+ for(const [result,want] of [[null,true],[{},false]]){
+  const trace=createReviewedSingletonCompositionTrace(),attempt=trace.begin(),clean={width:8,height:9};let captures=0;
+  const raster=new Function('genericPageToken','noteGeneric','captureReviewedGenericNativeSourceRaster','genericOriginalToken','s','originalPage','proof','cleanTask','pdfjs','savedCurrent','clean','let genericRaster;'+rasterLine+'return genericRaster;');
+  assert.equal(raster({},x=>attempt.stage(x),()=>{captures++;return result;},{},{p:1},{},{renderTask:{}},{},{OPS:{}},()=>true,clean),result);
+  assert.equal(captures,1);assert.equal(clean.width,want?0:8);assert.equal(clean.height,want?0:9);
+  attempt.stage('generic-stamp-tile-shape-held');trace.seal();
+  assert.equal(trace.read('composition-held').stage,want?'generic-stamp-source-raster-held':'generic-stamp-tile-shape-held');
+ }
  const layoutLine=layout.split('\n').find(l=>l.includes("if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary'"));assert.ok(layoutLine);
  const singletonTrace={page:1,stage:'host-proved',workerStage:'worker-receipt-verified',workerPage:1},output=[];
  new Function('singletonTrace','layout','singletonPage','directRequested','singletonCompositionTrace','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage','sections',layoutLine)(singletonTrace,output,null,false,trace,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage,[{p:1}]);

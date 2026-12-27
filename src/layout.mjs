@@ -1440,7 +1440,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap();
         let savedOwner=null,genericRaster=null;const genericPageToken=genericCollector&&genericPageTokens.get(s.p);
         const saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
-        const deferredSavePaint=(bounds,apply)=>{if(genericCollector){genericCollector.holdUnsupported();throw Error('unproved generic PDF paint');}if(protectSavedOwners){if(!savedOwner)throw Error('unbound protected PDF paint');savedOwner.add(bounds,apply);}else apply();};
+        const deferredSavePaint=(bounds,apply)=>{if(genericCollector){noteGeneric('generic-stamp-legacy-paint-held');genericCollector.holdUnsupported();throw Error('unproved generic PDF paint');}if(protectSavedOwners){if(!savedOwner)throw Error('unbound protected PDF paint');savedOwner.add(bounds,apply);}else apply();};
         if(direct){
           if((originalPage.rotate??0)!==0)return null;
           const base=originalPage.getViewport({scale:1});
@@ -1651,7 +1651,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(Array.isArray(painted))directStampReceipts.set(bounds,{painted,box});return true;
           }
           if(genericCollector){
-            if(!genericPageToken||!savedOwner||!reviewedTile||clipRect||!genericCollector.stage(savedOwner,genericPageToken,reviewedTile)){genericCollector.holdUnsupported();return false;}
+            if(!genericPageToken||!savedOwner||!reviewedTile||clipRect||!genericCollector.stage(savedOwner,genericPageToken,reviewedTile)){noteGeneric(!reviewedTile||clipRect?'generic-stamp-legacy-paint-held':'generic-stamp-collector-stage-held');genericCollector.holdUnsupported();return false;}
             stampedRegions.push(saveBounds(actual));return true;
           }
           const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
@@ -1914,7 +1914,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const filter=genericPageToken?reviewedGenericTextFreeFilter(pdfjs.OPS):(i,op)=>!textOps.has(op.fnArray[i]);
             if(!filter)return null;
             const cleanTask=originalPage.render({canvas:clean,viewport:proof.pv,background:'white',operationsFilter:filter});await cleanTask.promise;
-            if(genericPageToken){genericRaster=captureReviewedGenericNativeSourceRaster({originalToken:genericOriginalToken,page:s.p,originalPage,originalTask:proof.renderTask,cleanTask,OPS:pdfjs.OPS,current:savedCurrent});if(!genericRaster){clean.width=clean.height=0;return null;}}
+            if(genericPageToken){noteGeneric('generic-stamp-source-raster');genericRaster=captureReviewedGenericNativeSourceRaster({originalToken:genericOriginalToken,page:s.p,originalPage,originalTask:proof.renderTask,cleanTask,OPS:pdfjs.OPS,current:savedCurrent});if(!genericRaster){noteGeneric('generic-stamp-source-raster-held');clean.width=clean.height=0;return null;}}
             textFreeProof={canvas:clean,context:clean.getContext('2d',{willReadFrequently:true})};
           }
           return {...proof,clean:textFreeProof};
@@ -3160,8 +3160,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!t.tr||t.tr===t.orig)continue;
           const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint,...(protectSavedOwners?[procedureGuards]:[])].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
           let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null;
-          const rejectGenericOwner=()=>{genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
-          if(protectSavedOwners){pdfOwner=beginSavedOwner(rowId);if(!pdfOwner||savedOwner)return rejected;savedOwner=pdfOwner;}
+          const rejectGenericOwner=stage=>{noteGeneric(stage);genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
+          if(protectSavedOwners){pdfOwner=beginSavedOwner(rowId);if(!pdfOwner||savedOwner){if(genericCollector)noteGeneric('generic-stamp-owner-bind-held');return rejected;}savedOwner=pdfOwner;}
           if(protectBodyOwners){
             const ownerCurrent=()=>pendingCurrent()&&!artwork.stopped()&&directCanvases[1]===ownerTarget.canvas;
             ownerTransaction=beginProtectedOwnerCanvas({target:ownerTarget,footprints:ownerFootprints,current:ownerCurrent,verify:verifyProtectedOwners,
@@ -3435,7 +3435,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let compact=!genericPageToken&&Boolean(concise&&(fieldHeading||verifiedSupplyRow||nativeMaterial));
           if(compact)glyphs=styledAtoms(concise);
           fit();
-          if(genericPageToken&&!found)return rejectGenericOwner();
+          if(genericPageToken&&!found)return rejectGenericOwner('generic-stamp-fit-held');
           let compactScopedControl=false,compactMethod=false;
           if(!found&&!contextualActive){
             if(!concise&&t.boxes.length===1){
@@ -3540,9 +3540,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let genericTargetGroup=null;
           if(genericPageToken&&t.boxes.length>1){
             const vectorScopes=readReviewedGenericNativeVectorScopes(genericPageToken);
-            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner();}
+            if(!vectorScopes||compact||expanded||emphasis||draw.length!==t.boxes.length){return rejectGenericOwner('generic-stamp-group-held');}
             genericTargetGroup=bindReviewedGenericNativeTargetGroup({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,draw,current:()=>savedCurrent()&&styleCurrent()});
-            if(!genericTargetGroup){return rejectGenericOwner();}
+            if(!genericTargetGroup){return rejectGenericOwner('generic-stamp-group-held');}
           }
           const nativeTiles=[],finalUnderlines=[];
           const repeatedSet=new Set(repeatedMarks??[]);
@@ -3731,9 +3731,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             }
             let reviewedTile=null;
             if(genericPageToken){
-              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){return rejectGenericOwner();}
+              if(draw.length!==t.boxes.length||box!==t.boxes[i]||(!genericTargetGroup&&(draw.length!==1||line!==t.tr))||compact||expanded||emphasis||opposingSeam||seamClip||touchesScopedMargin||removedUnderlines.length||finalUnderlines.length||underlines.length||highlights.length||oldInline.length||inlineMarks.length||shift!==0||(line?inkRuns.length!==1:inkRuns.length!==0)||!genericRaster){return rejectGenericOwner('generic-stamp-tile-shape-held');}
               reviewedTile=await prepareReviewedGenericNativeTargetTile({doc:sourceOwnerDocument,page:s.p,ordinal:rowId,tile:i,groupToken:genericTargetGroup,originalPage,sourceRaster:genericRaster,draw:draw[i],style,run:inkRuns[0]??null,baseline:inkBaseline,scale,canvas:c,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:()=>savedCurrent()&&styleCurrent()});
-              if(!reviewedTile){return rejectGenericOwner();}
+              if(!reviewedTile){return rejectGenericOwner('generic-stamp-tile-proof-held');}
             }
             if(!await stamp(c,{x:box.x,y:box.y-box.h*.22,width:c.width/scale,height:c.height/scale},nativeTiles,owner,klaBoldBinding||contextualActive?styleCurrent:undefined,seamClip,reviewedTile)){
               if(!styleCurrent())return staleProcedure;
@@ -3745,7 +3745,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // Ensure no later line tile can cover a relocated native rule.
           for(const {ink,rect} of finalUnderlines)paintProvedMark(rect,ink);
           if(direct&&nativeTiles.length)nativeRegion.placements.push({rowId,source:t.orig,translation:t.tr,boxes:nativeTiles});
-          }catch(error){ownerFailed=true;throw error;}
+          }catch(error){ownerFailed=true;if(genericCollector)noteGeneric('generic-stamp-exception-held');throw error;}
           finally{
             if(pdfOwner){
               savedOwner=null;
@@ -3759,9 +3759,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }else{
               const state=pdfOwner.finish({cancel:ownerFailed,conflictingStamp:stampedRegions.slice(ownerLengths[2]).some(box=>savedScopes.some(q=>overlapsNativeReview(box,q)))});
               if(state!=='committed')rollbackOwner(ownerArrays,ownerLengths);
-              if(state==='held'){const record={page:s.p,state:'unsupported-layout',kind:'native-protected-owner-conflict',source:t.orig,translation:t.tr,reason:'獨立原始文字或圖片保護區有衝突；保留原圖與完整閱讀譯文。'};layout.push(record);overflow.push(record);}
-              else if(state==='invalid'&&!ownerFailed)return rejected;
-              else if(state==='stale'&&!ownerFailed)return staleProcedure;
+              if(state==='held'){if(genericCollector)noteGeneric('generic-stamp-owner-finish-held');const record={page:s.p,state:'unsupported-layout',kind:'native-protected-owner-conflict',source:t.orig,translation:t.tr,reason:'獨立原始文字或圖片保護區有衝突；保留原圖與完整閱讀譯文。'};layout.push(record);overflow.push(record);}
+              else if(state==='invalid'&&!ownerFailed){if(genericCollector)noteGeneric('generic-stamp-owner-finish-held');return rejected;}
+              else if(state==='stale'&&!ownerFailed){if(genericCollector)noteGeneric('generic-stamp-owner-finish-held');return staleProcedure;}
               }
             }
             if(ownerTransaction){
@@ -3797,9 +3797,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
          else if(compositePage||fo13Page){const r=displayRows[0];nativeRegion.placements.push({rowId:s.units.indexOf(r.unit),source:r.unit.orig,translation:r.translation,boxes:scopedDirect.ranges.slice(scoped.length)});}
          else for(const [i,r] of displayRows.entries())nativeRegion.placements.push({rowId:s.units.indexOf(r.unit),source:r.unit.orig,translation:r.translation,...(r.kind==='fo17-compact'?{canonicalTranslation:r.canonicalTranslation,paintedText:r.translation}:{}),boxes:[scopedDirect.ranges[i+scoped.length]]});
         }
-        if(compositeProtected.some(scope=>stampedRegions.some(box=>overlapsNativeReview(box,scope))))return rejected;
+        if(compositeProtected.some(scope=>stampedRegions.some(box=>overlapsNativeReview(box,scope)))){if(genericCollector)noteGeneric('generic-stamp-protected-overlap-held');return rejected;}
         for(const [i,r] of displayRows.entries()){
-          if(stampedRegions.some(box=>overlapsNativeReview(box,r.protectedScope??r.scope))){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'generic-stamp-overlap'};if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='generic-stamp-overlap';return rejected;}
+          if(stampedRegions.some(box=>overlapsNativeReview(box,r.protectedScope??r.scope))){if(genericCollector)noteGeneric('generic-stamp-protected-overlap-held');if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'generic-stamp-overlap'};if(scopedDiagnostic?.url&&s.p===2)scopedDiagnostic.url.host='generic-stamp-overlap';return rejected;}
           if(compositePage&&i!==0||(displayPage?.atomicPrimary||displayPage?.reviewedSingleton)&&r.line!==0)continue;
           layout.push({page:s.p,state:'adjusted',kind:r.kind==='reviewed-singleton'?'native-searchable-reviewed-singleton':r.kind==='disjoint-fit'?'native-searchable-disjoint-fit':r.kind==='atomic-primary'?'native-searchable-atomic-primary':r.kind==='trailing-url-prefix'?'native-searchable-url-prefix':r.kind==='trailing-url-companion'?'native-searchable-url-companion':r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(r.kind==='disjoint-fit'?{scope:r.scope.slice()}:{}) ,...(compositePage?{physicalMasks:6,telFit:displayPage.telFit}:displayPage?.reviewedSingleton?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length,targetMasks:displayRows.filter(v=>v.unit===r.unit&&v.used).length}:displayPage?.atomicPrimary?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length}:{})});
         }
