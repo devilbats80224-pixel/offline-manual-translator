@@ -155,7 +155,7 @@ function documentMaintenanceFor(doc){
 function publicTechnicalPageFor(job,section,terms,correctionSet=corrections){
  if(!job?.doc?.renderComparison)return null;
  const document=job.doc,scope=memoryScopeFor(job),exactScope=fileCorrectionScope(scopeFor(job),document.fileDigest),stamp=activeGlossary(job),catalog=job.docConsumables;
- return preparePublicTechnicalPhrasePage(document,section,{overridden:u=>job.doc!==document||corrections!==correctionSet||activeGlossary(job)!==stamp||job.docConsumables!==catalog||memoryScopeFor(job)!==scope||fileCorrectionScope(scopeFor(job),document.fileDigest)!==exactScope||
+ return preparePublicTechnicalPhrasePage(document,section,{terms,overridden:u=>job.doc!==document||corrections!==correctionSet||activeGlossary(job)!==stamp||job.docConsumables!==catalog||memoryScopeFor(job)!==scope||fileCorrectionScope(scopeFor(job),document.fileDigest)!==exactScope||
   Boolean(sourceConflictFor(u.text,catalog,terms))||
   findScopedCorrection(correctionSet,scope,u.text)!==null||findScopedCorrection(correctionSet,exactScope,u.text)!==null});
 }

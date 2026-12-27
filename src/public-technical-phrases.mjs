@@ -3,6 +3,7 @@
 // fingerprints and Chinese technical readings; no private correction record,
 // native placement grant, or user data. Keep geometry and group proof intact.
 import pack from './public-technical-phrase-pack.json' with {type:'json'};
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -40,9 +41,46 @@ export function completePublicProcedureCandidate(source,target){
  return printedNumericInvariant(source,target).exact&&!translationIssues(source,target,true).length&&
   acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target);
 }
+// Optional strict original-item witness for reviewed body/action captions.
+function ownerPin(o){return o&&Object.keys(o).length===3&&hex(o.geometrySHA)&&dense(o.indices,32)&&o.indices.length>0&&o.indices.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n>o.indices[i-1]))&&dense(o.terms,32)&&o.terms.every(v=>dense(v,2)&&v.length===2&&typeof v[0]==='string'&&v[0]===v[0].toLowerCase()&&typeof v[1]==='string'&&v[1].length>0)&&new Set(o.terms.map(v=>v[0])).size===o.terms.length;}
+const normalizedWords=s=>typeof s==='string'?s.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim():'';
+function ownerTermStamp(source,pin,terms){
+ if(terms===null)return '[]';
+ if(!(terms instanceof Map)||terms.userKeys!==undefined&&!(terms.userKeys instanceof Set))return null;
+ const normalized=' '+normalizedWords(source)+' ',relevant=key=>{const k=normalizedWords(key);return !!k&&normalized.includes(' '+k+' ');};
+ if([...terms.userKeys??[]].some(relevant))return null;
+ const active=[];
+ for(const [key,value] of terms){
+  if(!relevant(key))continue;
+  if(!pin.terms.some(([k,v])=>key===k&&value===v))return null;
+  active.push([key,value]);
+ }
+ return JSON.stringify(active.sort((a,b)=>a[0].localeCompare(b[0])));
+}
+function ownerCurrent(section,r,terms){
+ if(!r.nativeOwner)return true;
+ const row=nativeItemOwnershipForPage(section)?.rows[r.index],source=section.units[r.index]?.text;
+ return row?.role==='native-extraction-source-items-only'&&row.sourceSHA===r.sourceSHA&&row.geometrySHA===r.nativeOwner.geometrySHA&&
+    row.indices.length===r.nativeOwner.indices.length&&row.indices.every((n,i)=>n===r.nativeOwner.indices[i])&&
+    section.units.filter(u=>u.text===source).length===1&&ownerTermStamp(source,r.nativeOwner,terms)!==null;
+}
+// Bind relevant term membership and values at extraction, not arbitrary
+// source terms or unrelated memory. Any observed drift revokes this group
+// permanently; a fresh original-source token is needed after restoration.
+function captureOwnerGuard(state,group,members,terms,overridden){
+ const pins=group.rows.filter(r=>r.nativeOwner);if(!pins.length)return null;
+ let valid=true;
+ const stamps=pins.map(r=>ownerTermStamp(state.rows[r.index].text,r.nativeOwner,terms));
+ return (otherTerms=terms)=>{
+  if(!valid)return false;
+  try{return valid=stamps.every(v=>v!==null)&&live(state)&&!members.some(overridden)&&pins.every((r,i)=>ownerCurrent(state.section,r,terms)&&
+   ownerTermStamp(state.rows[r.index].text,r.nativeOwner,terms)===stamps[i]&&ownerTermStamp(state.rows[r.index].text,r.nativeOwner,otherTerms)!==null)&&live(state);}
+  catch{return valid=false;}
+ };
+}
 const byEdition=new Map();
 for(const group of pack){
- if(!hex(group.edition)||!hex(group.pageSHA)||group.rotation!==0||!Number.isSafeInteger(group.pageCount)||!Number.isSafeInteger(group.page)||group.page<1||group.page>group.pageCount||typeof group.group!=='string'||!dense(group.rows,30)||!group.rows.length||group.rows.some(r=>!Number.isSafeInteger(r.index)||r.index<0||!hex(r.sourceSHA)||!hex(r.targetSHA)||typeof r.target!=='string'))throw Error('invalid public technical phrase pack');
+ if(!hex(group.edition)||!hex(group.pageSHA)||group.rotation!==0||!Number.isSafeInteger(group.pageCount)||!Number.isSafeInteger(group.page)||group.page<1||group.page>group.pageCount||typeof group.group!=='string'||!dense(group.rows,30)||!group.rows.length||group.rows.some(r=>!Number.isSafeInteger(r.index)||r.index<0||!hex(r.sourceSHA)||!hex(r.targetSHA)||typeof r.target!=='string'||Object.hasOwn(r,'nativeOwner')&&!ownerPin(r.nativeOwner)))throw Error('invalid public technical phrase pack');
  const edition=byEdition.get(group.edition)??new Map(),groups=edition.get(group.page)??[];
  if(groups.some(g=>g.pageCount!==group.pageCount||g.pageSHA!==group.pageSHA||g.group===group.group||g.rows.some(r=>group.rows.some(s=>s.index===r.index))))throw Error('ambiguous public technical phrase group');
  if(new Set(group.rows.map(r=>r.index)).size!==group.rows.length)throw Error('duplicate source member');
@@ -74,7 +112,7 @@ const tokens=new WeakMap();
 // No work for unrelated editions/pages. Digest the detached complete native
 // page exactly once, then verify each whole source group before furnishing
 // any member, including the retained companions of atomic groups.
-export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=()=>false}={}){
+export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=()=>false,terms=null}={}){
  try{
   const groups=byEdition.get(doc?.fileDigest)?.get(section?.p)??[];
   const readPrimary=()=>readPublicReconstructedPrimaryGroups(doc?.publicReconstructedBodyReadingAt?.(section?.p),{edition:doc?.fileDigest,section,sections:doc?.sections});
@@ -84,16 +122,17 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
   if(!state||groups.some(g=>g.pageCount!==state.pageCount))return null;
   const pageSHA=await contextualPageDigest({p:state.p,view:{rotation:state.rotation},units:state.snapshot});
   if(!pageSHA||groups.some(g=>g.pageSHA!==pageSHA)||!live(state))return null;
-  const readings=new Map(),groupsByUnit=new Map(),primaryUnits=new Set();
+  const readings=new Map(),groupsByUnit=new Map(),primaryUnits=new Set(),ownerPins=new Map();
   for(const g of groups){
    const members=g.rows.map(r=>state.rows[r.index]);if(members.some(u=>!u||overridden(u)))continue;
+   const ownerGuard=captureOwnerGuard(state,g,members,terms,overridden);if(ownerGuard&&!ownerGuard())continue;
    const collected=[];
    for(const r of g.rows){
     const unit=state.snapshot[r.index];
-    if(!unit||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||await digest(r.target)!==r.targetSHA||!live(state)||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
+    if(!unit||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
     collected.push([state.rows[r.index],Object.freeze({text:r.target,group:g.group,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false})]);
    }
-   if(collected.length===g.rows.length&&!members.some(overridden)&&live(state))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);}
+   if(collected.length===g.rows.length&&!members.some(overridden)&&live(state)&&(!ownerGuard||ownerGuard()))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);if(ownerGuard)ownerPins.set(u,ownerGuard);}
   }
   for(const g of primary??[]){
    const members=g.rows.map(r=>state.rows[r.index]);
@@ -107,16 +146,17 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
    if(collected.length===g.rows.length&&primaryCurrent()&&!members.some(overridden)&&live(state))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);primaryUnits.add(u);}
   }
   if(!readings.size||!live(state))return null;
-  const token=Object.freeze({});tokens.set(token,{state,readings,groupsByUnit,overridden,primaryUnits,primaryCurrent});return token;
+  const token=Object.freeze({});tokens.set(token,{state,readings,groupsByUnit,overridden,primaryUnits,primaryCurrent,ownerPins,terms});return token;
  }catch{return null;}
 }
 export function publicTechnicalPhraseReading(token,unit){
- try{const t=tokens.get(token);return t&&live(t.state)&&t.groupsByUnit.has(unit)&&(!t.primaryUnits.has(unit)||t.primaryCurrent())&&!t.groupsByUnit.get(unit).some(t.overridden)&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
+ try{const t=tokens.get(token);if(t?.ownerPins.has(unit)&&!t.ownerPins.get(unit)())return null;return t&&live(t.state)&&t.groupsByUnit.has(unit)&&(!t.primaryUnits.has(unit)||t.primaryCurrent())&&!t.groupsByUnit.get(unit).some(t.overridden)&&(!t.ownerPins.has(unit)||t.ownerPins.get(unit)())&&live(t.state)?t.readings.get(unit)??null:null;}catch{return null;}
 }
-export function publicTechnicalPhraseForSource(token,source,context={}){
+export function publicTechnicalPhraseForSource(token,source,context={},terms=null){
  try{
-  const t=tokens.get(token);if(!t||!live(t.state)||typeof source!=='string'||context.documentDigest!==t.state.edition||context.sourcePage!==t.state.p||!dense(context.nativePageLines,1500)||context.nativePageLines.length!==t.state.rows.length||context.nativePageLines.some((s,i)=>s!==t.state.rows[i].text))return null;
+  const t=tokens.get(token);if(t&&!live(t.state)){for(const guard of t.ownerPins.values())guard();return null;}if(!t||typeof source!=='string'||context.documentDigest!==t.state.edition||context.sourcePage!==t.state.p||!dense(context.nativePageLines,1500)||context.nativePageLines.length!==t.state.rows.length||context.nativePageLines.some((s,i)=>s!==t.state.rows[i].text))return null;
   const units=t.state.rows.filter(u=>u.text===source);if(units.length!==1)return null;
+  if(t.ownerPins.has(units[0])&&!t.ownerPins.get(units[0])(terms))return null;
   const reading=publicTechnicalPhraseReading(token,units[0]);
   return reading?.nativeOnly===true?null:reading;
  }catch{return null;}

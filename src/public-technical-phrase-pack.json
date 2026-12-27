@@ -1771,5 +1771,29 @@
         "targetSHA": "e679e966624cd765e8ce0974d7b592a4c47dbe9b583968e2099cb8c6ab174c8f"
       }
     ]
+  },
+  {
+    "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+    "pageCount": 5,
+    "page": 1,
+    "pageSHA": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+    "rotation": 0,
+    "group": "foamtec-05-reviewed-material-action-1-9",
+    "rows": [
+      {
+        "index": 8,
+        "sourceSHA": "e32a61fb82a8a0762d227c722d37bcff97c0eb427e21c3d50ef74b098b430c52",
+        "target": "• 使用不吸水的晶圓廠用聚酯纖維擦拭布擦乾 CMP 承座",
+        "targetSHA": "bed670bda37d30be5a0ee9b5e21bb5927707010a214fda761dfddca4a1ff5c9d",
+        "nativeOwner": {
+          "indices": [
+            21,
+            23
+          ],
+          "geometrySHA": "290369b7f93e1d286950c755e06a77dfb4361b03fd5b8b1fa84591c1aac47fa8",
+          "terms": [["cmp", "化學機械平坦化"], ["cmp pedestal", "CMP 承座"]]
+        }
+      }
+    ]
   }
 ]

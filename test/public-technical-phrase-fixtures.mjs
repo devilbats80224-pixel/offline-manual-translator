@@ -72,6 +72,7 @@ import {translationIssues} from '../src/translation-quality.mjs';
 import {guardDomainSenseDraft,admitsDomainSentence} from '../src/domain-candidate-admission.mjs';
 import {printedLiteralPolicy,printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
+import {nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import footerCatalog from '../src/native-filename-footer-catalog.json' with {type:'json'};
 import {verifiedPublicFilenameFooterLiteral} from '../src/native-filename-footer.mjs';
 import {screenReading} from '../src/upload-coverage.mjs';
@@ -507,6 +508,46 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      }
      for(const r of group.rows){
       const unit=s.units[r.index],reading=publicTechnicalPhraseReading(token,unit);
+      if(r.nativeOwner){
+       const owner=nativeItemOwnershipForPage(s)?.rows[r.index];
+       assert.equal(owner?.role,'native-extraction-source-items-only');
+       assert.equal(owner?.sourceSHA,r.sourceSHA);assert.equal(owner?.geometrySHA,r.nativeOwner.geometrySHA);
+       assert.deepEqual(owner?.indices,r.nativeOwner.indices);
+       const copied={...s,units:s.units.slice()},other={...doc,sections:doc.sections.slice()};other.sections[page-1]=copied;
+       assert.equal(publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(other,copied),unit),null);
+       const override=new Map([['polyester','自訂材料']]);Object.defineProperty(override,'userKeys',{value:new Set(['polyester'])});
+       assert.equal(publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(doc,s,{terms:override}),unit),null);
+       const mutable=new Map();Object.defineProperty(mutable,'userKeys',{value:new Set()});
+       const termToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:mutable});
+       assert.ok(publicTechnicalPhraseReading(termToken,unit));mutable.userKeys.add('polyester');
+       assert.equal(publicTechnicalPhraseReading(termToken,unit),null);mutable.userKeys.clear();
+       assert.equal(publicTechnicalPhraseReading(termToken,unit),null,'observed user override cannot revive token');
+       const correct=new Map(r.nativeOwner.terms);
+       const activeToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:correct});
+       assert.ok(publicTechnicalPhraseReading(activeToken,unit));
+       correct.set('cmp pedestal','錯誤');assert.equal(publicTechnicalPhraseReading(activeToken,unit),null);
+       correct.set('cmp pedestal','CMP 承座');assert.equal(publicTechnicalPhraseReading(activeToken,unit),null);
+       const newToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:correct});
+       assert.ok(publicTechnicalPhraseReading(newToken,unit));
+       const direct=new Map([['cmp pedestal','錯誤']]);
+       assert.equal(publicTechnicalPhraseForSource(newToken,unit.text,context,direct),null);
+       assert.equal(publicTechnicalPhraseReading(newToken,unit),null,'direct conflicting terms revoke same token');
+       const sameValue=new Map(r.nativeOwner.terms);Object.defineProperty(sameValue,'userKeys',{value:new Set(['cmp pedestal'])});
+       assert.equal(publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(doc,s,{terms:sameValue}),unit),null);
+       const geometryToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:correct}),box=unit.boxes[0],x=box.x;box.x=x+.1;
+       assert.equal(publicTechnicalPhraseReading(geometryToken,unit),null);box.x=x;
+       assert.equal(publicTechnicalPhraseReading(geometryToken,unit),null);
+       let blockedNow=false;const overrideToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:correct,overridden:u=>u===unit&&blockedNow});
+       assert.ok(publicTechnicalPhraseReading(overrideToken,unit));blockedNow=true;assert.equal(publicTechnicalPhraseReading(overrideToken,unit),null);
+       blockedNow=false;assert.equal(publicTechnicalPhraseReading(overrideToken,unit),null);
+       const foreignTermsToken=await preparePublicTechnicalPhrasePage(doc,s,{terms:correct});
+       assert.equal(publicTechnicalPhraseForSource(foreignTermsToken,unit.text,context,override),null);
+       const oldContext={...context,publicTechnicalToken:null,maintenanceContext:true},closedTerms=parseGlossary(defaultTerms('fab'));let oldCalls=0;
+       const old=await renderText(unit.text,closedTerms,()=>{oldCalls++;return null;},oldContext);
+       assert.notEqual(H(old.text),r.targetSHA);assert.ok(oldCalls>0);
+       const fresh=await renderText(unit.text,closedTerms,provider,{...oldContext,publicTechnicalToken:token});
+       assert.equal(H(fresh.text),r.targetSHA);assert.equal(fresh.sourceOnlyCandidate,true);assert.equal(fresh.verifiedProcedure,false);negatives+=15;
+      }
       assert.equal(H(unit.text),r.sourceSHA);assert.equal(reading?.targetSHA,r.targetSHA);
       if(s.units.filter(u=>u.text===unit.text).length===1){
        const result=await renderText(unit.text,new Map(),provider,context);

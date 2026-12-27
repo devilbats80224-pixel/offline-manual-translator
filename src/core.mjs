@@ -589,7 +589,7 @@ export async function renderText(source,terms,call,options={}){
  // Exact printed equipment identity is not a translated sentence or an
  // automatically reusable relation, even if a historical draft says otherwise.
  if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options))return {text:source,caution:false,review:false};
- const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options);
+ const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options,terms);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const catalogueLabel=readScopedVerifiedCatalogueLabel(source,terms);
  if(catalogueLabel!==null)return guardDomainSenseDraft(source,{text:catalogueLabel,caution:false,review:false,verifiedProcedure:false});

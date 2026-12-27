@@ -11,7 +11,7 @@ test('public exact technical pack has no raw source, owner, or private memory fi
   assert.ok(Object.isFrozen(g)&&Object.isFrozen(g.rows));
   assert.equal(hasPublicTechnicalPhrasePage(g.edition,g.page),true);
   for(const r of g.rows){
-   assert.deepEqual(Object.keys(r).sort(),['index','sourceSHA','target','targetSHA'].sort());
+   assert.deepEqual(Object.keys(r).sort(),['index','sourceSHA','target','targetSHA',...(r.nativeOwner?['nativeOwner']:[])].sort());
    assert.ok(Object.isFrozen(r)&&(/\p{Script=Han}/u.test(r.target)||g.raisedDegree===true&&['°','C。'].includes(r.target)));
    const k=[g.edition,g.page,r.index].join(':');assert.equal(seen.has(k),false);seen.add(k);
   }
