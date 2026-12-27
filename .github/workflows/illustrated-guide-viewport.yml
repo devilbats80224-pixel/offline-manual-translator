@@ -1,0 +1,30 @@
+name: Actual static illustrated guide responsive visual
+on:
+  push:
+    branches: [docs/translator-guide-viewport-current]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual mobile guide viewport inspection
+        env:
+          GUIDE_OUTPUT: ${{ runner.temp }}/guide-viewport
+        run: node test/illustrated-guide-viewport.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: translator-guide-viewport
+          path: ${{ runner.temp }}/guide-viewport
+          if-no-files-found: error
+          retention-days: 2
+      - if: failure()
+        run: echo 'Expected actual guide images, readable named crops and navigation at 320/375/390/430 on Chromium and WebKit; first assertion is boundary.' >> "$GITHUB_STEP_SUMMARY"
