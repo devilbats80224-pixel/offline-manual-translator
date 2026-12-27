@@ -5,7 +5,7 @@ import {assertHeldNoModelSaveStatus} from './shared-no-model-save-status.mjs';
 
 test('actual Save status separates unresolved ordinary restore from protected confirmed instructions',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- const start=app.indexOf("    status(j.overflow.length?'已匯出 PDF 草稿"),end=app.indexOf('    await saveHistory(j);',start);
+ const start=app.indexOf("    status(j.overflow.length?'已匯出 PDF 草稿"),end=app.indexOf('    await saveHistory(j,post);',start);
  assert.ok(start>=0&&end>start);
  const show=new Function('j','gaps','coverage','imageNotice','suffix','sourceScreenPending','status','$',app.slice(start,end));
  const coverage={body:4,counts:{'reading-screen-clear':3,'unresolved-target':1},graphicSourceUnknown:1,semanticAccepted:false,visualAccepted:false};
@@ -20,4 +20,42 @@ test('actual Save status separates unresolved ordinary restore from protected co
  assert.throws(()=>assertHeldNoModelSaveStatus(status,{...coverage,graphicSourceUnknown:0}));
  assert.throws(()=>assertHeldNoModelSaveStatus(status,{...coverage,semanticAccepted:true}));
  assert.throws(()=>assertHeldNoModelSaveStatus(status,{...coverage,counts:{'reading-screen-clear':4}}));
+});
+
+
+test('actual post-download operations publish bounded closed timing without replacing the Save or association CAS',async()=>{
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const extract=(a,b)=>{const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first);return app.slice(first,last);};
+ const handler=extract("$('save').onclick=async()=>{","$('reading').onclick"),history=extract('async function saveHistory(','// Optional desktop folder backup.'),show=extract('function showCurrent(','function coverageRevision'),redraw=extract('function redraw(','function save(blob,');
+ const expected=['download-issued','history-entered','history-identity-returned','history-evidence-entered','history-evidence-returned','history-store-entered','history-current-entered','history-current-returned','history-store-returned','history-readback-entered','history-readback-returned','history-refresh-entered','history-refresh-returned','history-returned','redraw-entered','redraw-queue-returned','redraw-cards-returned','redraw-terminal-entered','redraw-terminal-returned','redraw-coverage-entered','redraw-coverage-returned','redraw-current-returned','redraw-buttons-returned','redraw-returned','late-retry-entered','late-retry-dispatched'];
+ for(const scenario of ['stable','dataset-throws','stale','bad-clock','history-drift','history-disabled','cap']){
+  const calls=[],elements=new Map(),blob=new Blob(['invented']),doc={sections:[{}]},job={doc,file:{name:'invented.pdf'},sections:[{result:['invented']}],imageSections:[],repairs:[],glossary:'terms',historyGeneration:1};
+  const element=id=>{if(!elements.has(id))elements.set(id,{textContent:'',dataset:{},replaceChildren(){}});return elements.get(id);};
+  if(scenario==='dataset-throws')Object.defineProperty(element('save').dataset,'exportPostDownloadTiming',{configurable:false,set(){throw Error('observer only');}});
+  let ticks=0,proofCalls=0;
+  const evidence=[{invented:true}],identity={key:'invented'},intent={job,epoch:1,generation:null,context:{},current:()=>true};
+  class StaleRenderGenerationError extends Error{}
+  const env={$:element,current:job,loading:true,compareJob:null,syntheticPublic:false,StaleRenderGenerationError,
+   reserveDocumentExport:async()=>intent,requireDocumentExportIntent:()=>{if(scenario==='stale')throw new StaleRenderGenerationError();},setButtons:()=>calls.push('buttons'),status:()=>{},exportResult:async()=>({blob}),uploadOutputReceipts:new WeakMap(),outputCoverageCurrent:()=>true,coverageRevision:()=>[],imageReviewNotice:()=>'',imageReviewReport:()=>[],untranslatedParagraphs:()=>[],uploadCoverage:()=>({body:0,counts:{},graphicSourceUnknown:0}),documentMaintenanceFor:()=>false,draftSuffix:()=>'',showLayoutResult:()=>{},save:out=>{assert.equal(out,blob);calls.push('download');},translatedName:()=>'',retrySettledEvidence:async()=>{calls.push('retry');},
+   fullSopOffline:false,historyOption:{checkbox:{checked:scenario!=='history-disabled'}},readyDocument:()=>true,activeGlossary:()=>job.glossary,historyIdentity:async()=>identity,readTranslationAssociationEvidence:()=>{calls.push('proof');return scenario==='history-drift'&&proofCalls++>0?[]:evidence;},
+   historyStore:{save:async(value,opts)=>{assert.equal(value.associationEvidence,evidence);calls.push('store');const current=opts.associationCurrent();assert.equal(current,scenario!=='history-drift');if(scenario==='cap')for(let i=0;i<20;i++)assert.equal(opts.associationCurrent(),true);return {saved:current};},get:async()=>{calls.push('readback');return {record:{associationEvidence:evidence},generation:1};}},
+   refreshHistory:async()=>calls.push('refresh'),historyStatus:()=>{},queueFolderBackup:()=>calls.push('backup'),syncNativeSelection:()=>{},publicCatalog:{updateDocument(){}},showQueue:()=>calls.push('queue'),chamberScopeFor:()=>null,visibleReviewedCrossPageCards:new Map(),card:()=>({}),repairCard:()=>({}),updateAssociationBatchTerminal:()=>calls.push('terminal'),showImageProgress:()=>{},updateUploadCoverage:()=>calls.push('coverage'),
+   performance:{now:()=>scenario==='bad-clock'&&ticks>0?NaN:ticks++}};
+  const click=new Function(...Object.keys(env),handler+history+show+redraw+"return $('save').onclick;")(...Object.values(env));await click();
+  const raw=element('save').dataset.exportPostDownloadTiming;
+  if(scenario==='stale'){assert.equal(raw,undefined);assert.ok(!calls.includes('download'));assert.ok(!calls.includes('store'));}
+  else{
+   assert.equal(calls.filter(x=>x==='download').length,1);assert.equal(calls.filter(x=>x==='retry').length,1);
+   assert.equal(calls.filter(x=>x==='store').length,scenario==='history-disabled'?0:1);
+   assert.equal(calls.filter(x=>x==='proof').length,scenario==='history-disabled'?0:scenario==='cap'?22:2);
+   assert.equal(calls.filter(x=>x==='readback').length,['history-drift','history-disabled'].includes(scenario)?0:1);
+   assert.equal(element('save').dataset.exportStage,'download-issued');
+   if(scenario==='dataset-throws')assert.equal(raw,undefined);
+   else{
+    const trace=JSON.parse(raw);assert.deepEqual(Object.keys(trace),['schema','rows']);assert.equal(trace.schema,'save-post-download-timing-v1');
+    const wanted=scenario==='bad-clock'?expected.slice(0,1):scenario==='history-drift'?expected.filter(s=>!s.startsWith('history-readback')&&!s.startsWith('history-refresh')):scenario==='history-disabled'?expected.filter(s=>!s.startsWith('history-')||['history-entered','history-returned'].includes(s)):scenario==='cap'?[...expected.slice(0,6),...Array.from({length:21},()=>['history-current-entered','history-current-returned']).flat()].slice(0,32):expected;
+    assert.deepEqual(trace.rows,wanted.map((phase,i)=>[phase,i]));assert.ok(trace.rows.length<=32);
+   }
+  }
+ }
 });

@@ -869,25 +869,38 @@ async function historyIdentity(j){
  const [key]=await repeatLookupKeys(j,{history:true});
  return key?{key,fileDigest,recipe}:null;
 }
-async function saveHistory(j){
+async function saveHistory(j,observe){
+ const phase=stage=>{try{observe?.(stage);}catch{}};
+ phase('history-entered');
  if(fullSopOffline||j.storedQualityHeld||!historyStore||!historyOption.checkbox.checked||!readyDocument(j)||j.error||j.publicResultRevision||j.catalogMixed||
     !Number.isSafeInteger(j.historyGeneration))return false;
  const stamp=activeGlossary(j);
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||j.autoOcr&&j.imageGlossary!==stamp)return false;
  const identity=await historyIdentity(j),type=j.file.name.split('.').at(-1).toLowerCase();
+ phase('history-identity-returned');
  if(!identity)return false;
  try{
+  phase('history-evidence-entered');
   const associationEvidence=readTranslationAssociationEvidence(j.doc,j.sections);
+  phase('history-evidence-returned');
+  phase('history-store-entered');
   const saved=await historyStore.save({...identity,name:j.file.name,type,associationEvidence,
    body:j.sections,images:j.imageSections??[],repairs:j.repairs??[],layout:j.layout??[],completed:true,
    status:!j.layout?.length||j.protected||j.incomplete||j.overflow?.length||j.sections.some(x=>x.review||x.caution)?'draft':'approved',
    exportMeta:{pageCount:j.doc.sections.length,sectionCount:j.sections.length,ocrSectionCount:j.imageSections?.length??0,
     warningCount:(j.overflow?.length??0)+(j.incomplete??0)+(j.protected??0),lastPage:j.historyPage??1}
-  },{generation:j.historyGeneration,associationCurrent:()=>JSON.stringify(readTranslationAssociationEvidence(j.doc,j.sections))===JSON.stringify(associationEvidence)});
+  },{generation:j.historyGeneration,associationCurrent:()=>{
+   phase('history-current-entered');
+   try{return JSON.stringify(readTranslationAssociationEvidence(j.doc,j.sections))===JSON.stringify(associationEvidence);}
+   finally{phase('history-current-returned');}
+  }});
+  phase('history-store-returned');
   if(saved.saved){
+   phase('history-readback-entered');
    const seen=await historyStore.get(identity);
+   phase('history-readback-returned');
    if(!seen.record||seen.generation!==j.historyGeneration||associationEvidence.length>0&&JSON.stringify(seen.record.associationEvidence??[])!==JSON.stringify(associationEvidence))throw Error('History readback mismatch');
-   j.historyIdentity=identity;await refreshHistory();historyStatus('已自動保存譯文；不必匯出 JSON。');queueFolderBackup();
+   j.historyIdentity=identity;phase('history-refresh-entered');await refreshHistory();phase('history-refresh-returned');historyStatus('已自動保存譯文；不必匯出 JSON。');queueFolderBackup();
   }
   return saved.saved;
  }catch(e){historyStatus(e?.name==='QuotaExceededError'?'本機容量不足，這次沒有保存；先前成功保存的資料保留。':
@@ -1692,7 +1705,8 @@ function showImageProgress(j){
  $('ocr-count').textContent='圖片頁面 '+scanned+' / '+total+(scanned>emitted?'（已整理譯文 '+emitted+' 頁）':'');
 }
 const reportFor=j=>[...(j?.layout??[]),...imageReviewReport(j?.imageSections)];
-function showCurrent(){
+function showCurrent(observe){
+  const phase=stage=>{try{observe?.(stage);}catch{}};
   const j=current;
   if(compareJob&&compareJob!==j)closeComparison();
   $('filename').textContent=j?.file.name??'尚未選擇文件';
@@ -1704,14 +1718,15 @@ function showCurrent(){
   $('results').replaceChildren(...(j?.sections??[]).map(s=>card(s,j)));
   $('ocr-results').replaceChildren(...(j?.imageSections??[]).map(s=>card(s)));
   $('repair-results').replaceChildren(...(j?.repairs??[]).map(repairCard).map(s=>card(s)));
+  phase('redraw-cards-returned');
   $('progress').max=j?.doc?.sections.length??1;
   $('progress').value=j?.sections.length??0;
   if(j?.automaticBatchSummary)$('progress').dataset.automaticBatchSummary=JSON.stringify(j.automaticBatchSummary);else delete $('progress').dataset.automaticBatchSummary;
-  updateAssociationBatchTerminal(j);
+  phase('redraw-terminal-entered');updateAssociationBatchTerminal(j);phase('redraw-terminal-returned');
   $('progress').dataset.batchMemoryHits=String(j?.batchMemoryHits??0);$('progress').dataset.memoryHits=String(j?.memoryHits??0);$('progress').dataset.procedureHits=String(j?.procedureHits??0);
   $('count').textContent='正文 '+(j?.sections.length??0)+' / '+(j?.doc?.sections.length??0);
   showImageProgress(j);
-  updateUploadCoverage(j);
+  phase('redraw-coverage-entered');updateUploadCoverage(j);phase('redraw-coverage-returned');
   showLayoutResult(j);
 }
 function coverageRevision(j){
@@ -2273,9 +2288,10 @@ $('progress').addEventListener('paperflow-native-paragraph-observe',()=>{
  $('progress').dataset.nativeParagraphObservation=JSON.stringify(current?.doc?current.sections.flatMap(body=>nativeParagraphObservation(current,body)):[]);
 });
 $('progress').addEventListener('paperflow-association-terminal-observe',()=>updateAssociationBatchTerminal(current));
-function redraw(){
+function redraw(observe){
+  const phase=stage=>{try{observe?.(stage);}catch{}};
   syncNativeSelection(current);
-  publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();showCurrent();setButtons();
+  publicCatalog.updateDocument(current?.doc?.sections??null);showQueue();phase('redraw-queue-returned');showCurrent(observe);phase('redraw-current-returned');setButtons();phase('redraw-buttons-returned');
 }
 function save(blob,name){
   const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;
@@ -4331,6 +4347,22 @@ $('save').onclick=async()=>{
   const intent=await reserveDocumentExport(observe);if(!intent)return;
   delete control.dataset.exportComposition;
   const {job:j,epoch:saveSelectionEpoch,generation,context:coverageContext}=intent;
+  // Diagnostic only: exact existing post-download operations, no new work,
+  // receipt, source read, deadline, or acceptance. Each owned Save publishes
+  // at most 32 closed phase/timestamp pairs. Earlier Save stages stay intact.
+  const postStages=new Set(['download-issued','history-entered','history-identity-returned','history-evidence-entered','history-evidence-returned','history-store-entered','history-current-entered','history-current-returned','history-store-returned','history-readback-entered','history-readback-returned','history-refresh-entered','history-refresh-returned','history-returned','redraw-entered','redraw-queue-returned','redraw-cards-returned','redraw-terminal-entered','redraw-terminal-returned','redraw-coverage-entered','redraw-coverage-returned','redraw-current-returned','redraw-buttons-returned','redraw-returned','late-retry-entered','late-retry-dispatched']);
+  let postStart=null,postLast=0,postClosed=false;
+  const postRows=[];
+  const post=stage=>{try{
+   if(postClosed||!postStages.has(stage)||postRows.length>=32)return;
+   const now=performance.now();
+   if(postStart===null){if(stage!=='download-issued'||!Number.isFinite(now))return;postStart=now;}
+   const elapsed=Math.round(now-postStart);
+   if(!Number.isSafeInteger(elapsed)||elapsed<postLast||elapsed>60000){postClosed=true;return;}
+   postLast=elapsed;postRows.push([stage,elapsed]);
+   control.dataset.exportPostDownloadTiming=JSON.stringify({schema:'save-post-download-timing-v1',rows:postRows});
+  }catch{postClosed=true;}};
+  try{delete control.dataset.exportPostDownloadTiming;}catch{}
   try{
     requireDocumentExportIntent(intent);
     setButtons();status('在本機重建 '+j.file.name+' 的格式…');
@@ -4358,16 +4390,16 @@ $('save').onclick=async()=>{
     if(current===j)showLayoutResult(j);
     requireDocumentExportIntent(intent);
     observeOutput('native-download-entered');
-    save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');
+    save(out.blob??out,translatedName(j.file,suffix+'.'+ext));observe('download-issued');post('download-issued');
     status(j.overflow.length?'已匯出 PDF 草稿；'+j.overflow.length+' 處保留原文（版面放不下、非水平文字或避免蓋住原圖）。':imageNotice?'已匯出待校對稿。':suffix.endsWith('待校對')?'已匯出待校對稿。請先核對預覽中標示的原文。':'已匯出。維修仍須核對核准的原文。');
     if(gaps.length)status('已匯出待補譯版：另核對到 '+gaps.length+' 段譯文未完成。不能把處理完的頁數當成完整中文。');
     else if(j.incomplete)status($('status').textContent+' '+j.incomplete+' 處譯文無法確認，原版未覆蓋，請看中英對照。');
     if(j.protected)status($('status').textContent+' '+j.protected+' 處操作指令保留英文；中英閱讀版可對照。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
     if(coverage.graphicSourceUnknown||sourceScreenPending)status($('status').textContent+' 來源／譯文檢查尚有 '+sourceScreenPending+' 段及 '+coverage.graphicSourceUnknown+' 頁圖像範圍待核對。');
-    await saveHistory(j);
+    await saveHistory(j,post);post('history-returned');
   }catch(e){try{control.dataset.exportFailure=e instanceof StaleRenderGenerationError?'stale':'exception';}catch{}status('匯出失敗：'+e.message,true);}
-  finally{loading=false;redraw();void retrySettledEvidence();}
+  finally{loading=false;post('redraw-entered');redraw(post);post('redraw-returned');post('late-retry-entered');void retrySettledEvidence();post('late-retry-dispatched');}
 };
 $('reading').onclick=async()=>{const j=current;if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
  const body=j.sections.slice(),doc=j.doc,readings=await Promise.all(body.map(s=>reconstructedBodySection(j,s)));
