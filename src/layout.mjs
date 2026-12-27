@@ -1,3 +1,4 @@
+import {acquireReviewedNativeSerifFonts} from './native-reviewed-serif-fonts.mjs';
 import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFullOwnerPages} from './native-generic-commit-collector.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
 import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile,bindReviewedGenericNativeTargetGroup} from './native-generic-target-tile.mjs';
@@ -1180,7 +1181,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   const inventoryEdition=digest?await digest:null;
   const reviewedSingletonPages=createReviewedSingletonPageCollection();
-  const reviewedCompleteGroupPages=createReviewedCompleteGroupPageCollection();
+  const reviewedCompleteGroupPages=createReviewedCompleteGroupPageCollection(),preparedCompleteGroupFontSources=new WeakSet();
   async function checkedReviewedSingletonSave(intent,prior,signal,trace,retainGeneric=false){
     if(!intent||!intent.current()||signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024||prior?.scoped||prior?.review||prior?.displayPages?.length)return null;
     const note=s=>{trace.stage=s;};
@@ -1243,7 +1244,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     captureNativeCompleteGroupRenderState(selected){return reviewedCompleteGroupPages.snapshot(this,selected);},
     async prepareNativeCompleteGroupReadingSource(selected,current,signal){
       const intent=reviewedCompleteGroupPages.captureOnly(this,selected,current);if(!intent||signal?.aborted||this.fileDigest!==inventoryEdition)return null;
-      return intent.prepare({source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal});
+      const prepared=await intent.prepare({source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal});
+      if(prepared&&prepared.current())preparedCompleteGroupFontSources.add(prepared);return prepared;
+    },
+    async leaseNativeCompleteGroupFonts(prepared,current,signal){
+      if(!preparedCompleteGroupFontSources.has(prepared)||this!==result||this.fileDigest!==inventoryEdition)return null;
+      return acquireReviewedNativeSerifFonts({emphases:prepared.groups.map(g=>g.emphasis),current:()=>prepared.current()&&this.fileDigest===inventoryEdition&&current?.()===true,signal});
     },
     nativeSplitClipCandidatesAt(p){return this.fileDigest===inventoryEdition&&this.sections===sections?splitClipCandidateUnits(splitClipSourcePages.get(p),this,sections[p-1]):[];},
     async prepareNativeSplitClipInputs(p,{revision,readRevision,current,signal}={}){
