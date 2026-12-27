@@ -4,7 +4,7 @@
 // final Save bytes. Neither a screened draft nor these supplied frames prove
 // that a real carrier was produced. No model, OCR, learning or I/O here.
 import {committedContinuedParagraphReadingCurrent} from './source-semantic-group.mjs';
-import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow,fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
+import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow,fastExactPhysicalSourceBytesEqual,prepareReviewedCompleteGroupEmphasis,reviewedCompleteGroupEmphasisCurrent,prepareReviewedCompleteGroupSourceWire} from './native-paragraph-physical-source.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from './native-reviewed-singleton-effective-style.mjs';
 import {prepareReviewedNativeSingletonJointSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
@@ -269,6 +269,79 @@ export function createReviewedSingletonPageCollection(){
       // eligible pages must be joined atomically, not last-writer-wins.
       if(!candidates.length||!live())return null;
       return candidates.length===1?Object.freeze({...candidates[0],heldPages:Object.freeze(heldPages)}):Object.freeze({pages:Object.freeze(candidates),heldPages:Object.freeze(heldPages)});
+     }catch{return null;}
+    }});
+   }catch{return null;}
+  }
+ });
+}
+// Separate current complete-group source collection. It is not the
+// singleton transport and cannot authorize rendering, placement or Save.
+export function reviewedCompleteGroupPhysicalTokenLocation(token,doc){
+ try{
+  const r=owned.get(token),reading=r?.reading,edition=doc?.fileDigest;
+  if(r?.doc!==doc||!nativeParagraphPhysicalReadingCurrent(token)||reading.group.role!=='native-reviewed-complete-reading'||reading.reviewedWholeParagraph!==true||reading.group.sourceProvenance!=='native-item-bound'||typeof edition!=='string'||!(/^[a-f0-9]{64}$/u.test(edition)))return null;
+  const members=reading.members,page=members?.[0]?.page;
+  if(!Array.isArray(members)||members.length<2||members.length>4||!Number.isSafeInteger(page)||page<1||doc.sections[page-1]?.p!==page||members.some((m,i)=>m.page!==page||!Number.isSafeInteger(m.ordinal)||m.ordinal<0||m.ordinal>1023||i&&m.ordinal!==members[i-1].ordinal+1))return null;
+  const sourceSHA=boundedSourceSHA256(reading.source),targetSHA=boundedSourceSHA256(reading.text);if(!sourceSHA||!targetSHA)return null;
+  return Object.freeze({edition,page,members:Object.freeze(members.map(m=>m.ordinal)),sourceSHA,targetSHA});
+ }catch{return null;}
+}
+export function createReviewedCompleteGroupPageCollection(){
+ const pages=new Map();let revision=0;
+ const selectedPages=(doc,selected)=>{
+  if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1)return null;
+  const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
+  return chosen.some((p,i)=>!Number.isSafeInteger(p)||p<1||doc.sections[p-1]?.p!==p||i&&p<=chosen[i-1])?null:chosen;
+ };
+ const active=(slot,doc)=>!!slot&&slot.doc===doc&&doc.sections[slot.section.p-1]===slot.section&&slot.items.every(x=>exact(reviewedCompleteGroupPhysicalTokenLocation(x.token,doc),x.location));
+ const capture=(doc,selected)=>{
+  const chosen=selectedPages(doc,selected);return chosen?.map(page=>({page,section:doc.sections[page-1],slot:pages.get(page),active:active(pages.get(page),doc)}))??null;
+ };
+ return Object.freeze({
+  clear(doc,body){
+   try{for(const [page,slot] of pages)if(slot.doc===doc&&slot.body===body)pages.delete(page);return true;}catch{return false;}
+  },
+  register(doc,body,tokens){
+   try{
+    if(!Array.isArray(tokens)||Object.getPrototypeOf(tokens)!==Array.prototype||!Object.isFrozen(tokens)||!tokens.length||tokens.length>4||Reflect.ownKeys(tokens).length!==tokens.length+1)return false;
+    const items=[],members=new Set();let page=null;
+    for(let i=0;i<tokens.length;i++){
+     const token=Object.getOwnPropertyDescriptor(tokens,String(i))?.value,r=owned.get(token),location=reviewedCompleteGroupPhysicalTokenLocation(token,doc);
+     if(!location||r.body!==body||page!==null&&location.page!==page||location.members.some(n=>members.has(n)))return false;
+     page=location.page;for(const n of location.members)members.add(n);items.push(Object.freeze({token,location}));
+    }
+    items.sort((a,b)=>a.location.members[0]-b.location.members[0]);const section=doc.sections[page-1];
+    if(!section||pages.get(page)?.doc&&pages.get(page).doc!==doc)return false;
+    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));return true;
+   }catch{return false;}
+  },
+  snapshot(doc,selected){
+   try{const picked=capture(doc,selected);if(!picked)return ()=>false;let valid=true;return ()=>{if(!valid)return false;try{return valid=picked.every(x=>pages.get(x.page)===x.slot&&doc.sections[x.page-1]===x.section&&active(x.slot,doc)===x.active);}catch{return valid=false;}};}catch{return ()=>false;}
+  },
+  captureOnly(doc,selected,current=()=>false){
+   try{
+    if(typeof current!=='function'||current()!==true)return null;
+    const picked=capture(doc,selected);if(!picked||picked.some(x=>x.slot&&!x.active)||!picked.some(x=>x.active))return null;
+    const slots=picked.filter(x=>x.active).map(x=>x.slot);if(slots.reduce((n,s)=>n+s.items.length,0)>4)return null;
+    const generation=++revision;let valid=true,prepared=false;
+    const live=()=>{if(!valid)return false;try{return valid=current()===true&&revision===generation&&picked.every(x=>pages.get(x.page)===x.slot&&doc.sections[x.page-1]===x.section&&active(x.slot,doc)===x.active);}catch{return valid=false;}};
+    if(!live())return null;
+    return Object.freeze({revision:generation,pages:Object.freeze(slots.map(s=>s.section.p)),current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
+     try{
+      if(prepared||!live()||signal?.aborted)return null;prepared=true;
+      const groups=[];
+      for(const slot of slots)for(const {token,location} of slot.items){
+       const r=owned.get(token);if(sourceSha!==location.edition||!live()||signal?.aborted)return null;
+       const plan=await prepareNativeParagraphPhysicalSource({source,sourceSha,doc,group:r.reading.group,open,OPS,signal});
+       if(!plan||!live()||signal?.aborted)return null;
+       const emphasis=await prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS,signal}),wire=emphasis&&prepareReviewedCompleteGroupSourceWire(emphasis,generation);
+       if(!wire||wire.edition!==location.edition||wire.page!==location.page||!exact(wire.members,location.members)||wire.sourceSHA!==location.sourceSHA||wire.targetSHA!==location.targetSHA||!live()||signal?.aborted)return null;
+       groups.push(Object.freeze({plan,emphasis,wire}));
+      }
+      let preparedLive=true;const still=()=>{if(!preparedLive)return false;try{return preparedLive=live()&&!signal?.aborted&&groups.every(g=>nativeParagraphPhysicalSourceCurrent(g.plan)&&reviewedCompleteGroupEmphasisCurrent(g.emphasis)&&exact(prepareReviewedCompleteGroupSourceWire(g.emphasis,generation),g.wire));}catch{return preparedLive=false;}};
+      if(!groups.length||!still())return null;
+      return Object.freeze({groups:Object.freeze(groups),revision:generation,current:still,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
      }catch{return null;}
     }});
    }catch{return null;}

@@ -1357,11 +1357,26 @@ function nativeParagraphObservation(j,body){
  }catch{return [];}
 }
 const nativeParagraphPhysicalTokens=new WeakMap();
+const nativeCompleteGroupPhysicalTokens=new WeakMap();
 function registerNativeParagraphPhysicalReadings(j,entry){
- try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>!['native-reviewed-short-step','native-reviewed-complete-reading'].includes(r.group?.role));if(!records?.length||!j.sections.includes(entry)||typeof doc.prepareNativeParagraphReadingSource!=='function')return;
+ // Keep the prior source/singleton lane independent of the new group.
+ try{const doc=j.doc,records=nativeParagraphReadings.get(entry)?.filter(r=>!['native-reviewed-short-step','native-reviewed-complete-reading'].includes(r.group?.role));if(records?.length&&j.sections.includes(entry)&&typeof doc.prepareNativeParagraphReadingSource==='function'){
   const tokens=records.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current:()=>j.doc===doc&&j.sections.includes(entry)}));
   if(tokens.every(Boolean)){const sealed=Object.freeze(tokens);nativeParagraphPhysicalTokens.set(entry,sealed);doc.registerNativeSingletonReadings?.(entry,sealed);}
+ }}catch{/* Existing source-only lane remains held. */}
+ try{const doc=j.doc,all=nativeParagraphReadings.get(entry);if(!j.sections.includes(entry))return;
+  nativeCompleteGroupPhysicalTokens.delete(entry);doc.clearNativeCompleteGroupReadings?.(entry);
+  if(!all?.length)return;
+  const current=()=>j.doc===doc&&j.sections.includes(entry),complete=all.filter(r=>r.group?.role==='native-reviewed-complete-reading');
+  if(!complete.length||typeof doc.registerNativeCompleteGroupReadings!=='function'||typeof doc.prepareNativeCompleteGroupReadingSource!=='function')return;
+  // Never share any member with another current reading/transaction.
+  if(complete.some(r=>all.some(other=>other!==r&&r.members.some(m=>other.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal)))))return;
+  const tokens=complete.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current}));
+  if(tokens.every(Boolean)){const sealed=Object.freeze(tokens);if(doc.registerNativeCompleteGroupReadings(entry,sealed)===true)nativeCompleteGroupPhysicalTokens.set(entry,sealed);}
  }catch{/* Source-only lane remains held. */}
+}
+function nativeCompleteGroupPhysicalReadingsFor(j,entry){
+ const tokens=nativeCompleteGroupPhysicalTokens.get(entry);return j.sections.includes(entry)&&tokens?.every(nativeParagraphPhysicalReadingCurrent)?tokens:null;
 }
 // Private current source-only bridge for a future independently attested whole
 // paragraph carrier. No current Preview/Save path paints these candidates.

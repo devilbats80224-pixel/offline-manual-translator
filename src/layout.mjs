@@ -2,7 +2,7 @@ import {createReviewedGenericCommitCollector,composeReviewedGenericCommittedFull
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,readReviewedGenericNativeVectorScopes,readReviewedGenericDisjointJoin,readReviewedGenericSamePageOutput,readReviewedGenericMixedOwnerOutput,renderReviewedGenericSamePagePreview} from './native-generic-stamped-page-verification.mjs';
 import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,prepareReviewedGenericNativeTargetTile,bindReviewedGenericNativeTargetGroup} from './native-generic-target-tile.mjs';
 import {prepareRetainedInitialPreviewPair,prepareRetainedNativePreview,noteRetainedNativePreview,retainedNativePreviewStage,retainedNativePreviewDiagnostic,collectRetainedNativePreviewCandidates,partitionRetainedPreviewStampOwners,retainedProtectedKind} from './native-retained-preview.mjs';
-import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection} from './native-paragraph-physical-runtime.mjs';
+import {prepareNativeParagraphRuntimeSource,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,createReviewedSingletonPageCollection,createReviewedCompleteGroupPageCollection} from './native-paragraph-physical-runtime.mjs';
 import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent,reviewedSingletonHostPreviewMatches,verifyReviewedSingletonComposedSave,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,createReviewedSingletonCompositionTrace,composeReviewedSingletonHosts,readReviewedWorkerJoinParts,reviewedMultiPageHostCurrent,verifyReviewedMultiPageComposedSave} from './native-reviewed-singleton-carrier.mjs';
 import {disjointFitWireRequest} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest} from './pdf-native-atomic-primary-wire.mjs';
@@ -1180,6 +1180,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   const inventoryEdition=digest?await digest:null;
   const reviewedSingletonPages=createReviewedSingletonPageCollection();
+  const reviewedCompleteGroupPages=createReviewedCompleteGroupPageCollection();
   async function checkedReviewedSingletonSave(intent,prior,signal,trace,retainGeneric=false){
     if(!intent||!intent.current()||signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024||prior?.scoped||prior?.review||prior?.displayPages?.length)return null;
     const note=s=>{trace.stage=s;};
@@ -1235,6 +1236,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const result={sections,publicManual,publicFigurePages,prepareNativeParagraphReadingSource,prepareNativeSingletonReadingSource,
     registerNativeSingletonReadings(body,tokens){return reviewedSingletonPages.register(this,body,tokens);},
     captureNativeSingletonRenderState(selected){return reviewedSingletonPages.snapshot(this,selected);},
+    // Source-only complete-group registration/capture. It is not the
+    // singleton native replacement producer, Preview or export route.
+    registerNativeCompleteGroupReadings(body,tokens){return reviewedCompleteGroupPages.register(this,body,tokens);},
+    clearNativeCompleteGroupReadings(body){return reviewedCompleteGroupPages.clear(this,body);},
+    captureNativeCompleteGroupRenderState(selected){return reviewedCompleteGroupPages.snapshot(this,selected);},
+    async prepareNativeCompleteGroupReadingSource(selected,current,signal){
+      const intent=reviewedCompleteGroupPages.captureOnly(this,selected,current);if(!intent||signal?.aborted||this.fileDigest!==inventoryEdition)return null;
+      return intent.prepare({source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal});
+    },
     nativeSplitClipCandidatesAt(p){return this.fileDigest===inventoryEdition&&this.sections===sections?splitClipCandidateUnits(splitClipSourcePages.get(p),this,sections[p-1]):[];},
     async prepareNativeSplitClipInputs(p,{revision,readRevision,current,signal}={}){
       const candidate=splitClipSourcePages.get(p);
