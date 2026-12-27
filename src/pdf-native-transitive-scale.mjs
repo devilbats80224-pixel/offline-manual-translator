@@ -52,11 +52,15 @@ export async function captureNativeTransitiveScale({planes,width,height,group,mo
   try{
    canvas=createCanvas(width,height);live++;peak=Math.max(live,peak);
    if(canvas.width!==width||canvas.height!==height)return false;
+   // Canvas context creation options are immutable after first getContext.
+   // PDF.js obtains the 2D context during render; opt in before it does so.
+   // The same full-size destination and independently rendered RGBA words
+   // are still used, with no changed geometry, scales or stripe budget.
+   const context=canvas.getContext('2d',{willReadFrequently:true});
+   if(!context)return false;
    const started=clock();active=page.render({canvas,viewport,background:'white'});
    await active.promise;if(timing===true){renderMs+=clock()-started;renderedPlanes++;}
    if(signal?.aborted||closed)return false;
-   const context=canvas.getContext('2d',{willReadFrequently:true});
-   if(!context)return false;
    // The source archive stores fixed 32-row stripes regardless of how many
    // fresh rows were read in one call. Reserve only otherwise idle budget
    // for larger readback. While archiving an original plane, keep a second
