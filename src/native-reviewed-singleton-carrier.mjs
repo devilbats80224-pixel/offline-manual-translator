@@ -186,6 +186,21 @@ export async function reviewedSingletonHostPreviewMatches(host,before,after){
 // regions never grant permission to touch any selected source scope.
 // A closed first-refusal report is observation only. It cannot admit an
 // output, disclose PDF object IDs/geometry, or trigger another proof pass.
+// Passive diagnosis of the original reviewed composition attempt only.
+// Normal fallback, a second attempt, and arbitrary data cannot overwrite it.
+const singletonCompositionPlans=new Set(['generic-not-applicable','generic-worker-join-held','generic-artwork-held','generic-mode-held','generic-source-held','generic-vector-held','generic-plan-ready','generic-current-held','generic-preview-held','generic-document-bind-held']);
+const singletonCompositionStages=new Set(['composition-entered','generic-plan-entered','generic-vector-source','generic-document-bind','generic-document-bind-held','generic-stamp-page','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','composition-legacy-document','composition-legacy-page','composition-output']);
+export function reviewedSingletonCompositionDiagnostic(stage,detail){
+ try{
+  if(stage!=='composition-held'||!detail||Object.getPrototypeOf(detail)!==Object.prototype||Reflect.ownKeys(detail).length!==2)return null;
+  const plan=Object.getOwnPropertyDescriptor(detail,'plan')?.value,last=Object.getOwnPropertyDescriptor(detail,'stage')?.value;
+  return (plan===null||singletonCompositionPlans.has(plan))&&singletonCompositionStages.has(last)?Object.freeze({plan,stage:last}):null;
+ }catch{return null;}
+}
+export function createReviewedSingletonCompositionTrace(){
+ let started=false,sealed=false,plan=null,stage=null;
+ return Object.freeze({begin(){if(started||sealed)return null;started=true;stage='composition-entered';return Object.freeze({plan(value){if(!sealed&&singletonCompositionPlans.has(value))plan=value;},stage(value){if(!sealed&&singletonCompositionStages.has(value))stage=value;}});},seal(){sealed=true;},read(boundary){return started&&sealed?reviewedSingletonCompositionDiagnostic(boundary,{plan,stage}):null;}});
+}
 const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
 export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;
 const reopenBoundReasons=new Set(['input-bound','object-inventory','preservation-bound','append-bound','stream-bound','missing-ref','unknown-object-type','direct-cycle']);

@@ -127,11 +127,12 @@ test('actual checked singleton Save extraction transports only closed worker ref
 test('actual singleton Preview dataset emits only the closed worker-stage vocabulary',async()=>{
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8');
  const a=app.indexOf('    const singletonDiagnostic=pdf.layout?.find('),b=app.indexOf('    const contextualProof=',a);assert.ok(a>=0&&b>a);
- const run=new Function('pdf','p','stage','reviewedSingletonWorkerDiagnosticStage',app.slice(a,b));
+ const {reviewedSingletonCompositionDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const run=new Function('pdf','p','stage','reviewedSingletonWorkerDiagnosticStage','reviewedSingletonCompositionDiagnostic',app.slice(a,b));
  const stage={dataset:{}};
- for(const [input,expected] of [['worker-timeout','worker-timeout'],['singleton-carrier-independent-outline-1-pixel-private-marker',undefined]]){run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:input,workerPage:1}]},1,stage,reviewedSingletonWorkerDiagnosticStage);const q=JSON.parse(stage.dataset.reviewedSingletonStage);assert.equal(q.stage,'worker-held');assert.equal(q.placed,0);assert.equal(q.workerStage,expected);assert.equal(q.workerPage,expected?1:undefined);}
- run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:'worker-busy',workerPage:2}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(JSON.parse(stage.dataset.reviewedSingletonStage).workerPage,undefined);
- run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:5,workerStage:'worker-busy'}]},1,stage,reviewedSingletonWorkerDiagnosticStage);assert.equal(stage.dataset.reviewedSingletonStage,undefined);
+ for(const [input,expected] of [['worker-timeout','worker-timeout'],['singleton-carrier-independent-outline-1-pixel-private-marker',undefined]]){run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:input,workerPage:1}]},1,stage,reviewedSingletonWorkerDiagnosticStage,reviewedSingletonCompositionDiagnostic);const q=JSON.parse(stage.dataset.reviewedSingletonStage);assert.equal(q.stage,'worker-held');assert.equal(q.placed,0);assert.equal(q.workerStage,expected);assert.equal(q.workerPage,expected?1:undefined);}
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:0,workerStage:'worker-busy',workerPage:2}]},1,stage,reviewedSingletonWorkerDiagnosticStage,reviewedSingletonCompositionDiagnostic);assert.equal(JSON.parse(stage.dataset.reviewedSingletonStage).workerPage,undefined);
+ run({layout:[{kind:'native-reviewed-singleton-boundary',page:1,stage:'worker-held',placed:5,workerStage:'worker-busy'}]},1,stage,reviewedSingletonWorkerDiagnosticStage,reviewedSingletonCompositionDiagnostic);assert.equal(stage.dataset.reviewedSingletonStage,undefined);
  assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(saveStage\?\.workerStage\)/u);assert.match(ui,/workerStage:reviewedSingletonWorkerDiagnosticStage\(visual\?\.workerStage\)/u);assert.match(runner,/const workerStage=reviewedSingletonWorkerDiagnosticStage\(actual.workerStage\)/u);
 });
 
@@ -287,4 +288,31 @@ test('actual private reviewed-host display gate evaluates complete same-host cur
   r=>r.displayPages[0].rows[1].unit={tr:null}
  ]){x=await create();x.reset();change(x.result);assert.equal(x.result.singletonDisplayCurrent(),false);assert.deepEqual(x.counts(),[0,0]);}
  x=await create();assert.throws(()=>Object.defineProperty(x.result,'singletonDisplayCurrent',{value:()=>true}));assert.equal(x.result.singletonDisplayCurrent(),true);
+});
+
+// Source-level execution of the actual layout boundary, browser dataset
+// projection, packaged UI refusal return, and hosted runner receipt. No
+// product acceptance or source pixels are simulated by this test.
+test('actual composition-held diagnostic survives original attempt, fallback, Save and Preview transport only',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createReviewedSingletonCompositionTrace,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const {reviewedSingletonWorkerDiagnosticStage}=await import('../src/pdf-native-worker-boundary.mjs');
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),runner=await readFile(new URL('./native-reviewed-singleton-hosted-carrier.mjs',import.meta.url),'utf8'),ui=await readFile(new URL('./native-reviewed-singleton-packaged-split.mjs',import.meta.url),'utf8');
+ const trace=createReviewedSingletonCompositionTrace(),first=trace.begin();first.plan('generic-plan-ready');first.stage('generic-stamp-page');first.stage('generic-materialize');trace.seal();first.stage('composition-output');first.plan('generic-source-held');assert.equal(trace.begin(),null);assert.equal(trace.read('save-reopen-proved'),null);
+ const expected={plan:'generic-plan-ready',stage:'generic-materialize'};assert.deepEqual(trace.read('composition-held'),expected);
+ const layoutLine=layout.split('\n').find(l=>l.includes("if(singletonTrace)layout.push({kind:'native-reviewed-singleton-boundary'"));assert.ok(layoutLine);
+ const singletonTrace={page:1,stage:'host-proved',workerStage:'worker-receipt-verified',workerPage:1},output=[];
+ new Function('singletonTrace','layout','singletonPage','directRequested','singletonCompositionTrace','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage','sections',layoutLine)(singletonTrace,output,null,false,trace,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage,[{p:1}]);
+ assert.equal(output[0].stage,'composition-held');assert.deepEqual(output[0].composition,expected);
+ const stage={dataset:{}},appLine=app.split('\n').find(l=>l.includes('stage.dataset.reviewedSingletonStage=JSON.stringify'));assert.ok(appLine);
+ new Function('stage','singletonDiagnostic','reviewedSingletonCompositionDiagnostic','reviewedSingletonWorkerDiagnosticStage','p',appLine)(stage,output[0],reviewedSingletonCompositionDiagnostic,reviewedSingletonWorkerDiagnosticStage,1);
+ const visual=JSON.parse(stage.dataset.reviewedSingletonStage);assert.deepEqual(visual.composition,expected);
+ const saveLine=ui.split('\n').find(l=>l.includes("if(saveStage?.stage!=='save-reopen-proved'")),previewLine=ui.split('\n').find(l=>l.includes("if(visual?.stage!=='preview-proved'"));assert.ok(saveLine&&previewLine);
+ const runSave=new Function('saveStage','wire','rows','save','sourceReadingPresent','reviewedSingletonCompositionDiagnostic','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage','pages','workerPhases','return (async()=>{'+saveLine+'})();');
+ const actual=await runSave(output[0],{nativeSingleton:{rows:[{}]},pageNumber:1},[],[],false,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage,1,{});assert.equal(actual.saveVerified,false);assert.deepEqual(actual.composition,expected);
+ const preview=new Function('visual','wire','preview','reviewedSingletonCompositionDiagnostic','reviewedSingletonWorkerDiagnosticStage','workerPhases',previewLine)(visual,{pageNumber:1,nativeSingleton:{rows:[{}]}},[],reviewedSingletonCompositionDiagnostic,reviewedSingletonWorkerDiagnosticStage,{});assert.equal(preview.previewVerified,false);assert.deepEqual(preview.composition,expected);
+ const runnerLine=runner.split('\n').find(l=>l.includes('if(!actual.saveVerified||!actual.previewVerified)'));assert.ok(runnerLine);
+ const counts={uiWorkerFailures:[],uiReopenFailures:[],uiCompositionFailures:[],held:{}};new Function('actual','counts','key','pages','reviewedSingletonCompositionDiagnostic','reviewedSingletonReopenDiagnosticStage','reviewedSingletonReopenBoundDiagnostic','reviewedSingletonWorkerDiagnosticStage',runnerLine)(actual,counts,'Single',1,reviewedSingletonCompositionDiagnostic,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonWorkerDiagnosticStage);
+ assert.deepEqual(counts.uiCompositionFailures,[{kind:'single',...expected}]);assert.equal(counts.held['ui-single-composition-held-worker-receipt-verified'],1);
+ for(const detail of [{plan:'raw text',stage:'generic-materialize'},{plan:'generic-plan-ready',stage:'raw text'},{...expected,raw:'private'},null,[]])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',detail),null);
+ assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{get plan(){throw Error('accessor')},stage:expected.stage}),null);
 });

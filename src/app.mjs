@@ -95,6 +95,7 @@ import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
 import {pdfjs} from './read.mjs';
 import {bindNativeWorkerPreparation,createNativeWorkerSelectionTracker,embeddedNativePdfWorker,scheduleNativeWorkerBodyWarm} from './pdf-native-browser-worker-client.mjs';
 import {nativePreviewWorkerStartFailed,reviewedSingletonWorkerDiagnosticStage} from './pdf-native-worker-boundary.mjs';
+import {reviewedSingletonCompositionDiagnostic} from './native-reviewed-singleton-carrier.mjs';
 import {readWorkerNativeReplacement} from './pdf-native-final-review.mjs';
 import {createRegionReceiver} from './sop-region-receiver-20261217.mjs';
 import {translationIssues as regionIssues} from './translation-quality.mjs';
@@ -2138,7 +2139,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const singletonDiagnostic=pdf.layout?.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===p);
     const singletonStages=['competing-owner-held','source','source-held','dispatch-held','worker','worker-held','host','host-held','member-held','exception-held','composition-held','save-reopen-held','preview-proved','save-reopen-proved'];
     if(singletonDiagnostic&&singletonStages.includes(singletonDiagnostic.stage)&&Number.isSafeInteger(singletonDiagnostic.placed)&&singletonDiagnostic.placed>=0&&singletonDiagnostic.placed<=4)
-     stage.dataset.reviewedSingletonStage=JSON.stringify({stage:singletonDiagnostic.stage,placed:singletonDiagnostic.placed,...(reviewedSingletonWorkerDiagnosticStage(singletonDiagnostic.workerStage)&&Number.isSafeInteger(singletonDiagnostic.workerPage)&&singletonDiagnostic.workerPage===p&&p>0?{workerStage:singletonDiagnostic.workerStage,workerPage:p}:{})});
+     stage.dataset.reviewedSingletonStage=JSON.stringify({stage:singletonDiagnostic.stage,placed:singletonDiagnostic.placed,...(reviewedSingletonCompositionDiagnostic(singletonDiagnostic.stage,singletonDiagnostic.composition)?{composition:reviewedSingletonCompositionDiagnostic(singletonDiagnostic.stage,singletonDiagnostic.composition)}:{}),...(reviewedSingletonWorkerDiagnosticStage(singletonDiagnostic.workerStage)&&Number.isSafeInteger(singletonDiagnostic.workerPage)&&singletonDiagnostic.workerPage===p&&p>0?{workerStage:singletonDiagnostic.workerStage,workerPage:p}:{})});
     else delete stage.dataset.reviewedSingletonStage;
     const retainedPreviewDiagnostic=pdf.layout?.find(r=>r.page===p&&r.kind==='retained-native-preview-boundary');
     if(retainedPreviewDiagnostic)stage.dataset.retainedPreviewStage=JSON.stringify(retainedNativePreviewDiagnostic(retainedPreviewDiagnostic.diagnostic));else delete stage.dataset.retainedPreviewStage;
