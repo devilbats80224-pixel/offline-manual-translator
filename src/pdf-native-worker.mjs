@@ -1,3 +1,5 @@
+import {prepareLegacyPrimaryMultiCandidate} from './native-legacy-primary-multiline.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {prepareReviewedSingletonWorkerSource,proveReviewedCompleteGroupSourceRequest} from './native-reviewed-singleton-worker-source.mjs';
 import {prepareReviewedSingletonWorkerCarrier} from './native-reviewed-singleton-carrier.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
@@ -10,11 +12,12 @@ import {createNativeOwnershipChild,serveNativeOwnershipChild} from './pdf-native
 import {provePdfInkScalePartition} from './pdf-native-paint-oracle.mjs';
 import {normalSaveScaleTag,readNormalSaveScaleTiming,recordNormalSavePhases,verifyNormalNativeRequestSource} from './pdf-native-normal-witness.mjs';
 import {wireFractionalNativeRegion} from './pdf-native-fractional-region.mjs';
+import {reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
-import {prepareAtomicPrimaryNativeCandidate,prepareNativeFitDisjointReplacement,prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
+import {prepareLegacyPrimarySingleNativeCandidate,prepareAtomicPrimaryNativeCandidate,prepareNativeFitDisjointReplacement,prepareDisplayNativePageReplacement,prepareFo13TwoLineNativeCandidate,prepareFo13Page4NativeCandidate,prepareTrailingUrlNativeReplacement,prepareMixedTrailingUrlNativeReplacement} from './pdf-native-display-replacement.mjs';
 import {verifyPublicTrailingUrlWireText} from './public-trailing-url-host-intent.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {prepareScopedNativePageReplacement} from './pdf-native-scoped-replacement.mjs';
@@ -80,7 +83,8 @@ self.onmessage=async({data,ports})=>{
  const record=data.kind==='review'&&data.normalSaveSyntheticPhaseTrace===true?
   recordNormalSavePhases({clock:()=>phaseTime,emit:(...parts)=>console.info(...parts)}):undefined;
  record?.('bundle-ready');
- const note=record?phase=>{phaseTime=performance.timeOrigin+performance.now();record(phase);}:undefined;
+ let progress=null;
+ const note=record||data.nativeReviewProgress===true?phase=>{if(record){phaseTime=performance.timeOrigin+performance.now();record(phase);}progress?.(phase);}:undefined;
  const timing=record?value=>{try{const row=readNormalSaveScaleTiming({phase:value.phase,scale:value.scale,...value.timing});if(row)console.info(normalSaveScaleTag,JSON.stringify(row));}catch{}}:undefined;
  note?.('request-delivered');
  const nonce=typeof data?.nonce==='string'&&/^[0-9a-f]{32}$/u.test(data.nonce)?data.nonce:null;
@@ -120,6 +124,19 @@ self.onmessage=async({data,ports})=>{
     const b=result.binding;
     return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:intent.pageNumber,displayRotation:0,scopes:b.scopes,proofs:b.changes,
       nativeFitProof:{revision:intent.nativeFit.revision,rowIndex:r.rowIndex,sourceSHA:b.sourceSHA,targetSHA:b.targetSHA,sourceScope:b.sourceScope,placementScope:b.scopes[0],placement:b.placement,advances:b.advances,requiredPx:b.requiredPx,measuredFenceUsed:b.measuredFenceUsed,sourceOnly:true,hostAdmitted:false,paintAuthority:false}},[result.bytes.buffer]);
+   }
+   if(intent.rows?.[0]?.kind==='legacy-primary-multiline'){
+    scopedStage='source-layout-bind';
+    const result=await prepareLegacyPrimaryMultiCandidate({source:safe.source,sourceSha:safe.sourceSha,request:intent,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+    const b=result.binding,proof=b.proof;
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:b.sha,pageNumber:intent.pageNumber,displayRotation:0,scopes:b.scopes,proofs:proof.scales.map(q=>({scale:q.scale,removed:q.counts.map(c=>c.removed),written:q.counts.map(c=>c.written),finalDelta:q.counts.map(c=>c.changed)})),legacyPrimaryMultiProof:proof},[result.bytes.buffer]);
+   }
+   if(intent.rows?.[0]?.kind==='legacy-primary-single'){
+    const r=intent.rows[0];scopedStage='source-layout-bind';
+    const result=await prepareLegacyPrimarySingleNativeCandidate({source:safe.source,sourceSha:safe.sourceSha,request:intent,open,OPS:pdfjs.OPS,createCanvas:makeCanvas,onStage:stage=>{scopedStage=stage;}});
+    if(!result||result.binding.sourceSha!==safe.sourceSha||await hash(result.bytes)!==result.binding.sha)return miss();
+    return reply({kind:'scoped-reviewed',version:build,nonce,bytes:result.bytes,sourceSha:safe.sourceSha,finalSha:result.binding.sha,pageNumber:intent.pageNumber,displayRotation:0,scopes:result.binding.scopes,proofs:result.binding.changes,legacyPrimaryProof:{group:r.group,revision:r.revision,rowIndex:r.rowIndex,sourceSHA:boundedSourceSHA256(r.original),targetSHA:boundedSourceSHA256(r.localized),sourceOnly:true,hostAdmitted:false,paintAuthority:false}},[result.bytes.buffer]);
    }
    if(intent.atomicPrimary){
     const request={pageNumber:intent.pageNumber,view:intent.view,rows:intent.rows};
@@ -205,6 +222,12 @@ self.onmessage=async({data,ports})=>{
   const safe=boundedNativeWorkerRequest(data,build);
   if(!await verifyNormalNativeRequestSource({safe,hash,allowOpaque:__NATIVE_PDF_OPAQUE_REVIEW__,note}))return miss();
   note?.('request-admitted');
+  if(data.nativeReviewProgress===true&&safe.renderMode==='standard'&&!safe.fractionalPreview){
+   const seen=new Set();progress=phase=>{
+    if(!reviewedNativeProgressStage(phase)||seen.has(phase))return;seen.add(phase);
+    try{channel.postMessage({kind:'native-review-progress',version:build,nonce,sourceSha:safe.sourceSha,pageNumber:safe.plan.pageNumber,phase});}catch{}
+   };
+  }
   let fractional;
   if(hasChild)ownershipChild=createNativeOwnershipChild(ports[1],build,{onPhase:note});
   const review=await produceLocalNativeReplacement({...safe,onFractional:r=>{fractional=wireFractionalNativeRegion(r.receipt,r.view);},open:(data,extra={})=>pdfjs.getDocument({...opts,...extra,data}),
