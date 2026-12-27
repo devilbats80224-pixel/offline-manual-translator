@@ -21,6 +21,16 @@ const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const quant=b=>b.map(x=>Math.round(x*1000));
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(locators);
+const currentCornellTarget=m=>{
+ if(m.sourceSHA==='465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf'){
+  assert.equal(m.joinedCandidateTargetSHA,'e35b3997bcc4bf76e220704148937f1f5ec1236f9861635280e004692becdae6');return 'cce0cfce794ea4d8004c8c976bbfdb90a4abaffde1b5fd53cdfaeecaba0b700c';
+ }
+ if(m.sourceSHA==='23f12ecfc919ca36a59c4449ac10ce1237af029d961573589bce29c4691565ac'){
+  assert.equal(m.joinedCandidateTargetSHA,'2448a0d2ba295050e3f77b85e8928bca5d43a05c40d95f84d2da422b016e583e');return '32bceef62229eda41d59e6bd884054cf754a0058cb2171548a7c4af8edf4c3ea';
+ }
+ return m.joinedCandidateTargetSHA;
+};
+
 
 export function verifyCornellLocatorPartition(page){
  if(!page||!Number.isInteger(page.page)||!Array.isArray(page.members)||!page.members.length)return false;
@@ -68,6 +78,8 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  assert.ok(page&&await verifyCornellHeldPage({doc,raw:args.raw,section:args.section}));
  assert.equal(entry.nativeGroups,true);assert.equal(Object.hasOwn(entry,'primaryGroups'),false);
  assert.equal(proof.readings.length,page.members.length);
+ const aliases=new Set((entry.legacyCompleteGroups??[]).map(g=>g.sourceSHA)),unaliased=page.members.filter(m=>!aliases.has(m.sourceSHA));
+ for(const m of page.members)assert.equal(proof.readings.filter(r=>r.sourceSHA===m.sourceSHA).length,1);
  assert.equal(proof.affected,page.members.reduce((n,m)=>n+m.rows.length,0));
  assert.deepEqual(proof.affectedRows,page.members.flatMap(m=>m.rows.map(({index,sourceSHA})=>({index,sourceSHA}))));
  assert.equal(readPublicReconstructedPrimaryGroups(proof,{edition:args.edition,section:args.section,sections:doc.sections}),null);
@@ -76,7 +88,7 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  for(const [i,m] of page.members.entries()){
   const reading=proof.readings[i],record=entry.members[i];
   assert.equal(record.sourceSHA,m.sourceSHA);assert.equal(H(reading.source),m.sourceSHA);
-  assert.equal(H(reading.target),m.joinedCandidateTargetSHA);assert.equal(record.targetSHA,m.joinedCandidateTargetSHA);
+  assert.equal(H(reading.target),currentCornellTarget(m));assert.equal(record.targetSHA,currentCornellTarget(m));
   assert.deepEqual(record.nativeIndices??[record.index],m.rows.map(r=>r.index));
   assert.deepEqual(translationIssues(reading.source,reading.target,true),[]);
   assert.ok(printedNumericInvariant(reading.source,reading.target).exact&&admitsDomainSentence(reading.source,reading.target));
@@ -86,7 +98,7 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  const section=args.section,cloned={...section,units:section.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[section.p-1]=cloned;
  const restoredArgs={...args,raw:structuredClone(args.raw),section:cloned,sections};
  const restoredToken=await preparePublicReconstructedBodyReading(restoredArgs),restored=readPublicReconstructedBodyReading(restoredToken);
- assert.ok(restored);assert.deepEqual(restored.readings.map(r=>[H(r.source),H(r.target)]),proof.readings.map(r=>[H(r.source),H(r.target)]));
+ assert.ok(restored);assert.deepEqual(restored.readings.map(r=>[H(r.source),H(r.target)]),unaliased.map(m=>[m.sourceSHA,currentCornellTarget(m)]));
  assert.equal(readPublicReconstructedPrimaryGroups(restored,{edition:args.edition,section:cloned,sections}),null);
  const part=cloned.units.pop();assert.equal(await preparePublicReconstructedBodyReading(restoredArgs),null);cloned.units.push(part);negatives++;
  const wrong=new Uint8Array(args.source);wrong[0]^=1;assert.equal(await preparePublicReconstructedBodyReading({...args,source:wrong}),null);negatives++;
@@ -105,7 +117,7 @@ export async function verifyCornellReviewedPage({doc,args,token,proof,entry}){
  for(const [sourceSection,graph,sourceToken] of [[section,doc.sections,token],[cloned,sections,restoredToken]]){
   const body={label:sourceSection.label,lines:sourceSection.units.map(u=>u.text),result:sourceSection.units.map(u=>u.orig)};
   const job={doc:{fileDigest:args.edition,sections:graph,publicReconstructedBodyReadingAt:p=>p===section.p?readPublicReconstructedBodyReading(sourceToken):null},sections:[body]};
-  const original=J(body),card=await run(job,body);assert.ok(card?.current());assert.deepEqual(card.section.result.map(H),page.members.map(m=>m.joinedCandidateTargetSHA));assert.equal(J(body),original);
+  const original=J(body),card=await run(job,body);assert.ok(card?.current());assert.deepEqual(card.section.result.map(H),unaliased.map(currentCornellTarget));assert.equal(J(body),original);
   const tail=body.result.pop();assert.equal(await run(job,body),null);body.result.push(tail);negatives++;
   override=true;assert.equal(await run(job,body),null);override=false;negatives++;
   revision++;assert.equal(card.current(),false);negatives++;

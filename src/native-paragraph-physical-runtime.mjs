@@ -1,12 +1,13 @@
+import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 // Current whole-reading/source and pixel evidence, still no paint grant.
 // A future separate worker/host carrier must independently prove raw PDF
 // resources, selected transcript omission, exact complete target carrier and
 // final Save bytes. Neither a screened draft nor these supplied frames prove
 // that a real carrier was produced. No model, OCR, learning or I/O here.
-import {committedContinuedParagraphReadingCurrent} from './source-semantic-group.mjs';
+import {committedContinuedParagraphReadingCurrent,currentApprovedCommittedParagraphReading,reviewedNativeCompleteGroupTarget} from './source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow,fastExactPhysicalSourceBytesEqual,prepareReviewedCompleteGroupEmphasis,reviewedCompleteGroupEmphasisCurrent,prepareReviewedCompleteGroupSourceWire} from './native-paragraph-physical-source.mjs';
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from './native-reviewed-singleton-effective-style.mjs';
-import {prepareReviewedNativeSingletonJointSourceOmission} from './pdf-native-scoped-omission.mjs';
+import {prepareReviewedNativeSingletonJointSourceOmission,prepareAdaptiveReviewedCompleteGroupSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {reviewedSingletonWireRequest,reviewedSingletonWireRawSHA} from './native-reviewed-singleton-wire.mjs';
@@ -36,6 +37,25 @@ export function bindNativeParagraphPhysicalReading({doc,reading,body,current}={}
 export function nativeParagraphPhysicalReadingCurrent(token){
  const r=owned.get(token);if(!r||!r.valid)return false;
  try{return r.valid=r.live()===true;}catch{return r.valid=false;}
+}
+// Reuse the committed whole-reading lease without converting its native
+// members into independent translations. This is a read-only current source
+// intent; the adaptive source rebind and actual carrier still prove pixels.
+export function readReviewedNativeParagraphAdaptiveOwner(token,doc){
+ try{
+  const r=owned.get(token),reading=r?.reading;
+  if(r?.doc!==doc||!nativeParagraphPhysicalReadingCurrent(token)||reading?.group?.sourceProvenance!=='native-item-bound')return null;
+  const page=reading.members[0]?.page,approval=currentApprovedCommittedParagraphReading(reading,doc,page),role=reading.group.role,complete=role==='native-reviewed-complete-reading'?reviewedNativeCompleteGroupTarget(reading.group,doc):null;
+  const approvedRole=role==='native-continued-paragraph'&&approval?.priorReviewedParagraphRole==='reviewed-native-paragraph-v1'?'reviewed-native-paragraph-v1':
+   role==='native-reviewed-complete-reading'&&approval&&complete?.current()&&complete.text===approval.text&&!complete.joinedNativeAliasRole?'native-reviewed-complete-reading':null;
+  const ordinals=reading.members.map(m=>m.ordinal);
+  if(!approvedRole||!approval?.current()||ordinals.length<2||ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||reading.members[i].page!==page||i&&n!==ordinals[i-1]+1)||!exact(approval.ordinals,ordinals)||approval.source!==reading.source||approval.text!==reading.text||!nativeParagraphPhysicalReadingCurrent(token))return null;
+  const source=approval.source,target=approval.text,sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target);
+  if(!sourceSHA||!targetSHA)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&nativeParagraphPhysicalReadingCurrent(token)&&approval.current()===true&&nativeParagraphPhysicalReadingCurrent(token)&&reading.source===source&&reading.text===target;}catch{return valid=false;}};
+  const prepareCompleteRawOmission=approvedRole==='native-reviewed-complete-reading'?args=>current()&&args?.sourceSha===doc.fileDigest&&args.pageNumber===page&&typeof args.current==='function'?prepareAdaptiveReviewedCompleteGroupSourceOmission({...args,doc,group:reading.group,current:()=>current()&&args.current()===true&&current()}):null:undefined;
+  return current()?Object.freeze({role:approvedRole,page,ordinals:Object.freeze(ordinals),source,target,sourceSHA,targetSHA,current,...(prepareCompleteRawOmission?{prepareCompleteRawOmission}:{}),sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
 }
 const candidates=new WeakMap();
 // Actual doc source method can call this with its immutable original bytes
@@ -79,10 +99,11 @@ export function independentNativeParagraphFrames(frames){
 // and clean→target must be identical. No relaxed neighboring pixel or
 // alpha/color tolerance for empty slots, or source removal-only waiver for
 // a populated slot. Full page outside and every protected mask unchanged.
-function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal,maxPixels=2_000_000){
+function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,protectedSource,used}={},minimum,sourceInks=null,onRefusal,maxPixels=2_000_000,compositor=null){
  const hold=(reason,detail)=>{try{onRefusal?.(reason,detail);}catch{}return null;};
  try{
-  const frames=[original,clean,expected,candidate],a=original;
+  const frames=[original,clean,expected,candidate,...(compositor?[compositor.visible,compositor.mask]:[])],a=original;
+  if(compositor&&frames.some(f=>{const d=f&&Object.getOwnPropertyDescriptor(f,'pixels');return !d||!Object.hasOwn(d,'value')||!reviewedFixedBytes(d.value,true);}))return hold('frame-fixed-bytes');
   if(!independentNativeParagraphFrames(frames)||!Number.isSafeInteger(a?.w)||!Number.isSafeInteger(a.h)||a.w<1||a.h<1||a.w*a.h>maxPixels||
     !Array.isArray(scopes)||scopes.length<minimum||scopes.length>24||!Array.isArray(used)||used.length!==scopes.length||used.some(v=>typeof v!=='boolean')||!used.some(Boolean)||!Array.isArray(protectedSource)||
     frames.some(f=>f?.w!==a.w||f.h!==a.h||!(f.pixels instanceof Uint8ClampedArray)||f.pixels.length!==a.w*a.h*4||typeof f.point!=='function'))return hold('frame-shape');
@@ -106,7 +127,7 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
    const aa=ink.map((n,i)=>(255-p[k+i])/(255-n)),m=aa.reduce((a,b)=>a+b,0)/3;
    return m>0&&m<=1&&ink.every((n,i)=>Math.abs(p[k+i]-(255-(255-n)*m))<=1)?m:0;
   };
-  const [o,c,e,f]=frames.map(v=>v.pixels),removed=slots.map(()=>0),added=slots.map(()=>0),omitted=slots.map(()=>0),written=slots.map(()=>0);
+  const [o,c,e,f,v,m]=frames.map(v=>v.pixels),removed=slots.map(()=>0),added=slots.map(()=>0),omitted=slots.map(()=>0),written=slots.map(()=>0);
   const exteriorHold=()=>{
     // Same strict rejection. Only on an actual exterior failure, classify
     // all already-rendered pair deltas without coordinates or pixel bytes.
@@ -134,16 +155,21 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
   // every changed or nonopaque pixel still takes the original scalar path,
   // with its original ordered rejection reason and detailed exterior audit.
   const typed=Object.getPrototypeOf(Uint8Array.prototype),getOffset=Object.getOwnPropertyDescriptor(typed,'byteOffset').get,getLength=Object.getOwnPropertyDescriptor(typed,'byteLength').get;
-  const wordViews=independentNativeParagraphFrames(frames)&&[o,c,e,f].every((v,i)=>Object.getOwnPropertyDescriptor(frames[i],'pixels')?.value===v&&!['length','byteLength','byteOffset','buffer'].some(k=>Object.hasOwn(v,k))&&getOffset.call(v)%4===0&&getLength.call(v)===o.length)?[o,c,e,f].map(v=>new Uint32Array(v.buffer,getOffset.call(v),getLength.call(v)/4)):null;
-  const alphaMask=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0], [ow,cw,ew,fw]=wordViews??[];
+  const wordViews=independentNativeParagraphFrames(frames)&&frames.map(f=>f.pixels).every((v,i)=>Object.getOwnPropertyDescriptor(frames[i],'pixels')?.value===v&&!['length','byteLength','byteOffset','buffer'].some(k=>Object.hasOwn(v,k))&&getOffset.call(v)%4===0&&getLength.call(v)===o.length)?frames.map(f=>f.pixels).map(v=>new Uint32Array(v.buffer,getOffset.call(v),getLength.call(v)/4)):null;
+  const alphaMask=new Uint32Array(Uint8Array.of(0,0,0,255).buffer)[0], [ow,cw,ew,fw,vw,mw]=wordViews??[];
   for(let k=0;k<o.length;k+=4){
-   if(wordViews){const i=k/4,x=ow[i];if(((x&alphaMask)>>>0)===alphaMask&&x===cw[i]&&x===ew[i]&&x===fw[i])continue;}
+   if(wordViews){const i=k/4,x=ow[i];if(((x&alphaMask)>>>0)===alphaMask&&x===cw[i]&&x===ew[i]&&x===fw[i]&&(!compositor||x===vw[i]&&x===mw[i]))continue;}
 
    // Explicit rendered target independently equals actual candidate,
    // including bytes that neither proof intended to modify.
    if(frames.some(v=>v.pixels[k+3]!==255))return hold('alpha');
    if(!pair(e,f,k)){const x=k/4%a.w,y=Math.floor(k/4/a.w);return slots.some(q=>inBox(q,x,y))?hold('visible-carrier-delta'):exteriorHold();}
-   const oc=!pair(o,c,k),ce=!pair(c,e,k),of=!pair(o,f,k);if(!oc&&!ce&&!of)continue;
+   const oc=!pair(o,c,k),ce=!pair(c,e,k),of=!pair(o,f,k);
+   // Separate independently constructed raw authored RGB+SMask witness
+   // and black same-alpha mask: actual pixels must equal both visible and
+   // independent color output; mask and color change sets are identical.
+   if(compositor&&(!pair(v,f,k)||(!pair(c,m,k))!==ce))return hold('authored-compositor-delta');
+   if(!oc&&!ce&&!of)continue;
    const x=k/4%a.w,y=Math.floor(k/4/a.w),owner=slots.findIndex(q=>inBox(q,x,y));
    if(owner<0)return exteriorHold();
    if(protectedRegions.some(q=>inBox(q,x,y)))return hold('protected-delta');
@@ -153,7 +179,13 @@ function proveOwnedNativeRenderScale({original,clean,expected,candidate,scopes,p
     omitted[owner]++;if(high(o,k)<128)removed[owner]++;}
    }
    if(ce){
-    if(inks){const a=coverage(e,k,inks[owner]);if(!used[owner])return hold('unused-target-slot');if(!a)return hold('target-ink-mixture');if(low(c,k)!==255)return hold('target-clean-nonwhite');written[owner]++;if(a>=.75)added[owner]++;}
+    if(inks){if(!used[owner])return hold('unused-target-slot');
+     if(compositor){
+      if(m[k]!==m[k+1]||m[k]!==m[k+2]||m[k]===255)return hold('authored-mask-coverage');
+      if(low(c,k)!==255)return hold('target-clean-nonwhite');
+      written[owner]++;if(m[k]<=63)added[owner]++;
+     }else{const a=coverage(e,k,inks[owner]);if(!a)return hold('target-ink-mixture');if(low(c,k)!==255)return hold('target-clean-nonwhite');written[owner]++;if(a>=.75)added[owner]++;}
+    }
     else {if(!used[owner]||high(c,k)-low(c,k)>2||low(c,k)<244||high(e,k)-low(e,k)>2||[0,1,2].some(j=>c[k+j]<e[k+j]))return hold('target-neutral-ink');
     written[owner]++;if(high(e,k)<128)added[owner]++;}
    }
@@ -172,6 +204,13 @@ export function proveNativeParagraphRenderScale(input){return proveOwnedNativeRe
 // source line. All the same pixel thresholds and independence apply.
 export function proveNativeLogicalRoleRenderScale(input){return proveOwnedNativeRenderScale(input,1);}
 export function proveNativeLogicalRoleSourceInkRenderScale(input,sourceInks,onRefusal){if(!Array.isArray(sourceInks)){try{onRefusal?.('source-ink-identity');}catch{}return null;}return proveOwnedNativeRenderScale(input,1,sourceInks,onRefusal);}
+// Pixel comparison only. Caller must independently construct/decode the
+// raw authored RGB + exact optical alpha, and the separate black same-alpha
+// witness on identical clean PDF geometry; this function alone grants none.
+export function proveNativeReviewedDamagedCompositorScale(input,sourceInks,{visible,mask}={},onRefusal){
+ if(!Array.isArray(sourceInks)||!visible||!mask)return null;
+ return proveOwnedNativeRenderScale(input,1,sourceInks,onRefusal,13_000_000,{visible,mask});
+}
 // Both default and outline, at both original physical scales, remain
 // mandatory. These are supplied-frame diagnostics, never a worker receipt.
 export function proveNativeParagraphRuntimePixels(candidate,witness){
