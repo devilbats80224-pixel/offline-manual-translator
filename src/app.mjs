@@ -1372,11 +1372,11 @@ function registerNativeParagraphPhysicalReadings(j,entry){
   // Never share any member with another current reading/transaction.
   if(complete.some(r=>all.some(other=>other!==r&&r.members.some(m=>other.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal)))))return;
   const tokens=complete.map(reading=>bindNativeParagraphPhysicalReading({doc,reading,body:entry,current}));
-  if(tokens.every(Boolean)){const sealed=Object.freeze(tokens);if(doc.registerNativeCompleteGroupReadings(entry,sealed)===true)nativeCompleteGroupPhysicalTokens.set(entry,sealed);}
+  if(tokens.every(Boolean)){const sealed=Object.freeze(tokens);if(doc.registerNativeCompleteGroupReadings(entry,sealed)===true)nativeCompleteGroupPhysicalTokens.set(entry,Object.freeze({job:j,doc,tokens:sealed}));}
  }catch{/* Source-only lane remains held. */}
 }
 function nativeCompleteGroupPhysicalReadingsFor(j,entry){
- const tokens=nativeCompleteGroupPhysicalTokens.get(entry);return j.sections.includes(entry)&&tokens?.every(nativeParagraphPhysicalReadingCurrent)?tokens:null;
+ const record=nativeCompleteGroupPhysicalTokens.get(entry);return record?.job===j&&record.doc===j.doc&&j.sections.includes(entry)&&record.tokens.every(nativeParagraphPhysicalReadingCurrent)?record.tokens:null;
 }
 // Private current source-only bridge for a future independently attested whole
 // paragraph carrier. No current Preview/Save path paints these candidates.

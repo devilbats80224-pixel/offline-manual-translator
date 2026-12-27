@@ -288,7 +288,7 @@ export function reviewedCompleteGroupPhysicalTokenLocation(token,doc){
  }catch{return null;}
 }
 export function createReviewedCompleteGroupPageCollection(){
- const pages=new Map();let revision=0;
+ const pages=new Map(),accepted=new WeakSet();let revision=0;
  const selectedPages=(doc,selected)=>{
   if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1)return null;
   const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
@@ -308,12 +308,12 @@ export function createReviewedCompleteGroupPageCollection(){
     const items=[],members=new Set();let page=null;
     for(let i=0;i<tokens.length;i++){
      const token=Object.getOwnPropertyDescriptor(tokens,String(i))?.value,r=owned.get(token),location=reviewedCompleteGroupPhysicalTokenLocation(token,doc);
-     if(!location||r.body!==body||page!==null&&location.page!==page||location.members.some(n=>members.has(n)))return false;
+     if(!location||accepted.has(token)||r.body!==body||page!==null&&location.page!==page||location.members.some(n=>members.has(n)))return false;
      page=location.page;for(const n of location.members)members.add(n);items.push(Object.freeze({token,location}));
     }
     items.sort((a,b)=>a.location.members[0]-b.location.members[0]);const section=doc.sections[page-1];
     if(!section||pages.get(page)?.doc&&pages.get(page).doc!==doc)return false;
-    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));return true;
+    pages.set(page,Object.freeze({doc,body,section,items:Object.freeze(items)}));for(const item of items)accepted.add(item.token);return true;
    }catch{return false;}
   },
   snapshot(doc,selected){
