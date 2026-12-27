@@ -1,0 +1,42 @@
+name: Actual deployed translator illustrated guide capture
+on:
+  push:
+    branches: [docs/illustrated-translation-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    name: Exact deployed standalone synthetic desktop and iPhone WebKit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify current published identity and obtain a single exact public package
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --proto '=https' --max-time 30 'https://devilbats80224-pixel.github.io/offline-manual-translator/build.json' -o "$RUNNER_TEMP/deployed-build.json"
+          node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/deployed-build.json"));if(x.commit!=="58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1"||!(/^[0-9a-f]{64}$/.test(x.index_sha256)))throw Error("Published commit differs");console.log("PAPERFLOW_TEST_SHA="+x.index_sha256)' >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --proto '=https' --max-time 120 'https://devilbats80224-pixel.github.io/offline-manual-translator/' -o "$RUNNER_TEMP/published-standalone.html"
+          echo "PAPERFLOW_TEST_HTML=$RUNNER_TEMP/published-standalone.html" >> "$GITHUB_ENV"
+      - name: Install existing pinned browser harness, not translation model
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium webkit
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual synthetic translation and direct region guide
+        env:
+          SOP_CAPTURE_DIR: ${{ runner.temp }}/translator-illustrated
+        run: node test/illustrated-sop-capture.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: translator-illustrated-capture
+          path: ${{ runner.temp }}/translator-illustrated
+          if-no-files-found: error
+          retention-days: 2
+      - name: Report exact first failed deployed stage
+        if: failure()
+        run: echo 'Expected exact current deployed commit and HTML SHA, synthetic local one-page translation, direct preview and region mask, no external requests or errors. See the first failed identity/run assertion; screenshots held.' >> "$GITHUB_STEP_SUMMARY"
