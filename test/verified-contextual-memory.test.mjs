@@ -1,0 +1,106 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {captureDocumentSourceContext,captureImageCoverageContext} from '../src/upload-coverage.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {maintenanceContext} from '../src/translation-quality.mjs';
+import {parseGlossary,verifySavedProcedure,verifyAutomaticRelation} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationContextualLearningCurrent,translationAssociationProposalCurrent,currentContextualLearningRows} from '../src/translation-time-association.mjs';
+import {prepareVerifiedContextualLearning,lookupVerifiedContextualMemory,readVerifiedContextualLearning} from '../src/verified-contextual-memory.mjs';
+import {learnVerifiedContextualTranslations,readAutomaticMemory,serializeAutomaticMemory,getAutomaticTranslation} from '../src/automatic-translation-memory.mjs';
+// Existing reviewed contextual relation; test source geometry is invented,
+// not an assertion of real PDF placement or all-manual completion.
+const source='MiraWIPES® are the key step for defect reduction and improved tool recovery',target='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
+function fixture({note='Preventive maintenance procedure',edition='a'.repeat(64),extra=false,later=false}={}){
+ const lines=['P5000 Chamber A TEOS SOP',...(extra?['Another instruction before the note.']:[]),note,source],index=lines.length-1,items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,40,100-i*20],width:Math.min(500,str.length*5),height:10,hasEOL:true,fontName:'F1'}));
+ const raw={items},units=items.map((item,i)=>({text:lines[i],orig:lines[i],tr:null,boxes:[{...nativeLineSourceProjection([item]),noOverlay:false}]})),view={width:600,height:800,rotation:0,viewBox:[0,0,600,800],transform:[1,0,0,-1,0,800]},section={p:1,view,units};
+ recordNativeItemOwnership(raw,section,new Map(units.map((u,i)=>[u.boxes[0],[i]])));
+ const doc={fileDigest:edition,sections:[section],scannedPages:[],renderComparison(){}};
+ const laterSource='Record the result after maintenance.';
+ if(later){const item={str:laterSource,dir:'ltr',transform:[10,0,0,10,40,100],width:180,height:10,hasEOL:true,fontName:'F1'},box={...nativeLineSourceProjection([item]),noOverlay:false},u={text:laterSource,orig:laterSource,tr:null,boxes:[box]},p2={p:2,view:{...view},units:[u]};recordNativeItemOwnership({items:[item]},p2,new Map([[box,[0]]]));doc.sections.push(p2);}
+ doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,edition);
+ const profile=detectDocumentProfile(doc.sections),terms=parseGlossary(defaultTerms(profile)),revision=['current'],sourceProof=captureImageCoverageContext(doc,1,revision,captureDocumentSourceContext(doc));
+ const context={nativePageLines:lines,nativeDocumentLines:later?[...lines,laterSource]:lines,nativeAdjacentPageLines:{prev:null,next:later?{page:2,lines:[laterSource]}:null},documentDigest:edition,sourcePage:1,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageView:view,nativePageRotation:0,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(later?[...lines,laterSource]:lines),documentScope:'fab:amat-p5000-chamber-a-teos',automaticMemoryScope:'fab:amat-p5000-chamber-a-teos'};
+ const entry={lines:lines.slice(),result:lines.map((t,i)=>i===index?target:t),unresolved:lines.map((_,i)=>i!==index)},rows=units.map((u,i)=>Object.freeze({unit:u,source:lines[i],target:entry.result[i],disposition:i===index?'verified-current-relation':'untranslated'}));
+ let blocked=false;const input={doc,page:1,unit:units[index],profile,terms,context,sourceProof,readRevision:()=>revision,current:()=>true,blocked:()=>blocked};
+ return {input,doc,section,entry,rows,index,token:sourceProof,revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,context),block:()=>{blocked=true;}};
+}
+test('actual deterministic context relation is history-only before new durable context path, exact fresh readback and no generic spill',async()=>{
+ const x=fixture();assert.equal(await verifySavedProcedure(source,target,x.input.terms,x.input.context),true);
+ assert.equal(await verifyAutomaticRelation(source,target,x.input.terms,x.input.context),false);
+ assert.equal(await sealTranslationAssociationPage(x),true);assert.equal(readTranslationAssociationEvidence(x.doc,[x.entry])[0].rows[2].state,'verified-current-relation');
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);const rows=learnVerifiedContextualTranslations([],[token,token]);assert.equal(rows.length,1);
+ const stored=readAutomaticMemory(serializeAutomaticMemory(rows));assert.equal((await lookupVerifiedContextualMemory(stored,fixture().input))?.text,target);
+ assert.equal(await getAutomaticTranslation(stored,x.input.context.documentScope,source,()=>true),null);
+ assert.equal(await lookupVerifiedContextualMemory(stored,fixture({note:'Other current procedure'}).input),null);
+ assert.equal((await lookupVerifiedContextualMemory(stored,fixture({edition:'b'.repeat(64),extra:true}).input))?.text,target);
+ assert.equal(await lookupVerifiedContextualMemory(stored,fixture().input,'錯誤'),null);
+ const foreign=fixture();assert.equal(await prepareVerifiedContextualLearning(foreign.input,{entry:x.entry,target}),null);
+ const fake=fixture();fake.rows[fake.index]=Object.freeze({...fake.rows[fake.index],disposition:'existing-reviewed-context',proofCurrent:()=>true});assert.equal(await sealTranslationAssociationPage(fake),true);assert.equal(translationAssociationContextualLearningCurrent({doc:fake.doc,entry:fake.entry,page:1,ordinal:fake.index,source,target}),false);assert.equal(await prepareVerifiedContextualLearning(fake.input,{entry:fake.entry,target}),null);
+ assert.equal(await lookupVerifiedContextualMemory([{...stored[0],translation:'錯誤譯文'}],fixture().input),null);
+ const overridden=fixture();Object.defineProperty(overridden.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(stored,overridden.input),null);
+ x.entry.result[2]='不同';assert.equal(readVerifiedContextualLearning(token),null);x.entry.result[2]=target;assert.equal(readVerifiedContextualLearning(token),null);
+ assert.deepEqual(learnVerifiedContextualTranslations([],[token]),[]);
+});
+
+test('genuine private reviewed context commit is admitted only into contextual memory and independently re-proves actual text',async()=>{
+ const {buildReviewedPairIndex,reviewedPairContextSHA,captureReviewedPairDocument,lookupReviewedPairs,beginReviewedPairCommit}=await import('../src/reviewed-pair-index.mjs');
+ const {createHash}=await import('node:crypto');const H=s=>createHash('sha256').update(s).digest('hex');
+ const x=fixture(),d=x.doc,u=x.input.unit,p=x.input.profile,scope=null;
+ const row={edition:d.fileDigest,page:1,ordinal:x.index+1,sourceSHA:H(source),targetSHA:H(target),target:null,sourceNativeSHA:H('source'),sourceGeometrySHA:H('geometry'),nativeAnchorSHA:H('anchor'),contextSHA:await reviewedPairContextSHA({profile:p,scope,previousSHA:H(x.entry.lines[x.index-1]),sourceSHA:H(source),nextSHA:'document-end'}),profile:p,scope,role:'complete-native-prose',state:'context-verified-relation',reviewEvidenceSHA:H('controlled reviewed commit')};
+ const docToken=captureReviewedPairDocument(d,{current:()=>true});assert.ok(docToken);
+ // The actual detected named scope may differ from the semantic fixture's
+ // explicit context. Build the exact controlled reviewed record from it.
+ const actual={...row,scope:docToken.scope,contextSHA:await reviewedPairContextSHA({profile:docToken.profile,scope:docToken.scope,previousSHA:H(x.entry.lines[x.index-1]),sourceSHA:H(source),nextSHA:'document-end'})};
+ const index=await buildReviewedPairIndex([actual],{verifyReview:r=>JSON.stringify(r)===JSON.stringify(actual)?actual.state:null});
+ const hits=await lookupReviewedPairs(index,docToken,[u],{terms:x.input.terms,verifyRelation:()=>target});assert.equal(hits.length,1);
+ const finish=beginReviewedPairCommit(hits[0],{doc:d,unit:u,target,current:()=>true});assert.ok(finish);u.tr=target;const committed=finish({placed:true});assert.ok(committed);
+ x.rows[x.index]=Object.freeze({...x.rows[x.index],disposition:'existing-reviewed-context',proofCurrent:committed.current});
+ assert.equal(await sealTranslationAssociationPage(x),true);
+ const input={doc:d,entry:x.entry,page:1,ordinal:x.index,source,target};
+ assert.equal(translationAssociationProposalCurrent(input),false);assert.equal(translationAssociationContextualLearningCurrent(input),true);
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);
+ assert.equal(learnVerifiedContextualTranslations([],[token]).length,1);
+});
+
+test('new page current candidates are immediately available before later pages complete; earlier history is not replayed',async()=>{
+ const x=fixture();assert.equal(await sealTranslationAssociationPage(x),true);
+ const rows=currentContextualLearningRows(x.doc,x.entry,1);assert.equal(rows.length,1);assert.equal(rows[0].translation,target);
+ const queue=[];for(const row of rows){const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:row.translation});assert.ok(token);queue.push(token);}
+ let memory=learnVerifiedContextualTranslations([],queue);assert.equal(memory.length,1);
+ assert.equal((await lookupVerifiedContextualMemory(memory,fixture({edition:'c'.repeat(64),extra:true}).input))?.text,target);
+ const wrong=fixture();wrong.input.current=()=>{wrong.input.unit.orig='changed';return true;};wrong.input.blocked=()=>{wrong.input.unit.orig=source;return false;};
+ assert.equal(await lookupVerifiedContextualMemory(memory,wrong.input),null);
+ x.entry.result[x.index]='different';assert.deepEqual(currentContextualLearningRows(x.doc,x.entry,1),[]);
+});
+
+test('actual app incremental collection and CAS occur before next page is translated, current source/terms remain mandatory',async()=>{
+ const {readFile}=await import('node:fs/promises'),{createDurableMemory}=await import('../src/local-durable-memory.mjs');
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const contextualLearningQueues=new WeakMap()'),b=app.indexOf('async function learnFinishedJob(job){',a);assert.ok(a>=0&&b>a);
+ const x=fixture({later:true}),job={doc:x.doc,sections:[x.entry],profile:x.input.profile,automaticScope:x.input.context.automaticMemoryScope,docConsumables:null};assert.equal(await sealTranslationAssociationPage(x),true);
+ let durable,writes=0;const move=async update=>{if(update){const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
+ const seed={automatic:serializeAutomaticMemory([]),corrections:'[]',glossary:'fixed'},vettedMemory=createDurableMemory({move,seed:()=>seed,validate:v=>v});await vettedMemory.start();writes=0;
+ const deps={fullSopOffline:false,syntheticPublic:false,memoryOption:{checkbox:{checked:true}},cancelled:false,$:()=>({checked:false}),jobs:[job],memoryEpoch:0,memoryScopeFor:()=>x.input.context.documentScope,scopeFor:()=>job.profile,fileCorrectionScope:(scope,edition)=>scope+edition,corrections:[],serializeCorrections:JSON.stringify,termsFor:()=>x.input.terms,activeGlossary:()=>seed.glossary,coverageRevision:()=>x.revision,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],findScopedCorrection:()=>null,maintenanceRenderingContext:()=>x.input.context,chamberScopeFor:()=>null,currentContextualLearningRows,prepareVerifiedContextualLearning,readVerifiedContextualLearning,learnVerifiedContextualTranslations,serializeAutomaticMemory,vettedMemory,queueFolderBackup:()=>{},refreshMemory:()=>{}};
+ const api=new Function(...Object.keys(deps),'let automaticMemory=[],automaticMemoryStoredBytes='+JSON.stringify(seed.automatic)+',automaticMemoryBasis=Object.freeze({corrections:"[]",glossary:"fixed"});'+app.slice(a,b)+'\nreturn {collectCommittedContextualPage,flushCommittedContextualPages,memory:()=>automaticMemory};')(...Object.values(deps));
+ await api.collectCommittedContextualPage(job,x.entry,1,x.token,x.revision);assert.equal(writes,0);
+ await api.flushCommittedContextualPages(job);assert.equal(writes,1);assert.equal(job.sections.length,1);assert.equal(job.doc.sections.length,2);assert.equal(api.memory().length,1);
+ const next=fixture({later:true,edition:'b'.repeat(64),extra:true});assert.equal((await lookupVerifiedContextualMemory(api.memory(),next.input))?.text,target);
+ Object.defineProperty(next.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(api.memory(),next.input),null);
+ assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);if\(!reusesAhead\.size\)await flushCommittedContextualPages\(j\);\}/u);
+});
+
+test('revision and sealed association callbacks cannot return valid stale terms then restore a learning receipt',async()=>{
+ for(const boundary of ['sourceRevision','associationRevision']){
+  const x=fixture();let mutate=false,calls=0;
+  const callback=()=>{if(mutate){calls++;x.input.terms.set('mirawipes','已變更譯名');}return x.revision;};
+  if(boundary==='sourceRevision')x.input.readRevision=callback;else x.readRevision=callback;
+  assert.equal(await sealTranslationAssociationPage(x),true);
+  const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target});assert.ok(token);
+  const before=new Map(x.input.terms);mutate=true;
+  assert.equal(readVerifiedContextualLearning(token),null,boundary);assert.equal(calls,1);
+  mutate=false;x.input.terms.clear();for(const [k,v] of before)x.input.terms.set(k,v);
+  assert.equal(readVerifiedContextualLearning(token),null,boundary+' observed drift is sticky');
+  assert.deepEqual(learnVerifiedContextualTranslations([],[token]),[]);
+ }
+});

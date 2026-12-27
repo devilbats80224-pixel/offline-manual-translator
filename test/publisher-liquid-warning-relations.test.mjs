@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readPublisherLiquidWarningRelation} from '../src/publisher-liquid-warning-relations.mjs';import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';import {renderText,verifySavedProcedure} from '../src/core.mjs';import {translationIssues} from '../src/translation-quality.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readPublisherLiquidWarningRelation} from '../src/publisher-liquid-warning-relations.mjs';import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';import {renderText,verifySavedProcedure} from '../src/core.mjs';import {translationIssues} from '../src/translation-quality.mjs';import {createHash} from 'node:crypto';import {admitsDomainSentence} from '../src/domain-candidate-admission.mjs';import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 const no=()=>assert.fail('source warning tried model');
 const warning='(WARNING: USE OF OXIDIZERS SUCH AS HYDROGEN PEROXIDE (H2O2) IN PARTS CLEANING WILL INCREASE THE RISK OF FIRES AND/OR THE RELEASE OF HAZARDOUS CHEMICAL FUMES, POTENTIALLY RESULTING IN PERSONAL INJURY AND PROPERTY DAMAGE!)';
 test('approved familiar hydrogen peroxide wording, explicit risks and source typo bound only by actual nearby spelling',async()=>{const lines=['Old Procedure:','8 hours, H202, ScotchBrite™',', DI water 300+ wipes and IPA',warning];for(const s of [lines[1],warning]){const ctx={nativePageLines:lines,maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);assert.match(r.text,/雙氧水/u);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);}
@@ -12,14 +12,26 @@ test('invented conditional tape cleanup and dry nitrogen variants preserve all s
  const tape=grade=>'You may need to use '+grade+' Grit Diamond ScrubPAD to remove excess clean-room tape from the edges of the process chamber.';
  for(const grade of [440,600]){
   const s=tape(grade),lines=['Step 42:',s],ctx={nativePageLines:lines,maintenanceContext:true};const r=await renderText(s,new Map(),no,ctx);
-  assert.equal(r.text,'可能需要使用 '+grade+' Grit Diamond ScrubPAD 鑽石研磨墊，去除製程 Chamber 邊緣多餘的無塵室膠帶。');
+  assert.equal(r.text,'可能需要使用 '+grade+' Grit Diamond ScrubPAD 鑽石研磨墊，去除製程腔室邊緣多餘的無塵室膠帶。');
   assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);
  }
  const gas='Using clean and dry N2,',action='Blow out moisture from the tight corners and the edges of the chamber.',lines=[gas,action],ctx={nativePageLines:lines,maintenanceContext:true};
- for(const [s,expected] of [[gas,'使用潔淨乾燥的 N2，'],[action,'吹除 Chamber 狹窄角落及邊緣的水分。']]){
+ for(const [s,expected] of [[gas,'使用潔淨乾燥的 N2，'],[action,'吹除腔室狹窄角落及邊緣的水分。']]){
   const r=await renderText(s,new Map(),no,ctx);assert.equal(r.text,expected);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);
  }
  assert.equal(readApprovedDomainRelation(gas,[gas]),null);assert.equal(readApprovedDomainRelation(action,['Using clean and dry air,',action]),null);
  assert.equal(readApprovedDomainRelation(tape(440).replace('may need','must'),[tape(440)]),null);
  assert.match(readApprovedDomainRelation(gas+' '+action,[gas+' '+action]),/潔淨乾燥的 N2.*吹除.*水分/u);
+ // Exact previously re-proved actual owners, derived from the existing
+ // grammar variants; hashes protect source identity without new source data.
+ const H=x=>createHash('sha256').update(x).digest('hex');
+ const actualTape=tape(280).replace('You may','May').replace('remove excess','remove any excess').replace('clean-room','clean room').replace('the edges of the','edge of').replace(/\.$/u,'');
+ const actualGas=gas.replace(' and',''),actualAction=action.replace('Blow','blow').replaceAll('the ','').replace(/\.$/u,'');
+ assert.deepEqual([H(actualTape),H(actualGas),H(actualAction)],['0d396c7af9f60558a81162d51b662a8856b2b0719c2f39c9884eb14f86a828ee','1e935fc70a34e2b2080b6c461900c1b3040ab59044cfd60274f8fe44bc7d839e','0171336fb653b79600fc01a651f47b31591ec0428351c4fe7b6fe3bd7714e528']);
+ const check=async(s,ls)=>{const ctx={nativePageLines:ls,maintenanceContext:true},r=await renderText(s,new Map(),no,ctx);assert.equal(r.verifiedProcedure,true);assert.equal(r.review,false);assert.ok(await verifySavedProcedure(s,r.text,new Map(),ctx));return r.text;};
+ const x=await check(actualTape,[actualTape]),y=await check(actualGas,[actualGas,actualAction]),z=await check(actualAction,[actualGas,actualAction]);
+ assert.ok(x.includes('製程腔室'));assert.ok(z.includes('腔室'));
+ assert.ok(!/Chamber/iu.test(x+z));
+ for(const [s,t] of [[actualTape,x],[actualGas+' '+actualAction,y+z]]){assert.ok(printedNumericInvariant(s,t).exact);assert.ok(admitsDomainSentence(s,t));assert.deepEqual(translationIssues(s,t,true),[]);}
+
 });
