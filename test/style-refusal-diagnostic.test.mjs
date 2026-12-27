@@ -26,12 +26,19 @@ test('actual fallback colorPlan null decisions expose only fixed evaluated reaso
 test('actual final generic gate records only last evaluated failure subtype, not successful rows',async()=>{
  const start=source.indexOf('          const styleRefusals=new Set();'),stop=source.indexOf('          const repeating=',start);
  assert.ok(start>0&&stop>start);
- const run=new Function('box','styleAt','colorPlan','fitAfter','emphasisInitial','yaleInkDiagnosticScope','return (async()=>{let found=true,emphasis=emphasisInitial,glyphs=[],compact=false,concise=null;const exactEdition=null,t={orig:"source",tr:"target",boxes:[box]},s={p:1},rowId=0,klaBoldBinding=null,contextualStyle=null,styleCurrent=()=>true,takeStyle=plan=>!plan?.contextual,draw=[{box}],scale=2.5,segmentedInk=false,inlineMarks=[],originalLines=1,linesAtOriginalSize=1,overflow=[],layout=[];const styledAtoms=x=>[x],fit=()=>{found=fitAfter;};for(let i=0;i<1;i++){'+source.slice(start,stop)+'}return {overflow,layout};})()');
+ const run=new Function('box','styleAt','colorPlan','fitAfter','emphasisInitial','yaleInkDiagnosticScope','countedSkuProof','return (async()=>{let found=true,emphasis=emphasisInitial,glyphs=[],compact=false,concise=null;const exactEdition=null,t={orig:"source",tr:"target",boxes:[box]},s={p:1},rowId=0,klaBoldBinding=null,contextualStyle=null,styleCurrent=()=>true,takeStyle=plan=>!plan?.contextual,draw=[{box}],scale=2.5,segmentedInk=false,inlineMarks=[],originalLines=1,linesAtOriginalSize=1,overflow=[],layout=[];const styledAtoms=x=>[x],fit=()=>{found=fitAfter;};for(let i=0;i<1;i++){'+source.slice(start,stop)+'}return {overflow,layout};})()');
  const refuse=(reason)=>async(_b,_w,_h,_s,_e,report)=>{report?.(reason);return null;};
  const failed=await run(box,refuse('ink-unconfirmed'),async(_b,_tr,_s,opt)=>{opt.onRefusal?.('paired-label-unbound');return null;},true,null,()=>false);
  assert.equal(failed.overflow.length,1);assert.equal(failed.overflow[0],failed.layout[0]);assert.deepEqual(failed.layout[0].styleDiagnostic,{styleAt:'ink-unconfirmed',colorPlan:'paired-label-unbound'});
  const noFit=await run(box,refuse('ink-unconfirmed'),async()=>({base:{},spans:[]}),false,null,()=>false);assert.deepEqual(noFit.layout[0].styleDiagnostic,{styleAt:'fit-after-color-plan',colorPlan:'available'});
  const green=await run(box,async()=>({ink:'black'}),async()=>null,true,null,()=>false);assert.deepEqual(green,{overflow:[],layout:[]});
+ // The actual counted source plan must be evaluated even when the old
+ // whole-line dominant ink was confirmed; failed separation cannot flatten it.
+ let forced=0;const counted={};
+ const held=await run(box,async()=>({ink:'black'}),async(_b,_tr,_s,opt)=>{forced++;assert.equal(opt.countedSkuProof,counted);opt.onRefusal?.('sku-ink-split-unconfirmed');return null;},true,null,()=>false,counted);
+ assert.equal(forced,1);assert.equal(held.overflow.length,1);assert.equal(held.overflow[0].styleDiagnostic.colorPlan,'sku-ink-split-unconfirmed');
+ const restored=await run(box,async()=>({ink:'black'}),async(_b,_tr,_s,opt)=>{forced++;assert.equal(opt.countedSkuProof,counted);return {base:{ink:'black'},spans:[]};},true,null,()=>false,counted);
+ assert.equal(forced,2);assert.deepEqual(restored,{overflow:[],layout:[]});
 });
 
 test('ink classification reports only bounded numeric metadata and never changes the former gate',()=>{
