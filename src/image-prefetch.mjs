@@ -210,3 +210,37 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   finally{slot.busy=false;}
  }};
 }
+
+// Passive bounded timing of actual source/reading/preview operations.
+// One exact job and current original page per row; no text, image bytes,
+// source authority, acceptance, deadlines, or extra work is inferred.
+export function createImagePipelineTiming({pageCurrent=()=>false,clock=()=>performance.now(),limit=256}={}){
+ const rows=new Map(),revoked=new Set(),origin=clock(),markNames=new Set(['scan','sourceReady']),kinds=new Set(['render','cropRender','recognize','ownerCheck','consume','reading','commit','preview']);
+ if(!Number.isFinite(origin)||!Number.isSafeInteger(limit)||limit<1||limit>256)return null;
+ const now=()=>{const n=Math.round(clock()-origin);return Number.isSafeInteger(n)&&n>=0&&n<=86_400_000?n:null;};
+ function row(page){
+  try{
+   if(!Number.isSafeInteger(page)||page<1||page>limit||revoked.has(page))return null;
+   if(pageCurrent(page)!==true){if(rows.has(page))revoked.add(page);return null;}
+   let item=rows.get(page);if(!item){item={page,scanPasses:0,scanAt:null,scanLastAt:null,sourceReadyAt:null,sourceReadyLastAt:null,renderMs:0,cropRenderMs:0,recognizeCalls:0,recognizeCompleted:0,recognizeAt:null,recognizeLastAt:null,recognizeDoneAt:null,recognizeMs:0,ownerCheckMs:0,consumeAt:null,consumeLastAt:null,consumeDoneAt:null,consumeMs:0,readingMs:0,commitAt:null,commitMs:0,previewAttempts:0,previewAt:null,previewLastAt:null,previewDoneAt:null,previewMs:0};rows.set(page,item);}return item;
+  }catch{return null;}
+ }
+ function mark(page,kind){const r=markNames.has(kind)?row(page):null,t=now();if(!r||t===null)return;
+  if(kind==='scan'){r.scanPasses++;r.scanAt??=t;r.scanLastAt=t;}
+  else{r.sourceReadyAt??=t;r.sourceReadyLastAt=t;}
+ }
+ function begin(page,kind){
+  const r=kinds.has(kind)?row(page):null,t=now();if(!r||t===null)return ()=>{};
+  if(kind==='recognize')r.recognizeCalls++;if(kind==='preview')r.previewAttempts++;
+  if(['recognize','preview','consume'].includes(kind)){r[kind+'At']??=t;r[kind+'LastAt']=t;}
+  let done=false;return (completed=true)=>{
+   if(done)return;done=true;const end=now();if(end===null||end<t||row(page)!==r)return;
+   r[kind+'Ms']+=end-t;
+   if(['recognize','preview','consume'].includes(kind))r[kind+'DoneAt']=end;
+   if(kind==='recognize'&&completed===true)r.recognizeCompleted++;
+   if(kind==='commit'&&completed===true)r.commitAt=end;
+  };
+ }
+ const snapshot=()=>({schema:'ocr-pipeline-timing-v1',rows:[...rows.values()].filter(r=>row(r.page)===r).sort((a,b)=>a.page-b.page).map(r=>({...r}))});
+ return Object.freeze({mark,begin,snapshot});
+}

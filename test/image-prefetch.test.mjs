@@ -160,20 +160,20 @@ test('short image-heavy documents qualify for the already bounded two-lane plan 
 });
 
 test('actual scan caller counts every OCR invocation by mode without replacing crop outputs or admitting held work',async()=>{
- const {createImageRecognitionCounter}=await import('../src/image-prefetch.mjs');
+ const {createImageRecognitionCounter,createImagePipelineTiming}=await import('../src/image-prefetch.mjs');
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
- const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision',app.slice(start,end)+';return scanImageRange;');
- const job={doc:{},ocrWork:createImageRecognitionCounter()},progress={dataset:{}},calls=[],results=[];
+ const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision','reportImagePipelineTiming',app.slice(start,end)+';return scanImageRange;');
+ let clock=100;const job={doc:{},ocrWork:createImageRecognitionCounter(),ocrPipelineTiming:createImagePipelineTiming({pageCurrent:()=>true,clock:()=>clock})},progress={dataset:{}},calls=[],results=[];
  const readingRevision=['current-source','terms'];
- const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision);
+ const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision,(_job,timing)=>{progress.dataset.ocrPipelineTiming=JSON.stringify(timing.snapshot());});
  const signal=new AbortController();
- const ocr={signal:signal.signal,async recognize(lane,frame,mode){calls.push([lane,frame,mode]);return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
+ const ocr={signal:signal.signal,async recognize(lane,frame,mode){calls.push([lane,frame,mode]);clock+=5;return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
   assert.equal(revision,readingRevision);
-  const rows=[];
+  const rows=[];observe('page-open',lo);observe('render',lo);clock+=7;
   for(const [stage,frame,mode] of [['whole-image','full',undefined],['suspect-crop','retry',7],['image-crop','image',11],['unknown','opaque',11]]){
-   observe(stage,lo);rows.push(...await recognize(frame,mode));
+   if(stage.endsWith('crop')){observe('crop-render',lo);clock+=3;}observe(stage,lo);rows.push(...await recognize(frame,mode));
   }
   // A planned but not executed crop must not appear in the counters.
   observe('image-crop',lo);deliver(lo,{labels:rows,sourceCoverage:'unknown'});
@@ -182,6 +182,7 @@ test('actual scan caller counts every OCR invocation by mode without replacing c
  assert.deepEqual(calls,[[0,'full',undefined],[0,'retry',7],[0,'image',11],[0,'opaque',11]]);
  assert.deepEqual(results,[{labels:[{frame:'full'},{frame:'retry'},{frame:'image'},{frame:'opaque'}],sourceCoverage:'unknown'}]);
  assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:1,suspectCrop:1,imageCrop:1,other:1,completed:4});
+ const timing=JSON.parse(progress.dataset.ocrPipelineTiming).rows[0];assert.deepEqual([timing.scanPasses,timing.renderMs,timing.cropRenderMs,timing.recognizeCalls,timing.recognizeCompleted,timing.recognizeMs,timing.sourceReadyAt],[1,7,6,4,4,20,33]);
  // Actual cancelled recognition remains an attempt, without a completed
  // observation or a committed result. It cannot become coverage.
  ocr.illustrations.scan=async(_lane,lo,_hi,deliver,_stopped,recognize,observe)=>{
@@ -230,4 +231,20 @@ test('normal buffer cap preserves already buffered source custody; actual cancel
  const p=prefetchImagePages(async emit=>{try{emit(1,{labels:['one']});emit(2,{labels:['x'.repeat(200)]});}finally{ended();}},{maxBytes:100});
  await done;assert.equal(p.current(),true);assert.deepEqual(await p.take(1),{labels:['one']});assert.equal(await p.take(2),null);
  p.cancel();assert.equal(p.current(),false);await p.close();
+});
+
+test('passive pipeline timing preserves per-page source/queue/recognition and overlapping preview clocks without raw or duplicate completion',async()=>{
+ const {createImagePipelineTiming}=await import('../src/image-prefetch.mjs');
+ let now=1000,live=true;const q=createImagePipelineTiming({clock:()=>now,pageCurrent:p=>p===1?live:p===2,limit:2});
+ q.mark(1,'scan');const render=q.begin(1,'render');now=1010;render();render();
+ const rec=q.begin(1,'recognize');now=1020;const paint=q.begin(2,'preview');now=1040;rec();rec(false);
+ q.mark(1,'sourceReady');now=1060;const consume=q.begin(1,'consume'),reading=q.begin(1,'reading');
+ now=1070;paint();now=1080;reading();const commit=q.begin(1,'commit');now=1090;commit();consume();
+ now=1100;q.mark(1,'scan');now=1110;q.mark(1,'sourceReady');const canceled=q.begin(1,'recognize');now=1120;canceled(false);
+ let value=q.snapshot(),a=value.rows[0],b=value.rows[1];assert.equal(value.schema,'ocr-pipeline-timing-v1');
+ assert.deepEqual([a.scanPasses,a.scanAt,a.scanLastAt,a.sourceReadyAt,a.sourceReadyLastAt,a.renderMs,a.recognizeCalls,a.recognizeCompleted,a.recognizeMs,a.consumeAt,a.consumeDoneAt,a.readingMs,a.commitAt],[2,0,100,40,110,10,2,1,40,60,90,20,90]);
+ assert.deepEqual([b.previewAttempts,b.previewAt,b.previewDoneAt,b.previewMs],[1,20,70,50]);
+ assert.equal(Object.values(a).some(x=>typeof x==='string'),false);assert.equal(Object.values(b).some(x=>typeof x==='string'),false);
+ q.mark(10,'scan');q.begin(1,'foreign-input')();assert.equal(q.snapshot().rows.length,2);
+ live=false;assert.equal(q.snapshot().rows.length,1);live=true;assert.equal(q.snapshot().rows.length,1,'observed stale original cannot reappear');
 });

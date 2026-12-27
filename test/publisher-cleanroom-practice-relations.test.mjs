@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {renderText,verifySavedProcedure} from '../src/core.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
+import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
+import {readPublisherCleanroomPractice} from '../src/publisher-cleanroom-practice-relations.mjs';
 const no=()=>assert.fail('source-bound cleaning tried model');
 async function verified(s,lines,pattern){
  const ctx={nativePageLines:lines,maintenanceContext:true};
@@ -40,4 +42,23 @@ test('actual split ESC and gas-box cleaning retain original sequence and chemist
  ['4. Blow air through Gas Box holes while partially covering with MiraSAT™ wipes to trap','ejected contaminants.',/吹氣.*孔洞.*部分覆蓋/u,/吹出的污染物/u],
  ];
  for(const [a,b,x,y] of pairs){await verified(a,[a,b],x);await verified(b,[a,b],y);assert.equal(readApprovedDomainRelation(a,[a,'unrelated']),null);}
+});
+
+
+test('exact printed Centura registered attribution keeps manufacturer punctuation and role',async()=>{
+ // The public candidate stores the reviewed hash and closed legal grammar,
+ // not an additional source-manual transcript.
+ const role='is a registered trademark of',mark='*Centura®',company='Applied Materials, Inc.',source=[mark,role,company].join(' '),target='*Centura® 為 Applied Materials, Inc. 的註冊商標。';
+ assert.equal(boundedSourceSHA256(source),'994a1fdd1b4bf4e160975cb8e4fdb24b97c8a8cdcbb080e464b7ea0f507e242c');
+ assert.equal(boundedSourceSHA256(target),'036d093f73943f69c8bd60ac2bbcf6c1005bc9623c8412dfe7a3bd995696077b');
+ assert.equal(await verified(source,[source],/^\*Centura® 為 Applied Materials, Inc\. 的註冊商標。$/u),target);
+ const ctx={prev:null,next:null};
+ assert.equal(readPublisherCleanroomPractice(source,ctx),target);
+ for(const bad of [
+  source.replace(mark,'Centura®'),source.replace('®','™'),source.replace('®',''),source.replace('Centura','Other'),
+  source.replace('registered trademark','trademark'),source.replace('is a','is not a'),source.replace('is a','are'),
+  source.replace(company,'Applied Materials Inc.'),source.replace(company,'Other, Inc.'),source.slice(0,-1),
+  '3 '+source,source+' Additional clause.',source.replace('Centura','CENTURA'),source.replace(' is ','  is ')
+ ])assert.equal(readPublisherCleanroomPractice(bad,ctx),null);
+ const producer=['3 *Producer®',role,company].join(' ');assert.equal(readPublisherCleanroomPractice(producer,ctx),'3 *Producer® 為 Applied Materials, Inc. 的註冊商標。');
 });
