@@ -22,7 +22,17 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
-   // A normal producer EOF or buffer-cap stop preserves already buffered
+   async takeReady(page,eligible=()=>false){
+   while(true){
+    if(revoked)return null;
+    let chosen=ready.has(page)?page:null;
+    if(chosen===null)for(const [p,item] of ready)if(p>page&&eligible(p,item.data)){chosen=p;break;}
+    if(chosen!==null){const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
+    if(done||signal.aborted)return null;
+    await new Promise(resolve=>waiters.add(resolve));
+   }
+  },
+  // A normal producer EOF or buffer-cap stop preserves already buffered
    // pages. Explicit queue cancellation/closure revokes their custody.
    current(){return !revoked;},
    cancel(){revoked=true;controller.abort();wake();},
@@ -76,14 +86,16 @@ export function createImageRecognitionCounter(){
   snapshot(){return {...counts};}
  });
 }
-export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
+export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false}){
  const width=lanes===2?8:4,maxBuffered=1_500_000;
  for(let start=first;start<=last&&!shouldStop();start+=width){
   const end=Math.min(start+width-1,last);
   let cursor=start,bytes=0,error=null;
-  const held=new Map();
+  const held=new Map(),seen=new Set();
   const accept=(page,data)=>{
-   if(error||shouldStop()||page<cursor||page>end||held.has(page))return;
+   if(error||shouldStop()||page<start||page>end||held.has(page)||seen.has(page))return;
+   if(emitReady){seen.add(page);emit(page,data);while(seen.has(cursor))cursor++;return;}
+   if(page<cursor)return;
    const size=JSON.stringify(data).length*2;
    if(bytes+size>maxBuffered){error=new Error('OCR pending page buffer full');return;}
    bytes+=size;held.set(page,[data,size]);
@@ -107,12 +119,73 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
  }
 }
 
+// A ready ordinary figure page may compute its reading while an earlier
+// page is still recognizing. Publication remains original order, with an
+// exact source/context recheck at the final commit. A missing/stale page
+// cannot be skipped, and expensive held data is bounded to the current band.
+export function createOrderedImageCommitBuffer({next,commit,limit=8}={}){
+ const staged=new Map();
+ const drain=()=>{for(;;){const page=next(),r=staged.get(page);if(!r)break;
+  if(r.current()!==true)throw Error('原始圖字來源已變動，請重新辨識。');
+  staged.delete(page);commit(page,r.section,r.scan);
+  if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');
+ }};
+ return Object.freeze({
+  canStage(page){return Number.isSafeInteger(page)&&page>next()&&!staged.has(page)&&staged.size<limit;},
+  has(page){return staged.has(page);},
+  store(page,section,scan,current){
+   const expected=next();
+   if(!Number.isSafeInteger(page)||page<expected||staged.has(page)||typeof current!=='function'||current()!==true)throw Error('圖字頁面來源已變動，請重新辨識。');
+   if(page===expected){commit(page,section,scan);if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');drain();return;}
+   if(staged.size>=limit)throw Error('圖字待整理頁面已滿，請重新辨識。');
+   staged.set(page,{section,scan,current});
+  },
+  clear(){staged.clear();}
+ });
+}
+
+// Reuse only identical small ordinary crop pixels, within the same exact
+// OCR worker session and recognition mode. Each caller independently projects
+// the raw rows into its own original page/owner; no confidence confirmation,
+// coverage, target, or placement authority is reused. No persistent storage.
+function createExactCropRecognitionMemo(){
+ const entries=[];let bytes=0,hits=0;
+ const maxCropPixels=350000,maxBytes=8*1024*1024,maxEntries=32,maxRowsChars=128*1024;
+ const snapshot=(canvas,mode)=>{
+  try{
+   const w=canvas.width,h=canvas.height;
+   if(mode!==undefined&&mode!==11||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>maxCropPixels)return null;
+   const raw=canvas.getContext('2d').getImageData(0,0,w,h).data;
+   if(!(raw instanceof Uint8ClampedArray)||raw.length!==w*h*4||canvas.width!==w||canvas.height!==h)return null;
+   return {w,h,pixels:raw.slice()};
+  }catch{return null;}
+ };
+ const equal=(a,b)=>a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);
+ return {
+  snapshot,
+  hit(frame){const e=entries.find(x=>equal(x.frame,frame));if(!e)return null;try{const rows=structuredClone(e.rows);hits++;return rows;}catch{return null;}},
+  save(frame,canvas,mode,rows){
+   if(!Array.isArray(rows)||!rows.length||rows.length>1500)return;
+   try{
+    // Only a complete result from unchanged exact pixels. A recognition
+    // that saw another crop must not populate the cache.
+    const after=snapshot(canvas,mode);if(!after||!equal(frame,after))return;
+    const raw=JSON.stringify(rows);if(raw.length>maxRowsChars)return;
+    const cost=frame.pixels.byteLength+raw.length*2;if(cost>maxBytes||entries.some(x=>equal(x.frame,frame)))return;
+    while(entries.length&&(entries.length>=maxEntries||bytes+cost>maxBytes))bytes-=entries.shift().cost;
+    entries.push({frame,rows:structuredClone(rows),cost});bytes+=cost;
+   }catch{/* Optional optimisation only. */}
+  },
+  hits:()=>hits,clear(){entries.length=0;bytes=0;}
+ };
+}
+
 // Own only initialized workers. Tesseract does not expose its raw handle
 // before startup resolves; cancellation can release the caller immediately,
 // and terminate that worker only if its handle later arrives.
 export function createDocumentOCRSession(open,upstream){
  const controller=new AbortController(),signal=controller.signal;
- const lanes=new Map();
+ const lanes=new Map(),memo=createExactCropRecognitionMemo();
  const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
  function dispose(slot){
   if(!slot.worker||slot.closed)return;
@@ -124,7 +197,7 @@ export function createDocumentOCRSession(open,upstream){
   if(!signal.aborted)controller.abort();
   upstream?.removeEventListener('abort',close);
   for(const slot of lanes.values())dispose(slot);
-  lanes.clear();
+  lanes.clear();memo.clear();
  }
  if(upstream?.aborted)close();
  else upstream?.addEventListener('abort',close,{once:true});
@@ -137,9 +210,11 @@ export function createDocumentOCRSession(open,upstream){
    Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
   });
  };
- return {signal,close,async recognize(lane,canvas,mode){
+ return {signal,close,cropReuseHits:memo.hits,async recognize(lane,canvas,mode,ordinaryExactCrop=false){
   if(signal.aborted)throw stopped();
   if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
+  const frame=ordinaryExactCrop===true?memo.snapshot(canvas,mode):null;
+  if(frame){const hit=memo.hit(frame);if(hit&&!signal.aborted)return hit;}
   let slot=lanes.get(lane);
   if(!slot){
    slot={worker:null,boot:null,busy:false,closed:false};
@@ -158,7 +233,9 @@ export function createDocumentOCRSession(open,upstream){
   try{
    const worker=await awaitActive(slot.boot);
    if(signal.aborted)throw stopped();
-   return await awaitActive(worker.recognize(canvas,mode));
+   const rows=await awaitActive(worker.recognize(canvas,mode));
+   if(frame&&!signal.aborted)memo.save(frame,canvas,mode,rows);
+   return rows;
   }catch(error){close();throw error;}
   finally{slot.busy=false;}
  }};
@@ -209,4 +286,38 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   }catch(error){await close();throw error;}
   finally{slot.busy=false;}
  }};
+}
+
+// Passive bounded timing of actual source/reading/preview operations.
+// One exact job and current original page per row; no text, image bytes,
+// source authority, acceptance, deadlines, or extra work is inferred.
+export function createImagePipelineTiming({pageCurrent=()=>false,clock=()=>performance.now(),limit=256}={}){
+ const rows=new Map(),revoked=new Set(),origin=clock(),markNames=new Set(['scan','sourceReady']),kinds=new Set(['render','cropRender','recognize','ownerCheck','consume','reading','commit','preview']);
+ if(!Number.isFinite(origin)||!Number.isSafeInteger(limit)||limit<1||limit>256)return null;
+ const now=()=>{const n=Math.round(clock()-origin);return Number.isSafeInteger(n)&&n>=0&&n<=86_400_000?n:null;};
+ function row(page){
+  try{
+   if(!Number.isSafeInteger(page)||page<1||page>limit||revoked.has(page))return null;
+   if(pageCurrent(page)!==true){if(rows.has(page))revoked.add(page);return null;}
+   let item=rows.get(page);if(!item){item={page,scanPasses:0,scanAt:null,scanLastAt:null,sourceReadyAt:null,sourceReadyLastAt:null,renderMs:0,cropRenderMs:0,recognizeCalls:0,recognizeCompleted:0,recognizeAt:null,recognizeLastAt:null,recognizeDoneAt:null,recognizeMs:0,ownerCheckMs:0,consumeAt:null,consumeLastAt:null,consumeDoneAt:null,consumeMs:0,readingMs:0,commitAt:null,commitMs:0,previewAttempts:0,previewAt:null,previewLastAt:null,previewDoneAt:null,previewMs:0};rows.set(page,item);}return item;
+  }catch{return null;}
+ }
+ function mark(page,kind){const r=markNames.has(kind)?row(page):null,t=now();if(!r||t===null)return;
+  if(kind==='scan'){r.scanPasses++;r.scanAt??=t;r.scanLastAt=t;}
+  else{r.sourceReadyAt??=t;r.sourceReadyLastAt=t;}
+ }
+ function begin(page,kind){
+  const r=kinds.has(kind)?row(page):null,t=now();if(!r||t===null)return ()=>{};
+  if(kind==='recognize')r.recognizeCalls++;if(kind==='preview')r.previewAttempts++;
+  if(['recognize','preview','consume'].includes(kind)){r[kind+'At']??=t;r[kind+'LastAt']=t;}
+  let done=false;return (completed=true)=>{
+   if(done)return;done=true;const end=now();if(end===null||end<t||row(page)!==r)return;
+   r[kind+'Ms']+=end-t;
+   if(['recognize','preview','consume'].includes(kind))r[kind+'DoneAt']=end;
+   if(kind==='recognize'&&completed===true)r.recognizeCompleted++;
+   if(kind==='commit'&&completed===true)r.commitAt=end;
+  };
+ }
+ const snapshot=()=>({schema:'ocr-pipeline-timing-v1',rows:[...rows.values()].filter(r=>row(r.page)===r).sort((a,b)=>a.page-b.page).map(r=>({...r}))});
+ return Object.freeze({mark,begin,snapshot});
 }

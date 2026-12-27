@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {PDFDocument,rgb} from 'pdf-lib';
+import {createCanvas} from '@napi-rs/canvas';
+import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {appendNativeLogicalRoleImageOperators} from '../src/pdf-native-chinese-carrier.mjs';
+import {encodeNativeStraightAlphaPng} from '../src/native-straight-alpha-png.mjs';
+import {prepareNativeAuthoredColorWitness} from '../src/native-authored-color-witness.mjs';
+import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from '../src/pdf-native-display-replacement.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex'),ink='#2c2e35';
+const open=(b,disableFontFace)=>getDocument({data:b,disableFontFace,useSystemFonts:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+async function fixture(){
+ const width=240,height=64,c=createCanvas(width,height),g=c.getContext('2d',{willReadFrequently:true});g.font='48px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';g.fillStyle=ink;g.textBaseline='alphabetic';g.fillText('字形測試',8,49);
+ const rgba=g.getImageData(0,0,width,height).data,alpha=Uint8Array.from({length:width*height},(_,i)=>rgba[i*4+3]);c.width=c.height=1;
+ const d=await PDFDocument.create(),page=d.addPage([140,70]);page.drawRectangle({x:2,y:2,width:8,height:8,color:rgb(.2,.3,.4)});const clean=await d.save({useObjectStreams:false});
+ const tile={width,height,x:24.25,y:27.5,drawWidth:width/4,drawHeight:height/4,ink,alpha};
+ async function actual(color=ink,dx=0,source=rgba){
+  const doc=await PDFDocument.load(clean,{updateMetadata:false,throwOnInvalidObject:true}),p=doc.getPage(0),png=await encodeNativeStraightAlphaPng({rgba:source,width,height,ink:color});assert.ok(png);
+  const image=await doc.embedPng(png);assert.ok(appendNativeLogicalRoleImageOperators(doc,p,[{image,x:tile.x+dx,y:tile.y,width:tile.drawWidth,height:tile.drawHeight}]));
+  return doc.save({useObjectStreams:false});
+ }
+ const actualVisible=await actual(),opts={clean,cleanSha:H(clean),actualVisible,actualVisibleSha:H(actualVisible),pageNumber:1,tiles:[tile],current:()=>true};
+ return {opts,tile,actual,rgba};
+}
+test('actual raw image, independent authored expected and black alpha mask: decode and exact native rendering',async()=>{
+ const {opts,tile}=await fixture(),proof=await prepareNativeAuthoredColorWitness(opts);assert.ok(proof);assert.equal(proof.physicalAcceptance,'held');assert.equal(proof.paintAuthority,false);assert.ok(proof.current());
+ assert.ok(proof.expected.buffer!==proof.mask.buffer&&proof.expected.buffer!==opts.actualVisible.buffer);
+ assert.equal(H(proof.expected),proof.expectedSha);assert.equal(H(proof.mask),proof.maskSha);assert.notEqual(proof.expectedSha,proof.actualSha);assert.notEqual(proof.expectedSha,proof.maskSha);
+ assert.equal(proof.actual[0].alphaSHA,H(tile.alpha));assert.equal(proof.actual[0].alphaSHA,proof.expectedProof[0].alphaSHA);assert.equal(proof.actual[0].alphaSHA,proof.maskProof[0].alphaSHA);
+ assert.equal(proof.actual[0].rgbSHA,proof.expectedProof[0].rgbSHA);assert.notEqual(proof.actual[0].rgbSHA,proof.maskProof[0].rgbSHA);
+ for(const [mode,read] of [['outline',readReviewedSingletonPageAtScale],['default',readReviewedSingletonHostPageAtScale]])for(const scale of [1,1.8,2.7,4,5]){
+  const pages=[];for(const b of [opts.clean,opts.actualVisible,proof.expected,proof.mask])pages.push(await read(bytes=>open(bytes,mode==='outline'),b,1,createCanvas,undefined,scale));assert.ok(pages.every(Boolean));
+  const [clean,actual,expected,mask]=pages.map(x=>x.renders[0]);assert.equal(new Set([clean,actual,expected,mask].map(x=>x.pixels.buffer)).size,4);assert.deepEqual(actual.pixels,expected.pixels);
+  let dark=0,changed=0;for(let i=0;i<clean.pixels.length;i+=4){const a=actual.pixels,c=clean.pixels,m=mask.pixels;if(a.subarray(i,i+4).every((v,j)=>v===c[i+j]))continue;assert.ok(c.subarray(i,i+3).every(v=>v===255));assert.equal(m[i],m[i+1]);assert.equal(m[i],m[i+2]);assert.ok(m[i]<255);if(m[i]<=63)dark++;changed++;}
+  assert.ok(dark>=8&&changed>=20);
+ }
+ const originalByte=proof.mask[0];proof.mask[0]^=1;assert.equal(proof.current(),false);proof.mask[0]=originalByte;assert.equal(proof.current(),false,'reference mutation permanently revokes custody');
+});
+test('wrong decoded ink/alpha/matrix, changed source or stale current cannot produce a reference',async()=>{
+ const {opts,tile,actual,rgba}=await fixture();
+ for(const bad of [await actual('#2c2e36'),await actual(ink,.125),await actual(ink,0,Uint8ClampedArray.from(rgba,(v,i)=>i===3?128:v))]){
+  assert.equal(await prepareNativeAuthoredColorWitness({...opts,actualVisible:bad,actualVisibleSha:H(bad)}),null);
+ }
+ for(const delta of [{ink:'#000000'},{x:tile.x+.125},{drawWidth:tile.drawWidth+.25},{alpha:new Uint8Array(tile.alpha.length)},{alpha:tile.alpha.slice(1)}])assert.equal(await prepareNativeAuthoredColorWitness({...opts,tiles:[{...tile,...delta}]}),null);
+ assert.equal(await prepareNativeAuthoredColorWitness({...opts,current:()=>false}),null);
+ const pending=prepareNativeAuthoredColorWitness(opts);tile.alpha[0]^=1;assert.equal(await pending,null);
+});
+test('typed-array own accessor/method aliases are rejected before invocation; genuine current snapshots never alias',async()=>{
+ const {opts,tile}=await fixture();let calls=0;
+ for(const key of ['buffer','slice','some','length','byteLength','byteOffset','constructor',Symbol.iterator]){
+  for(const field of ['clean','actualVisible','alpha']){
+   const source=field==='alpha'?tile.alpha:opts[field],bad=source.slice();
+   Object.defineProperty(bad,key,{configurable:true,get(){calls++;return key==='buffer'?source.buffer:key==='length'?source.length:()=>bad;}});
+   const change=field==='alpha'?{tiles:[{...tile,alpha:bad}]}:{[field]:bad};
+   assert.equal((await prepareNativeAuthoredColorWitness({...opts,...change}))===null,true,'own '+String(key)+' on '+field+' must reject');
+  }
+ }
+ assert.equal(calls,0,'no own accessor invoked');
+ const alias=tile.alpha.slice();Object.defineProperty(alias,'slice',{value:()=>{calls++;return alias;}});
+ const aliasResult=await prepareNativeAuthoredColorWitness({...opts,tiles:[{...tile,alpha:alias}]});assert.equal(aliasResult===null,true,'own slice alias must not yield a current witness');assert.equal(calls,0);
+ let invoked=false;const original=tile.alpha[0];
+ const altered=await prepareNativeAuthoredColorWitness({...opts,current:()=>{if(!invoked){invoked=true;tile.alpha[0]^=1;}return true;}});
+ assert.equal(altered,null);tile.alpha[0]=original;
+ const proof=await prepareNativeAuthoredColorWitness(opts);assert.ok(proof?.current());
+ Object.defineProperty(tile.alpha,'buffer',{configurable:true,get(){calls++;return new ArrayBuffer(2);}});
+ assert.equal(proof.current(),false);delete tile.alpha.buffer;assert.equal(proof.current(),false);assert.equal(calls,0);
+});
+
+test('reviewed authored currentness keeps exact sealed fixed bytes and independent graph phases',async()=>{
+ const {opts,tile}=await fixture(),stages=[];
+ const proof=await prepareNativeAuthoredColorWitness({...opts,onStage:s=>stages.push(s)});assert.ok(proof?.current());assert.ok(proof.exactDecodeReuseCount>=1);
+ assert.deepEqual(stages,['authored-actual-decode','authored-actual-graph','authored-actual-graph-current','authored-reference-construction','authored-reference-decode','authored-reference-graph','authored-reference-current']);
+ const original=opts.actualVisible.at(-1);let traversed=false;const held=await prepareNativeAuthoredColorWitness({...opts,onStage(s){if(s==='authored-actual-graph-current'){traversed=true;opts.actualVisible[opts.actualVisible.length-1]^=1;}}});assert.equal(traversed,true);assert.equal(held,null);opts.actualVisible[opts.actualVisible.length-1]=original;
+ let invoked=0;Object.defineProperty(tile.alpha.buffer,'resizable',{configurable:true,get(){invoked++;return false;}});
+ assert.equal(await prepareNativeAuthoredColorWitness(opts),null);assert.equal(invoked,0);delete tile.alpha.buffer.resizable;
+ assert.equal(proof.current(),true); // prior witness subject unchanged and never observed invalid
+ const proof2=await prepareNativeAuthoredColorWitness(opts);assert.ok(proof2?.current());const prior=tile.alpha.at(-1);tile.alpha[tile.alpha.length-1]^=1;assert.equal(proof2.current(),false);tile.alpha[tile.alpha.length-1]=prior;assert.equal(proof2.current(),false);
+});
+
+test('private exact source graph session compares each fresh independently parsed candidate and rejects stale or foreign graphs',async()=>{
+ const {opts}=await fixture(),{prepareReviewedAuthoredRoleGraphSession,proveBoundedNativeRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs');
+ let calls=0;const current=()=>{calls++;return true},common={clean:opts.clean,cleanSha:opts.cleanSha,selectedPage:1,current};
+ const old=await prepareNativeAuthoredColorWitness(opts),next=await prepareNativeAuthoredColorWitness({...opts,reuseSourceGraph:true});assert.ok(old&&next);
+ assert.equal(next.expectedSha,old.expectedSha);assert.equal(next.maskSha,old.maskSha);assert.equal(next.actualSha,old.actualSha);assert.ok(next.current());
+ const variants=[opts.actualVisible,next.expected,next.mask],priors=[];calls=0;
+ for(const candidate of variants)priors.push(await proveBoundedNativeRoleCarrierPreservation({...common,candidate}));const oldCalls=calls;assert.equal(oldCalls,12);
+ calls=0;const session=await prepareReviewedAuthoredRoleGraphSession(common);assert.ok(session?.originalRefs>0);
+ for(const [i,candidate] of variants.entries())assert.deepEqual(await session.prove(candidate),priors[i]);
+ assert.equal(calls,oldCalls,'same callback count across all three independently reopened exact candidates');
+ assert.equal(await session.prove(opts.actualVisible.slice()),null);
+ const foreign=await PDFDocument.load(opts.actualVisible);foreign.getPage(0).setCropBox(1,1,60,40);const foreignBytes=await foreign.save({useObjectStreams:false});
+ const s=await prepareReviewedAuthoredRoleGraphSession(common);assert.equal(await s.prove(foreignBytes),null);
+ const bad=await prepareReviewedAuthoredRoleGraphSession(common);opts.clean[0]^=1;assert.equal(await bad.prove(opts.actualVisible),null);opts.clean[0]^=1;assert.equal(await bad.prove(opts.actualVisible.slice()),null);
+});
+
+test('single final direct Save raw image proof independently rejects wrong color, transform and appended native stream',async()=>{
+ const {opts,tile,actual}=await fixture(),{PDFName}=await import('pdf-lib'),{verifyReviewedDirectSaveImages}=await import('../src/native-authored-color-witness.mjs'),text='q Q\n';
+ const append=async(bytes,suffix=text)=>{const doc=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true}),p=doc.getPage(0);p.node.get(PDFName.of('Contents')).push(doc.context.register(doc.context.flateStream(suffix)));return doc.save({useObjectStreams:false});};
+ const output=await append(opts.actualVisible),args={clean:opts.clean,output,tiles:[tile],pageNumber:1,hiddenText:text,current:()=>true};
+ assert.ok(await verifyReviewedDirectSaveImages(args));
+ for(const bad of [await append(await actual('#2c2e36')),await append(await actual(ink,.125)),await append(opts.actualVisible,'q q Q Q\n'),opts.actualVisible])assert.equal(await verifyReviewedDirectSaveImages({...args,output:bad}),null);
+ let calls=0;assert.equal(await verifyReviewedDirectSaveImages({...args,current:()=>{calls++;output[0]^=1;return true;}}),null);assert.equal(calls,1);output[0]^=1;
+});
+
+test('actual PDF.js Type3 trims layout spaces but exact reopened font codes retain every Unicode and advance',async()=>{
+ const {opts,tile}=await fixture(),{PDFName}=await import('pdf-lib'),{verifyReviewedDirectSaveImages}=await import('../src/native-authored-color-witness.mjs'),{proveReviewedDirectSaveNativeReadback}=await import('../src/native-logical-role-physical-candidate.mjs'),N=PDFName.of,hex=(v,n)=>v.toString(16).toUpperCase().padStart(n,'0');
+ const row={localized:' 字  12 nm ',advances:[250,1000,250,250,500,500,250,500,500,250],placement:{x:30,y:35,size:10}},chars=Array.from(row.localized),names=chars.map((_,j)=>'g'+(j+1)),fk=N('LocalReviewedDirectText0'),ak=N('LocalReviewedDirectAlpha0'),text='q '+ak+' gs BT '+fk+' 10.00000 Tf 0 Tc 0 Tw 100 Tz 0 Tr 1 0 0 1 30.00000 35.00000 Tm <'+chars.map((_,j)=>hex(j+1,2)).join('')+'> Tj ET Q\n';
+ async function make({wrongCode=false,wrongWidth=false,visible=false}={}){
+  const d=await PDFDocument.load(opts.actualVisible,{updateMetadata:false,throwOnInvalidObject:true}),page=d.getPage(0),res=page.node.Resources(),fonts=res.lookup(N('Font'))??d.context.obj({}),states=res.lookup(N('ExtGState'))??d.context.obj({}),widths=row.advances.slice();if(wrongWidth)widths[0]++;
+  const entries=chars.map((ch,j)=>'<'+hex(j+1,2)+'> <'+hex(wrongCode&&j===1?0x4e00:ch.codePointAt(0),4)+'>').join('\n');
+  const cmap=d.context.register(d.context.flateStream('/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /LocalTranslatedCjk def\n/CMapType 2 def\n1 begincodespacerange\n<01> <60>\nendcodespacerange\n'+chars.length+' beginbfchar\n'+entries+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n'));
+  fonts.set(fk,d.context.register(d.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,-200,1000,900],FontMatrix:[.001,0,0,.001,0,0],CharProcs:Object.fromEntries(names.map((name,j)=>[name,d.context.register(d.context.flateStream(widths[j]+' 0 0 -200 1000 900 d1 150 100 30 500 re f'))])),Encoding:{Type:'Encoding',Differences:[1,...names.map(N)]},FirstChar:1,LastChar:names.length,Widths:widths,Resources:{},ToUnicode:cmap})));
+  states.set(ak,d.context.register(d.context.obj({Type:'ExtGState',ca:visible?1:0,CA:0})));res.set(N('Font'),fonts);res.set(N('ExtGState'),states);page.node.get(N('Contents')).push(d.context.register(d.context.flateStream(text)));return d.save({useObjectStreams:false});
+ }
+ const good=await make(),args={clean:opts.clean,output:good,tiles:[tile],pageNumber:1,hiddenText:text,searchRows:[row],current:()=>true};assert.ok(await verifyReviewedDirectSaveImages(args));
+ for(const delta of [{wrongCode:true},{wrongWidth:true},{visible:true}])assert.equal(await verifyReviewedDirectSaveImages({...args,output:await make(delta)}),null);
+ const task=open(good.slice(),false);try{const doc=await task.promise,page=await doc.getPage(1),actual=(await page.getTextContent()).items.filter(i=>i.str).map(i=>[i.str,i.transform,i.width,i.height]);assert.equal(actual.length,1);assert.equal(actual[0][0],'字 12 nm');assert.equal(proveReviewedDirectSaveNativeReadback([],actual,[row]),true);}finally{await task.destroy();}
+});
