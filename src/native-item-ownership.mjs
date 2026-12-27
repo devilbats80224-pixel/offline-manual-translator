@@ -125,8 +125,8 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
        lineBytes({...nativeLineSourceProjection(runs),noOverlay:oriented})!==lineBytes(box)){eligible=false;break;}
     const runSHA=boundedSourceSHA256(JSON.stringify(fields));
     if(!runSHA){eligible=false;break;}
-    const boxBytes=lineBytes(box),stableLineSHA=boxes.length>1?boundedSourceSHA256(JSON.stringify(['native-line-source-v1',own(section,'p'),ordinal,boxReceipts.length,boxBytes,matched,fields.map(f=>f.slice(0,6))])):null;
-    indices.push(...matched);boxReceipts.push({box,bytes:boxBytes,indices:matched.slice(),runSHA,stableLineSHA,...(oriented?{frame}:{})});
+    const boxBytes=lineBytes(box),stableLineSHA=boundedSourceSHA256(JSON.stringify(['native-line-source-v1',own(section,'p'),ordinal,boxReceipts.length,boxBytes,matched,fields.map(f=>f.slice(0,6))]));
+    indices.push(...matched);boxReceipts.push({box,bytes:boxBytes,indices:matched.slice(),runSHA,stableLineSHA,...(boxes.length>1?{multilineRawRefs:runs.slice()}:{sourceRawRefs:runs.slice()}),...(oriented?{frame}:{})});
    }
    if(!eligible){rows.push(null);continue;}
    const sourceSHA=boundedSourceSHA256(text),geometrySHA=boundedSourceSHA256(JSON.stringify(oriented?boxReceipts.map(b=>[b.bytes,b.frame,viewBytes(view)]):boxReceipts.map(b=>b.bytes)));
@@ -138,7 +138,7 @@ export function recordNativeItemOwnership(raw,section,lineBindings){
   const itemGraph=rows.some(r=>r?.oriented)||hasTyped?rawGraph(items):null;
   if(itemGraph===null)for(let i=0;i<rows.length;i++)if(rows[i]?.oriented)rows[i]=null;
   const hasOriented=rows.some(r=>r?.oriented);if(rotation!==0&&!hasOriented)return;
-  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,nonblankItemCount:items.filter(x=>typeof own(x,'str')==='string'&&own(x,'str').trim()).length,...(hasOriented||hasTyped&&itemGraph!==null?{raw,items,itemRefs:items.slice(),itemGraph}:{}),typed:hasTyped&&itemGraph!==null});
+  evidence.set(section,{p:own(section,'p'),view,viewGraph:viewBytes(view),rotation,units,refs,rows,itemCount:items.length,nonblankItemCount:items.filter(x=>typeof own(x,'str')==='string'&&own(x,'str').trim()).length,...(rows.some(row=>row&&!row.oriented)?{nativeRaw:{raw,items}}:{}),...(hasOriented||hasTyped&&itemGraph!==null?{raw,items,itemRefs:items.slice(),itemGraph}:{}),typed:hasTyped&&itemGraph!==null,...(rows.some(row=>row&&!row.oriented&&row.boxReceipts.length>1)?{multilineRaw:{raw,items}}:{})});
  }catch{/* no proof is better than inferred proof */}
 }
 export function nativeItemOwnershipForPage(section){
@@ -157,6 +157,23 @@ export function nativeItemOwnershipForPage(section){
   const boundItemCount=result.reduce((n,row)=>n+(row?.indices.length??0),0);
   return Object.freeze({itemCount:r.itemCount,boundItemCount,unboundItemCount:r.itemCount-boundItemCount,nonblankItemCount:r.nonblankItemCount,unboundNonblankItemCount:r.nonblankItemCount-boundItemCount,rows:Object.freeze(result),
    sourceAcceptance:'unknown',visualOwnership:'unknown'});
+ }catch{return null;}
+}
+
+// Exact same-extraction native owner line membership, including singleton.
+export function nativeOwnedLineIndicesForPage(section,ordinal,raw){
+ try{
+  const r=evidence.get(section),p=nativeItemOwnershipForPage(section),row=r?.rows[ordinal],owner=p?.rows[ordinal],original=r?.nativeRaw;
+  if(!Number.isSafeInteger(ordinal)||ordinal<0||owner?.role!=='native-extraction-source-items-only'||!row||!original||original.raw!==raw||own(raw,'items')!==original.items||!plainArray(original.items)||original.items.length!==p.itemCount)return null;
+  const lines=[];
+  for(let i=0;i<row.boxReceipts.length;i++){
+   const b=row.boxReceipts[i],runs=b.indices.map(n=>own(original.items,String(n))),fields=runs.map(v=>runFields(v));
+   if(!same(b.multilineRawRefs??b.sourceRawRefs,runs)||fields.some(v=>!v)||boundedSourceSHA256(JSON.stringify(fields))!==b.runSHA||b.runSHA!==owner.lineItemSHAs[i]||
+      lineBytes({...nativeLineSourceProjection(runs),noOverlay:false})!==b.bytes)return null;
+   lines.push(Object.freeze(b.indices.slice()));
+  }
+  const full=lines.flat();if(!lines.length||!same(full,owner.indices)||new Set(full).size!==full.length)return null;
+  return Object.freeze(lines);
  }catch{return null;}
 }
 
@@ -208,4 +225,82 @@ export function nativeItemOwnershipForDocumentPages(doc){
  if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!same(b.refs,b.sections))return null;
  const out=b.sections.map((s,i)=>own(s,'p')===i+1?nativeItemOwnershipForPage(s):null);
  return out.every(Boolean)?out:null;
+}
+
+// Read-only exact independently reopened single-line source; font aliases
+// remain document-local. The caller separately verifies the live font/ink
+// and receives no placement or semantic authority from this comparison.
+export function nativeSingleLineRawSourceMatches(doc,page,ordinal,items){
+ try{
+  const proof=nativeItemOwnershipForDocument(doc,page),section=doc?.sections?.[page-1],saved=evidence.get(section)?.rows[ordinal]?.boxReceipts[0],row=proof?.rows[ordinal];
+  if(row?.role!=='native-extraction-source-items-only'||row.lineItemSHAs.length!==1||!saved?.stableLineSHA||!Array.isArray(items)||items.length!==proof.itemCount)return false;
+  const fields=saved.indices.map(i=>runFields(items[i]));
+  return fields.every(Boolean)&&boundedSourceSHA256(JSON.stringify(['native-line-source-v1',page,ordinal,0,saved.bytes,saved.indices,fields.map(f=>f.slice(0,6))]))===saved.stableLineSHA;
+ }catch{return false;}
+}
+
+
+// Stable exact multiline source reading anchor, never placement authority.
+// Retain only references to the original selected raw items (no duplicate
+// source bytes). Recompute every selected full run hash including the current
+// font alias, and the existing portable stable line hash. A changed raw
+// item/geometry cannot certify another complete reading by equal target.
+function verifyNativeOwnedMultiline(doc,page,ordinal,includeLines=false){
+ try{
+  if(!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+  const proof=nativeItemOwnershipForDocument(doc,page),section=doc?.sections?.[page-1],r=evidence.get(section),row=proof?.rows[ordinal],saved=r?.rows[ordinal],raw=r?.multilineRaw;
+  if(row?.role!=='native-extraction-source-items-only'||!saved||!raw||own(raw.raw,'items')!==raw.items||!Array.isArray(raw.items)||Object.getPrototypeOf(raw.items)!==Array.prototype||raw.items.length!==proof.itemCount||
+    row.lineItemSHAs.length<2||row.lineItemSHAs.length>20||saved.boxReceipts.length!==row.lineItemSHAs.length)return null;
+  const stable=[],lines=includeLines?[]:null;
+  for(const [i,b] of saved.boxReceipts.entries()){
+   const runs=b.indices.map(index=>own(raw.items,String(index)));
+   if(!b.multilineRawRefs||!same(b.multilineRawRefs,runs)||runs.some(v=>!plainArray(own(v,'transform'))))return null;
+   const fields=runs.map(v=>runFields(v));if(fields.some(v=>!v)||boundedSourceSHA256(JSON.stringify(fields))!==b.runSHA||b.runSHA!==row.lineItemSHAs[i])return null;
+   const sha=boundedSourceSHA256(JSON.stringify(['native-line-source-v1',page,ordinal,i,b.bytes,b.indices,fields.map(f=>f.slice(0,6))]));
+   if(!sha||sha!==b.stableLineSHA)return null;
+   stable.push(sha);
+   if(lines)lines.push(Object.freeze({indices:Object.freeze(b.indices.slice()),stableLineSHA:sha}));
+  }
+  const anchorSHA=boundedSourceSHA256(JSON.stringify(['reviewed-complete-native-owner-v1',page,ordinal,row.sourceSHA,row.geometrySHA,row.indices,stable]));
+  if(!lines)return anchorSHA;
+  const indices=lines.flatMap(l=>l.indices);
+  if(!anchorSHA||!same(indices,row.indices)||new Set(indices).size!==indices.length||indices.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=indices[i-1]))return null;
+  return {anchorSHA,lines:Object.freeze(lines),section,unit:saved.u,row};
+ }catch{return null;}
+}
+
+export function nativeOwnedMultilineAnchorForDocument(doc,page,ordinal){
+ return verifyNativeOwnedMultiline(doc,page,ordinal);
+}
+// Read-only line membership of the same exact source proof, never physical
+// ownership or approval. Only the private live receipt can be re-read;
+// copied arrays/objects or a foreign document cannot supply authority.
+const nativeMultilineLineReceipts=new WeakMap();
+export function nativeOwnedMultilineLineIndicesForDocument(doc,page,ordinal){
+ try{
+  const value=verifyNativeOwnedMultiline(doc,page,ordinal,true);if(!value)return null;
+  const {anchorSHA,lines,section,unit}=value,stamp=JSON.stringify([anchorSHA,lines]);let valid=true;
+  // The same private reproof already reads the full current owner row
+  // while verifying selected raw line membership. Return that exact row
+  // internally so callers needing both facts do not repeat the owner scan.
+  const readCurrentOwner=()=>{if(!valid)return null;try{
+   const now=verifyNativeOwnedMultiline(doc,page,ordinal,true);valid=now?.section===section&&now?.unit===unit&&JSON.stringify([now.anchorSHA,now.lines])===stamp;
+   return valid?now.row:null;
+  }catch{valid=false;return null;}};
+  const current=()=>!!readCurrentOwner();
+  const receipt=Object.freeze({anchorSHA,lines,current});nativeMultilineLineReceipts.set(receipt,{doc,page,ordinal,current,readCurrentOwner});
+  return receipt;
+ }catch{return null;}
+}
+export function readNativeOwnedMultilineLineIndices(receipt,{doc,page,ordinal}={}){
+ try{const r=nativeMultilineLineReceipts.get(receipt);return r?.doc===doc&&r.page===page&&r.ordinal===ordinal&&r.current()?receipt:null;}catch{return null;}
+}
+
+// One atomic read of the exact private membership and its owner row,
+// from the SAME live verification; no caller-provided or cached owner,
+// no visual/paint authority and no altered standalone receipt contract.
+export function readNativeOwnedMultilineLineIndicesAndOwner(receipt,{doc,page,ordinal}={}){
+ try{const r=nativeMultilineLineReceipts.get(receipt);if(!r||r.doc!==doc||r.page!==page||r.ordinal!==ordinal)return null;
+  const owner=r.readCurrentOwner();return owner?Object.freeze({receipt,owner}):null;
+ }catch{return null;}
 }

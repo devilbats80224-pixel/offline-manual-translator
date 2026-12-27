@@ -41,6 +41,15 @@ const split=new Map([
 ]);
 const compare='Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE';
 const comparisonTail='the most CRITICAL STEP of the PM procedure (See Fig 8a & 8b)';
+const closedEChuckFigure=Object.freeze({head:'Fig 11: Diamond ScrubPAD removing',middle:'deposition from bottom of e-',last:'chuck',following:'Fig 12: UltraSOLV® Sponge removing scrubbed deposition from e-chuck'});
+// These are ONE complete caption, not three independent complete readings.
+export function readPublisherSplitCaptionRole(lines,first){
+ const {head,middle,last,following}=closedEChuckFigure;
+ if(!Array.isArray(lines)||!Number.isSafeInteger(first)||first<0||lines[first]!==head||lines[first+1]!==middle||lines[first+2]!==last||lines[first+3]!==following)return null;
+ const targets=[0,1,2].map(i=>{const k=first+i;return readPublisherFigureRelation(lines[k],{prev:lines[k-1],prev2:lines[k-2],next:lines[k+1],next2:lines[k+2],next3:lines[k+3]});});
+ if(targets.some(t=>typeof t!=='string')||!targets[1].endsWith('（e-')||targets[2]!=='chuck）')return null;
+ return Object.freeze({members:Object.freeze([first,first+1,first+2]),following:first+3,source:[head,middle,last].join(' '),targets:Object.freeze(targets)});
+}
 export function readPublisherFigureRelation(t,ctx){
  if(!ctx)return null;
  // In a real rotated figure, diamond grit describes the immediately
@@ -55,7 +64,7 @@ export function readPublisherFigureRelation(t,ctx){
  // A compound label split at the exact extracted e-/chuck boundary.
  // Keep both original pieces and the source figure boundary; visual review
  // still proves all glyphs and placement in the real document.
- const head='Fig 11: Diamond ScrubPAD removing',middle='deposition from bottom of e-',last='chuck',following='Fig 12: UltraSOLV® Sponge removing scrubbed deposition from e-chuck';
+ const {head,middle,last,following}=closedEChuckFigure;
  if(t===head&&ctx.next===middle&&ctx.next2===last&&ctx.next3===following)return '圖 11：Diamond ScrubPAD 鑽石研磨墊清除';
  if(t===middle&&ctx.prev===head&&ctx.next===last&&ctx.next2===following)return '靜電吸盤底部的沉積物（e-';
  if(t===last&&ctx.prev===middle&&ctx.prev2===head&&ctx.next===following)return 'chuck）';
