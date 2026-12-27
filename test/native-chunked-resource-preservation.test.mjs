@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {PDFDocument,PDFName,PDFRef} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFRef,PDFHexString} from 'pdf-lib';
 import {proveNativeOriginalResourcePreservation,proveChunkedNativeOriginalResourcePreservation,proveBoundedNativePageGraphPreservation} from '../src/native-original-resource-preservation.mjs';
 const N=PDFName.of,H=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join(''),load=b=>PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true}),save=d=>d.save({useObjectStreams:false});
 async function fixture(count=520){const d=await PDFDocument.create();for(let i=0;i<2;i++){const p=d.addPage([40,30]);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q Q'))]));p.node.set(N('Resources'),d.context.obj({Font:{}}));}const refs=[];for(let i=0;i<count;i++)refs.push(d.context.register(d.context.obj({Ordinal:i,Pair:[i,i+1]})));return {source:await save(d),refs};}
@@ -33,4 +33,249 @@ test('chunked append proves entire old graph and all reachable fresh carrier obj
  const final=await appendDisplayScopedPageCarriers({visiblePdf:visible,visibleSha:await H(visible),pageNumber:1,displayRotation:0,rows:[{box:[0,0,40,30],localized:'測試',placement:{x:10,y:10,size:8},measure:()=>1}]});assert.ok(final);assert.ok(await run(final));
  for(const mutate of [d=>d.context.lookup(refs[0]).set(N('Ordinal'),d.context.obj(-1)),d=>d.context.lookup(refs.at(-1)).set(N('Ordinal'),d.context.obj(-1)),d=>d.getPage(1).setCropBox(1,1,20,20),d=>d.context.register(d.context.obj({Unused:1})),d=>{const p=d.getPage(0),a=p.node.get(N('Contents')).asArray();p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('n\n')),...a.slice(1)]));},d=>d.getPage(0).node.Resources().set(N('Foreign'),d.context.obj(1))])assert.equal(await run(await append(mutate)),null);
  assert.equal(await run(visible,()=>false),null);
+});
+
+test('bounded carrier chunk admission handles exact candidate-only inventory crossing without raising either cap',async()=>{
+ const {proveChunkedNativeRoleCarrierPreservation,proveNativeLogicalRoleCarrierPreservation,proveBoundedNativeRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs'),{appendNativeLogicalRoleImageOperators,appendDisplayScopedPageCarriers}=await import('../src/pdf-native-chinese-carrier.mjs'),{source:clean,refs}=await fixture(490),cleanSha=await H(clean),png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
+ const d=await load(clean),image=await d.embedPng(png);assert.ok(appendNativeLogicalRoleImageOperators(d,d.getPage(0),[{image,x:10,y:10,width:1,height:1}]));const visible=await save(d);
+ const final=await appendDisplayScopedPageCarriers({visiblePdf:visible,visibleSha:await H(visible),pageNumber:1,displayRotation:0,rows:[{box:[0,0,40,30],localized:'測試完整原文翻譯字型保護',placement:{x:1,y:10,size:8},measure:()=>.3}]});assert.ok(final);
+ const oldCount=(await load(clean)).context.enumerateIndirectObjects().length,newCount=(await load(final)).context.enumerateIndirectObjects().length;assert.ok(oldCount<=512&&newCount>512&&newCount<=1024);
+ const args={clean,cleanSha,candidate:final,selectedPage:1,current:()=>true};
+ let reason;assert.equal(await proveNativeLogicalRoleCarrierPreservation({...args,onRefusal:r=>reason=r}),null);assert.equal(reason,'object-inventory');
+ const proof=await proveBoundedNativeRoleCarrierPreservation(args);assert.ok(proof);assert.equal(proof.originalRefs,oldCount);assert.equal(proof.candidateRefs,newCount);assert.equal(proof.chunks.length,1);assert.equal(proof.originalRefs+proof.freshRefs,newCount);
+ const wrong=await load(final);wrong.context.lookup(refs[0]).set(N('Ordinal'),wrong.context.obj(-1));assert.equal(await proveChunkedNativeRoleCarrierPreservation({...args,candidate:await save(wrong)}),null);
+ const foreign=await load(final);foreign.context.register(foreign.context.obj({Unused:1}));assert.equal(await proveChunkedNativeRoleCarrierPreservation({...args,candidate:await save(foreign)}),null);
+ assert.equal(await proveChunkedNativeRoleCarrierPreservation({...args,current:()=>false}),null);
+});
+
+// Actual synthetic >512-ref multi-page PDF graphs. The real public bounded
+// entry refuses a fake prepared host; only the private graph kernel is
+// extracted to exercise the bounded branch without minting a fake capability.
+test('bounded damaged multi-page graph preserves full old graph, exact layer hashes and refuses foreign/late mutation',async()=>{
+ const {readFile}=await import('node:fs/promises'),lib=await import('pdf-lib'),{appendNativeLogicalRoleImageOperators}=await import('../src/pdf-native-chinese-carrier.mjs'),{joinNativeMultiPageCarrierLayers,joinBoundedReviewedDamagedCarrierLayers}=await import('../src/native-original-resource-preservation.mjs');
+ const {source,refs}=await fixture(520),sourceSha=await H(source),parts=[],png=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
+ for(const page of [1,2]){
+  const d=await load(source),p=d.getPage(page-1);p.node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q n Q'))]));const clean=await save(d),v=await load(clean),image=await v.embedPng(png);assert.ok(appendNativeLogicalRoleImageOperators(v,v.getPage(page-1),[{image,x:10,y:10,width:1,height:1}]));const visible=await save(v);parts.push({page,clean,visible,final:visible.slice()});
+ }
+ const args={source,sourceSha,parts,current:()=>true},bindings=await Promise.all(parts.map(async p=>({pageNumber:p.page,cleanSha:await H(p.clean),visibleSHA:await H(p.visible),finalSha:await H(p.final)})));
+ assert.equal(await joinNativeMultiPageCarrierLayers(args),null,'ordinary 512-ref join remains red');
+ assert.equal(await joinBoundedReviewedDamagedCarrierLayers({...args,host:{},doc:{fileDigest:sourceSha}}),null,'no caller forged role');
+ const code=(await readFile(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/^export /gmu,'');
+ const names=['PDFDocument','PDFRawStream','PDFDict','PDFArray','PDFRef','PDFName','PDFNumber','PDFBool','PDFString','PDFHexString','PDFNull'],fixed=await import('../src/native-reviewed-fixed-bytes.mjs');
+ const kernel=new Function(...names,...Object.keys(fixed),code+'\nreturn joinMultiPageCarrierLayers;')(...names.map(n=>lib[n]),...Object.values(fixed));
+ const run=(plan,bs=bindings)=>{const deadline=performance.now()+5000;return kernel(plan,()=>performance.now()<deadline,bs);};
+ const green=await run(args);assert.ok(green);assert.deepEqual(green.pages,[1,2]);assert.equal(green.paintAuthority,false);assert.equal(await H(green.final),green.finalSha);
+ assert.equal(await run({...args,current:()=>false}),null);assert.equal(await run(args,[{...bindings[0],finalSha:'0'.repeat(64)},bindings[1]]),null);
+ const bad=await load(parts[1].final);bad.context.lookup(refs.at(-1)).set(N('Ordinal'),bad.context.obj(-1));const altered=await save(bad),badParts=[parts[0],{...parts[1],final:altered}];assert.equal(await run({...args,parts:badParts},[bindings[0],{...bindings[1],finalSha:await H(altered)}]),null,'late original object mutation still refused');
+});
+
+test('bounded host lease snapshots before await and rereads genuine host after external current callback, sticky byte drift',async()=>{
+ const {readFile}=await import('node:fs/promises'),fixed=await import('../src/native-reviewed-fixed-bytes.mjs'),code=await readFile(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8'),a=code.indexOf('export async function joinBoundedReviewedDamagedCarrierLayers('),b=code.indexOf('// A distinct bounded source-only path',a);
+ assert.ok(a>=0&&b>a);
+ const wrapper=code.slice(a,b).replace('export async function','async function').replace("await import('./native-reviewed-damaged-host.mjs')",'await readHostModule()'),sourceSha='0'.repeat(64);
+ const setup=()=>{
+  const source=new Uint8Array([1,2,3]),doc={fileDigest:sourceSha},host={},parts=[1,2].map(page=>({page,clean:new Uint8Array([page]),visible:new Uint8Array([page]),final:new Uint8Array([page])})),token={binding:{sourceSha,pageNumber:1}},state={live:true,join:0,read:0,callback:0,copies:0},reader=(h,d,s)=>{state.read++;return state.live&&h===host&&d===doc&&s===source?token:null;},readHostModule=async()=>({readReviewedDamagedHostBoundCarrier:reader,readReviewedDamagedHostBoundCarriers:()=>null});
+  const instrumented={...fixed,copyReviewedFixedBytes:value=>{state.copies++;return fixed.copyReviewedFixedBytes(value);}};
+  const run=(callback,hook=readHostModule,joinHook=async(_args,_budget,_bindings,snapshot)=>{state.join++;assert.notEqual(snapshot.source,source);assert.notEqual(snapshot.parts[0].clean,parts[0].clean);return {sourceOnly:true};},d=doc)=>new Function(...Object.keys(instrumented),'limit','contentBytes','chunkDeadlineMs','readHostModule','joinMultiPageCarrierLayers',wrapper+'\nreturn joinBoundedReviewedDamagedCarrierLayers;')(...Object.values(instrumented),16*1024*1024,65536,5000,hook,joinHook)({host,doc:d,source,sourceSha,parts,current:()=>{state.callback++;return callback();}});
+  return {source,doc,host,parts,state,run,readHostModule};
+ };
+ const good=setup();assert.ok(await good.run(()=>true));assert.equal(good.state.join,1);assert.equal(good.state.copies,7);
+ const oversized=setup();oversized.parts[0].clean=new Uint8Array(8*65536+4);assert.equal(await oversized.run(()=>true),null);assert.deepEqual([oversized.state.copies,oversized.state.read,oversized.state.callback,oversized.state.join],[0,0,0,0]);
+ const empty=setup();empty.parts[1].visible=new Uint8Array();assert.equal(await empty.run(()=>true),null);assert.deepEqual([empty.state.copies,empty.state.read,empty.state.callback,empty.state.join],[0,0,0,0]);
+ const terminal=setup();assert.equal(await terminal.run(()=>{terminal.state.live=false;return true;}),null);assert.equal(terminal.state.join,0);
+ const early=setup();assert.equal(await early.run(()=>true,async()=>{early.parts[0].clean[0]=9;return early.readHostModule();}),null);assert.equal(early.state.read,0);
+ const cross=setup();assert.equal(await cross.run(()=>true,undefined,undefined,{fileDigest:sourceSha}),null);assert.equal(cross.state.join,0);
+ const raw=setup();assert.equal(await raw.run(()=>{raw.parts[0].final[0]=8;return true;}),null);assert.equal(raw.state.join,0);
+ const after=setup();assert.equal(await after.run(()=>true,undefined,async(args)=>{after.state.live=false;assert.equal(args.current(),false);after.state.live=true;assert.equal(args.current(),false);return {sourceOnly:true};}),null);
+});
+
+test('adaptive optical append permits only exact fresh row images beyond unchanged original graph cap',async()=>{
+ const {proveAdaptiveOpticalCarrierPreservation,proveChunkedNativeRoleCarrierPreservation}=await import('../src/native-original-resource-preservation.mjs'),{appendNativeLogicalRoleImageOperators}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const f=await fixture(1010),d=await load(f.source);while(d.context.enumerateIndirectObjects().length<1023)d.context.register(d.context.obj({Extra:d.context.enumerateIndirectObjects().length}));
+ const clean=await save(d),cleanSha=await H(clean),data=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'));
+ const append=async mutate=>{const p=await load(clean),rows=[];for(let i=0;i<3;i++)rows.push({image:await p.embedPng(data),x:i*5,y:4,width:3,height:3});assert.ok(appendNativeLogicalRoleImageOperators(p,p.getPage(0),rows));mutate?.(p);return save(p);};
+ const visible=await append(),args={clean,cleanSha,candidate:visible,selectedPage:1,opticalRows:3,current:()=>true};
+ assert.equal(await proveChunkedNativeRoleCarrierPreservation(args),null,'legacy candidate total cap unchanged');
+ const exact=await proveAdaptiveOpticalCarrierPreservation(args);assert.ok(exact);assert.equal(exact.originalRefs,1023);assert.equal(exact.candidateRefs,1028);assert.equal(exact.freshRefs,5);assert.equal(exact.paintAuthority,false);
+ assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,opticalRows:2}),null);
+ for(const mutate of [p=>p.context.register(p.context.obj({Unused:1})),p=>p.context.lookup(f.refs.at(-1)).set(N('Ordinal'),p.context.obj(-1)),p=>p.getPage(0).node.Resources().set(N('Foreign'),p.context.obj(1))])assert.equal(await proveAdaptiveOpticalCarrierPreservation({...args,candidate:await append(mutate)}),null);
+});
+
+// Real graph proof, independently count WebCrypto submissions. The old
+// 2x per-object digest loop fails this resource budget without timing guesses.
+test('exact graph hashes each equal canonical pair once in bounded batches and reports a closed first refusal',async t=>{
+ const {source,refs}=await fixture(1000),sourceSha=await H(source),b=await candidate(source),native=crypto.subtle.digest.bind(crypto.subtle);
+ let active=0,peak=0,calls=0;
+ const spy=t.mock.method(crypto.subtle,'digest',async(...args)=>{calls++;active++;peak=Math.max(peak,active);try{return await native(...args);}finally{active--;}});
+ const proof=await proveChunkedNativeOriginalResourcePreservation({source,sourceSha,candidate:b,selectedPage:1,current:()=>true});
+ assert.ok(proof);assert.ok(calls<80&&calls<=proof.originalRefs+40,'small exact canonical pairs must not dispatch individual WebCrypto jobs');assert.ok(peak>=1&&peak<=32,'remaining digest dispatch bounded; independent raw stream fixture requires actual concurrency');spy.mock.restore();
+ const bad=await candidate(source,d=>d.context.lookup(refs.at(-1)).set(N('Ordinal'),d.context.obj(-1))),notes=[];
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({source,sourceSha,candidate:bad,selectedPage:1,current:()=>true,onRefusal:n=>notes.push(n)}),null);
+ assert.equal(notes.length,1);assert.equal(notes[0].reason,'original-object-changed');assert.equal(notes[0].phase,'original-objects');assert.ok(Number.isSafeInteger(notes[0].compared)&&Number.isSafeInteger(notes[0].elapsedMs));
+});
+
+test('native omission reuses one privately parsed exact original and reopens only the serialized derivative',async t=>{
+ const {prepareChunkedNativeOriginalWitness}=await import('../src/native-original-resource-preservation.mjs');
+ const {source}=await fixture(1000),sourceSha=await H(source),b=await candidate(source),args={source,sourceSha,candidate:b,selectedPage:1,current:()=>true};
+ const baseline=await proveChunkedNativeOriginalResourcePreservation(args);assert.ok(baseline);
+ const native=PDFDocument.load.bind(PDFDocument),loads=[];
+ const spy=t.mock.method(PDFDocument,'load',async (bytes,options)=>{loads.push({sha:await H(bytes),speed:options?.parseSpeed});return native(bytes,options)});
+ const originalWitness=await prepareChunkedNativeOriginalWitness({source,sourceSha,pageNumber:1,current:()=>true});assert.ok(originalWitness?.witness&&originalWitness?.token);
+ assert.deepEqual(Reflect.ownKeys(originalWitness.token),[],'parsed original never leaves the module');
+ const graph=await proveChunkedNativeOriginalResourcePreservation({...args,originalWitness:originalWitness.token});
+ assert.deepEqual(graph,baseline);assert.deepEqual(loads,[{sha:sourceSha,speed:1024},{sha:await H(b),speed:1024}],'one actual source parse and one serialized derivative parse');
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,originalWitness:originalWitness.token}),null,'one-use source witness');
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,originalWitness:{}}),null,'no caller-provided parsed context');
+ assert.equal(loads.length,2);
+ const second=await prepareChunkedNativeOriginalWitness({source,sourceSha,pageNumber:1,current:()=>true});assert.ok(second);
+ const copy=source.slice();source[0]^=1;
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,source:copy,originalWitness:second.token}),null,'private original source lease cannot drift');
+ source[0]^=1; assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,originalWitness:second.token}),null,'observed drift remains refused');
+ spy.mock.restore();
+});
+
+test('ordinary adaptive omission snapshots fixed source before the first current callback',async()=>{
+ const {prepareAdaptiveChunkedDisplayBoundPageOmission}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {source}=await fixture(),sourceSha=await H(source),targets=[{scope:[0,0,20,20],original:'Original'}],args={source,sourceSha,pageNumber:1,displayRotation:0,targets,OPS:{},open:()=>{throw Error('unexpected renderer')}};
+ let stages=0,calls=0,invalid=source.slice();invalid[0]^=1;
+ assert.equal(await prepareAdaptiveChunkedDisplayBoundPageOmission({...args,source:invalid,current:()=>{calls++;invalid[0]^=1;return true;},onStage:()=>stages++}),null);
+ assert.equal(calls,1);assert.equal(stages,0,'initial bad source cannot be restored by callback before seal');
+ let getter=0;Object.defineProperty(invalid,'length',{get(){getter++;return source.length}});
+ assert.equal(await prepareAdaptiveChunkedDisplayBoundPageOmission({...args,source:invalid,current:()=>true}),null);assert.equal(getter,0);
+});
+
+test('equal independently charged raw streams reuse one digest and reject any byte change',async t=>{
+ const {source}=await fixture(520),doc=await load(source),streams=[];
+ for(let i=0;i<300;i++)streams.push(doc.context.register(doc.context.flateStream("q "+i+" 0 m Q")));
+ const a=await save(doc),sha=await H(a),b=await candidate(a),native=crypto.subtle.digest.bind(crypto.subtle);let calls=0;
+ const spy=t.mock.method(crypto.subtle,'digest',async(...args)=>{calls++;return native(...args)});
+ const proof=await proveChunkedNativeOriginalResourcePreservation({source:a,sourceSha:sha,candidate:b,selectedPage:1,current:()=>true});
+ assert.ok(proof);assert.ok(calls<proof.originalRefs+streams.length+40,'no duplicate hash for literally equal raw source stream');assert.ok(proof.candidateStreamBytes>proof.originalStreamBytes);
+ spy.mock.restore();
+ const bad=await candidate(a,d=>d.context.assign(streams.at(-1),d.context.flateStream("q 999 0 m Q"))),notes=[];
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({source:a,sourceSha:sha,candidate:bad,selectedPage:1,current:()=>true,onRefusal:n=>notes.push(n)}),null);
+ assert.equal(notes[0]?.reason,'stream-content-changed');assert.equal(notes[0]?.phase,'original-objects');
+});
+
+test('original raw stream digests schedule in bounded batches without changing graph signatures',async t=>{
+ const {source}=await fixture(520),doc=await load(source),streams=[];
+ for(let i=0;i<300;i++)streams.push(doc.context.register(doc.context.flateStream("q "+i+" 0 m Q")));
+ const a=await save(doc),sha=await H(a),b=await candidate(a),args={source:a,sourceSha:sha,candidate:b,selectedPage:1,current:()=>true};
+ const baseline=await proveChunkedNativeOriginalResourcePreservation(args);assert.ok(baseline);
+ const native=crypto.subtle.digest.bind(crypto.subtle);let liveStreams=0,peak=0,count=0;
+ const spy=t.mock.method(crypto.subtle,'digest',async(...args)=>{const raw=args[1],stream=raw instanceof Uint8Array&&raw[0]===0x78&&raw[1]===0x9c;if(stream){count++;liveStreams++;peak=Math.max(peak,liveStreams);}try{return await native(...args);}finally{if(stream)liveStreams--;}});
+ const proof=await proveChunkedNativeOriginalResourcePreservation(args);assert.deepEqual(proof,baseline);
+ assert.ok(count>=300);assert.ok(peak>1&&peak<=32,'raw stream digest batch must be concurrent and bounded');spy.mock.restore();
+});
+
+test('bounded local canonical SHA removes per-reference WebCrypto submissions without changing any signature or deadline',async t=>{
+ const f=await fixture(1000),doc=await load(f.source);
+ while(doc.context.enumerateIndirectObjects().length<1021)doc.context.register(doc.context.obj({Ordinal:doc.context.enumerateIndirectObjects().length}));
+ // Include non-ASCII canonical values and one string over the local hash
+ // bound so fallback still uses the original UTF-8 WebCrypto path.
+ doc.context.register(doc.context.obj({Unicode:PDFHexString.fromText('測試 😀'),Large:PDFHexString.fromText('a'.repeat(20000))}));
+ const source=await save(doc),sourceSha=await H(source),b=await candidate(source),args={source,sourceSha,candidate:b,selectedPage:1,current:()=>true};
+ const baseline=await proveChunkedNativeOriginalResourcePreservation(args);assert.ok(baseline);assert.equal(baseline.originalRefs,1022);
+ const native=crypto.subtle.digest.bind(crypto.subtle);let count=0,largeCanonical=0;
+ const spy=t.mock.method(crypto.subtle,'digest',async(...a)=>{count++;if(a[1]?.length>65536&&a[1][0]===91)largeCanonical++;return native(...a);});
+ const proof=await proveChunkedNativeOriginalResourcePreservation(args);assert.deepEqual(proof,baseline);assert.equal(largeCanonical,1);
+ assert.ok(count<80,'small canonical refs must not each cross the WebCrypto boundary');
+ spy.mock.restore();
+ const {boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ for(const s of ['', '測試 😀', '["dict",[]]', '"'+ 'a'.repeat(65534)+'"'])assert.equal(boundedSourceSHA256(s),await H(new TextEncoder().encode(s)));
+ assert.equal(boundedSourceSHA256('a'.repeat(65537)),null);
+ // Deterministic scheduler model, not an empirical browser time claim:
+ // charge five clock milliseconds per actual WebCrypto submission, while
+ // still computing native SHA. The unchanged 5000ms graph deadline rejects
+ // the old per-object dispatch at the exact late-object boundary.
+ let clock=0;const clockSpy=t.mock.method(performance,'now',()=>clock);
+ const scheduleSpy=t.mock.method(crypto.subtle,'digest',(...a)=>{clock+=5;return native(...a);});
+ try{const scheduled=await proveChunkedNativeOriginalResourcePreservation(args);assert.deepEqual(scheduled,baseline);assert.ok(clock<400);}
+ finally{scheduleSpy.mock.restore();clockSpy.mock.restore();}
+});
+
+test('exact same native witness current function is evaluated once per graph checkpoint, distinct callbacks stay independent',async t=>{
+ const {prepareChunkedNativeOriginalWitness}=await import('../src/native-original-resource-preservation.mjs');
+ const f=await fixture(1000),doc=await load(f.source);while(doc.context.enumerateIndirectObjects().length<1022)doc.context.register(doc.context.obj({Ordinal:doc.context.enumerateIndirectObjects().length}));
+ const source=await save(doc),sourceSha=await H(source),b=await candidate(source),args={source,sourceSha,candidate:b,selectedPage:1};
+ let sharedCalls=0,foreignCalls=0,charge=0,clock=0,mutate=null;
+ const sameCurrent=()=>{sharedCalls++;clock+=charge;mutate?.();return true;},otherCurrent=()=>{foreignCalls++;return true;};
+ const make=async()=>{const w=await prepareChunkedNativeOriginalWitness({source,sourceSha,pageNumber:1,current:sameCurrent});assert.ok(w);sharedCalls=0;foreignCalls=0;clock=0;return w.token;};
+ const baseline=await proveChunkedNativeOriginalResourcePreservation({...args,current:()=>true});assert.ok(baseline);assert.equal(baseline.originalRefs,1022);
+ const distinct=await proveChunkedNativeOriginalResourcePreservation({...args,current:otherCurrent,originalWitness:await make()});assert.deepEqual(distinct,baseline);assert.ok(foreignCalls>0);assert.equal(sharedCalls,2*foreignCalls);
+ const checkpoints=foreignCalls;
+ const shared=await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:await make()});assert.deepEqual(shared,baseline);assert.equal(sharedCalls,checkpoints);
+ // Deterministic cost model for exactly the repeated policy, not measured
+ // hosted wall time. Keep the production 5s bound.
+ const token=await make(),clockSpy=t.mock.method(performance,'now',()=>clock);
+ try{charge=400;const result=await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:token});assert.deepEqual(result,baseline);assert.equal(sharedCalls,checkpoints);assert.ok(clock<5000);}
+ finally{charge=0;clockSpy.mock.restore();}
+ // Actual graph bytes and genuine one-use witness are still fenced at
+ // the last callback; mutation and post-refusal restore cannot be reused.
+ const stale=await make();mutate=()=>{if(sharedCalls===checkpoints)b[0]^=1;};
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:stale}),null);mutate=null;b[0]^=1;
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:stale}),null);
+ const staleSource=await make();mutate=()=>{if(sharedCalls===checkpoints)source[0]^=1;};
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:staleSource}),null);mutate=null;source[0]^=1;
+ assert.equal(await proveChunkedNativeOriginalResourcePreservation({...args,current:sameCurrent,originalWitness:staleSource}),null);
+});
+
+test('one-use exact optical graph continuation copies actual image resources without reparsing full clean/visible PDFs',async t=>{
+ const {proveAdaptiveOpticalCarrierPreservation,prepareAdaptiveOpticalGraphImageCopies,consumeAdaptiveOpticalGraphImageCopies}=await import('../src/native-original-resource-preservation.mjs'),{appendNativeLogicalRoleImageOperators}=await import('../src/pdf-native-chinese-carrier.mjs');
+ const {source:clean}=await fixture(12),cleanSha=await H(clean),doc=await load(clean),data=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')),tiles=[{box:[3,4,3.25,4.25],width:1,height:1},{box:[8,4,8.25,4.25],width:1,height:1}],view=[0,0,40,30];
+ const rows=[];for(const tile of tiles)rows.push({image:await doc.embedPng(data),x:tile.box[0],y:tile.box[1],width:.25,height:.25});assert.ok(appendNativeLogicalRoleImageOperators(doc,doc.getPage(0),rows));const visible=await save(doc),visibleSha=await H(visible);
+ let mutate=false,calls=0;const current=()=>{calls++;if(mutate)visible[0]=0;return true;},args={clean,cleanSha,candidate:visible,selectedPage:1,opticalRows:2,current,captureImageCopies:true},imageArgs={clean,visible,cleanSha,visibleSha,pageNumber:1,tiles,view,current};
+ const graph=await proveAdaptiveOpticalCarrierPreservation(args);assert.ok(graph?.originalObjectsPreserved);assert.equal(graph.paintAuthority,false);assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:{...graph}}),null);
+ const loadCalls=[],realLoad=PDFDocument.load.bind(PDFDocument),spy=t.mock.method(PDFDocument,'load',async(b,...rest)=>{loadCalls.push(b.length);return realLoad(b,...rest);});
+ const token=await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph});assert.ok(token);assert.deepEqual(Object.keys(token),[]);assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph}),null);
+ assert.equal(loadCalls.length,tiles.length,'only isolated actual image PDFs reopened; no clean/visible reparsing');assert.ok(loadCalls.every(n=>n<clean.length&&n<visible.length));
+ const copies=await consumeAdaptiveOpticalGraphImageCopies({...imageArgs,token});assert.equal(copies.length,2);assert.equal(loadCalls.length,tiles.length);assert.equal(await consumeAdaptiveOpticalGraphImageCopies({...imageArgs,token}),null);spy.mock.restore();
+ for(const b of copies){const one=await load(b);assert.equal(one.getPageCount(),1);assert.equal(one.getPage(0).node.Resources().lookup(N('XObject')).keys().length,1);}
+ const wrong=await proveAdaptiveOpticalCarrierPreservation(args);assert.ok(wrong);assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:wrong,visible:visible.slice()}),null);assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:wrong}),null);
+ const mismatch=await proveAdaptiveOpticalCarrierPreservation(args);assert.ok(mismatch);assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:mismatch,tiles:[{...tiles[0],box:[4,4,4.25,4.25]},tiles[1]]}),null);
+ const stale=await proveAdaptiveOpticalCarrierPreservation(args),staleToken=await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:stale});assert.ok(staleToken);const first=visible[0];mutate=true;assert.equal(await consumeAdaptiveOpticalGraphImageCopies({...imageArgs,token:staleToken}),null);visible[0]=first;mutate=false;assert.equal(await consumeAdaptiveOpticalGraphImageCopies({...imageArgs,token:staleToken}),null);
+ const getter=await proveAdaptiveOpticalCarrierPreservation(args);let dispatched=0;const bad={...tiles[0]};Object.defineProperty(bad,'width',{get(){dispatched++;return 1;}});assert.equal(await prepareAdaptiveOpticalGraphImageCopies({...imageArgs,graph:getter,tiles:[bad,tiles[1]]}),null);assert.equal(dispatched,0);assert.ok(calls>0);
+});
+test('exact bounded parsed/saved scheduler changes no PDF object identities or serialized bytes',async()=>{
+ const {source}=await fixture(1010),ordinary=await load(source),count=ordinary.context.enumerateIndirectObjects().length;assert.ok(count>512&&count<=1024);const bounded=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true,parseSpeed:1024});assert.equal(bounded.context.enumerateIndirectObjects().length,count);assert.deepEqual(await save(ordinary),await bounded.save({useObjectStreams:false,objectsPerTick:1024}));
+});
+
+test('reviewed hidden and clean candidates share one exact private original graph; each full receipt matches independent old proof',async()=>{
+ const {prepareReviewedOmissionGraphSession}=await import('../src/native-original-resource-preservation.mjs');
+ const {source,refs}=await fixture(20),sourceSha=await H(source),a=await candidate(source),d=await load(source);d.getPage(0).node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream('q 0 Tr Q'))]));const b=await save(d);
+ const current=()=>true,normal=candidate=>proveNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage:1,current});
+ const expectedA=await normal(a),expectedB=await normal(b);assert.ok(expectedA&&expectedB);assert.notEqual(expectedA.candidateSHA,expectedB.candidateSHA);
+ const session=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:1,current});assert.ok(session);assert.equal(session.originalRefs,expectedA.originalRefs);
+ assert.deepEqual(await session.prove(a),expectedA);assert.equal(await session.prove(a),null,'replayed candidate cannot take second slot');assert.deepEqual(await session.prove(b),expectedB);assert.equal(await session.prove(b.slice()),null,'bounded two candidates');
+ let live=true;const stale=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:1,current:()=>live});assert.ok(stale);live=false;assert.equal(await stale.prove(a),null);live=true;assert.equal(await stale.prove(a),null);
+ const wrong=await candidate(source,x=>x.context.lookup(refs[0]).set(N('Ordinal'),x.context.obj(-1))),held=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:1,current});assert.equal(await held.prove(wrong),null);
+ const changedSource=source.slice(),lease=await prepareReviewedOmissionGraphSession({source:changedSource,sourceSha,selectedPage:1,current});changedSource[changedSource.length-1]^=1;assert.equal(await lease.prove(a),null);changedSource[changedSource.length-1]^=1;assert.equal(await lease.prove(a),null);
+ const drift=a.slice();let armed=false,mutated=false;const dirty=await prepareReviewedOmissionGraphSession({source,sourceSha,selectedPage:1,current:()=>{if(armed&&!mutated){mutated=true;drift[drift.length-1]^=1;}return true;}});assert.ok(dirty);armed=true;assert.equal(await dirty.prove(drift),null);assert.equal(mutated,true);drift[drift.length-1]^=1;assert.equal(await dirty.prove(drift),null,'observed candidate byte drift cannot retry or silently enter chunk fallback');
+ assert.equal(await proveNativeOriginalResourcePreservation({source,sourceSha,candidate:a,selectedPage:1,current,privateOmissionSession:{}}),null);
+ const large=await fixture(520);assert.equal(await prepareReviewedOmissionGraphSession({source:large.source,sourceSha:await H(large.source),selectedPage:1,current}),null);
+});
+test('actual existing graph byte predicate uses exact intrinsic path only for genuine fixed inputs',async()=>{
+ const {readFileSync}=await import('node:fs'),{reviewedFixedBytes,equalReviewedFixedBytes}=await import('../src/native-reviewed-fixed-bytes.mjs');
+ const src=readFileSync(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8'),a=src.indexOf('plainBytes=v=>'),b=src.indexOf('const limit=',a);let calls=0;
+ const same=new Function('reviewedFixedBytes','equalReviewedFixedBytes','const '+src.slice(a,b)+'return unchanged;')(reviewedFixedBytes,(x,y)=>{calls++;return equalReviewedFixedBytes(x,y);});
+ const x=new Uint8Array(14780000),y=x.slice();assert.ok(same(x,y));assert.equal(calls,1);for(const i of [0,7,123,x.length-1]){y[i]^=1;assert.equal(same(x,y),false);y[i]^=1;}assert.equal(calls,5);
+ const odd=new Uint8Array([1,2]),equal=odd.slice();Object.defineProperty(odd,'subarray',{value:()=>{throw Error('unused callback');}});assert.equal(same(odd,equal),true);assert.equal(calls,5);equal[1]^=1;assert.equal(same(odd,equal),false);
+});
+
+test('same independently reopened derivative verifies exact selected content and full graph once, distinct candidates remain independent',async t=>{
+ const {prepareReviewedOmissionGraphSession}=await import('../src/native-original-resource-preservation.mjs');
+ const {readBoundedNativeContentStream}=await import('../src/pdf-native-resource-witness.mjs');
+ const {source}=await fixture(20),sourceSha=await H(source),make=async text=>{const d=await load(source);d.getPage(0).node.set(N('Contents'),d.context.obj([d.context.register(d.context.flateStream(text))]));return save(d);};
+ const hiddenText='q 3 Tr Q',cleanText='q 0 Tr Q',hidden=await make(hiddenText),clean=await make(cleanText),current=()=>true,args={source,sourceSha,selectedPage:1,current};
+ const old=await prepareReviewedOmissionGraphSession(args),fast=await prepareReviewedOmissionGraphSession(args);assert.ok(old&&fast);
+ const realLoad=PDFDocument.load.bind(PDFDocument),loads=[],spy=t.mock.method(PDFDocument,'load',async(bytes,...rest)=>{loads.push(await H(bytes));return realLoad(bytes,...rest);});
+ const readback=async bytes=>{const d=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true}),v=d.getPage(0).node.get(N('Contents')),arr=v.asArray(),chunks=[];for(const r of arr)chunks.push(await readBoundedNativeContentStream(d.context.lookup(r)));return chunks.map(b=>Buffer.from(b).toString('latin1')).join('');};
+ try{
+  for(const [bytes,text] of [[hidden,hiddenText],[clean,cleanText]]){
+   loads.length=0;assert.equal(await readback(bytes),text);const prior=await old.prove(bytes);assert.ok(prior);assert.equal(loads.length,2);assert.equal(loads[0],loads[1]);assert.equal(loads[0],await H(bytes));
+   loads.length=0;const next=await fast.prove(bytes,text);assert.deepEqual(next,prior);assert.equal(loads.length,1);assert.equal(loads[0],await H(bytes));
+  }
+  const wrong=await prepareReviewedOmissionGraphSession(args);loads.length=0;assert.equal(await wrong.prove(hidden,'q 9 Tr Q'),null);assert.equal(loads.length,1);assert.equal(await wrong.prove(hidden,hiddenText),null);assert.ok(await wrong.prove(clean,cleanText));
+  const dirty=hidden.slice();let armed=false;const stale=await prepareReviewedOmissionGraphSession({...args,current:()=>{if(armed){armed=false;dirty[0]^=1;}return true;}});assert.ok(stale);armed=true;assert.equal(await stale.prove(dirty,hiddenText),null);dirty[0]^=1;assert.equal(await stale.prove(dirty,hiddenText),null);
+ }finally{spy.mock.restore();}
 });
