@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {closedTelDirectSelection} from './native-reviewed-damaged-current-source-core.mjs';
+test('closed TEL multi Preview uses all six reviewed non-dark-fill pages, allows only selected p2 Save when explicitly opted in',()=>{
+ assert.deepEqual(closedTelDirectSelection(null,true,false),[2,4,6,3,5,7]);assert.deepEqual(closedTelDirectSelection(null,true,true),[2,4,6,3,5,7]);assert.deepEqual(closedTelDirectSelection(2,false,true),[2]);assert.deepEqual(closedTelDirectSelection(2,false,false),[2]);assert.equal(closedTelDirectSelection(null,false,false),null);
+ for(const args of [[1,false,false],[7,false,false],[2,true,false],[null,false,true],[null,'true',false],[2,false,'1']])assert.throws(()=>closedTelDirectSelection(...args));
+});
