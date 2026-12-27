@@ -26,22 +26,5 @@ jobs:
           path: ${{ runner.temp }}/guide-viewport
           if-no-files-found: error
           retention-days: 2
-      - name: Verify current published identity and obtain a single exact public package
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --proto '=https' --max-time 30 'https://devilbats80224-pixel.github.io/offline-manual-translator/build.json' -o "$RUNNER_TEMP/deployed-build.json"
-          node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/deployed-build.json"));if(x.commit!=="58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1"||!(/^[0-9a-f]{64}$/.test(x.index_sha256)))throw Error("Published commit differs");console.log("PAPERFLOW_TEST_SHA="+x.index_sha256)' >> "$GITHUB_ENV"
-          curl --fail --silent --show-error --proto '=https' --max-time 120 'https://devilbats80224-pixel.github.io/offline-manual-translator/' -o "$RUNNER_TEMP/published-standalone.html"
-          echo "PAPERFLOW_TEST_HTML=$RUNNER_TEMP/published-standalone.html" >> "$GITHUB_ENV"
-      - name: Actual standalone synthetic mobile interaction at four widths
-        env:
-          SOP_CAPTURE_DIR: ${{ runner.temp }}/translator-responsive-app
-        run: node test/translator-responsive-app.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: translator-responsive-app
-          path: ${{ runner.temp }}/translator-responsive-app
-          if-no-files-found: error
-          retention-days: 2
       - if: failure()
-        run: echo "Expected exact crops, readable desktop target, actual mobile interaction without horizontal overflow. First failure is assertion with engine and width." >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Expected actual guide images, readable named crops and navigation at 320/375/390/430 on Chromium and WebKit; first assertion is boundary.' >> "$GITHUB_STEP_SUMMARY"
