@@ -1,4 +1,4 @@
-import {prepareReviewedSingletonWorkerSource} from './native-reviewed-singleton-worker-source.mjs';
+import {prepareReviewedSingletonWorkerSource,proveReviewedCompleteGroupSourceRequest} from './native-reviewed-singleton-worker-source.mjs';
 import {prepareReviewedSingletonWorkerCarrier} from './native-reviewed-singleton-carrier.mjs';
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {prepareFo17CompactNativeCandidate} from './pdf-native-fo17-compact-candidate.mjs';
@@ -45,6 +45,12 @@ const open=(data,extra={})=>pdfjs.getDocument({...opts,...extra,data});
 let accepted=false;
 self.onmessage=async({data,ports})=>{
  if(!Array.isArray(ports))return;
+ if(data?.kind==='reviewed-complete-group-source'){
+  if(ports.length!==1||!(data.replyPort instanceof MessagePort)||data.replyPort!==ports[0])return;
+  const channel=ports[0];if(accepted){channel.close();return;}accepted=true;
+  try{const proof=await proveReviewedCompleteGroupSourceRequest(data,{version:build,replyPort:channel,open,OPS:pdfjs.OPS});channel.postMessage(proof);}catch{}finally{channel.close();}
+  return;
+ }
  if(data?.kind==='reviewed-source-owner'&&data.version===build&&ports.length===1&&
     data.replyPort instanceof MessagePort&&data.replyPort===ports[0]){
   const channel=ports[0];if(accepted){channel.close();return;}accepted=true;

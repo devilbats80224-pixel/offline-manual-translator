@@ -6,6 +6,7 @@ import {createNativePdfWorkerClient,nativePreviewWorkerStartFailed,reportReviewe
 export function bindNativeWorkerPreparation(producer,isSelected){
  const review=input=>producer(input);
  if(typeof producer.prepare==='function')review.prepare=renew=>isSelected()===true&&producer.prepare(renew);
+ if(typeof producer.rebindCompleteGroupSource==='function')review.rebindCompleteGroupSource=input=>isSelected()===true?producer.rebindCompleteGroupSource(input,isSelected):null;
  return review;
 }
 
@@ -120,6 +121,7 @@ export function embeddedNativePdfWorker(version,{opaqueMobileReview=false}={}){
   const opaque=!input.scopedPage&&opaqueMobileReview===true&&ios();
   return worker({...input,renderMode:opaque?'opaque':'standard',fractionalPreview:opaque&&input.fractionalPreview===true});
  };
+ review.rebindCompleteGroupSource=(input,selectionCurrent)=>{if(!eligible({scopedPage:true})){worker.discardPrepared();return null;}return worker.rebindCompleteGroupSource(input,selectionCurrent);};
  if(!mobile()){
   const discard=()=>worker.discardPrepared();
   globalThis.addEventListener('pagehide',discard);

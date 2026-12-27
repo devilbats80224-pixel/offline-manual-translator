@@ -170,6 +170,21 @@ export async function prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS
   groupEmphasisPlans.set(token,{current,valid:true,plan,target});return reviewedCompleteGroupEmphasisCurrent(token)?token:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
+// Exact private transport byte custody for the separate complete-group
+// source-only request. Never accepts a shared/resizable/exotic source view.
+export function captureReviewedCompleteGroupTransportSource(source){
+ try{
+  const shape=()=>{
+   if(!bytes(source)||Object.hasOwn(source,Symbol.iterator)||!resizableOf)return null;
+   const buffer=bufferOf.call(source),offset=byteOffsetOf.call(source),length=byteLengthOf.call(source);
+   return Object.getPrototypeOf(buffer)===ArrayBuffer.prototype&&resizableOf.call(buffer)===false&&Number.isSafeInteger(offset)&&Number.isSafeInteger(length)&&length>=14&&length<=8*1024*1024?{buffer,offset,length}:null;
+  },original=shape();if(!original)return null;
+  const sealed=new Uint8Array(original.length);Uint8Array.prototype.set.call(sealed,source);
+  if(![37,80,68,70,45].every((v,i)=>sealed[i]===v))return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{const now=shape();return valid=!!now&&now.buffer===original.buffer&&now.offset===original.offset&&now.length===original.length&&(fastExactPhysicalSourceBytesEqual(source,sealed)??Uint8Array.prototype.every.call(sealed,(n,i)=>source[i]===n));}catch{return valid=false;}};
+  return current()?Object.freeze({current,read:()=>current()?sealed.slice():null}):null;
+ }catch{return null;}
+}
 // Hash-only source-rebind request. Separate from the singleton physical
 // worker protocol; it carries no pixels, font authority, or Save grant.
 export function reviewedCompleteGroupSourceWire(value){

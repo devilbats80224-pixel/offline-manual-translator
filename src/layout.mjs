@@ -44,7 +44,7 @@ import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
 import {planScopedSavePages,verifyScopedSaveAfterPaint,scopedDirectCanvasWitness,scopedOwnedOmissionCanvasWitness,beginProtectedOwnerCanvas,attemptProtectedOwnerPaint,beginProtectedOwnerPdf,attemptProtectedOwnerPdf,beginCommittedOwnerDeltaLedger,scopedWorkerPreviewScale,fitScopedNeighborInk,scopedNeighborStampWitness,selectScopedNeighborRetry} from './pdf-native-scoped-layout.mjs';
-import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage} from './pdf-native-worker-boundary.mjs';
+import {nativePreviewWorkerStartFailed,isNativeWorkerReceipt,reviewedSingletonWorkerDiagnosticStage,readReviewedCompleteGroupWorkerReceipt} from './pdf-native-worker-boundary.mjs';
 import {canPrepareNormalNativeWorker,pickNormalNativeCandidate,bindNormalNativeCandidate} from './pdf-native-layout-plan.mjs';
 import {nativePageReviewFor,overlapsNativeReview,renderVerifiedNativeViewport,placeNativeReviewRaster,nativeFractionalReviewToken} from './pdf-native-final-review.mjs';
 import {createOptionalPdfArtworkWait} from './pdf-optional-artwork.mjs';
@@ -1182,7 +1182,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   const publicManual=recognizePublic?await identifyReviewedPdf(sourcePages):null;
   const inventoryEdition=digest?await digest:null;
   const reviewedSingletonPages=createReviewedSingletonPageCollection();
-  const reviewedCompleteGroupPages=createReviewedCompleteGroupPageCollection(),preparedCompleteGroupFontSources=new WeakSet();
+  const reviewedCompleteGroupPages=createReviewedCompleteGroupPageCollection(),preparedCompleteGroupFontSources=new WeakSet(),preparedCompleteGroupWorkerRequests=new WeakSet();
   async function checkedReviewedSingletonSave(intent,prior,signal,trace,retainGeneric=false){
     if(!intent||!intent.current()||signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024||prior?.scoped||prior?.review||prior?.displayPages?.length)return null;
     const note=s=>{trace.stage=s;};
@@ -1247,6 +1247,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       const intent=reviewedCompleteGroupPages.captureOnly(this,selected,current);if(!intent||signal?.aborted||this.fileDigest!==inventoryEdition)return null;
       const prepared=await intent.prepare({source:new Uint8Array(documentBuffer.slice(0)),sourceSha:inventoryEdition,open:(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal});
       if(prepared&&prepared.current())preparedCompleteGroupFontSources.add(prepared);return prepared;
+    },
+    // Explicit source-only transport; no automatic Preview/Save dispatch.
+    async rebindNativeCompleteGroupReadingSource(prepared,current,signal){
+      try{if(!preparedCompleteGroupFontSources.has(prepared)||preparedCompleteGroupWorkerRequests.has(prepared)||this!==result||this.fileDigest!==inventoryEdition||typeof current!=='function'||typeof nativeReplacementProducer?.rebindCompleteGroupSource!=='function')return null;
+      let valid=true;const live=()=>{if(!valid)return false;try{return valid=!signal?.aborted&&current()===true&&this===result&&this.fileDigest===inventoryEdition&&prepared.current();}catch{return valid=false;}};
+      if(!live())return null;preparedCompleteGroupWorkerRequests.add(prepared);
+      const source=new Uint8Array(documentBuffer.slice(0)),receipts=[];
+      for(const group of prepared.groups){
+        const token=await nativeReplacementProducer.rebindCompleteGroupSource({source,emphasis:group.emphasis,wire:group.wire,revision:prepared.revision,current:live,signal}),proof=readReviewedCompleteGroupWorkerReceipt(token);
+        if(!live()||!proof?.current()||JSON.stringify(proof.wire)!==JSON.stringify(group.wire))return null;
+        receipts.push(token);
+      }
+      const still=()=>{if(!live())return false;return receipts.length===prepared.groups.length&&receipts.every((r,i)=>JSON.stringify(readReviewedCompleteGroupWorkerReceipt(r)?.wire)===JSON.stringify(prepared.groups[i].wire));};
+      return receipts.length&&still()?Object.freeze({receipts:Object.freeze(receipts),revision:prepared.revision,current:still,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}):null;
+      }catch{return null;}
     },
     async leaseNativeCompleteGroupFonts(prepared,current,signal){
       if(!preparedCompleteGroupFontSources.has(prepared)||this!==result||this.fileDigest!==inventoryEdition)return null;

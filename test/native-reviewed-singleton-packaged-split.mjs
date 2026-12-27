@@ -58,7 +58,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
  };
  import {prepareReviewedSingletonCarrierWire} from './src/native-paragraph-physical-runtime.mjs';
  import {beginReviewedSingletonHostDispatch,verifyReviewedSingletonHostCarrier,reviewedSingletonHostCurrent} from './src/native-reviewed-singleton-carrier.mjs';
- import {isNativeWorkerReceipt} from './src/pdf-native-worker-boundary.mjs';
+ import {isNativeWorkerReceipt,readReviewedCompleteGroupWorkerReceipt} from './src/pdf-native-worker-boundary.mjs';
  import {readReviewedSingletonHostPageAtScale} from './src/pdf-native-display-replacement.mjs';
  import {verifyGenericUiVisible} from './test/native-reviewed-generic-ui-visible.mjs';
  globalThis.__reviewedGenericVisibleCheck=x=>verifyGenericUiVisible(x,pdfjs,pipePDF);
@@ -97,6 +97,8 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
    globalThis.pdfjsWorker={WorkerMessageHandler};const source=Uint8Array.from(atob(sourceBase64),c=>c.charCodeAt(0)),open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),disableFontFace:true,...extra,data});
    stage='source-rebind';const token=await prepareReviewedCompleteGroupWorkerSource({source,wire,open,OPS:pdfjs.OPS,current:()=>live,onStage:s=>{stage='source-'+s;}}),bound=readReviewedCompleteGroupWorkerSource(token);
    if(!bound||JSON.stringify(bound.wire)!==JSON.stringify(wire))return {...result,stage};
+   stage='packaged-source-worker';const version=document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker,native=embeddedNativePdfWorker(version);if(!native)return {...result,stage};
+   const workerReceipt=await native.rebindCompleteGroupSource({source,emphasis:bound.emphasis,wire,revision:wire.revision,current:()=>live&&bound.current()});const workerProof=readReviewedCompleteGroupWorkerReceipt(workerReceipt);if(!workerProof?.current()||isNativeWorkerReceipt(workerReceipt)||JSON.stringify(workerProof.wire)!==JSON.stringify(wire))return {...result,stage};
    stage='compact-font-custody';const assetProof=await inspectNativeReviewedSerifAssets();if(!assetProof||assetProof.faces.some(row=>groupFaces.get(row.role)?.faceSHA!==row.originalSHA))return {...result,stage};compact=await acquireReviewedNativeSerifFonts({emphases:[bound.emphasis],current:()=>live&&bound.current()});if(!compact?.current()||compact.alias('foreign')!==null)return {...result,stage};
    stage='canvas-metrics';const ctx=c.getContext('2d');let calls=0;const font=(bold,size,family)=> (bold?'bold ':'')+size+'px '+family;
    const flow=prepareReviewedCompleteGroupTargetFlow({emphasis:bound.emphasis,current:()=>live&&bound.current(),measure:(text,size,traits)=>{
@@ -113,9 +115,9 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     const capture=family=>{ctx.clearRect(0,0,512,64);ctx.font=font(r.bold,r.size,family);ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';const m=ctx.measureText(text);if(8-m.actualBoundingBoxLeft<0||8+m.actualBoundingBoxRight>=512||36-m.actualBoundingBoxAscent<0||36+m.actualBoundingBoxDescent>=64)return null;ctx.fillText(text,8,36);return ctx.getImageData(0,0,512,64).data;};
     const alias=compact.alias(r.bold?'Bold':'Regular');if(!alias)return {...result,stage};const a=capture('"Noto Serif CJK TC",serif'),b=capture('"'+face.alias+'"'),z=capture('"'+alias+'"');if(!a||!b||!z||!a.every((v,i)=>v===b[i]&&v===z[i])||text.trim()&&!a.some((v,i)=>i%4===3&&v>0))return {...result,stage};runs++;
    }
-   if(!bound.current()||!reviewedCompleteGroupTargetFlowCurrent(flow)||!compact.current())return {...result,stage:'source-current-held'};
+   if(!bound.current()||!workerProof.current()||!reviewedCompleteGroupTargetFlowCurrent(flow)||!compact.current())return {...result,stage:'source-current-held'};
    const aliases=['Regular','Bold'].map(role=>compact.alias(role));live=false;if(compact.current()!==false||[...document.fonts].some(f=>aliases.includes(f.family)))return {...result,stage:'compact-font-cleanup-held'};
-   return {...result,stage:'browser-signed-fit-proved',wire:bound.wire,rows:flow.rows,faceSHAs:[...groupFaces.values()].map(f=>f.faceSHA),calls,pixelRuns:runs,fontAuthority:false};
+   return {...result,stage:'browser-signed-fit-proved',wire:bound.wire,workerSourceWire:workerProof.wire,rows:flow.rows,faceSHAs:[...groupFaces.values()].map(f=>f.faceSHA),calls,pixelRuns:runs,fontAuthority:false};
   }catch{return {...result,stage};}finally{live=false;compact?.release();c.width=c.height=1;}
  };
  globalThis.__observeReviewedSingletonWorkerPhases=true;

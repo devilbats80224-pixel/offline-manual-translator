@@ -13,8 +13,8 @@ function dense(value,max){
 const index=(n,limit)=>Number.isSafeInteger(n)&&n>=0&&n<=limit;
 export function verifyReviewedCompleteGroupBrowserReceipt(browser,{wire,faceSHAs,plan,emphasis,target}={}){
  try{
-  const b=fields(browser,['stage','wire','rows','faceSHAs','calls','pixelRuns','sourceOnly','paintAuthority','physicalAcceptance','fontAuthority']);
-  if(!b||b.stage!=='browser-signed-fit-proved'||b.sourceOnly!==true||b.paintAuthority!==false||b.fontAuthority!==false||b.physicalAcceptance!=='held'||typeof target!=='string'||!target.length||target.length>3000||H(target)!==wire?.targetSHA||!same(b.wire,wire))return false;
+  const b=fields(browser,['stage','wire','workerSourceWire','rows','faceSHAs','calls','pixelRuns','sourceOnly','paintAuthority','physicalAcceptance','fontAuthority']);
+  if(!b||b.stage!=='browser-signed-fit-proved'||b.sourceOnly!==true||b.paintAuthority!==false||b.fontAuthority!==false||b.physicalAcceptance!=='held'||typeof target!=='string'||!target.length||target.length>3000||H(target)!==wire?.targetSHA||!same(b.wire,wire)||!same(b.workerSourceWire,wire))return false;
   const faces=dense(b.faceSHAs,2),rows=dense(b.rows,24),segments=emphasis?.segments;
   if(!faces||faces.length!==2||!same(faces,faceSHAs)||faces.some(h=>typeof h!=='string'||!(/^[a-f0-9]{64}$/u.test(h)))||new Set(faces).size!==2||!rows||rows.length!==plan?.lines?.length||rows.length!==plan?.scopes?.length||!Array.isArray(segments)||!segments.length||segments.length>49||!Number.isSafeInteger(b.calls)||b.calls<1||b.calls>24000*segments.length||!Number.isSafeInteger(b.pixelRuns)||b.pixelRuns<1||b.calls<b.pixelRuns)return false;
   let offset=0;const all=[];

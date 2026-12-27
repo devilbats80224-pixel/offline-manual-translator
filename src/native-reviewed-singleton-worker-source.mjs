@@ -133,3 +133,21 @@ export async function prepareReviewedCompleteGroupWorkerSource({source,wire:requ
   if(!still())return null;const result=Object.freeze({});completeGroupWorkerSources.set(result,{plan,emphasis,target:reading.text,wire,current:still});return readReviewedCompleteGroupWorkerSource(result)?result:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
+
+// Exact one-shot worker request. The outer worker owns the private reply
+// port and serial admission; this helper returns only a closed hash recipe.
+export async function proveReviewedCompleteGroupSourceRequest(data,{version,replyPort,open,OPS}={}){
+ try{
+  const names=['kind','version','nonce','source','wire','replyPort'],fields={};
+  if(!data||Object.getPrototypeOf(data)!==Object.prototype||Reflect.ownKeys(data).length!==names.length)return null;
+  for(const k of names){const d=Object.getOwnPropertyDescriptor(data,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
+  const {kind,nonce,source}=fields,wire=reviewedCompleteGroupSourceWire(fields.wire);
+  if(kind!=='reviewed-complete-group-source'||typeof version!=='string'||!(/^[a-f0-9]{64}$/u.test(version))||fields.version!==version||typeof nonce!=='string'||!(/^[0-9a-f]{32}$/u.test(nonce))||!replyPort||fields.replyPort!==replyPort||!wire)return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{
+   return valid=Object.getPrototypeOf(data)===Object.prototype&&Reflect.ownKeys(data).length===names.length&&names.every(k=>{const d=Object.getOwnPropertyDescriptor(data,k);return d&&Object.hasOwn(d,'value')&&d.value===fields[k];})&&same(reviewedCompleteGroupSourceWire(fields.wire),wire);
+  }catch{return valid=false;}};
+  const rebound=await prepareReviewedCompleteGroupWorkerSource({source,wire,open,OPS,current}),proof=readReviewedCompleteGroupWorkerSource(rebound);
+  if(!proof?.current()||!current()||!same(proof.wire,wire)||proof.paintAuthority!==false||proof.physicalAcceptance!=='held')return null;
+  return Object.freeze({kind:'reviewed-complete-group-source-proof',version,nonce,wire:proof.wire,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
+ }catch{return null;}
+}

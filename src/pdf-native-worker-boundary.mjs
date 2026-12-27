@@ -1,4 +1,5 @@
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {captureReviewedCompleteGroupTransportSource,prepareReviewedCompleteGroupSourceWire,reviewedCompleteGroupSourceWire} from './native-paragraph-physical-source.mjs';
 import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from './native-reviewed-singleton-wire.mjs';
 import {disjointFitWireRequest,disjointFitWireProof,freezeDisjointFitProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from './pdf-native-atomic-primary-wire.mjs';
@@ -19,6 +20,32 @@ for(const stage of ['mixed-source','mixed-omission-raster','mixed-visible-fit','
 for(const stage of [...scopedNoOpStages])if(stage.startsWith('omission-'))scopedNoOpStages.add('mixed-'+stage);
 const deepFreezeAtomicPrimary=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))deepFreezeAtomicPrimary(v);Object.freeze(x);}return x;};
 const verifiedWorkerReplies=new WeakSet(),verifiedFractionalWires=new WeakMap(),workerProofOrigins=new WeakMap();
+const completeGroupWorkerReceipts=new WeakMap(),dispatchedCompleteGroupEmphases=new WeakSet();
+const exactGroup=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const groupAbortPrototype=globalThis.AbortSignal?.prototype;
+const groupAborted=groupAbortPrototype&&Object.getOwnPropertyDescriptor(groupAbortPrototype,'aborted')?.get;
+const groupAddAbort=globalThis.EventTarget?.prototype?.addEventListener;
+const groupRemoveAbort=globalThis.EventTarget?.prototype?.removeEventListener;
+function completeGroupSignalValid(signal){
+ if(signal===undefined)return true;
+ try{return !!signal&&Object.getPrototypeOf(signal)===groupAbortPrototype&&typeof groupAborted==='function'&&typeof groupAddAbort==='function'&&typeof groupRemoveAbort==='function'&&
+  ['aborted','addEventListener','removeEventListener'].every(k=>!Object.hasOwn(signal,k))&&groupAborted.call(signal)===false;}catch{return false;}
+}
+export function readReviewedCompleteGroupWorkerReceipt(token){
+ try{const r=completeGroupWorkerReceipts.get(token);return r?.current()===true?Object.freeze({wire:r.wire,current:r.current,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}):null;}catch{return null;}
+}
+// The received structured-cloned recipe is independently reconstructed in
+// the worker. This parser grants no authority by itself.
+export function readReviewedCompleteGroupTransportReply(value,{wire,nonce,version}={}){
+ try{
+  const names=['kind','version','nonce','wire','sourceOnly','paintAuthority','physicalAcceptance'],fields={};
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length)return null;
+  for(const k of names){const d=Object.getOwnPropertyDescriptor(value,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
+  const actual=reviewedCompleteGroupSourceWire(fields.wire),expected=reviewedCompleteGroupSourceWire(wire);
+  if(fields.kind!=='reviewed-complete-group-source-proof'||fields.version!==version||typeof version!=='string'||!(/^[a-f0-9]{64}$/u.test(version))||fields.nonce!==nonce||typeof nonce!=='string'||!(/^[0-9a-f]{32}$/u.test(nonce))||fields.sourceOnly!==true||fields.paintAuthority!==false||fields.physicalAcceptance!=='held'||!actual||!expected||!exactGroup(actual,expected))return null;
+  return actual;
+ }catch{return null;}
+}
 export const nativeWorkerProofOrigin=receipt=>workerProofOrigins.get(receipt)??null;
 export const isNativeWorkerReceipt=value=>verifiedWorkerReplies.has(value);
 const maxSource=8*1024*1024,maxOutput=32*1024*1024;
@@ -476,5 +503,64 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
    });
   }finally{busy=false;}
  };
- return Object.assign(review,{prepare,discardPrepared});
+ // Share the existing serialized worker slot, private channel and absolute
+ // deadline. This is deliberately not a nativeWorkerReceipt / paint path.
+ const rebindCompleteGroupSource=async(input,selectionCurrent=()=>true)=>{
+  let signal,ownedBusy=false;
+  try{
+   if(busy||typeof start!=='function'||!integer(deadline,1,12_000)||!hash(version)||!globalThis.crypto?.subtle||typeof selectionCurrent!=='function')return null;
+   const names=['source','wire','emphasis','revision','current'],fields={};
+   if(!input||Object.getPrototypeOf(input)!==Object.prototype||Reflect.ownKeys(input).some(k=>!names.includes(k)&&k!=='signal'))return null;
+   for(const k of names){const d=Object.getOwnPropertyDescriptor(input,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
+   const abortField=Object.getOwnPropertyDescriptor(input,'signal');if(abortField&&!Object.hasOwn(abortField,'value'))return null;signal=abortField?.value;
+   const {source,emphasis,revision,current}=fields,wire=reviewedCompleteGroupSourceWire(fields.wire);
+   if(!completeGroupSignalValid(signal)||typeof current!=='function'||!wire||wire.revision!==revision||dispatchedCompleteGroupEmphases.has(emphasis)||!exactGroup(prepareReviewedCompleteGroupSourceWire(emphasis,revision),wire))return null;
+   const custody=captureReviewedCompleteGroupTransportSource(source);if(!custody)return null;
+   let valid=true;const live=()=>{if(!valid)return false;try{
+    const own=(k,v)=>{const d=Object.getOwnPropertyDescriptor(input,k);return d&&Object.hasOwn(d,'value')&&d.value===v;};
+    return valid=completeGroupSignalValid(signal)&&selectionCurrent()===true&&current()===true&&Object.getPrototypeOf(input)===Object.prototype&&Reflect.ownKeys(input).length===names.length+(abortField?1:0)&&names.every(k=>own(k,fields[k]))&&(!abortField||own('signal',signal))&&custody.current()&&exactGroup(reviewedCompleteGroupSourceWire(fields.wire),wire)&&exactGroup(prepareReviewedCompleteGroupSourceWire(emphasis,revision),wire)&&completeGroupSignalValid(signal)&&valid;
+   }catch{return valid=false;}};
+   if(!live()||busy)return null;
+   busy=true;ownedBusy=true;
+   const sourceBytes=custody.read();if(!sourceBytes||await sha(sourceBytes)!==wire.edition||!live()||dispatchedCompleteGroupEmphases.has(emphasis))return null;
+   dispatchedCompleteGroupEmphases.add(emphasis);
+   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+   return await new Promise(resolve=>{
+    let worker,receive,transfer,timer,finished=false;
+    const closeResources=()=>{
+     const r=receive,t=transfer,w=worker;receive=transfer=worker=null;
+     if(r){try{r.onmessage=null;}catch{}try{r.onmessageerror=null;}catch{}try{r.close();}catch{}}
+     if(t&&t!==r)try{t.close();}catch{}
+     if(w){try{w.onmessage=null;}catch{}try{w.onerror=null;}catch{}try{w.onmessageerror=null;}catch{}try{w.terminate();}catch{}}
+    };
+    const done=value=>{
+     if(finished)return;finished=true;
+     try{clearTimeout(timer);}catch{}
+     if(signal!==undefined)try{groupRemoveAbort.call(signal,'abort',abort);}catch{}
+     closeResources();resolve(value);
+    };
+    const abort=()=>{valid=false;done(null);};
+    try{
+     if(signal!==undefined)groupAddAbort.call(signal,'abort',abort,{once:true});
+     if(!live()){abort();return;}
+     timer=setTimeout(abort,deadline);
+     worker=take();if(worker===nativePreviewWorkerStartFailed)worker=null;
+     if(finished){closeResources();return;}if(!worker){abort();return;}
+     const channel=newChannel();receive=channel.port1;transfer=channel.port2;
+     if(finished){closeResources();return;}if(!receive||!transfer||receive===transfer){abort();return;}
+     worker.onerror=worker.onmessageerror=receive.onmessageerror=abort;
+     receive.onmessage=({data})=>{
+      if(finished)return;
+      const proof=readReviewedCompleteGroupTransportReply(data,{wire,nonce,version});
+      if(!proof||!live()){abort();return;}
+      const token=Object.freeze({});completeGroupWorkerReceipts.set(token,{wire:proof,current:live});
+      done(readReviewedCompleteGroupWorkerReceipt(token)?token:null);
+     };
+     receive.start();if(!live()){abort();return;}
+     worker.postMessage({kind:'reviewed-complete-group-source',version,nonce,source:sourceBytes,wire,replyPort:transfer},[sourceBytes.buffer,transfer]);
+    }catch{abort();}
+   });
+  }catch{return null;}finally{if(ownedBusy)busy=false;}
+ };
+ return Object.assign(review,{prepare,discardPrepared,rebindCompleteGroupSource});
 }

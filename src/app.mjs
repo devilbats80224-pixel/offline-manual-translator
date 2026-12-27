@@ -204,6 +204,7 @@ async function nativePdfWorkerReplacement(input){
 }
 
 if(nativePdfWorker?.prepare)nativePdfWorkerReplacement.prepare=nativePdfWorker.prepare;
+if(nativePdfWorker?.rebindCompleteGroupSource)nativePdfWorkerReplacement.rebindCompleteGroupSource=nativePdfWorker.rebindCompleteGroupSource;
 
 const $=id=>document.getElementById(id);
 initFinishedPair();
