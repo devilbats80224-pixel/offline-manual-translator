@@ -241,7 +241,7 @@ function releaseLaneContract(workflow){
  assert.match(publish,/^    needs: \[release-scope, sop-docs, offline-regression\]$/mu);
  for(const p of [prod,publish])assert.ok(p.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'")&&p.includes("needs.offline-regression.result == 'success'")&&p.includes('group: paperflow-production-pages')&&p.includes('name: github-pages'));
  assert.ok(prod.includes("needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success'"));
- assert.ok(publish.includes("needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success'"));
+ assert.ok(publish.split("\n").includes("    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}"));
  for(const evidence of ['git ls-remote origin refs/heads/main','assert.deepEqual(scope.runtimePin,pin)','await stagePinnedTranslatorRuntime({dest:',"await stageIllustratedGuide('pages-output')",'node scripts/stage-illustrated-sop.mjs --readback','index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs','test "$expected" = "$actual"'])assert.ok(publish.includes(evidence),evidence);
 }
 test('independent SOP lane preserves all old product gates and exact live runtime custody',()=>{
@@ -255,6 +255,7 @@ test('independent SOP lane preserves all old product gates and exact live runtim
   ['run: test "$SOP_RESULT" = success','run: true'],
   ["if: needs.release-scope.outputs.lane != 'docs-candidate'","if: false"],
   ['needs: [release-scope, sop-docs, offline-regression]','needs: release-scope'],
+  ["if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}","if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}"],
   ["needs.sop-docs.result == 'success' && needs.offline-regression.result","needs.offline-regression.result"],
   ['assert.deepEqual(scope.runtimePin,pin)','void pin'],
   ['await stagePinnedTranslatorRuntime({dest:', 'await unrelated({dest:'],

@@ -1604,7 +1604,7 @@ jobs:
   pages-sop-deploy:
     name: Deploy only verified SOP on the unchanged official Pages runtime
     needs: [release-scope, sop-docs, offline-regression]
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
