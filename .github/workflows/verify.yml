@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - run: node --test test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
+      - run: node --test test/static-sop-policy.test.mjs test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
       - name: Stage the exact guide and actual candidate package
         env:
           SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}

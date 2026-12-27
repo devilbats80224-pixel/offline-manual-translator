@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts
-      - run: node --test test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
+      - run: node --test test/static-sop-policy.test.mjs test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs
       - name: Verify actual currently deployed runtime identity and stage exact guide
         run: |
           set -euo pipefail
