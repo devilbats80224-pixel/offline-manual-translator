@@ -367,10 +367,11 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   }
   if(owned.some((n,i)=>i>0&&n<=owned[i-1]))return null;
   if(prior)superseded.push(prior);
-  if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||q.beforeProvider.scope!==null||indices.length<2||prior))return null;
+  const scopedShort=!!q.beforeProvider?.scope&&q.beforeProvider.scope===q.beforeProvider.profile+':edition-local-'+g.edition;
+  if(Object.hasOwn(q,'beforeProvider')&&(!q.beforeProvider||Reflect.ownKeys(q.beforeProvider).length!==2||!['profile','scope'].every(k=>own(q.beforeProvider,k))||!['fab','litho'].includes(q.beforeProvider.profile)||(!scopedShort&&q.beforeProvider.scope!==null)||indices.length<2||prior||scopedShort&&(!own(q,'associationSourceGlossary')||!validReviewedSourceGlossary(q.associationSourceGlossary,true)||q.associationSourceGlossary.some(p=>p.kind!=='reviewed-scoped-source-lexical'))))return null;
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
-  if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
-  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:!q.beforeProvider&&!q.singletonBeforeProvider});
+  if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider&&!scopedShort||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
+  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
   readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior}));
  }
  const boundCurrent=()=>{
@@ -547,8 +548,10 @@ export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,
   if(!p||typeof source!=='string'||!dense(ordinals,20)||ordinals.length<2||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||proof.readings!==p.reviewedScope?.readings)return null;
   const found=p.reviewedGroups.filter(g=>g.beforeProvider&&g.beforeProvider.profile===profile&&g.beforeProvider.scope===scope&&g.reading.source===source&&equalRefs(g.indices,ordinals));
   if(found.length!==1||!p.reviewedCurrent()||!p.current())return null;const g=found[0],units=section.units,refs=g.indices.map(i=>units[i]);let valid=true;
-  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&g.indices.every((i,k)=>units[i]===refs[k])&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
-  return current()?Object.freeze({text:g.reading.target,reading:g.reading,current}):null;
+  const scoped=!!g.associationSourceGlossary,graph=scoped&&captureAutomaticSourceGraph(doc,scope);
+  if(scoped&&(!graph||detectDocumentProfile(doc.sections)!==profile||detectAutomaticMemoryScopeForDocument(doc,profile)!==scope))return null;
+  const current=()=>{if(!valid)return false;try{valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&g.indices.every((i,k)=>units[i]===refs[k])&&(!scoped||graph())&&p.reviewedCurrent()&&p.current();}catch{valid=false;}return valid;};
+  return current()?Object.freeze({source:g.reading.source,text:g.reading.target,reading:g.reading,sourceGlossary:g.associationSourceGlossary,current}):null;
  }catch{return null;}
 }
 
@@ -557,7 +560,7 @@ export function readReviewedCompleteNativeGroup(proof,{doc,page,ordinals,source,
 // pins. Bind their current semantic lookup separately from physical rows.
 export function reviewedCompleteNativeAssociationCandidates(proof){
  const p=proofs.get(proof);
- return p&&proof.readings===p.reviewedScope?.readings?Object.freeze(p.reviewedGroups.filter(g=>!g.beforeProvider&&!g.singletonBeforeProvider).map(g=>g.reading)):Object.freeze([]);
+ return p&&proof.readings===p.reviewedScope?.readings?Object.freeze(p.reviewedGroups.filter(g=>g.reading.reviewedAssociationRequired).map(g=>g.reading)):Object.freeze([]);
 }
 export function reviewedCompleteNativeAssociationSupersessions(proof){
  const p=proofs.get(proof);
@@ -573,7 +576,7 @@ export function readReviewedCompleteNativeAssociations(proof,{doc,page,profile,s
   const scanRefs=hasScans?scans.slice():null;
   let valid=true;const current=()=>{if(!valid)return false;try{return valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&Object.hasOwn(doc,'scannedPages')===hasScans&&doc.scannedPages===scans&&(!hasScans||own(doc,'scannedPages')&&plainCrossArray(scans,400)&&equalRefs(scans,scanRefs))&&graph()&&p.reviewedCurrent()&&p.current();}catch{return valid=false;}};
   if(!current())return [];
-  return p.reviewedGroups.filter(g=>!g.beforeProvider&&!g.singletonBeforeProvider).map(g=>{
+  return p.reviewedGroups.filter(g=>g.reading.reviewedAssociationRequired).map(g=>{
    const refs=g.indices.map(i=>units[i]);let live=true;
    const bound=()=>{if(!live)return false;try{return live=current()&&g.indices.every((i,k)=>units[i]===refs[k]);}catch{return live=false;}};
    return Object.freeze({reading:g.reading,ordinals:g.indices,source:g.reading.source,text:g.reading.target,sourceGlossary:g.associationSourceGlossary,current:bound,sourceOnly:true,automaticStore:false,paintAuthority:false});

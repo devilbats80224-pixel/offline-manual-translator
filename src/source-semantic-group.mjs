@@ -623,7 +623,16 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  if(!live())return null;
  if(!parts)return fail('source-plan');
  const receipt=singleton?receipts.get(group.token):null;
- const prior=completeReview?reviewedNativeCompleteGroupTarget(group,doc):singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?(compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source)?reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope}):null):await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
+ let shortPrior=null;
+ if(short){
+  const sourcePrior=reviewedShortStepTarget(group,doc,{profile:reviewedProfile,scope:reviewedScope});
+  if(sourcePrior?.sourceGlossary&&reviewedTerms instanceof Map){
+   const stamp=JSON.stringify([...reviewedTerms]),glossary=reviewedSingletonSourceGlossary(doc,reviewedProfile,group.source,sourcePrior.text,reviewedTerms,sourcePrior.sourceGlossary,{strictAssociation:sourcePrior,page:group.members[0].page});let valid=true;
+   const current=()=>{if(!valid)return false;try{return valid=sourcePrior.current()&&!!glossary?.current()&&JSON.stringify([...reviewedTerms])===stamp;}catch{return valid=false;}};
+   if(current())shortPrior=Object.freeze({...sourcePrior,current});
+  }else if(sourcePrior&&!sourcePrior.sourceGlossary&&compatibleReviewedParagraphTerms(reviewedTerms,reviewedProfile,group.source))shortPrior=sourcePrior;
+ }
+ const prior=completeReview?reviewedNativeCompleteGroupTarget(group,doc):singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?shortPrior:await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
   const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});

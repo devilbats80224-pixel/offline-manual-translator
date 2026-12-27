@@ -39,7 +39,7 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  assert.ok(start>0&&end>start);let revision=0,override=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+args.edition,scopeFor:()=> 'fab',sourceConflictFor:()=>false,findScopedCorrection:(_c,_scope,t)=>t===override?'owner correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};
  const run=new Function(...Object.keys(bindings),app.slice(start,end)+'return reconstructedBodySection;')(...Object.values(bindings));
- const card=await run(job,body);assert.ok(!card||card.current());assert.equal(JSON.stringify(body),before);const visible=(card?.section.result??[]).map(H);assert.ok(pin.groups.every(g=>visible.includes(g.targetSHA)===Boolean(g.beforeProvider||g.singletonBeforeProvider)));
+ const card=await run(job,body);assert.ok(!card||card.current());assert.equal(JSON.stringify(body),before);const visible=(card?.section.result??[]).map(H);assert.ok(pin.groups.every(g=>visible.includes(g.targetSHA)===Boolean(g.beforeProvider&&!g.associationSourceGlossary||g.singletonBeforeProvider)));
  let negatives=singleton.negatives;
  const supersession=pin.groups.find(g=>g.supersedes);
  if(supersession){
