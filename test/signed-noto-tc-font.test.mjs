@@ -66,3 +66,10 @@ test('explicit signed Serif TC Regular/Bold separate exact aliases, no fallback 
   }
  }finally{await rm(dir,{recursive:true,force:false});}
 });
+
+test('Serif fit binds metric bytes to the returned attested face and releases every acquired handle on failure',async()=>{
+ const {retainAttestedSerifFace,releaseAttestedSerifFaces}=await import('./signed-noto-tc-font.mjs'),faces=[],released=[],error=Error('first release error');
+ const make=(style,throws=false)=>({receipt:{faceSHA:'a'.repeat(64),family:'Noto Serif CJK TC',style,exactMetrics:true,exactStackPixels:true},release:()=>{released.push(style);if(throws)throw error;}});
+ const bytes=Uint8Array.of(1,2,3);assert.throws(()=>retainAttestedSerifFace(faces,{style:'Regular',font:make('Regular'),bytes,glyphs:['A']}));assert.equal(faces.length,1);assert.equal(faces[0].advances,null);
+ assert.throws(()=>retainAttestedSerifFace(faces,{style:'Bold',font:make('Bold',true),bytes,glyphs:['B']}));assert.equal(faces.length,2);assert.throws(()=>releaseAttestedSerifFaces(faces),e=>e===error);assert.deepEqual(released,['Bold','Regular']);assert.equal(faces.length,0);releaseAttestedSerifFaces(faces);
+});

@@ -44,3 +44,17 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
   return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
  }catch(e){if(a)GlobalFonts.remove(a);if(b)GlobalFonts.remove(b);throw e;}
 }
+
+// Register custody of a newly returned attestation before any subsequent
+// assertion can throw. The metric bytes must independently match that exact
+// attested face (the attester reads its own file), not merely the same path.
+export function retainAttestedSerifFace(faces,{style,font,bytes,glyphs}){
+ const record={style,font,advances:null};faces.push(record);
+ assert.equal(H(bytes),font.receipt.faceSHA);assert.equal(font.receipt.family,'Noto Serif CJK TC');assert.equal(font.receipt.style,style);assert.equal(font.receipt.exactMetrics,true);assert.equal(font.receipt.exactStackPixels,true);
+ const advances=new Map(glyphs.map(ch=>[ch,sfntGlyphAdvance(bytes,ch)]));assert.ok([...advances.values()].every(v=>Number.isFinite(v)&&v>0));record.advances=advances;return record;
+}
+export function releaseAttestedSerifFaces(faces){
+ let first=null;
+ while(faces.length){const f=faces.pop();try{f.font.release();}catch(e){first??=e;}}
+ if(first)throw first;
+}

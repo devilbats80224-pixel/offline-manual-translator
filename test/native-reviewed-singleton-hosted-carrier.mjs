@@ -154,7 +154,7 @@ async function checkSplit({source,edition,wire,input,view,joint=false}){
 // One actual signed Serif regular/bold source-fit witness. Reuses the
 // already authenticated package and existing hosted temporary directory;
 // no production font/paint grant, no model/browser, no duplicate package.
-async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,sfntGlyphAdvance,temp}){
+async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp}){
  const id='asml-cornell-stepper-training',entry=rows.find(r=>r.id===id),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
  assert.equal(entry?.sha256,edition);const filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename));assert.equal(H(source),edition);
  const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===3),expected=pin.groups.find(g=>g.sourceSHA==='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac');assert.equal(expected.targetSHA,'af1f2797e17ed764fea1ee40055206c3759f656e41c2433bbfd4ba4084a5095d');
@@ -172,7 +172,7 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
     const fontPath=path.join(temp,'serif-'+style+'.otf'),receiptPath=path.join(temp,'serif-'+style+'.json');
     const receipt=execFileSync('python3',['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,style,'Serif'],{encoding:'utf8',timeout:30000});await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});
     const texts=emphasis.segments.filter(s=>s.bold===(style==='Bold')).flatMap(s=>[...target.slice(s.start,s.end)]),unique=[...new Set(texts)],bytes=await readFile(fontPath),font=await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas,style,family:'Serif'});
-    const advances=new Map(unique.map(ch=>[ch,sfntGlyphAdvance(bytes,ch)]));assert.ok([...advances.values()].every(v=>Number.isFinite(v)&&v>0));faces.push({style,font,advances});assert.equal(font.receipt.family,'Noto Serif CJK TC');assert.equal(font.receipt.style,style);assert.equal(font.receipt.exactMetrics,true);assert.equal(font.receipt.exactStackPixels,true);
+    retainAttestedSerifFace(faces,{style,font,bytes,glyphs:unique});
    }
    stage='signed-serif-whole-fit';let calls=0;const ctx=measureCanvas.getContext('2d');
    const flow=prepareReviewedCompleteGroupTargetFlow({emphasis,current:()=>true,measure:(text,size,traits)=>{
@@ -199,19 +199,19 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
   });
   assert.ok(fitReceipt);assert.equal(result.preprovider,1);assert.equal(result.provider,0);console.log(JSON.stringify({stage:'reviewed-complete-group-signed-fit',...fitReceipt}));return fitReceipt;
  }catch(e){console.error(JSON.stringify({stage:'reviewed-complete-group-signed-fit',firstHeld:stage,edition,page:3,result:'held'}));throw e;}
- finally{measureCanvas.width=measureCanvas.height=1;for(const f of faces.reverse())f.font.release();await task.destroy();}
+ finally{try{measureCanvas.width=measureCanvas.height=1;}finally{try{releaseAttestedSerifFaces(faces);}finally{await task.destroy();}}}
 }
 
 try{
  if(!sourceOnly){
   assert.ok(process.env.RUNNER_TEMP);temp=await mkdtemp(path.join(process.env.RUNNER_TEMP,'native-singleton-font-'));
-  const {createCanvas:canvas,GlobalFonts}=await import('@napi-rs/canvas'),{attestSignedNotoTc,sfntGlyphAdvance}=await import('./signed-noto-tc-font.mjs');
+  const {createCanvas:canvas,GlobalFonts}=await import('@napi-rs/canvas'),{attestSignedNotoTc,sfntGlyphAdvance,retainAttestedSerifFace,releaseAttestedSerifFaces}=await import('./signed-noto-tc-font.mjs');
   const fontPath=path.join(temp,'tc-Regular.otf'),receiptPath=path.join(temp,'face-Regular.json');
   const receipt=execFileSync('python3',['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,'Regular'],{encoding:'utf8',timeout:30000});await writeFile(receiptPath,receipt,{flag:'wx',mode:0o600});
   const targets=wanted.filter(w=>w.ready).flatMap(w=>{const m=rows.find(r=>r.id===w.id),p=reviewed.pages.find(p=>p.edition===m.sha256&&p.page===w.page),g=p.groups.find(g=>g.rows[0].index===w.ordinal);return [...g.target];});
   const unique=[...new Set(targets)],fontBytes=await readFile(fontPath),metrics=unique.map(ch=>[ch,sfntGlyphAdvance(fontBytes,ch)]);assert.ok(metrics.every(([,advance])=>Number.isFinite(advance)&&advance>0));
   fonts={font:await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas}),canvas,GlobalFonts};
-  if(mode==='ordinary')await verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,sfntGlyphAdvance,temp});
+  if(mode==='ordinary')await verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedNotoTc,retainAttestedSerifFace,releaseAttestedSerifFaces,temp});
   assert.ok(['ordinary','sop'].includes(mode),'hosted split is one actual packaged mode per lane');
   const {createPackagedSingletonSplitProbe}=await import('./native-reviewed-singleton-packaged-split.mjs');splitProbe=await createPackagedSingletonSplitProbe(mode,metrics);
  }
@@ -380,4 +380,4 @@ try{
  }
 }catch{
  console.error(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,result:'held',physicalCandidateOnly:true,hostSaveAcceptance:'held'}));process.exitCode=1;
-}finally{try{await splitProbe?.close();}finally{fonts?.font.release();if(temp)await rm(temp,{recursive:true,force:false});}}
+}finally{try{await splitProbe?.close();}finally{try{fonts?.font.release();}finally{if(temp)await rm(temp,{recursive:true,force:false});}}}
