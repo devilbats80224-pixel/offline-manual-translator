@@ -159,7 +159,7 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
  const id='asml-cornell-stepper-training',entry=rows.find(r=>r.id===id),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
  assert.equal(entry?.sha256,edition);const filename=path.join(root,'fixtures',id+'.pdf');assert.equal(await realpath(filename),filename);const source=new Uint8Array(await readFile(filename));assert.equal(H(source),edition);
  const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===3),expected=pin.groups.find(g=>g.sourceSHA==='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac');assert.equal(expected.targetSHA,'af1f2797e17ed764fea1ee40055206c3759f656e41c2433bbfd4ba4084a5095d');
- let stage='source',fontStage=null;const task=open(source.slice()),faces=[],measureCanvas=canvas(8,8);
+ let stage='source',fontStage=null,fontAdvance=null;const task=open(source.slice()),faces=[],measureCanvas=canvas(8,8);
  try{
   const pdf=await task.promise,sections=[];let raw;
   assert.equal(pdf.numPages,entry.pages);
@@ -173,8 +173,8 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
     const fontPath=path.join(temp,'serif-'+style+'.otf'),receiptPath=path.join(temp,'serif-'+style+'.json');
     fontStage='projection-process';const projected=projectSignedFace(['-B',fileURLToPath(new URL('./signed-noto-tc-face.py',import.meta.url)),path.join(process.env.RUNNER_TEMP,'ubuntu-cjk-font/font.deb'),fontPath,style,'Serif']);if(!projected.ok){fontStage=projected.held;assert.fail('signed Serif projection held');}
     fontStage='receipt-write';await writeFile(receiptPath,projected.receipt,{flag:'wx',mode:0o600});
-    fontStage='face-target-read';const texts=emphasis.segments.filter(s=>s.bold===(style==='Bold')).flatMap(s=>[...target.slice(s.start,s.end)]),unique=[...new Set(texts)],bytes=await readFile(fontPath),font=await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas,style,family:'Serif',onStage:s=>{fontStage=s;}});
-    fontStage='face-retain-custody';retainAttestedSerifFace(faces,{style,font,bytes,glyphs:unique});fontStage=null;
+    fontStage='face-target-read';const texts=emphasis.segments.filter(s=>s.bold===(style==='Bold')).flatMap(s=>[...target.slice(s.start,s.end)]),unique=[...new Set(texts)],bytes=await readFile(fontPath),font=await attestSignedNotoTc({fontPath,receiptPath,target:unique.join(''),GlobalFonts,canvas,style,family:'Serif',onStage:(s,detail)=>{fontStage=s;fontAdvance=s==='face-advance-parity'?detail??null:null;}});
+    fontStage='face-retain-custody';fontAdvance=null;retainAttestedSerifFace(faces,{style,font,bytes,glyphs:unique});fontStage=null;
    }
    stage='signed-serif-whole-fit';let calls=0;const ctx=measureCanvas.getContext('2d');
    const flow=prepareReviewedCompleteGroupTargetFlow({emphasis,current:()=>true,measure:(text,size,traits)=>{
@@ -204,7 +204,7 @@ async function verifyHostedWholeGroupSignedFit({canvas,GlobalFonts,attestSignedN
    fitReceipt={edition,page:3,pixelRuns,browser:{workerSourceRebound:true,used:browser.rows.filter(r=>r.used).length,unused:browser.rows.filter(r=>!r.used).length,pixelRuns:browser.pixelRuns,calls:browser.calls,faceSHAs:browser.faceSHAs},targetSHA:flow.targetSHA,sourcePlanSHA:flow.sourcePlanSHA,styleTranscriptSHA:flow.styleTranscriptSHA,used:flow.rows.filter(r=>r.used).length,unused:flow.rows.filter(r=>!r.used).length,points:flow.rows.flatMap(r=>r.runs.map(x=>x.size)),calls,faces:faces.map(f=>f.font.receipt),sourceOnly:true,physicalAcceptance:'held'};return flow;
   });
   assert.ok(fitReceipt);assert.equal(result.preprovider,1);assert.equal(result.provider,0);console.log(JSON.stringify({stage:'reviewed-complete-group-signed-fit',...fitReceipt}));return fitReceipt;
- }catch(e){console.error(JSON.stringify({stage:'reviewed-complete-group-signed-fit',firstHeld:stage,fontStage,edition,page:3,result:'held'}));throw e;}
+ }catch(e){console.error(JSON.stringify({stage:'reviewed-complete-group-signed-fit',firstHeld:stage,fontStage,fontAdvance,edition,page:3,result:'held'}));throw e;}
  finally{try{measureCanvas.width=measureCanvas.height=1;}finally{try{releaseAttestedSerifFaces(faces);}finally{await task.destroy();}}}
 }
 

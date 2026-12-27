@@ -23,7 +23,7 @@ export function projectSignedFace(args){
  catch(e){return {ok:false,held:signedFaceProjectionHeld(e?.stderr)};}
 }
 export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas,style='Regular',family:familyKey='Sans',onStage}){
- const observe=stage=>{try{onStage?.(stage);}catch{}};
+ const observe=(stage,detail)=>{try{onStage?.(stage,detail);}catch{}};
  observe('face-role');
  assert.ok(style==='Regular'||style==='Bold');
  assert.ok(familyKey==='Sans'||familyKey==='Serif');
@@ -52,6 +52,12 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
    return {mismatches:errors.filter(v=>!Number.isFinite(v)||v>=.03).length,maxError:errors.every(Number.isFinite)?Math.max(...errors):null};
   };
   observe('face-advance-parity');const explicitStats=metricStats(explicit.advances),stackStats=metricStats(actual.advances);
+  // This reports the requested routes, never a guessed resolved font. Reuse
+  // already measured aggregate stats; no glyph, text, bytes, path or pixels.
+  if(explicitStats.mismatches||stackStats.mismatches){
+   const bounded=s=>Object.freeze({mismatches:s.mismatches,maxError:typeof s.maxError==='number'&&Number.isFinite(s.maxError)?Math.round(Math.min(4096,s.maxError)*1000000)/1000000:null,capped:typeof s.maxError==='number'&&s.maxError>4096});
+   if(expected.length<=4096)observe('face-advance-parity',Object.freeze({style,family:familyKey,glyphCount:expected.length,explicitRequested:style==='Bold'?'explicit-bold':'explicit-regular',stackRequested:familyKey==='Serif'?'serif-canonical':'sans-canonical',resolvedFace:'unknown',explicit:bounded(explicitStats),stack:bounded(stackStats)}));
+  }
   assert.ok(expected.every((v,i)=>Math.abs(explicit.advances[i]-32*v)<.03&&Math.abs(actual.advances[i]-32*v)<.03),
    JSON.stringify({stage:'signed-tc-advance-parity',style,glyphCount:expected.length,explicit:explicitStats,stack:stackStats,threshold:.03}));
   observe('face-metric-parity');assert.deepEqual(explicit.advances,actual.advances);assert.equal(explicit.width,actual.width);assert.equal(explicit.right,actual.right);
