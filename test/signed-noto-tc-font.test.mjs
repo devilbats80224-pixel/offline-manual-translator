@@ -42,3 +42,27 @@ test('selected signed Bold uses its own explicit variant alias and actual stack 
   await assert.rejects(run({explicitDrift:.031}));
  }finally{await rm(dir,{recursive:true,force:false});}
 });
+
+
+test('explicit signed Serif TC Regular/Bold separate exact aliases, no fallback or wrong receipt',async()=>{
+ const {attestSignedNotoTc}=await import('./signed-noto-tc-font.mjs');
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),path=await import('node:path');
+ const dir=await mkdtemp(path.join(process.cwd(),'.signed-serif-test-'));
+ try{
+  const bytes=fixture(),fontPath=path.join(dir,'test.otf'),receiptPath=path.join(dir,'receipt.json');await writeFile(fontPath,bytes);
+  const base={packageSHA:'7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c',faceSHA:createHash('sha256').update(bytes).digest('hex'),family:'Noto Serif CJK TC',sameTables:true};
+  for(const style of ['Regular','Bold']){
+   const alias='PokadotVerifiedNotoSerifTc'+(style==='Bold'?'Bold':''),prefix=style==='Bold'?'bold ':'',receipt={...base,style,weightClass:style==='Bold'?700:400};
+   const run=async({changed={},family='Serif',fallback=false,pixels=false,foreignAlias=false,partialRegistration=false}={})=>{
+    await writeFile(receiptPath,JSON.stringify({...receipt,...changed}));
+    const registered=new Set(foreignAlias?[alias]:[]),calls=[],GlobalFonts={has:s=>registered.has(s),register:(b,s)=>{assert.deepEqual(b,bytes);if(partialRegistration&&s===receipt.family)return null;registered.add(s);return s;},remove:s=>registered.delete(s)};
+    const canvas=()=>({getContext:()=>({font:'',fillText(){},measureText(){calls.push(this.font);const width=this.font.includes('serif')&&fallback?29:30.4;return {width,actualBoundingBoxRight:width};},getImageData(){return {data:new Uint8ClampedArray([this.font.includes('serif')&&pixels?1:0,0,0,255])};}})});
+    try{const result=await attestSignedNotoTc({fontPath,receiptPath,target:'一',GlobalFonts,canvas,style,family});result.release();
+     assert.ok(calls.includes(prefix+'32px "'+alias+'"'));assert.ok(calls.includes(prefix+'32px "Noto Serif CJK TC",serif'));assert.equal(result.receipt.family,receipt.family);return result;
+    }finally{assert.equal(registered.size,foreignAlias?1:0);}
+   };
+   assert.equal((await run()).receipt.exactStackPixels,true);
+   for(const opts of [{changed:{family:'Noto Sans CJK TC'}},{changed:{style:style==='Bold'?'Regular':'Bold'}},{changed:{weightClass:style==='Bold'?400:700}},{changed:{faceSHA:'0'.repeat(64)}},{family:'Unknown'},{fallback:true},{pixels:true},{foreignAlias:true},{partialRegistration:true}])await assert.rejects(run(opts));
+  }
+ }finally{await rm(dir,{recursive:true,force:false});}
+});

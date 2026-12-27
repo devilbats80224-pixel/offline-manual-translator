@@ -4,21 +4,27 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const H=b=>createHash('sha256').update(b).digest('hex');
-const family='Noto Sans CJK TC',alias='PokadotVerifiedNotoTc';
-const stack='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+const variants=Object.freeze({
+ Sans:Object.freeze({family:'Noto Sans CJK TC',alias:'PokadotVerifiedNotoTc',stack:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'}),
+ Serif:Object.freeze({family:'Noto Serif CJK TC',alias:'PokadotVerifiedNotoSerifTc',stack:'"Noto Serif CJK TC",serif'})
+});
 import {sfntGlyphIdentity,sfntGlyphAdvance} from './sfnt-glyph-advance.mjs';
 export {sfntGlyphIdentity,sfntGlyphAdvance};
-export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas,style='Regular'}){
+export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFonts,canvas,style='Regular',family:familyKey='Sans'}){
  assert.ok(style==='Regular'||style==='Bold');
+ assert.ok(familyKey==='Sans'||familyKey==='Serif');
+ const {family,alias,stack}=variants[familyKey];
  const variantAlias=style==='Bold'?alias+'Bold':alias,fontPrefix=style==='Bold'?'bold ':'';
 
  const bytes=await readFile(fontPath),receipt=JSON.parse(await readFile(receiptPath,'utf8'));
  assert.equal(receipt.packageSHA,'7d64b985f6fe128c99eae5610d5c047338e572bdcfb2bb09736be01b824a7f6c');
- assert.equal(receipt.faceSHA,H(bytes));assert.equal(receipt.family,family);assert.equal(receipt.style,style);if(style==='Bold')assert.equal(receipt.weightClass,700);assert.equal(receipt.sameTables,true);
+ assert.equal(receipt.faceSHA,H(bytes));assert.equal(receipt.family,family);assert.equal(receipt.style,style);if(familyKey==='Serif'||style==='Bold')assert.equal(receipt.weightClass,style==='Bold'?700:400);assert.equal(receipt.sameTables,true);
  assert.ok(!GlobalFonts.has('PingFang TC')&&!GlobalFonts.has('Microsoft JhengHei'));
- const a=GlobalFonts.register(bytes,variantAlias),b=GlobalFonts.register(bytes,family);
- assert.ok(a&&b&&GlobalFonts.has(variantAlias)&&GlobalFonts.has(family));
+ if(familyKey==='Serif')assert.ok(!GlobalFonts.has(variantAlias),'foreign explicit serif alias');
+ let a,b;
  try{
+  a=GlobalFonts.register(bytes,variantAlias);assert.ok(a&&GlobalFonts.has(variantAlias));
+  b=GlobalFonts.register(bytes,family);assert.ok(b&&GlobalFonts.has(family));
   const expected=Array.from(target,ch=>sfntGlyphAdvance(bytes,ch));assert.ok(expected.every(x=>Number.isFinite(x)&&x>0));
   const capture=f=>{
    const c=canvas(512,64),g=c.getContext('2d');g.font=fontPrefix+'32px '+f;g.fillStyle='#000';g.textBaseline='alphabetic';
@@ -36,5 +42,5 @@ export async function attestSignedNotoTc({fontPath,receiptPath,target,GlobalFont
   assert.deepEqual(explicit.advances,actual.advances);assert.equal(explicit.width,actual.width);assert.equal(explicit.right,actual.right);
   assert.ok(explicit.pixels.some((v,i)=>i%4===3&&v>0));assert.ok(explicit.pixels.every((v,i)=>v===actual.pixels[i]));
   return {receipt:{faceSHA:receipt.faceSHA,collectionSHA:receipt.collectionSHA,faceIndex:receipt.faceIndex,family,style,selectedGlyphs:expected.length,exactMetrics:true,exactStackPixels:true},release:()=>{GlobalFonts.remove(a);GlobalFonts.remove(b);}};
- }catch(e){GlobalFonts.remove(a);GlobalFonts.remove(b);throw e;}
+ }catch(e){if(a)GlobalFonts.remove(a);if(b)GlobalFonts.remove(b);throw e;}
 }
