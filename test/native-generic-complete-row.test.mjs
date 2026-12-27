@@ -101,7 +101,7 @@ test('exact rectangular vector page completes a multiline owner, including an em
 test('generic full target planning is restricted to the existing verified owner path',async()=>{
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layout,/let compact=!genericPageToken&&Boolean\(concise&&\(fieldHeading\|\|verifiedSupplyRow\|\|nativeMaterial\)\);\s*if\(compact\)glyphs=styledAtoms\(concise\);\s*fit\(\);\s*if\(genericPageToken&&!found\)return rejectGenericOwner\('generic-stamp-fit-held'\);/u);
- assert.match(layout,/const rejectGenericOwner=stage=>\{noteGeneric\(stage\);genericOwnerRefusal=genericCollector\.rejectUnsupportedOwner\(pdfOwner\);return genericOwnerRefusal==='rejected'\?rejected:staleProcedure;\};/u);
+ assert.match(layout,/const rejectGenericOwner=\(stage,detail\)=>\{noteGeneric\(stage,detail\);genericOwnerRefusal=genericCollector\.rejectUnsupportedOwner\(pdfOwner\);return genericOwnerRefusal==='rejected'\?rejected:staleProcedure;\};/u);
  assert.match(layout,/if\(!found&&!contextualActive\)\{/u); // ordinary compact fallback remains
  assert.match(layout,/if\(!found&&!compactScopedControl&&!nativeMaterial\)\{/u); // ordinary extension remains
  assert.match(layout,/if\(!vectorScopes\|\|compact\|\|expanded\|\|emphasis\|\|draw.length!==t.boxes.length\)/u); // complete owner gate remains

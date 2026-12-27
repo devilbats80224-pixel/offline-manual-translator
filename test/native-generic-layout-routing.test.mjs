@@ -60,14 +60,23 @@ test('actual extracted layout stamp queues exact genuine target at owner begin; 
 });
 test('actual generic layout refuses an untyped stamp or clip before any PNG embedding',async()=>{
  const f=await makeInventedGenericTargetTileFixture();try{
-  const p=f.pages[0],doc=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),collector=createReviewedGenericCommitCollector({doc,sourceSha:f.sourceSha,candidate:f.source,candidateSha:f.sourceSha,current:()=>true}),t=readReviewedGenericNativeTargetTile(p.tileToken);
-  const run=new Function('genericCollector','genericPageToken','savedOwner','canvas','rect','clipRect','reviewedTile','out',`
+  const p=f.pages[0],t=readReviewedGenericNativeTargetTile(p.tileToken);
+  const run=new Function('composition','observeGeneric','genericCollector','genericPageToken','savedOwner','canvas','rect','clipRect','reviewedTile','out','guard',`
      const direct=false,stampedRegions=[],saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
+     ${piece('const noteGeneric=', '\n    const fo13Attempt=')}
      ${piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)','        const opList=await originalPage.getOperatorList()')}
-     return stamp(canvas,rect,[],null,null,clipRect,reviewedTile);`);
-  const q=t.bounds,rect={x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1]},owner=collector.beginOwner({pageToken:p.pageToken,ordinal:0,protectedScopes:[[140,85,150,95]],viewports:[1,1.5].map(scale=>p.args.originalPage.getViewport({scale})),current:()=>true});
-  assert.equal(await run(collector,p.pageToken,owner,p.args.canvas,rect,rect,p.tileToken,doc),false);assert.equal(doc.images.length,0);
-  assert.equal(await collector.finalizeSamePage([{page:1,scopes:[q]}],{host:{},source:f.source,open,OPS,createCanvas}),null);
+     return stamp(canvas,rect,[],null,guard,clipRect,reviewedTile);`);
+  const q=t.bounds,rect={x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1]};
+  for(const kind of ['clip','untyped','foreign','stale']){
+   const doc=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),collector=createReviewedGenericCommitCollector({doc,sourceSha:f.sourceSha,candidate:f.source,candidateSha:f.sourceSha,current:()=>true}),owner=collector.beginOwner({pageToken:p.pageToken,ordinal:0,protectedScopes:[[140,85,150,95]],viewports:[1,1.5].map(scale=>p.args.originalPage.getViewport({scale})),current:()=>true});assert.ok(owner);
+   const trace=createReviewedSingletonCompositionTrace(),composition=trace.begin(),observed=[];let pngCalls=0;
+   const canvas={toBlob(){pngCalls++;throw Error('refused stamp must not encode PNG');}},tile=kind==='untyped'?null:kind==='foreign'?{...p.tileToken}:p.tileToken;
+   assert.equal(await run(composition,stage=>observed.push(stage),collector,p.pageToken,owner,canvas,rect,kind==='clip'?rect:null,tile,doc,kind==='stale'?()=>false:null),false,kind);
+   assert.equal(pngCalls,0,kind);assert.equal(doc.images.length,0,kind);
+   trace.seal();const stage=kind==='stale'?'composition-entered':kind==='foreign'?'generic-stamp-collector-stage-held':'generic-stamp-legacy-paint-held';
+   assert.deepEqual(observed,kind==='stale'?[]:[stage],kind);assert.deepEqual(trace.read('composition-held'),{plan:null,stage},kind);
+   assert.equal(await collector.finalizeSamePage([{page:1,scopes:[q]}],{host:{},source:f.source,open,OPS,createCanvas}),null,kind);
+  }
  }finally{await f.close();}
 });
 
