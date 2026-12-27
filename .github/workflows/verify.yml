@@ -275,6 +275,12 @@ jobs:
           else
             npx playwright install "$ENGINE"
           fi
+      - name: Verify readable illustrated guide at four phone widths
+        if: matrix.engine == 'chromium'
+        run: |
+          guide_tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$guide_tmp"' EXIT
+          GUIDE_ENGINE=chromium GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
       - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
         id: mobile_webkit_host
         if: matrix.engine == 'webkit'
