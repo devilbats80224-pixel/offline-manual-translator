@@ -23,3 +23,14 @@ test('reject stale, digest mismatch and mid-stage live change',async()=>{
   await assert.rejects(stagePinnedTranslatorRuntime({dest:join(d,'race'),expectedRuntime:m,fetcher:mock({changeAfter:true})}),/changed during/);
  }finally{await rm(d,{recursive:true,force:true});}
 });
+test('snapshot pin before awaited fetch, reject accessor or changed mutable source',async()=>{
+ const d=await mkdtemp(join(process.cwd(),'.pinned-sop-'));try{
+  const mutable={...m},fetcher=mock();
+  const q=await stagePinnedTranslatorRuntime({dest:join(d,'pin'),expectedRuntime:mutable,fetcher:async(...a)=>{mutable.sop_full_sha256='0'.repeat(64);return fetcher(...a);}});
+  assert.equal(q.runtime.sop_full_sha256,m.sop_full_sha256);assert.ok(Object.isFrozen(q.runtime));
+  let invoked=false;const getter={...m};Object.defineProperty(getter,'index_sha256',{enumerable:true,get(){invoked=true;return m.index_sha256;}});
+  await assert.rejects(stagePinnedTranslatorRuntime({dest:join(d,'getter'),expectedRuntime:getter,fetcher:mock()}),/Exact observed runtime/);
+  assert.equal(invoked,false);
+ }finally{await rm(d,{recursive:true,force:true});}
+});
+

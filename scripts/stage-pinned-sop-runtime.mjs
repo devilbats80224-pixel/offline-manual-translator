@@ -22,18 +22,23 @@ async function current(fetcher){
  const m=JSON.parse(Buffer.concat(buf).toString());if(!validateLiveManifest('translator',m))throw Error('Invalid official runtime identity');return runtimeOnly(m);
 }
 export async function stagePinnedTranslatorRuntime({dest,expectedRuntime,fetcher=fetch}){
- if(!validateLiveManifest('translator',expectedRuntime)||Object.hasOwn(expectedRuntime,'illustrated_sop'))throw Error('Exact observed runtime required');
- const matches=m=>JSON.stringify(runtimeOnly(expectedRuntime))===JSON.stringify(runtimeOnly(m));
+ // Snapshot exact data properties before any awaited fetch; a mutable caller cannot switch pins mid-stage.
+ if(!expectedRuntime||typeof expectedRuntime!=='object'||Array.isArray(expectedRuntime)||Object.keys(expectedRuntime).length!==keyset.length)throw Error('Exact observed runtime required');
+ const data=keyset.map(k=>Object.getOwnPropertyDescriptor(expectedRuntime,k));
+ if(data.some(d=>!d||!Object.hasOwn(d,'value')||typeof d.value!=='string'))throw Error('Exact observed runtime required');
+ const pin=Object.freeze(Object.fromEntries(keyset.map((k,i)=>[k,data[i].value])));
+ if(!validateLiveManifest('translator',pin))throw Error('Exact observed runtime required');
+ const matches=m=>JSON.stringify(pin)===JSON.stringify(runtimeOnly(m));
  if(!matches(await current(fetcher)))throw Error('Official runtime changed before stage');
  await mkdir(dest); // no overwrite/merge into an existing directory
  for(const [name,key] of Object.entries(ASSETS)){
   const r=await get(fetcher,name),h=createHash('sha256');let n=0;
   const meter=new Transform({transform(chunk,_enc,done){n+=chunk.length;if(n>250*1024*1024)return done(new Error('Official runtime asset exceeds bound'));h.update(chunk);done(null,chunk);}});
   const file=join(dest,name);await pipeline(Readable.fromWeb(r.body),meter,createWriteStream(file,{flags:'wx',mode:0o600}));
-  if(n<1||(await stat(file)).size!==n||h.digest('hex')!==expectedRuntime[key])throw Error('Official runtime SHA mismatch: '+name);
+  if(n<1||(await stat(file)).size!==n||h.digest('hex')!==pin[key])throw Error('Official runtime SHA mismatch: '+name);
  }
  if(!matches(await current(fetcher)))throw Error('Official runtime changed during stage');
- await writeFile(join(dest,'build.json'),JSON.stringify(runtimeOnly(expectedRuntime))+'\n',{flag:'wx',mode:0o600});
+ await writeFile(join(dest,'build.json'),JSON.stringify(pin)+'\n',{flag:'wx',mode:0o600});
  // The existing stageIllustratedGuide appends only guide manifest; it cannot alter these runtime identities.
- return Object.freeze({runtime:runtimeOnly(expectedRuntime),assetNames:Object.freeze(Object.keys(ASSETS)),publicationAuthorized:false});
+ return Object.freeze({runtime:pin,assetNames:Object.freeze(Object.keys(ASSETS)),publicationAuthorized:false});
 }
