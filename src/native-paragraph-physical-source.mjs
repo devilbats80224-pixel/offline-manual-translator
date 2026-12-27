@@ -1,11 +1,11 @@
 // Whole paragraph source-only candidate: no translated member slicing, no
 // placement/Save/semantic or memory authority. Re-open immutable original
 // bytes and prove every selected source line through existing native omission.
-import {nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage} from './source-semantic-group.mjs';
+import {nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupTarget} from './source-semantic-group.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
-import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission} from './pdf-native-scoped-omission.mjs';
+import {prepareDisplayBoundPageOmission,prepareReviewedNativeSingletonSourceOmission,prepareReviewedCompleteGroupSourceOmission} from './pdf-native-scoped-omission.mjs';
 import {proveDisjointNativeIccRasterSource} from './native-disjoint-icc-raster-source.mjs';
 import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
@@ -38,9 +38,10 @@ const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
 const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
 const scope=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];
 const freeze=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
-function paragraphShape(doc,group){
+function paragraphShape(doc,group,independentSource=false){
  const singleton=group?.role==='native-reviewed-singleton';
- if(!singleton&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!nativeSemanticGroupCurrent(group,doc))return null;
+ const complete=group?.role==='native-reviewed-complete-reading';
+ if(!singleton&&!complete&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||!independentSource&&!nativeSemanticGroupCurrent(group,doc))return null;
  const page=group.members[0].page,ordinals=group.members.map(m=>m.ordinal);
  if(page<1||page>24||ordinals.length<(singleton?1:2)||ordinals.length>(singleton?1:4)||group.members.some(m=>m.page!==page)||ordinals.some((o,i)=>i>0&&o!==ordinals[i-1]+1))return null;
  const section=doc.sections[page-1],owners=nativeItemOwnershipForDocument(doc,page)?.rows;
@@ -69,8 +70,10 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
  let task;
  try{
   if(signal?.aborted||!bytes(source)||source.length<1||source.length>8*1024*1024||sourceSha!==doc?.fileDigest||!(/^[a-f0-9]{64}$/u.test(sourceSha))||typeof open!=='function'||!OPS)return null;
-  const shape=paragraphShape(doc,group);if(!shape)return null;
-  const sealed=source.slice(),current=()=>!signal?.aborted&&doc.fileDigest===sourceSha&&eqBytes(source,sealed)&&same(paragraphShape(doc,group),shape);
+  const complete=group?.role==='native-reviewed-complete-reading';
+  const prior=complete?reviewedNativeCompleteGroupTarget(group,doc):null;
+  const shape=paragraphShape(doc,group);if(!shape||complete&&!prior?.current())return null;
+  const sealed=source.slice(),current=()=>!signal?.aborted&&doc.fileDigest===sourceSha&&eqBytes(source,sealed)&&same(paragraphShape(doc,group),shape)&&(!complete||prior.current()&&shape.ordinals.every(i=>doc.sections[shape.page-1].units[i].tr===null));
   if(await sha(sealed)!==sourceSha||!current())return null;
   task=open(sealed.slice());const pdf=await task.promise;if(!current()||pdf.numPages!==doc.sections.length||pdf.numPages>24)return null;
   const page=await pdf.getPage(shape.page);if(!current()||page.rotate!==0||!same(page.view,shape.view)||!same(await page.getAnnotations({intent:'any'}),[])||!current())return null;
@@ -85,9 +88,9 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
    const pin=pins[0],token=await preparePublicReconstructedBodyReading({source:sealed,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections});if(!token||!current())return null;
    original.publicReconstructedBodyReadingAt=p=>p===shape.page?readPublicReconstructedBodyReading(token):null;
    sourceGroups=reviewedNativeSingletonGroupsForPage(original,shape.page-1,{profile:pin.profile,scope:pin.scope});
-  }else sourceGroups=nativeSemanticGroupsForPage(original,shape.page-1);
-  const members=sourceGroups.filter(g=>g.role===group.role&&same(g.members,group.members));
-  if(members.length!==1||!same(paragraphShape(original,members[0]),shape))return null;
+  }else if(!complete)sourceGroups=nativeSemanticGroupsForPage(original,shape.page-1);
+  const members=complete?[]:sourceGroups.filter(g=>g.role===group.role&&same(g.members,group.members));
+  if(complete?!prior.current()||!same(paragraphShape(original,group,true),shape):members.length!==1||!same(paragraphShape(original,members[0]),shape))return null;
   const rasterNames=['paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintSolidColorImageMask','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat'];
   const raster=new Set(rasterNames.map(n=>OPS[n]).filter(Number.isInteger));
   const hasRaster=list.fnArray.some(n=>raster.has(n));
@@ -100,12 +103,12 @@ export async function prepareNativeParagraphPhysicalSource({source,sourceSha,doc
   if(!nativeProtected||!current())return null;
   const protectedSource=[...nativeProtected,...(rasterProof?.protectedRaster??[])];
   const targets=freeze(shape.lines.map((b,i)=>({scope:shape.scopes[i].slice(),original:b.source})));
-  if(singleton&&shape.scopes.some(q=>protectedSource.some(r=>overlap(q,r))))return null;
+  if((singleton||complete)&&shape.scopes.some(q=>protectedSource.some(r=>overlap(q,r))))return null;
   const args={source:sealed.slice(),sourceSha,open,OPS,pageNumber:shape.page,targets,displayRotation:0};
-  const omitted=singleton?await prepareReviewedNativeSingletonSourceOmission({...args,doc:original,group:members[0]}):await prepareDisplayBoundPageOmission(args);
+  const omitted=singleton?await prepareReviewedNativeSingletonSourceOmission({...args,doc:original,group:members[0]}):complete?await prepareReviewedCompleteGroupSourceOmission({...args,doc,group}):await prepareDisplayBoundPageOmission(args);
   if(!current()||!omitted||omitted.binding.sourceSha!==sourceSha||omitted.binding.pageNumber!==shape.page||!same(omitted.binding.scopes,shape.scopes)||
      !Number.isSafeInteger(omitted.binding.operators)||omitted.binding.operators<shape.lines.length||await sha(omitted.bytes)!==omitted.binding.sha||!current())return null;
-  if(rasterProof){const graph=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha,candidate:omitted.bytes,selectedPage:shape.page,current});if(graph?.candidateSHA!==omitted.binding.sha||!current())return null;}
+  if(rasterProof||complete){const graph=await proveNativeOriginalResourcePreservation({source:sealed,sourceSha,candidate:omitted.bytes,selectedPage:shape.page,current});if(graph?.candidateSHA!==omitted.binding.sha||!current())return null;}
   await task.destroy();task=null;if(!current())return null;
   const protectedConflicts=shape.scopes.flatMap((q,i)=>protectedSource.some(r=>overlap(q,r))?[i]:[]);
   const plan=freeze({edition:sourceSha,page:shape.page,members:shape.ordinals.slice(),lines:shape.lines.map(b=>({x:b.x,y:b.y,w:b.w,h:b.h})),

@@ -21,7 +21,7 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
  if(!pin)return {groups:0,singletons:0,members:0,newAffected:0,negatives:0,associations:{known:0,active:0,held:0,preprovider:0,provider:0,negatives:0,priorNoGroup:0,sourceContextHeld:0,currentTermConflict:0,wholeQualityHeld:0,currentContextHeld:0,memberProviderMiss:0}};
  const singleton=await verifyReviewedSingletonSource(doc,app,proof,pin);
- const associations=await verifyReviewedGroupAssociations(doc,pin,proof);
+ const associations=await verifyReviewedGroupAssociations(doc,pin,proof,args.source);
  const s=args.section,newRows=proof.readings.filter(r=>r.reviewedCompleteNativeGroup);
  if(reviewed.pages.some(p=>p.edition===pin.edition&&p.groups.some(g=>g.beforeProvider))){const step=await verifyReviewedShortStepSource(doc,app,proof,pin);assert.equal(step.groups,pin.groups.some(g=>g.beforeProvider)?1:0);}
  assert.deepEqual(newRows.map(r=>r.targetSHA),pin.groups.map(r=>r.targetSHA));
