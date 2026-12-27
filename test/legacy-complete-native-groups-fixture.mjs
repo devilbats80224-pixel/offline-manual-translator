@@ -1,0 +1,66 @@
+// Real original legacy whole-target groups: no model, paint or durable DB.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import {prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,translateNativeContinuedParagraph,commitContinuedParagraphReading,currentApprovedCommittedParagraphReading} from '../src/source-semantic-group.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence} from '../src/translation-time-association.mjs';
+import {captureDocumentSourceContext,captureImageCoverageContext} from '../src/upload-coverage.mjs';
+import {parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {detectAutomaticMemoryScopeForDocument} from '../src/automatic-translation-memory.mjs';
+import {deriveConsumableTerms} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
+import catalogue from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
+import {verifyNativeMainBodyProjectionSource} from './native-main-body-projection-source-fixture.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const cases=new Map([['foamtec-33',['92a46c41']],['asml-cornell-stepper-training',['9c4d6187','465c2045','23f12ecf']],['foamtec-26',['98bfc86f']],['foamtec-22',['41103730']],['foamtec-27',['ab3c88c8','2d4431cf']],['foamtec-21',['8b459e85']],['foamtec-23',['d1413bf8']]]);
+export async function verifyLegacyCompleteNativeGroupsFixture(root,{appSource=null}={}){
+ const manifestBytes=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifestBytes),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
+ const manifest=JSON.parse(manifestBytes),total={groups:0,provider:0,associationReadback:0,negative:0};
+ for(const [id,expected] of cases){
+  const bytes=new Uint8Array(await readFile(path.join(root,'fixtures',id+'.pdf'))),edition=H(bytes),original=manifest.rows.find(r=>r.id===id);assert.equal(edition,original.sha256);assert.equal(bytes.length,original.bytes);
+  const task=getDocument({data:bytes.slice(),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pdf=await task.promise,sections=[],raws=[],tokens=new Map();
+   for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),raw=await pg.getTextContent();raws.push(raw);sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);}
+   const doc={fileDigest:edition,sections,scannedPages:[],renderComparison(){throw Error('no paint');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>readPublicReconstructedBodyReading(tokens.get(p))};
+   const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(doc,profile),defaults=parseGlossary(defaultTerms(profile)),facts=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:facts,reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}).terms;
+   const found=[];
+   for(const g of catalogue.filter(g=>g.edition===edition&&g.legacyCompleteGroups)){
+    const p=g.page,s=sections[p-1],originalArgs={source:bytes,edition,pageCount:pdf.numPages,raw:raws[p-1],section:s,sections},token=await preparePublicReconstructedBodyReading(originalArgs);assert.ok(token);tokens.set(p,token);
+    const originalProof=readPublicReconstructedBodyReading(token);for(const pin of g.legacyCompleteGroups)assert.equal(originalProof.readings.filter(r=>r.sourceSHA===pin.sourceSHA).length,1);
+    const copiedSection={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},copiedSections=sections.slice();copiedSections[p-1]=copiedSection;
+    const copiedToken=await preparePublicReconstructedBodyReading({...originalArgs,section:copiedSection,sections:copiedSections,raw:structuredClone(raws[p-1])});
+    const copiedProof=readPublicReconstructedBodyReading(copiedToken);for(const pin of g.legacyCompleteGroups)assert.ok(!copiedProof?.readings.some(r=>r.sourceSHA===pin.sourceSHA));total.negative++;
+    let blocked=null;const args={profile,scope,terms,current:()=>true,blocked:t=>t===blocked},lookup=prepareReviewedCompleteNativeAssociations(doc,p-1,args),groups=reviewedNativeCompleteGroupsForPage(doc,p-1,lookup),readings=[];
+    for(const pin of g.legacyCompleteGroups){
+     const group=groups.find(x=>H(x.source)===pin.sourceSHA);assert.ok(group,pin.sourceSHA.slice(0,8));
+     const reading=await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:()=>{total.provider++;throw Error('approved group must not invoke model');},reviewedProfile:profile,reviewedScope:scope,reviewedTerms:terms,maintenance:true});
+     assert.ok(reading);assert.equal(H(reading.text),pin.targetSHA);assert.ok(commitContinuedParagraphReading(reading,doc,()=>true));assert.ok(currentApprovedCommittedParagraphReading(reading,doc,p));assert.equal(currentApprovedCommittedParagraphReading({...reading},doc,p),null);
+     assert.deepEqual(group.members.map(m=>m.ordinal),pin.rows.map(r=>r.index));readings.push(reading);total.groups++;found.push(pin.sourceSHA.slice(0,8));total.negative++;
+     await verifyNativeMainBodyProjectionSource({doc,section:s,reading,sourceBytes:bytes,appSource});
+    }
+    const entries=sections.map(x=>({label:x.label??String(x.p),lines:x.units.map(u=>u.text),result:x.units.map(u=>u.text),unresolved:x.units.map(()=>true)})),entry=entries[p-1],rows=s.units.map((unit,i)=>Object.freeze({unit,source:entry.lines[i],target:entry.result[i],disposition:'untranslated'}));
+    const revision=['legacy-complete-group'],tokenForPage=captureImageCoverageContext(doc,p,revision,captureDocumentSourceContext(doc));assert.ok(tokenForPage);
+    assert.ok(await sealTranslationAssociationPage({doc,section:s,entry,rows,token:tokenForPage,revision,readRevision:()=>revision,current:()=>true,verify:()=>{throw Error('no inference');},approvedAssociations:lookup,committedReadings:readings}));
+    const evidence=readTranslationAssociationEvidence(doc,entries),whole=evidence.find(x=>x.page===p)?.whole??evidence[0]?.whole??[];
+    for(const pin of g.legacyCompleteGroups){const matches=whole.filter(q=>q.sourceSHA===pin.sourceSHA&&q.targetSHA===pin.targetSHA);assert.equal(matches.length,1);assert.equal(matches[0].automaticStore,false);assert.equal(matches[0].paintAuthority,false);total.associationReadback++;}
+    assert.deepEqual(historyAssociationEvidence(evidence,edition,entries),evidence);
+    const first=readings[0];blocked=first.source;assert.equal(currentApprovedCommittedParagraphReading(first,doc,p),null);blocked=null;assert.equal(currentApprovedCommittedParagraphReading(first,doc,p),null);total.negative+=2;
+    const fresh=prepareReviewedCompleteNativeAssociations(doc,p-1,args),candidate=fresh.active.find(x=>x.reading.sourceSHA===H(first.source));assert.ok(candidate);
+    const key=[...terms.keys()].find(k=>first.source.toLowerCase().includes(k.toLowerCase()));if(key){terms.userKeys.add(key);assert.equal(candidate.current(),false);terms.userKeys.delete(key);assert.equal(candidate.current(),false);total.negative+=2;}
+   }
+   assert.deepEqual(found.sort(),expected.slice().sort());
+  }finally{await task.destroy();}
+ }
+ assert.equal(total.groups,10);assert.equal(total.associationReadback,10);assert.equal(total.provider,0);return total;
+}

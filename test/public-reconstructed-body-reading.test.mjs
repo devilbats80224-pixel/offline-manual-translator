@@ -1,4 +1,7 @@
-import {compileReconstructedFixture} from './source-extraction-closure.mjs';
+import {compileReconstructedFixture,compileSourceExtraction} from './source-extraction-closure.mjs';
+import {recordNativeItemOwnership,nativeLineSourceProjection} from '../src/native-item-ownership.mjs';
+import {parseGlossary} from '../src/core.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
 import {readReticleUnloadUiPair,readReticleUnloadUiWhole} from '../src/publisher-equipment-ui-relations.mjs';
 import {printedNumericInvariant,printedNumericTokens} from '../src/printed-literal-policy.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';
@@ -6,7 +9,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewedComplete from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
-import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
+import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,closedReconstructedNativeOwnerPartition,readPublicReconstructedNativeOwnerGroups} from '../src/public-reconstructed-body-reading.mjs';
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
  assert.equal(publicReconstructedBodyPages.length,147);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
@@ -36,13 +39,14 @@ test('independently reviewed native complete groups add exact whole readings, ne
  assert.equal(reviewedComplete.remainingPartialReviewReceiptSHA,'60b0aad20389f09221d1f03ce95794bf3997830e3d9e9424a1adf646a543f137');
  assert.equal(reviewedComplete.nonoverlapEightReviewReceiptSHA,'07c7f3aa89b5cca63e6e67ff9c402a53314cd903f2f1c3dc6a85460cc9ea890a');
  assert.equal(reviewedComplete.nonoverlapOrderedNumericReviewReceiptSHA,'292085612fb872c89f8451445405cb667dad79f82c059aca8c884f40e44b2935');
- assert.equal(reviewedComplete.cornellIntactGroupPeerReceiptSHA,'99158a05f8c81fc2d379cc43f646d88350b38a3d96b63e15af8617f9e06e9055');assert.equal(reviewedComplete.pages.length,64);let groups=0,members=0,coexisting=0;
+ assert.equal(reviewedComplete.cornellIntactGroupPeerReceiptSHA,'99158a05f8c81fc2d379cc43f646d88350b38a3d96b63e15af8617f9e06e9055');assert.equal(reviewedComplete.closedFragmentReviewReceiptSHA,'7c538a482833caa4467d6400ba0341aa9ac26808473324710ae50573287a93f2');assert.equal(reviewedComplete.pages.length,65);let groups=0,members=0,coexisting=0;
  const scoped=(key,value,scope)=>({keySHA:hash(key),valueSHA:hash(value),targetTermSHA:hash(value),kind:'reviewed-scoped-source-lexical',scopeSHA:hash(scope)});
  const exactAssociations=new Map([
   ['7494ce40ab313a2eda98ef2f69288bd31cedfb243fabe0a742c3aeb79b841073',{edition:'1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122',targetSHA:'baaa5101518403045448652215d5642003f4b6f9786aa8bab728cd5e96aadd1f',pins:[{keySHA:hash('ht5790s'),valueSHA:hash('高纖無塵布（MiraWIPE）（HT5790S）'),targetTermSHA:hash('高纖無塵布')}]}],
   ['00bf74660885a0827ff579ccd47c0b4181c55053253a7268f84566122baa5347',{edition:'27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b',targetSHA:'cb37f33cd884c6fa209be68dd49558ffb8311903a1fa296ead3282d4b917f90e',beforeProvider:{profile:'fab',scope:'fab:edition-local-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'},pins:[scoped('exit load lock','出口裝載室','lam-rainbow-9600-metal-etch'),scoped('resist strip','去光阻','lam-rainbow-9600-metal-etch'),scoped('dry surface passivation','乾式表面鈍化','lam-rainbow-9600-metal-etch')]}],
   ['d9e47ffce241b31fb4f40c5cbbdf147e49783147864967c574d9f4a58075a0c4',{edition:'165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b',targetSHA:'ce017722fbc54d7d3f632eee5572a1e1e7dc547f0bfa2a48fa0e18c9459c70d5',pins:[scoped('oxide slurry','氧化物研磨液','amat-cmp-tungsten-oxide')]}]
  ]);
+ const exactRoles=new Map([["db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6",{"edition":"7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451","page":1,"targetSHA":"f98107532e7d1d6465d3537cf1b918e2d2f8ae8968637bd760af178b55549cd9","indices":[17,18,19],"closedFragmentRole":{"role":"duration-label-v1","qaSourceSHA":"db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6"}}],["9c316b631fda1a4ed57166e803c787db23c01b106debedaaeb356b912b759b95",{"edition":"009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73","page":7,"targetSHA":"b2a179b285b6df6b0b19d16659e2966d3cd750c5b9f086d30221d428c3e2a7d2","indices":[10],"singleMemberMainRole":"closed-standalone-v1"}],["4b30273d9c1a6c1e983fcd82b55ba0d68fdb41a7f80f5d9e6f727b8042073bc5",{"edition":"311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9","page":1,"targetSHA":"95ec859ec4d972089b6ec6806df3975e40674abc8c2b38d1a29e7e69e63f3784","indices":[17],"singleMemberMainRole":"closed-paragraph-v1"}],["d5c5375f8352f2874affc1008da25d876e3084187ea0e79799382de43086dd53",{"edition":"311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9","page":6,"targetSHA":"14f5f326b4eaee98607b633f77c748f129cda1b8327e857afa977cbd2211acfb","indices":[13],"singleMemberMainRole":"numbered-batch-field-v1"}],["812d4aa78f1f782b3b13b77ff0ec75bdebe793a51b953cdea5d29b42d6d42aec",{"edition":"311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9","page":9,"targetSHA":"d7fc34dfbb6317df4326f4fbd005b77dabc4ac683849e3f1bf5e71298ebc5e70","indices":[7],"singleMemberMainRole":"numbered-complete-v1"}],["1978118d7596ba20d8279bc8f7be76abd7ee1f4d73ce0278fddbd1d589cbdff3",{"edition":"817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc","page":1,"targetSHA":"be4e6f91ebc85a88812a03b3243235bdb98e884a519777cdb99b4563c7e86fd4","indices":[8],"singleMemberMainRole":"numbered-colon-v1"}],["fa5ccbc5f86e2d8d401b8b058c03e5f9974401e7cf6306cb7ca2cf3f0ef60ee7",{"edition":"817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc","page":3,"targetSHA":"e262ad8c2154466eee7202b3fa5958925ec5c9ac41d995551348327dcca48e4b","indices":[1],"singleMemberMainRole":"numbered-complete-v1"}],["22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b",{"edition":"055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39","page":1,"targetSHA":"8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592","indices":[9,10,11,12,13],"closedFragmentRole":{"role":"raised-degree-procedure-v1","qaSourceSHA":"c43df67eabec0d5a4a0ac78e8593fe7bb92cc4455988a65f5b67b52f1150cf1c","degreeRaw":{"indices":[42,43,44],"rawSHAs":["446717374e71b6da6cdc825b291eea2ea8202b07a6c5471340c10b0f22c49399","4b8987597a2ee0f16a0765e80932afd5bf8bc5db0d7ebd408a5be80dda5798e6","6dae0b40514dada44b2557effa1189ac709b53b0b455a2a8ecd95fe65d27ed5f"]},"priorTargetSHA":"8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592"}}]]),seenRoles=new Set();
  const seenAssociations=new Set();
  for(const page of reviewedComplete.pages){
   assert.ok(Object.isFrozen(page));assert.ok([page.edition,page.rawSHA,page.nativeSHA,page.fontPartitionSHA].every(valid));const old=catalog.find(g=>g.edition===page.edition&&g.page===page.page);
@@ -52,12 +56,17 @@ test('independently reviewed native complete groups add exact whole readings, ne
    const expected=exactAssociations.get(g.sourceSHA);assert.ok(expected);assert.ok(!seenAssociations.has(g.sourceSHA));seenAssociations.add(g.sourceSHA);
    assert.equal(page.edition,expected.edition);assert.equal(page.page,1);assert.equal(g.targetSHA,expected.targetSHA);assert.deepEqual(g.associationSourceGlossary,expected.pins);assert.deepEqual(g.beforeProvider,expected.beforeProvider);
   }
-  for(const g of page.groups){assert.deepEqual(Object.keys(g).sort(),g.associationSourceGlossary?['associationSourceGlossary',...(g.beforeProvider?['beforeProvider']:[]),'nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.beforeProvider?['beforeProvider','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.singletonBeforeProvider?['nextSHA','previousSHA','rows','singletonBeforeProvider','sourceSHA','target','targetSHA']:g.previousBoundary?['nextSHA','previousBoundary','previousSHA','rows','sourceSHA','target','targetSHA']:g.nextBoundary?['nextBoundary','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.supersedes?['nextSHA','previousSHA','rows','sourceSHA','supersedes','target','targetSHA']:['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']);assert.ok([g.sourceSHA,g.targetSHA].every(valid));if(g.previousBoundary){assert.equal(g.previousSHA,null);assert.equal(g.rows[0].index,0);assert.equal(g.previousBoundary.page,page.page-1);assert.ok([g.previousBoundary.nativeSHA,g.previousBoundary.lastSourceSHA,g.previousBoundary.lastOwnerSHA].every(valid));}else assert.ok(valid(g.previousSHA));if(g.nextBoundary){assert.equal(g.nextSHA,null);assert.equal(g.nextBoundary.page,page.page+1);assert.ok([g.nextBoundary.nativeSHA,g.nextBoundary.firstSourceSHA,g.nextBoundary.firstOwnerSHA].every(valid));}else assert.ok(valid(g.nextSHA));assert.equal(hash(g.target),g.targetSHA);if(g.beforeProvider)assert.deepEqual(g.beforeProvider,exactAssociations.get(g.sourceSHA)?.beforeProvider??{profile:'fab',scope:null});
+  for(const g of page.groups){
+   const expectedKeys=g.associationSourceGlossary?['associationSourceGlossary',...(g.beforeProvider?['beforeProvider']:[]),'nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.beforeProvider?['beforeProvider','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.singletonBeforeProvider?['nextSHA','previousSHA','rows','singletonBeforeProvider','sourceSHA','target','targetSHA']:g.previousBoundary?['nextSHA','previousBoundary','previousSHA','rows','sourceSHA','target','targetSHA']:g.nextBoundary?['nextBoundary','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.supersedes?['nextSHA','previousSHA','rows','sourceSHA','supersedes','target','targetSHA']:['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA'];
+   const role=exactRoles.get(g.sourceSHA);
+   if(role){assert.ok(!seenRoles.has(g.sourceSHA));seenRoles.add(g.sourceSHA);assert.equal(page.edition,role.edition);assert.equal(page.page,role.page);assert.equal(g.targetSHA,role.targetSHA);assert.deepEqual(g.rows.map(r=>r.index),role.indices);
+    const key=role.closedFragmentRole?'closedFragmentRole':'singleMemberMainRole';assert.deepEqual(g[key],role[key]);expectedKeys.push(key);}
+   assert.deepEqual(Object.keys(g).sort(),expectedKeys.sort());assert.ok([g.sourceSHA,g.targetSHA].every(valid));if(g.previousBoundary){assert.equal(g.previousSHA,null);assert.equal(g.rows[0].index,0);assert.equal(g.previousBoundary.page,page.page-1);assert.ok([g.previousBoundary.nativeSHA,g.previousBoundary.lastSourceSHA,g.previousBoundary.lastOwnerSHA].every(valid));}else assert.ok(valid(g.previousSHA));if(g.nextBoundary){assert.equal(g.nextSHA,null);assert.equal(g.nextBoundary.page,page.page+1);assert.ok([g.nextBoundary.nativeSHA,g.nextBoundary.firstSourceSHA,g.nextBoundary.firstOwnerSHA].every(valid));}else assert.ok(valid(g.nextSHA));assert.equal(hash(g.target),g.targetSHA);if(g.beforeProvider)assert.deepEqual(g.beforeProvider,exactAssociations.get(g.sourceSHA)?.beforeProvider??{profile:'fab',scope:null});
    for(const r of g.rows){assert.deepEqual(Object.keys(r).sort(),['index','ownerSHA','sourceSHA']);assert.ok(valid(r.sourceSHA)&&valid(r.ownerSHA));if(seen.has(r.index)){assert.equal(g.supersedes?.index,r.index);const prior=old.members.find(x=>x.index===r.index);assert.equal(g.supersedes.sourceSHA,prior.sourceSHA);assert.equal(g.supersedes.targetSHA,prior.targetSHA);assert.ok(g.target.includes(prior.target));}else seen.add(r.index);members++;}
    groups++;
   }
  }
- assert.equal(groups,83);assert.equal(members,130);assert.equal(coexisting,17);assert.deepEqual([...seenAssociations].sort(),[...exactAssociations.keys()].sort());
+ assert.equal(groups,85);assert.equal(members,138);assert.equal(coexisting,18);assert.deepEqual([...seenRoles].sort(),[...exactRoles.keys()].sort());assert.deepEqual([...seenAssociations].sort(),[...exactAssociations.keys()].sort());
 });
 test('actual app reading-only adapter keeps canonical rows, vetoes stale companion and correction, no stored authority',async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
@@ -121,8 +130,10 @@ test('actual supplemental card obeys existing reading-side selector without repl
  assert.ok(a>0&&b>a);
  const job={},section={},added=[],el={isConnected:true,append:x=>added.push(x)};
  const document={createElement:tag=>({tag,dataset:{},children:[],append(...xs){this.children.push(...xs);}})};
- const run=new Function('j','s','current','el','document','reconstructedBodySection',app.slice(a,b));
- run(job,section,job,el,document,async()=>({current:()=>true,section:{label:'review',result:['設定'],lines:['Settings']}}));
+ const {readReconstructedFullRawDraftSection}=await import('../src/native-main-body-projection.mjs');
+ assert.equal(readReconstructedFullRawDraftSection({doc:job.doc,body:section}),null,'existing supplemental card carries no private full raw draft');
+ const run=new Function('j','s','current','el','document','reconstructedBodySection','readReconstructedFullRawDraftSection',app.slice(a,b));
+ run(job,section,job,el,document,async()=>({current:()=>true,section:{label:'review',result:['設定'],lines:['Settings']}}),readReconstructedFullRawDraftSection);
  await Promise.resolve();
  assert.equal(added.length,1);
  const [title,target,source]=added[0].children;
@@ -248,12 +259,22 @@ test('explicit grouped source-only partitions bind disjoint complete native clau
 });
 
 test('Cornell exact previously held groups preserve source-only role and all-or-none atomic membership',async()=>{
+ const currentCornellTarget=m=>{
+ if(m.sourceSHA==='465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf'){
+  assert.equal(m.joinedCandidateTargetSHA,'e35b3997bcc4bf76e220704148937f1f5ec1236f9861635280e004692becdae6');return 'cce0cfce794ea4d8004c8c976bbfdb90a4abaffde1b5fd53cdfaeecaba0b700c';
+ }
+ if(m.sourceSHA==='23f12ecfc919ca36a59c4449ac10ce1237af029d961573589bce29c4691565ac'){
+  assert.equal(m.joinedCandidateTargetSHA,'2448a0d2ba295050e3f77b85e8928bca5d43a05c40d95f84d2da422b016e583e');return '32bceef62229eda41d59e6bd884054cf754a0058cb2171548a7c4af8edf4c3ea';
+ }
+ return m.joinedCandidateTargetSHA;
+};
+
  const locators=(await import('./cornell-held20-source-locators.json',{with:{type:'json'}})).default;
  const entries=catalog.filter(g=>g.edition===locators.edition);
  assert.equal(entries.length,8);assert.equal(entries.reduce((n,g)=>n+g.members.length,0),16);assert.equal(entries.reduce((n,g)=>n+g.affected.length,0),20);
  for(const p of locators.pages){const g=entries.find(g=>g.page===p.page);assert.ok(g.nativeGroups&&!Object.hasOwn(g,'primaryGroups'));
   assert.equal(g.rawSHA,p.rawSHA);assert.equal(g.nativeSHA,p.nativeSHA);
-  assert.deepEqual(g.members.map(m=>[m.sourceSHA,m.targetSHA,m.nativeIndices??[m.index]]),p.members.map(m=>[m.sourceSHA,m.joinedCandidateTargetSHA,m.rows.map(r=>r.index)]));
+  assert.deepEqual(g.members.map(m=>[m.sourceSHA,m.targetSHA,m.nativeIndices??[m.index]]),p.members.map(m=>[m.sourceSHA,currentCornellTarget(m),m.rows.map(r=>r.index)]));
   assert.deepEqual(g.affected,p.members.flatMap(m=>m.rows.map(({index,sourceSHA})=>({index,sourceSHA}))));
  }
  assert.equal(entries.some(g=>g.page===2||g.page===3||g.page===8),false);
@@ -333,4 +354,197 @@ test('seventeen exact recovery readings preserve disjoint partitions and origina
 test('eighteen actual independently reviewed native singleton opt-ins preserve exact source and target roles',()=>{
  const pins=reviewedComplete.pages.flatMap(p=>p.groups.filter(g=>g.singletonBeforeProvider).map(g=>[g.targetSHA.slice(0,8),g.rows.length,g.singletonBeforeProvider,p.edition]));
  assert.deepEqual(pins.filter(x=>!x[2].structure).map(x=>x[0]).sort(),['148ce86d','67260e0c','69dfd724','99dcb1e0','f2711d56','fc80a927']);assert.deepEqual(pins.filter(x=>x[2].structure==='closed-standalone').map(x=>x[0]).sort(),['3003b06e','52c1b974','5a9ebd78','6ed6e31a','83ab1d6e','8c61306d','90e96d6a','914c9fcc','e3b3109c','e9cdc2d6','e9db3b48']);assert.deepEqual(pins.filter(x=>x[2].structure==='closed-printed-observation').map(x=>x[0]),['fb2e5403']);assert.equal(reviewedComplete.singletonGlossaryReviewReceiptSHA,'8c0c16e1048c6329a35926323552b4265e8f2abfc86c83a8d33408f2b6c06cd2');assert.deepEqual(pins.filter(x=>x[2].sourceGlossary).map(x=>x[0]).sort(),['914c9fcc','e9db3b48']);assert.deepEqual(pins.filter(x=>x[2].scope?.includes(':edition-local-')).map(x=>x[0]).sort(),["67260e0c", "69dfd724", "6ed6e31a", "99dcb1e0", "fc80a927"]);assert.ok(pins.every(([sha,n,r,edition])=>n===1&&['fab','litho'].includes(r.profile)&&r.scope=== (['5a9ebd78','e3b3109c'].includes(sha)?'fab:lam-2300-exelan-flex-hotplate-oxide':["67260e0c", "69dfd724", "99dcb1e0", "6ed6e31a", "fc80a927"].includes(sha)?r.profile+':edition-local-'+edition:null)));
+});
+
+test('closed raw reconstruction binds complete disjoint native owners without inventing a member target',()=>{
+ const H=s=>createHash('sha256').update(s).digest('hex');
+ const rawRows=[['Inspect '],['the seal'],[' unrelated'],['.']],nativeRows=[['Inspect','Inspect',[]],['the seal.','the seal.',[]],['unrelated','unrelated',[]]];
+ const row=(ordinal,indices)=>Object.freeze({ordinal,indices:Object.freeze(indices),sourceSHA:H(nativeRows[ordinal][0]),role:'native-extraction-source-items-only'});
+ const ownership={itemCount:4,rows:[row(0,[0]),row(1,[1,3]),row(2,[2])]},affected=[{index:0,sourceSHA:H('Inspect')},{index:1,sourceSHA:H('the seal.')}],member={indices:[0,1,3],slices:[[0,0,8],[1,0,8],[3,0,1]]};
+ const args={member,rawRows,nativeRows,ownership,affected},proof=closedReconstructedNativeOwnerPartition(args);
+ assert.ok(proof);assert.equal(proof.source,'Inspect the seal.');assert.deepEqual(proof.ordinals,[0,1]);assert.deepEqual(proof.rawIndices,[0,1,3]);assert.equal(proof.paintAuthority,false);
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,member:{indices:[0,1],slices:[[0,0,8],[1,0,8]]}}),null,'partial owner cannot consume remaining original ink');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,member:{...member,slices:[[0,0,7],[1,0,7],[3,0,1]]}}),null,'partial nonblank character refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,member:{...member,slices:[[0,0,8],[1,0,8],[1,0,1],[3,0,1]]}}),null,'duplicate source slice refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,ownership:{itemCount:4,rows:[row(0,[0]),row(1,[1,3,2]),row(2,[2])]}}),null,'foreign raw owner refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,ownership:{itemCount:4,rows:[row(0,[0]),row(1,[1,3]),row(2,[3])]}}),null,'duplicate native owner refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,affected:[affected[0]]}),null,'unreviewed owner refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,ownership:{itemCount:4,rows:[row(0,[0]),null,row(2,[2])]}}),null,'missing owner refused');
+ assert.equal(closedReconstructedNativeOwnerPartition({...args,ownership:{...ownership,itemCount:5}}),null,'foreign raw page item count refused');
+ assert.deepEqual(readPublicReconstructedNativeOwnerGroups({readings:[],hasRawNativeOwnerGroups:true},{doc:{sections:[],renderComparison(){}},page:1}),[],'structural proof cannot mint private reading authority');
+});
+
+test('actual closed raw owner bridge projects one complete reviewed BODY reading and never overwrites independent rows',async()=>{
+ const H=s=>createHash('sha256').update(s).digest('hex'),source=new Uint8Array([1,2,3,4,5]),edition=H(source),texts=['Inspect',' the seal.'],target='檢查密封件。';
+ const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,80-i*20],width:i?50:35,height:10,hasEOL:true,fontName:'f'}))};
+ const boxes=raw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false})),units=boxes.map(b=>({...b,boxes:[b],tr:null,put(v){this.tr=v;}}));
+ const view={width:220,height:120,rotation:0,transform:[1,0,0,-1,0,120],viewBox:[0,0,220,120],convertToPdfPoint:(x,y)=>[x,120-y]};
+ const section={p:1,label:'PDF 第 1 頁',view,units},rightUnit={text:'before starting.',orig:'before starting.',tr:null},rightSection={p:2,label:'PDF 第 2 頁',units:[rightUnit]},sections=[section,rightSection],logical=texts.join('');
+ recordNativeItemOwnership(raw,section,new Map(boxes.map((b,i)=>[b,[i]])));
+ const rawRows=raw.items.map(r=>[r.str,r.dir,r.transform,r.width,r.height,r.hasEOL]),nativeRows=units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])]);
+ const catalogue={edition,pageCount:2,page:1,rotation:0,rawCount:raw.items.length,rawSHA:H(JSON.stringify(rawRows)),nativeSHA:H(JSON.stringify([1,0,nativeRows])),
+  affected:units.map((u,index)=>({index,sourceSHA:H(u.text)})),members:[{sourceSHA:H(logical),targetSHA:H(target),target,indices:[0,1],slices:[[0,0,texts[0].length],[1,0,texts[1].length]]}]};
+ // Existing test-only catalogue seam; actual production private proof and
+ // actual native owner recorder are unchanged. No caller target can mint it.
+ const compiled=await compileReconstructedFixture(),api=compiled([catalogue]),token=await api.preparePublicReconstructedBodyReading({source,edition,pageCount:2,raw,section,sections});
+ assert.ok(token);const sourceProof=api.readPublicReconstructedBodyReading(token),doc={fileDigest:edition,sections,renderComparison(){throw Error('no paint');},publicReconstructedBodyReadingAt:()=>api.readPublicReconstructedBodyReading(token)};
+ const owned=api.readPublicReconstructedNativeOwnerGroups(sourceProof,{doc,page:1});assert.equal(owned.length,1);assert.deepEqual(owned[0].ordinals,[0,1]);assert.equal(owned[0].text,target);
+ const mainURL=new URL('../src/native-main-body-projection.mjs',import.meta.url),mainSource=await readFile(mainURL,'utf8');
+ const compile=await compileSourceExtraction({sourceURL:mainURL,source:mainSource,body:mainSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['readPublicReconstructedNativeOwnerGroups'],suffix:'return {prepareNativeMainBodyProjection,prepareReconstructedBodyOwnerDrafts,readNativeMainBodyProjection};'});
+ const main=compile({readPublicReconstructedNativeOwnerGroups:api.readPublicReconstructedNativeOwnerGroups});
+ const body={label:section.label,lines:units.map(u=>u.text),result:units.map(u=>u.text),unresolved:[true,true]},terms=parseGlossary(defaultTerms('fab'));
+ const args={doc,body,records:[],current:()=>true,reconstructed:{terms,profile:'fab',current:()=>true,blocked:()=>false,excludedOrdinals:[]}};
+ let fixedCalls=0,memoryCalls=0;
+ const earlyArgs={doc,section,terms,profile:'fab',current:()=>true,blocked:()=>false,established:async()=>{fixedCalls++;return false;},automatic:async()=>{memoryCalls++;return false;}};
+ const early=await main.prepareReconstructedBodyOwnerDrafts(earlyArgs);assert.equal(early.size,2);assert.equal(early.get(units[0]),early.get(units[1]));assert.ok(early.get(units[0]).current());assert.equal(fixedCalls,2);assert.equal(memoryCalls,2);assert.equal(early.get(units[0]).paintAuthority,false);assert.equal(early.get(units[0]).automaticStore,false);assert.equal(Object.hasOwn(early.get(units[0]),'target'),false);
+ assert.equal((await main.prepareReconstructedBodyOwnerDrafts({...earlyArgs,established:async u=>u===units[1]})).size,0);
+ assert.equal((await main.prepareReconstructedBodyOwnerDrafts({...earlyArgs,automatic:async u=>u===units[1]})).size,0);
+ assert.equal((await main.prepareReconstructedBodyOwnerDrafts({...earlyArgs,blocked:(_u,s)=>s===logical})).size,0);
+ const projection=main.prepareNativeMainBodyProjection(args);assert.ok(projection);assert.deepEqual(projection.result,[target,'']);assert.deepEqual(body.result,body.lines);assert.deepEqual(body.unresolved,[true,true]);assert.ok(units.every(u=>u.tr===null));assert.equal(projection.rawReconstructedGroups.length,1);assert.equal(projection.groups.length,0);assert.equal(projection.splitGroups,undefined);
+ const crossURL=new URL('../src/native-cross-page-main-projection.mjs',import.meta.url),crossSource=await readFile(crossURL,'utf8'),crossCompile=await compileSourceExtraction({sourceURL:crossURL,source:crossSource,body:crossSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['readReviewedCrossPageCurrent','readNativeMainBodyProjection'],suffix:'return {prepareCrossPageMainProjection,readCrossPageMainProjection};'});
+ // Controlled cross-boundary claim, actual current private raw main receipt.
+ // The old composer overwrote the selected last owner; the new one holds it.
+ const crossProof={sourceOnly:true,paintAuthority:false,automaticStore:false,ownerApproved:false,members:[{page:1,index:1},{page:2,index:0}],source:units[1].text+' '+rightUnit.text,target:'開始前的密封件。'};
+ const crossApi=crossCompile({readReviewedCrossPageCurrent:p=>p===crossProof?crossProof:null,readNativeMainBodyProjection:main.readNativeMainBodyProjection});
+ const rightBody={label:rightSection.label,lines:[rightUnit.text],result:[rightUnit.text],unresolved:[true]},pair=crossApi.prepareCrossPageMainProjection({doc,proof:crossProof,left:body,right:rightBody,current:()=>true});assert.ok(pair);
+ assert.equal(crossApi.readCrossPageMainProjection(pair,projection,null),null,'cross-page boundary must not consume same raw owner');
+
+ assert.equal(main.prepareNativeMainBodyProjection({...args,reconstructed:{...args.reconstructed,blocked:(_u,s)=>s===logical}}),null);
+ assert.equal(main.prepareNativeMainBodyProjection({...args,reconstructed:{...args.reconstructed,excludedOrdinals:[1]}}),null);
+ units[1].put('獨立原位譯文');assert.equal(main.prepareNativeMainBodyProjection(args),null);assert.equal((await main.prepareReconstructedBodyOwnerDrafts(earlyArgs)).size,0);assert.equal(early.get(units[0]).current(),false);assert.equal(projection.current(),false);units[1].put(null);assert.equal(early.get(units[0]).current(),false);assert.equal(projection.current(),false);
+ const freshBody={...body,lines:body.lines.slice(),result:body.result.slice(),unresolved:body.unresolved.slice()},freshArgs={...args,body:freshBody},fresh=main.prepareNativeMainBodyProjection(freshArgs);assert.ok(fresh);
+ freshBody.result[1]='獨立譯文';freshBody.unresolved[1]=false;assert.equal(main.prepareNativeMainBodyProjection(freshArgs),null);assert.equal(fresh.current(),false);freshBody.result[1]=freshBody.lines[1];freshBody.unresolved[1]=true;assert.equal(fresh.current(),false);
+
+ const terminalBody={...body,lines:body.lines.slice(),result:body.result.slice(),unresolved:body.unresolved.slice()},terminalArgs={...args,body:terminalBody};
+ let outerCalls=0;const counted=main.prepareNativeMainBodyProjection({...terminalArgs,current:()=>{outerCalls++;return true;}});assert.ok(counted);const terminalCount=outerCalls;assert.ok(terminalCount>1);
+ const changedBody={...terminalBody,lines:terminalBody.lines.slice(),result:terminalBody.result.slice(),unresolved:terminalBody.unresolved.slice()};outerCalls=0;
+ assert.equal(main.prepareNativeMainBodyProjection({...terminalArgs,body:changedBody,current:()=>{if(++outerCalls===terminalCount)units[1].put('最後回呼的獨立譯文');return true;}}),null);assert.equal(units[1].tr,'最後回呼的獨立譯文');units[1].put(null);
+ let callsToCheck=0,mutateAt=Infinity;const stickyBody={...terminalBody,lines:terminalBody.lines.slice(),result:terminalBody.result.slice(),unresolved:terminalBody.unresolved.slice()},sticky=main.prepareNativeMainBodyProjection({...terminalArgs,body:stickyBody,current:()=>{if(++callsToCheck===mutateAt)units[1].put('後續原位譯文');return true;}});
+ assert.ok(sticky);callsToCheck=0;assert.equal(sticky.current(),true);mutateAt=callsToCheck;callsToCheck=0;assert.equal(sticky.current(),false);units[1].put(null);mutateAt=Infinity;assert.equal(sticky.current(),false);
+ // Same exact complete raw source but separated by an unrelated native
+ // owner. Without an independent ordering receipt its main projection is held.
+ const gapRaw={items:[texts[0],'Independent row',texts[1]].map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,80-i*20],width:50,height:10,hasEOL:true,fontName:'f'}))};
+ const gapBoxes=gapRaw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false})),gapUnits=gapBoxes.map(b=>({...b,boxes:[b],tr:null})),gapSection={p:1,label:section.label,view,units:gapUnits},gapSections=[gapSection,rightSection];
+ recordNativeItemOwnership(gapRaw,gapSection,new Map(gapBoxes.map((b,i)=>[b,[i]])));
+ const gapRawRows=gapRaw.items.map(r=>[r.str,r.dir,r.transform,r.width,r.height,r.hasEOL]),gapNative=gapUnits.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])]);
+ const gapCatalogue={...catalogue,rawCount:3,rawSHA:H(JSON.stringify(gapRawRows)),nativeSHA:H(JSON.stringify([1,0,gapNative])),affected:[0,2].map(index=>({index,sourceSHA:H(gapUnits[index].text)})),members:[{...catalogue.members[0],indices:[0,2],slices:[[0,0,texts[0].length],[2,0,texts[1].length]]}]};
+ const gapApi=compiled([gapCatalogue]),gapToken=await gapApi.preparePublicReconstructedBodyReading({source,edition,pageCount:2,raw:gapRaw,section:gapSection,sections:gapSections}),gapProof=gapApi.readPublicReconstructedBodyReading(gapToken),gapDoc={fileDigest:edition,sections:gapSections,renderComparison(){}};
+ assert.ok(gapProof?.readings.length===1);assert.deepEqual(gapApi.readPublicReconstructedNativeOwnerGroups(gapProof,{doc:gapDoc,page:1}),[]);assert.equal(gapProof.hasRawNativeOwnerGroups,undefined);
+ assert.deepEqual(api.readPublicReconstructedNativeOwnerGroups({...sourceProof},{doc,page:1}),[]);
+});
+
+test('actual full raw owner draft recovers omitted glyphs once and remains provisional on a noncontiguous source',async()=>{
+ const H=s=>createHash('sha256').update(s).digest('hex'),source=new Uint8Array([9,2,3,4,5]),edition=H(source),texts=['XInspect','Independent row',' the seal.'],target='檢查密封件。';
+ const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,80-i*20],width:60,height:10,hasEOL:true,fontName:'f'}))};
+ const boxes=raw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false})),units=boxes.map(b=>({...b,boxes:[b],tr:null,put(v){this.tr=v;}}));
+ const view={width:220,height:120,rotation:0,transform:[1,0,0,-1,0,120],viewBox:[0,0,220,120],convertToPdfPoint:(x,y)=>[x,120-y]};
+ const section={p:1,label:'PDF 第 1 頁',view,units},sections=[section],logical='Inspect the seal.';
+ recordNativeItemOwnership(raw,section,new Map(boxes.map((b,i)=>[b,[i]])));
+ const rawRows=raw.items.map(r=>[r.str,r.dir,r.transform,r.width,r.height,r.hasEOL]),nativeRows=units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])]);
+ const catalogue={edition,pageCount:1,page:1,rotation:0,rawCount:3,rawSHA:H(JSON.stringify(rawRows)),nativeSHA:H(JSON.stringify([1,0,nativeRows])),
+  affected:[0,2].map(index=>({index,sourceSHA:H(units[index].text)})),members:[{sourceSHA:H(logical),targetSHA:H(target),target,indices:[0,2],slices:[[0,1,7],[2,0,texts[2].length]]}]};
+ const compiled=await compileReconstructedFixture(),api=compiled([catalogue]),token=await api.preparePublicReconstructedBodyReading({source,edition,pageCount:1,raw,section,sections});
+ assert.ok(token);const proof=api.readPublicReconstructedBodyReading(token),doc={fileDigest:edition,sections,renderComparison(){throw Error('no paint');},publicReconstructedBodyReadingAt:()=>api.readPublicReconstructedBodyReading(token)};
+ assert.equal(api.readPublicReconstructedNativeOwnerGroups(proof,{doc,page:1}).length,0);
+ const groups=api.readPublicReconstructedFullRawGroups(proof,{doc,page:1});assert.equal(groups.length,1);assert.equal(groups[0].source,'XInspect  the seal.');assert.deepEqual(groups[0].ordinals,[0,2]);assert.equal(groups[0].contiguous,false);assert.equal(Object.hasOwn(groups[0],'target'),false);assert.equal(groups[0].paintAuthority,false);
+ assert.deepEqual(api.readPublicReconstructedFullRawGroups({...proof},{doc,page:1}),[]);
+ const mainURL=new URL('../src/native-main-body-projection.mjs',import.meta.url),mainSource=await readFile(mainURL,'utf8');
+ const compile=await compileSourceExtraction({sourceURL:mainURL,source:mainSource,body:mainSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['readPublicReconstructedFullRawGroups'],suffix:'return {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readReconstructedFullRawDraftSection};'});
+ const main=compile({readPublicReconstructedFullRawGroups:api.readPublicReconstructedFullRawGroups}),terms=parseGlossary(defaultTerms('fab'));
+ let calls=0,active=true;const revised='檢查 X 密封件。',args={doc,section,terms,profile:'fab',current:()=>active,committedCurrent:()=>true,blocked:()=>false,established:async()=>false,automatic:async()=>false,translate:async(text)=>{calls++;assert.equal(text,groups[0].source);return {text:revised};}};
+ assert.equal((await main.prepareReconstructedFullRawDrafts({...args,blocked:(_u,s)=>s===groups[0].source})).size,0);assert.equal(calls,0);
+ units[2].put('獨立文字');assert.equal((await main.prepareReconstructedFullRawDrafts(args)).size,0);assert.equal(calls,0);units[2].put(null);
+ assert.equal((await main.prepareReconstructedFullRawDrafts({...args,established:async u=>u===units[2]})).size,0);assert.equal(calls,0);
+ assert.equal((await main.prepareReconstructedFullRawDrafts({...args,translate:async()=>({text:'Untranslated'})})).size,0);
+ const drafts=await main.prepareReconstructedFullRawDrafts(args);assert.equal(calls,1);assert.equal(drafts.size,2);assert.equal(drafts.get(units[0]),drafts.get(units[2]));assert.equal(drafts.has(units[1]),false);
+ const body={label:section.label,lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:[true,true,true]};
+ // Execute the actual product's OUTER page commit lexical scope, not a
+ // manually assembled direct helper invocation. coverageDoc exists only
+ // inside preparePageDraft and must never be referenced at this call site.
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('        const fullRawTokens=[...new Set(drafts.map(d=>d.fullRawDraft).filter(Boolean))];'),b=app.indexOf('        if(labelGroupDrafts.some',a);
+ assert.ok(a>=0&&b>a);
+ const commitBlock=new Function('drafts','j','entry','commitReconstructedFullRawDrafts',app.slice(a,b)),appDrafts=units.map(u=>({u,fullRawDraft:drafts.get(u)}));
+ assert.throws(()=>commitBlock(appDrafts,{doc:{...doc}},body,main.commitReconstructedFullRawDrafts),/原始整組文字或用語已變更/u,'foreign outer document must still be held');
+ assert.doesNotThrow(()=>commitBlock(appDrafts,{doc},body,main.commitReconstructedFullRawDrafts),'actual page commit uses its own exact current document');active=false;
+ assert.equal(main.commitReconstructedFullRawDrafts({doc,body:{...body},tokens:[drafts.get(units[0])]}),false);
+ const reading=main.readReconstructedFullRawDraftSection({doc,body});assert.deepEqual(reading.section.result,[revised]);assert.deepEqual(reading.section.lines,[groups[0].source]);assert.equal(reading.section.review,true);assert.deepEqual(body.result,body.lines);assert.ok(units.every(u=>u.tr===null));assert.equal(main.readReconstructedFullRawDraftSection({doc,body:{...body}}),null);
+ units[2].put('獨立文字');assert.equal(main.readReconstructedFullRawDraftSection({doc,body}),null);units[2].put(null);assert.equal(main.readReconstructedFullRawDraftSection({doc,body}),null);
+});
+
+test('exact current closed logical role reuses approved source-only reading before model and refuses contradictory raw draft',async()=>{
+ const H=s=>createHash('sha256').update(s).digest('hex'),source=new Uint8Array([7,4,2,9,3]),edition=H(source),texts=['XNEW','Independent row',' PROCEDURE :'],logical='NEW PROCEDURE :',target='新作業程序：';
+ const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,80-i*20],width:60,height:10,hasEOL:true,fontName:'f'}))};
+ const boxes=raw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false})),units=boxes.map(b=>({...b,boxes:[b],tr:null,put(v){this.tr=v;}}));
+ const view={width:220,height:120,rotation:0,transform:[1,0,0,-1,0,120],viewBox:[0,0,220,120],convertToPdfPoint:(x,y)=>[x,120-y]};
+ const section={p:1,label:'PDF 第 1 頁',view,units},sections=[section];recordNativeItemOwnership(raw,section,new Map(boxes.map((b,i)=>[b,[i]])));
+ const rawRows=raw.items.map(r=>[r.str,r.dir,r.transform,r.width,r.height,r.hasEOL]),nativeRows=units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])]);
+ const catalogue={edition,pageCount:1,page:1,rotation:0,rawCount:3,rawSHA:H(JSON.stringify(rawRows)),nativeSHA:H(JSON.stringify([1,0,nativeRows])),
+  affected:[0,2].map(index=>({index,sourceSHA:H(units[index].text)})),members:[{sourceSHA:H(logical),targetSHA:H(target),target,indices:[0,2],slices:[[0,1,3],[2,0,texts[2].length]]}]};
+ const compiled=await compileReconstructedFixture(),api=compiled([catalogue]),token=await api.preparePublicReconstructedBodyReading({source,edition,pageCount:1,raw,section,sections});
+ assert.ok(token);const proof=api.readPublicReconstructedBodyReading(token),doc={fileDigest:edition,sections,renderComparison(){throw Error('no paint');},publicReconstructedBodyReadingAt:()=>api.readPublicReconstructedBodyReading(token)};
+ const groups=api.readPublicReconstructedFullRawGroups(proof,{doc,page:1});assert.equal(groups.length,1);assert.equal(groups[0].source,'XNEW  PROCEDURE :');assert.equal(groups[0].prior.source,logical);assert.equal(groups[0].prior.target,target);
+ const mainURL=new URL('../src/native-main-body-projection.mjs',import.meta.url),mainSource=await readFile(mainURL,'utf8');
+ const compile=await compileSourceExtraction({sourceURL:mainURL,source:mainSource,body:mainSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['readPublicReconstructedFullRawGroups'],suffix:'return {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readReconstructedFullRawDraftSection};'});
+ const main=compile({readPublicReconstructedFullRawGroups:api.readPublicReconstructedFullRawGroups}),terms=parseGlossary(defaultTerms('fab'));
+ let calls=0,active=true,blocked=false;const args={doc,section,terms,profile:'fab',current:()=>active,committedCurrent:()=>true,blocked:(_u,s)=>blocked&&s===logical,established:async()=>false,automatic:async()=>false,translate:async()=>{calls++;return {text:'目前沒有新程序：'};}};
+ blocked=true;assert.equal((await main.prepareReconstructedFullRawDrafts(args)).size,0);blocked=false;assert.equal(calls,0,'current logical-source override precedes canonical and model');
+ const changedTerms=new Map(terms);Object.defineProperty(changedTerms,'userKeys',{value:new Set(['procedure'])});
+ assert.equal((await main.prepareReconstructedFullRawDrafts({...args,terms:changedTerms})).size,0);assert.equal(calls,0,'explicit relevant current term remains owned by user');
+ units[2].put('獨立譯文');assert.equal((await main.prepareReconstructedFullRawDrafts(args)).size,0);units[2].put(null);assert.equal(calls,0);
+ const drafts=await main.prepareReconstructedFullRawDrafts(args);assert.equal(drafts.size,2);assert.equal(calls,0,'verified prior logical role bypasses raw model');
+ const body={label:section.label,lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:[true,true,true]};
+ assert.ok(main.commitReconstructedFullRawDrafts({doc,body,tokens:[drafts.get(units[0])]}));active=false;
+ assert.equal(main.readReconstructedFullRawDraftSection({doc,body}),null,'no wrong raw model provisional duplicate');
+ const canonical=main.readReconstructedFullRawDraftSection({doc,body,canonical:true});assert.ok(canonical?.current());assert.deepEqual(canonical.section.lines,[logical]);assert.deepEqual(canonical.section.result,[target]);assert.equal(canonical.sourceOnly,true);assert.equal(canonical.paintAuthority,false);assert.equal(canonical.automaticStore,false);
+ assert.deepEqual(canonical.groups.map(g=>[g.rawSourceSHA,g.logicalSourceSHA,g.targetSHA,g.ordinals]),[[H(groups[0].source),H(logical),H(target),[0,2]]]);
+ const unrelated={...groups[0].prior},supplement={current:()=>true,records:[groups[0].prior,unrelated],section:{lines:[logical,logical],result:[target,target]}};
+ const filtered=canonical.withoutDuplicates(supplement);assert.deepEqual(filtered.records,[unrelated]);assert.deepEqual(filtered.section.result,[target],'same text from another owner is not suppressed');
+ assert.deepEqual(body.result,body.lines);assert.ok(units.every(u=>u.tr===null));units[2].put('獨立譯文');assert.equal(canonical.current(),false);units[2].put(null);assert.equal(canonical.current(),false);assert.equal(main.readReconstructedFullRawDraftSection({doc,body,canonical:true}),null);
+});
+
+test('exact standalone URL logical role is shown before unrelated model work using genuine pending source receipt',async()=>{
+ const H=s=>createHash('sha256').update(s).digest('hex'),source=new Uint8Array([8,5,2,6,7]),edition=H(source),texts=['ZInspect','Qhttps://example.',' the seal.','test/path'];
+ const logical='Inspect the seal.',target='檢查密封件。',url='https://example.test/path';
+ const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,100-i*20],width:80,height:10,hasEOL:true,fontName:'f'}))};
+ const boxes=raw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false})),units=boxes.map(b=>({...b,boxes:[b],tr:null,put(v){this.tr=v;}}));
+ const view={width:220,height:140,rotation:0,transform:[1,0,0,-1,0,140],viewBox:[0,0,220,140],convertToPdfPoint:(x,y)=>[x,140-y]};
+ const section={p:1,label:'PDF 第 1 頁',view,units},sections=[section];recordNativeItemOwnership(raw,section,new Map(boxes.map((b,i)=>[b,[i]])));
+ const rawRows=raw.items.map(r=>[r.str,r.dir,r.transform,r.width,r.height,r.hasEOL]),nativeRows=units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])]);
+ const catalogue={edition,pageCount:1,page:1,rotation:0,rawCount:4,rawSHA:H(JSON.stringify(rawRows)),nativeSHA:H(JSON.stringify([1,0,nativeRows])),
+  affected:units.map((u,index)=>({index,sourceSHA:H(u.text)})),members:[
+   {sourceSHA:H(logical),targetSHA:H(target),target,indices:[0,2],slices:[[0,1,7],[2,0,texts[2].length]]},
+   {sourceSHA:H(url),targetSHA:H(url),target:url,indices:[1,3],slices:[[1,1,texts[1].length-1],[3,0,texts[3].length]]}
+  ]};
+ const compiled=await compileReconstructedFixture(),api=compiled([catalogue]),token=await api.preparePublicReconstructedBodyReading({source,edition,pageCount:1,raw,section,sections});
+ assert.ok(token);const proof=api.readPublicReconstructedBodyReading(token),doc={fileDigest:edition,sections,renderComparison(){throw Error('no paint');},publicReconstructedBodyReadingAt:()=>api.readPublicReconstructedBodyReading(token)},job={doc,sections:[]};
+ const groups=api.readPublicReconstructedFullRawGroups(proof,{doc,page:1});assert.equal(groups.length,2);assert.equal(groups[0].prior.source,logical);assert.equal(groups[1].prior.source,url);
+ const mainURL=new URL('../src/native-main-body-projection.mjs',import.meta.url),mainSource=await readFile(mainURL,'utf8');
+ const compile=await compileSourceExtraction({sourceURL:mainURL,source:mainSource,body:mainSource.replace(/^import .*;$/gmu,'').replace(/export /gu,''),mockImports:['readPublicReconstructedFullRawGroups'],suffix:'return {prepareReconstructedFullRawDrafts,commitReconstructedFullRawDrafts,readReconstructedFullRawDraftSection,readPendingReconstructedCanonical};'});
+ const main=compile({readPublicReconstructedFullRawGroups:api.readPublicReconstructedFullRawGroups}),terms=parseGlossary(defaultTerms('fab'));
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const pendingRawCanonicalCards=new Map();'),b=app.indexOf('function refreshReviewedCrossPageCards()',a);assert.ok(a>=0&&b>a);
+ const added=[],results={append(el){el.isConnected=true;added.push(el);}},document={createElement:tag=>({tag,dataset:{},children:[],isConnected:false,append(...xs){this.children.push(...xs);},remove(){this.isConnected=false;}})};
+ const ui=new Function('readPendingReconstructedCanonical','$','document','current','cancelled',app.slice(a,b)+'return {mount:mountPendingRawCanonicalCard,refresh:refreshPendingRawCanonicalCards,clear:clearPendingRawCanonicalCards,select:j=>{current=j;}};')(main.readPendingReconstructedCanonical,id=>{assert.equal(id,'results');return results;},document,job,false);
+ let calls=0,pending=null,active=true,blocked=false,events=[];
+ const args={doc,section,terms,profile:'fab',current:()=>active,committedCurrent:()=>true,blocked:(_u,s)=>blocked&&s===url,established:async()=>false,automatic:async()=>false,
+  translate:async(s)=>{events.push('unknown-model');calls++;assert.equal(s,groups[0].source);return {text:'檢查 Z 密封件。'};},
+  onCanonicalReady:receipt=>{events.push('canonical-ready');assert.equal(calls,0);pending=main.readPendingReconstructedCanonical({doc,section,receipt});assert.ok(pending?.current());assert.deepEqual(pending.section.result,[url]);assert.deepEqual(pending.groups[0].memberSourceSHAs,[H(units[1].orig),H(units[3].orig)]);assert.equal(pending.groups[0].role,'standalone-url');assert.equal(pending.paintAuthority,false);assert.equal(pending.automaticStore,false);assert.equal(main.readPendingReconstructedCanonical({doc:{...doc},section,receipt}),null);assert.equal(main.readPendingReconstructedCanonical({doc,section,receipt:{}}),null);
+   assert.ok(ui.mount(job,section,receipt));assert.equal(job.sections.length,0);assert.equal(added.at(-1).dataset.nativeFullRawCanonicalPending,'true');assert.equal(added.at(-1).children[1].textContent,url);ui.select({});ui.refresh();assert.equal(added.at(-1).isConnected,false,'foreign visible selection clears pending card');ui.select(job);assert.ok(ui.mount(job,section,receipt));}};
+ const drafts=await main.prepareReconstructedFullRawDrafts(args);assert.deepEqual(events,['canonical-ready','unknown-model']);assert.equal(calls,1);assert.equal(drafts.size,4);assert.ok(pending.current());assert.equal(job.sections.length,0);
+ const body={label:section.label,lines:units.map(u=>u.orig),result:units.map(u=>u.orig),unresolved:[true,true,true,true]};assert.ok(main.commitReconstructedFullRawDrafts({doc,body,tokens:[...new Set(drafts.values())]}));
+ assert.equal(pending.current(),false);ui.refresh();assert.equal(added.at(-1).isConnected,false,'pending card cleared at final commit');active=false;
+ assert.deepEqual(main.readReconstructedFullRawDraftSection({doc,body,canonical:true}).section.result,[url]);assert.deepEqual(main.readReconstructedFullRawDraftSection({doc,body}).section.result,['檢查 Z 密封件。']);assert.deepEqual(body.result,body.lines);
+ // Explicit current logical-role correction does not block the unrelated
+ // whole draft, but must prevent the URL prior/model projection.
+ active=true;blocked=true;events=[];calls=0;pending=null;
+ const held=await main.prepareReconstructedFullRawDrafts(args);assert.equal(held.size,2);assert.deepEqual(events,['unknown-model']);assert.equal(held.has(units[1]),false);
+ // A foreign selection clears the actual pending UI; observed owner drift
+ // during callback prevents any later unrelated model request.
+ blocked=false;calls=0;events=[];let revoked;
+ const stale=await main.prepareReconstructedFullRawDrafts({...args,onCanonicalReady:receipt=>{revoked=main.readPendingReconstructedCanonical({doc,section,receipt});assert.ok(revoked?.current());units[3].put('獨立譯文');assert.equal(revoked.current(),false);units[3].put(null);}});
+ assert.equal(stale.size,0);assert.equal(calls,0);assert.equal(revoked.current(),false);
+ const {printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');
+ assert.equal(printedLiteralPolicy('HT4500-LAMHP1',{maintenanceContext:true}).role,'known-context-part');
+ assert.equal(printedLiteralPolicy('HT4500-LAMHP1',{maintenanceContext:true}).approved,true);
+ assert.equal(printedLiteralPolicy('HT999999-OTHER',{maintenanceContext:true}).approved,false);
+ assert.equal(printedLiteralPolicy('UNREVIEWED BRAND WORD',{maintenanceContext:true}).approved,false);
 });

@@ -61,6 +61,20 @@ export function readClosedOcrMeaning(rows){
  }
  return null;
 }
+export function readClosedOcrWholeMeaning(source){
+ if(typeof source!=='string'||source.length>550||/[\uFFFD\uFFFC]/u.test(source))return null;
+ const complete=clean(source);if(!/^(?:Step \d{1,3}: |EFFECTIVELY PM |TO PM THE |THE USE OF )/u.test(complete))return null;
+ const words=complete.split(' ');if(words.length<6||words.length>80)return null;
+ const matches=new Set();
+ const read=parts=>{const result=readClosedOcrMeaning(parts);if(result)matches.add(result.join(''));};
+ for(let i=1;i<words.length;i++){
+  const l=words.slice(0,i).join(' ');read([l,words.slice(i).join(' ')]);
+  for(let j=i+1;j<words.length;j++)read([l,words.slice(i,j).join(' '),words.slice(j).join(' ')]);
+ }
+ if(matches.size!==1)return null;
+ const target=matches.values().next().value;
+ return /\p{Script=Han}/u.test(target)&&printedNumericInvariant(complete,target).exact&&!translationIssues(complete,target,true).length&&acceptsApprovedBrandText(complete,target)?target:null;
+}
 export function prepareOwnedOcrContextReadings(labels,{current=()=>true,overridden=()=>false}={}){
  const result=new Map();
  if(!Array.isArray(labels)||labels.length>1500||!current())return result;
