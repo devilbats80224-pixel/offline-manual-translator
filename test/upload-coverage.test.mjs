@@ -33,6 +33,8 @@ test('one targeted draft retry on existing route, rejects stale, wrong unit, inc
  assert.equal(await tryTargetRepair({...args,source:'IPA'}),draft);
  const qualityOnly={text:'使用水',untranslated:false};assert.equal(await tryTargetRepair({...args,source:'Use DI water',draft:qualityOnly}),qualityOnly);
  assert.equal(await tryTargetRepair({...args,draft:{...draft,verifiedProcedure:true}}).then(r=>r.verifiedProcedure),true);
+ const list={text:'* 電氣連接器 * Unknown Bracket * 橡膠密封件',untranslated:true,review:true,caution:true,issue:'structured-safety-list-review'};
+ assert.equal(await tryTargetRepair({...args,source:'* Electrical Connectors * Unknown Bracket * Rubber Seals',draft:list,alternate:async()=>{throw Error('whole list alternate must not replace item proof');}}),list);
  assert.equal(calls,2);
 });
 

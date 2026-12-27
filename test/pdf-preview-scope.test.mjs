@@ -129,3 +129,52 @@ test('zero-native image-only page switches from original SOP region to current i
  assert.equal(originalPdfPreviewDisposition(args),'original');
  assert.equal(originalPdfPreviewDisposition({...args,currentTicket:2}),'discard');
 });
+
+test('revoked reviewed damaged proof never returns cached native frame or commits its old generation',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ let coverLive=true,physicalLive=true,calls=0,getters=0;
+ const cover=Object.freeze({current:()=>coverLive});
+ const j={doc:{sections:[{p:1}],export:async (_im,_re,p,_cs,options)=>{
+  calls++;return options.nativeReviewedDamagedCover===cover?{direct:true,p,nativeReviewedDamagedCurrent:()=>physicalLive}:{direct:true,p};
+ }},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+ const alloc=()=>[{},{}],opts={nativeScopedPreview:true,nativeReviewedDamagedCover:cover};
+ const first=await getPdfDirectPreview(j,1,alloc,opts);assert.equal(first.pdf.nativeReviewedDamagedCurrent(),true);
+ assert.equal(await getPdfDirectPreview(j,1,alloc,opts),first);assert.equal(calls,1);
+ coverLive=false;assert.equal(first.generation.current(),false);
+ const next=await getPdfDirectPreview(j,1,alloc,opts);assert.notEqual(next,first);assert.equal(next.pdf.nativeReviewedDamagedCurrent,undefined);assert.equal(calls,2);
+ coverLive=true;assert.equal(first.generation.current(),false);
+ const fake={};Object.defineProperty(fake,'current',{get(){getters++;throw Error('getter');}});
+ assert.equal(await getPdfDirectPreview(j,1,alloc,{nativeScopedPreview:true,nativeReviewedDamagedCover:fake}),next);assert.equal(getters,0);
+ physicalLive=false;assert.equal(next.generation.current(),true,'ordinary fallback is not governed by damaged proof');
+});
+
+test('unchanged explicit damaged cover reuses the exact private registration; drift remints only through new proof',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=source.indexOf('const reviewedDamagedBodyViews='),b=source.indexOf('function clearMainBodyProjection(',a);assert.ok(a>=0&&b>a);
+ let views=0,registrations=0,valid=true,registered=null,revoked=false;
+ const body={label:'p1'},section={label:'p1',p:1},paragraphs=new WeakMap(),splits=new WeakMap([[body,[{}]]]);
+ const j={sections:[body],doc:{sections:[section],nativeReviewedDamagedBodyViewCurrent:(b,v)=>{if(!valid)revoked=true;return !revoked&&b===body&&v===registered;},registerNativeReviewedDamagedBodyView:(b,v)=>{assert.equal(b,body);registrations++;registered=v;revoked=false;return true;}}};
+ const main=()=>{views++;return {groups:[],splitGroups:[{members:[{}]}],current:()=>valid};};
+ const coverFor=new Function('mainBodyProjection','nativeParagraphReadings','nativeSplitClipReadings',source.slice(a,b)+'\nreturn prepareReviewedDamagedExportCover;')(main,paragraphs,splits);
+ const one=coverFor(j,1);assert.ok(one?.current());assert.equal(coverFor(j,1),one);assert.equal(views,1);assert.equal(registrations,1);
+ valid=false;assert.equal(one.current(),false);valid=true;assert.equal(one.current(),false);
+ const next=coverFor(j,1);assert.ok(next?.current());assert.notEqual(next,one);assert.equal(views,2);assert.equal(registrations,2);
+ paragraphs.set(body,[{}]);assert.equal(next.current(),false);assert.equal(coverFor(j,1),null);
+});
+
+test('adaptive-only and combined direct preview generation are sticky and bind committed canvases',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
+ for(const combined of [false,true]){
+  let adaptiveLive=true,damagedLive=true,coverLive=true,calls=0;
+  const adaptive=Object.freeze({current:()=>coverLive}),damaged=Object.freeze({current:()=>true});
+  const j={doc:{sections:[{p:1}],export:async(_im,_re,p,_cs,options)=>{calls++;return {direct:true,p,...(options.nativeOrdinaryAdaptiveCover===adaptive?{nativeOrdinaryAdaptiveCurrent:()=>adaptiveLive}:{}),...(combined&&options.nativeReviewedDamagedCover===damaged?{nativeReviewedDamagedCurrent:()=>damagedLive}:{})};}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+  const opts={nativeScopedPreview:true,nativeOrdinaryAdaptiveCover:adaptive,...(combined?{nativeReviewedDamagedCover:damaged}:{})},alloc=()=>[{},{}];
+  const first=await getPdfDirectPreview(j,1,alloc,opts);bindCommittedRenderFrame(first.canvases[1],first.generation);assert.equal(committedRenderFrameCurrent(first.canvases[1]),true);
+  adaptiveLive=false;assert.equal(first.generation.current(),false);adaptiveLive=true;assert.equal(committedRenderFrameCurrent(first.canvases[1]),false);
+  const fresh=await getPdfDirectPreview(j,1,alloc,opts);assert.notEqual(fresh,first);assert.equal(calls,2);
+  const original=fresh.pdf.nativeOrdinaryAdaptiveCurrent;fresh.pdf.nativeOrdinaryAdaptiveCurrent=()=>true;assert.equal(fresh.generation.current(),false);fresh.pdf.nativeOrdinaryAdaptiveCurrent=original;assert.equal(fresh.generation.current(),false);
+  if(combined){const both=await getPdfDirectPreview(j,1,alloc,opts);damagedLive=false;assert.equal(both.generation.current(),false);damagedLive=true;assert.equal(both.generation.current(),false);}
+  coverLive=false;assert.equal(first.generation.current(),false);
+ }
+});

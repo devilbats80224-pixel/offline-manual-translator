@@ -26,7 +26,7 @@ export async function verifyRecoverySourceFixture({doc,args,token,proof}){
 }
 async function verifyOneRecoverySource({doc,args,token,proof},q){
  const {edition,section:s}=args;
- const indices=q.indices,i=indices[0],mixed=q.id==='foamtec-11',source=indices.map(i=>s.units[i].text).join(' '),reading=proof.readings.find(r=>r.sourceSHA===q.sourceSHA);
+ const indices=q.indices,i=indices[0],mixed=q.id==='foamtec-11',legacySingle=q.id==='foamtec-33'&&q.page===12&&i===7,source=indices.map(i=>s.units[i].text).join(' '),reading=proof.readings.find(r=>r.sourceSHA===q.sourceSHA);
  assert.ok(reading);assert.equal(H(source),q.sourceSHA);assert.equal(H(s.units[i-1]?.text??''),q.prevSHA);assert.equal(H(s.units[indices.at(-1)+1]?.text??''),q.nextSHA);
  assert.equal(H(reading.target),q.targetSHA);assert.ok(indices.every(i=>proof.affectedRows.some(r=>r.index===i&&r.sourceSHA===H(s.units[i].text))));
  assert.ok(printedNumericInvariant(source,reading.target).exact);assert.deepEqual(translationIssues(source,reading.target,true),[]);
@@ -55,7 +55,11 @@ async function verifyOneRecoverySource({doc,args,token,proof},q){
  assert.equal(await preparePublicReconstructedBodyReading({...args,edition:'0'.repeat(64)}),null);negatives++;
  const clone={...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))},sections=doc.sections.slice();sections[s.p-1]=clone;
  const restored=await preparePublicReconstructedBodyReading({...args,raw:structuredClone(args.raw),section:clone,sections});
- assert.equal(readPublicReconstructedBodyReading(restored)?.readings.find(r=>r.sourceSHA===q.sourceSHA)?.targetSHA,q.targetSHA);assert.equal(sealPublicReconstructedBodyDocument(restored,sections),mixed);
+ assert.equal(readPublicReconstructedBodyReading(restored)?.readings.find(r=>r.sourceSHA===q.sourceSHA)?.targetSHA,legacySingle?undefined:q.targetSHA);assert.equal(sealPublicReconstructedBodyDocument(restored,sections),mixed);
+ // The new exact legacy single must not reappear as the old unbound card.
+ // The genuine actual main+history and raw preservation are exercised by
+ // the independent legacy-complete-native-groups fixture on the same scope.
+ if(legacySingle){assert.equal(reading.reviewedAssociationRequired,true);assert.equal(reading.reviewedCompleteNativeGroup,true);return negatives+1;}
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a);assert.ok(a>=0&&b>a);
  let revision=0,correction=null;
  const bindings={coverageRevision:()=>[revision],termsFor:()=>new Map(),memoryScopeFor:()=> 'fab',fileCorrectionScope:()=> 'fab:document-'+edition,scopeFor:()=> 'fab',sourceConflictFor:lexical,findScopedCorrection:(_c,_scope,t)=>t===correction?'explicit correction':null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readPublicPrimaryBodyReading};

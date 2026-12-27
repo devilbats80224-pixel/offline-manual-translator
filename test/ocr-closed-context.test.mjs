@@ -50,3 +50,20 @@ test('split sponge cleaning and printed figure references retain the exact actio
  const cut=rows(['Step 40: Using same technique, wipe the inside of the isolation valve with the HT4754','UltraSOLV® Sponge and IPA']);
  assert.equal(prepareOwnedOcrContextReadings(cut,{current:()=>true}).size,0);
 });
+
+
+test('actual page dispatch admits a separate owned closed OCR reading, not a protected or unknown owner',async()=>{
+ const {readFile}=await import('node:fs/promises'),{bulkImageClaimsAt,graphicSourceUnknownAt,disjointBulkClosedOcrOwner}=await import('../src/public-technical-image-bulk.mjs'),{publicImageReadingCatalog}=await import('../src/public-technical-image-reading-catalog.mjs'),{stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const claim=publicImageReadingCatalog.find(c=>c.document==='foamtec-33'&&c.page===12);assert.ok(claim);assert.equal(graphicSourceUnknownAt(claim.edition,claim.page),0);assert.ok(bulkImageClaimsAt(claim.edition,claim.page,claim.rotation).length);
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=source.indexOf('        const closedOcrBaseAllowed='),end=source.indexOf('        let alternateAccepted=',start);assert.ok(start>0&&end>start);
+ const dispatch=new Function('bindings','const {__LITE__,reviewedNativeOcrPage,j,index,publicImageRecovery,bulkRecovery,graphicSourceUnknownAt,isPublicTechnicalImagePage,stickyHeldConfirmationCurrent,alternateSourceCurrent,bulkLive,bulkClaimOverride,terms,disjointBulkClosedOcrOwner,coverageDoc,readNativeOcrLineDuplicate,hasNativeLayeredTitleSource,reviewedMemoryOverridePresent,activePrivateEntriesFor,memoryScopeFor,fileCorrectionScope,scopeFor,prepareOwnedOcrContextReadings,data}=bindings;'+source.slice(start,end)+'return closedOcrReadings;');
+ let live=true,override=false,duplicate=false,title=false,unknown=0;const p=claim.page,e=claim.edition,doc={fileDigest:e,sections:[...Array(p-1),{view:{rotation:claim.rotation}}]},j={doc};
+ const candidate=()=>rows(['TO PM THE AMAT EXAMPLE 123 CHAMBER IN AN EFFECTIVE AND TIMELY MANNER, WHILE','IMPROVING PARTICLE PERFORMANCE, TOOL RECOVERY AND MAXIMIZE TOOL UPTIME']).map(x=>({...x,figure:[0,0,600,450]}));
+ const run=(labels,extra={})=>dispatch({__LITE__:false,reviewedNativeOcrPage:()=>false,j,index:p,publicImageRecovery:null,bulkRecovery:{},graphicSourceUnknownAt:()=>unknown,isPublicTechnicalImagePage:()=>false,stickyHeldConfirmationCurrent,alternateSourceCurrent:()=>live,bulkLive:()=>live,bulkClaimOverride:()=>override,terms:new Map(),disjointBulkClosedOcrOwner,coverageDoc:doc,readNativeOcrLineDuplicate:()=>duplicate,hasNativeLayeredTitleSource:()=>title,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],memoryScopeFor:()=>'',fileCorrectionScope:()=>'',scopeFor:()=>'',prepareOwnedOcrContextReadings,data:{labels},...extra});
+ const a=candidate(),result=run(a);assert.equal(result.size,2);assert.match(result.get(a[0]).text,/AMAT EXAMPLE 123 Chamber/u);assert.match(result.get(a[1]).text,/復機效率/u);assert.equal(result.get(a[0]).paintAuthority,false);assert.equal(result.get(a[0]).automaticStore,false);
+ live=false;assert.equal(result.get(a[0]).current(),false);live=true;assert.equal(result.get(a[0]).current(),false);
+ for(const mutate of [x=>x.forEach(r=>{r.figure=claim.anchor.slice();r.box=claim.anchor.slice()}),x=>x[0].readingOnly=true]){const q=candidate();mutate(q);assert.equal(run(q).size,0);}
+ for(const set of [()=>override=true,()=>duplicate=true,()=>title=true,()=>unknown=1]){set();assert.equal(run(candidate()).size,0);override=duplicate=title=false;unknown=0;}
+ assert.equal(run(candidate(),{publicImageRecovery:{}}).size,0);assert.equal(run(candidate(),{isPublicTechnicalImagePage:()=>true}).size,0);assert.equal(run(candidate(),{reviewedNativeOcrPage:()=>true}).size,0);
+ assert.equal(run(candidate(),{terms:Object.assign(new Map(),{userKeys:new Set(['AMAT'])})}).size,0);
+});
