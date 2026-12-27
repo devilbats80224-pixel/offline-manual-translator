@@ -5,8 +5,8 @@ import {reviewedSingletonWireRequest} from './native-reviewed-singleton-wire.mjs
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from './native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from './public-reconstructed-body-reading.mjs';
-import {reviewedNativeSingletonGroupsForPage,translateNativeContinuedParagraph,commitContinuedParagraphReading} from './source-semantic-group.mjs';
-import {parseGlossary} from './core.mjs';
+import {reviewedNativeSingletonGroupsForPage,translateNativeContinuedParagraph,commitContinuedParagraphReading,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,reviewedNativeCompleteGroupTarget,completeParagraphSentences} from './source-semantic-group.mjs';
+import {parseGlossary,nativeParagraphMemberEstablished,splitLong} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {detectAutomaticMemoryScopeForDocument} from './automatic-translation-memory.mjs';
@@ -16,8 +16,8 @@ import {deriveConsumableTerms,catalogConflict} from './document-consumables.mjs'
 import {reviewedCorpusTerms} from './verified-corpus-terms.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
-import {bindNativeParagraphPhysicalReading,prepareReviewedSingletonCarrierInput,prepareReviewedSingletonJointCarrierInput,prepareReviewedSingletonCarrierWire} from './native-paragraph-physical-runtime.mjs';
-import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
+import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,prepareReviewedSingletonJointCarrierInput,prepareReviewedSingletonCarrierWire} from './native-paragraph-physical-runtime.mjs';
+import {fastExactPhysicalSourceBytesEqual,reviewedCompleteGroupSourceWire,prepareReviewedCompleteGroupSourceWire,prepareNativeParagraphPhysicalSource,prepareReviewedCompleteGroupEmphasis,reviewedCompleteGroupEmphasisCurrent} from './native-paragraph-physical-source.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join(''),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export async function prepareReviewedSingletonWorkerSource({source,sourceSha,scopedPage,open,OPS,signal,onStage}={}){
@@ -65,5 +65,71 @@ export async function prepareReviewedSingletonWorkerSource({source,sourceSha,sco
    return null;
   }
   await task.destroy();task=null;return live()?input:null;
+ }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+
+// Separate original-only group rebind shared by the forthcoming browser/
+// worker source path. No singleton protocol changes or provider/learning/
+// rendering authority. The host must still retain a live exact group lease.
+const completeGroupTyped=Object.getPrototypeOf(Uint8Array.prototype),groupLength=Object.getOwnPropertyDescriptor(completeGroupTyped,'length').get,groupByteLength=Object.getOwnPropertyDescriptor(completeGroupTyped,'byteLength').get,groupBuffer=Object.getOwnPropertyDescriptor(completeGroupTyped,'buffer').get,groupOffset=Object.getOwnPropertyDescriptor(completeGroupTyped,'byteOffset').get,groupResizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
+function fixedReviewedGroupSourceShape(value){
+ try{
+  if(!(value instanceof Uint8Array)||Object.getPrototypeOf(value)!==Uint8Array.prototype||!ArrayBuffer.isView(value)||['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(value,k)))return null;
+  const length=groupLength.call(value),byteLength=groupByteLength.call(value),buffer=groupBuffer.call(value),offset=groupOffset.call(value);
+  if(!(buffer instanceof ArrayBuffer)||Object.getPrototypeOf(buffer)!==ArrayBuffer.prototype||groupResizable?.call(buffer)!==false||length!==byteLength||length<14||length>8*1024*1024||!Number.isSafeInteger(offset))return null;
+  return {length,buffer,offset};
+ }catch{return null;}
+}
+const sameGroupSourceShape=(a,b)=>!!a&&!!b&&a.length===b.length&&a.offset===b.offset&&a.buffer===b.buffer;
+const completeGroupWorkerSources=new WeakMap();
+export function readReviewedCompleteGroupWorkerSource(token){
+ const r=completeGroupWorkerSources.get(token);
+ try{return r?.current()===true?Object.freeze({plan:r.plan,emphasis:r.emphasis,target:r.target,wire:r.wire,current:r.current,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}):null;}catch{return null;}
+}
+export async function prepareReviewedCompleteGroupWorkerSource({source,wire:request,open,OPS,signal,current=()=>false,onStage}={}){
+ let task;const stage=s=>{try{onStage?.(s);}catch{}};
+ try{
+  const wire=reviewedCompleteGroupSourceWire(request),shape=fixedReviewedGroupSourceShape(source);
+  if(!wire||!shape||typeof open!=='function'||!OPS||typeof current!=='function'||current()!==true||signal?.aborted||!sameGroupSourceShape(shape,fixedReviewedGroupSourceShape(source)))return null;
+  const sealed=new Uint8Array(shape.length);Uint8Array.prototype.set.call(sealed,source);
+  let valid=true;const live=()=>{if(!valid)return false;try{
+   if(current()!==true||signal?.aborted||!same(reviewedCompleteGroupSourceWire(request),wire)||!sameGroupSourceShape(shape,fixedReviewedGroupSourceShape(source)))return valid=false;
+   return valid=fastExactPhysicalSourceBytesEqual(source,sealed)??Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v);
+  }catch{return valid=false;}};
+  stage('wire');if(!live()||await hash(sealed)!==wire.edition||!live())return null;
+  task=open(sealed.slice());const pdf=await task.promise,p=wire.page;
+  if(pdf.numPages>24||pdf.numPages<p||!live())return null;
+  stage('native');const sections=[],scannedPages=[];let selectedRaw;
+  for(let i=1;i<=pdf.numPages;i++){
+   const page=await pdf.getPage(i),raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:i,OPS});if(!live())return null;
+   if(!raw.items.some(x=>x.str?.trim()))scannedPages.push(i);
+   if(i===p){selectedRaw=raw;if(!same(page.view,wire.view)||page.rotate!==0)return null;}sections.push(section);
+  }
+  const doc={fileDigest:wire.edition,sections,scannedPages,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,wire.edition)},section=sections[p-1];
+  stage('source-proof');const token=await preparePublicReconstructedBodyReading({source:sealed,edition:wire.edition,pageCount:pdf.numPages,raw:selectedRaw,section,sections});
+  if(!token||!live())return null;doc.publicReconstructedBodyReadingAt=n=>n===p?readPublicReconstructedBodyReading(token):null;
+  stage('context');const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(doc,profile),baseline=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),resolved=resolveScopedLexicalTerms({defaults:baseline,current:baseline,catalogue,reviewed:reviewedCorpusTerms(sections,wire.edition),reviewedAuthoritative:!!verifiedPublicSource(wire.edition)}),terms=resolved.terms;
+  const blocked=s=>Boolean(catalogConflict(s,catalogue)||scopedLexicalConflict(s,resolved));
+  const associations=prepareReviewedCompleteNativeAssociations(doc,p-1,{profile,scope,terms,current:live,blocked}),groups=reviewedNativeCompleteGroupsForPage(doc,p-1,associations),matches=groups.filter(g=>same(g.members.map(m=>m.ordinal),wire.members)&&boundedSourceSHA256(g.source)===wire.sourceSHA);
+  if(matches.length!==1||!live())return null;const group=matches[0],prior=reviewedNativeCompleteGroupTarget(group,doc);
+  if(!prior?.current()||boundedSourceSHA256(prior.text)!==wire.targetSHA)return null;
+  const nativePageLines=section.units.map(u=>u.text),nativeDocumentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),adjacent=n=>sections[p-1+n]?{page:p+n,lines:sections[p-1+n].units.map(u=>u.text)}:null;
+  const context={nativePageLines,nativeDocumentLines,documentScope:scope,documentDigest:wire.edition,sourcePage:p,maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines),nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageRotation:section.view.rotation,nativePageView:section.view,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)}};
+  stage('member-preflight');
+  for(const m of group.members){const unit=section.units[m.ordinal],s=unit?.text,parts=(s?.length>550?completeParagraphSentences(s):null)??splitLong(s);
+   if(!unit||unit.tr!==null||blocked(s)||await nativeParagraphMemberEstablished(s,terms,context)||!live())return null;
+   if(parts.length>1){let established=true;for(const part of parts){if(!await nativeParagraphMemberEstablished(part,terms,context)){established=false;break;}if(!live())return null;}if(established||!live())return null;}
+  }
+  stage('reading');const reading=await translateNativeContinuedParagraph(group,doc,{current:live,translate:()=>{throw Error('reviewed group source must not infer');},maintenance:context.maintenanceContext,reviewedTerms:terms,reviewedProfile:profile,reviewedScope:scope,reviewedContext:context});
+  if(!reading||reading.reviewedWholeParagraph!==true||boundedSourceSHA256(reading.text)!==wire.targetSHA||!live()||!commitContinuedParagraphReading(reading,doc,live))return null;
+  const body={lines:nativePageLines,result:nativePageLines.slice(),unresolved:nativePageLines.map((_,i)=>wire.members.includes(i))},bodyToken=bindNativeParagraphPhysicalReading({doc,reading,body,current:live});
+  if(!bodyToken||!nativeParagraphPhysicalReadingCurrent(bodyToken)||!live())return null;
+  stage('source-plan');const plan=await prepareNativeParagraphPhysicalSource({source,sourceSha:wire.edition,doc,group,open,OPS,signal});
+  if(!plan||!live())return null;
+  stage('emphasis');const emphasis=await prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS,signal});
+  if(!emphasis||!live()||!same(prepareReviewedCompleteGroupSourceWire(emphasis,wire.revision),wire))return null;
+  await task.destroy();task=null;
+  const still=()=>{try{return live()&&nativeParagraphPhysicalReadingCurrent(bodyToken)&&reviewedCompleteGroupEmphasisCurrent(emphasis);}catch{return false;}};
+  if(!still())return null;const result=Object.freeze({});completeGroupWorkerSources.set(result,{plan,emphasis,target:reading.text,wire,current:still});return readReviewedCompleteGroupWorkerSource(result)?result:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }

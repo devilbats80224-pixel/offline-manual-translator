@@ -170,6 +170,28 @@ export async function prepareReviewedCompleteGroupEmphasis({plan,source,open,OPS
   groupEmphasisPlans.set(token,{current,valid:true,plan,target});return reviewedCompleteGroupEmphasisCurrent(token)?token:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
+// Hash-only source-rebind request. Separate from the singleton physical
+// worker protocol; it carries no pixels, font authority, or Save grant.
+export function reviewedCompleteGroupSourceWire(value){
+ try{
+  const names=['kind','edition','page','revision','members','view','scopes','sourceSHA','targetSHA','sourcePlanSHA','styleTranscriptSHA'];
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length)return null;
+  const fields={};for(const k of names){const d=Object.getOwnPropertyDescriptor(value,k);if(!d||!Object.hasOwn(d,'value'))return null;fields[k]=d.value;}
+  const dense=(a,limit)=>{if(!Array.isArray(a)||Object.getPrototypeOf(a)!==Array.prototype||!a.length||a.length>limit||Reflect.ownKeys(a).length!==a.length+1)return null;const data=[];for(let i=0;i<a.length;i++){const d=Object.getOwnPropertyDescriptor(a,String(i));if(!d||!Object.hasOwn(d,'value'))return null;data.push(d.value);}return data;};
+  const {kind,edition,page,revision,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA}=fields,hashes=[edition,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA];
+  if(kind!=='reviewed-complete-group-source:v1'||hashes.some(h=>typeof h!=='string'||!(/^[a-f0-9]{64}$/u.test(h)))||!Number.isSafeInteger(page)||page<1||page>24||!Number.isSafeInteger(revision)||revision<1)return null;
+  const members=dense(fields.members,4),view=dense(fields.view,4),scopes=dense(fields.scopes,24)?.map(v=>dense(v,4));
+  if(!members||members.length<2||members.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>1023||i&&v!==members[i-1]+1)||!box(view)||!scopes||scopes.length<2||scopes.some((q,i)=>!box(q)||!inside(q,view)||scopes.some((r,j)=>i!==j&&overlap(q,r))))return null;
+  return freeze({kind,edition,page,revision,members,view,scopes,sourceSHA,targetSHA,sourcePlanSHA,styleTranscriptSHA});
+ }catch{return null;}
+}
+export function prepareReviewedCompleteGroupSourceWire(emphasis,revision){
+ try{
+  const record=groupEmphasisPlans.get(emphasis),plan=record?.plan,p=plans.get(plan);
+  if(!p||!reviewedCompleteGroupEmphasisCurrent(emphasis))return null;
+  return reviewedCompleteGroupSourceWire({kind:'reviewed-complete-group-source:v1',edition:emphasis.edition,page:emphasis.page,revision,members:emphasis.members.slice(),view:p.doc.sections[plan.page-1].view.viewBox.slice(),scopes:plan.scopes.map(q=>q.slice()),sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,sourcePlanSHA:emphasis.sourcePlanSHA,styleTranscriptSHA:emphasis.styleTranscriptSHA});
+ }catch{return null;}
+}
 // Exact complete-group physical flow contract. This is not a renderer or a
 // font witness: even precise caller measurements cannot grant paint. The
 // signed Serif Regular/Bold host and worker must independently reproduce

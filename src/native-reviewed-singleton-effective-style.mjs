@@ -9,10 +9,10 @@ import {readBoundedNativeContentStream} from './pdf-native-resource-witness.mjs'
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 const N=PDFName.of,same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
-const typed=Object.getPrototypeOf(Uint8Array.prototype),bufferOf=Object.getOwnPropertyDescriptor(typed,'buffer').get,resizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable').get;
+const typed=Object.getPrototypeOf(Uint8Array.prototype),bufferOf=Object.getOwnPropertyDescriptor(typed,'buffer').get,resizable=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable')?.get;
 const fixed=v=>{
  try{if(!(v instanceof Uint8Array)||Object.getPrototypeOf(v)!==Uint8Array.prototype||['length','byteLength','byteOffset','buffer','slice','constructor'].some(k=>Object.hasOwn(v,k)))return false;
-  const b=bufferOf.call(v);return b instanceof ArrayBuffer&&Object.getPrototypeOf(b)===ArrayBuffer.prototype&&resizable.call(b)===false;
+  const b=bufferOf.call(v);return b instanceof ArrayBuffer&&Object.getPrototypeOf(b)===ArrayBuffer.prototype&&resizable?.call(b)===false;
  }catch{return false;}
 };
 const equal=(a,b)=>fixed(a)&&a.length===b.length&&(fastExactPhysicalSourceBytesEqual(a,b)??Uint8Array.prototype.every.call(b,(v,i)=>a[i]===v));
@@ -58,7 +58,7 @@ async function descriptorResources(source,pageNumber,names){
 }
 const pathDigest=path=>{
  try{
-  if(!ArrayBuffer.isView(path)||![Float32Array,globalThis.Float16Array].filter(Boolean).some(T=>Object.getPrototypeOf(path)===T.prototype)||Object.hasOwn(path,'buffer')||!(bufferOf.call(path) instanceof ArrayBuffer)||resizable.call(bufferOf.call(path))!==false)return null;
+  if(!ArrayBuffer.isView(path)||![Float32Array,globalThis.Float16Array].filter(Boolean).some(T=>Object.getPrototypeOf(path)===T.prototype)||Object.hasOwn(path,'buffer')||!(bufferOf.call(path) instanceof ArrayBuffer)||resizable?.call(bufferOf.call(path))!==false)return null;
   const len=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get.call(path);
   if(!Number.isSafeInteger(len)||len<4||len>4096||Reflect.ownKeys(path).length!==len)return null;
   const values=[];for(let i=0;i<len;i++){const d=Object.getOwnPropertyDescriptor(path,String(i));if(!d||!Object.hasOwn(d,'value')||!Number.isFinite(d.value))return null;values.push(d.value);}

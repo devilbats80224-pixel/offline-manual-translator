@@ -361,3 +361,16 @@ test('generic composition plan diagnostic uses the original single live decision
   assert.equal(gate({},guard,{plan:s=>notes.push(s)},true,false,false,null,{genericSource:true}),first);assert.equal(calls,1);assert.deepEqual(notes,first?[]:['generic-current-held']);}
  let calls=0;const notes=[];assert.equal(gate(null,()=>{calls++;throw Error('absent worker guard');},{plan:s=>notes.push(s)},true,false,false,null,{genericSource:true}),false);assert.equal(calls,0);assert.deepEqual(notes,['generic-worker-join-held']);
 });
+
+test('older browser without resizable ArrayBuffer descriptor imports source module, but new group source stays held',async()=>{
+ const {spawnSync}=await import('node:child_process'),entry=new URL('../src/native-reviewed-singleton-worker-source.mjs',import.meta.url).href;
+ const run=spawnSync(process.execPath,['--input-type=module','--eval',`
+ import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+ assert.equal(delete ArrayBuffer.prototype.resizable,true);assert.equal(Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resizable'),undefined);
+ const m=await import(${JSON.stringify(entry)});
+ assert.equal(typeof m.prepareReviewedSingletonWorkerSource,'function');assert.equal(await m.prepareReviewedSingletonWorkerSource({}),null);
+ const source=new Uint8Array(20),edition=createHash('sha256').update(source).digest('hex'),h='a'.repeat(64),wire={kind:'reviewed-complete-group-source:v1',edition,page:1,revision:1,members:[0,1],view:[0,0,100,100],scopes:[[1,1,20,10],[1,12,20,22]],sourceSHA:h,targetSHA:h,sourcePlanSHA:h,styleTranscriptSHA:h};let opened=0;
+ assert.equal(await m.prepareReviewedCompleteGroupWorkerSource({source,wire,OPS:{},current:()=>true,open:()=>{opened++;throw Error('must hold before source open');}}),null);assert.equal(opened,0);
+ `],{encoding:'utf8',timeout:30000});
+ assert.equal(run.status,0,run.stderr);
+});
