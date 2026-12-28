@@ -25,7 +25,7 @@ function publisherGate(workflow){
  const gate=workflow.split(/^  public-publisher-save:\s*$/mu)[1]?.split(/^  [a-z][a-z0-9-]*:\s*$/mu)[0];
  assert.match(native,/^    name: Public publisher Save native ARM$/mu);
  assert.match(native,/^    needs: bundle$/mu);
- assert.match(native,/^    runs-on: macos-26$/mu);
+ assert.match(native,/^    runs-on: macos-latest$/mu);
  assert.match(native,/^    timeout-minutes: 55$/mu);
  assert.match(shards,/^    needs: \[release-scope, bundle, public-publisher-native\]$/mu);
  assert.match(shards,/^    name: Public publisher Save \(\$\{\{ matrix\.shard \}\}\)$/mu);
@@ -96,7 +96,7 @@ test('public publisher shards stay bound to the exact candidate and the original
  for(const state of ['skipped','cancelled',''])assert.equal(check({NATIVE_RESULT:state}),1);
  for(const reduced of [
   original.replace('shard: [core, lam9400, vat]','shard: [core, vat]'),
-  original.replace('name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-26','name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-26-intel'),
+  original.replace('name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-latest','name: Public publisher Save native ARM\n    needs: bundle\n    permissions:\n      contents: read\n      actions: read\n    runs-on: macos-26-intel'),
   original.replace('permissions:\n  contents: read\njobs:','permissions:\n  contents: read\n  actions: read\njobs:'),
   original.replace('permissions:\n  contents: read\njobs:','permissions: write-all\npermissions:\n  contents: read\njobs:'),
   original.replace('    permissions:\n      contents: read\n      actions: read','    permissions:\n      contents: read\n      actions: write'),
