@@ -56,6 +56,23 @@ body:has(#title-surprise[open]){overflow:hidden}
 #ordinary-network-option{min-width:0;overflow-wrap:anywhere}
 #ordinary-network-option ol,#ordinary-network-option ul{padding-inline-start:1.5rem}
 #ordinary-network-option button{white-space:normal}
+
+/* Local Office preview has its own non-PDF surface; whole document scrolls
+   at authored page/slide/grid geometry instead of a PDF image conversion. */
+#office-compare[hidden],#office-compare-open[hidden]{display:none}
+.office-preview-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.office-preview-pane{min-width:0;overflow:auto;background:#e9edf2;border:1px solid #d8e0e8;border-radius:8px;padding:8px;max-height:75vh}
+.office-preview-word-page{box-sizing:border-box;background:#fff;color:#111;margin:8px auto 16px;min-height:180px;box-shadow:0 1px 6px #0002;white-space:pre-wrap;overflow-wrap:anywhere;max-width:none}
+.office-preview-word-page .office-preview-paragraph{min-height:1em;margin:0 0:.5em;line-height:1.35}
+.office-preview-run{white-space:pre-wrap}.office-preview-image{max-width:100%;vertical-align:middle}.office-preview-table{border-collapse:collapse;background:#fff;color:#222;table-layout:fixed;width:auto}
+.office-preview-table td{border:1px solid #cfd5dc;padding:4px 6px;vertical-align:top;min-width:26px;overflow-wrap:anywhere}
+.office-preview-slide-section{margin-bottom:16px;min-width:0}.office-preview-slide{position:relative;background:white;color:#111;overflow:hidden;box-shadow:0 1px 6px #0002}
+.office-preview-slide-shape{box-sizing:border-box;position:absolute;overflow:hidden;white-space:pre-wrap;line-height:1.15}
+.office-preview-slide-shape .office-preview-paragraph{margin:0;line-height:1.18}.office-preview-unpositioned{position:relative;background:#fff1d6;color:#333;border:1px dashed #b87600;white-space:pre-wrap}
+.office-preview-sheet{margin-bottom:18px;min-width:0}.office-preview-sheet-grid{position:relative;width:max-content;max-width:none}.office-preview-grid{table-layout:fixed;white-space:nowrap}.office-preview-grid td{box-sizing:border-box;padding:2px 4px;overflow:hidden;text-overflow:clip;white-space:inherit}.office-preview-label{font-weight:700;margin:4px 0 6px}
+.office-preview-notes{padding:8px;background:white;color:#111}
+@media(max-width:760px){.office-preview-pair{display:block}.office-preview-pair[data-side=target] .office-preview-source,.office-preview-pair[data-side=source] .office-preview-target{display:none}.office-preview-pane{max-height:76vh}}
+
 </style>
 <main><header><span class="kicker">翻譯翻譯 · 設備手冊工具</span><h1><button id="title-surprise-trigger" type="button" aria-haspopup="dialog">離線翻譯整份設備文件</button></h1><p class="lede">英翻繁中的引擎和模型已包在本 HTML，首次開啟也能斷網使用。沒有雲端替代，也不需要插件。</p></header>
 
@@ -131,7 +148,8 @@ body:has(#title-surprise[open]){overflow:hidden}
 </details>
 <div class="counts"><progress id="progress" max="1" value="0" aria-label="正文翻譯進度"></progress><span id="count">正文 0 / 0</span></div>
 <div class="counts" id="ocr-progress-row" hidden><progress id="ocr-progress" max="1" value="0" aria-label="圖片頁面處理進度"></progress><span id="ocr-count" role="status" aria-live="polite"></span></div>
-<aside>機器翻譯供閱讀，不取代核准作業文件。掃描 PDF 可在完整版辨識，繁中對照另存，不覆蓋原圖。</aside><pre id="issues" hidden></pre><p id="layout-summary" hidden></p><div class="controls" aria-label="閱讀方式"><button id="view-translation" aria-pressed="true" disabled>繁中</button><button id="view-source" aria-pressed="false" disabled>原文</button><button id="pdf-compare-open" disabled>PDF 拖曳對照</button></div>
+<aside>機器翻譯供閱讀，不取代核准作業文件。掃描 PDF 可在完整版辨識，繁中對照另存，不覆蓋原圖。</aside><pre id="issues" hidden></pre><p id="layout-summary" hidden></p><div class="controls" aria-label="閱讀方式"><button id="view-translation" aria-pressed="true" disabled>繁中</button><button id="view-source" aria-pressed="false" disabled>原文</button><button id="pdf-compare-open" disabled>PDF 拖曳對照</button><button id="office-compare-open" hidden disabled>Office 版面預覽</button></div>
+<section id="office-compare" hidden aria-label="Office 原文與繁中版面預覽"><h3>Office 版面預覽</h3><p id="office-compare-status" role="status" aria-live="polite"></p><div class="controls" aria-label="手機預覽內容"><button id="office-compare-target" type="button" aria-pressed="true">繁中版面</button><button id="office-compare-source" type="button" aria-pressed="false">原文版面</button><button id="office-compare-close" type="button">關閉預覽</button></div><div id="office-compare-pair" class="office-preview-pair" data-side="target"><div class="office-preview-pane office-preview-source"><h4>原文</h4><div id="office-compare-before"></div></div><div class="office-preview-pane office-preview-target"><h4>繁中</h4><div id="office-compare-after"></div></div></div></section>
 <div id="pdf-compare" hidden><h3>PDF 頁面預覽</h3><div class="controls"><label for="pdf-compare-page">頁碼：</label><select id="pdf-compare-page"></select></div><details id="preview-more" class="secondary-tools"><summary>更多預覽操作</summary><p class="lede">可框選預覽區域，或收起整個 PDF 預覽。</p><div class="controls"><button id="region-mode" type="button" aria-pressed="false" hidden disabled>框選翻譯</button><button id="pdf-compare-close" type="button">關閉對照</button></div></details><p id="pdf-compare-note" role="status"></p><label for="pdf-compare-range">原文比例（左側）</label><input id="pdf-compare-range" type="range" min="0" max="100" value="50"><div id="pdf-compare-stage" data-ready="false" role="img" aria-label="原文在左、繁中在右，拖曳分隔線"><canvas id="pdf-compare-before"></canvas><canvas id="pdf-compare-after"></canvas><span id="pdf-compare-divider"></span><span id="region-box" hidden></span></div><section id="region-form" hidden><p id="region-status" role="status" aria-live="polite">框選原頁上的英文。</p><div class="controls"><button id="region-undo" type="button" hidden>還原原文</button><button id="region-ocr" type="button" hidden>另做手動辨識草稿</button></div><div id="region-repair-tools"><label for="region-source">辨識原文（可修正）</label><textarea id="region-source" maxlength="1400" spellcheck="false"></textarea><label for="region-translation">繁中譯文（可修正）</label><textarea id="region-translation" maxlength="2200" spellcheck="false"></textarea><div class="controls"><button id="region-translate" type="button">重翻這一塊</button><button id="region-save" type="button">存入本頁補譯</button><button id="region-remember" type="button">記住修正</button></div><small>補譯會收入中英對照與本機快照。能確認是同一張圖，且圖旁有留白時，也會放進 PDF；不塗蓋原圖。</small></div></section></div>
 <div id="reading-pane" data-side="translation"><div id="results"></div><div id="ocr-results"></div><div id="repair-results"></div></div></div></main>
 <dialog id="title-surprise" aria-label="彩蛋預覽"><div id="title-surprise-frame"><img id="title-surprise-image" width="2048" height="944" alt="畫面字幕：翻譯翻譯，什麼叫驚喜？"></div></dialog>
