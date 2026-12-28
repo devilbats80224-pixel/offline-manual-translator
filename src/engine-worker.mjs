@@ -24,6 +24,10 @@ addEventListener('message',async ({data})=>{
    if(!start)throw Error('本機翻譯引擎未就緒。');
    const value=await (await start).translate(data.text);
    postMessage({type:'result',id:data.id,value});
+  }else if(data.type==='translate-batch'){
+   if(!start)throw Error('本機翻譯引擎未就緒。');
+   const session=await start;if(typeof session.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');
+   const value=await session.translateBatch(data.sources);postMessage({type:'result',id:data.id,value});
   }
  }catch(e){const code=['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET'].includes(e?.code)?e.code:null;postMessage({type:'result',id:data.id,error:String(e.message||e).slice(0,240),...(code?{errorCode:code}:{})});}
 });
