@@ -45,7 +45,8 @@ const freeze=o=>{if(o&&typeof o==='object'&&!ArrayBuffer.isView(o)){for(const v 
 export function ordinaryAdaptivePrimarySourceCurrent(token){try{return proofs.get(token)?.current()===true;}catch{return false;}}
 export function readAdaptiveParagraphSource(token){try{const p=proofs.get(token);if(!p||p.current()!==true)return null;const data=freeze({...p.data,...(p.sourceSession?{sourceSession:p.sourceSession}:{}),...(p.recoveredNeighborPlan?{recoveredNeighborPlan:p.recoveredNeighborPlan}:{}),...(p.recoveredVectorPlan?{recoveredVectorPlan:p.recoveredVectorPlan,recoveredVectorEnvelopes:p.recoveredVectorEnvelopes}:{}),...(p.authoredInkPolicy?{authoredInkPolicy:p.authoredInkPolicy}:{}),cleanPdf:copyReviewedFixedBytes(p.clean),isolatedCount:p.data.sourceScopes.length,readIsolatedClean:i=>p.readIsolated(i),current:()=>ordinaryAdaptivePrimarySourceCurrent(token)});return p.current()===true?data:null;}catch{return null;}}
 export function ordinaryDraftAdaptiveSourceMatches(token,target,count){try{const p=proofs.get(token);return Boolean(p?.data.draftOnly===true&&p.data.semanticApproved===false&&p.data.target===target&&p.data.sourceScopes.length===count&&p.current()===true);}catch{return false;}}
-export function readOrdinaryAdaptivePrimarySource(token){const p=proofs.get(token);return p&&!p.data.ownerRole&&p.data.draftOnly!==true?readAdaptiveParagraphSource(token):null;}
+export function adaptivePreviewMeasuredSourceMatches(token,target,count){try{const p=proofs.get(token);return Boolean(ordinaryDraftAdaptiveSourceMatches(token,target,count)||p?.data.previewMeasuredOverlap===true&&(p.recoveredNeighborPlan||p.recoveredVectorPlan)&&p.data.target===target&&p.data.sourceScopes.length===count&&p.current()===true);}catch{return false;}}
+export function readOrdinaryAdaptivePrimarySource(token){const p=proofs.get(token);return p&&!p.data.ownerRole&&p.data.draftOnly!==true&&p.data.previewMeasuredOverlap!==true?readAdaptiveParagraphSource(token):null;}
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -186,6 +187,37 @@ export async function prepareRecoveredRunInAdaptiveSource({doc,section,ordinal,s
  }catch{return null;}
 }
 
+// Source-only exact crossed inventory. It deliberately has no owner-role policy,
+// and grants no paint authority. Current caller has independently bound the
+// actual source before this plan; all foreign pixels are proved again in Preview.
+export function captureAdaptiveProtectedOverlapPlans({pdfPage,raw,list,view,OPS,sourceScopes,protectedNative,protectedScopes,ownPaths,selectedRaw,selectedShows,sourceSha,pageNumber,current}={}){
+ try{
+  if(typeof current!=='function'||current()!==true||!Array.isArray(sourceScopes)||!sourceScopes.every(valid)||!Array.isArray(protectedScopes)||!protectedScopes.every(valid)||!Array.isArray(protectedNative)||!(ownPaths instanceof Set)||!Array.isArray(selectedRaw)||!Array.isArray(selectedShows))return null;
+  let recoveredNeighborPlan=null,recoveredVectorPlan=null,recoveredVectorEnvelopes=null;
+  const crossed=protectedScopes.filter(r=>sourceScopes.some(q=>overlap(q,r)));
+  if(crossed.length){
+   // Coarse native/vector envelopes can intersect without any real foreign
+   // ink overlap. Generic current owners use the same independent measured
+   // Preview only; an actual raster overlap or unsupported owner still holds.
+   const crossedRecords=protectedNative.filter(r=>(r.kind!=='vector'||!ownPaths.has(r.index))&&sourceScopes.some(q=>overlap(q,r.scope))),nativeCrossed=crossedRecords.filter(r=>r.kind==='native'),vectorCrossed=crossedRecords.filter(r=>r.kind==='vector');
+   if(crossedRecords.length!==crossed.length||crossed.some(r=>crossedRecords.filter(n=>same(n.scope,r)).length!==1)||crossedRecords.length!==nativeCrossed.length+vectorCrossed.length)return null;
+   if(nativeCrossed.length){
+    recoveredNeighborPlan=captureNativeProtectedNeighborPlan({page:pdfPage,raw,list,view,OPS,sourceScopes,selectedRaw,selectedShows,sourceSha,pageNumber,current});
+    const envelopes=recoveredNeighborPlan&&readNativeProtectedNeighborEnvelopeScopes(recoveredNeighborPlan);
+    if(!envelopes||envelopes.length!==nativeCrossed.length||nativeCrossed.some(r=>envelopes.filter(n=>same(n,r.scope)).length!==1))return null;
+   }
+   if(vectorCrossed.length){
+    // A genuine original painter is never removed. Only independently
+    // selected true paint operations can later refine their coarse bounds
+    // via original AND numeric-clean counterfactual ink.
+    recoveredVectorPlan=captureNativeVectorOpticalSelection({list,OPS,view,indices:vectorCrossed.map(r=>r.index),current});
+    if(!recoveredVectorPlan||current()!==true)return null;
+    recoveredVectorEnvelopes=freeze(vectorCrossed.map(r=>r.scope.slice()));
+   }
+  }
+  return current()===true?Object.freeze({crossed:crossed.length,recoveredNeighborPlan,recoveredVectorPlan,recoveredVectorEnvelopes,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
+}
 async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows,sourceScopes,target,targetSHA,styleSource,styleContext,primaryTargetSHA,ownerRole,groupMembers,draftOnly=false,allowPairDisjointRaster=false,prepareCompleteRawOmission,open,OPS,onStage}){
  let task;try{
   const outerLive=live,rebound=[];let reboundValid=true;if(selectedRows.some(r=>r.physical))live=()=>{if(!reboundValid)return false;try{return reboundValid=rebound.every(p=>p.current())&&outerLive()===true&&rebound.every(p=>p.current());}catch{return reboundValid=false;}};
@@ -236,26 +268,10 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   if(sourceUnderlineGroups.flat().length!==marks.length)return hold('ordinary-primary-source-protected-overlap-held');
   const ownPaths=new Set(sourceUnderlineGroups.flat()),protectedScopes=[...protectedNative.filter(r=>r.kind!=='vector'||!ownPaths.has(r.index)).map(r=>r.scope),...raster];
   if(protectedScopes.some(q=>!valid(q)))return hold('ordinary-primary-source-protected-overlap-held');
-  let recoveredNeighborPlan=null,recoveredVectorPlan=null,recoveredVectorEnvelopes=null;
-  const crossed=protectedScopes.filter(r=>sourceScopes.some(q=>overlap(q,r)));
-  if(crossed.length){
-   if(!draftOnly&&(ownerRole!=='native-run-in-celsius-complete-source'||!selectedRows[0].physical||!groupMembers||groupMembers.length!==2))return hold('ordinary-primary-source-protected-overlap-held');
-   const crossedRecords=protectedNative.filter(r=>(r.kind!=='vector'||!ownPaths.has(r.index))&&sourceScopes.some(q=>overlap(q,r.scope))),nativeCrossed=crossedRecords.filter(r=>r.kind==='native'),vectorCrossed=crossedRecords.filter(r=>r.kind==='vector');
-   if(crossedRecords.length!==crossed.length||crossed.some(r=>crossedRecords.filter(n=>same(n.scope,r)).length!==1)||crossedRecords.length!==nativeCrossed.length+vectorCrossed.length)return hold('ordinary-primary-source-protected-overlap-held');
-   if(nativeCrossed.length){
-    recoveredNeighborPlan=captureNativeProtectedNeighborPlan({page:pg,raw,list,view:view.viewBox,OPS,sourceScopes,selectedRaw:selectedIndices,selectedShows:[...usedShows],sourceSha:edition,pageNumber:page,current:live});
-    const envelopes=recoveredNeighborPlan&&readNativeProtectedNeighborEnvelopeScopes(recoveredNeighborPlan);
-    if(!envelopes||envelopes.length!==nativeCrossed.length||nativeCrossed.some(r=>envelopes.filter(n=>same(n,r.scope)).length!==1))return hold('ordinary-primary-source-protected-overlap-held');
-   }
-   if(vectorCrossed.length){
-    // A genuine original painter is never removed. Only independently
-    // selected true paint operations can later refine their coarse bounds
-    // via original AND numeric-clean counterfactual ink.
-    recoveredVectorPlan=captureNativeVectorOpticalSelection({list,OPS,view:view.viewBox,indices:vectorCrossed.map(r=>r.index),current:live});
-    if(!recoveredVectorPlan||!live())return hold('ordinary-primary-source-protected-overlap-held');
-    recoveredVectorEnvelopes=freeze(vectorCrossed.map(r=>r.scope.slice()));
-   }
-  }
+  const overlapPlan=captureAdaptiveProtectedOverlapPlans({pdfPage:pg,raw,list,view:view.viewBox,OPS,sourceScopes,protectedNative,protectedScopes,ownPaths,selectedRaw:selectedIndices,selectedShows:[...usedShows],sourceSha:edition,pageNumber:page,current:live});
+  if(!overlapPlan)return hold('ordinary-primary-source-protected-overlap-held');
+  const {recoveredNeighborPlan,recoveredVectorPlan,recoveredVectorEnvelopes}=overlapPlan;
+  const previewMeasuredOverlap=overlapPlan.crossed>0&&!draftOnly&&!(ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical&&groupMembers?.length===2);
   // In the exact independently approved pair lane only, the existing
   // bounded resource closure may preserve a genuine unrelated raster
   // after the actual complete source/raster/protected inventory proved
@@ -288,7 +304,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const selectedItems=[];for(const [i,r] of raw.items.entries()){if(typeof r.str!=='string'||!r.str.trim())continue;const index=selectedItems.length;selectedItems.push({raw:i,item:[r.str,r.transform.slice(),r.width,r.height],index});}
   const actualSelected=selectedItems.filter(r=>selected.has(r.raw)).map(({index,item})=>({index,item}));
   if(actualSelected.length!==selected.size||!live())return hold('ordinary-primary-source-selected-items-held');
-  const sourceRasterOps=Object.fromEntries(['save','restore','transform','paintFormXObjectBegin','paintFormXObjectEnd','paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat',...((ownerRole==='native-run-in-celsius-complete-source'||draftOnly&&recoveredVectorPlan)?['constructPath','fill','eoFill','stroke','closeStroke','fillStroke','eoFillStroke','closeFillStroke','closeEOFillStroke']:[])].map(k=>[k,OPS[k]])),sourceRasterCount=raster.length;
+  const sourceRasterOps=Object.fromEntries(['save','restore','transform','paintFormXObjectBegin','paintFormXObjectEnd','paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat',...((ownerRole==='native-run-in-celsius-complete-source'||recoveredVectorPlan)?['constructPath','fill','eoFill','stroke','closeStroke','fillStroke','eoFillStroke','closeFillStroke','closeEOFillStroke']:[])].map(k=>[k,OPS[k]])),sourceRasterCount=raster.length;
   if(Object.values(sourceRasterOps).some(v=>!Number.isSafeInteger(v)))return null;
   const sourceShowGroups=lineShowGroups.map(g=>g.runs.map(r=>r.i)),sourceShowHashes=reviewedSingletonSelectedRawSHAs(list,OPS,sourceShowGroups),sourceOperatorCount=list.fnArray.length;
   if(!sourceShowHashes||!Number.isSafeInteger(sourceOperatorCount)||sourceOperatorCount<1||sourceOperatorCount>6000||!live())return hold('ordinary-primary-source-paint-operators-held');
@@ -321,7 +337,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
    if(!stage('ordinary-primary-isolated-omission'))return null;
    const q=await omit([targets[i]]);return q&&live()&&await hash(q.bytes)===q.binding.sha&&live()?q.bytes:null;
   }});if(!variants)return null;
-  if(!live()||shared&&!shared.current())return null;const token=Object.freeze({});proofs.set(token,{current:live,sourceSession:shared?sourceSession:null,recoveredNeighborPlan,recoveredVectorPlan,recoveredVectorEnvelopes,authoredInkPolicy,clean:copyReviewedFixedBytes(clean.bytes),readIsolated:i=>variants.read(i),data:freeze({sourceSha:edition,...(draftOnly?{draftOnly:true,semanticApproved:false}:{}),...(!ownerRole?{sourceRowSha:selectedRows[0].owner.sourceSHA,sourceOrdinal:selectedRows[0].ordinal,sourceAnchorSha:selectedRows[0].membership.anchorSHA,...(selectedRows[0].physical?{recoveredSourceRole:selectedRows[0].physical.role}:{})}:{}),cleanSha:clean.binding.sha,cleanRefCount,targetSha:targetSHA,target,primaryTargetSHA,...(ownerRole?{ownerRole,sourceGroupSha:sha(styleSource),members:groupMembers??selectedRows.map(r=>r.ordinal),...(groupMembers?{recoveredGroupAnchorSha:selectedRows[0].membership.anchorSHA}: {})}:{}),page,sourceScopes,protectedScopes,selectedItems:actualSelected,sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode:OPS.showText,...(sourceMicroUnitRows.length?{sourceMicroUnitRows}:{}),...(marks.length?{sourceUnderlineGroups,sourceUnderlineHashes,sourceUnderlineOpCode:OPS.constructPath}:{}),sourceRasterOps,sourceRasterCount,...(groupMembers?{sourceDisplayDependencyOpCode:OPS.dependency}:{}),baseStyle:stylePlan.baseStyle,styles:stylePlan.styles,nominalSize,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'})});return ordinaryAdaptivePrimarySourceCurrent(token)?token:null;
+  if(!live()||shared&&!shared.current())return null;const token=Object.freeze({});proofs.set(token,{current:live,sourceSession:shared?sourceSession:null,recoveredNeighborPlan,recoveredVectorPlan,recoveredVectorEnvelopes,authoredInkPolicy,clean:copyReviewedFixedBytes(clean.bytes),readIsolated:i=>variants.read(i),data:freeze({sourceSha:edition,...(previewMeasuredOverlap?{previewMeasuredOverlap:true}:{}),...(draftOnly?{draftOnly:true,semanticApproved:false}:{}),...(!ownerRole?{sourceRowSha:selectedRows[0].owner.sourceSHA,sourceOrdinal:selectedRows[0].ordinal,sourceAnchorSha:selectedRows[0].membership.anchorSHA,...(selectedRows[0].physical?{recoveredSourceRole:selectedRows[0].physical.role}:{})}:{}),cleanSha:clean.binding.sha,cleanRefCount,targetSha:targetSHA,target,primaryTargetSHA,...(ownerRole?{ownerRole,sourceGroupSha:sha(styleSource),members:groupMembers??selectedRows.map(r=>r.ordinal),...(groupMembers?{recoveredGroupAnchorSha:selectedRows[0].membership.anchorSHA}: {})}:{}),page,sourceScopes,protectedScopes,selectedItems:actualSelected,sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode:OPS.showText,...(sourceMicroUnitRows.length?{sourceMicroUnitRows}:{}),...(marks.length?{sourceUnderlineGroups,sourceUnderlineHashes,sourceUnderlineOpCode:OPS.constructPath}:{}),sourceRasterOps,sourceRasterCount,...(groupMembers?{sourceDisplayDependencyOpCode:OPS.dependency}:{}),baseStyle:stylePlan.baseStyle,styles:stylePlan.styles,nominalSize,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'})});return ordinaryAdaptivePrimarySourceCurrent(token)?token:null;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
 }
 

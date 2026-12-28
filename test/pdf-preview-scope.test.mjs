@@ -222,14 +222,17 @@ test('current native body survives figure arrival and same-input refused upgrade
  const opts={nativeNormalPreviewReady:()=>{},uiCurrent:()=>true},body=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:true});
  for(const canvas of body.canvases)bindCommittedRenderFrame(canvas,body.generation);
  assert.equal(scope.noteNativeNormalPreviewFrame(job,1,body,...body.canvases),true);
+ assert.equal(scope.noteMountedBodyFigureUpgrade(job,1,...body.canvases,body.generation),true);
  const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}).saveAuthority,false);
  assert.equal(scope.readCurrentBodyOnlyPreview({...token},{doc,page:1}),null);assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc:{...doc},page:1}),null);
  job.imageSections[0]={lines:['FIG'],result:['已核圖']};assert.equal(body.generation.current(),true);assert.ok(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}));
+ assert.equal(scope.claimNativeBodyOnlyFigureUpgrade({...job},1,...body.canvases),false);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,2,...body.canvases),false);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),true);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),false);
  drift=true;const denied=await scope.getPdfDirectPreview(job,1,allocate,{...opts,priorBodyPreview:token});
  assert.equal(scope.admitNativeNormalPreviewFrame(job,1,denied,...body.canvases),false);
  assert.equal(scope.nativeBodyOnlyFigureUpgradeNeeded(job,1,...body.canvases),false);
  assert.equal(scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases),token);
  job.imageSections[0]={lines:['FIG'],result:['新圖']};assert.equal(scope.nativeBodyOnlyFigureUpgradeNeeded(job,1,...body.canvases),true);
+ assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),true);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),false);
  drift=false;const good=await scope.getPdfDirectPreview(job,1,allocate,{...opts,priorBodyPreview:token});
  assert.equal(scope.admitNativeNormalPreviewFrame(job,1,good,...body.canvases),true);
  assert.equal(calls.length,3);assert.equal(calls[0].figure,undefined);assert.equal(calls[1].prior,token);assert.equal(calls[2].prior,token);

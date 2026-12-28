@@ -427,6 +427,21 @@ export async function preferReviewedNativeCompleteOverlap(doc,index,selected,ass
 export function reviewedNativeCompleteGroupTarget(group,doc){
  try{const r=receipts.get(group?.token);return r?.role==='native-reviewed-complete-reading'&&r.group===group&&r.doc===doc&&r.prior.current()?r.prior:null;}catch{return null;}
 }
+// A stored singleton target must still be the independently approved native
+// role selected by the current source graph, never a generic singleton draft.
+export async function reproveReviewedNativeSingletonContext(group,doc,{profile,terms,context,current,blocked}={}){
+ try{
+  const r=receipts.get(group?.token),page=group?.members?.[0]?.page,ordinal=group?.members?.[0]?.ordinal;
+  if(r?.role!=='native-reviewed-singleton'||r.group!==group||r.doc!==doc||group.members.length!==1||r.profile!==profile||
+     r.scope!==context?.automaticMemoryScope||typeof current!=='function'||typeof blocked!=='function'||!nativeSemanticGroupCurrent(group,doc))return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=nativeSemanticGroupCurrent(group,doc)&&current()===true&&nativeSemanticGroupCurrent(group,doc)&&blocked()===false&&nativeSemanticGroupCurrent(group,doc);}catch{return valid=false;}};
+  if(!live())return null;
+  const prior=await reviewedNativeSingletonReading({proof:r.proof,doc,page,ordinal,unit:r.unit,profile,scope:r.scope,terms,context,current:live,blocked:()=>!live()});
+  if(!prior||!live()||!prior.current()||!screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance:context?.maintenanceContext===true||context?.documentMaintenanceContext===true,current:()=>live()&&prior.current()})||!live()||!prior.current())return null;
+  const exact=()=>live()&&prior.current()&&live();
+  return exact()?Object.freeze({text:prior.text,current:exact}):null;
+ }catch{return null;}
+}
 export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
  try{

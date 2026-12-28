@@ -15,7 +15,7 @@ import {proveRecoveredOverlappingSourceRows,recoveredOpticalSourceRowsCurrent} f
 const H=b=>createHash('sha256').update(b).digest('hex');
 const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
 const current=()=>true;
-async function originalFixture(longTranscript,fragmented=false){
+async function originalFixture(longTranscript,fragmented=false,vectorBorder=false){
  const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
  const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
  const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
@@ -30,12 +30,13 @@ async function originalFixture(longTranscript,fragmented=false){
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
  const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
  const lines=[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET'];
+ if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
 function canvas(w,h){const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;}
-async function actualOwner(longTranscript,fragmented=false){
- const source=await originalFixture(longTranscript,fragmented),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
+async function actualOwner(longTranscript,fragmented=false,vectorBorder=false){
+ const source=await originalFixture(longTranscript,fragmented,vectorBorder),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
  const unit=section.units.find(u=>u.orig==='Verify that the cover is closed before operating the tool.');assert.ok(unit&&unit.boxes.length===2);
  const ordinal=section.units.indexOf(unit),sections=[section],fileDigest=H(source),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
  const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map(),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
@@ -91,4 +92,42 @@ test('actual embedded native original retains every fragmented show of a complet
   assert.ok(token,'actual complete source beyond 24 show positions: '+stages.at(-1));
   const proof=readAdaptiveParagraphSource(token);assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(proof.draftOnly,true);assert.equal(proof.paintAuthority,false);
  }finally{await f.task.destroy();}
+});
+
+test('actual overlapping vector envelope is measured for a current exact owner without erasing foreign ink or granting Save',async()=>{
+ const f=await actualOwner(false,false,true),stages=[],oldImageData=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const {captureAdaptiveProtectedOverlapPlans,adaptivePreviewMeasuredSourceMatches}=await import('../src/native-ordinary-primary-adaptive-source.mjs');
+  const {captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs');
+  const {atomicSourceProtectedGeometry}=await import('../src/pdf-native-atomic-removal-proof.mjs');
+  const {readOrdinaryDraftNativeOwner}=await import('../src/ordinary-native-draft-owner.mjs');
+  const raw=await f.pg.getTextContent(),list=await f.pg.getOperatorList(),p=readOrdinaryDraftNativeOwner(f.ordinaryDraftOwner,{doc:f.doc,section:f.section,ordinal:f.ordinal,target:f.committedTarget,terms:f.terms,context:f.context});assert.ok(p);
+  const sourceScopes=f.section.units[f.ordinal].boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]),selectedRaw=p.membership.lines.flatMap(l=>l.indices);
+  const transcript=captureBoundedNativeLogicalOmissionTranscript(f.pg,list,OPS);assert.ok(transcript);
+  const selectedShows=transcript.out.filter(q=>q.text.includes('Verify that the cover is')||q.text.includes('closed before operating the tool.')).map(q=>q.i);assert.equal(selectedShows.length,2);
+  const protectedNative=atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,f.view.viewBox,OPS,{fillGeometry:true,records:true});assert.ok(protectedNative);
+  const protectedScopes=protectedNative.map(r=>r.scope),base={pdfPage:f.pg,raw,list,view:f.view.viewBox,OPS,sourceScopes,protectedNative,protectedScopes,ownPaths:new Set(),selectedRaw,selectedShows,sourceSha:H(f.source),pageNumber:1,current};
+  const plan=captureAdaptiveProtectedOverlapPlans(base);assert.ok(plan?.crossed>0&&plan.recoveredVectorPlan&&plan.sourceOnly&&plan.paintAuthority===false,'real original coarse vector overlaps selected source geometry');
+  assert.equal(captureAdaptiveProtectedOverlapPlans({...base,protectedScopes:[...protectedScopes,sourceScopes[0]]}),null,'unowned overlapping raster/scope cannot be ignored');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});assert.ok(token,'actual current source '+stages.at(-1));
+  assert.equal(adaptivePreviewMeasuredSourceMatches(token,f.committedTarget,2),true);assert.equal(adaptivePreviewMeasuredSourceMatches({...token},f.committedTarget,2),false);assert.equal(adaptivePreviewMeasuredSourceMatches(token,'另一內容',2),false);
+  const candidate=await prepareAdaptiveParagraphPreviewCandidate({source:f.source,sourceToken:token,open,createCanvas:canvas,previewScale:1,onStage:s=>stages.push(s)});assert.ok(candidate,'actual optical source/target + vacancy '+stages.slice(-10).join(','));
+  const reader=open(f.source);try{const previewPage=await (await reader.promise).getPage(1),before=canvas(300,180),after=canvas(300,180),viewport=previewPage.getViewport({scale:1});await previewPage.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,300,180),0,0);
+  const old=before.getContext('2d').getImageData(0,0,300,180).data,host=await mergeAdaptiveParagraphHostPreview({candidate,source:f.source,before,after,viewport,protectedBoxes:[],open,createCanvas:canvas,current,postCommit:current,onStage:s=>stages.push(s)});assert.ok(host?.wholePageComposed&&host.changed>0,'actual mounted candidate '+stages.at(-1));
+  const now=after.getContext('2d').getImageData(0,0,300,180).data;let vectorInk=0;for(let k=0;k<old.length;k+=4)if(old[k+2]>old[k]&&old[k+2]>old[k+1]){vectorInk++;assert.deepEqual(now.subarray(k,k+4),old.subarray(k,k+4),'actual foreign blue vector unchanged');}assert.ok(vectorInk>0);
+  assert.equal(await prepareAdaptiveParagraphSaveCandidate({previewCandidate:candidate,source:f.source,open,createCanvas:canvas}),null);
+  }finally{await reader.destroy();}
+ }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
+});
+
+test('generic measured preview token is privately bound and cannot be borrowed into strict source reader',async()=>{
+ // Source-policy seam only: prove the exact current native token decision,
+ // not a substitute for the actual embedded-font optical control above.
+ const src=await readFile(new URL('../src/native-ordinary-primary-adaptive-source.mjs',import.meta.url),'utf8');
+ const at=src.indexOf('export function ordinaryDraftAdaptiveSourceMatches('),end=src.indexOf('\n',src.indexOf('export function readOrdinaryAdaptivePrimarySource(',at));assert.ok(at>=0&&end>at);
+ const f=new Function('proofs','readAdaptiveParagraphSource',src.slice(at,end).replaceAll('export function','function')+'return {adaptivePreviewMeasuredSourceMatches,ordinaryDraftAdaptiveSourceMatches,readOrdinaryAdaptivePrimarySource};');
+ const records=new WeakMap(),exact=Object.freeze({}),arbitrary=Object.freeze({}),other=Object.freeze({});let live=true;const data={previewMeasuredOverlap:true,target:'正確譯文',sourceScopes:[[1,2,3,4],[1,5,3,6]]};
+ records.set(exact,{data,recoveredVectorPlan:{sourceOnly:true},current:()=>live});records.set(other,{data,current:()=>true});const actual=f(records,()=>({strict:true}));
+ assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),true);assert.equal(actual.ordinaryDraftAdaptiveSourceMatches(exact,'正確譯文',2),false);
+ assert.equal(actual.adaptivePreviewMeasuredSourceMatches(arbitrary,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(other,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'錯誤譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',3),false);assert.equal(actual.readOrdinaryAdaptivePrimarySource(exact),null);live=false;assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),false);
 });

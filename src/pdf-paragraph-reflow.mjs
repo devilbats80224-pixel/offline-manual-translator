@@ -6,7 +6,7 @@ import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {recoveredOpticalSourceRowsCurrent} from './native-recovered-overlap-optical.mjs';
-import {ordinaryDraftAdaptiveSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
+import {adaptivePreviewMeasuredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
 const typed=Object.getPrototypeOf(Uint8Array.prototype),get=k=>Object.getOwnPropertyDescriptor(typed,k).get;
 const bufferGet=get('buffer'),lengthGet=get('length'),offsetGet=get('byteOffset'),byteLengthGet=get('byteLength');
 const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -367,7 +367,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   // even at a scale where a thin glyph has no high-opacity pixel core.
   // Ordinary drafts retain neutral source/clean background checks.
   const exactOrdinary=!!ordinaryDraftSourceToken;
-  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&!policy&&ordinaryDraftAdaptiveSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length);
+  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&!policy&&adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length);
   const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes,ordinaryDraftSourceToken});
   if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
   const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;

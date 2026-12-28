@@ -251,7 +251,7 @@ export function currentNativeWholeContextualLearningRows(doc,entry,page){
   for(const a of candidates){
    if(!r.current()||!a.current())continue;
    const {ordinals,source,target}=a;
-   if(!cleanArray(ordinals)||ordinals.length<2||ordinals.some((n,k)=>k&&n!==ordinals[k-1]+1)||
+   if(!cleanArray(ordinals)||!ordinals.length||ordinals.length===1&&(a.approved!==true||typeof a.approvedTermsCurrent!=='function')||ordinals.some((n,k)=>k&&n!==ordinals[k-1]+1)||
       ordinals.some(n=>entry.lines[n]!==entry.result[n]||entry.unresolved?.[n]!==true)||ordinals.map(n=>section.units[n]?.orig).join(' ')!==source||!cleanContextualCandidate(source,target))continue;
    let live=true;const current=()=>{try{return live=live&&r.current()&&a.current()&&r.current();}catch{return live=false;}};
    if(current())valid.push(Object.freeze({ordinals,source,target,group:a.group,approved:a.approved===true,approvedTermsCurrent:typeof a.approvedTermsCurrent==='function'?a.approvedTermsCurrent:null,current}));

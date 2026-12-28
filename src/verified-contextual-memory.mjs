@@ -7,7 +7,7 @@ import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {nativeItemOwnershipForDocument,nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
-import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget} from './source-semantic-group.mjs';
+import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,reproveReviewedNativeSingletonContext} from './source-semantic-group.mjs';
 import {pageSourceContextCurrent} from './upload-coverage.mjs';
 import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent,currentNativeWholeContextualLearningRows} from './translation-time-association.mjs';
 import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey} from './automatic-translation-memory.mjs';
@@ -207,10 +207,10 @@ function groupContextBytes(doc,page,ordinals,source,context,profile,termStamp){
 }
 // Capture the actual raw membership of each ordered native member, once.
 // An equal-looking source from another owner or a raw replacement is held.
-function nativeWholeOwnerCurrent(doc,page,list){
+function nativeWholeOwnerCurrent(doc,page,list,reviewedSingleton=false){
  try{
   const roster=nativeItemOwnershipForDocument(doc,page),owners=list.map(n=>roster?.rows[n]),raw=owners.flatMap(o=>o?.indices??[]);
-  if(list.length<2||owners.some(o=>o?.role!=='native-extraction-source-items-only'||!o.indices.length)||raw.some((n,i)=>!Number.isSafeInteger(n)||i&&n<=raw[i-1])||
+  if(list.length<(reviewedSingleton?1:2)||owners.some(o=>o?.role!=='native-extraction-source-items-only'||!o.indices.length)||raw.some((n,i)=>!Number.isSafeInteger(n)||i&&n<=raw[i-1])||
     roster.rows.some((o,i)=>!list.includes(i)&&o?.indices?.some(n=>raw.includes(n))))return null;
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   const receipts=list.map(n=>nativeOwnedOrdinaryLineIndicesForDocument(doc,page,n));
@@ -225,13 +225,21 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
  try{
   if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||!['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||
      [readRevision,current,blocked].some(f=>typeof f!=='function'))return null;
-  const section=doc.sections[page-1],units=section?.units,edition=doc.fileDigest,lexical=captureTerms(terms,source),bytes=lexical&&groupContextBytes(doc,page,ordinals,source,context,profile,lexical.stamp);
-  if(!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
+  const section=doc.sections[page-1],units=section?.units,edition=doc.fileDigest,lexical=captureTerms(terms,source),groupBytes=lexical&&groupContextBytes(doc,page,ordinals,source,context,profile,lexical.stamp);
+  if(!groupBytes||groupBytes.key.length>65536||groupBytes.stamp.length>262144)return null;
   const list=Object.freeze(ordinals.slice()),refs=list.map(i=>units[i]),proof=doc.publicReconstructedBodyReadingAt?.(page);
   const match=readPublicReconstructedFullRawGroups(proof,{doc,page}).filter(g=>g.exactSupplementalWhole===true&&g.source===source&&g.ordinals.length===list.length&&g.ordinals.every((i,k)=>i===list[k]));
   if(match.length>1)return null;
   const ordinary=committedNative??(nativeGroup&&nativeGroup.sourceProvenance==='native-item-bound'&&nativeGroup.source===source&&nativeGroup.members.length===list.length&&nativeGroup.members.every((m,i)=>m.page===page&&m.ordinal===list[i])&&nativeSemanticGroupCurrent(nativeGroup,doc)?{current:()=>nativeSemanticGroupCurrent(nativeGroup,doc)}:null);
-  const ownerCurrent=!match.length&&ordinary?nativeWholeOwnerCurrent(doc,page,list):null;
+  // A previously authenticated reviewed singleton uses the existing one-row
+  // portable semantic key. Legacy supplemental and multi-owner keys stay
+  // byte-identical; an unapproved one-member candidate cannot enter.
+  const reviewedSingleton=!match.length&&list.length===1&&!!ordinary&&
+   (committedNative?.approved===true&&typeof committedNative.approvedTermsCurrent==='function'&&committedNative.current()===true||
+    nativeGroup&&['native-reviewed-singleton','native-reviewed-complete-reading'].includes(nativeGroup.role)&&nativeSemanticGroupCurrent(nativeGroup,doc));
+  const bytes=reviewedSingleton?{...groupBytes,key:portableContextKey(doc,page,list[0],context,profile,lexical.stamp)}:groupBytes;
+  if(!bytes.key||bytes.key.length>65536)return null;
+  const ownerCurrent=!match.length&&ordinary?nativeWholeOwnerCurrent(doc,page,list,reviewedSingleton):null;
   const group=match[0]??(ownerCurrent?{current:()=>ownerCurrent()&&ordinary.current()&&ownerCurrent()}:null);
   if(!group)return null;let valid=true,extra=()=>true,extraBound=false;
   const fixed=()=>{if(!valid)return false;try{return valid=extra()&&lexical.current()&&group.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&ordinals.length===list.length&&list.every((i,k)=>ordinals[k]===i&&units[i]===refs[k]&&units[i].text===units[i].orig)&&groupContextBytes(doc,page,list,source,context,profile,lexical.stamp)?.stamp===bytes.stamp&&extra();}catch{return valid=false;}};
@@ -246,6 +254,10 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
    if(!targetOK(source,target)||!live())return false;
    // An already independently reviewed complete group can re-prove the
    // exact durable target through its actual private reviewed current role.
+   if(reviewedSingleton&&nativeGroup?.role==='native-reviewed-singleton'){
+    const prior=await reproveReviewedNativeSingletonContext(nativeGroup,doc,{profile,terms,context,current:live,blocked:()=>!live()});
+    return !!prior&&prior.text===target&&prior.current()&&live();
+   }
    const prior=nativeGroup&&reviewedNativeCompleteGroupTarget(nativeGroup,doc);
    if(prior&&prior.source===source&&prior.text===target&&typeof prior.approvedTermsCurrent==='function'&&live()&&prior.approvedTermsCurrent(terms)&&prior.current()&&live()&&prior.approvedTermsCurrent(terms))return true;
    for(const map of [terms,parseGlossary(defaultTerms(profile))]){

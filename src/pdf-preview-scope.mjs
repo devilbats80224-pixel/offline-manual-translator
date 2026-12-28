@@ -329,6 +329,30 @@ export function nativeBodyOnlyFigureUpgradeNeeded(job,page,before,after){
   return old.attemptedInput?.current()!==true;
  }catch{return true;}
 }
+const bodyFigureUpgradeAttempts=new WeakMap(),bodyFigureUpgradeMounts=new WeakMap();
+export function noteMountedBodyFigureUpgrade(job,page,before,after,generation){
+ try{
+  if(!job?.doc||!Number.isSafeInteger(page)||page<1||!job.sections?.[page-1]||!before||!after||before===after||!generation||committedRenderFrameGeneration(before)!==generation||committedRenderFrameGeneration(after)!==generation)return false;
+  const known=mountedNormalFrames.get(before),previous=bodyFigureUpgradeMounts.get(before);
+  if(known&&(known.job!==job||known.doc!==job.doc||known.page!==page||known.after!==after||!known.bodyOnly)||previous&&(previous.job!==job||previous.doc!==job.doc||previous.page!==page||previous.after!==after))return false;
+  bodyFigureUpgradeMounts.set(before,{job,doc:job.doc,page,after,mounted:generation});return true;
+ }catch{return false;}
+}
+// Scheduling only. A mounted body and one exact current full input can
+// request a real upgrade once, even if the old physical body lease retired.
+// A different figure generation is a new request; no Preview/Save grant.
+export function claimNativeBodyOnlyFigureUpgrade(job,page,before,after){
+ try{
+  if(!before||!after||before===after||!Number.isSafeInteger(page)||page<1)return false;
+  const mounted=committedRenderFrameGeneration(before),holder=bodyFigureUpgradeMounts.get(before);
+  if(!mounted||holder?.job!==job||holder.doc!==job.doc||holder.page!==page||holder.after!==after||holder.mounted!==mounted||committedRenderFrameGeneration(after)!==mounted||!nativeBodyOnlyFigureUpgradeNeeded(job,page,before,after))return false;
+  const previous=bodyFigureUpgradeAttempts.get(before);
+  if(previous?.job===job&&previous.doc===job.doc&&previous.page===page&&previous.after===after&&previous.mounted===mounted&&previous.input.current()===true)return false;
+  const input=capturePdfPageRenderGeneration(job,page);
+  if(input?.current()!==true||bodyFigureUpgradeMounts.get(before)!==holder||holder.doc!==job.doc||committedRenderFrameGeneration(before)!==mounted||committedRenderFrameGeneration(after)!==mounted)return false;
+  bodyFigureUpgradeAttempts.set(before,{job,doc:job.doc,page,after,mounted,input});return true;
+ }catch{return false;}
+}
 const bodyOnlyCarryTokens=new WeakMap(),stableBodyCarryData=new WeakMap();
 // Structural custody is callback-free. The actual same mounted pair shares
 // ONE exact committed generation; validate it once, then verify both
