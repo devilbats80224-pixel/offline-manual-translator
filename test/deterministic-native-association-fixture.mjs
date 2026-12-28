@@ -15,6 +15,7 @@ import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables
 import {applyCatalogFacts} from '../src/public-catalog.mjs';
 import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
+import {isOfficeSourceDocument} from '../src/office-source.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import * as memory from '../src/automatic-translation-memory.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from '../src/translation-time-association.mjs';
@@ -28,8 +29,8 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
  const start=app.indexOf('function maintenanceRenderingContext('),end=app.indexOf('\nglobalThis.pdfjsWorker',start);
  const maintenanceRenderingContext=new Function('maintenanceContext','automaticRenderingScope','documentMaintenanceFor',app.slice(start,end)+'return maintenanceRenderingContext;')(maintenanceContext,memory.automaticRenderingScope,d=>Boolean(d.renderComparison)&&maintenanceContext(d.sections.slice(0,2).flatMap(p=>p.units.map(u=>u.text))));
  const learnStart=app.indexOf('async function learnFinishedJob('),learnEnd=app.indexOf('async function runBatch(',learnStart);assert.ok(learnStart>=0&&learnEnd>learnStart);
- const offerStart=app.indexOf('if(a.verifiedProcedure===true&&!a.pageBoundRecovery&&!a.review&&!a.issue&&remembered===null'),offerEnd=app.indexOf('\n          }',offerStart);assert.ok(offerStart>=0&&offerEnd>offerStart);
- const offer=new Function('a','u','j','i','lines','memoryOption','offerAutomaticProposal','newAutomaticBatchProposals','const remembered=null,builtinText=null,autoHit=null;'+app.slice(offerStart,offerEnd));
+ const offerStart=app.indexOf('if(!isOfficeSourceDocument(j.doc)&&a.verifiedProcedure===true&&!a.pageBoundRecovery&&!a.review&&!a.issue&&remembered===null'),offerEnd=app.indexOf('\n          }',offerStart);assert.ok(offerStart>=0&&offerEnd>offerStart);
+ const offer=new Function('a','u','j','i','lines','memoryOption','offerAutomaticProposal','newAutomaticBatchProposals','isOfficeSourceDocument','const remembered=null,builtinText=null,autoHit=null;'+app.slice(offerStart,offerEnd));
  const profile=detectDocumentProfile(doc.sections),scope=memory.detectAutomaticMemoryScopeForDocument(doc,profile),baseline=parseGlossary(defaultTerms(profile)),catalog=applyCatalogFacts(deriveConsumableTerms(doc.sections),doc.sections,[]),reviewed=reviewedCorpusTerms(doc.sections,doc.fileDigest),resolution=resolveScopedLexicalTerms({defaults:baseline,current:baseline,catalogue:catalog,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)}),terms=resolution.terms;
  const chamber=detectDocumentChamber(doc.sections,profile)?.scope??null,feed=cassetteFeedProcedureContext(doc.sections,verifiedPublicSource(doc.fileDigest)),revision=['test actual source revision'],whole=captureDocumentSourceContext(doc);assert.ok(whole);
  const output=doc.sections.map(s=>({lines:s.units.map(u=>u.text),result:s.units.map(u=>u.text),unresolved:s.units.map(()=>true)})),job={doc,sections:output,autoProposals:memory.newAutomaticBatchProposals(),automaticScope:scope,profile,docConsumables:catalog,glossary:'test',cassetteFeedContext:feed},memoryOption={checkbox:{checked:true}},sourceConflictFor=(source)=>catalogConflict(source,catalog)??scopedLexicalConflict(source,resolution);
@@ -44,7 +45,7 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
    const a=await renderText(u.text,terms,()=>{provider++;throw Error('unexpected provider')},context);
    assert.equal(H(a.text),targetSHA);assert.equal(a.verifiedProcedure,true);assert.equal(!!a.untranslated,false);assert.equal(!!a.review,false);assert.equal(!!a.issue,false);
    entry.result[i]=a.text;entry.unresolved[i]=false;dispositions[i]='verified-current-relation';
-   offer(a,u,job,page,Array(i),memoryOption,memory.offerAutomaticProposal,memory.newAutomaticBatchProposals);
+   offer(a,u,job,page,Array(i),memoryOption,memory.offerAutomaticProposal,memory.newAutomaticBatchProposals,isOfficeSourceDocument);
    const eligible=memory.automaticReuseSourceEligible(scope,u.text)&&await verifyAutomaticRelation(u.text,a.text,terms,context);
    const role=readNativeTypedRole(u.text),owner=role&&nativeTypedRoleOwnershipForDocument(doc,section.p,i);
    if(eligible)generic++;else if(owner){typed++;assert.equal(role.target,a.text);}else held++;

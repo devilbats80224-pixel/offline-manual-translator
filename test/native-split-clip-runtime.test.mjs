@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {publicTechnicalPhraseReading} from '../src/public-technical-phrases.mjs';
+import {nativeReviewedSplitBodyProjectionRevoked} from '../src/native-reviewed-split-body-projection.mjs';
 import {splitClipHeldPhysicalDraft} from '../src/native-split-clip-runtime.mjs';
 import {unrelatedDomainSenseIssues} from '../src/domain-source-sense.mjs';
 test('actual fresh candidate dispatch holds original without calling old inference or writing a provisional target',async()=>{
@@ -9,7 +11,7 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.ok(begin>0&&end>begin);
  const actual=app.slice(begin,end),unit={text:'RepeatRepeat',orig:'RepeatRepeat',tr:null},section={p:1,units:[unit]},doc={sections:[section]};
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const invoke=new AsyncFunction('u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners',actual+'return "ordinary";');
+ const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null;'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
  const run=(set,current)=>invoke(unit,set,current,new Map(),splitClipHeldPhysicalDraft,doc,section,()=>{throw Error('unexpected proof');},()=>false,()=>false,()=>null,()=>{throw Error('unexpected logical translation');},new Map(),{},()=>{throw Error('unexpected provider');},0,()=>({}),{},[],null,null,new Map());
  const held=await run(new Set([unit]),()=>true);assert.equal(held.a.text,unit.orig);assert.equal(held.a.untranslated,true);
  assert.equal(held.a.sourceOnlyCandidate,true);assert.equal(held.a.nativeSplitClip,true);
@@ -19,8 +21,8 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.match(app,/if\(restoreSplitUnits\.has\(u\)\)\{[\s\S]*?restoredRow\.result\[k\]=u\.text;[\s\S]*?\[k\]=true;[\s\S]*?put\(u,null\);[\s\S]*?continue;/);
  assert.match(app,/if\(cached&&j\.doc\.nativeSplitClipCandidatesAt\?\.\(s\.p\)\?\.length\)cached=null/);
  assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip/);
- assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
- assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|batchOverridden/);
+ assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\|\|a\.nativeRawReconstructedBody\)u\.put\(null\)/);
+ assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|recoveredTargets\.has\(u\)\|\|batchOverridden/);
  assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
  assert.match(actual,/await translateSplitClipLogicalInput\(token,coverageDoc,s\.p,u/);
  assert.match(actual,/requestMeta\('body',logicalContext,token,reason\)/);
@@ -33,19 +35,20 @@ test('actual late verified-term retry holds structural source-only rows and rech
  const actual=app.slice(begin,end);
  const {lateVerifiedTermPlan,retryLateVerifiedTerms}=await import('../src/late-verified-term-plan.mjs');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const run=new AsyncFunction('lateEvidenceJobs','jobs','lateVerifiedTermPlan','retryLateVerifiedTerms','activeGlossary','refreshDocumentCatalog','termsFor','findScopedCorrection','memoryScopeFor','maintenanceRenderingContext','chamberScopeFor','sourceConflictFor','renderText','saveHistory','saveRepeat','$', 'setButtons','redraw', 'finished','awaitingImages','current','refreshReviewedCrossPageCards','activeBatch',
+ const run=new AsyncFunction('lateEvidenceJobs','jobs','lateVerifiedTermPlan','retryLateVerifiedTerms','activeGlossary','refreshDocumentCatalog','termsFor','findScopedCorrection','memoryScopeFor','maintenanceRenderingContext','chamberScopeFor','sourceConflictFor','renderText','saveHistory','saveRepeat','$', 'setButtons','redraw', 'finished','awaitingImages','current','refreshReviewedCrossPageCards','activeBatch','publishCurrentNativePageCompletion',
  'let loading=false,running=null,pendingImagePrefetch=false,cancelled=false,corrections=[],halt=null,compareJob=null;'+actual+'return retrySettledEvidence();');
  for(const drift of [null,'candidate','identity','glossary','background','batch-active']){
-  const writes=[],calls=[],refreshes=[],candidate=new Set();let glossary='current';
+  const writes=[],calls=[],refreshes=[],published=[],candidate=new Set();let glossary='current';
   const units=['Wafer malformed','Wafer ordinary','Wafer evolving'].map(text=>({text,orig:text,put:value=>writes.push([text,value])}));
   candidate.add(units[0]);
   const section={p:1,units},before=new Map(),after=new Map([['wafer','晶圓']]);
   const doc={sections:[section],nativeSplitClipCandidatesAt:p=>p===1?[...candidate]:[]};
   const job={doc,sections:[{lines:units.map(u=>u.text),result:units.map(u=>u.text),unresolved:[true,true,true]}],glossary:'current',incomplete:3,docConsumables:before};
   await run(new Map([[job,before]]),[job],lateVerifiedTermPlan,retryLateVerifiedTerms,()=>glossary,j=>{j.docConsumables=after;},()=>after,()=>null,()=>null,()=>({}),()=>null,()=>false,
-   async source=>{calls.push(source);if(source===units[2].text){if(drift==='candidate')candidate.add(units[2]);if(drift==='identity')section.units[2]={...units[2]};if(drift==='glossary')glossary='changed';}return {text:'晶圓',untranslated:false};},async()=>{},async()=>{},()=>({checked:false}),()=>{},()=>{},()=>true,()=>false,drift==='background'?null:job,()=>refreshes.push(job.sections[0].unresolved.slice()),drift==='batch-active'?{}:null);
-  if(drift==='batch-active'){assert.deepEqual(calls,[]);assert.deepEqual(writes,[]);assert.deepEqual(job.sections[0].unresolved,[true,true,true]);continue;}
+   async source=>{calls.push(source);if(source===units[2].text){if(drift==='candidate')candidate.add(units[2]);if(drift==='identity')section.units[2]={...units[2]};if(drift==='glossary')glossary='changed';}return {text:'晶圓',untranslated:false};},async()=>{},async()=>{},()=>({checked:false}),()=>{},()=>{},()=>true,()=>false,drift==='background'?null:job,()=>refreshes.push(job.sections[0].unresolved.slice()),drift==='batch-active'?{}:null,(j,p)=>{assert.equal(j,job);published.push(p);});
+  if(drift==='batch-active'){assert.deepEqual(published,[]);assert.deepEqual(calls,[]);assert.deepEqual(writes,[]);assert.deepEqual(job.sections[0].unresolved,[true,true,true]);continue;}
   const rejected=!!drift&&drift!=='background';
+  assert.deepEqual(published,[1],'completion observer receives only actual changed page');
   assert.deepEqual(calls,[units[1].text,units[2].text]);
   assert.deepEqual(writes,rejected?[[units[1].text,'晶圓']]:[[units[1].text,'晶圓'],[units[2].text,'晶圓']]);
   assert.deepEqual(job.sections[0].unresolved,[true,false,rejected]);
@@ -61,7 +64,7 @@ test('fresh logical owner slot takes priority with no provider; known hold never
  const begin=app.indexOf('const groupOwner=splitClipOwners.get(u)?.group?'),end=app.indexOf('const grouped=await paragraphDraft(',begin),actual=app.slice(begin,end);
  const u={text:'Original damaged source.',orig:'Original damaged source.',tr:null},s={p:1,units:[u]},doc={sections:[s]},token=Object.freeze({});
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const invoke=new AsyncFunction('u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners',actual+'return "ordinary";');
+ const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null;'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
  let calls=0,live=true;
  const physical=()=>({u,a:{text:u.orig,nativeSplitClip:true,untranslated:true},remembered:null,builtinText:null,autoHit:null});
  const run=(owner=null)=>invoke(u,new Set([u]),()=>true,new Map([[u,token]]),physical,doc,s,()=>({source:'Corrected logical source.'}),()=>false,()=>false,()=>null,async()=>{calls++;},new Map(),{},()=>{throw Error('unexpected model');},0,()=>({}),{},[],null,null,owner?new Map([[u,owner]]):new Map());
@@ -98,15 +101,15 @@ test('actual owner page selection enforces active exact source+scope, no old ali
 test('actual committed source-only card never shows revoked owner target or an old model fallback',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const begin=app.indexOf('function nativeSplitClipSection('),end=app.indexOf('function nativeParagraphSection(',begin);
- const execute=new Function('j','body','nativeSplitClipReadings','readSplitClipNativeInput','termsFor','readSplitClipLogicalDraft',app.slice(begin,end)+'return nativeSplitClipSection(j,body);');
+ const execute=new Function('j','body','nativeSplitClipReadings','readSplitClipNativeInput','termsFor','readSplitClipLogicalDraft','nativeReviewedSplitBodyProjectionRevoked',app.slice(begin,end)+'return nativeSplitClipSection(j,body);');
  const unit={text:'Damaged',tr:null},body={lines:['Damaged'],result:['Damaged'],unresolved:[true]},doc={sections:[{units:[unit]}]},j={doc,sections:[body]},readings=new WeakMap();let live=true;
  const record={token:{},page:1,ordinal:0,source:'Logical',sourceSHA:'exact',logicalOwner:{reviewed:{text:'審核譯文'},current:()=>live}};
- readings.set(body,[record]);const run=()=>execute(j,body,readings,()=>({kind:'damaged-ligature',sourceSHA:'exact'}),()=>new Map(),()=>assert.fail('old model fallback'));
+ readings.set(body,[record]);const run=()=>execute(j,body,readings,()=>({kind:'damaged-ligature',sourceSHA:'exact'}),()=>new Map(),()=>assert.fail('old model fallback'),nativeReviewedSplitBodyProjectionRevoked);
  assert.deepEqual(run().targets,['審核譯文']);live=false;assert.equal(run(),null);
  assert.equal(unit.tr,null);assert.equal(body.result[0],'Damaged');
  assert.match(app,/restoreLogicalOwners=restoreSplitByUnit.size\?await prepareLogicalOwnerPage/);
  assert.match(app,/restoreSplitReadings.some\(r=>!\(r.token\?readSplitClipNativeInput[\s\S]*?readAdjacentLogicalIntactMember[\s\S]*?r.logicalOwner&&!r.logicalOwner.current\(\)/);
- assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error\('原始字形來源或用語已變更。'\);\s*if\(!knownPrivateHeldCurrent\(\)\)throw Error\('已核對句庫來源或詞庫已變動，請重新處理此頁。'\);\s*j.sections.push\(entry\)/);
+ assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error\('原始字形來源或用語已變更。'\);\s*if\(!knownPrivateHeldCurrent\(\)\)throw Error\('已核對句庫來源或詞庫已變動，請重新處理此頁。'\);\s*clearPendingRawCanonicalCards\(j\);\s*j.sections.push\(entry\)/);
 });
 
 test('actual absent-owner session guard rejects SOP slot arrival during pending provider and observed ABA; ordinary stable remains bounded',async()=>{
@@ -117,7 +120,7 @@ test('actual absent-owner session guard rejects SOP slot arrival during pending 
  const guard=new Function('captureSplitClipSessionCurrent','j','batchSession','batchSessionState','coverageDoc','index','s','signal','cancelled','alternatePageContext','ownPageSourceContextCurrent','coverageRevision','terms','batchTerms',app.slice(guardStart,guardEnd)+'return splitClipCurrent;');
  const begin=app.indexOf('const groupOwner=splitClipOwners.get(u)?.group?'),end=app.indexOf('const grouped=await paragraphDraft(',begin);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const invoke=new AsyncFunction('u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners',app.slice(begin,end)+'return "ordinary";');
+ const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null;'+app.slice(begin,end)+'return "ordinary";')(publicTechnicalPhraseReading,...args);
  for(const mode of ['ordinary','arrive','aba']){
   const u={text:'Damaged',orig:'Damaged',tr:null},s={p:1,units:[u]},doc={sections:[s]},session=mode==='ordinary'?undefined:[],j={doc,sessionContextualEntries:session},token={};
   const current=guard(capture,j,session,JSON.stringify(session??null),doc,0,s,{aborted:false},false,{},()=>true,()=>[],new Map(),'[]');

@@ -46,7 +46,9 @@ try{
  await expect(p.locator('#folder-backup-pick')).toBeVisible({timeout:8000});
  await p.locator('#folder-backup-drafts').check();
  await p.locator('#folder-backup-pick').click();
- await expect(status()).toContainText('已選取本機資料夾');
+ await expect(p.locator('#folder-backup-restore')).toBeEnabled();
+ assert.equal(await p.evaluate(()=>window.fixturePicks),1,'exact folder chooser called once before initial status');
+ await expect(status()).toHaveText(/^(?:已選取本機資料夾。可還原 0 份，或等候下一次自動備份。|已在本機資料夾驗證備份 0 份及本機詞句。)$/u);
  await p.locator('#file').setInputFiles(files);
  await expect(rows()).toHaveCount(2,{timeout:30000});
  await expect(status()).toContainText('已在本機資料夾驗證備份 2 份',{timeout:20000});

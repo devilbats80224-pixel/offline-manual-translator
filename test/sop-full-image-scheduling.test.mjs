@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred} from '../src/pdf-preview-scope.mjs';
 const source=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
 const part=(start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a);assert.ok(a>=0&&b>a,start);return source.slice(a,b);};
 const review=part('const automaticImageReview=','const readyDocument=');
@@ -46,8 +47,8 @@ test('actual OCR session waits for the full offline package and never creates a 
   let release,opened=0,waits=0,closed=0;
   const ready=new Promise(ok=>release=ok),controller=new AbortController(),j={doc:{}};
   const make=(open)=>({signal:controller.signal,close(){closed++;},recognize:open});
-  const invoke=new Function('fullSopOffline','createDocumentOCRSession','waitForPackedOCR','openOCR','activeDocumentOCR',
-   segment+'return withDocumentOCR;')(offline,make,()=>{waits++;return ready;},async()=>{opened++;return true;},new WeakMap());
+  const invoke=new Function('fullSopOffline','createDocumentOCRSession','waitForPackedOCR','openOCR','activeDocumentOCR','currentPdfPreviewRecognitionPage','subscribePdfPreviewRecognitionPriority','notePdfPreviewRecognitionDeferred',
+   segment+'return withDocumentOCR;')(offline,make,()=>{waits++;return ready;},async()=>{opened++;return true;},new WeakMap(),currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred);
   const done=invoke(j,controller.signal,scope=>scope.recognize());
   await Promise.resolve();
   if(offline)assert.equal(opened,0);

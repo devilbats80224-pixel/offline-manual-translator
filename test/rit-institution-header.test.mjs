@@ -52,7 +52,8 @@ test('actual RIT restore branch publishes original through the shared staged pag
  const commit=app.slice(commitStart,commitEnd);
  assert.ok(commit.includes('for(const commit of stagedPuts)commit();')&&commit.includes('}else receipt[i]=restoredRow;'));
  const run=new Function('verifiedInstitutionHeaderLiteral','state',`
-  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live},restoreFooterDrafts=[],restoreSplitReadings=[];
+  const {receipt,j,stagedMemory,restoredContext,u}=state,i=0,originalReceipt=receipt[i],reviewedMemory={current:()=>state.live,actions:new Map()},restoreFooterDrafts=[],restoreSplitReadings=[],closedCaption=null;
+  const restoreSplitUnits=new Set(),publicPendingUnits=new Set(),restoreFooterUnits=new Set(),builtin=new Map(),restoredIndependent=new Map(),sourcePage={units:[u]};
   const receiptCurrent=()=>receipt[i]===originalReceipt;let provePublicResult=true;
   `+app.slice(rowStart,rowEnd)+`
   for(const [k,unit] of [[0,u]]){const u=unit;
@@ -60,7 +61,7 @@ test('actual RIT restore branch publishes original through the shared staged pag
    state.fellThrough=true;
   }
   state.beforeCommit={target:receipt[0].result[0],unresolved:receipt[0].unresolved[0],puts:[...state.puts]};
-  `+commit+'return provePublicResult;');
+  `+commit+'if(restoredIndependent.get(restoredRow)?.size!==0)throw Error("foreign independent owner in institution-only fixture");return provePublicResult;');
  const setup=(stagedMemory=true,live=true,restoredContext=exact)=>{
   const state={stagedMemory,live,restoredContext,receipt:[{result:['wrong institution'],unresolved:[true]}],j:{publicResultRevision:'old'},puts:[],fellThrough:false};
   state.u={text:'RIT',put:value=>state.puts.push(value)};return state;

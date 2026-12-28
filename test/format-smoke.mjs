@@ -307,7 +307,7 @@ try {
 
  const previewNote=await page.locator('#pdf-compare-note').textContent();
  assert.match(previewNote,/^自動翻譯預覽。第 2 頁至少 1 段保留英文，尚未校對。/u,'待校對案例預期須指出有英文未覆蓋，不可讓原稿看起來已完成');
- assert.ok(previewNote.endsWith('目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在');
+ assert.ok(previewNote.includes('目前頁面套用與 PDF 匯出相同的排版。可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'),'既有的原圖保護與對照提示仍須存在，不因後續真實完成狀態提示而失敗');
  assert.equal(await page.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1','預覽只排版所選頁面');
  const pageTwoPixels=await page.locator('#pdf-compare-after').evaluate(x=>x.toDataURL());
  await page.evaluate(()=>{
