@@ -207,7 +207,9 @@ test('actual in-place raster branch routes wide current labels to measured sourc
  assert.deepEqual(gate('DEGAS HEATER','除氣\n加熱器','raster',200,22,()=>true,reject),{reason:'flat-source-size'});
  const route=src.match(/if\(!expanded&&draftCurrent&&\(measuredDraftSize[^\n]+\)\)\{/u)?.[0];
  assert.ok(route,'actual measured branch must directly use the tight source mask path');
- assert.match(src,/const high=maskFor\(context,pv,\[x,y,X0,Y0\]\)/u);
+ assert.match(src,/const highPlane=maskFor\(context,pv,\[x,y,X0,Y0\]\),hostPlane=maskFor\(sourceCanvas\.getContext\('2d',\{willReadFrequently:true\}\),canvasViewport,region\)/u);
+ assert.match(src,/const masks=proveOwnedGraphicMaskPair\(\{high:highPlane,host:hostPlane,sourceBox:box,wordBoxes:draftWords,frameBox:rect,current:pairCurrent\}\)/u);
+ assert.match(src,/const high=masks\?\{\.\.\.masks\.high,current:highPlane\.current\}:null,host=masks\?\{\.\.\.masks\.host,current:hostPlane\.current\}:null/u);
  assert.match(src,/composeOwnedTightGraphicTarget\(\{host:host.value,translation/u);
  assert.match(src,/if\(!composed\|\|!sourceCurrent\(\)\)return reject\('flat-tight-target-held'\)/u);
 });
