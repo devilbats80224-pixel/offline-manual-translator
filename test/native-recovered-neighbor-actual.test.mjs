@@ -94,6 +94,8 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   const mergedOverlay=selected.slice();mergedOverlay.set([0,0,0,255],oc);
   put(ocanvas,pristine);put(hcanvas,previousOverlay);
   const owner=captureNativeVectorPriorOwner({before:ocanvas,after:hcanvas,region,sourcePixels:pristine.slice(oc,oc+4),resultPixels:previousOverlay.slice(oc,oc+4),current});assert.ok(owner);
+  const legacyVector=await prepareNativeVectorRenderedSupport({plan:vectorPlan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});assert.ok(legacyVector);
+  assert.equal(nativeProtectedVectorTargetCurrent(legacyVector,{target:mergedOverlay,current}),false,'actual prior legitimate glyph over vector support was held by pristine gate RED');
   const args={token:vector,isolated:selected,base:previousOverlay,merged:mergedOverlay,before:ocanvas,after:hcanvas,current};
   assert.equal(captureNativeVectorHostDelta(args),null,'unproved prior vector modification remains held');
   assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[{}]}),null,'unbranded owner held');
