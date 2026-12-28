@@ -326,9 +326,10 @@ def context():
 
 class IncompleteMetadata(ValueError):
     """A bounded API page is shorter than its otherwise valid total count."""
-    def __init__(self, rows):
+    def __init__(self, rows, total=None):
         super().__init__("short metadata page")
         self.rows=rows
+        self.total=total
 
 
 class MetadataPlanError(ValueError):
@@ -361,19 +362,61 @@ def get_json(path, field):
               "attempt":r"attempts/[1-9][0-9]*"}
     if field not in patterns or not path.startswith(prefix) or not re.fullmatch(patterns[field],path[len(prefix):]):
         raise MetadataPlanError("metadata-endpoint-scope")
-    req = urllib.request.Request("https://api.github.com/repos/" + REPO + path,
-        headers={"Accept":"application/vnd.github+json","User-Agent":"publisher-proof",
-                 "Authorization":"Bearer "+token})
-    with metadata_open(req,timeout=10) as response:
-        # API metadata only. Never follow a different host or print raw JSON.
-        if response.url != req.full_url:
-            raise ValueError("unexpected metadata redirect")
-        data = response.read(4*1024*1024+1)
-    if len(data)>4*1024*1024:
-        raise ValueError("metadata response too large")
-    row=strict_json(data)
-    if type(row) is not dict:
-        raise ValueError("invalid metadata object")
+    def read(endpoint):
+        req=urllib.request.Request("https://api.github.com/repos/"+REPO+endpoint,
+            headers={"Accept":"application/vnd.github+json","User-Agent":"publisher-proof",
+                     "Authorization":"Bearer "+token})
+        with metadata_open(req,timeout=10) as response:
+            # API metadata only; same scoped endpoint, never another host.
+            if response.url!=req.full_url:
+                raise ValueError("unexpected metadata redirect")
+            data=response.read(4*1024*1024+1)
+        if len(data)>4*1024*1024:
+            raise ValueError("metadata response too large")
+        row=strict_json(data)
+        if type(row) is not dict:
+            raise ValueError("invalid metadata object")
+        return row
+    if field=="jobs":
+        # Exact same-run attempt listing. GitHub's 100-row endpoint repeatedly
+        # timed out for this real 77-job workflow; use at most four 30-row
+        # official pages, not a partial witness or a wider credential scope.
+        n=int(path.split("/attempts/",1)[1].split("/",1)[0])
+        base=path.removesuffix("per_page=100")+"per_page=30&page="
+        values=[];total=None;ids=set();names=set();head=None
+        for page in range(1,5):
+            try:
+                row=read(base+str(page))
+            except OSError as error:
+                # Preserve the observed partial listing across the single
+                # shared bounded retry budget, including immutable proof rows.
+                if total is not None:error.metadata_partial=(values,total)
+                raise
+            count=row.get("total_count");items=row.get("jobs")
+            if type(count) is not int or not 0<=count<=100 or type(items) is not list:
+                raise ValueError("ambiguous metadata count")
+            if total is None:total=count
+            if total!=count:
+                raise MetadataPlanError("metadata-job-page-total-drift")
+            expected=min(30,max(0,total-(page-1)*30))
+            if len(items)>expected:
+                raise ValueError("ambiguous metadata page length")
+            for item in items:
+                if (type(item) is not dict or not valid_id(item.get("id")) or type(item.get("name")) is not str
+                        or item["id"] in ids or item["name"] in names or item.get("run_id")!=int(run)
+                        or item.get("run_attempt")!=n or type(item.get("head_sha")) is not str
+                        or not HEX40.fullmatch(item["head_sha"])):
+                    raise MetadataPlanError("metadata-job-page-identity")
+                if head is None:head=item["head_sha"]
+                if item["head_sha"]!=head:
+                    raise MetadataPlanError("metadata-job-page-head-drift")
+                ids.add(item["id"]);names.add(item["name"]);values.append(item)
+            if len(items)<expected:
+                raise IncompleteMetadata(values,total)
+            if len(values)==total:
+                return values
+        raise MetadataPlanError("metadata-job-page-incomplete")
+    row=read(path)
     if field=="attempt":
         return row
     values=row.get(field)
@@ -469,25 +512,55 @@ def plan(ctx, attempt, shard, reuse, file):
     # Attempt budget bounds public metadata reads. Missing/ambiguous evidence
     # declines carry-forward; current verification must still fail closed.
     if (not reuse) or (1<attempt<=20):
-        # At most two additional GETs across the whole plan, including all
-        # attempt metadata. Re-read only the same endpoint on a transient
-        # transport failure or a valid-but-short page; do not retry selection,
-        # mismatched identities, complete stale listings, or conflicting data.
+        # At most two additional logical metadata reads across the whole
+        # plan. Each jobs read is bounded to four official pages; preserve
+        # the same 10s request timeout and all existing workflow deadlines.
+        # Do not retry selection, mismatched identities, complete stale
+        # listings, or conflicting data.
         retry_budget=2
         def metadata(path,field,job_attempt=None):
             nonlocal retry_budget
-            observed={}
+            observed={};observed_job_ids={};observed_total=None
+            def observe_partial(rows,total=None):
+                nonlocal observed_total
+                if field=="jobs" and total is not None:
+                    if any(row.get("head_sha")!=ctx["head"] for row in rows):
+                        raise MetadataPlanError("metadata-job-page-head-drift")
+                    if observed_total is not None and observed_total!=total:
+                        raise MetadataPlanError("metadata-job-page-total-drift")
+                    observed_total=total
+                    for row in rows:
+                        identity=(row["id"],row["run_id"],row["run_attempt"],row["head_sha"])
+                        name=row["name"]
+                        if name in observed_job_ids and observed_job_ids[name]!=identity:
+                            raise MetadataPlanError("metadata-job-page-known-row-drift")
+                        observed_job_ids[name]=identity
+                known=partial_known_rows(ctx,attempt,shard,field,rows,job_attempt,reuse)
+                if any(name in observed and observed[name]!=row for name,row in known.items()):
+                    raise MetadataPlanError("metadata-partial-known-row-drift")
+                observed.update(known)
             while True:
                 detail=""
                 try:
                     rows=get_json(path,field)
+                    if field=="jobs" and any(type(row) is not dict or row.get("run_id")!=ctx["run"]
+                            or row.get("run_attempt")!=job_attempt or row.get("head_sha")!=ctx["head"] for row in rows):
+                        raise MetadataPlanError("metadata-job-page-identity")
                     # A complete response after any partial response must
                     # retain every known immutable row exactly; disappearance
                     # or replacement is not evidence of eventual consistency.
+                    if observed_total is not None and len(rows)!=observed_total:
+                        raise MetadataPlanError("metadata-job-page-total-drift")
+                    for name,identity in observed_job_ids.items():
+                        row=exactly_one(rows,"name",name)
+                        if not row or (row["id"],row["run_id"],row["run_attempt"],row["head_sha"])!=identity:
+                            raise MetadataPlanError("metadata-job-page-known-row-drift")
                     if any(exactly_one(rows,"name",name)!=row for name,row in observed.items()):
                         raise MetadataPlanError("metadata-partial-known-row-drift")
                     return rows
                 except urllib.error.HTTPError as error:
+                    if getattr(error,"metadata_partial",None) is not None:
+                        observe_partial(*error.metadata_partial)
                     # Only fixed endpoint categories and bounded numeric fields,
                     # never the response URL, reason, headers or body.
                     status=error.code if type(error.code) is int and 100<=error.code<=599 else "unknown"
@@ -513,12 +586,14 @@ def plan(ctx, attempt, shard, reuse, file):
                         raise MetadataPlanError("metadata-http-terminal"+detail) from None
                     reason="metadata-transient-http"
                 except IncompleteMetadata as error:
-                    known=partial_known_rows(ctx,attempt,shard,field,error.rows,job_attempt,reuse)
-                    if any(name in observed and observed[name]!=row for name,row in known.items()):
-                        raise MetadataPlanError("metadata-partial-known-row-drift")
-                    observed.update(known)
+                    observe_partial(error.rows,error.total)
                     reason="metadata-short-page"
-                except OSError:
+                except OSError as error:
+                    if getattr(error,"metadata_partial",None) is not None:
+                        observe_partial(*error.metadata_partial)
+                    category=field if field in ("artifacts","jobs","attempt") else "unknown"
+                    attempt_label=(f" attempt={job_attempt}" if valid_id(job_attempt) else " attempt=unknown") if category=="jobs" else ""
+                    detail=f" [endpoint={category}{attempt_label}]"
                     reason="metadata-transport"
                 except MetadataPlanError:
                     raise
