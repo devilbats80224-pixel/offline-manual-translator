@@ -136,11 +136,29 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
    }
   };
   const stopped=()=>error!==null||shouldStop();
-  // The full 8-page band is unchanged. Split a short last band as well,
-  // retaining the same bound and cursor-drained original page order.
-  const split=lanes===2?start+Math.ceil((end-start+1)/2):end+1;
-  const work=[Promise.resolve().then(()=>scan(start,split-1,accept,stopped,0))];
-  if(split<=end)work.push(Promise.resolve().then(()=>scan(split,end,accept,stopped,1)));
+  // Keep the same bounded band, but let either initialized lane claim the
+  // next source page as soon as it finishes. Fixed half-ranges leave a healthy
+  // worker idle behind a long crop on the other lane. Only a successful
+  // complete page scan may enter the existing ordered publication buffer.
+  let unclaimed=start;
+  async function laneWork(lane){
+   while(!stopped()){
+    const page=unclaimed++;if(page>end)return;
+    let delivered=false,value;
+    try{
+     await scan(page,page,(p,data)=>{
+      if(stopped())return;
+      if(p!==page||delivered){error??=new Error('OCR source lane delivered an invalid page');return;}
+      delivered=true;value=data;
+     },stopped,lane);
+     if(stopped())return;
+     if(!delivered){error??=new Error('OCR worker did not deliver a complete range');return;}
+     accept(page,value);
+    }catch(e){error??=e;throw e;}
+   }
+  }
+  const work=lanes===2?[Promise.resolve().then(()=>laneWork(0)),Promise.resolve().then(()=>laneWork(1))]:
+    [Promise.resolve().then(()=>scan(start,end,accept,stopped,0))];
   const result=await Promise.allSettled(work);
   if(shouldStop())return;
   if(error)throw error;
@@ -181,22 +199,22 @@ export function createOrderedImageCommitBuffer({next,commit,limit=8}={}){
 // coverage, target, or placement authority is reused. No persistent storage.
 function createExactCropRecognitionMemo(){
  const entries=[];let bytes=0,hits=0;
- const maxCropPixels=350000,maxBytes=8*1024*1024,maxEntries=32,maxRowsChars=128*1024;
+ const maxBytes=8*1024*1024,maxEntries=32,maxRowsChars=128*1024;
  const snapshot=(canvas,mode)=>{
   try{
    const w=canvas.width,h=canvas.height;
-   if(mode!==undefined&&mode!==11||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>maxCropPixels)return null;
+   if(mode!==undefined&&mode!==11&&mode!==7||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h*4>maxBytes/2)return null;
    const raw=canvas.getContext('2d').getImageData(0,0,w,h).data;
    if(!(raw instanceof Uint8ClampedArray)||raw.length!==w*h*4||canvas.width!==w||canvas.height!==h)return null;
-   return {w,h,pixels:raw.slice()};
+   return {w,h,mode:mode===7?7:11,pixels:raw.slice()};
   }catch{return null;}
  };
- const equal=(a,b)=>a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);
+ const equal=(a,b)=>a.mode===b.mode&&a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);
  return {
   snapshot,
   hit(frame){const e=entries.find(x=>equal(x.frame,frame));if(!e)return null;try{const rows=structuredClone(e.rows);hits++;return rows;}catch{return null;}},
   save(frame,canvas,mode,rows){
-   if(!Array.isArray(rows)||!rows.length||rows.length>1500)return;
+   if(!Array.isArray(rows)||rows.length>1500)return;
    try{
     // Only a complete result from unchanged exact pixels. A recognition
     // that saw another crop must not populate the cache.
@@ -302,7 +320,7 @@ export function createDocumentOCRSession(open,upstream,priority){
   if(signal.aborted)throw stopped();
   if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
   const frame=ordinaryExactCrop===true?memo.snapshot(canvas,mode):null;
-  if(frame){const hit=memo.hit(frame);if(hit&&!signal.aborted){try{onStart?.();}catch{}if(signal.aborted)throw stopped();return hit;}}
+  if(frame){const hit=memo.hit(frame);if(hit&&!signal.aborted)return hit;}
   const release=gate?await gate.acquire(lane,page):null;
   try{onStart?.();}catch{/* timing is never recognition authority */}
   if(signal.aborted){release?.();throw stopped();}
