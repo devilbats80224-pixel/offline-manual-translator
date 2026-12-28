@@ -689,6 +689,19 @@ function rpsWipeFigure(source,body,lines){
 
 import {verifiedTaiwanTechnicalLabel} from './public-taiwan-technical-evidence.mjs';
 const compactRetryBudgetKey=Symbol('compactRetryBudget');
+// Actual full-source local screen output: preview draft only, never a
+// verified relation or a Save grant. The original output object is private.
+const screenedWholeDrafts=new WeakMap();
+const screenedWholeKinds=new Set(['whole-source-reading-primary','whole-source-operational-roles']);
+function screenedWholeValue(draft,source){
+ const own=k=>{const d=draft&&Object.getOwnPropertyDescriptor(draft,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+ const clean=k=>{const d=draft&&Object.getOwnPropertyDescriptor(draft,k);return !d||Object.hasOwn(d,'value')&&(d.value===undefined||d.value===null||d.value===false);};
+ const target=own('text'),kind=own('retryKind');
+ return typeof source==='string'&&typeof target==='string'&&target!==source&&/\p{Script=Han}/u.test(target)&&screenedWholeKinds.has(kind)&&own('review')===true&&own('verifiedProcedure')===false&&own('untranslated')===false&&clean('issue')&&clean('sourceConflict')&&clean('caution')?{source,target,kind}:null;
+}
+export function readScreenedWholeDraft(raw,draft,source){
+ try{const proof=screenedWholeDrafts.get(raw),a=screenedWholeValue(raw,source),b=screenedWholeValue(draft,source);return !!proof&&!!a&&!!b&&[a,b].every(q=>q.source===proof.source&&q.target===proof.target&&q.kind===proof.kind);}catch{return false;}
+}
 export async function renderText(source,terms,call,options={}){
  options={...options,[compactRetryBudgetKey]:options[compactRetryBudgetKey]??{used:false}};
  // Exact printed equipment identity is not a translated sentence or an
@@ -722,7 +735,9 @@ export async function renderText(source,terms,call,options={}){
   return held;}
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
- return text===result.text?result:{...result,text};
+ const final=text===result.text?result:{...result,text};
+ if(text===result.text){const proof=screenedWholeValue(final,source);if(proof)screenedWholeDrafts.set(final,Object.freeze(proof));}
+ return final;
 }
 // A bounded local generation failure belongs to this source row, not the document.
 export function marianBudgetHeldDraft(source,error){
