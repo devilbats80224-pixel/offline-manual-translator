@@ -1,3 +1,4 @@
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 // A preview owns at most one pair of PDF.js loading tasks. Queue renders so
 // rapid navigation cannot clean up a page that a newer render is still using.
 export function pdfPreviewSession({open,originalBytes,paint}){
@@ -49,8 +50,15 @@ export function pdfPreviewSession({open,originalBytes,paint}){
 // Direct painting uses one lazily opened source per visible comparison.
 // Serialize page work and let close invalidate queued work without destroying
 // a PDF.js task while its page is still being painted.
-export function pdfDirectSourceSession({open}){
-  let task=null,epoch=0,tail=Promise.resolve();
+const directOriginalLeases=new WeakMap();
+export function readPdfDirectOriginalLease(token,{source,edition}={}){
+ try{const r=directOriginalLeases.get(token);return r&&r.edition===edition&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed)&&r.current()?r.doc:null;}catch{return null;}
+}
+export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,openSource=null}){
+  let task=null,epoch=0,tail=Promise.resolve(),edition=null;
+  const sealed=reviewedFixedBytes(sourceBytes)&&typeof readEdition==='function'&&typeof openSource==='function'?copyReviewedFixedBytes(sourceBytes):null;
+  let sourceValid=true;const exactSource=()=>sourceValid=sourceValid&&(!sealed||equalReviewedFixedBytes(sourceBytes,sealed));
+  const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
   function enqueue(fn){
     const work=tail.then(fn);
     tail=work.catch(()=>{});
@@ -58,7 +66,7 @@ export function pdfDirectSourceSession({open}){
   }
   async function release(){
     const old=task;
-    task=null;
+    task=null;edition=null;
     if(old)await Promise.allSettled([Promise.resolve().then(()=>old.destroy())]);
   }
   function withDocument(paint){
@@ -66,11 +74,20 @@ export function pdfDirectSourceSession({open}){
     return enqueue(async()=>{
       if(ticket!==epoch)return null;
       try{
-        task??=open();
-        const doc=await task.promise;
-        if(ticket!==epoch)return null;
-        const result=await paint(doc);
-        return ticket===epoch?result:null;
+        if(!exactSource())return null;
+        if(!task){
+          if(sealed){
+            const expected=readEdition();
+            if(!/^[a-f0-9]{64}$/u.test(expected??''))task=open();
+            else{if(await hash(sealed)!==expected||ticket!==epoch||!exactSource()||readEdition()!==expected)return null;edition=expected;task=openSource(copyReviewedFixedBytes(sealed));}
+          }else task=open();
+        }
+        const held=task,doc=await held.promise;
+        if(ticket!==epoch||!exactSource()||edition!==null&&readEdition()!==edition)return null;
+        let lease=null;
+        if(sealed&&edition!==null){lease=Object.freeze({});let valid=true;directOriginalLeases.set(lease,{doc,sealed,edition,current:()=>valid=valid&&ticket===epoch&&task===held&&readEdition()===edition&&exactSource()});}
+        try{const result=await paint(doc,lease);return ticket===epoch&&exactSource()?result:null;}
+        finally{if(lease)directOriginalLeases.delete(lease);}
       }catch(e){
         await release();
         if(ticket!==epoch)return null;
