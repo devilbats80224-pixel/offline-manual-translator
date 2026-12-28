@@ -81,6 +81,7 @@ import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatE
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity} from './pdf-preview-session.mjs';
+import {createOrdinaryPhaseCarryKernel} from './native-ordinary-phase-carry.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -1753,7 +1754,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const overflow=[],layout=[];let independentUrlPlaced=0;
     let retainedGenericFinalCurrent=null,retainedDamagedFinalCurrent=null;
     let singletonStamps=null,singletonOtherWork=false;const singletonStampPages=[];
-    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null;const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
+    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null;const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
     const procedureGuards=[fitCurrent,atomicCurrent,...klaBoldStart.map(binding=>binding.current),...(fo13Start||fo13Page4Start?[fo13Current]:[]),...(telStart?[telStartCurrent]:[]),...(publicBomStart.length||fo17Start.length?[publicBomStartCurrent]:[]),...(review?.compositeGuard?[review.compositeGuard]:[])];
     if(procedureGuards.some(check=>!check())){await alternate?.destroy().catch(()=>{});return staleProcedure;}
     async function compose(sourceDoc,directOriginalLease=null){
@@ -3677,7 +3678,19 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const nativePageLines=s.units.map(unit=>unit.orig);
         if(protectBodyOwners&&!verifyProtectedOwners()){if(scopedDiagnostic?.displayTrace)scopedDiagnostic.displayTrace.host={page:s.p,stage:'pre-body-witness-held'};return rejected;}
         uiLayoutPhase('ui-layout-ordinary-start');
-        for(const [rowId,t] of s.units.entries()) {
+        // Actual image/wordmark/manual paint has just been independently
+        // re-established on this current original. Reuse only ordinary
+        // native paint with the same exact pre-ordinary pixels and ownership.
+        const carrySourceCurrent=()=>!!directOriginalLease&&!!uploadBytes&&retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s});
+        const ordinaryCarryContext=direct&&previewPage===s.p&&!explicitSave&&!accepted&&!scoped.length&&!displayRows.length&&!genericPageToken&&!exactOwnerLedger&&nativeRegion&&carrySourceCurrent()?{
+          doc:sourceOwnerDocument,section:s,sourceDoc,originalPage,edition:inventoryEdition,page:s.p,notes,repairs,before:directCanvases[0],after:directCanvases[1],region:nativeRegion,stamps:stampedRegions,receipts:directStampReceipts,layout,overflow,guards:procedureGuards,project:physical,sourceCurrent:carrySourceCurrent,current:()=>pendingCurrent()&&!artwork.stopped()&&artworkControl.nativeReviewedCurrent?.()===true
+        }:null;
+        const baseOrdinaryStart=basePreviewOnly&&ordinaryCarryContext?ordinaryPhaseCarry.begin(ordinaryCarryContext):null;
+        const priorOrdinary=artworkControl.nativePriorOrdinaryBase;
+        const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary?ordinaryPhaseCarry.carry(priorOrdinary.result,ordinaryCarryContext,priorOrdinary.current):null;
+        if(carriedOrdinary?.state==='invalid')return staleProcedure;
+        if(carriedOrdinary)adaptiveNote(carriedOrdinary.state==='current'?'ordinary-phase-carry-current':'ordinary-phase-carry-held');
+        if(carriedOrdinary?.state!=='current')for(const [rowId,t] of s.units.entries()) {
           if(uiCheckpoint)await uiCheckpoint();
           if(accepted?.unit===t||scoped.some(r=>r.unit===t)||displayRows.some(r=>r.unit===t))continue;
           if(fo13Start?.unit===t||fo13Page4Start?.unit===t){if(!fo13Current())return staleProcedure;const record={page:s.p,state:'unsupported-layout',kind:'fo13-native-proof-pending',source:t.orig,translation:t.tr,reason:'原位字形、搜尋及原圖保護證明尚未完成；保留原樣與完整閱讀譯文。'};overflow.push(record);layout.push(record);continue;}
@@ -4368,6 +4381,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           layout.push({page:s.p,state:r.previewOnly===true?'preview-only':'adjusted',...(r.previewOnly===true?{previewOnly:true,saveVerified:false}:{}),kind:r.kind==='legacy-primary-multiline'?'native-searchable-legacy-primary-multiline':r.kind==='legacy-primary-single'?'native-searchable-legacy-primary-single':r.kind==='reviewed-singleton'?'native-searchable-reviewed-singleton':r.kind==='disjoint-fit'?'native-searchable-disjoint-fit':r.kind==='atomic-primary'?'native-searchable-atomic-primary':r.kind==='trailing-url-prefix'?'native-searchable-url-prefix':r.kind==='trailing-url-companion'?'native-searchable-url-companion':r.kind==='fo17-compact'?'native-searchable-fo17-compact':r.kind==='public-bom'?'native-searchable-public-bom-descriptor':['display','contextual','tel-composite'].includes(r.kind)?'native-searchable-display-review':'native-searchable-scoped-review',source:r.unit.orig,translation:r.kind==='fo17-compact'?r.canonicalTranslation:r.translation,...(r.kind==='fo17-compact'?{paintedText:r.translation}:{}),anchor:{x:r.scope[0],y:r.scope[1]},...(r.kind==='disjoint-fit'?{scope:r.scope.slice()}:{}) ,...(compositePage?{physicalMasks:6,telFit:displayPage.telFit}:displayPage?.reviewedSingleton?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length,targetMasks:displayRows.filter(v=>v.unit===r.unit&&v.used).length}:displayPage?.legacyPrimaryMulti?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length,targetMasks:displayRows.filter(v=>v.unit===r.unit&&v.used).length}:displayPage?.atomicPrimary?{physicalMasks:displayRows.filter(v=>v.unit===r.unit).length}:{})});
         }
         uiLayoutPhase('ui-layout-ordinary-end');
+        if(baseOrdinaryStart)ordinaryBaseCandidate=ordinaryPhaseCarry.seal(baseOrdinaryStart,ordinaryCarryContext);
         // Only after all existing preview owners and their protected-band
         // checks have passed. The additional owner must be independently
         // source-current and its entire selected crop still equal original.
@@ -4605,7 +4619,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       }
       if(directRequested&&adaptiveGroupPlacementProofs.length)bindAdaptiveGroupPlacementObservation({before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:previewPage,proofs:adaptiveGroupPlacementProofs,terminal:adaptiveGroupTerminalProof,bodyInputCurrent:artworkControl.nativeBodyOnlyPreview===true?artworkControl.nativeReviewedCurrent:undefined});
       if(directRequested&&adaptivePlacementProofs.length)bindAdaptivePlacementObservation({before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:previewPage,proofs:adaptivePlacementProofs,terminal:adaptiveGroupTerminalProof,bodyInputCurrent:artworkControl.nativeBodyOnlyPreview===true?artworkControl.nativeReviewedCurrent:undefined});
-      return {blob:directRequested?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct:directRequested,...(retainedDamagedFinalCurrent?{nativeReviewedDamagedCurrent:retainedDamagedFinalCurrent}:{}),...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>adaptivePreviewGuards.every(check=>check())}: {})};
+      const result={blob:directRequested?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct:directRequested,...(retainedDamagedFinalCurrent?{nativeReviewedDamagedCurrent:retainedDamagedFinalCurrent}:{}),...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>adaptivePreviewGuards.every(check=>check())}: {})};
+      if(basePreviewOnly&&ordinaryBaseCandidate)ordinaryPhaseCarry.bind(result,ordinaryBaseCandidate);
+      return result;
     }
     const settled=await settleNativeWhiteProcedureAttempt(async()=>{
       if(direct){
@@ -4666,6 +4682,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
 }
 import {explicitOrdinaryPublicSource} from './public-ordinary-source-provenance.mjs';
 const ordinaryPublicLayoutOrigins=new WeakMap();
+const ordinaryPhaseCarry=createOrdinaryPhaseCarryKernel();
 export function readOrdinaryPublicLayoutOrigin(doc,file){
  const p=ordinaryPublicLayoutOrigins.get(doc);
  return p?.file===file&&p.sections===doc.sections&&p.record.sha256===doc.fileDigest&&p.record.bytes===file.size&&p.record.pages===doc.sections.length?p.record:null;

@@ -501,6 +501,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  // Only the actual active holder may be retired. A newer queued
  // request cannot hide the still-running old selected page. Fallback
  // output and direct output share this same visible UI custody.
+ const previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old?.pending===false&&old.scope.at(-1)===true&&old.scope.slice(0,5).every((x,i)=>x===scope[i])&&old.generation.current()===true?old:null;
  const value={scope,generation,cover,adaptive,requestedAdaptive:nativeBasePreviewOnly?null:nativeOrdinaryAdaptiveCover,observation,refreshAdaptive:refreshNativeOrdinaryAdaptiveCover,background:background===true,promise:null,uiCurrent,uiPhase,pending:true,visible:null,page,prioritizeRecognition:nativeScopedPreview&&prioritizeRecognition===true};
  const visible=value.visible=makeVisibleUiLease(job,page,value);visible?.observe('ui-direct-queued');retireStaleVisibleExports(visible);
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
@@ -508,6 +509,14 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  value.promise=state.tail.then(async()=>{
   if(savePreviewReservation||directFrames.get(job)!==state||state.last!==value)return null;
   visible?.observe('ui-direct-enter');requireCurrentRenderGeneration(generation);
+  let priorOrdinaryBase=null;
+  if(previousOrdinary){
+   try{
+    const prior=await previousOrdinary.promise,before=prior?.canvases?.[0],after=prior?.canvases?.[1],held=before&&mountedNormalFrames.get(before);
+    const current=()=>{try{return held?.frame===prior&&held.job===job&&held.doc===job.doc&&held.page===page&&held.after===after&&mountedNormalFrames.get(before)===held&&prior.generation.current()===true&&generation.current()===true&&committedRenderFrameCurrent(before,held.generation)&&committedRenderFrameCurrent(after,held.generation);}catch{return false;}};
+    if(current())priorOrdinaryBase={result:prior.pdf,current};
+   }catch{/* exact ordinary source paint cache is optional */}
+  }
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||value.pending&&value.uiCurrent&&value.uiCurrent()!==true||shouldStop?.();
@@ -537,7 +546,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
     deliveredAdaptive=null;note('direct-adaptive-cover-current-held');
     if(!selectedCurrent())throw new StaleRenderGenerationError();
    }
-   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
+   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
