@@ -97,3 +97,21 @@ test('exact unselected fi presentation glyph permits only the correct duplicate 
   const bad=make();mutate(bad);assert.equal(genericUnselectedFiSearchOffset(bad,OPS,[2],search,'ROW'),-1);
  }
 });
+
+test('ordinary adaptive raw probe and numeric edit use only already proven graph bounded parse scheduling',async t=>{
+ const {prepareDisplayBoundPageOmission,prepareAdaptiveChunkedDisplayBoundPageOmission,proveAdaptiveChunkedOmissionGraph}=await import('../src/pdf-native-scoped-omission.mjs');
+ const digest=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+ const doc=await PDFDocument.load(await fixture(),{updateMetadata:false,throwOnInvalidObject:true});
+ for(let i=0;i<520;i++)doc.context.register(doc.context.obj({Ordinal:i}));
+ const source=await doc.save({useObjectStreams:false}),sourceSha=await digest(source),targets=[{scope:[19,76,106.5,94],original:'REPLACE THIS'}],args={source,sourceSha,open,OPS,pageNumber:1,displayRotation:0,targets};
+ const ordinary=await prepareDisplayBoundPageOmission(args);assert.ok(ordinary);
+ const actual=PDFDocument.load.bind(PDFDocument),loads=[];
+ const spy=t.mock.method(PDFDocument,'load',async(bytes,options)=>{loads.push({speed:options?.parseSpeed,sha:await digest(bytes)});return actual(bytes,options)});
+ let calls=0;const current=()=>{calls++;return true;};
+ const q=await prepareAdaptiveChunkedDisplayBoundPageOmission({...args,current});assert.ok(q);assert.equal(q.binding.sha,ordinary.binding.sha);assert.deepEqual(q.bytes,ordinary.bytes);
+ assert.deepEqual(loads,[{speed:1024,sha:sourceSha},{speed:1024,sha:sourceSha},{speed:1024,sha:sourceSha}],'exact source witness and both independent stage reparses obey bounded scheduling');
+ calls=0;const graph=await proveAdaptiveChunkedOmissionGraph({omission:q,source,sourceSha,selectedPage:1,current});assert.equal(graph?.candidateSHA,ordinary.binding.sha);assert.equal(loads.length,4);assert.ok(calls>2&&calls<=14,'exact original host callback shared across genuine adaptive graph checkpoints');
+ assert.deepEqual(loads[3],{speed:1024,sha:ordinary.binding.sha},'independent serialized derivative graph reopens untouched');
+ spy.mock.restore();
+ const small=await fixture(),smallSha=await digest(small);assert.equal(await prepareAdaptiveChunkedDisplayBoundPageOmission({...args,source:small,sourceSha:smallSha,current:()=>true}),null,'ordinary small graph must not use adaptive scheduling path');
+});

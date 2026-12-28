@@ -900,12 +900,27 @@ test('cured coating is a physical state and split photo instructions stay origin
  assert.equal((await renderText(prefix,fab,model)).text,prefix);
 });
 
-test('a merged safety-sensitive exclusion list is retained instead of translating wrong items',async()=>{
- const model=async()=> '電流表和一根電線';
+test('a closed safety list translates exact noun roles without model and retains review-only authority',async()=>{
+ let calls=0;const model=async()=>{calls++;return '電流表和一根電線';};
  const list='* Electrical Connectors * Sliding Joints * Control Cables * Rubber Seals';
  const result=await renderText(list,fab,model);
- assert.equal(result.text,list);
- assert.equal(result.untranslated,true);
+ assert.equal(result.text,'* 電氣連接器 * 滑動接合處 * 控制電纜 * 橡膠密封件');assert.equal(calls,0);
+ assert.equal(result.review,true);assert.equal(result.caution,true);assert.equal(result.verifiedProcedure,false);assert.notEqual(result.untranslated,true);
+ const other=await renderText('Do not use on: • Oxygen Systems • Control Cable • Hydraulic Actuators',fab,model);
+ assert.equal(other.text,'不得使用於： • 氧氣系統 • 控制電纜 • 液壓致動器');assert.equal(calls,0);
+ const partial=await renderText('* Electrical Connectors * Unknown Bracket * Mystery Frame',fab,model);
+ assert.equal(partial.untranslated,true);assert.equal(partial.text,'* 電氣連接器 * Unknown Bracket * Mystery Frame');assert.notEqual(partial.verifiedProcedure,true);assert.equal(calls,2);
+ const malformed=await renderText('* Electrical Connectors * Control Cables * Rubber Seals and',fab,model);
+ assert.equal(malformed.untranslated,true);assert.equal(malformed.text,'* 電氣連接器 * 控制電纜 * Rubber Seals and');assert.equal(calls,2);
+ const custom=new Map(fab);custom.set('rubber seals','橡膠墊');const held=await renderText(list,custom,model);assert.equal(held.untranslated,true);assert.equal(held.text,'* 電氣連接器 * 滑動接合處 * 控制電纜 * 橡膠墊');assert.equal(calls,2);
+ const provisional=await renderText('* Electrical Connectors * Unknown Bracket * Rubber Seals',fab,async()=>{calls++;return '未知支架';});assert.equal(provisional.text,'* 電氣連接器 * 未知支架 * 橡膠密封件');assert.equal(provisional.untranslated,true);assert.equal(provisional.review,true);assert.equal(provisional.verifiedProcedure,false);assert.equal(calls,3);
+ const partialTerms=new Map(fab);partialTerms.set('connector','連接頭');Object.defineProperty(partialTerms,'userKeys',{value:new Set(['connector'])});
+ const partialTerm=await renderText(list,partialTerms,async()=>{calls++;return '電氣連接頭';});
+ assert.equal(partialTerm.untranslated,true);assert.equal(partialTerm.verifiedProcedure,false);assert.ok(!partialTerm.text.includes('電氣連接器'));assert.ok(partialTerm.text.includes('滑動接合處 * 控制電纜 * 橡膠密封件'));
+ assert.ok(partialTerm.text.includes('電氣連接頭'));
+ const conflictTerms=new Map(fab);Object.defineProperty(conflictTerms,'conflicts',{value:new Set(['control cable'])});
+ const conflict=await renderText(list,conflictTerms,async()=>{throw Error('conflicting role must not invoke model');});assert.equal(conflict.untranslated,true);assert.ok(conflict.text.includes('Control Cables'));assert.ok(conflict.text.includes('電氣連接器'));
+ const drift=new Map(fab);const changed=await renderText('* Electrical Connectors * Unknown Bracket * Rubber Seals',drift,async()=>{drift.set('connector','連接頭');return '未知支架';});assert.equal(changed.untranslated,true);assert.equal(changed.text,'* Electrical Connectors * Unknown Bracket * Rubber Seals');
  const simple=await renderText('* Cleaning cloth',fab,model);
  assert.notEqual(simple.issue,'dense-technical-exclusion-list');
 });
