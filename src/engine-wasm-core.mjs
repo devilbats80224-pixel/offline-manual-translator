@@ -65,6 +65,52 @@ async function translateMarianComplete(runner,source,opts,hant=false){
 }
 export function translateMarianPrimary(runner,source,opts){return translateMarianComplete(runner,source,opts);}
 export function translateMarianTraditional(runner,source,opts){return translateMarianComplete(runner,source,opts,true);}
+// Candidate isolated batch primitive. Preserve the independent single-wire
+// tokenization and each row's prior natural-EOS budget. Transformers 3.8.1
+// doesn't retire completed decoder rows, so only AFTER a naturally generated
+// EOS may a row repeat EOS; no incomplete row is ever forced to finish.
+export async function translateMarianPrimaryBatch(runner,sources,opts){
+ abort(opts?.signal);
+ if(!Array.isArray(sources)||sources.length<2)throw failure('MARIAN_MODEL_CONTRACT','Invalid independent model batch.');
+ const tokenizer=runner.tokenizer,rows=sources.map(source=>{
+   const {inputs,tokenCount}=prepareMarianPrimaryInputs(tokenizer,source);
+   return {ids:tokenRow(inputs.input_ids),budget:estimateMarianDecoderBudget(tokenCount)};
+ });
+ const normalized=sources.map(source=>source.replace(/[A-Z]{4,}/gu,m=>/QZXMN|CDXZQ/u.test(m)?m:m.toLowerCase()));
+ const inputs=tokenizer(normalized,{padding:true,truncation:false});
+ const width=Math.max(...rows.map(r=>r.ids.length)),count=rows.length;
+ const matrix=(tensor,cols)=>tensor&&Array.isArray(tensor.dims)&&tensor.dims.length===2&&tensor.dims[0]===count&&tensor.dims[1]===cols&&ArrayBuffer.isView(tensor.data)&&tensor.data.length===count*cols;
+ if(!matrix(inputs.input_ids,width)||!matrix(inputs.attention_mask,width)||tokenizer.padding_side!=='right'||tokenizer.pad_token_id!==DECODER_START)throw failure('MARIAN_MODEL_CONTRACT','Invalid independent model batch inputs.');
+ for(let i=0;i<count;i++)for(let j=0;j<width;j++){
+   const active=j<rows[i].ids.length,index=i*width+j;
+   if(Number(inputs.input_ids.data[index])!==(active?rows[i].ids[j]:DECODER_START)||Number(inputs.attention_mask.data[index])!==(active?1:0))throw failure('MARIAN_MODEL_CONTRACT','Independent model row changed.');
+ }
+ const repeatCompletedEOS=(ids,logits)=>{
+   if(ids.length!==count||logits.dims?.[0]!==count)throw failure('MARIAN_MODEL_CONTRACT','Invalid independent decoder rows.');
+   for(let i=0;i<count;i++)if(ids[i].slice(1).includes(BigInt(EOS))){
+     const row=logits[i].data;row.fill(-Infinity);row[EOS]=0;
+   }
+   return logits;
+ };
+ const budget=Math.max(...rows.map(r=>r.budget));
+ const generated=await runner.model.generate({...inputs,max_new_tokens:budget,forced_eos_token_id:null,do_sample:false,num_beams:1,repetition_penalty:1.03,return_dict_in_generate:false,logits_processor:[repeatCompletedEOS]});
+ abort(opts?.signal);
+ const cols=generated?.dims?.[1];
+ if(!Number.isSafeInteger(cols)||cols<2||cols>budget+1||!matrix(generated,cols))throw failure('MARIAN_MODEL_CONTRACT','Invalid independent decoder output.');
+ const results=[];
+ for(let i=0;i<count;i++){
+   const ids=Array.from(generated.data.subarray(i*cols,(i+1)*cols),Number);
+   if(ids[0]!==DECODER_START||ids.some(n=>!Number.isSafeInteger(n)||n<0||n>DECODER_START))throw failure('MARIAN_MODEL_CONTRACT','Invalid independent output row.');
+   const eos=ids.indexOf(EOS,1);
+   if(eos<1||eos>rows[i].budget){results.push({held:'MARIAN_OUTPUT_TOKEN_LIMIT'});continue;}
+   if(ids.slice(1,eos).includes(DECODER_START)||ids.slice(eos+1).some(n=>n!==EOS))throw failure('MARIAN_MODEL_CONTRACT','Invalid independent output row tail.');
+   const result=tokenizer.batch_decode([ids.slice(0,eos+1)],{skip_special_tokens:true});
+   if(!Array.isArray(result)||result.length!==1||typeof result[0]!=='string')throw failure('MARIAN_MODEL_CONTRACT','Invalid independent output decoding.');
+   results.push({text:tc(result[0]).trim(),naturalEOS:true});
+ }
+ return results;
+}
+
 // The shared runner owner is also used by the isolated hosted comparison fixture.
 export async function loadMarianWasmRunner(load,resources,progress) {
   if(!resources.has('onnx/encoder_model_quantized.onnx'))throw Error('這個檔案沒有內嵌模型，請拿完整離線版。');
