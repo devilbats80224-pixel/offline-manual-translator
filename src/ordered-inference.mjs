@@ -39,3 +39,25 @@ export function allowAuxiliaryInference({bytes,pages,cores,memory}){
  // reported cores rather than inferring free memory from the file size.
  return memory==null?cores>=6:Number.isFinite(memory)&&memory>=4;
 }
+
+// Scheduling only. A verified current first-useful visible holder gets
+// foreground CPU; new unrelated body-model calls wait on that holder's real
+// lifecycle, never on a timer or document-wide completion. Existing calls
+// in flight, deterministic source preparation and the requested page run.
+export function waitForSelectedPreviewInference({page,signal,holderPage,subscribe,current,onDeferred}={}){
+ const stopped=()=>new DOMException('已暫停','AbortError');
+ const alive=()=>{try{return !signal?.aborted&&current()===true;}catch{return false;}};
+ if(!alive())return Promise.reject(stopped());
+ if(!Number.isSafeInteger(page)||page<1||typeof holderPage!=='function'||typeof subscribe!=='function')return null;
+ const holds=()=>{try{const p=holderPage();return Number.isSafeInteger(p)&&p>0&&p!==page;}catch{return false;}};
+ if(!holds())return null;
+ return new Promise((resolve,reject)=>{
+  let ended=false,off=()=>{};
+  const finish=ok=>{if(ended)return;ended=true;signal?.removeEventListener('abort',abort);try{off();}catch{};ok?resolve():reject(stopped());};
+  const abort=()=>finish(false),pump=()=>{if(!alive())finish(false);else if(!holds())finish(true);};
+  signal?.addEventListener('abort',abort,{once:true});
+  try{const unsubscribe=subscribe(pump);if(typeof unsubscribe==='function')off=unsubscribe;if(ended){off();return;}}catch{finish(false);return;}
+  pump();
+  if(!ended)try{onDeferred?.();}catch{}
+ });
+}
