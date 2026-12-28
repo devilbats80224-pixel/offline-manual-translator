@@ -1,4 +1,4 @@
-import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorHostDelta} from './native-vector-optical-protection.mjs';
+import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorHostDelta,observeNativeVectorHostMismatch} from './native-vector-optical-protection.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent,nativeProtectedNeighborHostDeltaCurrent} from './native-protected-neighbor-optical.mjs';
 import {proveRecoveredOverlappingSourceRows} from './native-recovered-overlap-optical.mjs';
@@ -658,7 +658,7 @@ async function rebindRetainedAdaptiveHostFrame(frame,want,original,width,height,
 // ordinary direct-preview page. The exact existing owner merge rejects
 // ordinary changed pixels and protected foreign owner boxes. Neither
 // source nor ordinary translations outside the delta are repainted.
-export async function mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,priorVectorOwners=[],open,createCanvas,signal,surface='normal',current=()=>false,postCommit=()=>false,onStage,retainBodyPatch=false}={}){
+export async function mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,priorVectorOwners=[],priorDiagnosticScopes=[],open,createCanvas,signal,surface='normal',current=()=>false,postCommit=()=>false,onStage,retainBodyPatch=false}={}){
  let scratch=null,task=null,page=null,rollback=null,frameCurrent=null,scopePixelsCurrent=null,hardDrift=false,observerReady=false;
  // The host observer is inert until the branded candidate and actual
  // source/ordinary frame snapshots exist. An unbound caller cannot use
@@ -726,7 +726,11 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   // earlier committed owner overlays may differ on the actual host.
   if(r.neighborSupport&&!nativeProtectedNeighborHostDeltaCurrent(r.neighborSupport,{isolated,base,merged:delta.merged,current:live}))return held('adaptive-host-neighbor-delta-held');
   const vectorHost=r.vectorSupport?captureNativeVectorHostDelta({token:r.vectorSupport,isolated,base,merged:delta.merged,before,after,priorOwners:priorVectorOwners,current:live}):null;
-  if(r.vectorSupport&&!vectorHost)return held('adaptive-host-vector-delta-held');
+  if(r.vectorSupport&&!vectorHost){
+   const d=observeNativeVectorHostMismatch({token:r.vectorSupport,isolated,base,merged:delta.merged,before,after,priorOwners:priorVectorOwners,scopes:priorDiagnosticScopes,current:live});
+   if(d&&live()){note('avm-a-'+[d.support,d.isolatedDelta,d.baseDelta,d.mergedDelta,d.tokens,d.matched,d.ambiguous].join('-'));if(!live())return held('adaptive-host-current-held');note('avm-b-'+[d.unmatched,d.native,d.protectedPaint,d.stamp,d.unlocated].join('-'));if(!live())return held('adaptive-host-current-held');}
+   return held('adaptive-host-vector-delta-held');
+  }
   const ctx=after.getContext('2d'),write=p=>{const img=ctx.createImageData(width,height);Uint8ClampedArray.prototype.set.call(img.data,p);ctx.putImageData(img,0,0);};
   rollback=()=>{write(base);expectedAfter=base;if(!equalReviewedFixedBytes(read(after),base))throw Error('adaptive-preview-rollback');};
   write(delta.merged);expectedAfter=delta.merged;

@@ -1664,7 +1664,7 @@ const ordinaryAdaptivePreviewCovers=new WeakMap();
 // erase the earlier first physical refusal. No layout or acceptance effect.
 function appendAdaptivePreviewTrace(trace,phase){
  if(!Array.isArray(trace)||typeof phase!=='string'||!(/^[a-z0-9-]{1,80}$/u.test(phase))||trace.at(-1)===phase)return false;
- const essential=s=>/(?:-held|-refused|-missing|-ambiguous|-unavailable|-drift|-budget|-unbound)$/u.test(s)||s.startsWith('asp-')||['adaptive-group-hook-enter','adaptive-owner-prepare-current','adaptive-owner-compose-current','adaptive-owner-accepted'].includes(s);
+ const essential=s=>/(?:-held|-refused|-missing|-ambiguous|-unavailable|-drift|-budget|-unbound)$/u.test(s)||s.startsWith('asp-')||s.startsWith('avm-')||['adaptive-group-hook-enter','adaptive-owner-prepare-current','adaptive-owner-compose-current','adaptive-owner-accepted'].includes(s);
  if(trace.length>=48){const i=trace.findIndex((s,j)=>j>=8&&!essential(s));trace.splice(i>=8?i:8,1);}
  trace.push(phase);return true;
 }

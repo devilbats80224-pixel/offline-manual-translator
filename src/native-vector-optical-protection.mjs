@@ -229,6 +229,35 @@ export function captureNativeVectorHostDelta({token,isolated,base,merged,before,
   return Object.freeze({current:active,priorChanged});
  }catch{return null;}
 }
+// Passive exact same-host support accounting after the strict vector
+// transaction holds. The geometry classes are observed committed metadata,
+// not evidence that an unproved prior change is safe. Never returns pixels.
+export function observeNativeVectorHostMismatch({token,isolated,base,merged,before,after,priorOwners=[],scopes=[],current}={}){
+ const r=supports.get(token);
+ try{
+  if(!r||!frameBytes(isolated,r.width,r.height)||!frameBytes(base,r.width,r.height)||!frameBytes(merged,r.width,r.height)||before===after||before?.width!==r.width||before?.height!==r.height||after?.width!==r.width||after?.height!==r.height||!dense(priorOwners)||priorOwners.length>24||new Set(priorOwners).size!==priorOwners.length||!dense(scopes)||scopes.length>2048||typeof current!=='function')return null;
+  const source=copyReviewedFixedBytes(base),isolate=copyReviewedFixedBytes(isolated),expected=copyReviewedFixedBytes(merged),refs=priorOwners.slice();
+  const kinds=['native','protected-paint','stamp'];
+  const boxes=scopes.map(q=>{const kind=own(q,'kind'),rect=own(q,'rect');if(!kinds.includes(kind)||!dense(rect)||rect.length!==4||!rect.every(Number.isSafeInteger)||!valid(rect)||rect[0]<0||rect[1]<0||rect[2]>r.width||rect[3]>r.height)throw Error('observation scope');return {kind,ref:q,rectRef:rect,rect:rect.slice()};});
+  const fixed=()=>equalReviewedFixedBytes(base,source)&&equalReviewedFixedBytes(isolated,isolate)&&equalReviewedFixedBytes(merged,expected)&&dense(priorOwners)&&priorOwners.length===refs.length&&refs.every((t,i)=>own(priorOwners,String(i))===t)&&dense(scopes)&&scopes.length===boxes.length&&boxes.every((q,i)=>own(scopes,String(i))===q.ref&&own(q.ref,'kind')===q.kind&&own(q.ref,'rect')===q.rectRef&&denseNumericEqual(q.rectRef,q.rect));
+  const live=()=>fixed()&&r.live()&&fixed()&&current()===true&&fixed()&&r.live()&&fixed();
+  if(!live())return null;
+  const priors=[];for(const ref of refs){const p=priorVectorOwners.get(ref);if(!p||p.before!==before||p.after!==after)continue;if(!fixed())return null;const active=p.active();if(!fixed())return null;if(active)priors.push(p);}
+  const priorsCurrent=()=>priors.every(p=>fixed()&&p.active()&&fixed());
+  if(!live()||!priorsCurrent()||!live())return null;
+  const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+  let support=0,isolatedDelta=0,baseDelta=0,mergedDelta=0,matched=0,ambiguous=0,unmatched=0,native=0,protectedPaint=0,stamp=0,unlocated=0;
+  for(let j=0;j<r.mask.length;j++)if(r.mask[j]){
+   const i=j*4;support++;if(!eq(isolate,r.cleanBytes,i))isolatedDelta++;if(!eq(source,expected,i))mergedDelta++;
+   if(eq(source,r.cleanBytes,i))continue;baseDelta++;
+   const x=j%r.width,y=Math.floor(j/r.width),found=priors.filter(p=>{const [l,t,rr,bb]=p.rect;if(!contains(p.rect,x,y))return false;const k=((y-t)*(rr-l)+x-l)*4;return [0,1,2,3].every(c=>p.source[k+c]===r.cleanBytes[i+c]&&p.target[k+c]===source[i+c])&&!eq(p.source,p.target,k);});
+   if(found.length===1){matched++;continue;}if(found.length>1)ambiguous++;unmatched++;
+   const roles=new Set(boxes.filter(q=>contains(q.rect,x,y)).map(q=>q.kind));if(roles.has('native'))native++;if(roles.has('protected-paint'))protectedPaint++;if(roles.has('stamp'))stamp++;if(!roles.size)unlocated++;
+  }
+  if(!live()||!priorsCurrent()||!live())return null;
+  return Object.freeze({support,isolatedDelta,baseDelta,mergedDelta,tokens:priors.length,matched,ambiguous,unmatched,native,protectedPaint,stamp,unlocated});
+ }catch{return null;}
+}
 // Only the actual completed normal display task can supply the display
 // operator list for the independently reopened page. PDF.js OPLIST and
 // display lists can differ; do not infer display indices from an OPLIST.

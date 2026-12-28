@@ -1,5 +1,5 @@
 import {mergeReviewedDamagedPreviewPixels} from '../src/native-reviewed-damaged-host.mjs';
-import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorPriorOwner,captureNativeVectorHostDelta} from '../src/native-vector-optical-protection.mjs';
+import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorPriorOwner,captureNativeVectorHostDelta,observeNativeVectorHostMismatch} from '../src/native-vector-optical-protection.mjs';
 import {deriveAdaptiveRecordedSourceScopes,deriveRecoveredRecordedSourceScopes,clipAdaptivePreviewFrame} from '../src/pdf-paragraph-reflow.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,6 +97,8 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   const legacyVector=await prepareNativeVectorRenderedSupport({plan:vectorPlan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});assert.ok(legacyVector);
   assert.equal(nativeProtectedVectorTargetCurrent(legacyVector,{target:mergedOverlay,current}),false,'actual prior legitimate glyph over vector support was held by pristine gate RED');
   const args={token:vector,isolated:selected,base:previousOverlay,merged:mergedOverlay,before:ocanvas,after:hcanvas,current};
+  const observed=observeNativeVectorHostMismatch({...args,scopes:[{kind:'native',rect:region},{kind:'stamp',rect:region}]});
+  assert.ok(observed&&observed.support>0);assert.deepEqual([observed.isolatedDelta,observed.baseDelta,observed.mergedDelta,observed.tokens,observed.matched,observed.ambiguous,observed.unmatched,observed.native,observed.protectedPaint,observed.stamp,observed.unlocated],[0,1,0,0,0,0,1,1,0,1,0]);
   assert.equal(captureNativeVectorHostDelta(args),null,'unproved prior vector modification remains held');
   assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[{}]}),null,'unbranded owner held');
   assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[Object.freeze({})]}),null);
@@ -138,17 +140,20 @@ test('actual vector background accepts a genuine previously committed graphic gl
   const g=hc.getContext('2d'),footprints=[[0,0,180,25],[0,65,180,100],[0,25,30,65],[100,25,180,65]],tx=beginProtectedOwnerCanvas({target:g,createCanvas:canvas,footprints,current,verify:current});assert.ok(tx);
   tx.context.putImageData(new ImageData(composed.pixels,70,40),30,25);
   assert.equal(tx.finish({captureRegion:region,onCommit:()=>true}),'committed');
-  const owner=captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:composed,transaction:tx,current});assert.ok(owner);
+  let ownerLive=true;const owner=captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:composed,transaction:tx,current:()=>ownerLive});assert.ok(owner);
   assert.equal(captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:{...composed},transaction:tx,current}),null,'forged graphic composition held');
   assert.equal(captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:composed,transaction:{...tx},current}),null,'forged commit held');
   const prior=new Uint8Array(g.getImageData(0,0,180,100).data),isolated=original.slice(),merged=prior.slice();
   assert.notDeepEqual(prior,original);isolated.set([0,0,0,255],(95*180+170)*4);merged.set([0,0,0,255],(95*180+170)*4);
   const args={token:support,isolated,base:prior,merged,before:oc,after:hc,current};
   assert.equal(captureNativeVectorHostDelta(args),null,'valid prior overlay without its exact proof held');
+  const observed=observeNativeVectorHostMismatch({...args,priorOwners:[owner],scopes:[{kind:'protected-paint',rect:region}]});
+  assert.ok(observed&&observed.baseDelta>0);assert.equal(observed.matched,observed.baseDelta);assert.equal(observed.unmatched,0);
   const proof=captureNativeVectorHostDelta({...args,priorOwners:[owner]});assert.ok(proof);assert.ok(proof.priorChanged>0);
   put(hc,merged);assert.equal(proof.current(merged,current),true);
   const tampered=merged.slice();for(let i=0;i<tampered.length;i+=4)if(prior[i]!==original[i]||prior[i+1]!==original[i+1]||prior[i+2]!==original[i+2]){tampered[i]^=1;break;}
   assert.equal(proof.current(tampered,current),false);assert.equal(proof.current(merged,current),false);
+  ownerLive=false;const stale=observeNativeVectorHostMismatch({...args,priorOwners:[owner],scopes:[{kind:'protected-paint',rect:region}]});assert.ok(stale&&stale.baseDelta>0);assert.equal(stale.tokens,0);assert.equal(stale.matched,0);assert.equal(stale.unmatched,stale.baseDelta);
   const second=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(second&&readOwnedTightGraphicComposition(second));
   let getterCalls=0;const originalPixels=second.pixels;
   Object.defineProperty(second,'pixels',{configurable:true,get(){getterCalls++;mask.original[0]^=1;return originalPixels;}});
