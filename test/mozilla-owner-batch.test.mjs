@@ -7,7 +7,7 @@ test('one true vector call, independent exact source order, per-owner failure an
  const service={translate(model,messages,options){calls++;assert.deepEqual(messages.a,['Known unknown one','Unknown empty','Unknown wrong owner','Unknown four']);assert.equal(options.a.length,4);return {size:()=>4,get:i=>({getOriginalText:()=>i===2?'Foreign source':messages.a[i],getTranslatedText:()=>['第一','', '外來','第四'][i]}),delete(){deleted++;}}}};
  const requireTarget=s=>{if(!s){const e=Error();e.code='MOZILLA_EMPTY_TARGET';throw e;}return s;};
  const output=translateMozillaSourceVector({engine,service,model:{},sources:['Known unknown one','Unknown empty','Unknown wrong owner','Unknown four',''],requireTarget});
- assert.equal(calls,1);assert.equal(deleted,3);assert.deepEqual(output.map(r=>[r.ok,r.target??null,r.code??null]),[[true,'第一',null],[false,null,'MOZILLA_EMPTY_TARGET'],[false,null,null],[true,'第四',null],[false,null,null]]);
+ assert.equal(calls,1);assert.equal(deleted,3);assert.deepEqual(output.map(r=>[r.ok,r.target??null,r.code??null]),[[true,'第一',null],[false,null,'MOZILLA_EMPTY_TARGET'],[false,null,'MOZILLA_VECTOR_ITEM_HELD'],[true,'第四',null],[false,null,'MOZILLA_VECTOR_ITEM_HELD']]);
 });
 test('relation hits never enter model batch; only distinct source/context misses submitted once, ordered current results',async()=>{
  const known=new Map([['Wafer','晶圓']]),context={},units=['Wafer','Remove the ring.','Close the chamber.','Inspect the screw.'].map(text=>({text})),calls=[];let current=true;
