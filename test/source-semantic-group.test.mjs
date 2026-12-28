@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readReconstructedFullRawDraftSection} from '../src/native-main-body-projection.mjs';
 import {pageCoverage} from '../src/upload-coverage.mjs';
 const box=(text,x,y,w=155,h=10)=>({text,orig:text,x,y,w,h,styleRuns:[]});
 const unit=(...boxes)=>({text:boxes.map(b=>b.text).join(' '),orig:boxes.map(b=>b.text).join(' '),boxes,tr:null});
@@ -323,9 +324,9 @@ test('actual app shared grouped reader schedules complete source once, never pub
    return null;
  };
  const controls={reading:{}};
- new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard',app.slice(handlerStart,handlerEnd))(
+ new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard','readReconstructedFullRawDraftSection',app.slice(handlerStart,handlerEnd))(
    id=>controls[id],exportJob,()=>false,()=>true,()=>true,async()=>null,(rowJob,row)=>rowJob===exportJob&&row===body&&projectionAvailable?projection:null,
-   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x);
+   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x,readReconstructedFullRawDraftSection);
  async function checkReadingExport(live,available){
    projectionLive=live;projectionAvailable=available;flags.length=0;exported=null;
    await controls.reading.onclick();

@@ -20,7 +20,10 @@ test('shared app actual pre-provider resolution in both entry modes, changed con
  assert.ok(fallbackStart>=0&&fallbackEnd>fallbackStart);
  const branch=app.slice(fallbackStart,fallbackEnd);
  const invoke=new Function('batchReadings','batchOverridden','contextBatchDraft','u','provider',
-  'const abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null;'+declaration+branch+'return provider();');
+  // This isolated batch bridge test has no separately re-proved recovered
+  // owner. The actual shared branch must continue to ordinary provider when
+  // neither exact source route supplies a current receipt.
+  'const recoveredTargets=new Map(),abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null;'+declaration+branch+'return provider();');
  const index=await fixtureIndex();
  for(const focus of [false,true]){
   // Both actual SOP page-focus and ordinary job use translateJobs and the
