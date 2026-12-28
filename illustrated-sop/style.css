@@ -26,3 +26,6 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 
 .context-zoom,.context-zoom-label{display:none}.operation-pair .desktop{min-width:0}
 @media(max-width:900px){.context-zoom{display:inline-block;margin:7px 4px 8px 10px;vertical-align:middle}.context-zoom-label{display:inline;font-size:13px;color:#334155;cursor:pointer}.context-zoom:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.context-zoom:checked~.operation-context{overflow-x:auto;overscroll-behavior-x:contain}.context-zoom:checked~.operation-context img{width:auto;min-width:100%;max-width:none}}
+
+/* Native 2x desktop / 3x mobile captures; enlarge the same actual image in place. */
+.context-zoom{display:inline-block;margin:7px 4px 8px 10px;vertical-align:middle}.context-zoom-label{display:inline;font-size:13px;color:#334155;cursor:pointer}.context-zoom:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.context-zoom:checked~.operation-context{overflow-x:auto;overscroll-behavior-x:contain}.desktop .context-zoom:checked~.operation-context img{width:1280px;min-width:100%;max-width:none}.mobile .context-zoom:checked~.operation-context img{width:780px;min-width:100%;max-width:none}

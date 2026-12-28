@@ -1,876 +1,114 @@
 {
-  "schema": "translator-illustrated-synthetic-v1",
-  "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-  "originalSHA": "7d693b7e533fede5e42b3cadad7bec47c432d814c9b149f536380d7bb0e48d99",
-  "syntheticOnly": true,
-  "physicalPhone": false,
-  "outwardRequests": 0,
-  "errors": 0,
-  "verifiedTranslation": true,
-  "regionPreviewOnly": true,
-  "downloadNotClaimed": true,
-  "captures": [
-    {
-      "name": "01-input-desktop.png",
-      "sha256": "3c2e34dc52996209d9d66ed80a9be5398173dc8078579979dd2cfeefee7500c6",
-      "bytes": 184555,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "5fedf18fb3ae203d76a7c345c897dbd918bf7600"
-    },
-    {
-      "name": "01-start-desktop.png",
-      "sha256": "8eb806f0e4c51030223c7dd84a7e4750f0cb74f70bdaaf91f5832bd8fcc8d280",
-      "bytes": 134036,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "1792290c52df410c4a713ba7753d81921f0bffc0"
-    },
-    {
-      "name": "02-preview-desktop.png",
-      "sha256": "9ed830b7695109769cad890dd8e502d37e513168d7aca2e32b5d02ba6def27c6",
-      "bytes": 117306,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "4c5b9e0c337c7f2fc3b29371ae06d55023c8a08b"
-    },
-    {
-      "name": "03-region-desktop.png",
-      "sha256": "75db3cbabb3257a3c54cc47178e3aa09d56341f6c91e6924ca9c75aec07843f1",
-      "bytes": 128288,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "38a20131c50bdd76aab6a89b09ae1e78a684a07e"
-    },
-    {
-      "name": "03-region-result-desktop.png",
-      "sha256": "84f9812abd2a47529643efca192175605cfb23cb76795d4831e3e3c2bef251f1",
-      "bytes": 44723,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "4f199caacf3bcefdc4a66f8c0bf3e51a727b653e"
-    },
-    {
-      "name": "04-export-desktop.png",
-      "sha256": "01f8bcc3c45d32ee8117bab661e6dcba4a4a02bd43041df721dcd85fe163c8fa",
-      "bytes": 135998,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "38d4abf0712e0a3e022ff7b99994e5fb73e781ef"
-    },
-    {
-      "name": "04-history-desktop.png",
-      "sha256": "e204185255fa34890c7c96731bbd0f5969b30854fc90bae68dca572c93d0d421",
-      "bytes": 185773,
-      "dimensions": [
-        1280,
-        840
-      ],
-      "mode": "desktop",
-      "blob": "6e10103a45c8360668444f295f422030bda6e1d6"
-    },
-    {
-      "name": "01-input-mobile.png",
-      "sha256": "9d2f3b54f5f1e3b0ff0c999d338818f812e8a81108e4f7a9f022d221b3c01e99",
-      "bytes": 78058,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "badc700b4dee12bc9e1aa95822ebc987d8489137"
-    },
-    {
-      "name": "01-start-mobile.png",
-      "sha256": "143759a14aaae31dba7bc0d1ae0f40a32699d58045d94f8aec2d38b67a7fff07",
-      "bytes": 79460,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "e86e97ce676380d6b46531e7cf2182bc3e817fb1"
-    },
-    {
-      "name": "02-preview-mobile.png",
-      "sha256": "57d504858f2ec0c3474e84573337703adc98c34d00bd9f6b428d68a024a12c2a",
-      "bytes": 44309,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "6fb5336e7acf185e97b7c63aa664c2e74b4cad4e"
-    },
-    {
-      "name": "03-region-mobile.png",
-      "sha256": "d12937f26c7443780f0fff17521e84c40691d6af97b4c554d94926a380fc55ba",
-      "bytes": 58777,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "6d46c278223728580e4b421c8b01dd923d3a9b28"
-    },
-    {
-      "name": "03-region-result-mobile.png",
-      "sha256": "8dbeca6e022b791e43677275850ca07e86fc2bd0e23b29d7f2c2da79df4fc437",
-      "bytes": 48507,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "ef81061d4ff815e3b5eaaee6cb1810079f4f88ec"
-    },
-    {
-      "name": "04-export-mobile.png",
-      "sha256": "c84225a6a725d21776e7ce2297a29dc6510b84d01635e56d5f72992b3a126333",
-      "bytes": 69481,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "9eb2245bb5c7c90eecf8e2f2beca50999a186c06"
-    },
-    {
-      "name": "04-history-mobile.png",
-      "sha256": "c2dedf4d594e0144c295494eed524ae494fac212cb655774e5dee2d0b58add88",
-      "bytes": 88607,
-      "dimensions": [
-        390,
-        664
-      ],
-      "mode": "mobile",
-      "blob": "03fd0f1018cc0e440662be60ab7c18976dd03bc0"
-    }
-  ],
-  "artifactId": 17970369403,
-  "artifactSHA": "2f3f3eadb2b9036dfb433efe85750b076620b59ef784957c6bf5cb65cf89165a",
-  "captureCommit": "ddfdde9c300c07b668e26d12eaead1ea3fbd2962",
-  "deployedCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
-  "visualReview": "All fourteen original actual red callouts individually checked. Mobile history explicitly unavailable; no completed download claim.",
+  "schema": "translator-retina-guide-manifest-v2",
   "sourceShellSHA": "be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5",
-  "completeWorkflow": {
-    "schema": "translator-complete-workflow-v1",
-    "captureCommit": "df7427d87b205a65200bd7d53481fffe782ccf9d",
-    "captureArtifactSHA": "589bbce6ed91578d4673f5ade5a5e43efafbf6608efa3529b713b334fb661f3e",
-    "setupCommit": "55399c2fcbdb2c6410e7d17d430db51d81869934",
-    "setupArtifactSHA": "5659e97ed5636443d718362ca55344c9fc6fc65ec4d9bc4bb968fff0d7f57a3f",
-    "workflow": {
-      "schema": "translator-illustrated-synthetic-v1",
-      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-      "originalSHA": "3254a62721d50bb1f2e339fa1c1df3621c4916cb393e19d6aaa22ef7907312d6",
-      "syntheticOnly": true,
-      "physicalPhone": false,
-      "outwardRequests": 0,
-      "errors": 0,
-      "verifiedTranslation": true,
-      "regionPreviewOnly": true,
-      "downloadNotClaimed": true,
-      "captures": [
-        {
-          "name": "05-page-step-desktop.png",
-          "sha256": "3f248e7d795def8a61394bbbb04779fea74078baa58436deacd8c5379be34848",
-          "bytes": 104122,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 183,
-            "y": 741.6875,
-            "width": 914,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "05-auto-start-desktop.png",
-          "sha256": "5f093999b803d6224b52570c1c523a983bdab3462dcc31e029c8b31cb9989f70",
-          "bytes": 113073,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 183,
-            "y": 243.796875,
-            "width": 430,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "06-memory-desktop.png",
-          "sha256": "8825d37706cbf184570c1d45e767016c1a4f5f9d516fa9aa7d2cf8ed0e4bbfc9",
-          "bytes": 300604,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 667,
-            "y": 488.59375,
-            "width": 430,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "06-public-desktop.png",
-          "sha256": "b45bf1e35925a86f2494cd0ac6d9079bd3728a1d3fe6403ab1bf53fb408b4004",
-          "bytes": 154957,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 667,
-            "y": 406.359375,
-            "width": 430,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "05-completion-desktop.png",
-          "sha256": "9ce56e22f7a1c9a34f0990054add20e3f689ffc4750d9cd560706b9fcef13a73",
-          "bytes": 115882,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 451,
-            "y": 406.84375,
-            "width": 73.015625,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "05-page-desktop.png",
-          "sha256": "4b3e86454d27a1d7a9b85888de6f7a26dd83c5001f9567e58828801d4b9f54f8",
-          "bytes": 78523,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 252,
-            "y": 217.0625,
-            "width": 63,
-            "height": 26.390625
-          }
-        },
-        {
-          "name": "06-reading-desktop.png",
-          "sha256": "0565fc0f1fe640f9eab70bdf107541a668131c411b36e96fcfd1cd76587f0b8a",
-          "bytes": 123042,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 183,
-            "y": 396.921875,
-            "width": 124,
-            "height": 46.390625
-          }
-        },
-        {
-          "name": "06-workspace-desktop.png",
-          "sha256": "bbabe8ab18c6eedfd6b7f38c6ef892d74892ce7659ccbcbfd47d251ec0bda51e",
-          "bytes": 122402,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 491.65625,
-            "y": 396.921875,
-            "width": 140,
-            "height": 46.390625
-          }
-        },
-        {
-          "name": "05-page-step-mobile.png",
-          "sha256": "ddb7b730c2d51114b8e22751058a59de8bf3d255899c12b0790f845b95bd1882",
-          "bytes": 79762,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 362.828125,
-            "width": 326,
-            "height": 26
-          }
-        },
-        {
-          "name": "05-auto-start-mobile.png",
-          "sha256": "90df4c3850b01a4bb3d63a1d32537ca80b83245b252f3882c341c1f8a9f843c2",
-          "bytes": 62622,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 405.671875,
-            "width": 326,
-            "height": 26
-          }
-        },
-        {
-          "name": "06-memory-mobile.png",
-          "sha256": "0a0222d2eddbfb113c1b83928878ed9205a9d93f294f75ac7055cd5505fd88d1",
-          "bytes": 108049,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 344.828125,
-            "width": 326,
-            "height": 26
-          }
-        },
-        {
-          "name": "06-public-mobile.png",
-          "sha256": "5e497795675192f0088062a2acf9fdbd977ca3a575eb1164685786c6722cced1",
-          "bytes": 111128,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 318.5625,
-            "width": 326,
-            "height": 26
-          }
-        },
-        {
-          "name": "05-completion-mobile.png",
-          "sha256": "2acec7ff9730f3efca0a909a46dec38d642942f5259b3c7ed6252f4c197ddff2",
-          "bytes": 82161,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 268.1875,
-            "y": 318.40625,
-            "width": 73.015625,
-            "height": 26
-          }
-        },
-        {
-          "name": "05-page-mobile.png",
-          "sha256": "518049672fa08cf9a74266de4421e5a8f6b4acb34079090589510d76973ca22f",
-          "bytes": 44450,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 101,
-            "y": 71.1875,
-            "width": 81,
-            "height": 33
-          }
-        },
-        {
-          "name": "06-reading-mobile.png",
-          "sha256": "edc6d44099dc087ee3e6526cb9304ab42d6c2eb5601dc978f5b80bcea5fb7290",
-          "bytes": 79320,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 308.40625,
-            "width": 124,
-            "height": 46
-          }
-        },
-        {
-          "name": "06-workspace-mobile.png",
-          "sha256": "9ec3a67efcae50d9f950b25d96013bd1cf665824214666b631c0900ce5a01a8a",
-          "bytes": 78054,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 32,
-            "y": 388.40625,
-            "width": 140,
-            "height": 46
-          }
-        }
-      ]
-    },
-    "setup": {
-      "schema": "translator-setup-actual-controls-v1",
-      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-      "originalSHA": "8e2275159f185a06735630384206a90a38977f3da5d33a7291bedb93566b175c",
-      "syntheticOnly": true,
-      "physicalPhone": false,
-      "outwardRequests": 0,
-      "errors": 0,
-      "verifiedTranslation": false,
-      "regionPreviewOnly": false,
-      "downloadNotClaimed": true,
-      "captures": [
-        {
-          "name": "05-page-step-desktop.png",
-          "sha256": "301cdf60e797cb7de8394558cb7f44fa9b2a857a304a701c9084d46a09da6042",
-          "bytes": 104072,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 187,
-            "y": 744.6875,
-            "width": 160,
-            "height": 19
-          }
-        },
-        {
-          "name": "05-auto-start-desktop.png",
-          "sha256": "b357543e19476cd401790e0aa318e65d9f434d357b36cc3952be4f659708d71e",
-          "bytes": 113611,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 187,
-            "y": 246.796875,
-            "width": 133.09375,
-            "height": 19
-          }
-        },
-        {
-          "name": "06-memory-desktop.png",
-          "sha256": "3a389356a84821cb8ef8f36676c6db1109b4c096232987622be1be07092d8cb5",
-          "bytes": 300857,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 671,
-            "y": 491.59375,
-            "width": 261.09375,
-            "height": 19
-          }
-        },
-        {
-          "name": "06-public-desktop.png",
-          "sha256": "6c8c1e2cc04976d6a6fa2c21da6e40872a8803d9d97ce528936ff5ed4818d358",
-          "bytes": 155416,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "control": {
-            "x": 671,
-            "y": 409.359375,
-            "width": 277.09375,
-            "height": 19
-          }
-        },
-        {
-          "name": "05-page-step-mobile.png",
-          "sha256": "e2c340fd4440765caaf3c1df2e834467910417ab7689c98fd9a91ae735bfd47b",
-          "bytes": 80307,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 34,
-            "y": 365.828125,
-            "width": 158,
-            "height": 19
-          }
-        },
-        {
-          "name": "05-auto-start-mobile.png",
-          "sha256": "f098582bac5643f35fb8cd25cae7f52c4cbf0a7a7c15018fd0571b4df9da61c8",
-          "bytes": 62787,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 34,
-            "y": 408.671875,
-            "width": 131.0859375,
-            "height": 19
-          }
-        },
-        {
-          "name": "06-memory-mobile.png",
-          "sha256": "ff47c8253a590eb705724bbe997492e0b02621960ccd58d3c86f38ea85eb312f",
-          "bytes": 108304,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 34,
-            "y": 347.828125,
-            "width": 259.0859375,
-            "height": 19
-          }
-        },
-        {
-          "name": "06-public-mobile.png",
-          "sha256": "1ae83f0db57d1ca941c929a69bac83fdeea12a569e01b7e9a4759c6578429eba",
-          "bytes": 111762,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "control": {
-            "x": 34,
-            "y": 321.5625,
-            "width": 275.0859375,
-            "height": 19
-          }
-        }
-      ]
-    },
-    "captures": [
-      {
-        "name": "05-page-step-desktop.png",
-        "sha256": "301cdf60e797cb7de8394558cb7f44fa9b2a857a304a701c9084d46a09da6042",
-        "bytes": 104072,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 187,
-          "y": 744.6875,
-          "width": 160,
-          "height": 19
-        }
-      },
-      {
-        "name": "05-auto-start-desktop.png",
-        "sha256": "b357543e19476cd401790e0aa318e65d9f434d357b36cc3952be4f659708d71e",
-        "bytes": 113611,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 187,
-          "y": 246.796875,
-          "width": 133.09375,
-          "height": 19
-        }
-      },
-      {
-        "name": "06-memory-desktop.png",
-        "sha256": "3a389356a84821cb8ef8f36676c6db1109b4c096232987622be1be07092d8cb5",
-        "bytes": 300857,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 671,
-          "y": 491.59375,
-          "width": 261.09375,
-          "height": 19
-        }
-      },
-      {
-        "name": "06-public-desktop.png",
-        "sha256": "6c8c1e2cc04976d6a6fa2c21da6e40872a8803d9d97ce528936ff5ed4818d358",
-        "bytes": 155416,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 671,
-          "y": 409.359375,
-          "width": 277.09375,
-          "height": 19
-        }
-      },
-      {
-        "name": "05-completion-desktop.png",
-        "sha256": "9ce56e22f7a1c9a34f0990054add20e3f689ffc4750d9cd560706b9fcef13a73",
-        "bytes": 115882,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 451,
-          "y": 406.84375,
-          "width": 73.015625,
-          "height": 26.390625
-        }
-      },
-      {
-        "name": "05-page-desktop.png",
-        "sha256": "4b3e86454d27a1d7a9b85888de6f7a26dd83c5001f9567e58828801d4b9f54f8",
-        "bytes": 78523,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 252,
-          "y": 217.0625,
-          "width": 63,
-          "height": 26.390625
-        }
-      },
-      {
-        "name": "06-reading-desktop.png",
-        "sha256": "0565fc0f1fe640f9eab70bdf107541a668131c411b36e96fcfd1cd76587f0b8a",
-        "bytes": 123042,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 183,
-          "y": 396.921875,
-          "width": 124,
-          "height": 46.390625
-        }
-      },
-      {
-        "name": "06-workspace-desktop.png",
-        "sha256": "bbabe8ab18c6eedfd6b7f38c6ef892d74892ce7659ccbcbfd47d251ec0bda51e",
-        "bytes": 122402,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "control": {
-          "x": 491.65625,
-          "y": 396.921875,
-          "width": 140,
-          "height": 46.390625
-        }
-      },
-      {
-        "name": "05-page-step-mobile.png",
-        "sha256": "e2c340fd4440765caaf3c1df2e834467910417ab7689c98fd9a91ae735bfd47b",
-        "bytes": 80307,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 34,
-          "y": 365.828125,
-          "width": 158,
-          "height": 19
-        }
-      },
-      {
-        "name": "05-auto-start-mobile.png",
-        "sha256": "f098582bac5643f35fb8cd25cae7f52c4cbf0a7a7c15018fd0571b4df9da61c8",
-        "bytes": 62787,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 34,
-          "y": 408.671875,
-          "width": 131.0859375,
-          "height": 19
-        }
-      },
-      {
-        "name": "06-memory-mobile.png",
-        "sha256": "ff47c8253a590eb705724bbe997492e0b02621960ccd58d3c86f38ea85eb312f",
-        "bytes": 108304,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 34,
-          "y": 347.828125,
-          "width": 259.0859375,
-          "height": 19
-        }
-      },
-      {
-        "name": "06-public-mobile.png",
-        "sha256": "1ae83f0db57d1ca941c929a69bac83fdeea12a569e01b7e9a4759c6578429eba",
-        "bytes": 111762,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 34,
-          "y": 321.5625,
-          "width": 275.0859375,
-          "height": 19
-        }
-      },
-      {
-        "name": "05-completion-mobile.png",
-        "sha256": "2acec7ff9730f3efca0a909a46dec38d642942f5259b3c7ed6252f4c197ddff2",
-        "bytes": 82161,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 268.1875,
-          "y": 318.40625,
-          "width": 73.015625,
-          "height": 26
-        }
-      },
-      {
-        "name": "05-page-mobile.png",
-        "sha256": "518049672fa08cf9a74266de4421e5a8f6b4acb34079090589510d76973ca22f",
-        "bytes": 44450,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 101,
-          "y": 71.1875,
-          "width": 81,
-          "height": 33
-        }
-      },
-      {
-        "name": "06-reading-mobile.png",
-        "sha256": "edc6d44099dc087ee3e6526cb9304ab42d6c2eb5601dc978f5b80bcea5fb7290",
-        "bytes": 79320,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 32,
-          "y": 308.40625,
-          "width": 124,
-          "height": 46
-        }
-      },
-      {
-        "name": "06-workspace-mobile.png",
-        "sha256": "9ec3a67efcae50d9f950b25d96013bd1cf665824214666b631c0900ce5a01a8a",
-        "bytes": 78054,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "control": {
-          "x": 32,
-          "y": 388.40625,
-          "width": 140,
-          "height": 46
-        }
-      }
-    ]
+  "provenance": {
+    "workflow": "illustrated-sop-public-manual.yml",
+    "runId": 52196871327,
+    "artifactId": 18010946130,
+    "bytes": 19384651,
+    "artifactSHA": "65212457410038a8f65187b2f7e2ecc78037feef48eee1b978ae1326d1d4c5d2",
+    "capturedAt": "2026-12-28T00:44:47Z",
+    "producerCommit": "301d5cd709c25a04cb05595474fdf40fb92f7540",
+    "receiptSHA": "d8bd89caf7aacc911745ebd0612b2dd6042b5d7ccfee449a81a3826ec0e43ae4"
   },
-  "presentation": {
-    "schema": "translator-actual-unobscured-guide-v1",
-    "commit": "949b50c49af4207673165b1eef4190b4f2f95fc6",
+  "capture": {
+    "schema": "translator-actual-retina-public-manual-guide-v2",
+    "commit": "301d5cd709c25a04cb05595474fdf40fb92f7540",
     "visibilityDiagnosticSHA": "5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037",
-    "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-    "originalSHA": "309ab6bf8d11ed9be662696e132c4defa4dae433cd8262896b87e57b6b94cb0b",
-    "syntheticOnly": true,
+    "htmlSHA": "bafadaf04463ee70d6ba20a974c1c35899a1e488b309efb72c268d149821e729",
+    "originalSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+    "sourcePages": 8,
+    "sourceName": "amat-dps-200mm-chamber.pdf",
+    "publicPublisherSource": true,
+    "deployedCommit": "2825aec2c9759ccf69d166d71d4aee7fa498c3f1",
+    "nativeDevicePixels": true,
     "physicalPhone": false,
     "outwardRequests": 0,
     "errors": 0,
-    "verifiedTranslation": true,
+    "verifiedWholeTranslation": false,
     "regionPreviewOnly": true,
     "downloadNotClaimed": true,
+    "actual": [
+      {
+        "mode": "desktop",
+        "wholeMode": true,
+        "sourcePages": 8,
+        "body": "正文 8 / 8",
+        "image": "圖片頁面 0 / 8",
+        "reachedWhole": true,
+        "firstBodyChinese": true,
+        "renderPath": "direct",
+        "sliderMoved": true,
+        "regionPreview": true,
+        "sliderEvidence": {
+          "changed": 21789,
+          "total": 106652,
+          "outsideChanged": 0,
+          "outsideTotal": 0,
+          "outsideMaxChannelDelta": 0,
+          "outsideAllVisibleDevicePixels": false
+        },
+        "regionEvidence": {
+          "changed": 21764,
+          "total": 106652,
+          "outsideChanged": 470,
+          "outsideTotal": 1569920,
+          "outsideMaxChannelDelta": 1,
+          "outsideAllVisibleDevicePixels": true,
+          "outsidePixelStatus": "held-visible-exterior-delta"
+        },
+        "regionCanvasWitness": {
+          "rawPairUnchanged": true,
+          "actualClipMatched": true
+        },
+        "downloadNotClaimed": true
+      },
+      {
+        "mode": "mobile",
+        "wholeMode": true,
+        "sourcePages": 8,
+        "body": "正文 8 / 8",
+        "image": "圖片頁面 0 / 8",
+        "reachedWhole": true,
+        "firstBodyChinese": true,
+        "renderPath": "direct",
+        "sliderMoved": true,
+        "regionPreview": true,
+        "sliderEvidence": {
+          "changed": 4314,
+          "total": 16685,
+          "outsideChanged": 0,
+          "outsideTotal": 0,
+          "outsideMaxChannelDelta": 0,
+          "outsideAllVisibleDevicePixels": false
+        },
+        "regionEvidence": {
+          "changed": 4326,
+          "total": 16685,
+          "outsideChanged": 0,
+          "outsideTotal": 776966,
+          "outsideMaxChannelDelta": 0,
+          "outsideAllVisibleDevicePixels": true,
+          "outsidePixelStatus": "exact"
+        },
+        "regionCanvasWitness": {
+          "rawPairUnchanged": true,
+          "actualClipMatched": true
+        },
+        "downloadNotClaimed": true
+      }
+    ],
     "captures": [
       {
-        "name": "01-input-desktop.png",
-        "sha256": "1773beb87bbcd3f88c5d9d83bea1dc04f4955873a341df7a6b47a6bc4b29aa65",
-        "bytes": 183234,
+        "name": "01-chooser-desktop.png",
+        "sha256": "6b9bd35850f5647feedecc7024c620f3957097284968edf3c4e4de7f5b839bb7",
+        "bytes": 452787,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#drop",
@@ -897,142 +135,32 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 104
-      },
-      {
-        "name": "05-page-step-desktop.png",
-        "sha256": "30477f647b0375166317665edfe08b7432a5d337f999beb96ff664bff4bd9605",
-        "bytes": 101546,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "geometry": [
-          {
-            "id": "#page-step",
-            "n": null,
-            "control": {
-              "x": 183,
-              "y": 744.6875,
-              "width": 164,
-              "height": 44.390625
-            },
-            "actualHit": true,
-            "frame": {
-              "x": 180,
-              "y": 741.6875,
-              "width": 170,
-              "height": 50.390625
-            },
-            "badge": null,
-            "leader": null,
-            "protectedClear": true
-          }
-        ],
-        "viewport": {
-          "width": 1280,
-          "height": 840
-        },
-        "closedDetailsOmitted": 182
-      },
-      {
-        "name": "05-auto-start-desktop.png",
-        "sha256": "dbb4e8f0211e7f88fcbdf7e4701d3b56d85271fd8b0c4776651b1452d8244fe7",
-        "bytes": 113032,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "geometry": [
-          {
-            "id": "#auto-start",
-            "n": null,
-            "control": {
-              "x": 187,
-              "y": 246.796875,
-              "width": 133.09375,
-              "height": 19
-            },
-            "actualHit": true,
-            "frame": {
-              "x": 184,
-              "y": 243.796875,
-              "width": 139.09375,
-              "height": 25
-            },
-            "badge": null,
-            "leader": null,
-            "protectedClear": true
-          }
-        ],
-        "viewport": {
-          "width": 1280,
-          "height": 840
-        },
-        "closedDetailsOmitted": 175
-      },
-      {
-        "name": "06-memory-desktop.png",
-        "sha256": "69d880c82e51120f6fd3c29767f58422bd8284b3cc185884c86504e7aba01d13",
-        "bytes": 299723,
-        "dimensions": [
-          1280,
-          840
-        ],
-        "mode": "desktop",
-        "geometry": [
-          {
-            "id": "#memory-enabled",
-            "n": null,
-            "control": {
-              "x": 671,
-              "y": 491.59375,
-              "width": 261.09375,
-              "height": 19
-            },
-            "actualHit": true,
-            "frame": {
-              "x": 668,
-              "y": 488.59375,
-              "width": 267.09375,
-              "height": 25
-            },
-            "badge": null,
-            "leader": null,
-            "protectedClear": true
-          }
-        ],
-        "viewport": {
-          "width": 1280,
-          "height": 840
-        },
-        "closedDetailsOmitted": 51
+        "closedDetailsOmitted": 103
       },
       {
         "name": "06-public-desktop.png",
-        "sha256": "09bafb0d0dc3270fab66e564d44b6f51e48b2eae0f17c1c6a4c392381763cb72",
-        "bytes": 154104,
+        "sha256": "205f80713050a0cb7038d1b6e4baffb95e12d3b44584d237da199057ee198aad",
+        "bytes": 399376,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#public-auto",
             "n": null,
             "control": {
               "x": 671,
-              "y": 410.359375,
+              "y": 411.765625,
               "width": 277.09375,
               "height": 19
             },
             "actualHit": true,
             "frame": {
               "x": 668,
-              "y": 407.359375,
+              "y": 408.765625,
               "width": 283.09375,
               "height": 25
             },
@@ -1045,17 +173,170 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 65
+        "closedDetailsOmitted": 125
+      },
+      {
+        "name": "06-memory-desktop.png",
+        "sha256": "0e2a38af97cde64c784fa5f6512d68027b6956a9261d01aae35ac83b911ba03d",
+        "bytes": 647519,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "geometry": [
+          {
+            "id": "#memory-enabled",
+            "n": null,
+            "control": {
+              "x": 671,
+              "y": 436.59375,
+              "width": 261.09375,
+              "height": 19
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 668,
+              "y": 433.59375,
+              "width": 267.09375,
+              "height": 25
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 840
+        },
+        "closedDetailsOmitted": 66
+      },
+      {
+        "name": "05-auto-start-desktop.png",
+        "sha256": "28fed24ea4b8693ea07ff6ced7605c73d6fe7daff96f07027c5848061c3a7501",
+        "bytes": 691793,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "geometry": [
+          {
+            "id": "#auto-start",
+            "n": null,
+            "control": {
+              "x": 187,
+              "y": 729.796875,
+              "width": 133.09375,
+              "height": 19
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 184,
+              "y": 726.796875,
+              "width": 139.09375,
+              "height": 25
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 840
+        },
+        "closedDetailsOmitted": 59
+      },
+      {
+        "name": "05-page-step-desktop.png",
+        "sha256": "07850ba7e9f1eee2d7ccdae559b4e55cc4ab0ee4ddd5f6c17bd89e498c16f54d",
+        "bytes": 250902,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "geometry": [
+          {
+            "id": "#page-step",
+            "n": null,
+            "control": {
+              "x": 183,
+              "y": 745.484375,
+              "width": 164,
+              "height": 45.390625
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 180,
+              "y": 742.484375,
+              "width": 170,
+              "height": 51.390625
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 840
+        },
+        "closedDetailsOmitted": 56
+      },
+      {
+        "name": "01-input-desktop.png",
+        "sha256": "85ea3b6e272799a1448de71d985e662fd201d0fd308db596450c94ec375ebbd2",
+        "bytes": 672402,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "geometry": [
+          {
+            "id": "#queue .doc-tab",
+            "n": null,
+            "control": {
+              "x": 183,
+              "y": 397.21875,
+              "width": 365,
+              "height": 46.390625
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 180,
+              "y": 394.21875,
+              "width": 371,
+              "height": 52.390625
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 840
+        },
+        "closedDetailsOmitted": 83
       },
       {
         "name": "01-start-desktop.png",
-        "sha256": "1c329ea068b6c1d4b52d96920c15ab66e914ce4f5e4b7b4ed9517ea0075df971",
-        "bytes": 118373,
+        "sha256": "2d7ecb0be455640726626b811535abaecc8f86e07d432efa454294316ec9b272",
+        "bytes": 271869,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#go",
@@ -1082,31 +363,32 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 60
+        "closedDetailsOmitted": 62
       },
       {
         "name": "05-completion-desktop.png",
-        "sha256": "66815a38a773883391e6cbb967d764e6bb8f495129e55f18e164fa8c84d42b56",
-        "bytes": 113717,
+        "sha256": "263a8968ffc25c7c865a6788bcef07dea4a44d461bf63ae7ad1130dba28c23c6",
+        "bytes": 272631,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#count",
             "n": null,
             "control": {
               "x": 183,
-              "y": 406.84375,
+              "y": 406.4375,
               "width": 373.015625,
               "height": 62.78125
             },
             "actualHit": true,
             "frame": {
               "x": 180,
-              "y": 403.84375,
+              "y": 403.4375,
               "width": 379.015625,
               "height": 68.78125
             },
@@ -1119,43 +401,44 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 21
+        "closedDetailsOmitted": 27
       },
       {
         "name": "05-page-desktop.png",
-        "sha256": "ab8c8983954b0948dd4e32db6b1ff887d3c2e807fe935da2ecce6e4c7646c25d",
-        "bytes": 85586,
+        "sha256": "5e6d9b9150bf10f43e6ead932b37dc08861bf299ff135cb2159be7d813ec382e",
+        "bytes": 599687,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#pdf-compare-page",
             "n": 1,
             "control": {
               "x": 196,
-              "y": 308.0625,
+              "y": 307.65625,
               "width": 119,
               "height": 26.390625
             },
             "actualHit": true,
             "frame": {
               "x": 193,
-              "y": 305.0625,
+              "y": 304.65625,
               "width": 125,
               "height": 32.390625
             },
             "badge": {
               "x": 163,
-              "y": 310.2578125,
+              "y": 309.8515625,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 185,
-              "y": 321.2578125,
+              "y": 320.8515625,
               "width": 8,
               "height": 2
             },
@@ -1166,26 +449,26 @@
             "n": 2,
             "control": {
               "x": 196,
-              "y": 464.4375,
+              "y": 464.03125,
               "width": 890,
               "height": 67.390625
             },
             "actualHit": true,
             "frame": {
               "x": 194,
-              "y": 462.4375,
+              "y": 462.03125,
               "width": 894,
               "height": 71.390625
             },
             "badge": {
               "x": 164,
-              "y": 487.1328125,
+              "y": 486.7265625,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 186,
-              "y": 498.1328125,
+              "y": 497.7265625,
               "width": 8,
               "height": 2
             },
@@ -1196,31 +479,122 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 6
+        "closedDetailsOmitted": 5
+      },
+      {
+        "name": "05-page-original-desktop.png",
+        "sha256": "23cba0110fc4146b5b41e7242a4618f8ddefe36a1f2ed60b2b4f82affc0ee2c3",
+        "bytes": 1068625,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "scene": {
+          "kind": "slider-original",
+          "viewport": {
+            "width": 1280,
+            "height": 840
+          },
+          "roi": {
+            "x": 345.8189655172414,
+            "y": 366.9276953125,
+            "w": 593.2650862068965,
+            "h": 189.8164453125
+          },
+          "stage": {
+            "x": 315,
+            "y": 31.421875,
+            "width": 650,
+            "height": 840.515625
+          },
+          "selection": {
+            "x": 0.04741379310344827,
+            "y": 0.39916666666666667,
+            "w": 0.9127155172413793,
+            "h": 0.22583333333333333,
+            "diff": 10357,
+            "inkA": 3338,
+            "inkB": 3221,
+            "total": 57664,
+            "commonGutterPixels": 15,
+            "sidePaddingPixels": 7,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 650
+          }
+        }
+      },
+      {
+        "name": "05-page-translated-desktop.png",
+        "sha256": "f05f9ce8ad3a88bc1126b20b43cd29b4f21e1159518ec39e5afef4b6feeefe59",
+        "bytes": 944555,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "scene": {
+          "kind": "slider-translated",
+          "viewport": {
+            "width": 1280,
+            "height": 840
+          },
+          "roi": {
+            "x": 345.8189655172414,
+            "y": 366.9276953125,
+            "w": 593.2650862068965,
+            "h": 189.8164453125
+          },
+          "stage": {
+            "x": 315,
+            "y": 31.421875,
+            "width": 650,
+            "height": 840.515625
+          },
+          "selection": {
+            "x": 0.04741379310344827,
+            "y": 0.39916666666666667,
+            "w": 0.9127155172413793,
+            "h": 0.22583333333333333,
+            "diff": 10357,
+            "inkA": 3338,
+            "inkB": 3221,
+            "total": 57664,
+            "commonGutterPixels": 15,
+            "sidePaddingPixels": 7,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 650
+          }
+        }
       },
       {
         "name": "03-region-desktop.png",
-        "sha256": "7c932646cfefe9823ab28bbaa373daec31afc6aac36d6b6a0f734f7a37b15e22",
-        "bytes": 81617,
+        "sha256": "2c0333ce30f0bb20a1a49b7492c862d72412e73dfcd59e12dc9159bc42b72865",
+        "bytes": 547090,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#region-mode",
             "n": null,
             "control": {
               "x": 196,
-              "y": 438.21875,
+              "y": 485.8125,
               "width": 92,
               "height": 46.390625
             },
             "actualHit": true,
             "frame": {
               "x": 193,
-              "y": 435.21875,
+              "y": 482.8125,
               "width": 98,
               "height": 52.390625
             },
@@ -1233,31 +607,167 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 1
+        "closedDetailsOmitted": 0
+      },
+      {
+        "name": "03-region-baseline-desktop.png",
+        "sha256": "12578250d32b0720e29ca4248c4259822a0c2b5a24976109fbcf9c65cf521626",
+        "bytes": 1060295,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "scene": {
+          "kind": "region-baseline",
+          "viewport": {
+            "width": 1280,
+            "height": 840
+          },
+          "roi": {
+            "x": 345.8189655172414,
+            "y": 367.2870703125,
+            "w": 593.2650862068965,
+            "h": 189.8164453125
+          },
+          "stage": {
+            "x": 315,
+            "y": 31.78125,
+            "width": 650,
+            "height": 840.515625
+          },
+          "selection": {
+            "x": 0.04741379310344827,
+            "y": 0.39916666666666667,
+            "w": 0.9127155172413793,
+            "h": 0.22583333333333333,
+            "diff": 10357,
+            "inkA": 3338,
+            "inkB": 3221,
+            "total": 57664,
+            "commonGutterPixels": 15,
+            "sidePaddingPixels": 7,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 650
+          }
+        }
+      },
+      {
+        "name": "03-region-drag-desktop.png",
+        "sha256": "c9f6f1f2ce8c7914da5a7c51e463d43e103f7a5aefd47b658c0636f13cca277c",
+        "bytes": 1054817,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
+        "scene": {
+          "kind": "native-green-drag",
+          "viewport": {
+            "width": 1280,
+            "height": 840
+          },
+          "roi": {
+            "x": 345.8189655172414,
+            "y": 367.2870703125,
+            "w": 593.2650862068965,
+            "h": 189.8164453125
+          },
+          "stage": {
+            "x": 315,
+            "y": 31.78125,
+            "width": 650,
+            "height": 840.515625
+          },
+          "selection": {
+            "x": 0.04741379310344827,
+            "y": 0.39916666666666667,
+            "w": 0.9127155172413793,
+            "h": 0.22583333333333333,
+            "diff": 10357,
+            "inkA": 3338,
+            "inkB": 3221,
+            "total": 57664,
+            "commonGutterPixels": 15,
+            "sidePaddingPixels": 7,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 650
+          }
+        }
       },
       {
         "name": "03-region-result-desktop.png",
-        "sha256": "70337fe29a13f315bd92ed1ad94c8cdde375aa18de0a2fe9df3f66b70277e7e3",
-        "bytes": 42848,
+        "sha256": "39c30ccc86cd226de3c0c1cc4ca97608c230006c0d567d1349e8962681c3d709",
+        "bytes": 1025727,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
+        "scene": {
+          "kind": "region-after",
+          "viewport": {
+            "width": 1280,
+            "height": 840
+          },
+          "roi": {
+            "x": 345.8189655172414,
+            "y": 367.2870703125,
+            "w": 593.2650862068965,
+            "h": 189.8164453125
+          },
+          "stage": {
+            "x": 315,
+            "y": 31.78125,
+            "width": 650,
+            "height": 840.515625
+          },
+          "selection": {
+            "x": 0.04741379310344827,
+            "y": 0.39916666666666667,
+            "w": 0.9127155172413793,
+            "h": 0.22583333333333333,
+            "diff": 10357,
+            "inkA": 3338,
+            "inkB": 3221,
+            "total": 57664,
+            "commonGutterPixels": 15,
+            "sidePaddingPixels": 7,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 650
+          }
+        }
+      },
+      {
+        "name": "03-region-undo-desktop.png",
+        "sha256": "2e6c81eb0ee0247992e47e1c3356e7027773b4029a82eb54233513810ab1eb6d",
+        "bytes": 571341,
+        "dimensions": [
+          2560,
+          1680
+        ],
+        "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#region-undo",
             "n": null,
             "control": {
               "x": 196,
-              "y": 430.09375,
+              "y": 396.6875,
               "width": 92,
               "height": 46.390625
             },
             "actualHit": true,
             "frame": {
               "x": 193,
-              "y": 427.09375,
+              "y": 393.6875,
               "width": 98,
               "height": 52.390625
             },
@@ -1274,13 +784,14 @@
       },
       {
         "name": "04-export-desktop.png",
-        "sha256": "780cf8c74b0ac9327796102932a7d7604606a8cd44a2dfc7c94829ca20ba04ac",
-        "bytes": 108281,
+        "sha256": "78a09f97b5fbe2e1d988a831b612161d7d3dd12f652df29ba056f16df61b74ee",
+        "bytes": 253750,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#save",
@@ -1307,17 +818,18 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 60
+        "closedDetailsOmitted": 66
       },
       {
         "name": "04-history-desktop.png",
-        "sha256": "d402730c6d5d72ec469d52c51f57eb5b9da31231ac7df40b59c9536f6ddbdbc0",
-        "bytes": 308066,
+        "sha256": "332b98af01b6955fa5e2cd97522c60927aa74ddd4632c52929f1ba3f97205326",
+        "bytes": 731822,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#history-enabled",
@@ -1348,39 +860,40 @@
       },
       {
         "name": "06-reading-desktop.png",
-        "sha256": "f83ccf7738152a9404f46a1779b3f64dc57378113e76f0b3bdb3d2796e99cb11",
-        "bytes": 123125,
+        "sha256": "b45cdbbaaef9228c9524e031c863ba28b888f1086603fd688e95bc5358c53a32",
+        "bytes": 295986,
         "dimensions": [
-          1280,
-          840
+          2560,
+          1680
         ],
         "mode": "desktop",
+        "dpr": 2,
         "geometry": [
           {
             "id": "#reading",
             "n": 1,
             "control": {
               "x": 183,
-              "y": 396.921875,
+              "y": 396.515625,
               "width": 124,
               "height": 46.390625
             },
             "actualHit": true,
             "frame": {
               "x": 180,
-              "y": 393.921875,
+              "y": 393.515625,
               "width": 130,
               "height": 52.390625
             },
             "badge": {
               "x": 150,
-              "y": 409.1171875,
+              "y": 408.7109375,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 172,
-              "y": 420.1171875,
+              "y": 419.7109375,
               "width": 8,
               "height": 2
             },
@@ -1391,26 +904,26 @@
             "n": 2,
             "control": {
               "x": 491.65625,
-              "y": 396.921875,
+              "y": 396.515625,
               "width": 140,
               "height": 46.390625
             },
             "actualHit": true,
             "frame": {
               "x": 488.65625,
-              "y": 393.921875,
+              "y": 393.515625,
               "width": 146,
               "height": 52.390625
             },
             "badge": {
               "x": 458.65625,
-              "y": 409.1171875,
+              "y": 408.7109375,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 480.65625,
-              "y": 420.1171875,
+              "y": 419.7109375,
               "width": 8,
               "height": 2
             },
@@ -1421,26 +934,26 @@
             "n": 3,
             "control": {
               "x": 800.328125,
-              "y": 399.921875,
+              "y": 399.515625,
               "width": 302.65625,
               "height": 59.78125
             },
             "actualHit": true,
             "frame": {
               "x": 797.328125,
-              "y": 396.921875,
+              "y": 396.515625,
               "width": 308.65625,
               "height": 65.78125
             },
             "badge": {
               "x": 767.328125,
-              "y": 418.8125,
+              "y": 418.40625,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 789.328125,
-              "y": 429.8125,
+              "y": 429.40625,
               "width": 8,
               "height": 2
             },
@@ -1451,17 +964,18 @@
           "width": 1280,
           "height": 840
         },
-        "closedDetailsOmitted": 45
+        "closedDetailsOmitted": 42
       },
       {
-        "name": "01-input-mobile.png",
-        "sha256": "fc75c6f29537df09363ef1afbff50d081629fe7773d2e42d339f5da5d133b03a",
-        "bytes": 76913,
+        "name": "01-chooser-mobile.png",
+        "sha256": "5029c1e64ae300f016f1bf947337aab65ea4994582d7a8aaaf6153cb961616ce",
+        "bytes": 246810,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#drop",
@@ -1491,66 +1005,30 @@
         "closedDetailsOmitted": 16
       },
       {
-        "name": "05-page-step-mobile.png",
-        "sha256": "a4ec9df42b24178e078b71c0edff1b379501c78a0d9158bb1d1ac7f0564ebd74",
-        "bytes": 79219,
+        "name": "06-public-mobile.png",
+        "sha256": "d3291498cca9cd0b96427cb1679709ce48132f5d4daa3ebb1489f99daa681294",
+        "bytes": 370881,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
-            "id": "#page-step",
-            "n": null,
-            "control": {
-              "x": 32,
-              "y": 365.828125,
-              "width": 160,
-              "height": 44
-            },
-            "actualHit": true,
-            "frame": {
-              "x": 29,
-              "y": 362.828125,
-              "width": 166,
-              "height": 50
-            },
-            "badge": null,
-            "leader": null,
-            "protectedClear": true
-          }
-        ],
-        "viewport": {
-          "width": 390,
-          "height": 664
-        },
-        "closedDetailsOmitted": 114
-      },
-      {
-        "name": "05-auto-start-mobile.png",
-        "sha256": "2294b80a541af76160e970773ce66a37563740948f156458e3132018840e6f1c",
-        "bytes": 61390,
-        "dimensions": [
-          390,
-          664
-        ],
-        "mode": "mobile",
-        "geometry": [
-          {
-            "id": "#auto-start",
+            "id": "#public-auto",
             "n": null,
             "control": {
               "x": 34,
-              "y": 408.671875,
-              "width": 131.0859375,
+              "y": 322.21875,
+              "width": 275.0859375,
               "height": 19
             },
             "actualHit": true,
             "frame": {
               "x": 31,
-              "y": 405.671875,
-              "width": 137.0859375,
+              "y": 319.21875,
+              "width": 281.0859375,
               "height": 25
             },
             "badge": null,
@@ -1562,17 +1040,18 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 43
+        "closedDetailsOmitted": 77
       },
       {
         "name": "06-memory-mobile.png",
-        "sha256": "4501df5167be3f2db117aa9d046787195b9e9dbc1e24730a95797586e283960c",
-        "bytes": 107439,
+        "sha256": "5a1d2ae64d807c22281b5919cdfc3be339f0e7633823e735808c00da3943574d",
+        "bytes": 351489,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#memory-enabled",
@@ -1599,32 +1078,33 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 53
+        "closedDetailsOmitted": 67
       },
       {
-        "name": "06-public-mobile.png",
-        "sha256": "16f764f1a0fb138de64ead4c9f0b07ed24a36ee7a320ad7c31b9044e0b3700cf",
-        "bytes": 110533,
+        "name": "05-auto-start-mobile.png",
+        "sha256": "5cd8294bbcdc24c26ee9cd118883b81ca2093cc7d89e6a7a7df13e6639682244",
+        "bytes": 342229,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
-            "id": "#public-auto",
+            "id": "#auto-start",
             "n": null,
             "control": {
               "x": 34,
-              "y": 322.5625,
-              "width": 275.0859375,
+              "y": 99.671875,
+              "width": 131.0859375,
               "height": 19
             },
             "actualHit": true,
             "frame": {
               "x": 31,
-              "y": 319.5625,
-              "width": 281.0859375,
+              "y": 96.671875,
+              "width": 137.0859375,
               "height": 25
             },
             "badge": null,
@@ -1636,17 +1116,94 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 25
+        "closedDetailsOmitted": 50
+      },
+      {
+        "name": "05-page-step-mobile.png",
+        "sha256": "9b239c5fe4700854ff15ab34a8c096700176dd7fd824b885a978a8cd70e766dc",
+        "bytes": 270245,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
+        "geometry": [
+          {
+            "id": "#page-step",
+            "n": null,
+            "control": {
+              "x": 32,
+              "y": 365.828125,
+              "width": 160,
+              "height": 44
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 29,
+              "y": 362.828125,
+              "width": 166,
+              "height": 50
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "closedDetailsOmitted": 27
+      },
+      {
+        "name": "01-input-mobile.png",
+        "sha256": "7fe5a88430af21f3e28e5920dab1750c19c97123b37bbda8296fc3b408814e62",
+        "bytes": 317499,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
+        "geometry": [
+          {
+            "id": "#queue .doc-tab",
+            "n": null,
+            "control": {
+              "x": 32,
+              "y": 295.875,
+              "width": 261,
+              "height": 72
+            },
+            "actualHit": true,
+            "frame": {
+              "x": 29,
+              "y": 292.875,
+              "width": 267,
+              "height": 78
+            },
+            "badge": null,
+            "leader": null,
+            "protectedClear": true
+          }
+        ],
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "closedDetailsOmitted": 39
       },
       {
         "name": "01-start-mobile.png",
-        "sha256": "7d746008406b6ad7a1b1dc6483c74ac5592053a2a5c5a3ca13e212960d9a0e13",
-        "bytes": 78422,
+        "sha256": "ac8d01462ed604b3d3d1ad6cee493435e82186314a60ce3ca36f00f30ce9adcd",
+        "bytes": 255572,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#go",
@@ -1673,31 +1230,32 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 60
+        "closedDetailsOmitted": 61
       },
       {
         "name": "05-completion-mobile.png",
-        "sha256": "b0bcd37a987cff3070d79f0dee4cba2dc35cc9ed20466a5ab6e9b9f483a52a0b",
-        "bytes": 79755,
+        "sha256": "4e973e2ef94c716bccfa48f377c105bb24892e3ef40eb50f9731287f171d4967",
+        "bytes": 261826,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#count",
             "n": null,
             "control": {
               "x": 32,
-              "y": 318.40625,
+              "y": 319,
               "width": 326,
               "height": 88
             },
             "actualHit": true,
             "frame": {
               "x": 29,
-              "y": 315.40625,
+              "y": 316,
               "width": 332,
               "height": 94
             },
@@ -1710,43 +1268,44 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 19
+        "closedDetailsOmitted": 14
       },
       {
         "name": "05-page-mobile.png",
-        "sha256": "b69d007eae1374c0ee48bc1060dc09b01c9ae0c0a211b2f34cb3fb657e6fe0b9",
-        "bytes": 69911,
+        "sha256": "3f0361297b71bf32e8e6ca63d2021a25748a6751fddbed65b8eab19ed0529b90",
+        "bytes": 602383,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#pdf-compare-page",
             "n": 1,
             "control": {
               "x": 45,
-              "y": 192.1875,
+              "y": 70.78125,
               "width": 137,
               "height": 33
             },
             "actualHit": true,
             "frame": {
               "x": 42,
-              "y": 189.1875,
+              "y": 67.78125,
               "width": 143,
               "height": 39
             },
             "badge": {
               "x": 12,
-              "y": 197.6875,
+              "y": 76.28125,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 34,
-              "y": 208.6875,
+              "y": 87.28125,
               "width": 8,
               "height": 2
             },
@@ -1757,26 +1316,26 @@
             "n": 2,
             "control": {
               "x": 45,
-              "y": 406.78125,
+              "y": 285.375,
               "width": 302,
               "height": 67
             },
             "actualHit": true,
             "frame": {
               "x": 43,
-              "y": 404.78125,
+              "y": 283.375,
               "width": 306,
               "height": 71
             },
             "badge": {
               "x": 13,
-              "y": 429.28125,
+              "y": 307.875,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 35,
-              "y": 440.28125,
+              "y": 318.875,
               "width": 8,
               "height": 2
             },
@@ -1790,28 +1349,119 @@
         "closedDetailsOmitted": 5
       },
       {
-        "name": "03-region-mobile.png",
-        "sha256": "0f72e162a04af8b7643e0179520d92846a6b7a03e7da745728fc41510e71d828",
-        "bytes": 76996,
+        "name": "05-page-original-mobile.png",
+        "sha256": "13835ce51627a375aa8ef7e525475c78167b9156e7eae14d2b36182e929fc2cf",
+        "bytes": 726526,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
+        "scene": {
+          "kind": "slider-original",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "roi": {
+            "x": 74.74137931034483,
+            "y": 325.94872395833335,
+            "w": 242.13362068965517,
+            "h": 78.87744791666667
+          },
+          "stage": {
+            "x": 45,
+            "y": 162.375,
+            "width": 300,
+            "height": 387.921875
+          },
+          "selection": {
+            "x": 0.09913793103448276,
+            "y": 0.4216666666666667,
+            "w": 0.8071120689655172,
+            "h": 0.20333333333333334,
+            "diff": 9034,
+            "inkA": 2273,
+            "inkB": 2123,
+            "total": 45750,
+            "commonGutterPixels": 21,
+            "sidePaddingPixels": 10,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 300
+          }
+        }
+      },
+      {
+        "name": "05-page-translated-mobile.png",
+        "sha256": "a7009aa39046630d981a94ac234f9fb80e2f9f23ec5e575f21e774382ec4af99",
+        "bytes": 731139,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
+        "scene": {
+          "kind": "slider-translated",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "roi": {
+            "x": 74.74137931034483,
+            "y": 325.94872395833335,
+            "w": 242.13362068965517,
+            "h": 78.87744791666667
+          },
+          "stage": {
+            "x": 45,
+            "y": 162.375,
+            "width": 300,
+            "height": 387.921875
+          },
+          "selection": {
+            "x": 0.09913793103448276,
+            "y": 0.4216666666666667,
+            "w": 0.8071120689655172,
+            "h": 0.20333333333333334,
+            "diff": 9034,
+            "inkA": 2273,
+            "inkB": 2123,
+            "total": 45750,
+            "commonGutterPixels": 21,
+            "sidePaddingPixels": 10,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 300
+          }
+        }
+      },
+      {
+        "name": "03-region-mobile.png",
+        "sha256": "13082c460d025d3bcc74b245925fbbca93ad0c7c70c6802220b8cebd6d372322",
+        "bytes": 291822,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#region-mode",
             "n": null,
             "control": {
               "x": 45,
-              "y": 328.5625,
+              "y": 397.15625,
               "width": 92,
               "height": 46
             },
             "actualHit": true,
             "frame": {
               "x": 42,
-              "y": 325.5625,
+              "y": 394.15625,
               "width": 98,
               "height": 52
             },
@@ -1827,28 +1477,164 @@
         "closedDetailsOmitted": 0
       },
       {
-        "name": "03-region-result-mobile.png",
-        "sha256": "e92144396b13b3988bccb6d23f3177358c1ea92c8a82920bcbafcd49178a6cf6",
-        "bytes": 46950,
+        "name": "03-region-baseline-mobile.png",
+        "sha256": "6c291739911e1b164e53554e8978f91df9139ed9e5bef04f22d7a4aeae7caea9",
+        "bytes": 730143,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
+        "scene": {
+          "kind": "region-baseline",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "roi": {
+            "x": 74.74137931034483,
+            "y": 326.52684895833335,
+            "w": 242.13362068965517,
+            "h": 78.87744791666667
+          },
+          "stage": {
+            "x": 45,
+            "y": 162.953125,
+            "width": 300,
+            "height": 387.921875
+          },
+          "selection": {
+            "x": 0.09913793103448276,
+            "y": 0.4216666666666667,
+            "w": 0.8071120689655172,
+            "h": 0.20333333333333334,
+            "diff": 9034,
+            "inkA": 2273,
+            "inkB": 2123,
+            "total": 45750,
+            "commonGutterPixels": 21,
+            "sidePaddingPixels": 10,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 300
+          }
+        }
+      },
+      {
+        "name": "03-region-drag-mobile.png",
+        "sha256": "2ef792cb8909e7f71298e9460d0d77b30109e5e3683b241801e669f146a30ac2",
+        "bytes": 728202,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
+        "scene": {
+          "kind": "native-green-drag",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "roi": {
+            "x": 74.74137931034483,
+            "y": 326.52684895833335,
+            "w": 242.13362068965517,
+            "h": 78.87744791666667
+          },
+          "stage": {
+            "x": 45,
+            "y": 162.953125,
+            "width": 300,
+            "height": 387.921875
+          },
+          "selection": {
+            "x": 0.09913793103448276,
+            "y": 0.4216666666666667,
+            "w": 0.8071120689655172,
+            "h": 0.20333333333333334,
+            "diff": 9034,
+            "inkA": 2273,
+            "inkB": 2123,
+            "total": 45750,
+            "commonGutterPixels": 21,
+            "sidePaddingPixels": 10,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 300
+          }
+        }
+      },
+      {
+        "name": "03-region-result-mobile.png",
+        "sha256": "679ab85c5f69f94d28b5c541c696ee27408726a0b34d4dd4b4c0dc4820e7de19",
+        "bytes": 757288,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
+        "scene": {
+          "kind": "region-after",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "roi": {
+            "x": 74.74137931034483,
+            "y": 326.52684895833335,
+            "w": 242.13362068965517,
+            "h": 78.87744791666667
+          },
+          "stage": {
+            "x": 45,
+            "y": 162.953125,
+            "width": 300,
+            "height": 387.921875
+          },
+          "selection": {
+            "x": 0.09913793103448276,
+            "y": 0.4216666666666667,
+            "w": 0.8071120689655172,
+            "h": 0.20333333333333334,
+            "diff": 9034,
+            "inkA": 2273,
+            "inkB": 2123,
+            "total": 45750,
+            "commonGutterPixels": 21,
+            "sidePaddingPixels": 10,
+            "canvasWidth": 928,
+            "canvasHeight": 1200,
+            "originalCanvasCSSWidth": 300
+          }
+        }
+      },
+      {
+        "name": "03-region-undo-mobile.png",
+        "sha256": "448fb62b091ec2ddb2fe58f1bd22e98c2bd7a520a9eeeea1ba72e2890e0c79b3",
+        "bytes": 473949,
+        "dimensions": [
+          1170,
+          1992
+        ],
+        "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#region-undo",
             "n": null,
             "control": {
               "x": 45,
-              "y": 309.28125,
+              "y": 308.875,
               "width": 92,
               "height": 46
             },
             "actualHit": true,
             "frame": {
               "x": 42,
-              "y": 306.28125,
+              "y": 305.875,
               "width": 98,
               "height": 52
             },
@@ -1865,13 +1651,14 @@
       },
       {
         "name": "04-export-mobile.png",
-        "sha256": "5623c63b1d5e809cfc3df5454737e67d6bb9788874e0b87f07dfb2ffab4b2a5a",
-        "bytes": 68277,
+        "sha256": "4b40f40d8fe67af0cebaef0d6c9df7b224cf3e74aadcfecf5d55fa7e8c384e43",
+        "bytes": 228850,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#save",
@@ -1898,17 +1685,18 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 60
+        "closedDetailsOmitted": 61
       },
       {
         "name": "04-history-mobile.png",
-        "sha256": "2813688bb6c12b7b40ad6d2cd6477479e674bd62014f291738285fa3792c5932",
-        "bytes": 86745,
+        "sha256": "1fcc23c558de3af6e263c4d1f0a7b6db4dda1ec0450992606a1f698288462b8a",
+        "bytes": 289652,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#history-enabled",
@@ -1939,39 +1727,40 @@
       },
       {
         "name": "06-reading-mobile.png",
-        "sha256": "e6a1dbf79c8ee552c4ee35100ee4f68631db253074fb5b6110482c0427e664ac",
-        "bytes": 80326,
+        "sha256": "1729978c8f6e976a6217054d3c0d955cb726a9b2e35ac2c1db56dcc2b1a87d3c",
+        "bytes": 254260,
         "dimensions": [
-          390,
-          664
+          1170,
+          1992
         ],
         "mode": "mobile",
+        "dpr": 3,
         "geometry": [
           {
             "id": "#reading",
             "n": 1,
             "control": {
               "x": 32,
-              "y": 308.40625,
+              "y": 309,
               "width": 124,
               "height": 46
             },
             "actualHit": true,
             "frame": {
               "x": 29,
-              "y": 305.40625,
+              "y": 306,
               "width": 130,
               "height": 52
             },
             "badge": {
               "x": 167,
-              "y": 320.40625,
+              "y": 321,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 159,
-              "y": 331.40625,
+              "y": 332,
               "width": 8,
               "height": 2
             },
@@ -1982,26 +1771,26 @@
             "n": 2,
             "control": {
               "x": 32,
-              "y": 388.40625,
+              "y": 389,
               "width": 140,
               "height": 46
             },
             "actualHit": true,
             "frame": {
               "x": 29,
-              "y": 385.40625,
+              "y": 386,
               "width": 146,
               "height": 52
             },
             "badge": {
               "x": 183,
-              "y": 400.40625,
+              "y": 401,
               "width": 22,
               "height": 22
             },
             "leader": {
               "x": 175,
-              "y": 411.40625,
+              "y": 412,
               "width": 8,
               "height": 2
             },
@@ -2012,26 +1801,26 @@
             "n": 3,
             "control": {
               "x": 32,
-              "y": 471.40625,
+              "y": 472,
               "width": 332,
               "height": 61
             },
             "actualHit": true,
             "frame": {
               "x": 29,
-              "y": 468.40625,
+              "y": 469,
               "width": 338,
               "height": 67
             },
             "badge": {
               "x": 2,
-              "y": 491.90625,
+              "y": 492.5,
               "width": 20,
               "height": 20
             },
             "leader": {
               "x": 22,
-              "y": 501.90625,
+              "y": 502.5,
               "width": 7,
               "height": 2
             },
@@ -2042,1113 +1831,8 @@
           "width": 390,
           "height": 664
         },
-        "closedDetailsOmitted": 45
+        "closedDetailsOmitted": 42
       }
-    ],
-    "artifactSHA": "27b60fc47ad78ece858f26661e3e96d5b0df1a2694c47fae64e11e7ce923570f"
-  },
-  "currentPublicManual": {
-    "captureArtifactSHA": "56d4c0e2757d3136e0ce7a645a954f148b4b607f28dfa8b7d9d42cc2854b99d8",
-    "addendumArtifactSHA": "60857c3f5f01c97bf1e6342e1ab673a877c975882c38c1a783cee72e7c05ab0f",
-    "capture": {
-      "schema": "translator-actual-approved-public-manual-guide-v1",
-      "commit": "e0a066199709efc5f710af17db5d84e65309f492",
-      "visibilityDiagnosticSHA": "5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037",
-      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-      "originalSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "sourcePages": 8,
-      "sourceName": "amat-dps-200mm-chamber.pdf",
-      "publicPublisherSource": true,
-      "deployedCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
-      "physicalPhone": false,
-      "outwardRequests": 0,
-      "errors": 0,
-      "verifiedWholeTranslation": false,
-      "regionPreviewOnly": true,
-      "downloadNotClaimed": true,
-      "actual": [
-        {
-          "mode": "desktop",
-          "wholeMode": true,
-          "sourcePages": 8,
-          "body": "正文 8 / 8",
-          "image": "圖片頁面 0 / 8",
-          "reachedWhole": true,
-          "firstBodyChinese": true,
-          "renderPath": "direct",
-          "sliderMoved": true,
-          "regionPreview": true,
-          "downloadNotClaimed": true
-        },
-        {
-          "mode": "mobile",
-          "wholeMode": true,
-          "sourcePages": 8,
-          "body": "正文 8 / 8",
-          "image": "圖片頁面 0 / 8",
-          "reachedWhole": true,
-          "firstBodyChinese": true,
-          "renderPath": "direct",
-          "sliderMoved": true,
-          "regionPreview": true,
-          "downloadNotClaimed": true
-        }
-      ],
-      "captures": [
-        {
-          "name": "01-input-desktop.png",
-          "sha256": "b7e4dad815bc4293de4336efd172207a0256487d2703095ef353887fabba28e6",
-          "bytes": 146384,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#queue",
-              "n": null,
-              "control": {
-                "x": 183,
-                "y": 397.21875,
-                "width": 430,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 394.21875,
-                "width": 436,
-                "height": 52.390625
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 150
-        },
-        {
-          "name": "01-start-desktop.png",
-          "sha256": "788d91072c52b91ee5c2bdba551a4a0bb446306e229ac642dbfb0d5310042a2e",
-          "bytes": 129161,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#go",
-              "n": null,
-              "control": {
-                "x": 183,
-                "y": 396.890625,
-                "width": 140,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 393.890625,
-                "width": 146,
-                "height": 52.390625
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 121
-        },
-        {
-          "name": "05-completion-desktop.png",
-          "sha256": "1a10c8d83c61ffc6f714e0a8d7960886d8924af24ac07ae5c3407a8c1d77bf56",
-          "bytes": 121633,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#count",
-              "n": null,
-              "control": {
-                "x": 183,
-                "y": 406.9375,
-                "width": 373.015625,
-                "height": 62.78125
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 403.9375,
-                "width": 379.015625,
-                "height": 68.78125
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 61
-        },
-        {
-          "name": "05-page-desktop.png",
-          "sha256": "3e3bb25d98926606e39f9be33a6002f76d2c540c96b062da2497c4113d1b929f",
-          "bytes": 216881,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#pdf-compare-page",
-              "n": 1,
-              "control": {
-                "x": 196,
-                "y": 308.15625,
-                "width": 119,
-                "height": 26.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 193,
-                "y": 305.15625,
-                "width": 125,
-                "height": 32.390625
-              },
-              "badge": {
-                "x": 163,
-                "y": 310.3515625,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 185,
-                "y": 321.3515625,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#pdf-compare-range",
-              "n": 2,
-              "control": {
-                "x": 196,
-                "y": 464.53125,
-                "width": 890,
-                "height": 67.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 194,
-                "y": 462.53125,
-                "width": 894,
-                "height": 71.390625
-              },
-              "badge": {
-                "x": 164,
-                "y": 487.2265625,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 186,
-                "y": 498.2265625,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 36
-        },
-        {
-          "name": "03-region-desktop.png",
-          "sha256": "3f47263e60285b1d68faa37206d447b04977a8129b59bfd1260c3e46ad937cf8",
-          "bytes": 202378,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#region-mode",
-              "n": null,
-              "control": {
-                "x": 196,
-                "y": 438.3125,
-                "width": 92,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 193,
-                "y": 435.3125,
-                "width": 98,
-                "height": 52.390625
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 31
-        },
-        {
-          "name": "03-region-result-desktop.png",
-          "sha256": "66eef45d26eeff1dd69e3195f13c4f9754de94b1c2b28a51e003827998d485d8",
-          "bytes": 202363,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#region-undo",
-              "n": null,
-              "control": {
-                "x": 196,
-                "y": 397.1875,
-                "width": 92,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 193,
-                "y": 394.1875,
-                "width": 98,
-                "height": 52.390625
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 0
-        },
-        {
-          "name": "04-export-desktop.png",
-          "sha256": "2a0e7ee13c963dc7775486c3a80d0ad2007aea597794b429bd776f4237829ea0",
-          "bytes": 122592,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#save",
-              "n": null,
-              "control": {
-                "x": 183,
-                "y": 397.28125,
-                "width": 172,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 394.28125,
-                "width": 178,
-                "height": 52.390625
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 125
-        },
-        {
-          "name": "04-history-desktop.png",
-          "sha256": "6a8f927f733922c1a6bf184ac7a28fad96336c1edaa6d92a0d7fc2e7d8615438",
-          "bytes": 183825,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#history-enabled",
-              "n": null,
-              "control": {
-                "x": 187,
-                "y": 444.828125,
-                "width": 213.09375,
-                "height": 19
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 184,
-                "y": 441.828125,
-                "width": 219.09375,
-                "height": 25
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 104
-        },
-        {
-          "name": "06-reading-desktop.png",
-          "sha256": "1e5a9b5b6558a399b61f28c8425bad1049b49c932c4e0bfabd099fd4269b5b46",
-          "bytes": 129517,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#reading",
-              "n": 1,
-              "control": {
-                "x": 183,
-                "y": 396.359375,
-                "width": 124,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 393.359375,
-                "width": 130,
-                "height": 52.390625
-              },
-              "badge": {
-                "x": 150,
-                "y": 408.5546875,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 172,
-                "y": 419.5546875,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#workspace-save",
-              "n": 2,
-              "control": {
-                "x": 491.65625,
-                "y": 396.359375,
-                "width": 140,
-                "height": 46.390625
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 488.65625,
-                "y": 393.359375,
-                "width": 146,
-                "height": 52.390625
-              },
-              "badge": {
-                "x": 458.65625,
-                "y": 408.5546875,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 480.65625,
-                "y": 419.5546875,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#workspace-open",
-              "n": 3,
-              "control": {
-                "x": 800.328125,
-                "y": 399.359375,
-                "width": 302.65625,
-                "height": 59.78125
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 797.328125,
-                "y": 396.359375,
-                "width": 308.65625,
-                "height": 65.78125
-              },
-              "badge": {
-                "x": 767.328125,
-                "y": 418.25,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 789.328125,
-                "y": 429.25,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 50
-        },
-        {
-          "name": "01-input-mobile.png",
-          "sha256": "06b6cef45b030102c07308c31cadc1c012d066a72729d1246e1c80c0d54fbee9",
-          "bytes": 95896,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#queue",
-              "n": null,
-              "control": {
-                "x": 32,
-                "y": 295.875,
-                "width": 326,
-                "height": 72
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 292.875,
-                "width": 332,
-                "height": 78
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 39
-        },
-        {
-          "name": "01-start-mobile.png",
-          "sha256": "55f2c7784020a20b073d80c670900a6b9188b995f3f8fae8c45aac1a5461804b",
-          "bytes": 78280,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#go",
-              "n": null,
-              "control": {
-                "x": 32,
-                "y": 308.0625,
-                "width": 140,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 305.0625,
-                "width": 146,
-                "height": 52
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 136
-        },
-        {
-          "name": "05-completion-mobile.png",
-          "sha256": "fb879a92ab09ae52d5999bdeb3285e2335f23d7ec5fa41dcb56676491ad31307",
-          "bytes": 76180,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#count",
-              "n": null,
-              "control": {
-                "x": 32,
-                "y": 319,
-                "width": 326,
-                "height": 88
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 316,
-                "width": 332,
-                "height": 94
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 54
-        },
-        {
-          "name": "05-page-mobile.png",
-          "sha256": "ae34720dc54192b756769b9591f0948c4e4b800d704e71a875939673803438f9",
-          "bytes": 112540,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#pdf-compare-page",
-              "n": 1,
-              "control": {
-                "x": 45,
-                "y": 70.78125,
-                "width": 137,
-                "height": 33
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 42,
-                "y": 67.78125,
-                "width": 143,
-                "height": 39
-              },
-              "badge": {
-                "x": 12,
-                "y": 76.28125,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 34,
-                "y": 87.28125,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#pdf-compare-range",
-              "n": 2,
-              "control": {
-                "x": 45,
-                "y": 285.375,
-                "width": 302,
-                "height": 67
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 43,
-                "y": 283.375,
-                "width": 306,
-                "height": 71
-              },
-              "badge": {
-                "x": 13,
-                "y": 307.875,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 35,
-                "y": 318.875,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 29
-        },
-        {
-          "name": "03-region-mobile.png",
-          "sha256": "27904a71a4f876255588cec99d02d0b99c2cbb6a1f7fd1236a3e1a5aaa2abc07",
-          "bytes": 105293,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#region-mode",
-              "n": null,
-              "control": {
-                "x": 45,
-                "y": 207.15625,
-                "width": 92,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 42,
-                "y": 204.15625,
-                "width": 98,
-                "height": 52
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 24
-        },
-        {
-          "name": "03-region-result-mobile.png",
-          "sha256": "1dc62921fd7f0a0d1f4d37a6aaaa0ac98e26091c82cd8a5b6ec1a39fe36052b1",
-          "bytes": 97138,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#region-undo",
-              "n": null,
-              "control": {
-                "x": 45,
-                "y": 309.875,
-                "width": 92,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 42,
-                "y": 306.875,
-                "width": 98,
-                "height": 52
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 26
-        },
-        {
-          "name": "04-export-mobile.png",
-          "sha256": "9ef52671298fd993ea66bef94eb0c0c7be5908be62a61bb1e27b2c3538a0104e",
-          "bytes": 70811,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#save",
-              "n": null,
-              "control": {
-                "x": 32,
-                "y": 308.0625,
-                "width": 172,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 305.0625,
-                "width": 178,
-                "height": 52
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 136
-        },
-        {
-          "name": "04-history-mobile.png",
-          "sha256": "17e6182588ce4dda05158472cbad7d7ab64a1888e1c5d41f51bab0203991b0be",
-          "bytes": 86744,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#history-enabled",
-              "n": null,
-              "control": {
-                "x": 34,
-                "y": 356.484375,
-                "width": 211.0859375,
-                "height": 19
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 31,
-                "y": 353.484375,
-                "width": 217.0859375,
-                "height": 25
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 12
-        },
-        {
-          "name": "06-reading-mobile.png",
-          "sha256": "38eed910e52fa56b52f4324c687fdff8fc05deaf2446fd12d0499f4663688b3d",
-          "bytes": 76375,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#reading",
-              "n": 1,
-              "control": {
-                "x": 32,
-                "y": 309,
-                "width": 124,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 306,
-                "width": 130,
-                "height": 52
-              },
-              "badge": {
-                "x": 167,
-                "y": 321,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 159,
-                "y": 332,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#workspace-save",
-              "n": 2,
-              "control": {
-                "x": 32,
-                "y": 389,
-                "width": 140,
-                "height": 46
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 386,
-                "width": 146,
-                "height": 52
-              },
-              "badge": {
-                "x": 183,
-                "y": 401,
-                "width": 22,
-                "height": 22
-              },
-              "leader": {
-                "x": 175,
-                "y": 412,
-                "width": 8,
-                "height": 2
-              },
-              "protectedClear": true
-            },
-            {
-              "id": "#workspace-open",
-              "n": 3,
-              "control": {
-                "x": 32,
-                "y": 472,
-                "width": 332,
-                "height": 61
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 469,
-                "width": 338,
-                "height": 67
-              },
-              "badge": {
-                "x": 2,
-                "y": 492.5,
-                "width": 20,
-                "height": 20
-              },
-              "leader": {
-                "x": 22,
-                "y": 502.5,
-                "width": 7,
-                "height": 2
-              },
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 104
-        }
-      ]
-    },
-    "addendum": {
-      "schema": "translator-actual-approved-public-manual-guide-region-addendum-v1",
-      "commit": "b26563c7f17eb4f9bbfe9ce0a1a21a42f87be17c",
-      "visibilityDiagnosticSHA": "5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037",
-      "htmlSHA": "ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554",
-      "originalSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
-      "sourcePages": 8,
-      "sourceName": "amat-dps-200mm-chamber.pdf",
-      "publicPublisherSource": true,
-      "deployedCommit": "58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1",
-      "physicalPhone": false,
-      "outwardRequests": 0,
-      "errors": 0,
-      "verifiedWholeTranslation": false,
-      "regionPreviewOnly": true,
-      "downloadNotClaimed": true,
-      "actual": [
-        {
-          "mode": "desktop",
-          "wholeMode": true,
-          "sourcePages": 8,
-          "body": "正文 8 / 8",
-          "image": "圖片頁面 0 / 8",
-          "reachedWhole": true,
-          "firstBodyChinese": true,
-          "renderPath": "direct",
-          "actualNativeSelection": true,
-          "regionPreview": true,
-          "downloadNotClaimed": true
-        },
-        {
-          "mode": "mobile",
-          "wholeMode": true,
-          "sourcePages": 8,
-          "body": "正文 8 / 8",
-          "image": "圖片頁面 0 / 8",
-          "reachedWhole": true,
-          "firstBodyChinese": true,
-          "renderPath": "direct",
-          "actualNativeSelection": true,
-          "regionPreview": true,
-          "downloadNotClaimed": true
-        }
-      ],
-      "captures": [
-        {
-          "name": "01-chooser-desktop.png",
-          "sha256": "38bb873e6d644e2674bf7fcc75ae85b338a11444fbeab5550f95a909c32bc40f",
-          "bytes": 195175,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "geometry": [
-            {
-              "id": "#drop",
-              "n": null,
-              "control": {
-                "x": 183,
-                "y": 298.265625,
-                "width": 430,
-                "height": 121.171875
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 180,
-                "y": 295.265625,
-                "width": 436,
-                "height": 127.171875
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 1280,
-            "height": 840
-          },
-          "closedDetailsOmitted": 96
-        },
-        {
-          "name": "03-region-drag-desktop.png",
-          "sha256": "67e47088c370e394fce5f6d63c69d05d19af9cb96a62ef21c6b812145e6fcca8",
-          "bytes": 347965,
-          "dimensions": [
-            1280,
-            840
-          ],
-          "mode": "desktop",
-          "actualNativeSelection": {
-            "x": 445,
-            "y": 226.21875,
-            "width": 390,
-            "height": 126.0625,
-            "viewport": [
-              1280,
-              840
-            ],
-            "insideStage": true,
-            "actualMode": true,
-            "cssBorder": "rgb(0, 123, 103)"
-          }
-        },
-        {
-          "name": "01-chooser-mobile.png",
-          "sha256": "da0b564b783b05eb96440019798983c6e2bbd1d0b47929d51d29b93369ff9248",
-          "bytes": 76924,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "geometry": [
-            {
-              "id": "#drop",
-              "n": null,
-              "control": {
-                "x": 32,
-                "y": 257.09375,
-                "width": 326,
-                "height": 122
-              },
-              "actualHit": true,
-              "frame": {
-                "x": 29,
-                "y": 254.09375,
-                "width": 332,
-                "height": 128
-              },
-              "badge": null,
-              "leader": null,
-              "protectedClear": true
-            }
-          ],
-          "viewport": {
-            "width": 390,
-            "height": 664
-          },
-          "closedDetailsOmitted": 16
-        },
-        {
-          "name": "03-region-drag-mobile.png",
-          "sha256": "e1c36db19edccd449bae67293d9bd20d5d57931cadc102eef6390a4208ecda86",
-          "bytes": 121597,
-          "dimensions": [
-            390,
-            664
-          ],
-          "mode": "mobile",
-          "actualNativeSelection": {
-            "x": 105,
-            "y": 242,
-            "width": 180,
-            "height": 58,
-            "viewport": [
-              390,
-              664
-            ],
-            "insideStage": true,
-            "actualMode": true,
-            "cssBorder": "rgb(0, 123, 103)"
-          }
-        }
-      ]
-    }
+    ]
   }
 }
