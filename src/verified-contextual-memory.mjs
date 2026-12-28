@@ -17,6 +17,7 @@ import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-
 import {readCommittedExactSupplementalWhole} from './native-main-body-projection.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {readPendingVerifiedAssociationCandidates} from './pending-verified-association.mjs';
+import {verifiedTaiwanTechnicalLabel} from './public-taiwan-technical-evidence.mjs';
 const tokens=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const H=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -40,7 +41,7 @@ function captureTerms(terms,source){
 // Ordered semantic tuple, intentionally distinct from generic source memory.
 // Native custody remains an adapter; Office must independently supply its
 // own source proof before consuming this semantic relation on its route.
-function contextBytes(doc,page,ordinal,context,profile,termStamp){
+function contextBytes(doc,page,ordinal,context,profile,termStamp,label=null){
  const section=doc.sections[page-1],lines=section.units.map(u=>u.orig),first=doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
  const near=n=>{const s=doc.sections[page-1+n];return s?{page:s.p,lines:s.units.map(u=>u.orig)}:null;};
  if(context.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section.units||context.nativePageView!==section.view||
@@ -48,18 +49,18 @@ function contextBytes(doc,page,ordinal,context,profile,termStamp){
     JSON.stringify(context.nativePageLines)!==JSON.stringify(lines)||JSON.stringify(context.nativeDocumentLines)!==JSON.stringify(first)||
     JSON.stringify(context.nativeAdjacentPageLines)!==JSON.stringify({prev:near(-1),next:near(1)})||
     context.maintenanceContext!==maintenanceContext(lines)||context.documentMaintenanceContext!==maintenanceContext(first))return null;
- const key=portableContextKey(doc,page,ordinal,context,profile,termStamp);
+ const key=portableContextKey(doc,page,ordinal,context,profile,termStamp,label);
  const stamp=JSON.stringify([doc.fileDigest,page,ordinal,lines,first,near(-1),near(1),context.documentScope,context.automaticMemoryScope,context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext]);
  return key?{key,stamp}:null;
 }
-function portableContextKey(doc,page,ordinal,context,profile,termStamp){
+function portableContextKey(doc,page,ordinal,context,profile,termStamp,label=null){
  try{
   const units=doc.sections[page-1].units,source=units[ordinal]?.orig;
   const previous=units[ordinal-1]?.orig??doc.sections[page-2]?.units?.at(-1)?.orig??null,next=units[ordinal+1]?.orig??doc.sections[page]?.units?.[0]?.orig??null;
-  if(!completeSource(source)||previous===null&&(ordinal!==0||page!==1)||next===null&&(ordinal!==units.length-1||page!==doc.sections.length))return null;
+  if(!completeSource(source)&&!label||previous===null&&(ordinal!==0||page!==1)||next===null&&(ordinal!==units.length-1||page!==doc.sections.length))return null;
   const normalized=t=>typeof t==='string'?t.trim().replace(/\s+/gu,' '):null;
   const domain=s=>typeof s==='string'&&!/^(?:fab|litho):(?:edition-local-|document-)[a-f0-9]{64}$/u.test(s)?s:null;
-  return JSON.stringify(['verified-contextual-complete-v2','en','zh-Hant-TW','complete-procedure',normalized(source),previous===null?['document-start']:['previous',normalized(previous)],next===null?['document-end']:['next',normalized(next)],
+  return JSON.stringify([label?'verified-contextual-technical-label-v1':'verified-contextual-complete-v2','en','zh-Hant-TW',label?label.role:'complete-procedure',normalized(source),previous===null?['document-start']:['previous',normalized(previous)],next===null?['document-end']:['next',normalized(next)],
    [profile,domain(context.documentScope),domain(context.automaticMemoryScope),context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext],termStamp]);
  }catch{return null;}
 }
@@ -68,11 +69,12 @@ async function sourceContext({doc,page,unit,profile,terms,context,sourceProof,re
   if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||
     !['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||typeof current!=='function'||typeof blocked!=='function'||typeof readRevision!=='function')return null;
   const edition=doc.fileDigest,section=doc.sections[page-1],ordinal=section?.units.indexOf(unit),source=unit?.orig;
-  if(ordinal<0||!completeSource(source)||unit.text!==source||readNativeTypedRole(source)?.occurrenceOnly===true)return null;
-  const lexical=captureTerms(terms,source),bytes=lexical&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp);
+  const label=verifiedTaiwanTechnicalLabel(source,context?.nativePageLines,terms);
+  if(ordinal<0||!completeSource(source)&&!label||unit.text!==source||readNativeTypedRole(source)?.occurrenceOnly===true)return null;
+  const lexical=captureTerms(terms,source),bytes=lexical&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp,label);
   if(!lexical||!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
   let valid=true;
-  const sourceStill=()=>lexical.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp)?.stamp===bytes.stamp;
+  const sourceStill=()=>lexical.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&verifiedTaiwanTechnicalLabel(source,context?.nativePageLines,terms)===label&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp,label)?.stamp===bytes.stamp;
   const base=()=>{if(!valid)return false;try{if(!sourceStill())return valid=false;const selected=current();if(!sourceStill()||selected!==true)return valid=false;const denied=blocked();return valid=sourceStill()&&denied===false;}catch{return valid=false;}};
   if(!base())return null;const key=await H(bytes.key);if(!base())return null;
   const recovered=captureNativeRecoveredCurrentOwner({doc,page,unit,context}),priorRecovered=recovered?captureReviewedRecoveredNativeTarget({doc,page,unit,profile,terms,context}):null;
@@ -171,7 +173,8 @@ export async function lookupVerifiedContextualMemory(memory,input,canonical=null
  try{
   if(!Array.isArray(memory)||!memory.length)return null;
   const {doc,page,unit,profile,terms,context}=input,ordinal=doc?.sections?.[page-1]?.units?.indexOf(unit),lexical=captureTerms(terms,unit?.orig??'');
-  const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp);if(!keyBytes||keyBytes.length>65536)return null;
+  const label=verifiedTaiwanTechnicalLabel(unit?.orig,context?.nativePageLines,terms);
+  const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp,label);if(!keyBytes||keyBytes.length>65536)return null;
   const key=await H(keyBytes);if(!lexical.current())return null;
   const hits=memory.filter(x=>x.key===key);if(hits.length!==1||hits[0].blocked||canonical!==null&&hits[0].translation!==canonical)return null;
   const r=await sourceContext(input);if(!r||r.key!==key||!r.activate())return null;

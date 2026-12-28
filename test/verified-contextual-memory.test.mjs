@@ -201,3 +201,15 @@ test('unverified candidate can learn only its independently re-proven current co
  assert.equal(await sealTranslationAssociationPage(invalid),true);assert.equal(await prepareVerifiedContextualLearning(invalid.input,{entry:invalid.entry,target:guessed}),null);
  x.entry.result[x.index]='其他';assert.equal(readVerifiedContextualLearning(token),null);x.entry.result[x.index]=target;assert.equal(readVerifiedContextualLearning(token),null);
 });
+
+test('verified Taiwan technical label uses durable contextual CAS despite short two-word source; another current context must not replay',async()=>{
+ const sourceText='Spin coating',targetText='旋轉塗佈',note='Photoresist coating on the wafer substrate';
+ const x=fixture({sourceText,targetText,note});assert.equal(await verifySavedProcedure(sourceText,targetText,x.input.terms,x.input.context),true);
+ assert.equal(await sealTranslationAssociationPage(x),true);assert.equal(readTranslationAssociationEvidence(x.doc,[x.entry])[0].rows[x.index].state,'verified-current-relation');
+ const token=await prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:targetText});assert.ok(token);const rows=learnVerifiedContextualTranslations([],[token,token]);assert.equal(rows.length,1);
+ const stored=readAutomaticMemory(serializeAutomaticMemory(rows));const reopened=fixture({sourceText,targetText,note,edition:'d'.repeat(64)});
+ const hit=await lookupVerifiedContextualMemory(stored,reopened.input);assert.equal(hit?.text,targetText);assert.ok(hit?.current());
+ const wrong=fixture({sourceText,targetText,note:'Marketing campaign'});assert.equal(await lookupVerifiedContextualMemory(stored,wrong.input),null);assert.equal(await prepareVerifiedContextualLearning(wrong.input,{entry:wrong.entry,target:targetText}),null);
+ const override=fixture({sourceText,targetText,note});override.input.terms.set('spin coating','使用者自訂');assert.equal(await lookupVerifiedContextualMemory(stored,override.input),null);
+ reopened.input.unit.text='changed';assert.equal(hit.current(),false);reopened.input.unit.text=sourceText;assert.equal(hit.current(),false);
+});
