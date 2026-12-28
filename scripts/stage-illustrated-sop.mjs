@@ -84,9 +84,9 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
  return files;
 }
 export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
+ if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
  const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
  const files=await guideContents(source,{expectedRuntime:{commit:old.commit,index_sha256:old.index_sha256}});
- if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
  const next={...old,illustrated_sop:Object.fromEntries([...files].map(([name,data])=>[name,H(data)]))};
