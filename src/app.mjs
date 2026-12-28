@@ -101,7 +101,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,screenPublicReferenceReading,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,screenPublicReferenceReading,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,isMozillaVectorItemHeld,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {observeCurrentNativePage,observeCurrentNativePageYielding,noteCurrentPreviewAttempt,claimChangedPreviewRepair,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,createMountedCompletionAuditQueue} from './current-page-completion.mjs';
@@ -4666,13 +4666,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(pieces[0].nativeOldProcedureCell===true){a.nativeOldProcedureCell=true;a.pageBoundRecovery=true;a.sourceOnlyCandidate=true;}
             }else {
               chunkCurrent=bindNativeAuthoredChunkCurrent(authored,()=>j.doc.renderComparison||officeContext?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]));
-              a=pieces.some(isMozillaEmptyTarget)?{...pieces.find(isMozillaEmptyTarget),text:source}:pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
+              a=pieces.some(isMozillaEmptyTarget)?{...pieces.find(isMozillaEmptyTarget),text:source}:pieces.some(isMozillaVectorItemHeld)?{...pieces.find(isMozillaVectorItemHeld),text:source}:pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
               if(!wholeEngine&&a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
                 translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
             }
             // Multi-piece composition needs its own whole-source receipt;
             // never borrow it as an ordinary single-row memo.
-            cacheableFresh=pieces.length===1&&!pieces.some(x=>isMozillaEmptyTarget(x)||x.relations?.length||x.nativeOldProcedureCell===true);
+            cacheableFresh=pieces.length===1&&!pieces.some(x=>isMozillaEmptyTarget(x)||isMozillaVectorItemHeld(x)||x.relations?.length||x.nativeOldProcedureCell===true);
             if(authored&&!chunkCurrent)chunkCurrent=bindNativeAuthoredChunkCurrent(authored,same);
           }
           let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
