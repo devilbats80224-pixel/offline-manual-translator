@@ -1,5 +1,5 @@
 import {assertStaticSop} from './static-sop-policy.mjs';
-import {retinaNames,validateRetinaGuideManifest} from './retina-guide-manifest.mjs';
+import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,readdir,lstat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join,dirname} from 'node:path';
@@ -47,14 +47,14 @@ export function validateCurrentPublicManual(r){
  if(rows.size!==22)throw Error('Actual public manual coverage mismatch');return rows;
 }
 
-export async function guideContents(source=join(root,'illustrated-sop')){
+export async function guideContents(source=join(root,'illustrated-sop'),{expectedRuntime=verifiedPriorCaptureRuntime}={}){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
  async function walk(rel=''){const result=[];for(const n of await readdir(join(source,rel))){const p=rel+n,st=await lstat(join(source,p));if(st.isSymbolicLink())throw Error('Guide symlink denied');if(st.isDirectory())result.push(...await walk(p+'/'));else if(st.isFile())result.push(p);else throw Error('Guide file denied');}return result;}
  const names=(await walk()).sort(),r=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
  if(r.schema==='translator-retina-guide-manifest-v2'){
   const expected=['index.html','style.css','capture.json',...retinaNames.map(n=>'images/'+n)].sort();
   if(JSON.stringify(names)!==JSON.stringify(expected))throw Error('Exact retina guide assets missing');
-  const rows=validateRetinaGuideManifest(r,{expectedShell}),files=new Map();
+  const rows=validateRetinaGuideManifest(r,{expectedShell,expectedRuntime}),files=new Map();
   for(const name of retinaGuideFiles){
    const b=await readFile(join(source,name.slice(4)));if(name.endsWith('.png')){
     const q=rows.get(name.split('/').at(-1));
@@ -84,11 +84,11 @@ export async function guideContents(source=join(root,'illustrated-sop')){
  return files;
 }
 export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
- const files=await guideContents(source);
+ const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
+ const files=await guideContents(source,{expectedRuntime:{commit:old.commit,index_sha256:old.index_sha256}});
  if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
- const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
  const next={...old,illustrated_sop:Object.fromEntries([...files].map(([name,data])=>[name,H(data)]))};
  await writeFile(join(output,'build.json'),JSON.stringify(next)+'\n');
  return next.illustrated_sop;

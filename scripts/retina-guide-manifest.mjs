@@ -16,6 +16,7 @@ const controls=Object.freeze({
 });
 const scenes=Object.freeze({'05-page-original':'slider-original','05-page-translated':'slider-translated','03-region-baseline':'region-baseline','03-region-drag':'native-green-drag','03-region-result':'region-after'});
 export const retinaNames=Object.freeze([...Object.keys(controls),...Object.keys(scenes)].flatMap(n=>['desktop','mobile'].map(m=>n+'-'+m+'.png')));
+export const verifiedPriorCaptureRuntime=Object.freeze({commit:'2825aec2c9759ccf69d166d71d4aee7fa498c3f1',index_sha256:'bafadaf04463ee70d6ba20a974c1c35899a1e488b309efb72c268d149821e729'});
 const fail=s=>{throw Error('Retina guide receipt: '+s);};
 const inside=(r,v)=>r&&[r.x,r.y,r.width,r.height].every(Number.isFinite)&&r.x>=0&&r.y>=0&&r.width>0&&r.height>0&&r.x+r.width<=v.width+.01&&r.y+r.height<=v.height+.01;
 const fit=(outer,inner)=>outer.x<=inner.x&&outer.y<=inner.y&&outer.x+outer.width>=inner.x+inner.width&&outer.y+outer.height>=inner.y+inner.height;
@@ -53,10 +54,11 @@ function validateComparison(x){
   else fail('unsupported exterior disposition');
  }
 }
-export function validateRetinaGuideManifest(manifest,{expectedShell,approvedOriginal='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'}={}){
+export function validateRetinaGuideManifest(manifest,{expectedShell,expectedRuntime,approvedOriginal='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'}={}){
  const p=manifest?.provenance,q=manifest?.capture;
  if(manifest?.schema!=='translator-retina-guide-manifest-v2'||!sha(expectedShell)||manifest.sourceShellSHA!==expectedShell||p?.workflow!=='illustrated-sop-public-manual.yml'||!num(p.runId,1,Number.MAX_SAFE_INTEGER)||!num(p.artifactId,1,Number.MAX_SAFE_INTEGER)||!num(p.bytes,1,100*1024*1024)||!sha(p.artifactSHA)||!sha(p.receiptSHA)||typeof p.capturedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(p.capturedAt)||!Number.isFinite(Date.parse(p.capturedAt))||!git(p.producerCommit))fail('source or hosted provenance');
  if(hash(Buffer.from(JSON.stringify(q,null,2)+'\n'))!==p.receiptSHA)fail('exact producer receipt hash');
+ if(!git(expectedRuntime?.commit)||!sha(expectedRuntime?.index_sha256)||q?.htmlSHA!==expectedRuntime.index_sha256||!(q.deployedCommit===expectedRuntime.commit||(q.deployedCommit===verifiedPriorCaptureRuntime.commit&&q.htmlSHA===verifiedPriorCaptureRuntime.index_sha256)))fail('independently pinned official runtime mismatch');
  if(q?.schema!=='translator-actual-retina-public-manual-guide-v2'||q.commit!==p.producerCommit||!git(q.deployedCommit)||!sha(q.htmlSHA)||q.originalSHA!==approvedOriginal||q.sourceName!=='amat-dps-200mm-chamber.pdf'||q.sourcePages!==8||q.publicPublisherSource!==true||q.nativeDevicePixels!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.verifiedWholeTranslation!==false||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||q.actual?.length!==2||q.captures?.length!==retinaNames.length)fail('actual source/operation identity');
  for(const [i,x] of q.actual.entries()){
   if(x.mode!==['desktop','mobile'][i]||x.wholeMode!==true||x.sourcePages!==8||!/^正文 [0-8] \/ 8$/u.test(x.body)||!/^圖片頁面 [0-8] \/ 8$/u.test(x.image)||typeof x.reachedWhole!=='boolean'||(x.reachedWhole===true&&x.body!=='正文 8 / 8')||x.firstBodyChinese!==true||typeof x.renderPath!=='string'||!x.renderPath||x.sliderMoved!==true||x.regionPreview!==true||x.downloadNotClaimed!==true)fail('actual whole workflow disposition');
