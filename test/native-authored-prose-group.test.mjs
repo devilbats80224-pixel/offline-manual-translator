@@ -19,8 +19,8 @@ test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated 
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
  for(const [i,text] of sourceLines.entries())page.drawText(text,{x:54,y:720-i*15,font,size:12});
  page.drawText('Table 1: Settings',{x:54,y:580,font,size:12});
- page.drawText('Voltage',{x:54,y:560,font,size:12});page.drawText('120 V',{x:230,y:560,font,size:12});
- page.drawText('Pressure',{x:54,y:545,font,size:12});page.drawText('12 kPa',{x:230,y:545,font,size:12});
+ page.drawText('Voltage',{x:54,y:550,font,size:12});page.drawText('120 V',{x:230,y:550,font,size:12});
+ page.drawText('Pressure',{x:54,y:535,font,size:12});page.drawText('12 kPa',{x:230,y:535,font,size:12});
  page.drawText('Separate column label',{x:330,y:630,font,size:12});
  const bytes=await pdf.save(),task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false});
  try{

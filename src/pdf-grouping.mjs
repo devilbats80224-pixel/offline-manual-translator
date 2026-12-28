@@ -286,7 +286,7 @@ export function isPdfAuthoredProseContinuation(paragraph,next){
  if(!last||!first||!next||last.noOverlay||next.noOverlay)return false;
  const a=last.text?.trim(),b=next.text?.trim(),source=paragraph.text?.trim();
  if(!a||!b||!source||!/[A-Za-z]/u.test(b)||startsPdfIndependentRow(b)||
-    /^(?:[a-z][.)]|\(?\d+(?:[.)]|\.\d+\s)|[-–—•●]|(?:figure|table|appendix|section|chapter|heading))/iu.test(b)||
+    /^(?:[a-z][.)]|\(?\d+(?:[.)]|\.\d+\s)|[-–—•●]|(?:figure|table|appendix|section|chapter|heading)\b)/iu.test(b)||
     /[.!?。:：;]$/u.test(a)||isPdfContentsRow(source)||isPdfContentsRow(b))return false;
  const n=[first.x,first.w,first.h,last.x,last.y,last.w,last.h,next.x,next.y,next.w,next.h];
  if(!n.every(Number.isFinite)||first.h<=0||last.h<=0||next.h<=0||next.w<=0)return false;
@@ -304,8 +304,8 @@ export function isPdfAuthoredProseContinuation(paragraph,next){
    if(!Number.isFinite(leading)||leading<=0||Math.abs(dy-leading)>h*.25)return false;}
  // Avoid a row of separate short labels or values, even at matching x/y.
  // Strong unfinished syntax may admit a genuinely short continuation.
- const open=/(?:the|a|an|of|to|with|from|in|on|by|for|and|or|that|which|before|after|when|while|until|unless|if|without|including|into|onto|than|as)\s*$/iu.test(a);
- const prose=/(?:is|are|was|were|be|been|being|has|have|had|must|shall|should|may|can|cannot|will|would|do|does|did|use|set|place|load|remove|install|check|confirm|ensure|verify|record|select|press|close|open|wait|turn|adjust|apply|keep|allow|clean|wipe|rinse|inspect|hold|start|stop|switch|run|measure|repeat|avoid|prevent|perform)/iu.test(source);
+ const open=/\b(?:the|a|an|of|to|with|from|in|on|by|for|and|or|that|which|before|after|when|while|until|unless|if|without|including|into|onto|than|as)\s*$/iu.test(a);
+ const prose=/\b(?:is|are|was|were|be|been|being|has|have|had|must|shall|should|may|can|cannot|will|would|do|does|did|use|set|place|load|remove|install|check|confirm|ensure|verify|record|select|press|close|open|wait|turn|adjust|apply|keep|allow|clean|wipe|rinse|inspect|hold|start|stop|switch|run|measure|repeat|avoid|prevent|perform)\b/iu.test(source);
  if(!prose&&!open)return false;
  if(!open&&!/^[a-z]/u.test(b))return false;
  // Preserve a genuine column edge. A short tail is allowed, not a

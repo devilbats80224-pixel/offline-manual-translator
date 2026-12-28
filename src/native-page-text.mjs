@@ -106,7 +106,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       }
       const section=project(provedRows,admittedRunIn);
       const recovery=nativeRunInCelsiusSourceGroups(section);
-      if(authoredExpanded||admittedRunIn.length&&recovery.length)legacyProjection.set(section,{raw,section,authored:authoredExpanded,build:()=>project(legacyRows,[],false),legacy:null});
+      if(authoredExpanded||admittedRunIn.length&&recovery.length)legacyProjection.set(section,{raw,section,recovery,authored:authoredExpanded,build:()=>project(legacyRows,[],false),legacy:null});
       return {section,operatorList};
 }
 
@@ -116,8 +116,8 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
 export function readNativeRecoveredLegacyOwnerMap(raw,section){
  try{
   const record=legacyProjection.get(section),recovery=nativeRunInCelsiusSourceGroups(section);
-  if(!record||record.raw!==raw||record.section!==section||!recovery.length&&!record.authored||record.invalid)return null;
-  const groupsCurrent=()=>!record.invalid&&record.section===section&&nativeRunInCelsiusSourceGroups(section)===recovery;
+  if(!record||record.raw!==raw||record.section!==section||record.recovery.length&&record.recovery!==recovery||!recovery.length&&!record.authored||record.invalid)return null;
+  const groupsCurrent=()=>!record.invalid&&record.section===section&&(record.recovery.length?nativeRunInCelsiusSourceGroups(section)===record.recovery:nativeRunInCelsiusSourceGroups(section).length===0);
   const legacy=record.legacy??=record.build();
   if(!groupsCurrent()||legacy===section||legacy.p!==section.p||legacy.view!==section.view){record.invalid=true;return null;}
   const prior=nativeItemOwnershipForPage(legacy),now=nativeItemOwnershipForPage(section);
@@ -151,7 +151,7 @@ export function readNativeRecoveredLegacyOwnerMap(raw,section){
     if(!x||!y||JSON.stringify(x)!==JSON.stringify(y)||signature(a.rows[p.from])!==p.stamp||signature(b.rows[p.to])!==p.stamp)return null;
    }
    if(!groupsCurrent()||!current())return null;
-   for(const p of claims)selectedPairs.add({...p,lines:JSON.stringify(nativeOwnedLineIndicesForPage(legacy,p.from,raw))});
+   for(const p of claims){if(!selectedPairs.has(p))p.lines=JSON.stringify(nativeOwnedLineIndicesForPage(legacy,p.from,raw));selectedPairs.add(p);}
    return current()?Object.freeze(selected):null;
   };
   return current()?Object.freeze({legacy,map,current,sourceOnly:true,paintAuthority:false}):null;
