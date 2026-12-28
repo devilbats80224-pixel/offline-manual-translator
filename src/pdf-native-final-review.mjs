@@ -67,12 +67,14 @@ export async function createIsolatedNativeReplacement({source,omission,painted,p
   const observed=await adapters.inspect({pdfBytes:final.slice(),sourcePdf:orig.slice(),binding,target});
   if(!same(binding,observed)||normalize(observed.nativeText)!==localized||!encloses(target,observed.nativeBounds)||
      observed.oldOriginalAbsent!==true||observed.foreignTextGeometryExact!==true)return null;
+  try{adapters.onVerifiedReadback?.();}catch{/* Idle observation only. */}
   const proofs=[];
   for await(const row of adapters.planes({sourcePdf:orig.slice(),finalPdf:final.slice(),visualPdf:visual.slice(),binding,target,scales:Object.freeze(scales.slice())})){
    if(proofs.length>=scales.length||row?.scale!==scales[proofs.length]||!same(binding,row.binding))return null;
    const changed=exactTransitiveProof(row,{mode:'final',scale:scales[proofs.length],binding})?.changed??compareFinalLayers(row);
    if(changed===null)return null;
    proofs.push(Object.freeze({scale:row.scale,changed}));
+   try{adapters.onVerifiedScale?.(row.scale);}catch{/* Idle observation only. */}
   }
   if(proofs.length!==scales.length)return null;
   const review=Object.freeze({status:'isolated-replacement-review-only',binding,proofs:Object.freeze(proofs),read(role){
@@ -179,7 +181,7 @@ export async function reviewNativeCjkCandidate({source,omission,profile,underlin
  if(!isPdf(attempt?.visiblePdf)||typeof attempt.measure!=='function'||!attempt.placement)return null;
  const painted=attempt.visiblePdf,visualSha=await sha(painted),decoded=omission.binding.decodedSha;
  return createIsolatedNativeReplacement({source:original,omission,painted,profile:{...scope,visualSha},adapters:{
-  inspect:readers.inspect,planes:readers.planes,
+  inspect:readers.inspect,planes:readers.planes,onVerifiedReadback:readers.onVerifiedReadback,onVerifiedScale:readers.onVerifiedScale,
   compose:({visualPdf,binding})=>stageNativeCjkCarrier({visiblePdf:visualPdf,visibleSha:binding.visualSha,omissionDecodedSha:decoded,
    pageNumber,underline:style.underline,box:target,localized,placement:attempt.placement,measure:attempt.measure})
  }});

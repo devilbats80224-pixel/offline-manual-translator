@@ -8,8 +8,20 @@ import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument} from '..
 import {nativeParagraphMemberEstablished,parseGlossary,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
-import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph,screenNativeSemanticGroup} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,completeParagraphParts,translateNativeContinuedParagraph,screenNativeSemanticGroup,commitContinuedParagraphReading} from '../src/source-semantic-group.mjs';
 import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
+import {bindNativeParagraphPhysicalReading} from '../src/native-paragraph-physical-runtime.mjs';
+import {prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,readAdaptiveParagraphSource} from '../src/native-ordinary-primary-adaptive-source.mjs';
+import {prepareAdaptiveReviewedCompleteGroupSourceOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {bundledReviewedPairIndex,bundledReviewedPairSourcePins,readCurrentReviewedPairPhysicalCandidate,matchesBundledApprovedCompleteNativeProse} from '../src/reviewed-pair-bundled.mjs';
+import {prepareContextBatchPage} from '../src/reviewed-pair-app-bridge.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {detectAutomaticMemoryScopeForDocument} from '../src/automatic-translation-memory.mjs';
+import {deriveConsumableTerms} from '../src/document-consumables.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {resolveScopedLexicalTerms} from '../src/scoped-lexical-resolution.mjs';
+import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042';
 const expected=[
  [1,[5,6,7],'69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf'],
@@ -75,6 +87,59 @@ export async function verifyConditionalFindNativeParagraph(doc){
  assert.equal(proof?.reading,'whole-reading-screened');assert.equal(proof.semanticAcceptance,'unknown');assert.equal(proof.placementAcceptance,'unknown');assert.equal(proof.automaticMemory,false);
  assert.ok(members.every(u=>u.tr===null));return {sourceSHA,targetSHA,sourceOnly:true,semanticAcceptance:'unknown',paintAuthority:false,automaticMemory:false};
 }
+// Actual prior-reviewed complete native p1 group. The independent original
+// transcript has 209 raw slots and one source-owned emphasis decoration.
+// This is source-only omission/reopen, not target paint or Save acceptance.
+export async function verifyPriorReviewedDecoratedCompleteSource(doc,input){
+ const source=new Uint8Array(input),page=1,section=doc.sections[0],group=nativeSemanticGroupsForPage(doc,0).find(g=>H(g.source)==='69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf');
+ assert.ok(group);assert.deepEqual(group.members.map(m=>m.ordinal),[5,6,7]);assert.equal(H(source),edition);
+ let model=0,opens=0,closes=0;
+ const open=(data,extra={})=>{opens++;const t=getDocument({data,useSystemFonts:false,disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS,...extra});return {promise:t.promise,destroy(){closes++;return t.destroy();}}};
+ const reading=await translateNativeContinuedParagraph(group,doc,{current:()=>true,translate:()=>{model++;return null;},reviewedTerms:parseGlossary(defaultTerms('litho')),reviewedProfile:'litho',reviewedPinnedOnly:true});
+ assert.ok(reading?.reviewedPinnedParagraph);assert.equal(H(reading.text),'cb973e6bc91736f21a54410532ca85106fbdb7034bd0b71528dba781d94e1252');assert.equal(model,0);
+ assert.equal(commitContinuedParagraphReading(reading,doc,()=>true),true);
+ const body={lines:section.units.map(u=>u.text),result:section.units.map(u=>u.text),unresolved:section.units.map(()=>true)},token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>true});assert.ok(token);
+ const targets=group.members.flatMap(m=>section.units[m.ordinal].boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
+ const common={source,sourceSha:edition,doc,group,reading,marks:[],open,OPS,pageNumber:page,targets,displayRotation:0,current:()=>true};
+ for(const bad of [{reading:{...reading}},{targets:targets.slice(1)},{isolatedIndex:1,targets:[targets[0]]},{current:()=>false}]){
+  assert.equal(await prepareAdaptiveReviewedCompleteGroupSourceOmission({...common,...bad}),null);assert.equal(opens,0);
+ }
+ const stages=[],proof=await prepareReviewedNativeParagraphAdaptiveSource({token,doc,section,source,open,OPS,current:()=>true,onStage:s=>stages.push(s)});
+ assert.ok(proof);const q=readAdaptiveParagraphSource(proof);
+ assert.equal(q.sourceOnly,true);assert.equal(q.paintAuthority,false);assert.equal(q.sourceScopes.length,15);assert.equal(q.sourceUnderlineGroups.flat().length,1);
+ assert.equal(q.cleanSha,'271b2d91bbf1ffb30142fc22639dfa61ddd2ecfa0b9c9eea16e52d54eb4f1b8d');assert.equal(H(q.cleanPdf),q.cleanSha);
+ assert.ok(stages.includes('ordinary-primary-adaptive-owned-underline-probe-current'));assert.ok(stages.includes('ordinary-primary-resource-graph-current'));
+ const isolated=await q.readIsolatedClean(0);assert.ok(isolated);assert.equal(H(isolated),'8dc3c82f029500a49233fa5200203f636a29886278802fbe75515cac84bf33d0');
+ body.unresolved[5]=false;assert.equal(q.current(),false);body.unresolved[5]=true;assert.equal(q.current(),false);assert.equal(readAdaptiveParagraphSource(proof),null);assert.equal(opens,closes);assert.equal(model,0);
+ return {sourceSHA:H(group.source),targetSHA:H(reading.text),sourceLines:15,underline:1,combined:q.cleanSha,isolated:H(isolated),negatives:5,sourceOnly:true,paintAuthority:false,model,opens,closes};
+}
+// Five exact previously approved complete ordinary body owners from
+// actual current Preview receipt. The existing provider-free reviewed
+// relation is reminted post-commit; raw graph/pixels remain separate.
+export async function verifyReviewedCompletePairAdaptiveSources(doc,input){
+ const source=new Uint8Array(input),sections=doc.sections,pairDoc={fileDigest:edition,sections,scannedPages:[],renderComparison(){throw Error('source-only');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+ const profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScopeForDocument(pairDoc,profile),defaults=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:reviewedCorpusTerms(sections,edition),reviewedAuthoritative:!!verifiedPublicSource(edition)}).terms,index=await bundledReviewedPairIndex();
+ assert.equal(H(source),edition);let opens=0,closes=0,negatives=0;
+ const open=(data,extra={})=>{opens++;const t=getDocument({data,useSystemFonts:false,disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS,...extra});return {promise:t.promise,destroy(){closes++;return t.destroy();}}};
+ const rows=[];
+ for(const [page,ordinal,targetSHA] of [[3,5,'dc6fe0142903bd41b117f486ead8ac98ba9762716106d73647cf3b42828ee813'],[4,5,'c9d6c892a62ff1c62981f1497f53e1fddb4880478d5fe93aedc824d6e6cfd5ac'],[5,3,'d926217c2a6c96829493dfc93e0372f23b582c9281efb0b07191a90a4d09e51e'],[9,4,'48bd634bbd198591d89edac3691c541122869b63d63652f15b8dc54c40f79889'],[12,1,'57c9dbcb9b1c4a7d7640c627625dc6c4b7b307ae2f5a8661d44c1daa722dd7f7']]){
+  const section=sections[page-1],unit=section.units[ordinal-1],lines=section.units.map(u=>u.text),adj=i=>sections[i]?{page:i+1,lines:sections[i].units.map(u=>u.text)}:null;
+  const context={nativeAdjacentPageLines:{prev:adj(page-2),next:adj(page)},maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(sections.flatMap(s=>s.units.map(u=>u.text))),documentScope:scope,documentDigest:edition,sourcePage:page,sourceOrdinal:ordinal-1,nativePageLines:lines,nativeDocumentLines:sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),nativeDocumentRef:pairDoc,nativeSectionRef:section,nativePageUnits:section.units,nativePageRotation:section.view.rotation,nativePageView:section.view};
+  const pin=bundledReviewedPairSourcePins().find(r=>r.edition===edition&&r.page===page&&r.ordinal===ordinal&&r.sourceSHA===H(unit.orig)&&r.targetSHA===targetSHA&&r.state==='approved-complete');assert.ok(pin);
+  const lookup=()=>prepareContextBatchPage(index,{doc:pairDoc,units:section.units,current:()=>true,terms,context,overridden:u=>u!==unit});
+  const first=(await lookup()).get(unit);assert.equal(first?.targetSHA,targetSHA);assert.equal(unit.tr,null);unit.put(first.text);
+  try{
+   const receipt=(await lookup()).get(unit);assert.equal(receipt?.targetSHA,targetSHA);assert.ok(matchesBundledApprovedCompleteNativeProse({edition,page,ordinal:ordinal-1,source:unit.orig,target:unit.tr}));
+   const approved=await readCurrentReviewedPairPhysicalCandidate(receipt,{doc:pairDoc,unit,target:unit.tr,terms});assert.ok(approved?.current());assert.equal(approved.paintAuthority,false);
+   const stages=[],args={doc:pairDoc,section,ordinal:ordinal-1,source,open,OPS,terms,context,current:()=>true,onStage:s=>stages.push(s),committedTarget:unit.tr,receipt};
+   if(page===3){const before=opens;for(const bad of [{receipt:{...receipt}},{committedTarget:'錯誤譯文'},{current:()=>false}]){assert.equal(await prepareReviewedCompletePairAdaptiveSource({...args,...bad}),null);assert.equal(opens,before);negatives++;}}
+   const proof=await prepareReviewedCompletePairAdaptiveSource(args),q=proof&&readAdaptiveParagraphSource(proof);
+   if([3,4,5].includes(page)){assert.ok(q,'current approved ordinary source must complete bounded omission');assert.equal(q.sourceOnly,true);assert.equal(q.paintAuthority,false);assert.equal(q.targetSha,targetSHA);assert.ok(stages.includes('ordinary-primary-resource-graph-current'));const one=await q.readIsolatedClean(0);assert.ok(one);assert.equal(H(q.cleanPdf),q.cleanSha);rows.push({page,ordinal,sourceSHA:pin.sourceSHA,targetSHA,sourceLines:q.sourceScopes.length,clean:q.cleanSha,isolated:H(one),sourceOnly:true});unit.put(null);assert.equal(q.current(),false);unit.put(first.text);assert.equal(q.current(),false);negatives++;}
+   else rows.push({page,ordinal,sourceSHA:pin.sourceSHA,targetSHA,sourceOnly:true,physicalSource:!!q,stage:stages.at(-1)});
+  }finally{unit.put(null);}
+ }
+ assert.equal(opens,closes);return {rows,negatives,opens,closes,paintAuthority:false,model:0};
+}
 export async function verifyNativeContinuedParagraphFixture(root){
  root=await realpath(root);
  const path=join(root,'fixtures','asml-cornell-stepper-training.pdf'),manifest=await readFile(join(root,'manifest.json'));
@@ -83,7 +148,7 @@ export async function verifyNativeContinuedParagraphFixture(root){
  const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  try{
   const pdf=await task.promise,sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));
-  for(const page of new Set(expected.map(r=>r[0]))){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections[page-1]=section;}
+  for(let page=1;page<=pdf.numPages;page++){const pg=await pdf.getPage(page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS});sections[page-1]=section;}
   const doc={fileDigest:edition,sections,renderComparison:true};doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,edition);
   for(const [page,i,sha] of held){const u=sections[page-1].units[i],r=nativeItemOwnershipForDocument(doc,page).rows[i];assert.equal(H(u.text),sha);assert.equal(r.sourceSHA,sha);assert.equal(u.boxes.length,6);assert.equal(u.tr,null);}
   let groups=0,requests=0,covered=0,eligibleJoinedGroups=0;
@@ -126,7 +191,9 @@ export async function verifyNativeContinuedParagraphFixture(root){
   const compactCalls=partialTrace.filter(c=>c.reason==='compact-retry');assert.equal(compactCalls.length,1);assert.deepEqual(compactCalls[0].letter,['A','B']);
   assert.equal(partial.untranslated,true);assert.equal(ownPartial.tr,null);
   const conditionalFind=await verifyConditionalFindNativeParagraph(doc);
+  const priorDecorated=await verifyPriorReviewedDecoratedCompleteSource(doc,bytes);
+  const approvedPairAdaptive=await verifyReviewedCompletePairAdaptiveSources(doc,bytes);
   const shortBody=await verifyShortNativeContinuationFixture(root);assert.equal(shortBody.members,2);
-  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,conditionalFind,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
+  return {edition,groups,coveredOriginalHeldRows:covered,requests,eligibleJoinedGroups,shortBody,conditionalFind,priorDecorated,approvedPairAdaptive,strictPartialPaddingTransportReproof:1,sourceOnly:true,paintAuthority:false,semanticAcceptance:'unknown'};
  }finally{await task.destroy();}
 }
