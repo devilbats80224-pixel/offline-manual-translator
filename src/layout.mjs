@@ -75,7 +75,7 @@ import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark, wordmarkOcrMemberCovered} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
 import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame,graphicDraftBindingObservation} from './graphic-draft-preview.mjs';
-import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame,proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget} from './ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame,proveOwnedTightGraphicMask,proveOwnedVariedGraphicMask,composeOwnedTightGraphicTarget} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -2550,13 +2550,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const W0=ctx.canvas.width,H0=ctx.canvas.height,halo=[Math.max(0,frame[0]-1),Math.max(0,frame[1]-1),Math.min(W0,frame[2]+1),Math.min(H0,frame[3]+1)];
               const relative=q=>q.map((v,i)=>v-halo[i%2]),source0=relative(coords(vp0,box)),words0=draftWords.map(q=>relative(coords(vp0,q)));
               const read=()=>ctx.getImageData(halo[0],halo[1],halo[2]-halo[0],halo[3]-halo[1]).data,actual=read();
-              let refusal=null,valid=true;const value=proveOwnedTightGraphicMask({pixels:actual,width:halo[2]-halo[0],height:halo[3]-halo[1],frame:relative(frame),source:source0,words:words0,note:r=>{refusal=r;}});
+              let refusal=null,valid=true;const args={pixels:actual,width:halo[2]-halo[0],height:halo[3]-halo[1],frame:relative(frame),source:source0,words:words0,note:r=>{refusal=r;}};
+              let value=proveOwnedTightGraphicMask(args);
+              if(!value&&refusal==='foreign-background')value=proveOwnedVariedGraphicMask(args);
               const current=()=>{try{return valid=valid&&ctx.canvas.width===W0&&ctx.canvas.height===H0&&read().every((v,i)=>v===actual[i]);}catch{return valid=false;}};
               return {value,refusal,current};
             };
             const high=maskFor(context,pv,[x,y,X0,Y0]);if(!high.value||!draftCurrent())return reject('flat-tight-source-held',{reason:high.refusal});
             const host=maskFor(sourceCanvas.getContext('2d',{willReadFrequently:true}),canvasViewport,region);
-            if(!host.value||host.value.w!==rw||host.value.h!==rh||!host.value.background.every((v,i)=>v===high.value.background[i])||!draftCurrent())return reject('flat-tight-host-held',{reason:host.refusal});
+            if(!host.value||host.value.w!==rw||host.value.h!==rh||(host.value.mode!=='varied'&&high.value.mode!=='varied'&&!host.value.background.every((v,i)=>v===high.value.background[i]))||!draftCurrent())return reject('flat-tight-host-held',{reason:host.refusal});
             const origin=host.value.original,actualBefore=ownerTarget.getImageData(region[0],region[1],rw,rh).data;
             let validSource=true;const fixedSource=()=>sourceCanvas===directCanvases[0]&&high.current()&&host.current(),sourceCurrent=()=>{try{return validSource=validSource&&fixedSource()&&draftCurrent()&&fixedSource();}catch{return validSource=false;}};
             if(!sourceCurrent()||!origin.every((v,i)=>v===actualBefore[i]))return reject('flat-tight-current-held');

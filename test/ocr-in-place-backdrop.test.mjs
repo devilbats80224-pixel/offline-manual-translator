@@ -157,7 +157,7 @@ test('4x row alias remains rejected; both independently higher physical samples 
  assert.equal(review.normalizedFlatLabelBackdrop(...make(8.1,142),8.1),null);
 });
 
-import {proveOwnedTightGraphicMask,fitTightGraphicTarget} from '../src/ocr-flat-label-layout.mjs';
+import {proveOwnedTightGraphicMask,proveOwnedVariedGraphicMask,fitTightGraphicTarget} from '../src/ocr-flat-label-layout.mjs';
 
 test("tight actual owner ink at frame edge uses reliable nonwhite backdrop, not fixed margin",()=>{
  const width=18,height=14,frame=[1,1,16,13],source=[2,2,16,12],words=[[2,2,7,12],[11,2,16,12]],pixels=new Uint8ClampedArray(width*height*4);
@@ -171,4 +171,23 @@ test("tight actual owner ink at frame edge uses reliable nonwhite backdrop, not 
  put(9,6,[40,70,90,255]);put(1,6,[41,70,90,255]);assert.equal(proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}}),null);assert.equal(reason,'foreign-background');
  const text='清潔滾輪 5 mm';const fit=fitTightGraphicTarget(text,30,20,(s,size)=>({left:0,right:s.length*size*.6,ascent:size*.8,descent:size*.2}));
  assert.ok(fit);assert.equal(fit.lines.map(r=>r.text).join(''),text);assert.ok(fit.lines.every(q=>q.y>=0&&q.y<=20));
+});
+
+test('measured varying raster background uses actual connected owner glyphs, not uniform white',()=>{
+ const width=40,height=24,frame=[1,1,39,23],source=[4,4,36,21],words=[[4,4,14,21],[24,4,36,21]],pixels=new Uint8ClampedArray(width*height*4);
+ const put=(x,y,c)=>pixels.set(c,(y*width+x)*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)put(x,y,[238+(x+y)%18,249+(x*2+y)%7,252+(x+y)%4,255]);
+ for(let y=6;y<19;y++){for(const x of [7,8,28,29])put(x,y,[0,68,101,255]);for(const x of [6,9,27,30])put(x,y,[154,182,205,255]);}
+ // A separate actual dark object in the line remains occupied, not erased.
+ for(let y=7;y<15;y++)put(19,y,[20,60,100,255]);
+ for(let y=9;y<13;y++)for(let x=37;x<39;x++)put(x,y,[250,255,15,255]); // bright foreign original artwork
+ const args={pixels,width,height,frame,source,words};let reason='';assert.equal(proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}}),null);assert.equal(reason,'foreign-background');
+ const proved=proveOwnedVariedGraphicMask(args);assert.ok(proved);assert.equal(proved.mode,'varied');assert.ok(proved.count>26);
+ const idx=(x,y)=>(y-1)*proved.w+x-1;assert.equal(proved.mask[idx(19,10)],0);assert.equal(proved.available[idx(19,10)],0);assert.equal(proved.mask[idx(37,10)],0);assert.equal(proved.available[idx(37,10)],0);
+ assert.equal(proveOwnedVariedGraphicMask({...args,words:[],note:r=>{reason=r;}}),null);assert.equal(reason,'unowned-component');
+ for(let j=0;j<proved.mask.length;j++)if(!proved.mask[j])assert.deepEqual(proved.replacement.slice(j*4,j*4+4),proved.original.slice(j*4,j*4+4));
+ // Foreign connected core across the actual source boundary cannot be
+ // cleared even if the current OCR line overlaps the adjacent component.
+ for(let x=3;x<=7;x++)put(x,12,[0,68,101,255]);
+ const connected=proveOwnedVariedGraphicMask({...args,note:r=>{reason=r;}});assert.equal(connected,null);
 });
