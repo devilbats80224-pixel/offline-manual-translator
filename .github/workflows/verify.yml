@@ -1586,7 +1586,8 @@ jobs:
               test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
-              node scripts/stage-illustrated-sop.mjs --readback pages-output "$base"; then
+              node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -1677,7 +1678,8 @@ jobs:
           for delay in 0 3 8 15; do
             sleep "$delay"
             if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
-               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base"; then
+               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
                 expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"
                 actual="$(curl -fsS --max-time 180 "$base/$file?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1)"

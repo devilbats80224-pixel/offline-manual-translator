@@ -33,3 +33,17 @@ test('snapshot pin before awaited fetch, reject accessor or changed mutable sour
   assert.equal(invoked,false);
  }finally{await rm(d,{recursive:true,force:true});}
 });
+
+test('guide-only deployment retains exact official root launch assets and rejects altered live bytes',async()=>{
+ const {launchFiles,launchHtml}=await import('../scripts/pages-launch-icons.mjs');
+ const published={...paths,'index.html':launchHtml('<html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src blob: data:;"></html>')};
+ for(const name of launchFiles)published[name]=await readFile(new URL('../pages-launch-icons/'+name,import.meta.url));
+ const pin={...m,index_sha256:H(published['index.html'])};
+ const fetcher=bad=>async(url,opts)=>{assert.equal(opts.redirect,'error');const key=url.split('/').at(-1);const r=new Response(key==='build.json'?JSON.stringify(pin):key===bad?'mutated':published[key],{status:200});Object.defineProperty(r,'url',{value:url});return r;};
+ const d=await mkdtemp(join(process.cwd(),'.pinned-icon-'));try{
+  const dest=join(d,'ok'),q=await stagePinnedTranslatorRuntime({dest,expectedRuntime:pin,fetcher:fetcher('')});
+  assert.equal(q.publicationAuthorized,false);
+  for(const name of launchFiles){assert.ok(q.assetNames.includes(name));assert.deepEqual(await readFile(join(dest,name)),published[name]);}
+  await assert.rejects(stagePinnedTranslatorRuntime({dest:join(d,'bad'),expectedRuntime:pin,fetcher:fetcher('icon-192.png')}),/Launch asset hash mismatch/);
+ }finally{await rm(d,{recursive:true,force:true});}
+});

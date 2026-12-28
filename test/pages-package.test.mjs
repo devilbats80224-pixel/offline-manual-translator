@@ -4,18 +4,19 @@ import {mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
+import {launchFiles,launchHead,stripLaunchHtml,assertLaunchBytes,launchHtml,launchCompatibleCaptureRuntime} from '../scripts/pages-launch-icons.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
 
 test('Pages publishes only the exact tested full bundle and its release identity',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'paperflow-pages-'));
  try{
   const bundle=join(dir,'維修手冊_離線翻譯.html');
-  const sha='1'.repeat(40),out=join(dir,'site'),bytes=Buffer.from(`<!doctype html><html lang="zh-Hant"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src blob: https://example.test/; worker-src blob:;"></head></html>`);
+  const sha='1'.repeat(40),out=join(dir,'site'),bytes=Buffer.from(`<!doctype html><html lang="zh-Hant"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; connect-src blob: https://example.test/; worker-src blob:;"></head></html>`);
   await writeFile(bundle,bytes);const module=Buffer.from('export const sopContextualProtocol="session-document-pack-v1";');await writeFile(join(dir,'sop-contextual-session-v1.mjs'),module);
   await writeFile(join(dir,'unrelated-private-fixture.pdf'),'do not publish');
   await stagePages(bundle,out,sha);
-  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-contextual-session-v1.mjs','sop-full.html','sop-pdf.html']);
-  assert.deepEqual(await readFile(join(out,'index.html')),bytes);assert.deepEqual(await readFile(join(out,'sop-contextual-session-v1.mjs')),module);
+  assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-contextual-session-v1.mjs','sop-full.html','sop-pdf.html',...launchFiles].sort());
+  const root=await readFile(join(out,'index.html'),'utf8');assert.ok(root.includes(launchHead));assert.equal(stripLaunchHtml(root),bytes.toString());for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(out,n)));assert.deepEqual(await readFile(join(out,'sop-contextual-session-v1.mjs')),module);
   const bridge=await readFile(join(out,'sop-pdf.html'),'utf8');
   assert.doesNotMatch(bridge,/data-sop-native-host-preview/u);
   assert.match(bridge,/data-sop-pdf-bridge="v1"/u);
@@ -27,7 +28,7 @@ test('Pages publishes only the exact tested full bundle and its release identity
   assert.match(full,/data-sop-full-bridge="v1"/u);
   assert.match(full,/connect-src blob: data:;/u);
   assert.doesNotMatch(full,/https:\/\/example\.test/u);
-  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(bytes).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(module).digest('hex')});
+  assert.deepEqual(JSON.parse(await readFile(join(out,'build.json'),'utf8')),{commit:sha,index_sha256:createHash('sha256').update(root).digest('hex'),sop_pdf_sha256:createHash('sha256').update(bridge).digest('hex'),sop_full_sha256:createHash('sha256').update(full).digest('hex'),sop_contextual_session_sha256:createHash('sha256').update(module).digest('hex')});
   await assert.rejects(stagePages(bundle,out,'abc'),/commit/u);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
@@ -57,4 +58,13 @@ test('CI hands off one attempt-scoped artifact name across upload, visibility ch
  assert.match(job,/PAGE_ARTIFACT_ID:\s+\$\{\{ steps\.pages-upload\.outputs\.artifact_id \}\}/u);
  assert.match(job,/uses: actions\/deploy-pages@v4\n        id: deployment\n        with:\n          artifact_name: \$\{\{ steps\.pages-artifact-name\.outputs\.name \}\}/u);
  assert.match(job,/Read back the deployed release and exact page bytes/u);
+});
+
+test('only exact metadata reversal can rebind the prior actually captured runtime identity',()=>{
+ const html='<html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src blob: data:;"><p>unchanged runtime</p></html>';
+ const H=x=>createHash('sha256').update(x).digest('hex'),prior={commit:'a'.repeat(40),index_sha256:H(html)},root=Buffer.from(launchHtml(html)),runtime={commit:'b'.repeat(40),index_sha256:H(root)};
+ assert.deepEqual(launchCompatibleCaptureRuntime(runtime,root,prior),{commit:runtime.commit,index_sha256:prior.index_sha256});
+ assert.throws(()=>launchCompatibleCaptureRuntime(runtime,Buffer.from('corrupt'),prior),/identity mismatch/);
+ const wrong=Buffer.from(launchHtml(html.replace('unchanged runtime','changed runtime')));
+ assert.throws(()=>launchCompatibleCaptureRuntime({...runtime,index_sha256:H(wrong)},wrong,prior),/not the exact prior/);
 });
