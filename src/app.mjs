@@ -89,7 +89,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
-import {readVectorGraphicOwner} from './graphic-vector-ocr-owner.mjs';
+import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-vector-ocr-owner.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
 import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
@@ -5414,7 +5414,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            if(draft){draftPreviewLabels.push(draft);if(graphicRepairDraft)graphicRepairCommits.push({repairDraft:graphicRepairDraft,entry:x,labels:data.labels,ordinal:lines.length});placement='preview-draft-candidate';}
            if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;
           }
-          observations.push({ordinal:lines.length,source:x.text,target:tr.text,ownerBound,placement,placementReason:placementDecision.reason,previewReason,unresolved:!!tr.untranslated,maintenance:maintenanceContext(localLines)});
+          const observedSource=readVectorGraphicSourceReason(x),sourceOwnerKind=vectorOwner?"vector":ownerBound?"raster":observedSource==="native-duplicate"?"native-duplicate":"unbound",sourceOwnerReason=vectorOwner?"vector-current":ownerBound?"raster-current":observedSource??(x.kind==="label"?"source-anchor-missing":"reading-only");
+          observations.push({ordinal:lines.length,source:x.text,target:tr.text,ownerBound,sourceOwnerKind,sourceOwnerReason,placement,placementReason:placementDecision.reason,previewReason,unresolved:!!tr.untranslated,maintenance:maintenanceContext(localLines)});
           lines.push(x.text);result.push(tr.text);unresolved.push(Boolean(tr.untranslated));
           if(tr.untranslated)untranslated++;
         }
