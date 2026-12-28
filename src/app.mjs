@@ -5217,15 +5217,15 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const closedOcrBulkOverride=x=>closedOcrOverride(x)||!disjointBulkClosedOcrOwner(x,coverageDoc.fileDigest,index,coverageDoc.sections[index-1]?.view?.rotation??0)||!!readNativeOcrLineDuplicate(x,coverageDoc,index)||hasNativeLayeredTitleSource(x,coverageDoc,index)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),fileCorrectionScope(scopeFor(j),coverageDoc.fileDigest),x.text);
         const closedOcrReadings=closedOcrBaseAllowed&&!bulkRecovery?prepareOwnedOcrContextReadings(data.labels,{current:alternateSourceCurrent,overridden:closedOcrOverride}):closedOcrBulkCurrent?prepareOwnedOcrContextReadings(data.labels,{current:closedOcrBulkCurrent,overridden:closedOcrBulkOverride}):new Map();
         let alternateAccepted=false,acceptedNativeOcrReading=null;
-        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedLowConfidence=0;
+        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
           if(x.lowConfidenceSourceObservation===true){
-           const source=x.text,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
-           let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true;
+           const source=x.text,vectorObservation=x.lowConfidenceVectorObservation===true,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
+           let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true&&(x.lowConfidenceVectorObservation===true)===vectorObservation;
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            const draft=await renderText(source,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-uncertain',coverageContext,x,reason)),{nativePageLines:localLines});
            requireConfirmation();if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
@@ -5234,7 +5234,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            closedOcrGuards.push(same);
            observations.push({ordinal:lines.length,source,target,ownerBound:false,placement:'reading-only',unresolved:true});
-           retainedLowConfidence++;
+           if(vectorObservation)retainedVectorLowConfidence++;
            if(target===source)publicImageOcrObservations.push(lines.length);
            lines.push(source);result.push(target);unresolved.push(true);continue;
           }
@@ -5373,7 +5373,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const counts=data.rejected;
         // Retained vector-only observations may not be in the raster rejection counter.
         // Keep source uncertainty separate from actual untranslated owners.
-        const uncertainRows=Math.max(counts.lowConfidence??0,retainedLowConfidence)+(counts.unverified??0)+sourceObservationUncertain;
+        const uncertainRows=(counts.lowConfidence??0)+retainedVectorLowConfidence+(counts.unverified??0)+sourceObservationUncertain;
         const sourceHeld=data.sourceCoverageHeld??0;
         const unsure=uncertainRows+sourceHeld;
         if(uncertainRows){lines.push('另有 '+uncertainRows+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');unresolved.push(false);}

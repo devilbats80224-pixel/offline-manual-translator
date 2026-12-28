@@ -22,6 +22,11 @@ const produce=new AsyncFunction('data','renderText','alternateSourceCurrent',`
  return {section,observations};
 `);
 const row=text=>({text,lowConfidenceSourceObservation:true});
+const layoutSource=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+const vectorStart=layoutSource.indexOf('const vectorLabels=vector.labels.map(');
+const vectorEnd=layoutSource.indexOf('\n',vectorStart);
+assert.ok(vectorStart>0&&vectorEnd>vectorStart);
+const vectorize=new Function('vector',layoutSource.slice(vectorStart,vectorEnd)+'return vectorLabels;');
 const file=new File(['synthetic bytes'],'fixture.pdf',{type:'application/pdf'});
 const snapshot=async section=>(await readWorkspace(await makeWorkspace([{file,sections:[],imageSections:[section]}],'','auto'))).jobs[0].imageSections[0];
 const heldDraft=source=>({text:source,untranslated:true});
@@ -34,12 +39,14 @@ test('actual unchanged low-confidence raster observation roundtrips rather than 
  assert.throws(()=>readReceipt([bad]),/未確認圖字辨識觀察/);
 });
 test('vector-only low-confidence rows plus true untranslated and distinct source-held group remain disjoint',async()=>{
- const data={labels:[row('Uncertain label'),row('Draft label'),{text:'Untranslated confirmed role',bulkImageSourceHeld:true},{text:'Separate uncertain group',bulkImageSourceHeld:true,bulkImageObservationHeld:true}],rejected:{lowConfidence:1,unverified:1},imageCount:2};
+ const data={labels:[row('Uncertain label'),...vectorize({labels:[row('Draft label'),row('Vector uncertain')]}),{text:'Untranslated confirmed role',bulkImageSourceHeld:true},{text:'Separate uncertain group',bulkImageSourceHeld:true,bulkImageObservationHeld:true}],rejected:{lowConfidence:3,unverified:1},imageCount:2};
  const draft=source=>source==='Draft label'?{text:'暫存譯文'}:heldDraft(source);
  const {section}=await produce(data,draft,()=>true),opened=await snapshot(section);
- assert.deepEqual(opened.publicImageOcrObservations,[0,3]);assert.equal(opened.imageReview.uncertain,4);assert.equal(opened.imageReview.untranslated,1);assert.deepEqual(opened.unresolved.slice(0,4),[true,true,true,true]);assert.equal(opened.result[1],'暫存譯文');assert.equal(opened.labelBoxes,undefined);
+ assert.deepEqual(opened.publicImageOcrObservations,[0,2,4]);assert.equal(opened.imageReview.uncertain,7);assert.equal(opened.imageReview.untranslated,1);assert.deepEqual(opened.unresolved.slice(0,5),[true,true,true,true,true]);assert.equal(opened.result[1],'暫存譯文');assert.equal(opened.labelBoxes,undefined);
 });
 test('after asynchronous draft, changed source cannot write a snapshot observation',async()=>{
  const data={labels:[row('Original label')],rejected:{lowConfidence:1},imageCount:1};
  await assert.rejects(produce(data,async source=>{data.labels[0]=row('Replacement label');return heldDraft(source)},()=>true),/來源已變動/);
+ const vectorData={labels:vectorize({labels:[row('Original vector')]}),rejected:{lowConfidence:0},imageCount:1};
+ await assert.rejects(produce(vectorData,async source=>{delete vectorData.labels[0].lowConfidenceVectorObservation;return heldDraft(source)},()=>true),/來源已變動/);
 });

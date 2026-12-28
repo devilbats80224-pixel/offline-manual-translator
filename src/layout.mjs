@@ -670,7 +670,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // Unowned vector/source paint may contain words, but has no image
           // owner for an in-place replacement. Keep those readings unplaced.
           if(vector){
-            const vectorLabels=vector.labels.map(x=>({...x,readingOnly:true}));
+            const vectorLabels=vector.labels.map(x=>({...x,readingOnly:true,...(x.lowConfidenceSourceObservation===true?{lowConfidenceVectorObservation:true}:{})}));
             // A native duplicate proof is independent of the OCR worker's
             // lifetime and of future target acceptance. Keep every label
             // available to the normal reading path until current body reproof.
