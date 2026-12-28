@@ -105,7 +105,7 @@ test('page-local vector plan changes only the edited page, not the complete part
 
 test('real app partial-proof route keeps a vector edit local, but current source/options/corrections changes retire reuse',async()=>{
  const {readFile}=await import('node:fs/promises');
- const {repeatPageProofs,findRepeatPages}=await import('../src/repeat-cache.mjs');
+ const {repeatPageProofs,repeatAutomaticScope,findRepeatPages}=await import('../src/repeat-cache.mjs');
  const {captureImageCoverageContext,pageSourceContextCurrent}=await import('../src/upload-coverage.mjs');
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=source.indexOf('function partialRepeatContext(j)'),end=source.indexOf('const automaticImageReview=',start);
@@ -115,7 +115,7 @@ test('real app partial-proof route keeps a vector edit local, but current source
   scopeFor:()=> 'fab',chamberScopeFor:()=>null,hasScopedCorrections:(rows,scope)=>rows.some(r=>r.scope===scope),corrections,activeGlossary:()=> 'glossary',
   catalogStamp:()=> '[]',serializeCorrections:JSON.stringify,scopedLexicalRevision:'lexical',__LITE__:false,verifiedPublicSource:()=>false,
   memoryOption:{checkbox:{checked:false}},$:id=>({checked:id==='public-auto'&&flags.public,hidden:true}),fullSopOffline:false,
-  captureImageCoverageContext,pageSourceContextCurrent,exactPrivateSlotsFor:()=>false,repeatPageProofs};
+  captureImageCoverageContext,pageSourceContextCurrent,exactPrivateSlotsFor:()=>false,repeatPageProofs,repeatAutomaticScope};
  const {sameContextPageProofs,partialRepeatFence}=Function(...Object.keys(env),source.slice(start,end)+'return {sameContextPageProofs,partialRepeatFence};')(...Object.values(env));
  const empty={vector:false,annotation:false,annotationCount:0,annotationUnknown:false,rasterCount:0,tiny:0,unboundRaster:false,needsQuickScan:false};
  const make=(edition,graphic)=>({doc:{fileDigest:edition.repeat(64),hasEnglish:true,scanIllustrations(){},scannedPages:[],illustratedPages:graphic?[3]:[],
@@ -185,4 +185,68 @@ test('changed-document partial pages rerender only current deterministic source 
  assert.equal(await deferred,null,'must observe current source after awaited verification');
  const unknown=make([['Read an unrelated item which has not been reviewed.']])[0];
  assert.equal(await revalidateChangedRepeatBody({...args,section:unknown,cached:{label:unknown.label,lines:[unknown.units[0].text],result:[unknown.units[0].text]}}),null,'generic unchanged English is not an identifier exception');
+});
+
+test('actual native edition-local scope change discovers exact three pages only for current deterministic revalidation',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');
+ const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const {bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+ const {detectAutomaticMemoryScopeForDocument,automaticRenderingScope}=await import('../src/automatic-translation-memory.mjs');
+ const {repeatPageProofs,repeatAutomaticScope,findRepeatPages,revalidateChangedRepeatBody}=await import('../src/repeat-cache.mjs');
+ const {captureImageCoverageContext,pageSourceContextCurrent}=await import('../src/upload-coverage.mjs');
+ const {renderText,parseGlossary}=await import('../src/core.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const H=x=>createHash('sha256').update(x).digest('hex');
+ const four=await PDFDocument.create(),h=await four.embedFont(StandardFonts.Helvetica);
+ for(let i=0;i<4;i++){
+  const pg=four.addPage([960,300]);
+  pg.drawText('Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig '+(i+8)+').',{x:35,y:255,size:12,font:h});
+ }
+ const seedBytes=await four.save();four.setSubject('New producer metadata only');const repacked=await four.save();
+ const edited=await PDFDocument.load(repacked);edited.getPages()[2].drawRectangle({x:70,y:30,width:28,height:18,color:rgb(1,0,0)});
+ const editedBytes=await edited.save(),opened=[];
+ const empty={vector:false,annotation:false,annotationCount:0,annotationUnknown:false,rasterCount:0,tiny:0,unboundRaster:false,needsQuickScan:false};
+ const load=async(bytes,graphic)=>{
+  const task=getDocument({data:new Uint8Array(bytes),isEvalSupported:false,disableFontFace:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS});opened.push(task);const pdf=await task.promise,sections=[];
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),raw=await pg.getTextContent();sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);}
+  const doc={fileDigest:H(bytes),sections,renderComparison(){throw Error('source-only fixture');},hasEnglish:true,scanIllustrations(){},scannedPages:[],illustratedPages:graphic?[3]:[],graphicInventoryAt:p=>graphic&&p===3?{...empty,vector:true,needsQuickScan:true}:empty};
+  doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(sections,doc.fileDigest);
+  const automaticScope=detectAutomaticMemoryScopeForDocument(doc,'fab');
+  assert.equal(automaticScope,'fab:edition-local-'+doc.fileDigest);
+  // Controlled visual hashes; the mandatory packaged browser separately
+  // proves actual pixels and edited-page OCR behavior.
+  return {doc,automaticScope,contentProof:Promise.resolve(['a','b',graphic?'e':'c','d'].map(x=>[960,300,0,x.repeat(64)]))};
+ };
+ try{
+  const seed=await load(seedBytes,false),current=await load(editedBytes,true);
+  assert.notEqual(seed.automaticScope,current.automaticScope);
+  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=source.indexOf('function partialRepeatContext(j)'),end=source.indexOf('const automaticImageReview=',start);assert.ok(start>=0&&end>start);
+  const flags={public:false},corrections=[],env={document:{querySelector:()=>({content:'recipe'})},memoryScopeFor:j=>'fab:document-'+j.doc.fileDigest,
+   coverageRevision:j=>[j.doc.fileDigest,j.automaticScope,flags.public,JSON.stringify(corrections)],scopeFor:()=> 'fab',chamberScopeFor:()=>null,hasScopedCorrections:(rows,scope)=>rows.some(r=>r.scope===scope),corrections,activeGlossary:()=> 'glossary',catalogStamp:()=> '[]',serializeCorrections:JSON.stringify,scopedLexicalRevision:'lexical',__LITE__:false,verifiedPublicSource:()=>false,memoryOption:{checkbox:{checked:false}},$:id=>({checked:id==='public-auto'&&flags.public,hidden:true}),fullSopOffline:false,captureImageCoverageContext,pageSourceContextCurrent,exactPrivateSlotsFor:()=>false,repeatPageProofs,repeatAutomaticScope};
+  const compile=body=>Function(...Object.keys(env),body+'return {sameContextPageProofs,partialRepeatFence};')(...Object.values(env));
+  const body=source.slice(start,end),legacy=body.replace('repeatAutomaticScope(j.automaticScope,j.doc.fileDigest).matchScope','j.automaticScope').replace(',{exactEditionScope:repeatAutomaticScope(j.automaticScope,doc.fileDigest).exactEditionScope}','');
+  assert.notEqual(legacy,body);const old=compile(legacy),fixed=compile(body),terms=parseGlossary(defaultTerms('fab'));let providerCalls=0;
+  const ctx=(j,i)=>({nativePageLines:j.doc.sections[i].units.map(u=>u.text),nativeDocumentLines:j.doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text)),documentScope:automaticRenderingScope(j.automaticScope),documentMaintenanceContext:true,maintenanceContext:true,sourcePage:i+1,documentDigest:j.doc.fileDigest});
+  const translated=[];for(const [i,s] of seed.doc.sections.entries()){
+   const result=[];for(const u of s.units){const a=await renderText(u.text,terms,()=>{providerCalls++;throw Error('unexpected inference');},ctx(seed,i));assert.equal(a.verifiedProcedure,true);result.push(a.text);}
+   translated.push({label:s.label,lines:s.units.map(u=>u.text),result,unresolved:s.units.map(()=>false)});
+  }
+  const value={body:translated,images:[]};
+  const oldRaw=writeRepeatCache('',seed.doc.fileDigest,value,{pageProof:await old.sameContextPageProofs(seed)});
+  assert.equal(findRepeatPages(oldRaw,await old.sameContextPageProofs(current)),null,'old exact-edition shared scope cannot discover unchanged pages');
+  const prior=await fixed.sameContextPageProofs(seed),next=await fixed.sameContextPageProofs(current);
+  const raw=writeRepeatCache('',seed.doc.fileDigest,value,{pageProof:prior});
+  const match=findRepeatPages(raw,next);assert.deepEqual(match?.match,[0,1,3]);assert.equal(match.contextChanged,true,'distinct edition-local memory must force independent current revalidation');
+  for(const i of match.match){const args={section:current.doc.sections[i],cached:translated[i],terms,context:ctx(current,i),current:fixed.partialRepeatFence(current),hasConflict:()=>false};
+   assert.ok(await revalidateChangedRepeatBody(args));assert.equal(await revalidateChangedRepeatBody({...args,cached:{...translated[i],result:['錯誤的譯文']}}),null);assert.equal(await revalidateChangedRepeatBody({...args,hasConflict:()=>true}),null);
+  }
+  assert.equal(providerCalls,0);
+  assert.equal(findRepeatPages(raw,await fixed.sameContextPageProofs({...current,automaticScope:'litho:edition-local-'+current.doc.fileDigest})),null,'profile changed');
+  assert.equal(findRepeatPages(raw,await fixed.sameContextPageProofs({...current,automaticScope:seed.automaticScope})),null,'foreign edition scope cannot normalize');
+  assert.equal(findRepeatPages(raw,await fixed.sameContextPageProofs({...current,automaticScope:'fab:edition-local-candidate'})),null,'a string cannot counterfeit a typed candidate scope');
+  const live=fixed.partialRepeatFence(current);flags.public=true;assert.equal(live(),false);assert.equal(findRepeatPages(raw,await fixed.sameContextPageProofs(current)),null);
+ }finally{for(const t of opened)await t.destroy();}
 });

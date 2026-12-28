@@ -1,7 +1,12 @@
+import {readNativeRunInCelsiusPhysicalGroup} from '../src/native-run-in-celsius-source.mjs';
+import {captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
+import {matchesBundledApprovedCompleteNativeProse} from '../src/reviewed-pair-bundled.mjs';
+import {fileCorrectionScope,findScopedCorrection,isReviewedCorrection} from '../src/translation-memory.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from '../src/scoped-lexical-resolution.mjs';
-import {renderText,tokens} from '../src/core.mjs';
+import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision,captureScopedLexicalInputCurrent,captureScopedLexicalResultCurrent} from '../src/scoped-lexical-resolution.mjs';
+import {renderText,tokens,parseGlossary} from '../src/core.mjs';
+import {defaultTerms as actualDefaultTerms} from '../src/glossary.mjs';
 const defaults=new Map([['head','頭'],['transfer head','搬送頭'],['wafer cassette','晶圓盒'],['target','靶材'],['mirawipe','高纖無塵布']]);
 test('independently verified scoped phrase outranks a starter default and keeps longest first',async()=>{
  const r=resolveScopedLexicalTerms({defaults,current:defaults,reviewed:new Map([['transfer head','搬送器頭部']])});
@@ -44,4 +49,79 @@ test('reviewed terms without authenticated source identity cannot overturn an ex
  const r=resolveScopedLexicalTerms({defaults,current:defaults,reviewed,reviewedAuthoritative:false});
  assert.equal(r.terms.get('transfer head'),'搬送頭');
  assert.equal(r.conflicts.size,0);
+});
+
+test('adaptive lexical seal proves exact unchanged inputs, not merely a same-size map or cached result',()=>{
+ const make=()=>{
+  const catalogue=new Map([['target','靶材']]),reviewed=new Map([['head','搬送頭']]);
+  Object.defineProperty(catalogue,'conflicts',{value:new Set()});
+  Object.defineProperty(catalogue,'identityBySku',{value:new Map([['test',{family:'test',grit:'',display:'樣本'}]])});
+  const input={profile:'fab',defaults:'target = 靶材',current:'target = 靶材',edition:'fixture',reviewedAuthoritative:true,catalogue,reviewed};
+  return {input,seal:captureScopedLexicalInputCurrent(()=>({...input}))};
+ };
+ for(const mutate of [
+  x=>{x.profile='litho';},x=>{x.current='target = 標靶';},x=>{x.edition='foreign';},x=>{x.reviewedAuthoritative=false;},
+  x=>{x.catalogue.set('target','標靶');},x=>{x.reviewed.set('head','其他');},x=>{x.catalogue=new Map(x.catalogue);},
+  x=>{x.catalogue.conflicts.add('target');},x=>{x.catalogue.identityBySku.get('test').family='other';},
+  x=>{Object.defineProperty(x.catalogue,'get',{value:()=>null});}
+ ]){
+  const {input,seal}=make();assert.equal(seal(),true);mutate(input);assert.equal(seal(),false);assert.equal(seal(),false);
+ }
+ const {input,seal}=make(),before=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:input.catalogue,reviewed:input.reviewed,reviewedAuthoritative:true});
+ for(let i=0;i<20;i++)assert.equal(seal(),true);
+ const after=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:input.catalogue,reviewed:input.reviewed,reviewedAuthoritative:true});
+ assert.deepEqual([...before.terms],[...after.terms]);assert.deepEqual([...before.userKeys],[...after.userKeys]);assert.deepEqual([...before.conflicts],[...after.conflicts]);
+ input.reviewed.set('head','其他');assert.equal(seal(),false);input.reviewed.set('head','搬送頭');assert.equal(seal(),false);
+ let getters=0;const foreign=make().input;foreign.catalogue=new Map();Object.defineProperty(foreign.catalogue,'conflicts',{get(){getters++;return new Set();},configurable:true});
+ assert.equal(captureScopedLexicalInputCurrent(()=>foreign),null);assert.equal(getters,0);
+});
+
+test('adaptive actual cover uses a single resolver for an unchanged session and rejects observed lexical drift',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const ordinaryAdaptivePreviewCovers='),b=app.indexOf('function prepareReviewedDamagedExportCover',a);
+ assert.ok(a>=0&&b>a);
+ const source='Synthetic source',target='完整譯文',mark={primaryOnly:true,nativeOnly:false,text:target},unit={orig:source,text:source,tr:null},section={units:[unit]},body={lines:[source],result:[target]},catalogue=new Map([['target','靶材']]),reviewed=new Map();
+ const j={profile:'fab',glossary:'target = 靶材',docConsumables:catalogue,reviewedTerms:reviewed,doc:{fileDigest:'current-edition',sections:[section],prepareOrdinaryAdaptiveParagraphPreview:()=>{}},sections:[body]};
+ const resolve=()=>({target,variant:false}),defaultText=()=>j.glossary,active=x=>x.glossary,verified=()=>true;
+ let resolutions=0;const termsFor=x=>{resolutions++;return resolveScopedLexicalTerms({defaults,current:defaults,catalogue:x.docConsumables,reviewed:x.reviewedTerms}).terms;};
+ const make=new Function('resolvePublisherResidueToolCommittedTarget','readPublicPrimaryBodyReading','termsFor','captureScopedLexicalInputCurrent','captureScopedLexicalResultCurrent','defaultTerms','activeGlossary','verifiedPublicSource','maintenanceRenderingContext','chamberScopeFor','documentMaintenanceFor','__LITE__','nativeParagraphReadings','matchesBundledApprovedCompleteNativeProse','readNativeRunInCelsiusPhysicalGroup','captureOrdinaryDraftNativeOwner','readOrdinaryDraftNativeOwner','coverageRevision','memoryScopeFor','fileCorrectionScope','scopeFor','reviewedMemoryOverride','sourceConflictFor','findScopedCorrection','isReviewedCorrection','corrections',app.slice(a,b)+'return prepareOrdinaryAdaptivePreviewCover;');
+ const cover=make(resolve,()=>mark,termsFor,captureScopedLexicalInputCurrent,captureScopedLexicalResultCurrent,defaultText,active,verified,()=>({}),()=>null,()=>null,false,new WeakMap(),matchesBundledApprovedCompleteNativeProse,readNativeRunInCelsiusPhysicalGroup,captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner,()=>['same-current-terms'],()=> 'fab',fileCorrectionScope,()=> 'fab',()=>false,()=>false,findScopedCorrection,isReviewedCorrection,[]);
+ const trace=[];const selected=cover(j,1,'mobile',phase=>trace.push(phase));assert.deepEqual(trace,['adaptive-cover-group-records-absent']);assert.ok(selected);for(let i=0;i<30;i++)assert.equal(selected.current(),true);
+ assert.equal(resolutions,1);
+ selected.terms.set('target','不符');assert.equal(selected.current(),false);selected.terms.set('target','靶材');assert.equal(selected.current(),false);
+ const fresh=cover(j,1,'mobile');assert.ok(fresh);catalogue.set('target','標靶');assert.equal(fresh.current(),false);catalogue.set('target','靶材');assert.equal(fresh.current(),false);
+ const recovered=cover(j,1,'mobile');assert.ok(recovered);assert.equal(recovered.current(),true);
+ // Unsupported metadata retains the existing full resolver, never a cached result.
+ const odd=new Map(catalogue);Object.defineProperty(odd,'unknown',{value:true});j.docConsumables=odd;
+ assert.equal(recovered.current(),false);const before=resolutions,fallback=cover(j,1,'mobile');assert.ok(fallback);assert.equal(fallback.current(),true);assert.ok(resolutions>before+1);
+});
+
+test('adaptive intrinsic result seal refuses iterator/getter aliases and terminal lexical drift',()=>{
+ const result=()=>resolveScopedLexicalTerms({defaults,current:defaults,catalogue:new Map(),reviewed:new Map()});
+ const r=result(),m=r.terms,key=Symbol('document-scoped-terms');Object.defineProperty(m,key,{value:r});
+ const seal=captureScopedLexicalResultCurrent(m);assert.ok(seal);assert.equal(seal(),true);
+ let getters=0;Object.defineProperty(m,Symbol.iterator,{get(){getters++;return Map.prototype.entries;},configurable:true});
+ assert.equal(seal(),false);delete m[Symbol.iterator];assert.equal(seal(),false);assert.equal(getters,0);
+ const n=result();Object.defineProperty(n.terms,key,{value:n});const s=captureScopedLexicalResultCurrent(n.terms);assert.equal(s(),true);
+ n.conflicts.add('head');assert.equal(s(),false);n.conflicts.delete('head');assert.equal(s(),false);
+ const catalogue=new Map(),input={profile:'fab',defaults:'test',current:'test',edition:'test',reviewedAuthoritative:true,catalogue,reviewed:new Map()};
+ let reads=0;const live=captureScopedLexicalInputCurrent(()=>{if(++reads===3)catalogue.set('target','其他');return input;});
+ assert.equal(live(),false);catalogue.clear();assert.equal(live(),false);
+});
+
+test('actual damaged main-body policy avoids repeated full resolver, retaining exact term/catalog/revision mutation fences',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('function mainBodyProjection('),b=app.indexOf('// Capture all independently active body owners',a);assert.ok(a>=0&&b>a);
+ const glossary=actualDefaultTerms('fab'),body={label:'page',lines:['Native source'],result:['Native source'],unresolved:[true]},records=new WeakMap([[body,[{}]]]),corrections=[],active=[],section={label:'page',p:1,units:[]};
+ const doc={fileDigest:'current-edition',sections:[section]},j={doc,sections:[body],profile:'fab',automaticScope:'fab',docConsumables:new Map([['target','靶材']]),reviewedTerms:new Map(),sessionContextualEntries:[],glossary};
+ let resolutions=0,rev=1,terms;const termsFor=x=>{resolutions++;return terms=resolveScopedLexicalTerms({defaults:parseGlossary(glossary),current:parseGlossary(x.glossary),catalogue:x.docConsumables,reviewed:x.reviewedTerms,reviewedAuthoritative:true}).terms;};
+ let splitCalls=0;
+ const deps={nativeParagraphReadings:new WeakMap(),nativeSplitClipReadings:records,memoryPending:false,prepareNativeMainBodyProjection:x=>x.splitProjection,prepareNativeReviewedSplitBodyProjection:x=>{splitCalls++;return {current:x.current,terms:x.terms};},termsFor,coverageRevision:()=>[rev],scopeFor:x=>x.profile,memoryScopeFor:x=>x.profile,fileCorrectionScope:()=> 'exact',activePrivateEntriesFor:()=>active,corrections,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,findScopedCorrection:()=>null,captureScopedLexicalInputCurrent,captureScopedLexicalResultCurrent,defaultTerms:()=>glossary,activeGlossary:x=>x.glossary,verifiedPublicSource:()=>true};
+ const main=new Function(...Object.keys(deps),app.slice(a,b)+'return mainBodyProjection;')(...Object.values(deps));
+ let view=main(j,body);assert.ok(view);for(let i=0;i<64;i++)assert.equal(view.current(),true);assert.equal(resolutions,1);assert.equal(splitCalls,1);
+ // Same-object exact source and result mutations revoke, restoration cannot revive.
+ j.docConsumables.set('target','標靶');assert.equal(view.current(),false);j.docConsumables.set('target','靶材');assert.equal(view.current(),false);
+ view=main(j,body);assert.ok(view.current());view.terms.set('target','錯誤');assert.equal(view.current(),false);view.terms.set('target','靶材');assert.equal(view.current(),false);
+ view=main(j,body);assert.ok(view.current());j.glossary='wafer = 晶圓';assert.equal(view.current(),false);j.glossary=glossary;assert.equal(view.current(),false);
+ view=main(j,body);assert.ok(view.current());rev++;assert.equal(view.current(),false);
+ view=main(j,body);assert.ok(view.current());corrections.push({scope:'exact',source:'Native source',translation:'另一譯文'});assert.equal(view.current(),false);corrections.pop();assert.equal(view.current(),false);
+ const odd=new Map(j.docConsumables);Object.defineProperty(odd,'unknown',{value:true});j.docConsumables=odd;const before=resolutions;view=main(j,body);assert.ok(view.current());assert.ok(view.current());assert.equal(resolutions,before+3,'unsupported lexical input retains old resolver path');
 });

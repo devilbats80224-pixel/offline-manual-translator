@@ -40,7 +40,9 @@ test('fallback preview shares the exact source-specific rendering input, separat
  const prior={lines:['Other'],result:['其他'],labelBoxes:[{i:0,box:[100,92,130,102],figure:[90,90,140,104]}]};
  const reviewed={lines:[source],result:[translation],labelBoxes:[{i:0,box:base.association.box,figure:base.association.figure}]};
  const combined=combineReviewedRasterNotes(prior,reviewed);
- const job={doc:{sections:[{p:1}],export:async notes=>notes},sections:[],imageSections:[prior],reviewedRasterFigurePreview:new Map([[1,combined]])};
+ const job={doc:{sections:[{p:1}],export:async notes=>notes},sections:[],imageSections:[prior]};
+ const {captureReviewedFigureInput,retainReviewedFigure}=await import('../src/current-render-generation.mjs');
+ retainReviewedFigure(job,1,combined,captureReviewedFigureInput(job,1,prior,()=>'fixture'));
  const output=await getPdfPreviewOutput(job,1);
  assert.deepEqual(output[0].result,[translation,'其他']);assert.deepEqual(output[0].labelBoxes.map(x=>x.i),[0,1]);
  assert.strictEqual(job.imageSections[0],prior);

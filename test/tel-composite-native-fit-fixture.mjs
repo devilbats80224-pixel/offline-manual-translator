@@ -2,6 +2,7 @@
 // host CJK font. This is a real worker candidate and independent reopen,
 // not the ordinary/SOP browser and Poppler Save acceptance.
 import assert from 'node:assert/strict';
+import {diagnoseTelSeventhPainter} from './tel-seventh-owner-fit-diagnostic.mjs';
 import {readFile,realpath,lstat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -120,3 +121,6 @@ let measured=0;const tooWide=(w,h)=>{
 const refused=[];assert.equal(await run({createCanvas:tooWide,onStage:p=>refused.push(p)}),null);
 assert.ok(measured>0&&refused.includes('visible-fit-floor'),'excessive exact-source measured width fails closed');negatives++;
 console.log(JSON.stringify({sourceSha:telCompositeEdition,positive:1,negative:negatives,telFit:b.telFit,changes:b.changes,visualWorkerCandidate:true,ordinarySopSave:false}));
+// Optional separate seventh feasibility evidence; it never replaces the mandatory six-owner gate above.
+const telSeventhDiagnostic=await diagnoseTelSeventhPainter({source,worker,sixCandidate:candidate,open,OPS,createCanvas});
+console.log(JSON.stringify({telSeventhDiagnostic}));

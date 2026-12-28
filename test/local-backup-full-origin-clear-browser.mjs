@@ -14,7 +14,7 @@ const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
-  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json','/src/native-filename-footer-catalog.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
+  if(req.method==='GET'&&['/src/public-technical-phrase-pack.json','/src/public-reconstructed-body-catalog.json','/src/native-filename-footer-catalog.json','/src/reviewed-complete-native-source-groups.json'].includes(u.pathname))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
   const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
   const path=u.pathname.split('/'),name=path[4];
@@ -107,8 +107,8 @@ async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
  }finally{h.close();}
 },{token,mode,op});}
 try{
- // Only the two exact transitive public JSON imports may be served.
- for(const asset of ['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json']){
+ // Only the four exact transitive public JSON imports may be served.
+ for(const asset of ['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json']){
   const pack=await fetch(origin+'/src/'+asset);
   assert.equal(pack.status,200);assert.equal(pack.headers.get('content-type'),'application/json');
   assert.deepEqual(Buffer.from(await pack.arrayBuffer()),await readFile(join(source,asset)));

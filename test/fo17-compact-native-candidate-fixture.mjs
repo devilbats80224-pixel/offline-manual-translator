@@ -69,3 +69,23 @@ for(const which of ['source','target','abort']){
  finally{Object.defineProperty(proto,'digest',d);}
 }
 console.log(JSON.stringify({sourceSha,positive:1,negative:13,measuredPoints:b.measuredPoints,changes:b.changes,paintAuthority:false,saveAuthority:false}));
+// Independent retained literal route: the source-only chunk graph must
+// verify the actual protected adjacent row and all retained native colors.
+// A low-scale physical hold is explicit, never a host/Save acceptance.
+const {verifyRetainedNativeLiteralFo17}=await import('./native-retained-literal-physical-fixture.mjs');
+const retained=await verifyRetainedNativeLiteralFo17(root,{modes:[true,false]});
+assert.equal(retained.graphs.length,2);assert.equal(retained.hostPreview,false);assert.equal(retained.paintAuthority,false);
+assert.equal(retained.checks.length+retained.holds.length,10);
+assert.ok(retained.holds.every(h=>h.scale===1&&h.hold?.r==='target-dark-count'));
+assert.equal(retained.physicalAcceptance,retained.holds.length?'held':'candidate-only');
+console.log(JSON.stringify({retainedLiteralSourceAndPhysical:retained}));
+// Same exact source/target, same retained literals, existing all-scale
+// oracle. The hosted variant must obtain and attest the previously signed
+// Noto face, rather than silently using a system font fallback.
+const {verifyActualFo17VectorOutline}=await import('./native-han-vector-outline-fixture.mjs');
+const vector=await verifyActualFo17VectorOutline(root,{signedFace:process.env.CI==='true'});
+if(process.env.CI==='true')assert.ok(vector.signedFace?.sameTables===true||vector.signedFace?.exactStackPixels===true);
+assert.equal(vector.checks.length,10,JSON.stringify({holds:vector.holds}));
+assert.equal(vector.holds.length,0);
+assert.equal(vector.paintAuthority,false);assert.equal(vector.hostPreview,false);
+console.log(JSON.stringify({retainedLiteralVectorCandidate:vector}));

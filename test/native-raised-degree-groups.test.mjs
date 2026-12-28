@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {nativeRaisedDegreeGroups,bindNativeRaisedDegreeDocument} from '../src/native-raised-degree-groups.mjs';
+import {pageCoverage,uploadCoverage} from '../src/upload-coverage.mjs';
+const run=(str,x,y,w,h,hasEOL=false,fontName='f1')=>({str,dir:'ltr',transform:[h,0,0,h,x,y],width:w,height:h,fontName,hasEOL});
+const input=(trailing=false)=>({items:trailing?[run('Maintain the bath at 40 degrees C',10,80,160,12),run('o',170,85.52,4,8.04),run('',10,60,0,0,true)]:[run('Maintain the bath temperature at 65',10,80,160,12),run('o',170,85.52,4,8.04),run('C.',174,80,12,12,true)]});
+const view={rotation:0,width:300,height:100,transform:[1,0,0,-1,0,100],viewBox:[0,0,300,100]};
+const extract=async raw=>(await extractNativePdfPageText({pg:{rotate:0},raw,view,p:1,OPS:{}})).section;
+test('generic raised Celsius triad is source-only exact group; original source rows and target status unchanged',async()=>{
+ const raw=input(),section=await extract(raw),g=nativeRaisedDegreeGroups(section);
+ assert.deepEqual(section.units.map(u=>u.text),['Maintain the bath temperature at 65','o','C.']);
+ assert.equal(g.length,1);assert.deepEqual(g[0],{role:'raised-celsius-unit',temperature:'65',raisedOrdinal:1,memberOrdinals:[0,1,2],rawOrdinals:[0,1,2]});
+ const doc={fileDigest:'a'.repeat(64),sections:[section],renderComparison(){}};
+ bindNativeRaisedDegreeDocument(doc);
+ const saved={lines:section.units.map(u=>u.text),result:section.units.map(u=>u.text)};
+ const result=pageCoverage(doc,0,saved);
+ assert.equal(result.nativeGroupReview,1);assert.equal(result.rows[1].sourceGroupReading,'whole-reading-not-proved');
+ assert.equal(result.rows[1].state,'unchanged-needs-role-review');
+ assert.equal(result.rows[2].state,'unchanged-needs-role-review');
+ assert.equal(uploadCoverage(doc,[saved],[]).nativeGroupReview,1);
+ assert.equal(uploadCoverage(doc,[saved],[]).semanticAccepted,false);
+ assert.equal(pageCoverage(doc,0,null).nativeGroupReview,1);
+ assert.deepEqual(pageCoverage(doc,0,saved).counts,{'unchanged-needs-role-review':3});
+ section.units[0].put('任何譯文');assert.equal(nativeRaisedDegreeGroups(section).length,1);
+ assert.equal(pageCoverage({...doc},0,saved).nativeGroupReview,0);
+ doc.fileDigest='b'.repeat(64);assert.equal(pageCoverage(doc,0,saved).nativeGroupReview,0);
+});
+test('explicit Celsius plus trailing raised glyph is one redundant source mark, never a new standalone translation',async()=>{
+ const raw=input(true),section=await extract(raw);
+ assert.deepEqual(section.units.map(u=>u.text),['Maintain the bath at 40 degrees C','o']);
+ assert.deepEqual(nativeRaisedDegreeGroups(section)[0],{role:'redundant-raised-celsius-mark',temperature:'40',raisedOrdinal:1,memberOrdinals:[0,1],rawOrdinals:[0,1]});
+ const wrong=input(true);wrong.items[0].str='Maintain the bath at 40 degrees F';assert.deepEqual(nativeRaisedDegreeGroups(await extract(wrong)),[]);
+});
+test('independent letter, model suffix, font, baseline, geometry, EOL, foreign unit and rotation do not prove a degree role',async()=>{
+ for(const change of [
+  a=>a[0].str='Check the part PX65',a=>a[0].str='Find the item 65',a=>a[1].str='O',a=>a[1].transform[5]=80,
+  a=>a[1].transform[4]+=1,a=>a[1].fontName='foreign',a=>a[1].hasEOL=true,a=>a[2].str='CPU',a=>a[2].str='F.',
+  a=>a[2].transform[4]+=1,a=>a[2].transform[5]+=2,a=>a[1].dir='rtl',a=>a[0].hasEOL=true
+ ]){
+  const raw=input();change(raw.items);assert.deepEqual(nativeRaisedDegreeGroups(await extract(raw)),[]);
+ }
+ const section=(await extractNativePdfPageText({pg:{rotate:90},raw:input(),view:{...view,rotation:90},p:1,OPS:{}})).section;
+ assert.deepEqual(nativeRaisedDegreeGroups(section),[]);
+});
+test('current raw/source membership and geometry are required; no restored, copied or stale role',async()=>{
+ for(const change of [
+  (r,s)=>r.items[1].str='a',(r,s)=>r.items[1].transform[4]+=1,(r,s)=>r.items=[...r.items],
+  (r,s)=>r.items[1]={...r.items[1]},(r,s)=>r.items.push(run('extra',1,1,5,10,true)),
+  (r,s)=>s.units[1].text='other',(r,s)=>s.units[1].boxes[0].x+=1,(r,s)=>s.units[1]={...s.units[1]},
+  (r,s)=>s.units.push({...s.units[1]})
+ ]){
+  const raw=input(),section=await extract(raw);assert.equal(nativeRaisedDegreeGroups(section).length,1);change(raw,section);assert.deepEqual(nativeRaisedDegreeGroups(section),[]);
+ }
+ const raw=input(),section=await extract(raw);assert.deepEqual(nativeRaisedDegreeGroups({...section}),[]);
+ const doc={fileDigest:'a'.repeat(64),sections:[section],renderComparison(){}};
+ bindNativeRaisedDegreeDocument(doc);
+ const rows={lines:section.units.map(u=>u.text),result:['a','o','C.','foreign']};
+ assert.equal(pageCoverage(doc,0,rows).nativeGroupReview,0);
+});

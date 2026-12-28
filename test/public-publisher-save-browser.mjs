@@ -1,3 +1,4 @@
+import {typedModelRequestObservation} from '../src/local-model-request-observation.mjs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -147,7 +148,8 @@ try{
     const app=await page.evaluate(publisherDomWitness,{pageNumber:p,targets:witnesses});
     const inference=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherInferenceWitness?.()??[]):undefined;
     const selectedBody=publisherNeedsInferenceWitness(id)?await page.evaluate(()=>window.__publisherSelectedBodyWitness?.()??null):undefined;
-    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody}));
+    const modelProvenance=publisherNeedsInferenceWitness(id)?typedModelRequestObservation(await page.evaluate(()=>window.__readLocalModelRequests?.()??null)):undefined;
+    console.log(JSON.stringify({id,stage:'application reading and readiness',...app,inference,selectedBody,modelProvenance}));
    }catch{console.log(JSON.stringify({id,stage:'application reading and readiness',available:false}));}
    let output=null;
    if(saveReady){

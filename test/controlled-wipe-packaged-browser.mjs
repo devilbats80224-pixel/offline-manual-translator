@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createCanvas} from '@napi-rs/canvas';
+import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -13,6 +16,18 @@ const reflector='8) Use a freshly IPA-saturated MiraWIPE® to wipe the upper ref
 const changed=reflector.replace('upper','lower');
 const zh1='務必擦拭所有泵浦孔、狹縫閥和 O 型環表面。';
 const zh2='用剛沾透 IPA 的 MiraWIPE® 高纖無塵布擦拭上方反射板。';
+const hash=value=>createHash('sha256').update(value).digest('hex');
+async function reopenedProtectedFigure(bytes){
+ const task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});
+ try{
+  const doc=await task.promise,page=await doc.getPage(1),viewport=page.getViewport({scale:1}),canvas=createCanvas(viewport.width,viewport.height),ctx=canvas.getContext('2d');
+  await page.render({canvasContext:ctx,viewport}).promise;
+  // The interior of the original non-text blue figure must remain exact in
+  // independent PDF.js reopen of the actual Save output, not just UI preview.
+  return hash(Buffer.from(ctx.getImageData(560,288-144,48,27).data));
+ }finally{await task.destroy();}
+}
+
 
 async function fixture(second,tag){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -94,6 +109,16 @@ try{
   assert.equal(coverage.semanticAccepted,false);assert.equal(coverage.visualAccepted,false);
   assert.ok(coverage.graphicSourceUnknown>0,'negative/positive figure cannot imply full source coverage');
   if(!positive)assert.ok((coverage.counts['unresolved-target']??0)+(coverage.counts['quality-screen']??0)+(coverage.counts['unchanged-needs-role-review']??0)+(coverage.counts['target-needs-role-review']??0)>0);
+  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#count').dataset.residualAssociationQueue??'null');return Number.isSafeInteger(q?.selectionEpoch)&&q?.rows?.length>=2;},null,{timeout:20000});
+  const residual=await page.locator('#count').evaluate(e=>JSON.parse(e.dataset.residualAssociationQueue));
+  assert.equal(residual.edition,hash(data));assert.equal(residual.rows.length,coverage.body);
+  assert.equal(residual.automaticStore,false);assert.equal(residual.activeApproval,false);assert.equal(residual.paintAuthority,false);assert.equal(residual.physicalOwnerProven,false);assert.equal(residual.visualAccepted,false);assert.equal(residual.actualOutput,null);
+  const exactControl=residual.rows.find(r=>r.sourceSHA===hash(control));assert.ok(exactControl,'typed source identity missing');
+  // The approved body includes the original printed step ordinal.
+  // Hash the whole source-bound target, not the displayed phrase substring.
+  assert.equal(exactControl.targetSHA,hash('7. '+zh1));
+  assert.ok(['contextual-review-pending','reproof-complete-physical-pending','explicitly-held'].includes(exactControl.actionState));
+  assert.ok(!JSON.stringify(residual).includes(control));assert.ok(!JSON.stringify(residual).includes(zh1));
   const calls=await page.evaluate(()=>window.syntheticWipeCalls);
   assert.equal(calls.some(x=>/every pump port|upper reflector plate/i.test(x)),false,'approved relationship reached the mock model');
   if(!positive){
@@ -123,11 +148,21 @@ try{
    phase=label+' independent PDF reopen';
    const event=page.waitForEvent('download',{timeout:25000});await page.locator('#save').click();
    const download=await event;
-   const pdf=await PDFDocument.load(await readFile(await download.path()));
+   const savedBytes=await readFile(await download.path());
+   const pdf=await PDFDocument.load(savedBytes);
    assert.equal(pdf.getPageCount(),1);
    await page.waitForFunction(()=>JSON.parse(document.querySelector('#count').dataset.sourceCoverage??'{}').actualOutputOverflow!==null&&Number.isInteger(JSON.parse(document.querySelector('#count').dataset.sourceCoverage??'{}').actualOutputOverflow));
    const savedCoverage=await page.locator('#count').evaluate(e=>JSON.parse(e.dataset.sourceCoverage));
    assert.equal(savedCoverage.body,coverage.body);assert.equal(savedCoverage.visualAccepted,false);
+   await page.waitForFunction(()=>Number.isSafeInteger(JSON.parse(document.querySelector('#count').dataset.residualAssociationQueue??'null')?.actualOutput?.overflow),null,{timeout:20000});
+   const savedResidual=await page.locator('#count').evaluate(e=>JSON.parse(e.dataset.residualAssociationQueue));
+   assert.equal(savedResidual.selectionEpoch,residual.selectionEpoch);assert.equal(savedResidual.edition,residual.edition);
+   assert.deepEqual(savedResidual.actualOutput,{overflow:savedCoverage.actualOutputOverflow,layoutRows:savedCoverage.actualOutputLayoutRows});
+   const identity=({edition,page,ordinal,sourceSHA,targetSHA,anchorSHA,groupSHA})=>({edition,page,ordinal,sourceSHA,targetSHA,anchorSHA,groupSHA});
+   assert.deepEqual(savedResidual.rows.map(identity),residual.rows.map(identity));assert.deepEqual(savedResidual.batches,residual.batches);
+   assert.equal(savedResidual.visualAccepted,false);assert.equal(savedResidual.paintAuthority,false);
+   assert.equal(await reopenedProtectedFigure(savedBytes),await reopenedProtectedFigure(data),'independent Save reopen changed protected figure pixels');
+
 
    const paint=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
    assert.ok(paint>=2,'independently reopened PDF lacks the two native row overlays');

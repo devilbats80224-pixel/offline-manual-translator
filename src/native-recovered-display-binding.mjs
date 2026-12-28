@@ -1,0 +1,81 @@
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+// Exact selected native source OPLIST/finished DISPLAY state relation.
+// Image drawing/dependency notices alone may be represented differently;
+// the existing independent resource graph and full raw pixel proof remain.
+import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
+import {reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {projectPdfjsDisplayPathFolds} from './native-pdfjs-display-path-fold.mjs';
+const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export function bindRecoveredNativeDisplayShows({sourceList,displayList,ops,groups,hashes}={}){
+ try{
+  if(!Array.isArray(groups)||!groups.length||groups.length>24||groups.some(g=>!Array.isArray(g)||!g.length)||new Set(groups.flat()).size!==groups.flat().length)return null;
+  const show=own(ops,'showText'),names=['dependency','paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat'],skip=new Set(names.map(k=>own(ops,k)));
+  if(!Number.isSafeInteger(show)||skip.size!==names.length||[...skip].some(x=>!Number.isSafeInteger(x))||skip.has(show))return null;
+  const a=adjacentOperatorSnapshot(sourceList,{retainCurrent:true}),b=adjacentOperatorSnapshot(displayList,{retainCurrent:true});
+  if(!a||!b||a.list.fnArray.length>6000||b.list.fnArray.length>6000||!equal(reviewedSingletonSelectedRawSHAs(a.list,{showText:show},groups),hashes))return null;
+  const state=(list,fold=false)=>{const p=fold?projectPdfjsDisplayPathFolds(list,ops):{list,orig:list.fnArray.map((_,i)=>i)};if(!p)return null;const orig=[],fnArray=[],argsArray=[];for(const [i,n] of p.list.fnArray.entries())if(!skip.has(n)){orig.push(p.orig[i]);fnArray.push(n);argsArray.push(p.list.argsArray[i]);}return {orig,seal:adjacentOperatorSnapshot({fnArray,argsArray})?.seal};};
+  let sa=state(a.list),sb=state(b.list);if(!sa?.seal||sa.seal!==sb?.seal){sa=state(a.list,true);sb=state(b.list,true);}if(!sa?.seal||sa.seal!==sb?.seal)return null;
+  const mapped=groups.map(g=>Object.freeze(g.map(n=>sb.orig[sa.orig.indexOf(n)])));
+  if(mapped.flat().some((n,i,q)=>!Number.isSafeInteger(n)||i&&n<=q[i-1])||!equal(reviewedSingletonSelectedRawSHAs(b.list,{showText:show},mapped),hashes))return null;
+  const sourceCurrent=captureAdjacentOperatorCurrent(sourceList,a),displayCurrent=captureAdjacentOperatorCurrent(displayList,b);if(!sourceCurrent||!displayCurrent)return null;
+  const sourceRefs=[own(sourceList,'fnArray'),own(sourceList,'argsArray')],displayRefs=[own(displayList,'fnArray'),own(displayList,'argsArray')];
+  let valid=true;const current=()=>{try{return valid=valid&&own(sourceList,'fnArray')===sourceRefs[0]&&own(sourceList,'argsArray')===sourceRefs[1]&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1]&&sourceCurrent()&&displayCurrent();}catch{return valid=false;}};
+  const sameList=list=>{try{return valid=valid&&list===displayList&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1];}catch{return valid=false;}};
+  return current()?Object.freeze({groups:Object.freeze(mapped),count:b.list.fnArray.length,current,sameList,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
+}
+export function recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,list){
+ try{const r=task?._internalRenderTask;return !!r&&r.running===false&&r.cancelled===false&&r.graphicsReady===true&&r._pageIndex===page.pageNumber-1&&r.commonObjs===page.commonObjs&&r.objs===page.objs&&r.params?.canvas===canvas&&r.params.viewport===vp&&r.params.background==='white'&&r.params.transform===null&&r._operationsFilter===filter&&r.operatorList===list&&list?.lastChunk===true&&r.operatorListIdx===list.fnArray.length&&list.fnArray.length===list.argsArray.length;}catch{return false;}
+}
+
+// PDF.js completes recordOperations before its real render promise settles.
+// Capture only that actual BBoxReader's bounded raw buffer, before a
+// subsequent source/stage callback; observed replacement/mutation is sticky.
+export function captureRecoveredRecordedBBoxes(page,record,operatorCount){
+ try{
+  if(own(page,'recordedBBoxes')!==record||!record||!Number.isSafeInteger(operatorCount)||operatorCount<1||operatorCount>6000||!Number.isSafeInteger(record.length)||record.length<operatorCount||record.length>10000)return null;
+  const backing=record.buffer,n=record.length,bytes=new Uint8Array(backing);
+  if(bytes.length!==4*n||!reviewedFixedBytes(bytes))return null;
+  const sealed=copyReviewedFixedBytes(bytes);let valid=true;
+  const current=()=>{try{return valid=valid&&own(page,'recordedBBoxes')===record&&record.length===n&&record.buffer===backing&&reviewedFixedBytes(bytes)&&equalReviewedFixedBytes(bytes,sealed);}catch{return valid=false;}};
+  return current()?Object.freeze({record,current}):null;
+ }catch{return null;}
+}
+
+// PDF.js only records operation bounds on the first render of a retained
+// page. A later owner may reuse exactly that completed record, never an
+// unbranded/debugger record or a record from another page/viewport/list.
+// This is source-only recorder custody; physical paint remains independent.
+const adaptiveRecordedPages=new WeakMap(),adaptiveRecordedStarts=new WeakMap();
+const viewStamp=vp=>{try{
+ const keys=['width','height','rotation','scale','userUnit','offsetX','offsetY'],values=keys.map(k=>vp[k]);
+ if(values.some(v=>!Number.isFinite(v))||!Array.isArray(vp.transform)||vp.transform.length!==6||!vp.transform.every(Number.isFinite)||!Array.isArray(vp.viewBox)||vp.viewBox.length!==4||!vp.viewBox.every(Number.isFinite))return null;
+ return JSON.stringify([values,vp.transform,vp.viewBox]);
+}catch{return null;}};
+export function beginAdaptiveRecordedRender({page,canvas,viewport}={}){
+ try{
+  const stamp=viewStamp(viewport),record=own(page,'recordedBBoxes');
+  if(!page||!canvas||!stamp||record===undefined)return null;
+  const existing=record===null?null:adaptiveRecordedPages.get(page);
+  if(record!==null&&(!existing||existing.record!==record||existing.stamp!==stamp||!existing.current()))return null;
+  const token=Object.freeze({});adaptiveRecordedStarts.set(token,{page,canvas,viewport,stamp,record,existing});
+  return token;
+ }catch{return null;}
+}
+export function finishAdaptiveRecordedRender(token,task){
+ try{
+  const r=adaptiveRecordedStarts.get(token);if(!r)return null;adaptiveRecordedStarts.delete(token);
+  const {page,canvas,viewport,stamp,record:before,existing}=r,display=task?._internalRenderTask?.operatorList,record=own(page,'recordedBBoxes');
+  if(stamp!==viewStamp(viewport)||!recoveredNativeDisplayTaskFinished(task,page,canvas,viewport,null,display))return null;
+  if(existing)return before===record&&existing.record===record&&existing.display===display&&existing.current()?existing:null;
+  if(before!==null||!record||adaptiveRecordedPages.has(page))return null;
+  const proof=captureRecoveredRecordedBBoxes(page,record,display?.fnArray?.length),snap=adjacentOperatorSnapshot(display,{retainCurrent:true}),listCurrent=snap&&captureAdjacentOperatorCurrent(display,snap);
+  if(!proof?.current()||!listCurrent||!listCurrent())return null;
+  const fn=own(display,'fnArray'),args=own(display,'argsArray');
+  let valid=true;const current=()=>{try{return valid=valid&&proof.current()&&own(display,'fnArray')===fn&&own(display,'argsArray')===args&&listCurrent();}catch{return valid=false;}};
+  const witness=Object.freeze({record,display,stamp,current,sourceOnly:true,paintAuthority:false});
+  if(!current())return null;
+  adaptiveRecordedPages.set(page,witness);return witness;
+ }catch{return null;}
+}

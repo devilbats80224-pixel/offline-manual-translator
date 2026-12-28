@@ -25,5 +25,5 @@ addEventListener('message',async ({data})=>{
    const value=await (await start).translate(data.text);
    postMessage({type:'result',id:data.id,value});
   }
- }catch(e){postMessage({type:'result',id:data.id,error:String(e.message||e).slice(0,240)});}
+ }catch(e){const code=['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT'].includes(e?.code)?e.code:null;postMessage({type:'result',id:data.id,error:String(e.message||e).slice(0,240),...(code?{errorCode:code}:{})});}
 });

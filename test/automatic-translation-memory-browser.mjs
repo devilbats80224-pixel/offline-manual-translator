@@ -1,5 +1,8 @@
+import {namedCorrectionHeading} from '../src/translation-memory.mjs';
+import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import {readVetted,replaceVettedAutomaticForCapacityTest} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {chromium,webkit,devices} from '@playwright/test';
@@ -9,9 +12,35 @@ const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html
 const bytes=statSync(file).size;
 const source='Once the etch is complete, transfer the wafers back into the cassette.';
 const target='蝕刻完成後，將這些晶圓移回晶圓盒。';
-const key='automatic', slowInit=ios&&process.argv.includes('--slow-vetted-open'), firstOnly=process.argv.includes('--first-and-reopen-only');
+const key='automatic', slowInit=ios&&process.argv.includes('--slow-vetted-open'), firstOnly=process.argv.includes('--first-and-reopen-only'),externalWriterNegative=process.argv.includes('--external-writer-negative');
+if(externalWriterNegative&&!firstOnly)throw Error('external writer control is only the isolated first-and-reopen fixture');
 const automaticRows=async page=>JSON.parse(await page.evaluate(readVetted,key)||'{}').rows??[];
 const countRows=async (page,n)=>{const end=Date.now()+10000;let seen=null;while(Date.now()<end){seen=(await automaticRows(page)).length;if(seen===n)return;await new Promise(r=>setTimeout(r,150));}throw Error('Expected '+n+' durable verified rows; observed '+seen+'. Storage status: '+await page.locator('#memory-status').textContent());};
+// Independent read-only snapshots of the exact application's real IndexedDB
+// stores. Only digests, counts and closed states cross the browser boundary.
+const sha=x=>createHash('sha256').update(x).digest('hex');
+async function readAssociationStorage(edition){
+ const hash=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),v=>v.toString(16).padStart(2,'0')).join('');
+ const dbs=await indexedDB.databases();
+ const read=async(name,store,key)=>{
+  if(!dbs.some(x=>x.name===name))return null;
+  const db=await new Promise((resolve,reject)=>{const p=indexedDB.open(name);p.onupgradeneeded=()=>{p.transaction.abort();reject(Error('unexpected DB creation'));};p.onerror=()=>reject(Error('DB read refused'));p.onsuccess=()=>resolve(p.result);});
+  try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,'readonly'),os=tx.objectStore(store),p=key===undefined?os.getAll():os.get(key);tx.oncomplete=()=>resolve(p.result);tx.onerror=tx.onabort=()=>reject(Error('DB transaction refused'));});}finally{db.close();}
+ };
+ const memory=await read('paperflow-vetted-memory-v1','memory','vetted');
+ const records=(await read('paperflow-document-history-v1','docs')??[]).filter(r=>r.state==='saved'&&r.fileDigest===edition);
+ const rows=JSON.parse(memory?.data?.automatic||'{"version":1,"rows":[]}').rows;
+ const receipts=[];
+ for(const r of records)for(const p of r.associationEvidence??[])for(const v of p.rows??[]){
+  receipts.push({edition:p.edition,page:p.page,pageSHA:p.pageSHA,ordinal:v.ordinal,sourceSHA:v.sourceSHA,targetSHA:v.targetSHA,state:v.state,storedTargetSHA:await hash(r.body[p.page-1].result[v.ordinal]),automaticStore:p.automaticStore,paintAuthority:p.paintAuthority});
+ }
+ return {revision:memory?.revision??null,records:records.length,receipts,rows:await Promise.all(rows.map(async r=>({key:r.key,targetSHA:r.blocked===true?null:await hash(r.translation)})))};
+}
+const terminal=page=>page.locator('#progress').evaluate(e=>{e.dispatchEvent(new Event('paperflow-association-terminal-observe'));return JSON.parse(e.dataset.associationBatchTerminal??'null');});
+async function waitTerminal(page,edition){
+ await page.waitForFunction(edition=>{const e=document.getElementById('progress');if(!e?.dataset.associationBatchTerminal)return false;e.dispatchEvent(new Event('paperflow-association-terminal-observe'));return JSON.parse(e.dataset.associationBatchTerminal??'null')?.edition===edition;},edition,{timeout:12000,polling:250});
+ return terminal(page);
+}
 async function make(title,marker,{phrase=source,later=null}={}){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),p=pdf.addPage([800,255]);
  pdf.setTitle(marker);
@@ -62,9 +91,11 @@ try{
    };
   }
   const Native=Worker;
+  window.syntheticVerifiedPhraseProviderCalls=0;
   window.Worker=function(url,options){
    if(!options?.name?.startsWith('offline-translation'))return new Native(url,options);
    return {onmessage:null,onerror:null,terminate(){},postMessage(m){
+    if(m.type!=='prepare'&&typeof m.text==='string'&&m.text.includes('Once the etch is complete, transfer the wafers back into the cassette.'))window.syntheticVerifiedPhraseProviderCalls++;
     const value=m.type==='prepare'?true:m.text==='Safety check'?'安全檢查':m.text==='Prepare the sample for inspection.'?'準備大學進行檢查。':m.text;
     queueMicrotask(()=>this.onmessage?.({data:{type:'result',id:m.id,value}}));
    }};
@@ -88,12 +119,44 @@ try{
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
  }
+ const firstEdition=sha(one),secondEdition=sha(two),sourceSHA=sha(source),targetSHA=sha(target);
+ const boot=await verifyContextualBackfillBoot(page,{fresh:true});
+ const before=await page.evaluate(readAssociationStorage,firstEdition);
+ assert.ok(before.rows.length===contextualSeedCount&&before.records===0&&before.receipts.length===0,'fresh browser must contain only the exact preverified base, no fresh history or learned row');
  await translate(one);
  if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient startup IndexedDB timeout');
- await countRows(page,1)
+ await countRows(page,contextualSeedCount+1)
   .catch(cause=>{throw Error('the first finished PDF never wrote a verified reusable sentence',{cause});});
  const initial=await page.evaluate(readVetted,key);
- const original=JSON.parse(initial);assert.equal(original.rows[0].translation,target);
+ const original=JSON.parse(initial);const newRows=original.rows.filter(r=>!before.rows.some(v=>v.key===r.key));assert.equal(newRows.length,1);assert.equal(newRows[0].translation,target);
+ const firstTerminal=await waitTerminal(page,firstEdition);
+ const after=await page.evaluate(readAssociationStorage,firstEdition);
+ const actual=after.receipts.filter(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA);
+ const expectedKey=sha(JSON.stringify(['verified-automatic-phrase-v1','fab:amat-p5000-pecvd',source.trim().replace(/\s+/gu,' ')]));
+ assert.ok(firstTerminal.historySaved===true&&firstTerminal.state==='readback-confirmed'&&firstTerminal.batch?.newPairs===1&&firstTerminal.batch?.durableReadback===true,'fresh ordinary completion must attest actual one-pair durable commit '+JSON.stringify({historySaved:firstTerminal.historySaved,state:firstTerminal.state,newPairs:firstTerminal.batch?.newPairs??null,durableReadback:firstTerminal.batch?.durableReadback??null,incremental:firstTerminal.batch?.incrementalNewPairs??null,completion:firstTerminal.batch?.completionNewPairs??null}));
+ if(!slowInit)assert.equal(firstTerminal.batch.incrementalNewPairs,1,'ordinary early CAS must be attested as one actual new generic pair');
+ assert.ok(after.records===1&&actual.length===1&&actual[0].edition===firstEdition&&actual[0].page===1&&actual[0].ordinal===1&&/^[a-f0-9]{64}$/u.test(actual[0].pageSHA)&&actual[0].storedTargetSHA===targetSHA&&actual[0].state==='verified-current-relation'&&actual[0].automaticStore===false&&actual[0].paintAuthority===false,'actual fresh source-bound history receipt missing or changed');
+ assert.ok(Number.isSafeInteger(after.revision)&&after.revision>=2&&(before.revision===null||after.revision>before.revision)&&after.rows.length===contextualSeedCount+1&&after.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>after.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'independent IDB CAS readback not attributable to this pair');
+ assert.equal(await page.evaluate(()=>window.syntheticVerifiedPhraseProviderCalls),0,'verified source/target must not invoke provider');
+ assert.match(await page.locator('#memory-count').textContent(),new RegExp((contextualSeedCount+1)+' 筆自動驗過的句子','u'));
+ assert.match(await page.locator('#history-status').textContent(),/已自動保存譯文/u);
+ // Actual ordinary UI changes the live glossary, not synthetic app internals.
+ // Restore the prior selector after reading the stale marker: it must not
+ // resurrect previously revoked current-source evidence (A→B→A).
+ const reference=page.locator('#reference-tools');
+ if(await reference.getAttribute('open')===null)await reference.locator(':scope > summary').click();
+ const advanced=reference.locator('details').filter({has:page.locator('#profile')});
+ if(await advanced.getAttribute('open')===null)await advanced.locator(':scope > summary').click();
+ const preset=page.locator('#profile'),oldPreset=await preset.inputValue(),changedPreset=oldPreset==='litho'?'fab':'litho';
+ await preset.selectOption(changedPreset);
+ assert.equal(await terminal(page),null,'changed glossary must revoke terminal');
+ await page.waitForFunction(preset=>document.getElementById('profile')?.value===preset,changedPreset);
+ const waitGlossarySaved=async value=>{const deadline=Date.now()+10000;while(Date.now()<deadline){const raw=await page.evaluate(readVetted,'glossary');if(raw&&JSON.parse(raw).preset===value)return;await new Promise(r=>setTimeout(r,100));}throw Error('glossary change did not finish its ordinary save');};
+ await waitGlossarySaved(changedPreset);
+ await preset.selectOption(oldPreset);await waitGlossarySaved(oldPreset);
+ assert.equal(await terminal(page),null,'restored glossary must not resurrect revoked terminal');
+ assert.equal(await page.evaluate(readVetted,key),initial,'glossary edits must not alter verified automatic memory');
+ await reference.locator(':scope > summary').click();
  // The real app must not add automatic authority for model-only or ambiguous
  // readings, even after the document finishes and durable storage is enabled.
  if(!firstOnly){
@@ -106,8 +169,9 @@ try{
 
  assert.equal(initial.includes(source),false,'raw source sentence must not be stored');
  assert.equal(initial.includes('fixture.pdf'),false);
- await page.close();page=await c.newPage();
+ const beforeCold=await page.evaluate(readAssociationStorage,firstEdition);await page.close();page=await c.newPage();
  await page.goto(link,{timeout:90000});
+ const coldBoot=await verifyContextualBackfillBoot(page,{fresh:false,extraRows:1});assert.equal(coldBoot.revision,beforeCold.revision);
  await translate(two);
  if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient IndexedDB timeout after reopening');
  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000}).catch(async cause=>{
@@ -115,11 +179,35 @@ try{
   throw Error(JSON.stringify({phase:'automatic memory after browser-tab reopen',expectedHits:1,actualHits:hits,durableRows:(await automaticRows(page)).length,memoryStatus:await page.locator('#memory-status').textContent()}),{cause});
  });
  assert.equal(await page.evaluate(readVetted,key),initial,'repeat sentence should not add another row');
- if(firstOnly){assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);}
+ const secondTerminal=await waitTerminal(page,secondEdition),reopened=await page.evaluate(readAssociationStorage,secondEdition);
+ assert.ok(secondTerminal.historySaved===true&&secondTerminal.state!=='readback-confirmed'&&reopened.records===1&&reopened.rows.length===contextualSeedCount+1&&reopened.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>reopened.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'distinct PDF reuse must not become a new admission');
+ assert.ok(reopened.receipts.some(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA&&r.storedTargetSHA===targetSHA&&r.edition===secondEdition&&r.state!=='verified-current-relation'),'second exact edition must not impersonate fresh relation');
+ console.log(JSON.stringify({stage:'actual-current-association',freshHistory:actual.length,historicalSeedRows:boot.verified,newDurableRows:after.rows.length-before.rows.length,providerCalls:0,staleTerminalRevoked:true,distinctEditionReuse:true,automaticPromotion:false}));
+ if(firstOnly){
+  if(externalWriterNegative){
+   // An independent real same-origin browser tab installs the exact known
+   // target before this stale ordinary page can claim its own fresh CAS.
+   const foreignScope=namedCorrectionHeading('AMAT P5000 Chamber A TEOS SOP');assert.ok(foreignScope&&foreignScope!=='fab:amat-p5000-pecvd');
+   const otherKey=sha(JSON.stringify(['verified-automatic-phrase-v1',foreignScope,source.trim().replace(/\s+/gu,' ')])),foreignEdition=sha(foreign);
+   const baseRows=JSON.parse(initial).rows;assert.ok(!baseRows.some(r=>r.key===otherKey));
+   const other=await c.newPage();try{
+    await other.goto(link,{timeout:90000});
+    assert.equal(await other.evaluate(readVetted,key),initial);
+    await other.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows:[...baseRows,{key:otherKey,translation:target}]}));
+    const written=await other.evaluate(readAssociationStorage,foreignEdition);
+    assert.equal(written.rows.length,contextualSeedCount+2);assert.ok(written.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
+   }finally{await other.close();}
+   await translate(foreign);const externalTerminal=await waitTerminal(page,foreignEdition),afterExternal=await page.evaluate(readAssociationStorage,foreignEdition);
+   assert.ok(externalTerminal.historySaved===true&&externalTerminal.state!=='readback-confirmed'&&!(externalTerminal.batch?.newPairs>0),'an independent exact durable row cannot attest this job as its writer');
+   assert.equal(afterExternal.rows.length,contextualSeedCount+2);assert.ok(afterExternal.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
+   console.log(JSON.stringify({stage:'actual-other-tab-association',ownFreshCredit:false,exactExternalTarget:true,duplicateRows:false}));
+  }
+  assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);
+ }
  if(!firstOnly){
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
- await countRows(page,2);
+ await countRows(page,contextualSeedCount+2);
  const isolated=await page.evaluate(readVetted,key);
  // The enforced PDF goes beyond the old three-page equipment scope scan.
  await translate(await make('AMAT P5000 PE-CVD SOP','late alternate module invalidates reuse',{later:'P5000 Chamber A TEOS SOP'}));
@@ -129,13 +217,15 @@ try{
  for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
   await translate(await make(title,'new family '+index,{phrase}),zh);
   assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
-  await countRows(page,index+3);
+  await countRows(page,contextualSeedCount+index+3);
   await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  }
- const rows=Array.from({length:240},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
+ // Reopen a full bank at the current existing backup envelope. The old 240
+ // row subset must no longer report full.
+ const rows=Array.from({length:5000},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
  await page.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows}));
- await countRows(page,240);
+ await countRows(page,5000);
  await page.reload({timeout:90000});
  await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000}).catch(async cause=>{
   const rendered=await page.evaluate(()=>({
@@ -148,7 +238,7 @@ try{
   try{
    const durable=await Promise.race([automaticRows(page).then(value=>value.length),
     new Promise(resolve=>{readTimer=setTimeout(()=>resolve('read-timed-out'),3000);})]).catch(error=>error.name);
-   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:240,actualDurableRows:durable,rendered}),{cause});
+   throw Error(JSON.stringify({phase:'capacity after reload',expectedDurableRows:5000,actualDurableRows:durable,rendered}),{cause});
   }finally{clearTimeout(readTimer);}
  });
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');

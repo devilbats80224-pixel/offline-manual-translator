@@ -132,3 +132,178 @@ test('phase observation is sourced from the active scan and cannot reject an OCR
  assert.deepEqual(phases,[['whole-image',3,0,0,1500]]);
  assert.deepEqual(rows,[{labels:['kept']}]);
 });
+
+test('short image-heavy documents qualify for the already bounded two-lane plan without changing total ordered OCR work',async()=>{
+ const {chooseImageLanes,scanImageGroups,sourceImageWorkload}=await import('../src/image-prefetch.mjs');
+ const {readFileSync}=await import('node:fs');
+ const pins=JSON.parse(readFileSync(new URL('./novellus-whole-source-pins.json',import.meta.url)));
+ const counts=pins.pages.map(p=>p.rasterRegionSHAs.length);
+ assert.equal(counts.length,9);assert.equal(counts.reduce((a,b)=>a+b,0),33);
+ const doc={sections:counts.map((_,i)=>({p:i+1})),graphicInventoryAt:p=>({rasterCount:counts[p-1],needsQuickScan:true})};
+ const caps={pages:9,memory:8,cores:4,pointer:'fine'},workload=sourceImageWorkload(doc,1,9);
+ assert.deepEqual(workload,counts);assert.equal(chooseImageLanes({...caps,workload}),2);
+ for(const bad of [{memory:undefined},{memory:4},{cores:3},{pointer:'coarse'},{workload:null},{workload:new Array(9)},{workload:counts.slice(1)},{workload:[...counts.slice(0,8),NaN]},{workload:[...counts.slice(0,8),-1]}])assert.equal(chooseImageLanes({...caps,workload,...bad}),1);
+ assert.equal(chooseImageLanes({...caps,workload:Array(9).fill(1)}),1);
+ assert.equal(chooseImageLanes({...caps,workload:[33,0,0,0,0,0,0,0,0]}),1);
+ assert.equal(sourceImageWorkload({...doc,graphicInventoryAt:p=>p===4?undefined:doc.graphicInventoryAt(p)},1,9),null);
+ const scan=async lanes=>{
+  const calls=[],emitted=[];
+  await scanImageGroups(async(first,last,send,stopped,lane)=>{
+   for(let p=first;p<=last&&!stopped();p++){
+    const rows=Array.from({length:counts[p-1]+1},(_,i)=>[p,i]);calls.push(...rows);
+    await Promise.resolve();send(p,{rows,sourceCoverage:'unknown'});
+   }
+  },{first:1,last:9,lanes,shouldStop:()=>false,emit:(p,r)=>emitted.push([p,r])});
+  return {calls:calls.sort((a,b)=>a[0]-b[0]||a[1]-b[1]),emitted};
+ };
+ const serial=await scan(1);assert.equal(serial.calls.length,42);assert.deepEqual(await scan(2),serial);
+});
+
+test('actual scan caller counts every OCR invocation by mode without replacing crop outputs or admitting held work',async()=>{
+ const {createImageRecognitionCounter,createImagePipelineTiming}=await import('../src/image-prefetch.mjs');
+ const {readFileSync}=await import('node:fs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
+ const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision','reportImagePipelineTiming',app.slice(start,end)+';return scanImageRange;');
+ let clock=100;const job={doc:{},ocrWork:createImageRecognitionCounter(),ocrPipelineTiming:createImagePipelineTiming({pageCurrent:()=>true,clock:()=>clock})},progress={dataset:{}},calls=[],results=[];
+ const readingRevision=['current-source','terms'];
+ const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision,(_job,timing)=>{progress.dataset.ocrPipelineTiming=JSON.stringify(timing.snapshot());});
+ const signal=new AbortController();
+ const ocr={signal:signal.signal,async recognize(lane,frame,mode,_memo,_page,onStart){onStart();calls.push([lane,frame,mode]);clock+=5;return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
+  assert.equal(revision,readingRevision);
+  const rows=[];observe('page-open',lo);observe('render',lo);clock+=7;
+  for(const [stage,frame,mode] of [['whole-image','full',undefined],['suspect-crop','retry',7],['image-crop','image',11],['unknown','opaque',11]]){
+   if(stage.endsWith('crop')){observe('crop-render',lo);clock+=3;}observe(stage,lo);rows.push(...await recognize(frame,mode));
+  }
+  // A planned but not executed crop must not appear in the counters.
+  observe('image-crop',lo);deliver(lo,{labels:rows,sourceCoverage:'unknown'});
+ }}};
+ await scan(job,1,1,(_p,r)=>results.push(r),()=>false,ocr,0,true);
+ assert.deepEqual(calls,[[0,'full',undefined],[0,'retry',7],[0,'image',11],[0,'opaque',11]]);
+ assert.deepEqual(results,[{labels:[{frame:'full'},{frame:'retry'},{frame:'image'},{frame:'opaque'}],sourceCoverage:'unknown'}]);
+ assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:1,suspectCrop:1,imageCrop:1,other:1,completed:4});
+ const timing=JSON.parse(progress.dataset.ocrPipelineTiming).rows[0];assert.deepEqual([timing.scanPasses,timing.renderMs,timing.cropRenderMs,timing.recognizeCalls,timing.recognizeCompleted,timing.recognizeMs,timing.sourceReadyAt],[1,7,6,4,4,20,33]);
+ // Actual cancelled recognition remains an attempt, without a completed
+ // observation or a committed result. It cannot become coverage.
+ ocr.illustrations.scan=async(_lane,lo,_hi,deliver,_stopped,recognize,observe)=>{
+  observe('whole-image',lo);await recognize('cancelled');deliver(lo,{labels:['never']});
+ };
+ ocr.recognize=async(_lane,_frame,_mode,_memo,_page,onStart)=>{onStart();signal.abort();throw new DOMException('cancelled','AbortError');};
+ await assert.rejects(scan(job,2,2,(_p,r)=>results.push(r),()=>false,ocr,0,true),{name:'AbortError'});
+ assert.deepEqual(JSON.parse(progress.dataset.ocrWork),{wholeImage:2,suspectCrop:1,imageCrop:1,other:1,completed:4});
+ assert.equal(results.length,1);
+});
+
+test('actual app confirmation policy is deterministic, current and source-only; callback reaches the bounded document session',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
+ const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent','coverageRevision',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
+ const job={doc:{sections:[{units:[]}]}},progress={dataset:{}},terms=new Map([['focus','對焦']]);
+ let current=true,override=false,mode='valid';
+ const fence=()=>({current:()=>current,overridden:()=>override}),none=()=>null;
+ const {stickyHeldConfirmationCurrent}=await import('../src/ocr-coverage.mjs');
+ const readingRevision=['source-identity','terms'];
+ const {scanImageRange:scan,bump}=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>terms,fence,none,none,none,none,none,none,(_s,d)=>d,
+  async(source,_terms,call)=>{
+   if(mode==='provider')try{call('draft');}catch{}
+   return {text:mode==='wrong'?'其他（FOCUS）':'對焦（FOCUS）',review:mode==='review',untranslated:false};
+  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent,()=>readingRevision);
+ const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
+  async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm,revision)=>{
+   assert.equal(revision,readingRevision);
+   assert.equal(typeof confirm,'function');
+   const verified=await confirm(lo,'FOCUS');assert.ok(verified?.current());
+   current=false;assert.equal(verified.current(),false);assert.equal(await confirm(lo,'FOCUS'),null);current=true;assert.equal(verified.current(),false);
+   override=true;assert.equal(await confirm(lo,'FOCUS'),null);override=false;
+   for(const m of ['provider','wrong','review']){mode=m;assert.equal(await confirm(lo,'FOCUS'),null);}
+   mode='valid';assert.equal(await confirm(lo,'UNKNOWN'),null);
+   const transient=await confirm(lo,'FOCUS');assert.ok(transient.current());bump();bump();assert.equal(transient.current(),false);
+   deliver(lo,{labels:[]});
+  });
+ try{await scan(job,1,1,()=>{},()=>false,{signal:new AbortController().signal,illustrations:owner},0,true);}
+ finally{await owner.close();}
+});
+
+test('normal buffer cap preserves already buffered source custody; actual cancellation retires it',async()=>{
+ let ended;const done=new Promise(resolve=>ended=resolve);
+ const p=prefetchImagePages(async emit=>{try{emit(1,{labels:['one']});emit(2,{labels:['x'.repeat(200)]});}finally{ended();}},{maxBytes:100});
+ await done;assert.equal(p.current(),true);assert.deepEqual(await p.take(1),{labels:['one']});assert.equal(await p.take(2),null);
+ p.cancel();assert.equal(p.current(),false);await p.close();
+});
+
+test('passive pipeline timing preserves per-page source/queue/recognition and overlapping preview clocks without raw or duplicate completion',async()=>{
+ const {createImagePipelineTiming}=await import('../src/image-prefetch.mjs');
+ let now=1000,live=true;const q=createImagePipelineTiming({clock:()=>now,pageCurrent:p=>p===1?live:p===2,limit:2});
+ q.mark(1,'scan');const render=q.begin(1,'render');now=1010;render();render();
+ const rec=q.begin(1,'recognize');now=1020;const paint=q.begin(2,'preview');now=1040;rec();rec(false);
+ q.mark(1,'sourceReady');now=1060;const consume=q.begin(1,'consume'),reading=q.begin(1,'reading');
+ now=1070;paint();now=1080;reading();const commit=q.begin(1,'commit');now=1090;commit();consume();
+ now=1100;q.mark(1,'scan');now=1110;q.mark(1,'sourceReady');const canceled=q.begin(1,'recognize');now=1120;canceled(false);
+ let value=q.snapshot(),a=value.rows[0],b=value.rows[1];assert.equal(value.schema,'ocr-pipeline-timing-v2');
+ assert.deepEqual([a.scanPasses,a.scanAt,a.scanLastAt,a.sourceReadyAt,a.sourceReadyLastAt,a.renderMs,a.recognizeCalls,a.recognizeCompleted,a.recognizeMs,a.consumeAt,a.consumeDoneAt,a.readingMs,a.commitAt],[2,0,100,40,110,10,2,1,40,60,90,20,90]);
+ assert.deepEqual([b.previewAttempts,b.previewAt,b.previewDoneAt,b.previewMs],[1,20,70,50]);
+ assert.equal(Object.values(a).some(x=>typeof x==='string'),false);assert.equal(Object.values(b).some(x=>typeof x==='string'),false);
+ q.mark(10,'scan');q.begin(1,'foreign-input')();assert.equal(q.snapshot().rows.length,2);
+ live=false;assert.equal(q.snapshot().rows.length,1);live=true;assert.equal(q.snapshot().rows.length,1,'observed stale original cannot reappear');
+});
+
+test('ready ordinary page can begin reading before an earlier OCR page, commits stay ordered and stale drafts fail closed',async()=>{
+ const {scanImageGroups,createOrderedImageCommitBuffer}=await import('../src/image-prefetch.mjs');
+ let release;const blocked=new Promise(r=>release=r),commits=[];
+ const q=prefetchImagePages((emit,signal)=>scanImageGroups(async(from,to,send)=>{
+  if(from===1)await blocked;
+  for(let p=from;p<=to;p++)send(p,{labels:[p]});
+ },{first:1,last:4,lanes:2,shouldStop:()=>signal.aborted,emit,emitReady:true}));
+ const staged=createOrderedImageCommitBuffer({next:()=>commits.length+1,commit:(p,s)=>commits.push([p,s])});
+ const next=await q.takeReady(1,(p)=>staged.canStage(p));assert.equal(next.page,3);
+ staged.store(3,'three',null,()=>true);assert.deepEqual(commits,[]);
+ release();
+ for(let p=1;p<=2;p++){const item=await q.takeReady(p);assert.equal(item.page,p);staged.store(p,String(p),null,()=>true);}
+ assert.deepEqual(commits,[[1,'1'],[2,'2'],[3,'three']]);
+ assert.equal((await q.takeReady(4)).page,4);await q.close();
+ const observed=[];let live=true;
+ const other=createOrderedImageCommitBuffer({next:()=>observed.length+1,commit:(p)=>observed.push(p)});
+ other.store(2,'held',null,()=>live);live=false;
+ assert.throws(()=>other.store(1,'one',null,()=>true),/來源已變動/);assert.deepEqual(observed,[1]);
+});
+
+
+test('foreground OCR admission preserves every result, selected work is eligible, and normal lanes resume without cancelling active tasks',async()=>{
+ const {createDocumentOCRSession}=await import('../src/image-prefetch.mjs');
+ let selected=2,notes=0,closed=0;const listeners=new Set(),requests=new Map(),started=[],finished=[];
+ const priority={currentPage:()=>selected,subscribe:f=>{listeners.add(f);return ()=>listeners.delete(f);},onDeferred:()=>notes++};
+ const controller=new AbortController(),worker=createDocumentOCRSession(async lane=>({recognize(canvas){started.push([lane,canvas.id]);const r=Promise.withResolvers();requests.set(canvas.id,r);return r.promise;},close(){closed++;}}),controller.signal,priority);
+ const tick=()=>new Promise(r=>setImmediate(r)),select=p=>{selected=p;for(const f of listeners)f();},launch=(lane,page,id)=>worker.recognize(lane,{id},undefined,false,page,()=>finished.push('start:'+id)),done=(id,value)=>requests.get(id).resolve([value]);
+ try{
+  const a=launch(0,1,'a'),b=launch(1,3,'b');await tick();assert.deepEqual(started,[[0,'a']]);assert.equal(notes,1);
+  select(3);await tick();assert.deepEqual(started,[[0,'a'],[1,'b']]);done('b','B');assert.deepEqual(await b,['B']);done('a','A');assert.deepEqual(await a,['A']);
+  select(2);const c=launch(0,4,'c'),d=launch(1,5,'d');await tick();assert.deepEqual(started.at(-1),[0,'c']);done('c','C');assert.deepEqual(await c,['C']);await tick();assert.deepEqual(started.at(-1),[1,'d']);done('d','D');assert.deepEqual(await d,['D']);
+  const e=launch(0,6,'e'),f=launch(1,7,'f');await tick();assert.deepEqual(started.at(-1),[0,'e']);select(null);await tick();assert.deepEqual(started.at(-1),[1,'f']);done('e','E');done('f','F');assert.deepEqual(await Promise.all([e,f]),[['E'],['F']]);
+  assert.deepEqual(finished,['start:a','start:b','start:c','start:d','start:e','start:f']);assert.equal(closed,0,'priority never terminates active workers');
+  select(2);const g=launch(0,1,'g'),h=launch(1,4,'h');g.catch(()=>{});h.catch(()=>{});await tick();assert.equal(requests.has('h'),false);controller.abort();await assert.rejects(h,{name:'AbortError'});await assert.rejects(g,{name:'AbortError'});assert.equal(requests.has('h'),false);assert.equal(listeners.size,0);assert.equal(closed,2);
+ }finally{worker.close();}
+});
+
+test('live early ready take is nonblocking exact next page and never removes an unavailable or held item',async()=>{
+ let emit,finish;const pending=new Promise(r=>finish=r),p=prefetchImagePages(async f=>{emit=f;await pending;});await Promise.resolve();
+ const own={labels:[{text:'label'}]},other={labels:[{text:'later'}]};emit(2,other);assert.equal(p.hasReady(1),false);assert.equal(p.takeReadyNow(1,()=>true),null);
+ emit(1,own);assert.equal(p.hasReady(1),true);assert.equal(p.takeReadyNow(1,()=>false),null);assert.equal(p.takeReadyNow(1,()=>{throw Error('held')}),null);assert.equal(p.hasReady(1),true);
+ assert.deepEqual(p.takeReadyNow(1,(page,data)=>page===1&&data===own),{page:1,data:own});assert.equal(p.takeReadyNow(1,()=>true),null);assert.equal(await p.take(2),other);
+ emit(3,own);assert.equal(p.takeReadyNow(3,()=>{p.cancel();return true;}),null);assert.equal(p.hasReady(3),false);finish();await p.close();
+});
+
+
+test('passive figure timing counts the exact final post-dedup label occurrences and separates source decode and actual worker boot',async()=>{
+ const {createImagePipelineTiming}=await import('../src/image-prefetch.mjs');let now=0,live=true;
+ const q=createImagePipelineTiming({clock:()=>now,pageCurrent:()=>live,limit:1});
+ q.mark(1,'sourceOpen');now=5;q.mark(1,'scan');const decode=q.begin(1,'pageOpen');now=9;decode();
+ const boot=q.begin(1,'workerBoot'),render=q.begin(1,'render');now=12;render();now=20;boot();
+ const recog=q.begin(1,'recognize');now=27;recog();q.countLabels(1,[{text:'Pump 2'},{text:'晶圓'},{text:'Pump 2'}]);q.mark(1,'sourceReady');
+ const r=q.snapshot().rows[0];assert.deepEqual([r.sourceOpenAt,r.scanAt,r.pageOpenMs,r.workerBootCalls,r.workerBootCompleted,r.workerBootMs,r.workerBootAt,r.workerBootDoneAt,r.renderMs,r.recognizeMs,r.dedupedLabelCount,r.dedupedWordCount,r.dedupedCharacterCount],[0,5,4,1,1,11,9,20,3,7,3,5,12]);
+ assert.ok(Object.values(r).every(x=>x===null||typeof x==='number'));
+ let accessed=false;q.countLabels(1,[{get text(){accessed=true;return 'private';}}]);assert.equal(accessed,false);assert.equal(q.snapshot().rows[0].dedupedLabelCount,3);
+ q.countLabels(1,[]);assert.equal(q.snapshot().rows[0].dedupedCharacterCount,0);
+ live=false;assert.equal(q.snapshot().rows.length,0);live=true;q.countLabels(1,[{text:'old'}]);assert.equal(q.snapshot().rows.length,0);
+});

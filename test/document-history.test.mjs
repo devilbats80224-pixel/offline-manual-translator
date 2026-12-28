@@ -208,3 +208,20 @@ test('quarantine only an adjacent split peroxide reversal without mutating the s
  assert.deepEqual(storage.dump(),persisted);
  assert.ok(JSON.stringify((await h.exportForBackup({includeDrafts:true}))).includes(affirmative),'the original backup record remains available, but not displayable');
 });
+test('translation-time hash-only association observation persists atomically with exact target, no restore authority',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(91);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('native page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'verified-current-relation'}],automaticStore:false,paintAuthority:false}];
+ assert.equal((await h.save({...x,associationEvidence},{generation,associationCurrent:()=>true})).saved,true);
+ const saved=await h.get(x);assert.deepEqual(saved.record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(x,{generation})).saved,true);assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ const wrong={...x,body:[{...x.body[0],result:['changed']}]};
+ await assert.rejects(h.save({...wrong,associationEvidence},{generation,associationCurrent:()=>true}),/指紋/);
+ assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(wrong,{generation})).saved,true);assert.equal((await h.get(x)).record.associationEvidence,undefined);
+});
+
+test('revoked live association cannot be durably bound even if target hash still matches',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(92);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'existing-reviewed-context'}],automaticStore:false,paintAuthority:false}];
+ let calls=0;await assert.rejects(h.save({...x,associationEvidence},{generation,associationCurrent:()=>++calls===1}),/來源已變動/);assert.equal((await h.get(x)).record,null);
+});
