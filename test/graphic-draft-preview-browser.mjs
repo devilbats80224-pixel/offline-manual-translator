@@ -6,6 +6,7 @@ import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
 const source=String.raw`
 import {beginProtectedOwnerCanvas} from './src/pdf-native-scoped-layout.mjs';
+import {ocrFlatLabelBackdrop,proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget} from './src/ocr-flat-label-layout.mjs';
 import {graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame} from './src/graphic-draft-preview.mjs';
 globalThis.runGraphicDraftPreview=()=>{
  const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
@@ -28,7 +29,20 @@ globalThis.runGraphicDraftPreview=()=>{
  if(protectedOwner.finish()!=='held'||!same(read(),after))return {ok:false,stage:'protected-not-held'};
  const stale=open([]);if(!stale)return {ok:false,stage:'stale-open'};stale.context.fillStyle='black';stale.context.fillRect(10,6,2,2);valid=false;
  if(stale.finish()!=='stale'||!same(read(),after))return {ok:false,stage:'stale-not-held'};
- return {ok:true,actualCanvas:true,exactExterior:true,protectedNegative:true,staleNegative:true,saveVerified:false};
+ const tightCanvas=make(96,36),tg=tightCanvas.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});
+ tg.fillStyle='rgb(238,244,246)';tg.fillRect(0,0,96,36);tg.fillStyle='rgb(40,65,80)';tg.font='16px sans-serif';tg.fillText('Roller',10,26);
+ const sourcePixels=tg.getImageData(0,0,96,36).data,ink=[];for(let yy=0;yy<36;yy++)for(let xx=0;xx<96;xx++){const i=(yy*96+xx)*4;if(sourcePixels[i]!==238||sourcePixels[i+1]!==244||sourcePixels[i+2]!==246)ink.push([xx,yy]);}
+ const sourceBox=[Math.min(...ink.map(q=>q[0])),Math.min(...ink.map(q=>q[1])),Math.max(...ink.map(q=>q[0]))+1,Math.max(...ink.map(q=>q[1]))+1],tightFrame=[sourceBox[0]-1,sourceBox[1]-1,sourceBox[2],sourceBox[3]+1],tw=tightFrame[2]-tightFrame[0],th=tightFrame[3]-tightFrame[1];
+ let old='';if(ocrFlatLabelBackdrop(tg.getImageData(tightFrame[0],tightFrame[1],tw,th).data,tw,th,r=>{old=r;})!==null||old!=='edge')return {ok:false,stage:'actual-old-fixed-edge-red',old};
+ const mask=proveOwnedTightGraphicMask({pixels:sourcePixels,width:96,height:36,frame:tightFrame,source:sourceBox,words:[sourceBox]});if(!mask)return {ok:false,stage:'actual-owned-tight-mask'};
+ const badPixels=sourcePixels.slice(),edge=ink.find(q=>q[0]===sourceBox[2]-1);badPixels.set([40,65,80,255],(edge[1]*96+sourceBox[2])*4);let badReason='';
+ if(proveOwnedTightGraphicMask({pixels:badPixels,width:96,height:36,frame:tightFrame,source:sourceBox,words:[sourceBox],note:r=>{badReason=r;}})!==null||badReason!=='connected-foreign')return {ok:false,stage:'actual-connected-foreign'};
+ const localized=composeOwnedTightGraphicTarget({host:mask,translation:'清潔滾輪',createCanvas:make,current:()=>true});
+ if(!localized||localized.lines.join('')!=='清潔滾輪'||localized.targetInk<=0||localized.paintAuthority!==false)return {ok:false,stage:'actual-tight-glyph-composition'};
+ const tightTx=beginProtectedOwnerCanvas({target:tg,createCanvas:make,footprints:graphicDraftExteriorScopes(96,36,tightFrame),current:()=>true,verify:()=>true});if(!tightTx)return {ok:false,stage:'actual-tight-transaction'};
+ tightTx.context.putImageData(new ImageData(localized.pixels,tw,th),tightFrame[0],tightFrame[1]);
+ if(tightTx.finish({onCommit:(a,b)=>exactGraphicDraftDelta(a,b,96,36,tightFrame)})!=='committed'||!exactGraphicDraftDelta(sourcePixels,tg.getImageData(0,0,96,36).data,96,36,tightFrame))return {ok:false,stage:'actual-tight-exterior'};
+ return {ok:true,actualCanvas:true,exactExterior:true,protectedNegative:true,staleNegative:true,tightOldEdgeRed:true,tightActualTargetInk:localized.targetInk,connectedForeignHeld:true,saveVerified:false};
 };
 `;
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'graphic-draft-preview-entry.mjs'},bundle:true,platform:'browser',format:'iife',target:'chrome138',write:false,logLevel:'silent'});

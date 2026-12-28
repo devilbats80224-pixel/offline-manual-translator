@@ -27,13 +27,13 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
  // Identity alone cannot create an owner/context or target relation.
  assert.equal((await readReviewedPublicContextualSeedPage({doc:{fileDigest:heldEdition,renderComparison(){}},section:{p:1,units:[{text,orig:text,tr:null}]},profile:'fab',scope:'fab:document-'+heldEdition})).size,0);
 });
-test('only twenty-nine current-ready reviewed target fingerprints enter the bundled candidate',async()=>{
+test('only 107 current-ready reviewed target fingerprints enter the bundled candidate',async()=>{
  const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
- assert.equal(H(bytes),'22baacde9a35a94b150c4191c065ef0d4f6db0a3ee7f3075b6fabe02c7c833f6');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,29);
+ assert.equal(H(bytes),'6dc797da80b43104c37ee426999e345dbe14745fb7d35c68a977aa3cbf646a56');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,107);
  const fields=['scope','edition','page','unitSha','targetSha','pageSha','reviewSha','translation'].sort();
  const seen=new Set(),prior=new Set(backfill.rows.map(r=>JSON.stringify([r.edition,r.page,r.sourceSHA]))),targets=new Map();
  for(const r of backfill.rows){const a=targets.get(r.sourceSHA)??new Set();a.add(r.targetSHA);targets.set(r.sourceSHA,a);}
- for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),verifiedPublicSource(r.edition));assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
- assert.equal(new Set(seed.rows.map(r=>r.edition)).size,11);
- assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,24);
+ for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),seed.rows.indexOf(r)<29?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
+ assert.equal(new Set(seed.rows.map(r=>r.edition)).size,33);
+ assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,84);
 });

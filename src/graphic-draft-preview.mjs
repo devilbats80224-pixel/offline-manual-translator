@@ -25,12 +25,16 @@ function geometry(entry,labels){
  if(!dense(labels)||!r||!box(b)||!box(f)||!contains(f,b)||labels.filter(x=>x===entry).length!==1)return null;
  const frame=[Math.max(f[0],b[0]-1.6),Math.max(f[1],b[1]-1.6),Math.min(f[2],b[2]+1.6),Math.min(f[3],b[3]+1.6)];
  const sx=(b[2]-b[0])/(r[2]-r[0]),sy=(b[3]-b[1])/(r[3]-r[1]);
- const neighbors=[];
+ const neighbors=[],wordRefs=own(entry,'sourceWordRects');
+ const project=rr=>[b[0]+(rr[0]-r[0])*sx,b[3]-(rr[3]-r[1])*sy,b[0]+(rr[2]-r[0])*sx,b[3]-(rr[1]-r[1])*sy];
+ if(wordRefs!==undefined&&(!dense(wordRefs)||!wordRefs.length||wordRefs.length>85||wordRefs.some(q=>!box(q)||!contains(r,q))))return null;
+ const words=wordRefs?wordRefs.map(q=>project(q).map((v,i)=>i<2?Math.max(b[i],v):Math.min(b[i],v))):[];
+ if(words.some(q=>!box(q)||!contains(b,q)))return null;
  for(const other of labels)if(other!==entry){
   const q=own(other,'box'),rr=rect(other);if(!rr||overlaps(r,rr))return null;
   // Exact non-rotated OCR projection from the same source frame as the
   // selected box; conservatively retain any independent bound box too.
-  const mapped=[b[0]+(rr[0]-r[0])*sx,b[3]-(rr[3]-r[1])*sy,b[0]+(rr[2]-r[0])*sx,b[3]-(rr[1]-r[1])*sy];
+  const mapped=project(rr);
   if(!box(mapped)||q!==undefined&&!box(q))return null;
   for(const foreign of box(q)?[q,mapped]:[mapped]){
    if(overlaps(b,foreign))return null;
@@ -48,7 +52,7 @@ function geometry(entry,labels){
   }
  }
  if(!box(frame)||!contains(frame,b)||neighbors.some(q=>overlaps(q,frame)))return null;
- return {box:b,figure:f,rect:r,frame,neighbors};
+ return {box:b,figure:f,rect:r,frame,neighbors,words,wordRefs};
 }
 function currentGraphicRepair(entry,draft,repairDraft,labels,ordinal){
  const source=own(entry,"text"),target=own(draft,"text"),retryKind=own(draft,"retryKind");
@@ -78,11 +82,11 @@ export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal
   if(!dense(labels)||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||current()!==true)return {token:null,reason:"draft-current-held"};
   const text=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal),g=geometry(entry,labels);
   if(!text)return {token:null,reason:"draft-semantic-held"};if(!g)return {token:null,reason:"draft-geometry-held"};
-  const refs=labels.slice(),box0=Object.freeze(g.box.slice()),figure0=Object.freeze(g.figure.slice()),rect0=g.rect.slice(),frame0=Object.freeze(g.frame.slice()),neighbors0=Object.freeze(g.neighbors.map(q=>Object.freeze(q.slice())));
-  const exact=()=>{const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
+  const refs=labels.slice(),box0=Object.freeze(g.box.slice()),figure0=Object.freeze(g.figure.slice()),rect0=g.rect.slice(),frame0=Object.freeze(g.frame.slice()),neighbors0=Object.freeze(g.neighbors.map(q=>Object.freeze(q.slice()))),words0=Object.freeze(g.words.map(q=>Object.freeze(q.slice())));
+  const exact=()=>{const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&v.wordRefs===g.wordRefs&&v.words.length===words0.length&&v.words.every((q,i)=>same(q,words0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
   let valid=true;const live=()=>{try{return valid=valid&&exact()&&current()===true&&exact();}catch{return valid=false;}};
   if(!live())return {token:null,reason:"draft-current-held"};
-  const token=Object.freeze({ordinal,source:text.source,target:text.target,box:box0,figure:figure0,frame:frame0,neighbors:neighbors0});tokens.set(token,live);if(repairDraft)repairTokens.set(token,{repairDraft,entry,labels});return {token,reason:"draft-candidate"};
+  const token=Object.freeze({ordinal,source:text.source,target:text.target,box:box0,figure:figure0,frame:frame0,neighbors:neighbors0,words:words0});tokens.set(token,live);if(repairDraft)repairTokens.set(token,{repairDraft,entry,labels});return {token,reason:"draft-candidate"};
  }catch{return {token:null,reason:"draft-current-held"};}
 }
 export function prepareGraphicDraftPreview(args){return prepareGraphicDraftPreviewWithReason(args).token;}
@@ -94,7 +98,7 @@ export function bindGraphicDraftPreview(section,items){
   const lines=section.lines,result=section.result,unresolved=section.unresolved,trusted=section.labelBoxes;
   const exact=()=>section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===trusted&&items.every(t=>lines[t.ordinal]===t.source&&result[t.ordinal]===t.target&&unresolved[t.ordinal]===false&&!(trusted??[]).some(q=>q.i===t.ordinal||overlaps(q.box,t.frame)));
   if(!exact()||items.some(t=>{const repair=repairTokens.get(t);return used.has(t)||!tokens.get(t)?.()||repair&&!currentGraphicRepairOwner(repair.repairDraft,{entry:repair.entry,labels:repair.labels,source:t.source,target:t.target,retryKind:own(repair.repairDraft,"retryKind"),ordinal:t.ordinal,section});}))return false;
-  const rows=Object.freeze(items.map(t=>Object.freeze({i:t.ordinal,box:t.box,figure:t.figure,frame:t.frame,neighbors:t.neighbors})));
+  const rows=Object.freeze(items.map(t=>Object.freeze({i:t.ordinal,box:t.box,figure:t.figure,frame:t.frame,neighbors:t.neighbors,words:t.words})));
   const refs=items.slice();let valid=true;const current=()=>{try{return valid=valid&&exact()&&refs.length===items.length&&refs.every((t,i)=>items[i]===t&&tokens.get(t)?.())&&exact();}catch{return valid=false;}};
   if(!current())return false;
   for(const t of refs)used.add(t);
@@ -106,8 +110,8 @@ export function graphicDraftBindingObservation(section,delivered=null){
  const r=section&&bindingAttempts.get(section);if(!r)return null;
  return Object.freeze({ordinals:r.ordinals,binding:r.binding,lease:r.binding==='bound'&&delivered!==null&&bound.get(section)===delivered?'current':'not-current'});
 }
-const physicalReasons=new Set(['placed','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure','flat-backdrop','flat-draft-current-held','flat-draft-exterior-held','flat-draft-owner-held','flat-draft-protected-held','flat-draft-target-held','flat-font-fit','flat-owner-boundary','flat-pixel-size','flat-protected-overlap','flat-small-ink-color-held','flat-small-ink-geometry-held','flat-small-normalized-white-held','flat-small-owner-held','flat-small-proof-budget-held','flat-small-target-held','flat-small-white-held','flat-source-proof','flat-source-size','flat-stamp-held','flat-render-error','flat-protected-owner-held','flat-small-normalized-alpha','flat-small-normalized-dark-background','flat-small-normalized-detached-ink','flat-small-normalized-dimensions','flat-small-normalized-edge','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-lighter-pigment','flat-small-normalized-mixed-pigment','other-held']);
-const backdropReasons=new Set(['alpha','dark-background','detached-ink','dimensions','edge','ink-density-or-contrast','lighter-pigment','mixed-pigment']);
+const physicalReasons=new Set(['placed','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure','flat-backdrop','flat-draft-current-held','flat-draft-exterior-held','flat-draft-owner-held','flat-draft-protected-held','flat-draft-target-held','flat-font-fit','flat-owner-boundary','flat-pixel-size','flat-protected-overlap','flat-small-ink-color-held','flat-small-ink-geometry-held','flat-small-normalized-white-held','flat-small-owner-held','flat-small-proof-budget-held','flat-small-target-held','flat-small-white-held','flat-source-proof','flat-source-size','flat-stamp-held','flat-render-error','flat-protected-owner-held','flat-small-normalized-alpha','flat-small-normalized-dark-background','flat-small-normalized-detached-ink','flat-small-normalized-dimensions','flat-small-normalized-edge','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-lighter-pigment','flat-small-normalized-mixed-pigment','flat-tight-source-held','flat-tight-host-held','flat-tight-target-held','flat-tight-exterior-held','flat-tight-current-held','other-held']);
+const backdropReasons=new Set(['alpha','dark-background','detached-ink','dimensions','edge','ink-density-or-contrast','lighter-pigment','mixed-pigment','foreign-background','background-unresolved','foreign-ink','ink-unresolved','connected-foreign','unowned-component','word-ink-unresolved']);
 export function graphicDraftPhysicalObservation(binding,attempts){
  if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>24||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
  const rows=[];for(const r of attempts){

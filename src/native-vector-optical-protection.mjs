@@ -3,6 +3,7 @@
 // exactly one independently matched renderer operation in a temporary
 // comparison frame; they never alter source/clean bytes or grant paint.
 import {adjacentOperatorSnapshot,displayProtectedRect} from './rotated-native-frame.mjs';
+import {projectPdfjsDisplayPathFolds} from './native-pdfjs-display-path-fold.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const plans=new WeakMap(),probes=new WeakMap(),supports=new WeakMap();
@@ -37,18 +38,19 @@ const exactPath=(list,OPS,i)=>{
 };
 function vectorInventory(list,OPS,view){
  const unsupported=new Set(unsupportedPaintNames.map(k=>OPS[k]).filter(Number.isSafeInteger));if(list.fnArray.some(op=>unsupported.has(op)))return null;
- const geometry=atomicSourceProtectedGeometry({items:[]},new Set(),list,view,OPS,{fillGeometry:true,records:true});
- if(!Array.isArray(geometry))return null;
+ const projected=projectPdfjsDisplayPathFolds(list,OPS);if(!projected)return null;
+ const geometry=atomicSourceProtectedGeometry({items:[]},new Set(),list,view,OPS,{fillGeometry:true,records:true}),canonical=atomicSourceProtectedGeometry({items:[]},new Set(),projected.list,view,OPS,{fillGeometry:true,records:true});
+ if(!Array.isArray(geometry)||!Array.isArray(canonical))return null;
  const records=[];
  for(const r of geometry){
   if(r.kind!=='vector'||!valid(r.scope)||!Number.isSafeInteger(r.index)||r.index<0)return null;
   const path=exactPath(list,OPS,r.index);
-  if(path)records.push({...path,index:r.index,scope:r.scope.slice()});
+  if(path){const j=projected.orig.indexOf(r.index),matches=canonical.filter(q=>q.kind==='vector'&&q.index===j&&valid(q.scope)),signature=exactPath(projected.list,OPS,j);if(matches.length!==1||!signature)return null;records.push({...signature,index:r.index,scope:r.scope.slice(),canonicalScope:matches[0].scope.slice()});}
  }
  // Independently retain all real path, clipping, geometric and optical
  // state operations in the exact original order (no font alias identity).
  const stateSet=new Set(stateKeys.map(k=>OPS[k]).filter(Number.isSafeInteger)),state={fnArray:[],argsArray:[]};
- for(const [i,op] of list.fnArray.entries())if(stateSet.has(op)){state.fnArray.push(op);state.argsArray.push(list.argsArray[i]);}
+ for(const [i,op] of projected.list.fnArray.entries())if(stateSet.has(op)){state.fnArray.push(op);state.argsArray.push(projected.list.argsArray[i]);}
  const seal=adjacentOperatorSnapshot(state)?.seal;
  return seal?{records,seal}:null;
 }
@@ -61,7 +63,7 @@ export function captureNativeVectorOpticalSelection({list,OPS,view,indices,curre
   const opState=captureOps(OPS),snap=adjacentOperatorSnapshot(list),copy=Array.from({length:indices.length},(_,i)=>own(indices,String(i))),viewCopy=Array.from({length:4},(_,i)=>own(view,String(i)));
   if(!snap||!opState)return null;const old=vectorInventory(snap.list,opState.snapshot,viewCopy);if(!old)return null;
   const chosen=copy.map(i=>old.records.find(r=>r.index===i));
-  if(chosen.some(r=>!r||old.records.filter(q=>q.seal===r.seal&&q.draw===r.draw&&same(q.scope,r.scope)).length!==1))return null;
+  if(chosen.some(r=>!r||old.records.filter(q=>q.seal===r.seal&&q.draw===r.draw&&same(q.canonicalScope,r.canonicalScope)).length!==1))return null;
   let live=true;const stable=(memo=new Map())=>opState.current()&&denseNumericEqual(indices,copy)&&denseNumericEqual(view,viewCopy)&&boundarySeal(list,memo)===snap.seal;
   const structural=(memo=new Map())=>{if(!live)return false;try{return live=stable(memo);}catch{return live=false;}};
   const active=()=>{if(!live)return false;try{return live=structural()&&current()===true&&structural();}catch{return live=false;}};
@@ -81,7 +83,7 @@ export function bindNativeVectorCounterfactual(plan,{list,view,ordinal,mode,curr
   if(!sourceFence())return held('path-entry-held');
   const snap=adjacentOperatorSnapshot(list),now=snap&&vectorInventory(snap.list,p.OPS,p.view);
   if(!now||now.seal!==p.stateSeal)return held('path-state-held');
-  const selected=p.chosen[ordinal],matches=now.records.filter(r=>r.seal===selected.seal&&r.draw===selected.draw&&same(r.scope,selected.scope));
+  const selected=p.chosen[ordinal],matches=now.records.filter(r=>r.seal===selected.seal&&r.draw===selected.draw&&same(r.canonicalScope,selected.canonicalScope));
   if(matches.length!==1)return held('path-unique-held');const index=matches[0].index,viewCopy=Array.from({length:4},(_,i)=>own(view,String(i)));
   let live=true,omitted=0,renderList=null,bound=false,listMismatch=false;
   const stable=(memo=new Map())=>denseNumericEqual(view,viewCopy)&&boundarySeal(list,memo)===snap.seal&&p.structural(memo)&&sourceFence(memo);

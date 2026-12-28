@@ -4,6 +4,7 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 // the existing independent resource graph and full raw pixel proof remain.
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {projectPdfjsDisplayPathFolds} from './native-pdfjs-display-path-fold.mjs';
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function bindRecoveredNativeDisplayShows({sourceList,displayList,ops,groups,hashes}={}){
@@ -13,8 +14,8 @@ export function bindRecoveredNativeDisplayShows({sourceList,displayList,ops,grou
   if(!Number.isSafeInteger(show)||skip.size!==names.length||[...skip].some(x=>!Number.isSafeInteger(x))||skip.has(show))return null;
   const a=adjacentOperatorSnapshot(sourceList,{retainCurrent:true}),b=adjacentOperatorSnapshot(displayList,{retainCurrent:true});
   if(!a||!b||a.list.fnArray.length>6000||b.list.fnArray.length>6000||!equal(reviewedSingletonSelectedRawSHAs(a.list,{showText:show},groups),hashes))return null;
-  const state=list=>{const orig=[],fnArray=[],argsArray=[];for(const [i,n] of list.fnArray.entries())if(!skip.has(n)){orig.push(i);fnArray.push(n);argsArray.push(list.argsArray[i]);}return {orig,seal:adjacentOperatorSnapshot({fnArray,argsArray})?.seal};};
-  const sa=state(a.list),sb=state(b.list);if(!sa.seal||sa.seal!==sb.seal)return null;
+  const state=(list,fold=false)=>{const p=fold?projectPdfjsDisplayPathFolds(list,ops):{list,orig:list.fnArray.map((_,i)=>i)};if(!p)return null;const orig=[],fnArray=[],argsArray=[];for(const [i,n] of p.list.fnArray.entries())if(!skip.has(n)){orig.push(p.orig[i]);fnArray.push(n);argsArray.push(p.list.argsArray[i]);}return {orig,seal:adjacentOperatorSnapshot({fnArray,argsArray})?.seal};};
+  let sa=state(a.list),sb=state(b.list);if(!sa?.seal||sa.seal!==sb?.seal){sa=state(a.list,true);sb=state(b.list,true);}if(!sa?.seal||sa.seal!==sb?.seal)return null;
   const mapped=groups.map(g=>Object.freeze(g.map(n=>sb.orig[sa.orig.indexOf(n)])));
   if(mapped.flat().some((n,i,q)=>!Number.isSafeInteger(n)||i&&n<=q[i-1])||!equal(reviewedSingletonSelectedRawSHAs(b.list,{showText:show},mapped),hashes))return null;
   const sourceCurrent=captureAdjacentOperatorCurrent(sourceList,a),displayCurrent=captureAdjacentOperatorCurrent(displayList,b);if(!sourceCurrent||!displayCurrent)return null;

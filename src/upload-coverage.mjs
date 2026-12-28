@@ -436,7 +436,7 @@ export function rememberSourceBoundDraft(memo,key,draft,{proof,source,maintenanc
 // source rows. Recompute exact suffix including its count; fail closed on any
 // extra/missing/mutated or untyped row.
 const observedLabels=new WeakMap();
-const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.readingOnly,x.sourceGroupedObservation,x.lowConfidenceSourceObservation,x.graphicMemberIDs]));
+const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.sourceWordRects,x.readingOnly,x.sourceGroupedObservation,x.lowConfidenceSourceObservation,x.graphicMemberIDs]));
 export function captureOcrSourceContext(labels){
  if(!denseOwnDataArray(labels))return null;
  try{const token=Object.freeze({});observedLabels.set(token,{labels,refs:labels.slice(),graph:labelGraph(labels)});return token;}catch{return null;}

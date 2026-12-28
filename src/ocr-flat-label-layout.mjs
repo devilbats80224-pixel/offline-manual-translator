@@ -93,6 +93,117 @@ function hasDetachedNonLetter(pixels,w,h,channel,background,contrast,ratio=1){
    !components.some(other=>dotAbove(c,other)||dotAbove(other,c)));
 }
 
+// Tight current OCR source occupancy. A fixed white/blank border is not
+// needed: use actual owner pixel support, exact sampled flat backdrop and
+// connected ink. No pixel outside the actual OCR source can be erased.
+export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{}}={}){
+ const held=r=>{note(r);return null;};
+ const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height;
+ const contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
+ const [l,t,r,b]=frame,w=r-l,h=b-t,rgba=(x,y)=>((y*width+x)*4),sameRGB=(i,c)=>pixels[i]===c[0]&&pixels[i+1]===c[1]&&pixels[i+2]===c[2];
+ let background=null;
+ // Actual free pixels outside the recognized line, or exact word gaps when
+ // the line itself fills the available frame, establish its backdrop.
+ let samples=0;for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+  const i=rgba(x,y);if(pixels[i+3]!==255)return held('alpha');
+  if(inside(source,x,y))continue;
+  if(!background)background=[pixels[i],pixels[i+1],pixels[i+2]];
+  if(!sameRGB(i,background))return held('foreign-background');samples++;
+ }
+ if(!samples&&words.length)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+  if(words.some(q=>inside(q,x,y)))continue;
+  const i=rgba(x,y);if(!background)background=[pixels[i],pixels[i+1],pixels[i+2]];
+  if(!sameRGB(i,background))return held('foreign-background');samples++;
+ }
+ if(!background||!samples)return held('background-unresolved');
+ const mask=new Uint8Array(w*h),original=new Uint8ClampedArray(w*h*4);let ink=null,contrast=0,count=0;
+ for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+  const i=rgba(x,y),j=(y-t)*w+x-l;original.set(pixels.subarray(i,i+4),j*4);
+  if(sameRGB(i,background))continue;
+  if(!inside(source,x,y)||words.length&&!words.some(q=>inside(q,x,y)))return held('foreign-ink');
+  const c=Math.max(...background.map((v,k)=>Math.abs(v-pixels[i+k])));
+  mask[j]=1;count++;if(c>contrast){contrast=c;ink=[pixels[i],pixels[i+1],pixels[i+2]];}
+ }
+ if(!ink||contrast<85||!count)return held('ink-unresolved');
+ const delta=ink.map((v,k)=>v-background[k]),ch=delta.findIndex(v=>Math.abs(v)===contrast);
+ const checked=mask.slice(),wordInk=words.map(()=>false);
+ for(let j=0;j<mask.length;j++)if(mask[j]){
+  const i=rgba(l+j%w,t+Math.floor(j/w)),mix=(pixels[i+ch]-background[ch])/delta[ch];
+  if(mix<0||mix>1.000001||delta.some((v,k)=>Math.abs(pixels[i+k]-background[k]-mix*v)>7))return held('mixed-pigment');
+ }
+ for(let j=0;j<checked.length;j++)if(checked[j]){
+  const q=[j];checked[j]=0;let owned=words.length===0;
+  for(let k=0;k<q.length;k++){
+   const p=q[k],x=l+p%w,y=t+Math.floor(p/w);
+   for(let n=0;n<words.length;n++)if(inside(words[n],x,y)){owned=true;wordInk[n]=true;}
+   for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++){
+    if(inside(frame,xx,yy)){const n=(yy-t)*w+xx-l;if(checked[n]){checked[n]=0;q.push(n);}continue;}
+    // Real connected edge ink is foreign; no requirement for a blank
+    // fixed margin, only an actual adjacent-pixel connectivity check.
+    if(xx<0||yy<0||xx>=width||yy>=height)return held('connected-foreign');
+    const i=rgba(xx,yy);if(pixels[i+3]!==255||!sameRGB(i,background))return held('connected-foreign');
+   }
+  }
+  if(!owned)return held('unowned-component');
+ }
+ if(words.length&&wordInk.some(v=>!v))return held('word-ink-unresolved');
+ if(!words.length){
+  const rows=new Uint16Array(h),cols=new Uint16Array(w);for(let j=0;j<mask.length;j++)if(mask[j]){rows[Math.floor(j/w)]++;cols[j%w]++;}
+  if(count>w*h*.54||rows.some(n=>n>w*.82)||cols.some(n=>n>h*.9))return held('ink-density-or-contrast');
+  const gray=new Uint8ClampedArray(original.length);for(let i=0;i<gray.length;i+=4){const c=255-Math.abs(original[i+ch]-background[ch]);gray[i]=gray[i+1]=gray[i+2]=c;gray[i+3]=255;}
+  if(hasDetachedNonLetter(gray,w,h,0,255,contrast))return held('detached-ink');
+ }
+ return {background,ink,mask,original,w,h,count,sourceOnly:true,paintAuthority:false};
+}
+
+// Measure actual glyph extents and available space; preserve every source
+// character of the Chinese reading, breaking only at a legal text boundary.
+export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
+ if(typeof text!=='string'||!text||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||typeof measure!=='function')return null;
+ const segments=text.match(/\p{Script=Han}|\s+|[^\p{Script=Han}\s]+/gu);if(!segments||segments.join('')!==text)return null;
+ const attempt=size=>{const lines=[];let value='';
+  const get=t=>{const m=measure(t,size);return m&&[m.left,m.right,m.ascent,m.descent].every(Number.isFinite)&&m.left+m.right>=0&&m.ascent+m.descent>0?m:null;};
+  for(const piece of segments){const next=value+piece,m=get(next);if(m&&m.left+m.right<=w){value=next;continue;}if(!value)return null;const before=get(value);if(!before||before.left+before.right>w)return null;lines.push({text:value,...before});value=piece;const n=get(value);if(!n||n.left+n.right>w)return null;}
+  if(value){const m=get(value);if(!m||m.left+m.right>w)return null;lines.push({text:value,...m});}
+  const total=lines.reduce((n,m)=>n+m.ascent+m.descent,0);if(!lines.length||total>h)return null;
+  const gap=(h-total)/(lines.length+1);let y=gap;return {size,lines:lines.map(m=>{const x=(w-m.left-m.right)/2+m.left,baseline=y+m.ascent;y+=m.ascent+m.descent+gap;return {text:m.text,x,y:baseline};})};
+ };
+ let low=0,high=Math.min(h*2,maxSize),best=null;for(let i=0;i<30;i++){const mid=(low+high)/2,r=attempt(mid);if(r){best=r;low=mid;}else high=mid;}
+ return best;
+}
+
+// Actual Canvas glyph pixels, composed only on the already proved source
+// mask and actual available flat pixels. The caller still owns the detached
+// protected host transaction and compares its complete actual result.
+export function composeOwnedTightGraphicTarget({host,translation,createCanvas,current}={}){
+ let glyph,tile;
+ try{
+  const {w:rw,h:rh,original:origin,mask,background,ink}=host??{};
+  if(!Number.isSafeInteger(rw)||!Number.isSafeInteger(rh)||rw<1||rh<1||rw*rh>350000||!(origin instanceof Uint8ClampedArray)||origin.length!==rw*rh*4||!(mask instanceof Uint8Array)||mask.length!==rw*rh||!Array.isArray(background)||background.length!==3||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255)||typeof translation!=='string'||!translation||typeof createCanvas!=='function'||typeof current!=='function')return null;
+  const owned=mask.slice(),original=origin.slice(),bg=background.slice(),fg=ink.slice();
+  let valid=true;const fixed=()=>host.original===origin&&host.mask===mask&&host.background===background&&host.ink===ink&&host.w===rw&&host.h===rh&&origin.every((v,i)=>v===original[i])&&mask.every((v,i)=>v===owned[i])&&background.every((v,i)=>v===bg[i])&&ink.every((v,i)=>v===fg[i]);
+  const live=()=>{try{return valid=valid&&fixed()&&current()===true&&fixed();}catch{return valid=false;}};
+  if(!live())return null;
+  glyph=createCanvas(rw+2,rh+2);tile=createCanvas(rw,rh);
+  const g=glyph.getContext('2d',{willReadFrequently:true}),out=tile.getContext('2d',{willReadFrequently:true}),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+  const measure=(text,size)=>{g.font=size+'px '+family;const m=g.measureText(text);return {left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
+  const render=fit=>{g.clearRect(0,0,glyph.width,glyph.height);g.font=fit.size+'px '+family;g.fillStyle='rgb('+fg.join(',')+')';g.textAlign='left';g.textBaseline='alphabetic';for(const line of fit.lines)g.fillText(line.text,line.x+1,line.y+1);const p=g.getImageData(0,0,glyph.width,glyph.height).data;let count=0;for(let yy=0;yy<glyph.height;yy++)for(let xx=0;xx<glyph.width;xx++){if(p[(yy*glyph.width+xx)*4+3]===0)continue;if(xx===0||yy===0||xx===glyph.width-1||yy===glyph.height-1)return null;count++;}return count?{pixels:p,count}:null;};
+  let fit=fitTightGraphicTarget(translation,rw,rh,measure),drawn=fit&&render(fit);
+  if(fit&&!drawn){let low=0,highSize=fit.size,best=null;for(let n=0;n<12;n++){const size=(low+highSize)/2,q=fitTightGraphicTarget(translation,rw,rh,measure,size),actual=q&&render(q);if(actual){best=q;low=size;}else highSize=size;}fit=best;drawn=fit&&render(fit);}
+  if(!fit||!drawn||fit.lines.map(r=>r.text).join('')!==translation||!live())return null;
+  const cleaned=original.slice();for(let j=0;j<owned.length;j++)if(owned[j]){cleaned.set(bg,j*4);cleaned[j*4+3]=255;}
+  out.putImageData(new ImageData(cleaned,rw,rh),0,0);out.drawImage(glyph,-1,-1);
+  const planned=out.getImageData(0,0,rw,rh).data;
+  for(let j=0;j<owned.length;j++){
+   const i=j*4,xx=j%rw,yy=Math.floor(j/rw),alpha=drawn.pixels[((yy+1)*glyph.width+xx+1)*4+3];
+   if(!owned[j]&&alpha===0&&[0,1,2,3].some(k=>planned[i+k]!==original[i+k]))return null;
+   if(owned[j]&&alpha===0&&[0,1,2].some(k=>planned[i+k]!==bg[k]))return null;
+  }
+  return live()?{pixels:new Uint8ClampedArray(planned),size:fit.size,lines:fit.lines.map(q=>q.text),targetInk:drawn.count,previewCandidate:true,paintAuthority:false}:null;
+ }catch{return null;}finally{if(glyph)glyph.width=glyph.height=0;if(tile)tile.width=tile.height=0;}
+}
+
 // The bilingual reading is immutable. Only the existing verified lexical
 // visual policy can omit a redundant original term, and only after full fit.
 // Geometry, source-pixel and output ownership proofs remain caller gates.

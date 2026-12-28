@@ -464,3 +464,9 @@ test('surviving actual uncertain English is a distinct reading only, not owner o
  const bounded=imageTextCandidates(overflow,{imageRegions:[{x:0,y:0,w:15010,h:20}],textRegions:[],preserveUncertain:true});
  assert.equal(bounded.labels.length,1500);assert.equal(bounded.rejected.lowConfidence,1501);
 });
+
+test("current OCR word geometry is retained only from exact same projected recognized label",()=>{
+ const regions=[{x:0,y:0,w:100,h:50}],line={text:'CLEAN ROLLER',confidence:96,bbox:{x0:10,y0:10,x1:90,y1:25},words:[{text:'CLEAN',confidence:95,bbox:{x0:10,y0:10,x1:40,y1:25}},{text:'ROLLER',confidence:96,bbox:{x0:45,y0:10,x1:90,y1:25}}]};
+ const actual=imageTextCandidates([line],{imageRegions:regions,textRegions:[]}).labels[0];assert.deepEqual(actual.sourceWordRects,[[10,10,40,25],[45,10,90,25]]);
+ const mismatch=imageTextCandidates([{...line,words:[{...line.words[0],text:'OTHER'},line.words[1]]}],{imageRegions:regions,textRegions:[]}).labels[0];assert.equal(mismatch.sourceWordRects,undefined);
+});
