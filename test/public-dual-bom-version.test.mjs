@@ -71,7 +71,8 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  assert.ok(a>=0&&b>a);
  const atomicA=src.indexOf('  let atomicPrimaryRevision=0;'),atomicB=src.indexOf('  let disjointFitRevision=0;',atomicA);
  assert.ok(atomicA>=0&&atomicB>atomicA);
- const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\n'+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
+ const phaseLine=src.split('\n').find(l=>l.includes('const uiLayoutPhase='));assert.ok(phaseLine);
+ const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\nconst uiCheckpoint=null;'+phaseLine+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
   mockImports:['prepareDualBomMarkerPlan','prepareFo17CompactMarkerPlan'],prelude:`const {digest,sections,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave}=ctx;
   const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},reconstructedBodyProofs=new Map(),nativeReplacementProducer=null,klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;}).call({sections});'});

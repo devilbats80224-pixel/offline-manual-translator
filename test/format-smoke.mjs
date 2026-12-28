@@ -123,6 +123,7 @@ try {
  }
  const witness=await page.evaluate(()=>globalThis.__formatAutoLifecycleWitness?.()).catch(()=>null);
  console.log('FORMAT_AUTO_LIFECYCLE',JSON.stringify(witness));
+ assert.ok(witness?.firstOcrLoad?.queue?.length===4&&witness.firstOcrLoad.queue.slice(0,3).some(stage=>stage==='pending'),'Actual OCR worker must begin while unrelated Office body work is still pending in mixed batch');
  assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
  assert.ok(await page.locator('#results pre').count()>0);
  for(const [name,b] of inputs){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prefetchImagePages} from '../src/image-prefetch.mjs';
+import {prefetchImagePages,chooseBatchImagePrefetchOwner} from '../src/image-prefetch.mjs';
 
 test('recognition starts before body translation requests any recognized page',async()=>{
  const calls=[];
@@ -306,4 +306,30 @@ test('passive figure timing counts the exact final post-dedup label occurrences 
  let accessed=false;q.countLabels(1,[{get text(){accessed=true;return 'private';}}]);assert.equal(accessed,false);assert.equal(q.snapshot().rows[0].dedupedLabelCount,3);
  q.countLabels(1,[]);assert.equal(q.snapshot().rows[0].dedupedCharacterCount,0);
  live=false;assert.equal(q.snapshot().rows.length,0);live=true;q.countLabels(1,[{text:'old'}]);assert.equal(q.snapshot().rows.length,0);
+});
+
+test('mixed Office and PDF batch begins one exact pending image owner without waiting for unrelated body work',async()=>{
+ const make=(kind,bodyDone=false)=>({doc:{sections:[{},{}],hasEnglish:true,...(kind==='pdf'?{scanIllustrations(){}}:{})},sections:bodyDone?[{},{}]:[],imageSections:[],autoOcr:kind==='pdf'});
+ const office=make('word'),other=make('sheet'),one=make('pdf'),two=make('pdf'),done=make('pdf',true);
+ const rules={enabled:true,onePage:false,finished:j=>j.sections.length===j.doc.sections.length,awaitingImages:j=>j.autoOcr};
+ assert.equal(chooseBatchImagePrefetchOwner([office,other,one],office,rules),one);
+ assert.equal(chooseBatchImagePrefetchOwner([one,two],two,rules),two);
+ assert.equal(chooseBatchImagePrefetchOwner([one],one,rules),one);
+ assert.equal(chooseBatchImagePrefetchOwner([office,done],office,rules),null);
+ assert.equal(chooseBatchImagePrefetchOwner([one],one,{...rules,onePage:true}),null);
+ assert.equal(chooseBatchImagePrefetchOwner([one],one,{...rules,enabled:false}),null);
+ let started=0;const p=prefetchImagePages(async emit=>{started++;await emit(1,{labels:[]});},{owner:one});
+ await Promise.resolve();await Promise.resolve();assert.equal(started,1);
+ assert.equal(p.ownedBy(one),true);assert.equal(p.ownedBy(two),false);assert.equal(p.ownedBy(office),false);assert.equal(p.hasReady(1),true);
+ const doc=one.doc;one.doc={...doc};assert.equal(p.ownedBy(one),false);one.doc=doc;assert.equal(p.ownedBy(one),false);
+ p.cancel();assert.equal(p.ownedBy(one),false);await p.close();
+ const q=prefetchImagePages(async emit=>emit(1,{labels:[]} ),{owner:two});assert.equal(q.ownedBy(two),true);q.cancel();assert.equal(q.ownedBy(two),false);await q.close();
+});
+
+
+test('owned OCR prefetch refuses replacement before deferred start and during emit',async()=>{
+ const owner={doc:{sections:[]}};let calls=0;const prior=owner.doc;
+ const p=prefetchImagePages(async emit=>{calls++;emit(1,{labels:[]});},{owner});owner.doc={sections:[]};await Promise.resolve();owner.doc=prior;assert.equal(p.ownedBy(owner),false);assert.equal(p.hasReady(1),false);await p.close();assert.equal(calls,0);
+ let release,started,proceed=new Promise(r=>release=r),observed=new Promise(r=>started=r),emitted;
+ const q=prefetchImagePages(async(emit,signal)=>{started();await proceed;emitted=emit(2,{labels:[]});assert.equal(signal.aborted,true);},{owner});await observed;owner.doc={sections:[]};release();await Promise.resolve();await Promise.resolve();owner.doc=prior;assert.equal(q.ownedBy(owner),false);assert.equal(await q.take(2),null);await q.close();assert.equal(emitted,false);
 });

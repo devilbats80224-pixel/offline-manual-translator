@@ -1,3 +1,4 @@
+import {assertCurrentPdfGuideControls} from './pdf-guide-runtime-compatibility.mjs';
 import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
 import {openAdvanced} from './open-advanced.mjs';
@@ -164,6 +165,7 @@ const select=async(page,name,input)=>{
  await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000});
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
+ await assertCurrentPdfGuideControls(page);
  const captionInk=await page.evaluate(()=>{
    const count=id=>{
      const c=document.getElementById(id),g=c.getContext('2d'),sx=c.width/500,sy=c.height/360;

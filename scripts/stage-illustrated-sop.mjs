@@ -1,4 +1,4 @@
-import {launchCompatibleCaptureRuntime} from './pages-launch-icons.mjs';
+import {launchHtml,stripLaunchHtml,launchHead} from './pages-launch-icons.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
@@ -18,6 +18,46 @@ const expectedCapture='ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...CURRENT_NAMES.map(n=>'sop/images/'+n)]);
 export const retinaGuideFiles=Object.freeze(['sop/index.html','sop/style.css',...retinaNames.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex'),root=fileURLToPath(new URL('../',import.meta.url));
+
+// The illustrated guide covers the PDF workflow. Office-only additions are
+// not a new PDF guide revision: these exact reviewed hidden controls and
+// scoped CSS can be projected away, with EVERY original PDF byte retained.
+// Any visible/current PDF UI change still requires an actual new guide.
+export function pdfGuideShellCompatible(bytes){
+ try{
+  if(!Buffer.isBuffer(bytes))return false;
+  if(H(bytes)===expectedShell)return true;
+  const text=bytes.toString('utf8');if(!Buffer.from(text).equals(bytes))return false;
+  const remove=(input,start,end,sha)=>{
+   const a=input.indexOf(start),z=input.indexOf(end,a+start.length);
+   if(a<0||a!==input.lastIndexOf(start)||z<a)return null;
+   const at=z+end.length,value=input.slice(a,at);return H(Buffer.from(value))===sha?input.slice(0,a)+input.slice(at):null;
+  };
+  let projected=remove(text,'\n/* Local Office preview','\n\n','cff73108ec6598a49bab0283e2ad58b7bda2e31815f1e334a48bd0b3f11f2b84');
+  if(projected===null)return false;
+  projected=remove(projected,'<button id="office-compare-open" hidden disabled>','</button>','cb68f66a0b19520e00612f9b194268a0c4dfc71b8971e22c8fe9d8500903e593');if(projected===null)return false;
+  projected=remove(projected,'<section id="office-compare" hidden ','</section>\n','fd46a85252794a5fdd734619c0f2f572784a4bbfafa9e7439f8e5f8c3e2eedd0');
+  return projected!==null&&H(Buffer.from(projected))===expectedShell;
+ }catch{return false;}
+}
+// Authenticate the current actual staged package separately from the historical
+// guide capture. Only the authored static PDF shell is compared; a new engine
+// or asset digest is not misrepresented as a newly captured screenshot.
+export function currentPdfGuideRuntimeCompatible(runtime,bytes){
+ try{
+  if(!/^[a-f0-9]{40}$/u.test(runtime?.commit??'')||!Buffer.isBuffer(bytes)||H(bytes)!==runtime.index_sha256)return false;
+  let html=bytes.toString('utf8');if(!Buffer.from(html).equals(bytes))return false;
+  if(html.slice(0,2000).includes(launchHead)){const original=stripLaunchHtml(html);if(launchHtml(original)!==html)return false;html=original;}
+  const marker='<template id="title-surprise-data">',end=html.indexOf(marker);if(end<0)return false;
+  let prefix=html.slice(0,end+marker.length);
+  for(const [name,placeholder] of [['paperflow-build','@@REPEAT_BUILD@@'],['paperflow-legacy-recipe','@@REPEAT_LEGACY@@']]){
+   const pattern=new RegExp('<meta name="'+name+'" content="([a-f0-9]{64})">','gu'),matches=[...prefix.matchAll(pattern)];
+   if(matches.length!==1)return false;prefix=prefix.replace(matches[0][0],'<meta name="'+name+'" content="'+placeholder+'">');
+  }
+  return pdfGuideShellCompatible(Buffer.from(prefix+'@@TITLE_SURPRISE@@</template>\n<script>@@APP@@</script>@@ASSETS@@</html>\n'));
+ }catch{return false;}
+}
+
 export function validateUnobscuredPresentation(r){
  const q=r?.presentation;if(q?.schema!=='translator-actual-unobscured-guide-v1'||q.commit!=='949b50c49af4207673165b1eef4190b4f2f95fc6'||q.htmlSHA!==expectedCapture||q.syntheticOnly!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.visibilityDiagnosticSHA!=='5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037'||q.verifiedTranslation!==true||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||!/^[0-9a-f]{64}$/.test(q.artifactSHA??'')||!/^[0-9a-f]{64}$/.test(q.originalSHA??'')||q.captures?.length!==ALL_NAMES.length)throw Error('Actual unobscured guide receipt missing');
  const expected={'01-input':[['#drop',null]],'01-start':[['#go',null]],'03-region':[['#region-mode',null]],'03-region-result':[['#region-undo',null]],'04-export':[['#save',null]],'04-history':[['#history-enabled',null]],'05-auto-start':[['#auto-start',null]],'05-completion':[['#count',null]],'05-page':[['#pdf-compare-page',1],['#pdf-compare-range',2]],'05-page-step':[['#page-step',null]],'06-memory':[['#memory-enabled',null]],'06-public':[['#public-auto',null]],'06-reading':[['#reading',1],['#workspace-save',2],['#workspace-open',3]]};
@@ -90,12 +130,14 @@ export async function guideRuntimeForOutput(output,source=join(root,'illustrated
 }
 async function compatibleGuideRuntime(output,source,old){
  const runtime={commit:old.commit,index_sha256:old.index_sha256},receipt=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
- if(receipt.schema==='translator-retina-guide-manifest-v2'&&old.index_sha256!==verifiedPriorCaptureRuntime.index_sha256)
-  return launchCompatibleCaptureRuntime(runtime,await readFile(join(output,'index.html')),verifiedPriorCaptureRuntime);
+ if(receipt.schema==='translator-retina-guide-manifest-v2'&&old.index_sha256!==verifiedPriorCaptureRuntime.index_sha256){
+  if(!currentPdfGuideRuntimeCompatible(runtime,await readFile(join(output,'index.html'))))throw Error('Guide current PDF UI source changed; capture updated guide before deployment');
+  return verifiedPriorCaptureRuntime;
+ }
  return runtime;
 }
 export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
- if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
+ if(!pdfGuideShellCompatible(await readFile(shell)))throw Error('Guide UI source changed; capture updated guide before deployment');
  const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
  const expectedRuntime=await compatibleGuideRuntime(output,source,old);
  const files=await guideContents(source,{expectedRuntime});

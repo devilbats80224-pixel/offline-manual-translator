@@ -10,6 +10,16 @@ export function exactPreviewPdfPixels(box,viewport,width,height){
  return rect[0]>=0&&rect[1]>=0&&rect[2]<=width&&rect[3]<=height&&rect[0]<rect[2]&&rect[1]<rect[3]?rect:null;
 }
 
+// Select an independently created exact PDF.js viewport. Never infer a
+// scale from rounded canvas dimensions or resample a candidate image.
+export function selectExactPreviewViewport(primary,directViewports,{width,height,afterWidth,afterHeight,renderPath}={}){
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<=0||height<=0||width!==afterWidth||height!==afterHeight||!Array.isArray(directViewports))return null;
+ const matches=[primary,...(renderPath==='direct'?directViewports:[])].filter(v=>v&&Number.isFinite(v.width)&&Number.isFinite(v.height)&&width===Math.ceil(v.width)&&height===Math.ceil(v.height)&&Array.isArray(v.transform)&&v.transform.length===6&&v.transform.every(Number.isFinite));
+ if(!matches.length)return null;
+ const first=matches[0],same=v=>v.width===first.width&&v.height===first.height&&v.transform.every((n,i)=>Object.is(n,first.transform[i]));
+ return matches.every(same)?first:null;
+}
+
 // Serialized directly into the actual candidate browser. Compact controls
 // have verified gray/gradient backdrops, not paper-white backgrounds. Use
 // the same signed contrast transition as independent compact Save (while

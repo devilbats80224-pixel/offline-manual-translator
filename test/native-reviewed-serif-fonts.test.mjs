@@ -31,7 +31,13 @@ test('exact reviewed Serif package is separately identified and actual binary cu
 });
 
 test('historical subset stays immutable; exact current approved target changes retire old route without blocking packager',async()=>{
- const scope=resolveReviewedSerifScope(manifest,registry,H);assert.ok(scope);assert.equal(scope.active.length,41);assert.equal(scope.retired.length,1);assert.equal(scope.unreviewed.length,2);
+ const scope=resolveReviewedSerifScope(manifest,registry,H);assert.ok(scope);assert.equal(scope.active.length,41);assert.equal(scope.retired.length,1);assert.equal(scope.unreviewed.length,4);
+ assert.deepEqual(scope.unreviewed.map(r=>[r.sourceSHA,r.targetSHA]).sort(),[
+ ['db98199da8c2c3117e3ae156af27980001427025a3bfc19294775dede7a03ce6','f98107532e7d1d6465d3537cf1b918e2d2f8ae8968637bd760af178b55549cd9'],
+ ['22623f38ad925d8f019cd76221c054e1f577ed335683721c3be3b1c3bb5a814b','8cfb5ce7b339e04d83531b854769a2551215631c45c28cc13b23a489c079f592'],
+ ['be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107','7072113a08291748617c1c60d1395afdaf1a374c320b67938766f2fdaaad4a26'],
+ ['6ad1c5df23ae257c3e63f497b1cf43c4e4c290d3fe6a67e2815eb82f7eb459de','32ef18243095f3fae1677daf260db7ffe015eb740c4dd40f7e0e4783d9739e74']
+ ].sort());assert.ok(scope.unreviewed.every(r=>reviewedSerifCurrentTargetRoute(scope,r)==='generic-authored-rendering-required'));
  const {previous,current}=scope.retired[0];assert.equal(previous.sourceSHA,current.sourceSHA);assert.equal(previous.targetSHA,'f0327c852cbfa03d387d3238a6ff45fa237427ffd187974c3703f43cf57d415a');assert.equal(current.targetSHA,'931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0');
  assert.equal(reviewedSerifCurrentTargetRoute(scope,previous),null);assert.equal(reviewedSerifCurrentTargetRoute(scope,current),'generic-authored-rendering-required');assert.equal(reviewedSerifCurrentTargetRoute(scope,scope.active[0]),'reviewed-subset');
  const altered=structuredClone(registry),g=altered.pages.flatMap(p=>p.groups).find(g=>g.sourceSHA===current.sourceSHA);g.target+='錯';assert.equal(resolveReviewedSerifScope(manifest,altered,H),null);

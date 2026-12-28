@@ -216,3 +216,20 @@ test('word-seeded actual pigment support extends through connected source glyph,
  // is a genuinely connected foreign component, not mere free-pixel noise.
  for(let x=2;x<=6;x++)put(x,10,[0,68,101,255]);let reason='';assert.equal(proveOwnedVariedGraphicMask({...args,note:r=>reason=r}),null);assert.equal(reason,'connected-foreign');
 });
+
+test('current word-seeded measured raster route distinguishes a pale connected edge from actual strong foreign ink',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const width=82,height=34,frame=[1,1,81,33],source=[5,4,81,31],words=[[7,5,30,29],[48,5,81,29]],pixels=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<pixels.length;i+=4)pixels.set([255,255,255,255],i);
+ const put=(x,y,v)=>pixels.set([v,v,v,255],(y*width+x)*4);
+ // Actual word-owned dark ink touches the source frame; only a pale
+ // antialiased edge continues into the independent halo pixel.
+ for(let y=10;y<24;y++)for(const x of [8,9,24,25,49,50,79,80])put(x,y,8);
+ put(81,16,240);
+ const args={pixels,width,height,frame,source,words};
+ let old=null;assert.equal(review.proveOwnedTightGraphicMask({...args,note:r=>old=r}),null);assert.equal(old,'connected-foreign');
+ const proof=review.proveOwnedGraphicMaskForPreview(args);assert.ok(proof.value);assert.equal(proof.firstRefusal,'connected-foreign');assert.equal(proof.value.mode,'varied');
+ const composed=review.composeOwnedTightGraphicTarget({host:proof.value,translation:'清潔',createCanvas,current:()=>true});
+ assert.ok(composed);assert.ok(composed.pixels.some((v,i)=>v!==proof.value.original[i]));assert.equal(pixels[(16*width+81)*4],240);
+ put(81,16,8);const foreign=review.proveOwnedGraphicMaskForPreview(args);assert.equal(foreign.value,null);assert.equal(foreign.refusal,'connected-foreign');
+});

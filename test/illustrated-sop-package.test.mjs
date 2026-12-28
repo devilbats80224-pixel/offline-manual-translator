@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';
-import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
+import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual,pdfGuideShellCompatible,currentPdfGuideRuntimeCompatible} from '../scripts/stage-illustrated-sop.mjs';
 const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
 const isRetina=receipt.schema==='translator-retina-guide-manifest-v2';
 if(!isRetina)test('verified guide only stages exact real public manual and unchanged settings assets and independent live readback',async()=>{
@@ -43,4 +43,17 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
   await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:change}),/deployed bytes mismatch/);
   await assert.rejects(stageIllustratedGuide(dir,{shell:join(dir,'build.json')}),/UI source changed/);
  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('independent PDF guide retains historical capture identity only for the exact unchanged PDF shell and hidden Office additions',async()=>{
+ const {createHash}=await import('node:crypto'),shell=await readFile(new URL('../src/shell.html',import.meta.url));
+ assert.equal(pdfGuideShellCompatible(shell),true);
+ const text=shell.toString('utf8');
+ for(const bad of [text.replace('PDF 拖曳對照','不同操作'),text.replace('id="office-compare-open" hidden','id="office-compare-open"'),text.replace('.office-preview-notes','main'),text.replace('id="region-mode"','id="region-other"')])assert.equal(pdfGuideShellCompatible(Buffer.from(bad)),false);
+ const prefix=text.slice(0,text.indexOf('@@TITLE_SURPRISE@@')).replace('@@REPEAT_BUILD@@','a'.repeat(64)).replace('@@REPEAT_LEGACY@@','b'.repeat(64));
+ const pack=Buffer.from(prefix+'synthetic-data</template><script>/* arbitrary engine */</script></html>'),root={commit:'a'.repeat(40),index_sha256:createHash('sha256').update(pack).digest('hex')};
+ assert.equal(currentPdfGuideRuntimeCompatible(root,pack),true);
+ assert.equal(currentPdfGuideRuntimeCompatible(root,Buffer.from(pack.toString().replace('arbitrary engine','changed engine'))),false,'current staged root hash is independently mandatory');
+ const wrong=Buffer.from(pack.toString().replace('PDF 拖曳對照','不同操作'));
+ assert.equal(currentPdfGuideRuntimeCompatible({...root,index_sha256:createHash('sha256').update(wrong).digest('hex')},wrong),false,'real PDF guide controls cannot be replaced by a new runtime fingerprint');
 });

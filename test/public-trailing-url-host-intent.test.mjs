@@ -88,3 +88,17 @@ test('exact mixed URL direct preview tiles explain only measured alpha baseline 
 
  const d=reports[0];assert.equal(readTrailingUrlHostTileDiagnostic({...d,foreignOutside:1},2),null);assert.equal(publicTrailingUrlDiagnostic({page:2,expected:2,intent:2,enabled:true,stage:'worker-verified',placed:2,fallback:false,hostTile:d}).hostTile.reason,'composed');
 });
+
+test('same-page current URL owner stays independent of legacy Save bytes and only enters mounted Preview after actual source/host proof',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const from=src.indexOf('async function attachIndependentUrl('),to=src.indexOf('if(prior?.scoped||prior?.review)',from);assert.ok(from>=0&&to>from);
+ const wire=src.slice(from,to);
+ assert.match(wire,/!independentPreview/);assert.match(wire,/new Uint8Array\(documentBuffer.slice\(0\)\)/);
+ assert.match(wire,/source:original,sourceSha:contextualEdition/);
+ assert.match(wire,/isNativeWorkerReceipt\(receipt\)/);assert.match(wire,/saveVerified:false/);
+ assert.doesNotMatch(wire,/current=receipt.read\(\)/);
+ assert.match(src,/const combined=await composeUrl\(\)/);
+ assert.match(src,/combined.previewOnly===true&&combined.saveVerified===false&&combined.check\(\)/);
+ assert.match(src,/owners:\[primary,secondary\]/);
+ assert.match(src,/legacySingleStart,legacyMultiStart,direct&&scopedPreview\)/);
+});

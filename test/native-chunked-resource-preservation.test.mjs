@@ -61,8 +61,8 @@ test('bounded damaged multi-page graph preserves full old graph, exact layer has
  assert.equal(await joinNativeMultiPageCarrierLayers(args),null,'ordinary 512-ref join remains red');
  assert.equal(await joinBoundedReviewedDamagedCarrierLayers({...args,host:{},doc:{fileDigest:sourceSha}}),null,'no caller forged role');
  const code=(await readFile(new URL('../src/native-original-resource-preservation.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/^export /gmu,'');
- const names=['PDFDocument','PDFRawStream','PDFDict','PDFArray','PDFRef','PDFName','PDFNumber','PDFBool','PDFString','PDFHexString','PDFNull'],fixed=await import('../src/native-reviewed-fixed-bytes.mjs');
- const kernel=new Function(...names,...Object.keys(fixed),code+'\nreturn joinMultiPageCarrierLayers;')(...names.map(n=>lib[n]),...Object.values(fixed));
+ const names=['PDFDocument','PDFRawStream','PDFDict','PDFArray','PDFRef','PDFName','PDFNumber','PDFBool','PDFString','PDFHexString','PDFNull','PDFObjectCopier','decodePDFRawStream','drawImage','degrees'],fixed=await import('../src/native-reviewed-fixed-bytes.mjs'),{boundedSourceSHA256}=await import('../src/bounded-source-sha.mjs');
+ const kernel=new Function(...names,...Object.keys(fixed),'boundedSourceSHA256',code+'\nreturn joinMultiPageCarrierLayers;')(...names.map(n=>lib[n]),...Object.values(fixed),boundedSourceSHA256);
  const run=(plan,bs=bindings)=>{const deadline=performance.now()+5000;return kernel(plan,()=>performance.now()<deadline,bs);};
  const green=await run(args);assert.ok(green);assert.deepEqual(green.pages,[1,2]);assert.equal(green.paintAuthority,false);assert.equal(await H(green.final),green.finalSha);
  assert.equal(await run({...args,current:()=>false}),null);assert.equal(await run(args,[{...bindings[0],finalSha:'0'.repeat(64)},bindings[1]]),null);

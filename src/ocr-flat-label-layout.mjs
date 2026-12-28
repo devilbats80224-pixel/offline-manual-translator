@@ -295,6 +295,21 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  return brandTightMask({background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false});
 }
 
+// The strict flat sampler cannot distinguish a pale rasterized glyph
+// fringe from a genuinely connected foreign object. Use the independently
+// measured word-seeded source/background mask only for an authenticated
+// word-owned current label when the flat shape itself is inconclusive.
+// The varied proof still refuses real connected strong foreign ink.
+export function proveOwnedGraphicMaskForPreview(args={}){
+ let reason=null;const note=r=>{reason=r;};
+ let value=proveOwnedTightGraphicMask({...args,note});
+ const first=reason;
+ if(!value&&['foreign-background','connected-foreign'].includes(reason)&&Array.isArray(args.words)&&args.words.length){
+  reason=null;value=proveOwnedVariedGraphicMask({...args,note});
+ }
+ return {value,refusal:value?null:reason,firstRefusal:first};
+}
+
 // Actual available pixels may have an irregular occupied shape. Choose the
 // largest available rectangle, not a fixed margin or hard line count, only
 // if the initial real glyph footprint collides with retained content.

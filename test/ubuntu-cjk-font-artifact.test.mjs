@@ -8,10 +8,10 @@ function assertFontUnitGate(wf){
  const bundle=wf.slice(wf.indexOf('  bundle:'),wf.indexOf('\n  ubuntu-font:'));
  const font=wf.slice(wf.indexOf('  ubuntu-font:'),wf.indexOf('\n  ubuntu-units:'));
  const units=wf.slice(wf.indexOf('  ubuntu-units:'),wf.indexOf('\n  browser:'));
- assert.doesNotMatch(bundle,/^    needs:|ubuntu-cjk-font-artifact\.py prepare|npm test/mu);
+ assert.deepEqual(bundle.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(bundle,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(bundle,/ubuntu-cjk-font-artifact\.py prepare|npm test/mu);
  assert.match(bundle,/npm ci --ignore-scripts[\s\S]*?scripts\/publisher-proof\.py|npm ci --ignore-scripts[\s\S]*?test_publisher_proof\.py/u);
  assert.match(bundle,/bash scripts\/fetch-model\.sh\s+npm run build\s+npm run build -- --ci-test-fixture/u);
- assert.doesNotMatch(font,/^    needs:|continue-on-error/mu);
+ assert.deepEqual(font.match(/^    needs:.*$/gmu),['    needs: release-scope']);assert.match(font,/needs.release-scope.outputs.lane != 'docs-candidate'/u);assert.doesNotMatch(font,/continue-on-error/mu);
  assert.match(font,/runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
  assert.doesNotMatch(font,/npm test|Unit cases and regressions/u);
  assert.match(units,/name: Authenticated Ubuntu CJK font and unit regressions\s+needs: ubuntu-font\s+runs-on: ubuntu-24\.04\s+timeout-minutes: 12/u);
@@ -61,6 +61,7 @@ test('independent required font job preserves exact unit gates and the immutable
  const backupStart=wf.indexOf('\n  folder-backup:'),backupEnd=wf.indexOf('\n  public-publisher-native:');
  const removeExactFontDependency=(start,end)=>mutateLane(start,end,'needs: [bundle, ubuntu-font]','needs: [bundle, ubuntu-font, ubuntu-units]');
  for(const changed of [
+  wf.replace('needs: release-scope\n    if: ${{ always()','needs: ubuntu-font\n    if: ${{ always()'),
   mutate('needs: ubuntu-font','needs: bundle'),
   mutate('artifact-ids: ${{ needs.ubuntu-font.outputs.ubuntu-font-id }}','artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}'),
   mutate('digest-mismatch: error','digest-mismatch: warn'),

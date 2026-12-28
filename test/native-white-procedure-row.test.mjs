@@ -104,8 +104,9 @@ test('mixed stale plus competing native rejection or cleanup failure always keep
  const end=layout.indexOf('    if(pending){',start);
  assert.ok(start>=0&&end>start,'actual settlement and final lease boundary must be present');
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ const phaseLine=layout.split('\n').find(l=>l.includes('const uiLayoutPhase='));assert.ok(phaseLine);
  const invoke=new AsyncFunction('settleNativeWhiteProcedureAttempt','direct','directSource','compose','alternate',
-  'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure','retainedGenericFinalCurrent',layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
+  'pdfjs','pipePDF','documentBuffer','procedureGuards','staleProcedure','retainedGenericFinalCurrent','const uiCheckpoint=null,artworkControl={};'+phaseLine+layout.slice(start,end).trimEnd().replace(/\n    \}$/u,''));
  for(const direct of [true,false]){
   let live=true,cleanup=0;
   const compose=async()=>{await Promise.resolve();return rejected;},dispose=async()=>{live=false;cleanup++;};

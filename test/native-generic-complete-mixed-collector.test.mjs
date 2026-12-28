@@ -47,7 +47,7 @@ test('actual complete mixed collector cannot shrink genuine committed page ledge
   assert.equal(await api.renderReviewedGenericSamePagePreview({token:samePageToken,canvases:wrong,open:wrongOpen,current}),null,'same-size wrong actual pixel cannot become UI frame');
   for(const c of wrong)c.width=c.height=0;
   assert.equal(renders,1);
-  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),start=layout.indexOf('          const display=await renderReviewedGenericSamePagePreview'),end=layout.indexOf('        }\n      }\n      return {blob:',start);
+  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),start=layout.indexOf('          const display=await renderReviewedGenericSamePagePreview'),end=layout.indexOf('        }\n      }\n      if(directRequested&&adaptiveGroupPlacementProofs.length)',start);
   assert.ok(start>=0&&end>start);const canvases=[createCanvas(1,1),createCanvas(1,1)],review={displayPages:[{page:1,rows:[{unit:workerTile.unit,line:0,used:true,scope,translation:workerTile.unit.tr}]}]};
   const preview=new Function('genericPreviewToken','renderReviewedGenericSamePagePreview','directCanvases','genericJoined','genericCurrent','ledger','sections','review','previewPage','pdfjs','pipePDF','artworkControl',`return (async()=>{let nativeRegion=null,retainedGenericFinalCurrent=null;const rejected=Symbol('held');${layout.slice(start,end)}return {nativeRegion,current:retainedGenericFinalCurrent};})();`);
   assert.ok(samePageView.current());

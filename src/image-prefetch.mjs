@@ -1,50 +1,64 @@
 // Stash only plain recognized rows, not PDF pages, bitmaps, or model sessions.
 // Keep the OCR workers bounded upstream and the translation engine downstream.
-export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
+// One existing bounded prefetch session may be assigned to the actual image
+// work owner of a mixed batch. Prefer the selected eligible document, else
+// the first eligible document in the same original queue order.
+export function chooseBatchImagePrefetchOwner(jobs,selected,{enabled,onePage,finished,awaitingImages}={}){
+ if(enabled!==true||onePage===true||!Array.isArray(jobs)||typeof finished!=='function'||typeof awaitingImages!=='function')return null;
+ const candidates=jobs.filter(j=>j?.doc&&typeof j.doc.scanIllustrations==='function'&&j.doc.hasEnglish!==false&&!finished(j)&&awaitingImages(j)&&Array.isArray(j.imageSections)&&Array.isArray(j.doc.sections)&&j.imageSections.length<j.doc.sections.length);
+ return candidates.includes(selected)?selected:candidates[0]??null;
+}
+export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
- let bytes=0,done=false,revoked=false;
+ let bytes=0,done=false,revoked=false,ownerValid=true;
+ const sourceDocument=owner?.doc??null,sourceSections=sourceDocument?.sections;
+ const ownedBy=job=>{if(!owner||job!==owner)return false;return ownerValid=ownerValid&&!revoked&&owner.doc===sourceDocument&&sourceDocument?.sections===sourceSections;};
  const signal=controller.signal;
  const wake=()=>{for(const notify of waiters)notify();waiters.clear();};
+ const sourceCurrent=()=>{if(!owner||ownedBy(owner))return !revoked;revoked=true;controller.abort();ready.clear();bytes=0;wake();return false;};
  const emit=(page,data)=>{
-   if(signal.aborted)return;
+   if(signal.aborted||!sourceCurrent())return false;
    const size=JSON.stringify(data).length*2;
-   if(bytes+size>maxBytes){controller.abort();return;}
+   if(!sourceCurrent()||signal.aborted)return false;
+   if(bytes+size>maxBytes){controller.abort();return false;}
    bytes+=size;
-   ready.set(page,{data,size});wake();
+   ready.set(page,{data,size});wake();return true;
  };
- const settled=Promise.resolve().then(()=>produce(emit,signal))
+ const settled=Promise.resolve().then(()=>{if(sourceCurrent()&&!signal.aborted)return produce(emit,signal);})
    .catch(()=>{}).finally(()=>{done=true;wake();});
  return {
-   hasReady(page){return !revoked&&Number.isSafeInteger(page)&&ready.has(page);},
+   ownedBy,
+   hasReady(page){return sourceCurrent()&&Number.isSafeInteger(page)&&ready.has(page);},
    // The live body scheduler may consume its already-ready next ordered
    // page at a safe commit boundary. Never wait for OCR here or choose an
    // unrelated page; retain buffer custody if the admission callback holds.
    takeReadyNow(page,eligible){
-    if(revoked||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
+    if(!sourceCurrent()||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
     const item=ready.get(page);if(!item)return null;
-    try{if(eligible(page,item.data)!==true||revoked||ready.get(page)!==item)return null;}catch{return null;}
+    try{if(eligible(page,item.data)!==true||!sourceCurrent()||ready.get(page)!==item)return null;}catch{return null;}
     bytes-=item.size;ready.delete(page);return {page,data:item.data};
    },
    async take(page){
-     while(!ready.has(page)&&!done&&!signal.aborted)
+     while(sourceCurrent()&&!ready.has(page)&&!done&&!signal.aborted)
        await new Promise(resolve=>waiters.add(resolve));
+     if(!sourceCurrent())return null;
      const item=ready.get(page);
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
    async takeReady(page,eligible=()=>false){
    while(true){
-    if(revoked)return null;
+    if(!sourceCurrent())return null;
     let chosen=ready.has(page)?page:null;
     if(chosen===null)for(const [p,item] of ready)if(p>page&&eligible(p,item.data)){chosen=p;break;}
-    if(chosen!==null){const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
+    if(chosen!==null){if(!sourceCurrent())return null;const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
     if(done||signal.aborted)return null;
     await new Promise(resolve=>waiters.add(resolve));
    }
   },
   // A normal producer EOF or buffer-cap stop preserves already buffered
    // pages. Explicit queue cancellation/closure revokes their custody.
-   current(){return !revoked;},
+   current(){return sourceCurrent();},
    cancel(){revoked=true;controller.abort();wake();},
    async close(){revoked=true;controller.abort();wake();await settled;ready.clear();},
  };
