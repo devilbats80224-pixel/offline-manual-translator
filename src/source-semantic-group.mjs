@@ -571,15 +571,22 @@ export async function recoverDistinctEmptyCompleteSource(source,draft,{current,t
  const drafts=[],bySource=new Map();
  for(const part of parts){
   if(!current())return null;
-  // Only byte-identical complete sentence content in this one owner/term
-  // generation may share an already obtained result. No cross-owner cache.
+  // Only identical complete sentence content (separator whitespace aside)
+  // in this one owner/term generation can share a result. No cross-owner cache.
   const key=part.trim();
   let r=bySource.get(key);
-  if(!r){r=await translate(part,parts.length);if(!current()||!r||typeof r.text!=='string')return null;bySource.set(key,r);}
+  if(!r){
+   const read=await translate(part,parts.length);if(!current()||!read)return null;
+   const own=k=>Object.getOwnPropertyDescriptor(read,k),text=own('text'),issue=own('issue'),untranslated=own('untranslated'),caution=own('caution');
+   if(!text||!Object.hasOwn(text,'value')||typeof text.value!=='string'||[issue,untranslated,caution].some(d=>d&&!Object.hasOwn(d,'value')))return null;
+   // Detached primitive draft only; any prior issue is still unresolved.
+   r=Object.freeze({text:text.value,untranslated:untranslated?.value===true||Boolean(issue?.value),caution:caution?.value===true,review:true,verifiedProcedure:false,
+    ...(typeof issue?.value==='string'?{issue:issue.value}:{})});
+   if(!current())return null;bySource.set(key,r);
+  }
   if(!current())return null;
-  // A failed repeated sentence remains explicitly unresolved; never invent
-  // missing words or store it as a reusable result.
-  drafts.push(r.untranslated?{...r,text:part}:r);
+  // A failed repeated sentence remains explicitly unresolved.
+  drafts.push(r.untranslated?Object.freeze({...r,text:part}):r);
  }
  return current()?{parts,drafts}:null;
 }

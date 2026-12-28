@@ -37,3 +37,12 @@ test('shared candidate auxiliary lane forwards typed empty status instead of rei
  const session={translate:async()=>{calls++;throw error;}},translate=fn(signal,()=>{throw Error('unexpected primary retry');},()=>({open:async()=>session}),false,async open=>open(),class extends Error{},()=>release++);
  await assert.rejects(()=>translate('same exact source',1,{}),e=>e===error);assert.equal(calls,1);assert.equal(release,0);
 });
+
+test('repeated identical complete sentence only one distinct request; returned drafts detached and issues held',async()=>{
+ const one='Inspect the manifold for surface wear.',both=one+' '+one,held={text:both,untranslated:true,issue:'mozilla-empty-target'};
+ let calls=0;const row={text:'檢查歧管表面是否有磨損。',untranslated:false};
+ const reading=await recoverDistinctEmptyCompleteSource(both,held,{current:()=>true,translate:async()=>{calls++;return row;}});
+ assert.equal(calls,1);row.text='錯誤文字';assert.equal(reading.drafts[0].text,'檢查歧管表面是否有磨損。');assert.equal(reading.drafts[1].text,reading.drafts[0].text);
+ const bad=await recoverDistinctEmptyCompleteSource(both,held,{current:()=>true,translate:async()=>({text:'譯文',issue:'actual-held'})});assert.ok(bad.drafts.every(r=>r.untranslated));
+ let getters=0;assert.equal(await recoverDistinctEmptyCompleteSource(both,held,{current:()=>true,translate:async()=>({get text(){getters++;return '譯文';}})}),null);assert.equal(getters,0);
+});
