@@ -72,11 +72,13 @@ test('both retained preview owners reject prior hard halo, display, graphics and
 test('real adaptive layout loop refuses exterior drift occurring during next owner preparation before merge',async()=>{
  const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const begin=code.indexOf('          const acceptedAdaptive=[];'),end=code.indexOf("          if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=",begin);assert.ok(begin>=0&&end>begin);
+ const priorDeclaration=code.match(/const priorVectorOwners=\[\];/u)?.[0];assert.ok(priorDeclaration);
  const run=Object.getPrototypeOf(async function(){}).constructor('state','readCurrentBodyOnlyPreview','closeAdaptivePreviewSourceSession',`
  const {nativeRegion,adaptiveCover,artworkControl,canvasViewport,directCanvases,s,layout,overflow,sourceOwnerDocument}=state;
  // This scenario has neither a borrowed original reader nor a retained
  // body-only frame. Keep the actual private null-session teardown/lookup.
  const directOriginalLease=null,uiCheckpoint=null;
+ ${priorDeclaration}
  const pendingCurrent=()=>true,artwork={stopped:()=>false},retainedPreviewHardBoxes=()=>[],retainedPreviewProtectedCurrent=()=>true,adaptiveNote=()=>{},staleProcedure='stale',rejected='rejected';
  ${code.slice(begin,end)}
  return 'accepted';`);

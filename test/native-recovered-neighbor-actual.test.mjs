@@ -1,5 +1,5 @@
 import {mergeReviewedDamagedPreviewPixels} from '../src/native-reviewed-damaged-host.mjs';
-import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent} from '../src/native-vector-optical-protection.mjs';
+import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorPriorOwner,captureNativeVectorHostDelta} from '../src/native-vector-optical-protection.mjs';
 import {deriveAdaptiveRecordedSourceScopes,deriveRecoveredRecordedSourceScopes,clipAdaptivePreviewFrame} from '../src/pdf-paragraph-reflow.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,6 +83,23 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   for(let i=0;i<previous.length;i+=4)if([0,1,2,3].some(k=>previous[i+k]!==original[i+k]))assert.deepEqual(merged.merged.subarray(i,i+4),previous.subarray(i,i+4));
   const targetRect=[20,65,100,79],clipped=clipAdaptivePreviewFrame({original:after.renders[0],derived:target.renders[0],scopes:[targetRect],protectedScopes});
   assert.ok(clipped);assert.equal(clipped.discarded,0);
+  // Actual retained vector-background cell can be covered only by an exact
+  // independently committed prior owner's glyph; the selected adaptive
+  // candidate must preserve the pristine vector itself.
+  const pristine=new Uint8Array(before.renders[0].pixels),selected=new Uint8Array(target.renders[0].pixels);
+  const oc=pristine.findIndex((n,i)=>i%4===0&&n!==pristine[i+1]&&n!==255);assert.ok(oc>=0);
+  const px=oc/4%240,py=Math.floor(oc/4/240),region=[px,py,px+1,py+1],ocanvas=createCanvas(240,120),hcanvas=createCanvas(240,120);
+  const put=(c,p)=>{const x=c.getContext('2d');const i=x.createImageData(240,120);i.data.set(p);x.putImageData(i,0,0);};
+  const previousOverlay=pristine.slice();previousOverlay.set([0,0,0,255],oc);
+  const mergedOverlay=selected.slice();mergedOverlay.set([0,0,0,255],oc);
+  put(ocanvas,pristine);put(hcanvas,previousOverlay);
+  assert.equal(captureNativeVectorPriorOwner({before:ocanvas,after:hcanvas,region,sourcePixels:pristine.slice(oc,oc+4),resultPixels:previousOverlay.slice(oc,oc+4),current}),null,'arbitrary actual crop without verified composition and commit cannot mint');
+  const legacyVector=await prepareNativeVectorRenderedSupport({plan:vectorPlan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});assert.ok(legacyVector);
+  assert.equal(nativeProtectedVectorTargetCurrent(legacyVector,{target:mergedOverlay,current}),false,'actual prior legitimate glyph over vector support was held by pristine gate RED');
+  const args={token:vector,isolated:selected,base:previousOverlay,merged:mergedOverlay,before:ocanvas,after:hcanvas,current};
+  assert.equal(captureNativeVectorHostDelta(args),null,'unproved prior vector modification remains held');
+  assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[{}]}),null,'unbranded owner held');
+  assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[Object.freeze({})]}),null);
   const badVector=new Uint8Array(target.renders[0].pixels);let vectorCell=-1;
   for(let j=0;j<badVector.length;j+=4)if(badVector[j]!==badVector[j+1]||badVector[j+1]!==badVector[j+2]){vectorCell=j;break;}
   assert.ok(vectorCell>=0);badVector.set([255,255,255,255],vectorCell);
@@ -94,4 +111,55 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   assert.equal(nativeProtectedNeighborHostDeltaCurrent(neighbor,{isolated,base:previous,merged:tampered,current}),false,'second owner must not overwrite actual earlier neighbor');
   assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:bad,current}),false);assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:after.renders[0].pixels,current}),false);
  }finally{await filter?.close();await releaseRetainedAdaptiveAuthoredReadback(before);await task.destroy();}
+});
+
+test('actual vector background accepts a genuine previously committed graphic glyph, not a caller crop',async()=>{
+ const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib'),{getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas,ImageData}=await import('@napi-rs/canvas');
+ const {fileURLToPath}=await import('node:url'),{proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget,readOwnedTightGraphicComposition}=await import('../src/ocr-flat-label-layout.mjs'),{beginProtectedOwnerCanvas}=await import('../src/pdf-native-scoped-layout.mjs');
+ const current=()=>true,d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([180,100]),font=await d.embedFont(StandardFonts.Helvetica);
+ p.drawRectangle({x:10,y:30,width:160,height:60,color:rgb(.88,.88,.88)});p.drawText('ABC',{x:40,y:55,size:16,font,color:rgb(0,0,0)});
+ const source=new Uint8Array(await d.save()),clean=source.slice(),open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
+ const task=open(source),doc=await task.promise,pg=await doc.getPage(1),list=await pg.getOperatorList();
+ const oldImageData=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const vectors=atomicSourceProtectedGeometry({items:[]},new Set(),list,pg.view,OPS,{fillGeometry:true,records:true}).filter(x=>x.kind==='vector');assert.equal(vectors.length,1);
+  const plan=captureNativeVectorOpticalSelection({list,OPS,view:pg.view,indices:vectors.map(x=>x.index),current});assert.ok(plan);
+  const before=await readReviewedVisiblePreviewPageAtScale(open,source,1,createCanvas,null,1),after=await readReviewedVisiblePreviewPageAtScale(open,clean,1,createCanvas,null,1);
+  assert.ok(before&&after);const support=await prepareNativeVectorRenderedSupport({plan,source,cleanPdf:clean,sourceSha:H(source),cleanSha:H(clean),pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});assert.ok(support);
+  // All pixels are real PDF.js/Canvas. The optional metadata adapter supplies
+  // actual requested/default alpha + sRGB attributes on Node Canvas only.
+  const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;};
+  const oc=canvas(180,100),hc=canvas(180,100),put=(c,p0)=>{const g=c.getContext('2d'),im=g.createImageData(180,100);im.data.set(p0);g.putImageData(im,0,0);};
+  const original=new Uint8Array(before.renders[0].pixels);put(oc,original);put(hc,original);
+  const region=[30,25,100,65],halo=[29,24,101,66],w=72,h=42,pixels=oc.getContext('2d').getImageData(halo[0],halo[1],w,h).data,bg=Array.from(pixels.slice(0,3));
+  let l=w,t=h,r=0,b=0;for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=(y*w+x)*4;if(bg.some((v,k)=>pixels[i+k]!==v)){l=Math.min(l,x);t=Math.min(t,y);r=Math.max(r,x+1);b=Math.max(b,y+1);}}
+  const box=[l,t,r,b];assert.ok(l<r&&t<b);const mask=proveOwnedTightGraphicMask({pixels,width:w,height:h,frame:[1,1,w-1,h-1],source:box,words:[box]});assert.ok(mask);
+  const composed=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(composed);
+  const g=hc.getContext('2d'),footprints=[[0,0,180,25],[0,65,180,100],[0,25,30,65],[100,25,180,65]],tx=beginProtectedOwnerCanvas({target:g,createCanvas:canvas,footprints,current,verify:current});assert.ok(tx);
+  tx.context.putImageData(new ImageData(composed.pixels,70,40),30,25);
+  assert.equal(tx.finish({captureRegion:region,onCommit:()=>true}),'committed');
+  const owner=captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:composed,transaction:tx,current});assert.ok(owner);
+  assert.equal(captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:{...composed},transaction:tx,current}),null,'forged graphic composition held');
+  assert.equal(captureNativeVectorPriorOwner({before:oc,after:hc,region,composition:composed,transaction:{...tx},current}),null,'forged commit held');
+  const prior=new Uint8Array(g.getImageData(0,0,180,100).data),isolated=original.slice(),merged=prior.slice();
+  assert.notDeepEqual(prior,original);isolated.set([0,0,0,255],(95*180+170)*4);merged.set([0,0,0,255],(95*180+170)*4);
+  const args={token:support,isolated,base:prior,merged,before:oc,after:hc,current};
+  assert.equal(captureNativeVectorHostDelta(args),null,'valid prior overlay without its exact proof held');
+  const proof=captureNativeVectorHostDelta({...args,priorOwners:[owner]});assert.ok(proof);assert.ok(proof.priorChanged>0);
+  put(hc,merged);assert.equal(proof.current(merged,current),true);
+  const tampered=merged.slice();for(let i=0;i<tampered.length;i+=4)if(prior[i]!==original[i]||prior[i+1]!==original[i+1]||prior[i+2]!==original[i+2]){tampered[i]^=1;break;}
+  assert.equal(proof.current(tampered,current),false);assert.equal(proof.current(merged,current),false);
+  const second=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(second&&readOwnedTightGraphicComposition(second));
+  let getterCalls=0;const originalPixels=second.pixels;
+  Object.defineProperty(second,'pixels',{configurable:true,get(){getterCalls++;mask.original[0]^=1;return originalPixels;}});
+  assert.equal(readOwnedTightGraphicComposition(second),null);assert.equal(getterCalls,0);
+  Object.defineProperty(second,'pixels',{configurable:true,writable:true,enumerable:true,value:originalPixels});
+  assert.equal(readOwnedTightGraphicComposition(second),null,'observed accessor replacement is permanently held');
+  const third=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(third&&readOwnedTightGraphicComposition(third));
+  const originalBackground=mask.background;
+  Object.defineProperty(mask,'background',{configurable:true,get(){getterCalls++;mask.original[0]^=1;return originalBackground;}});
+  assert.equal(readOwnedTightGraphicComposition(third),null);assert.equal(getterCalls,0);
+  Object.defineProperty(mask,'background',{configurable:true,writable:true,enumerable:true,value:originalBackground});
+  assert.equal(readOwnedTightGraphicComposition(third),null,'observed mask accessor replacement remains held');
+ }finally{globalThis.ImageData=oldImageData;await task.destroy();}
 });

@@ -1,3 +1,4 @@
+import {captureNativeVectorPriorOwner} from './native-vector-optical-protection.mjs';
 import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
 import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
@@ -1454,7 +1455,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const active=()=>live()&&ordinaryAdaptivePrimarySourceCurrent(token);
         if(!candidate||!active()){note('adaptive-hook-carrier-held');return null;}
         return Object.freeze({binding:candidate.binding,current:active,previewOnly:true,saveVerified:false,
-          mergeInto:({before,after,viewport,protectedBoxes,surface,current:hostCurrent,postCommit,retainBodyPatch=false})=>typeof hostCurrent==='function'&&typeof postCommit==='function'?mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,surface,open,createCanvas,signal,current:()=>active()&&hostCurrent()===true,postCommit,onStage:note,retainBodyPatch}):null,
+          mergeInto:({before,after,viewport,protectedBoxes,priorVectorOwners,surface,current:hostCurrent,postCommit,retainBodyPatch=false})=>typeof hostCurrent==='function'&&typeof postCommit==='function'?mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,priorVectorOwners,surface,open,createCanvas,signal,current:()=>active()&&hostCurrent()===true,postCommit,onStage:note,retainBodyPatch}):null,
           verifyIsolated:({before,after,scale,surface})=>verifyAdaptiveParagraphHostPreview({candidate,source,before,after,scale,surface}),
           previewReceipt:surface=>active()?readAdaptiveParagraphPreviewReceipt(candidate,source,surface):null});
       }catch(error){note(error instanceof TypeError?'adaptive-hook-exception-typeerror':error instanceof ReferenceError?'adaptive-hook-exception-referenceerror':'adaptive-hook-exception-other');return null;}
@@ -1473,7 +1474,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const active=()=>live()&&ordinaryAdaptivePrimarySourceCurrent(input);
         if(!candidate||!active()||!candidate.binding.ownerRole){note('adaptive-group-carrier-held');return null;}
         return Object.freeze({binding:candidate.binding,current:active,previewOnly:true,saveVerified:false,
-          mergeInto:({before,after,viewport,protectedBoxes,surface,current:hostCurrent,postCommit,retainBodyPatch=false})=>typeof hostCurrent==='function'&&typeof postCommit==='function'?mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,surface,open,createCanvas,signal,current:()=>active()&&hostCurrent()===true,postCommit,onStage:note,retainBodyPatch}):null,
+          mergeInto:({before,after,viewport,protectedBoxes,priorVectorOwners,surface,current:hostCurrent,postCommit,retainBodyPatch=false})=>typeof hostCurrent==='function'&&typeof postCommit==='function'?mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,priorVectorOwners,surface,open,createCanvas,signal,current:()=>active()&&hostCurrent()===true,postCommit,onStage:note,retainBodyPatch}):null,
           previewReceipt:surface=>active()?readAdaptiveParagraphPreviewReceipt(candidate,source,surface):null});
       }catch{return null;}
     },
@@ -1750,6 +1751,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const canvasNativeRows=[...scoped,...displayRows];
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,trustedLabelBoxes=notes?.labelBoxes??null,draftRows=hasDraftGraphic(s.p)?draftGraphicLease.rows:[],labelBoxes=draftRows.length?[...(trustedLabelBoxes??[]).map(t=>draftRows.find(d=>d.i===t.i)??t),...draftRows.filter(d=>!(trustedLabelBoxes??[]).some(t=>t.i===d.i))].slice(0,maxOcrPlacementCandidates):trustedLabelBoxes??[];
+        const priorVectorOwners=[];
         const draftBinding=previewPage===s.p?graphicDraftBindingObservation(notes,draftRows.length?draftGraphicLease:null):null,draftAttempts=[];
         if(draftBinding)layout.push({page:s.p,state:'diagnostic',kind:'graphic-preview-draft-boundary',binding:draftBinding,attempts:draftAttempts});
         const manual=repairs.filter(r=>r.page===s.p);
@@ -2584,7 +2586,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!tx)return reject('flat-tight-exterior-held');
               let provedAfter=null,error=false;
               try{tx.context.putImageData(new ImageData(planned,rw,rh),region[0],region[1]);}catch{error=true;}
-              const state=tx.finish({cancel:error,onCommit:(before,after)=>{
+              const state=tx.finish({cancel:error,captureRegion:region,onCommit:(before,after)=>{
                 if(!sourceCurrent()||!exactGraphicDraftDelta(before,after,W,H,region))return false;
                 for(let yy=0;yy<rh;yy++){const start=((region[1]+yy)*W+region[0])*4;if(!before.subarray(start,start+rw*4).every((v,i)=>v===origin[yy*rw*4+i])||!after.subarray(start,start+rw*4).every((v,i)=>v===planned[yy*rw*4+i]))return false;}
                 provedAfter=new Uint8ClampedArray(after);return true;
@@ -2597,6 +2599,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // pixels and source generation current without retaining it.
               const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&host.current()&&draftCurrent()&&host.current();}catch{return validSource=false;}};
               if(!durable()){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
+              const priorVectorOwner=captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
+              if(priorVectorOwner)priorVectorOwners.push(priorVectorOwner);
               nativeRegion.protectedPaint.push(region);stampedRegions.push(rect.slice());procedureGuards.push(durable);committedCaptions.push(rect);
               layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:composed.size/canvasViewport.scale,previewDraft:true,tightMask:true,...(sourceKind==='vector'?{sourceKind:'vector'}:{}),semanticApproved:false,saveVerified:false});
               return true;
@@ -4380,7 +4384,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             adaptiveNote('adaptive-owner-prepare-current');
             const protectedBoxes=retainedPreviewHardBoxes();
             if(!reused&&acceptedAdaptive.length&&!acceptedAdaptive.at(-1).proof.current())return staleProcedure;
-            const proof=reused?.proof??await prepared.mergeInto({before:directCanvases[0],after:directCanvases[1],viewport:canvasViewport,protectedBoxes,surface:adaptiveCover.surface,current,postCommit:retainedPreviewProtectedCurrent,retainBodyPatch:artworkControl.nativeBodyOnlyPreview===true});
+            const proof=reused?.proof??await prepared.mergeInto({before:directCanvases[0],after:directCanvases[1],viewport:canvasViewport,protectedBoxes,priorVectorOwners,surface:adaptiveCover.surface,current,postCommit:retainedPreviewProtectedCurrent,retainBodyPatch:artworkControl.nativeBodyOnlyPreview===true});
             if(!proof?.wholePageComposed||!current()){adaptiveNote('adaptive-owner-compose-held');continue;}
             adaptiveNote('adaptive-owner-compose-current');
             const receipt=reused?.receipt??prepared.previewReceipt(adaptiveCover.surface);if(!receipt?.wholePageComposed||receipt.target!==row.target||!receipt.current()||(row.group&&(receipt.binding.ownerRole!==row.group.role||JSON.stringify(receipt.binding.members)!==JSON.stringify(row.group.ordinals))))return rejected;

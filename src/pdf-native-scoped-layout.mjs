@@ -328,6 +328,11 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
 // Every proposed physical footprint is projected before painting; the
 // owner's actual scratch delta, not a rectangle guess, decides rejection.
 // No owner may commit through a prior native/raster witness failure.
+const committedProtectedOwnerCrops=new WeakMap();
+export function readCommittedProtectedOwnerCrop(transaction){
+ const r=committedProtectedOwnerCrops.get(transaction);if(!r)return null;
+ return {canvas:r.canvas,region:r.region.slice(),source:r.source.slice(),target:r.target.slice()};
+}
 export function beginProtectedOwnerCanvas({target,createCanvas,footprints,current,verify}={}){
  const equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
  let scratch;
@@ -346,9 +351,11 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
   if(!equal(read(ctx).data,baseline.data)){scratch.width=scratch.height=1;return null;}
   let done=false;
   const dispose=()=>{scratch.width=scratch.height=1;};
-  const finish=({conflictingStamp=false,cancel=false,onCommit}={})=>{
+  const finish=({conflictingStamp=false,cancel=false,onCommit,captureRegion}={})=>{
    if(done)return 'invalid';done=true;
    try{
+    const capture=captureRegion===undefined?null:valid(captureRegion)?captureRegion.slice():null;
+    if(captureRegion!==undefined&&!capture)return 'invalid';
     if(cancel||!current())return 'stale';
     if(canvas.width!==w||canvas.height!==h||!equal(read(target).data,baseline.data)||!verify())return 'invalid';
     if(conflictingStamp)return 'held';
@@ -357,10 +364,25 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
      const i=(y*w+x)*4;if([0,1,2,3].some(j=>next.data[i+j]!==baseline.data[i+j]))return 'held';
     }
     if(!current())return 'stale';
+    // Optional graphic commit custody: seal the actual complete before/next
+    // planes before handing either caller-owned callback its arrays. Only
+    // an exact region-local change may qualify, independent of its supplied
+    // protection rectangles.
+    const cropBefore=capture?new Uint8ClampedArray(baseline.data):null,cropNext=capture?new Uint8ClampedArray(next.data):null;
+    let captureLocal=!!capture;
+    if(capture)for(let y=0;y<h&&captureLocal;y++)for(let x=0;x<w;x++){
+     if(x>=capture[0]&&x<capture[2]&&y>=capture[1]&&y<capture[3])continue;
+     const i=(y*w+x)*4;if([0,1,2,3].some(k=>cropBefore[i+k]!==cropNext[i+k])){captureLocal=false;break;}
+    }
     target.putImageData(next,0,0);
     if(!verify()||onCommit&&(!equal(read(target).data,next.data)||!onCommit(baseline.data,next.data))){
      target.putImageData(baseline,0,0);
      return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
+    }
+    if(captureLocal&&capture.every((x,i)=>captureRegion[i]===x)&&typeof onCommit==='function'&&equal(baseline.data,cropBefore)&&equal(next.data,cropNext)&&equal(read(target).data,cropNext)){
+     const [l,t,r,b]=capture,cw=r-l,ch=b-t,source=new Uint8ClampedArray(cw*ch*4),result=new Uint8ClampedArray(source.length);
+     for(let y=t;y<b;y++){const i=(y*w+l)*4;source.set(cropBefore.subarray(i,i+cw*4),(y-t)*cw*4);result.set(cropNext.subarray(i,i+cw*4),(y-t)*cw*4);}
+     committedProtectedOwnerCrops.set(transaction,{canvas,region:capture,source,target:result});
     }
     return 'committed';
    }catch{
@@ -368,7 +390,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
     return 'invalid';
    }finally{dispose();}
   };
-  return {context:ctx,finish};
+  const transaction={context:ctx,finish};return transaction;
  }catch{if(scratch)scratch.width=scratch.height=1;return null;}
 }
 

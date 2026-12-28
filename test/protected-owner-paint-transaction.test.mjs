@@ -36,7 +36,7 @@ test('actual layout routes each generic body owner into detached target and reve
 });
 test('actual pre-body image owner wrapper atomically commits only proved disjoint owner and does not leave partial tile metadata',async()=>{
  const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=source.indexOf('async function runProtectedImageOwner(paint)'),end=source.indexOf('let whiteProof,embeddedProof',start);
+ const start=source.indexOf('async function runProtectedImageOwner(paint,onOutcome=null)'),end=source.indexOf('let whiteProof,embeddedProof',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('env','beginProtectedOwnerCanvas','put',`
   let {target,layout,overflow,stampedRegions,committedCaptions,nativeRegion,directCanvases,document}=env;
@@ -91,7 +91,8 @@ test('actual extracted caught body paint strategy must rollback the first tile b
 
 test('actual Save owner routes queue conflict before PDF mutation, preserve disjoint owners and cancel incomplete strategies',async()=>{
  const source=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=source.indexOf('async function runProtectedImageOwner(paint)'),end=source.indexOf('let whiteProof,embeddedProof',start);
+ const start=source.indexOf('async function runProtectedImageOwner(paint,onOutcome=null)'),end=source.indexOf('let whiteProof,embeddedProof',start);
+ assert.ok(start>=0&&end>start);
  const run=new Function('beginProtectedOwnerPdf','attemptProtectedOwnerPdf',`
   const protectSavedOwners=true,layout=[],overflow=[],stampedRegions=[],committedCaptions=[],procedureGuards=[],applied=[];
   let savedOwner=null;

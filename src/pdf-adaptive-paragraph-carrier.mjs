@@ -1,4 +1,4 @@
-import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent} from './native-vector-optical-protection.mjs';
+import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorHostDelta} from './native-vector-optical-protection.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent,nativeProtectedNeighborHostDeltaCurrent} from './native-protected-neighbor-optical.mjs';
 import {proveRecoveredOverlappingSourceRows} from './native-recovered-overlap-optical.mjs';
@@ -658,7 +658,7 @@ async function rebindRetainedAdaptiveHostFrame(frame,want,original,width,height,
 // ordinary direct-preview page. The exact existing owner merge rejects
 // ordinary changed pixels and protected foreign owner boxes. Neither
 // source nor ordinary translations outside the delta are repainted.
-export async function mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,open,createCanvas,signal,surface='normal',current=()=>false,postCommit=()=>false,onStage,retainBodyPatch=false}={}){
+export async function mergeAdaptiveParagraphHostPreview({candidate,source,before,after,viewport,protectedBoxes,priorVectorOwners=[],open,createCanvas,signal,surface='normal',current=()=>false,postCommit=()=>false,onStage,retainBodyPatch=false}={}){
  let scratch=null,task=null,page=null,rollback=null,frameCurrent=null,scopePixelsCurrent=null,hardDrift=false,observerReady=false;
  // The host observer is inert until the branded candidate and actual
  // source/ordinary frame snapshots exist. An unbound caller cannot use
@@ -722,9 +722,11 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   // The isolated target was checked against pristine source and the
   // mounted prior plate is independently current. Preserve actual prior
   // neighbor ink in this transaction, even when that owner was translated.
-  // Non-text vector/artwork still requires exact pristine pixel retention.
+  // The isolated owner still proves pristine vector/artwork. Only exact
+  // earlier committed owner overlays may differ on the actual host.
   if(r.neighborSupport&&!nativeProtectedNeighborHostDeltaCurrent(r.neighborSupport,{isolated,base,merged:delta.merged,current:live}))return held('adaptive-host-neighbor-delta-held');
-  if(!recoveredProtectedCurrent({neighborSupport:null,vectorSupport:r.vectorSupport},delta.merged,live))return held('adaptive-host-vector-delta-held');
+  const vectorHost=r.vectorSupport?captureNativeVectorHostDelta({token:r.vectorSupport,isolated,base,merged:delta.merged,before,after,priorOwners:priorVectorOwners,current:live}):null;
+  if(r.vectorSupport&&!vectorHost)return held('adaptive-host-vector-delta-held');
   const ctx=after.getContext('2d'),write=p=>{const img=ctx.createImageData(width,height);Uint8ClampedArray.prototype.set.call(img.data,p);ctx.putImageData(img,0,0);};
   rollback=()=>{write(base);expectedAfter=base;if(!equalReviewedFixedBytes(read(after),base))throw Error('adaptive-preview-rollback');};
   write(delta.merged);expectedAfter=delta.merged;
@@ -758,9 +760,9 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
    // Subsequent independently verified adjacent owners may legitimately
    // alter their own old source ink outside our exact retained rectangles.
    // Our scope remains immutable; keep the neighbor source proof current,
-   // while actual non-text vector protection remains pristine.
+   // while actual vector support preserves the exact proven mounted pixels.
    if(r.neighborSupport&&!readNativeProtectedNeighborInkScopes(r.neighborSupport))return masksValid=false;
-   return masksValid=recoveredProtectedCurrent({neighborSupport:null,vectorSupport:r.vectorSupport},actual,scoped.current)&&equalReviewedFixedBytes(actual,read(after));
+   return masksValid=(!vectorHost||vectorHost.current(actual,scoped.current))&&equalReviewedFixedBytes(actual,read(after));
   }catch{return masksValid=false;}};
   if(!scopeCurrent()||!live()){rollback();rollback=null;return held('adaptive-host-terminal-held');}
   const result=Object.freeze({current:live,scopeCurrent,pixelScopes:scoped.rects,changed:delta.changed,previewOnly:true,wholePageComposed:true});

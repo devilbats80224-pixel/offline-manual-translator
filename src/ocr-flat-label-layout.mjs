@@ -1,4 +1,25 @@
+import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
+const tightMasks=new WeakMap(),tightCompositions=new WeakMap();
+const ownValue=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,"value")?d.value:undefined;};
+const samePixels=(a,b)=>{
+ try{
+  if(Array.isArray(a)){if(!Array.isArray(b)||Object.getPrototypeOf(a)!==Array.prototype||Reflect.ownKeys(a).length!==a.length+1||a.length!==b.length)return false;
+   for(let i=0;i<a.length;i++){const q=Object.getOwnPropertyDescriptor(a,String(i));if(!q||!Object.hasOwn(q,'value')||q.value!==b[i])return false;}return true;}
+  const clamped=reviewedFixedBytes(a,true);if(!reviewedFixedBytes(a,clamped)||!reviewedFixedBytes(b,clamped)||a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;
+ }catch{return false;}
+};
+function brandTightMask(record){
+ const fields=['original','mask','background','ink',...(record.mode==='varied'?['available','replacement']:[])],refs=fields.map(k=>record[k]),copies=refs.map(x=>x.slice()),w=record.w,h=record.h,mode=record.mode;let live=true;
+ const current=()=>{try{return live=live&&Object.getPrototypeOf(record)===Object.prototype&&ownValue(record,"w")===w&&ownValue(record,"h")===h&&(mode===undefined?!Object.hasOwn(record,"mode"):ownValue(record,"mode")===mode)&&fields.every((k,i)=>ownValue(record,k)===refs[i]&&samePixels(refs[i],copies[i]));}catch{return live=false;}};
+ tightMasks.set(record,{current});return record;
+}
+export function readOwnedTightGraphicComposition(value){
+ const r=tightCompositions.get(value);
+ if(!r?.current())return null;
+ return {source:r.source.slice(),target:r.target.slice(),w:r.w,h:r.h};
+}
 // Proof for a bounded cover on a light, flat image label. A connected line
 // exiting the OCR crop or a different pigment is not a removable background.
 export function ocrFlatLabelBackdrop(pixels,w,h,note=()=>{}){
@@ -154,7 +175,7 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
   const gray=new Uint8ClampedArray(original.length);for(let i=0;i<gray.length;i+=4){const c=255-Math.abs(original[i+ch]-background[ch]);gray[i]=gray[i+1]=gray[i+2]=c;gray[i+3]=255;}
   if(hasDetachedNonLetter(gray,w,h,0,255,contrast))return held('detached-ink');
  }
- return {background,ink,mask,original,w,h,count,sourceOnly:true,paintAuthority:false};
+ return brandTightMask({background,ink,mask,original,w,h,count,sourceOnly:true,paintAuthority:false});
 }
 
 // OCR on a real raster may have compression noise, antialiased lettering,
@@ -271,7 +292,7 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
   for(let c=0;c<3;c++)replacement[j*4+c]=Math.round(neighbors.reduce((a,v,k)=>a+original[v*4+c]*weights[k],0)/sum);
   replacement[j*4+3]=255;
  }
- return {background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false};
+ return brandTightMask({background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false});
 }
 
 // Actual available pixels may have an irregular occupied shape. Choose the
@@ -337,7 +358,11 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
    if(!owned[j]&&alpha===0&&[0,1,2,3].some(k=>planned[i+k]!==original[i+k]))return null;
    if(owned[j]&&alpha===0&&[0,1,2,3].some(k=>planned[i+k]!==cleaned[i+k]))return null;if(allowed&&!allowed[j]&&[0,1,2,3].some(k=>planned[i+k]!==original[i+k]))return null;
   }
-  return live()?{pixels:new Uint8ClampedArray(planned),size:fit.size,lines:fit.lines.map(q=>q.text),targetInk:drawn.count,previewCandidate:true,paintAuthority:false}:null;
+  if(!live())return null;
+  const value={pixels:new Uint8ClampedArray(planned),size:fit.size,lines:fit.lines.map(q=>q.text),targetInk:drawn.count,previewCandidate:true,paintAuthority:false};
+  const maskProof=tightMasks.get(host);
+  if(maskProof?.current()){const source=original.slice(),target=value.pixels.slice(),ref=value.pixels;let valid=true;tightCompositions.set(value,{source,target,w:rw,h:rh,current:()=>{try{return valid=valid&&Object.getPrototypeOf(value)===Object.prototype&&maskProof.current()&&ownValue(value,"pixels")===ref&&samePixels(ref,target)&&maskProof.current();}catch{return valid=false;}}});}
+  return value;
  }catch{return null;}finally{if(glyph)glyph.width=glyph.height=0;if(tile)tile.width=tile.height=0;}
 }
 
