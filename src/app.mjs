@@ -29,7 +29,7 @@ import {figureNumericDraftCurrent,figureNumericRetryEligible} from './figure-num
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
 import {keepSemanticReadingOnly} from './private-semantic-reading.mjs';
-import {guardDomainSenseDraft} from './domain-candidate-admission.mjs';
+import {guardDomainSenseDraft,admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
 import {bulkImageClaimsAt,graphicSourceUnknownAt,disjointBulkClosedOcrOwner,protectUnverifiedBulkImageLabels,recoverBulkPublicImageReadings,bulkPublicImageReading,revalidateBulkImageSection} from './public-technical-image-bulk.mjs';
 import {renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
@@ -4680,7 +4680,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&$('public-auto').checked){
            const online=await publicTechnicalReference({job:j,section:s,unit:u,source,terms,failed:a,signal,enabled:true,
             current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),
-            accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!translationIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
+            accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
            if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&!isMozillaEmptyTarget(a)){

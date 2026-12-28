@@ -69,7 +69,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   for(const r of technicalReferences.values()){const li=document.createElement('li');li.append(link(r.url,r.query+'：'+r.target),'（Wikimedia 公開術語參考，待核對；非自動核准）');list.append(li);}
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
-  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length);
+  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length&&!technicalReferences.size);
  };
  for(const el of [sku,model])el.addEventListener('input',()=>fromDocument.delete(el));
  const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
