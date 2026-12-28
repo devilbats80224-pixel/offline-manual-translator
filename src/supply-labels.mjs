@@ -1079,10 +1079,13 @@ export function renderCleaningGrammar(input){
  if(processReturn)return '依 Lam 核准的程序，把石墨電極裝回 Lam 氧化層蝕刻腔室，讓機台恢復生產。';
  const approvedRemoval=t.match(/^using proper procedures and safety guidelines(?: and|,)? remove (LAM OXIDE ETCH) graphite electrode from (?:the )?etch chamber and prepare for PM$/iu);
  if(approvedRemoval)return '按正確作業程序及安全規範，從蝕刻腔室拆下 Lam 氧化層蝕刻用石墨電極，準備保養。';
- const repeat=t.match(/^after (?:completely )?scrubbing (?:the )?entire front side of (?:the )?(.+?) with (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?, using the same technique described above, repeat steps (\d{1,3})\s*[-–—]\s*(\d{1,3}) using (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?$/iu);
- if(repeat&&Number(repeat[3])<=Number(repeat[4])){
-  const what=partNames[normalized(repeat[1])];
-  if(what)return '用 '+repeat[2]+' 號鑽石研磨墊刷完整個'+what+'正面後，換 '+repeat[5]+' 號鑽石研磨墊，照相同方式重做步驟 '+repeat[3]+'～'+repeat[4]+'。';
+ const repeat=t.match(/^after (completely )?scrubbing (?:the )?entire front side of (?:the )?(.+?) with (?:the )?(\d{1,4} grit diamond scrubpad[®™]?), using the same technique described above, repeat steps (\d{1,3})(\s*[-–—]\s*)(\d{1,3}) using (?:the )?(\d{1,4} grit diamond scrubpad[®™]?)$/iu);
+ if(repeat&&Number(repeat[4])<=Number(repeat[6])){
+  const what=partNames[normalized(repeat[2])];
+  // Follow the printed order: original grade, step range, next grade.
+  // Preserve both printed product identities; never turn Grit into a
+  // different unit or omit the registered tool name from the reading.
+  if(what)return '使用 '+repeat[3]+' 鑽石研磨墊將'+what+'整個正面'+(repeat[1]?'完全':'')+'刷洗後，依上述相同技法重複步驟 '+repeat[4]+repeat[5]+repeat[6]+'，此時改用 '+repeat[7]+' 鑽石研磨墊。';
  }
  const wiper=t.match(/^pulling (?:the )?(.+?) across (?:the )?(.+)$/iu);
  if(wiper&&/wipers?$/iu.test(wiper[1])){
