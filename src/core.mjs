@@ -1,3 +1,4 @@
+import {rebindMozillaPrintedUnits} from './mozilla-literal-rebind.mjs';
 import {resolveClosedPrintedRole} from './reconstructed-printed-role.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {observeLocalBodyModelFailure,childLocalBodyFailureProbe,observeLocalBodyTerminalSubtype} from './local-body-failure-observation.mjs';
@@ -1151,12 +1152,13 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // glossary alignment, whole numeric/condition/domain and residual English
   // all survive before accepting any Chinese. Known canonical routes above
   // remain unchanged, and this is not a verified relation or paint grant.
-  if(authoredWholeSource===true){
-    const roles=readAuthoredOperationalRoles(source,terms);
+  if(authoredWholeSource===true||typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__){
+    const roles=authoredWholeSource===true?readAuthoredOperationalRoles(source,terms):null;
     const structured=roles===null?null:alignWholeSentence(roles,spans);
     if(structured!==null&&!modelIssues(structured).length&&admitsDomainSentence(source,structured)&&conditionScreen(source,structured)&&exactBrandOrder(source,structured))
       return {text:structured,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'};
-    const natural=await call(source,'primary');
+    const rawNatural=await call(source,'primary');
+    const natural=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?rebindMozillaPrintedUnits(source,rawNatural):rawNatural;
     const counts=new Map(),literalCounts=new Map();
     for(const token of spans){counts.set(token.value,(counts.get(token.value)??0)+1);if(token.old===token.value)literalCounts.set(token.old,(literalCounts.get(token.old)??0)+1);}
     const exactCount=(text,value)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9])'+literal(value)+'(?![A-Za-z0-9])','gu'))].length;

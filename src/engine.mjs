@@ -198,4 +198,7 @@ const session={async translate(t,opts){
 }
 const mainEngine=createEngineOwner();
 export const openEngine=mainEngine.open;
-export function createAuxiliaryEngine(){return createEngineOwner({auxiliary:true});}
+export function createAuxiliaryEngine(){
+ if(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)return {open:mainEngine.open,close(){}};
+ return createEngineOwner({auxiliary:true});
+}
