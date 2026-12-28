@@ -5217,7 +5217,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const closedOcrBulkOverride=x=>closedOcrOverride(x)||!disjointBulkClosedOcrOwner(x,coverageDoc.fileDigest,index,coverageDoc.sections[index-1]?.view?.rotation??0)||!!readNativeOcrLineDuplicate(x,coverageDoc,index)||hasNativeLayeredTitleSource(x,coverageDoc,index)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),fileCorrectionScope(scopeFor(j),coverageDoc.fileDigest),x.text);
         const closedOcrReadings=closedOcrBaseAllowed&&!bulkRecovery?prepareOwnedOcrContextReadings(data.labels,{current:alternateSourceCurrent,overridden:closedOcrOverride}):closedOcrBulkCurrent?prepareOwnedOcrContextReadings(data.labels,{current:closedOcrBulkCurrent,overridden:closedOcrBulkOverride}):new Map();
         let alternateAccepted=false,acceptedNativeOcrReading=null;
-        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0;
+        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
         for(const x of data.labels){
@@ -5234,7 +5234,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            closedOcrGuards.push(same);
            observations.push({ordinal:lines.length,source,target,ownerBound:false,placement:'reading-only',unresolved:true});
-           if(target===source){publicImageOcrObservations.push(lines.length);untranslated++;}
+           retainedLowConfidence++;
+           if(target===source)publicImageOcrObservations.push(lines.length);
            lines.push(source);result.push(target);unresolved.push(true);continue;
           }
           if(!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(coverageDoc.fileDigest,index)&&!reviewedNativeOcrPage(j,index)&&hasNativeLayeredTitleSource(x,coverageDoc,index)){
@@ -5370,7 +5371,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const labels=lines.length,empty=labels?null:data.reviewedPhotoOnly?'reviewed-photo':data.imageCount?'unknown-image':'no-raster';
         if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');unresolved.push(false);}
         const counts=data.rejected;
-        const uncertainRows=(counts.lowConfidence??0)+(counts.unverified??0)+sourceObservationUncertain;
+        // Retained vector-only observations may not be in the raster rejection counter.
+        // Keep source uncertainty separate from actual untranslated owners.
+        const uncertainRows=Math.max(counts.lowConfidence??0,retainedLowConfidence)+(counts.unverified??0)+sourceObservationUncertain;
         const sourceHeld=data.sourceCoverageHeld??0;
         const unsure=uncertainRows+sourceHeld;
         if(uncertainRows){lines.push('另有 '+uncertainRows+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');unresolved.push(false);}
