@@ -876,6 +876,48 @@ async function renderClosedSafetyList(source,terms,call,context){
 
 }
 
+// Compose only a fully parsed, closed sequence of printed operational roles.
+// Unknown nouns, modifiers, syntax, polarity, or contextual user terminology
+// leave the complete original to the ordinary model path. This is a reading
+// draft, not an approval, verified relation, or replacement authority.
+function readAuthoredOperationalRoles(source,terms){
+ if(typeof source!=='string'||terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))return null;
+ const words={'motor':'馬達','pump':'幫浦','valve':'閥門','filter':'濾網','cable':'電纜','protective cover':'防護蓋','power supply':'電源供應器','mounting surface':'安裝面','contact surface':'接觸面','measured value':'量測值','pressure':'壓力','temperature':'溫度','voltage':'電壓','wear':'磨損','corrosion':'腐蝕','cracks':'裂痕','assembly':'組件','gap':'間隙'};
+ const noun=x=>{const k=x.toLowerCase(),expected=words[k];if(!expected)return null;const t=formatTerm(x,terms);return t===x?expected:t.split(/[（(]/u)[0]===expected?t:null;};
+ const object='(?:motor|pump|valve|filter|cable|protective cover)';
+ const measured='(?:measured value|pressure|temperature|voltage)';
+ const quantity='(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) (?:kPa|Pa|MPa|V|mV|°C|°F)';
+ const compare={below:'低於',above:'高於'};
+ const action=x=>{
+  let m=x.match(new RegExp('^(replace|remove|install) the ('+object+')$','iu'));
+  if(m){const n=noun(m[2]);return n?({replace:'更換',remove:'拆除',install:'安裝'}[m[1].toLowerCase()]+n):null;}
+  m=x.match(new RegExp('^record the ('+measured+')$','iu'));if(m){const n=noun(m[1]);return n?'記錄'+n:null;}
+  m=x.match(/^inspect the (mounting surface|contact surface) for signs of (wear|corrosion|cracks)$/iu);
+  if(m){const a=noun(m[1]),b=noun(m[2]);return a&&b?'檢查'+a+'是否有'+b+'跡象':null;}
+  m=x.match(/^install the model ([A-Z][A-Z0-9]*[-][A-Z0-9]+(?:[-][A-Z0-9]+)*) assembly with the specified ([0-9]+(?:\.[0-9]+)? (?:mm|cm|nm|μm)) gap$/u);
+  if(m){const a=noun('assembly'),g=noun('gap');return a&&g?'安裝型號 '+m[1]+' '+a+'（指定 '+m[2]+' '+g+'）':null;}
+  m=x.match(/^keep the (protective cover|valve) (closed|open)$/iu);
+  if(m){const n=noun(m[1]);return n?'保持'+n+({closed:'關閉',open:'開啟'}[m[2].toLowerCase()]):null;}
+  return null;
+ };
+ const state=x=>{
+  let m=x.match(/^the power supply is (disconnected|connected)$/iu);
+  if(m){const n=noun('power supply');return n?n+({disconnected:'已斷開',connected:'已連接'}[m[1].toLowerCase()]):null;}
+  m=x.match(new RegExp('^the (pressure|temperature|voltage) (is|has dropped|has risen) (below|above) ('+quantity+')$','u'));
+  if(m){const n=noun(m[1]);return n?n+({is:'', 'has dropped':'已降至','has risen':'已升至'}[m[2]])+compare[m[3]]+' '+m[4]:null;}
+  return null;
+ };
+ const sequence=(s,split,read)=>{const a=s.split(split).map(read);return a.length&&a.every(Boolean)?a.join('，並'):null;};
+ const m=source.trim().replace(/\.$/u,'').match(/^(Before|After) (replacing|removing|installing) the (motor|pump|valve|filter|cable|protective cover), (verify|confirm|check) that (.+?), then (.+?) before you (.+)$/iu);
+ if(!m)return null;
+ const first=action(({replacing:'replace',removing:'remove',installing:'install'}[m[2].toLowerCase()])+' the '+m[3]);
+ const states=sequence(m[5],/ and that /iu,state),middle=sequence(m[6],/ and /iu,action),last=sequence(m[7],/ and /iu,action);
+ if(!first||!states||!middle||!last)return null;
+ // Keep printed literal ordering (including equipment identity) and both
+ // source condition boundaries. No inferred action, state or sequencing.
+ return first+(m[1].toLowerCase()==='before'?'之前':'之後')+'，'+({verify:'確認',confirm:'確認',check:'檢查'}[m[4].toLowerCase()])+states+'。然後，'+last+'之前，'+middle+'。';
+}
+
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,authoredWholeSource=false,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
@@ -1110,6 +1152,10 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // all survive before accepting any Chinese. Known canonical routes above
   // remain unchanged, and this is not a verified relation or paint grant.
   if(authoredWholeSource===true){
+    const roles=readAuthoredOperationalRoles(source,terms);
+    const structured=roles===null?null:alignWholeSentence(roles,spans);
+    if(structured!==null&&!modelIssues(structured).length&&admitsDomainSentence(source,structured)&&conditionScreen(source,structured)&&exactBrandOrder(source,structured))
+      return {text:structured,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'};
     const natural=await call(source,'primary');
     const counts=new Map(),literalCounts=new Map();
     for(const token of spans){counts.set(token.value,(counts.get(token.value)??0)+1);if(token.old===token.value)literalCounts.set(token.old,(literalCounts.get(token.old)??0)+1);}
