@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createCanvas} from '@napi-rs/canvas';
+import {createHash} from 'node:crypto';
+import {appendNativeLogicalRoleImageOperators} from '../src/pdf-native-chinese-carrier.mjs';
+import {prepareNativeAuthoredColorWitness} from '../src/native-authored-color-witness.mjs';
 import {PDFDocument,PDFName,PDFRawStream,decodePDFRawStream,rgb,StandardFonts} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {encodeNativeStraightAlphaPng} from '../src/native-straight-alpha-png.mjs';
 import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from '../src/pdf-native-display-replacement.mjs';
-import {proveNativeLogicalRoleSourceInkRenderScale} from '../src/native-paragraph-physical-runtime.mjs';
+import {proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale} from '../src/native-paragraph-physical-runtime.mjs';
 const ink='#2c2e35',color=[44,46,53],N=PDFName.of;
 const open=(bytes,disableFontFace)=>getDocument({data:bytes,disableFontFace,useSystemFonts:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
 async function embed(png,placement={x:24.25,y:27.5,width:160,height:16}){
@@ -32,19 +35,35 @@ test('straight PNG, actual PDF image and soft mask preserve exact ink plus origi
   assert.deepEqual(prior.alpha,originalAlpha);assert.ok(prior.rgb.some((v,i)=>prior.alpha[Math.floor(i/3)]>0&&v!==color[i%3]),'old canvas PNG demonstrably changes edge ink');
  }finally{c.width=c.height=1;}
 });
-test('actual independent native PDF renderer: old canvas target rejects, exact alpha-only target retains existing strict mixture',async()=>{
+test('actual independent native PDF renderer: exact decoded authored ink and same-alpha footprint survive renderer rounding without relaxing legacy mixture',async()=>{
  const {width,height,c,rgba}=glyph();try{
-  const old=await embed(c.toBuffer('image/png')),next=await embed(await encodeNativeStraightAlphaPng({rgba,width,height,ink})),clean=await embed(null);
-  const originalDoc=await PDFDocument.create(),page=originalDoc.addPage([220,70]),font=await originalDoc.embedFont(StandardFonts.Helvetica);
-  page.drawText('Original source', {x:30,y:31,size:11,font,color:rgb(...color.map(v=>v/255))});
-  const original=await originalDoc.save({useObjectStreams:false});
+  const H=b=>createHash('sha256').update(b).digest('hex');
+  const d=await PDFDocument.create(),p=d.addPage([220,70]);p.drawRectangle({x:2,y:2,width:8,height:8,color:rgb(.2,.3,.4)});const clean=await d.save({useObjectStreams:false});
+  const tile={width,height,x:24.25,y:27.5,drawWidth:160,drawHeight:16,ink,alpha:Uint8Array.from({length:width*height},(_,i)=>rgba[4*i+3])};
+  const make=async png=>{const doc=await PDFDocument.load(clean,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(0),image=await doc.embedPng(png);assert.ok(appendNativeLogicalRoleImageOperators(doc,page,[{image,x:tile.x,y:tile.y,width:tile.drawWidth,height:tile.drawHeight}]));return doc.save({useObjectStreams:false});};
+  const old=await make(c.toBuffer('image/png')),fresh=await make(await encodeNativeStraightAlphaPng({rgba,width,height,ink})),wrong=await make(await encodeNativeStraightAlphaPng({rgba,width,height,ink:'#2c2e36'}));
+  const altered=rgba.slice(),changed=tile.alpha.findIndex(v=>v>0);assert.ok(changed>=0);altered[changed*4+3]=0;
+  const wrongAlpha=await make(await encodeNativeStraightAlphaPng({rgba:altered,width,height,ink}));
+  const foreignDoc=await PDFDocument.load(fresh,{updateMetadata:false,throwOnInvalidObject:true});foreignDoc.getPage(0).drawRectangle({x:205,y:4,width:4,height:4,color:rgb(.8,.2,.3)});const foreign=await foreignDoc.save({useObjectStreams:false});
+  const args={clean,cleanSha:H(clean),actualVisible:fresh,actualVisibleSha:H(fresh),pageNumber:1,tiles:[tile],current:()=>true};
+  const authored=await prepareNativeAuthoredColorWitness(args);assert.ok(authored?.current());assert.equal(authored.actual[0].alphaSHA,H(tile.alpha));
+  for(const bad of [old,wrong,wrongAlpha,foreign])assert.equal(await prepareNativeAuthoredColorWitness({...args,actualVisible:bad,actualVisibleSha:H(bad)}),null,'incorrect decoded raw color/alpha or foreign geometry cannot enter the authored proof');
+  const originalDoc=await PDFDocument.load(clean,{updateMetadata:false,throwOnInvalidObject:true}),page=originalDoc.getPage(0),font=await originalDoc.embedFont(StandardFonts.Helvetica);
+  page.drawText('Original source',{x:30,y:31,size:11,font,color:rgb(...color.map(v=>v/255))});const original=await originalDoc.save({useObjectStreams:false});
   for(const [mode,read] of [['outline',readReviewedSingletonPageAtScale],['default',readReviewedSingletonHostPageAtScale]]){
    let oldFailures=0;
-   for(const scale of [1,1.8,2.7,4,5]){
-    const pages=[];for(const b of [original,clean.bytes,old.bytes,old.bytes,next.bytes,next.bytes])pages.push(await read(bytes=>open(bytes,mode==='outline'),b,1,createCanvas,undefined,scale));
-    assert.ok(pages.every(Boolean));const proof=prior=>{const stages=[],result=proveNativeLogicalRoleSourceInkRenderScale({original:pages[0].renders[0],clean:pages[1].renders[0],expected:pages[prior?2:4].renders[0],candidate:pages[prior?3:5].renders[0],scopes:[[20,25,188,48]],used:[true],protectedSource:[]},[ink],s=>stages.push(s));return {result,reason:stages.at(-1)};};
-    const prior=proof(true),current=proof(false);assert.ok(current.result,'new strict '+mode+' '+scale+': '+current.reason);
+   for(const scale of [1,1.5,1.8,2.7,4,5]){
+    assert.ok(authored.current());
+    const pages=[];for(const b of [original,clean,old,old,fresh,fresh,authored.expected,authored.mask,wrong])pages.push(await read(bytes=>open(bytes,mode==='outline'),b,1,createCanvas,undefined,scale));
+    assert.ok(pages.every(Boolean));const frames=pages.map(p=>p.renders[0]);const [o,z,oldA,oldB,v,f,e,m,wrongFrame]=frames,scopes=[[20,25,188,48]],protectedSource=[[2,2,10,10]],used=[true];
+    const legacy=(expected,candidate)=>{const stages=[],result=proveNativeLogicalRoleSourceInkRenderScale({original:o,clean:z,expected,candidate,scopes,used,protectedSource},[ink],s=>stages.push(s));return {result,reason:stages.at(-1)};};
+    const prior=legacy(oldA,oldB),strict=legacy(v,f);
     if(!prior.result){assert.equal(prior.reason,'target-ink-mixture');oldFailures++;}
+    if(scale===1||scale===1.5)assert.ok(strict.result,'actual legacy scale one stays strict');else if(!strict.result)assert.equal(strict.reason,'target-ink-mixture','legacy predicate remains strict; only genuine authored path may succeed');
+    const stage=[],proof=proveNativeReviewedDamagedCompositorScale({original:o,clean:z,expected:e,candidate:f,scopes,used,protectedSource},[ink],{visible:v,mask:m},s=>stage.push(s));
+    assert.ok(proof,'actual independent raw authored proof '+mode+' '+scale+': '+stage.at(-1));assert.equal(proof.exteriorChanged,0);assert.equal(proof.protectedChanged,0);
+    assert.equal(proveNativeReviewedDamagedCompositorScale({original:o,clean:z,expected:e,candidate:wrongFrame,scopes,used,protectedSource},[ink],{visible:v,mask:m}),null,'actual wrong authored color held');
+    assert.ok(authored.current());
    }
    assert.ok(oldFailures>0,'old actual '+mode+' strict failure must be reproduced');
   }
