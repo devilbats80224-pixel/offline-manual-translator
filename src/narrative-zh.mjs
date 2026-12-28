@@ -40,3 +40,17 @@ export function readNarrativeZh(text,{maintenanceContext=false}={}){
  const figures=r[5]?'（見圖 '+r[5].split(/\s*(?:&|and|,)\s*/iu).join('、')+'）':'';
  return where+measure+'不同，是常見的情況。不過，為了'+why+'，仍須'+action+'。'+figures;
 }
+
+// Complete explanatory paragraph, not an instruction inferred from
+// fragments. A whole native owner must establish the actual source group.
+export function readNitrideResidueExplanation(source){
+ if(typeof source!=='string'||source.length>850)return null;
+ const parts=source.trim().replace(/\s+/gu,' ').split(/\.\s+/u);
+ if(parts.length!==3||!parts[2].endsWith('.'))return null;
+ const deposit=/^processes that deposit (?:a )?nitride passivation layer develop (?:a )?residue (?:on the inside of|inside) the chamber that is (?:very|extremely) difficult to remove$/iu;
+ const choice=/^this (?:layer|residue) is so difficult to remove that many users (?:elect|choose) to (?:merely|only) wet wipe the chamber$/iu;
+ const tradeoff=parts[2].match(/^the (film|residue) is so (?:tough|difficult) and time[- ]consuming to remove with (Scotch[-‑– ]?Brite[®™]?)\s*,?\s*that its removal is not worth the contamination that would be introduced by (Scotch[-‑– ]?Brite[®™]?)\.$/iu);
+ if(!deposit.test(parts[0])||!choice.test(parts[1])||!tradeoff||tradeoff[2]!==tradeoff[3])return null;
+ const material=tradeoff[1].toLowerCase()==='film'?'薄膜':'殘留物';
+ return '沉積氮化物鈍化層的製程會在腔室內部形成極難清除的殘留物。由於這層殘留物非常難清除，許多使用者選擇僅對腔室進行濕擦。使用 '+tradeoff[2]+' 清除這層'+material+'非常困難又耗時，因此不值得為了清除'+material+'而承擔 '+tradeoff[3]+' 可能帶來的污染。';
+}
