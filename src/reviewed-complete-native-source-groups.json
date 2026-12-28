@@ -3477,6 +3477,114 @@
           "singleMemberMainRole": "reviewed-typed-label-v1"
         }
       ]
+    },
+    {
+      "edition": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+      "page": 12,
+      "pageCount": 18,
+      "rotation": 0,
+      "rawCount": 148,
+      "rawSHA": "8b0f7c4d751e9a96df44b8fb09882a9144ffa706ffc7b2e14367756933644121",
+      "nativeSHA": "28ebc685860c8887979d8e1c26776776b856e1fb9739b67fd1e29224d29eed36",
+      "fontPartitionSHA": "9bcea807220aa5fe364434541507a20f76e81ce03d090ddcfdfc11da8a285d18",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 7,
+              "sourceSHA": "c27993282c8ed2d00949718795fd9c0ffd85aaecbe1c84e142c685ebb5b69538",
+              "ownerSHA": "896a938c18f6ace8396c7991861d73517bbf91b78f178ae8e1cfc3200c623bed"
+            }
+          ],
+          "sourceSHA": "c27993282c8ed2d00949718795fd9c0ffd85aaecbe1c84e142c685ebb5b69538",
+          "targetSHA": "7bfcb206f605fb30755cad8b88f6b37cb2adf9fd5f03a9b682fe4914db356554",
+          "target": "來自 Degas 腔室的缺陷",
+          "previousSHA": "97a6684be7d4c99efcd904f6386d6d2e0fa2e6b7d666b8bdc0ccc4f2adfed7da",
+          "nextSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
+    },
+    {
+      "edition": "bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67",
+      "page": 18,
+      "pageCount": 18,
+      "rotation": 0,
+      "rawCount": 96,
+      "rawSHA": "04f93b1580ed4571f6a0b05e7ab76ec751baecf53ca0bdd2a6534e2a301c14e3",
+      "nativeSHA": "e7d814ad9e16875297a99b53947b2f4eb5bd68010c92ce82505e6ed03a70ba0c",
+      "fontPartitionSHA": "9a187c8f08fed26b7050f6b0d22fc0c092f70bddcd0294cb66fa7779c8dcc616",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 11,
+              "sourceSHA": "fe63637e7676ced9354bc6b74447bb7d66cd80c7107db1b89830c8b7e9b6d11a",
+              "ownerSHA": "b2bc77d65e3d5086ca9a0fd0731e6b0da495c8344a9eb881dbb4fb755939ab12"
+            }
+          ],
+          "sourceSHA": "fe63637e7676ced9354bc6b74447bb7d66cd80c7107db1b89830c8b7e9b6d11a",
+          "targetSHA": "4693df81f3d756197642714e71205fa105c6ec2023db8e27aa2996b17b46a591",
+          "target": "Degas 腔室刷洗完成",
+          "previousSHA": "222a78a6449330ee05fc3ddc48caec84149df15eaa57498c416775d8349c7c84",
+          "nextSHA": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
+    },
+    {
+      "edition": "da6e0490784f56777ec6ae6275dee72acaa074d0554eeaffaf82fa67a25bb680",
+      "page": 1,
+      "pageCount": 4,
+      "rotation": 0,
+      "rawCount": 190,
+      "rawSHA": "8e14a07a5c4ab1647cdfa106ec32d29c0ed6d717328d6b4f8c1d12e0f950911f",
+      "nativeSHA": "7a3998c9c793c4db79642844985229adda5f8184dfd9a286b65f1e88a5f4cb62",
+      "fontPartitionSHA": "9ad983e41ff41b18e6c2e044ab1324b9475dcb9be649346b0c9ace14af630c93",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 9,
+              "sourceSHA": "d3e9e98865011ab3229c970ad45cd1846795c649124ff593eaa3e713755a2722",
+              "ownerSHA": "1b6dca104be796b163299b202bcfb2d99b8d2008fda2bcc352760b87e9afbe62"
+            }
+          ],
+          "sourceSHA": "d3e9e98865011ab3229c970ad45cd1846795c649124ff593eaa3e713755a2722",
+          "targetSHA": "10cb08afd756d7bf91ab8b6d21e04f4a4ca535073d754fa70d9e24993af5bd75",
+          "target": "TD MAT 化學氣相沉積形成的薄膜",
+          "previousSHA": "f955afeb9c2ccec44014310dd14b2363e54d8d422897bd1d17c28244233cc53e",
+          "nextSHA": "3a024e854b4bcdd9a22bf8370cd78936c7f0866ed195152558d0792d09801c92",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
+    },
+    {
+      "edition": "d2285e0fd8031c9102a7ea459e99b65864cef64b176aa470b36d1b3aad61e5e3",
+      "page": 3,
+      "pageCount": 4,
+      "rotation": 0,
+      "rawCount": 82,
+      "rawSHA": "6a89833b124e2f8d7577848e088e617f4cd2d15d8cf4b8256629dbf23f203942",
+      "nativeSHA": "08ba55351d03e08d40f730b0b37b001fe9436997c498677b18999c6e000daee5",
+      "fontPartitionSHA": "4e5589c93dc9fa6993d6c6a01866803660b767600fc41aebe20a8f2729727c46",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 12,
+              "sourceSHA": "14b5480230826abb55913b6f1a427591336bde7fbdd8027552fd4c0561e4ab7b",
+              "ownerSHA": "0a81590fb2bfc1e1af26b1edd604fccdfd5de4d4e285e6b99cf759ceb08a1d46"
+            }
+          ],
+          "sourceSHA": "14b5480230826abb55913b6f1a427591336bde7fbdd8027552fd4c0561e4ab7b",
+          "targetSHA": "e54b3d10d90018f070519c5153bcf54b42df4dd57fb6cf527da82e3ce6546332",
+          "target": "最終異丙醇（IPA）擦拭程序：",
+          "previousSHA": "71b0138734ccb1bb4a5e57c7bfad282f86f01bb124dde2e89c1c5c15efb3f592",
+          "nextSHA": "e8b0454e61ca83b58f15b49b6a47bb24cd9f37d1d3cf92aa31806712876c5e94",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
     }
   ],
   "additionalReviewReceiptSHA": "e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775",

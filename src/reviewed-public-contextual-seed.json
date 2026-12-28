@@ -3300,6 +3300,266 @@
       "pageSha": "9fc4e6e18b700e05bce387301ba4e48186ce258c31c82e9ae339813512044558",
       "reviewSha": "169a574bb5efb6857d93ff907234b11fb5c7494c1fc73c3def82934437bd934c",
       "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 4,
+      "unitSha": "74535b650256fd3d7ea479197f31681f2f0a10977afed893b6e22ef714bbd2f0",
+      "targetSha": "cd9e654f5692207df7a7f914ab8f156a5ca4dc198305fc16155258801e4ba205",
+      "pageSha": "c1a8d3c129b08bdbfe91d6319a95ad39d47270eedb7f4b6acb3477038711c3c5",
+      "reviewSha": "0b241c127ba8781aa9dd81aee3459e3a11175815fcc0951f0e92bd75219df2ca",
+      "translation": "CMP 研磨頭清潔："
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 4,
+      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "c1a8d3c129b08bdbfe91d6319a95ad39d47270eedb7f4b6acb3477038711c3c5",
+      "reviewSha": "dd3e73aba7ad46100818f7a8075aff8072b4017deb5112542bd745fe3493749b",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 5,
+      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "fe35047ff6fe5bed290d7f59aebaf09eedc7f2eca58cabae4ce510f0e1d92b74",
+      "reviewSha": "1f527fca4474e6ed03b41bbc1451f553d409a0e43b77f433cb5a0f6a892dba95",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 5,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "fe35047ff6fe5bed290d7f59aebaf09eedc7f2eca58cabae4ce510f0e1d92b74",
+      "reviewSha": "82e87cbf196ed47bcd3ba6945ab0dc9d6588335c9f48b08213f03bf8de89ae85",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "e67aa246ccb2f88d049469e9601eada77d3d41dc3fe6f66b7178a2f05014b511",
+      "reviewSha": "de4a5dc705fc0d463d02fc49c7bf8b17889e466f6539469f7a56f8119f60c2ed",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "page": 1,
+      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "e67aa246ccb2f88d049469e9601eada77d3d41dc3fe6f66b7178a2f05014b511",
+      "reviewSha": "51cd1267cf606bcc9b5407ad594c0973c22ea192b0affa5e8e6e24c9a60a3847",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "page": 17,
+      "unitSha": "fe63637e7676ced9354bc6b74447bb7d66cd80c7107db1b89830c8b7e9b6d11a",
+      "targetSha": "4693df81f3d756197642714e71205fa105c6ec2023db8e27aa2996b17b46a591",
+      "pageSha": "cbcaec43027c1123f960bb69b2ccbc7fd4e165609113e19beee8cd3792a9aa2a",
+      "reviewSha": "693fdab7b2842b9e15766ea6951cb727f3df78bbb832486414b27c4f2f4bfa37",
+      "translation": "Degas 腔室刷洗完成"
+    },
+    {
+      "scope": "fab:document-5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "a93bbc6b1ce20e508cd4ad6fe8fbbc8ae06f24ea5d37fcc9826b52140db3302b",
+      "reviewSha": "5bea36ab17bda8be3c7d502cf361263ceeb825fe1796ae4f5527e087b4617711",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "page": 1,
+      "unitSha": "c31e2e7d6046d4f52970e9768ed6791c137f80ad035d6cec6852330aadcd3d72",
+      "targetSha": "8d368428e9ca200768cbf8e62ce46bc3abb9669cbfb44d9156193b4b31e7fac7",
+      "pageSha": "a93bbc6b1ce20e508cd4ad6fe8fbbc8ae06f24ea5d37fcc9826b52140db3302b",
+      "reviewSha": "eef8063d9213aa0ecff5b0be080b95bfabff939ff51ac9b65376fe66df464e26",
+      "translation": "TDMAT 製程沉積物"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "unitSha": "cc4c057a35f154f8443a9437600d4756360c373753fc46f1561c42bd3f86090e",
+      "targetSha": "129c0ce8871d53fcfe601e9c29ded54e00d782176f3ee002a30243de9fa85da8",
+      "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+      "reviewSha": "633b5f93e97e76a930d0f2ac264febe00d156ec21b0532f428fdaaae7cc2d80d",
+      "translation": "未包含於保養套件內"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+      "reviewSha": "e2c0170c9886a31b8ea3423c8d17d55fbd97bad41a1c65e389dc23a9191ec5c0",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+      "reviewSha": "a7c1e748b67cbd196a547863136be1f1ce4e615e127d7f053cb8d1dd5b0f792f",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 2,
+      "unitSha": "38adacefc693a934745d48c1cbd8597035eeb45e743f73a9aa66ae43ef03a00e",
+      "targetSha": "0044bea97704071ba90b8cfa8b6cfd8ebd86adbdf4087d8b2f31f4b9162ba852",
+      "pageSha": "90a571442a08d3e4e7749e3e555db0e120bdbc73edc7e6650f8121aa5ed154ee",
+      "reviewSha": "0e9cf6e90053a3ba91cb54123c8a33fc7308e349fda6c7741488aa542e6d63b4",
+      "translation": "圖 2：以去離子水浸濕的廠內標準擦拭布。"
+    },
+    {
+      "scope": "fab:document-dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+      "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "c43d5460a290e6c9d25cc0826ad5f041c5d899fd8c174a4927cb6cf4d3329ea3",
+      "reviewSha": "b79c0b73c5eb90bd15c4e8488520ee2c8d2657eb6414bdde10230289672b35c1",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "233d0669c06170992e8515fc9d646a7f04c5639bbde94fd9d34500d60838c1e9",
+      "reviewSha": "cf78147c59ebb644a101a7ed478d1b4e83b0fb4b2083690ae949332dda6a7d5d",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 7,
+      "unitSha": "e7b49410f91fa192ecb9c6629c216da68dffc4e373208a0a32b6df28a8a00e1b",
+      "targetSha": "d39495960e2c6e42f9e024d1a34a50f99b892bddaf351979831d52491d095cae",
+      "pageSha": "ceb6d2fc8da4eade32f96b7df93c40573f4260bdcf9d1d7b8d0ab7fba46d9959",
+      "reviewSha": "88f71cb4112c22e3fb512e670c7249c63a0eab1f9351907fcc529bbcb157c705",
+      "translation": "金屬蝕刻腔室清潔前"
+    },
+    {
+      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 1,
+      "unitSha": "124521793308e077991c210b60bd1f2d9b6e4139363abf5f46467f5ebf0397c9",
+      "targetSha": "4b37b53483688e1172634c02fd5dbc42f2aee85c2fddcde20a916a1f99282a48",
+      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
+      "reviewSha": "39c8a5ec0e2d98771c3a583c9ea7676e1b4aba42e5fc75ebfaed50b24f809bbe",
+      "translation": "濕式刷洗"
+    },
+    {
+      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 1,
+      "unitSha": "2765b2e18b855727ced281c3a55d9fd62767386a7ff2f10c1691f4159b6f4e59",
+      "targetSha": "96b5aee50504e95ba05cf97aa38691878e57a29baf5c7c4214faeab00e65d884",
+      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
+      "reviewSha": "f9051e2ea0665d6bede9a0c6f501551faa6a21bf18224659434d89a68f2bb27b",
+      "translation": "多晶矽蝕刻殘留物"
+    },
+    {
+      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 1,
+      "unitSha": "65807eaf9d770404e9a25c246142660af9cd68d037a4270944e785519185dab2",
+      "targetSha": "9b82939c576ac7d5c478e7b44e56340a1f48cc6d596ec0033ad1e4277940f2db",
+      "pageSha": "b55ebb59edb23d1d2b69bc018623ea160f1ebbaa11db658c06192f74943b2d79",
+      "reviewSha": "1b2667300c066b4a89305dd52fa4512887e9afd13888b5836aacbd40921e5cc9",
+      "translation": "「微粒表現非常差」"
+    },
+    {
+      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 9,
+      "unitSha": "ae975c9c8d4c54d3bfecf5c27fca66bdab81d71f00790fbca1d253fc3e84f865",
+      "targetSha": "a25e2ce0a23f1c992a8ddee6725af09e4bd2a2f8b645eeb0385a263cb21dcf35",
+      "pageSha": "39fbb07792c057133c0a17c044c9a2a627cd31121a0e3d0b5ec43e1f464f1256",
+      "reviewSha": "23acb5665c8e4630eca9a2d2382d4a4e7ddcc5ed518d02958b0edf72b1286403",
+      "translation": "圖 21：已拆除的腔室上部。"
+    },
+    {
+      "scope": "fab:document-c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "0ab51e46118bd993594a08f4434455e0a81de3344273e0467cd6e149e9413bbe",
+      "reviewSha": "986c9b719e72e105392d03501fdbeffdaae3c6a0d4fccee325ba88f3ac4939b4",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "page": 6,
+      "unitSha": "12b36f6d4c57ce593cf3539d6cb9b2756c8c7fbc9e3ced3f2bbb66a085af5a2a",
+      "targetSha": "3c41d225ba2c421d6dbececdb395c6c00ee700af9fa7e9431ba3add5b61646ce",
+      "pageSha": "e2a4861c3ca348f82f9a22c4d2afdf671cfe439cb4d6e0b0d6a9e93fc08d56ef",
+      "reviewSha": "ac7e6a59983de5035d2781a2f74440a074c6d19fa93c1651662444aaf8257aa0",
+      "translation": "石英清潔程序："
+    },
+    {
+      "scope": "fab:document-74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 1,
+      "unitSha": "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+      "targetSha": "5115d1c9de0863207098dce30fda41559db4796cfce9545524490a381043ecc0",
+      "pageSha": "08687d39051b6f8f1d30bdf71461559cedae08bb61f39a2c93336bd7c3766daa",
+      "reviewSha": "bd6b05bacb27babd0205af6bee5788da6f98d1374efe05b8e15b022152f5e9a0",
+      "translation": "FoamTec 預防保養套件零組件"
+    },
+    {
+      "scope": "fab:document-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "page": 2,
+      "unitSha": "f39794b88dcf51e5a3c8368d2df6374f9d4df547fe15d470886c61a6ab23f5ff",
+      "targetSha": "b4eb43722ea4747327e2be1f4297bedef4a2f1d474a18406a63f75d53d03dc46",
+      "pageSha": "587eb7e28f83393392addcfcdfc8264a1a7ef24fcfe43710b6ac9490d0e5d80f",
+      "reviewSha": "ef5a68a84848fa15dcedd4b72672a2ec052493beff4c17167f694eb69f9f6ad4",
+      "translation": "1. 真空裝載室區域清潔：使用 MiraSAT® 擦拭布，依 HPM 擦拭技巧，由上而下、由後往前擦拭裝載室區域。"
+    },
+    {
+      "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "d4c80f272af2d13e304e4299afbea81e6e8cc88e111d1fae2b7ef662b65543c5",
+      "reviewSha": "3345251be96ba62468f7484ca00c55a39afaa782567acbcb70267645ea9e867f",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "edition": "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "page": 1,
+      "unitSha": "e39f74b38d8a23bdfa9d22ece05d0b91144d65fe38d58c82934662c6c51efbe5",
+      "targetSha": "76eaef21fbc848f0ba038b6b9cd077c5ce7021cfdefd0c584be35444731f98ca",
+      "pageSha": "8505f4bd3155ccac5ed6dba4dd6c4ef8c474aa4fce10e9a92a4f5c8df24f8c7f",
+      "reviewSha": "a586b2b4dd648ee0bc7c644cabbf8de747594b280188fcb0c451f9c6add8e3f2",
+      "translation": "具有陶瓷、陽極氧化鋁及聚醯胺表面的 TEL DRM 蝕刻設備"
     }
   ]
 }
