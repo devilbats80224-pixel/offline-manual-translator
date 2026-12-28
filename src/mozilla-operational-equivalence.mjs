@@ -19,7 +19,7 @@ const stateWord={'has dropped':'(?:已)?降至','has risen':'(?:已)?升至',is:
 function negativeUntilPair(source,target){
  const en=new RegExp('^Do not (open|close) the (valve|protective cover) until the (pressure|temperature|voltage) (has dropped|has risen|is) (below|above) ('+quantity+')[.]?$','u'),m=source.trim().match(en);if(!m)return null;
  const [_,act,obj,subject,state,compare,value]=m,v=esc(value),strict=compare==='below'?'低於':'高於',suffix=compare==='below'?'以下':'以上';
- const zh=new RegExp('^在'+noun[subject]+stateWord[state]+'(?:'+strict+'\\s*'+v+'|'+v+'\\s*'+suffix+')\\s*(?:之前|以前|前)'+punct+'(?:請勿|切勿|不得|不要|不可)'+actionWord[act]+noun[obj]+stop+'$','u');
+ const zh=new RegExp('^在'+noun[subject]+stateWord[state]+'(?:'+strict+'\\s*'+v+'|'+v+'\\s*'+suffix+')\\s*(?:之前|以前|前)'+punct+'(?:請勿|切勿|不得(?:（Do not）|[(]Do not[)])?|不要|不可)'+actionWord[act]+noun[obj]+stop+'$','u');
  if(!zh.test(target.trim())||!printedNumericInvariant(source,target).exact)return null;
  return {act,obj,subject,state,compare,value};
 }
