@@ -509,3 +509,11 @@ test('failed exact cache replay does not retain the stale observer for subsequen
  const next=getPdfDirectPreview(j,1,alloc,{nativeOrdinaryAdaptiveCover:adaptive,nativeOrdinaryAdaptiveObserve:p=>{seen.push(p);j.sections[0].result[0]='changed';}});
  await assert.rejects(next);release.resolve();await assert.rejects(first);assert.equal(seen.includes('adaptive-owner-prepare-held'),false);
 });
+
+test('actual selected current base mounts before held optional source proof, and advanced cache is independent',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');const entered=Promise.withResolvers(),release=Promise.withResolvers(),calls=[];
+ const doc={sections:[{p:1}],async export(_im,_r,p,cs,c){calls.push([!!cs,c.nativeBasePreviewOnly===true]);if(!c.nativeBasePreviewOnly){entered.resolve();await release.promise;}return {direct:!!cs,p};}},job={doc,sections:[{p:1}],imageSections:[],repairs:[]},allocate=()=>[{},{}];
+ const first=scope.getPdfDirectPreview(job,1,allocate,{nativeBasePreviewOnly:true});first.catch(()=>{});let base;
+ try{assert.equal(await Promise.race([first.then(v=>{base=v;return 'base';}),entered.promise.then(()=> 'optional')]),'base');assert.ok(base.generation.current());assert.deepEqual(calls,[[true,true]]);const advanced=scope.getPdfDirectPreview(job,1,allocate,{nativeBasePreviewOnly:false});advanced.catch(()=>{});await entered.promise;assert.ok(base.generation.current());assert.deepEqual(calls,[[true,true],[true,false]]);release.resolve();assert.notEqual(await advanced,base);}
+ finally{release.resolve();await first.catch(()=>{});}
+});

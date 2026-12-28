@@ -13,7 +13,7 @@ import {noteCurrentPreviewAttempt} from '../src/current-page-completion.mjs';
 // native owners, placement queue or mounted completion. Normal source and
 // generation checks below still execute, with these optional boundaries held.
 const noReviewedCover=()=>null;
-const currentPreviewHarness=()=>({currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
+const currentPreviewHarness=()=>({currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
 
 function unseen(){
  const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});
@@ -232,7 +232,7 @@ test('image-only committed frame and cache latch exact OCR-current predicate aft
  assert.match(app,/imageCurrent=j\.doc\.hasEnglish===false&&!hasReviewedRaster\?imageOnlyPreviewCurrent:undefined/u);
  assert.match(app,/capturePdfPageRenderGeneration\(j,p,imageCurrent,\{bodyOnly,figureRevision:\(\)=>coverageRevision\(j\)\}\)/u);
  assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent,background,[^\n]*?bodyOnly,priorBodyPreview,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase/u);
- assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background,bodyOnly,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase\}\)/u);
+ assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background,bodyOnly,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase,nativeBasePreviewOnly:deferNativeProof\}\)/u);
  const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
  const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
  const image={lines:['FOCUS'],result:['對焦']};let calls=0,live=true;
@@ -630,7 +630,7 @@ test('actual mounted BODY and full direct completion audit do not block first br
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
  const start=render.indexOf('    const compactControls='),end=render.indexOf('    setButtons();',start);assert.ok(start>=0&&end>start);
  let immediate=0,deferred=0;
- const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,p:2,bodyOnly:true,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:()=>{deferred++;return true;},ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
+ const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,p:2,bodyOnly:true,deferNativeProof:false,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:()=>{deferred++;return true;},ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
  new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));
  assert.equal(immediate,0);assert.equal(deferred,1);
  tailBindings.bodyOnly=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,0);assert.equal(deferred,2);
