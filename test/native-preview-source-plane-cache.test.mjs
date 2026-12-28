@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from '../src/adaptive-preview-source-session.mjs';
-import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
+import {pdfDirectSourceSession,readPdfDirectOriginalLease} from '../src/pdf-preview-session.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 test('actual same original white and text-free source planes render once and remain exact on current Preview reuse',async()=>{
  const {createCanvas}=await import('@napi-rs/canvas'),{PDFDocument,PDFName}=await import('pdf-lib'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
@@ -32,15 +32,22 @@ test('actual same original white and text-free source planes render once and rem
  };
  const oldOpen=counted(old),newOpen=counted(now);
  const direct=pdfDirectSourceSession({open:()=>newOpen(source),sourceBytes:source,readEdition:()=>edition,openSource:newOpen});
- let cache=null;try{cache=(await import('../src/native-preview-source-plane-cache.mjs')).createPreviewSourcePlaneCache();}catch(e){if(e.code!=='ERR_MODULE_NOT_FOUND')throw e;}
+ let cache=null,routeModule=null;try{routeModule=await import('../src/native-preview-source-plane-cache.mjs');cache=routeModule.createPreviewSourcePlaneCache();}catch(e){if(e.code!=='ERR_MODULE_NOT_FOUND')throw e;}
  const data=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,Hc=c=>H(data(c));
  let highRenders=0,baseWhite,baseClean,whiteHash,cleanHash,baseHost;
  try{
   await direct.withDocument(async(pdf,lease)=>{const uploaded=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections:doc.sections,OPS});assert.ok(uploaded?.retained);doc.sections.push(uploaded.extracted.section);});
   const section=doc.sections[0];
+  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+  const route=(c,{bodyOnly=false,accepted=null,scoped=[],displayRows=[],save=false,generic=false,bytes=source,sourceCurrent=c.current}={})=>{
+   if(routeModule?.previewSourcePlaneRoute)return routeModule.previewSourcePlaneRoute({direct:true,selected:true,save,generic,sourceLease:!!c.lease&&!!bytes,viewport:c.viewport,sourceCurrent});
+   const old=/const sourcePlaneContext=([^\n]+)\?\{/u.exec(layout)?.[1];assert.ok(old,'actual previous source route gate');
+   const enabled=Function('direct','previewPage','s','artworkControl','explicitSave','genericPageToken','accepted','scoped','displayRows','directOriginalLease','uploadBytes','canvasViewport','return Boolean('+old+')')(true,1,c.section,{nativeBodyOnlyPreview:bodyOnly},save,generic,accepted,scoped,displayRows,c.lease,bytes,c.viewport);
+   return enabled?'route-current':'route-held';
+  };
   async function input(pdf,lease){
    const page=await pdf.getPage(1),viewport=page.getViewport({scale:1}),before=createCanvas(Math.ceil(viewport.width),Math.ceil(viewport.height));await page.render({canvas:before,viewport,background:'white'}).promise;
-   return {document:pdf,pageObject:page,section,edition,page:1,before,viewport,current:()=>retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section})};
+   return {document:pdf,pageObject:page,section,edition,page:1,before,viewport,lease,current:()=>doc.sections[0]===section&&page.pageNumber===1&&pdf.annotationStorage?.size===0&&readPdfDirectOriginalLease(lease,{source,edition})===pdf};
   }
   const textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
   async function plane(c,kind,scale=2.7){
@@ -49,12 +56,13 @@ test('actual same original white and text-free source planes render once and rem
    return {kind,canvas,viewport};
   }
   await direct.withDocument(async(pdf,lease)=>{
-   const c=await input(pdf,lease);baseHost=c.before;
+   const c=await input(pdf,lease);baseHost=c.before;assert.equal(route(c,{bodyOnly:true}),'route-current','actual selected provisional body-only source raster route is independent of target figures');
    baseWhite=await plane(c,'white');baseClean=await plane(c,'clean');whiteHash=Hc(baseWhite.canvas);cleanHash=Hc(baseClean.canvas);assert.notEqual(whiteHash,cleanHash,'actual original text removed only in independent clean source plane');
    if(cache){const retained=await cache.remember(c,[baseWhite,baseClean]);assert.equal(retained.size,2);}
   });
   await direct.withDocument(async(pdf,lease)=>{
-   const c=await input(pdf,lease),old=await cache?.take(c),v=c.pageObject.getViewport({scale:2.7});
+   const c=await input(pdf,lease);assert.equal(route(c,{accepted:{targetOnly:true},scoped:[{}],displayRows:[{}]}),'route-current','competing target review cannot remove exact original source-only plane custody');assert.equal(route(c,{save:true}),'save-held');assert.equal(route(c,{generic:true}),'generic-held');const altered=source.slice();altered[0]^=1;assert.equal(route(c,{bytes:altered,sourceCurrent:()=>readPdfDirectOriginalLease(lease,{source:altered,edition})===pdf}),'source-held');
+   const sameRows=[...section.units];section.units=sameRows;assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page:c.pageObject,section}),false,'changed source-layout owner array is not retained as target evidence');assert.equal(c.current(),true,'exact original parser lease and current source page remain private');const old=await cache?.take(c),v=c.pageObject.getViewport({scale:2.7});
    const white=await old?.read('white',v)??(await plane(c,'white')).canvas,clean=await old?.read('clean',v)??(await plane(c,'clean')).canvas;
    assert.equal(highRenders,2,'same original two source-plane renders must not repeat on full Preview');
    assert.equal(Hc(white),whiteHash);assert.equal(Hc(clean),cleanHash);assert.equal(Hc(c.before),Hc(baseHost));
@@ -99,11 +107,17 @@ test('actual same original white and text-free source planes render once and rem
    const old=await cache.take(c);assert.ok(old);const v=c.pageObject.getViewport({scale:2.7});
    assert.equal(await old.read('white',v,()=>c.before.getContext('2d').fillRect(0,0,1,1)),null,'observer mutation cannot publish stale source plane');old.close();
   });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await input(pdf,lease),p=await plane(c,'white');assert.equal((await cache.remember(c,[p])).size,1);
+   pdf.annotationStorage.setValue('synthetic-state',{value:'changed'});assert.equal(pdf.annotationStorage.size,1);assert.equal(route(c),'source-held');assert.equal(await cache.take(c),null,'dynamic source annotation state forbids cached original planes');
+  });
  }finally{cache?.clear();await direct.close();}
 });
 test('actual direct current only retains source planes and never carries a PDF.js render task or uses Save evidence',async()=>{
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
- assert.match(layout,/const sourcePlaneContext=direct&&previewPage===s\.p&&artworkControl\.nativeBodyOnlyPreview!==true&&!explicitSave&&!genericPageToken&&!accepted&&!scoped\.length&&!displayRows\.length&&directOriginalLease&&uploadBytes/);
+ assert.match(layout,/const sourcePlaneRoute=previewSourcePlaneRoute\(\{direct,selected:previewPage===s\.p,save:explicitSave,generic:!!genericPageToken,sourceLease:!!directOriginalLease&&!!uploadBytes,viewport:canvasViewport,sourceCurrent:sourcePlaneInputCurrent\}\)/);
+ assert.match(layout,/sourceDoc\.annotationStorage\?\.size===0&&readPdfDirectOriginalLease\(directOriginalLease,\{source:uploadBytes,edition:uploadedEdition\}\)===sourceDoc/);
+ assert.match(layout,/const sourcePlaneContext=sourcePlaneRoute==='route-current'\?/);
  assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\(kind,pv,\(\)=>uiLayoutPhase\(/);
  assert.match(layout,/const proof=cached\?\?document\.createElement\('canvas'\);let renderTask=null/);
  assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\('clean',proof\.pv,\(\)=>uiLayoutPhase\(/);

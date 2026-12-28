@@ -80,9 +80,9 @@ import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelt
 import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame,proveOwnedGraphicMaskPair,composeOwnedTightGraphicTarget} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
-import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity} from './pdf-preview-session.mjs';
+import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
 import {createOrdinaryPhaseCarryKernel} from './native-ordinary-phase-carry.mjs';
-import {createPreviewSourcePlaneCache} from './native-preview-source-plane-cache.mjs';
+import {createPreviewSourcePlaneCache,previewSourcePlaneRoute} from './native-preview-source-plane-cache.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -2059,11 +2059,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             rowId,source:u.orig,boxes:u.boxes.map(b=>pixelBox({x:b.x,y:b.y-b.h*.22,width:b.w,height:b.h*1.22}))})),placements:[],protectedPaint:[]};
           if(!hasWork){previewSourcePlanes.clear();continue;}
         }
-        // Only the real retained original reader, same current full
-        // selected Preview page and source-only planes; never a Save host.
-        const sourcePlaneContext=direct&&previewPage===s.p&&artworkControl.nativeBodyOnlyPreview!==true&&!explicitSave&&!genericPageToken&&!accepted&&!scoped.length&&!displayRows.length&&directOriginalLease&&uploadBytes&&canvasViewport?{
+        // Source-only planes come from the actual independently leased
+        // original PDF reader, not a target review/figure/ordinary owner.
+        // Body-only or competing reviewed target paths may therefore reuse
+        // source rasters, but never a generic/Save carrier or old paint.
+        const sourcePlaneInputCurrent=()=>!!directOriginalLease&&!!uploadBytes&&uploadedEdition===inventoryEdition&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0&&readPdfDirectOriginalLease(directOriginalLease,{source:uploadBytes,edition:uploadedEdition})===sourceDoc;
+        const sourcePlaneRoute=previewSourcePlaneRoute({direct,selected:previewPage===s.p,save:explicitSave,generic:!!genericPageToken,sourceLease:!!directOriginalLease&&!!uploadBytes,viewport:canvasViewport,sourceCurrent:sourcePlaneInputCurrent});
+        if(direct&&previewPage===s.p)uiLayoutPhase('ui-layout-source-plane-'+sourcePlaneRoute);
+        const sourcePlaneContext=sourcePlaneRoute==='route-current'?{
           document:sourceDoc,pageObject:originalPage,section:s,edition:inventoryEdition,page:s.p,before:directCanvases[0],viewport:canvasViewport,
-          current:()=>pendingCurrent()&&!artwork.stopped()&&artworkControl.nativeReviewedCurrent?.()===true&&retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s})
+          current:()=>pendingCurrent()&&!artwork.stopped()&&artworkControl.nativeReviewedCurrent?.()===true&&sourcePlaneInputCurrent()
         }:null;
         if(!sourcePlaneContext||basePreviewOnly)previewSourcePlanes.clear();
         else{sourcePlaneReuse=await previewSourcePlanes.take(sourcePlaneContext);uiLayoutPhase(sourcePlaneReuse?'ui-layout-source-plane-cache-current':'ui-layout-source-plane-cache-held');}
@@ -4376,7 +4381,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
         }
         const retainedSourcePlanes=basePreviewOnly&&sourcePlaneContext?await previewSourcePlanes.remember(sourcePlaneContext,[...(whiteProof?[{kind:'white',canvas:whiteProof.proof,viewport:whiteProof.pv}]:[]),...(textFreeProof&&whiteProof?[{kind:'clean',canvas:textFreeProof.canvas,viewport:whiteProof.pv}]:[]),...(embeddedProof?[{kind:'embedded',canvas:embeddedProof.proof,viewport:embeddedProof.pv}]:[])]):null;
-        if(retainedSourcePlanes?.size)uiLayoutPhase('ui-layout-source-plane-retained');
+        if(retainedSourcePlanes?.size)uiLayoutPhase('ui-layout-source-plane-retained');else if(basePreviewOnly&&sourcePlaneContext)uiLayoutPhase(whiteProof||embeddedProof||textFreeProof?'ui-layout-source-plane-retain-held':'ui-layout-source-plane-no-planes');
         if(whiteProof&&!retainedSourcePlanes?.has(whiteProof.proof)){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(embeddedProof&&!retainedSourcePlanes?.has(embeddedProof.proof)){embeddedProof.proof.width=embeddedProof.proof.height=0;}
         if(textFreeProof&&!retainedSourcePlanes?.has(textFreeProof.canvas)){textFreeProof.canvas.width=textFreeProof.canvas.height=0;}

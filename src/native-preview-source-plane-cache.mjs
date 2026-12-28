@@ -1,3 +1,15 @@
+// Finite observation only: source raster custody is independent of target
+// review/figure readiness. The cache still authenticates both actual host
+// frames and every one-use plane before returning a Canvas.
+export function previewSourcePlaneRoute({direct,selected,save,generic,sourceLease,viewport,sourceCurrent}={}){
+ if(direct!==true)return 'direct-held';
+ if(selected!==true)return 'page-held';
+ if(save!==false)return 'save-held';
+ if(generic!==false)return 'generic-held';
+ if(sourceLease!==true)return 'lease-held';
+ if(!viewport)return 'viewport-held';
+ try{return sourceCurrent?.()===true?'route-current':'source-held';}catch{return 'source-held';}
+}
 // Source-only renderer reuse for one exact current ordinary Preview page.
 // Never retains target pixels, translations, a paint/Save proof, or a
 // PDF.js render task. The actual source canvases remain private to the
