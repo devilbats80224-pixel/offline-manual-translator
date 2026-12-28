@@ -12,7 +12,7 @@ if(Object.values(pins.assets).reduce((n,r)=>n+r.wireBytes,0)!==36393103||Object.
 await mkdir(root,{recursive:true});
 for(const [name,r] of all){
  const dest=root+'/'+name;
- try{if(exact(await readFile(dest),r.bytes,r.sha256)){console.log('verified cached',name);continue;}throw Error('existing candidate bytes mismatch');}catch(e){if(e.code!=='ENOENT')throw e;}
+ try{if(exact(await readFile(dest),r.bytes,r.sha256)){console.log('verified cached',name);continue;}throw Error('existing candidate bytes mismatch');}catch(e){if(e.code!=='ENOENT')throw e;if(process.env.MOZILLA_RETAINED_ASSETS_ONLY==='1'&&r.wireBytes)throw Error('retained official model asset missing: '+name);}
  const res=await fetch(r.url,{redirect:'error',signal:AbortSignal.timeout(90000)});if(!res.ok||res.url!==r.url||!res.body)throw Error('Mozilla asset retrieval failed: '+name);
  const n=r.wireBytes??r.bytes,parts=[];let total=0;
  for await(const chunk of res.body){total+=chunk.length;if(total>n)throw Error('Mozilla asset exceeded pin: '+name);parts.push(chunk);}
