@@ -117,7 +117,11 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
   const kind=labelKind(text);
   if(!kind){rejected.unverified++;continue;}
   const match=labels.findIndex(r=>normalize(r.text)===normalize(text)&&overlap(r.rect,rect)/Math.min(area(r.rect),area(rect))>.65);
-  const label={text,confidence:line.confidence,rect,kind,...(readingOnly?{readingOnly}:{} )};
+  // Retain exact current OCR word geometry only when it reconstructs the
+  // same recognized label and every projected word is within that source.
+  const words=line.words,wordRects=raw===text&&!readingOnly&&Array.isArray(words)&&words.length>0&&words.length<=85&&words.map(w=>typeof w?.text==='string'?w.text.trim():'').join(' ')===text?words.map(w=>rowRect(w.bbox)):null;
+  const sourceWordRects=wordRects?.every(q=>valid(q)&&q.x>=rect.x&&q.y>=rect.y&&q.x+q.w<=rect.x+rect.w&&q.y+q.h<=rect.y+rect.h)?Object.freeze(wordRects.map(q=>Object.freeze([q.x,q.y,q.x+q.w,q.y+q.h]))):null;
+  const label={text,confidence:line.confidence,rect,kind,...(readingOnly?{readingOnly}:{} ),...(sourceWordRects?{sourceWordRects}:{})};
   if(match>=0){
    rejected.duplicate++;
    if((!readingOnly||labels[match].readingOnly)&&(line.confidence>labels[match].confidence||!readingOnly&&labels[match].readingOnly))labels[match]=label;

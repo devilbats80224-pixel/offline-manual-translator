@@ -2903,7 +2903,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const pending=Math.max(kept,overflow);
     const caveat=(syntheticPublic?'本機合成審核閱讀；原位待核對。':'自動翻譯預覽。')+(pending?'第 '+p+' 頁至少 '+pending+' 段保留英文，尚未校對。':'')+(previewOnly?' '+previewOnly+' 處已在預覽原位顯示中文；PDF 原位匯出尚未驗證。':'');
     stage.dataset.imagesReady=String(imagesReady);uiPhase('ui-frame-mounted');
-    const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&(x.state==='image-text-replaced'||x.kind==='verified-rotated-raster'||x.compact===true&&x.state==='ocr-image-text-replaced'));
+    const hasInPlaceImageText=(pdf.layout??[]).some(x=>x.page===p&&(x.state==='image-text-replaced'||x.kind==='verified-rotated-raster'||(x.compact===true||x.previewDraft===true&&x.tightMask===true)&&x.state==='ocr-image-text-replaced'));
     if(hasReviewedRaster){
       stage.dataset.pageNote=hasInPlaceImageText?
         '已將核對過的圖中文字換在原位。'+(!finished(j)?' 其餘內容尚未翻完。':''):

@@ -75,7 +75,7 @@ import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark, wordmarkOcrMemberCovered} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
 import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame,graphicDraftBindingObservation} from './graphic-draft-preview.mjs';
-import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame} from './ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame,proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession} from './pdf-preview-session.mjs';
@@ -2492,7 +2492,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           return {ink,left,top,width:right-left,height:bottom-top,background:p.clean.canvas,...traits};
         }
         let smallFlatHighProofs=0;
-        async function replaceFlatOcrLabel(source,translation,box,figure,reject,draftCurrent=null,draftFrame=null,draftNeighbors=null){
+        async function replaceFlatOcrLabel(source,translation,box,figure,reject,draftCurrent=null,draftFrame=null,draftNeighbors=null,draftWords=[]){
           if(draftCurrent&&(!direct||!draftCurrent()))return reject('flat-draft-current-held');
           const [l,b,r,t]=box,pad=1.6;
           let w=r-l+2*pad,h=t-b+2*pad,rect=[l-pad,b-pad,r+pad,t+pad],expanded=null,expansionOwners=null,sourceScaleWitness=null;
@@ -2540,6 +2540,51 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let lowReason;
           const original=context.getImageData(x,y,pw,ph).data;
           let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
+          if(!expanded&&!colors&&draftCurrent&&['edge','dark-background'].includes(lowReason)){
+            // The old flat rectangle expected an arbitrary blank border.
+            // This Preview-only path instead clears actual source-owned
+            // connected ink and paints actual fitted target glyph pixels.
+            const ownerTarget=target,sourceCanvas=directCanvases[0],tile={x:rect[0],y:rect[1],width:w,height:h},region=pixelBox(tile),W=ownerTarget.canvas.width,H=ownerTarget.canvas.height,rw=region[2]-region[0],rh=region[3]-region[1];
+            if(!direct||!draftCurrent()||sourceCanvas.width!==W||sourceCanvas.height!==H||rw<=0||rh<=0)return reject('flat-tight-current-held');
+            const maskFor=(ctx,vp0,frame)=>{
+              const W0=ctx.canvas.width,H0=ctx.canvas.height,halo=[Math.max(0,frame[0]-1),Math.max(0,frame[1]-1),Math.min(W0,frame[2]+1),Math.min(H0,frame[3]+1)];
+              const relative=q=>q.map((v,i)=>v-halo[i%2]),source0=relative(coords(vp0,box)),words0=draftWords.map(q=>relative(coords(vp0,q)));
+              const read=()=>ctx.getImageData(halo[0],halo[1],halo[2]-halo[0],halo[3]-halo[1]).data,actual=read();
+              let refusal=null,valid=true;const value=proveOwnedTightGraphicMask({pixels:actual,width:halo[2]-halo[0],height:halo[3]-halo[1],frame:relative(frame),source:source0,words:words0,note:r=>{refusal=r;}});
+              const current=()=>{try{return valid=valid&&ctx.canvas.width===W0&&ctx.canvas.height===H0&&read().every((v,i)=>v===actual[i]);}catch{return valid=false;}};
+              return {value,refusal,current};
+            };
+            const high=maskFor(context,pv,[x,y,X0,Y0]);if(!high.value||!draftCurrent())return reject('flat-tight-source-held',{reason:high.refusal});
+            const host=maskFor(sourceCanvas.getContext('2d',{willReadFrequently:true}),canvasViewport,region);
+            if(!host.value||host.value.w!==rw||host.value.h!==rh||!host.value.background.every((v,i)=>v===high.value.background[i])||!draftCurrent())return reject('flat-tight-host-held',{reason:host.refusal});
+            const origin=host.value.original,actualBefore=ownerTarget.getImageData(region[0],region[1],rw,rh).data;
+            let validSource=true;const fixedSource=()=>sourceCanvas===directCanvases[0]&&high.current()&&host.current(),sourceCurrent=()=>{try{return validSource=validSource&&fixedSource()&&draftCurrent()&&fixedSource();}catch{return validSource=false;}};
+            if(!sourceCurrent()||!origin.every((v,i)=>v===actualBefore[i]))return reject('flat-tight-current-held');
+            const composed=composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent});
+            if(!composed||!sourceCurrent())return reject('flat-tight-target-held');
+            const planned=composed.pixels;
+              const exterior=graphicDraftExteriorScopes(W,H,region);if(!exterior||!sourceCurrent())return reject('flat-tight-exterior-held');
+              const footprints=[...exterior,...draftProtected.map(q=>physical(q)).filter(q=>q[0]<q[2]&&q[1]<q[3])],tx=beginProtectedOwnerCanvas({target:ownerTarget,footprints,current:sourceCurrent,verify:sourceCurrent,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height})});
+              if(!tx)return reject('flat-tight-exterior-held');
+              let provedAfter=null,error=false;
+              try{tx.context.putImageData(new ImageData(planned,rw,rh),region[0],region[1]);}catch{error=true;}
+              const state=tx.finish({cancel:error,onCommit:(before,after)=>{
+                if(!sourceCurrent()||!exactGraphicDraftDelta(before,after,W,H,region))return false;
+                for(let yy=0;yy<rh;yy++){const start=((region[1]+yy)*W+region[0])*4;if(!before.subarray(start,start+rw*4).every((v,i)=>v===origin[yy*rw*4+i])||!after.subarray(start,start+rw*4).every((v,i)=>v===planned[yy*rw*4+i]))return false;}
+                provedAfter=new Uint8ClampedArray(after);return true;
+              }});
+              if(state!=='committed'){if(state==='invalid')procedureGuards.push(()=>false);return reject('flat-tight-exterior-held');}
+              if(!sourceCurrent()||!provedAfter||ownerTarget.canvas.width!==W||ownerTarget.canvas.height!==H||!ownerTarget.getImageData(0,0,W,H).data.every((v,i)=>v===provedAfter[i])){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
+              // The independent high-resolution proof canvas is released later
+              // in this page's normal cleanup. Its completed exact mask was
+              // sealed before commit; keep the actual mounted original host
+              // pixels and source generation current without retaining it.
+              const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&host.current()&&draftCurrent()&&host.current();}catch{return validSource=false;}};
+              if(!durable()){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
+              nativeRegion.protectedPaint.push(region);stampedRegions.push(rect.slice());procedureGuards.push(durable);committedCaptions.push(rect);
+              layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:composed.size/canvasViewport.scale,previewDraft:true,tightMask:true,semanticApproved:false,saveVerified:false});
+              return true;
+          }
           if(!expanded&&!colors)return reject('flat-backdrop',{reason:lowReason});
           if(expanded){
             sourceScaleWitness={low:lowReason??'proved',scales:[],sourceSize:[r-l,t-b],sourceRelativeOwner:[l-figure[0],b-figure[1]],relativeInk:[],sampleOutcomes:[]};
@@ -2903,8 +2948,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
           if(block){if(rotatedBlocker)block.geometryProofStage=rotatedBlocker;overflow.push(block);layout.push(block);noteDraft(block.blocker);continue;}
           let flatBlocker,flatSourceProof,flatBackdropReason=null;
-          const noteFlatBlocker=(why,detail)=>{flatBlocker=why;if(why==='flat-backdrop')flatBackdropReason=detail?.reason??null;else flatSourceProof=detail;return false;};
-          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null).catch(()=>noteFlatBlocker('flat-render-error')),previewDraft?(state,conflict)=>{outer=state;conflictingStamp=conflict===true;}:null)){paintedImageLabels++;noteDraft('placed');continue;}
+          const noteFlatBlocker=(why,detail)=>{flatBlocker=why;if(why==='flat-backdrop'||why==='flat-tight-source-held'||why==='flat-tight-host-held')flatBackdropReason=detail?.reason??null;else flatSourceProof=detail;return false;};
+          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null,previewDraft?candidate.words:[]).catch(()=>noteFlatBlocker('flat-render-error')),previewDraft?(state,conflict)=>{outer=state;conflictingStamp=conflict===true;}:null)){paintedImageLabels++;noteDraft('placed');continue;}
           const context=document.createElement('canvas').getContext('2d');
           const already=selected.some(r=>matchingOcrRepair(r,box,figure));
           const newlyPainted=!previewDraft&&!already&&await runProtectedImageOwner(()=>paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false));

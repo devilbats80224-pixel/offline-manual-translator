@@ -156,3 +156,19 @@ test('4x row alias remains rejected; both independently higher physical samples 
  assert.ok(review.normalizedFlatLabelBackdrop(...make(8.1,120),8.1));
  assert.equal(review.normalizedFlatLabelBackdrop(...make(8.1,142),8.1),null);
 });
+
+import {proveOwnedTightGraphicMask,fitTightGraphicTarget} from '../src/ocr-flat-label-layout.mjs';
+
+test("tight actual owner ink at frame edge uses reliable nonwhite backdrop, not fixed margin",()=>{
+ const width=18,height=14,frame=[1,1,16,13],source=[2,2,16,12],words=[[2,2,7,12],[11,2,16,12]],pixels=new Uint8ClampedArray(width*height*4);
+ for(let i=0;i<pixels.length;i+=4)pixels.set([40,70,90,255],i);
+ const put=(x,y,c)=>pixels.set(c,(y*width+x)*4);
+ for(let y=4;y<10;y++)for(const x of [3,4,14,15])put(x,y,[240,230,210,255]);
+ const args={pixels,width,height,frame,source,words};let reason='';
+ const mask=proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}});assert.ok(mask);assert.deepEqual(mask.background,[40,70,90]);assert.equal(mask.count,24);
+ put(16,6,[240,230,210,255]);assert.equal(proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}}),null);assert.equal(reason,'connected-foreign');
+ put(16,6,[40,70,90,255]);put(9,6,[240,230,210,255]);assert.equal(proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}}),null);assert.equal(reason,'foreign-ink');
+ put(9,6,[40,70,90,255]);put(1,6,[41,70,90,255]);assert.equal(proveOwnedTightGraphicMask({...args,note:r=>{reason=r;}}),null);assert.equal(reason,'foreign-background');
+ const text='清潔滾輪 5 mm';const fit=fitTightGraphicTarget(text,30,20,(s,size)=>({left:0,right:s.length*size*.6,ascent:size*.8,descent:size*.2}));
+ assert.ok(fit);assert.equal(fit.lines.map(r=>r.text).join(''),text);assert.ok(fit.lines.every(q=>q.y>=0&&q.y<=20));
+});

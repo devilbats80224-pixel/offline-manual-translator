@@ -131,3 +131,10 @@ test("actual graphic bind/lease and physical refusal observation grants no new a
  assert.deepEqual(graphicDraftPhysicalObservation(binding,[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held"}]),{ordinals:[3],binding:"bound",lease:"current",attempts:[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held",conflictingStamp:false}],observationalOnly:true});
  assert.equal(graphicDraftBindingObservation({...notes},lease),null);
 });
+
+test("word geometry from exact current OCR projects within selected graphic source",()=>{
+ const entry=label(),draft=target();entry.sourceWordRects=Object.freeze([Object.freeze([10,10,28,25]),Object.freeze([30,10,50,25])]);
+ const args={entry,draft,labels:[entry],ordinal:0,maintenance:true,current:()=>true},token=prepareGraphicDraftPreview(args);assert.ok(token);assert.deepEqual(token.words,[[10,10,28,25],[30,10,50,25]]);
+ const notes={lines:[entry.text],result:[draft.text],unresolved:[false],labelBoxes:[]};assert.equal(bindGraphicDraftPreview(notes,[token]),true);
+ entry.sourceWordRects=entry.sourceWordRects.slice();assert.equal(readGraphicDraftPreview(notes),null);
+});
