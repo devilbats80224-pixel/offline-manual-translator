@@ -1,0 +1,56 @@
+name: Diagnostic only - actual current synthetic raster preview
+on:
+  push:
+    branches: [test/current-synthetic-raster-preview-3ad2]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  actual:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/test/current-synthetic-raster-preview-3ad2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact current source and diagnostic-only change
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 3ad2fd5f58146e289be514378cc10fb456081f1e
+          test "$(git rev-parse HEAD^^{tree})" = 09afe5ac5b6b856da7bcf61f74a38e56535831cd
+          diff -u <(printf '%s\n' .github/workflows/current-synthetic-raster-preview.yml test/current-synthetic-raster-preview.mjs) <(git diff --name-only HEAD^ HEAD)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Retrieve exact already-built current package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=devilbats80224-pixel/offline-manual-translator
+          gh api "repos/$repo/actions/artifacts/18060862806" | jq -e '.id==18060862806 and .name=="offline-html" and .expired==false and .size_in_bytes==97437421 and .digest=="sha256:0474cf65219be7ecda05f45d6369c25adf5a1bae096853e6601f6d8a44697507" and .workflow_run.id==52322966844 and .workflow_run.head_sha=="3ad2fd5f58146e289be514378cc10fb456081f1e" and .workflow_run.repository_id==1492875666 and .workflow_run.head_repository_id==1492875666'
+          bundle="$RUNNER_TEMP/retained-exact.zip"
+          gh api "repos/$repo/actions/artifacts/18060862806/zip" > "$bundle"
+          test "$(wc -c < "$bundle" | tr -d ' ')" = 97437421
+          echo "0474cf65219be7ecda05f45d6369c25adf5a1bae096853e6601f6d8a44697507  $bundle" | sha256sum -c -
+          python3 - "$bundle" <<'PY'
+          import pathlib,stat,sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+            for m in z.infolist():
+              p=pathlib.PurePosixPath(m.filename)
+              assert not p.is_absolute() and '..' not in p.parts and not stat.S_ISLNK(m.external_attr>>16)
+            z.extractall('dist')
+          PY
+          rm "$bundle"
+          node scripts/verify-dist.mjs
+      - name: Exact locked dependencies and browser
+        run: |
+          npm ci --ignore-scripts --prefer-offline --fetch-retries=1 --fetch-timeout=60000
+          npx playwright install --with-deps chromium
+      - name: One actual source-free synthetic original-position reading
+        run: node test/current-synthetic-raster-preview.mjs
