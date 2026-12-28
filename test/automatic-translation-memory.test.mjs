@@ -179,7 +179,7 @@ test('actual app durable auto-learning fences source/result/terms/corrections an
    case 'scope':job.automaticScope=other;break;
    case 'native-mode-change':delete doc.renderComparison;break;
   }};
-  const bindings={readNativeTypedRole,automaticReuseSourceEligible:m.automaticReuseSourceEligible,fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>!mutation.startsWith('partial-'),cancelled:false,$:()=>({checked:false}),
+  const bindings={flushCommittedContextualPages:async()=>{},readNativeTypedRole,automaticReuseSourceEligible:m.automaticReuseSourceEligible,fullSopOffline:false,memoryOption:{checkbox:{checked:true}},readyDocument:()=>!mutation.startsWith('partial-'),cancelled:false,$:()=>({checked:false}),
    memoryNeedsRetry:false,jobs:[job],memoryScopeFor:()=>same,memoryEpoch:0,automaticMemory,automaticMemoryStoredBytes:'',automaticMemoryBasis:{corrections:'',glossary:''},termsFor:()=>terms,activeGlossary:()=>job.glossary,
    corrections,serializeCorrections:JSON.stringify,sourceConflictFor:()=>false,findScopedCorrection:()=>null,detectAutomaticMemoryScope:m.detectAutomaticMemoryScope,captureAutomaticSourceGraph:m.captureAutomaticSourceGraph,translationAssociationProposalsCurrent,
    learnFinishedTranslations:m.learnFinishedTranslations,verifyAutomaticRelation:async(...args)=>{const good=await verifyAutomaticRelation(...args);mutate();return good;},
@@ -202,6 +202,7 @@ test('actual approved-domain renderer reuses an independently verified durable a
  const {renderText,verifyAutomaticRelation,verifySavedProcedure,parseGlossary,preserveInstruction}=await import('../src/core.mjs');
  const {defaultTerms}=await import('../src/glossary.mjs'),m=await import('../src/automatic-translation-memory.mjs');
  const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs'),{canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
+ const {isOfficeSourceDocument,readOfficeSourceUnit}=await import('../src/office-source.mjs');
  const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.',axisTarget='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
  const wiper='MiraWIPES® are the key step for defect reduction and improved tool recovery',wiperTarget='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
  const terms=parseGlossary(defaultTerms('fab')),lines=['P5000 Chamber A TEOS SOP','Preventive maintenance procedure',axis,wiper];
@@ -219,8 +220,8 @@ test('actual approved-domain renderer reuses an independently verified durable a
   const genericStart=app.indexOf('const automaticReading=conflict||abrasiveBath||nativeObjective||remembered!==null||lexicalLabel||builtinText!==null',end),genericEnd=app.indexOf('// Context-sensitive verified rules',genericStart);
   assert.ok(genericStart>0&&genericEnd>genericStart);
   const body=generic?helper+'const conflict=false,abrasiveBath=null,nativeObjective=null,remembered=null,lexicalLabel=null,builtinText=null;'+app.slice(genericStart,genericEnd)+'return {autoHit,automaticCurrent:automaticReading?.current};':actual;
-  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','batchDraft','return (async()=>{'+body+'})()');
-  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory,()=>null);
+  const fn=new Function('u','j','renderContext','terms','readApprovedDomainRelation','getAutomaticTranslation','verifyAutomaticRelation','automaticMemory','memoryOption','findScopedCorrection','correctionSnapshot','scope','exactScope','preserveInstruction','index','s','revision','pageRevision','captureAutomaticSourceGraph','automaticReuseSourceEligible','coverageRevision','automaticRevision','serializeAutomaticMemory','batchDraft','syntheticPublic','fullSopOffline','coverageDoc','alternatePageContext','batchOverridden','readNativeTypedRole','return (async()=>{'+body+'})()');
+  const draft=await fn(u,j,renderContext,terms,readApprovedDomainRelation,lookup,verifyAutomaticRelation,automaticMemory,memoryOption,()=>correction,correctionSnapshot,scope,exactScope,preserveInstruction,0,s,revision,()=>currentRevision,m.captureAutomaticSourceGraph,m.automaticReuseSourceEligible,()=>currentCoverage,automaticRevision,m.serializeAutomaticMemory,()=>null,false,false,j.doc,null,()=>false,readNativeTypedRole);
   if(postMutate!==null){
    // Another actual row finishes after this verified lookup but before page commit.
    await Promise.resolve();
@@ -249,7 +250,7 @@ test('actual approved-domain renderer reuses an independently verified durable a
    assert.equal(headers.length,1,'actual draft commit loop must be unique');
    const loopStart=checkEnd+headers[0].index,loopEnd=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',loopStart);
    assert.ok(loopStart>0&&loopEnd>loopStart);
-   const bindings={drafts:[earlierDraft,actualDraft],j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
+   const bindings={drafts:[earlierDraft,actualDraft],evidence:{officeCurrent:null,association:null},isOfficeSourceDocument,readOfficeSourceUnit,j,$:()=>({checked:false,dataset:{}}),publicPageCurrent:true,publicPageDrafts:[],syntheticPublic:false,speculative:false,focus:false,i:0,associationToken:null,associationRows:[],
     liveReader:(job,{row})=>{assert.equal(job,j);observed.push([row[0],row[1],row[2].text,row[3],row[4]]);},
     clearReviewedContextualNative:()=>{},canonicalMiraWipeReading,guardDomainSenseDraft,publicTechnicalPhraseReading:()=>null,proposeNativePaperSafetyLabel:()=>false,
     isReviewedCorrection:()=>false,memoryOption,lines:[],texts:[],unresolved:[],semanticOnly:[],hints:[],corrections:[],memoryScopeFor:()=>same};
@@ -309,8 +310,8 @@ test('actual batch commits validated body relations before slow figures, once, a
   const job={doc:{fileDigest:'a'.repeat(64),hasEnglish:false,sections:[{}],renderComparison:()=>{}},sections:[],imageSections:[]};
   let imagesDone=false; const revision=['current'];
   const node=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
-  const env={memoryBootstrap:Promise.resolve(),loading:false,running:null,current:job,cancelled:false,pendingImagePrefetch:null,activeBatch:null,queuedExport:null,jobs:[job],__LITE__:false,$:node,setButtons:()=>{},redraw:()=>{},coverageRevision:()=>revision,readTranslationAssociationEvidence:()=>[{rows:[{sourceSHA:'a',targetSHA:'b'}]}],
-   refreshDocumentCatalog:()=>{},finished:()=>false,awaitingImages:()=>!imagesDone,activeGlossary:()=>'',publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),
+  const env={flushCommittedContextualPages:async()=>{},memoryBootstrap:Promise.resolve(),loading:false,running:null,current:job,cancelled:false,pendingImagePrefetch:null,activeBatch:null,queuedExport:null,jobs:[job],__LITE__:false,$:node,setButtons:()=>{},redraw:()=>{},coverageRevision:()=>revision,readTranslationAssociationEvidence:()=>[{rows:[{sourceSHA:'a',targetSHA:'b'}]}],
+   refreshDocumentCatalog:()=>{},finished:()=>false,awaitingImages:()=>!imagesDone,activeGlossary:()=>'',publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),startImagePipelineTiming:()=>{},
    translateJobs:async()=>{calls.push('body');job.sections=[{lines:['A'],result:['甲'],unresolved:[false]}];if(bodyFailed)node('status').dataset.bad='true';},
    learnFinishedJob:async()=>{calls.push('learning');learningStarted.resolve();if(scenario==='reenter'&&calls.filter(x=>x==='learning').length===1)await learningWait.promise;job.associationBatchState='readback-confirmed';job.automaticBatchSummary={durableReadback:true};},
    translateImages:async()=>{calls.push('figures');started.resolve();await wait.promise;if(scenario==='stale-body')job.sections[0].result[0]='乙';imagesDone=true;},readyDocument:()=>imagesDone,
