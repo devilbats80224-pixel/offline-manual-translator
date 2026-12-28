@@ -1,6 +1,6 @@
 // Exact independently rendered per-row optical attribution. Coarse authored
 // line envelopes may overlap; no changed cell is assigned by geometry alone.
-import {ordinaryDraftAdaptiveSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
+import {adaptivePreviewMeasuredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const array=(v,n)=>Array.isArray(v)&&Object.getPrototypeOf(v)===Array.prototype&&v.length===n&&Reflect.ownKeys(v).length===n+1&&Array.from({length:n},(_,i)=>own(v,String(i))).every(Number.isFinite);
@@ -22,7 +22,7 @@ export async function proveRecoveredOverlappingSourceRows({original,clean,source
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||own(clean,'w')!==w||own(clean,'h')!==h||![a,b].every(p=>reviewedFixedBytes(p,true)&&p.length===w*h*4)||a.buffer===b.buffer||typeof point!=='function'||typeof cleanPoint!=='function'||!array(tx,6)||!array(cx,6)||!equal(tx,cx)||typeof read!=='function'||typeof current!=='function'||!Array.isArray(sourceScopes)||!Array.isArray(protectedScopes)||!Object.isFrozen(sourceScopes)||!Object.isFrozen(protectedScopes)||sourceScopes.length<(ordinaryDraftSourceToken?1:2)||sourceScopes.length>24||![...sourceScopes,...protectedScopes].every(q=>Object.isFrozen(q)&&rect(q)))return null;
   const [sx,shx,shy,sy,dx,dy]=tx,transform=tx.slice();if(!(sx>0&&sy<0&&shx===0&&shy===0))return null;
   const aa=copyReviewedFixedBytes(a,true),bb=copyReviewedFixedBytes(b,true);let valid=true;
-  const ordinaryCurrent=()=>!ordinaryDraftSourceToken||ordinaryDraftAdaptiveSourceMatches(ordinaryDraftSourceToken,ordinaryDraftTarget,sourceScopes.length);
+  const ordinaryCurrent=()=>!ordinaryDraftSourceToken||adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,ordinaryDraftTarget,sourceScopes.length);
   const fixed=()=>own(original,'pixels')===a&&own(clean,'pixels')===b&&own(original,'point')===point&&own(clean,'point')===cleanPoint&&own(original,'w')===w&&own(original,'h')===h&&own(clean,'w')===w&&own(clean,'h')===h&&own(original,'viewportTransform')===tx&&own(clean,'viewportTransform')===cx&&array(tx,6)&&array(cx,6)&&equal(tx,transform)&&equal(cx,transform)&&reviewedFixedBytes(a,true)&&reviewedFixedBytes(b,true)&&equalReviewedFixedBytes(bytes(a),aa)&&equalReviewedFixedBytes(bytes(b),bb);
   const live=()=>{try{return valid=valid&&fixed()&&ordinaryCurrent()&&current()===true&&ordinaryCurrent()&&fixed();}catch{return valid=false;}};
   if(!live())return null;
