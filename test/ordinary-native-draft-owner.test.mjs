@@ -39,7 +39,7 @@ test('actual app cover accepts ordinary owner without prior catalogue or arbitra
 test('actual ordinary cover correction gate accepts agreeing current target, holds competing or unidentified correction',async()=>{
  const {readFile}=await import('node:fs/promises'),{findScopedCorrection,isReviewedCorrection}=await import('../src/translation-memory.mjs'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=s.indexOf('const draftBlocked=u=>{'),end=s.indexOf('const draftCurrent=',start);assert.ok(start>=0&&end>start);
- const draftScope='fab',draftExactScope='fab:document-'+'a'.repeat(64),u={text:'Clean the cover.',tr:'清潔外蓋。'},j={docConsumables:null},terms=new Map();
+ const draftScope='fab:amat-endura-degas',draftExactScope='fab:document-'+'a'.repeat(64),u={text:'Clean the cover.',tr:'清潔外蓋。'},j={docConsumables:null},terms=new Map();
  const resolve=(corrections,override=false,conflict=false)=>new Function('corrections','draftScope','draftExactScope','j','terms','sourceConflictFor','reviewedMemoryOverride','findScopedCorrection','isReviewedCorrection',s.slice(start,end)+'return draftBlocked;')(corrections,draftScope,draftExactScope,j,terms,()=>conflict,()=>override,findScopedCorrection,isReviewedCorrection)(u);
  const agreeing={scope:draftScope,source:u.text,translation:u.tr};
  assert.equal(resolve([agreeing],true),false);assert.equal(resolve([{...agreeing,translation:'擦拭外蓋。'}],true),true);assert.equal(resolve([],true),true);assert.equal(resolve([agreeing],true,true),true);assert.equal(resolve([]),false);

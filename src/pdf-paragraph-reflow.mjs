@@ -6,6 +6,7 @@ import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {recoveredOpticalSourceRowsCurrent} from './native-recovered-overlap-optical.mjs';
+import {ordinaryDraftAdaptiveSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
 const typed=Object.getPrototypeOf(Uint8Array.prototype),get=k=>Object.getOwnPropertyDescriptor(typed,k).get;
 const bufferGet=get('buffer'),lengthGet=get('length'),offsetGet=get('byteOffset'),byteLengthGet=get('byteLength');
 const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -249,7 +250,7 @@ function adaptiveAuthoredCoverage(p,k,background,inkDirections){
  return best;
 }
 const authoredDirections=(inks,background)=>inks?.map(s=>s.slice(1).match(/../gu).map((x,i)=>parseInt(x,16)-background[i]))??null;
-function exactAdaptiveSourceLineDelta(a,c,p,W,H,q,blocked,background,marker,inks=null,refuse=()=>null,underlyingClean=false){
+function exactAdaptiveSourceLineDelta(a,c,p,W,H,q,blocked,background,marker,inks=null,refuse=()=>null,underlyingClean=false,exactOrdinarySource=false){
  const has=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3],indices=[],aw=privatePixelWords(a),cw=privatePixelWords(c),pw=privatePixelWords(p);let dark=0;const directions=authoredDirections(inks,background);
  for(let cell=0;cell<pw.length;cell++){
   if(aw[cell]===pw[cell])continue;
@@ -262,7 +263,7 @@ function exactAdaptiveSourceLineDelta(a,c,p,W,H,q,blocked,background,marker,inks
   const underlying=underlyingClean?[c[k],c[k+1],c[k+2],c[k+3]]:background;const alpha=adaptiveAuthoredCoverage(a,k,underlying,underlyingClean?authoredDirections(inks,underlying):directions);if(!underlyingClean&&!alpha)return refuse('authored-color-coverage',indices.length);
   if(marker)marker[cell]=1;indices.push(cell);if(alpha>=.75)dark++;
  }
- return (inks?indices.length>0:indices.length>=20&&dark>=8)?{changed:indices.length,dark,indices}:refuse('positive-ink-coverage',indices.length);
+ return (inks||exactOrdinarySource?indices.length>0:indices.length>=20&&dark>=8)?{changed:indices.length,dark,indices}:refuse('positive-ink-coverage',indices.length);
 }
 
 // Same exact optical target pixel kernel as the existing full streaming
@@ -353,7 +354,7 @@ export function aggregateAdaptiveTargetLineReceipts({original,clean,visible,rece
 // A full-page proof at larger scales must not retain one full bitmap per
 // native source and target row. Keep only the before/combined pair and one
 // independently reopened isolated frame, plus one exact changed-pixel marker.
-export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean,visible,readIsolatedClean,readIsolatedVisible,readFinal,previewOnly=false,protectedScopes=[],authoredBackground=[255,255,255,255],current=()=>false,authoredInkPolicy=null,recoveredSourceRows=null,onRefusal=null}={}){
+export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean,visible,readIsolatedClean,readIsolatedVisible,readFinal,previewOnly=false,protectedScopes=[],authoredBackground=[255,255,255,255],current=()=>false,authoredInkPolicy=null,recoveredSourceRows=null,ordinaryDraftSourceToken=null,onRefusal=null}={}){
  let first=null;const refuse=(phase,reason,row=-1,attributed=0)=>{first??=Object.freeze({phase,reason,row,attributed});return null;};
  try{
   if(!plan?.complete||plan.paintAuthority!==false||current()!==true||!Array.isArray(protectedScopes)||
@@ -362,7 +363,14 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
    !Array.isArray(plan.lines))return refuse('admission','plan-current');
   const targetText=plan.lines.map(l=>l.text).join(''),policy=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,targetText):null;if(authoredInkPolicy&&(!previewOnly||!policy||policy.sourceInkRows.length!==plan.sourceScopes.length||!recoveredAuthoredTargetRunsCurrent(authoredInkPolicy,targetText,plan.lines.flatMap(l=>l.runs)))||plan.lines.some(l=>l.runs.some(r=>policy?!policy.palette.includes(r.ink):r.ink!=='#000000')))return refuse('admission','authored-target-policy');
   const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
-  const underlyingClean=!!recoveredSourceRows;if(underlyingClean&&(!policy||!recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes})))return refuse('admission','recovered-optical-source-current');
+  // Real independently attributed native SHOW deltas establish source ink
+  // even at a scale where a thin glyph has no high-opacity pixel core.
+  // Ordinary drafts retain neutral source/clean background checks.
+  const exactOrdinary=!!ordinaryDraftSourceToken;
+  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&!policy&&ordinaryDraftAdaptiveSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length);
+  const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes});
+  if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
+  const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;
   const W=own(original,'w'),H=own(original,'h');if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>13_000_000)return refuse('geometry','frame-dimensions');
   const srcScopes=plan.sourceScopes.map(q=>q.slice()),dstScopes=plan.targetScopes.map(q=>q.slice()),protect=protectedScopes.map(q=>q.slice()),background=authoredBackground.slice();
   const extra=dstScopes.flatMap(q=>unowned(q,srcScopes)),allScopes=[...srcScopes,...dstScopes,...protect,...extra];
@@ -389,7 +397,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   let valid=true;
   // Check sticky exact baseline identity after every externally supplied
   // callback; use only private fixed pixel copies for all comparisons.
-  const live=()=>{try{return valid=valid&&current()===true&&(!policy||recoveredAuthoredTargetRunsCurrent(authoredInkPolicy,targetText,plan.lines.flatMap(l=>l.runs)))&&(!underlyingClean||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes}))&&[aa,cc,vv].every(r=>own(r.input,'pixels')===r.p&&equal(r.p,r.pixels));}catch{return valid=false;}};
+  const live=()=>{try{return valid=valid&&current()===true&&(!policy||recoveredAuthoredTargetRunsCurrent(authoredInkPolicy,targetText,plan.lines.flatMap(l=>l.runs)))&&ordinaryCurrent()&&exactRowsCurrent()&&[aa,cc,vv].every(r=>own(r.input,'pixels')===r.p&&equal(r.p,r.pixels));}catch{return valid=false;}};
   if(!live())return refuse('baseline','current');
   // Re-prove the complete extra occupied area, not only changed glyphs.
   const project=q=>{
@@ -410,14 +418,14 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
     if(!live())return refuse(phase,'before-isolate-current',i);
     let f=capture(await read(i));if(!f)return refuse(phase,'isolated-capture',i);if(!live())return refuse(phase,'after-isolate-current',i);
     const p=f.pixels;
-    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
+    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
     const row=exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,srcQ,background,marker,policy?[...new Set(plan.lines[i].runs.map(r=>r.ink))]:null,(why,n)=>refuse(phase,why,i,n));
     if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);counts.push({changed:row.changed,dark:row.dark});f=null;
    }
    const bw=privatePixelWords(base),cw=privatePixelWords(combined);for(let cell=0;cell<bw.length;cell++)if(Boolean(marker[cell])!==(bw[cell]!==cw[cell]))return refuse(phase,'full-union-coverage',-1,counts.reduce((n,r)=>n+r.changed,0));
    return counts;
   };
-  const source=await check(a,c,srcQ,underlyingClean?i=>recoveredSourceRows.read(i):readIsolatedClean,true);if(!source)return null;
+  const source=await check(a,c,srcQ,recoveredSourceRows?i=>recoveredSourceRows.read(i):readIsolatedClean,true);if(!source)return null;
   const target=await check(c,v,dstQ,readIsolatedVisible,false);if(!target)return null;
   // Immediate Preview proves the actual optical source/target composition
   // without manufacturing a downloadable Save or running its equality
