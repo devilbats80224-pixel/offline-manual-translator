@@ -397,6 +397,20 @@ function alignWholeSentence(raw,spans){
  }
  return edits.sort((a,b)=>b.start-a.start).reduce((out,e)=>out.slice(0,e.start)+e.value+out.slice(e.end),raw).trim();
 }
+// External public reference remains a draft. Reuse the same exact local
+// glossary alignment as the offline current-source path, without inference;
+// printed literals, meaning screens and any residual English remain held.
+export function screenPublicReferenceReading(source,raw,terms,{fromPage=true}={}){
+ try{
+  if(typeof source!=='string'||typeof raw!=='string'||!terms||!printedNumericInvariant(source,raw).exact)return null;
+  const spans=tokens(source,terms),fixed=alignWholeSentence(raw,spans);
+  if(fixed===null||translationIssues(source,fixed,fromPage).length||!printedNumericInvariant(source,fixed).exact||
+   !admitsDomainSentence(source,fixed)||!conditionScreen(source,fixed)||!exactBrandOrder(source,fixed))return null;
+  let rest=fixed;
+  for(const value of new Set(spans.map(s=>s.value)))rest=rest.replaceAll(value,' ');
+  return /\p{Script=Latin}/u.test(rest)||!/\p{Script=Han}/u.test(fixed)?null:fixed;
+ }catch{return null;}
+}
 // A complete natural descriptive response may place a short glossary noun
 // after its longer compound. The ordinary aligner chooses the first short
 // occurrence and can consume part of the longer one before failing. Only
