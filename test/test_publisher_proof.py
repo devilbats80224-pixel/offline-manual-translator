@@ -199,6 +199,8 @@ class PublisherProofTests(unittest.TestCase):
             ("duplicate-name",[good[0],{"total_count":77,"jobs":[dict(rows[30],name=rows[0]["name"]),*rows[31:60]]}],False,page_urls[:2]),
             ("mixed-attempt",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_attempt=2),*rows[31:60]]}],False,page_urls[:2]),
             ("mixed-run",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_id=91),*rows[31:60]]}],False,page_urls[:2]),
+            ("boolean-attempt",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_attempt=True),*rows[31:60]]}],False,page_urls[:2]),
+            ("float-run",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_id=90.0),*rows[31:60]]}],False,page_urls[:2]),
             ("mixed-head",[good[0],{"total_count":77,"jobs":[dict(rows[30],head_sha="9"*40),*rows[31:60]]}],False,page_urls[:2]),
             ("foreign-whole-head",[{"total_count":77,"jobs":[dict(r,head_sha="9"*40) for r in g["jobs"]]} for g in good],False,page_urls),
             ("changed-total",[good[0],{"total_count":76,"jobs":rows[30:60]}],False,page_urls[:2]),

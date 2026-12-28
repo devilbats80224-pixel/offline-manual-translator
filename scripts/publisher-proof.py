@@ -403,8 +403,8 @@ def get_json(path, field):
                 raise ValueError("ambiguous metadata page length")
             for item in items:
                 if (type(item) is not dict or not valid_id(item.get("id")) or type(item.get("name")) is not str
-                        or item["id"] in ids or item["name"] in names or item.get("run_id")!=int(run)
-                        or item.get("run_attempt")!=n or type(item.get("head_sha")) is not str
+                        or item["id"] in ids or item["name"] in names or not valid_id(item.get("run_id"))
+                        or item["run_id"]!=int(run) or not valid_id(item.get("run_attempt")) or item["run_attempt"]!=n or type(item.get("head_sha")) is not str
                         or not HEX40.fullmatch(item["head_sha"])):
                     raise MetadataPlanError("metadata-job-page-identity")
                 if head is None:head=item["head_sha"]
@@ -543,8 +543,8 @@ def plan(ctx, attempt, shard, reuse, file):
                 detail=""
                 try:
                     rows=get_json(path,field)
-                    if field=="jobs" and any(type(row) is not dict or row.get("run_id")!=ctx["run"]
-                            or row.get("run_attempt")!=job_attempt or row.get("head_sha")!=ctx["head"] for row in rows):
+                    if field=="jobs" and any(type(row) is not dict or not valid_id(row.get("run_id")) or row["run_id"]!=ctx["run"]
+                            or not valid_id(row.get("run_attempt")) or row["run_attempt"]!=job_attempt or row.get("head_sha")!=ctx["head"] for row in rows):
                         raise MetadataPlanError("metadata-job-page-identity")
                     # A complete response after any partial response must
                     # retain every known immutable row exactly; disappearance
