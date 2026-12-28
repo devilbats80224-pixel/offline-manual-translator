@@ -15,6 +15,16 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
  const settled=Promise.resolve().then(()=>produce(emit,signal))
    .catch(()=>{}).finally(()=>{done=true;wake();});
  return {
+   hasReady(page){return !revoked&&Number.isSafeInteger(page)&&ready.has(page);},
+   // The live body scheduler may consume its already-ready next ordered
+   // page at a safe commit boundary. Never wait for OCR here or choose an
+   // unrelated page; retain buffer custody if the admission callback holds.
+   takeReadyNow(page,eligible){
+    if(revoked||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
+    const item=ready.get(page);if(!item)return null;
+    try{if(eligible(page,item.data)!==true||revoked||ready.get(page)!==item)return null;}catch{return null;}
+    bytes-=item.size;ready.delete(page);return {page,data:item.data};
+   },
    async take(page){
      while(!ready.has(page)&&!done&&!signal.aborted)
        await new Promise(resolve=>waiters.add(resolve));
@@ -22,7 +32,17 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
-   // A normal producer EOF or buffer-cap stop preserves already buffered
+   async takeReady(page,eligible=()=>false){
+   while(true){
+    if(revoked)return null;
+    let chosen=ready.has(page)?page:null;
+    if(chosen===null)for(const [p,item] of ready)if(p>page&&eligible(p,item.data)){chosen=p;break;}
+    if(chosen!==null){const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
+    if(done||signal.aborted)return null;
+    await new Promise(resolve=>waiters.add(resolve));
+   }
+  },
+  // A normal producer EOF or buffer-cap stop preserves already buffered
    // pages. Explicit queue cancellation/closure revokes their custody.
    current(){return !revoked;},
    cancel(){revoked=true;controller.abort();wake();},
@@ -76,14 +96,16 @@ export function createImageRecognitionCounter(){
   snapshot(){return {...counts};}
  });
 }
-export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
+export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false}){
  const width=lanes===2?8:4,maxBuffered=1_500_000;
  for(let start=first;start<=last&&!shouldStop();start+=width){
   const end=Math.min(start+width-1,last);
   let cursor=start,bytes=0,error=null;
-  const held=new Map();
+  const held=new Map(),seen=new Set();
   const accept=(page,data)=>{
-   if(error||shouldStop()||page<cursor||page>end||held.has(page))return;
+   if(error||shouldStop()||page<start||page>end||held.has(page)||seen.has(page))return;
+   if(emitReady){seen.add(page);emit(page,data);while(seen.has(cursor))cursor++;return;}
+   if(page<cursor)return;
    const size=JSON.stringify(data).length*2;
    if(bytes+size>maxBuffered){error=new Error('OCR pending page buffer full');return;}
    bytes+=size;held.set(page,[data,size]);
@@ -107,13 +129,98 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit}){
  }
 }
 
+// A ready ordinary figure page may compute its reading while an earlier
+// page is still recognizing. Publication remains original order, with an
+// exact source/context recheck at the final commit. A missing/stale page
+// cannot be skipped, and expensive held data is bounded to the current band.
+export function createOrderedImageCommitBuffer({next,commit,limit=8}={}){
+ const staged=new Map();
+ const drain=()=>{for(;;){const page=next(),r=staged.get(page);if(!r)break;
+  if(r.current()!==true)throw Error('原始圖字來源已變動，請重新辨識。');
+  staged.delete(page);commit(page,r.section,r.scan);
+  if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');
+ }};
+ return Object.freeze({
+  canStage(page){return Number.isSafeInteger(page)&&page>next()&&!staged.has(page)&&staged.size<limit;},
+  has(page){return staged.has(page);},
+  store(page,section,scan,current){
+   const expected=next();
+   if(!Number.isSafeInteger(page)||page<expected||staged.has(page)||typeof current!=='function'||current()!==true)throw Error('圖字頁面來源已變動，請重新辨識。');
+   if(page===expected){commit(page,section,scan);if(next()!==page+1)throw Error('圖字頁面順序不一致，請重新辨識。');drain();return;}
+   if(staged.size>=limit)throw Error('圖字待整理頁面已滿，請重新辨識。');
+   staged.set(page,{section,scan,current});
+  },
+  clear(){staged.clear();}
+ });
+}
+
+// Reuse only identical small ordinary crop pixels, within the same exact
+// OCR worker session and recognition mode. Each caller independently projects
+// the raw rows into its own original page/owner; no confidence confirmation,
+// coverage, target, or placement authority is reused. No persistent storage.
+function createExactCropRecognitionMemo(){
+ const entries=[];let bytes=0,hits=0;
+ const maxCropPixels=350000,maxBytes=8*1024*1024,maxEntries=32,maxRowsChars=128*1024;
+ const snapshot=(canvas,mode)=>{
+  try{
+   const w=canvas.width,h=canvas.height;
+   if(mode!==undefined&&mode!==11||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>maxCropPixels)return null;
+   const raw=canvas.getContext('2d').getImageData(0,0,w,h).data;
+   if(!(raw instanceof Uint8ClampedArray)||raw.length!==w*h*4||canvas.width!==w||canvas.height!==h)return null;
+   return {w,h,pixels:raw.slice()};
+  }catch{return null;}
+ };
+ const equal=(a,b)=>a.w===b.w&&a.h===b.h&&a.pixels.length===b.pixels.length&&a.pixels.every((v,i)=>v===b.pixels[i]);
+ return {
+  snapshot,
+  hit(frame){const e=entries.find(x=>equal(x.frame,frame));if(!e)return null;try{const rows=structuredClone(e.rows);hits++;return rows;}catch{return null;}},
+  save(frame,canvas,mode,rows){
+   if(!Array.isArray(rows)||!rows.length||rows.length>1500)return;
+   try{
+    // Only a complete result from unchanged exact pixels. A recognition
+    // that saw another crop must not populate the cache.
+    const after=snapshot(canvas,mode);if(!after||!equal(frame,after))return;
+    const raw=JSON.stringify(rows);if(raw.length>maxRowsChars)return;
+    const cost=frame.pixels.byteLength+raw.length*2;if(cost>maxBytes||entries.some(x=>equal(x.frame,frame)))return;
+    while(entries.length&&(entries.length>=maxEntries||bytes+cost>maxBytes))bytes-=entries.shift().cost;
+    entries.push({frame,rows:structuredClone(rows),cost});bytes+=cost;
+   }catch{/* Optional optimisation only. */}
+  },
+  hits:()=>hits,clear(){entries.length=0;bytes=0;}
+ };
+}
+
 // Own only initialized workers. Tesseract does not expose its raw handle
 // before startup resolves; cancellation can release the caller immediately,
 // and terminate that worker only if its handle later arrives.
-export function createDocumentOCRSession(open,upstream){
+// Admit at actual recognition task boundaries. One unrelated worker
+// continues; selected-page work is always eligible. Existing active tasks
+// are never interrupted and normal lanes resume when the holder ends.
+function createForegroundRecognitionGate(priority,signal,stopped){
+ if(typeof priority?.currentPage!=='function'||typeof priority?.subscribe!=='function')return null;
+ const active=new Map(),waiting=new Map();let closed=false,unsubscribe=()=>{};
+ function pump(){
+  if(closed||signal.aborted)return;
+  let page=null;try{const p=priority.currentPage();if(Number.isSafeInteger(p)&&p>0)page=p;}catch{}
+  for(const [lane,r] of waiting){
+   if(page!==null&&r.page!==page&&[...active.values()].some(p=>p!==page)){
+    if(!r.noted){r.noted=true;queueMicrotask(()=>{if(!closed&&waiting.get(lane)===r)try{priority.onDeferred?.();}catch{}});}
+    continue;
+   }
+   waiting.delete(lane);active.set(lane,r.page);let released=false;
+   r.resolve(()=>{if(released)return;released=true;active.delete(lane);pump();});
+  }
+ }
+ function close(){if(closed)return;closed=true;unsubscribe();for(const r of waiting.values())r.reject(stopped());waiting.clear();active.clear();}
+ const off=priority.subscribe(pump);if(typeof off==='function')unsubscribe=off;
+ return {acquire(lane,page){if(closed||signal.aborted)return Promise.reject(stopped());if(active.has(lane)||waiting.has(lane))return Promise.reject(new Error('同一圖片辨識工作不能同時處理兩個區域'));
+  return new Promise((resolve,reject)=>{waiting.set(lane,{page,resolve,reject,noted:false});pump();});},close};
+}
+export function createDocumentOCRSession(open,upstream,priority){
  const controller=new AbortController(),signal=controller.signal;
- const lanes=new Map();
+ const lanes=new Map(),memo=createExactCropRecognitionMemo();
  const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
+ const gate=createForegroundRecognitionGate(priority,signal,stopped);
  function dispose(slot){
   if(!slot.worker||slot.closed)return;
   slot.closed=true;
@@ -124,7 +231,7 @@ export function createDocumentOCRSession(open,upstream){
   if(!signal.aborted)controller.abort();
   upstream?.removeEventListener('abort',close);
   for(const slot of lanes.values())dispose(slot);
-  lanes.clear();
+  lanes.clear();memo.clear();gate?.close();
  }
  if(upstream?.aborted)close();
  else upstream?.addEventListener('abort',close,{once:true});
@@ -137,30 +244,59 @@ export function createDocumentOCRSession(open,upstream){
    Promise.resolve(task).then(v=>finish(resolve,v),e=>finish(reject,e));
   });
  };
- return {signal,close,async recognize(lane,canvas,mode){
-  if(signal.aborted)throw stopped();
-  if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
+ function ensureLane(lane,onBoot){
+  if(signal.aborted)return null;
   let slot=lanes.get(lane);
   if(!slot){
    slot={worker:null,boot:null,busy:false,closed:false};
    lanes.set(lane,slot);
+   let finish=null;
+   const report=completed=>{try{finish?.(completed);}catch{/* Passive timing only. */}};
    slot.boot=Promise.resolve().then(()=>{
+    if(signal.aborted)throw stopped();
+    try{finish=typeof onBoot==='function'?onBoot():null;}catch{}
     if(signal.aborted)throw stopped();
     return open(lane);
    }).then(worker=>{
     slot.worker=worker;
     if(signal.aborted){dispose(slot);throw stopped();}
     return worker;
-   });
+   }).then(worker=>{report(true);if(signal.aborted){dispose(slot);throw stopped();}return worker;},error=>{report(false);throw error;});
+   // A speculative boot may reject while the source render is still in
+   // flight. Consume only the unhandled-report branch; recognize awaits
+   // this same original promise and preserves the existing failure/close.
+   slot.boot.catch(()=>{});
   }
-  if(slot.busy)throw new Error('同一圖片辨識工作不能同時處理兩個區域');
+  return slot;
+ }
+ return {signal,close,cropReuseHits:memo.hits,
+ // Called only once the actual illustrated source enters its render.
+ // This overlaps the same lazy worker startup with the required PDF
+ // render; no recognition, worker reuse across documents, or readiness
+ // credit is performed here.
+ prepare(lane,onBoot){
+  if(signal.aborted||(lane!==0&&lane!==1))return false;
+  return !!ensureLane(lane,onBoot);
+ },async recognize(lane,canvas,mode,ordinaryExactCrop=false,page=null,onStart){
+  if(signal.aborted)throw stopped();
+  if(lane!==0&&lane!==1)throw new Error('不支援的圖片辨識工作編號');
+  const frame=ordinaryExactCrop===true?memo.snapshot(canvas,mode):null;
+  if(frame){const hit=memo.hit(frame);if(hit&&!signal.aborted){try{onStart?.();}catch{}if(signal.aborted)throw stopped();return hit;}}
+  const release=gate?await gate.acquire(lane,page):null;
+  try{onStart?.();}catch{/* timing is never recognition authority */}
+  if(signal.aborted){release?.();throw stopped();}
+  const slot=ensureLane(lane);
+  if(!slot){release?.();throw stopped();}
+  if(slot.busy){release?.();throw new Error('同一圖片辨識工作不能同時處理兩個區域');}
   slot.busy=true;
   try{
    const worker=await awaitActive(slot.boot);
    if(signal.aborted)throw stopped();
-   return await awaitActive(worker.recognize(canvas,mode));
+   const rows=await awaitActive(worker.recognize(canvas,mode));
+   if(frame&&!signal.aborted)memo.save(frame,canvas,mode,rows);
+   return rows;
   }catch(error){close();throw error;}
-  finally{slot.busy=false;}
+  finally{slot.busy=false;release?.();}
  }};
 }
 
@@ -209,4 +345,54 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   }catch(error){await close();throw error;}
   finally{slot.busy=false;}
  }};
+}
+
+// Passive bounded timing of actual source/reading/preview operations.
+// One exact job and current original page per row; no text, image bytes,
+// source authority, acceptance, deadlines, or extra work is inferred.
+export function createImagePipelineTiming({pageCurrent=()=>false,clock=()=>performance.now(),limit=256}={}){
+ const rows=new Map(),revoked=new Set(),origin=clock(),markNames=new Set(['sourceOpen','scan','sourceReady']),kinds=new Set(['pageOpen','render','cropRender','workerBoot','recognize','ownerCheck','consume','reading','commit','preview']);
+ if(!Number.isFinite(origin)||!Number.isSafeInteger(limit)||limit<1||limit>256)return null;
+ const now=()=>{const n=Math.round(clock()-origin);return Number.isSafeInteger(n)&&n>=0&&n<=86_400_000?n:null;};
+ function row(page){
+  try{
+   if(!Number.isSafeInteger(page)||page<1||page>limit||revoked.has(page))return null;
+   if(pageCurrent(page)!==true){if(rows.has(page))revoked.add(page);return null;}
+   let item=rows.get(page);if(!item){item={page,sourceOpenAt:null,pageOpenMs:0,workerBootAt:null,workerBootDoneAt:null,workerBootCalls:0,workerBootCompleted:0,workerBootMs:0,dedupedLabelCount:null,dedupedWordCount:null,dedupedCharacterCount:null,scanPasses:0,scanAt:null,scanLastAt:null,sourceReadyAt:null,sourceReadyLastAt:null,renderMs:0,cropRenderMs:0,recognizeCalls:0,recognizeCompleted:0,recognizeAt:null,recognizeLastAt:null,recognizeDoneAt:null,recognizeMs:0,ownerCheckMs:0,consumeAt:null,consumeLastAt:null,consumeDoneAt:null,consumeMs:0,readingMs:0,commitAt:null,commitMs:0,previewAttempts:0,previewAt:null,previewLastAt:null,previewDoneAt:null,previewMs:0};rows.set(page,item);}return item;
+  }catch{return null;}
+ }
+ function mark(page,kind){const r=markNames.has(kind)?row(page):null,t=now();if(!r||t===null)return;
+  if(kind==='sourceOpen')r.sourceOpenAt??=t;
+  else if(kind==='scan'){r.scanPasses++;r.scanAt??=t;r.scanLastAt=t;}
+  else{r.sourceReadyAt??=t;r.sourceReadyLastAt=t;}
+ }
+ function begin(page,kind){
+  const r=kinds.has(kind)?row(page):null,t=now();if(!r||t===null)return ()=>{};
+  if(kind==='workerBoot'){r.workerBootCalls++;r.workerBootAt??=t;}if(kind==='recognize')r.recognizeCalls++;if(kind==='preview')r.previewAttempts++;
+  if(['recognize','preview','consume'].includes(kind)){r[kind+'At']??=t;r[kind+'LastAt']=t;}
+  let done=false;return (completed=true)=>{
+   if(done)return;done=true;const end=now();if(end===null||end<t||row(page)!==r)return;
+   r[kind+'Ms']+=end-t;
+   if(['recognize','preview','consume'].includes(kind))r[kind+'DoneAt']=end;
+   if(kind==='workerBoot'){r.workerBootDoneAt=end;if(completed===true)r.workerBootCompleted++;}
+   if(kind==='recognize'&&completed===true)r.recognizeCompleted++;
+   if(kind==='commit'&&completed===true)r.commitAt=end;
+  };
+ }
+ // This is the existing final post-dedup reading array, NOT recognizer
+ // calls, source text from a separate pass, or a translation acceptance.
+ // Count printed occurrences; repeat labels at distinct locations remain.
+ // Words are whitespace-delimited, characters Unicode nonspace codepoints.
+ function countLabels(page,labels){
+  const r=row(page);if(!r||!Array.isArray(labels)||labels.length>100000)return;
+  let words=0,characters=0;for(const q of labels){
+   const d=q&&Object.getOwnPropertyDescriptor(q,'text');if(!d||!Object.hasOwn(d,'value')||typeof d.value!=='string'||d.value.length>1000000)return;
+   const t=d.value.trim();words+=t?t.split(/\s+/u).length:0;for(const c of t)if(!/\s/u.test(c))characters++;
+   if(words>1000000||characters>1000000)return;
+  }
+  if(row(page)!==r)return;
+  r.dedupedLabelCount=labels.length;r.dedupedWordCount=words;r.dedupedCharacterCount=characters;
+ }
+ const snapshot=()=>({schema:'ocr-pipeline-timing-v2',rows:[...rows.values()].filter(r=>row(r.page)===r).sort((a,b)=>a.page-b.page).map(r=>({...r}))});
+ return Object.freeze({mark,begin,countLabels,snapshot});
 }
