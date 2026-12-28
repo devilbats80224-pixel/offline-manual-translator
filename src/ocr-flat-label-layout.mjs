@@ -358,7 +358,6 @@ export function proveOwnedGraphicMaskPair({high,host,sourceBox,wordBoxes,frameBo
   if(!highPlane||!hostPlane||!same(highPlane.viewBox,hostPlane.viewBox)||highPlane.matrix[0]<=hostPlane.matrix[0])return {host:hostResult,high:highResult};
   let active=true;const live=()=>{try{return active=active&&highPlane.fixed()&&hostPlane.fixed()&&current()===true&&highPlane.fixed()&&hostPlane.fixed();}catch{return active=false;}};
   if(!live())return null;
-  if(!live())return null;
   const proof=hostResult.value,privateMask=tightMasks.get(proof),retained=retainedGraphicSupport.get(proof),ratio=graphicPixelRatio(hostPlane.matrix[0],highPlane.matrix[0]);
   if(!privateMask?.current()||!ratio)return {host:hostResult,high:highResult};
   // Exact rational scale of two actual viewport pixel cells. A positive

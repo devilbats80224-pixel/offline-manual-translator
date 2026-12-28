@@ -246,3 +246,33 @@ test('current word-seeded measured raster route distinguishes a pale connected e
  assert.equal(pixels[(16*width+81)*4],240);
  put(81,16,8);const foreign=review.proveOwnedGraphicMaskForPreview(args);assert.equal(foreign.value,null);assert.equal(foreign.refusal,'connected-foreign');
 });
+
+test('independent source viewports reconcile only actual same glyph support, never connected foreign strong ink',()=>{
+ const sourceBox=[3,1,17,9],wordBoxes=[[3,1,8,9],[11,1,17,9]],frameBox=[1,0,19,10],viewBox=[0,0,20,10];
+ const plane=scale=>{
+  const width=20*scale,height=10*scale,pixels=new Uint8ClampedArray(width*height*4).fill(255);
+  const view={rotation:0,offsetX:0,offsetY:0,viewBox,transform:[scale,0,0,-scale,0,10*scale],convertToViewportPoint:(x,y)=>[x*scale,(10-y)*scale]};
+  const project=q=>[q[0]*scale,(10-q[3])*scale,q[2]*scale,(10-q[1])*scale];
+  const put=(x,y,v)=>pixels.set([v,v,v,255],(y*width+x)*4);
+  for(let y=2*scale;y<8*scale;y++)for(let x=4*scale;x<8*scale;x++)put(x,y,0);
+  for(let y=2*scale;y<8*scale;y++)for(let x=12*scale;x<17*scale;x++)put(x,y,0);
+  // Actual high-view edge sample crosses the printed OCR pixel cell; the
+  // same independently observed host pixel is a retained weak fringe.
+  put(17*scale,5*scale,scale===1?156:107);
+  return {args:{pixels,width,height,frame:project(frameBox),source:project(sourceBox),words:wordBoxes.map(project)},view,origin:[0,0],put};
+ };
+ const high=plane(2),host=plane(1),args={high,host,sourceBox,wordBoxes,frameBox,current:()=>true};
+ const old=review.proveOwnedGraphicMaskForPreview(high.args);assert.equal(old.value,null);assert.equal(old.refusal,'connected-foreign');
+ assert.ok(review.proveOwnedGraphicMaskForPreview(host.args).value);
+ const proved=review.proveOwnedGraphicMaskPair(args);assert.ok(proved.high.value&&proved.host.value);
+ // The high-side support is not a new host removal or vacancy.
+ const j=5*proved.host.value.w+17-host.args.frame[0];
+ assert.equal(proved.host.value.mask[j],0);assert.equal(proved.host.value.available[j],0);
+ // Attach a distinct strong object that projects into genuinely free host
+ // cells; every additional connected strong pixel is still inspected.
+ for(let x=35;x<38;x++)high.put(x,10,0);
+ const foreign=review.proveOwnedGraphicMaskPair(args);assert.equal(foreign.high.value,null);assert.equal(foreign.high.refusal,'connected-foreign');
+ high.put(35,10,255);high.put(36,10,255);high.put(37,10,255);
+ host.put(17,5,0);const hostForeign=review.proveOwnedGraphicMaskPair(args);assert.equal(hostForeign.host.value,null);
+ assert.equal(review.proveOwnedGraphicMaskPair({...args,current:()=>false}),null);
+});
