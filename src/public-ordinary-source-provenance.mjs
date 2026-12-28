@@ -1,3 +1,4 @@
+import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 // Explicit, independently verified public source metadata. Inclusion permits
 // only the separately opted-in bounded public sentence draft; no reviewed
 // target, corpus entry, automatic memory or whole-document authority.
@@ -6,5 +7,5 @@ const records=Object.freeze([Object.freeze({
  url:'https://kb.encs.vancouver.wsu.edu/wp-content/uploads/sites/7/2024/10/SOP-Spin-Coater-CEE-200-Rev-1.pdf'
 })]);
 export function explicitOrdinaryPublicSource(sha,bytes,pages){
- return records.find(r=>r.sha256===sha&&r.bytes===bytes&&r.pages===pages)??null;
+ return records.find(r=>r.sha256===sha&&r.bytes===bytes&&r.pages===pages)??verifiedCanonicalPublicSourceOrigin(sha,bytes,pages);
 }
