@@ -19,9 +19,18 @@ test('invented OEM continuation note accepts grammatical variation only as compl
  for(const [maker,model,verb] of [['AMAT','ZX4100','REMOVING'],['LAM','Q880','REMOVE']]){
   const a='THE USE OF HT5790S MiraWIPES® DURING THE FINAL WIPE PORTION OF THE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY '+verb+' PARTICLE',b='DEFECTS FROM '+maker+' '+model+' CHAMBER.',lines=['VERY IMPORTANT NOTE',a,b,'NOTE:'],ctx={nativePageLines:lines,maintenanceContext:true};
   const results=[];for(const s of [a,b]){const r=await renderText(s,new Map(),no,ctx);assert.ok(r.verifiedProcedure&&!r.untranslated);assert.deepEqual(translationIssues(s,r.text,true),[]);assert.equal(await verifySavedProcedure(s,r.text,new Map(),ctx),true);results.push(r.text);}
-  assert.equal(results.join(''),'在最終擦拭程序中使用 HT5790S MiraWIPES® 高纖無塵布，是有效去除'+maker+' '+model+' Chamber 內粒子缺陷的關鍵步驟。');
+  assert.equal(results.join(''),'在程序最後一道擦拭階段使用 HT5790S MiraWIPES® 高纖無塵布，是有效去除'+maker+' '+model+' 腔室內粒子缺陷的關鍵步驟。');
   assert.equal(readApprovedDomainRelation(b,[a,b,'NOTE:']),null);
   assert.equal(readApprovedDomainRelation(a,[lines[0],a,'DEFECTS FROM AN UNKNOWN SOURCE','NOTE:']),null);
   assert.equal(readApprovedDomainRelation(a,[lines[0],a,b,'OTHER']),null);
  }
+});
+
+test('actual shared precedence recognizes the entire dependent final-wipe meaning once, not two independent critical-step sentences',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ const rows=['IMPORTANT NOTE','THE USE OF HT5790S MiraWIPES® DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLE','DEFECTS FROM AMAT EXAMPLE CHAMBER','NOTE:'];
+ const results=[];
+ for(const source of rows.slice(1,3))results.push((await renderText(source,new Map(),()=>assert.fail('approved dependency cannot infer'),{nativePageLines:rows,maintenanceContext:true})).text);
+ assert.equal(results.join(''), '在程序最後一道擦拭階段使用 HT5790S MiraWIPES® 高纖無塵布，是有效去除AMAT EXAMPLE 腔室內粒子缺陷的關鍵步驟。');
+ assert.equal(results.join('').match(/關鍵步驟/gu).length,1);
 });

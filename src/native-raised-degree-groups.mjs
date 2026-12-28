@@ -34,6 +34,10 @@ function physicalRole(base,raised,suffix){
     !closeAdvance(raised,suffix))return null;
  return {role:'raised-celsius-unit',temperature:amount[1],rawCount:3};
 }
+// Exact existing three-run typography proof, reusable before grouping.
+export function readNativeRaisedCelsiusRawRole(base,raised,suffix){
+ try{return physicalRole(rawFields(base),rawFields(raised),rawFields(suffix));}catch{return null;}
+}
 function ownsRun(unit,run){
  if(!unit||own(unit,'text')!==own(unit,'orig')||!dense(own(unit,'boxes')))return false;
  let matches=0;

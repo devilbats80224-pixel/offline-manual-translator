@@ -1,4 +1,5 @@
 import {compileLayoutUnitPutHook} from './source-extraction-closure.mjs';
+import {renderUnitRevision} from '../src/render-unit-revision.mjs';
 // Called by the existing fixed-original fixture, never an admission API.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -132,7 +133,11 @@ export async function verifyPublicPrimaryBodyFixture(doc,section,rawToken,catalo
   const boldRevision=new WeakMap([[companion,0]]),fo13Revision=new WeakMap([[companion,0]]),contextualRevision=new WeakMap([[companion,0]]);
   const instrument=await compileLayoutUnitPutHook(nativeLayout);
   instrument({section:{units:[companion]},klaBoldRevisions:boldRevision,fo13Revisions:fo13Revision,contextualStyleRevisions:contextualRevision});
-  companion.put(null);assert.equal(boldRevision.get(companion),1);assert.equal(fo13Revision.get(companion),1);assert.equal(contextualRevision.get(companion),1);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+  const beforeRevision=renderUnitRevision(companion),neighborRevisions=disjoint.map(x=>renderUnitRevision(x.u));
+  companion.put(null);assert.equal(renderUnitRevision(companion),beforeRevision+1);assert.deepEqual(disjoint.map(x=>renderUnitRevision(x.u)),neighborRevisions);
+  assert.equal(boldRevision.get(companion),1);assert.equal(fo13Revision.get(companion),1);assert.equal(contextualRevision.get(companion),1);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
+  companion.put('foreign target');companion.put(null);assert.equal(renderUnitRevision(companion),beforeRevision+3,'same-value restore must not revive earlier native custody');assert.deepEqual(disjoint.map(x=>renderUnitRevision(x.u)),neighborRevisions);
+  assert.equal(boldRevision.get(companion),3);assert.equal(fo13Revision.get(companion),3);assert.equal(contextualRevision.get(companion),3);assert.ok(same.every(u=>readPublicPrimaryBodyReading(u)===null));assert.ok(disjoint.every(x=>readPublicPrimaryBodyReading(x.u)===x.reading));
   const incompleteSupplement=await supplemental(job,finalBody);assert.equal(incompleteSupplement?.section.result.length,1+supplementalExpected.length);
   if(supplementalExpected.length)assert.deepEqual(incompleteSupplement.section.result.slice(-supplementalExpected.length),supplementalExpected);
   // Changed live scope after preparation rejects all pending members before
