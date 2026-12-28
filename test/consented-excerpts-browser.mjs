@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {openUtility} from './open-advanced.mjs';
 import {createReadStream} from 'node:fs';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -101,13 +102,22 @@ try{
  assert.equal(calls.length,0,'No automatic sends for unregistered originals');
  assert.ok(await p.evaluate(()=>globalThis.__registeredDigests)>=1,'Registered fixture exercised its hash route');
  const tab=label=>p.getByRole('button',{name:new RegExp('^'+label.replace('.', '\\.'),'u')}).first();
+ // Use the genuine single optional toolbar pane before its per-file consent disclosure.
+ const reveal=async subject=>{
+  await openUtility(p,'tools');
+  await expect(subject).toBeVisible();
+  assert.equal(await subject.evaluate(e=>e.localName),'details');
+  assert.equal(await subject.evaluate(e=>e.open),false,'switching the current file resets its distinct consent disclosure');
+  await subject.locator(':scope > summary').click();
+  assert.equal(await subject.evaluate(e=>e.open),true);
+ };
  await tab('unmarked-looking.pdf').click();
- await box.locator('summary').click();
+ await reveal(box);
  await expect(p.locator('#short-network-exclusions')).toContainText('不會送出任何短句');
  await expect(p.locator('#short-network-list li')).toHaveCount(0);
  assert.equal(calls.length,0,'Restricted text anywhere in source blocks manual choice');
  await tab('routine-reference.pdf').click();
- await box.locator('summary').click();
+ await reveal(box);
  await expect(p.locator('#short-network-list li')).toHaveText([short,...technical]);
  await expect(p.locator('#short-network-exclusions')).toContainText('不符合短句格式 1 句');
  assert.equal(calls.length,0,'Showing the list is not consent to send');
@@ -121,7 +131,7 @@ try{
  assert.deepEqual(calls[0],[['q',short],['langpair','en|zh-TW']]);
  await p.locator('#short-network-remove').click();await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  await tab('next-reference.pdf').click();
- await box.locator('summary').click();
+ await reveal(box);
  await expect(p.locator('#short-network-start')).toBeEnabled();
  assert.equal(calls.length,4,'A different file does not inherit consent');
  await p.locator('#short-network-start').click();
@@ -130,14 +140,14 @@ try{
  release();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  await tab('next-reference.pdf').click();
- await box.locator('summary').click();
+ await reveal(box);
  await expect(p.locator('#short-network-start')).toBeDisabled();
  await expect(p.locator('#short-network-drafts li')).toHaveCount(0);
  assert.deepEqual(calls[4],calls[0]);assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
  const equipmentBox=p.locator('#ordinary-network-option'),plan=p.locator('#ordinary-network-plan li');
  for(const fileName of ['registered-equipment.pdf','unlisted-equipment.pdf']){
   await tab(fileName).click();
-  await equipmentBox.locator('summary').click();
+  await reveal(equipmentBox);
   const options=await plan.allTextContents();
   assert.deepEqual(options,['HT179080D · Foamtec 公開型錄','AMAT 5500 TXZ · Foamtec 公開型錄','vacuum chamber calibration · Crossref 公開文獻']);
   const links=p.locator('#ordinary-network-links a');
@@ -155,13 +165,13 @@ try{
   await expect(p.locator('#ordinary-network-start')).toBeDisabled();
  }
  await tab('cancel-equipment.pdf').click();
- await equipmentBox.locator('summary').click();
+ await reveal(equipmentBox);
  holdCatalog=true;const catalogBefore=catalogCalls.length;
  await p.locator('#ordinary-network-start').click();
  await expect.poll(()=>catalogCalls.length).toBe(catalogBefore+1);
  await tab('registered-equipment.pdf').click();holdCatalog=false;releaseCatalog();
  await tab('cancel-equipment.pdf').click();
- await equipmentBox.locator('summary').click();
+ await reveal(equipmentBox);
  await expect(plan).toHaveCount(2);
  await expect(p.locator('#ordinary-network-results li')).toHaveCount(0);
  assert.equal(catalogCalls.length,catalogBefore+1,'File switch must abandon the other terms in the consented batch');
