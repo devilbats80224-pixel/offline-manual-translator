@@ -3,6 +3,7 @@
 // leave this client. A public label is a review draft, not auto approval.
 import {Converter} from 'opencc-js/cn2t';
 import {documentDisallowsEgress} from './document-egress-scope.mjs';
+import {corroboratedTaiwanPublicLabel} from './public-taiwan-technical-evidence.mjs';
 const toTaiwan=Converter({from:'cn',to:'tw'});
 const base='https://en.wikipedia.org/w/api.php';
 const words=s=>typeof s==='string'?s.toLowerCase().match(/[a-z]+/gu)??[]:[];
@@ -50,7 +51,8 @@ export function parsePublicTechnicalReference(json,claim){
   const raw=p.langlinks[0].title;
   if(typeof raw!=='string'||!/^[\p{Script=Han}]{2,24}$/u.test(raw))return null;
   const target=toTaiwan(raw);if(!/^[\p{Script=Han}]{2,24}$/u.test(target))return null;
-  return Object.freeze({query:claim.query,role:claim.role,target,pageid:p.pageid,url:'https://en.wikipedia.org/?curid='+p.pageid});
+  const taiwan=corroboratedTaiwanPublicLabel(claim.query,claim.role,claim.anchors,target);
+  return Object.freeze({query:claim.query,role:claim.role,target:taiwan?.zh??target,pageid:p.pageid,url:'https://en.wikipedia.org/?curid='+p.pageid,...(taiwan?{taiwanEvidence:taiwan.sources}:{})});
  }catch{return null;}
 }
 export function currentPublicTechnicalReference(receipt){

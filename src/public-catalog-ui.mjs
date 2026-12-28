@@ -20,7 +20,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  if(allowStorage)try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
  if(allowStorage)try{publicState=loadPublicResearchState(localStorage);}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
- $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
+ $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；本機未譯的通用公開技術名詞可用 Wikimedia 參考，僅送獨立術語，不送原檔或上下文。';
  const pref=publicCatalogKey+'.auto.enabled';
  if(allowStorage)try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
  if(!allowNetwork){auto.checked=false;auto.disabled=true;}
@@ -66,7 +66,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    }
    return li;
   }));
-  for(const r of technicalReferences.values()){const li=document.createElement('li');li.append(link(r.url,r.query+'：'+r.target),'（Wikimedia 公開術語參考，待核對；非自動核准）');list.append(li);}
+  for(const r of technicalReferences.values()){const li=document.createElement('li');li.append(link(r.url,r.query+'：'+r.target),'（Wikimedia 公開術語參考，待核對；非自動核准）');for(const url of r.taiwanEvidence??[])li.append(' ',link(url,'臺灣技術術語來源'));list.append(li);}
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
   $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length&&!technicalReferences.size);

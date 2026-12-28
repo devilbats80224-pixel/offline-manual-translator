@@ -67,7 +67,7 @@ import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createPublicTechnicalReferenceLookup} from './public-technical-reference.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
-import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
+import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
 import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh.mjs';
 import {verifiedPageDraft} from './page-draft-revision.mjs';
@@ -115,7 +115,7 @@ import {sealTranslationAssociationPage,readTranslationAssociationEvidence,readTr
 import {isOfficeSourceDocument,officeSourceContext,readOfficeSourceUnit,prepareOfficeStyledTarget} from './office-source.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,pageCoverage,pageCoverageYielding,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,ownPageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent,screenReading} from './upload-coverage.mjs';
 import {opticalPanelLabel} from './contextual-terms.mjs';
-import {openLayout,openSopVerifiedRegion,pipePDF} from './layout.mjs';
+import {openLayout,openSopVerifiedRegion,pipePDF,readOrdinaryPublicLayoutOrigin} from './layout.mjs';
 import {pdfjs} from './read.mjs';
 import {bindNativeWorkerPreparation,createNativeWorkerSelectionTracker,embeddedNativePdfWorker,scheduleNativeWorkerBodyWarm} from './pdf-native-browser-worker-client.mjs';
 import {nativePreviewWorkerStartFailed,reviewedSingletonWorkerDiagnosticStage} from './pdf-native-worker-boundary.mjs';
@@ -278,6 +278,7 @@ const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=S
 $('terms').value=glossarySeed;
 const localCache=new Map();
 const publicTechnicalReference=createPublicTechnicalReferenceLookup();
+const explicitPublicSentence=createExplicitPublicSentenceFallback({get storage(){try{return globalThis.localStorage;}catch{return null;}},readOrigin:readOrdinaryPublicLayoutOrigin});
 const publicFallback=createPublicSentenceFallback({get storage(){if(contextualSopReceiver)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const consentedExcerpts=createConsentedExcerptFallback();
 let consentUI=null;
@@ -4682,6 +4683,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),
             accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
            if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
+          }
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&a.untranslated&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
+           const online=await explicitPublicSentence({job:j,section:s,unit:u,source,failed:a,signal,enabled:true,current:()=>same()&&$('public-auto').checked&&$('public-sentence-enable').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms)});
+           if(online?.current()&&printedNumericInvariant(source,online.text).exact&&!regionIssues(source,online.text,maintenance).length&&admitsDomainSentence(source,online.text)&&acceptsApprovedEtchText(source,online.text)&&acceptsApprovedBrandText(source,online.text)&&online.current()){
+            a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
+           }
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&!isMozillaEmptyTarget(a)){
             const document=coverageDoc,prior=a;

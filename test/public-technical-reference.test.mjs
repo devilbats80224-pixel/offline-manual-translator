@@ -7,7 +7,7 @@ const make=(source='Spin coating',around=['Prepare the photoresist on the wafer 
 const actualShape={query:{pages:[{pageid:2436311,ns:0,title:'Spin coating',langlinks:[{lang:'zh',title:'旋转涂覆'}],extract:'Spin coating deposits a uniform film onto a substrate.',description:'Industrial procedure'}]}};
 test('actual local generic source claim, exact public term query and source reference; private, numeric and wrong contexts never leave device',async()=>{
  const requests=[];const lookup=createPublicTechnicalReferenceLookup({fetcher:async(u,o)=>{requests.push({u,o});return new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}});}});
- const x=make(),r=await lookup(x);assert.equal(r.text,'旋轉塗覆');assert.equal(currentPublicTechnicalReference(r).pageid,2436311);
+ const x=make(),r=await lookup(x);assert.equal(r.text,'旋轉塗佈');assert.equal(currentPublicTechnicalReference(r).pageid,2436311);
  assert.equal(requests.length,1);const {u,o}=requests[0];assert.equal(u.origin,'https://en.wikipedia.org');assert.equal(u.pathname,'/w/api.php');assert.equal(u.searchParams.get('titles'),'spin coating');assert.equal(u.searchParams.get('origin'),'*');assert.equal(o.credentials,'omit');assert.equal(o.referrerPolicy,'no-referrer');assert.doesNotMatch(u.href,/wafer|substrate|photoresist|public-technical-label/iu);
  assert.equal((await lookup(make())).text,r.text);assert.equal(requests.length,1);
  for(const bad of [make('Spin coating CEE-200'),make('Secret spin coating'),make('Spin coating',undefined,'Confidential.pdf'),make('Spin coating',['Marketing plan']),{...make(),enabled:false},{...make(),failed:{untranslated:false}}])assert.equal(await lookup(bad),null);

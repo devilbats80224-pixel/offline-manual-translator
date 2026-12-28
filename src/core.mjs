@@ -670,6 +670,7 @@ function rpsWipeFigure(source,body,lines){
  return draft;
 }
 
+import {verifiedTaiwanTechnicalLabel} from './public-taiwan-technical-evidence.mjs';
 const compactRetryBudgetKey=Symbol('compactRetryBudget');
 export async function renderText(source,terms,call,options={}){
  options={...options,[compactRetryBudgetKey]:options[compactRetryBudgetKey]??{used:false}};
@@ -686,6 +687,9 @@ export async function renderText(source,terms,call,options={}){
    return guardDomainSenseDraft(source,{text:printedRole.text,caution:false,review:false,verifiedProcedure:false});
   return {text:source,caution:false,review:true,untranslated:true,verifiedProcedure:false,issue:'printed-role-current-terms-held'};
  }
+ const taiwan=verifiedTaiwanTechnicalLabel(source,options.nativePageLines,terms);
+ if(taiwan&&printedNumericInvariant(source,taiwan.zh).exact&&!translationIssues(source,taiwan.zh,options.maintenanceContext).length&&admitsDomainSentence(source,taiwan.zh))
+  return {text:taiwan.zh,caution:false,review:false,verifiedProcedure:true,verifiedPublicTechnicalLabel:true};
  const equipmentTitle=renderScopedCorpusEquipmentTitle(source,terms,options);
  if(equipmentTitle&&printedNumericInvariant(source,equipmentTitle.text).exact&&!translationIssues(source,equipmentTitle.text,options.maintenanceContext).length&&admitsDomainSentence(source,equipmentTitle.text))
   return guardDomainSenseDraft(source,{text:equipmentTitle.text,caution:false,review:false,verifiedProcedure:false});

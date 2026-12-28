@@ -74,6 +74,23 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
  };
 }
 
+// Separate explicit verified ordinary public-source route. The old 21
+// registry and unknown/private consent path are not expanded.
+export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis.fetch,readOrigin}={}){
+ const seen=new WeakMap();
+ return async ({job,section,unit,source,failed,current,signal,enabled}={})=>{
+  if(enabled!==true||failed?.untranslated!==true||typeof readOrigin!=='function'||typeof current!=='function'||signal?.aborted)return null;
+  let valid=true;
+  const live=()=>{if(!valid)return false;try{return valid=current()===true&&!!readOrigin(job.doc,job.file)&&!documentDisallowsEgress(job)&&job.doc.sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===source&&unit.orig===source&&!signal?.aborted;}catch{return valid=false;}};
+  if(!live()||!safeBackupSentence(source))return null;
+  const sent=seen.get(job)??new Set();
+  if(sent.has(source)||!charge(storage,bytes(source))||!live())return null;
+  sent.add(source);seen.set(job,sent);
+  const target=await requestBackup(source,{fetcher,signal});
+  return target&&live()?Object.freeze({text:target,current:live,reviewOnly:true}):null;
+ };
+}
+
 // This independent path is opt-in for the *shown proof list* of the currently
 // selected document. It does not infer permission from localStorage or a PDF's
 // name, digest, prefix, or whether it was in the already-verified public list.

@@ -4659,6 +4659,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   return result;
   }catch(error){await uploadDirect?.close();throw error;}
 }
+import {explicitOrdinaryPublicSource} from './public-ordinary-source-provenance.mjs';
+const ordinaryPublicLayoutOrigins=new WeakMap();
+export function readOrdinaryPublicLayoutOrigin(doc,file){
+ const p=ordinaryPublicLayoutOrigins.get(doc);
+ return p?.file===file&&p.sections===doc.sections&&p.record.sha256===doc.fileDigest&&p.record.bytes===file.size&&p.record.pages===doc.sections.length?p.record:null;
+}
 export async function openLayout(file,progress,{allowOcr=false,identify=false,reviewedNativeReplacement=null,nativeReplacementProducer=null,nativeHostPreview=null}={}){
   const type=file.name.split('.').at(-1).toLowerCase();
   if(!['pdf','docx','pptx','xlsx'].includes(type))throw Error('只支援 PDF、DOCX、PPTX、XLSX；舊 Office 檔請先另存。');
@@ -4671,7 +4677,11 @@ export async function openLayout(file,progress,{allowOcr=false,identify=false,re
   const d=type==='pdf'?await pdf(bytes,progress,allowOcr,identify,digest,reviewedNativeReplacement,nativeReplacementProducer,nativeHostPreview,uploadIdentity?.token??null):type==='pptx'?presentation(bytes):office(bytes,type);
   if(d.sections.length===0||(!d.sections.some(s=>s.units.length)&&!(allowOcr&&(d.scannedPages?.length||d.graphicOcrSource===true)))){if(type==='pdf')await d.closeComparison?.();throw Error('沒有可翻譯的文字。');}
   if(digest)d.fileDigest=await digest;
-  if(type==='pdf')bindNativeRaisedDegreeDocument(d);
+  if(type==='pdf'){
+   const publicRecord=explicitOrdinaryPublicSource(d.fileDigest,bytes.byteLength,d.sections.length);
+   if(publicRecord&&file instanceof File&&file.size===bytes.byteLength)ordinaryPublicLayoutOrigins.set(d,{file,sections:d.sections,record:publicRecord});
+   bindNativeRaisedDegreeDocument(d);
+  }
   return d;
 }
 
