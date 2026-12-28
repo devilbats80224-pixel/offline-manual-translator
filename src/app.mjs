@@ -2977,7 +2977,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const compactControls=(pdf.layout??[]).filter(q=>q.page===p&&q.compact===true&&q.state==='ocr-image-text-replaced');
     if(compactControls.length)stage.dataset.pageNote+=' 本頁控制圖字採純中文：'+compactControls.map(q=>q.source+'＝'+q.translation).join('；')+'。';
     if(bodyOnly)deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,true,()=>refreshPdfPreviewProgress(j));
-    else if(!(frame&&pdf.direct&&imagesReady&&deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,false,deferNativeProof?()=>refreshPdfPreviewProgress(j):null)))publishCurrentNativePageCompletion(j,p,{preview:true,cover:adaptiveCover});
+    else if(!(imagesReady&&(deferNativeProof||frame&&pdf.direct)&&deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,false,deferNativeProof?()=>refreshPdfPreviewProgress(j):null)))publishCurrentNativePageCompletion(j,p,{preview:true,cover:adaptiveCover});
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote+currentNativeCompletionNoteFor(j,p);
     setButtons();
     if(imagesReady===previewPageWaitingForImages(j,p))refreshPdfPreviewProgress(j);
