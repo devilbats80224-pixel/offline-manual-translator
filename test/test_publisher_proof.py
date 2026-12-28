@@ -136,7 +136,7 @@ class PublisherProofTests(unittest.TestCase):
             def __exit__(self,*args):return False
             def read(self,n):return self.raw[:n]
         artifact_url="/actions/runs/90/artifacts?per_page=100"
-        job_url="/actions/runs/90/attempts/1/jobs?per_page=100"
+        job_url="/actions/runs/90/attempts/1/jobs?per_page=30&page=1"
         cases=[
             ([short,full,job_page],True,[artifact_url,artifact_url,job_url]),
             ([503,full,job_page],True,[artifact_url,artifact_url,job_url]),
@@ -175,6 +175,58 @@ class PublisherProofTests(unittest.TestCase):
                 self.assertEqual(bool(selected),admitted)
                 self.assertEqual(out.read_text(),"ids=301\n" if admitted else "ids=\n")
                 self.assertEqual(calls,expected_paths)
+
+    def test_bounded_job_pages_require_stable_complete_unique_attempt_identity(self):
+        jobs,arts=fixtures("vat")
+        bundle=artifact("offline-html",CTX["bundle"]["id"])
+        bundle["digest"]="sha256:"+CTX["bundle"]["digest"]
+        rows=[dict(job("ordinary-"+str(i),runner="ubuntu-24.04"),id=1000+i) for i in range(75)]
+        rows[34]=jobs[1][0]
+        rows.append(jobs[1][1])
+        rows.append(dict(job("additional-final",runner="ubuntu-24.04"),id=2000))
+        self.assertEqual(len(rows),77)
+        artifact_url="/actions/runs/90/artifacts?per_page=100"
+        page_urls=["/actions/runs/90/attempts/1/jobs?per_page=30&page="+str(i) for i in (1,2,3)]
+        good=[{"total_count":77,"jobs":rows[i:i+30]} for i in (0,30,60)]
+        class Response:
+            def __init__(self,url,row):self.url=url;self.raw=json.dumps(row).encode()
+            def __enter__(self):return self
+            def __exit__(self,*args):return False
+            def read(self,n):return self.raw[:n]
+        cases=[
+            ("complete",good,True,page_urls),
+            ("duplicate-id",[good[0],{"total_count":77,"jobs":[dict(rows[30],id=rows[0]["id"]),*rows[31:60]]}],False,page_urls[:2]),
+            ("duplicate-name",[good[0],{"total_count":77,"jobs":[dict(rows[30],name=rows[0]["name"]),*rows[31:60]]}],False,page_urls[:2]),
+            ("mixed-attempt",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_attempt=2),*rows[31:60]]}],False,page_urls[:2]),
+            ("mixed-run",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_id=91),*rows[31:60]]}],False,page_urls[:2]),
+            ("boolean-attempt",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_attempt=True),*rows[31:60]]}],False,page_urls[:2]),
+            ("float-run",[good[0],{"total_count":77,"jobs":[dict(rows[30],run_id=90.0),*rows[31:60]]}],False,page_urls[:2]),
+            ("mixed-head",[good[0],{"total_count":77,"jobs":[dict(rows[30],head_sha="9"*40),*rows[31:60]]}],False,page_urls[:2]),
+            ("foreign-whole-head",[{"total_count":77,"jobs":[dict(r,head_sha="9"*40) for r in g["jobs"]]} for g in good],False,page_urls),
+            ("changed-total",[good[0],{"total_count":76,"jobs":rows[30:60]}],False,page_urls[:2]),
+            ("repeated-page",[good[0],good[0]],False,page_urls[:2]),
+            ("short-final-retry",[good[0],good[1],{"total_count":77,"jobs":rows[60:76]},*good],True,[*page_urls,*page_urls]),
+            ("later-transport-retry",[good[0],good[1],503,*good],True,[*page_urls,*page_urls]),
+            ("later-transport-drift",[good[0],503,{"total_count":77,"jobs":[dict(rows[0],id=9999),*rows[1:30]]},good[1],good[2]],False,[*page_urls[:2],*page_urls]),
+            ("short-final-drift",[good[0],good[1],{"total_count":77,"jobs":rows[60:76]},good[0],
+                 {"total_count":77,"jobs":[dict(rows[30],id=9999),*rows[31:60]]},good[2]],False,[*page_urls,*page_urls]),
+        ]
+        for name,pages,admitted,expected in cases:
+            with self.subTest(name=name),tempfile.TemporaryDirectory() as d:
+                root=pathlib.Path(d);out=root/"out";plan=root/"plan";calls=[];remaining=iter(pages)
+                def fetch(req,timeout):
+                    self.assertEqual(timeout,10)
+                    path=req.full_url.split(proof.REPO,1)[1];calls.append(path)
+                    if path==artifact_url:return Response(req.full_url,{"total_count":3,"artifacts":[bundle,*arts]})
+                    self.assertIn(path,page_urls)
+                    value=next(remaining)
+                    if type(value) is int:raise urllib.error.HTTPError(req.full_url,value,"synthetic",{},None)
+                    return Response(req.full_url,value)
+                with patch.dict(os.environ,{"GITHUB_OUTPUT":str(out),"GITHUB_RUN_ID":"90","PUBLISHER_METADATA_TOKEN":"synthetic_token"}),patch("time.sleep"),patch.object(proof,"metadata_open",side_effect=fetch):
+                    proof.plan(CTX,1,"vat",False,plan)
+                self.assertEqual(bool(json.loads(plan.read_bytes())["selected"]),admitted)
+                self.assertEqual(calls,[artifact_url,*expected])
+                self.assertEqual(out.read_text(),"ids=301\n" if admitted else "ids=\n")
 
     def test_http_diagnostics_preserve_exact_terminal_and_retry_budget(self):
         jobs,arts=fixtures("vat")
