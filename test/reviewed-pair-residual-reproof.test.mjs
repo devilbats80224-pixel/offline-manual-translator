@@ -18,15 +18,15 @@ test('existing closed-label and Step role readers admit exact target without pro
 });
 test('residual hash-only records additive with exact prior1462, active role proof only from exact bundled row',async()=>{
  const pins=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex();
- assert.equal(pins.length,1968);assert.equal(J(pins.slice(0,1462)),'c018b33da8561fefb71dfa76b3a1ad2ebd82ca38643510fb0bb9a8e2482324ec');
+ assert.equal(pins.length,1971);assert.equal(J(pins.slice(-3)),'0df2318c75d9d5ef6c6a709051a30cd27bfd7af77ab0f963298237d329b73c2b');assert.ok(pins.slice(-3).every(r=>r.state==='approved-complete'&&H(r.target)===r.targetSHA&&r.reviewEvidenceSHA==='1b2c4a974d6a6e67acb65bae26adbb69521fca0778973a0acbd722eb88aadbbb'));assert.equal(J(pins.slice(0,1462)),'c018b33da8561fefb71dfa76b3a1ad2ebd82ca38643510fb0bb9a8e2482324ec');
  assert.equal(J(bundledResidualSourcePins),'3fb0f5963d457106060c3b3c6d37d8c323cb5681e0d4c61d08850423285ead9f');
  assert.equal(bundledResidualSourceReproofSHA,'026256e627d51e6f9a6d8b774376e725a3eaae73da5fb4696fb95dc5318b41d9');
  assert.equal(bundledResidualSourcePins.length,244);assert.deepEqual(Object.fromEntries(['context-verified-relation','typed-role-verified','typed-label-verified','structural-role-verified'].map(state=>[state,bundledResidualSourcePins.filter(r=>r.state===state).length])),{'context-verified-relation':8,'typed-role-verified':12,'typed-label-verified':212,'structural-role-verified':12});
  assert.ok(bundledResidualSourcePins.every(r=>r.target===null&&Object.isFrozen(r)&&r.reviewEvidenceSHA==='97af6af316b30c31ff53055e3d025e53f9d047461ba4dc618a43b13b0585f4c2'));
  const rolePins=bundledResidualSourcePins.filter(r=>['typed-role-verified','typed-label-verified'].includes(r.state));
  assert.ok(rolePins.every(r=>bundledResidualRoleProof(r.contextSHA)&&bundledReviewedPairRoleProof(r)&&bundledReviewedPairRoleProof({...r,targetSHA:H('foreign')})===null));
- assert.equal(new Set(pins.map(r=>r.edition+':'+r.page+':'+r.ordinal)).size,1968);
- assert.deepEqual(ix,{records:1968,held:0,sourceKeys:706,contextKeys:1330,conflicts:0,automaticStore:false,paintAuthority:false});
+ assert.equal(new Set(pins.map(r=>r.edition+':'+r.page+':'+r.ordinal)).size,1971);
+ assert.deepEqual(ix,{records:1971,held:0,sourceKeys:709,contextKeys:1333,conflicts:0,automaticStore:false,paintAuthority:false});
  assert.equal(pins.filter(r=>r.state==='source-only').length,7);
 });
 

@@ -14,7 +14,7 @@ import {readTrailingUrlNativeSourcePlan} from '../src/native-trailing-url-omissi
 import {renderText,parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {hasExactNativeBomLane} from './public-native-bom-lane-admission.mjs';
-import {reconstructedReadingRoles,exactFoam10ReconstructedRoles,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
+import {reconstructedReadingRoles,exactFoam10ReconstructedRoles,resolveReconstructedReadingRoles,reconstructedRoleStamp,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows,collectReconstructedExportSections} from './public-reconstructed-reading-roles.mjs';
 import {fo17CompactScopes,fo17CompactText,fo17CompactProtectedBand} from '../src/public-fo17-compact-descriptor.mjs';
 // Real current candidate package against fixed publicly obtainable PDFs.
 // No owner files, no source/target snippets written to logs or artifacts.
@@ -58,6 +58,7 @@ const isTelComposite=row.sha256===telCompositeEdition, telCanonical=isTelComposi
 need(!isTelComposite||telCanonical?.targetSHA==='1d0c3387573b099eea7b9d894b9a868efbf22c52df37ff4bc73b5cffc913586c','exact TEL composite reading');
 const groups=isAtomic||isMit||isUrl||isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isAtomic||isMit||isUrl||isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isAtomic?row.sha256==='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9'&&row.pages===11:isMit?row.sha256==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&row.pages===2:isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length>0:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
 const reconstructedRoles=isReconstructed?exactFoam10ReconstructedRoles(reconstructed):reconstructedReadingRoles(reconstructed);
+let exactCurrentReconstructedRoleStamp=null;
 const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
@@ -135,7 +136,7 @@ async function waitForExactReading(view){
 function readingNeed(ok,detail){if(!ok){firstReadingFailure??=detail;throw Error(detail.case);}}
 async function verifyBody(view){
  const body=await pagePairs(view,'#results');readingNeed(Object.keys(body).length===row.pages,{case:'body-page-count',expected:row.pages,actual:Object.keys(body).length});
- let matched=verifyReconstructedPrimaryRows(reconstructedRoles,body);
+ let matched=verifyReconstructedPrimaryRows(resolveReconstructedReadingRoles(reconstructedRoles,body),body);
  if(isAtomic){const p=body[7],g=reconstructedPack.find(r=>r.edition===row.sha256&&r.page===7&&r.semanticRole==='reticle-unload-ui-pair-v1');readingNeed(g?.primaryGroups?.[0]?.rows.length===2&&p?.source.length===p?.target.length,{case:'atomic-primary-body-shape',page:7});for(const r of g.primaryGroups[0].rows){readingNeed(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,{case:'atomic-primary-current-body',page:7,index:r.index});matched++;}}
  if(isMit){
   const p=body[1],i=26;
@@ -181,14 +182,16 @@ async function verifyImage(view){
 }
 async function verifyReconstructed(view){
  if(!isReconstructed)return 0;
+ const plan=resolveReconstructedReadingRoles(reconstructedRoles,await pagePairs(view,'#results')),stamp=reconstructedRoleStamp(plan);
+ need(exactCurrentReconstructedRoleStamp===null||exactCurrentReconstructedRoleStamp===stamp,'current reconstructed reading role drift');exactCurrentReconstructedRoleStamp=stamp;
  const area=view.locator('#results > section aside[data-reconstructed-body-reading=true]');
- await area.nth(reconstructedRoles.supplemental.length-1).waitFor({timeout:30000});
+ await area.nth(plan.supplemental.length-1).waitFor({timeout:30000});
  const cards=await area.evaluateAll(xs=>xs.map(x=>({
   page:Number(x.querySelector('h4')?.textContent?.match(/^PDF 第 (\d+) 頁 · 核對來源閱讀（原圖未覆蓋）$/u)?.[1]),
   source:(x.querySelector('[data-reconstructed-source=true]')?.textContent??'').split('\n'),
   target:(x.querySelector('[data-reconstructed-translation=true]')?.textContent??'').split('\n')
  })));
- const count=verifyReconstructedSupplementalRows(reconstructedRoles,cards);
+ const count=verifyReconstructedSupplementalRows(plan,cards);
  for(const card of await area.all())need(await card.locator('.memory-review').count()===0,'source-only card must not offer learning');
  // Both supplemental and committed primary panes obey the existing
  // single-side reading controls. The primary row has no added paint authority.
@@ -199,14 +202,14 @@ async function verifyReconstructed(view){
    need(await card.locator('[data-reconstructed-'+side+'=true]').isVisible(),'selected reconstructed reading side not visible');
    need(!await card.locator('[data-reconstructed-'+other+'=true]').isVisible(),'unselected reconstructed reading side still visible');
   }
-  for(const r of reconstructedRoles.primary){
+  for(const r of plan.primary){
    const primary=view.locator('#results > section').filter({has:view.getByRole('heading',{level:3,name:'PDF 第 '+r.page+' 頁',exact:true})});
    need(await primary.count()===1,'exact primary page card');
    need(await primary.locator(':scope > pre[data-side='+side+']').isVisible()&&!await primary.locator(':scope > pre[data-side='+other+']').isVisible(),'primary reading side visibility');
   }
  }
- need(verifyReconstructedPrimaryRows(reconstructedRoles,await pagePairs(view,'#results'))===reconstructedRoles.primary.length,'primary reading retained');
- return count+reconstructedRoles.primary.length;
+ need(verifyReconstructedPrimaryRows(plan,await pagePairs(view,'#results'))===plan.primary.length,'primary reading retained');
+ return count+plan.primary.length;
 }
 async function verifyReconstructedDownload(page,view){
  if(!isReconstructed)return;
@@ -225,7 +228,8 @@ async function verifyReconstructedDownload(page,view){
  },html);
  const exported=collectReconstructedExportSections(exportSections);
  need(Object.keys(exported.body).length===row.pages,'reading download body page count');
- const primary=verifyReconstructedPrimaryRows(reconstructedRoles,exported.body),supplemental=verifyReconstructedSupplementalRows(reconstructedRoles,exported.cards);
+ const plan=resolveReconstructedReadingRoles(reconstructedRoles,exported.body);need(reconstructedRoleStamp(plan)===exactCurrentReconstructedRoleStamp,'reading download exact current role drift');
+ const primary=verifyReconstructedPrimaryRows(plan,exported.body),supplemental=verifyReconstructedSupplementalRows(plan,exported.cards);
  need(primary+supplemental===reconstructedRoles.members,'reading download exact role coverage');
 }
 async function openWorkspaceTools(view){

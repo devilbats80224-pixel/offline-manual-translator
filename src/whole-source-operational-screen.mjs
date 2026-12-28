@@ -155,15 +155,42 @@ function completedWhenAfterCondition(source,target){
   return count;
  }catch{return 0;}
 }
+// Explicit cessation of an ability is not a positive or prohibited action.
+// Bind the temporal trigger to its own source clause. The common full-target
+// admission still checks brands, numbers, actual source and semantic review.
+const noLongerAbility=/\b(?:no\s+longer\s+(?:is|are|was|were)\s+able\s+to|(?:is|are|was|were)\s+no\s+longer\s+able\s+to)\b/giu;
+function noLongerAbilityRole(source,target){
+ const sourceHits=[...source.matchAll(noLongerAbility)];if(!sourceHits.length)return 0;
+ const explicit=/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能))/gu;
+ const targetHits=[...target.matchAll(/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能)|無法|未能|不能)/gu)];
+ if(targetHits.length!==sourceHits.length)return -1;
+ for(const [i,hit]of sourceHits.entries()){
+  const t=targetHits[i],sourcePrefix=source.slice(0,hit.index),targetPrefix=target.slice(0,t.index);
+  // A natural "until unable" expresses when the ability ceases; otherwise
+  // the target must explicitly retain the "no longer" temporal qualifier.
+  const beforeUntil=/\buntil\b[^.;!?]*$/iu.test(sourcePrefix),afterUntil=/(?:直到|直至|待|等到)[^。；！？]*$/u.test(targetPrefix);
+  if(beforeUntil!==afterUntil||!beforeUntil&&![...t[0].matchAll(explicit)].length)return -1;
+  const sourceTail=source.slice(hit.index+hit[0].length),targetTail=target.slice(t.index+t[0].length);
+  // Only this independently supported remove action can confer this
+  // new semantic credit. Do not infer another operation from polarity.
+  if(!/^\s*remove\b/iu.test(sourceTail))return -1;
+  const fromChamber=/^\s*remove\b[^.;!?]*\bfrom\s+(?:the\s+)?chamber\b/iu.test(sourceTail);
+  const directRemoval=/^[ \t]*(?:去除|清除|移除|除去)/u;
+  const chamberRemoval=/^[ \t]*(?:從腔室(?:內|中)?[ \t]*(?:去除|清除|移除|除去)|(?:去除|清除|移除|除去)[ \t]*腔室(?:內|中|的))/u;
+  if(fromChamber?!chamberRemoval.test(targetTail):!directRemoval.test(targetTail))return -1;
+ }
+ return sourceHits.length;
+}
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
  // when this exact English role is present; other sources retain old rules.
- const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
+ const ceased=noLongerAbilityRole(source,target);if(ceased<0)return false;
+ const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit-preference,targetCount=operationalPolarity(target,true)+aliases;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=completedWhenAfterCondition(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&

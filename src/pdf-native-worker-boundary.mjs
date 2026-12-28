@@ -9,7 +9,7 @@ import {exactFo13NativeRequest,exactFo13NativeScopes,exactFo13Page4Request,exact
 import {readMixedTrailingUrlPixelFailure} from './pdf-native-mixed-url-contract.mjs';
 import {exactPublicTrailingUrlWireRows} from './public-trailing-url-host-intent.mjs';
 import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} from './public-fo17-compact-descriptor.mjs';
-import {exactDualBomScopedRequest,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
+import {dualBomScopedRequestShape,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
 import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
 import {liveNativeReviewDeadline,matchesNativeReviewDeadline,claimNativeReviewProgress,reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
@@ -152,7 +152,7 @@ export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOrigi
  }
  // The only compact BOM route is a paired, exact original edition.
  if(scopedPage.rows.some(r=>r?.kind==='public-bom')){
-  if(contextualOriginal!==undefined||contextualEdition!==undefined||!exactDualBomScopedRequest(sourceSha,scopedPage))return null;
+  if(contextualOriginal!==undefined||contextualEdition!==undefined||!dualBomScopedRequestShape(sourceSha,scopedPage))return null;
   return {source:source.slice(),sourceSha,version,renderMode,fractionalPreview,scopedPage:{
    pageNumber:1,view:scopedPage.view.slice(),displayRotation:0,rows:scopedPage.rows.map(r=>({rowIndex:r.rowIndex,
     kind:r.kind,original:r.original,localized:r.localized,current:r.current,boxes:r.boxes.map(({x,y,w,h})=>({x,y,w,h}))}))}};

@@ -23,10 +23,11 @@ export function reconstructedReadingRoles(groups){
 }
 // The same exact role census is required in both source tests and the actual
 // ordinary/SOP browser lane. Prior p1/p5 objects remain byte-value identical;
-// p2/p7 are independently reviewed source-only additions, never new primaries.
+// p7 remains an exact source-only addition; p2 now has an independently
+// admitted optional native primary role, pending the actual current body.
 export function exactFoam10ReconstructedRoles(groups){
  const edition='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf';
- const pins=new Map([[1,'7eee085a65c3335c8a059bfe3ec39f2a2b1916db45c40374f07d88ba8c2cfa14'],[5,'71ca54d2c1ccfa178ec8a34a02bca33daac6b3b2f2e67fe80f1117bb0bcafb3a'],[7,'7f991c1c3d24665385585668aafaaf96f1d74b1295de1532a9d489b01d86a1dc'],[2,'3aca04ae05361664ff3f77d21e5ad1909cebe4790d9f2eebc823bcacf7038763']]);
+ const pins=new Map([[1,'7eee085a65c3335c8a059bfe3ec39f2a2b1916db45c40374f07d88ba8c2cfa14'],[5,'71ca54d2c1ccfa178ec8a34a02bca33daac6b3b2f2e67fe80f1117bb0bcafb3a'],[7,'7f991c1c3d24665385585668aafaaf96f1d74b1295de1532a9d489b01d86a1dc'],[2,'dfa6e6290f511b47a72afa28d49acd7150080242c5d1ef3c020be48f7f9f8eff']]);
  need(Array.isArray(groups)&&groups.length===pins.size&&new Set(groups.map(g=>g.page)).size===pins.size&&groups.every(g=>g.edition===edition&&H(JSON.stringify(g))===pins.get(g.page)),'Foam10 exact reviewed page identities');
  const plan=reconstructedReadingRoles(groups);
  need(plan.members===17&&plan.primary.length===1&&plan.primary[0].page===5&&plan.primary[0].index===4&&
@@ -36,8 +37,22 @@ export function exactFoam10ReconstructedRoles(groups){
  // new primary. Its independently proved exact source/target pair must
  // appear once at the end of p1 in BOTH ordinary/SOP card and download.
  const duration=Object.freeze({sourceSHA:'a1137cdae452b4d2df749464dd5a73de74d5fcf3c17fb2ff839350a536ebc580',targetSHA:'d42617a58d67f90d92f8f8c8e4b4c7657fe2a02a2e61b91de85383c16d128247'});
- return {...plan,members:plan.members+1,supplemental:plan.supplemental.map(g=>g.page===1?{...g,members:[...g.members,duration]}:g)};
+ const p2=groups.find(g=>g.page===2),conditional=p2.legacyCompletePrimary?.[0],member=p2.members[0];
+ need(p2.legacyCompletePrimary?.length===1&&conditional.member===0&&member.index===12&&conditional.sourceSHA===member.sourceSHA&&conditional.targetSHA===member.targetSHA&&
+  conditional.ownerSHA==='d53743086320b469ea9896f5f00e6af3d34baa6ceab6a946be1b2becc613bbb0'&&conditional.fontPartitionSHA==='ef6c282aa20bc6f391ffe657ee6d870cece6d0eda8c2736aba5d9b48ab0aa2e5','Foam10 exact conditional native role');
+ return {...plan,members:plan.members+1,conditional:Object.freeze({page:2,index:member.index,sourceSHA:member.sourceSHA,targetSHA:member.targetSHA}),supplemental:plan.supplemental.map(g=>g.page===1?{...g,members:[...g.members,duration]}:g)};
 }
+// Exact one reading route, determined from the actual current body pair,
+// not from catalogue eligibility or an inferred native paint result.
+export function resolveReconstructedReadingRoles(plan,body){
+ const row=plan.conditional;if(!row)return plan;
+ const p=body[row.page],group=plan.supplemental.filter(g=>g.page===row.page);
+ need(group.length===1&&group[0].members.length===1&&group[0].members[0].sourceSHA===row.sourceSHA&&group[0].members[0].targetSHA===row.targetSHA,'exact conditional supplemental identity');
+ need(p&&p.source.length===p.target.length&&typeof p.source[row.index]==='string'&&typeof p.target[row.index]==='string'&&H(p.source[row.index])===row.sourceSHA,'exact conditional current native source missing');
+ if(H(p.target[row.index])!==row.targetSHA){need(p.target[row.index]===p.source[row.index],'conditional body target is neither exact current reading nor original');return plan;}
+ return {...plan,primary:[...plan.primary,row],supplemental:plan.supplemental.filter(g=>g.page!==row.page)};
+}
+export const reconstructedRoleStamp=plan=>JSON.stringify({primary:plan.primary.map(r=>[r.page,r.index,r.sourceSHA,r.targetSHA]).sort(),supplemental:plan.supplemental.map(g=>[g.page,g.members.map(r=>[r.sourceSHA,r.targetSHA])]).sort()});
 export function verifyReconstructedPrimaryRows(plan,body){
  for(const r of plan.primary){
   const p=body[r.page];

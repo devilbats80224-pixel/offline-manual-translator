@@ -35,3 +35,14 @@ test('exact reviewed non-SKU glossary roles require current edition/page/source,
  assert.equal(capture(ipaOnly,'使用異丙醇（IPA）檢查。'),null);
  assert.ok(capturePriorSeedReviewedChemicalGlossary(ipaOnly.source,'使用異丙醇（IPA）檢查。',ipaOnly.terms,ipaOnly.profile,ipaOnly.doc));
 });
+
+test('exact reviewed repeated TEL baffle source role keeps every authored occurrence without imposing a universal one-term limit',()=>{
+ const f=fixture('tel-unity-drm',3,[[1,['TEL UNITY 2 DRM CHAMBER']]],'The baffle and the edge of the baffle are labeled.','fab');
+ const capture=t=>capturePriorSeedReviewedScopedGlossary(f.source,t,f.terms,f.profile,f.doc,f.page);
+ const target='擋板和擋板邊緣均已標註。',live=capture(target);assert.ok(live&&live());
+ assert.equal(capture('擋板和邊緣均已標註。'),null);assert.equal(capture(target+'擋板'),null);assert.equal(capture('基座和基座邊緣均已標註。'),null);
+ assert.equal(capturePriorSeedReviewedScopedGlossary(f.source,target,f.terms,f.profile,f.doc,2),null);
+ const foreign=fixture('foamtec-02',2,[[1,['AMAT HDP']]],f.source,'fab');assert.equal(capturePriorSeedReviewedScopedGlossary(foreign.source,target,foreign.terms,foreign.profile,foreign.doc,foreign.page),null);
+ f.terms.userKeys.add('baffle');assert.equal(capture(target),null);f.terms.userKeys.delete('baffle');
+ f.terms.set('baffle','其他詞');assert.equal(live(),false);f.terms.set('baffle','擋板');assert.equal(live(),false);
+});

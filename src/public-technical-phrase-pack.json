@@ -1784,8 +1784,8 @@
       {
         "index": 16,
         "sourceSHA": "82676d82c1e21c45c74ca49be3b38dc18d0f00b2e7586a15376b8667b3b060a8",
-        "target": "視需要將原使用的 MiraWIPE® 高纖無塵布更換為新的 MiraWIPE® 高纖無塵布，並持續擦拭 HDP 製程 Chamber，直到 MiraWIPE® 高纖無塵布無法再從 Chamber 去除製程薄膜。",
-        "targetSHA": "a29436c2936b935b8fa12651b4bc91241ee3ecc953628c6c8fd110198d9b6196"
+        "target": "視需要將原使用的 MiraWIPE® 高纖無塵布更換為新的 MiraWIPE® 高纖無塵布，並持續擦拭 HDP 製程腔室，直到 MiraWIPE® 高纖無塵布無法再從腔室去除製程薄膜。",
+        "targetSHA": "57a16e8a7cf10719916656c2187cec17c0208494462939faa6b08934bc304a8b"
       }
     ]
   },
@@ -1801,8 +1801,8 @@
       {
         "index": 8,
         "sourceSHA": "af28c91011c184efa530e21814e252716bab42dabfa15e00694ff8c9401ed32b",
-        "target": "取用無塵清潔海綿（UltraSOLV® Sponge），將整個 XGEN Chamber 擦拭一遍，為後續使用 HT4518D-1 180 Grit 鑽石研磨墊（Diamond ScrubPAD）進行最終刷洗作準備。",
-        "targetSHA": "e679e966624cd765e8ce0974d7b592a4c47dbe9b583968e2099cb8c6ab174c8f"
+        "target": "取用無塵清潔海綿（UltraSOLV® Sponge），將整個 XGEN 腔室 擦拭一遍，為後續使用 HT4518D-1 180 Grit 鑽石研磨墊（Diamond ScrubPAD）進行最終刷洗作準備。",
+        "targetSHA": "2dd3debf2657ca91705db5dd3b113b4fc13d28d61fbc49f7d1623ff140ff24e9"
       }
     ]
   },

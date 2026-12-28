@@ -102,9 +102,9 @@ test('actual saved OCR refresh holds only unsupported historical reading, repair
 });
 test('actual selected-region source route uses the same guarded core and marks unsupported model sense',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),first=app.indexOf('async function renderPatch('),last=app.indexOf('async function recognizeRegion(',first);
- const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs'),{requestMeta}=await import('../src/local-model-request-observation.mjs');
- const run=new Function('termsFor','activeGlossary','splitLong','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText','requestMeta',actual+'\nreturn renderPatch;')(
-  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText,requestMeta);
+ const actual=app.slice(first,last),{splitLong}=await import('../src/core.mjs'),{requestMeta}=await import('../src/local-model-request-observation.mjs'),{modelInputForOwnedSource}=await import('../src/source-semantic-group.mjs');
+ const run=new Function('termsFor','activeGlossary','splitLong','modelInputForOwnedSource','sourceConflictFor','readPrintedConflict','session','maintenanceContext','renderText','requestMeta',actual+'\nreturn renderPatch;')(
+  ()=>parseGlossary(defaultTerms('fab')),()=>'',splitLong,modelInputForOwnedSource,()=>false,()=>{throw Error('unexpected conflict')},{translate:async()=> '準備大學。'},()=>false,renderText,requestMeta);
  const r=await run('Prepare the sample.',{docConsumables:new Map()});assert.equal(r.review,true);assert.doesNotMatch(r.translation,/大學/u);
  assert.match(app,/const sense=guardDomainSenseDraft\(u\.text,\{text:relation/);
  assert.match(app,/if\(!sense.issue&&\(relation!==null\|\|foreignHome\)\)revisedUnresolved/);
@@ -129,7 +129,7 @@ test('actual selected-region source route uses the same guarded core and marks u
  assert.equal(apply(physical,held),held);assert.equal(guardedCalls.length,2);
  assert.equal(held.text,physical.text);assert.equal(held.untranslated,true);assert.equal(held.review,true);assert.equal(held.sourceOnlyCandidate,true);
  assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
- assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
+ assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\|\|a\.nativeRawReconstructedBody\)u\.put\(null\)/);
 });
 
 test('official TEL LITHIUS CLEANTRACK identity is literal only, not a wrong chemical or generic procedure',async()=>{

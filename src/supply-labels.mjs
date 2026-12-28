@@ -1085,7 +1085,9 @@ export function renderCleaningGrammar(input){
   // Follow the printed order: original grade, step range, next grade.
   // Preserve both printed product identities; never turn Grit into a
   // different unit or omit the registered tool name from the reading.
-  if(what)return '使用 '+repeat[3]+' 鑽石研磨墊將'+what+'整個正面'+(repeat[1]?'完全':'')+'刷洗後，依上述相同技法重複步驟 '+repeat[4]+repeat[5]+repeat[6]+'，此時改用 '+repeat[7]+' 鑽石研磨墊。';
+  const displayGrade=printed=>{const grade=printed.match(/^(\d{1,4}) grit (diamond scrubpad[®™]?)$/iu);return grade&&Number(grade[1])>0?grade[1]+' 號鑽石研磨墊（'+grade[2]+'）':null;};
+  const first=displayGrade(repeat[3]),last=displayGrade(repeat[7]);
+  if(what&&first&&last)return '使用 '+first+'將'+what+'整個正面'+(repeat[1]?'完全':'')+'刷洗後，依上述相同技法重複步驟 '+repeat[4]+repeat[5]+repeat[6]+'，此時改用 '+last+'。';
  }
  const wiper=t.match(/^pulling (?:the )?(.+?) across (?:the )?(.+)$/iu);
  if(wiper&&/wipers?$/iu.test(wiper[1])){

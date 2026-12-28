@@ -27,7 +27,7 @@ test('workspace accepts reading-only physical source markers but refuses corresp
 test('the actual native layout forwards the existing SHA-256 hex edition to its exact owner reader',async()=>{
  const {readFile}=await import('node:fs/promises');
  const raw=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const actual=raw.slice(raw.indexOf('  async function preparePublicTechnicalImageSource('),raw.indexOf('\n\n  const task=pdfjs.getDocument'));
+ const actual=raw.slice(raw.indexOf('  async function preparePublicTechnicalImageSource('),raw.indexOf('\n\n  // One actual visible-mode original parser',raw.indexOf('  async function preparePublicTechnicalImageSource(')));
  assert.match(actual,/const edition=await digest/);
  const prior=actual.replace("const edition=await digest; // openLayout resolves the exact lowercase SHA-256 hex string.\n    if(typeof edition!=='string'||!/^[a-f0-9]{64}$/.test(edition))return null;","const edition=Array.from(new Uint8Array(await digest??[]),v=>v.toString(16).padStart(2,'0')).join('');");
  assert.notEqual(actual,prior);

@@ -1550,6 +1550,16 @@
       "pageSha": "5a9f96770e499bf0e3816a991a351f8c27921f78e9e931d7be76569fca6b60ac",
       "reviewSha": "2b4e8f985bb4315acd18f1f327b377dc7ae2a129c9ce7876fc65c68453d27cc5",
       "translation": "將 HT4536DW-1 360 號鑽石研磨帶（ScrubBELT™）裝上 FTPEN-1 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen），並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）"
+    },
+    {
+      "scope": "fab:document-5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "edition": "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "page": 3,
+      "unitSha": "2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781",
+      "targetSha": "bb9dafe71f9ad685986d124154114e3d2a2a66c9f1c04129d0c31517f39086ab",
+      "pageSha": "c36561bc7b79eefb3d0d761f3f46207bf104acabf9f90bf10e389b2ddc580033",
+      "reviewSha": "786c63d41081a51b6b977df4bbc55ebfe71579167de9cd919e2712acbe6eb35a",
+      "translation": "使用 HT174813PD 研磨頭（ScrubTIP®s）即可輕鬆清潔擋板。研磨頭（ScrubTIPs®）亦可有效去除「扇形區域（fan sector）」狹小空間內鬆動的殘留物。切記使用新的 UltraSOLV® 無塵研磨墊（ScrubPAD）清潔擋板兩面。"
     }
   ]
 }

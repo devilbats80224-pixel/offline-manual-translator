@@ -31,6 +31,7 @@ const reviewedScopedRoles=Object.freeze({
  'final wipe':Object.freeze({baseline:undefined,value:'最後一道擦拭'}),
  'hazmat bag':Object.freeze({baseline:undefined,value:'有害物質專用袋'}),
  'tool recovery':Object.freeze({baseline:undefined,value:'機台恢復運轉'}),
+ 'baffle':Object.freeze({baseline:undefined,value:'擋板',repeat:true}),
 });
 export function capturePriorSeedReviewedScopedGlossary(source,target,terms,profile,doc,page){
  try{
@@ -52,8 +53,9 @@ export function capturePriorSeedReviewedScopedGlossary(source,target,terms,profi
       !verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,role.value))return null;
    // Only the finite literal ASCII keys above reach this expression.
    const hits=[...source.matchAll(new RegExp('(?<![A-Za-z0-9-])'+key+'(?![A-Za-z0-9-])','giu'))];
-   if(hits.length!==1||target.split(role.value).length!==2||key==='ipa'&&(hasIPA(source)!==1||hasIPA(target)!==1))return null;
-   matches.push({key,sourceAt:hits[0].index,targetAt:target.indexOf(role.value)});
+   const targetHits=[];for(let at=target.indexOf(role.value);at>=0;at=target.indexOf(role.value,at+role.value.length))targetHits.push(at);
+   if(!hits.length||(!role.repeat&&hits.length!==1)||hits.length!==targetHits.length||key==='ipa'&&(hasIPA(source)!==1||hasIPA(target)!==1))return null;
+   for(let i=0;i<hits.length;i++)matches.push({key,sourceAt:hits[i].index,targetAt:targetHits[i]});
   }
   if(!matches.some(m=>m.key!=='ipa'))return null;
   matches.sort((a,b)=>a.sourceAt-b.sourceAt);

@@ -495,7 +495,8 @@ const groups=[
    "di water": "去離子水",
    "ht4754": "UltraSOLV® 海綿墊",
    "ht4790-5": "UltraSOLV® 無塵擦拭布"
-  }
+  },
+  {sha256:"5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",pages:{baffle:[3]}}
  ],
  [
   "asml-duv",

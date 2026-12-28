@@ -1,4 +1,5 @@
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
+import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import {readVetted,replaceVettedAutomaticForCapacityTest} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
@@ -208,16 +209,29 @@ try{
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
  await countRows(page,contextualSeedCount+2);
- const isolated=await page.evaluate(readVetted,key);
+ const isolated=await page.evaluate(readVetted,key),isolatedRows=JSON.parse(isolated).rows;
  // The enforced PDF goes beyond the old three-page equipment scope scan.
- await translate(await make('AMAT P5000 PE-CVD SOP','late alternate module invalidates reuse',{later:'P5000 Chamber A TEOS SOP'}));
+ // Mixed equipment must not claim either generic module. Independently
+ // verified complete sentences may retain their *distinct* exact context.
+ const mixedTitle='AMAT P5000 PE-CVD SOP',laterTitle='P5000 Chamber A TEOS SOP',mixedPages=[[mixedTitle,source],['Page 2 reference information'],['Page 3 reference information'],[laterTitle,source]],mixed=await make(mixedTitle,'late alternate module invalidates reuse',{later:laterTitle});
+ await translate(mixed);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','mixed manual must not reuse the cover module sentence');
- assert.equal(await page.evaluate(readVetted,key),isolated,'mixed manual must not write either');
+ await countRows(page,contextualSeedCount+4);
+ const mixedTerminal=await waitTerminal(page,sha(mixed)),mixedStorage=await page.evaluate(readAssociationStorage,sha(mixed));
+ const glossary=await page.locator('#terms').inputValue(),contexts=[1,4].map(n=>expectedFixtureContextualKey(mixedPages,n,1,null,glossary)),delta=mixedStorage.rows.filter(r=>!isolatedRows.some(x=>x.key===r.key));
+ assert.equal(new Set(contexts).size,2);assert.equal(delta.length,2);
+ assert.ok(contexts.every(k=>delta.some(r=>r.key===k&&r.targetSHA===targetSHA)),'only exact independent page-local context keys may be newly durable');
+ assert.ok(isolatedRows.every(r=>mixedStorage.rows.some(x=>x.key===r.key&&x.targetSHA===(r.blocked===true?null:sha(r.translation)))),'no prior generic or contextual row replaced');
+ const mixedRelations=mixedStorage.receipts.filter(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA&&r.storedTargetSHA===targetSHA);
+ assert.ok(mixedTerminal.historySaved&&mixedStorage.records===1&&mixedRelations.length===2&&[1,4].every(n=>mixedRelations.some(r=>r.page===n&&r.ordinal===1&&r.state==='verified-current-relation')),'both independently verified actual source/target occurrences must be recorded');
+ assert.ok(!(mixedTerminal.batch?.newPairs>0),'mixed document cannot claim new generic pair authority');
+ console.log(JSON.stringify({stage:'actual-mixed-contextual-no-generic-promotion',exactContextualRows:delta.length,currentSourceRelations:mixedRelations.length,genericFreshCredit:false}));
+
  const phrase='Inspection procedure for the lid:', zh='上蓋的檢查步驟：';
  for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
   await translate(await make(title,'new family '+index,{phrase}),zh);
   assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
-  await countRows(page,contextualSeedCount+index+3);
+  await countRows(page,contextualSeedCount+index+5);
   await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  }
@@ -243,7 +257,7 @@ try{
  });
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');
  assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
- console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules neither used nor wrote phrases.');
+ console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules never borrowed a generic pair; both exact current contextual targets were stored independently.');
  console.log('A second distinct PDF used the sentence saved after the first; a different module did not.');
  }
 }finally{await browser?.close();server.closeAllConnections();await new Promise(r=>server.close(r));}

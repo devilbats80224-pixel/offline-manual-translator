@@ -72,7 +72,7 @@ test('actual contextual ink path must preserve minority red source run instead o
  const altered=make(()=>fresh(),(r,t,o)=>{const p=pdfEmphasisPlan(r,t,o);return {...p,spans:p.spans.map(s=>({...s,target:'校正'}))}});
  assert.equal(await altered.confirmContextualStyleInk(initial,[box],target,1,{source},()=>true),null);
  assert.match(layout,/if\(emphasis\?\.contextual\)\{\s*emphasis=await confirmContextualStyleInk/u);
- assert.match(layout,/if\(!klaBoldBinding&&!emphasis\?\.contextual&&styles\.some/u);
+ assert.match(layout,/if\(!klaBoldBinding&&!emphasis\?\.contextual&&\(countedSkuProof\|\|styles\.some\(x=>!x\)\)\)/u);
  assert.match(layout,/if\(exactColor\.contextual\)\{\s*exactColor=await confirmContextualStyleInk/u);
 });
 
