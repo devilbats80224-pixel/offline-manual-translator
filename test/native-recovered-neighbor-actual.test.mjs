@@ -115,7 +115,7 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
 
 test('actual vector background accepts a genuine previously committed graphic glyph, not a caller crop',async()=>{
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib'),{getDocument,OPS}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas,ImageData}=await import('@napi-rs/canvas');
- const {fileURLToPath}=await import('node:url'),{proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget}=await import('../src/ocr-flat-label-layout.mjs'),{beginProtectedOwnerCanvas}=await import('../src/pdf-native-scoped-layout.mjs');
+ const {fileURLToPath}=await import('node:url'),{proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget,readOwnedTightGraphicComposition}=await import('../src/ocr-flat-label-layout.mjs'),{beginProtectedOwnerCanvas}=await import('../src/pdf-native-scoped-layout.mjs');
  const current=()=>true,d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([180,100]),font=await d.embedFont(StandardFonts.Helvetica);
  p.drawRectangle({x:10,y:30,width:160,height:60,color:rgb(.88,.88,.88)});p.drawText('ABC',{x:40,y:55,size:16,font,color:rgb(0,0,0)});
  const source=new Uint8Array(await d.save()),clean=source.slice(),open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
@@ -149,5 +149,17 @@ test('actual vector background accepts a genuine previously committed graphic gl
   put(hc,merged);assert.equal(proof.current(merged,current),true);
   const tampered=merged.slice();for(let i=0;i<tampered.length;i+=4)if(prior[i]!==original[i]||prior[i+1]!==original[i+1]||prior[i+2]!==original[i+2]){tampered[i]^=1;break;}
   assert.equal(proof.current(tampered,current),false);assert.equal(proof.current(merged,current),false);
+  const second=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(second&&readOwnedTightGraphicComposition(second));
+  let getterCalls=0;const originalPixels=second.pixels;
+  Object.defineProperty(second,'pixels',{configurable:true,get(){getterCalls++;mask.original[0]^=1;return originalPixels;}});
+  assert.equal(readOwnedTightGraphicComposition(second),null);assert.equal(getterCalls,0);
+  Object.defineProperty(second,'pixels',{configurable:true,writable:true,enumerable:true,value:originalPixels});
+  assert.equal(readOwnedTightGraphicComposition(second),null,'observed accessor replacement is permanently held');
+  const third=composeOwnedTightGraphicTarget({host:mask,translation:'XYZ',createCanvas:canvas,current});assert.ok(third&&readOwnedTightGraphicComposition(third));
+  const originalBackground=mask.background;
+  Object.defineProperty(mask,'background',{configurable:true,get(){getterCalls++;mask.original[0]^=1;return originalBackground;}});
+  assert.equal(readOwnedTightGraphicComposition(third),null);assert.equal(getterCalls,0);
+  Object.defineProperty(mask,'background',{configurable:true,writable:true,enumerable:true,value:originalBackground});
+  assert.equal(readOwnedTightGraphicComposition(third),null,'observed mask accessor replacement remains held');
  }finally{globalThis.ImageData=oldImageData;await task.destroy();}
 });

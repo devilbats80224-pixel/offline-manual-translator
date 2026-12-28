@@ -1,6 +1,7 @@
 import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 const tightMasks=new WeakMap(),tightCompositions=new WeakMap();
+const ownValue=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,"value")?d.value:undefined;};
 const samePixels=(a,b)=>{
  try{
   if(Array.isArray(a)){if(!Array.isArray(b)||Object.getPrototypeOf(a)!==Array.prototype||Reflect.ownKeys(a).length!==a.length+1||a.length!==b.length)return false;
@@ -11,7 +12,7 @@ const samePixels=(a,b)=>{
 };
 function brandTightMask(record){
  const fields=['original','mask','background','ink',...(record.mode==='varied'?['available','replacement']:[])],refs=fields.map(k=>record[k]),copies=refs.map(x=>x.slice()),w=record.w,h=record.h,mode=record.mode;let live=true;
- const current=()=>{try{return live=live&&record.w===w&&record.h===h&&record.mode===mode&&fields.every((k,i)=>record[k]===refs[i]&&samePixels(refs[i],copies[i]));}catch{return live=false;}};
+ const current=()=>{try{return live=live&&Object.getPrototypeOf(record)===Object.prototype&&ownValue(record,"w")===w&&ownValue(record,"h")===h&&(mode===undefined?!Object.hasOwn(record,"mode"):ownValue(record,"mode")===mode)&&fields.every((k,i)=>ownValue(record,k)===refs[i]&&samePixels(refs[i],copies[i]));}catch{return live=false;}};
  tightMasks.set(record,{current});return record;
 }
 export function readOwnedTightGraphicComposition(value){
@@ -360,7 +361,7 @@ export function composeOwnedTightGraphicTarget({host,translation,createCanvas,cu
   if(!live())return null;
   const value={pixels:new Uint8ClampedArray(planned),size:fit.size,lines:fit.lines.map(q=>q.text),targetInk:drawn.count,previewCandidate:true,paintAuthority:false};
   const maskProof=tightMasks.get(host);
-  if(maskProof?.current()){const source=original.slice(),target=value.pixels.slice(),ref=value.pixels;let valid=true;tightCompositions.set(value,{source,target,w:rw,h:rh,current:()=>{try{return valid=valid&&maskProof.current()&&value.pixels===ref&&samePixels(ref,target);}catch{return valid=false;}}});}
+  if(maskProof?.current()){const source=original.slice(),target=value.pixels.slice(),ref=value.pixels;let valid=true;tightCompositions.set(value,{source,target,w:rw,h:rh,current:()=>{try{return valid=valid&&Object.getPrototypeOf(value)===Object.prototype&&maskProof.current()&&ownValue(value,"pixels")===ref&&samePixels(ref,target)&&maskProof.current();}catch{return valid=false;}}});}
   return value;
  }catch{return null;}finally{if(glyph)glyph.width=glyph.height=0;if(tile)tile.width=tile.height=0;}
 }
