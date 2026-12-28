@@ -136,7 +136,7 @@ export function readNativeRecoveredLegacyOwnerMap(raw,section){
   for(const [i,r] of prior.rows.entries())add(old,signature(r),i);
   for(const [i,r] of now.rows.entries())add(fresh,signature(r),i);
   const pairs=[...old].filter(([stamp])=>!duplicate.has(stamp)&&fresh.has(stamp)).map(([stamp,from])=>Object.freeze({from,to:fresh.get(stamp),stamp}));
-  const byOld=new Map(pairs.map(p=>[p.from,p])),selectedPairs=new Set();
+  const byOld=new Map(pairs.map(p=>[p.from,p])),selectedPairs=new Map();
   let valid=true;
   const current=()=>{if(!valid||record.invalid)return false;try{
    if(!groupsCurrent())return valid=false;
@@ -144,7 +144,7 @@ export function readNativeRecoveredLegacyOwnerMap(raw,section){
    if(!a||!b||a.itemCount!==prior.itemCount||b.itemCount!==now.itemCount)return valid=false;
    // The source-recovery lease already rechecks the full original raw
    // item graph; do not rehash every selected raw line on each read.
-   return valid=[...selectedPairs].every(({from,to,stamp,lines})=>signature(a.rows[from])===stamp&&signature(b.rows[to])===stamp&&
+   return valid=[...selectedPairs].every(([{from,to,stamp},lines])=>signature(a.rows[from])===stamp&&signature(b.rows[to])===stamp&&
      JSON.stringify(nativeOwnedLineIndicesForPage(legacy,from,raw))===lines&&JSON.stringify(nativeOwnedLineIndicesForPage(section,to,raw))===lines)&&groupsCurrent();
   }catch{return valid=false;}};
   const map=ordinals=>{
@@ -158,7 +158,7 @@ export function readNativeRecoveredLegacyOwnerMap(raw,section){
     if(!x||!y||JSON.stringify(x)!==JSON.stringify(y)||signature(a.rows[p.from])!==p.stamp||signature(b.rows[p.to])!==p.stamp)return null;
    }
    if(!groupsCurrent()||!current())return null;
-   for(const p of claims){if(!selectedPairs.has(p))p.lines=JSON.stringify(nativeOwnedLineIndicesForPage(legacy,p.from,raw));selectedPairs.add(p);}
+   for(const p of claims)if(!selectedPairs.has(p))selectedPairs.set(p,JSON.stringify(nativeOwnedLineIndicesForPage(legacy,p.from,raw)));
    return current()?Object.freeze(selected):null;
   };
   return current()?Object.freeze({legacy,map,current,sourceOnly:true,paintAuthority:false}):null;
