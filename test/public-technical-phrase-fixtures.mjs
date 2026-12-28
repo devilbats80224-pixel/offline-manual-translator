@@ -1,3 +1,4 @@
+import {verifyActualAdaptiveParagraphStyleFixture} from './pdf-adaptive-paragraph-style-source-fixture.mjs';
 import {verifyDeterministicProtectedSourceFixture} from './deterministic-protected-source-fixture.mjs';
 import {verifyDisjointIccRasterSourceFixture} from './native-disjoint-icc-raster-source-fixture.mjs';
 import {verifyReviewedSingletonPhysicalSourceFixture} from './native-reviewed-singleton-physical-source-fixture.mjs';
@@ -6,6 +7,8 @@ import {verifyNativeRasterHeadingReproofSource} from './native-raster-heading-re
 import {verifyPreservedRasterResourceSource} from './preserved-raster-resource-source-fixture.mjs';
 import {verifyProtectedOperationalFixture} from './protected-operational-relations-fixture.mjs';
 import {verifyReviewedPairAppPublicFixture} from './reviewed-pair-app-public-fixture.mjs';
+import {verifyReviewedFallbackScopedGlossaryFixture} from './reviewed-fallback-scoped-glossary-fixture.mjs';
+import {verifyApprovedMultilineCompleteFixture} from './reviewed-approved-multiline-complete-fixture.mjs';
 import {compileReconstructedFixture} from './source-extraction-closure.mjs';
 import {verifyContextualEmphasisSourceFixture} from './contextual-emphasis-source-fixture.mjs';
 import {verifyReviewedPairSourceFixture,verifyNovelReviewedPairPdf} from './reviewed-pair-source-fixture.mjs';
@@ -35,6 +38,11 @@ import {verifyYaleGroupedReadingPage} from './yale-grouped-reading-fixture.mjs';
 import {verifyReviewedNativeOcrFixture} from './reviewed-native-ocr-fixture.mjs';
 import {verifyRitInstitutionHeaderFixture} from './rit-institution-header-fixture.mjs';
 import {verifyPublicPrimaryBodyFixture} from './public-primary-body-fixture.mjs';
+import {verifyLegacyCompletePrimaryBodyFixture} from './legacy-complete-primary-body-fixture.mjs';
+import {verifyLegacyCompleteNativeGroupsFixture} from './legacy-complete-native-groups-fixture.mjs';
+import {verifyReviewedSharedCorrectedOperations} from './reviewed-shared-corrected-operations-fixture.mjs';
+import {verifyLegacyPrimarySingleLayoutFixture} from './legacy-primary-single-layout-fixture.mjs';
+import {verifyLegacyPrimaryMultilineLayoutFixture} from './legacy-primary-multiline-layout-fixture.mjs';
 import {verifyFo17PartialNativeFixture} from './fo17-partial-native-structure.mjs';
 import {verifyRotatedFlatnessFixture} from './rotated-native-flatness-fixture.mjs';
 import {verifyNativeSplitClipSourceFixture,verifyNativeSplitClipRuntimeFixture} from './native-split-clip-source-fixture.mjs';
@@ -42,6 +50,12 @@ import {verifyAdjacentLogicalSourceFixture} from './native-logical-adjacent-sour
 import {verifyNativeLogicalRoleSourceFixture} from './native-logical-role-source-fixture.mjs';
 import {verifyExpandedDamagedGlyphFixture} from './native-damaged-ligature-expanded-fixture.mjs';
 import {verifyNativeDamagedLigatureSourceFixture,verifyNativeDamagedLigatureRuntimeFixture} from './native-damaged-ligature-source-fixture.mjs';
+import {verifyNativeReviewedDamagedPhysicalSourceFixture} from './native-reviewed-damaged-physical-source-fixture.mjs';
+import {verifyNativeReviewedReconstructedRestoreFixture} from './native-reviewed-reconstructed-restore-fixture.mjs';
+import {verifyClosedNativeFragmentSourceFixture} from './native-closed-fragment-source-fixture.mjs';
+import {verifyNativeOcrLineDuplicateFixture} from './native-ocr-line-duplicate-source-fixture.mjs';
+import {verifyNativeLayeredTitleLiteralFixture} from './native-layered-equipment-title-fixture.mjs';
+import {verifyNativeOldProcedureCellFixture} from './native-old-procedure-cell-fixture.mjs';
 import {verifyNativeRepeatedGlyphLogicalSourceFixture,verifyNativeRepeatedGlyphRuntimeFixture} from './native-repeated-glyph-logical-source-fixture.mjs';
 import {verifyRotatedNativeAsciiSpaceFixture} from './rotated-native-ascii-space-fixture.mjs';
 import {verifyNativeContinuedParagraphFixture} from './native-continued-paragraph-fixture.mjs';
@@ -107,6 +121,12 @@ const ritHeaderProof=await verifyRitInstitutionHeaderFixture(root);console.log(J
 console.log(JSON.stringify({yaleInkDiagnosticSource:await verifyYaleInkDiagnosticSource(root)}));
 console.log(JSON.stringify({nativeResetInkGroupSource:await verifyNativeResetInkGroupSource(root)}));
 console.log(JSON.stringify({contextualEmphasisSource:await verifyContextualEmphasisSourceFixture(root)}));
+console.log(JSON.stringify({approvedMultilineComplete:await verifyApprovedMultilineCompleteFixture(root)}));
+console.log(JSON.stringify({legacyCompletePrimaryBody:await verifyLegacyCompletePrimaryBodyFixture(root)}));
+console.log(JSON.stringify({legacyCompleteNativeGroups:await verifyLegacyCompleteNativeGroupsFixture(root)}));
+console.log(JSON.stringify({reviewedSharedCorrectedOperations:await verifyReviewedSharedCorrectedOperations(root)}));
+console.log(JSON.stringify({legacyPrimarySingleLayout:await verifyLegacyPrimarySingleLayoutFixture(root)}));
+console.log(JSON.stringify({legacyPrimaryMultilineLayout:await verifyLegacyPrimaryMultilineLayoutFixture(root)}));
 const continuedParagraphProof=await verifyNativeContinuedParagraphFixture(root);assert.equal(continuedParagraphProof.coveredOriginalHeldRows,10);console.log(JSON.stringify({continuedParagraphProof}));
 const paragraphPhysicalSource=await verifyNativeParagraphPhysicalSourceFixture(root);assert.equal(paragraphPhysicalSource.groups,2);assert.equal(paragraphPhysicalSource.physicalAcceptance,'held');console.log(JSON.stringify({paragraphPhysicalSource}));
 const singletonPhysicalSource=await verifyReviewedSingletonPhysicalSourceFixture(root);assert.equal(singletonPhysicalSource.groups,4);assert.equal(singletonPhysicalSource.held,2);assert.equal(singletonPhysicalSource.physicalAcceptance,'held');console.log(JSON.stringify({singletonPhysicalSource}));
@@ -123,6 +143,12 @@ console.log(JSON.stringify({chunkedNativeResource:await verifyChunkedNativeResou
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));
+console.log(JSON.stringify({nativeReviewedDamagedPhysicalSource:await verifyNativeReviewedDamagedPhysicalSourceFixture(root)}));
+console.log(JSON.stringify({nativeReviewedReconstructedRestore:await verifyNativeReviewedReconstructedRestoreFixture(root)}));
+console.log(JSON.stringify({closedNativeFragmentSource:await verifyClosedNativeFragmentSourceFixture(root)}));
+console.log(JSON.stringify({nativeOcrLineDuplicate:await verifyNativeOcrLineDuplicateFixture(root)}));
+console.log(JSON.stringify({nativeLayeredTitleLiteral:await verifyNativeLayeredTitleLiteralFixture(root)}));
+console.log(JSON.stringify({nativeOldProcedureCell:await verifyNativeOldProcedureCellFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureExpanded:await verifyExpandedDamagedGlyphFixture(root)}));
 console.log(JSON.stringify({nativeRepeatedGlyphLogicalSource:await verifyNativeRepeatedGlyphLogicalSourceFixture(root)}));
 console.log(JSON.stringify({nativeRepeatedGlyphRuntime:await verifyNativeRepeatedGlyphRuntimeFixture(root)}));
@@ -130,6 +156,7 @@ console.log(JSON.stringify({rotatedAsciiSpaceSource:await verifyRotatedNativeAsc
 const klaBold=await verifyKlaUtahBoldSourceFixture(root);assert.equal(klaBold.positive,6);console.log(JSON.stringify({klaBold}));
 const registry=JSON.parse(manifest).rows;
 if(!pairSourceChild)console.log(JSON.stringify({reviewedPairAppSource:await verifyReviewedPairAppPublicFixture(root)}));
+if(!pairSourceChild)console.log(JSON.stringify({reviewedFallbackScopedGlossary:await verifyReviewedFallbackScopedGlossaryFixture(root)}));
 const fixtures=await realpath(path.join(root,'fixtures'));
 console.log(JSON.stringify({reviewedMemorySource:await verifyReviewedMemorySourceFixture(root)}));
 console.log(JSON.stringify({trailingUrlSource:await verifyTrailingUrlSourceFixture(root)}));
@@ -141,6 +168,7 @@ const telInput=await readFile(telPath),telResourceProof=await proveTelAppnoteRes
 console.log(JSON.stringify({telResourceProof,telCompositeBinding}));
 const telSeventhOwner=await proveTelSeventhOwner(new Uint8Array(telInput));assert.equal(telSeventhOwner.groups,7);assert.equal(telSeventhOwner.selected,13);assert.equal(telSeventhOwner.nonselected,26);assert.equal(telSeventhOwner.paintAuthority,false);console.log(JSON.stringify({telSeventhOwner}));
 let reviewedGroupAssociations={known:0,active:0,held:0,preprovider:0,provider:0,negatives:0,priorNoGroup:0,sourceContextHeld:0,currentTermConflict:0,wholeQualityHeld:0,currentContextHeld:0,memberProviderMiss:0};
+let adaptiveStyleSourceChecks=0;
 let reviewedNativeSingletons=0,reviewedCrossPageGroups=0,reviewedCompleteGroups=0,reviewedCompleteMembers=0,recoveryGroups=0,scrubGroups=0,wettingGroups=0,consumableOutcomeGroups=0,additionalWipeGroups=0,fo14FinalWipeGroups=0,nonChineseCompleteGroups=0,klaUtahRecipeReference=0,ritAsmlReferenceRoles=0,fo11DegreeSupplement=0,fo32CompleteCondition=0,positions=0,groups=0,negatives=0,model=0,reconstructedAffected=0,reconstructedMembers=0,ritReticleUnloadGroups=0,ritAlignmentFiveReadings=0,yaleGroupedReadings=0,fo10WholeReadings=0,cornellHeldReadings=0,lithiusLiteralRows=0,lithiusMixedRows=0,filenameFooters=0;
 const newCompleteSourceGroups=new Map([['foamtec-13-exact-source-review-5-9',1]]);
 const verifiedNewCompleteSourceGroups=new Set();let completeProcedureRows=0;let fo26WholeCaption=0;let sharedPmRecommendations=0;
@@ -226,6 +254,9 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
    try{
     const raw=loaded.has(page)&&!sourceProofPages.includes(page)?null:await pg.getTextContent();
     const s=loaded.get(page)??(await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section;
+    if(edition==='e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf'&&page===5){
+     const styleProof=await verifyActualAdaptiveParagraphStyleFixture(s.units[4].orig);assert.equal(styleProof.checks,5);console.log(JSON.stringify({adaptiveStyleSourceProof:styleProof}));adaptiveStyleSourceChecks++;
+    }
     doc.sections[page-1]=s;
     for(const footer of footerCatalog.filter(x=>x.edition===edition&&x.page===page)){
      const u=s.units[footer.index],context={documentDigest:edition,sourcePage:page,sourceOrdinal:footer.index,nativePageLines:s.units.map(v=>v.text),nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view};
@@ -351,7 +382,7 @@ for(const edition of [...new Set([...pack.map(g=>g.edition),...publicReconstruct
      }
      if(page===reviewedProcedurePrimaryPage){
       const primary=reconstructedCatalog.find(x=>x.edition===edition&&x.page===page);assert.equal(primary.primaryGroups?.length,1);
-      const expected=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'?['b6d59e728b9276d9828726ea28affdc0731c5358462d6b9baaedd21db136de53']:['cc54ff7c4017a83b2575b7f060a1b643a7e84ca19e14243e4d6120effe52e59f','c74ffc9a77ea69cd878baa2b8e9604b61cc44c6ad624ef6432c6e60675eae4e1'];
+      const expected=edition==='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7'?['c88cd7382eb11b6b9f893f99b96de5a03a61d86355d437b68fcd6265d911bad0']:['cc54ff7c4017a83b2575b7f060a1b643a7e84ca19e14243e4d6120effe52e59f','c74ffc9a77ea69cd878baa2b8e9604b61cc44c6ad624ef6432c6e60675eae4e1'];
       assert.equal(primary.affected.length,expected.length);assert.deepEqual(primary.primaryGroups[0].rows.map(r=>r.targetSHA),expected);
       assert.equal(proof.readings[0].targetSHA,expected.length===1?expected[0]:'99c0da7474ca4c5858ba8a5438cede214e61b1a8a1f429b58ff79f9d41017b1d');
       assert.deepEqual(translationIssues(proof.readings[0].source,proof.readings[0].target,true),[]);
@@ -627,7 +658,7 @@ for(const edition of [...new Set(publicCompositedSourceClaims.map(c=>c.edition))
  assert.deepEqual(await readCanonicalReviewedCompositedBatch({source:imageBytes,edition,open,OPS,createCanvas:driftCanvas}),[]);assert.ok(canvasCalls>0);negatives++;
  compositedImageOwners+=p.length;
 }
-assert.equal(sharedPmRecommendations,2);assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,72);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.deepEqual(reviewedGroupAssociations,{known:65,active:45,held:20,preprovider:5,provider:0,negatives:190,priorNoGroup:5,sourceContextHeld:0,currentTermConflict:15,wholeQualityHeld:5,currentContextHeld:0,memberProviderMiss:9});assert.equal(reviewedNativeSingletons,18);assert.equal(reviewedCrossPageGroups,3);assert.equal(reviewedCompleteGroups,83);assert.equal(reviewedCompleteMembers,130);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
+assert.equal(adaptiveStyleSourceChecks,1);assert.equal(sharedPmRecommendations,2);assert.equal(consumableOutcomeGroups,3);assert.equal(additionalWipeGroups,15);assert.equal(fo14FinalWipeGroups,5);assert.equal(nonChineseCompleteGroups,4);assert.equal(klaUtahRecipeReference,1);assert.equal(ritAsmlReferenceRoles,1);assert.equal(fo11DegreeSupplement,1);assert.equal(fo32CompleteCondition,1);assert.equal(completeProcedureRows,15);assert.equal(filenameFooters,72);assert.deepEqual([...verifiedNewCompleteSourceGroups].sort(),[...newCompleteSourceGroups.keys()].sort());assert.equal(compositedImageOwners,6);assert.equal(lithiusLiteralRows,19);assert.equal(lithiusMixedRows,2);assert.equal(reconstructedAffected,226);assert.equal(reconstructedMembers,164);assert.deepEqual(reviewedGroupAssociations,{known:65,active:45,held:20,preprovider:17,provider:0,negatives:190,priorNoGroup:17,sourceContextHeld:0,currentTermConflict:15,wholeQualityHeld:5,currentContextHeld:0,memberProviderMiss:29});assert.equal(reviewedNativeSingletons,18);assert.equal(reviewedCrossPageGroups,3);assert.equal(reviewedCompleteGroups,83);assert.equal(reviewedCompleteMembers,130);assert.equal(recoveryGroups,17);assert.equal(scrubGroups,19);assert.equal(wettingGroups,14);assert.equal(ritReticleUnloadGroups,1);assert.equal(ritAlignmentFiveReadings,5);assert.equal(fo26WholeCaption,1);assert.equal(cornellHeldReadings,16);assert.equal(yaleGroupedReadings,9);assert.equal(fo10WholeReadings,4);assert.equal(positions,publicTechnicalPhraseStats.positions);assert.equal(groups,publicTechnicalPhraseStats.groups);assert.equal(model,0);
 if(pairSourceChild)console.log(JSON.stringify({reviewedPairAppSource:await pairSourceChild.finish()}));
 console.log(JSON.stringify({scope:'actual fixed public native originals, shared renderer source reading only, no application/visual/owner claim',positions,groups,reconstructedAffected,reconstructedMembers,reviewedGroupAssociations,reviewedNativeSingletons,reviewedCrossPageGroups,reviewedCompleteGroups,reviewedCompleteMembers,sharedPmRecommendations,recoveryGroups,scrubGroups,wettingGroups,consumableOutcomeGroups,additionalWipeGroups,fo14FinalWipeGroups,nonChineseCompleteGroups,klaUtahRecipeReference,ritAsmlReferenceRoles,fo11DegreeSupplement,fo32CompleteCondition,ritReticleUnloadGroups,ritAlignmentFiveReadings,yaleGroupedReadings,fo10WholeReadings,cornellHeldReadings,fo26WholeCaption,filenameFooters,editions:publicTechnicalPhraseStats.editions,negatives,canonicalImageOwners,compositedImageOwners,model,ownerImported:false,visualAccepted:false}));
 
