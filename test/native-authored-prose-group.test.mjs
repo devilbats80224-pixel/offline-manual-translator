@@ -6,16 +6,7 @@ import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAut
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from '../src/native-item-ownership.mjs';
 import {isPdfAuthoredProseContinuation} from '../src/pdf-grouping.mjs';
 import {completeAuthoredSourceSentences} from '../src/source-semantic-group.mjs';
-export const sourceLines=[
- 'Before replacing the motor, verify that the',
- 'power supply is disconnected and that the',
- 'pressure has dropped below 12 kPa, then',
- 'record the measured value and inspect the',
- 'mounting surface for signs of wear before',
- 'you install the model CEE-200 assembly with',
- 'the specified 5 mm gap and keep the',
- 'protective cover closed'
-];
+import {sourceLines} from './native-authored-prose-cases.mjs';
 test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated owner, legacy unchanged neighbors remap',async()=>{
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
  for(const [i,text] of sourceLines.entries())page.drawText(text,{x:54,y:720-i*15,font,size:12});
