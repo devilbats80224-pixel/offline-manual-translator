@@ -561,6 +561,29 @@ export function completeAuthoredSourceSentences(source){
   return Object.freeze(sentences);
  }catch{return null;}
 }
+// Only the actual previously empty complete owner may use different, exact
+// independently separated sentences. The caller retains genuine native
+// ownership/currentness; this helper does not grant paint, learning or QA.
+export async function recoverDistinctEmptyCompleteSource(source,draft,{current,translate}={}){
+ if(draft?.untranslated!==true||draft.issue!=='mozilla-empty-target'||draft.text!==source||typeof current!=='function'||typeof translate!=='function'||!current())return null;
+ const parts=completeAuthoredSourceSentences(source);
+ if(!parts||parts.some(part=>part.trim()===source.trim())||!current())return null;
+ const drafts=[],bySource=new Map();
+ for(const part of parts){
+  if(!current())return null;
+  // Only byte-identical complete sentence content in this one owner/term
+  // generation may share an already obtained result. No cross-owner cache.
+  const key=part.trim();
+  let r=bySource.get(key);
+  if(!r){r=await translate(part,parts.length);if(!current()||!r||typeof r.text!=='string')return null;bySource.set(key,r);}
+  if(!current())return null;
+  // A failed repeated sentence remains explicitly unresolved; never invent
+  // missing words or store it as a reusable result.
+  drafts.push(r.untranslated?{...r,text:part}:r);
+ }
+ return current()?{parts,drafts}:null;
+}
+
 // A genuine already selected source unit is submitted as one complete
 // string to an engine that performs its own token segmentation. This is
 // not a new grouping/ownership proof and cannot join independent rows.
@@ -850,7 +873,7 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
 }
 // Closed diagnostic vocabulary. This is an observation of the live renderer
 // and whole-source QA, never an inference or authority to accept a target.
-const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
+const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','mozilla-empty-target','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
 export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false,wholeReading=null}={}){
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
@@ -858,7 +881,7 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  const atomicComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.atomicSemanticComplete===true;
  const numberedComplete=completeReview&&receipts.get(group.token)?.numberedComplete===true&&reviewedNumberedCompleteRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
  const singleMemberMain=completeReview&&receipts.get(group.token)?.singleMemberMain&&reviewedSingleMemberMainRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
- const legacyParts=short||singleton||legacyComplete||atomicComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__,parts=legacyParts?modelInputForOwnedSource(group.source,()=>legacyParts,wholeEngine):null,live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+ const legacyParts=short||singleton||legacyComplete||atomicComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__,live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);let parts=legacyParts?modelInputForOwnedSource(group.source,()=>legacyParts,wholeEngine):null;
  const fail=(stage,issue='other')=>{
   if(typeof observeFailure==='function'&&live())try{observeFailure(Object.freeze({stage,issue:paragraphFailureIssues.has(issue)?issue:'other'}));}catch{}
   return null;
@@ -903,6 +926,11 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
   if(!live())return null;
   if(!draft||typeof draft.text!=='string')return fail('local-renderer');
   drafts.push(draft.issue?{...draft,untranslated:true}:draft);
+ }
+ if(wholeEngine&&parts.length===1&&drafts[0]?.issue==='mozilla-empty-target'){
+  const recovered=await recoverDistinctEmptyCompleteSource(group.source,drafts[0],{current:live,translate});
+  if(!live())return null;
+  if(recovered){parts=recovered.parts;drafts.splice(0,drafts.length,...recovered.drafts);}
  }
  let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
  if(!wholeEngine&&merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{

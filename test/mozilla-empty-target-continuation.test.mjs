@@ -1,0 +1,29 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {requireMozillaTarget} from '../src/mozilla-model-result.mjs';
+import {renderText,parseGlossary,isMozillaEmptyTarget} from '../src/core.mjs';
+import {recoverDistinctEmptyCompleteSource,composeSemanticChunkDraft} from '../src/source-semantic-group.mjs';
+import {runOrderedInference} from '../src/ordered-inference.mjs';
+const terms=parseGlossary(''),source='Inspect the manifold for surface wear. Record the reference value.',parts=['Inspect the manifold for surface wear. ','Record the reference value.'],target=['檢查歧管表面是否有磨損。','記錄參考值。'];
+test('actual adapter empty response is typed and row-local; later source owners remain independently translated',async()=>{
+ assert.throws(()=>requireMozillaTarget('   '),e=>e.code==='MOZILLA_EMPTY_TARGET');
+ assert.throws(()=>requireMozillaTarget(null),e=>e.code===undefined);
+ assert.equal(requireMozillaTarget('中文'),'中文');
+ const inputs=[],rows=['Check the test indicator for visible damage.','Record the measured value.'];
+ globalThis.__MOZILLA_ENGINE__=true;
+ try{
+ const results=await runOrderedInference(rows,async text=>renderText(text,terms,async x=>{inputs.push(x);return requireMozillaTarget(text===rows[0]?'':'記錄測量值。');},{authoredWholeSource:true}),{parallel:false});
+ assert.ok(isMozillaEmptyTarget(results[0]));assert.equal(results[0].text,rows[0]);assert.equal(results[0].verifiedProcedure,false);
+ assert.equal(results[1].text,'記錄測量值。');assert.equal(results[1].untranslated,false);assert.deepEqual(inputs,rows);
+ }finally{delete globalThis.__MOZILLA_ENGINE__;}
+});
+test('one genuine empty complete source can recover only distinct ordered complete sentences, then whole QA',async()=>{
+ const held={text:source,untranslated:true,issue:'mozilla-empty-target'},calls=[];
+ const recovered=await recoverDistinctEmptyCompleteSource(source,held,{current:()=>true,translate:async part=>{calls.push(part);return {text:target[parts.indexOf(part)],untranslated:false};}});
+ assert.deepEqual(recovered.parts,parts);assert.deepEqual(calls,parts);assert.ok(calls.every(x=>x.trim()!==source));
+ const joined=composeSemanticChunkDraft(source,recovered.parts,recovered.drafts,{current:()=>true});
+ assert.equal(joined.untranslated,false);assert.equal(joined.verifiedProcedure,false);assert.equal(joined.text,target.join(' '));
+ const single='Inspect the manifold';let badCalls=0;
+ assert.equal(await recoverDistinctEmptyCompleteSource(single,{...held,text:single},{current:()=>true,translate:async()=>{badCalls++;}}),null);assert.equal(badCalls,0);
+ let live=true;assert.equal(await recoverDistinctEmptyCompleteSource(source,held,{current:()=>live,translate:async()=>{live=false;return {text:target[0]};}}),null);
+ const wrong=composeSemanticChunkDraft(source,recovered.parts,[{text:target[0],untranslated:false},{text:'記錄參考值 99。',untranslated:false}],{current:()=>true});assert.equal(wrong.untranslated,true);
+});

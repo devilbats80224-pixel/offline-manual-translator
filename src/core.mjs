@@ -696,7 +696,9 @@ export async function renderText(source,terms,call,options={}){
  if(completeChamberWipe&&printedNumericInvariant(source,completeChamberWipe.text).exact&&!translationIssues(source,completeChamberWipe.text,options.maintenanceContext).length&&admitsDomainSentence(source,completeChamberWipe.text))
   return guardDomainSenseDraft(source,{...completeChamberWipe,caution:true,review:false,verifiedProcedure:true});
  let result;
- try{result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return held;}
+ try{result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));}catch(error){const held=localGenerationHeldDraft(source,error);if(!held)throw error;
+  if(isMozillaEmptyTarget(held))observeLocalBodyModelFailure(options.modelFailureProbe,'natural-primary','mozilla-empty-target');
+  return held;}
  if(result.untranslated)return result;
  const text=canonicalMiraWipeReading(source,result.text);
  return text===result.text?result:{...result,text};
@@ -707,6 +709,10 @@ export function marianBudgetHeldDraft(source,error){
  return issue?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue}:null;
 }
 export function isMarianBudgetHold(draft){return draft?.untranslated===true&&(draft.issue==='marian-input-token-limit'||draft.issue==='marian-output-token-limit');}
+export function localGenerationHeldDraft(source,error){
+ return marianBudgetHeldDraft(source,error)??(error?.code==='MOZILLA_EMPTY_TARGET'?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue:'mozilla-empty-target'}:null);
+}
+export function isMozillaEmptyTarget(draft){return draft?.untranslated===true&&draft.issue==='mozilla-empty-target';}
 
 // A separately printed Step label and its complete right-column action are
 // distinct native owners. Reuse exact closed grammar without joining placement

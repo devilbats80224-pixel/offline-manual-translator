@@ -99,7 +99,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,marianBudgetHeldDraft,isMarianBudgetHold,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {observeCurrentNativePage,observeCurrentNativePageYielding,noteCurrentPreviewAttempt,claimChangedPreviewRepair,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,createMountedCompletionAuditQueue} from './current-page-completion.mjs';
@@ -109,7 +109,7 @@ import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssoc
 import {prepareCrossPageMainProjection,readCrossPageMainProjection,nativeCrossMainPairRevoked} from './native-cross-page-main-projection.mjs';
 import {prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,hasClosedPublisherCaptionSource,prepareReviewedClosedFragmentGroup} from './native-closed-caption-group.mjs';
 import {readNativeAuthoredProseUnit,bindNativeAuthoredChunkCurrent} from './native-page-text.mjs';
-import {modelInputForOwnedSource,completeAuthoredSourceSentences,composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedPinnedParagraphCandidatesForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {modelInputForOwnedSource,completeAuthoredSourceSentences,recoverDistinctEmptyCompleteSource,composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedPinnedParagraphCandidatesForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,readTranslationAssociationPageEvidence,translationAssociationProposalsCurrent,currentContextualLearningRows,currentNativeWholeContextualLearningRows} from './translation-time-association.mjs';
 import {isOfficeSourceDocument,officeSourceContext,readOfficeSourceUnit,prepareOfficeStyledTarget} from './office-source.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,pageCoverage,pageCoverageYielding,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,ownPageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent,screenReading} from './upload-coverage.mjs';
@@ -146,7 +146,7 @@ import {readPublicImageOcrObservations} from './public-image-ocr-observations.mj
 function sourceConflictFor(source,catalog,terms){return catalogConflict(source,catalog)??scopedLexicalConflict(source,terms?.[lexicalResolutionKey]);}
 function conflictLookupKeys(catalog,terms){return new Set([...(catalog?.conflicts??[]),...(terms?.[lexicalResolutionKey]?.conflicts??[])]);}
 async function readPrintedConflict(source,catalog,terms,translate,context){
- try{return await resolveSourceConflictDraft(source,terms,conflictLookupKeys(catalog,terms),translate,context);}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return {...held,sourceConflict:true};}
+ try{return await resolveSourceConflictDraft(source,terms,conflictLookupKeys(catalog,terms),translate,context);}catch(error){const held=localGenerationHeldDraft(source,error);if(!held)throw error;return {...held,sourceConflict:true};}
 }
 
 async function refreshConflictImageSection(section,localLines,catalog,terms,translate){
@@ -4630,10 +4630,10 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(freshDraft){modelFailureProbe=localBodyFailureProbe(coverageDoc,s,u,ordinal,automaticRevision);const pieces=[],authored=readNativeAuthoredProseUnit(s,u);
             const wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__;
             let parts=modelInputForOwnedSource(source,()=>((source.length>550?completeParagraphSentences(source):null)??splitLong(source)),!!authored||wholeEngine);
-            const renderPart=async part=>{
+            const renderPart=async (part,partCount=parts.length)=>{
               if(cancelled)throw new DOMException('已暫停','AbortError');
               if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
-              return renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,bodyPrintedRole:parts.length===1,authoredWholeSource:!!authored,modelFailureProbe,
+              return renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
@@ -4648,24 +4648,30 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
                 pieces.push(await renderPart(part));
               }}
             }
+            if(wholeEngine&&authored&&parts.length===1&&isMozillaEmptyTarget(pieces[0])){
+              const live=bindNativeAuthoredChunkCurrent(authored,same);
+              const recovered=await recoverDistinctEmptyCompleteSource(source,pieces[0],{current:live,translate:renderPart});
+              if(!live())throw Error('原始段落來源或用語已變更，請重新翻譯。');
+              if(recovered){parts=recovered.parts;pieces.splice(0,pieces.length,...recovered.drafts);}
+            }
             if(parts.length===1){
               a={text:pieces[0].text,review:pieces[0].review,caution:pieces[0].caution,verifiedProcedure:pieces[0].verifiedProcedure===true};
               if(pieces[0].untranslated){a.untranslated=true;a.issue=pieces[0].issue;}
               if(pieces[0].nativeOldProcedureCell===true){a.nativeOldProcedureCell=true;a.pageBoundRecovery=true;a.sourceOnlyCandidate=true;}
             }else {
               chunkCurrent=bindNativeAuthoredChunkCurrent(authored,()=>j.doc.renderComparison||officeContext?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]));
-              a=pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
+              a=pieces.some(isMozillaEmptyTarget)?{...pieces.find(isMozillaEmptyTarget),text:source}:pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
               if(!wholeEngine&&a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
                 translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
             }
             // Multi-piece composition needs its own whole-source receipt;
             // never borrow it as an ordinary single-row memo.
-            cacheableFresh=pieces.length===1&&!pieces.some(x=>x.relations?.length||x.nativeOldProcedureCell===true);
+            cacheableFresh=pieces.length===1&&!pieces.some(x=>isMozillaEmptyTarget(x)||x.relations?.length||x.nativeOldProcedureCell===true);
             if(authored&&!chunkCurrent)chunkCurrent=bindNativeAuthoredChunkCurrent(authored,same);
           }
           let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
           if(a.nativeOldProcedureCell===true){const target=a.text;let valid=true;fallbackCurrent=()=>valid=valid&&same()&&readNativeOldProcedureCell(source,terms,renderContext)===target;}
-          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'){
+          if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&!isMozillaEmptyTarget(a)){
             const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
