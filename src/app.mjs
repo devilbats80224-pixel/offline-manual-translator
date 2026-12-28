@@ -1662,12 +1662,17 @@ $('profile').addEventListener('change',()=>{
 let engineBoot=null;
 let engineDiagnostic=null;
 const engineDiagnosticKey='paperflow.engine-diagnostic.v1';
-const engineErrorKind=e=>e?.name==='TimeoutError'?'timeout':e?.name==='NetworkError'?'transport':e?.name==='InvalidStateError'?'runtime-state':e?.name==='NotSupportedError'?'unsupported':e?.name==='AbortError'?'cancelled':'engine-error';
+const liteCapabilityMessage=e=>{
+ if(!__LITE__)return '';
+ const message=e?.message;
+ return ["這個桌面瀏覽器或目前網頁不提供本機翻譯。未改用雲端。","Chrome 未回報這頁可以直接使用英翻繁中。此版本不會觸發下載；請改用內嵌完整版，或請 IT 確認 Chrome 的語言包與政策。","此瀏覽器或公司政策不提供英翻繁中。"].includes(message)?message:'';
+};
+const engineErrorKind=e=>e?.name==='TimeoutError'?'timeout':e?.name==='NetworkError'?'transport':e?.name==='InvalidStateError'?'runtime-state':e?.name==='NotSupportedError'||liteCapabilityMessage(e)?'unsupported':e?.name==='AbortError'?'cancelled':'engine-error';
 function recordEngineDiagnostic(stage,error,recovery){
  engineDiagnostic=Object.freeze({time:new Date().toISOString(),stage,error:engineErrorKind(error),recovery});
  if(!fullSopOffline&&!contextualSopReceiver)try{localStorage.setItem(engineDiagnosticKey,JSON.stringify(engineDiagnostic));}catch{}
  const box=$('engine-recovery');box.hidden=recovery==='recovered'||recovery==='automatic-retry'||engineDiagnostic.error==='cancelled';
- $('engine-error-detail').textContent=recovery==='recovered'?'本機引擎已恢復。':engineDiagnostic.error==='unsupported'?'此瀏覽器無法啟用本機翻譯引擎，請以支援的 Chrome 或 Safari 重新開啟。':'本機翻譯引擎啟用未完成。原檔與已翻譯結果仍保留，可重試未完成部分。';
+ $('engine-error-detail').textContent=recovery==='recovered'?'本機引擎已恢復。':engineDiagnostic.error==='unsupported'?(liteCapabilityMessage(error)||'此瀏覽器無法啟用本機翻譯引擎，請以支援的 Chrome 或 Safari 重新開啟。'):'本機翻譯引擎啟用未完成。原檔與已翻譯結果仍保留，可重試未完成部分。';
 }
 async function ensureEngine(){
   if(session)return session;
@@ -1715,7 +1720,7 @@ async function prepareEngine(){
   if(loading||running||session)return Boolean(session);
   loading=true;setButtons();
   try{await ensureEngine();}
-  catch(e){status('本機翻譯無法啟用；請重試或複製診斷資訊。',true);}
+  catch(e){status(liteCapabilityMessage(e)||'本機翻譯無法啟用；請重試或複製診斷資訊。',true);}
   finally{loading=false;setButtons();}
   return Boolean(session);
 }

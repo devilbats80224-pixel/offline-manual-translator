@@ -53,6 +53,16 @@ try{
  assert.match(await p.locator('#status').textContent(),/不提供本機翻譯/u);
  assert.ok(await p.locator('#go').isDisabled());
  assert.deepEqual(attempted,[]);
+ assert.equal(await p.locator('#engine-error-detail').textContent(),'這個桌面瀏覽器或目前網頁不提供本機翻譯。未改用雲端。');
+ const unexpected=await c.newPage();
+ await unexpected.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=>{throw Error('synthetic unexpected engine detail');}},configurable:false}));
+ await unexpected.goto(pathToFileURL(name).href);
+ await unexpected.locator('#prep').dispatchEvent('click');
+ await unexpected.waitForFunction(()=>document.getElementById('status').dataset.bad==='true');
+ assert.doesNotMatch(await unexpected.locator('#status').textContent(),/synthetic unexpected engine detail/u);
+ assert.doesNotMatch(await unexpected.locator('#engine-error-detail').textContent(),/synthetic unexpected engine detail/u);
+ assert.deepEqual(await unexpected.evaluate(()=>{const d=JSON.parse(localStorage.getItem('paperflow.engine-diagnostic.v1'));return {keys:Object.keys(d).sort(),error:d.error};}),{keys:['error','recovery','stage','time'],error:'engine-error'});
+ await unexpected.close();
  const fresh=await c.newPage();
  await fresh.addInitScript(()=>Object.defineProperty(globalThis,'Translator',{value:{
    availability:async()=> 'downloadable',
@@ -132,9 +142,7 @@ try{
  const fakeTranslate=()=>Object.defineProperty(globalThis,'Translator',{value:{availability:async()=> 'available',create:async()=>({translate:async s=>s+"測試"})}});
  await stepper.addInitScript(fakeTranslate);
  await stepper.goto(pathToFileURL(name).href);
- await stepper.locator('#prep').dispatchEvent('click');
- await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
- assert.match(await stepper.locator('#status').textContent(),/已啟用/u);
+ assert.equal(await stepper.locator('#prep').isVisible(),false,'No routine engine-check button');
  await (await openAdvanced(stepper,'page-step')).check();
  await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
  await stepper.locator('#go').click();
@@ -149,9 +157,7 @@ try{
  await reopen.goto(pathToFileURL(name).href);
  await reopen.locator('#workspace-open').setInputFiles({name:'stepwise.paperflow',mimeType:'application/octet-stream',buffer:await fs.readFile(stepSnapshot)});
  await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 1 / 4');
- await reopen.locator('#prep').dispatchEvent('click');
- await reopen.waitForFunction(()=>document.getElementById('status').textContent.includes('已啟用')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});
- assert.match(await reopen.locator('#status').textContent(),/已啟用/u);
+ assert.equal(await reopen.locator('#prep').isVisible(),false,'Reopened workspace uses its genuine continue action');
  await reopen.locator('#go').click();
  await reopen.waitForFunction(()=>document.getElementById('count').textContent==='正文 4 / 4').catch(async error=>{
   throw new Error('Lite resumed document: expected 正文 4 / 4, actual '+await reopen.locator('#count').textContent()+'; status='+await reopen.locator('#status').textContent(),{cause:error});
@@ -455,13 +461,19 @@ try{
  await learning.waitForFunction(()=>[...document.querySelectorAll('#queue [data-stage="ready"]')].some(n=>n.textContent.includes('bundled-roles.pdf')),null,{timeout:12000});
  assert.match(await learning.locator('#results').textContent(),/加熱盤.*去離子水.*最後一道擦拭/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),stagedWipe),false);
- await learning.locator('#memory-clear').dispatchEvent('click');
+ await openUtility(learning,'storage');
+ learning.on('dialog',dialog=>dialog.accept());
+ await learning.locator('input[name="storage-category"][value="memory"]').check();
+ await learning.locator('#storage-clear-selected').click();
  await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
- await learning.locator('#learning-clear').dispatchEvent('click');
+ await learning.locator('input[name="storage-category"][value="cache"]').check();
+ await learning.locator('#storage-clear-selected').click();
+ await learning.waitForFunction(()=>document.getElementById('learning-storage').textContent.includes('已清除'));
  await learning.reload();
  assert.match(await learning.locator('#memory-count').textContent(),/本機 0 筆/u);
  assert.match(await learning.locator('#learning-count').textContent(),/本機 0 筆/u);
- assert.deepEqual(await learning.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled'))),[]);
+ assert.deepEqual(await learning.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')&&!['paperflow.engine-diagnostic.v1','paperflow.private-repeat-cleared.v1'].includes(k))),[]);
+ assert.deepEqual(await learning.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('paperflow.engine-diagnostic.v1'))).sort()),['error','recovery','stage','time']);
  assert.deepEqual(attempted,[]);
  console.log('SCOPED MEMORY: known exact text reused across PDFs without model call; other module did not reuse');
  console.log('LAYOUT AND RESUME: local workflow verified');
