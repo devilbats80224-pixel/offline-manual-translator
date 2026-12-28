@@ -1,3 +1,4 @@
+import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import {readVetted,replaceVettedAutomaticForCapacityTest} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -117,23 +118,24 @@ try{
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
  }
  const firstEdition=sha(one),secondEdition=sha(two),sourceSHA=sha(source),targetSHA=sha(target);
+ const boot=await verifyContextualBackfillBoot(page,{fresh:true});
  const before=await page.evaluate(readAssociationStorage,firstEdition);
- assert.ok(before.rows.length===0&&before.records===0&&before.receipts.length===0,'fresh browser must not have prior association or memory rows');
+ assert.ok(before.rows.length===contextualSeedCount&&before.records===0&&before.receipts.length===0,'fresh browser must contain only the exact preverified base, no fresh history or learned row');
  await translate(one);
  if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient startup IndexedDB timeout');
- await countRows(page,1)
+ await countRows(page,contextualSeedCount+1)
   .catch(cause=>{throw Error('the first finished PDF never wrote a verified reusable sentence',{cause});});
  const initial=await page.evaluate(readVetted,key);
- const original=JSON.parse(initial);assert.equal(original.rows[0].translation,target);
+ const original=JSON.parse(initial);const newRows=original.rows.filter(r=>!before.rows.some(v=>v.key===r.key));assert.equal(newRows.length,1);assert.equal(newRows[0].translation,target);
  const firstTerminal=await waitTerminal(page,firstEdition);
  const after=await page.evaluate(readAssociationStorage,firstEdition);
  const actual=after.receipts.filter(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA);
  const expectedKey=sha(JSON.stringify(['verified-automatic-phrase-v1','fab:amat-p5000-pecvd',source.trim().replace(/\s+/gu,' ')]));
  assert.ok(firstTerminal.historySaved===true&&firstTerminal.state==='readback-confirmed'&&firstTerminal.batch?.newPairs===1&&firstTerminal.batch?.durableReadback===true,'fresh ordinary completion must attest actual one-pair durable commit');
  assert.ok(after.records===1&&actual.length===1&&actual[0].edition===firstEdition&&actual[0].page===1&&actual[0].ordinal===1&&/^[a-f0-9]{64}$/u.test(actual[0].pageSHA)&&actual[0].storedTargetSHA===targetSHA&&actual[0].state==='verified-current-relation'&&actual[0].automaticStore===false&&actual[0].paintAuthority===false,'actual fresh source-bound history receipt missing or changed');
- assert.ok(Number.isSafeInteger(after.revision)&&after.revision>=2&&(before.revision===null||after.revision>before.revision)&&after.rows.length===1&&after.rows[0].key===expectedKey&&after.rows[0].targetSHA===targetSHA,'independent IDB CAS readback not attributable to this pair');
+ assert.ok(Number.isSafeInteger(after.revision)&&after.revision>=2&&(before.revision===null||after.revision>before.revision)&&after.rows.length===contextualSeedCount+1&&after.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>after.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'independent IDB CAS readback not attributable to this pair');
  assert.equal(await page.evaluate(()=>window.syntheticVerifiedPhraseProviderCalls),0,'verified source/target must not invoke provider');
- assert.match(await page.locator('#memory-count').textContent(),/1 筆自動驗過的句子/u);
+ assert.match(await page.locator('#memory-count').textContent(),new RegExp((contextualSeedCount+1)+' 筆自動驗過的句子','u'));
  assert.match(await page.locator('#history-status').textContent(),/已自動保存譯文/u);
  // Actual ordinary UI changes the live glossary, not synthetic app internals.
  // Restore the prior selector after reading the stale marker: it must not
@@ -164,8 +166,9 @@ try{
 
  assert.equal(initial.includes(source),false,'raw source sentence must not be stored');
  assert.equal(initial.includes('fixture.pdf'),false);
- await page.close();page=await c.newPage();
+ const beforeCold=await page.evaluate(readAssociationStorage,firstEdition);await page.close();page=await c.newPage();
  await page.goto(link,{timeout:90000});
+ const coldBoot=await verifyContextualBackfillBoot(page,{fresh:false,extraRows:1});assert.equal(coldBoot.revision,beforeCold.revision);
  await translate(two);
  if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient IndexedDB timeout after reopening');
  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000}).catch(async cause=>{
@@ -174,14 +177,14 @@ try{
  });
  assert.equal(await page.evaluate(readVetted,key),initial,'repeat sentence should not add another row');
  const secondTerminal=await waitTerminal(page,secondEdition),reopened=await page.evaluate(readAssociationStorage,secondEdition);
- assert.ok(secondTerminal.historySaved===true&&secondTerminal.state!=='readback-confirmed'&&reopened.records===1&&reopened.rows.length===1&&reopened.rows[0].key===expectedKey&&reopened.rows[0].targetSHA===targetSHA,'distinct PDF reuse must not become a new admission');
+ assert.ok(secondTerminal.historySaved===true&&secondTerminal.state!=='readback-confirmed'&&reopened.records===1&&reopened.rows.length===contextualSeedCount+1&&reopened.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>reopened.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'distinct PDF reuse must not become a new admission');
  assert.ok(reopened.receipts.some(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA&&r.storedTargetSHA===targetSHA&&r.edition===secondEdition&&r.state!=='verified-current-relation'),'second exact edition must not impersonate fresh relation');
- console.log(JSON.stringify({stage:'actual-current-association',freshHistory:actual.length,newDurableRows:after.rows.length,providerCalls:0,staleTerminalRevoked:true,distinctEditionReuse:true,automaticPromotion:false}));
+ console.log(JSON.stringify({stage:'actual-current-association',freshHistory:actual.length,historicalSeedRows:boot.verified,newDurableRows:after.rows.length-before.rows.length,providerCalls:0,staleTerminalRevoked:true,distinctEditionReuse:true,automaticPromotion:false}));
  if(firstOnly){assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);}
  if(!firstOnly){
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');
- await countRows(page,2);
+ await countRows(page,contextualSeedCount+2);
  const isolated=await page.evaluate(readVetted,key);
  // The enforced PDF goes beyond the old three-page equipment scope scan.
  await translate(await make('AMAT P5000 PE-CVD SOP','late alternate module invalidates reuse',{later:'P5000 Chamber A TEOS SOP'}));
@@ -191,7 +194,7 @@ try{
  for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
   await translate(await make(title,'new family '+index,{phrase}),zh);
   assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
-  await countRows(page,index+3);
+  await countRows(page,contextualSeedCount+index+3);
   await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
  }

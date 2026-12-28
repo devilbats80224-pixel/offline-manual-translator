@@ -59,9 +59,10 @@ export async function produceLocalNativeReplacement({source,sourceSha,plan,allPa
      note('candidate-composed');
      if(await sha(pdfBytes)!==binding.finalSha||await sha(sourcePdf)!==binding.sourceSha)return null;
      const seen=await rereadNativeFinal({sourcePdf,draftPdf:pdfBytes,plan:intent,open,createCanvas,signal});
-     if(seen)note('final-readback-proved');
      return seen?{...binding,...seen}:null;
     },
+    onVerifiedReadback:()=>note('final-readback-proved'),
+    onVerifiedScale:scale=>note('final-verified-scale-'+String(scale).replace('.','-')),
     planes:args=>reopenFinalPagePlanes({...args,open,createCanvas,signal,sourceCache,timing:typeof onMemory==='function',onMemory:r=>{if(r.borrowedSourceBaseline)note('final-source-cache-scale-'+String(r.scale).replace('.','-'));onMemory?.({phase:'final',...r});}}),
    }});
   if(!review||signal?.aborted)return null;
