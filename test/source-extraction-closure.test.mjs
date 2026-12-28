@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {compileSourceExtraction,sourceExtractionImports,layoutFixtureSource,compileReconstructedFixture,compileLayoutUnitPutHook,layoutSingletonSelectionSource} from './source-extraction-closure.mjs';
 import {bindReviewedKlaBoldRow} from '../src/pdf-style.mjs';
+import {renderUnitRevision} from '../src/render-unit-revision.mjs';
 import {fo13HostReading} from '../src/public-fo13-native-binding.mjs';
 import {prepareTelCompositeHostPlan} from '../src/public-tel-composite.mjs';
 import {preparePublicTrailingUrlHostIntent} from '../src/public-trailing-url-host-intent.mjs';
@@ -43,7 +44,11 @@ test('every extracted actual host selection and reconstructed proof mutation use
 
 test('actual shared unit.put extraction automatically acquires any added production hook import',async()=>{
  const source=await readFile(layoutFixtureSource,'utf8'),instrument=await compileLayoutUnitPutHook(source),u={put:v=>{u.tr=v;}},klaBoldRevisions=new WeakMap([[u,0]]),fo13Revisions=new WeakMap([[u,0]]),contextualStyleRevisions=new WeakMap([[u,0]]);
- instrument({section:{units:[u]},klaBoldRevisions,fo13Revisions,contextualStyleRevisions});u.put('new');assert.equal(u.tr,'new');assert.equal(klaBoldRevisions.get(u),1);assert.equal(fo13Revisions.get(u),1);assert.equal(contextualStyleRevisions.get(u),1);
+ instrument({section:{units:[u]},klaBoldRevisions,fo13Revisions,contextualStyleRevisions});
+ const neighbor={put:v=>{neighbor.tr=v;}},before=renderUnitRevision(u),neighborBefore=renderUnitRevision(neighbor);
+ u.put('new');assert.equal(u.tr,'new');assert.equal(klaBoldRevisions.get(u),1);assert.equal(fo13Revisions.get(u),1);assert.equal(contextualStyleRevisions.get(u),1);assert.equal(renderUnitRevision(u),before+1);
+ u.put(null);u.put('new');assert.equal(renderUnitRevision(u),before+3,'same-value restoration must not revive actual host custody');assert.equal(renderUnitRevision(neighbor),neighborBefore);
+ assert.equal(klaBoldRevisions.get(u),3);assert.equal(fo13Revisions.get(u),3);assert.equal(contextualStyleRevisions.get(u),3);
 });
 
 

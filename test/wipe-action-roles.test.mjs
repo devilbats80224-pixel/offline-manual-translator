@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import {renderText} from '../src/core.mjs';
-import {verifiedFinalWipeAction} from '../src/wipe-action-roles.mjs';
+import {verifiedFinalWipeAction,resolveCompleteChamberWipePair} from '../src/wipe-action-roles.mjs';
 const page=['The process chamber needs a final wipe using an IPA-saturated MiraWIPE®.'];
 test('source-grounded final wipe preserves all targets, literal brand and liquid, freshness, and numbering',async()=>{
  const a='3) Ensure you wipe all pump ports, slit valves, and O-ring surfaces.';
@@ -44,4 +44,31 @@ test('actual controlled-wipe queue fixture preserves printed 7. prefix in full t
  assert.equal(H(phrase),'cd6aa4d58df7276de4bcec4bdddd2c60aeca00049d6d94ec5426cf32a89ad423');
  assert.notEqual(H(result),H(phrase),'unnumbered receipt would drop original printed step number');
  assert.equal(verifiedFinalWipeAction(source,[source,next]),null);
+});
+
+
+test('complete native chamber clean recommendation and Celsius wipe condition preserve both whole meanings without old split or model',async()=>{
+ // Synthetic product IDs/temperature deliberately differ from any retained
+ // actual manual. The grammar binds what is explicitly printed.
+ const first='The technician should mix and match the UltraSOLV® HT4123A-11 Diamond-based ScrubPAD with an UltraSOLV® HT4567B-12 SIC-based, slitted ScrubPAD to clean the lid, lip and walls of the chamber.';
+ const second='Because the chamber is typically cleaned at 72.5°C, then it is recommended to immediately wipe the just scrubbed areas with the back of the ScrubPAD or an UltraSOLV® HT4812 Wiper, so as to prevent re-adhesion to the chamber.';
+ const page=['Wet clean',first,second,'Next procedure'],terms=new Map([['chamber','腔室']]);
+ const expected=['技術人員應搭配使用 UltraSOLV® HT4123A-11 鑽石研磨墊（ScrubPAD）與 UltraSOLV® HT4567B-12 碳化矽（SIC）開槽研磨墊（ScrubPAD），清潔腔室的蓋、唇緣及壁面。','由於腔室通常在 72.5°C 下清潔，因此建議立即使用 ScrubPAD 研磨墊的背面或 UltraSOLV® HT4812 無塵泡棉擦拭片，擦拭剛刷洗過的區域，以防止殘留物重新附著於腔室。'];
+ for(const [i,source] of [first,second].entries()){
+  assert.equal(resolveCompleteChamberWipePair(source,page,terms).text,expected[i]);
+  const result=await renderText(source,terms,()=>assert.fail('complete source pair requires no model'),{nativePageLines:page,maintenanceContext:true});
+  assert.equal(result.text,expected[i]);assert.equal(result.verifiedProcedure,true);
+ }
+ for(const altered of [first.replace('lid, lip and walls','walls'),first.replace('should','should not'),first.replace('slitted','solid'),first.replace('HT4567B-12','HT4123A-11')])
+  assert.equal(resolveCompleteChamberWipePair(altered,[altered,second],terms),null);
+ for(const altered of [second.replace('°C','°F'),second.replace('or an','and an'),second.replace('back of','front of'),second.replace('prevent','permit'),second.replace('immediately','later')])
+  assert.equal(resolveCompleteChamberWipePair(altered,[first,altered],terms),null);
+ for(const lines of [[second,first],[first,'Other operation',second],[first,second,first],[first,second,second],[first]])
+  assert.equal(resolveCompleteChamberWipePair(first,lines,terms),null);
+ const override=new Map(terms);Object.defineProperty(override,'userKeys',{value:new Set(['chamber'])});
+ assert.equal(resolveCompleteChamberWipePair(first,page,override),null);
+ assert.equal(resolveCompleteChamberWipePair(second,page,new Map([['chamber','Chamber']])),null);
+ assert.equal(resolveCompleteChamberWipePair(first,page,new Map([['scrubpad','未知工具']])),null);
+ const conflict=new Map(terms);Object.defineProperty(conflict,'conflicts',{value:new Set(['ht4812'])});
+ assert.equal(resolveCompleteChamberWipePair(second,page,conflict),null);
 });
