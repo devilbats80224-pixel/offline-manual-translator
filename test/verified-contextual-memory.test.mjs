@@ -139,6 +139,26 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
  assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);if\(!reusesAhead\.size\)await flushCommittedContextualPages\(j\);\}/u);
 });
 
+test('reopened exact existing generic semantic target does not mint a second contextual key',async()=>{
+ const sourceText='Once the etch is complete, transfer the wafers back into the cassette.',targetText='蝕刻完成後，將這些晶圓移回晶圓盒。';
+ const first=fixture({sourceText,targetText});assert.equal(await sealTranslationAssociationPage(first),true);
+ const initial=await prepareVerifiedContextualLearning(first.input,{entry:first.entry,target:targetText});assert.ok(initial);
+ const rows=learnVerifiedContextualTranslations([],[initial]);assert.equal(rows.length,1);
+ const second=fixture({edition:'b'.repeat(64),extra:true,sourceText,targetText});
+ second.rows[second.index]=Object.freeze({...second.rows[second.index],disposition:'not-verified'});
+ assert.equal(await sealTranslationAssociationPage(second),true);
+ const candidate={entry:second.entry,target:targetText},input=second.input;
+ assert.equal(translationAssociationProposalCurrent({doc:second.doc,entry:second.entry,page:1,ordinal:second.index,source:sourceText,target:targetText}),false);
+ assert.equal(await verifyAutomaticRelation(sourceText,targetText,input.terms,input.context),true);
+ const distinct=await prepareVerifiedContextualLearning(input,candidate);assert.ok(distinct);assert.notEqual(readVerifiedContextualLearning(distinct).key,rows[0].key);
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows,current:()=>true}},candidate),null);
+ const foreign=[{...rows[0],key:'f'.repeat(64)}];
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows:foreign,current:()=>true}},candidate));
+ const changed=[{...rows[0],translation:'另一個譯文。'}];
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows:changed,current:()=>true}},candidate));
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows,current:()=>false}},candidate),null);
+});
+
 test('mixed capacity success keeps the other actual verified pending intent until fresh proof can bind it',async()=>{
  const one=fixture(),two=fixture({sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。',edition:'d'.repeat(64)});assert.equal(await sealTranslationAssociationPage(one),true);assert.equal(await sealTranslationAssociationPage(two),true);
  const tokens=await Promise.all([one,two].map(x=>prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:x.entry.result[x.index]})));assert.ok(tokens.every(Boolean));assert.notEqual(readVerifiedContextualLearning(tokens[0]).key,readVerifiedContextualLearning(tokens[1]).key);

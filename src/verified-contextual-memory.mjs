@@ -110,6 +110,27 @@ export async function prepareVerifiedContextualLearning(input,{entry,target}={})
    let currentValid=true;const current=()=>currentValid=currentValid&&lease.current()&&exact()&&lease.current();
    if(!current())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:lease.key,text:target,genericSource:r.source,current}));return token;
   }
+  // A reused generic target is deliberately not a fresh proposal receipt.
+  // Re-prove the existing exact durable key before suppressing a redundant
+  // contextual candidate. No key/target match or semantic proof is not a hit.
+  if(!generic&&automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&input.existingGenericMemory){
+   const stored=input.existingGenericMemory,rows=stored.rows,storedCurrent=stored.current;
+   if(!Array.isArray(rows)||typeof storedCurrent!=='function'||!storedCurrent()||!exact())return null;
+   const lease=await captureCurrentAutomaticRelationKey(input.doc,input.context.automaticMemoryScope,r.source,target);
+   if(!exact()||!storedCurrent())return null;
+   if(lease){
+    const matches=rows.filter(row=>own(row,'key')?.value===lease.key);
+    const row=matches.length===1?matches[0]:null;
+    const match=()=>row&&rows.filter(x=>own(x,'key')?.value===lease.key).length===1&&rows.includes(row)&&own(row,'key')?.value===lease.key&&own(row,'translation')?.value===target&&!own(row,'blocked')?.value;
+    if(match()){
+     const live=()=>match()&&storedCurrent()&&lease.current()&&exact()&&lease.current()&&storedCurrent()&&match();
+     if(!live())return null;
+     const proved=await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal});
+     if(!live())return null;
+     if(proved===true)return null;
+    }
+   }
+  }
   if(!exact()||!await r.prove(target)||!exact())return null;
   const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:exact}));return token;
  }catch{return null;}
