@@ -95,7 +95,7 @@ export function approvedExplicitPublicDraft(q,raw){
  if(typeof raw!=='string'||bytes(raw)>4096)return null;
  const zh=toTaiwan(raw.trim());
  if(!/\p{Script=Han}/u.test(zh)||/[<>\u0000-\u001f\u202a-\u202e]|https?:|@/iu.test(zh)||
-   !sourceRisk.test(q)&&candidateRisk.test(zh)||identifiers(q)!==identifiers(zh)||units(q)!==units(zh)||
+   /(?:啟動|開機)/u.test(zh)&&!/\b(?:start|turn on|power on|activate|launch|switch on|boot|enable|run)\b/iu.test(q)||/立即/u.test(zh)&&!/\b(?:immediately|at once|right away)\b/iu.test(q)||identifiers(q)!==identifiers(zh)||units(q)!==units(zh)||
    translationIssues(q,zh,true).length||!printedNumericInvariant(q,zh).exact||!conditionScreen(q,zh)||!exactBrandOrder(q,zh))return null;
  return zh;
 }
