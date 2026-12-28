@@ -978,12 +978,23 @@ async function saveHistory(j,observe){
 // Optional desktop folder backup. The picker is reached only from its own
 // trusted action. Translation and automatic saving never await disk access.
 const folderDrafts=storageOption('folder-backup-drafts','paperflow.folder-backup-drafts');
-const folderStatus=message=>{$('folder-backup-status').textContent=message;};
+// Distinct selected inventory, explicit actions and automatic save messages.
+const folderStatusPart=id=>{const span=document.createElement('span');span.id=id;return span;};
+const folderSelectionStatus=folderStatusPart('folder-backup-selection-status'),folderActionStatus=folderStatusPart('folder-backup-action-status'),folderSaveStatus=folderStatusPart('folder-backup-save-status');
+$('folder-backup-status').replaceChildren(folderSelectionStatus,document.createTextNode(' '),folderActionStatus,document.createTextNode(' '),folderSaveStatus);
+const folderStatus=message=>{folderActionStatus.textContent=message;};
+const folderSelectionCount=count=>{folderSelectionStatus.textContent='已選取本機資料夾。可還原 '+count+' 份，或等候下一次自動備份。';};
+// A completed write cannot publish status for a subsequently selected folder.
+function publishFolderSaveStatus(backup,result){
+ if(backup!==folderBackup||folderDeleting)return false;
+ folderSelectionCount(result.documents);
+ folderSaveStatus.textContent='已在本機資料夾驗證備份 '+result.documents+' 份'+(result.terms?'及本機詞句。':'。');
+ return true;
+}
 let folderBackup=null,folderPref=null,folderBackupId=null,folderBackupQueued=false,folderBackupRunning=false,folderDeleting=false;
 const folderCapable=!fullSopOffline&&typeof globalThis.showDirectoryPicker==='function'&&!!globalThis.navigator?.locks&&!!globalThis.indexedDB;
-function folderError(e){
- folderStatus(e?.name==='NotAllowedError'?'備份資料夾權限已失效。重選原資料夾即可繼續，不影響翻譯。':e?.name==='QuotaExceededError'?'備份空間不足，保留上次確認成功的備份。':'無法確認本機備份；沒有將此操作標為完成。');
-}
+const folderErrorMessage=e=>e?.name==='NotAllowedError'?'備份資料夾權限已失效。重選原資料夾即可繼續，不影響翻譯。':e?.name==='QuotaExceededError'?'備份空間不足，保留上次確認成功的備份。':'無法確認本機備份；沒有將此操作標為完成。';
+function folderError(e){folderStatus(folderErrorMessage(e));}
 const folderBootstrap=folderCapable?(async()=>{
  $('folder-backup').hidden=false;
  try{
@@ -1003,10 +1014,13 @@ function queueFolderBackup(){
    await folderBootstrap;
    while(folderBackupQueued&&folderBackup&&!folderDeleting){
     folderBackupQueued=false;
-    await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
     const backup=folderBackup; if(!backup||folderDeleting)return;
+    try{await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
+    if(backup!==folderBackup||folderDeleting)return;
     await historyBootstrap;
     const state=await flushFolderRemovals(historyStore,backup,await backup.load());
+    if(backup!==folderBackup||folderDeleting)return;
+    folderSelectionCount(state.documents.length);
     const includeDrafts=folderDrafts.checkbox.checked;
     const documents=historyOption.checkbox.checked?await historyStore?.exportForBackup({includeDrafts})??[]:[];
     let terms=null;
@@ -1016,8 +1030,8 @@ function queueFolderBackup(){
     }
     if(folderDeleting||backup!==folderBackup||!documents.length&&!terms)return;
     const result=await backup.save({epoch:state.epoch,documents,terms},{includeDrafts});
-    folderStatus('已在本機資料夾驗證備份 '+result.documents+' 份'+(result.terms?'及本機詞句。':'。'));
-    });
+    publishFolderSaveStatus(backup,result);
+    });}catch(e){if(backup===folderBackup&&!folderDeleting)folderSaveStatus.textContent=folderErrorMessage(e);}
    }
   }catch(e){folderError(e);}
   finally{folderBackupRunning=false;}
@@ -1074,7 +1088,7 @@ $('folder-backup-pick').onclick=async e=>{
   info=await flushFolderRemovals(historyStore,selected,info);
   await folderPref.remember(chosen,info.folderId);folderBackup=selected;folderBackupId=info.folderId;$('folder-backup-restore').disabled=false;
   $('folder-backup-inventory').hidden=true;$('folder-backup-inventory').replaceChildren();
-  folderStatus('已選取本機資料夾。可還原 '+info.documents.length+' 份，或等候下一次自動備份。');
+  folderStatus('');folderSaveStatus.textContent='';folderSelectionCount(info.documents.length);
   queueFolderBackup();
  }catch(err){if(err?.name!=='AbortError')folderError(err);}
 };
@@ -1087,6 +1101,8 @@ $('folder-backup-restore').onclick=async()=>{
    const before=await backup.load();
    return flushFolderRemovals(historyStore,backup,before);
   });
+  if(backup!==folderBackup)return;
+  folderSelectionCount(inventory.documents.length);
   const wrap=$('folder-backup-inventory');wrap.hidden=false;wrap.replaceChildren();
   const title=document.createElement('h5'),warning=document.createElement('p');
   const at=new Date(inventory.savedAt??NaN);
