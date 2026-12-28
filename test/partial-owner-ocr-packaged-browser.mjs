@@ -11,7 +11,7 @@ import {chromium} from '@playwright/test';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
-import {imageTextCandidates,planImageCrops,projectOcrRows,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel} from '../src/ocr-coverage.mjs';
+import {imageTextCandidates,planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,projectOcrRows,distinctPartialOwnerRows,planHeldImageLabelConfirmation,takeConfirmedImageLabel} from '../src/ocr-coverage.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {independentPublisherRaster} from './publisher-poppler-raster.mjs';
 import {exactPreviewPdfPixels,previewRasterChanges} from './public-technical-preview-geometry.mjs';
@@ -21,7 +21,7 @@ import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
 import {exactVerifiedEquipmentLabel,compactVerifiedEquipmentLabel} from '../src/verified-equipment-lexical-labels.mjs';
 
-const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial'].includes(fixture),'explicit mandatory fixture lane');
+const mode=process.argv[2],fixture=process.argv[3];assert.ok(['ordinary','sop'].includes(mode));assert.ok(['numeric','partial','gap'].includes(fixture),'explicit mandatory fixture lane');
 const H=x=>createHash('sha256').update(x).digest('hex'),html=await readFile('dist/維修手冊_離線翻譯.html'),packageSHA=H(html);
 assert.ok((await readFile('dist/SHA256SUMS','utf8')).split('\n').includes(packageSHA+'  維修手冊_離線翻譯.html'));
 const sop=Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true}));
@@ -46,7 +46,15 @@ const partialSpecs=[
  {x:360,y:440,w:190,h:130,A:'DEGAS HEATER',B:'WAFER',asize:85,ay:135,bsize:20,boldB:true},
  {x:625,y:250,w:100,h:80,A:null,B:null,bsize:0}
 ];
-const specs=fixture==='numeric'?numericSpecs:partialSpecs;
+// Separate invented gap fixture: two legible initial labels surround a
+// much smaller word. The actual embedded recognizer, not a seeded reply,
+// must prove the first-pass miss and independent masked owner recovery.
+const gapSpecs=[
+ {x:70,y:550,w:260,h:180,A:'CHAMBER',C:'WAFER',B:'FOCUS',asize:80,ay:110,bsize:14,boldB:true},
+ {x:420,y:480,w:100,h:80,A:null,B:null,bsize:0},
+ {x:625,y:250,w:100,h:80,A:null,B:null,bsize:0}
+];
+const specs=fixture==='numeric'?numericSpecs:fixture==='gap'?gapSpecs:partialSpecs;
 // The existing reading UI explicitly retains the source term in full-width
 // parentheses. These two invented labels have deterministic current terms,
 // not model guesses; visual placement is proved separately below.
@@ -117,7 +125,7 @@ try{
   const c=document.createElement('canvas');c.width=720;c.height=Math.floor(720*s.h/s.w);const g=c.getContext('2d');
   g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';g.font='64px sans-serif';const glyphs=[];
   const text=(value,x,y,size,bold=false)=>{g.font=(bold?'bold ':'')+size+'px sans-serif';const m=g.measureText(value);g.fillText(value,x,y);glyphs.push({text:value,box:[x-m.actualBoundingBoxLeft,y-m.actualBoundingBoxAscent,x+m.actualBoundingBoxRight,y+m.actualBoundingBoxDescent]});};
-  if(s.A){text(s.A,36,s.ay??105,s.asize??64);text(s.B,430,c.height-68,s.bsize,s.boldB===true);}
+  if(s.A){text(s.A,36,s.ay??105,s.asize??64);if(s.C){text(s.C,460,c.height-82,66,true);text(s.B,310,c.height/2,s.bsize,true);}else text(s.B,430,c.height-68,s.bsize,s.boldB===true);}
   g.fillStyle='#0055aa';g.fillRect(35,c.height-38,24,20); // immutable protected artwork
   return {w:c.width,h:c.height,glyphs,b64:c.toDataURL('image/png').split(',')[1]};
  }),specs);
@@ -127,8 +135,8 @@ try{
  const input=Buffer.from(await doc.save());receipt.sourceSHA=H(input);
  sourceTask=open(input);const sourcePdf=await sourceTask.promise,src=await sourcePdf.getPage(1),v=src.getViewport({scale:2.2}),previewView=src.getViewport({scale:1.2});
  assert.equal(sourcePdf.numPages,1);
- const sourceOps=await src.getOperatorList(),sourcePaintReceipts=[];
- const sourceRaster=rasterBounds(sourceOps,OPS,{onRasterPaint:q=>sourcePaintReceipts.push(q)});assert.deepEqual(sourceRaster,specs.map(s=>[s.x,s.y,s.x+s.w,s.y+s.h]));
+ const sourceOps=await src.getOperatorList(),sourcePaintReceipts=[],sourceUprightNamed=[];
+ const sourceRaster=rasterBounds(sourceOps,OPS,{onRasterPaint:q=>sourcePaintReceipts.push(q),onUprightNamed:q=>sourceUprightNamed.push(q)});assert.deepEqual(sourceRaster,specs.map(s=>[s.x,s.y,s.x+s.w,s.y+s.h]));
  const vp=([l,b,r,t])=>{const a=v.convertToViewportPoint(l,b),z=v.convertToViewportPoint(r,t);return {x:Math.min(a[0],z[0]),y:Math.min(a[1],z[1]),w:Math.abs(a[0]-z[0]),h:Math.abs(a[1]-z[1])};};
  const native=(await src.getTextContent()).items.filter(x=>x.str?.trim());assert.deepEqual(native.map(x=>x.str),['123456789']);
  const sourceBoxes=specs.flatMap((s,i)=>bitmaps[i].glyphs.map(g=>{const [l,t,r,b]=g.box;return {i,text:g.text,box:[s.x+l/bitmaps[i].w*s.w-2,s.y+(1-b/bitmaps[i].h)*s.h-2,s.x+r/bitmaps[i].w*s.w+2,s.y+(1-t/bitmaps[i].h)*s.h+2]};}));
@@ -238,6 +246,10 @@ try{
       if(![q.x,q.y,q.w,q.h].every(Number.isSafeInteger)||q.x<0||q.y<0||q.x+q.w>2200||q.y+q.h>2200||q.zoom<1.18||q.zoom>4||width>1441||height>1441)throw Error('source crop bounds');
       const c=document.createElement('canvas');canvases.push(c);c.width=width;c.height=height;
       await pg.render({canvas:c,viewport:pg.getViewport({scale:scale*q.zoom}),transform:[1,0,0,1,-q.x*q.zoom,-q.y*q.zoom],background:'white'}).promise;
+      if(q.testMasks){
+       if(!Array.isArray(q.testMasks)||q.testMasks.length>256||q.testMasks.some(r=>![r.x,r.y,r.w,r.h].every(Number.isSafeInteger)||r.x<0||r.y<0||r.w<=0||r.h<=0||r.x+r.w>width||r.y+r.h>height))throw Error('masked owner exact bounds');
+       const g=c.getContext('2d');g.save();try{g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';for(const r of q.testMasks)g.fillRect(r.x,r.y,r.w,r.h);}finally{g.restore();}
+      }
       result.push(await sha(c.getContext('2d').getImageData(0,0,width,height).data));c.width=c.height=0;
      }
      return result;
@@ -248,6 +260,35 @@ try{
    return hashes;
   }finally{await independent.close();}
  };
+ if(fixture==='gap'){
+  stage='actual-masked-owner-gap-first-pass';
+  const normalized=s=>s.trim().toUpperCase(),A=gapSpecs[0].A,B=gapSpecs[0].B,C=gapSpecs[0].C;
+  const countInitial=text=>initial.labels.filter(q=>normalized(q.text)===text).length;
+  assert.equal(countInitial(A),1);assert.equal(countInitial(C),1);assert.equal(countInitial(B),0,'gap fixture must prove real initial miss');
+  assert.equal(directPlans.length,1);const old=directPlans[0],missing=vp(sourceBoxes.find(q=>q.i===0&&q.text===B).box),contains=(a,b)=>a.x<=b.x&&a.y<=b.y&&a.x+a.w>=b.x+b.w&&a.y+a.h>=b.y+b.h;
+  assert.ok(contains(old.excludedKnownBounds,missing)&&!contains(old,missing),'unobserved source is inside the old enclosing exclusion');
+  const oldHash=(await freshHashes([old]))[0],oldCalls=trace.slice(1).filter(r=>r.hash===oldHash);assert.equal(oldCalls.length,1);
+  const oldRows=distinctPartialOwnerRows(projectOcrRows(oldCalls[0].rows,old),initial.labels,old.ownerBounds,old.residualBounds),latest=imageTextCandidates([...first.rows,...oldRows.rows],settings).labels;
+  assert.equal(latest.filter(q=>normalized(q.text)===B).length,0,'ordinary partial crop cannot substitute');
+  const inventory=sourceGraphicInventory(sourceOps,OPS,sourceRaster,sourcePaintReceipts,0),gapRegions=regions.map((r,i)=>({...r,ownerFigure:sourceRaster[i]})),gapContext={regions:gapRegions,paintReceipts:sourcePaintReceipts,uprightNamed:sourceUprightNamed,textRegions,width:2200,height:2200,rotation:0,inventory,reviewedGroups:[]};
+  stage='actual-masked-owner-gap-exact-crop';
+  const plan=prepareMaskedOwnerGap(gapContext,{initialImagePlans:plans,completedPlans:plans.slice(),labels:latest,view:v,current:()=>true});assert.ok(plan);
+  const frame=maskedOwnerGapFrame(plan,v,latest);assert.ok(frame);
+  const expected=(await freshHashes([{...plan,testMasks:frame.masks}]))[0],calls=trace.slice(1).filter(r=>r.hash===expected&&r.dim[0]===frame.width&&r.dim[1]===frame.height);assert.equal(calls.length,1,'genuine packaged OCR must consume exact independent masked source crop');
+  const accepted=acceptMaskedOwnerGapRows(plan,calls[0].rows,latest);assert.ok(accepted);
+  const recovered=imageTextCandidates(accepted.rows,settings).labels.filter(q=>normalized(q.text)===B&&contains(missing,q.rect));assert.equal(recovered.length,1,'actual exact complete unseen source in its own original crop');
+  const lines=(await view.locator('#ocr-results > section pre[data-side=source]').textContent()).split('\n'),targets=(await view.locator('#ocr-results > section pre[data-side=translation]').textContent()).split('\n');assert.equal(lines.length,targets.length);
+  const indexes=lines.flatMap((x,i)=>normalized(x)===B?[i]:[]);assert.equal(indexes.length,1);assert.equal(targets[indexes[0]],reviewedReading[B].target);
+  assert.equal(live.sections[0].regions[0].sourceWork,'uncovered-source-crop-pending');assert.equal(live.semanticAccepted,false);assert.equal(live.visualAccepted,false);
+  stage='actual-masked-owner-gap-original-preserved';
+  const [download]=await Promise.all([page.waitForEvent('download',{timeout:90000}),view.locator('#save').click({timeout:15000})]);let output;try{output=await readFile(await download.path());}finally{await download.delete();}
+  targetTask=open(output);const saved=await targetTask.promise;assert.equal(saved.numPages,1);const pg=await saved.getPage(1);assert.deepEqual(pg.view,src.view);assert.equal(pg.rotate,src.rotate);
+  const ar=independentPublisherRaster(input,1,{phase:'source'}),br=independentPublisherRaster(output,1,{phase:'saved'});assert.deepEqual([ar.w,ar.h],[br.w,br.h]);assert.deepEqual([ar.w,ar.h],[1000,1000]);
+  const [l,b,r,t]=sourceBoxes.find(q=>q.i===0&&q.text===B).box;let pixels=0,changed=0;
+  for(let y=Math.floor(1000-t);y<Math.ceil(1000-b);y++)for(let x=Math.floor(l);x<Math.ceil(r);x++){pixels++;const i=(y*1000+x)*3;if(!ar.pix.subarray(i,i+3).equals(br.pix.subarray(i,i+3)))changed++;}
+  assert.ok(pixels>0);assert.equal(changed,0,'reading-only source remains original after Save');assert.equal(outward,0);
+  receipt.maskedGapProof={initialMiss:true,oldPartialMiss:true,actualMaskedCropCalls:1,sourceSHA:H(B),targetSHA:H(reviewedReading[B].target),readingOnly:true,sourceOwnerRemainderHeld:true,originalPixels:pixels,changedPixels:changed};receipt.affectedPathObserved=true;console.log(JSON.stringify(receipt));
+ }else{
  for(const [i,h] of (await freshHashes(directPlans)).entries())directHashes.set(directPlans[i],h);
  const exactCall=async q=>{
   const prior=await view.evaluate(plan=>window.fixtureCropHash(plan),q);assert.match(prior,/^[a-f0-9]{64}$/u);
@@ -483,5 +524,6 @@ try{
   stage='actual-small-owned-label-placement';
   assert.ok(receipt.smallLabelPlacementProof,'fixture does not prove actual verified small label placed in its source-owned white frame');
  }else assert.ok(receipt.numericImageOnlySaveProof,'original numeric-image-only source proof absent');
+ }
 }catch(error){const observed=await failureState(view,receipt.sourceSHA);console.error(JSON.stringify({...receipt,stage,failure:error.name,outward,observed}));throw error;}
 finally{await targetTask?.destroy();await sourceTask?.destroy();await context?.close();await browser?.close();server.closeAllConnections();server.close();}

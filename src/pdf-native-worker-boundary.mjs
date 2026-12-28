@@ -1,5 +1,7 @@
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {captureReviewedCompleteGroupTransportSource,prepareReviewedCompleteGroupSourceWire,reviewedCompleteGroupSourceWire} from './native-paragraph-physical-source.mjs';
+import {legacyPrimaryMultiWire,legacyPrimaryMultiProof} from './native-legacy-primary-multiline.mjs';
+import {legacyPrimarySingleWire} from './native-legacy-primary-single.mjs';
 import {reviewedSingletonWireRequest,reviewedSingletonWorkerReply} from './native-reviewed-singleton-wire.mjs';
 import {disjointFitWireRequest,disjointFitWireProof,freezeDisjointFitProof} from './pdf-native-disjoint-fit-wire.mjs';
 import {atomicPrimaryWireRequest,atomicPrimaryWireProof} from './pdf-native-atomic-primary-wire.mjs';
@@ -10,7 +12,7 @@ import {exactFo17CompactRequest,exactFo17CompactReply,fo17CompactRequestRows} fr
 import {exactDualBomScopedRequest,exactDualBomScopes} from './public-dual-bom-descriptor.mjs';
 import {exactTelCompositeRequest,telCompositeBytes,telCompositeProtectedNeighbor,telCompositeScopes,telCompositeWireCandidate,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {contextualSlotBinding} from './private-contextual-reviewed-batch.mjs';
-import {liveNativeReviewDeadline,matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
+import {liveNativeReviewDeadline,matchesNativeReviewDeadline,claimNativeReviewProgress,reviewedNativeProgressStage} from './pdf-native-review-budget.mjs';
 import {readScopedNativePlan} from './pdf-native-scoped-literals.mjs';
 import {readVerifiedCleaningClause} from './verified-maintenance-phrases.mjs';
 
@@ -73,6 +75,17 @@ function boundUnit(u){
 }
 export function boundedScopedSaveWorkerRequest({source,sourceSha,contextualOriginal,contextualEdition,trailingUrlOriginal,priorFo13Page,scopedPage,renderMode='standard',fractionalPreview=false}={},version){
  const joint=priorFo13Page!==undefined;
+ const legacyRow=Object.getOwnPropertyDescriptor(scopedPage??{},'rows')?.value;
+ if(Array.isArray(legacyRow)&&legacyRow.some(r=>Object.getOwnPropertyDescriptor(r??{},'kind')?.value==='legacy-primary-multiline')){
+  if(joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
+  const bound=legacyPrimaryMultiWire(sourceSha,scopedPage);if(!bound)return null;
+  return {source:new Uint8Array(source),sourceSha,version,renderMode,fractionalPreview,scopedPage:bound};
+ }
+ if(Array.isArray(legacyRow)&&legacyRow.some(r=>Object.getOwnPropertyDescriptor(r??{},'kind')?.value==='legacy-primary-single')){
+  if(joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype)return null;
+  const bound=legacyPrimarySingleWire(sourceSha,scopedPage);if(!bound)return null;
+  return {source:new Uint8Array(source),sourceSha,version,renderMode,fractionalPreview,scopedPage:bound};
+ }
  const singleton=Object.getOwnPropertyDescriptor(scopedPage??{},'nativeSingleton');
  if(singleton){
   if(!Object.hasOwn(singleton,'value')||joint||contextualOriginal!==undefined||contextualEdition!==undefined||trailingUrlOriginal!==undefined||renderMode!=='standard'||fractionalPreview!==false||!hash(version)||!urlPdf(source)||Object.getPrototypeOf(source)!==Uint8Array.prototype||
@@ -274,6 +287,16 @@ function matchReply(data,request,nonce){
   return urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','atomicPrimaryProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&!!atomicPrimaryWireProof(p,request.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof);
  }
  if(data?.atomicPrimaryProof!==undefined)return false;
+ if(request.scopedPage?.rows?.[0]?.kind==='legacy-primary-multiline'){
+  const p=request.scopedPage,r=p.rows[0],proof=legacyPrimaryMultiProof(p,request.sourceSha,data?.legacyPrimaryMultiProof);
+  return !!proof&&urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','legacyPrimaryMultiProof'])&&data.kind==='scoped-reviewed'&&data.nonce===nonce&&data.version===request.version&&data.sourceSha===request.sourceSha&&data.pageNumber===p.pageNumber&&data.displayRotation===0&&hash(data.finalSha)&&data.finalSha!==data.sourceSha&&pdf(data.bytes,maxOutput)&&JSON.stringify(data.scopes)===JSON.stringify(r.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]))&&JSON.stringify(data.proofs)===JSON.stringify(proof.scales.map(q=>({scale:q.scale,removed:q.counts.map(c=>c.removed),written:q.counts.map(c=>c.written),finalDelta:q.counts.map(c=>c.changed)})));
+ }
+ if(data?.legacyPrimaryMultiProof!==undefined)return false;
+ const primarySingle=request.scopedPage?.rows?.[0]?.kind==='legacy-primary-single';
+ if(primarySingle){
+  const row=request.scopedPage.rows[0],receipt=data?.legacyPrimaryProof;
+  if(!urlDataKeys(data,['kind','version','nonce','bytes','sourceSha','finalSha','pageNumber','displayRotation','scopes','proofs','legacyPrimaryProof'])||!urlDataKeys(receipt,['group','revision','rowIndex','sourceSHA','targetSHA','sourceOnly','hostAdmitted','paintAuthority'])||receipt.group!==row.group||receipt.revision!==row.revision||receipt.rowIndex!==row.rowIndex||receipt.sourceSHA!==boundedSourceSHA256(row.original)||receipt.targetSHA!==boundedSourceSHA256(row.localized)||receipt.sourceOnly!==true||receipt.hostAdmitted!==false||receipt.paintAuthority!==false)return false;
+ }else if(data?.legacyPrimaryProof!==undefined)return false;
  if(request.scopedPage?.trailingUrl)return exactUrlWorkerReply(data,request,nonce);
  if(data?.urlProof!==undefined)return false;
  if(request.scopedPage){
@@ -402,6 +425,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
   if(!safe){reportScoped('request-admission');return null;}
   // Keep the same-origin host renderer identity solely in the private client
   // closure; functions and deadlines are never posted to the Worker.
+  const progress=!safe.scopedPage&&safe.renderMode==='standard'&&!safe.fractionalPreview?claimNativeReviewProgress(signal):null;
   const renderer=input.hostRenderer;
   const recipeKey=originRemaining&&safe.fractionalPreview&&typeof renderer==='function'?JSON.stringify([safe.plan,safe.allPageUnits]):null;
   busy=true;
@@ -413,7 +437,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
     const abort=()=>finishSingleton('worker-aborted');
     const done=value=>{
      if(finished)return;
-     finished=true;clearTimeout(timer);
+     finished=true;clearTimeout(timer);progress?.close();
      signal?.removeEventListener('abort',abort);
      if(receive){receive.onmessage=receive.onmessageerror=null;try{receive.close();}catch{}}
      if(transfer)try{transfer.close();}catch{}
@@ -423,7 +447,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      }
      resolve(value);
     };
-    timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},deadline);
+    const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{reportScoped('worker-timeout');done(null);},progress?Math.min(deadline,progress.remaining()):deadline);};
+    arm();
     signal?.addEventListener('abort',abort,{once:true});
     if(signal?.aborted){finishSingleton('worker-aborted');return;}
     try{
@@ -439,7 +464,13 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      receive.onmessage=async({data})=>{
       if(finished||seen)return;
       if(phaseObservation&&data?.kind==='singleton-phase-trace'){phaseObservation(data);return;}
-      seen=true;
+      if(progress&&data?.kind==='native-review-progress'){
+       if(!progress.current()){done(null);return;}
+       if(urlDataKeys(data,['kind','version','nonce','sourceSha','pageNumber','phase'])&&data.version===version&&data.nonce===nonce&&data.sourceSha===safe.sourceSha&&data.pageNumber===safe.plan.pageNumber&&reviewedNativeProgressStage(data.phase)&&progress.advance(data.phase))arm();
+       return; // no milestone is a result or acceptance
+      }
+      if(progress&&!progress.current()){done(null);return;}
+      seen=true;progress?.close();
       if(safe.scopedPage?.nativeSingleton){
        const proof=reviewedSingletonWorkerReply(data,safe,nonce,version);
        if(!proof){
@@ -471,6 +502,8 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const urlReceipt=safe.scopedPage?.trailingUrl?Object.freeze({edition:data.urlProof.edition,layoutSHA:data.urlProof.layoutSHA,revision:data.urlProof.revision,transactionCount:1,
        rows:Object.freeze(data.urlProof.rows.map(r=>Object.freeze({kind:r.kind,rowIndex:r.rowIndex,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,scope:Object.freeze(r.scope.slice()),...(r.protectedScope?{protectedScope:Object.freeze(r.protectedScope.slice())}:{})})))}):null;
       const nativeFit=safe.scopedPage?.nativeFit?disjointFitWireProof(safe.scopedPage,safe.sourceSha,data.scopes,data.proofs,data.nativeFitProof):null;
+      const primaryMulti=safe.scopedPage?.rows?.[0]?.kind==='legacy-primary-multiline'?legacyPrimaryMultiProof(safe.scopedPage,safe.sourceSha,data.legacyPrimaryMultiProof):null;
+      const primarySingle=safe.scopedPage?.rows?.[0]?.kind==='legacy-primary-single'?Object.freeze({...data.legacyPrimaryProof}):null;
       const atomicPrimary=safe.scopedPage?.atomicPrimary?atomicPrimaryWireProof(safe.scopedPage,safe.sourceSha,data.scopes,data.proofs,data.atomicPrimaryProof):null;
       const priorFo13=safe.priorFo13Page?JSON.parse(JSON.stringify(data.fo13Prior)):null;
       const fo13RasterAttribution=(safe.priorFo13Page||safe.scopedPage?.rows[0]?.kind==='fo13-two-line')?readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value):null;
@@ -479,13 +512,15 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
       const protectedScope=safe.scopedPage?.rows[0]?.kind==='tel-composite'?Object.freeze(data.protectedScope.slice()):null;
       const telFit=protectedScope?Object.freeze(data.telFit.map(r=>Object.freeze({...r}))):null;
       try{
-       if(await sha(snapshot)!==finalSha||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(await sha(snapshot)!==finalSha||progress&&!progress.current()||urlReceipt&&(!exactUrlWorkerReply(data,safe,nonce)||data.urlProof.rows.some((r,i)=>JSON.stringify(r.scope)!==JSON.stringify(urlReceipt.rows[i].scope)||JSON.stringify(r.protectedScope)!==JSON.stringify(urlReceipt.rows[i].protectedScope))||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(['fo13-two-line','fo13-page4'].includes(safe.scopedPage?.rows[0]?.kind)&&(!matchReply(data,safe,nonce)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs)||priorFo13&&JSON.stringify(data.fo13Prior)!==JSON.stringify(priorFo13))){done(null);return;}
        if(fo17&&(!exactFo17CompactReply(data)||JSON.stringify(data.canonicalRows)!==JSON.stringify(fo17Meta.canonicalRows)||JSON.stringify(data.measuredPoints)!==JSON.stringify(fo17Meta.measuredPoints)||data.sourceOmissionSHA!==fo17Meta.sourceOmissionSHA||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(safe.scopedPage?.nativeFit&&(!nativeFit||!matchReply(data,safe,nonce)||JSON.stringify(data.nativeFitProof)!==JSON.stringify(nativeFit)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        if(safe.scopedPage?.atomicPrimary&&(!atomicPrimary||!matchReply(data,safe,nonce)||JSON.stringify(data.atomicPrimaryProof)!==JSON.stringify(atomicPrimary)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(safe.scopedPage?.rows?.[0]?.kind==='legacy-primary-multiline'&&(!primaryMulti||!matchReply(data,safe,nonce)||JSON.stringify(data.legacyPrimaryMultiProof)!==JSON.stringify(primaryMulti)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
+       if(primarySingle&&(!matchReply(data,safe,nonce)||JSON.stringify(data.legacyPrimaryProof)!==JSON.stringify(primarySingle)||JSON.stringify(data.scopes)!==JSON.stringify(scopes)||JSON.stringify(data.proofs)!==JSON.stringify(proofs))){done(null);return;}
        const currentRasterAttribution=fo13RasterAttribution&&JSON.stringify(readFo13RasterAttribution(Object.getOwnPropertyDescriptor(data,'fo13RasterAttribution')?.value))===JSON.stringify(fo13RasterAttribution)?fo13RasterAttribution:null;
-       const receipt=Object.freeze({...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
+       const receipt=Object.freeze({...(primaryMulti?{legacyPrimaryMultiProof:primaryMulti}:{}),...(primarySingle?{legacyPrimaryProof:primarySingle}:{}),...(nativeFit?{nativeFit:freezeDisjointFitProof(nativeFit)}:{}),...(atomicPrimary?{atomicPrimary:deepFreezeAtomicPrimary(atomicPrimary)}:{}),...(currentRasterAttribution?{fo13RasterAttribution:currentRasterAttribution}:{}),...(priorFo13?{fo13Prior:Object.freeze({ ...priorFo13,scopes:Object.freeze(priorFo13.scopes.map(r=>Object.freeze(r))),proofs:Object.freeze(priorFo13.proofs.map(q=>Object.freeze({scale:q.scale,removed:Object.freeze(q.removed),written:Object.freeze(q.written),finalDelta:Object.freeze(q.finalDelta)})))})}:{}),...(fo17Meta??{}),...(urlReceipt?{urlReceipt}:{}),sourceSha:safe.sourceSha,finalSha,pageNumber:safe.scopedPage?.pageNumber??safe.plan.pageNumber,version,...(scopes?{scopes}:{}),...(protectedScope?{composite:true,protectedScope,telFit}:{}),...(safe.scopedPage?.displayRotation!==undefined?{displayRotation:safe.scopedPage.displayRotation}:{}),
         proofs:Object.freeze(proofs),fractionalRequired:safe.fractionalPreview,read:()=>snapshot.slice()});
        verifiedWorkerReplies.add(receipt);
        if(fractional){
@@ -498,7 +533,7 @@ export function createNativePdfWorkerClient({version,start,newChannel=()=>new Me
      };
      receive.start();startupStage='worker-transport-held';
      phaseObservation=beginSingletonPhaseObservation(safe,nonce,version);
-     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer,...(phaseObservation?{reviewedSingletonPhaseTrace:true}:{})},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
+     worker.postMessage({...safe,kind:safe.scopedPage?'scoped-review':'review',nonce,replyPort:transfer,...(phaseObservation?{reviewedSingletonPhaseTrace:true}:{}),...(progress?{nativeReviewProgress:true}:{})},[transfer,safe.source.buffer,...(safe.contextualOriginal?[safe.contextualOriginal.buffer]:[]),...(safe.trailingUrlOriginal?[safe.trailingUrlOriginal.buffer]:[])]);
     }catch{finishSingleton(startupStage);}
    });
   }finally{busy=false;}
