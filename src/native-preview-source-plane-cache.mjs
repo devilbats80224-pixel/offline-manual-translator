@@ -1,0 +1,79 @@
+// Source-only renderer reuse for one exact current ordinary Preview page.
+// Never retains target pixels, translations, a paint/Save proof, or a
+// PDF.js render task. The actual source canvases remain private to the
+// serialized direct source reader and are released after one reuse.
+export function createPreviewSourcePlaneCache(){
+ let saved=null;
+ const modes=new Set(['white','clean','embedded']),maxPixels=12000000;
+ const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
+ const dims=c=>Number.isSafeInteger(c?.width)&&Number.isSafeInteger(c?.height)&&c.width>0&&c.height>0&&c.width*c.height<=maxPixels;
+ const geometry=v=>{
+  try{
+   const names=['viewBox','transform','rotation','scale','userUnit','offsetX','offsetY','width','height'];
+   const values=names.map(k=>own(v,k));
+   if(!Array.isArray(values[0])||values[0].length!==4||!Array.isArray(values[1])||values[1].length!==6||!values[0].every(Number.isFinite)||!values[1].every(Number.isFinite)||!values.slice(2).every(Number.isFinite))return null;
+   return JSON.stringify(values);
+  }catch{return null;}
+ };
+ const pixels=async c=>{
+  if(!dims(c))return null;
+  const width=c.width,height=c.height,g=c.getContext('2d',{willReadFrequently:true}),b=g?.getImageData(0,0,width,height)?.data;
+  if(!(b instanceof Uint8ClampedArray)||b.length!==width*height*4)return null;
+  const digest=await hash(b);
+  return c.width===width&&c.height===height?{width,height,digest,bytes:b}:null;
+ };
+ const same=(a,b)=>!!a&&!!b&&a.width===b.width&&a.height===b.height&&a.digest===b.digest;
+ const exact=(c,s)=>{try{if(c.width!==s.width||c.height!==s.height)return false;const b=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,s.width,s.height).data;return b.length===s.bytes.length&&b.every((v,i)=>v===s.bytes[i]);}catch{return false;}};
+ const stamp=x=>({width:x.width,height:x.height,digest:x.digest});
+ const current=c=>{try{return c.current()===true;}catch{return false;}};
+ const input=c=>!!c&&!!c.document&&!!c.pageObject&&!!c.section&&typeof c.edition==='string'&&/^[a-f0-9]{64}$/u.test(c.edition)&&Number.isSafeInteger(c.page)&&c.page>0&&c.section.p===c.page&&c.pageObject.pageNumber===c.page&&dims(c.before)&&geometry(c.viewport)!==null&&current(c);
+ const sameInput=(c,r)=>input(c)&&c.document===r.document&&c.pageObject===r.pageObject&&c.section===r.section&&c.edition===r.edition&&c.page===r.page&&geometry(c.viewport)===r.viewport;
+ function dispose(r){if(!r)return;for(const p of r.planes.values())try{p.canvas.width=p.canvas.height=0;}catch{}r.planes.clear();}
+ function clear(){const old=saved;saved=null;dispose(old);}
+ async function remember(c,planes){
+  clear();const owned=new Set();
+  try{
+   if(!input(c)||!Array.isArray(planes))return owned;
+   const fixed={document:c.document,pageObject:c.pageObject,section:c.section,edition:c.edition,page:c.page,viewport:geometry(c.viewport),hostCanvas:c.before,host:null,planes:new Map()};
+   const host=await pixels(c.before);if(!host||!sameInput(c,fixed))return owned;fixed.host=stamp(host);const snapshots=[];
+   let total=0;
+   for(const p of planes){
+    if(!p||!modes.has(p.kind)||fixed.planes.has(p.kind)||!dims(p.canvas)||p.canvas===c.before||owned.has(p.canvas)||!sameInput(c,fixed))continue;
+    const viewport=geometry(p.viewport),width=p.canvas.width,height=p.canvas.height;
+    if(!viewport||Math.ceil(p.viewport.width)!==width||Math.ceil(p.viewport.height)!==height||total+width*height>maxPixels)continue;
+    const pixel=await pixels(p.canvas);if(!pixel||!sameInput(c,fixed)||geometry(p.viewport)!==viewport)continue;
+    fixed.planes.set(p.kind,{canvas:p.canvas,viewport,pixel:stamp(pixel)});snapshots.push({plane:p,pixel,viewport});owned.add(p.canvas);total+=width*height;
+   }
+   if(!owned.size||!sameInput(c,fixed)||!exact(c.before,host)||snapshots.some(p=>geometry(p.plane.viewport)!==p.viewport||!exact(p.plane.canvas,p.pixel)))return new Set();
+   saved=fixed;return owned;
+  }catch{return new Set();}
+ }
+ async function take(c){
+  const r=saved;saved=null;if(!r)return null;
+  let closed=false,valid=true;
+  const close=()=>{if(closed)return;closed=true;valid=false;dispose(r);};
+  try{
+   const fixed=async()=>{
+    if(closed||!valid||!sameInput(c,r))return valid=false;
+    const old=await pixels(r.hostCanvas),now=await pixels(c.before);
+    if(!same(old,r.host)||!same(now,r.host)||!sameInput(c,r)||!exact(r.hostCanvas,old)||!exact(c.before,now))return valid=false;
+    return true;
+   };
+   if(!await fixed()){close();return null;}
+   const used=new Set();
+   const read=async(kind,viewport)=>{
+    try{
+     const q=r.planes.get(kind),stamp=geometry(viewport);
+     if(!q||used.has(kind)||!stamp||stamp!==q.viewport||!await fixed()||geometry(viewport)!==stamp)return null;
+     const actual=await pixels(q.canvas);
+     if(!same(actual,q.pixel)||!await fixed()||geometry(viewport)!==stamp||!exact(q.canvas,actual))return null;
+     // Only this previously rendered source plane, never its render task.
+     used.add(kind);return q.canvas;
+    }catch{return null;}
+   };
+   return Object.freeze({read,close});
+  }catch{close();return null;}
+ }
+ return Object.freeze({remember,take,clear});
+}
