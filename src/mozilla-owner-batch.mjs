@@ -29,17 +29,18 @@ export function translateMozillaSourceVector({engine,service,model,sources,requi
 // all original ordered publication and fail after already-started work settles.
 export async function runOrderedMozillaOwners(input,run,{signal}={}){
  const output=new Array(input.length);const abort=()=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');};
- for(let start=0;start<input.length;start+=MOZILLA_BATCH_WIDTH){
-  abort();const work=input.slice(start,start+MOZILLA_BATCH_WIDTH),rows=await Promise.allSettled(work.map((item,i)=>Promise.resolve().then(()=>run(item,0))));
-  const failed=rows.find(r=>r.status==='rejected');if(failed)throw failed.reason;
-  abort();for(let i=0;i<rows.length;i++)output[start+i]=rows[i].value;
- }return output;
+ let next=0,failed;
+ const lane=async()=>{for(;;){abort();if(failed)return;const i=next++;if(i>=input.length)return;try{output[i]=await run(input[i],0);}catch(e){failed??=e;return;}}};
+ const results=await Promise.allSettled(Array.from({length:Math.min(MOZILLA_BATCH_WIDTH,input.length)},lane));
+ if(failed)throw failed;const refused=results.find(r=>r.status==='rejected');if(refused)throw refused.reason;abort();return output;
+
 }
 // Each request arrived only after its own existing corpus/context/term and
-// source check. Queue never deduplicates across physical owners and never
-// restarts a refused vector: per-row result/error is mapped to its own closure.
+// source check. Identical model wire and exact captured semantic context can share one
+// local model response, never an association/QA decision. Per-owner result
+// still maps back to its own closure, without repeating a refused vector.
 export function createMozillaPageBatch(send,{signal,current=()=>true}={}){
- let pending=[],timer=null,chain=Promise.resolve(),closed=false;
+ let pending=[],timer=null,chain=Promise.resolve(),closed=false;const memo=new WeakMap();
  const abortError=()=>new DOMException('已暫停','AbortError');
  const live=()=>!closed&&!signal?.aborted&&current()===true;
  const eligible=r=>typeof r.text==='string'&&r.meta&&typeof r.meta.source==='object'&&r.meta.source!==null&&typeof r.meta.context==='object'&&r.meta.context!==null;
@@ -58,5 +59,6 @@ export function createMozillaPageBatch(send,{signal,current=()=>true}={}){
  };
  const close=()=>{closed=true;if(timer!==null){clearTimeout(timer);timer=null;}rejectAll(pending.splice(0),abortError());};
  signal?.addEventListener('abort',close,{once:true});
- return {request(text,meta){return new Promise((resolve,reject)=>{const row={text,meta,resolve,reject};if(!live()||!eligible(row)){reject(abortError());return;}pending.push(row);if(pending.length>=MOZILLA_BATCH_WIDTH)launch();else if(timer===null)timer=setTimeout(launch,0);});},async close(){if(timer!==null){clearTimeout(timer);timer=null;}if(pending.length)launch();await chain;close();signal?.removeEventListener('abort',close);}};
+ return {request(text,meta){return new Promise((resolve,reject)=>{const row={text,meta,resolve,reject};if(!live()||!eligible(row)){reject(abortError());return;}const context=meta.context,key=JSON.stringify([meta.area??'body',text]);let prior=memo.get(context);if(!prior){prior=new Map();memo.set(context,prior);}const reused=prior.get(key);if(reused){reused.then(v=>{if(live())resolve(v);else reject(abortError());},e=>{if(live())reject(e);else reject(abortError());});return;}
+ const promise=new Promise((yes,no)=>{row.resolve=yes;row.reject=no;});prior.set(key,promise);promise.then(resolve,reject);pending.push(row);if(pending.length>=MOZILLA_BATCH_WIDTH)launch();else if(timer===null)timer=setTimeout(launch,0);});},async close(){if(timer!==null){clearTimeout(timer);timer=null;}if(pending.length)launch();await chain;close();signal?.removeEventListener('abort',close);}};
 }
