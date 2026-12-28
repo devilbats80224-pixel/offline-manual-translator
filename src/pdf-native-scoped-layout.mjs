@@ -516,3 +516,100 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
   };
  }catch{return null;}
 }
+
+ // Private proof for two independently verified same-original page owners.
+ // The existing strict source→candidate direct witness remains mandatory.
+ // This receipt is only a current visual canvas proof, never a Save grant.
+ const independentScopedOwners=new WeakMap();
+ const scopedEqual=(a,b)=>{
+  if(a.length!==b.length)return false;
+  if(a instanceof Uint8ClampedArray&&b instanceof Uint8ClampedArray&&a.byteOffset%4===0&&b.byteOffset%4===0&&a.length%4===0){
+   const x=new Uint32Array(a.buffer,a.byteOffset,a.length/4),y=new Uint32Array(b.buffer,b.byteOffset,b.length/4);
+   for(let i=0;i<x.length;i++)if(x[i]!==y[i])return false;return true;
+  }
+  return a.every((n,i)=>n===b[i]);
+ };
+ const scopedChanged=(a,b,k)=>a[k]!==b[k]||a[k+1]!==b[k+1]||a[k+2]!==b[k+2]||a[k+3]!==b[k+3];
+ const scopedContains=(r,x,y)=>r[0]<=x&&x<r[2]&&r[1]<=y&&y<r[3];
+ const scopedRead=(canvas,w,h)=>{const p=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;return p instanceof Uint8ClampedArray&&p.length===w*h*4?new Uint8ClampedArray(p):null;};
+ const scopedBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+ const scopedProject=(q,tx,w,h)=>{
+   if(!scopedBox(q))return null;
+   const [a,b,c,d,e,f]=tx,ps=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(([x,y])=>[a*x+c*y+e,b*x+d*y+f]);
+   const r=[Math.floor(Math.min(...ps.map(p=>p[0]))),Math.floor(Math.min(...ps.map(p=>p[1]))),Math.ceil(Math.max(...ps.map(p=>p[0]))),Math.ceil(Math.max(...ps.map(p=>p[1])))];
+   return scopedBox(r)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h?r:null;
+ };
+ export function captureIndependentScopedOwner({before,candidate,viewport,scopes,protectedScopes=[],crossProtectedScopes=[],current}={}){
+  try{
+   const w=before?.width,h=before?.height,tx=viewport?.transform;
+   if(!before||!candidate||before===candidate||candidate.width!==w||candidate.height!==h||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(tx)||tx.length!==6||!tx.every(Number.isFinite)||tx[1]!==0||tx[2]!==0||!(tx[0]>0&&tx[3]<0)||viewport.rotation!==0||typeof current!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||!Array.isArray(crossProtectedScopes))return null;
+   const transform=tx.slice(),project=q=>scopedProject(q,transform,w,h),ownScopes=scopes.map(q=>q.slice()),protectedCopies=protectedScopes.map(q=>q.slice()),crossCopies=crossProtectedScopes.map(q=>q.slice());
+   const ranges=ownScopes.map(project),protectedRanges=protectedCopies.map(project),crossRanges=crossCopies.map(project);
+   if([...ranges,...protectedRanges,...crossRanges].some(q=>!q))return null;
+   const source=scopedRead(before,w,h),output=scopedRead(candidate,w,h);
+   if(!source||!output)return null;
+   let live=true,consumed=false;
+   const geometry=()=>viewport.transform===tx&&scopedEqual(tx,transform)&&viewport.rotation===0&&before.width===w&&before.height===h;
+   const originalCurrent=()=>geometry()&&scopedEqual(scopedRead(before,w,h)??[],source);
+   const identityCurrent=()=>{try{return live=live&&originalCurrent()&&current()===true&&originalCurrent();}catch{return live=false;}};
+   const candidateFixed=()=>candidate.width===w&&candidate.height===h&&scopedEqual(scopedRead(candidate,w,h)??[],output)&&candidate.width===w&&candidate.height===h;
+   const exact=()=>!consumed&&candidateFixed()&&identityCurrent()&&candidateFixed();
+   if(!exact()||!scopedDirectCanvasWitness(before,candidate,ownScopes,viewport,null,protectedCopies)||!exact())return null;
+   const mask=new Uint8Array(w*h);let changed=0;
+   for(let i=0;i<mask.length;i++){
+    const k=i*4;if(source[k+3]!==255||output[k+3]!==255)return null;
+    if(!scopedChanged(source,output,k))continue;
+    const x=i%w,y=Math.floor(i/w);
+    if(!ranges.some(r=>scopedContains(r,x,y))||protectedRanges.some(r=>scopedContains(r,x,y)))return null;
+    mask[i]=1;changed++;
+   }
+   if(!changed||!exact())return null;
+   const token=Object.freeze({previewOnly:true,sourceOnly:true,paintAuthority:false,saveVerified:false});
+   independentScopedOwners.set(token,{before,candidate,viewport,w,h,transform,source,output,mask,ranges,protectedRanges,crossRanges,identityCurrent,originalCurrent,candidateFixed,exact,consume:()=>{consumed=true;}});
+   return token;
+  }catch{return null;}
+ }
+ export function composeIndependentScopedOwnerCanvases({before,target,viewport,owners,current}={}){
+  let prior=null,expectedWrite=null,ctx=null,w=0,h=0,wrote=false;
+  const write=p=>{const im=ctx.createImageData(w,h);im.data.set(p);ctx.putImageData(im,0,0);};
+  try{
+   if(typeof current!=='function'||!Array.isArray(owners)||owners.length<2||Reflect.ownKeys(owners).length!==owners.length+1)return null;
+   const tokens=Array.from({length:owners.length},(_,i)=>{const d=Object.getOwnPropertyDescriptor(owners,String(i));return d&&Object.hasOwn(d,'value')?d.value:null;});if(tokens.some(t=>!t)||new Set(tokens).size!==tokens.length)return null;
+   const proofs=tokens.map(t=>independentScopedOwners.get(t)),first=proofs[0];
+   if(!first||first.before!==before||first.candidate!==target||first.viewport!==viewport||proofs.some(p=>!p||p.before!==before||p.viewport!==viewport||p.w!==first.w||p.h!==first.h||!scopedEqual(p.transform,first.transform)||!scopedEqual(p.source,first.source))||new Set(proofs.map(p=>p.candidate)).size!==proofs.length)return null;
+   w=first.w;h=first.h;ctx=target.getContext('2d',{willReadFrequently:true});prior=first.output.slice();
+   const ownRefs=()=>owners.length===tokens.length&&tokens.every((t,i)=>{const d=Object.getOwnPropertyDescriptor(owners,String(i));return d&&Object.hasOwn(d,'value')&&d.value===t;});
+   const stable=()=>ownRefs()&&proofs.every(p=>p.originalCurrent()&&p.candidateFixed());
+   const exact=()=>stable()&&proofs.every(p=>p.exact())&&current()===true&&proofs.every(p=>p.exact())&&stable();
+   if(!exact())return null;
+   const merged=first.source.slice(),union=new Uint8Array(w*h);
+   for(const p of proofs)for(let i=0;i<union.length;i++)if(p.mask[i]){
+    const x=i%w,y=Math.floor(i/w);
+    if(union[i]||proofs.some(q=>q!==p&&[...q.protectedRanges,...q.crossRanges].some(r=>scopedContains(r,x,y))))return null;
+    union[i]=1;merged.set(p.output.subarray(i*4,i*4+4),i*4);
+   }
+   if(!exact())return null;
+   // Only the real actual displayed target is mutated; each separate input
+   // was completed from the same independently current original.
+   expectedWrite=merged;wrote=true;write(merged);
+   const sameMerged=()=>scopedEqual(scopedRead(target,w,h)??[],merged);
+   const sourcesFixed=()=>ownRefs()&&proofs.every(p=>p.originalCurrent())&&proofs.slice(1).every(p=>p.candidateFixed());
+   const identities=()=>sourcesFixed()&&proofs.every(p=>p.identityCurrent())&&proofs.slice(1).every(p=>p.exact())&&current()===true&&proofs.every(p=>p.identityCurrent())&&proofs.slice(1).every(p=>p.exact())&&sourcesFixed();
+   if(!sameMerged()||!identities()||!sameMerged())throw Error('same-original-owner-composite-held');
+   const ranges=proofs.flatMap(p=>p.ranges),protectedRegions=proofs.flatMap(p=>[...p.protectedRanges,...p.crossRanges]);
+   // The sealed previous owner pixels and explicit protected neighbors are
+   // immutable during any later generic paint. The exterior may only be
+   // used by the existing independent subsequent owner transaction.
+   const retainedMask=union.slice();for(let i=0;i<retainedMask.length;i++){const x=i%w,y=Math.floor(i/w);if(protectedRegions.some(q=>scopedContains(q,x,y)))retainedMask[i]=1;}
+   const retainedCurrent=()=>{if(target.width!==w||target.height!==h)return false;const now=scopedRead(target,w,h);if(!now)return false;for(let i=0;i<retainedMask.length;i++)if(retainedMask[i]&&scopedChanged(now,merged,i*4))return false;return true;};
+   let live=true;const check=()=>{try{return live=live&&ownRefs()&&proofs.every(p=>p.originalCurrent())&&retainedCurrent()&&proofs.every(p=>p.identityCurrent())&&current()===true&&proofs.every(p=>p.identityCurrent())&&ownRefs()&&proofs.every(p=>p.originalCurrent())&&retainedCurrent();}catch{return live=false;}};
+   if(!check())throw Error('same-original-owner-current-held');
+   for(const p of proofs)p.consume();
+   wrote=false;
+   return Object.freeze({ranges:Object.freeze(ranges.map(q=>Object.freeze(q.slice()))),check,previewOnly:true,sourceOnly:true,paintAuthority:false,saveVerified:false});
+  }catch{if(wrote&&ctx&&prior&&expectedWrite)try{
+   // Only roll back our own exact committed bytes, never a newer generation
+   // or foreign pixels written by a caller during a failed current check.
+   if(current()===true&&target.width===w&&target.height===h&&scopedEqual(scopedRead(target,w,h)??[],expectedWrite))write(prior);
+  }catch{}return null;}
+ }

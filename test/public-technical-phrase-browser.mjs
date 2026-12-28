@@ -35,7 +35,7 @@ import reconstructedPack from '../src/public-reconstructed-body-catalog.json' wi
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
-import {exactPreviewPdfPixels,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {buildRetainedIndependentPreview} from './native-retained-independent-preview.mjs';
@@ -538,9 +538,11 @@ let urlInfo;
 async function urlSourceInfo(){
  if(urlInfo)return urlInfo;
  const open=data=>getDocument({data:new Uint8Array(data),disableFontFace:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
- const task=open(input);let originals,view,preview;
+ const task=open(input);let originals,view,preview,directViewports;
  try{
-  const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();view=p.getViewport({scale:1});preview=p.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))});
+  const d=await task.promise,p=await d.getPage(2),raw=await p.getTextContent();view=p.getViewport({scale:1});const maxScale=Math.min(1.8,1200/Math.max(view.width,view.height));preview=p.getViewport({scale:maxScale});
+   // Independent source geometry at each actual supported direct proof scale.
+   directViewports=[1.5,1].filter(scale=>scale<=maxScale).map(scale=>p.getViewport({scale}));
   const {section}=await extractNativePdfPageText({pg:p,raw,view,p:2,OPS});originals=[];
   for(const r of publicTrailingUrlRows(row.sha256)){
    const u=section.units[r.rowIndex];if(!u||H(u.text)!==r.sourceSHA||u.boxes.length!==1){firstVisualFailure={case:'source-native'};throw Error('URL original source identity');}
@@ -552,7 +554,7 @@ async function urlSourceInfo(){
  }finally{await task.destroy();}
  const p=originals[0],read=await readTrailingUrlNativeSourcePlan({source:new Uint8Array(input),sourceSha:row.sha256,pageNumber:2,original:p.original,target:p.target,open,OPS});
  if(!read){firstVisualFailure={case:'source-omission'};throw Error('independent source URL geometry');}p.box=read.plan.box;p.protectedBox=[p.box[0],p.box[1],read.plan.urlEnd,p.box[3]];p.prefix=read.plan.prefixTarget;p.url=read.plan.url;p.urlBox=[read.plan.urlX,p.box[1],read.plan.urlEnd,p.box[3]];p.urlX=read.plan.urlX;p.urlEnd=read.plan.urlEnd;p.baseline=read.plan.baseline;
- return urlInfo={rows:originals,view,preview};
+ return urlInfo={rows:originals,view,preview,directViewports};
 }
 async function verifyUrlPreview(view){
  let phase='source-geometry',detail={case:phase};
@@ -562,17 +564,17 @@ async function verifyUrlPreview(view){
   const select=view.locator('#pdf-compare-page');if(await select.inputValue()!=='2')await select.selectOption('2');
   phase='compare-ready';detail={case:phase};
   await view.waitForFunction(()=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page==='2'&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},null,{timeout:60000});
-  const dims=await view.evaluate(()=>({width:document.getElementById('pdf-compare-before')?.width,height:document.getElementById('pdf-compare-before')?.height,urlProof:document.getElementById('pdf-compare-stage')?.dataset.urlProof??null,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath??null}));
+  const dims=await view.evaluate(()=>({width:document.getElementById('pdf-compare-before')?.width,height:document.getElementById('pdf-compare-before')?.height,afterWidth:document.getElementById('pdf-compare-after')?.width,afterHeight:document.getElementById('pdf-compare-after')?.height,urlProof:document.getElementById('pdf-compare-stage')?.dataset.urlProof??null,renderPath:document.getElementById('pdf-compare-stage')?.dataset.renderPath??null}));
   const typed=(()=>{try{return publicTrailingUrlDiagnostic(JSON.parse(dims.urlProof));}catch{return null;}})();
   const renderPath=['direct','pdf','local-region-original','reviewed-atlas'].includes(dims.renderPath)?dims.renderPath:null;
-  phase='projection';const projected=[...geo.rows.map(r=>r.box),geo.rows[0].urlBox].map(b=>exactPreviewPdfPixels(b,geo.preview,dims.width,dims.height));
-  detail={case:phase,width:dims.width,height:dims.height,expectedWidth:Math.ceil(geo.preview.width),expectedHeight:Math.ceil(geo.preview.height),projected,renderPath,typed};
-  need(projected.every(Boolean),'URL exact preview projected regions');
+  phase='projection';const selectedViewport=selectExactPreviewViewport(geo.preview,geo.directViewports,dims),projected=[...geo.rows.map(r=>r.box),geo.rows[0].urlBox].map(b=>exactPreviewPdfPixels(b,selectedViewport,dims.width,dims.height));
+  detail={case:phase,width:dims.width,height:dims.height,expectedWidth:Math.ceil(geo.preview.width),expectedHeight:Math.ceil(geo.preview.height),matchedViewportScale:selectedViewport?.scale??null,projected,renderPath,typed};
+  need(selectedViewport&&projected.every(Boolean),'URL exact preview projected regions');
   phase='pixel-gate';detail={...detail,case:phase};
   const pixels=await view.evaluate(previewRasterChanges,{boxes:projected,width:dims.width,height:dims.height,page:2,compactStart:projected.length});
   detail={...detail,pixels};
   need(pixels?.length===projected.length&&pixels.slice(0,-1).every(q=>q.changed>=20&&q.removed>=8&&q.added>=8)&&pixels.at(-1).exactChanged===0,'URL actual preview prefix/companion and literal URL pixels');
-  const protectedBox=exactPreviewPdfPixels(geo.rows[0].protectedBox,geo.preview,dims.width,dims.height);
+  const protectedBox=exactPreviewPdfPixels(geo.rows[0].protectedBox,selectedViewport,dims.width,dims.height);
   const protectedWitness=await view.evaluate(protectedUrlExterior,{protectedBox,ownedBox:projected[0],width:dims.width,height:dims.height,channels:4,page:2});
   detail={...detail,protectedWitness};need(protectedWitness?.changed===0,'URL original protected row exterior and halo unchanged');protectedPreviewRows++;
   phase='host-admission';detail={...detail,case:phase};need(renderPath==='direct'&&typed?.stage==='worker-verified'&&typed.placed===geo.rows.length&&!typed.fallback&&(!typed.hostTile||typed.hostTile.reason==='composed'),'URL actual native direct host proof, no fallback');urlHostPreview=typed.placed;
