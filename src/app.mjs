@@ -4225,7 +4225,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const reusesAhead=new Map();
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
       const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
-      async function preparePageDraft(index){
+      const preparedDocumentRelations=new Map();
+      async function preparePageRelations(index){
         const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc,automaticRevision=coverageRevision(j);
         const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,automaticRevision,alternateDocumentContext),officeContext=officeSourceContext(coverageDoc);
         let officeValid=true;const officeCurrent=u=>officeValid=officeValid&&officeContext?.current(u,s)===true&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&Array.isArray(automaticRevision)&&(()=>{const now=coverageRevision(j);return Array.isArray(now)&&now.length===automaticRevision.length&&automaticRevision.every((v,k)=>now[k]===v);})();
@@ -4287,6 +4288,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
+        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
+      }
+      async function preparePageDraft(index){
+        let preflight=preparedDocumentRelations.get(index);preparedDocumentRelations.delete(index);
+        if(!preflight?.batchCurrent())preflight=await preparePageRelations(index);
+        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
         async function currentAutomaticHit(u,canonical=null){
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
@@ -4729,6 +4736,16 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,officeCurrent:plan.officeCurrent,association:plan.association,reviewedCompleteAssociations:plan.reviewedCompleteAssociations,guarded:count>1});
           offset+=plan.units.length;
         }
+      }
+      // Native candidate: establish every current approved page relation
+      // before any fresh model request. Reuse the same captured lookup at
+      // ordinary page resolution; only an actual changed generation may
+      // require a fresh lookup. Geometry and owner-specific QA remain local.
+      if(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!focus&&!one&&j.doc.renderComparison){
+       for(let index=j.sections.length;index<stopAt;index++){
+        if(signal.aborted||cancelled)throw new DOMException('已暫停','AbortError');
+        const p=await preparePageRelations(index);if(!p.batchCurrent())throw Error('原始頁面或詞庫已變更，請重新翻譯。');preparedDocumentRelations.set(index,p);
+       }
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
         // Prior page and all paired drafts have safely settled here; never
