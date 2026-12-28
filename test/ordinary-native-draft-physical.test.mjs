@@ -15,7 +15,7 @@ import {proveRecoveredOverlappingSourceRows,recoveredOpticalSourceRowsCurrent} f
 const H=b=>createHash('sha256').update(b).digest('hex');
 const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
 const current=()=>true;
-async function originalFixture(longTranscript){
+async function originalFixture(longTranscript,fragmented=false){
  const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
  const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
  const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
@@ -28,13 +28,14 @@ async function originalFixture(longTranscript){
  const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
  const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
- const lines=['BT /F1 10 Tf 20 142 Td (Verify that the cover is) Tj ET','BT /F1 10 Tf 20 128 Td (closed before operating the tool.) Tj ET','BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET'];
+ const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
+ const lines=[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET'];
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
 function canvas(w,h){const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;}
-async function actualOwner(longTranscript){
- const source=await originalFixture(longTranscript),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
+async function actualOwner(longTranscript,fragmented=false){
+ const source=await originalFixture(longTranscript,fragmented),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
  const unit=section.units.find(u=>u.orig==='Verify that the cover is closed before operating the tool.');assert.ok(unit&&unit.boxes.length===2);
  const ordinal=section.units.indexOf(unit),sections=[section],fileDigest=H(source),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
  const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map(),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
@@ -77,5 +78,17 @@ test('actual long ordinary original retains full raw transcript without reviewed
   const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
   assert.ok(token,'actual complete raw original last stage '+stages.at(-1));const proof=readAdaptiveParagraphSource(token);
   assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.sourceOperatorCount>192);assert.equal(proof.target,f.committedTarget);
+ }finally{await f.task.destroy();}
+});
+
+test('actual embedded native original retains every fragmented show of a complete ordinary line beyond old 24 cap',async()=>{
+ const f=await actualOwner(false,true),stages=[];
+ try{
+  const {captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs');
+  const trace=captureBoundedNativeLogicalOmissionTranscript(f.pg,await f.pg.getOperatorList(),OPS);
+  assert.ok(trace?.out.length>24,'actual pinned PDF.js kept fragmented shows');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.ok(token,'actual complete source beyond 24 show positions: '+stages.at(-1));
+  const proof=readAdaptiveParagraphSource(token);assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(proof.draftOnly,true);assert.equal(proof.paintAuthority,false);
  }finally{await f.task.destroy();}
 });

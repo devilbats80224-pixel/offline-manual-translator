@@ -1,6 +1,6 @@
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {captureNativeVectorOpticalSelection} from './native-vector-optical-protection.mjs';
-import {matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.mjs';
+import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {captureNativeProtectedNeighborPlan,readNativeProtectedNeighborEnvelopeScopes} from './native-protected-neighbor-optical.mjs';
 import {readNativeRunInCelsiusPhysicalGroup,projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
 import {captureNativeRecoveredCurrentOwner} from './reviewed-recovered-native-target.mjs';
@@ -222,12 +222,9 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const sourceRuns=[],usedShows=new Set(),lineShowGroups=[];
   for(const [tile,{b,indices}] of lineRows.entries()){
    const scope=sourceScopes[tile],identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return hold('ordinary-primary-source-line-show-missing');
-   if(ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical){
-    const matched=matchRecoveredPhysicalLineShows(trace.out,scope,b.text,{microIdentity:true});if(!matched)return hold('ordinary-primary-source-line-show-missing');
-    candidates.push(...matched.map(g=>g.map(i=>trace.out[i])));
-   }else{
-    for(let i=0;i<trace.out.length;i++){let text='',runs=[];for(let j=i;j<Math.min(i+24,trace.out.length);j++){const q=trace.out[j],part=normal(q.text);if(!part){if(j===i)break;continue;}if(!q.eligible||!inside(q.bounds,scope,.25))break;text+=part;runs.push(q);if(identity.exact(text)){candidates.push(runs);break;}if(!identity.prefix(text))break;}}
-   }
+   const matcher=ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical?matchRecoveredPhysicalLineShows:matchBoundedNativeLineShows;
+   const matched=matcher(trace.out,scope,b.text,{microIdentity:true});if(!matched)return hold('ordinary-primary-source-line-show-missing');
+   candidates.push(...matched.map(g=>g.map(i=>trace.out[i])));
    const runs=candidates.length===1?candidates[0]:null,items=indices.map(i=>raw.items[i]);
    if(!runs)return hold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing');if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return hold('ordinary-primary-source-line-membership-held');
    const aliases=new Set(items.map(i=>i.fontName));for(const r of runs)usedShows.add(r.i);
