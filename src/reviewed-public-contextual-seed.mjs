@@ -7,6 +7,7 @@ import {captureNativeItemOwnershipRowsForDocument} from './native-item-ownership
 import {ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent} from './upload-coverage.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
 import {captureReviewedFallbackGlossary} from './reviewed-pair-app-bridge.mjs';
+import {capturePriorSeedDirectConsumableGlossary} from './prior-seed-current-consumable.mjs';
 import {renderText} from './core.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -84,7 +85,7 @@ export async function readReviewedPublicContextualSeedPage({doc,section,scope,pr
   for(let i=0;i<units.length;i++){
    const unit=units[i],selected=owners.get(i),owner=selected?.owner;if(owner?.role!=='native-extraction-source-items-only'||!owner.indices?.length)continue;
    const seed=bindings.get(unit);if(!seed||seed.scope!==scope||seed.unitSha!==owner.sourceSHA)continue;
-   const lexical=captureReviewedFallbackGlossary(unit.orig,terms,profile);if(!lexical)continue;
+   const lexical=captureReviewedFallbackGlossary(unit.orig,terms,profile)??capturePriorSeedDirectConsumableGlossary(unit.orig,seed.translation,terms,profile);if(!lexical)continue;
    let rowValid=true;
    const rowFixed=()=>targets.current(i)&&selected.current()&&unit.orig===source[i]&&unit.text===source[i]&&lexical()&&targets.current(i);
    const rowLive=()=>{if(!rowValid)return false;try{

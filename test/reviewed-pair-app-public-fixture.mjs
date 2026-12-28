@@ -162,7 +162,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
    const context={nativePageLines:lines,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},chamberScope,cassetteFeedContext,documentDigest:edition,sourcePage:page,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageRotation:section.view?.rotation,nativePageView:section.view,nativeDocumentLines:documentLines,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(documentLines),documentScope:scope};
    const args={doc,units,current:()=>true,terms,context,overridden:()=>false},receipts=await prepareContextBatchPage(index,args);
    // Reuse this already-opened exact original, never another extraction.
-   // The existing 418-row historical seed must cold-read the selected MIT
+   // The existing 421-row historical seed must cold-read the selected MIT
    // complete procedure on the true current native owner, not just hash
    // metadata or a newly generated same-product history record.
    const historical=records.find(r=>r.sourceSHA==='b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3'&&r.contextSHA==='a40de41d38d4a7d19be1572eb5adcd7f28e114fff4fb1d4e0804d7eb9be6c589');
@@ -170,7 +170,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const original={...doc,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},revision=['prior-context-backfill'],unit=units[historical.ordinal-1];
     let durable,writes=0;const move=async update=>{if(update){const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
     const make=()=>createDurableMemory({move,seed:()=>({automatic:serializeAutomaticMemory([]),corrections:'',glossary:''}),validate:x=>x});
-    const first=make(),initial=await first.start(),seeded=await installVerifiedContextualBackfill(first,initial,{allowed:()=>true});assert.equal(seeded?.report.inserted,418);assert.equal(writes,2);
+    const first=make(),initial=await first.start(),seeded=await installVerifiedContextualBackfill(first,initial,{allowed:()=>true});assert.equal(seeded?.report.inserted,421);assert.equal(writes,2);
     const cold=make(),restored=await cold.start(),stored=readAutomaticMemory(restored.data.automatic),sourceProof=captureImageCoverageContext(original,page,revision,captureDocumentSourceContext(original));
     const input={doc:original,page,unit,profile,terms,context:{...context,nativeDocumentRef:original,automaticMemoryScope:scope},sourceProof,readRevision:()=>revision,current:()=>true,blocked:()=>false};
     const exact=await lookupVerifiedContextualMemory(stored,input);assert.ok(exact?.current());assert.equal(H(exact.text),historical.targetSHA);assert.equal(await lookupVerifiedContextualMemory(stored,{...input,blocked:()=>true}),null);

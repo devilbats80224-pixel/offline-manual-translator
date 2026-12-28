@@ -1,4 +1,5 @@
 import {cleaningTool} from './supply-labels.mjs';
+import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 
 // Full manufacturer part numbers verified against catalogues and supplier manuals.
 // Entries include the packaging suffix; the value never invents a pack count.
@@ -39,10 +40,21 @@ export function deriveConsumableTerms(sections){
  const known=new Map(),conflicts=new Set(),seen=new Set();
  const publisher=sections.slice(0,3).some(page=>page.units.some(x=>/\b(?:foamtecintlwcc\.com|foamtec international)\b/iu.test(x.text)));
  for(const section of sections){
+  const pageLines=section.units.map(x=>x.text);
   for(const item of section.units){
-   if(publisher)for(const id of item.text.matchAll(ids))seen.add(id[0].toLowerCase());
+   // An exact complete, context-qualified RPS maintenance role prints a
+   // composite kit identifier, not an independent product SKU on each token.
+   // The same kit legitimately names different consumables. Do not infer a
+   // single part/family from either token; ordinary standalone identifiers
+   // and all genuine conflicting families/grades retain the existing policy.
+   const spans=/(?<![A-Za-z0-9-])HT\d{4,8}[A-Z]{0,3}(?:-\d+)?\s+RPS\d{1,3}(?![A-Za-z0-9-])/giu;
+   const kitMatches=[...item.text.matchAll(spans)];
+   const reading=kitMatches.length?readRpsMaintenanceBody(item.text,pageLines):null;
+   const kitOwns=(index,length)=>!!reading&&!reading.conflict&&kitMatches.some(m=>index>=m.index&&index+length<=m.index+m[0].length);
+   if(publisher)for(const id of item.text.matchAll(ids))if(!kitOwns(id.index,id[0].length))seen.add(id[0].toLowerCase());
    for(const hit of item.text.matchAll(pair)){
     const [,sku0,product]=hit;
+    if(kitOwns(hit.index,sku0.length))continue;
     const sku=sku0.toUpperCase(),key=sku.toLowerCase();
     const family=canonical(product),spec=gradeSpec(product),grit=spec.grit;
     if(conflicts.has(key))continue;

@@ -114,3 +114,35 @@ test('prior seed owns exact previous target through current callbacks and holds 
  assert.equal(priorSeedCanonicalAllows({text:'仍待確認',review:true},target),true);
  assert.match(code,/const rowFixed=\(\)=>targets\.current\(i\)&&selected\.current\(\).*lexical\(\)&&targets\.current\(i\)/u);assert.match(code,/const active=current\(\);targets\.observe\(\)/u);assert.match(code,/const now=readRevision\(\);targets\.observe\(\)/u);assert.match(code,/const override=blocked\(unit\);targets\.observe\(\)/u);
 });
+
+test('prior reviewed exact current consumable slot is not rejected solely by display order; wrong role/number/SKU or observed map drift holds',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const {resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const {parseGlossary}=await import('../src/core.mjs');
+ const {captureReviewedFallbackGlossary}=await import('../src/reviewed-pair-app-bridge.mjs');
+ const {capturePriorSeedDirectConsumableGlossary}=await import('../src/prior-seed-current-consumable.mjs');
+ const source='Use XS101 MiraSWABS® with IPA and XS102 280 Grit Diamond ScrubPAD.';
+ const target='使用 XS101 MiraSWABS® 超細纖維無塵清潔棉棒與 IPA，以及 XS102 280 Grit 鑽石研磨墊（Diamond ScrubPAD）。';
+ const defaults=parseGlossary(defaultTerms('fab')),catalogue=deriveConsumableTerms([{units:[{text:source}]}]);
+ const resolve=current=>resolveScopedLexicalTerms({defaults,current,catalogue,reviewed:new Map()}).terms;
+ const terms=resolve(defaults);assert.equal(captureReviewedFallbackGlossary(source,terms,'fab'),null);
+ const live=capturePriorSeedDirectConsumableGlossary(source,target,terms,'fab');assert.ok(live?.());
+ for(const wrong of [target.replace('超細纖維無塵清潔棉棒','無塵棉棒'),target.replace('280 Grit','360 Grit'),target.replace('XS102','XS103'),target.replace('鑽石研磨墊','鑽石研磨帶'),target+' XS101'])assert.equal(capturePriorSeedDirectConsumableGlossary(source,wrong,terms,'fab'),null);
+ const changed=new Map(defaults);changed.set('miraswabs','使用者不同指定');assert.equal(capturePriorSeedDirectConsumableGlossary(source,target,resolve(changed),'fab'),null);
+ const value=terms.get('xs101');terms.set('xs101','另一個耗材');assert.equal(live(),false);terms.set('xs101',value);assert.equal(live(),false);
+ assert.equal(capturePriorSeedDirectConsumableGlossary('Use XS101 with IPA.',target,resolve(defaults),'fab'),null);
+});
+
+test('exact source sponge trademark and full translated generic noun are sufficient without redundant English Sponge',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const {resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs');
+ const {defaultTerms}=await import('../src/glossary.mjs');
+ const {parseGlossary}=await import('../src/core.mjs');
+ const {capturePriorSeedDirectConsumableGlossary}=await import('../src/prior-seed-current-consumable.mjs');
+ const source='Use XS105 UltraSOLV® Sponge and DI water.',target='使用 XS105 UltraSOLV® 無塵清潔海綿與去離子水。';
+ const defaults=parseGlossary(defaultTerms('fab')),catalogue=deriveConsumableTerms([{units:[{text:source}]}]);
+ const terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:new Map()}).terms;
+ assert.ok(capturePriorSeedDirectConsumableGlossary(source,target,terms,'fab')?.());
+ for(const wrong of [target.replace('UltraSOLV®','UltraSOLV'),target.replace('UltraSOLV®','MiraSWAB®'),target.replace('無塵清潔海綿','無塵布'),target.replace('XS105','XS106')])assert.equal(capturePriorSeedDirectConsumableGlossary(source,wrong,terms,'fab'),null);
+});

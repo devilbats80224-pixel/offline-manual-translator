@@ -12,7 +12,7 @@ const fields=['key','translation','edition','page','ordinal','sourceSHA','target
 let verified=null;
 function verifiedRows(){
  if(verified)return verified;
- if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||pack.rows.length!==418)return null;
+ if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||pack.rows.length!==421)return null;
  const source=new Map(bundledReviewedPairSourcePins().filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
  const keys=new Set(),rows=[];
  for(const r of pack.rows){
