@@ -75,3 +75,15 @@ test('a capped retry cannot restart or extend its original absolute deadline',as
  const canceled=startNativeReviewJob({clock:()=>now,remainingCap:initial.remaining,work:()=>{canceledDispatch=true;}});
  assert.equal(await canceled.pending,null);assert.equal(canceledDispatch,false);
 });
+
+test('private progress lease is one-use, silent actual idle watchdog still aborts, no forged external signal',async()=>{
+ const {claimNativeReviewProgress}=await import('../src/pdf-native-review-budget.mjs');
+ assert.equal(claimNativeReviewProgress(new AbortController().signal),null);
+ let seen,release;const held=new Promise(r=>release=r);
+ const life=startNativeReviewJob({milliseconds:30,progressCurrent:()=>true,work:signal=>{seen=signal;return held;}});
+ await Promise.resolve();const lease=claimNativeReviewProgress(seen);assert.ok(lease);
+ assert.equal(claimNativeReviewProgress(seen),null);assert.equal(lease.advance('source-bound'),true);
+ assert.equal(lease.advance('source-bound'),false);assert.equal(lease.advance('unknown'),false);
+ assert.equal(await life.pending,null);assert.equal(life.signal.aborted,true);
+ release({untrustedLate:true});assert.equal(lease.advance('omission-serial-scale-1'),false);
+});
