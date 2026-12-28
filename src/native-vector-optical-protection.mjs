@@ -196,9 +196,11 @@ export function captureNativeVectorHostDelta({token,isolated,base,merged,before,
  const r=supports.get(token);
  try{
   if(!r||r.targetHeld||!frameBytes(isolated,r.width,r.height)||!frameBytes(base,r.width,r.height)||!frameBytes(merged,r.width,r.height)||before===after||before?.width!==r.width||before?.height!==r.height||after?.width!==r.width||after?.height!==r.height||!dense(priorOwners)||priorOwners.length>24||new Set(priorOwners).size!==priorOwners.length||typeof current!=='function')return null;
-  if(!nativeProtectedVectorTargetCurrent(token,{target:isolated,current}))return null;
-  const priors=priorOwners.map(x=>priorVectorOwners.get(x));if(priors.some(x=>!x||x.before!==before||x.after!==after||!x.active()))return null;
-  const source=copyReviewedFixedBytes(base),expected=copyReviewedFixedBytes(merged);
+  const isolatedSnapshot=copyReviewedFixedBytes(isolated),source=copyReviewedFixedBytes(base),expected=copyReviewedFixedBytes(merged),refs=priorOwners.slice();
+  const stable=()=>equalReviewedFixedBytes(isolated,isolatedSnapshot)&&equalReviewedFixedBytes(base,source)&&equalReviewedFixedBytes(merged,expected)&&dense(priorOwners)&&refs.length===priorOwners.length&&refs.every((x,i)=>own(priorOwners,String(i))===x);
+  let validState=true;const check=()=>{try{return validState=validState&&stable()&&current()===true&&stable();}catch{return validState=false;}};
+  if(!nativeProtectedVectorTargetCurrent(token,{target:isolatedSnapshot,current:check})||!stable())return null;
+  const priors=refs.map(x=>priorVectorOwners.get(x));if(priors.some(x=>!x||x.before!==before||x.after!==after||!stable()||!x.active()||!stable()))return null;
   const count=r.mask.reduce((n,x)=>n+Number(x!==0),0),selected=new Uint32Array(count),pixels=new Uint8Array(count*4);let priorChanged=0,pos=0;
   for(let j=0;j<r.mask.length;j++)if(r.mask[j]){
    const i=j*4;if(!eq(source,expected,i))return null;
@@ -212,12 +214,12 @@ export function captureNativeVectorHostDelta({token,isolated,base,merged,before,
    }
    selected[pos]=i;pixels.set(source.subarray(i,i+4),pos*4);pos++;
   }
-  if(!r.live()||current()!==true||!r.live()||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected)||priors.some(p=>!p.active())||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected))return null;
+  if(!stable()||!r.live()||!stable()||!check()||!r.live()||!stable()||priors.some(p=>!stable()||!p.active()||!stable()))return null;
   let live=true;
   const active=(actual,check)=>{try{
    if(!live||!frameBytes(actual,r.width,r.height)||typeof check!=='function')return live=false;
    const fixed=()=>selected.every((i,j)=>[0,1,2,3].every(c=>actual[i+c]===pixels[j*4+c]));
-   return live=fixed()&&r.live()&&fixed()&&check()===true&&fixed()&&priors.every(p=>p.active())&&fixed()&&r.live()&&fixed();
+   return live=fixed()&&r.live()&&fixed()&&check()===true&&fixed()&&priors.every(p=>fixed()&&p.active()&&fixed())&&r.live()&&fixed();
   }catch{return live=false;}};
   return Object.freeze({current:active,priorChanged});
  }catch{return null;}

@@ -722,7 +722,8 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   // The isolated target was checked against pristine source and the
   // mounted prior plate is independently current. Preserve actual prior
   // neighbor ink in this transaction, even when that owner was translated.
-  // Non-text vector/artwork still requires exact pristine pixel retention.
+  // The isolated owner still proves pristine vector/artwork. Only exact
+  // earlier committed owner overlays may differ on the actual host.
   if(r.neighborSupport&&!nativeProtectedNeighborHostDeltaCurrent(r.neighborSupport,{isolated,base,merged:delta.merged,current:live}))return held('adaptive-host-neighbor-delta-held');
   const vectorHost=r.vectorSupport?captureNativeVectorHostDelta({token:r.vectorSupport,isolated,base,merged:delta.merged,before,after,priorOwners:priorVectorOwners,current:live}):null;
   if(r.vectorSupport&&!vectorHost)return held('adaptive-host-vector-delta-held');
@@ -759,7 +760,7 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
    // Subsequent independently verified adjacent owners may legitimately
    // alter their own old source ink outside our exact retained rectangles.
    // Our scope remains immutable; keep the neighbor source proof current,
-   // while actual non-text vector protection remains pristine.
+   // while actual vector support preserves the exact proven mounted pixels.
    if(r.neighborSupport&&!readNativeProtectedNeighborInkScopes(r.neighborSupport))return masksValid=false;
    return masksValid=(!vectorHost||vectorHost.current(actual,scoped.current))&&equalReviewedFixedBytes(actual,read(after));
   }catch{return masksValid=false;}};
