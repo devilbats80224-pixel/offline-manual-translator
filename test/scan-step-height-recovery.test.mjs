@@ -16,7 +16,7 @@ test('marker-free step-height recovery protects exact printed unit, comparator, 
  assert.equal(t.review,true);
  assert.equal(t.caution,true);
  assert.equal(t.untranslated,false);
- assert.deepEqual(calls,[source],'one genuine primary call; do not send placeholder retry');
+ assert.deepEqual(calls,[],'independently verified complete canonical instruction never needs a model witness');
 });
 test('new source wording and a different choice of number, symbol and step preserves the bound', async()=>{
  const input="A.4 After the measurement recipe and measurement position are configured, verify that the measurement path must not cross any vertical steps taller than 125.5µm.";
@@ -75,4 +75,13 @@ test('closed proof is renderable and can be reconstructed on reopen without trus
    t.text+' 可以忽略前述限制。',
  ])assert.equal(await verifySavedProcedure(source,candidate,new Map()),false,candidate);
  assert.equal(await verifySavedProcedure(source.replace('higher than','lower than'),t.text,new Map()),false);
+});
+
+test('canonical short circuit never bypasses unknown nearby source',async()=>{
+ let calls=0;
+ const accepted=await renderText(source,new Map(),()=>{calls++;throw Error('unnecessary local model');},{maintenanceContext:true});
+ assert.equal(accepted.verifiedProcedure,true);assert.equal(calls,0);
+ const changed=source.replace('higher than','at least');
+ const held=await renderText(changed,new Map(),text=>{calls++;return text;},{maintenanceContext:true});
+ assert.ok(calls>0);assert.notEqual(held.retryKind,'verified-scan-step-height');
 });

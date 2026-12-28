@@ -276,3 +276,41 @@ export function joinPdfDiWaterPlacement(first,next,tail){
   styleRuns:[...first.styleRuns,...next.styleRuns]};
  return {text,boxes:[joined,tail]};
 }
+
+// A source-owned line wrap is not bounded by a count of physical lines.
+// Additional joins require a continuous authored baseline/column, actual
+// same boundary face, and open English prose, never merely nearby text.
+// A short final line and an unpunctuated final instruction are legitimate.
+export function isPdfAuthoredProseContinuation(paragraph,next){
+ const rows=paragraph?.boxes,last=rows?.at(-1),first=rows?.[0];
+ if(!last||!first||!next||last.noOverlay||next.noOverlay)return false;
+ const a=last.text?.trim(),b=next.text?.trim(),source=paragraph.text?.trim();
+ if(!a||!b||!source||!/[A-Za-z]/u.test(b)||startsPdfIndependentRow(b)||
+    /^(?:[a-z][.)]|\(?\d+(?:[.)]|\.\d+\s)|[-–—•●]|(?:figure|table|appendix|section|chapter|heading))/iu.test(b)||
+    /[.!?。:：;]$/u.test(a)||isPdfContentsRow(source)||isPdfContentsRow(b))return false;
+ const n=[first.x,first.w,first.h,last.x,last.y,last.w,last.h,next.x,next.y,next.w,next.h];
+ if(!n.every(Number.isFinite)||first.h<=0||last.h<=0||next.h<=0||next.w<=0)return false;
+ const h=Math.min(last.h,next.h),dy=last.y-next.y,edge=h*.30;
+ if(Math.abs(last.h-next.h)>h*.20||dy<h*.72||dy>Math.max(last.h,next.h)*1.65)return false;
+ const face=last.styleRuns?.at(-1)?.fontName;
+ if(typeof face!=='string'||!face||next.styleRuns?.[0]?.fontName!==face)return false;
+ // A hanging indent is admitted only from the actual separate printed
+ // list marker and body run; otherwise use the actual preceding column.
+ let left=first.x;
+ const marker=first.styleRuns?.[0],body=first.styleRuns?.[1];
+ if(marker&&body&&/^(?:\(?\d+(?:\.\d+)*[.)]|[a-z][.)]|[•●])$/iu.test(marker.text.trim())&&body.x>marker.x+marker.w)left=body.x;
+ if(Math.abs(next.x-left)>edge||Math.abs(last.x-left)>edge&&last!==first)return false;
+ if(rows.length>1){const prior=rows.at(-2),leading=prior.y-last.y;
+   if(!Number.isFinite(leading)||leading<=0||Math.abs(dy-leading)>h*.25)return false;}
+ // Avoid a row of separate short labels or values, even at matching x/y.
+ // Strong unfinished syntax may admit a genuinely short continuation.
+ const open=/(?:the|a|an|of|to|with|from|in|on|by|for|and|or|that|which|before|after|when|while|until|unless|if|without|including|into|onto|than|as)\s*$/iu.test(a);
+ const prose=/(?:is|are|was|were|be|been|being|has|have|had|must|shall|should|may|can|cannot|will|would|do|does|did|use|set|place|load|remove|install|check|confirm|ensure|verify|record|select|press|close|open|wait|turn|adjust|apply|keep|allow|clean|wipe|rinse|inspect|hold|start|stop|switch|run|measure|repeat|avoid|prevent|perform)/iu.test(source);
+ if(!prose&&!open)return false;
+ if(!open&&!/^[a-z]/u.test(b))return false;
+ // Preserve a genuine column edge. A short tail is allowed, not a
+ // long line reaching into a separate neighboring column.
+ const right=Math.max(...rows.map(r=>r.x+r.w));
+ return next.x+next.w<=right+Math.max(last.h,next.h)&&
+   (open||last.w>=Math.min(first.w,next.w)*.72);
+}

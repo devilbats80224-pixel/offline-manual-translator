@@ -1083,6 +1083,12 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
   const scanLimit=readScanStepHeightContract(source);
+  if(scanLimit){
+    const fixed=renderScanStepHeight(scanLimit);
+    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length&&printedNumericInvariant(source,fixed).exact)
+      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
+  }
+
   // The already verified closed scan-step source has a deliberately marker-free
   // first inference witness and independent exact deterministic recovery.
   // Model spans are independently protected by the exact printed role,
