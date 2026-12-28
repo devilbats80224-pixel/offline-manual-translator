@@ -368,7 +368,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   // Ordinary drafts retain neutral source/clean background checks.
   const exactOrdinary=!!ordinaryDraftSourceToken;
   const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&!policy&&ordinaryDraftAdaptiveSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length);
-  const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes});
+  const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes,ordinaryDraftSourceToken});
   if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
   const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;
   const W=own(original,'w'),H=own(original,'h');if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>13_000_000)return refuse('geometry','frame-dimensions');

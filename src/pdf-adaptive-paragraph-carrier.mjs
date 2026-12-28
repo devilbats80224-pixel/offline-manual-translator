@@ -359,7 +359,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!same(remaining,clean.items))return null;
   if(!stage('adaptive-preview-source-clip'))return null;
   let recoveredRows=null,neighborSupport=null,vectorSupport=null,sourceScopes=null,measured=null;
-  if(sourceProof.ownerRole==='native-run-in-celsius-complete-source'||sourceProof.draftOnly===true&&sourceProof.sourceScopes.length>=2){
+  if(sourceProof.ownerRole==='native-run-in-celsius-complete-source'||sourceProof.draftOnly===true){
    const exactProof=sourceProof,coarse=exactProof.protectedScopes;
    let effective=coarse;
    if(exactProof.recoveredNeighborPlan){
@@ -387,7 +387,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
    if(!recordedScopes)return null;const sourceEnvelope=Object.freeze(recordedScopes.map(q=>Object.freeze(q)));
    sourceFilter=await prepareAdaptiveAuthoredSourceFilterSession({open:b=>open(b,{disableFontFace:false,fontExtraProperties:true}),source:originalBytes,pageNumber:exactProof.page,createCanvas,signal,scale:previewScale,proof:exactProof,expected:original,expectedClean:clean.renders[0],sourceScopes:sourceEnvelope,current,onStage:x=>stage('adaptive-'+x)});
    if(!sourceFilter)return null;
-   recoveredRows=await proveRecoveredOverlappingSourceRows({original:original.renders[0],clean:clean.renders[0],sourceScopes:sourceEnvelope,protectedScopes:effective,read:i=>sourceFilter.read(i),current});
+   recoveredRows=await proveRecoveredOverlappingSourceRows({original:original.renders[0],clean:clean.renders[0],sourceScopes:sourceEnvelope,protectedScopes:effective,read:i=>sourceFilter.read(i),current,ordinaryDraftSourceToken:exactProof.draftOnly===true?sourceToken:null,ordinaryDraftTarget:exactProof.draftOnly===true?exactProof.target:null});
    await sourceFilter.close();sourceFilter=null;
    if(!recoveredRows?.current()||!recoveredProtectedCurrent({neighborSupport,vectorSupport},clean.renders[0].pixels,current))return null;
    sourceScopes=recoveredRows.scopes;
