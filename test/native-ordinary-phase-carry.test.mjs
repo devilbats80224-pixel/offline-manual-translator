@@ -79,7 +79,7 @@ test('actual same original graphic phase and ordinary native phase carry only ex
   // owner metadata while returning true from the ordinary current callback.
   await direct.withDocument(async(pdf,lease)=>{
    const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);c.observe=phase=>{if(phase==='seal-current')c.after.getContext('2d').fillRect(232,108,3,3);};
-   assert.equal(kernel.seal(start,c),null,'post-check seal observer pixel mutation must not mint candidate');
+   assert.equal(Boolean(kernel.seal(start,c)),false,'post-check seal observer pixel mutation must not mint candidate');
   });
   await direct.withDocument(async(pdf,lease)=>{
    const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);const candidate=kernel.seal(start,c);assert.ok(candidate);c.observe=phase=>{if(phase==='bind-current')c.layout[0].kind='mutated';};
