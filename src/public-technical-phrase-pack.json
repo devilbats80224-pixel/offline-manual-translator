@@ -580,8 +580,8 @@
       {
         "index": 19,
         "sourceSHA": "c74c1b0783447154f8739fe16cb2c4d5f65c32d6748dfe12e41ea3bcd99c06fc",
-        "target": "首次清潔至露出裸金屬後（見下方圖片），往後每次清潔所需時間不到 20 分鐘。",
-        "targetSHA": "40e47334ff2c687ee51a5f087dfddb1df713d20ece9033d51f6695d8793c6bfd"
+        "target": "首次清潔至露出金屬底材後（見下方圖片），往後每次清潔所需時間不到 20 分鐘。",
+        "targetSHA": "8de3d4e7ce5b78285607d14b041159aa8a80019d9458c7a20ed2eaee87c0bf02"
       }
     ]
   },
@@ -650,8 +650,8 @@
       {
         "index": 16,
         "sourceSHA": "2ca2601a5259e3666d73cfdef207396cd7ee5de4b4937475092aed8098969a3d",
-        "target": "使用以 IPA 沾濕的 HT5790S MiraWIPE® 高纖無塵布反覆擦拭金屬蝕刻腔室內部。沾濕 HT1000 CleanWIPE® 棉棒，有效去除難以觸及區域中殘留的沉積物。務必完整、有效地擦拭整個 Chamber，直到所有區域的沉積物均已清除。",
-        "targetSHA": "e5e446a33c8b6014bee433d57af98cfeb78d386fd008c3073984502109191669"
+        "target": "使用以 異丙醇（IPA） 沾濕的 HT5790S MiraWIPE® 高纖無塵布反覆擦拭金屬蝕刻腔室內部。沾濕 HT1000 CleanWIPE® 清潔拭子，有效去除難以觸及區域中殘留的沉積物。務必完整、有效地擦拭整個腔室，直到所有區域的沉積物均已清除。",
+        "targetSHA": "a5d5a10e8f42cde96296e284fcbcf59d3f60bcc98e1f6efb7d1ed9934b34ae97"
       }
     ]
   },

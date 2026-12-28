@@ -414,7 +414,7 @@ const groups=[
   "\\bLAM\\s+9600\\s*PTX\\b",
   "https://www.foamtecintlwcc.com/wp-content/uploads/2023/09/metal-etch-chamber-pm.pdf",
   {
-   "metal etch chamber": "金屬蝕刻腔體",
+   "metal etch chamber": "金屬蝕刻腔室",
    "chamber lid": "腔體上蓋",
    "process-induced residue": "製程產生的殘留物",
    "bare metal": "露出金屬底材",
@@ -431,9 +431,9 @@ const groups=[
    "ht4580d-10": "800 號鑽石研磨墊",
    "ht4580d": "800 號鑽石研磨墊",
    "ht179028d": "280 號 ScrubTIP® 研磨棒",
-   "ht1000": "CleanWIPE® 泡棉清潔拭子",
+   "ht1000": "CleanWIPE® 清潔拭子",
    "ht5790s-25": "MiraWIPE® 無塵擦拭布",
-   "ht5790s": "MiraWIPE® 無塵擦拭布"
+   "ht5790s": "MiraWIPE® 高纖無塵布"
   }
  ],
  [
