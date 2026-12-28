@@ -85,21 +85,67 @@ export async function verifyNativeDamagedLigatureRuntimeFixture(root){
   const bytes=await readFile(path.join(root,'fixtures',id+'.pdf'));assert.equal(H(bytes),edition);
   const base={useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS};
   const active=getDocument({...base,data:new Uint8Array(bytes)}),sections=[],candidates=new Map();
+  const splitPrimaryProofs=new Map();
+  const primary=await import("../src/public-reconstructed-body-reading.mjs"),technical=await import("../src/public-technical-phrases.mjs");
   try{const pdf=await active.promise;
    for(let p=1;p<=pdf.numPages;p++){
     const pg=await pdf.getPage(p),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS});
+    if(id==='foamtec-14'&&[3,5,8].includes(p)){
+     const splitPrimaryProof=await primary.preparePublicReconstructedBodyReading({source:new Uint8Array(bytes),edition,pageCount:pdf.numPages,raw,section,sections});
+     assert.ok(splitPrimaryProof,'exact existing primary source');splitPrimaryProofs.set(p,splitPrimaryProof);
+    }
     sections.push(section);
-    if(records.some(r=>r[0]===p)){
+    if(records.some(r=>r[0]===p)||splitPrimaryProofs.has(p)){
      const candidate=captureSplitClipNativePage({section,items:raw.items,list:await pg.getOperatorList(),OPS});assert.ok(candidate);candidates.set(p,candidate);
     }
     pg.cleanup();
    }
    const doc={fileDigest:edition,sections},revision=['exact'];
+   if(splitPrimaryProofs.size){
+    for(const proof of splitPrimaryProofs.values())assert.equal(primary.sealPublicReconstructedBodyDocument(proof,sections),true);
+    doc.publicReconstructedBodyReadingAt=p=>primary.readPublicReconstructedBodyReading(splitPrimaryProofs.get(p));
+   }
    for(const [p,candidate] of candidates){
     assert.ok(bindSplitClipNativePage(candidate,doc,edition));
     const tokens=await prepareSplitClipNativeInputs({candidate,doc,section:sections[p-1],edition,source:new Uint8Array(bytes),OPS,revision,readRevision:()=>revision,current:()=>true,open(data,extra){
      assert.equal(extra.disableFontFace,true);opens++;const t=getDocument({...base,...extra,data});return {promise:t.promise,destroy(){closes++;return t.destroy();}};
     }});
+    if(id==='foamtec-14'&&[3,5,8].includes(p)){
+     const section=sections[p-1],u=section.units[p===3?11:p===5?12:18],claim=tokens.find(t=>readSplitClipNativeInput(t,doc,p,u));
+     assert.equal(readSplitClipNativeInput(claim,doc,p,u)?.sourceSHA,p===3?'cb7287ef0cb729c071d48365b0a8c817537ce451c3fb733d41dad1203a265ca5':'7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330');
+     const prepare=()=>technical.preparePublicTechnicalPhrasePage(doc,section),target=p===3?'c88cd7382eb11b6b9f893f99b96de5a03a61d86355d437b68fcd6265d911bad0':'3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd';
+     const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('          const splitClipTechnical='),end=app.indexOf('          if(splitClipUnits.has(u)||groupOwner){',start);
+     assert.ok(start>0&&end>start);
+     const dispatch=new Function('u','publicTechnicalPhraseReading','publicTechnical','splitClipOwners','splitClipCurrent','conflict','preserveInstruction',app.slice(start,end));
+     let valid=true,blocked=false;const byUnit=new Map([[u,claim]]),bind=t=>technical.bindPublicSplitClipPrimaryReadings(t,{doc,section,byUnit,blocked:()=>blocked,current:()=>valid});
+     const run=t=>dispatch(u,technical.publicTechnicalPhraseReading,t,new Map(),()=>valid,false,()=>false);
+     const token=await prepare(),old=technical.publicTechnicalPhraseReading(token,u);
+     assert.ok(old?.primaryOnly&&!old.splitClipPrimary&&old.targetSHA===target);assert.equal(Boolean(run(token)),false);
+     if(p===3){
+      const {reviewedReconstructedSingle,reviewedReconstructedSingleTargetCompatible}=await import('../src/reviewed-reconstructed-reading.mjs'),proof=readSplitClipNativeInput(claim,doc,p,u);
+      const competing=reviewedReconstructedSingle({edition,page:p,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source:proof.source});
+      assert.equal(competing?.targetSHA,'c88cd7382eb11b6b9f893f99b96de5a03a61d86355d437b68fcd6265d911bad0');
+      const args={edition,page:p,ordinal:proof.ordinal,originalSourceSHA:proof.originalSourceSHA,source:proof.source};
+      assert.equal(competing.targetSHA,old.targetSHA);
+      assert.equal(reviewedReconstructedSingleTargetCompatible({...args,targetSHA:'b6d59e728b9276d9828726ea28affdc0731c5358462d6b9baaedd21db136de53'}),false,'different exact reconstructed target must remain held');
+      assert.equal(reviewedReconstructedSingleTargetCompatible({...args,targetSHA:target}),true);
+      const runtime=await readFile(new URL('../src/reviewed-reconstructed-reading.mjs',import.meta.url),'utf8'),a=runtime.indexOf('export function reviewedReconstructedSingleTargetCompatible('),b=runtime.indexOf('export function reviewedReconstructedGroup(',a);
+      assert.ok(a>0&&b>a);
+      const pin=['invented-edition',1,2,'a'.repeat(64),'b'.repeat(64),'c'.repeat(64)];
+      const guard=new Function('single','key','sha','relation',runtime.slice(a,b).replace('export function ','function ')+'return reviewedReconstructedSingleTargetCompatible;')(new Map([['known',pin]]),()=> 'known',()=>pin[4],()=>null);
+      assert.equal(guard({edition:pin[0],page:1,ordinal:2,originalSourceSHA:pin[3],source:'invented source',targetSHA:pin[5]}),false,'known exact pin whose reproof refused cannot permit old target');
+      assert.equal(guard({edition:pin[0],page:1,ordinal:2,originalSourceSHA:'d'.repeat(64),source:'other invented source',targetSHA:pin[5]}),true,'unrelated source is not a known exact pin');
+     }
+     // Foreign copied capability cannot originate a primary split reading.
+     const foreign=await prepare();byUnit.set(u,{});bind(foreign);assert.equal(Boolean(run(foreign)),false);byUnit.set(u,claim);
+     blocked=true;const refused=await prepare();bind(refused);assert.equal(Boolean(run(refused)),false);blocked=false;
+     bind(token);const draft=run(token),reading=technical.publicTechnicalPhraseReading(token,u);
+     assert.equal(draft?.a.text,old.text);assert.equal(draft.a.primaryOnly,true);assert.equal(reading.targetSHA,old.targetSHA);
+     assert.equal(reading.paintAuthority,false);assert.equal(technical.commitPublicPrimaryBodyReadings(token,[{u,reading}]),true);
+     assert.equal(u.tr,null);assert.equal(technical.readPublicPrimaryBodyReading(u),reading);
+     valid=false;assert.equal(technical.readPublicPrimaryBodyReading(u),null);valid=true;assert.equal(technical.readPublicPrimaryBodyReading(u),null);
+     technical.clearPublicPrimaryBodyReading(u);if(p===3||p===5)continue;
+    }
     runtimeProved+=tokens.length;
     const ordinals=new Set(),pageClaims=[];
     for(const t of tokens){

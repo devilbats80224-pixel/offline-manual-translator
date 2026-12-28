@@ -7,6 +7,8 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
+import {currentApprovedNativeReviewedSplitReadings} from './native-reviewed-split-body-projection.mjs';
+import {readCommittedReviewedPairAssociation} from './reviewed-pair-index.mjs';
 import {reviewedConflictCommitCurrent} from './reviewed-pair-app-bridge.mjs';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
@@ -45,10 +47,13 @@ const rowDataOwn=(entry,rows)=>{
 // A source-only group is recorded separately from its physical rows. The
 // member rows may still be original/unplaced; no target split is invented.
 // Only private live readers authenticate the independently reviewed target.
-async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,live}){
- const page=section.p,approved=currentApprovedCompleteAssociationReadings(approvedAssociations,doc,page),committed=arraySnapshot(committedReadings,1500);
+async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}){
+ // A direct reviewed offer is only a semantic candidate until the real page
+ // transaction commits the complete reading; do not record its hash beside
+ // an independently established different ordinary reading.
+ const page=section.p,approved=currentApprovedCompleteAssociationReadings(approvedAssociations,doc,page).filter(a=>a.sourceOnlyDirectAlias!==true),committed=arraySnapshot(committedReadings,1500);
  if(!committed)return [];
- const candidates=[...approved,...committed.refs.flatMap(r=>{const a=currentApprovedCommittedParagraphReading(r,doc,page);return a&&a.ordinals.every(n=>entry.lines[n]===entry.result[n]&&entry.unresolved?.[n]===true)?[a]:[];})];
+ const candidates=[...approved,...committed.refs.flatMap(r=>{const a=currentApprovedCommittedParagraphReading(r,doc,page);return a&&a.ordinals.every(n=>entry.lines[n]===entry.result[n]&&entry.unresolved?.[n]===true)?[a]:[];}),...currentApprovedNativeReviewedSplitReadings(splitProjection,{doc,body:entry})];
  const groups=[];
  for(const a of candidates){
   if(!live()||!committed.current())return [];
@@ -61,7 +66,7 @@ async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,
   const contextSHA=await hash(JSON.stringify([doc.fileDigest,page,pageSHA,members,sourceSHA,previous?.text??null,next?.text??null]));
   if(!live()||!committed.current())return [];
   if(!a.current())continue;
-  const evidence=Object.freeze({state:'approved-current-whole-reading',sourceSHA,targetSHA,contextSHA,members,automaticStore:false,paintAuthority:false});
+  const evidence=Object.freeze({state:'approved-current-whole-reading',sourceSHA,targetSHA,contextSHA,members,automaticStore:false,paintAuthority:false,...(a.sourceRole==='reviewed-damaged-logical-reading'?{sourceRole:a.sourceRole}:{})});
   groups.push({evidence,current:a.current});
  }
  return disjointApprovedWholeRelations(groups).filter(r=>r.current()===true);
@@ -82,15 +87,25 @@ export function disjointApprovedWholeRelations(groups){
  }
  return [...distinct].filter(([key])=>!conflicts.has(key)).map(([,r])=>r);
 }
-export async function sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision,current,verify,approvedAssociations=null,committedReadings=[]}={}){
+export async function sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision,current,verify,approvedAssociations=null,committedReadings=[],splitProjection=null}={}){
  try{
   if(!hex(doc?.fileDigest)||!denseOwnDataArray(rows)||rows.length!==section?.units?.length||rows.length>1500||!denseOwnDataArray(entry?.lines)||!denseOwnDataArray(entry?.result)||entry.lines.length!==rows.length||entry.result.length!==rows.length||typeof verify!=='function')return false;
   const edition=doc.fileDigest,page=section.p,stamp=snap(entry),refs=rows.slice(),rowStamp=JSON.stringify(rows.map(r=>[r.source,r.target,r.disposition])),sourceGraph=JSON.stringify(nativeSourceGraph(section));
   const rowCurrent=()=>doc.fileDigest===edition&&doc.sections[page-1]===section&&snap(entry)===stamp&&JSON.stringify(rows.map(r=>[r.source,r.target,r.disposition]))===rowStamp&&rows.every((r,i)=>r===refs[i]&&r.unit===section.units[i]&&r.source===entry.lines[i]&&r.source===r.unit.text&&r.target===entry.result[i]);
+  // Exact context receipts bind the actual row and all relevant own-data
+  // identities. A live callback must not replace its own proof or any
+  // sibling's proof during evaluation and leave byte-identical row strings.
+  const contextClaims=new Map();
+  const linesRef=ownData(entry,'lines')?.value,resultRef=ownData(entry,'result')?.value,unitsRef=ownData(section,'units')?.value;
+  for(const [i,r] of rows.entries())if(ownData(r,'disposition')?.value==='existing-reviewed-context'){
+   const keys=['unit','source','target','disposition','proofCurrent'],data=keys.map(k=>ownData(r,k));
+   if(data.every(Boolean))contextClaims.set(i,{proof:data[4].value,current:()=>ownData(rows,String(i))?.value===r&&keys.every((k,j)=>ownData(r,k)?.value===data[j].value)&&ownData(entry,'lines')?.value===linesRef&&ownData(entry,'result')?.value===resultRef&&ownData(section,'units')?.value===unitsRef&&ownData(linesRef,String(i))?.value===data[1].value&&ownData(resultRef,String(i))?.value===data[2].value&&ownData(unitsRef,String(i))?.value===data[0].value});
+  }
   const sourceCurrent=()=>pageSourceContextCurrent(token,doc,page,readRevision())&&rowCurrent();
   const live=()=>current()===true&&sourceCurrent();
   if(!live())return false;
-  const pageSHA=await hash(sourceGraph),out=[];
+  const pageSHA=await hash(sourceGraph),out=[],contextProofs=[];let contextProofsLive=true;
+  const contextDataCurrent=()=>{if(!contextProofsLive)return false;try{return contextProofsLive=contextProofs.every(c=>c.current());}catch{return contextProofsLive=false;}};
   const reviewedRowCurrent=(r,state)=>state==='existing-reviewed-conflict-context'?
    reviewedConflictCommitCurrent(r.proofCurrent,{doc,unit:r.unit,source:r.source,target:r.target,entry}):r.proofCurrent?.()===true;
   if(!live())return false;
@@ -106,18 +121,30 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
     let proof=false;if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
     if(!proof)state='target-reproof-held';
    }else if(reviewedState(state)){
+    if(state==='existing-reviewed-context'&&contextClaims.has(ordinal)&&!contextClaims.get(ordinal).current())return false;
     if(typeof r.proofCurrent!=='function'||!reviewedRowCurrent(r,state))state='target-reproof-held';
    }
    if(!stateNames.has(state))return false;
-   out.push(Object.freeze({ordinal,...identities[ordinal],state}));
+   const claim=contextClaims.get(ordinal);
+   if(state==='existing-reviewed-context'&&claim&&!claim.current())return false;
+   const reviewedContext=state==='existing-reviewed-context'&&claim?readCommittedReviewedPairAssociation(claim.proof,{doc,unit:r.unit,source:r.source,target:r.target,entry,page,ordinal,...identities[ordinal]}):null;
+   if(reviewedContext){contextProofs.push(claim);if(!contextDataCurrent())return false;}
+   out.push(Object.freeze({ordinal,...identities[ordinal],state,...(reviewedContext?{reviewedContext}:{})}));
   }
-  if(!live()||rows.some((r,i)=>reviewedState(out[i].state)&&!reviewedRowCurrent(r,out[i].state)))return false;
+  const reviewedCurrent=()=>{
+   if(!contextDataCurrent())return false;
+   for(const [i,r] of rows.entries())if(reviewedState(out[i].state)){
+    const ok=reviewedRowCurrent(r,out[i].state);
+    if(!contextDataCurrent()||!ok)return false;
+   }
+   return contextDataCurrent();
+  };
+  if(!live()||!reviewedCurrent())return false;
   const evidence=Object.freeze({edition,page,pageSHA,rows:Object.freeze(out),automaticStore:false,paintAuthority:false});
-  const whole=approvedAssociations||committedReadings.length?await sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,live}):[];
+  const whole=approvedAssociations||committedReadings.length||splitProjection?await sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}):[];
   if(!live())return false;
-  const reviewedCurrent=()=>rows.every((r,i)=>!reviewedState(out[i].state)||reviewedRowCurrent(r,out[i].state));
-  const receiptCurrent=()=>sourceCurrent()&&reviewedCurrent();
-  if(!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>reviewedState(r.state))});return true;
+  const receiptCurrent=()=>sourceCurrent()&&reviewedCurrent()&&contextDataCurrent();
+  if(!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,contextDataCurrent,hasContext:contextProofs.length>0,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>reviewedState(r.state))});return true;
  }catch{return false;}
 }
 // No marker callback is memoized or repeated for final source proof.
@@ -127,12 +154,19 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
 function receiptSequenceEvaluation(doc,records,inputCurrent=()=>true){
  if(!nativeAssociationGraphOwn(doc))return {current:records.map(()=>false),graphScans:0};
  const markerOK=new Map();
- for(const r of new Set(records))if(r)markerOK.set(r,r.rowDataCurrent()&&(!r.hasReviewed||r.reviewedCurrent()===true));
+ const allRecords=[...new Set(records.filter(Boolean))],contextRecords=allRecords.filter(r=>r.hasContext);
+ // Recheck earlier pages after a later callback. This step reads only the
+ // retained own-data identities and never invokes a second marker callback.
+ for(const r of allRecords){
+  markerOK.set(r,r.rowDataCurrent()&&(!r.hasReviewed||r.reviewedCurrent()===true));
+  for(const p of contextRecords)p.contextDataCurrent();
+ }
  const unique=[...new Set(records.filter(r=>r&&markerOK.get(r)))];
  const requests=unique.map(r=>r.request()),rowsOK=unique.map(r=>r.rowDataCurrent()&&r.rowCurrent());
  if(!inputCurrent())return {current:records.map(()=>false),graphScans:0};
  const evaluated=pageSourceContextsEvaluation(doc,requests),valid=new Set();
- unique.forEach((r,i)=>{if(rowsOK[i]&&evaluated.current[i]&&r.rowDataCurrent()&&r.rowCurrent())valid.add(r);});
+ unique.forEach((r,i)=>{if(rowsOK[i]&&evaluated.current[i]&&r.rowDataCurrent()&&r.rowCurrent()&&r.contextDataCurrent())valid.add(r);});
+ for(const r of contextRecords)if(!r.contextDataCurrent())valid.delete(r);
  return {current:records.map(r=>!!r&&markerOK.get(r)===true&&valid.has(r)),graphScans:evaluated.graphScans};
 }
 export function readTranslationAssociationEvidence(doc,entries){
@@ -144,12 +178,24 @@ export function readTranslationAssociationEvidence(doc,entries){
   const whole=records.map(r=>r?.whole?.filter(g=>g.current()===true).map(g=>g.evidence)??[]);
   const {current}=receiptSequenceEvaluation(doc,records,entryInput.current);
   const evidence=records.flatMap((r,i)=>r&&current[i]?[whole[i].length?Object.freeze({...r.evidence,whole:Object.freeze(whole[i])}):r.evidence]:[]);
-  if(evidence.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'))){
+  if(evidence.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'||r.reviewedContext))){
    Object.freeze(evidence);
    liveWholeHistoryReads.set(evidence,{doc,entries,stamp:JSON.stringify(evidence)});
   }
   return evidence;
  }catch{return [];}
+}
+// Current page-only observer reads the exact existing private commit receipt.
+// It never adds a history brand or persists any candidate.
+export function readTranslationAssociationPageEvidence(doc,entry,page){
+ try{
+  const r=receipts.get(entry);if(!r||r.doc!==doc||r.evidence.edition!==ownData(doc,'fileDigest')?.value||r.evidence.page!==page)return null;
+  const whole=r.whole?.filter(g=>g.current()===true).map(g=>g.evidence)??[];
+  const inputCurrent=()=>receipts.get(entry)===r&&r.doc===doc&&r.evidence.page===page;
+  const evaluated=receiptSequenceEvaluation(doc,[r],inputCurrent);
+  if(evaluated.current[0]!==true||!inputCurrent())return null;
+  return whole.length?Object.freeze({...r.evidence,whole:Object.freeze(whole)}):r.evidence;
+ }catch{return null;}
 }
 // This is a save-time identity gate only. Serializing/copying history
 // does not mint the private read brand. Check the actual original body
@@ -164,7 +210,7 @@ export function liveWholeHistoryEvidenceCurrent(evidence,edition,body){
 // Only the original live observation may feed the existing verified generic
 // proposal gate. The contextual reviewed record remains its separate source
 // authority; a serialized/history receipt is deliberately not grantable.
-function exactProposalRecord(doc,entry,page,ordinal,source,target){
+function exactProposalRecord(doc,entry,page,ordinal,source,target,contextual=false){
  const r=receipts.get(entry);
  if(!r||r.doc!==doc||r.evidence.edition!==ownData(doc,'fileDigest')?.value||r.evidence.page!==page||!Number.isSafeInteger(ordinal)||ordinal<0)return null;
  const row=r.refs[ordinal],proof=r.evidence.rows[ordinal],lines=ownData(entry,'lines')?.value,targets=ownData(entry,'result')?.value;
@@ -173,7 +219,20 @@ function exactProposalRecord(doc,entry,page,ordinal,source,target){
  const section=ownData(sections,String(page-1))?.value,units=ownData(section,'units')?.value;
  if(!arrayShell(units))return null;
  return ownData(row,'unit')?.value===ownData(units,String(ordinal))?.value&&ownData(row,'source')?.value===source&&ownData(row,'target')?.value===target&&
-   ownData(lines,String(ordinal))?.value===source&&ownData(targets,String(ordinal))?.value===target&&proof?.ordinal===ordinal&&proof.state==='verified-current-relation'?r:null;
+   ownData(lines,String(ordinal))?.value===source&&ownData(targets,String(ordinal))?.value===target&&proof?.ordinal===ordinal&&(proof.state==='verified-current-relation'||contextual===true&&proof.state==='existing-reviewed-context'&&!!proof.reviewedContext)?r:null;
+}
+// Incremental page admission: no scan of already-published earlier pages.
+export function currentContextualLearningRows(doc,entry,page){
+ try{
+  const r=receipts.get(entry);if(!r||r.doc!==doc||r.evidence.page!==page||!r.current())return [];
+  return r.evidence.rows.flatMap((proof,ordinal)=>{
+   const row=r.refs[ordinal],source=ownData(row,'source')?.value,target=ownData(row,'target')?.value;
+   return (proof.state==='verified-current-relation'||proof.state==='existing-reviewed-context'&&proof.reviewedContext)&&entry.unresolved?.[ordinal]!==true&&typeof source==='string'&&typeof target==='string'?[Object.freeze({unit:ordinal,source,translation:target})]:[];
+  });
+ }catch{return [];}
+}
+export function translationAssociationContextualLearningCurrent({doc,entry,page,ordinal,source,target}={}){
+ try{return exactProposalRecord(doc,entry,page,ordinal,source,target,true)?.current()===true;}catch{return false;}
 }
 export function translationAssociationProposalCurrent({doc,entry,page,ordinal,source,target}={}){
  try{return exactProposalRecord(doc,entry,page,ordinal,source,target)?.current()===true;}catch{return false;}
@@ -203,18 +262,20 @@ export function historyAssociationEvidence(value,edition,body){
  for(const p of value){
   if(!p||p.edition!==edition||!hex(p.pageSHA)||!Number.isSafeInteger(p.page)||p.page<1||p.page>body.length||seen.has(p.page)||p.automaticStore!==false||p.paintAuthority!==false||!denseOwnDataArray(p.rows)||p.rows.length!==body[p.page-1]?.result?.length||(total+=p.rows.length)>25000)return undefined;
   seen.add(p.page);const rows=[];
-  for(const [i,r] of p.rows.entries()){if(!r||r.ordinal!==i||!hex(r.sourceSHA)||!hex(r.targetSHA)||!stateNames.has(r.state))return undefined;rows.push({ordinal:i,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,state:r.state});}
+  for(const [i,r] of p.rows.entries()){if(!r||r.ordinal!==i||!hex(r.sourceSHA)||!hex(r.targetSHA)||!stateNames.has(r.state))return undefined;const reviewedContext=ownData(r,'reviewedContext')?.value;
+   if('reviewedContext' in r&&(!reviewedContext||r.state!=='existing-reviewed-context'||Object.getPrototypeOf(reviewedContext)!==Object.prototype||Reflect.ownKeys(reviewedContext).length!==2||!hex(ownData(reviewedContext,'contextSHA')?.value)||!hex(ownData(reviewedContext,'reviewEvidenceSHA')?.value)))return undefined;
+   rows.push({ordinal:i,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,state:r.state,...(reviewedContext?{reviewedContext:{contextSHA:reviewedContext.contextSHA,reviewEvidenceSHA:reviewedContext.reviewEvidenceSHA}}:{})});}
   const whole=[];
   if(Object.hasOwn(p,'whole')){
    if(!cleanArray(p.whole)||p.whole.length>1500)return undefined;
    const seenGroups=new Set(),seenMembers=new Set();
    for(const g of p.whole){
     if(!g||g.state!=='approved-current-whole-reading'||!hex(g.sourceSHA)||!hex(g.targetSHA)||!hex(g.contextSHA)||g.sourceSHA===g.targetSHA||
-      g.automaticStore!==false||g.paintAuthority!==false||!cleanArray(g.members)||!g.members.length||g.members.length>24)return undefined;
+      g.automaticStore!==false||g.paintAuthority!==false||('sourceRole' in g&&ownData(g,'sourceRole')?.value!=='reviewed-damaged-logical-reading')||!cleanArray(g.members)||!g.members.length||g.members.length>24)return undefined;
     const members=[];
     for(const m of g.members){if(!m||!Number.isSafeInteger(m.ordinal)||m.ordinal<0||m.ordinal>=rows.length||m.sourceSHA!==rows[m.ordinal].sourceSHA||members.length&&m.ordinal<=members.at(-1).ordinal)return undefined;members.push({ordinal:m.ordinal,sourceSHA:m.sourceSHA});}
     const key=JSON.stringify(members);if(seenGroups.has(key)||members.some(m=>seenMembers.has(m.ordinal)))return undefined;seenGroups.add(key);for(const m of members)seenMembers.add(m.ordinal);
-    whole.push({state:g.state,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,contextSHA:g.contextSHA,members,automaticStore:false,paintAuthority:false});
+    whole.push({state:g.state,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,contextSHA:g.contextSHA,members,automaticStore:false,paintAuthority:false,...(Object.hasOwn(g,'sourceRole')?{sourceRole:g.sourceRole}:{})});
    }
   }
   out.push({edition,page:p.page,pageSHA:p.pageSHA,rows,automaticStore:false,paintAuthority:false,...(whole.length?{whole}:{})});
@@ -227,10 +288,10 @@ export async function historyAssociationTargetsMatch(evidence,body,sourceBody){
    const targets=body[p.page-1].result;
    const digests=await Promise.all(targets.map(t=>hash(t)));
    if(p.rows.some((r,i)=>r.targetSHA!==digests[i]))return false;
-   if(p.whole?.length){
+   if(p.whole?.length||p.rows.some(r=>r.reviewedContext)){
     const lines=sourceBody?.[p.page-1]?.lines;if(!cleanArray(lines)||lines.length!==targets.length||lines.some(t=>typeof t!=='string'))return false;
     const sourceDigests=await Promise.all(lines.map(t=>hash(t)));
-    if(p.whole.some(g=>g.members.some(m=>sourceDigests[m.ordinal]!==m.sourceSHA)))return false;
+    if(p.whole?.some(g=>g.members.some(m=>sourceDigests[m.ordinal]!==m.sourceSHA))||p.rows.some(r=>r.reviewedContext&&sourceDigests[r.ordinal]!==r.sourceSHA))return false;
    }
   }
   return true;
