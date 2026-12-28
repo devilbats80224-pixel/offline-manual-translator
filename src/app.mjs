@@ -88,7 +88,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
-import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent} from './graphic-draft-preview.mjs';
+import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
 import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
@@ -2889,6 +2889,9 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     else delete stage.dataset.reviewedSingletonStage;
     const retainedPreviewDiagnostic=pdf.layout?.find(r=>r.page===p&&r.kind==='retained-native-preview-boundary');
     if(retainedPreviewDiagnostic)stage.dataset.retainedPreviewStage=JSON.stringify(retainedNativePreviewDiagnostic(retainedPreviewDiagnostic.diagnostic));else delete stage.dataset.retainedPreviewStage;
+    const graphicDraftStage=bodyOnly?null:pdf.layout?.find(r=>r.page===p&&r.kind==='graphic-preview-draft-boundary');
+    const graphicDraftPhysical=bodyOnly?null:graphicDraftStage?graphicDraftPhysicalObservation(graphicDraftStage.binding,graphicDraftStage.attempts):graphicDraftPhysicalObservation(graphicDraftBindingObservation(j.imageSections?.[p-1]),[]);
+    if(graphicDraftPhysical)stage.dataset.graphicDraftPhysical=JSON.stringify(graphicDraftPhysical);else delete stage.dataset.graphicDraftPhysical;
     const contextualProof=contextualNativeSummary(j,p,pdf);if(contextualProof){stage.dataset.contextualExpected=String(contextualProof.expected);stage.dataset.contextualVerified=String(contextualProof.verified);}else{delete stage.dataset.contextualExpected;delete stage.dataset.contextualVerified;}
     if(!retain)stage.dataset.ready='true';stage.dataset.page=String(p);stage.dataset.layoutPages=String(pdf.laidOutPages);
     delete stage.dataset.updating;

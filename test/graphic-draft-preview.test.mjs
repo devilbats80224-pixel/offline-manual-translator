@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareGraphicDraftPreview,bindGraphicDraftPreview,readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,verifiedGraphicProcedureDraftCurrent,prepareGraphicDraftPreviewWithReason,graphicDraftInwardHostFrame} from '../src/graphic-draft-preview.mjs';
+import {prepareGraphicDraftPreview,bindGraphicDraftPreview,readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,verifiedGraphicProcedureDraftCurrent,prepareGraphicDraftPreviewWithReason,graphicDraftInwardHostFrame,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from '../src/graphic-draft-preview.mjs';
 import {imagePlacementDisposition} from '../src/image-review.mjs';
 const label=(text='Clean roller 5 mm')=>({kind:'label',confidence:95,text,rect:{x:10,y:10,w:40,h:15},box:[10,10,50,25],figure:[0,0,100,100]});
 const target=(text='清潔滾輪 5 mm')=>({text,review:false,caution:false});
@@ -116,4 +116,18 @@ test("actual host pixel frame cannot paint a straddling owner pixel or clip reco
  const actual=graphicDraftInwardHostFrame([10.1,10.1,50.9,25.9],[11,11,50,25],view);assert.ok(actual);assert.deepEqual(actual.pixel,[16,112,76,134]);
  assert.equal(graphicDraftInwardHostFrame([10.1,10.1,50.9,25.9],[10.15,11,50,25],view),null);
  assert.equal(graphicDraftInwardHostFrame([10.1,10.1,50.9,25.9],[11,11,50,25],{...view,rotation:90}),null);
+});
+
+test("actual graphic bind/lease and physical refusal observation grants no new authority",()=>{
+ const entry=label(),draft=target(),token=prepareGraphicDraftPreview({entry,draft,labels:[entry],ordinal:2,maintenance:true,current:()=>true});
+ const bad={lines:["other"],result:["其他"],unresolved:[false]};assert.equal(bindGraphicDraftPreview(bad,[token]),false);
+ assert.deepEqual(graphicDraftBindingObservation(bad),{ordinals:[3],binding:"held",lease:"not-current"});
+ const notes={lines:["a","b",entry.text],result:["甲","乙",draft.text],unresolved:[false,false,false],labelBoxes:[]};
+ assert.equal(bindGraphicDraftPreview(notes,[token]),true);
+ const lease=readGraphicDraftPreview(notes),binding=graphicDraftBindingObservation(notes,lease);
+ assert.deepEqual(binding,{ordinals:[3],binding:"bound",lease:"current"});
+ assert.equal(graphicDraftPhysicalObservation(binding,[{ordinal:4,reason:"placed"}]),null);
+ assert.equal(graphicDraftPhysicalObservation(graphicDraftBindingObservation(notes),[{ordinal:3,reason:"placed"}]),null);
+ assert.deepEqual(graphicDraftPhysicalObservation(binding,[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held"}]),{ordinals:[3],binding:"bound",lease:"current",attempts:[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held",conflictingStamp:false}],observationalOnly:true});
+ assert.equal(graphicDraftBindingObservation({...notes},lease),null);
 });

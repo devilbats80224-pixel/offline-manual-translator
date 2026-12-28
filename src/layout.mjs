@@ -74,7 +74,7 @@ import {verifiedCompactPdfField} from './verified-corpus-terms.mjs';
 import {p15CursorMatches,p15CursorChinese,p15CursorPatchSafe} from './verified-p15-cursor.mjs';
 import {reviewedWordmarkPlacement, isRasterWordmarkSize, verifiedRasterWordmark, reviewedRasterWordmarkAsset, verifyRasterWordmarkBacking, publishRasterWordmark, wordmarkOcrMemberCovered} from './reviewed-figure-scope.mjs';
 import {ocrPlacementBlock} from './image-review.mjs';
-import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame} from './graphic-draft-preview.mjs';
+import {readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame,graphicDraftBindingObservation} from './graphic-draft-preview.mjs';
 import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatExtension,allFlatLabelAnnotationBoxes,normalizedFlatLabelBackdrop,inspectLowFlatLabelBackdrop,inspectIntermediateFlatLabelBackdrop,flatOwnedInkBounds,smallFlatProofBounds,refinedSmallFlatLabelFrame} from './ocr-flat-label-layout.mjs';
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
@@ -1736,6 +1736,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const canvasNativeRows=[...scoped,...displayRows];
         const page=out?.getPage(s.p-1),v=s.view.viewBox;
         const notes=ocrNotes[s.p-1],mark=notes?.imageAnchor,trustedLabelBoxes=notes?.labelBoxes??null,draftRows=hasDraftGraphic(s.p)?draftGraphicLease.rows:[],labelBoxes=draftRows.length?[...(trustedLabelBoxes??[]),...draftRows].slice(0,maxOcrPlacementCandidates):trustedLabelBoxes??[];
+        const draftBinding=previewPage===s.p?graphicDraftBindingObservation(notes,draftRows.length?draftGraphicLease:null):null,draftAttempts=[];
+        if(draftBinding)layout.push({page:s.p,state:'diagnostic',kind:'graphic-preview-draft-boundary',binding:draftBinding,attempts:draftAttempts});
         const manual=repairs.filter(r=>r.page===s.p);
         const exactControl=exactPublicTechnicalImageClaim(exactEdition,s.p,s.view.rotation??0);
         const ordinaryWork=mark||labelBoxes.length||Boolean((exactControl?.regionPixels||bulkImageClaimsAt(exactEdition,s.p,s.view.rotation??0).length)&&notes?.publicImageSourceReadings?.length)||manual.length||imageGeometry.get(s.p)?.potentialWordmark||s.units.some(u=>u.tr&&u.tr!==u.orig||readPublicPrimaryBodyReading(u)?.literal===false);
@@ -2047,7 +2049,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           ...nativeRegion.placements.slice(lengths[4]).flatMap(r=>r.boxes??[]),
           ...nativeRegion.protectedPaint.slice(lengths[5])
         ]):undefined;
-        async function runProtectedImageOwner(paint){
+        async function runProtectedImageOwner(paint,onOutcome=null){
           if(protectSavedOwners){
             const arrays=[layout,overflow,stampedRegions,committedCaptions,procedureGuards],lengths=arrays.map(a=>a.length),tx=beginSavedOwner();
             if(!tx||savedOwner)throw Error('protected PDF image owner unavailable');
@@ -2070,6 +2072,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           finally{target=ownerTarget;}
           const conflictingStamp=ownerStampConflict(stampedRegions.slice(lengths[2]));
           const state=tx.finish({cancel:!!error||!result,conflictingStamp,onCommit:ownerCommitProof(lengths)});
+          try{onOutcome?.(state,conflictingStamp);}catch{}
           if(state!=='committed')arrays.forEach((a,i)=>{a.length=lengths[i];});
           if(error)throw error;
           if(state==='invalid'||!current())throw Error('protected image owner transaction stale or invalid');
@@ -2537,7 +2540,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           let lowReason;
           const original=context.getImageData(x,y,pw,ph).data;
           let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
-          if(!expanded&&!colors)return reject('flat-backdrop');
+          if(!expanded&&!colors)return reject('flat-backdrop',{reason:lowReason});
           if(expanded){
             sourceScaleWitness={low:lowReason??'proved',scales:[],sourceSize:[r-l,t-b],sourceRelativeOwner:[l-figure[0],b-figure[1]],relativeInk:[],sampleOutcomes:[]};
             const report=reject;reject=why=>report(why,sourceScaleWitness);
@@ -2880,16 +2883,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         for(const candidate of labelBoxes){
           const {i,box,figure}=candidate,previewDraft=draftRows.includes(candidate),draftCurrent=previewDraft?()=>pendingCurrent()&&!artwork.stopped()&&ocrNotes[s.p-1]===notes&&draftGraphicLease.current():null;
           const source=notes.lines[i],translation=notes.result[i];
+          let outer=null,conflictingStamp=false;const noteDraft=(reason,backdrop=null)=>{if(previewDraft&&draftBinding)draftAttempts.push({ordinal:i+1,reason,backdrop,outer,conflictingStamp});};
           if(publicTechnicalControlPaintBlocked(exactEdition,s.p,originalPage.rotate??0,box)){
             const record={page:s.p,state:'image-caption-unplaced',blocker:'reviewed-control-preserve-original',source,translation,sourceBox:box,
               reason:'已辨識控制文字；原圖控制項保留，不覆蓋相鄰按鈕或符號。'};
-            overflow.push(record);layout.push(record);continue;
+            overflow.push(record);layout.push(record);noteDraft('reviewed-control-preserve-original');continue;
           }
           const figCurrent=photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
           if(++triedImageLabels>maxOcrPlacementCandidates||paintedImageLabels>=maxOcrPaintedLabels){
             const record={page:s.p,state:'image-caption-unplaced',blocker:'budget-deferred',source,translation,sourceBox:box,
               reason:'本頁已達圖字排版上限；此段未試排，不能視作無法安全回填。'};
-            overflow.push(record);layout.push(record);continue;
+            overflow.push(record);layout.push(record);noteDraft('budget-deferred');continue;
           }
           let rotatedBlocker;
           const noteRotatedBlocker=why=>{rotatedBlocker=why;return false;};
@@ -2897,10 +2901,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             await runProtectedImageOwner(()=>replaceRotatedOcrLabel(source,translation,box,figCurrent,figure,noteRotatedBlocker)
               .catch(()=>noteRotatedBlocker('rotated-render-error')))){paintedImageLabels++;continue;}
           const block=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
-          if(block){if(rotatedBlocker)block.geometryProofStage=rotatedBlocker;overflow.push(block);layout.push(block);continue;}
-          let flatBlocker,flatSourceProof;
-          const noteFlatBlocker=(why,detail)=>{flatBlocker=why;flatSourceProof=detail;return false;};
-          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null).catch(()=>noteFlatBlocker('flat-render-error')))){paintedImageLabels++;continue;}
+          if(block){if(rotatedBlocker)block.geometryProofStage=rotatedBlocker;overflow.push(block);layout.push(block);noteDraft(block.blocker);continue;}
+          let flatBlocker,flatSourceProof,flatBackdropReason=null;
+          const noteFlatBlocker=(why,detail)=>{flatBlocker=why;if(why==='flat-backdrop')flatBackdropReason=detail?.reason??null;else flatSourceProof=detail;return false;};
+          if(await runProtectedImageOwner(()=>replaceFlatOcrLabel(source,translation,box,figCurrent,noteFlatBlocker,draftCurrent,previewDraft?candidate.frame:null,previewDraft?candidate.neighbors:null).catch(()=>noteFlatBlocker('flat-render-error')),previewDraft?(state,conflict)=>{outer=state;conflictingStamp=conflict===true;}:null)){paintedImageLabels++;noteDraft('placed');continue;}
           const context=document.createElement('canvas').getContext('2d');
           const already=selected.some(r=>matchingOcrRepair(r,box,figure));
           const newlyPainted=!previewDraft&&!already&&await runProtectedImageOwner(()=>paintNearCaption(source,translation,figCurrent,context,'ocr-image-caption',box).catch(()=>false));
@@ -2909,7 +2913,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const record={page:s.p,state:'image-caption-unplaced',source,translation,
             reason:near?'有鄰近補譯，但原圖仍顯示英文；不算原位翻譯。':'無法安全覆蓋原圖；繁中保留於對照閱讀。',
             anchor:figCurrent,sourceBox:box,blocker:flatBlocker??'flat-protected-owner-held',...(flatSourceProof?{sourceScaleWitness:flatSourceProof}:{})};
-          overflow.push(record);layout.push(record);
+          overflow.push(record);layout.push(record);noteDraft(flatBlocker??'flat-protected-owner-held',flatBackdropReason);
         }
         async function extendIntoWhite(unit,scale,{sourceFence=false}={}){
           const boxes=unit.boxes;

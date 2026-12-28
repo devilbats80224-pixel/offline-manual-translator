@@ -6,7 +6,7 @@ import {translationIssues} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
-const tokens=new WeakMap(),used=new WeakSet(),bound=new WeakMap(),repairTokens=new WeakMap();
+const tokens=new WeakMap(),used=new WeakSet(),bound=new WeakMap(),repairTokens=new WeakMap(),bindingAttempts=new WeakMap();
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&'value' in d?d.value:undefined;};
 const box=x=>Array.isArray(x)&&x.length===4&&[0,1,2,3].every(i=>Number.isFinite(own(x,String(i))))&&x[0]<x[2]&&x[1]<x[3];
 const same=(a,b)=>box(a)&&box(b)&&a.every((v,i)=>v===b[i]);
@@ -89,6 +89,8 @@ export function prepareGraphicDraftPreview(args){return prepareGraphicDraftPrevi
 export function bindGraphicDraftPreview(section,items){
  try{
   if(!section||bound.has(section)||!dense(items)||!items.length||items.length>24||new Set(items).size!==items.length||new Set(items.map(t=>t.ordinal)).size!==items.length)return false;
+  // Record only after the existing structural admission; no new callback.
+  if(items.every(t=>tokens.has(t)))bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(items.map(t=>t.ordinal+1)),binding:'held'}));
   const lines=section.lines,result=section.result,unresolved=section.unresolved,trusted=section.labelBoxes;
   const exact=()=>section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===trusted&&items.every(t=>lines[t.ordinal]===t.source&&result[t.ordinal]===t.target&&unresolved[t.ordinal]===false&&!(trusted??[]).some(q=>q.i===t.ordinal||overlaps(q.box,t.frame)));
   if(!exact()||items.some(t=>{const repair=repairTokens.get(t);return used.has(t)||!tokens.get(t)?.()||repair&&!currentGraphicRepairOwner(repair.repairDraft,{entry:repair.entry,labels:repair.labels,source:t.source,target:t.target,retryKind:own(repair.repairDraft,"retryKind"),ordinal:t.ordinal,section});}))return false;
@@ -96,8 +98,23 @@ export function bindGraphicDraftPreview(section,items){
   const refs=items.slice();let valid=true;const current=()=>{try{return valid=valid&&exact()&&refs.length===items.length&&refs.every((t,i)=>items[i]===t&&tokens.get(t)?.())&&exact();}catch{return valid=false;}};
   if(!current())return false;
   for(const t of refs)used.add(t);
-  bound.set(section,Object.freeze({rows,current}));return true;
+  bound.set(section,Object.freeze({rows,current}));bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(rows.map(r=>r.i+1)),binding:"bound"}));return true;
  }catch{return false;}
+}
+// Passive actual bind and the actual lease delivered to this export.
+export function graphicDraftBindingObservation(section,delivered=null){
+ const r=section&&bindingAttempts.get(section);if(!r)return null;
+ return Object.freeze({ordinals:r.ordinals,binding:r.binding,lease:r.binding==='bound'&&delivered!==null&&bound.get(section)===delivered?'current':'not-current'});
+}
+const physicalReasons=new Set(['placed','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure','flat-backdrop','flat-draft-current-held','flat-draft-exterior-held','flat-draft-owner-held','flat-draft-protected-held','flat-draft-target-held','flat-font-fit','flat-owner-boundary','flat-pixel-size','flat-protected-overlap','flat-small-ink-color-held','flat-small-ink-geometry-held','flat-small-normalized-white-held','flat-small-owner-held','flat-small-proof-budget-held','flat-small-target-held','flat-small-white-held','flat-source-proof','flat-source-size','flat-stamp-held','flat-render-error','flat-protected-owner-held','flat-small-normalized-alpha','flat-small-normalized-dark-background','flat-small-normalized-detached-ink','flat-small-normalized-dimensions','flat-small-normalized-edge','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-lighter-pigment','flat-small-normalized-mixed-pigment','other-held']);
+const backdropReasons=new Set(['alpha','dark-background','detached-ink','dimensions','edge','ink-density-or-contrast','lighter-pigment','mixed-pigment']);
+export function graphicDraftPhysicalObservation(binding,attempts){
+ if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>24||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
+ const rows=[];for(const r of attempts){
+  if(!r||!binding.ordinals.includes(r.ordinal)||rows.some(q=>q.ordinal===r.ordinal)||binding.lease!=='current')return null;
+  rows.push({ordinal:r.ordinal,reason:physicalReasons.has(r.reason)?r.reason:'other-held',backdrop:backdropReasons.has(r.backdrop)?r.backdrop:null,outer:['committed','held','stale','invalid','cancelled'].includes(r.outer)?r.outer:null,conflictingStamp:r.conflictingStamp===true});
+ }
+ return {ordinals:binding.ordinals.slice(),binding:binding.binding,lease:binding.lease,attempts:rows,observationalOnly:true};
 }
 export function readGraphicDraftPreview(section){const lease=section&&bound.get(section);return lease?.current()?lease:null;}
 

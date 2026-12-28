@@ -30,6 +30,38 @@ const raw=b=>Array.from(b,c=>String.fromCharCode(c)).join('');
 const bytes=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 const normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Passive exact first difference: no raw source/target strings leave the
+// omission comparator, no fallback or acceptance change.
+export function nativeOmissionReadbackDifference(before,after,expectedText,expectedRuns){
+ try{
+  const report=(field,expected,actual,run=null)=>Object.freeze({field,run,expected,actual});
+  const fingerprint=v=>({length:typeof v==='string'?v.length:null,sha:boundedSourceSHA256(JSON.stringify(v)??'undefined')});
+  if(!after)return report('readback-unavailable',true,false);
+  for(const key of ['pages','view','rotation'])if(!same(before[key],after[key]))return report(key,before[key],after[key]);
+  const actualText=normal(after.items.map(v=>v[0]).join(''));
+  if(actualText!==expectedText)return report('normalized-text',fingerprint(expectedText),fingerprint(actualText));
+  const actual=after.out.filter(r=>r.text).map(({i,...r})=>r);
+  if(actual.length!==expectedRuns.length)return report('run-count',expectedRuns.length,actual.length);
+  for(let i=0;i<actual.length;i++){
+   const e=expectedRuns[i],v=actual[i];
+   if(same(e,v))continue;
+   for(const key of ['text','eligible','style','units','bounds']){
+    if(same(e[key],v[key]))continue;
+    if(key==='text')return report('run-text',fingerprint(e.text),fingerprint(v.text),i);
+    if(key==='style'){
+     for(const k of ['ink','font','bold','italic']){
+      if(same(e.style?.[k],v.style?.[k]))continue;
+      return report('run-style-'+k,k==='font'?fingerprint(e.style?.[k]):e.style?.[k]??null,k==='font'?fingerprint(v.style?.[k]):v.style?.[k]??null,i);
+     }
+     return report('run-style-shape',fingerprint(e.style),fingerprint(v.style),i);
+    }
+    return report('run-'+key,e[key],v[key],i);
+   }
+   return report('run-shape',fingerprint(e),fingerprint(v),i);
+  }
+  return null;
+ }catch{return Object.freeze({field:'comparison-unavailable',run:null,expected:null,actual:null});}
+}
 const bounded=n=>Number.isFinite(n)&&Math.abs(n)<100000;
 const box=r=>Array.isArray(r)&&r.length===4&&r.every(bounded)&&r[2]>r[0]&&r[3]>r[1];
 const inside=(a,b,e=0)=>a[0]>=b[0]-e&&a[1]>=b[1]-e&&a[2]<=b[2]+e&&a[3]<=b[3]+e;
@@ -409,6 +441,21 @@ export function exactNativeAdvanceDecimal(value){
   return result.length<=80&&/^-?\d+(?:\.\d+)?$/u.test(result)&&Number(result)===value?result:null;
  }catch{return null;}
 }
+// An exact retry is permitted only when all nonselected run fields except
+// their measured geometry are bit-for-bit identical. Encoding the original
+// numeric advance again is not tolerance: the terminal readback remains
+// exact, so even a small real position/style/text change still holds.
+export function nativeOmissionExactAdvanceRetry({actual,expected,values,fixed}){
+ try{
+  if(!Array.isArray(actual)||!Array.isArray(expected)||actual.length!==expected.length||
+     !Array.isArray(values)||!Array.isArray(fixed)||values.length!==fixed.length)return null;
+  const withoutBounds=r=>{const {bounds,...other}=r;return other;};
+  const onlyBounds=actual.every((r,i)=>Array.isArray(r.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite)&&same(withoutBounds(r),withoutBounds(expected[i])));
+  if(!onlyBounds||same(actual,expected))return null;
+  const precise=values.map(exactNativeAdvanceDecimal);
+  return precise.every(Boolean)&&precise.some((v,i)=>v!==fixed[i])?precise:null;
+ }catch{return null;}
+}
 const exactLegacyAdvanceMode=Symbol('legacy-primary-multiline-exact-advance-source-only');
 // Same stock source proof, with one causal exact-decimal reserialization
 // only when the existing readback identifies solely numerical bounds drift.
@@ -655,7 +702,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
  if(microUnit&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||decorated))return null;
  if(recovered&&(!completeGroup||typeof recovered.current!=='function'))return null;
  const check=()=>{if(recovered&&!recovered.current()||microUnit&&!microCurrent()||decorated&&!decoration.current()||adaptiveChunked&&!adaptiveChunkedCurrent()||exactLegacy&&!exactLegacyCurrent()||completeGroup&&!completeGroupCurrent()||generic&&!genericCurrent()||singleton&&!singletonCurrent()||preserved&&!preservedCurrent()||seventh&&!seventhCurrent()||fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
- const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
+ const note=(stage,detail)=>{check();try{onStage?.(stage,detail);}catch{}check();};
  const fail=stage=>{note(stage);return null;};
  try{
   note('source-seal');
@@ -802,21 +849,19 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   const expectedRuns=before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r);
   const runs=q=>q?.out.filter(r=>r.text).map(({i,...r})=>r);
   const baseExact=q=>q&&q.pages===before.pages&&same(q.view,before.view)&&q.rotation===before.rotation&&normal(q.items.map(v=>v[0]).join(''))===expectedText;
-  if(exactLegacy&&baseExact(after)&&!same(runs(after),expectedRuns)){
-   const actual=runs(after),withoutBounds=r=>{const {bounds,...other}=r;return other;};
-   const onlyBounds=actual.length===expectedRuns.length&&actual.every((r,i)=>Array.isArray(r.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite)&&same(withoutBounds(r),withoutBounds(expectedRuns[i])));
-   const precise=onlyBounds&&values.map(exactNativeAdvanceDecimal);
-   if(precise&&precise.every(Boolean)&&precise.some((v,i)=>v!==fixed[i])){
+  if((exactLegacy||recovered)&&baseExact(after)&&!same(runs(after),expectedRuns)){
+   const precise=nativeOmissionExactAdvanceRetry({actual:runs(after),expected:expectedRuns,values,fixed});
+   if(precise){
     note('numeric-omission-exact-advance');({result:omission,readback:after}=await numeric(precise));exactAdvance=true;
    }
   }
-  if(!baseExact(after)||!same(runs(after),expectedRuns))return fail('native-readback-drift');
+  if(!baseExact(after)||!same(runs(after),expectedRuns)){note('native-readback-drift',nativeOmissionReadbackDifference(before,after,expectedText,expectedRuns));return null;}
   if(decorated&&!verifyAtomicUnderlineVectorReadback(before.rawOperatorList,after.rawOperatorList,OPS,decoration.marks))return fail('adaptive-owned-underline-readback-held');
   note('native-omission-proved');
   const finalSha=await hash(omission.bytes);check();
   if((seventh||preserved||singleton||completeGroup)&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
   const result={bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
-   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(microUnit?{sourceOnly:true,paintAuthority:false,microUnitIdentityCount:microChanges,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(decorated?{sourceOnly:true,paintAuthority:false,ownedUnderlineCount:vectorEdits.length,ownedUnderlineSHA:boundedSourceSHA256(JSON.stringify(decoration.marks)),adaptiveDecorationResourceClosure:witness.adaptiveDecorationResourceClosure}:{}),...(exactLegacy&&exactAdvance?{exactAdvance:true}:{}),...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {}),...(singleton?{sourceOnly:true,paintAuthority:false,reviewedSingletonLigature:true,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(completeGroup?{sourceOnly:true,paintAuthority:false,reviewedCompleteGroup:true,rawSlotCount:slots.length,rawSlotChunkCounts:completeChunks.map(c=>c.length),rawSlotTranscriptSHA:boundedSourceSHA256(JSON.stringify([witness.decodedSha,completeChunks])),selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{})}};
+   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(microUnit?{sourceOnly:true,paintAuthority:false,microUnitIdentityCount:microChanges,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(decorated?{sourceOnly:true,paintAuthority:false,ownedUnderlineCount:vectorEdits.length,ownedUnderlineSHA:boundedSourceSHA256(JSON.stringify(decoration.marks)),adaptiveDecorationResourceClosure:witness.adaptiveDecorationResourceClosure}:{}),...((exactLegacy||recovered)&&exactAdvance?{exactAdvance:true}:{}),...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {}),...(singleton?{sourceOnly:true,paintAuthority:false,reviewedSingletonLigature:true,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(completeGroup?{sourceOnly:true,paintAuthority:false,reviewedCompleteGroup:true,rawSlotCount:slots.length,rawSlotChunkCounts:completeChunks.map(c=>c.length),rawSlotTranscriptSHA:boundedSourceSHA256(JSON.stringify([witness.decodedSha,completeChunks])),selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{})}};
   if(adaptiveChunked){
    if(!originalWitness?.token||!adaptiveChunkedCurrent())return null;
    adaptiveChunkedOmissions.set(result,{token:originalWitness.token,sourceSha:sealedSha,pageNumber,bytes:omission.bytes,finalSha,current:adaptiveChunkedCurrent,hostCurrent:adaptiveChunkedHostCurrents.get(adaptiveChunkedCurrent)});
