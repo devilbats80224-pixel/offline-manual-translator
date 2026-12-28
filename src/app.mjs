@@ -4548,7 +4548,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             let parts=authored?[source]:(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
             const renderPart=async part=>{
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              return renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,bodyPrintedRole:parts.length===1,authoredWholeSource:!!authored&&authored.current(),modelFailureProbe,
+              if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
+              return renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason)),{...renderContext,bodyPrintedRole:parts.length===1,authoredWholeSource:!!authored,modelFailureProbe,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
