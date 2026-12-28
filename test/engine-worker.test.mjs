@@ -220,6 +220,7 @@ test('actual owner records exact successful Worker dispatch without adding prove
 test('exact telemetry transport projection preserves old worker wire, results, failure and deadline; never activates new stamp',async()=>{
  const engine=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8'),observation=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8');
  const custody=await anchorEngineCustody(),previous=exactTransportProjection(engine,observation);
+ assert.match(custody.candidateStamp,/^[a-f0-9]{64}$/u);assert.notEqual(custody.candidateStamp,custody.engineStamp);assert.equal(custody.candidateApproved,false);
  // Later source changes have no projection authority and require fresh
  // independent model evidence; don't silently treat a new hash as this patch.
  assert.equal(exactTransportProjection(engine+'\n',observation),null);
