@@ -1,0 +1,209 @@
+// Exact current context-dependent complete procedures. Local bytes contain
+// only a domain-separated digest and Traditional Chinese. A hit always
+// independently proves the current deterministic relation before use.
+import {renderText,parseGlossary,verifyAutomaticRelation} from './core.mjs';
+import {defaultTerms} from './glossary.mjs';
+import {translationIssues,maintenanceContext} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {pageSourceContextCurrent} from './upload-coverage.mjs';
+import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent} from './translation-time-association.mjs';
+import {automaticReuseSourceEligible} from './automatic-translation-memory.mjs';
+import {readNativeTypedRole} from './native-typed-role-source.mjs';
+import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
+import {readCommittedExactSupplementalWhole} from './native-main-body-projection.mjs';
+import {detectDocumentProfile} from './document-profile.mjs';
+const tokens=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
+const H=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+const completeSource=s=>typeof s==='string'&&s.length<=1400&&(s.match(/[A-Za-z]+/gu)??[]).length>=4&&!/[\u0000-\u001f\u007f\ufffd]/u.test(s)&&!/\b(?:password|passcode|api[- ]?key|secret token|private key|username|login credentials)\b|https?:\/\/|www\./iu.test(s);
+const targetOK=(s,t)=>typeof t==='string'&&t.length<=760&&s!==t&&/\p{Script=Han}/u.test(t)&&admitsDomainSentence(s,t)&&printedNumericInvariant(s,t).exact&&!translationIssues(s,t,true).length;
+function captureTerms(terms,source){
+ try{
+  if(Object.getPrototypeOf(terms)!==Map.prototype)return null;
+  const descriptor=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=descriptor?.value;
+  if(descriptor&&!own(terms,'userKeys')||!descriptor&&'userKeys' in terms||keys!==undefined&&Object.getPrototypeOf(keys)!==Set.prototype)return null;
+  const lower=source.toLowerCase(),relevant=k=>lower.includes(k.toLowerCase());
+  const stamp=()=>{const now=Object.getOwnPropertyDescriptor(terms,'userKeys');if(Boolean(now)!==Boolean(descriptor)||now&&(!own(terms,'userKeys')||now.value!==keys)||!now&&'userKeys' in terms)return null;
+   if(keys!==undefined&&(Object.getPrototypeOf(keys)!==Set.prototype||[...Set.prototype.values.call(keys)].some(k=>typeof k!=='string'||!k.trim()||relevant(k))))return null;
+   const rows=[...Map.prototype.entries.call(terms)];if(rows.some(([k,v])=>typeof k!=='string'||!k.trim()||typeof v!=='string'))return null;
+   return JSON.stringify(rows.filter(([k])=>relevant(k)).sort((a,b)=>a[0].localeCompare(b[0])));
+  };
+  const before=stamp();if(before===null)return null;let valid=true;
+  return {stamp:before,current:()=>{try{return valid=valid&&stamp()===before;}catch{return valid=false;}}};
+ }catch{return null;}
+}
+// Ordered semantic tuple, intentionally distinct from generic source memory.
+// Native custody remains an adapter; Office must independently supply its
+// own source proof before consuming this semantic relation on its route.
+function contextBytes(doc,page,ordinal,context,profile,termStamp){
+ const section=doc.sections[page-1],lines=section.units.map(u=>u.orig),first=doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
+ const near=n=>{const s=doc.sections[page-1+n];return s?{page:s.p,lines:s.units.map(u=>u.orig)}:null;};
+ if(context.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section.units||context.nativePageView!==section.view||
+    context.nativePageRotation!==section.view?.rotation||context.documentDigest!==doc.fileDigest||context.sourcePage!==page||
+    JSON.stringify(context.nativePageLines)!==JSON.stringify(lines)||JSON.stringify(context.nativeDocumentLines)!==JSON.stringify(first)||
+    JSON.stringify(context.nativeAdjacentPageLines)!==JSON.stringify({prev:near(-1),next:near(1)})||
+    context.maintenanceContext!==maintenanceContext(lines)||context.documentMaintenanceContext!==maintenanceContext(first))return null;
+ const key=portableContextKey(doc,page,ordinal,context,profile,termStamp);
+ const stamp=JSON.stringify([doc.fileDigest,page,ordinal,lines,first,near(-1),near(1),context.documentScope,context.automaticMemoryScope,context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext]);
+ return key?{key,stamp}:null;
+}
+function portableContextKey(doc,page,ordinal,context,profile,termStamp){
+ try{
+  const units=doc.sections[page-1].units,source=units[ordinal]?.orig;
+  const previous=units[ordinal-1]?.orig??doc.sections[page-2]?.units?.at(-1)?.orig??null,next=units[ordinal+1]?.orig??doc.sections[page]?.units?.[0]?.orig??null;
+  if(!completeSource(source)||previous===null&&(ordinal!==0||page!==1)||next===null&&(ordinal!==units.length-1||page!==doc.sections.length))return null;
+  const normalized=t=>typeof t==='string'?t.trim().replace(/\s+/gu,' '):null;
+  const domain=s=>typeof s==='string'&&!/^(?:fab|litho):(?:edition-local-|document-)[a-f0-9]{64}$/u.test(s)?s:null;
+  return JSON.stringify(['verified-contextual-complete-v2','en','zh-Hant-TW','complete-procedure',normalized(source),previous===null?['document-start']:['previous',normalized(previous)],next===null?['document-end']:['next',normalized(next)],
+   [profile,domain(context.documentScope),domain(context.automaticMemoryScope),context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext],termStamp]);
+ }catch{return null;}
+}
+async function sourceContext({doc,page,unit,profile,terms,context,sourceProof,readRevision,current,blocked}){
+ try{
+  if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||
+    !['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||typeof current!=='function'||typeof blocked!=='function'||typeof readRevision!=='function')return null;
+  const edition=doc.fileDigest,section=doc.sections[page-1],ordinal=section?.units.indexOf(unit),source=unit?.orig;
+  if(ordinal<0||!completeSource(source)||unit.text!==source||readNativeTypedRole(source)?.occurrenceOnly===true)return null;
+  const lexical=captureTerms(terms,source),bytes=lexical&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp);
+  if(!lexical||!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
+  let valid=true;
+  const sourceStill=()=>lexical.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&contextBytes(doc,page,ordinal,context,profile,lexical.stamp)?.stamp===bytes.stamp;
+  const base=()=>{if(!valid)return false;try{if(!sourceStill())return valid=false;const selected=current();if(!sourceStill()||selected!==true)return valid=false;const denied=blocked();return valid=sourceStill()&&denied===false;}catch{return valid=false;}};
+  if(!base())return null;const key=await H(bytes.key);if(!base())return null;
+  let ownerStamp=null;const owner=()=>nativeItemOwnershipForDocument(doc,page)?.rows[ordinal];
+  // Callback-free terminal custody. A revision or association callback
+  // may mutate the relevant terms/source while returning a valid revision.
+  const terminal=()=>{if(!valid)return false;try{return valid=sourceStill()&&ownerStamp!==null&&JSON.stringify(owner())===ownerStamp;}catch{return valid=false;}};
+  const live=()=>{if(!base()||!terminal())return false;try{const revision=readRevision();if(!terminal())return false;const proof=pageSourceContextCurrent(sourceProof,doc,page,revision);return valid=terminal()&&proof===true;}catch{return valid=false;}};
+  const activate=()=>{if(!base())return false;const o=owner();if(o?.role!=='native-extraction-source-items-only'||!hex(o.sourceSHA)||!Array.isArray(o.indices)||!o.indices.length)return false;ownerStamp=JSON.stringify(o);return live();};
+  const prove=async target=>{
+   if(!targetOK(source,target)||!live())return false;
+   for(const map of [terms,parseGlossary(defaultTerms(profile))]){
+    let inferred=false;const r=await renderText(source,map,()=>{inferred=true;throw Error('Verified context never infers');},{...context,sourceOrdinal:ordinal,allowSentenceRetry:false,allowInstructionRetry:false});
+    if(inferred||!live()||r?.verifiedProcedure!==true||r.review||r.issue||r.untranslated||r.pageBoundRecovery||r.sourceOnlyCandidate||r.text!==target)return false;
+   }
+   return live();
+  };
+  return {key,source,ordinal,activate,live,terminal,prove};
+ }catch{return null;}
+}
+export async function prepareVerifiedContextualLearning(input,{entry,target}={}){
+ try{
+  const r=await sourceContext(input);if(!r||!r.activate())return null;
+  const entryStill=()=>entry?.unresolved?.[r.ordinal]!==true&&entry?.lines?.[r.ordinal]===r.source&&entry?.result?.[r.ordinal]===target;
+  let valid=true;const exact=()=>{if(!valid)return false;try{if(!entryStill()||!r.live()||!entryStill())return valid=false;const approved=translationAssociationContextualCandidateCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});return valid=r.terminal()&&entryStill()&&approved===true;}catch{return valid=false;}};
+  if(!exact())return null;
+  // Existing generic authority wins; never double-store the same relation.
+  const generic=automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&translationAssociationProposalCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});
+  if(!exact()||generic&&await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal})||!exact()||!await r.prove(target)||!exact())return null;
+  const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:exact}));return token;
+ }catch{return null;}
+}
+export function readVerifiedContextualLearning(token){const r=tokens.get(token);return r?.current()?r:null;}
+export async function lookupVerifiedContextualMemory(memory,input,canonical=null){
+ try{
+  if(!Array.isArray(memory)||!memory.length)return null;
+  const {doc,page,unit,profile,terms,context}=input,ordinal=doc?.sections?.[page-1]?.units?.indexOf(unit),lexical=captureTerms(terms,unit?.orig??'');
+  const keyBytes=lexical&&portableContextKey(doc,page,ordinal,context,profile,lexical.stamp);if(!keyBytes||keyBytes.length>65536)return null;
+  const key=await H(keyBytes);if(!lexical.current())return null;
+  const hits=memory.filter(x=>x.key===key);if(hits.length!==1||hits[0].blocked||canonical!==null&&hits[0].translation!==canonical)return null;
+  const r=await sourceContext(input);if(!r||r.key!==key||!r.activate())return null;
+  const text=hits[0].translation;if(!await r.prove(text)||!r.live())return null;
+  return {text,current:r.live};
+ }catch{return null;}
+}
+
+// Whole current native reconstruction uses a distinct contextual key. It is
+// never a phantom single row, a prior source-only approval, or a physical
+// receipt. Only the same independently current ordered owner group and
+// deterministic complete semantic relation can reuse/store it.
+function groupContextBytes(doc,page,ordinals,source,context,profile,termStamp){
+ try{
+  const section=doc.sections[page-1],units=section.units,lines=units.map(u=>u.orig),first=doc.sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
+  const near=n=>{const s=doc.sections[page-1+n];return s?{page:s.p,lines:s.units.map(u=>u.orig)}:null;};
+  if(context.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==units||context.nativePageView!==section.view||context.nativePageRotation!==section.view?.rotation||
+     context.documentDigest!==doc.fileDigest||context.sourcePage!==page||JSON.stringify(context.nativePageLines)!==JSON.stringify(lines)||JSON.stringify(context.nativeDocumentLines)!==JSON.stringify(first)||
+     JSON.stringify(context.nativeAdjacentPageLines)!==JSON.stringify({prev:near(-1),next:near(1)})||context.maintenanceContext!==maintenanceContext(lines)||context.documentMaintenanceContext!==maintenanceContext(first))return null;
+  if(!completeSource(source)||!Array.isArray(ordinals)||!ordinals.length||ordinals.length>20||ordinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=units.length||k&&i!==ordinals[k-1]+1)||ordinals.map(i=>lines[i]).join(' ')!==source)return null;
+  const a=ordinals[0],b=ordinals.at(-1),previous=lines[a-1]??doc.sections[page-2]?.units?.at(-1)?.orig??null,next=lines[b+1]??doc.sections[page]?.units?.[0]?.orig??null;
+  if(previous===null&&(a!==0||page!==1)||next===null&&(b!==units.length-1||page!==doc.sections.length))return null;
+  const norm=t=>typeof t==='string'?t.trim().replace(/\s+/gu,' '):null;
+  const domain=s=>typeof s==='string'&&!/^(?:fab|litho):(?:edition-local-|document-)[a-f0-9]{64}$/u.test(s)?s:null;
+  const key=JSON.stringify(['verified-contextual-complete-group-v1','en','zh-Hant-TW','complete-procedure-group',norm(source),previous===null?['document-start']:['previous',norm(previous)],next===null?['document-end']:['next',norm(next)],
+   [profile,domain(context.documentScope),domain(context.automaticMemoryScope),context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext],termStamp]);
+  const stamp=JSON.stringify([doc.fileDigest,page,ordinals,lines,first,near(-1),near(1),context.documentScope,context.automaticMemoryScope,context.chamberScope,context.cassetteFeedContext,context.maintenanceContext,context.documentMaintenanceContext]);
+  return {key,stamp};
+ }catch{return null;}
+}
+async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,context,sourceProof,readRevision,current,blocked}={}){
+ try{
+  if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||!['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||
+     [readRevision,current,blocked].some(f=>typeof f!=='function'))return null;
+  const section=doc.sections[page-1],units=section?.units,edition=doc.fileDigest,lexical=captureTerms(terms,source),bytes=lexical&&groupContextBytes(doc,page,ordinals,source,context,profile,lexical.stamp);
+  if(!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
+  const list=Object.freeze(ordinals.slice()),refs=list.map(i=>units[i]),proof=doc.publicReconstructedBodyReadingAt?.(page);
+  const match=readPublicReconstructedFullRawGroups(proof,{doc,page}).filter(g=>g.exactSupplementalWhole===true&&g.source===source&&g.ordinals.length===list.length&&g.ordinals.every((i,k)=>i===list[k]));
+  if(match.length!==1)return null;const group=match[0];let valid=true,extra=()=>true,extraBound=false;
+  const fixed=()=>{if(!valid)return false;try{return valid=extra()&&lexical.current()&&group.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&ordinals.length===list.length&&list.every((i,k)=>ordinals[k]===i&&units[i]===refs[k]&&units[i].text===units[i].orig)&&groupContextBytes(doc,page,list,source,context,profile,lexical.stamp)?.stamp===bytes.stamp&&extra();}catch{return valid=false;}};
+  const live=()=>{if(!fixed())return false;try{
+   if(current()!==true||!fixed())return valid=false;
+   for(const u of refs)if(blocked(u,u.orig)!==false||!fixed()||blocked(u,source)!==false||!fixed())return valid=false;
+   const revision=readRevision();if(!fixed())return valid=false;
+   return valid=pageSourceContextCurrent(sourceProof,doc,page,revision)===true&&fixed();
+  }catch{return valid=false;}};
+  if(!live())return null;const key=await H(bytes.key);if(!live())return null;
+  const prove=async target=>{
+   if(!targetOK(source,target)||!live())return false;
+   for(const map of [terms,parseGlossary(defaultTerms(profile))]){
+    let inferred=false;const r=await renderText(source,map,()=>{inferred=true;throw Error('Verified whole context never infers');},{...context,sourceOrdinal:list[0],allowSentenceRetry:false,allowInstructionRetry:false});
+    if(inferred||!live()||r?.verifiedProcedure!==true||r.review||r.issue||r.untranslated||r.pageBoundRecovery||r.sourceOnlyCandidate||r.text!==target)return false;
+   }
+   return live();
+  };
+  const bindExtraCurrent=fn=>{if(extraBound||typeof fn!=='function')return false;extraBound=true;extra=fn;return fixed();};
+  return {key,source,list,live,prove,bindExtraCurrent};
+ }catch{return null;}
+}
+// Exact existing own-data memory row and unique membership are captured
+// before the independent semantic await. An observed changed target/key,
+// blocked flag, foreign equivalent row or duplicate key stays revoked.
+function captureGroupMemoryTarget(memory,key){
+ try{
+  if(!Array.isArray(memory)||memory.length>5000||Object.getPrototypeOf(memory)!==Array.prototype)return null;
+  const refs=[],keys=[];let match=null,index=-1;
+  for(let i=0;i<memory.length;i++){
+   const d=own(memory,String(i)),row=d?.value,k=own(row,'key');if(!d||!k||!hex(k.value))return null;
+   refs.push(row);keys.push(k.value);
+   if(k.value===key){if(match)return null;match=row;index=i;}
+  }
+  if(!match)return null;const target=own(match,'translation'),blocked=Object.getOwnPropertyDescriptor(match,'blocked');
+  if(!target||typeof target.value!=='string'||blocked&&(!Object.hasOwn(blocked,'value')||blocked.value!==false&&blocked.value!==undefined))return null;
+  const text=target.value;let valid=true;
+  const current=()=>{if(!valid)return false;try{
+   const now=Object.getOwnPropertyDescriptor(match,'blocked');
+   return valid=Object.getPrototypeOf(memory)===Array.prototype&&memory.length===refs.length&&refs.every((r,i)=>own(memory,String(i))?.value===r&&own(r,'key')?.value===keys[i])&&
+    own(memory,String(index))?.value===match&&own(match,'translation')?.value===text&&!!now===!!blocked&&(!blocked||Object.hasOwn(now,'value')&&Object.is(now.value,blocked.value));
+  }catch{return valid=false;}};
+  return current()?Object.freeze({text,current}):null;
+ }catch{return null;}
+}
+export async function lookupVerifiedContextualGroupMemory(memory,input){
+ try{
+  if(!Array.isArray(memory)||!memory.length)return null;
+  const r=await exactGroupSourceContext(input);if(!r)return null;
+  const lease=captureGroupMemoryTarget(memory,r.key);
+  if(!lease||!r.bindExtraCurrent(lease.current)||!await r.prove(lease.text)||!r.live()||!lease.current())return null;
+  return Object.freeze({text:lease.text,current:r.live,sourceOnly:true,paintAuthority:false,automaticStore:false});
+ }catch{return null;}
+}
+export async function prepareVerifiedContextualGroupLearning(input,{body,target}={}){
+ try{
+  const committed=readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals});
+  if(!committed||committed.source!==input.source||committed.target!==target||!committed.current())return null;
+  const r=await exactGroupSourceContext(input);if(!r||!committed.current()||!await r.prove(target)||!committed.current()||!r.live())return null;
+  let valid=true;const live=()=>{try{return valid=valid&&committed.current()&&r.live()&&committed.current();}catch{return valid=false;}};
+  if(!live())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:live}));return token;
+ }catch{return null;}
+}

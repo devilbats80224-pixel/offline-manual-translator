@@ -1,0 +1,100 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {noteCurrentPreviewAttempt,claimChangedPreviewRepair} from '../src/current-page-completion.mjs';
+test('actual progressive preview refresh retries one distinct approved cover on the current same page',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function refreshPdfPreviewProgress(j){'),end=app.indexOf('function offerProgressivePreview(j){',start);assert.ok(start>=0&&end>start);
+ const body={lines:['Clean the panel'],result:['清潔面板。']},doc={sections:[{p:1}]},j={doc,sections:[body],imageSections:[null],glossary:'terms'};
+ let calls=0,save=false,valid=true,selected=1,raster=false,waiting=false;
+ const original={rows:[]},newCover={current:()=>valid,rows:[{ordinal:0,source:'Clean the panel',target:'清潔面板。'}]};
+ let cover=original;
+ const controls={'pdf-compare-page':{get value(){return String(selected)}},'pdf-compare-stage':{dataset:{ready:'true',page:'1',imagesReady:'true'}},'pdf-compare-note':{textContent:''}};
+ const bindings={compareJob:j,current:j,$:id=>controls[id],syncPdfPreviewOptions:()=>{},previewPageWaitingForImages:()=>waiting,staleOriginalPdfPreview:()=>false,imageOnlyPreviewCurrent:()=>false,renderComparisonPage:opts=>{assert.deepEqual(opts,{preserveVisible:true,background:true});calls++;},previewPartial:()=>'',pdfPreviewSaveReserved:()=>save,activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:()=>cover,claimChangedPreviewRepair,__LITE__:false,hasSourceReviewedRaster:()=>raster,currentNativeCompletionNoteFor:()=>''};
+ const call=new Function('b','const {compareJob,current,$,syncPdfPreviewOptions,previewPageWaitingForImages,staleOriginalPdfPreview,imageOnlyPreviewCurrent,renderComparisonPage,previewPartial,pdfPreviewSaveReserved,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,claimChangedPreviewRepair,__LITE__,hasSourceReviewedRaster,currentNativeCompletionNoteFor}=b;'+app.slice(start,end)+'return refreshPdfPreviewProgress;')(bindings);
+ noteCurrentPreviewAttempt(j,1,original);call(j);assert.equal(calls,0);
+ cover=newCover;save=true;call(j);assert.equal(calls,0);
+ save=false;valid=false;call(j);assert.equal(calls,0);
+ valid=true;raster=true;call(j);assert.equal(calls,0);raster=false;j.reviewedAtlas=true;call(j);assert.equal(calls,0);j.reviewedAtlas=false;
+ valid=true;waiting=true;controls['pdf-compare-stage'].dataset.imagesReady='false';controls['pdf-compare-stage'].dataset.nativeProofDeferred='true';
+ call(j);assert.equal(calls,0,'pending same page cannot trigger optional repair');
+ waiting=false;call(j);assert.equal(calls,1,'own figure ready triggers exactly one full frame');
+ delete controls['pdf-compare-stage'].dataset.nativeProofDeferred;controls['pdf-compare-stage'].dataset.imagesReady='true';noteCurrentPreviewAttempt(j,1,cover);
+ call(j);assert.equal(calls,1,'same renderer hold may not repeat');
+ selected=2;call(j);assert.equal(calls,1);
+});
+test('actual completion note revokes on first current generation failure and cannot reappear after apparent restore',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function currentNativeCompletionNote(report){'),end=app.indexOf('function refreshResidualAssociationAudit(j){',start);
+ assert.ok(start>=0&&end>start);const j={},currentNativeCompletionNotes=new WeakMap(),report={state:'native-reading-and-preview-proof-observed'};
+ let live=true;const controls={count:{dataset:{currentNativePageCompletion:JSON.stringify(report)}},'pdf-compare-stage':{dataset:{currentNativePageCompletion:JSON.stringify(report)}}};
+ currentNativeCompletionNotes.set(j,{page:1,report,live:()=>live});
+ const note=new Function('currentNativeCompletionNotes','$',app.slice(start,end)+'return currentNativeCompletionNoteFor;')(currentNativeCompletionNotes,id=>controls[id]);
+ assert.match(note(j,1),/原位預覽證據/);live=false;assert.equal(note(j,1),'');assert.equal(controls.count.dataset.currentNativePageCompletion,undefined);assert.equal(controls['pdf-compare-stage'].dataset.currentNativePageCompletion,undefined);
+ live=true;assert.equal(note(j,1),'');
+});
+test('actual automatic document queue skips selected page, missing cover and unchanged held input; only supported current detached page dispatches',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function nativePlacementQueue(j){'),end=app.indexOf('function publishCurrentNativePageCompletion(',start);
+ assert.ok(start>=0&&end>start);
+ const {boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{hasCurrentPlacementWork,claimBackgroundPlacementAttempt}=await import('../src/current-page-completion.mjs');
+ const sections=[1,2,3].map(p=>({p,units:[{text:'source '+p,orig:'source '+p}]})),doc={fileDigest:'a'.repeat(64),sections,renderComparison(){}},j={doc,sections:sections.map(s=>({lines:[s.units[0].text],result:['譯文 '+s.p]})),imageSections:[],glossary:'terms'};
+ const report=p=>({schema:'current-native-page-completion-v1',edition:doc.fileDigest,page:p,state:'placement-held',groups:[{kind:'row',members:[0],sourceSHA:sha(j.sections[p-1].lines[0]),targetSHA:sha(j.sections[p-1].result[0]),readingState:'reading-screen-clear',associationState:'verified-current',placementState:'held',state:'placement-held',nextAction:'await-current-placement-proof'}],graphicAcceptance:'unknown',saveVerified:false,automaticPromotion:false});
+ const cover={current:()=>true,rows:[{ordinal:0,source:'source 2',target:'譯文 2'}]},nativeDocumentPlacementQueues=new WeakMap(),timers=[],calls=[],controls={'pdf-compare-stage':{dataset:{ready:'true'}},'pdf-compare-page':{value:'1'},'page-step':{checked:false},count:{dataset:{}},'native-placement-progress':{textContent:''}};
+ const bindings={nativeDocumentPlacementQueues,current:j,compareJob:j,loading:false,cancelled:false,compareTicket:0,__LITE__:false,syntheticPublic:false,activeNativeUiRenderTicket:null,$:id=>controls[id],hasSourceReviewedRaster:()=>false,pdfPreviewSaveReserved:()=>false,coverageRevision:()=>['terms'],activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:(_j,p)=>p===2?cover:null,inspectCurrentNativePageCompletion:(_j,p)=>report(p),hasCurrentPlacementWork,claimBackgroundPlacementAttempt,liveReaderOutput:()=>({after(){}}),document:{createElement:()=>({})},setTimeout:f=>timers.push(f),verifyBackgroundPdfPage:async(_j,p,_a,opts)=>{if(!opts.begin())return {state:'held'};assert.equal(opts.current(),true);calls.push(p);return {state:'held'};}};
+ const qf=new Function('b','const {nativeDocumentPlacementQueues,current,compareJob,loading,cancelled,compareTicket,__LITE__,syntheticPublic,activeNativeUiRenderTicket,$,hasSourceReviewedRaster,pdfPreviewSaveReserved,coverageRevision,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,inspectCurrentNativePageCompletion,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,liveReaderOutput,document,setTimeout,verifyBackgroundPdfPage}=b;'+app.slice(start,end)+'return {nativePlacementQueue,queueNativePlacementVerification,drainNativePlacementVerification,showNativePlacementQueue,refreshNativePlacementPassive:typeof refreshNativePlacementPassive==="function"?refreshNativePlacementPassive:null};')(bindings);
+ for(const page of [1,2,3])qf.queueNativePlacementVerification(j,page,report(page));
+ const q=qf.nativePlacementQueue(j);assert.deepEqual([...q.pending],[1,2,3]);assert.equal(timers.length,1);
+ await qf.drainNativePlacementVerification(j,q);assert.deepEqual(calls,[2]);await qf.drainNativePlacementVerification(j,q);assert.deepEqual(calls,[2]);await qf.drainNativePlacementVerification(j,q);assert.equal(q.pending.size,0);
+ qf.queueNativePlacementVerification(j,2,report(2));await qf.drainNativePlacementVerification(j,q);assert.deepEqual(calls,[2]);
+ // Actual passive source-only publication: old code replaced page status
+ // but did not revoke the compact physical record or refresh an idle note.
+ const publish=(page,r)=>{if(qf.refreshNativePlacementPassive)qf.refreshNativePlacementPassive(j,page,r,()=>true);else q.pages.set(page,{report:r,current:()=>true});};
+ const pixelReport=p=>{const r=report(p);r.groups[0].placementState='verified-preview';r.groups[0].state='verified-preview';return r;};
+ const positive=()=>JSON.parse(controls.count.dataset.nativeDocumentPlacement).pagesWithCurrentOwnerPixelProof;
+ const note=()=>controls['native-placement-progress'].textContent;
+ const firstTarget=j.sections[1].result[0],firstFigure=j.imageSections[1];
+ const old={kind:'detached',report:pixelReport(2),current:()=>j.sections[1].result[0]===firstTarget&&j.imageSections[1]===firstFigure};
+ q.records.set(2,old);q.pages.set(2,old);qf.showNativePlacementQueue(j,q);assert.equal(positive(),1);
+ j.sections[1].result[0]=j.sections[1].lines[0];const held=report(2);held.groups[0].readingState='held';held.groups[0].state='translation-held';held.state='translation-held';
+ publish(2,held);qf.queueNativePlacementVerification(j,2,held);assert.equal(positive(),0);assert.equal(q.records.has(2),false);assert.equal(q.pending.size,0);assert.doesNotMatch(note(),/1 頁至少有/);assert.deepEqual(calls,[2]);
+ j.sections[1].result[0]=firstTarget;const priorFigure=j.imageSections[1],oldFigure={kind:'detached',report:pixelReport(2),current:()=>j.imageSections[1]===priorFigure};
+ q.records.set(2,oldFigure);q.pages.set(2,oldFigure);qf.showNativePlacementQueue(j,q);assert.equal(positive(),1);
+ j.imageSections[1]={lines:['changed'],result:['圖字']};publish(2,null);assert.equal(positive(),0);assert.equal(q.records.has(2),false);assert.deepEqual(calls,[2]);
+ // Progress display can throw before/after actual verification; cannot
+ // strand the one active queue lease or trigger an unhandled rejection.
+ j.sections[1].result[0]='新譯文';cover.rows[0].target='新譯文';const changed=report(2);
+ Object.defineProperty(controls.count,'dataset',{configurable:true,get(){throw Error('display unavailable');}});
+ qf.queueNativePlacementVerification(j,2,changed);await qf.drainNativePlacementVerification(j,q);
+ assert.equal(q.active,false);assert.deepEqual(calls,[2,2]);assert.equal(q.pending.size,0);
+
+});
+
+test('automatic current-page provisional frame avoids optional source carriers until that page is ready, not all figures',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('const adaptiveCover=',app.indexOf('async function renderComparisonPage(')),
+   defer=app.lastIndexOf('const deferNativeProof=',start),end=app.indexOf('const frame=',start);
+ assert.ok(start>=0&&end>start);
+ // Run the actual producer selection seam, not an interchangeable mock of the decision.
+ const source=app.slice(defer>=0?defer:start,end);
+ const run=({background=true,explicitSelection=false,imagesReady=false,retain=false,deferred=false}={})=>{
+   let calls=[];const j={},stage={dataset:deferred?{nativeProofDeferred:'true'}:{}};
+   const bind={background,explicitSelection,imagesReady,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,
+    prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return {rows:[]};},
+    prepareReviewedDamagedExportCover:()=>{calls.push('damaged');return {};},
+    matchMedia:()=>({matches:false}),observeAdaptive:()=>{},noteCurrentPreviewAttempt:()=>calls.push('attempt')};
+   const result=new Function(...Object.keys(bind),source+'return {adaptiveCover,damagedCover};')(...Object.values(bind));
+   return {calls,result};
+ };
+ assert.deepEqual(run(),{calls:[],result:{adaptiveCover:null,damagedCover:null}},'initial incomplete own-figure generation does not start expensive carriers');
+ assert.deepEqual(run({retain:true,deferred:true}).calls,[],'same provisional frame cannot repeat carrier work');
+ for(const input of [{imagesReady:true},{explicitSelection:true},{background:false},{retain:true,deferred:false}])
+   assert.deepEqual(run(input).calls,['adaptive','attempt','damaged'],'ready, explicit or previously full frame keeps complete native route');
+});
+
+test('actual progressive UI reacts only to a private changed native receipt for the current mounted page',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function refreshPdfPreviewProgress(j){'),end=app.indexOf('function offerProgressivePreview(j){',start);
+ const j={doc:{nativeNormalPreviewRevision(){return {};}},glossary:'terms'},controls={'pdf-compare-page':{value:'1'},'pdf-compare-stage':{dataset:{ready:'true',page:'1',imagesReady:'true'}},'pdf-compare-before':{},'pdf-compare-after':{},'pdf-compare-note':{}};
+ let changed=false,save=false,calls=0;
+ const bind={compareJob:j,current:j,$:id=>controls[id],syncPdfPreviewOptions:()=>{},previewPageWaitingForImages:()=>false,staleOriginalPdfPreview:()=>false,imageOnlyPreviewCurrent:()=>false,renderComparisonPage:()=>calls++,previewPartial:()=>'',pdfPreviewSaveReserved:()=>save,nativeNormalPreviewUpgradeNeeded:(_j,p,b,a)=>p===1&&b===controls['pdf-compare-before']&&a===controls['pdf-compare-after']&&changed,activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:()=>null,claimChangedPreviewRepair:()=>false,__LITE__:false,hasSourceReviewedRaster:()=>false,currentNativeCompletionNoteFor:()=>''};
+ const call=new Function(...Object.keys(bind),app.slice(start,end)+'return refreshPdfPreviewProgress;')(...Object.values(bind));
+ call(j);assert.equal(calls,0);changed=true;save=true;call(j);assert.equal(calls,0);save=false;
+ controls['pdf-compare-stage'].dataset.updating='true';call(j);assert.equal(calls,0);delete controls['pdf-compare-stage'].dataset.updating;
+ call(j);assert.equal(calls,1);changed=false;call(j);assert.equal(calls,1);
+});

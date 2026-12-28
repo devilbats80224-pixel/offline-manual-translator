@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from '../src/adaptive-preview-source-session.mjs';
+import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {readRetainedAdaptiveAuthoredSourcePageAtScale,prepareAdaptiveAuthoredSourceFilterSession} from '../src/pdf-native-display-replacement.mjs';
+import {reviewedSingletonSelectedRawSHAs} from '../src/pdf-native-scoped-omission.mjs';
+import {proveAdaptiveAuthoredShowFonts} from '../src/native-adaptive-authored-font.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex');
+test('actual selected source parser/IR reused across owners and independent original/filter rasters, with exact outline parity and finally custody',async()=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const {readFile}=await import('node:fs/promises'),{fileURLToPath}=await import('node:url'),N=PDFName.of;
+ const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url));
+ const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
+ const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
+ const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),fontScale=n=>Math.round(1000*n/units);
+ const record=Array.from({length:u(cmap+2)},(_,k)=>cmap+4+k*8).find(k=>u(k)===3&&u(k+2)===1&&u(cmap+U(k+4))===4);
+ assert.ok(record&&units&&metrics);const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
+ const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2),g=x?u(range+k*2+x+2*(code-u(start+k*2))):code;return g?(g+i(delta+k*2))&65535:0;};
+ const widths=Array.from({length:95},(_,k)=>fontScale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
+ const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([240,120]),ctx=d.context;
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
+ p.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
+ p.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 12 Tf 20 80 Td (Synthetic upper native row) Tj ET\nBT /F1 12 Tf 20 30 Td (Synthetic lower native row) Tj ET')));
+
+ const source=new Uint8Array(await d.save({useObjectStreams:false})),edition=H(source),viewBox=[0,0,240,120],doc={fileDigest:edition,sections:[]},scale=1.2,current=()=>true;
+ assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length}),true,'unseen exact synthetic uploaded identity shares the parser, not a catalogue membership');
+ for(const bad of [{identify:false},{edition:'not-a-digest'},{byteLength:8*1024*1024+1},{lite:true},{host:true}])assert.equal(canShareAdaptiveUploadSource({identify:true,edition,byteLength:source.length,...bad}),false);
+ const counters=()=>({opens:0,text:0,ops:0,renders:0,destroy:0}),old=counters(),now=counters();
+ const counted=(counts)=>(bytes,extra={})=>{
+  counts.opens++;const task=getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:VerbosityLevel.ERRORS,...extra});
+  const seen=new WeakSet();
+  return {promise:task.promise.then(pdf=>{const get=pdf.getPage.bind(pdf);pdf.getPage=async n=>{const page=await get(n);if(!seen.has(page)){seen.add(page);const text=page.getTextContent.bind(page),ops=page.getOperatorList.bind(page),paint=page.render.bind(page);page.getTextContent=(...a)=>{counts.text++;return text(...a)};page.getOperatorList=(...a)=>{counts.ops++;return ops(...a)};page.render=(...a)=>{counts.renders++;return paint(...a)};}return page;};return pdf;}),destroy:async()=>{counts.destroy++;await task.destroy();}};
+ };
+ const oldOpen=counted(old),newOpen=counted(now);
+ const oldUpload=oldOpen(source,{fontExtraProperties:false}),oldUploadPage=await (await oldUpload.promise).getPage(1),oldUploadView=oldUploadPage.getViewport({scale:1}),oldUploadRaw=await oldUploadPage.getTextContent(),oldUploadExtract=await extractNativePdfPageText({pg:oldUploadPage,raw:oldUploadRaw,view:oldUploadView,p:1,OPS});assert.ok(oldUploadExtract?.section);if(!oldUploadExtract.operatorList)await oldUploadPage.getOperatorList();await oldUpload.destroy();
+ const oldHost=oldOpen(source);const oh=await (await oldHost.promise).getPage(1),ov=oh.getViewport({scale});const hostCanvas=createCanvas(Math.ceil(ov.width),Math.ceil(ov.height));await oh.render({canvas:hostCanvas,viewport:ov,background:'white'}).promise;await oldHost.destroy();
+ const oldOutline=oldOpen(source,{disableFontFace:true,fontExtraProperties:true}),op=await (await oldOutline.promise).getPage(1),raw=await op.getTextContent(),list=await op.getOperatorList(),shows=list.fnArray.flatMap((n,i)=>n===OPS.showText?[i]:[]),groups=shows.map(i=>[i]);
+ assert.equal(shows.length,2);const sourceShowHashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups);assert.ok(sourceShowHashes);
+ const oldRoles=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:op,list,OPS,indices:shows,current});assert.ok(oldRoles);await oldOutline.destroy();
+ const proof={sourceSha:edition,sourceShowGroups:groups,sourceShowHashes,sourceOperatorCount:list.fnArray.length,sourceShowOpCode:OPS.showText,sourceUnderlineGroups:groups.map(()=>[]),protectedScopes:[]};
+ const before=await readRetainedAdaptiveAuthoredSourcePageAtScale(oldOpen,source,1,createCanvas,null,scale,proof,current);assert.ok(before);
+ const scopes=before.renders[0].sourcePaintSupport.map(g=>[Math.max(0,Math.min(...g.map(q=>q[0]))-1),Math.max(0,Math.min(...g.map(q=>q[1]))-1),Math.min(240,Math.max(...g.map(q=>q[2]))+1),Math.min(120,Math.max(...g.map(q=>q[3]))+1)]);
+ const oldFilter=await prepareAdaptiveAuthoredSourceFilterSession({open:oldOpen,source,pageNumber:1,createCanvas,scale,proof,expected:before,sourceScopes:scopes,current});assert.ok(oldFilter);const oldHashes=[];try{for(let i=0;i<2;i++){const row=await oldFilter.read(i);assert.ok(row);oldHashes.push(H(row.pixels));}}finally{await oldFilter.close();}
+ const direct=pdfDirectSourceSession({open:()=>newOpen(source),sourceBytes:source,readEdition:()=>edition,openSource:newOpen});let savedToken;
+ let uploaded;
+ try{
+  await direct.withDocument(async(pdf,lease)=>{
+   uploaded=await readAdaptiveUploadSourcePage({directLease:lease,source,edition,page:1,sections:doc.sections,OPS});
+   assert.ok(uploaded?.retained);assert.deepEqual(uploaded.raw.items.map(r=>[r.str,r.transform,r.width,r.height]),oldUploadRaw.items.map(r=>[r.str,r.transform,r.width,r.height]));
+   doc.sections.push(uploaded.extracted.section);
+   const unit=doc.sections[0].units[0],put=unit.put.bind(unit);unit.put=v=>put(v);unit.put('正確測試譯文');
+  });
+  assert.equal(now.opens,1);assert.equal(now.text,1);assert.equal(now.ops,1);assert.equal(now.destroy,0);
+  await direct.withDocument(async(pdf,lease)=>{
+  assert.ok(lease);const page=await pdf.getPage(1),vp=page.getViewport({scale}),canvas=createCanvas(Math.ceil(vp.width),Math.ceil(vp.height));await page.render({canvas,viewport:vp,background:'white'}).promise;
+  const token=savedToken=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(token);
+  try{
+   assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);assert.equal(readAdaptivePreviewSessionSource(token,{doc:{},page:1,edition}),null);
+   const first=await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc});assert.ok(first);const second=await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc});assert.equal(second,first);
+   assert.equal(first.page,page);assert.equal(first.raw,uploaded.raw);assert.equal(first.list,uploaded.list);assert.equal(first.independent,doc.sections[0]);assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),true);assert.deepEqual(first.raw.items.map(r=>[r.str,r.transform,r.width,r.height]),raw.items.map(r=>[r.str,r.transform,r.width,r.height]));assert.deepEqual(reviewedSingletonSelectedRawSHAs(first.list,OPS,groups),sourceShowHashes);
+   const newRoles=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,indices:shows,current});assert.ok(newRoles);const semanticRoles=roles=>roles.map(({renderedFont,...facts})=>facts);assert.deepEqual(semanticRoles(newRoles.roles),semanticRoles(oldRoles.roles));
+   assert.ok(newRoles.roles.every(r=>first.raw.items.some(i=>i.fontName===r.renderedFont)));assert.ok(oldRoles.roles.every(r=>raw.items.some(i=>i.fontName===r.renderedFont)));
+   const actual=await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale,proof,current,undefined,token);assert.ok(actual);assert.equal(H(actual.renders[0].pixels),H(before.renders[0].pixels));
+   const filter=await prepareAdaptiveAuthoredSourceFilterSession({open:newOpen,source,pageNumber:1,createCanvas,scale,proof,expected:actual,sourceScopes:scopes,current});assert.ok(filter);try{for(let i=0;i<2;i++){const row=await filter.read(i);assert.ok(row);assert.equal(H(row.pixels),oldHashes[i]);}}finally{await filter.close();}
+   assert.equal(now.destroy,0,'borrowed selected source never destroys actual comparison reader');
+   const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
+   const fresh=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(fresh);try{assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null,'same initial observed stale owner cannot trigger a new extraction');source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);}finally{await closeAdaptivePreviewSourceSession(fresh);}
+  }finally{await closeAdaptivePreviewSourceSession(token);}
+ });}finally{await direct.close();}
+ assert.equal(await acquireAdaptivePreviewSourcePage(savedToken,{source,page:1,edition,doc}),null);
+ assert.equal(old.opens,4);assert.equal(now.opens,1);assert.equal(old.text,3);assert.equal(now.text,1);assert.equal(old.ops,3);assert.equal(now.ops,1);assert.equal(now.renders,old.renders);assert.equal(now.destroy,1);
+});
+
+ test('actual uploaded layout routes every bounded exact identity to the same private original task without catalogue gating',async()=>{const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),part=code.slice(code.indexOf('const uploadLite='),code.indexOf('const missing=[],sections=[]'));assert.match(part,/canShareAdaptiveUploadSource\(\{identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost\}\)/u);assert.doesNotMatch(part,/publicReconstructedBodyPages|bundledReviewedPairSourcePins|uploadPairPages/u);assert.match(code,/const useUpload=Boolean\(uploadLease\);/u);});

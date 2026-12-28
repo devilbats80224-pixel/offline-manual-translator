@@ -44,7 +44,7 @@ test('actual figure app keeps independent quality checks, primary-only provider 
  const image=app.slice(app.indexOf('async function translateImages('),app.indexOf("$('ocr').onclick"));
  assert.match(image,/await renderText\(x\.text,terms,\(y,reason\)=>translateOnDemand\(y,halt\.signal,requestMeta\(figureArea,coverageContext,x,reason\),rawFigureAttempt\)/u);
  assert.match(image,/guardDomainSenseDraft\(x\.text,rawDraft\)[\s\S]+finishRawFigureCandidate\(rawFigureAttempt,\(\)=>tr===screenedRaw[\s\S]+regionIssues\(x\.text,tr\.text,true\)/u);
- assert.match(image,/finally\{closeRawFigureJob\(rawFigureJob\);running=null;halt=null/u);
+ assert.match(image,/finally\{clearStagedFigurePreviews\(j\);closeRawFigureJob\(rawFigureJob\);running=null;halt=null/u);
  assert.match(engine,/const generation=worker,send=\(\)=>call\('translate',\{text:t\},opts\?\.provenance\)/u);
  assert.match(worker,/\.translate\(data\.text\)/u);assert.match(wasm,/forced_eos_token_id:null,do_sample:false,num_beams:1/u);
 });
