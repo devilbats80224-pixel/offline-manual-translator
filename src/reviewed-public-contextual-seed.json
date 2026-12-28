@@ -1070,6 +1070,206 @@
       "pageSha": "7cea6b566b468c799a39e5190c05b14b7c2fe721ae8b51a8caaf0578e2095261",
       "reviewSha": "befb9d8c5ad41d289aeb2aa801f5f4b3ad0b6845740cc401961cfad9038865be",
       "translation": "8.1.13 光阻清除劑量（dose to clear）測試也可在定義批次所用的畫面執行。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 4,
+      "unitSha": "3f6ec757b52b5be4c9aebba959516eedd093ba3b85f32f23e55e1b731cd49043",
+      "targetSha": "97e913c8e2c840d0b3350358d9239eb7168a3f5f8e847556554704f409357572",
+      "pageSha": "1f22a7c71f37767893b5e80f1804ea7a3a136762ff93fe5e0f6f1c38771613b9",
+      "reviewSha": "ee4cf5deb0e11d5727233a1c5672dc38223b2a392915faf990e321fe18dff995",
+      "translation": "取以丙酮（Acetone）稍微沾濕的 MiraWIPE 高纖無塵布，開始由上而下、由後往前擦拭 Cleantrack Coater 各區域。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 14,
+      "unitSha": "b90052d08f5368463faf9e0f701955bf124cb51e25aa96fa5f91673dcbad59b1",
+      "targetSha": "56f1cd2a475f0c9651649a4f0d88ad672f87121b334f203aaa4b63fa1e071f34",
+      "pageSha": "c0004ba70d383e35a1bb7263c35f5354b0766beb04ad55ebdb4ea1fd91d7f25b",
+      "reviewSha": "c4776547ddeca12cfaed72c4c9040914715f5afbe3cd30ab4ca92f2c82ed54e2",
+      "translation": "圖 45：使用 MiraWIPE 高纖無塵布清潔 PRA Robot 末端執行器。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 17,
+      "unitSha": "83365b3b070da1d7ed4681c2fe0a2157ed3f4892109a81fb4934023ebf2c1c37",
+      "targetSha": "9efe1cb0a9f5c83c778d4808c7deab12b74bf79c4c7da142b55ba489fa4e9d9d",
+      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
+      "reviewSha": "ddd841290d50a2d257dd4abf9e1bfb5e2b3c18940fe913d2b895ef4bf92d3d06",
+      "translation": "從 TEL Lithius Cleantrack 外部最上方開始，取稍微沾濕的 MiraWIPE 高纖無塵布，以單次由左至右（或由右至左）的動作清潔外部面板。必要時重新折疊及更換 MiraWIPE 高纖無塵布。"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 3,
+      "unitSha": "27c5e1ff13482c4df8576fb03b10a2010c1e5c57c67330a2bbe6cbabe0964c36",
+      "targetSha": "b6d59e728b9276d9828726ea28affdc0731c5358462d6b9baaedd21db136de53",
+      "pageSha": "0742fce58eba54bc25cb2294d4156d1947e384de473148a3d4791fb63640ddf3",
+      "reviewSha": "ebe7ca58d283903fa6927d4e65a3d47d6274ada997dfdbeacc12dc2735bc0774",
+      "translation": "UltraSOLV® 無塵清潔海綿具備兩項關鍵功能："
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 5,
+      "unitSha": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "f60603949af5f21b3964bd40b3e91898bbdded97c61e640f4f0d6874ac2fdd39",
+      "reviewSha": "cb03b0e1d84860f024d91cfc48af6eb2a32a67effdeddb9100dda5d6244c189d",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 6,
+      "unitSha": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "319848b72f58bdef6de4bbe7d71b630dab2cc20bf8b5f44bd17a2846dffc073f",
+      "reviewSha": "096f8f896aabab3c58a0187f9dd13a28ab0db95a376e0eb1348858de1de04392",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 7,
+      "unitSha": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "e0a9583f19e0d0b0fb3cf9a3eddd54f299c75554b4a11bbb693437b7aa4fce1d",
+      "reviewSha": "4092ee8449738eaa5133ed8e4f41f2fafa6f331d7f1c46ea413519ee1d3c1d45",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 8,
+      "unitSha": "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
+      "reviewSha": "6a5100c2d03d4a590a46d98d20bc4299dff333ca10618cc91a6dfb7227291a4c",
+      "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "page": 7,
+      "unitSha": "a2416d59a6f9bbf136f82b0015705d407f82f56b87c731f53264d6e4c9d4ee88",
+      "targetSha": "f00e5fcdaa3a557bc949030182b2942a785d8c40be240a56401cf29012f965d4",
+      "pageSha": "f8e05f6941246877e8e75363986d862c48a9414157044fdf34001197c22294f5",
+      "reviewSha": "c0890fe7f9b742737ba8f7ee428b92f67b04eed5274c35e8a0977f2f32eb61c0",
+      "translation": "Buffer 全部 PM 完成後，在關閉 Buffer 上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。"
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 3,
+      "unitSha": "9bca608b3e83bf65f2f7987a818c601a96d202d972e40b483f23cd1e7e4d0cdb",
+      "targetSha": "f5491b1cb98841e3f608945b1452b05ef99e6f05c2e6b36a6c6030546a983963",
+      "pageSha": "e52dbc68bbaecd7cff59c5f2784c90dc06de7b83a4304f8fdb1645cb3f970524",
+      "reviewSha": "8b0f73c013c7b18fd522c6fa7615da2dbe9726b8fec1e8fafe46b4bb1694c93c",
+      "translation": "在 FT1301 塑膠容器內妥善裝入 12oz 去離子水，並將容器與 Foamtec International 產品備在 HDP 圓頂旁（見圖 3）。"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "unitSha": "db7b53a90420805a94780dbd990d4a3e1ba8a88de64051cbba95db9f0a7a846a",
+      "targetSha": "10b5b51c1a4a36cf7a7aff2f4f427764cee7f21470bff49d78eae45d221f2c86",
+      "pageSha": "71d4c0cd4c36e73a19ebdc5926834860f899ff16b5d21d554fa1571a0eb3dd7c",
+      "reviewSha": "6a92ad4949689f971d2b090e7faa34dd520a187a8e3b1ee603a9a5579566ac46",
+      "translation": "作業時間 2 hours（小時），使用 280 Grit 鑽石研磨墊（Diamond ScrubPAD）、UltraSOLV® 無塵清潔海綿、MiraSWABS® 無塵棉棒與 MiraWIPES® 高纖無塵布。"
+    },
+    {
+      "scope": "fab:document-e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "unitSha": "c74952e1d7074d63f28543fc3f9fd7aebde05a11f6f9e1106fee662593ce45d7",
+      "targetSha": "a71b2593d54292cd02e89cce9fd1d723e09b7db8f92212b80d8c8bf60ca2f34b",
+      "pageSha": "f7c116134793fbe98cea52c038627871e3fd3379912e60fc6f21d4e47e9596aa",
+      "reviewSha": "80c042c0d6f92ee6a22690a0f7bdd9f421c0cf55b84b1b8b1e3a9ca092eb92ee",
+      "translation": "清潔時間 1 hour，使用 800D 研磨墊（ScrubPAD）、去離子水（DI water）及乙醇（或同等最終擦拭溶劑）。機台復機：以晶圓進行調理，需 <4 Hours。"
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 9,
+      "unitSha": "b87e113f01f0ed6dbb4376b6918f0d89b381ec31a59b224a0045bc8804bbb2ae",
+      "targetSha": "500de2c9562f7352145e0020d086fc9acd5216d9cd0a187c7b01a8c1bcdafb92",
+      "pageSha": "13ba12eae4956e45cec0c048ab4475f074c53d34afb2a579ea897d5b54835e5b",
+      "reviewSha": "c166eda0b6c32670ef1dd831fbcee274cd58929664e28f8c7e0c9c8c487f1d9c",
+      "translation": "在 HDP 製程腔室的最終擦拭階段，使用浸透 IPA 的 HT1511FC MiraSWABS® 超細纖維無塵清潔棉棒，擦除所有難以觸及區域的沉積物，著重於整個製程腔室各處的 O-ring 溝槽與噴嘴區域（見圖 16）。"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "unitSha": "e54eff36fb4d5e5e58f37f356711cf4607b1091f2cd7214c53ecbf4c4edd0ea6",
+      "targetSha": "be19fb9dc06e53ef4b537afa0268c79e83b08a2db21993ec025f590d570671f7",
+      "pageSha": "30d9836ab3e8a593738208e0adf28585d57b391c4592baf4030b581a8bc4d7cd",
+      "reviewSha": "03077d3d908f3bed4e1729c1e8d75147f7ae633b17cbc31d58f547f473b742c1",
+      "translation": "下圖顯示 HT1511FC MiraSWAB® 超細纖維無塵清潔棉棒（MiraSWABs® 須另行訂購），可伸入狹窄角落及難以觸及的區域；其表面覆有 MiraWIPE® 高纖無塵布，具有 MiraWIPE® 高纖無塵布的超細纖維特性，能從這些區域清除更多沉積物。"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 7,
+      "unitSha": "b4dc62a69c39e5d4eb0899b6994c0be656aa17fd4fd4af064c818b4083d34eda",
+      "targetSha": "a44f295f4e866b5f73ab804f73aa566f5d32c7f75b9e9aaeb631d698d383b5df",
+      "pageSha": "293a3226d2bde7cb0a2d3d65d9963304fbb5c9a22df91860af1c8c2173b7d7d1",
+      "reviewSha": "47ffded6fd56ac7a795d8c79b42776109d31011309ba914c4a7936b39d1a7bca",
+      "translation": "完成製程腔室初步擦拭後，使用 IPA 沾濕的 HT1511FC MiraSWABS® 超細纖維無塵清潔棉棒清潔抽氣板上的孔洞。務必清潔所有孔洞。（見圖 15 & 16）"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 7,
+      "unitSha": "c7355d471fa199f01c7a2d46ccc267feca5f5b8b7ae7923cc2a5d98ab162a7f8",
+      "targetSha": "efac16b24b3384e48abbba098280a005ce8f25886596586fe9f77db438273b28",
+      "pageSha": "d5d3c34d24dc946028605ceff50561bf4ac6801e098c562656a1386cde7b4242",
+      "reviewSha": "a27d61fefa5f43439e21576f977c344dd0ab8a584a4b72a094f832ca58488db5",
+      "translation": "完成加熱板初步擦拭後，將 HT1511FC MiraSWABS® 超細纖維無塵清潔棉棒放入 MiraWIPE® 高纖無塵布內，並以 IPA 充分浸濕。（見圖 17）"
+    },
+    {
+      "scope": "fab:document-91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 9,
+      "unitSha": "218ef09118b429e80672ce458a74edb5e611b188933087c9fc0667147f569a6d",
+      "targetSha": "67dd3d2285d35e2c5ca4b6c428398c17f83c0cc8c75a15199f2e7c5279b8253b",
+      "pageSha": "39fbb07792c057133c0a17c044c9a2a627cd31121a0e3d0b5ec43e1f464f1256",
+      "reviewSha": "5558ed0bea23fe527bfb5c3c60bad520c5bb3ee3a7a9d516a17a71c8f0e477e1",
+      "translation": "隔離閥已拆下時，取 HT1511FC MiraSWAB® 超細纖維無塵清潔棉棒，以 IPA 沾濕後充分擦拭隔離閥的 O 型密封環（O-ring）溝槽。（見圖 18 & 19）"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 6,
+      "unitSha": "af28c91011c184efa530e21814e252716bab42dabfa15e00694ff8c9401ed32b",
+      "targetSha": "1cc3227b07a6224c9f29d0f9aec005c780ec352bbe403861124befdfe9dc8130",
+      "pageSha": "cbfffa895f744f5e2bd113ae54e631b569ab5ed69cd8c4111fbf3a3d87e5a8ac",
+      "reviewSha": "0f5a35688d8dad8fac00e153c6ed136c6c9e87f7f7acd6466cda1b2717b11a67",
+      "translation": "取用 UltraSOLV® 無塵清潔海綿擦拭整個 XGEN 腔室，為使用 HT4518D-1 180 Grit 鑽石研磨墊（Diamond ScrubPAD）進行最終刷洗做好準備。"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 2,
+      "unitSha": "58c672ce4fccc48c4e9f446ba17ac1bf9227117673c88e1d9bfb20102a01fef0",
+      "targetSha": "cb6b1bc9b187319390d904164227ceab4bd456c4d9a109aaf5fccba3de9d450d",
+      "pageSha": "90a571442a08d3e4e7749e3e555db0e120bdbc73edc7e6650f8121aa5ed154ee",
+      "reviewSha": "d495be883ba806668f0483bd1a1436de0c5a4c506e275ecb3fdf6af0803ac52a",
+      "translation": "在製程機台旁備置一個裝有去離子水的容器，將 HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）及 HT4754 UltraSOLV® 無塵清潔海綿放入容器內。（見圖 1）"
+    },
+    {
+      "scope": "fab:document-f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 5,
+      "unitSha": "1e0bedaf12eeed71ae492fd8b5bde487adb1c66ec2e42c7d93cef05d8fdc1aa0",
+      "targetSha": "b3530884197725b072514fb4dc7703f987dd73858e9331865a9c876afb571f9c",
+      "pageSha": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
+      "reviewSha": "c59e152498415eed055220ff5e7bc9c328f3d2bb23570ffcf5307639051697c5",
+      "translation": "從浸泡陶瓷環的去離子水中取出陶瓷環，使用 HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）刷洗並清除其剩餘製程殘留物。"
     }
   ]
 }

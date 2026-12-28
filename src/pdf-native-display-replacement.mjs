@@ -1,5 +1,5 @@
 import {readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
-import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,captureRecoveredRecordedBBoxes} from './native-recovered-display-binding.mjs';
+import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,beginAdaptiveRecordedRender,finishAdaptiveRecordedRender} from './native-recovered-display-binding.mjs';
 import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
 import {prepareAdaptiveDisjointSourceCohort} from './pdf-adaptive-disjoint-source-cohort.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
@@ -661,9 +661,11 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
     if(whiteBackedAlpha&&!urlContext)return null;
     stage('render');if(sharedAuthoredSource&&!sharedAuthoredSource.current())return null;
     const recoveredRecorded=selectedPaintProof?.ownerRole==='native-run-in-celsius-complete-source';
-    if(recoveredRecorded&&page.recordedBBoxes!==null)return null;
+    const recordedStart=paintGroups?beginAdaptiveRecordedRender({page,canvas,viewport:vp}):null;
+    if(recoveredRecorded&&!recordedStart)return null;
     const normalTask=page.render({canvas,viewport:vp,background:'white',...(paintGroups?{recordOperations:true}:{})});await normalTask.promise;
-    const recordedDisplay=recoveredRecorded?normalTask?._internalRenderTask?.operatorList:null,recordProof=recoveredRecorded?captureRecoveredRecordedBBoxes(page,page.recordedBBoxes,recordedDisplay?.fnArray?.length):null;
+    const recordedWitness=recordedStart?finishAdaptiveRecordedRender(recordedStart,normalTask):null;
+    const recordedDisplay=recoveredRecorded?recordedWitness?.display:null,recordProof=recoveredRecorded?recordedWitness:null;
     if(recoveredRecorded&&(!recordProof?.current()||!recoveredNativeDisplayTaskFinished(normalTask,page,canvas,vp,null,recordedDisplay)))return null;
     if(sharedAuthoredSource&&!sharedAuthoredSource.current())return null;
     stage('pixels');const ctx=canvas.getContext('2d',{willReadFrequently:true}),raw=ctx.getImageData(0,0,w,h).data,pixels=retainAuthored?new Uint8ClampedArray(copyReviewedFixedBytes(raw,true)):raw;

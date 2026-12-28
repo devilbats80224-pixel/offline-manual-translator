@@ -65,13 +65,24 @@ test('actual selected source parser/IR reused across owners and independent orig
    assert.ok(newRoles.roles.every(r=>first.raw.items.some(i=>i.fontName===r.renderedFont)));assert.ok(oldRoles.roles.every(r=>raw.items.some(i=>i.fontName===r.renderedFont)));
    const actual=await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale,proof,current,undefined,token);assert.ok(actual);assert.equal(H(actual.renders[0].pixels),H(before.renders[0].pixels));
    const filter=await prepareAdaptiveAuthoredSourceFilterSession({open:newOpen,source,pageNumber:1,createCanvas,scale,proof,expected:actual,sourceScopes:scopes,current});assert.ok(filter);try{for(let i=0;i<2;i++){const row=await filter.read(i);assert.ok(row);assert.equal(H(row.pixels),oldHashes[i]);}}finally{await filter.close();}
+   // First ordinary owner actually installed a real PDF.js recorder on the
+   // same retained page. Older recovered admission rejects this nonnull
+   // record before rendering. Reuse only the genuine complete current record.
+   assert.ok(page.recordedBBoxes,'real previous owner recorded this same retained page');
+   const recorded=page.recordedBBoxes,recordBytes=new Uint8Array(recorded.buffer).slice();
+   const recoveredProof={...proof,ownerRole:'native-run-in-celsius-complete-source',sourceRasterOps:OPS,sourceDisplayDependencyOpCode:OPS.dependency};
+   const recovered=await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale,recoveredProof,current,undefined,token);
+   assert.ok(recovered,'same borrowed page with prior verified recorder must remain usable');
+   assert.equal(page.recordedBBoxes,recorded);assert.deepEqual(new Uint8Array(recorded.buffer),recordBytes);
+   assert.equal(H(recovered.renders[0].pixels),H(before.renders[0].pixels));assert.deepEqual(recovered.renders[0].sourcePaintSupport,actual.renders[0].sourcePaintSupport);
+   assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale*.9,recoveredProof,current,undefined,token),null,'prior recorder at another scale held rather than falsely mapped');
    assert.equal(now.destroy,0,'borrowed selected source never destroys actual comparison reader');
    const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
    const fresh=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(fresh);try{assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null,'same initial observed stale owner cannot trigger a new extraction');source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);}finally{await closeAdaptivePreviewSourceSession(fresh);}
   }finally{await closeAdaptivePreviewSourceSession(token);}
  });}finally{await direct.close();}
  assert.equal(await acquireAdaptivePreviewSourcePage(savedToken,{source,page:1,edition,doc}),null);
- assert.equal(old.opens,4);assert.equal(now.opens,1);assert.equal(old.text,3);assert.equal(now.text,1);assert.equal(old.ops,3);assert.equal(now.ops,1);assert.equal(now.renders,old.renders);assert.equal(now.destroy,1);
+ assert.equal(old.opens,4);assert.equal(now.opens,1);assert.equal(old.text,3);assert.equal(now.text,1);assert.equal(old.ops,3);assert.equal(now.ops,1);assert.equal(now.renders,old.renders+1);assert.equal(now.destroy,1);
 });
 
  test('actual uploaded layout routes every bounded exact identity to the same private original task without catalogue gating',async()=>{const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),part=code.slice(code.indexOf('const uploadLite='),code.indexOf('const missing=[],sections=[]'));assert.match(part,/canShareAdaptiveUploadSource\(\{identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost\}\)/u);assert.doesNotMatch(part,/publicReconstructedBodyPages|bundledReviewedPairSourcePins|uploadPairPages/u);assert.match(code,/const useUpload=Boolean\(uploadLease\);/u);});

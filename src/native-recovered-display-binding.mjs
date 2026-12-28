@@ -42,3 +42,40 @@ export function captureRecoveredRecordedBBoxes(page,record,operatorCount){
   return current()?Object.freeze({record,current}):null;
  }catch{return null;}
 }
+
+// PDF.js only records operation bounds on the first render of a retained
+// page. A later owner may reuse exactly that completed record, never an
+// unbranded/debugger record or a record from another page/viewport/list.
+// This is source-only recorder custody; physical paint remains independent.
+const adaptiveRecordedPages=new WeakMap(),adaptiveRecordedStarts=new WeakMap();
+const viewStamp=vp=>{try{
+ const keys=['width','height','rotation','scale','userUnit','offsetX','offsetY'],values=keys.map(k=>vp[k]);
+ if(values.some(v=>!Number.isFinite(v))||!Array.isArray(vp.transform)||vp.transform.length!==6||!vp.transform.every(Number.isFinite)||!Array.isArray(vp.viewBox)||vp.viewBox.length!==4||!vp.viewBox.every(Number.isFinite))return null;
+ return JSON.stringify([values,vp.transform,vp.viewBox]);
+}catch{return null;}};
+export function beginAdaptiveRecordedRender({page,canvas,viewport}={}){
+ try{
+  const stamp=viewStamp(viewport),record=own(page,'recordedBBoxes');
+  if(!page||!canvas||!stamp||record===undefined)return null;
+  const existing=record===null?null:adaptiveRecordedPages.get(page);
+  if(record!==null&&(!existing||existing.record!==record||existing.stamp!==stamp||!existing.current()))return null;
+  const token=Object.freeze({});adaptiveRecordedStarts.set(token,{page,canvas,viewport,stamp,record,existing});
+  return token;
+ }catch{return null;}
+}
+export function finishAdaptiveRecordedRender(token,task){
+ try{
+  const r=adaptiveRecordedStarts.get(token);if(!r)return null;adaptiveRecordedStarts.delete(token);
+  const {page,canvas,viewport,stamp,record:before,existing}=r,display=task?._internalRenderTask?.operatorList,record=own(page,'recordedBBoxes');
+  if(stamp!==viewStamp(viewport)||!recoveredNativeDisplayTaskFinished(task,page,canvas,viewport,null,display))return null;
+  if(existing)return before===record&&existing.record===record&&existing.display===display&&existing.current()?existing:null;
+  if(before!==null||!record||adaptiveRecordedPages.has(page))return null;
+  const proof=captureRecoveredRecordedBBoxes(page,record,display?.fnArray?.length),snap=adjacentOperatorSnapshot(display,{retainCurrent:true}),listCurrent=snap&&captureAdjacentOperatorCurrent(display,snap);
+  if(!proof?.current()||!listCurrent||!listCurrent())return null;
+  const fn=own(display,'fnArray'),args=own(display,'argsArray');
+  let valid=true;const current=()=>{try{return valid=valid&&proof.current()&&own(display,'fnArray')===fn&&own(display,'argsArray')===args&&listCurrent();}catch{return valid=false;}};
+  const witness=Object.freeze({record,display,stamp,current,sourceOnly:true,paintAuthority:false});
+  if(!current())return null;
+  adaptiveRecordedPages.set(page,witness);return witness;
+ }catch{return null;}
+}

@@ -157,6 +157,119 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
  return {background,ink,mask,original,w,h,count,sourceOnly:true,paintAuthority:false};
 }
 
+// OCR on a real raster may have compression noise, antialiased lettering,
+// or a gently varying backdrop: exact RGB equality of all free pixels is
+// not evidence of ownership. Independently measure actual free colors,
+// distinguish darker connected letter cores, then recover their adjacent
+// pigment support. Only the selected source/word components are cleared;
+// other components remain occupied. The interpolated hidden background is
+// a Preview-only visual reconstruction, not a recovered original photo.
+export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{}}={}){
+ const held=r=>{note(r);return null;},rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height,contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
+ const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
+ const luminance=(a,i)=>Math.round((54*a[i]+183*a[i+1]+19*a[i+2])/256),offset=(x,y)=>(y*width+x)*4;
+ for(let y=t;y<b;y++)for(let x=l;x<r;x++){
+  const i=offset(x,y),j=(y-t)*w+x-l;if(pixels[i+3]!==255)return held('alpha');
+  original.set(pixels.subarray(i,i+4),j*4);lum[j]=luminance(pixels,i);insideOwner[j]=inside(source,x,y)?1:0;
+  if(!insideOwner[j]){free.push(lum[j]);freePixels.push(j);for(let c=0;c<3;c++)channels[c].push(pixels[i+c]);}
+ }
+ // Exact actual word gaps provide a second local background sampling
+ // option when the recognized source fills every available frame pixel.
+ if(!free.length&&words.length)for(let j=0;j<n;j++){
+  const x=l+j%w,y=t+Math.floor(j/w);if(words.some(q=>inside(q,x,y)))continue;
+  free.push(lum[j]);freePixels.push(j);for(let c=0;c<3;c++)channels[c].push(original[j*4+c]);
+ }
+ if(!free.length)return held('background-unresolved');
+ if(!words.length)return held('unowned-component');
+ const quantile=(a,p)=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor((s.length-1)*p)];};
+ const background=channels.map(a=>quantile(a,.5)),freeFloor=quantile(free,.025),freeMedian=quantile(free,.5),freeShoulder=quantile(free,.1);
+ // Darker source cores must be distinct from the actually observed free
+ // population, not from an ideal white or an arbitrary margin.
+ let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
+ if(darkest<0||lum[darkest]>=freeFloor||freeShoulder<=lum[darkest])return held('ink-unresolved');
+ const ink=Array.from(original.subarray(darkest*4,darkest*4+3)),direction=ink.map((v,c)=>v-background[c]),length=direction.reduce((n,v)=>n+v*v,0);
+ if(!length||freeMedian<=lum[darkest])return held('ink-unresolved');
+ const core=new Uint8Array(n),weak=new Uint8Array(n),owned=new Uint8Array(n),available=new Uint8Array(n),seen=new Uint8Array(n);
+ const pigment=j=>direction.reduce((a,v,c)=>a+v*(original[j*4+c]-background[c]),0);
+ const freePigmentShoulder=quantile(freePixels.map(pigment),.95),colorDistance=j=>Math.max(...background.map((v,c)=>Math.abs(original[j*4+c]-v))),freeDistances=freePixels.map(colorDistance),q1=quantile(freeDistances,.25),q3=quantile(freeDistances,.75),colorFence=q3+3*(q3-q1);
+ const wordOwner=j=>words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)));
+ const foreground=j=>lum[j]<freeFloor||lum[j]<freeShoulder&&pigment(j)>freePigmentShoulder||colorDistance(j)>colorFence;
+ for(let j=0;j<n;j++){
+  const mix=pigment(j);
+  // Source-derived contrast shoulder accounts for the observed raster
+  // variation. Connected antialias support may be softer than the core.
+  if(insideOwner[j]&&wordOwner(j)&&lum[j]<freeFloor&&mix>freePigmentShoulder)core[j]=1;
+  if(insideOwner[j]&&wordOwner(j)&&lum[j]<freeShoulder&&mix>freePigmentShoulder)weak[j]=1;
+  if(!foreground(j))available[j]=1;
+ }
+ const ownedWords=words.map(()=>false);
+ let count=0,components=0;
+ for(let j=0;j<n;j++)if(core[j]&&!seen[j]){
+  const q=[j];seen[j]=1;let wordOwned=false,hasForeignCore=false,loX=w,loY=h,hiX=0,hiY=0;
+  for(let k=0;k<q.length;k++){
+   const v=q[k],xx=v%w,yy=Math.floor(v/w),x=l+xx,y=t+yy;
+   loX=Math.min(loX,xx);loY=Math.min(loY,yy);hiX=Math.max(hiX,xx+1);hiY=Math.max(hiY,yy+1);
+   if(core[v])for(let a=0;a<words.length;a++)if(inside(words[a],x,y))wordOwned=true;
+   for(let Y=y-1;Y<=y+1;Y++)for(let X=x-1;X<=x+1;X++){
+    if(!inside(frame,X,Y)){
+     if(core[v]&&X>=0&&Y>=0&&X<width&&Y<height&&luminance(pixels,offset(X,Y))<freeFloor)hasForeignCore=true;
+     continue;
+    }
+    const m=(Y-t)*w+X-l;
+    if(!insideOwner[m]||!wordOwner(m)){
+     // Weak/bright exterior features are always retained and unavailable,
+     // not automatically classified as source or free. A strong foreign
+     // component directly joining a recognized core remains ambiguous.
+     if(core[v]&&lum[m]<freeFloor&&pigment(m)>freePigmentShoulder)hasForeignCore=true;
+     continue;
+    }
+    if((core[m]||weak[m])&&!seen[m]){seen[m]=1;q.push(m);}
+   }
+  }
+  // Actual distinct foreign marks stay occupied; a connected external
+  // strong component cannot be erased as source merely because OCR is near.
+  if(hasForeignCore)return held('connected-foreign');
+  if(!wordOwned)continue;
+  components++;for(const v of q){owned[v]=1;available[v]=1;count++;const x=l+v%w,y=t+Math.floor(v/w);for(let a=0;a<words.length;a++)if(inside(words[a],x,y))ownedWords[a]=true;}
+ }
+ if(!count||!components)return held('ink-unresolved');
+ if(ownedWords.some(v=>!v))return held('word-ink-unresolved');
+ // Unconnected dark or pigment-like features remain exactly unchanged and
+ // unavailable for target ink, including within an OCR rectangle.
+ for(let j=0;j<n;j++)if(!owned[j]&&(core[j]||weak[j]))available[j]=0;
+ // Preserve the actual local background variation rather than fill the
+ // entire rectangle. Sample only visible, unowned background on each
+ // horizontal/vertical ray, then interpolate at cleared glyph pixels.
+ const replacement=original.slice(),good=j=>j>=0&&j<n&&!owned[j]&&available[j]&&lum[j]>=freeShoulder;
+ const rays=[new Int32Array(n).fill(-1),new Int32Array(n).fill(-1),new Int32Array(n).fill(-1),new Int32Array(n).fill(-1)];
+ for(let y=0;y<h;y++){let last=-1;for(let x=0;x<w;x++){const j=y*w+x;rays[0][j]=last;if(good(j))last=j;}last=-1;for(let x=w-1;x>=0;x--){const j=y*w+x;rays[1][j]=last;if(good(j))last=j;}}
+ for(let x=0;x<w;x++){let last=-1;for(let y=0;y<h;y++){const j=y*w+x;rays[2][j]=last;if(good(j))last=j;}last=-1;for(let y=h-1;y>=0;y--){const j=y*w+x;rays[3][j]=last;if(good(j))last=j;}}
+ for(let j=0;j<n;j++)if(owned[j]){
+  const neighbors=[...new Set(rays.map(a=>a[j]).filter(v=>v>=0))];if(!neighbors.length)return held('background-unresolved');
+  const weights=neighbors.map(v=>1/(Math.abs(v%w-j%w)+Math.abs(Math.floor(v/w)-Math.floor(j/w)))),sum=weights.reduce((a,v)=>a+v,0);
+  for(let c=0;c<3;c++)replacement[j*4+c]=Math.round(neighbors.reduce((a,v,k)=>a+original[v*4+c]*weights[k],0)/sum);
+  replacement[j*4+3]=255;
+ }
+ return {background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false};
+}
+
+// Actual available pixels may have an irregular occupied shape. Choose the
+// largest available rectangle, not a fixed margin or hard line count, only
+// if the initial real glyph footprint collides with retained content.
+function largestAvailableGraphicRect(available,w,h){
+ let best=null;const heights=new Uint32Array(w);
+ for(let y=0;y<h;y++){
+  for(let x=0;x<w;x++)heights[x]=available[y*w+x]?heights[x]+1:0;
+  const stack=[];for(let x=0;x<=w;x++){
+   const height=x===w?0:heights[x];let start=x;
+   while(stack.length&&stack.at(-1).height>height){const q=stack.pop();start=q.start;const area=q.height*(x-q.start);if(area&&(!best||area>best.area))best={x:q.start,y:y-q.height+1,w:x-q.start,h:q.height,area};}
+   if(height&&(!stack.length||stack.at(-1).height<height))stack.push({start,height});
+  }
+ }
+ return best;
+}
+
 // Measure actual glyph extents and available space; preserve every source
 // character of the Chinese reading, breaking only at a legal text boundary.
 export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
@@ -179,26 +292,30 @@ export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
 export function composeOwnedTightGraphicTarget({host,translation,createCanvas,current}={}){
  let glyph,tile;
  try{
-  const {w:rw,h:rh,original:origin,mask,background,ink}=host??{};
+  const {w:rw,h:rh,original:origin,mask,background,ink,available,replacement}=host??{};
   if(!Number.isSafeInteger(rw)||!Number.isSafeInteger(rh)||rw<1||rh<1||rw*rh>350000||!(origin instanceof Uint8ClampedArray)||origin.length!==rw*rh*4||!(mask instanceof Uint8Array)||mask.length!==rw*rh||!Array.isArray(background)||background.length!==3||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255)||typeof translation!=='string'||!translation||typeof createCanvas!=='function'||typeof current!=='function')return null;
-  const owned=mask.slice(),original=origin.slice(),bg=background.slice(),fg=ink.slice();
-  let valid=true;const fixed=()=>host.original===origin&&host.mask===mask&&host.background===background&&host.ink===ink&&host.w===rw&&host.h===rh&&origin.every((v,i)=>v===original[i])&&mask.every((v,i)=>v===owned[i])&&background.every((v,i)=>v===bg[i])&&ink.every((v,i)=>v===fg[i]);
+  const varied=host.mode==='varied';
+  if(varied&&(!(available instanceof Uint8Array)||available.length!==rw*rh||!(replacement instanceof Uint8ClampedArray)||replacement.length!==origin.length||mask.some((v,i)=>v&&!available[i])))return null;
+  const owned=mask.slice(),original=origin.slice(),bg=background.slice(),fg=ink.slice(),allowed=varied?available.slice():null,clean=varied?replacement.slice():null;
+  let valid=true;const fixed=()=>host.original===origin&&host.mask===mask&&host.background===background&&host.ink===ink&&host.w===rw&&host.h===rh&&origin.every((v,i)=>v===original[i])&&mask.every((v,i)=>v===owned[i])&&background.every((v,i)=>v===bg[i])&&ink.every((v,i)=>v===fg[i])&&(!varied||host.mode==='varied'&&host.available===available&&host.replacement===replacement&&available.every((v,i)=>v===allowed[i])&&replacement.every((v,i)=>v===clean[i]));
   const live=()=>{try{return valid=valid&&fixed()&&current()===true&&fixed();}catch{return valid=false;}};
   if(!live())return null;
   glyph=createCanvas(rw+2,rh+2);tile=createCanvas(rw,rh);
   const g=glyph.getContext('2d',{willReadFrequently:true}),out=tile.getContext('2d',{willReadFrequently:true}),family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   const measure=(text,size)=>{g.font=size+'px '+family;const m=g.measureText(text);return {left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
-  const render=fit=>{g.clearRect(0,0,glyph.width,glyph.height);g.font=fit.size+'px '+family;g.fillStyle='rgb('+fg.join(',')+')';g.textAlign='left';g.textBaseline='alphabetic';for(const line of fit.lines)g.fillText(line.text,line.x+1,line.y+1);const p=g.getImageData(0,0,glyph.width,glyph.height).data;let count=0;for(let yy=0;yy<glyph.height;yy++)for(let xx=0;xx<glyph.width;xx++){if(p[(yy*glyph.width+xx)*4+3]===0)continue;if(xx===0||yy===0||xx===glyph.width-1||yy===glyph.height-1)return null;count++;}return count?{pixels:p,count}:null;};
-  let fit=fitTightGraphicTarget(translation,rw,rh,measure),drawn=fit&&render(fit);
-  if(fit&&!drawn){let low=0,highSize=fit.size,best=null;for(let n=0;n<12;n++){const size=(low+highSize)/2,q=fitTightGraphicTarget(translation,rw,rh,measure,size),actual=q&&render(q);if(actual){best=q;low=size;}else highSize=size;}fit=best;drawn=fit&&render(fit);}
+  const render=fit=>{g.clearRect(0,0,glyph.width,glyph.height);g.font=fit.size+'px '+family;g.fillStyle='rgb('+fg.join(',')+')';g.textAlign='left';g.textBaseline='alphabetic';for(const line of fit.lines)g.fillText(line.text,line.x+1,line.y+1);const p=g.getImageData(0,0,glyph.width,glyph.height).data;let count=0;for(let yy=0;yy<glyph.height;yy++)for(let xx=0;xx<glyph.width;xx++){if(p[(yy*glyph.width+xx)*4+3]===0)continue;if(xx===0||yy===0||xx===glyph.width-1||yy===glyph.height-1||allowed&&!allowed[(yy-1)*rw+xx-1])return null;count++;}return count?{pixels:p,count}:null;};
+  const place=(region,maxSize)=>{const f=fitTightGraphicTarget(translation,region.w,region.h,measure,maxSize);return f?{...f,lines:f.lines.map(line=>({...line,x:line.x+region.x,y:line.y+region.y}))}:null;};
+  let region={x:0,y:0,w:rw,h:rh},fit=place(region),drawn=fit&&render(fit);
+  if(varied&&!drawn){const q=largestAvailableGraphicRect(allowed,rw,rh);if(q){region=q;fit=place(region);drawn=fit&&render(fit);}}
+  if(fit&&!drawn){let low=0,highSize=fit.size,best=null;for(let n=0;n<12;n++){const size=(low+highSize)/2,q=place(region,size),actual=q&&render(q);if(actual){best=q;low=size;}else highSize=size;}fit=best;drawn=fit&&render(fit);}
   if(!fit||!drawn||fit.lines.map(r=>r.text).join('')!==translation||!live())return null;
-  const cleaned=original.slice();for(let j=0;j<owned.length;j++)if(owned[j]){cleaned.set(bg,j*4);cleaned[j*4+3]=255;}
+  const cleaned=original.slice();for(let j=0;j<owned.length;j++)if(owned[j]){cleaned.set(varied?clean.subarray(j*4,j*4+4):[...bg,255],j*4);}
   out.putImageData(new ImageData(cleaned,rw,rh),0,0);out.drawImage(glyph,-1,-1);
   const planned=out.getImageData(0,0,rw,rh).data;
   for(let j=0;j<owned.length;j++){
    const i=j*4,xx=j%rw,yy=Math.floor(j/rw),alpha=drawn.pixels[((yy+1)*glyph.width+xx+1)*4+3];
    if(!owned[j]&&alpha===0&&[0,1,2,3].some(k=>planned[i+k]!==original[i+k]))return null;
-   if(owned[j]&&alpha===0&&[0,1,2].some(k=>planned[i+k]!==bg[k]))return null;
+   if(owned[j]&&alpha===0&&[0,1,2,3].some(k=>planned[i+k]!==cleaned[i+k]))return null;if(allowed&&!allowed[j]&&[0,1,2,3].some(k=>planned[i+k]!==original[i+k]))return null;
   }
   return live()?{pixels:new Uint8ClampedArray(planned),size:fit.size,lines:fit.lines.map(q=>q.text),targetInk:drawn.count,previewCandidate:true,paintAuthority:false}:null;
  }catch{return null;}finally{if(glyph)glyph.width=glyph.height=0;if(tile)tile.width=tile.height=0;}

@@ -6,7 +6,7 @@ import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
 const source=String.raw`
 import {beginProtectedOwnerCanvas} from './src/pdf-native-scoped-layout.mjs';
-import {ocrFlatLabelBackdrop,proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget} from './src/ocr-flat-label-layout.mjs';
+import {ocrFlatLabelBackdrop,proveOwnedTightGraphicMask,proveOwnedVariedGraphicMask,composeOwnedTightGraphicTarget} from './src/ocr-flat-label-layout.mjs';
 import {graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame} from './src/graphic-draft-preview.mjs';
 globalThis.runGraphicDraftPreview=()=>{
  const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
@@ -42,7 +42,15 @@ globalThis.runGraphicDraftPreview=()=>{
  const tightTx=beginProtectedOwnerCanvas({target:tg,createCanvas:make,footprints:graphicDraftExteriorScopes(96,36,tightFrame),current:()=>true,verify:()=>true});if(!tightTx)return {ok:false,stage:'actual-tight-transaction'};
  tightTx.context.putImageData(new ImageData(localized.pixels,tw,th),tightFrame[0],tightFrame[1]);
  if(tightTx.finish({onCommit:(a,b)=>exactGraphicDraftDelta(a,b,96,36,tightFrame)})!=='committed'||!exactGraphicDraftDelta(sourcePixels,tg.getImageData(0,0,96,36).data,96,36,tightFrame))return {ok:false,stage:'actual-tight-exterior'};
- return {ok:true,actualCanvas:true,exactExterior:true,protectedNegative:true,staleNegative:true,tightOldEdgeRed:true,tightActualTargetInk:localized.targetInk,connectedForeignHeld:true,saveVerified:false};
+ const v=make(130,42),vg=v.getContext('2d',{willReadFrequently:true});
+ const background=vg.createImageData(130,42);for(let y=0;y<42;y++)for(let x=0;x<130;x++){const i=(y*130+x)*4;background.data.set([237+(x+y)%19,246+(x*2+y)%10,250+(x+y)%6,255],i);}vg.putImageData(background,0,0);vg.fillStyle='rgb(0,68,101)';vg.font='19px sans-serif';vg.fillText('Roller',8,29);
+ const raw=vg.getImageData(0,0,130,42).data,varFrame=[2,2,126,40],varSource=[5,5,79,32],varWords=[varSource];let variedOld='';
+ if(proveOwnedTightGraphicMask({pixels:raw,width:130,height:42,frame:varFrame,source:varSource,words:varWords,note:r=>variedOld=r})!==null||variedOld!=='foreign-background')return {ok:false,stage:'actual-varied-old-red',variedOld};
+ const varied=proveOwnedVariedGraphicMask({pixels:raw,width:130,height:42,frame:varFrame,source:varSource,words:varWords});if(!varied||varied.count<1)return {ok:false,stage:'actual-varied-source-mask'};
+ const varTarget=composeOwnedTightGraphicTarget({host:varied,translation:'清潔滾輪',createCanvas:make,current:()=>true});if(!varTarget||varTarget.targetInk<=0||varTarget.lines.join('')!=='清潔滾輪')return {ok:false,stage:'actual-varied-target'};
+ const varTx=beginProtectedOwnerCanvas({target:vg,createCanvas:make,footprints:graphicDraftExteriorScopes(130,42,varFrame),current:()=>true,verify:()=>true});if(!varTx)return {ok:false,stage:'actual-varied-transaction'};
+ varTx.context.putImageData(new ImageData(varTarget.pixels,varied.w,varied.h),varFrame[0],varFrame[1]);if(varTx.finish({onCommit:(a,b)=>exactGraphicDraftDelta(a,b,130,42,varFrame)})!=='committed'||!exactGraphicDraftDelta(raw,vg.getImageData(0,0,130,42).data,130,42,varFrame))return {ok:false,stage:'actual-varied-exterior'};
+ return {ok:true,actualCanvas:true,exactExterior:true,protectedNegative:true,staleNegative:true,tightOldEdgeRed:true,tightActualTargetInk:localized.targetInk,connectedForeignHeld:true,variedOldRed:true,variedActualTargetInk:varTarget.targetInk,variedSourceMask:varied.count,saveVerified:false};
 };
 `;
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'graphic-draft-preview-entry.mjs'},bundle:true,platform:'browser',format:'iife',target:'chrome138',write:false,logLevel:'silent'});
