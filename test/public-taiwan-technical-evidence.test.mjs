@@ -16,7 +16,7 @@ test('exact explicit public origin metadata, user opt-in and current sentence on
  const source='The coating surface is uniform.',unit={text:source,orig:source},section={p:1,units:[unit]},file={name:'public.pdf'},doc={sections:[section]},job={doc,file};
  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},queries=[];
  const fallback=createExplicitPublicSentenceFallback({storage,readOrigin:(d,f)=>d===doc&&f===file?origin:null,fetcher:async(u,o)=>{queries.push(u);return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:'塗佈表面均勻。'}}));}});
- const input={job,section,unit,source,failed:{untranslated:true},current:()=>true,enabled:true};
- assert.equal(await fallback({...input,enabled:false}),null);const r=await fallback(input);assert.equal(r.text,'塗佈表面均勻。');assert.ok(r.reviewOnly);assert.equal(queries.length,1);assert.equal(await fallback(input),null);
+ const input={job,section,unit,source,failed:{untranslated:true,issue:'mozilla-empty-target'},current:()=>true,enabled:true};
+ assert.equal(await fallback({...input,enabled:false}),null);assert.equal(await fallback({...input,failed:{untranslated:true,issue:'natural-reading-screen-rejected'}}),null);const r=await fallback(input);assert.equal(r.text,'塗佈表面均勻。');assert.ok(r.reviewOnly);assert.equal(queries.length,1);assert.equal(await fallback(input),null);
  assert.equal(queries[0].searchParams.get('q'),source);unit.orig='foreign';assert.equal(r.current(),false);unit.orig=source;assert.equal(r.current(),false);
 });

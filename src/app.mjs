@@ -4684,7 +4684,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
            if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
           }
-          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&a.untranslated&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&isMozillaEmptyTarget(a)&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
            const online=await explicitPublicSentence({job:j,section:s,unit:u,source,failed:a,signal,enabled:true,current:()=>same()&&$('public-auto').checked&&$('public-sentence-enable').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms)});
            if(online?.current()&&printedNumericInvariant(source,online.text).exact&&!regionIssues(source,online.text,maintenance).length&&admitsDomainSentence(source,online.text)&&acceptsApprovedEtchText(source,online.text)&&acceptsApprovedBrandText(source,online.text)&&online.current()){
             a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
