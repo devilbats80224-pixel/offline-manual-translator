@@ -62,7 +62,13 @@ test('hash-only structural Step label is exact, not a free-form action or univer
  const {bundledReviewedPairSourcePins,bundledReviewedPairIndex,bundledReviewedPairRoleProof}=await import('../src/reviewed-pair-bundled.mjs');
  const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
  const pins=bundledReviewedPairSourcePins(),index=await bundledReviewedPairIndex();
- assert.equal(pins.length,1967);assert.equal(index.records,1967);assert.equal(H(JSON.stringify(pins.slice(0,1959))),'22c204e42dcec4979c10cd28b0540e42cbf69d0240f583e0d3410c18fb8b6651');assert.equal(H(JSON.stringify(pins.slice(1959))),'d05875ce1aefb40eccf088a73940dd6b2c267368e7947e04040bd910a8fdb9d3');assert.ok(pins.slice(0,1941).every(r=>r.target===null));assert.equal(pins.slice(1941).filter(r=>r.state==='approved-complete'&&typeof r.target==='string').length,26);
+ assert.equal(pins.length,1971);assert.equal(index.records,1971);assert.equal(H(JSON.stringify(pins.slice(0,1959))),'22c204e42dcec4979c10cd28b0540e42cbf69d0240f583e0d3410c18fb8b6651');assert.equal(H(JSON.stringify(pins.slice(1959,1967))),'d05875ce1aefb40eccf088a73940dd6b2c267368e7947e04040bd910a8fdb9d3');assert.equal(pins[1967].sourceSHA,'2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781');assert.equal(pins[1967].targetSHA,'c133fa4b87d002399b8b88e465a81e1ce1c6f30514cdb940fab88b695a170d35');assert.ok(pins.slice(0,1941).every(r=>r.target===null));assert.equal(pins.slice(1941).filter(r=>r.state==='approved-complete'&&typeof r.target==='string').length,30);
+ assert.deepEqual(pins.slice(1968).map(r=>[r.ordinal,r.sourceSHA,r.targetSHA,r.contextSHA]),[
+  [6,'64b8f1892802075d38d1aa3af25eb324d5cb882ae67aa7cd2d666bc55f0664b6','9e6586c296b9f024a2afc77c39296595b6716c1c0f3828339b8e700841d207bf','45b4468553172e8f535f63241ce8490f94bdcef22192c9b908fdb46c6f905abb'],
+  [8,'6545d82c68a391ff0123fd4b6c13bf010c451f7b31271294cf5979a50c9c34fb','e9f3eca9993ac809f048378fc69b7614ec519c0104dc3276a3174ca779ce087d','d480a8315569ffd17a072b5ed04245f577575f44b861e3294609ae57eae74ed7'],
+  [14,'d38db904ab97b77da311ce2559cbe3bb392f614f659fcc7736ce1a06825db1af','d6f593a8df9b9b19f7d2cf73995c0fb41569c9abf065e5175241b26be2e68302','f85a5cae99502ec477f22998fb9fd140567c37fb79096a2e8f2d6195540865de']
+ ]);
+ assert.ok(pins.slice(1968).every(r=>r.edition==='c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3'&&r.page===3&&r.scope==='fab:amat-wxz-wxp'&&r.reviewEvidenceSHA==='1b2c4a974d6a6e67acb65bae26adbb69521fca0778973a0acbd722eb88aadbbb'));
  assert.equal(pins.filter(r=>r.state==='source-only').length,7);
  assert.equal(pins.filter(r=>r.state==='structural-role-verified').length,616);
  const heading='Step 1:',record=pins.find(r=>r.role==='printed-step-heading'&&r.sourceSHA===H(heading));assert.ok(record);
@@ -84,7 +90,7 @@ test('new named header and closed label roles hold foreign model, continuation, 
  const {bundledReviewedPairIndex,bundledReviewedPairSourcePins}=await import('../src/reviewed-pair-bundled.mjs');
  const {reproveContextBatchRelation}=await import('../src/reviewed-pair-app-bridge.mjs');
  const pins=bundledReviewedPairSourcePins(),ix=await bundledReviewedPairIndex();
- assert.equal(ix.records,1967);assert.equal(pins.filter(r=>r.state==='named-header-verified').length,72);assert.equal(pins.filter(r=>r.state==='typed-label-verified').length,553);
+ assert.equal(ix.records,1971);assert.equal(pins.filter(r=>r.state==='named-header-verified').length,72);assert.equal(pins.filter(r=>r.state==='typed-label-verified').length,553);
  const heading='LAM 9600 METAL ETCH PM PROCEDURE (CONT’D)',role='named-maintenance-procedure-header';
  assert.equal(exactReviewedNamedHeader(heading,'LAM 9600 金屬蝕刻保養程序（續）',role),true);
  for(const wrong of ['LAM 9601 金屬蝕刻保養程序（續）','LAM 9600 金屬蝕刻保養程序'])assert.equal(exactReviewedNamedHeader(heading,wrong,role),false);
