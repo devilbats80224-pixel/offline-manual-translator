@@ -349,17 +349,17 @@ test('actual reader resumes only after exact complete first pass, guards new OCR
  const begin=source.indexOf('const initialImagePlans=planImageCrops'),end=source.indexOf('let labelConfirmation=',begin);
  assert.ok(begin>=0&&end>begin);const loop=source.slice(begin,end);
  assert.match(loop,/completedCrops===crops.length&&stripContext&&continuationCurrent\(\)/u);
- assert.match(loop,/initialImagePlans,completedPlans:crops.slice\(\),labels:imageTextCandidates\(rows,settings\).labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
+ assert.match(loop,/const labels=imageTextCandidates\(rows,settings\).labels;[\s\S]*?initialImagePlans,completedPlans:crops.slice\(\),labels,current:continuationCurrent,sourceCurrent:continuationSourceCurrent/u);
  assert.match(loop,/const next=ownerContinuation\?\.takeBatch[\s\S]*?crops.push\(\.\.\.next\)/u);
- assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)break;\s*const projected=projectOcrRows\(await recognize\(crop,plan.mode\),plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
+ assert.match(loop,/observe\?\.\([\s\S]*?if\(plan.sourceOwnerContinuation&&!ownerContinuation.ready\(plan,imageTextCandidates\(rows,settings\).labels\)\)break;\s*(?:\/\/[^\n]*\s*)?const ordinaryExactCrop=[\s\S]*?const recognized=await recognize\(crop,plan.mode,ordinaryExactCrop\);[\s\S]*?const projected=projectOcrRows\(recognized,plan\);\s*if\(plan.sourceOwnerContinuation\)\{[\s\S]*?currentOwnerContinuationRows\(projected,plan\)[\s\S]*?ownerContinuation.complete\(plan\)/u);
  assert.match(loop,/if\(!plan.sourceOwnerContinuation\)throw error;ownerContinuation.hold\(\);break;/u);
  assert.match(source,/ownerContinuation:ownerContinuation\?\.status\(\)/u);
  assert.match(source,/crops.length<12&&completedCrops===crops.length\?await allFlatLabelAnnotationBoxes/u);
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/const consume=async\(index,data,sourcePrefetch=null\)/u);
  assert.match(app,/!sourcePrefetch\|\|sourcePrefetch.current\?\.\(\)===true/u);
- assert.match(app,/await consume\(next\+\+,data,prefetch\)/u);
- assert.match(app,/await prefetch.close\(\);[\s\S]*?await scanImageRange\(j,page,Math.min\(page\+3,last\),consume,stopped,ocr\)/u);
+ assert.match(app,/await consume\(item.page,item.data,prefetch\);\s*next=j.imageSections.length\+1/u);
+ assert.match(app,/await prefetch.close\(\);[\s\S]*?let end=Math.min\(page\+3,last\);[\s\S]*?if\(staged.has\(p\)\)\{end=p-1;break;\}[\s\S]*?await scanImageRange\(j,page,end,consume,stopped,ocr\)/u);
 
 });
 
@@ -394,4 +394,39 @@ test('actual consume guard permits a fresh direct fallback after queue close, no
  assert.throws(()=>invoke(record(),closed),/原始圖字辨識範圍或用語已變動/u);
  unit.boxes[0].x++;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);unit.boxes[0].x--;assert.throws(current,/原始圖字辨識範圍或用語已變動/u);
  const fresh=invoke(record(),null);canceled=true;assert.throws(fresh,/原始圖字辨識範圍或用語已變動/u);
+});
+
+test('spare masked owner gap keeps interior unknown lines eligible without source or paint authority',async()=>{
+ const {planImageCrops,prepareMaskedOwnerGap,maskedOwnerGapFrame,acceptMaskedOwnerGapRows,appendMaskedOwnerGapLabels,bindOwnerContinuationRecord,takeOwnerContinuationRecord}=await import('../src/ocr-coverage.mjs');
+ const {sourceCoverageCensus}=await import('../src/source-graphic-inventory.mjs');
+ const setup=()=>{
+  const owner={x:20,y:20,w:300,h:220,ownerFigure:[20,20,320,240]},regions=[owner],inventory={vector:true,annotation:false,annotationCount:0,annotationUnknown:false,unboundRaster:false,rasterCount:1,needsQuickScan:true};
+  const labels=[{text:'ALPHA',kind:'label',confidence:99,rect:{x:50,y:70,w:50,h:20}},{text:'BETA',kind:'label',confidence:99,rect:{x:220,y:150,w:50,h:20}}];
+  const context={regions,paintReceipts:[{operatorIndex:3,expected:1,bound:1,malformed:false}],uprightNamed:[],textRegions:[],width:360,height:280,rotation:0,inventory,reviewedGroups:[]};
+  const view={width:360,height:280,rotation:0,scale:1,transform:[1,0,0,-1,0,280],viewBox:[0,0,360,280]};
+  const initialImagePlans=planImageCrops(regions,labels,360,280);assert.equal(initialImagePlans.length,1);assert.equal(initialImagePlans[0].partialOwner,true);
+  const old=initialImagePlans[0],missing={x:130,y:110,w:70,h:20},contains=(a,b)=>a.x<=b.x&&a.y<=b.y&&a.x+a.w>=b.x+b.w&&a.y+a.h>=b.y+b.h;assert.ok(contains(old.excludedKnownBounds,missing));assert.ok(!contains(old,missing));
+  let live=true;const args={initialImagePlans,completedPlans:initialImagePlans.slice(),labels,view,current:()=>live,sourceCurrent:()=>live};
+  return {context,owner,regions,inventory,labels,view,old,missing,args,stop:()=>{live=false;},restore:()=>{live=true;}};
+ };
+ const f=setup(),plan=prepareMaskedOwnerGap(f.context,f.args);assert.ok(plan);assert.equal(plan.readingOnly,true);
+ const frame=maskedOwnerGapFrame(plan,f.view,f.labels);assert.ok(frame);assert.equal(frame.masks.length,3);assert.equal(maskedOwnerGapFrame({...plan},f.view,f.labels),null);assert.equal(maskedOwnerGapFrame(plan,{...f.view},f.labels),null);
+ const project=r=>({x0:(r.x-plan.x)*plan.zoom,y0:(r.y-plan.y)*plan.zoom,x1:(r.x+r.w-plan.x)*plan.zoom,y1:(r.y+r.h-plan.y)*plan.zoom});
+ const raw=[{text:'UNSEEN LABEL',confidence:100,bbox:project(f.missing)}, {text:'ALPHA',confidence:100,bbox:project(f.labels[0].rect)}, {text:'FOREIGN',confidence:100,bbox:{x0:0,y0:0,x1:10,y1:10}}, {text:'INCOMPLETE LINE',confidence:100,bbox:{x0:700,y0:500,x1:780,y1:520},words:[{text:'WRONG',bbox:{x0:710,y0:505,x1:730,y1:515}}]}];
+ const receipt=acceptMaskedOwnerGapRows(plan,raw,f.labels);assert.ok(receipt);assert.equal(receipt.rows.length,1);assert.equal(receipt.rows[0].text,'UNSEEN LABEL');assert.equal(receipt.held,3);assert.equal(acceptMaskedOwnerGapRows(plan,raw,f.labels),null);
+ const census=sourceCoverageCensus(f.inventory,{regions:f.regions,plans:[f.old,plan],completed:2,quickDone:true,labels:f.labels});assert.equal(census.regions[0].fullyCropped,false);assert.equal(census.regions[0].sourceWork,'uncovered-source-crop-pending');assert.equal(census.held,1);
+ const marker={maskedOwnerGap:{completed:1,readingOnly:true}},fake={labels:[{text:'UNOBSERVED DIFFERENT',readingOnly:true}],sourceCoverage:marker};
+ assert.equal(bindOwnerContinuationRecord(fake,receipt.sourceCurrent,receipt),false);
+ assert.throws(()=>{receipt.rows[0].text='UNOBSERVED DIFFERENT';},TypeError);assert.equal(appendMaskedOwnerGapLabels({...receipt},[]),null);
+ const finalLabels=f.labels.slice(),projection=appendMaskedOwnerGapLabels(receipt,finalLabels);assert.deepEqual(projection,{added:1,held:0});
+ const observed=finalLabels.at(-1);assert.equal(observed.text,'UNSEEN LABEL');assert.equal(observed.readingOnly,true);assert.equal(observed.maskedOwnerGapReading,true);assert.equal(observed.figure,undefined);assert.throws(()=>{observed.figure=[1,2,3,4];},TypeError);
+ const record={labels:finalLabels,sourceCoverage:marker};assert.equal(bindOwnerContinuationRecord({...record,labels:[]},receipt.sourceCurrent,receipt),false);assert.equal(bindOwnerContinuationRecord({...record,labels:[...finalLabels]},receipt.sourceCurrent,receipt),false);
+ assert.equal(bindOwnerContinuationRecord(record,receipt.sourceCurrent),false);assert.equal(bindOwnerContinuationRecord(record,receipt.sourceCurrent,{...receipt}),false);assert.equal(bindOwnerContinuationRecord(record,receipt.sourceCurrent,receipt),true);
+ const retained=takeOwnerContinuationRecord(record);assert.equal(retained(),true);finalLabels[finalLabels.length-1]={...observed,text:'UNOBSERVED DIFFERENT'};assert.equal(retained(),false);finalLabels[finalLabels.length-1]=observed;assert.equal(retained(),false);assert.equal(takeOwnerContinuationRecord(record)(),false);
+ const dup=setup(),dp=prepareMaskedOwnerGap(dup.context,dup.args),dr=acceptMaskedOwnerGapRows(dp,raw,dup.labels);assert.ok(dr);const duplicate=[...dup.labels,{text:'UNSEEN LABEL',kind:'label',confidence:100,rect:dup.missing}];assert.deepEqual(appendMaskedOwnerGapLabels(dr,duplicate),{added:0,held:1});const drRecord={labels:duplicate,sourceCoverage:marker};assert.equal(bindOwnerContinuationRecord(drRecord,dr.sourceCurrent,dr),true);const drCurrent=takeOwnerContinuationRecord(drRecord);assert.equal(drCurrent(),true);dup.stop();assert.equal(drCurrent(),false);dup.restore();assert.equal(drCurrent(),false);
+ const stale=setup(),sp=prepareMaskedOwnerGap(stale.context,stale.args);stale.labels[0].rect.x++;assert.equal(maskedOwnerGapFrame(sp,stale.view,stale.labels),null);stale.labels[0].rect.x--;assert.equal(maskedOwnerGapFrame(sp,stale.view,stale.labels),null);
+ const foreign=setup();foreign.context.regions.push({...foreign.owner});foreign.context.inventory.rasterCount=2;assert.equal(prepareMaskedOwnerGap(foreign.context,foreign.args),null);
+ const noSpare=setup();noSpare.args.initialImagePlans=Array.from({length:12},()=>noSpare.old);assert.equal(prepareMaskedOwnerGap(noSpare.context,noSpare.args),null);
+ const oldIncomplete=setup();oldIncomplete.args.completedPlans=[];assert.equal(prepareMaskedOwnerGap(oldIncomplete.context,oldIncomplete.args),null);
+ const bad=setup(),bp=prepareMaskedOwnerGap(bad.context,bad.args);assert.ok(bp);assert.equal(acceptMaskedOwnerGapRows(bp,{},bad.labels),null);assert.equal(acceptMaskedOwnerGapRows(bp,[],bad.labels),null);
 });

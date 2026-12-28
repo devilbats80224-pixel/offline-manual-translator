@@ -138,6 +138,10 @@ export function readApprovedDomainRelation(source,lines,context={}){
  if(materialCaption!==null)return materialCaption;
  const nativeCaption=readApprovedNativeCaptionRelation(t,ctx);
  if(nativeCaption!==null)return nativeCaption;
+ // The whole, context-bound final-wipe role must precede the
+ // independent short repeat rule, which can otherwise mistake the
+ // first physical row of a proved continuation for a whole sentence.
+ const dependentWipe=readPublisherFinalWipeRelation(t,ctx,{dependentOnly:true});if(dependentWipe!==null)return dependentWipe;
  const repeated=readRepeatedMaintenanceRelation(t,ctx);
  if(repeated!==null)return repeated;
  const publisher=readPublisherPmSummaryRelation(t,ctx);if(publisher!==null)return publisher;
