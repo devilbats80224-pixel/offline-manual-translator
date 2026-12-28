@@ -4,7 +4,7 @@ import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
-const legacyProjection=new WeakMap();
+const legacyProjection=new WeakMap(),authoredProseOwners=new WeakMap();
 const latin=t=>/[A-Za-z]/u.test(t);
 export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
  if(!pg||!raw?.items||!view||!Number.isSafeInteger(p))return null;
@@ -76,7 +76,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         if(k.hasEOL)flush();
       }
       flush();
-      const paragraph=[];
+      const paragraph=[],expandedOwners=new Set();
       for(let i=0;i<units.length;i++){
         const line=units[i],placement=joinPdfDiWaterPlacement(line,units[i+1],units[i+2]);
         if(placement){
@@ -94,7 +94,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
           return a?.every(Number.isSafeInteger)&&b?.every(Number.isSafeInteger)&&a.length>0&&b.length>0&&a.at(-1)<b[0]&&
             raw.items.slice(a.at(-1)+1,b[0]).every(r=>typeof r.str!=='string'||!r.str.trim());};
         const expanded=authored&&eligible&&!priorCan&&exactAdjacent()&&isPdfAuthoredProseContinuation(last,line);
-        if(expanded)authoredExpanded=true;
+        if(expanded){authoredExpanded=true;expandedOwners.add(last);}
         if(priorCan||expanded){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
       }
@@ -102,6 +102,13 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       recordNativeRaisedDegreeGroups(raw,section);
       if(selectedRunIn.length)recordNativeRunInCelsiusSourceGroups(raw,section,selectedRunIn);
       recordNativeItemOwnership(raw,section,lineBindings);
+      if(authored&&expandedOwners.size){
+        const owners=new Map();
+        for(const unit of expandedOwners){const ordinal=paragraph.indexOf(unit),lines=nativeOwnedLineIndicesForPage(section,ordinal,raw);
+          if(lines?.length===unit.boxes.length)owners.set(unit,{ordinal,source:unit.text,lines:JSON.stringify(lines),valid:true});
+        }
+        if(owners.size)authoredProseOwners.set(section,{raw,owners});
+      }
       return section;
       }
       const section=project(provedRows,admittedRunIn);
@@ -156,4 +163,15 @@ export function readNativeRecoveredLegacyOwnerMap(raw,section){
   };
   return current()?Object.freeze({legacy,map,current,sourceOnly:true,paintAuthority:false}):null;
  }catch{return null;}
+}
+
+// Only a new contiguous owner constructed from actual native raw lines
+// bypasses the generic character-based splitter. This is a private source
+// planning receipt, never approval to paint or store a generated target.
+export function readNativeAuthoredProseUnit(section,unit){
+ const record=authoredProseOwners.get(section),owner=record?.owners.get(unit);
+ if(!owner?.valid)return null;
+ const current=()=>{if(!owner.valid)return false;try{return owner.valid=section.units[owner.ordinal]===unit&&unit.text===owner.source&&unit.orig===owner.source&&
+   JSON.stringify(nativeOwnedLineIndicesForPage(section,owner.ordinal,record.raw))===owner.lines;}catch{return owner.valid=false;}};
+ return current()?Object.freeze({source:owner.source,current}):null;
 }

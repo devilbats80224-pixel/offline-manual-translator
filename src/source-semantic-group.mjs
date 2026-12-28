@@ -528,6 +528,20 @@ export function completeParagraphSentences(source,limit=550){
   return Object.freeze(sentences);
  }catch{return null;}
 }
+// Real tokenizer input exhaustion, not a character or row threshold,
+// authorizes this sentence-only fallback for an exact native owner.
+// An authored final line need not have a printed period.
+export function completeAuthoredSourceSentences(source){
+ try{
+  if(typeof source!=='string'||!source.trim()||typeof Intl.Segmenter!=='function')return null;
+  const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
+  if(sentences.length<2||sentences.join('')!==source||sentences.some((part,i)=>!part.trim()||
+    i+1<sentences.length&&(!closedProse(part)||!boundary(part,sentences[i+1]))))return null;
+  const tail=sentences.at(-1).trim();
+  if(!closedProse(tail)&&/\b(?:and|or|but|because|that|which|who|then|except|only|including|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|before|after|until|unless|without|into|onto)$/iu.test(tail))return null;
+  return Object.freeze(sentences);
+ }catch{return null;}
+}
 export function completeParagraphParts(source,limit=550){
  try{
   const sentences=completeParagraphSentences(source,limit);if(!sentences)return null;
