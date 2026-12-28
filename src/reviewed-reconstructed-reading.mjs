@@ -38,6 +38,15 @@ function relation(pin,source,original,group){
 export function reviewedReconstructedSingle({edition,page,ordinal,originalSourceSHA,source}){
  return relation(single.get(key(edition,page,ordinal)),source,originalSourceSHA,null);
 }
+// Pure competition predicate; absence is not a grant. A known exact
+// source pin whose canonical target cannot be re-proved remains a hold.
+export function reviewedReconstructedSingleTargetCompatible({edition,page,ordinal,originalSourceSHA,source,targetSHA}){
+ try{
+  const pin=single.get(key(edition,page,ordinal));
+  if(!pin||pin[3]!==originalSourceSHA||pin[4]!==sha(source))return true;
+  return relation(pin,source,originalSourceSHA,null)?.targetSHA===targetSHA;
+ }catch{return false;}
+}
 export function reviewedReconstructedGroup({edition,page,first,group}){
  return relation(adjacent.get(key(edition,page,first)),group?.source,null,group);
 }
