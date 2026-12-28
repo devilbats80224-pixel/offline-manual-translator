@@ -32,9 +32,9 @@ if(mozilla){
  const source=worker.toString('utf8'),alignment=source.match(/^const MODEL_FILE_ALIGNMENTS = \{[\s\S]*?^\};/mu)?.[0],utils=source.match(/^class BergamotUtils \{[\s\S]*?^\}/mu)?.[0];
  if(!alignment||!utils||!utils.includes('srcvocab')||!utils.includes('trgvocab')||!utils.includes('getTranslationArgs')||!glue.toString().includes('v0.6.0+1de4a085d'))throw Error('Mozilla pinned worker API mismatch');
  mozillaPlugin={name:'mozilla-candidate-only',setup(api){
-  api.onResolve({filter:/^\.\/engine-wasm-core\.mjs$/u},()=>({path:path.resolve('src/engine-mozilla-core.mjs')}));
-  api.onResolve({filter:/^mozilla-pinned-engine-utils$/u},()=>({path:'official-bergamot',namespace:'mozilla-exact'}));
-  api.onLoad({filter:/^official-bergamot$/u,namespace:'mozilla-exact'},()=>({loader:'js',contents:glue.toString()+'\nconst log=()=>{};\n'+alignment+'\n'+utils+'\nexport {BergamotUtils};'}));
+  api.onResolve({filter:/^\.\/engine-wasm-core\.mjs$/},()=>({path:path.resolve('src/engine-mozilla-core.mjs')}));
+  api.onResolve({filter:/^mozilla-pinned-engine-utils$/},()=>({path:'official-bergamot',namespace:'mozilla-exact'}));
+  api.onLoad({filter:/^official-bergamot$/,namespace:'mozilla-exact'},()=>({loader:'js',contents:glue.toString()+'\nconst log=()=>{};\n'+alignment+'\n'+utils+'\nexport {BergamotUtils};'}));
  }};
  plugins.push(mozillaPlugin);
  mozillaNotice='Mozilla Firefox Translations, Bergamot v0.6.0+1de4a085d, en→zh-Hant model gen3.0 / base-memory. Source: https://github.com/mozilla/translations and https://github.com/mozilla-firefox/firefox/tree/'+mozillaPins.firefoxCommit+'/toolkit/components/translations/bergamot-translator. Model registry: '+mozillaPins.registry+'\n\n'+license.toString('utf8');
@@ -81,6 +81,7 @@ const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minif
 const translationWorker=lite?null:await build({entryPoints:['src/engine-worker.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',plugins:mozilla?[mozillaPlugin]:[],loader:{'.wasm':'binary'},define:{'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 const guard=s=>s.replace(/<\/script/giu,'<\\/script');
 let shell=await readFile('src/shell.html','utf8');
+if(mozilla)shell=shell.replace('<title>','<meta name="paperflow-engine-candidate" content="mozilla-v0.6.0-en-zh-Hant"><title>[Mozilla 候選測試] ');
 if(syntheticPublic){const anchor="object-src 'none';";if(shell.split(anchor).length!==2)throw Error('Synthetic parent CSP anchor changed');shell=shell.replace(anchor,anchor+" frame-src 'self';");}
 const surprise=await readFile('assets/title-surprise.png');
 if(createHash('sha256').update(surprise).digest('hex')!=='53f4dfe9b007a0a442c843a9a85d85f42a1cf7266113b6b28542318464045ba4')throw Error('標題彩蛋圖檔指紋不符');
@@ -144,6 +145,7 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
+if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-literal-rebind');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
 const publicTechnicalPack=await readFile('src/public-technical-phrase-pack.json','utf8');
@@ -165,7 +167,7 @@ if(entryStart<=b||entryEnd<=entryStart)throw Error('文件來源身分指紋範�
 const exactNaerApproved=await readFile('src/naer-approved-maintenance-evidence.json','utf8');
 const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy-v2',lite,codec.length,...(mozilla?[mozillaPins]:[]),
  lock,ocrAssets,nativeSerif,semanticFiles,portions,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
-const auditedLegacyRecipe='65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
+const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
 await mkdir(outDir,{recursive:true});
 if(!lite){

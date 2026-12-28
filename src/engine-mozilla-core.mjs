@@ -12,12 +12,13 @@ export async function loadWasmEngine(load,resources,progress){
   const bytes=await load(name);
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   if(bytes.byteLength!==record.bytes||digest!==record.sha256)throw Error('Mozilla candidate embedded asset mismatch: '+name);
-  return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+  return bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes.buffer:bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
  };
  const engine=await BergamotUtils.initializeWasm(await checked('wasm'));
  const languageModelFiles={};
  for(const key of names)languageModelFiles[key]={buffer:await checked(key),record:{name:key==='model'?'model.enzh.intgemm.alphas.bin':key}};
  const model=BergamotUtils.constructSingleTranslationModel(engine,{sourceLanguage:pins.sourceLanguage,targetLanguage:pins.targetLanguage,languageModelFiles});
+ for(const key of names)delete languageModelFiles[key];
  const service=new engine.BlockingService({cacheSize:0});let disposed=false;
  progress?.('ready');
  return {dispose(){if(disposed)return;disposed=true;service.delete();model.delete();},async translate(source,opts){
@@ -31,7 +32,7 @@ export async function loadWasmEngine(load,resources,progress){
    if(typeof target!=='string'||!target.trim())throw Error('Mozilla candidate returned no target');
    // Only the official response's actual source extent, where supplied; this
    // is not a semantic completeness assertion. Core performs ordinary QA.
-   if(typeof row.getOriginalText==='function'&&row.getOriginalText()!==source)throw Error('Mozilla candidate source extent mismatch');
+   if(typeof row.getOriginalText==='function'&&row.getOriginalText().replace(/\s+/gu,' ').trim()!==source.replace(/\s+/gu,' ').trim())throw Error('Mozilla candidate source extent mismatch');
    abort(opts?.signal);return target.trim();
   }finally{response?.delete();messages.delete();options.delete();}
  }};
