@@ -7,7 +7,7 @@ import {prepareNativeAuthoredColorWitness} from '../src/native-authored-color-wi
 import {PDFDocument,PDFName,PDFRawStream,decodePDFRawStream,rgb,StandardFonts} from 'pdf-lib';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {encodeNativeStraightAlphaPng} from '../src/native-straight-alpha-png.mjs';
-import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from '../src/pdf-native-display-replacement.mjs';
+import {readPage,readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale} from '../src/pdf-native-display-replacement.mjs';
 import {proveNativeLogicalRoleSourceInkRenderScale,proveNativeReviewedDamagedCompositorScale} from '../src/native-paragraph-physical-runtime.mjs';
 const ink='#2c2e35',color=[44,46,53],N=PDFName.of;
 const open=(bytes,disableFontFace)=>getDocument({data:bytes,disableFontFace,useSystemFonts:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
@@ -54,8 +54,8 @@ test('actual independent native PDF renderer: exact decoded authored ink and sam
    let oldFailures=0;
    for(const scale of [1,1.5,1.8,2.7,4,5]){
     assert.ok(authored.current());
-    const pages=[];for(const b of [original,clean,old,old,fresh,fresh,authored.expected,authored.mask,wrong])pages.push(await read(bytes=>open(bytes,mode==='outline'),b,1,createCanvas,undefined,scale));
-    assert.ok(pages.every(Boolean));const frames=pages.map(p=>p.renders[0]);const [o,z,oldA,oldB,v,f,e,m,wrongFrame]=frames,scopes=[[20,25,188,48]],protectedSource=[[2,2,10,10]],used=[true];
+    const roles=[['original',original],['clean',clean],['old-expected',old],['old-candidate',old],['visible',fresh],['candidate',fresh],['authored-color',authored.expected],['authored-mask',authored.mask],['wrong-color',wrong]];
+    const frames=[];for(const [role,b] of roles){const opener=bytes=>open(bytes,mode==='outline'),page=scale===1.5?await readPage(opener,b,1,createCanvas,undefined,mode==='default',true):await read(opener,b,1,createCanvas,undefined,scale);assert.ok(page,mode+' '+scale+' '+role+' independent read');const frame=page.renders[scale===1.5?1:0];assert.ok(frame,mode+' '+scale+' '+role+' actual frame');frames.push(frame);}const [o,z,oldA,oldB,v,f,e,m,wrongFrame]=frames,scopes=[[20,25,188,48]],protectedSource=[[2,2,10,10]],used=[true];
     const legacy=(expected,candidate)=>{const stages=[],result=proveNativeLogicalRoleSourceInkRenderScale({original:o,clean:z,expected,candidate,scopes,used,protectedSource},[ink],s=>stages.push(s));return {result,reason:stages.at(-1)};};
     const prior=legacy(oldA,oldB),strict=legacy(v,f);
     if(!prior.result){assert.equal(prior.reason,'target-ink-mixture');oldFailures++;}
