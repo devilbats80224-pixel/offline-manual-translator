@@ -179,4 +179,3 @@ const select=async(page,name,input)=>{
   }
  });
 }
-
