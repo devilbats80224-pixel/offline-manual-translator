@@ -25,6 +25,12 @@ test('same-original independently rendered disjoint native owner pages compose, 
  assert.equal(composeIndependentScopedOwnerCanvases({before:original,target:left,viewport,owners:[a,x],current}),null);assert.deepEqual(read(left),old);
  const otherOriginal=render('Source A','Source B'),otherCandidate=render('Source A','Target B'),foreignProof=captureIndependentScopedOwner({before:otherOriginal,candidate:otherCandidate,viewport,scopes:scopeB,crossProtectedScopes:scopeB,protectedScopes:protectedScope,current});assert.ok(foreignProof);
  assert.equal(composeIndependentScopedOwnerCanvases({before:original,target:left,viewport,owners:[a,foreignProof],current}),null);assert.deepEqual(read(left),old);
+ const otherView={...viewport,transform:viewport.transform.slice()},left2=render('Target A','Source B'),right2=render('Source A','Target B');
+ const a2=captureIndependentScopedOwner({before:original,candidate:left2,viewport:otherView,scopes:scopeA,current}),b2=captureIndependentScopedOwner({before:original,candidate:right2,viewport:otherView,scopes:scopeB,current});assert.ok(a2&&b2);
+ const savedConverter=otherView.convertToViewportPoint;let converterCalls=0;Object.defineProperty(otherView,'convertToViewportPoint',{configurable:true,get(){converterCalls++;return savedConverter;}});
+ assert.equal(composeIndependentScopedOwnerCanvases({before:original,target:left2,viewport:otherView,owners:[a2,b2],current}),null);assert.equal(converterCalls,0);
+ Object.defineProperty(otherView,'convertToViewportPoint',{configurable:true,writable:true,value:savedConverter});
+ assert.equal(composeIndependentScopedOwnerCanvases({before:original,target:left2,viewport:otherView,owners:[a2,b2],current}),null,'observed converter mutation is sticky after restoration');
  const composite=composeIndependentScopedOwnerCanvases({before:original,target:left,viewport,owners:[a,b],current});
  assert.ok(composite?.check());assert.equal(composite.saveVerified,false);assert.deepEqual(read(left),read(expected));
  assert.equal(composeIndependentScopedOwnerCanvases({before:original,target:left,viewport,owners:[a,b],current}),null,'consumed receipts cannot be reused');

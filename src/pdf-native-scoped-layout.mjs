@@ -532,6 +532,8 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
  const scopedChanged=(a,b,k)=>a[k]!==b[k]||a[k+1]!==b[k+1]||a[k+2]!==b[k+2]||a[k+3]!==b[k+3];
  const scopedContains=(r,x,y)=>r[0]<=x&&x<r[2]&&r[1]<=y&&y<r[3];
  const scopedRead=(canvas,w,h)=>{const p=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;return p instanceof Uint8ClampedArray&&p.length===w*h*4?new Uint8ClampedArray(p):null;};
+ const scopedOwn=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+ const scopedMethod=(o,k)=>{for(let p=o;p;p=Object.getPrototypeOf(p)){const d=Object.getOwnPropertyDescriptor(p,k);if(d)return Object.hasOwn(d,'value')&&typeof d.value==='function'?{owner:p,method:d.value}:null;}return null;};
  const scopedBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
  const scopedProject=(q,tx,w,h)=>{
    if(!scopedBox(q))return null;
@@ -541,18 +543,21 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
  };
  export function captureIndependentScopedOwner({before,candidate,viewport,scopes,protectedScopes=[],crossProtectedScopes=[],current}={}){
   try{
-   const w=before?.width,h=before?.height,tx=viewport?.transform;
-   if(!before||!candidate||before===candidate||candidate.width!==w||candidate.height!==h||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(tx)||tx.length!==6||!tx.every(Number.isFinite)||tx[1]!==0||tx[2]!==0||!(tx[0]>0&&tx[3]<0)||viewport.rotation!==0||typeof current!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||!Array.isArray(crossProtectedScopes))return null;
+   const w=before?.width,h=before?.height,tx=scopedOwn(viewport,'transform'),converter=scopedMethod(viewport,'convertToViewportPoint');
+   if(!before||!candidate||before===candidate||candidate.width!==w||candidate.height!==h||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(tx)||tx.length!==6||!tx.every(Number.isFinite)||tx[1]!==0||tx[2]!==0||!(tx[0]>0&&tx[3]<0)||scopedOwn(viewport,'rotation')!==0||!converter||typeof current!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||!Array.isArray(crossProtectedScopes))return null;
    const transform=tx.slice(),project=q=>scopedProject(q,transform,w,h),ownScopes=scopes.map(q=>q.slice()),protectedCopies=protectedScopes.map(q=>q.slice()),crossCopies=crossProtectedScopes.map(q=>q.slice());
    const ranges=ownScopes.map(project),protectedRanges=protectedCopies.map(project),crossRanges=crossCopies.map(project);
    if([...ranges,...protectedRanges,...crossRanges].some(q=>!q))return null;
    const source=scopedRead(before,w,h),output=scopedRead(candidate,w,h);
    if(!source||!output)return null;
    let live=true,consumed=false;
-   const geometry=()=>viewport.transform===tx&&scopedEqual(tx,transform)&&viewport.rotation===0&&before.width===w&&before.height===h;
-   const originalCurrent=()=>geometry()&&scopedEqual(scopedRead(before,w,h)??[],source);
+   const converterCurrent=()=>{const m=scopedMethod(viewport,'convertToViewportPoint');return m?.owner===converter.owner&&m.method===converter.method;};
+   const [a,b,c,d,e,f]=transform,cornerChecks=ownScopes.concat(protectedCopies,crossCopies).flatMap(q=>[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]]);
+   const converterExact=()=>converterCurrent()&&cornerChecks.every(([x,y])=>{const p=Reflect.apply(converter.method,viewport,[x,y]);return Array.isArray(p)&&p.length===2&&Object.is(p[0],a*x+c*y+e)&&Object.is(p[1],b*x+d*y+f);})&&converterCurrent();
+   const geometry=()=>scopedOwn(viewport,'transform')===tx&&scopedEqual(tx,transform)&&scopedOwn(viewport,'rotation')===0&&converterExact()&&before.width===w&&before.height===h;
+   const originalCurrent=()=>{try{return live=live&&geometry()&&scopedEqual(scopedRead(before,w,h)??[],source)&&geometry();}catch{return live=false;}};
    const identityCurrent=()=>{try{return live=live&&originalCurrent()&&current()===true&&originalCurrent();}catch{return live=false;}};
-   const candidateFixed=()=>candidate.width===w&&candidate.height===h&&scopedEqual(scopedRead(candidate,w,h)??[],output)&&candidate.width===w&&candidate.height===h;
+   const candidateFixed=()=>{try{return live=live&&candidate.width===w&&candidate.height===h&&scopedEqual(scopedRead(candidate,w,h)??[],output)&&candidate.width===w&&candidate.height===h;}catch{return live=false;}};
    const exact=()=>!consumed&&candidateFixed()&&identityCurrent()&&candidateFixed();
    if(!exact()||!scopedDirectCanvasWitness(before,candidate,ownScopes,viewport,null,protectedCopies)||!exact())return null;
    const mask=new Uint8Array(w*h);let changed=0;
