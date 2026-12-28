@@ -359,5 +359,18 @@ test('actual rotated layout first-incomplete phase stays typed and normalized un
  assert.deepEqual([...body.matchAll(/stage\('([^']+)'\)/gu)].map(x=>x[1]),['source-precondition','source-current','source-render','source-frame','normalized-space-ink-held','protected-region','predecessor-omission','selected-omission','source-pixels','target-geometry','target-fit','target-stamp']);
  assert.match(body,/if\(frame\.normalizedAsciiSpaces===true\)\{stage\('normalized-space-ink-held'\);return false;\}[\s\S]*?await originalPage\.render/u);
  assert.match(body,/clipRotatedPaperToProtectedNative\(before,after,canvas\.width,frame\.rect,blockers,/u);
+ assert.match(body,/procedureGuards\.push\(inherited\?\(\)=>live\(\)&&inheritedCurrent\(\):live\)/u);
+ assert.match(body,/if\(!inheritedCurrent\(\)\|\|!inheritedDisplay\.sealForOutput\(\)\)return false;/u);
  assert.match(src,/rotatedStage\?\{rotatedDiagnostic:\{stage:rotatedStage\}\}:\{\}/u);
+});
+
+
+test('inherited source proof retains same completed list through exact one-way canvas disposal only',async()=>{
+ const {rotatedInheritedDisplayList}=await import('../src/rotated-native-frame.mjs');
+ const fixture=()=>{const canvas={width:270,height:216},viewport={scale:2.7,rotation:90,width:270,height:216,transform:[0,2.7,2.7,0,0,0]},list={fnArray:[1],argsArray:[null],lastChunk:true},page={rotate:90,pageNumber:1,objs:{},commonObjs:{},getViewport:()=>viewport};
+  const internal={commonObjs:page.commonObjs,objs:page.objs,_pageIndex:0,params:{canvas,viewport,background:'white',transform:null},_operationsFilter:null,running:false,cancelled:false,graphicsReady:true,operatorList:list,operatorListIdx:1},renderTask={_internalRenderTask:internal};
+  const p=rotatedInheritedDisplayList({page,renderTask,canvas,viewport,current:()=>true});assert.ok(p);return {p,canvas,list,internal};};
+ const a=fixture();a.canvas.width=a.canvas.height=0;assert.equal(a.p.current(),false);assert.equal(a.p.sealForOutput(),false);
+ const b=fixture();assert.equal(b.p.sealForOutput(),true);assert.equal(b.p.current(),true);b.canvas.width=b.canvas.height=0;assert.equal(b.p.current(),true);b.canvas.width=270;b.canvas.height=216;assert.equal(b.p.current(),false);b.canvas.width=b.canvas.height=0;assert.equal(b.p.current(),false);
+ const c=fixture();assert.equal(c.p.sealForOutput(),true);c.canvas.width=c.canvas.height=0;c.list.argsArray[0]=[1];assert.equal(c.p.current(),false);c.list.argsArray[0]=null;assert.equal(c.p.current(),false);
 });
