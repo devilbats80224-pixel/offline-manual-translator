@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {imageTextCandidates} from '../src/ocr-coverage.mjs';
-import {keepImageReading,imageReviewReport,imageReviewNotice,noConfirmedImageText} from '../src/image-review.mjs';
+import {imagePlacementDisposition,keepImageReading,imageReviewReport,imageReviewNotice,noConfirmedImageText} from '../src/image-review.mjs';
 import {makeWorkspace,readWorkspace,readReceipt} from '../src/workspace.mjs';
 import {packRepeat,inflateRepeat} from '../src/repeat-cache.mjs';
 const page=(p,lines,imageReview)=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（0 段）',lines,result:lines,review:true,caution:false,...(imageReview?{imageReview}:{})});
@@ -30,4 +30,10 @@ test('legacy warning survives the empty sentinel but a real empty section does n
  assert.equal(keepImageReading(old),true);
  assert.deepEqual(imageReviewReport(readReceipt([blank,old])).map(x=>[x.page,x.uncertain]),[[4,9]]);
  assert.throws(()=>readReceipt([page(1,[],{images:1,labels:0,uncertain:0,untranslated:1})]),/圖片辨識狀態/u);
+});
+
+test('preserved low-confidence OCR never enters placement even if a Chinese target seems valid and an injected box is present',()=>{
+ const row={kind:'label',text:'Control label',confidence:99,box:[0,0,20,10],figure:[0,0,40,40],readingOnly:true,lowConfidenceSourceObservation:true},draft={text:'控制標籤'};
+ assert.equal(imagePlacementDisposition(row,draft,draft.text,0),'reading-only');
+ assert.equal(imagePlacementDisposition({...row,lowConfidenceSourceObservation:false,readingOnly:false},draft,draft.text,0),'candidate');
 });
