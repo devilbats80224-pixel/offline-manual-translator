@@ -1,6 +1,6 @@
 import {prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent} from './native-vector-optical-protection.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
-import {prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent} from './native-protected-neighbor-optical.mjs';
+import {prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent,nativeProtectedNeighborHostDeltaCurrent} from './native-protected-neighbor-optical.mjs';
 import {proveRecoveredOverlappingSourceRows} from './native-recovered-overlap-optical.mjs';
 import {readStableBodyCarryData} from './pdf-preview-scope.mjs';
 // A distinct adaptive ordinary-primary physical candidate. Source-only
@@ -715,7 +715,16 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   if(!live()||!equalReviewedFixedBytes(read(before),original)||!equalReviewedFixedBytes(read(after),base))return held('adaptive-host-current-held');
   const clip=clipAdaptivePreviewFrame({original:{w:width,h:height,pixels:new Uint8ClampedArray(original),point},derived:{w:width,h:height,pixels:new Uint8ClampedArray(derivedPixels),point},scopes:[...candidate.binding.sourceScopes,...candidate.binding.targetScopes],protectedScopes:r.sourceProof.protectedScopes});
   if(!clip||await pixelSHA(clip.frame)!==r.expectedHost.get(scale)?.candidateSHA||retainedProof&&!equalReviewedFixedBytes(copyReviewedFixedBytes(clip.frame.pixels,true),retainedProof.proved)||!live())return held('adaptive-host-clip-held');
-  const delta=mergeReviewedDamagedPreviewPixels(original,base,copyReviewedFixedBytes(clip.frame.pixels,true),width,height,boxes);if(!delta||!live()||!recoveredProtectedCurrent(r,delta.merged,live))return held('adaptive-host-prior-delta-held');
+  const isolated=copyReviewedFixedBytes(clip.frame.pixels,true);let deltaReason=null;
+  const delta=mergeReviewedDamagedPreviewPixels(original,base,isolated,width,height,boxes,reason=>{deltaReason=reason;},{allowIdenticalPrior:true});
+  if(!delta){return held(deltaReason==='base-delta'?'adaptive-host-prior-base-delta-held':deltaReason==='protected-delta'?'adaptive-host-prior-protected-delta-held':deltaReason==='empty-delta'?'adaptive-host-prior-empty-delta-held':'adaptive-host-prior-delta-held');}
+  if(!live())return held('adaptive-host-current-held');
+  // The isolated target was checked against pristine source and the
+  // mounted prior plate is independently current. Preserve actual prior
+  // neighbor ink in this transaction, even when that owner was translated.
+  // Non-text vector/artwork still requires exact pristine pixel retention.
+  if(r.neighborSupport&&!nativeProtectedNeighborHostDeltaCurrent(r.neighborSupport,{isolated,base,merged:delta.merged,current:live}))return held('adaptive-host-neighbor-delta-held');
+  if(!recoveredProtectedCurrent({neighborSupport:null,vectorSupport:r.vectorSupport},delta.merged,live))return held('adaptive-host-vector-delta-held');
   const ctx=after.getContext('2d'),write=p=>{const img=ctx.createImageData(width,height);Uint8ClampedArray.prototype.set.call(img.data,p);ctx.putImageData(img,0,0);};
   rollback=()=>{write(base);expectedAfter=base;if(!equalReviewedFixedBytes(read(after),base))throw Error('adaptive-preview-rollback');};
   write(delta.merged);expectedAfter=delta.merged;
@@ -746,7 +755,12 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
    if(!masksValid||!scoped.current())return masksValid=false;
    if(!r.neighborSupport&&!r.vectorSupport)return true;
    const actual=read(after);
-   return masksValid=recoveredProtectedCurrent(r,actual,scoped.current)&&equalReviewedFixedBytes(actual,read(after));
+   // Subsequent independently verified adjacent owners may legitimately
+   // alter their own old source ink outside our exact retained rectangles.
+   // Our scope remains immutable; keep the neighbor source proof current,
+   // while actual non-text vector protection remains pristine.
+   if(r.neighborSupport&&!readNativeProtectedNeighborInkScopes(r.neighborSupport))return masksValid=false;
+   return masksValid=recoveredProtectedCurrent({neighborSupport:null,vectorSupport:r.vectorSupport},actual,scoped.current)&&equalReviewedFixedBytes(actual,read(after));
   }catch{return masksValid=false;}};
   if(!scopeCurrent()||!live()){rollback();rollback=null;return held('adaptive-host-terminal-held');}
   const result=Object.freeze({current:live,scopeCurrent,pixelScopes:scoped.rects,changed:delta.changed,previewOnly:true,wholePageComposed:true});

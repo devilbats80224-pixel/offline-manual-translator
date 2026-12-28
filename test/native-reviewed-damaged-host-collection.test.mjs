@@ -88,6 +88,13 @@ test('partial retained preview does not require unrelated completion, but exact 
  assert.equal(retainedDamagedPreviewEligible(args),true);assert.equal(retainedDamagedPreviewEligible({...args,partial:false}),false);assert.equal(retainedDamagedPreviewEligible({...args,placements:[{rowId:2}]}),false);
  const original=new Uint8Array(16).fill(255),base=original.slice(),visible=original.slice();base[0]=15;visible[8]=30;
  const delta=mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[0,0,1,1],[1,0,2,1]]);assert.ok(delta);assert.equal(delta.merged[0],base[0]);assert.equal(delta.merged[8],30);assert.equal(delta.changed,1);
+ // Same already-present target pixel is an adaptive no-op, not a new
+ // write or claim. A conflicting prior cell and all protected new writes
+ // stay held, and old damaged composition remains unchanged.
+ const identical=visible.slice();identical[0]=15;
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,identical,4,1,[]),null);
+ const samePrior=mergeReviewedDamagedPreviewPixels(original,base,identical,4,1,[[0,0,1,1]],undefined,{allowIdenticalPrior:true});assert.equal(samePrior?.changed,1);assert.equal(samePrior?.merged[0],15);
+ const conflict=identical.slice();conflict[0]=16;assert.equal(mergeReviewedDamagedPreviewPixels(original,base,conflict,4,1,[],undefined,{allowIdenticalPrior:true}),null);
  const g={ordinal:2,sourceSHA:'a'.repeat(64),targetSHA:'b'.repeat(64),rects:[[2,0,3,1]]},inputs={original,base,merged:delta.merged,width:4,height:1,groups:[g],changed:delta.changed};
  const receipt=await projectReviewedDamagedMergedRegions(inputs);assert.equal(receipt?.[0].changedPixels,1);assert.notEqual(receipt[0].beforeRegionSha,receipt[0].afterRegionSha);
  assert.equal(await projectReviewedDamagedMergedRegions({...inputs,groups:[{...g,rects:[[0,0,3,1]]}]}),null);

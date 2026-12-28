@@ -211,6 +211,24 @@ export function nativeProtectedNeighborTargetCurrent(token,{target,current}={}){
  }catch{return p.held=true,false;}
 }
 
+// Independently proven isolated target must preserve source neighbor ink.
+// A mounted current host may already contain a different, independently
+// committed neighbor translation. Verify THIS merge makes no change to
+// that actual prior ink, rather than demanding it revert to pristine source.
+// No mask/target bytes leave this private support; no paint or Save grant.
+export function nativeProtectedNeighborHostDeltaCurrent(token,{isolated,base,merged,current}={}){
+ const p=supports.get(token);if(!p||p.held)return false;
+ try{
+  const valid=x=>(reviewedFixedBytes(x,true)||reviewedFixedBytes(x))&&x.length===p.w*p.h*4;
+  if(![isolated,base,merged].every(valid)||new Set([isolated.buffer,base.buffer,merged.buffer]).size!==3||typeof current!=='function')return p.held=true,false;
+  const copy=x=>copyReviewedFixedBytes(x,reviewedFixedBytes(x,true)),before=copy(base),after=copy(merged),candidate=copy(isolated);
+  const fixed=()=>equalReviewedFixedBytes(viewBytes(base),before)&&equalReviewedFixedBytes(viewBytes(merged),after)&&equalReviewedFixedBytes(viewBytes(isolated),candidate);
+  if(!p.live()||!fixed()||current()!==true||!p.live()||!fixed())return p.held=true,false;
+  for(let j=0;j<p.mask.length;j++)if(p.mask[j]&&(!eq(candidate,p.clean,j*4)||!eq(before,after,j*4)))return p.held=true,false;
+  return fixed()&&p.live()|| (p.held=true,false);
+ }catch{return p.held=true,false;}
+}
+
 // Private geometry only: exact independently measured support of each
 // retained native owner. The original coarse scopes remain in the source
 // proof. A carrier may use these measured envelopes at this same scale
