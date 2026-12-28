@@ -65,10 +65,14 @@ test('restored page whose exact group becomes stale reverts only its old native 
  assert.deepEqual(revisedResults,['Settings','清潔區域']);assert.deepEqual(revisedUnresolved,[true,false]);assert.equal(source.tr,null);assert.equal(disjoint.tr,'清潔區域');
 });
 
-test('role-v8 contextual technical groups preserve reviewed temperature glyphs, prose and excluded edition hold',()=>{
+test('role-v8 contextual technical groups preserve reviewed temperature glyphs, prose and excluded edition hold',async()=>{
  const groups=pack.filter(g=>g.group.includes('-role-v8-'));
- assert.equal(groups.length,33);
- assert.equal(groups.reduce((n,g)=>n+g.rows.length,0),54);
+ const {createHash}=await import('node:crypto');const H=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+ assert.equal(H(groups),'2485837cd3d4faaab5cfe727dbc05a5f5922a1a714802a5e918e753da81e1349'); // exact prior role-v8 set, excluding one superseded single caption
+ assert.equal(groups.some(g=>g.group==='foamtec-21-role-v8-8-10'),false);
+ const approvedCaptions=[["foamtec-21-reviewed-caption-8-10-11","b6a892a22efd0892084f45f1182eb7c975498a184656891b88e607a846811783"],["foamtec-20-reviewed-caption-5-13-15","5f7c84a959891adec4cee0536badba5f2012d6395b6a8c169806a07a91acd0d9"]];
+ for(const [id,sha] of approvedCaptions){const g=pack.find(v=>v.group===id);assert.ok(g);assert.equal(H(g),sha);}
+ assert.equal(groups.length,33-1);assert.equal(groups.reduce((n,g)=>n+g.rows.length,0),54-1);
  const degree=groups.filter(g=>g.raisedDegree===true);
  assert.equal(degree.length,4);
  for(const id of ['foamtec-31','foamtec-32','foamtec-34']){

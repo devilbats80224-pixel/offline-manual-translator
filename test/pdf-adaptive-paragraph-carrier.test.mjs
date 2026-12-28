@@ -74,7 +74,7 @@ test('real adaptive layout loop refuses exterior drift occurring during next own
  const begin=code.indexOf('          const acceptedAdaptive=[];'),end=code.indexOf("          if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=",begin);assert.ok(begin>=0&&end>begin);
  const priorDeclaration=code.match(/const priorVectorOwners=\[\];/u)?.[0];assert.ok(priorDeclaration);
  const run=Object.getPrototypeOf(async function(){}).constructor('state','readCurrentBodyOnlyPreview','closeAdaptivePreviewSourceSession',`
- const {nativeRegion,adaptiveCover,artworkControl,canvasViewport,directCanvases,s,layout,overflow,sourceOwnerDocument}=state;
+ const {nativeRegion,adaptiveCover,artworkControl,canvasViewport,directCanvases,s,layout,overflow,sourceOwnerDocument,stampedRegions,physical}=state;
  // This scenario has neither a borrowed original reader nor a retained
  // body-only frame. Keep the actual private null-session teardown/lookup.
  const directOriginalLease=null,uiCheckpoint=null;
@@ -83,7 +83,7 @@ test('real adaptive layout loop refuses exterior drift occurring during next own
  ${code.slice(begin,end)}
  return 'accepted';`);
  let merges=0,exterior=true,drift=true;
- const state={nativeRegion:{placements:[]},adaptiveCover:{current:()=>true,surface:'normal',rows:[{ordinal:0,source:'a',target:'甲'},{ordinal:1,source:'b',target:'乙'}]},artworkControl:{},canvasViewport:{scale:1},directCanvases:[{},{}],s:{p:1},layout:[],overflow:[]};
+ const state={nativeRegion:{placements:[],protectedPaint:[]},stampedRegions:[],physical:q=>q,adaptiveCover:{current:()=>true,surface:'normal',rows:[{ordinal:0,source:'a',target:'甲'},{ordinal:1,source:'b',target:'乙'}]},artworkControl:{},canvasViewport:{scale:1},directCanvases:[{},{}],s:{p:1},layout:[],overflow:[]};
  const doc={prepareOrdinaryAdaptiveParagraphPreview:async({ordinal,sourceSession})=>{assert.equal(sourceSession,null);if(ordinal===1&&drift)exterior=false;return {mergeInto:async()=>{merges++;return {wholePageComposed:true,current:()=>ordinal===0?exterior:true,scopeCurrent:()=>true,pixelScopes:[[ordinal,0,ordinal+1,1]]};},previewReceipt:()=>({wholePageComposed:true,target:ordinal===0?'甲':'乙',current:()=>true,binding:{sourceLineCount:2,targetLineCount:1}})};}};
  state.sourceOwnerDocument=doc;assert.equal(await run(state,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession),'stale');assert.equal(merges,1,'next merge cannot snapshot an already drifted ordinary plate');
  drift=false;exterior=true;merges=0;
@@ -402,8 +402,8 @@ test('ordinary direct glyph layer refuses foreign ink and exact old-source claim
  assert.deepEqual(Array.from(composeAdaptiveWhiteGlyphLayer(clean,layer).pixels),[50,50,50,255,255,255,255,255]);const dirty={...clean,pixels:new Uint8ClampedArray([255,0,255,255,255,255,255,255])};assert.equal(composeAdaptiveWhiteGlyphLayer(dirty,layer),null);
  const wrong={...layer,pixels:new Uint8ClampedArray([50,0,50,255,255,255,255,255])};assert.equal(composeAdaptiveWhiteGlyphLayer(clean,wrong),null);
  const app=await readFile(new URL('../src/pdf-adaptive-paragraph-carrier.mjs',import.meta.url),'utf8'),start=app.indexOf('const directAttempt={sourceClaimed:false}'),end=app.indexOf('const paint=rows=>',start);assert.ok(start>=0&&end>start);
- const args=Object.fromEntries('source originalBytes cleanBytes sourceProof plan rows original clean cleanClip sourceScopes authoredBackground open createCanvas signal previewScale current stage'.split(' ').map(k=>[k,k==='current'||k==='stage'?()=>true:undefined]));
- const attempt=async(claimed,accepted,recoveredRows=null,neighborSupport=null,vectorSupport=null)=>{let legacy=0;const bind={...args,recoveredRows,neighborSupport,vectorSupport,prepareAdaptiveDirectParagraphPreview:async({attempt,recoveredRows:rows,neighborSupport:neighbor,vectorSupport:vector})=>{assert.equal(rows,recoveredRows);assert.equal(neighbor,neighborSupport);assert.equal(vector,vectorSupport);attempt.sourceClaimed=claimed;return accepted?{direct:true}:null;},legacy:()=>{legacy++;return {legacy:true};}};
+ const args=Object.fromEntries('source originalBytes cleanBytes sourceProof plan rows original clean cleanClip sourceScopes authoredBackground open createCanvas signal previewScale current stage'.split(' ').map(k=>[k,k==='current'||k==='stage'?()=>true:k==='sourceProof'?{draftOnly:false}:undefined]));
+ const attempt=async(claimed,accepted,recoveredRows=null,neighborSupport=null,vectorSupport=null)=>{let legacy=0;const bind={...args,recoveredRows,neighborSupport,vectorSupport,prepareAdaptiveDirectParagraphPreview:async({attempt,recoveredRows:rows,neighborSupport:neighbor,vectorSupport:vector,ordinaryDraftSourceToken})=>{assert.equal(rows,recoveredRows);assert.equal(neighbor,neighborSupport);assert.equal(vector,vectorSupport);assert.equal(ordinaryDraftSourceToken,null);attempt.sourceClaimed=claimed;return accepted?{direct:true}:null;},legacy:()=>{legacy++;return {legacy:true};}};
  const result=await new Function(...Object.keys(bind),'return (async()=>{'+app.slice(start,end)+'return legacy();})()')(...Object.values(bind));return {result,legacy};};
  assert.deepEqual(await attempt(true,false),{result:null,legacy:0});assert.deepEqual(await attempt(false,false),{result:{legacy:true},legacy:1});assert.deepEqual(await attempt(true,true),{result:{direct:true},legacy:0});assert.deepEqual(await attempt(true,false,Object.freeze({}),Object.freeze({}),Object.freeze({})),{result:null,legacy:0});
 });
