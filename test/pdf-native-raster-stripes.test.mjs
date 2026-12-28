@@ -133,3 +133,27 @@ test('exact pair range checks all words and opacity, returns exact retained ink 
  assert.equal(compareNativeWordRange(a,b,36,38,alpha,true),null);
  assert.equal(compareNativeWordRange(a,b.subarray(1),2,36,alpha,true),null);
 });
+
+test('sparse exact RGBA words preserve every index/channel and caller scratch; old dense path and byte cap remain',async()=>{
+ const budget=createNativeStripeBudget(),archive=createNativeStripeArchive({width:3060,height:64,budget});
+ const raw=new Uint8Array(archive.geometry(0).bytes).fill(255),words=new Uint32Array(raw.buffer);
+ const indices=[1,33,3060,words.length-1];
+ for(const [i,j] of indices.entries())words[j]=(0xffffffff^(1<<(i*8)))>>>0;
+ const exact=raw.slice();assert.ok(archive.add(0,raw));assert.equal(budget.stats().bytes,4+indices.length*8);assert.equal(archive.uniformWord(0),undefined);
+ raw.fill(0);assert.deepEqual(archive.read(0),exact);const scratch=new Uint8Array(exact.length);assert.ok(archive.readInto(0,scratch));assert.deepEqual(scratch,exact);
+ scratch[indices[2]*4]^=1;assert.deepEqual(archive.read(0),exact);assert.equal(archive.readInto(0,new Uint8Array(exact.length-1)),false);
+ const dense=new Uint8Array(archive.geometry(1).bytes);for(let i=0;i<dense.length;i++)dense[i]=i%251;
+ assert.ok(await archive.addPlatform(1,dense,new AbortController().signal));assert.deepEqual(archive.read(1),dense);
+ archive.close();assert.equal(budget.stats().bytes,0);
+ const small=createNativeStripeBudget(512),fallback=createNativeStripeArchive({width:1200,height:32,budget:small}),sparse=new Uint8Array(fallback.geometry(0).bytes).fill(255),sw=new Uint32Array(sparse.buffer);
+ for(let i=2;i<80;i++)sw[i*13]=0xff000000;
+ assert.ok(fallback.add(0,sparse),'optional sparse backing does not evict; prior codec can fit smaller output');
+ assert.ok(small.stats().bytes<=512);assert.deepEqual(fallback.read(0),sparse);fallback.close();assert.equal(small.stats().bytes,0);
+});
+
+test('sparse snapshot has no callback gap before private bytes are captured',()=>{
+ const raw=new Uint8Array(3060*32*4).fill(255);raw[99]=17;const expected=raw.slice();
+ const native=createNativeStripeBudget();let statsCalls=0;
+ const budget={stats(){statsCalls++;raw[99]^=0xff;return native.stats();},reserve(n){raw.fill(0);return native.reserve(n);}};
+ const a=createNativeStripeArchive({width:3060,height:32,budget});assert.ok(a.add(0,raw));assert.equal(statsCalls,0,'foreign callback must not read/mutate source before snapshot');assert.deepEqual(a.read(0),expected);a.close();assert.equal(native.stats().bytes,0);
+});

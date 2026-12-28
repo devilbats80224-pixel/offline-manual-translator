@@ -145,3 +145,22 @@ test('separately reviewed prior target only recovers missing deterministic readi
  assert.deepEqual(await take(ix,make(),{verifyRelation:()=> '其他有效翻譯。'}),[]);assert.equal(fallback,1);
  assert.deepEqual(await take(ix,make(),{}),[]);assert.equal(fallback,1);
 });
+
+test('one exact native source artifact retains independent current targets, policy and sticky observed source drift',async()=>{
+ const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/reviewed-pair-index.mjs',import.meta.url),'utf8'),start=code.indexOf('function reviewedPairSourceSnapshot'),end=code.indexOf('function sourceSafe',start);assert.ok(start>=0&&end>start);
+ const {captureAutomaticSourceGraph,detectAutomaticMemoryScope}=await import('../src/automatic-translation-memory.mjs'),{detectDocumentProfile}=await import('../src/document-profile.mjs'),{captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent}=await import('../src/upload-coverage.mjs');
+ const documents=new WeakMap(),snapshots=new WeakMap();let sourceCaptures=0,geometryCaptures=0,scopeReads=0,profileReads=0,oldCurrentReads=0;
+ const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&a.length<=n&&Reflect.ownKeys(a).length===a.length+1&&a.every((_,i)=>Object.hasOwn(Object.getOwnPropertyDescriptor(a,String(i)),'value'));
+ const create=new Function('reviewedSourceSnapshots','documents','hex','dense','detectAutomaticMemoryScope','captureAutomaticSourceGraph','captureDocumentSourceContext','captureImageCoverageContext','ownPageSourceContextCurrent','sealedOwnPageSourceContextCurrent','pageSourceContextCurrent','detectDocumentProfile',code.slice(start,end).replace('export function captureReviewedPairDocument','function captureReviewedPairDocument')+'return captureReviewedPairDocument;');
+ const capture=create(snapshots,documents,s=>/^[a-f0-9]{64}$/.test(s),dense,s=>{scopeReads++;return detectAutomaticMemoryScope(s);},(d,scope)=>{sourceCaptures++;const current=captureAutomaticSourceGraph(d,scope);return ()=>{oldCurrentReads++;return current();};},d=>{geometryCaptures++;return captureDocumentSourceContext(d);},captureImageCoverageContext,ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent,pageSourceContextCurrent,s=>{profileReads++;return detectDocumentProfile(s);});
+ const d=make(),u=d.sections[0].units[1];let firstLive=true,secondLive=true;
+ const first=capture(d,{current:()=>firstLive});assert.ok(first);u.tr='new current target';const second=capture(d,{current:()=>secondLive});assert.ok(second);assert.notEqual(first,second);
+ assert.equal(documents.get(first).flat[1].target,null);assert.equal(documents.get(second).flat[1].target,'new current target');
+ assert.equal(documents.get(first).hashes,documents.get(second).hashes);assert.equal(documents.get(first).pageHashes,documents.get(second).pageHashes);
+ for(let i=0;i<100;i++)assert.equal(second.current(),true);
+ assert.deepEqual([sourceCaptures,geometryCaptures,scopeReads,profileReads,oldCurrentReads],[1,1,1,1,1]);
+ firstLive=false;assert.equal(first.current(),false);assert.equal(second.current(),true);firstLive=true;assert.equal(first.current(),false);
+ const original=d.sections[0].units[0].text;d.sections[0].units[0].text='drift';assert.equal(second.current(),false);d.sections[0].units[0].text=original;assert.equal(second.current(),false);assert.equal(capture(d,{current:()=>true}),null);
+ const foreign=make();assert.ok(capture(foreign,{current:()=>true}));assert.equal(sourceCaptures,2);
+ const unsupported=make();const renderer=unsupported.renderComparison;delete unsupported.renderComparison;Object.setPrototypeOf(unsupported,{renderComparison:renderer});assert.ok(capture(unsupported,{current:()=>true}));assert.ok(capture(unsupported,{current:()=>true}));assert.equal(sourceCaptures,4);
+});

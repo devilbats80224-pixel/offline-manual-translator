@@ -1,6 +1,7 @@
 // One application adapter for ordinary and SOP PDF jobs. The bundled reviewed
 // index has its own provenance; the app cannot turn a draft, OCR or user file
 // into a reviewed-pair record. Local manual/automatic memory stays separate.
+import {recordReviewedPairEligibility,reviewedPairEligibilityObservationEnabled} from './local-model-request-observation.mjs';
 import {captureReviewedPairDocument,lookupReviewedPairs,beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {verifiedPriorTargetOccurrence} from './reviewed-pair-reviewed-target-fallback.mjs';
 import {preserveInstruction,verifyAutomaticRelation,verifySavedProcedure,renderText,parseGlossary,safeLabels,readNavigation} from './core.mjs';
@@ -84,38 +85,51 @@ export async function reproveContextBatchRelation(source,targetSHA,terms,context
   return exact;
  }catch{return null;}
 }
-export async function prepareContextBatchPage(index,{doc,units,current,terms,context,overridden}={}){
- const empty=new Map();
+// A separately reviewed fallback target is immutable and source-context
+// specific. Unrelated catalogue vocabulary is not evidence against it;
+// changed or explicitly user-edited relevant vocabulary always holds it.
+// The policy travels with the original private occurrence through commit
+// and durable history readback, independently of the active batch flag.
+export function captureReviewedFallbackGlossary(source,terms,profile){
+ try{
+  if(typeof source!=='string'||!source.trim()||!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype||!['fab','litho'].includes(profile))return null;
+  const baseline=parseGlossary(defaultTerms(profile)),normalized=source.toLowerCase(),relevant=k=>typeof k!=='string'||!k.trim()||normalized.includes(k.toLowerCase());
+  const descriptor=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=descriptor?.value;
+  if(descriptor&&!Object.hasOwn(descriptor,'value')||!descriptor&&'userKeys' in terms||keys!==undefined&&(!(keys instanceof Set)||Object.getPrototypeOf(keys)!==Set.prototype))return null;
+  let valid=true;const live=()=>{if(!valid)return false;try{
+   const now=Object.getOwnPropertyDescriptor(terms,'userKeys');
+   if(Object.getPrototypeOf(terms)!==Map.prototype||!!now!==!!descriptor||now&&(!Object.hasOwn(now,'value')||now.value!==keys)||!now&&'userKeys' in terms||keys!==undefined&&(Object.getPrototypeOf(keys)!==Set.prototype||[...Set.prototype.values.call(keys)].some(relevant)))return valid=false;
+   const all=new Set([...Map.prototype.keys.call(baseline),...Map.prototype.keys.call(terms)]);
+   return valid=[...all].every(k=>typeof k==='string'&&!!k.trim()&&(!relevant(k)||Map.prototype.get.call(terms,k)===Map.prototype.get.call(baseline,k)));
+  }catch{return valid=false;}};
+  return live()?live:null;
+ }catch{return null;}
+}
+export async function prepareContextBatchPage(index,{doc,units,current,terms,context,overridden,observeEligibility=false}={}){
+ const empty=new Map(),observing=observeEligibility&&reviewedPairEligibilityObservationEnabled();
  if(!index?.records||typeof current!=='function'||typeof overridden!=='function'||!current())return empty;
  const token=captureReviewedPairDocument(doc,{current});
  if(!token)return empty;
  const candidates=units.filter(unit=>!overridden(unit));
  if(!candidates.length)return empty;
  // One lookup per page, not one database/network request per text fragment.
- const receipts=await lookupReviewedPairs(index,token,candidates,{verifyRelation:(source,targetSHA,unit,record)=>
-  reproveContextBatchRelation(source,targetSHA,terms,context,record,current)});
+ const receipts=await lookupReviewedPairs(index,token,candidates,{terms,verifyRelation:(source,targetSHA,unit,record)=>
+  reproveContextBatchRelation(source,targetSHA,terms,context,record,current),
+  verifyFallbackPolicy:source=>captureReviewedFallbackGlossary(source,terms,token.profile),...(observing?{observeContext:context}:{})});
  if(!receipts||!current())throw Error('已核對句庫的來源或詞庫已更新，請重新翻譯此頁。');
- const result=new Map();
+ const result=new Map(),note=(receipt,kind)=>{try{if(observing)recordReviewedPairEligibility(context,receipt.unit,kind);}catch{}};
  for(const receipt of receipts){
-  if(!receipt.current()||overridden(receipt.unit))continue;
+  if(!receipt.current()||overridden(receipt.unit)){note(receipt,'held-current-policy');continue;}
   if(receipt.state==='approved-complete'){
-   // A prior-target recovery never substitutes a changed user glossary. The
-   // existing deterministic route still supports active custom terms normally.
-   if(receipt.reviewedFallback){
-    const profile=context?.documentScope?.startsWith('litho:')?'litho':token.profile;
-    if(!['fab','litho'].includes(profile))continue;
-    const baseline=parseGlossary(defaultTerms(profile));
-    if(!(terms instanceof Map)||terms.size!==baseline.size||[...baseline].some(([k,v])=>terms.get(k)!==v))continue;
-   }
    // Current deterministic conflict or different authoritatively verified
    // reading still wins. A reviewed complete target never invokes inference.
    let canonical=null;try{canonical=await renderText(receipt.unit.orig,terms,()=>{throw Error('Approved complete review cannot invoke inference');},
     {...context,sourceOrdinal:units.indexOf(receipt.unit),allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{}
    if(!receipt.current()||!current()||overridden(receipt.unit)||['source-context-conflict','inconsistent-procedure-source'].includes(canonical?.issue)||
      canonical?.verifiedProcedure===true&&!canonical.review&&!canonical.untranslated&&canonical.text!==receipt.text||
-     receipt.reviewedFallback&&typeof canonical?.text==='string'&&!canonical.untranslated&&!canonical.review&&canonical.text!==receipt.text)continue;
+     receipt.reviewedFallback&&typeof canonical?.text==='string'&&!canonical.untranslated&&!canonical.review&&canonical.text!==receipt.text){note(receipt,'held-current-policy');continue;}
   }
-  result.set(receipt.unit,receipt);
+  result.set(receipt.unit,receipt);note(receipt,receipt.state==='approved-complete'?'approved-current':'reviewed-role-current');
  }
  return result;
 }

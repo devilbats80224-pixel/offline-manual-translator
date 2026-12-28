@@ -186,6 +186,124 @@ function terminalCursorMatrix(fn,args,ops,index,resolveFont,source,nativeWidth){
  if(!Number.isFinite(nativeWidth)||Math.abs(nativeWidth-width)>.0001)return null;
  return [a*fontSize,b*fontSize,c*fontSize,d*fontSize,x+a*advance,y+b*advance];
 }
+// Full selected source text with a font inherited across earlier BT/ET and
+// balanced q/Q. This is a separate source-only dialect: no guessed blank
+// glyph, no partial operator, no cursor advance in a following line.
+const inheritedFontFrames=new WeakMap();
+function inheritedTextState(list,ops,index){
+ const {fnArray:fn,argsArray:args}=list,stack=[];
+ let state={font:null,size:null,cs:null,ws:null},bt=false;
+ const noArgs=a=>a===null||Array.isArray(a)&&a.length===0;
+ const finite=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+ const neutral=new Set([ops.dependency,ops.setFillRGBColor,ops.constructPath,ops.setTextMatrix,ops.moveText,ops.setFlatness,ops.showText].filter(Number.isInteger));
+ for(let i=0;i<index;i++){
+  const op=fn[i],a=args[i];
+  if(op===ops.save){if(bt||!noArgs(a)||stack.length>=32)return null;stack.push({...state});}
+  else if(op===ops.restore){if(bt||!noArgs(a)||!stack.length)return null;state=stack.pop();}
+  else if(op===ops.beginText){if(bt||!noArgs(a))return null;bt=true;}
+  else if(op===ops.endText){if(!bt||!noArgs(a))return null;bt=false;}
+  else if(op===ops.setFont){if(!bt||!Array.isArray(a)||a.length!==2||typeof a[0]!=='string'||!a[0]||!Number.isFinite(a[1])||a[1]<=0||a[1]>100)return null;state.font=a[0];state.size=a[1];}
+  else if(op===ops.setCharSpacing||op===ops.setWordSpacing){if(!bt||!finite(a,1)||Math.abs(a[0])>1000)return null;state[op===ops.setCharSpacing?'cs':'ws']=a[0];}
+  else if(op===ops.transform){if(bt||!stack.length||!finite(a,6))return null;}
+  else if([ops.clip,ops.eoClip,ops.paintImageXObject].includes(op)){if(bt||!stack.length)return null;}
+  else if(!neutral.has(op))return null;
+  else if([ops.setTextMatrix,ops.moveText,ops.showText].includes(op)&&!bt)return null;
+  else if(op===ops.setFlatness&&(!finite(a,1)||a[0]<0||a[0]>100))return null;
+  else if(op===ops.dependency&&(!Array.isArray(a)||!a.length||!a.every(v=>typeof v==='string'&&v.length)))return null;
+ }
+ return bt&&stack.length===0&&state.font&&Number.isFinite(state.size)&&Number.isFinite(state.cs)&&Number.isFinite(state.ws)?state:null;
+}
+export function rotatedInheritedNativeFrame(source,items,list,ops,viewport,rotation,resolveFont){
+ try{
+  if(typeof resolveFont!=='function'||typeof source!=='string'||source.length>85||!source||source.trim()!==source)return null;
+  const snap=adjacentOperatorSnapshot(list);if(!snap)return null;
+  const {fnArray:fn,argsArray:args}=snap.list,owners=items.filter(q=>q.str===source&&q.dir==='ltr');if(owners.length!==1)return null;
+  const item=owners[0],matches=[];for(let n=1;n<fn.length-4;n++){if(fn[n]===ops.showText&&Array.isArray(args[n]?.[0])&&args[n][0].map(g=>g?.unicode??'').join('')===source)matches.push(n);}
+  if(matches.length!==1)return null;const n=matches[0],glyphs=args[n][0],state=inheritedTextState(snap.list,ops,n);
+  if(!state||state.font!==item.fontName||!nativeLineMatrix(fn,args,ops,n,false)||nativeLineMatrix(fn,args,ops,n,false).fontSize!==null||fn[n-1]!==ops.setTextMatrix||fn[n+1]!==ops.setFont||fn[n+2]!==ops.setLeadingMoveText||fn[n+3]!==ops.showText||fn[n+4]!==ops.endText||args[n+4]!==null)return null;
+  const font=resolveFont(state.font),matrix=font?.fontMatrix;if(font?.vertical!==false||font?.isType3Font!==false||!Array.isArray(matrix)||!matrix.every((v,i)=>v===[.001,0,0,.001,0,0][i])||matrix.length!==6)return null;
+  const expectedMatrix=matrix.slice();let fontLive=true;
+  const fontCurrent=()=>{try{return fontLive=fontLive&&resolveFont(state.font)===font&&font.vertical===false&&font.isType3Font===false&&font.fontMatrix===matrix&&matrix.length===expectedMatrix.length&&expectedMatrix.every((v,i)=>matrix[i]===v);}catch{return fontLive=false;}};
+  if(!Array.isArray(args[n])||args[n].length!==1||glyphs.length<1||glyphs.length>85||!glyphs.every(g=>g&&typeof g==='object'&&typeof g.unicode==='string'&&/^[ -~®]$/u.test(g.unicode)&&typeof g.fontChar==='string'&&Array.from(g.fontChar).length===1&&typeof g.isSpace==='boolean'&&g.isRotated===false&&!g.accent&&!g.vmetric&&Number.isFinite(g.width)&&g.width>0&&g.width<=10000&&(g.isInFont===true||g.isInFont===false&&g.unicode===' ')))return null;
+  const width=glyphs.reduce((sum,g)=>sum+g.width*state.size*.001+(g.isSpace?state.ws:0),0)+(glyphs.length-1)*state.cs;if(!Number.isFinite(item.width)||Math.abs(width-item.width)>.0001)return null;
+  // The successor has a real independently extracted item and reset frame.
+  // Removing this complete show cannot feed the cursor into its TD reset.
+  const next=args[n+3]?.[0];if(!Array.isArray(next)||!next.length)return null;const nextText=next.map(g=>g?.unicode??'').join('').trim();
+  const following=rotatedNativeFrame(nextText,items,snap.list,ops,viewport,rotation);if(!following?.stateBound||following.only!==n+3||following.group||nextText===source)return null;
+  const frame=nativeTextFrame(source,items,snap.list,ops,viewport,rotation,false,85,false,null,false,{n,size:state.size});if(!frame?.inheritedFont||!frame.stateBound||frame.only!==n||frame.group||!fontCurrent())return null;
+  const frozen=Object.freeze({...frame,rect:Object.freeze(frame.rect.slice()),stampOrigin:Object.freeze(frame.stampOrigin.slice())});
+  inheritedFontFrames.set(frozen,{seal:snap.seal,font:state.font,size:state.size,resolveFont,fontCurrent,source,items,item,transform:Array.from(item.transform),width:item.width,height:item.height,unknownSpaces:glyphs.filter(g=>g.isInFont!==true).length});
+  return frozen;
+ }catch{return null;}
+}
+export function sameRotatedInheritedNativeFrame(frame,first,second){
+ try{const r=inheritedFontFrames.get(frame);if(!r||!r.fontCurrent()||r.item.str!==r.source||r.item.dir!=='ltr'||r.item.fontName!==r.font||r.item.width!==r.width||r.item.height!==r.height||r.item.transform?.length!==r.transform.length||!r.transform.every((v,i)=>r.item.transform[i]===v))return false;
+ const owners=r.items.filter(i=>i.str===r.source&&i.dir==='ltr');return owners.length===1&&owners[0]===r.item&&adjacentOperatorSnapshot(first)?.seal===r.seal&&(first===second||adjacentOperatorSnapshot(second)?.seal===r.seal);}catch{return false;}
+}
+
+// Bind the actual completed unfiltered page display, rather than trying to
+// equate the analysis image IDs to the separately numbered display IDs.
+export function rotatedInheritedDisplayList({page,renderTask,canvas,viewport,current}={}){
+ try{
+  const r=renderTask?._internalRenderTask,list=r?.operatorList;
+  const actualViewport=page.getViewport({scale:2.7});
+  const valid=()=>current()===true&&[90,180,270].includes(page.rotate)&&viewport.rotation===page.rotate&&viewport.transform.length===actualViewport.transform.length&&viewport.transform.every((v,i)=>v===actualViewport.transform[i])&&renderTask._internalRenderTask===r&&r.commonObjs===page.commonObjs&&r.objs===page.objs&&r._pageIndex===page.pageNumber-1&&r.params.canvas===canvas&&r.params.viewport===viewport&&r.params.background==='white'&&r.params.transform===null&&r._operationsFilter===null&&r.running===false&&r.cancelled===false&&r.graphicsReady===true&&r.operatorList===list&&list.lastChunk===true&&r.operatorListIdx===list.fnArray.length&&list.fnArray.length===list.argsArray.length&&viewport.scale===2.7;
+  const fullCanvas=()=>canvas.width===Math.ceil(viewport.width)&&canvas.height===Math.ceil(viewport.height);
+  if(!valid()||!fullCanvas())return null;const sealed=adjacentOperatorSnapshot(list)?.seal;if(!sealed)return null;
+  let live=true,retiredAllowed=false,retiredObserved=false;
+  const check=()=>{try{
+   const zero=canvas.width===0&&canvas.height===0;
+   if(zero&&retiredAllowed)retiredObserved=true;
+   return live=live&&valid()&&(retiredObserved?zero:fullCanvas())&&adjacentOperatorSnapshot(list)?.seal===sealed;
+  }catch{return live=false;}};
+  return Object.freeze({list,current:check,sealForOutput(){if(retiredAllowed||!check()||!fullCanvas())return false;retiredAllowed=true;return true;}});
+
+ }catch{return null;}
+}
+const inheritedCropProofs=new WeakMap();
+// No whole-page rerender: compare the complete selected show and its halo
+// against a separately re-opened exact numeric omission on bounded crops.
+// A proof of source ownership alone never authorizes placement.
+export async function verifyRotatedInheritedNumericSource({frame,source,sourceSha,page,items,list,ops,open,createCanvas,current,resolveFont}={}){
+ let task=null;
+ try{
+  const memo=inheritedFontFrames.get(frame);let valid=true;const live=()=>{try{return valid=valid&&current()===true&&sameRotatedInheritedNativeFrame(frame,list,list);}catch{return valid=false;}};
+  if(!memo||memo.resolveFont!==resolveFont||!live()||typeof open!=='function'||typeof createCanvas!=='function'||!Number.isSafeInteger(page.pageNumber)||![90,180,270].includes(page.rotate)||!(source instanceof Uint8Array)||!/^[a-f0-9]{64}$/u.test(sourceSha??''))return null;
+  const text=items.filter(i=>i.fontName===memo.font&&i.str===memo.source&&i.dir==='ltr');
+  if(text.length!==1||!live())return null;const item=text[0],v=page.getViewport({scale:1}),[a,b,c,d,e,f]=v.transform,[g,h,i,j,k,l]=item.transform;
+  const [x,y,yw]=[a*k+c*l+e,b*k+d*l+f,b*i+d*j],p=v.convertToPdfPoint(x,y+yw),q=v.convertToPdfPoint(x+item.width,y-yw*.22),scope=[Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];
+  if(!scope.every(Number.isFinite))return null;
+  const {prepareSourceBoundPageOmission}=await import('./pdf-native-scoped-omission.mjs');if(!live())return null;
+  const omitted=await prepareSourceBoundPageOmission({source,sourceSha,pageNumber:page.pageNumber,targets:[{scope,original:item.str}],open,OPS:ops,displayRotation:page.rotate});
+  if(!live()||omitted?.binding?.operators!==1||omitted.binding.changedStreams!==1||!/^[a-f0-9]{64}$/u.test(omitted.binding.sha??'')||omitted.binding.sourceSha!==sourceSha||omitted.binding.pageNumber!==page.pageNumber||omitted.binding.displayRotation!==page.rotate||JSON.stringify(omitted.binding.scope)!==JSON.stringify(scope))return null;
+  task=open(omitted.bytes.slice());const derivative=await (await task.promise).getPage(page.pageNumber);if(!live()||derivative.rotate!==page.rotate||JSON.stringify(derivative.view)!==JSON.stringify(page.view))return null;
+  const scales=[1,1.8,2.7,4,5];let pixels=0;
+  for(const scale of scales){
+   const viewport=page.getViewport({scale}),candidate=rotatedInheritedNativeFrame(item.str,items,list,ops,viewport,page.rotate,resolveFont);
+   if(!candidate||candidate.only!==frame.only||!live())return null;
+   const [l,t,r,b]=candidate.rect,pad=Math.ceil(scale*2.05)+2,left=Math.max(0,l-pad),top=Math.max(0,t-pad),right=Math.min(Math.ceil(viewport.width),r+pad),bottom=Math.min(Math.ceil(viewport.height),b+pad),w=right-left,h=bottom-top,rect=[l-left,t-top,r-left,b-top];
+   if(w<1||h<1||w*h>400000||(pixels+=w*h)>900000)return null;
+   const canvases=[];let removed=0;
+   try{
+    const render=async(p,kind)=>{
+     if(!live())return null;const canvas=createCanvas(w,h);if(!canvas||canvas.width!==w||canvas.height!==h||canvases.includes(canvas))return null;canvases.push(canvas);
+     let matches=0;await p.render({canvas,viewport:p.getViewport({scale}),transform:[1,0,0,1,-left,-top],background:'white',...(kind==='numeric'?{}:{operationsFilter:(n,actual)=>{
+      if(n!==frame.only)return true;if(!sameRotatedInheritedNativeFrame(frame,list,actual)||!live())return true;matches++;if(kind==='hidden'){removed++;return false;}return true;
+     }})}).promise;
+     if(!live()||kind!=='numeric'&&matches!==1)return null;
+     return canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data;
+    };
+    const before=await render(page,'baseline'),hidden=await render(page,'hidden'),numeric=await render(derivative,'numeric');
+    if(!before||!hidden||!numeric||removed!==1||before.buffer===hidden.buffer||hidden.buffer===numeric.buffer||before.buffer===numeric.buffer||hidden.length!==numeric.length||hidden.some((v,i)=>v!==numeric[i])||!splitNativeFromWhitePage(before,hidden,w,rect,{blackInk:true})||before.some((v,i)=>i%4===3&&v!==255)||numeric.some((v,i)=>i%4===3&&v!==255))return null;
+   }finally{for(const c of canvases)c.width=c.height=0;}
+  }
+  if(!live())return null;const receipt=Object.freeze({sourceSHA:sourceSha,page:page.pageNumber,scales:Object.freeze(scales),numericSHA:omitted.binding.sha,sourceOnly:true,paintAuthority:false});inheritedCropProofs.set(receipt,{frame,list,current:live});return receipt;
+ }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+export function rotatedInheritedNumericSourceCurrent(receipt,frame,list){
+ try{const r=inheritedCropProofs.get(receipt);return !!r&&r.frame===frame&&r.list===list&&r.current()===true;}catch{return false;}
+}
+
 // Separate candidate only: the caller must render and prove the preceding
 // glyph's actual ink is disjoint before the ordinary selected-only omission.
 const adjacentBindings=new WeakMap();
@@ -205,7 +323,7 @@ export function uprightNativeFrame(source,items,list,ops,viewport){
 export function uprightContextualNativeFrame(source,items,list,ops,viewport){
  return nativeTextFrame(source,items,list,ops,viewport,0,true,240);
 }
-function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85,allowAdjacent=false,terminalFont=null,normalizeSpaces=false){
+function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSource=85,allowAdjacent=false,terminalFont=null,normalizeSpaces=false,inheritedState=null){
  if(!(upright?rotation===0:[90,180,270].includes(rotation))||typeof source!=='string'||!source||source.length>maxSource)return null;
  const found=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
  if(found.length!==1)return null;
@@ -232,8 +350,9 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
   const scaled=state?.fontSize?state.matrix.map((v,i)=>i<4?v*state.fontSize:v):null;
   const terminalCursor=terminalFont&&!upright&&!allowAdjacent&&!legacyMatch&&!exact(state?.matrix)&&!exact(scaled)&&
    exact(terminalCursorMatrix(fn,args,ops,n,terminalFont,source,width));
-  const matched=legacyMatch||exact(state?.matrix)||exact(scaled)||terminalCursor;
-  indices.push({n,matched,legacy:legacyMatch,terminalCursor});
+  const inheritedFont=!!(inheritedState&&inheritedState.n===n&&state?.fontSize===null&&exact(state.matrix.map((v,i)=>i<4?v*inheritedState.size:v)));
+  const matched=legacyMatch||exact(state?.matrix)||exact(scaled)||terminalCursor||inheritedFont;
+  indices.push({n,matched,legacy:legacyMatch,terminalCursor,inheritedFont});
  }
  let selected=indices.length===1&&indices[0].matched?indices[0]:null;
  // A PDF.js native text item can straddle adjacent glyph operations. Count
@@ -312,7 +431,7 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
  const rect=[Math.floor(x),Math.floor(y+yw),Math.ceil(x+width*viewport.scale),Math.ceil(y-yw*.22)];
  const [L,T,R,B]=rect;
  if(L<0||T<0||R>viewport.width||B>viewport.height||R-L<8||B-T<10)return null;
- return {only:selected.n,...(selected.group?{group:selected.group}:{}),rect,displayHeight:-yw,stampOrigin:viewport.convertToPdfPoint(L,B),...(!selected.legacy?{stateBound:true}:{}),...(adjacentGlyph===undefined?{}:{adjacentGlyph}),...(selected.terminalCursor?{terminalCursor:true}:{})};
+ return {only:selected.n,...(selected.group?{group:selected.group}:{}),rect,displayHeight:-yw,stampOrigin:viewport.convertToPdfPoint(L,B),...(!selected.legacy?{stateBound:true}:{}),...(adjacentGlyph===undefined?{}:{adjacentGlyph}),...(selected.terminalCursor?{terminalCursor:true}:{}),...(selected.inheritedFont?{inheritedFont:true}:{})};
 }
 
 
@@ -323,7 +442,8 @@ function nativeTextFrame(source,items,list,ops,viewport,rotation,upright,maxSour
 // state inherited before BT and any following draw operations. A scoped
 // counterfactual must differ only in its filter, not another graph. Unknown
 // or oversized source state stays held. The seal is never a log payload.
-export function adjacentOperatorSnapshot(list){
+const retainedAdjacentOperatorSnapshots=new WeakMap();
+export function adjacentOperatorSnapshot(list,{retainCurrent=false}={}){
  try{
   // Copy own data descriptors before any source geometry reads. In
   // particular Array.from/map would invoke an accessor in a nested array.
@@ -371,7 +491,70 @@ export function adjacentOperatorSnapshot(list){
   };
   const [f,fc]=copy(fn),[a,ac]=copy(args);
   if(!Array.isArray(f)||!Array.isArray(a)||f.length!==a.length||f.length>30000||!f.every(Number.isSafeInteger))return null;
-  return {list:{fnArray:f,argsArray:a},seal:JSON.stringify([fc,ac])};
+  const snapshot={list:{fnArray:f,argsArray:a},seal:JSON.stringify([fc,ac])};
+  // Only the explicitly retained exact source operator artifact holds the
+  // already constructed private canonical graph. The public detached copy
+  // is not the currentness witness and cannot mutate this private encoding.
+  if(retainCurrent===true)retainedAdjacentOperatorSnapshots.set(snapshot,{source:list,fn,args,fc,ac,seal:snapshot.seal,claimed:false});
+  return snapshot;
+ }catch{return null;}
+}
+// Recheck the actual complete source operator artifact against its private
+// canonical own-data graph. No second detached list or encoded JSON is
+// allocated. Any observed mutation is sticky; no foreign/copy supplied
+// snapshot can certify a different actual source list. Reading only.
+export function captureAdjacentOperatorCurrent(list,snapshot){
+ try{
+  const saved=retainedAdjacentOperatorSnapshots.get(snapshot);
+  if(!saved||saved.source!==list||saved.claimed)return null;
+  // One initial retained token has one current lease. A failed/observed
+  // source guard cannot be replaced by a fresh lease after restoration.
+  saved.claimed=true;
+  if(Object.getOwnPropertyDescriptor(snapshot,'seal')?.value!==saved.seal)return null;
+  const own=(v,k)=>{const q=Object.getOwnPropertyDescriptor(v,k);if(!q||!Object.hasOwn(q,'value'))throw Error('state-data');return q.value;};
+  const typed=[Float32Array,Float64Array,Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array],types=new Map(typed.map(T=>[T.name,T.prototype]));
+  const typedLength=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype),'length').get;
+  const intrinsicKeys=Reflect.ownKeys;
+  let valid=true;
+  const current=()=>{
+   if(!valid)return false;
+   try{
+    if((Object.getPrototypeOf(list)!==Object.prototype&&Object.getPrototypeOf(list)!==null)||own(list,'fnArray')!==saved.fn||own(list,'argsArray')!==saved.args)return valid=false;
+    let nodes=0,chars=0;
+    const equal=(value,encoded,depth=0)=>{
+     if(++nodes>65536||depth>8)return false;
+     if(encoded===null||typeof encoded==='boolean')return value===encoded;
+     if(typeof encoded==='string'){chars+=encoded.length;return chars<=262144&&value===encoded;}
+     if(typeof encoded==='number')return Object.is(value,encoded);
+     const tag=encoded[0],entries=encoded[1];
+     if(tag==='undefined')return value===undefined;
+     if(tag==='negative-zero')return Object.is(value,-0);
+     if(tag==='array'){
+      if(!Array.isArray(value)||Object.getPrototypeOf(value)!==Array.prototype)return false;
+      const n=own(value,'length');if(!Number.isSafeInteger(n)||n<0||n>65536||n!==entries.length||intrinsicKeys(value).length!==n+1)return false;
+      for(let i=0;i<n;i++)if(!equal(own(value,String(i)),entries[i],depth+1))return false;
+      return true;
+     }
+     if(types.has(tag)){
+      if(!ArrayBuffer.isView(value)||Object.getPrototypeOf(value)!==types.get(tag))return false;
+      const n=typedLength.call(value);if(n>65536||n!==entries.length||intrinsicKeys(value).length!==n)return false;
+      for(let i=0;i<n;i++)if(!equal(own(value,String(i)),entries[i],depth+1))return false;
+      return true;
+     }
+     if(tag==='object'){
+      if(!value||typeof value!=='object'||(Object.getPrototypeOf(value)!==Object.prototype&&Object.getPrototypeOf(value)!==null)||intrinsicKeys(value).length!==entries.length)return false;
+      // The original canonical object keys were sorted and string-only.
+      // Compare the exact descriptors directly; insertion order was never
+      // semantic, and equal own-key count excludes every unknown key.
+      for(const [key,entry] of entries){chars+=key.length;const q=Object.getOwnPropertyDescriptor(value,key);if(chars>262144||!q?.enumerable||!Object.hasOwn(q,'value')||!equal(q.value,entry,depth+1))return false;}
+      return true;
+     }
+     return false;
+    };
+    return valid=equal(saved.fn,saved.fc)&&equal(saved.args,saved.ac);
+   }catch{return valid=false;}
+  };
+  return current()?current:null;
  }catch{return null;}
 }
 export function sameRotatedAdjacentGlyph(frame,first,second,ops){
