@@ -182,3 +182,11 @@ test('legacy trusted row can coexist with independent current screen-clean targe
  assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,review:true}}),null);
  assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,sourceConflict:true}}),null);
 });
+
+test('actual trusted candidate dispatch reports precise first reason and attempts independently screen-clean target',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf("if(placement==='candidate'){"),end=app.indexOf("else if(placement==='budget-deferred')",start);assert.ok(start>0&&end>start);
+ const x=label('Roller'),tr={text:'滾輪',review:false},doc={},stamp={};
+ const run=extra=>{const bind={placement:'candidate',previewReason:'not-attempted',x,tr,trusted:'轉輪',lines:[],labelBoxes:[],draftPreviewLabels:[],focus:false,alternateSourceCurrent:()=>true,j:{doc},coverageDoc:doc,stamp,index:1,activeGlossary:()=>stamp,pageSourceContextCurrent:()=>true,coverageContext:null,coverageRevision:()=>null,ocrSourceContextCurrent:()=>true,ocrContext:null,data:{labels:[x]},maintenanceContext:()=>true,localLines:[],prepareGraphicDraftPreviewWithReason,...extra};return new Function(...Object.keys(bind),app.slice(start,end)+'return {previewReason,placement,labelBoxes,draftPreviewLabels};')(...Object.values(bind));};
+ const ready=run({});assert.equal(ready.placement,'preview-draft-candidate');assert.equal(ready.previewReason,'draft-candidate');assert.equal(ready.labelBoxes.length,1);assert.equal(ready.draftPreviewLabels.length,1);
+ assert.equal(run({focus:true}).previewReason,'draft-role-held');assert.equal(run({trusted:{}}).previewReason,'draft-trusted-kind-held');assert.equal(run({alternateSourceCurrent:()=>false}).previewReason,'draft-current-held');assert.equal(run({tr:{...tr,review:true}}).previewReason,'draft-trusted-current-target-held');
+});
