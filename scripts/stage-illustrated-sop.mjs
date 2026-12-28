@@ -86,7 +86,9 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
 }
 // Resolve the same exact staged root for both package acceptance and production CD.
 export async function guideRuntimeForOutput(output,source=join(root,'illustrated-sop')){
- const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));
+ return await compatibleGuideRuntime(output,source,JSON.parse(await readFile(join(output,'build.json'),'utf8')));
+}
+async function compatibleGuideRuntime(output,source,old){
  const runtime={commit:old.commit,index_sha256:old.index_sha256},receipt=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
  if(receipt.schema==='translator-retina-guide-manifest-v2'&&old.index_sha256!==verifiedPriorCaptureRuntime.index_sha256)
   return launchCompatibleCaptureRuntime(runtime,await readFile(join(output,'index.html')),verifiedPriorCaptureRuntime);
@@ -95,7 +97,7 @@ export async function guideRuntimeForOutput(output,source=join(root,'illustrated
 export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
  if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
  const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
- const expectedRuntime=await guideRuntimeForOutput(output,source);
+ const expectedRuntime=await compatibleGuideRuntime(output,source,old);
  const files=await guideContents(source,{expectedRuntime});
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
