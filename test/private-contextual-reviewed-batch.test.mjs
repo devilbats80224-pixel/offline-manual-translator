@@ -146,3 +146,34 @@ test('exact source sponge trademark and full translated generic noun are suffici
  assert.ok(capturePriorSeedDirectConsumableGlossary(source,target,terms,'fab')?.());
  for(const wrong of [target.replace('UltraSOLV®','UltraSOLV'),target.replace('UltraSOLV®','MiraSWAB®'),target.replace('無塵清潔海綿','無塵布'),target.replace('XS105','XS106')])assert.equal(capturePriorSeedDirectConsumableGlossary(source,wrong,terms,'fab'),null);
 });
+
+
+test('prior seed exact current direct SKU preserves the printed singular and trademark, not a different SKU prefix',async()=>{
+ const {deriveConsumableTerms}=await import('../src/document-consumables.mjs'),{resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{parseGlossary}=await import('../src/core.mjs'),{capturePriorSeedDirectConsumableGlossary}=await import('../src/prior-seed-current-consumable.mjs');
+ const defaults=parseGlossary(defaultTerms('fab'));
+ const source='Use XS101 MiraSWAB® and XS202DW 360 Grit Diamond ScrubBELT. Use XS103 ScrubWRIGHT™ Pen.';
+ const target='使用 XS101 MiraSWAB® 超細纖維無塵清潔棉棒與 XS202DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT）。使用 XS103 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen）。';
+ const whole='Use XS101 MiraSWABS® and XS202D 360 Grit Diamond ScrubPAD. Use XS202DW 360 Grit Diamond ScrubBELT and XS103 ScrubWRIGHT® Pen.';
+ const catalogue=deriveConsumableTerms([{units:[{text:whole}]}]);const terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:new Map()}).terms;
+ assert.ok(capturePriorSeedDirectConsumableGlossary(source,target,terms,'fab')?.());
+ for(const wrong of [target.replace('MiraSWAB®','MiraSWABS®'),target.replace('ScrubWRIGHT™','ScrubWRIGHT®'),target.replace('XS202DW','XS202D'),target.replace('360 Grit','800 Grit')])assert.equal(capturePriorSeedDirectConsumableGlossary(source,wrong,terms,'fab'),null);
+ assert.equal(capturePriorSeedDirectConsumableGlossary(source+' Use XS202D.',target,terms,'fab'),null);
+ const override=new Map(defaults);override.set('xs101','自訂詞');const overridden=resolveScopedLexicalTerms({defaults,current:override,catalogue,reviewed:new Map()}).terms;
+ assert.equal(capturePriorSeedDirectConsumableGlossary(source,target,overridden,'fab'),null);
+});
+
+test('reviewed IPA prose accepts only the actual current bilingual chemical reading, not a supplied foreign or overridden term',async()=>{
+ const {capturePriorSeedReviewedChemicalGlossary}=await import('../src/prior-seed-reviewed-chemical.mjs'),{resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs'),{reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{parseGlossary}=await import('../src/core.mjs');
+ const edition='0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a',source='Wipe the surface with IPA.',target='以異丙醇（IPA）擦拭表面。';
+ const doc={fileDigest:edition,sections:[{units:[{text:'AMAT HDP'},{text:source}]}]},defaults=parseGlossary(defaultTerms('fab')),reviewed=reviewedCorpusTerms(doc.sections,edition);
+ assert.equal(reviewed.get('ipa'),'異丙醇（IPA）');
+ const terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue:new Map(),reviewed}).terms;
+ const live=capturePriorSeedReviewedChemicalGlossary(source,target,terms,'fab',doc);assert.ok(live?.());
+ for(const wrong of ['以 IPA 擦拭表面。','以異丙醇擦拭表面。','以乙醇（IPA）擦拭表面。',target+' IPA'])assert.equal(capturePriorSeedReviewedChemicalGlossary(source,wrong,terms,'fab',doc),null);
+ assert.equal(capturePriorSeedReviewedChemicalGlossary('IPA',target,terms,'fab',doc),null);
+ assert.equal(capturePriorSeedReviewedChemicalGlossary(source,target,terms,'fab',{...doc,fileDigest:'f'.repeat(64)}),null);
+ assert.equal(capturePriorSeedReviewedChemicalGlossary(source,target,terms,'fab',{...doc,sections:[{units:[{text:'Unrelated text.'}]}]}),null);
+ const current=new Map(defaults);current.set('ipa','使用者指定');const changed=resolveScopedLexicalTerms({defaults,current,catalogue:new Map(),reviewed}).terms;
+ assert.equal(capturePriorSeedReviewedChemicalGlossary(source,target,changed,'fab',doc),null);
+ const original=doc.sections;doc.sections=[];assert.equal(live(),false);doc.sections=original;assert.equal(live(),false);
+});

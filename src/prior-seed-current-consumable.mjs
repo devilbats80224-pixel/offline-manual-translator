@@ -29,6 +29,20 @@ function exactConsumableSlot(source,target,key,role,value){
  // independently known slot, not an unrelated brand/role elsewhere.
  return variants.some(t=>{const at=target.indexOf(t);return at>=0&&target.indexOf(t,at+1)<0&&right[0].index>=at&&right[0].index+sku.length<=at+t.length;});
 }
+// Preserve the exact printed occurrence of the same independently derived
+// family and SKU when a different page prints the plural or trademark mark.
+function localPrintedConsumableDisplay(source,key,role,local,current){
+ if(local===current)return local;
+ if(typeof local!=='string'||typeof current!=='string'||role?.display!==local)return null;
+ const parse=v=>v.match(/^(.+)（([^（）]+)）（([^（）]+)）$/u);
+ const a=parse(local),b=parse(current);
+ if(!a||!b||a[1]!==b[1]||a[3]!==b[3]||a[3].toLowerCase()!==key)return null;
+ const shape=role.family==='miraswab'?/^(MiraSWABS?[®™]?)$/u:role.family==='scrubwright pen'?/^(ScrubWRIGHT[®™]?) Pen$/u:null;
+ const printed=shape&&a[2].match(shape)?.[1],other=shape&&b[2].match(shape)?.[1];
+ if(!printed||!other)return null;
+ const found=occurrences(source,printed);
+ return found.length===1&&found[0][0]===printed?local:null;
+}
 export function capturePriorSeedDirectConsumableGlossary(source,target,terms,profile){
  try{
   if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||!['fab','litho'].includes(profile))return null;
@@ -41,7 +55,13 @@ export function capturePriorSeedDirectConsumableGlossary(source,target,terms,pro
   if(local.conflicts.size)return null;
   const all=new Set([...Map.prototype.keys.call(baseline),...Map.prototype.keys.call(terms)]);let changed=0;
   for(const k of all){if(typeof k!=='string'||!k.trim())return null;if(!relevant(k)||Map.prototype.get.call(terms,k)===Map.prototype.get.call(baseline,k))continue;
-   const value=Map.prototype.get.call(terms,k),role=local.identityBySku.get(k);if(typeof value!=='string'||local.get(k)!==value||!exactConsumableSlot(source,target,k,role,value))return null;changed++;
+   const value=Map.prototype.get.call(terms,k),role=local.identityBySku.get(k);
+   // A catalogue SKU prefix is not a source occurrence of that other item.
+   // Only exact independently resolved product displays can qualify here.
+   const sku=typeof value==='string'&&value.match(/^.+（[^（）]+）（([A-Z][A-Z0-9-]*[0-9][A-Z0-9-]*)）$/u)?.[1];
+   if(sku&&sku.toLowerCase()===k&&!occurrences(source,sku).length)continue;
+   const display=localPrintedConsumableDisplay(source,k,role,local.get(k),value);
+   if(typeof display!=='string'||!exactConsumableSlot(source,target,k,role,display))return null;changed++;
   }
   return changed>0&&seal()?seal:null;
  }catch{return null;}

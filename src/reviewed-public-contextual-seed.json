@@ -1290,6 +1290,26 @@
       "pageSha": "8738f7aedd8be20a9f808c8de58a35bcd34c4a4c24c3f915b02a5e7b076d041d",
       "reviewSha": "3763d5ab751f06638066f3ea267635f8ff29b691c946de29806c11e1d070214e",
       "translation": "擺動閥的步進馬達拆下後，使用鑽石研磨墊（Diamond ScrubPAD）伸入，刷洗原步進馬達安裝位置旁的區域，再以 UltraSOLV® 無塵清潔海綿擦拭（見圖 22）。"
+    },
+    {
+      "scope": "fab:document-e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 6,
+      "unitSha": "b9ad4a1d5d27054d00cc7f2af450f183d942caf3c1d9725530bdf12d87be88b6",
+      "targetSha": "9a6078d3d2b845af6d97f919f2dd9a0ec85e6dfeb977cd19e17d7d96c167ba8b",
+      "pageSha": "1d13057b1303e959d21d05055c381bcb6487eb7f2616b9102fd5e9dfd33ffa6e",
+      "reviewSha": "b8a62e551cf609fc8545e6236f47ad4c797be52bade3677f94ff1376034af774",
+      "translation": "刷洗加熱器線圈後，使用沾濕酒精的 HT1511FC MiraSWAB® 超細纖維無塵清潔棉棒，清除加熱板所有開口中的沉積物（見圖 19 & 20）。"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 5,
+      "unitSha": "e3c24ccf15d8d34b15a16dd39c643b85a539b937a898a9eb6f26be3cefb60742",
+      "targetSha": "48dc3e0ea30a255244d4d6c25af625efc2eccd78ba1745d949c1f90668583870",
+      "pageSha": "cbd3f79049e7b666ac3bad3e5aa933272eb392fa5222c9b50cd52603b1a8171f",
+      "reviewSha": "ae50b18ab4431d7021bbf7e06d57008438092a0eea30c0cba5403bf64a5ee197",
+      "translation": "使用 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）搭配 FTPEN-1 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen），清潔難以觸及的區域周圍，例如通常非常髒污的「導引銷（guide pins）」。（見圖 13）"
     }
   ]
 }
