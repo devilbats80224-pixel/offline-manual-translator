@@ -2901,7 +2901,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     uiPhase('ui-adaptive-cover-end');observeAdaptive(adaptiveCover?'cover-selected':'cover-not-selected');
     if(j.reviewedAtlas)observeAdaptive('direct-skipped-reviewed-atlas');else if(hasReviewedRaster)observeAdaptive('direct-skipped-reviewed-raster');
     uiPhase('ui-damaged-cover-start');const damagedCover=deferNativeProof?null:prepareReviewedDamagedExportCover(j,p);uiPhase('ui-damaged-cover-end');observeAdaptive(damagedCover?.previewSubset?'damaged-preview-subset-selected':damagedCover?'damaged-preview-cover-selected':'damaged-preview-cover-held');
-    const graphicRetainEpoch=nativeSelectionEpoch;
+    const graphicRetainEpoch=nativeSelectionEpoch,graphicUiCurrent=()=>uiCurrent()&&!cancelled&&nativeSelectionEpoch===graphicRetainEpoch&&stage===$('pdf-compare-stage')&&Number($('pdf-compare-page').value)===p&&(matchMedia("(max-width: 767px)").matches?"mobile":"normal")===adaptiveSurface;
     const priorBodyPreview=retain&&!bodyOnly?captureCurrentBodyOnlyPreview(j,p,$('pdf-compare-before'),$('pdf-compare-after')):null;
     uiPhase('ui-direct-request');const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__,imageCurrent,background,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:adaptiveCover,nativeOrdinaryAdaptiveObserve:observeAdaptive,refreshNativeOrdinaryAdaptiveCover,nativeNormalPreviewReady:onNativeNormalReviewReady,bodyOnly,priorBodyPreview,figureRevision:()=>coverageRevision(j),uiCurrent,uiPhase,prioritizeRecognition:!retain,nativeBasePreviewOnly:deferNativeProof}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;observeAdaptive(error instanceof TypeError?'direct-error-typeerror':error instanceof ReferenceError?'direct-error-referenceerror':error instanceof RangeError?'direct-error-rangeerror':'direct-error-other');return null;});
     uiPhase('ui-direct-return');observeAdaptive(frame?.pdf?.nativeOrdinaryAdaptiveCurrent?'direct-adaptive-committed':frame?'direct-other-committed':'direct-unavailable');
@@ -2910,9 +2910,12 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
       delete stage.dataset.updating;
       $('pdf-compare-note').textContent=previewPartial(j,p)+(stage.dataset.pageNote??'')+' 已保留本頁核對過的原位正文；圖中文字更新尚未通過。';return;
     }
-    if(!frame&&!bodyOnly&&retain&&!j.reviewedAtlas&&!hasReviewedRaster&&retainNativeGraphicFrameOnRefusal(j,p,$('pdf-compare-before'),$('pdf-compare-after'),generation,()=>uiCurrent()&&!cancelled&&nativeSelectionEpoch===graphicRetainEpoch&&stage===$('pdf-compare-stage')&&stage.dataset.page===String(p)&&Number($('pdf-compare-page').value)===p&&(matchMedia("(max-width: 767px)").matches?"mobile":"normal")===adaptiveSurface)){
+    if(!frame&&!bodyOnly&&retain&&!j.reviewedAtlas&&!hasReviewedRaster&&retainNativeGraphicFrameOnRefusal(j,p,$('pdf-compare-before'),$('pdf-compare-after'),generation,{epoch:graphicRetainEpoch,surface:adaptiveSurface,current:()=>graphicUiCurrent()&&stage.dataset.page===String(p)})){
       delete stage.dataset.updating;stage.dataset.nativeProofDeferred='true';normalReviewReady=false;sopWarmComparison=null;
-      $('pdf-compare-note').textContent=previewPartial(j,p)+(stage.dataset.pageNote??'')+' 已保留本頁核對過的圖中文字原位；完整更新尚未通過。';return;
+      attemptedDeferredNativeFrames.add($('pdf-compare-before'));
+      const heldGraphicNote=' 已保留本頁核對過的圖中文字原位；完整更新尚未通過。';
+      stage.dataset.pageNote=(stage.dataset.pageNote??'').replace(heldGraphicNote,'')+heldGraphicNote;
+      $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote;return;
     }
     const cs=pendingCanvases=frame?.canvases??allocate();
     if(frame?.generation)generation=combineMountedPageRenderGenerations(generation,frame.generation);
@@ -2935,7 +2938,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     }
 
     if(frame&&typeof j.doc.nativeNormalPreviewRevision==='function')noteNativeNormalPreviewFrame(j,p,frame,cs[0],cs[1]);
-    if(frame&&!bodyOnly)noteMountedNativeGraphicFrame(j,p,frame,cs[0],cs[1]);
+    if(frame&&!bodyOnly)noteMountedNativeGraphicFrame(j,p,frame,cs[0],cs[1],{epoch:graphicRetainEpoch,surface:adaptiveSurface,current:graphicUiCurrent});
     if(bodyOnly)noteMountedBodyFigureUpgrade(j,p,cs[0],cs[1],generation);
     if(document.documentElement.dataset.sopPdfBridge==='v1')
       sopWarmComparison=pdf.direct&&pdf.nativeRegion?{job:j,page:p,ticket,native:pdf.nativeRegion,before:cs[0],after:cs[1]}:null;

@@ -225,22 +225,28 @@ const directFrames=new WeakMap(),normalFrameMeta=new WeakMap(),mountedNormalFram
 const graphicFrameInputs=new WeakMap(),mountedGraphicFrames=new WeakMap();
 // Private physical display only. No committed generation is reissued, and
 // the old carrier cannot be used for new semantic, native or Save authority.
-export function noteMountedNativeGraphicFrame(job,page,frame,before,after){
+export function noteMountedNativeGraphicFrame(job,page,frame,before,after,{epoch,surface,current}={}){
  try{
   const entry=graphicFrameInputs.get(frame),generation=committedRenderFrameGeneration(before);
-  if(!entry||entry.job!==job||entry.doc!==job.doc||entry.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||entry.input.current()!==true)return false;
+  if(!Number.isSafeInteger(epoch)||epoch<0||!['normal','mobile'].includes(surface)||typeof current!=='function'||current()!==true||!entry||entry.job!==job||entry.doc!==job.doc||entry.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||entry.input.current()!==true)return false;
   const proof=claimNativeGraphicDisplayFrame(frame.pdf,{before,after});
-  if(!proof||!proof.currentPixels()||entry.input.current()!==true||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||!proof.currentPixels())return false;
-  mountedGraphicFrames.set(before,{...entry,frame,after,generation,proof,retained:null});return true;
+  if(!proof||!proof.currentPixels()||entry.input.current()!==true||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||current()!==true||entry.input.current()!==true||committedRenderFrameGeneration(before)!==generation||committedRenderFrameGeneration(after)!==generation||!proof.currentPixels())return false;
+  mountedGraphicFrames.set(before,{...entry,frame,after,generation,proof,epoch,surface,retained:null});return true;
  }catch{return false;}
 }
-export function retainNativeGraphicFrameOnRefusal(job,page,before,after,input,uiCurrent){
+export function retainNativeGraphicFrameOnRefusal(job,page,before,after,input,{epoch,surface,current:uiCurrent}={}){
  try{
-  const old=mountedGraphicFrames.get(before);if(!old||old.job!==job||old.doc!==job.doc||old.page!==page||old.after!==after||old.frame.canvases[0]!==before||old.frame.canvases[1]!==after||typeof uiCurrent!=='function'||!input||savePreviewReservation)return false;
+  const old=mountedGraphicFrames.get(before);if(!old||old.epoch!==epoch||old.surface!==surface||old.job!==job||old.doc!==job.doc||old.page!==page||old.after!==after||old.frame.canvases[0]!==before||old.frame.canvases[1]!==after||typeof uiCurrent!=='function'||!input||savePreviewReservation)return false;
   const structure=()=>mountedGraphicFrames.get(before)===old&&job.doc===old.doc&&committedRenderFrameGeneration(before)===old.generation&&committedRenderFrameGeneration(after)===old.generation&&before.isConnected!==false&&after.isConnected!==false&&!savePreviewReservation;
-  let live=true;const current=()=>{try{return live=live&&structure()&&old.proof.currentPixels()&&old.input.current()===true&&input.current()===true&&uiCurrent()===true&&structure()&&old.input.current()===true&&input.current()===true&&old.proof.currentPixels();}catch{return live=false;}};
+  let live=true;const current=()=>{try{return live=live&&structure()&&old.proof.currentPixels()&&old.input.current()===true&&input.current()===true&&uiCurrent()===true&&structure()&&old.input.current()===true&&input.current()===true&&uiCurrent()===true&&structure()&&old.proof.currentPixels();}catch{return live=false;}};
   if(!current())return false;
-  old.retained=Object.freeze({current,displayOnly:true,paintAuthority:false,saveAuthority:false});return current();
+  if(!current())return false;
+  old.retained=Object.freeze({current,displayOnly:true,paintAuthority:false,saveAuthority:false});
+  const normal=mountedNormalFrames.get(before),attempt=directFrames.get(job)?.last;
+  // Only the exact current optional revision just attempted may suppress
+  // another automatic identical revision. Explicit selection remains free.
+  if(normal?.frame===old.frame&&normal.after===after&&normal.job===job&&normal.doc===job.doc&&normal.page===page&&attempt?.page===page&&attempt.scope[0]===job.doc&&attempt.scope[9]===true&&attempt.scope[11]===false&&attempt.scope[13]===false&&attempt.generation.current()===true&&current())normal.attemptedRevision=attempt.scope[10];
+  return current();
  }catch{return false;}
 }
 // Seal the real renderer-owned metadata when the frame is first returned,

@@ -29,10 +29,10 @@ test('actual prior protected graphic stays visible when optional direct upgrade 
   const start=raw.indexOf('    if(!frame&&!bodyOnly&&retain&&retainNativeBodyOnlyFrameOnRefusal'),end=raw.indexOf('    const cs=pendingCanvases=frame?.canvases??allocate();',start);
   assert.ok(start>=0&&end>start);const selection=raw.slice(start,end);
   // Actual app's fallback selection, ending at allocation of the replacement.
-  const run=new Function('frame','bodyOnly','retain','retainNativeBodyOnlyFrameOnRefusal','retainNativeGraphicFrameOnRefusal','j','p','$','generation','uiCurrent','cancelled','nativeSelectionEpoch','graphicRetainEpoch','stage','matchMedia','adaptiveSurface','hasReviewedRaster','previewPartial', 'let normalReviewReady=true,sopWarmComparison={};'+selection+'return "fallback";');
-  async function fixture({fake=false}={}){
-   let active=true,pass=0,ticket=1;
-   const doc={fileDigest:'a'.repeat(64),sections:[{p:1,units:[],view:{rotation:0,viewBox:[0,0,W,H]}}],export:async(_im,_re,_p,canvases)=>{
+  const run=new Function('frame','bodyOnly','retain','retainNativeBodyOnlyFrameOnRefusal','retainNativeGraphicFrameOnRefusal','j','p','$','generation','uiCurrent','cancelled','nativeSelectionEpoch','graphicRetainEpoch','graphicUiCurrent','stage','matchMedia','adaptiveSurface','hasReviewedRaster','previewPartial','attemptedDeferredNativeFrames', 'let normalReviewReady=true,sopWarmComparison={};'+selection+'return "fallback";');
+  async function fixture({fake=false,mountedEpoch=2,mountedSurface='normal'}={}){
+   let active=true,pass=0,ticket=1,revision='base';
+   const doc={nativeNormalPreviewRevision:()=>revision,fileDigest:'a'.repeat(64),sections:[{p:1,units:[],view:{rotation:0,viewBox:[0,0,W,H]}}],export:async(_im,_re,_p,canvases)=>{
     if(++pass>1){active=false;return null;}
     const [before,after]=canvases;before.getContext('2d').drawImage(create(),0,0);after.getContext('2d').drawImage(before,0,0);
     const mask=proveOwnedTightGraphicMask({pixels:crop(before),width:regionWidth,height:regionHeight,frame:[0,0,regionWidth,regionHeight],source:[25,15,205,53],words:[[25,15,205,53]]});assert.ok(mask);
@@ -42,17 +42,18 @@ test('actual prior protected graphic stays visible when optional direct upgrade 
     return finalize(result,false,[fake?{}:token],[()=>active],vectors.bindNativeGraphicDisplayFrame,canvases);
    }};
    const j={doc,sections:[{p:1,lines:['body'],result:['正文']}],imageSections:[{lines:['TEST LABEL'],result:['清潔標籤']}],repairs:[],glossary:'known'};
-   const alloc=()=>[createCanvas(W,H),createCanvas(W,H)],first=await scope.getPdfDirectPreview(j,1,alloc,{nativeBasePreviewOnly:true,uiCurrent:()=>ticket===1});
+   const alloc=()=>[createCanvas(W,H),createCanvas(W,H)],first=await scope.getPdfDirectPreview(j,1,alloc,{nativeBasePreviewOnly:true,uiCurrent:()=>ticket===1,nativeNormalPreviewReady:()=>{}});
    assert.ok(first?.pdf?.direct);const [before,after]=first.canvases;bindCommittedRenderFrame(before,first.generation);bindCommittedRenderFrame(after,first.generation);
-   if(scope.noteMountedNativeGraphicFrame)assert.equal(scope.noteMountedNativeGraphicFrame(j,1,first,before,after),!fake);
+   assert.equal(scope.noteNativeNormalPreviewFrame(j,1,first,before,after),true);
+   if(scope.noteMountedNativeGraphicFrame)assert.equal(scope.noteMountedNativeGraphicFrame(j,1,first,before,after,{epoch:mountedEpoch,surface:mountedSurface,current:()=>true}),!fake);
    const original=bytes(before).slice(),painted=bytes(after).slice();assert.notDeepEqual(original,painted);
-   ticket=2;const refused=await scope.getPdfDirectPreview(j,1,alloc,{nativeBasePreviewOnly:false,uiCurrent:()=>ticket===2});assert.equal(refused,null);
-   const stage={dataset:{page:'1',ready:'true',imagesReady:'true',updating:'true'}},note={textContent:''},select={value:'1'};
-   const invoke=({job=j,p=1,source=before,target=after,ui=()=>true,epoch=2,surface='normal',generation=scope.capturePdfPageRenderGeneration(j,1)}={})=>run(refused,false,true,scope.retainNativeBodyOnlyFrameOnRefusal,scope.retainNativeGraphicFrameOnRefusal??(()=>false),job,p,id=>({'pdf-compare-before':source,'pdf-compare-after':target,'pdf-compare-stage':stage,'pdf-compare-page':select,'pdf-compare-note':note}[id]),generation,ui,false,epoch,2,stage,()=>({matches:surface==='mobile'}),'normal',false,()=> '');
-   return {j,before,after,stage,invoke,original,painted,first};
+   ticket=2;revision='new';const refused=await scope.getPdfDirectPreview(j,1,alloc,{nativeBasePreviewOnly:false,uiCurrent:()=>ticket===2,nativeNormalPreviewReady:()=>{}});assert.equal(refused,null);assert.equal(scope.nativeNormalPreviewUpgradeNeeded(j,1,before,after),true);
+   const attempted=new WeakSet(),stage={dataset:{page:'1',ready:'true',imagesReady:'true',updating:'true'}},note={textContent:''},select={value:'1'};
+   const invoke=({job=j,p=1,source=before,target=after,ui=()=>true,epoch=2,surface='normal',generation=scope.capturePdfPageRenderGeneration(j,1)}={})=>run(refused,false,true,scope.retainNativeBodyOnlyFrameOnRefusal,scope.retainNativeGraphicFrameOnRefusal??(()=>false),job,p,id=>({'pdf-compare-before':source,'pdf-compare-after':target,'pdf-compare-stage':stage,'pdf-compare-page':select,'pdf-compare-note':note}[id]),generation,ui,false,epoch,2,()=>ui()&&epoch===2&&surface==='normal',stage,()=>({matches:surface==='mobile'}),'normal',false,()=> '',attempted);
+   return {j,before,after,stage,invoke,original,painted,first,attempted};
   }
   const one=await fixture();assert.equal(one.invoke(),undefined,'actual optional refusal must not reach replacement allocation');
-  assert.equal(one.stage.dataset.nativeProofDeferred,'true');assert.equal(one.stage.dataset.updating,undefined);
+  assert.equal(one.stage.dataset.nativeProofDeferred,'true');assert.equal(one.stage.dataset.updating,undefined);assert.equal(one.attempted.has(one.before),true);assert.equal(scope.nativeNormalPreviewUpgradeNeeded(one.j,1,one.before,one.after),false);assert.match(one.stage.dataset.pageNote,/完整更新尚未通過/u);
   assert.deepEqual(bytes(one.before),one.original);assert.deepEqual(bytes(one.after),one.painted);assert.equal(committedRenderFrameGeneration(one.before),one.first.generation,'no new physical authority');
   for(const mutate of [
    f=>({job:{...f.j}}),f=>({source:clone(f.before)}),f=>{bindCommittedRenderFrame(f.after,{current:()=>true});return {}},f=>({ui:()=>false}),f=>({epoch:3}),f=>({surface:'mobile'}),
@@ -61,5 +62,6 @@ test('actual prior protected graphic stays visible when optional direct upgrade 
    f=>({ui:()=>{f.after.getContext('2d').fillRect(0,0,1,1);return true;}})
   ]){const f=await fixture();assert.equal(f.invoke(mutate(f)),'fallback');}
   const fake=await fixture({fake:true});assert.equal(fake.invoke(),'fallback','metadata alone cannot retain a graphic frame');
+  for(const mount of [{mountedEpoch:1},{mountedSurface:'mobile'}]){const f=await fixture(mount);assert.equal(f.invoke(),'fallback','new attempt current on its own but different from original mount');}
  }finally{if(previous===undefined)delete globalThis.ImageData;else globalThis.ImageData=previous;}
 });
