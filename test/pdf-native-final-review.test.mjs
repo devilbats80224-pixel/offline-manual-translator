@@ -134,3 +134,16 @@ test('direct preview compares distinctly rendered layers using the same fresh op
  assert.equal(await renderVerifiedNativeViewport({...geometry,before:canvas(),after:canvas(),replacementPage:page(3,{damage:true})}),null);
  assert.equal(await renderVerifiedNativeViewport({...geometry,before:canvas(),after:bad,replacementPage:newPage}),null);
 });
+
+test('progress milestones are emitted only after actual final independent readback and each exact verified pixel scale',async()=>{
+ for(const mode of ['valid','foreign-text','outside-pixels-at-4']){
+  const x=sample(),seen=[],inspect=x.adapters.inspect,planes=x.adapters.planes;
+  x.adapters.onVerifiedReadback=()=>seen.push('readback');
+  x.adapters.onVerifiedScale=scale=>seen.push(scale);
+  if(mode==='foreign-text')x.adapters.inspect=async p=>({...await inspect(p),foreignTextGeometryExact:false});
+  if(mode==='outside-pixels-at-4')x.adapters.planes=async function*(p){for await(const row of planes(p))yield row.scale===4?{...row,visual:open(5,4),final:open(5,4)}:row;};
+  const result=await createIsolatedNativeReplacement(x);
+  if(mode==='valid'){assert.ok(result);assert.deepEqual(seen,['readback',1,1.8,2.7,4,5]);}
+  else {assert.equal(result,null);assert.deepEqual(seen,mode==='foreign-text'?[]:['readback',1,1.8,2.7]);}
+ }
+});
