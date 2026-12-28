@@ -330,9 +330,10 @@ test('actual app shared grouped reader schedules complete source once, never pub
    return null;
  };
  const controls={reading:{}};
- new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','save','makeExport','translatedName','keepImageReading','repairCard',app.slice(handlerStart,handlerEnd))(
+ const {readReconstructedFullRawDraftSection}=await import('../src/native-main-body-projection.mjs');
+ new Function('$','current','awaitingImages','finished','ocrReady','reconstructedBodySection','mainBodyProjection','crossMainNeighbor','crossMainPair','readCrossPageMainProjection','nativeParagraphSection','reviewedCrossPageSection','readReconstructedFullRawDraftSection','save','makeExport','translatedName','keepImageReading','repairCard',app.slice(handlerStart,handlerEnd))(
    id=>controls[id],exportJob,()=>false,()=>true,()=>true,async()=>null,(rowJob,row)=>rowJob===exportJob&&row===body&&projectionAvailable?projection:null,
-   ()=>null,()=>null,()=>null,selector,()=>null,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x);
+   ()=>null,()=>null,()=>null,selector,()=>null,readReconstructedFullRawDraftSection,()=>{},(_name,sections)=>{exported=sections;return '';},()=>'',()=>true,x=>x);
  async function checkReadingExport(live,available){
    projectionLive=live;projectionAvailable=available;flags.length=0;exported=null;
    await controls.reading.onclick();
