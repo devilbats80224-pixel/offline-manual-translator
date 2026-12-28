@@ -53,7 +53,7 @@ for(const style of ['Regular','Bold']){
  nativeSerifAssets.push({style,r,font});
 }
 const decoderNotice=(await Promise.all(['LICENSE_JBIG2','LICENSE_PDFJS_JBIG2'].map(f=>readFile(pdfDecoderPath+f,'utf8')))).join('\n');
-const anchorEngineFiles=[...(mozilla?['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-literal-rebind.mjs','scripts/fetch-mozilla-candidate.mjs']:[]),'package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs'];
+const anchorEngineFiles=[...(mozilla?['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-literal-rebind.mjs','src/mozilla-operational-equivalence.mjs','scripts/fetch-mozilla-candidate.mjs']:[]),'package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs'];
 const anchorStamp=lite?'':createHash('sha256').update(JSON.stringify(await Promise.all(anchorEngineFiles.map(async f=>
  [f,createHash('sha256').update(await readFile(f)).digest('hex')])))).digest('hex');
 const nativeWorkerFiles=[
@@ -145,6 +145,7 @@ const domainGraph=await build({entryPoints:['approved-domain-relations'],bundle:
 // reject these too, since they do not trigger static onResolve callbacks.
 if(domainGraph.outputFiles.length!==1||/\b(?:import|require|__require)\s*\(/u.test(domainGraph.outputFiles[0].text))throw Error('核准翻譯詞庫不可使用未封存的動態匯入');
 for(const name of [...domainRecipeSources.keys()].sort())if(!semanticFiles.includes(name))semanticFiles.push(name);
+semanticFiles.push('mozilla-operational-equivalence');
 if(mozilla)semanticFiles.push('engine-mozilla-core','mozilla-literal-rebind');
 if(syntheticPublic)semanticFiles.push('semantic-contextual-review-contract','domain-candidate-admission','private-semantic-reading','public-synthetic-semantic-session','public-synthetic-semantic-config');
 const portions=await Promise.all(semanticFiles.map(n=>domainRecipeSources.get(n)??readFile('src/'+n+'.mjs','utf8')));
