@@ -761,6 +761,7 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
  try{
   if(typeof edition!=='string'||!section||!own(section,'p')||!Number.isSafeInteger(section.p))return null;
   const key=edition+':'+section.p,base=byPage.get(key);let reviewed=reviewedByPage.get(key);
+  let independentCatalogueShape=false;
   let g=base??(reviewed?{...reviewed,affected:[],members:[]}:null);if(!g||pageCount!==g.pageCount)return null;
   const s=snapshot(raw,section);if(!s||s.rotation!==g.rotation||s.items.length!==g.rawCount)return null;
   const sourceBytes=retained?.sourceBytes??captureExactSourceBytes(source);if(!sourceBytes)return null;const {bytes}=sourceBytes;
@@ -771,10 +772,21 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
   if(nativeSHA!==g.nativeSHA){
    // A reviewed-only page may have another exact current grouping shape.
    // A genuine primary catalogue keeps its original separate remap path.
-   const names=!base&&!retained&&reviewed&&reviewedFontNames(s);
-   const variant=names&&selectReviewedNativeShapeVariant(reviewed,reviewedComplete.sourceShapeVariants??[],{
-    nativeSHA,rawSHA:g.rawSHA,fontPartitionSHA:fontPartitionSHA(names)});
-   if(variant&&current()){reviewed=variant;g={...reviewed,affected:[],members:[]};}
+   const names=!retained&&reviewed&&(!base||base.nativeGroups===true&&!Object.hasOwn(base,'primaryGroups'))&&reviewedFontNames(s);
+   // An independently reviewed current owner can coexist with an old
+   // nonprimary native catalogue of the same exact original. Never project
+   // old ordinal data onto the new shape: select only this unique current
+   // reviewed page after actual raw bytes, native shape and font proof.
+   const currentCatalogueShape=base&&names&&reviewedComplete.ownerProofVersion===2&&
+    reviewedComplete.pages.filter(p=>p.edition===edition&&p.page===s.p).length===1&&
+    !(reviewedComplete.sourceShapeVariants??[]).some(p=>p.edition===edition&&p.page===s.p&&p.nativeSHA===nativeSHA)&&
+    ['edition','page','pageCount','rotation','rawCount','rawSHA'].every(k=>own(reviewed,k)&&reviewed[k]===base[k])&&
+    own(reviewed,'nativeSHA')&&reviewed.nativeSHA===nativeSHA&&
+    own(reviewed,'fontPartitionSHA')&&reviewed.fontPartitionSHA===fontPartitionSHA(names)&&
+    dense(reviewed.groups,20)&&reviewed.groups.length?reviewed:null;
+   const variant=currentCatalogueShape||(!base&&names&&selectReviewedNativeShapeVariant(reviewed,reviewedComplete.sourceShapeVariants??[],{
+    nativeSHA,rawSHA:g.rawSHA,fontPartitionSHA:fontPartitionSHA(names)}));
+   if(variant&&current()){independentCatalogueShape=!!currentCatalogueShape;reviewed=variant;g={...reviewed,affected:[],members:[]};}
    else{
     if(retained||!current()||!Array.isArray(g.primaryGroups))return null;
     const map=readNativeRecoveredLegacyOwnerMap(raw,section);if(!map||!map.current())return null;
@@ -913,6 +925,7 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
   const exactJoined=reviewedJoinedNativeAliases(g,s,readings,current,combineCompleteNativeGroups(reviewedNative,legacyComplete));
   legacyComplete=combineCompleteNativeGroups(legacyComplete,exactJoined);
   const complete=combineCompleteNativeGroups(reviewedNative,legacyComplete);
+  if(independentCatalogueShape&&!complete)return null;
   if(!base&&!complete)return null;
   const duration=interleavedDurationSupplement(g,s,[...affected,...(complete?.affected??[])],operatorList,OPS,current);
   // Observed drift irrevocably revokes only the new reviewed reading, not a
@@ -942,11 +955,11 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
   const supplementary=[supplemental,finalWipe,wipe,nitride,...(amatScrub?.readings??[]).map(reading=>({reading,affected:amatScrub.affected.filter(r=>r.index===reading.index)}))].filter(Boolean);
   const supplementalWhole=base?reconstructedSupplementalWholeBridge(s,supplementary,current,complete,primaryGroups,oldRawFullBridge):null;
   const rawFullBridge=oldRawFullBridge&&supplementalWhole?Object.freeze({groups:Object.freeze([...oldRawFullBridge.groups,...supplementalWhole.groups]),current:()=>oldRawFullBridge.current()&&supplementalWhole.current()}):oldRawFullBridge??supplementalWhole;
-  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,graph:null,duration,rawNativeBridge,rawFullBridge,primaryGroups:Object.freeze(primaryGroups),primaryWholeReadings:Object.freeze(primaryGroups.map(g=>readings[g.member]??null)),legacyPrimaryCurrent,ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
+  const token=Object.freeze({});tokens.set(token,{current,edition,section,sections,pageCount,independentCatalogueShape,graph:null,duration,rawNativeBridge,rawFullBridge,primaryGroups:Object.freeze(primaryGroups),primaryWholeReadings:Object.freeze(primaryGroups.map(g=>readings[g.member]??null)),legacyPrimaryCurrent,ordinary,reviewedScope,reviewedGroups:complete?.reviewedGroups??null,reviewedCurrent,singletonCurrent});return token;
  }catch{return null;}
 }
 export function readPublicReconstructedBodyReading(token){
- try{const proof=tokens.get(token);if(!proof)return null;const reviewedCurrent=proof.reviewedCurrent();if(!proof.current()){proof.rawNativeBridge?.current();proof.rawFullBridge?.current();return null;}const scope=reviewedCurrent?proof.reviewedScope:proof.ordinary;if(!scope)return null;const durationReadings=proof.duration?.current()?proof.duration.rows:undefined;const result=Object.freeze({...scope,...(durationReadings?{durationReadings}:{}),...(proof.rawNativeBridge?{hasRawNativeOwnerGroups:true}:{}),...(proof.rawFullBridge?{hasFullRawOwnerGroups:true}:{}),sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
+ try{const proof=tokens.get(token);if(!proof)return null;const reviewedCurrent=proof.reviewedCurrent();if(!proof.current()){proof.rawNativeBridge?.current();proof.rawFullBridge?.current();return null;}if(proof.independentCatalogueShape&&!reviewedCurrent)return null;const scope=reviewedCurrent?proof.reviewedScope:proof.ordinary;if(!scope)return null;const durationReadings=proof.duration?.current()?proof.duration.rows:undefined;const result=Object.freeze({...scope,...(durationReadings?{durationReadings}:{}),...(proof.rawNativeBridge?{hasRawNativeOwnerGroups:true}:{}),...(proof.rawFullBridge?{hasFullRawOwnerGroups:true}:{}),sourceOnly:true,paintAuthority:false,ownerApproved:false,automaticStore:false});proofs.set(result,proof);return result;}catch{return null;}
 }
 
 export function readPublicReconstructedNativeOwnerGroups(proof,{doc,page}={}){

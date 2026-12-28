@@ -2947,6 +2947,360 @@
           "nextSHA": "a138c7200a1bf961ac4192047e5bb81b17bf3055fd7f22ed6d436c98040d298c"
         }
       ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 1,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 39,
+      "rawSHA": "c602f22bca56df16829ed53e30ab1ec82149f691fef38be9c2137a56a8f14b5b",
+      "nativeSHA": "14c145c6188ce475dfe5f0fec0a63cce3d311b395e8724f7973e439b177da735",
+      "fontPartitionSHA": "ea6e087b381e9bf97cd8ab5958ec1444892f38e7f03f8b28c6a2ff7cdbf86d64",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 2,
+              "sourceSHA": "9c4d618741fe45147826596eb3fe9d6001dadcc5106d7e62c0b2ce20f3facc0c",
+              "ownerSHA": "9d571c48584af9e9af4b58838d166ab1028b584e5d095066af9ef8b522e7ed14"
+            }
+          ],
+          "sourceSHA": "9c4d618741fe45147826596eb3fe9d6001dadcc5106d7e62c0b2ce20f3facc0c",
+          "targetSHA": "c5d5121ce0cfed63f0e3c777c486f4d10924be1bb6b02c80ab02f285c28321f7",
+          "target": "晶圓步進曝光機是一種縮小投影曝光設備。稱為曝光光罩（Reticle）的鉻膜玻璃光罩上所形成的圖案，會由投影光學系統投影至縮小透鏡下方的晶圓上，每次重現一個「晶粒」。晶圓表面塗有稱為光阻的紫外光感應高分子薄膜，由馬達驅動的載台從一個晶粒位置移到下一個位置。光罩圖案最大可達 88mm x 88mm，透過投影透鏡縮小 5 倍或 4 倍，單次晶粒曝光範圍最大可達 22mm x 22mm。晶圓在透鏡下方的曝光定位由電腦控制，並使用雷射干涉儀系統達到極高的精度。各層之間的疊對亦可達到相近的精度。每次曝光的定位、曝光與對焦皆可程式設定，所有操作均自動執行。",
+          "previousSHA": "d4b1ea5708dd532930a85188b45aff6f0a3ed458500c7577e0127a538eb0d100",
+          "nextSHA": "0e769600933790607b2a13b33ddfade0fa17810eb62c3b28ee23e59516516491",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 4,
+              "sourceSHA": "6c1e050b3119dc4fd92f65284bf8431bf40a4b06467f9b13fb5eee19c5d769b1",
+              "ownerSHA": "aa2eaf58c4f7049380d3fb9cd09913e6c1e711c9d74c6ec0e1b5cdd8fb52e6fe"
+            },
+            {
+              "index": 5,
+              "sourceSHA": "6a1069b605c40e14e3637ef8a87b3eb606debf2e1cc0a5bc64f99b105607b48c",
+              "ownerSHA": "2e7ee717f19d39e691fa9d8f92332c93501af90be0e9cb3c233819de633d7f52"
+            }
+          ],
+          "sourceSHA": "69c6aa067aa658dbf768218f0954ea913ae44fc08e9dc6cd853634789c2d8fdf",
+          "targetSHA": "28a99ad7154ec3c84c20ecfa5913a97256ca9555b1ff756355f17a03b4c69bb0",
+          "target": "步進曝光機的開發，是為了解決半導體晶圓製造中限制正常運作元件或「良品晶粒」良率的問題。在此之前，黃光微影製程只使用光罩對準機。光罩對準機裝有固定的光罩，並配備可移動的晶圓吸盤，使晶圓與光罩能緊密接觸。藉由對準系統透過光罩觀察晶圓上的對準標記，隨後對塗有光阻的晶圓一次完成曝光。不過，接觸式光罩對準機未能對晶圓各處達到足夠的對準精度，原因在於缺乏補償製程或光罩製造變異所造成的比例與正交性變化的能力。由於光罩與晶圓實際接觸造成缺陷，或鄰近式曝光降低解析度，它們的良率也偏低。此外，多數系統功能由操作者手動執行，導致更多變異及損失。1970 年代初期，Perkin Elmer 開發出 Micralign 1:1 掃描投影系統，以解決部分問題；與接觸式光罩對準機相比取得很大成效，但晶圓各處的對準及操作失誤率仍有問題，而且整片晶圓依舊以單一固定圖案進行曝光。",
+          "previousSHA": "0e769600933790607b2a13b33ddfade0fa17810eb62c3b28ee23e59516516491",
+          "nextSHA": "6e4728ffc2fc61d96ce55ff3c39425c9234ab7fb1affa88b163fc2de9673cb18"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 6,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 50,
+      "rawSHA": "c483a3ccca64c41840194e97b095a8afd6f26363571b996a87ab7ae6acf4fd80",
+      "nativeSHA": "6f2cdde8fc8c098cdfc30eabef4bc763889cd577db967018769211b3bc3f268f",
+      "fontPartitionSHA": "f68564fa3d9a58f5d5fdfb57bc9a0695848ea464cba408aeab7ae92445c299aa",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 5,
+              "sourceSHA": "c0454f54ecbff1c451fa03c6741aad770966751f45d3f1003dbfa5400d8edae4",
+              "ownerSHA": "2427142c82a11aa21c59d94c795707da7f44c8c3ad347ddc76f07da9f6d56525"
+            },
+            {
+              "index": 6,
+              "sourceSHA": "b980ad75350f4cc60e1da9ffeddf409ca69bf4683c7d932758e1db5010ab15d2",
+              "ownerSHA": "fbdb3896743bc900c3762539282d4cb5b66978b487dd03ab1b54929673de6d40"
+            }
+          ],
+          "sourceSHA": "1edce077d8e8ae0d4f8de2c5f238723fee981793966f000c009c47decf46b9c1",
+          "targetSHA": "d07bee60f3262e9b7f4eca3ee82fd1f4d35ad43a7dbe1c68ae754b3f98381e5c",
+          "target": "初學者建議採用的方法是在每個晶粒內放置兩個對準標記，兩者皆位於 X 軸上，與中心的距離相等但方向相反。如此可避免若干問題：不會因步進曝光機的反向座標系統而混淆標記位置；若基板破裂，仍會有多個標記可用；而且可能省略一個額外的曝光層次，因為或許不需要第零層，前提是第一層製程能產生可接受的標記可見度。理想上，結合晶圓配置後，應可將其中兩個標記在晶圓上定位為相距 63.5mm。軟體中將這種配置稱為標準對準標記（Standard Keys）。請注意，操作者熟悉相關座標系統後，即可將標記放置在晶粒內任何位置，或晶圓周圍的任何位置。",
+          "previousSHA": "20ea7b6868bb7eb62dfe6ff6f13886df2c369345ab19cf35961c2d256c447136",
+          "nextSHA": "5be10029342feeede4aadf684794c62567a614402153e6e16224dc49b66e2acc"
+        }
+      ]
+    },
+    {
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "pageCount": 8,
+      "rotation": 0,
+      "rawCount": 95,
+      "rawSHA": "1f15bc03e909c65810b0cf93b822124c100eaa59e31bceda95aab8d02bd44635",
+      "nativeSHA": "03b1e114738a01a16d3b759c74f4f132e4993cf4675281aaf7c1ba8fb1f1a4b4",
+      "fontPartitionSHA": "21ba35dbb3b2c149dabd2e9a0e70950af550a338536368b0b1433c2974d2dfcb",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 14,
+              "sourceSHA": "a1aaeabc33227c6038764e2c58df62c5ee654945cb828e9cc19997f04e62587b",
+              "ownerSHA": "2ef539880a8c592a75a24c8175e7bfddfacf29986a83edb6d5c947468af95af7"
+            },
+            {
+              "index": 15,
+              "sourceSHA": "9bcac4244996147b7e3dbceb8d43137776affee5923e372f96d15c43c1554e4e",
+              "ownerSHA": "01544a836f1903a24c287af8a291432d072d20c32c54f17599ef915da236719f"
+            }
+          ],
+          "sourceSHA": "f2a4d59b585bcc96999171b15b3a0bd124b60f16923ec498d06986c8fd20900b",
+          "targetSHA": "06dd9d97b8b642ffe8e38e4a6696fc7be832292db5319bb13f6940f74ae016a4",
+          "target": "a. 在配方編輯器中，可透過「一般參數」（General Parameters）及「粗糙度與波紋度」（Roughness and Waviness）設定修改多項參數。",
+          "previousSHA": "603de96e90a364c98d23276294eb05a596b744f98e2a56cf3d56264223751c5c",
+          "nextSHA": "0529f7d57cf9f6a072d8bcdba57e166e3c1c480f338e3b9b56275207227c6897"
+        }
+      ]
+    },
+    {
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 4,
+      "pageCount": 8,
+      "rotation": 0,
+      "rawCount": 64,
+      "rawSHA": "37412a76df04ef0f8e7cb37b8c9c058e47facb90eee6cc8e08542564ac3b2c57",
+      "nativeSHA": "620454846f8f1a669a5f5dcf6390f5558ca7320c2acc84262257d2c26779f8f1",
+      "fontPartitionSHA": "782941e62e47407ab3d227123e5469d973d53df060277fb77029ed69a9ea830d",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 16,
+              "sourceSHA": "b05b2c918d21da738ea211c828dbdb63a3f74083313850d3012b9000cc5bfb7c",
+              "ownerSHA": "8eb8984657f10c333920a5ff985b48a0b0f96196c2d5c933660e5898e33d5bd7"
+            },
+            {
+              "index": 17,
+              "sourceSHA": "3022156325bcb1090cb147787ee37642d08f67ee8b28a0afef7be19c9919dab9",
+              "ownerSHA": "ba6dfd7c39ae4e184d852358b5ced3187325f340465119822463070f8dace402"
+            }
+          ],
+          "sourceSHA": "1f2047148ec9fac6b515f052342b5ad50cb90aac5ee6ecb67246c0f97a8c0cdf",
+          "targetSHA": "beb4a0ad5bf4e935b58d410f0197ebf00aecf7aee12fe4f4cc40b3c087fdbb2a",
+          "target": "1. 確認載台是否位於樣品裝載位置。若載台不在裝載位置，請按下「MAN LOAD（手動裝載）」按鈕，將載台升至樣品裝載位置。",
+          "previousSHA": "b97729b957713a6e0ac1508031e8c39a17dfec35e33c5e288d4b7ae1b893277c",
+          "nextSHA": "5ef2df64d54f2e9e464061cb82ae3e7b1d82df713c0eeac5bdc82e310361a8c9"
+        }
+      ]
+    },
+    {
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "pageCount": 8,
+      "rotation": 0,
+      "rawCount": 124,
+      "rawSHA": "4dc469891f4fa6df50c16a29866fa3cf75936005b4fda5f71e9d86e795dede93",
+      "nativeSHA": "fa40e975e57d6cc1ee520e7479aea2bd36b1d532f2b49c068fe1bf29edd21d10",
+      "fontPartitionSHA": "92b472a6366be822319dda4ea07ddf4d96040f4b746bed03cf829c201965ce28",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 15,
+              "sourceSHA": "1764ff9034b49b326b1df3257a96f931eaf51cab2a4a29f06c8f0355b81b09f5",
+              "ownerSHA": "222ceeedcc4e4c79671bba6e53d6cdf847c0576db7e88e20267412d9b54da003"
+            },
+            {
+              "index": 16,
+              "sourceSHA": "47c852aab6ee69390f123c21a0e6a35386af55a89287af291a2ffee11dab5326",
+              "ownerSHA": "78dc8d3bce315ae08312b632a0a9dbaec2305e8a32e8ac278dfa90cb4aa9c779"
+            }
+          ],
+          "sourceSHA": "d14513222ef845adfc7dbb722722eeb2b95cbb6e9dbd73c489806521e2e7877f",
+          "targetSHA": "ed37defc974ce344fa1469e8354d57035af2ccb671a848b96c5bec6584394415",
+          "target": "c. 再次按下該按鈕，以儲存傾斜位置。",
+          "previousSHA": "2cbe7b5eb404f906cc9c8072cc848e8e4d57ec532355678674ecbaf1394f8cea",
+          "nextSHA": "23aec945ad08114abd221e985917a13b5a8900fd270356c5d8a91dd393fa7f2e"
+        },
+        {
+          "rows": [
+            {
+              "index": 24,
+              "sourceSHA": "0a2b28bde7e219c397d6c54fc3a9ddd07ef952dd2073991a684225f3ca04ac4e",
+              "ownerSHA": "b3f32084b616eac9d8959bcda83cf2ac0b05f1bf20da2da29926ec8349029bd1"
+            },
+            {
+              "index": 25,
+              "sourceSHA": "d53ef8fef036af9bf1c85f8f8cde7ff4fd324c13e5eae25bef9ea37d5963e94d",
+              "ownerSHA": "a105281ebe7d96450c0130e7b95f334083981489eddc71bd0e82d64a70bf1162"
+            }
+          ],
+          "sourceSHA": "6016522eefd1c0fac2e5806d7a42882b5f9cabd55cc1f00aeb10b2eda4a2942f",
+          "targetSHA": "6370be92c732601faa4906ea977313166a928fa1e438287b83e69aa7f71cac63",
+          "target": "5. 若要以純文字格式儲存資料，請按下該按鈕，將資料載入 Apex Analysis Suite 分析套件。",
+          "previousSHA": "424f42bab36f443410ab2cb14629198588d1e94417c91825be7cab69766a9516",
+          "nextSHA": "95d5e4d059909141f952b861b1eadaf310e3e16c82f452fcce13a14b57b0015c"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 4,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 36,
+      "rawSHA": "aacc05ba0868f4b18515667d8217b53570412638e69316e74e4403540c3198d5",
+      "nativeSHA": "a793aab669db34bea38dbc832d84068395e073bd74009b127ac01619a8d5be6c",
+      "fontPartitionSHA": "df8bc1a282a7c7e088d53b99a1c45f7dafaeac51bd313f45c9861dc227b791fb",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 1,
+              "sourceSHA": "f8c5c4a4291e051eafac4d94d885d362960dd062c6a8f2d4dad98cd8fef1be51",
+              "ownerSHA": "bd3a0428b906af000b9509638c29d6c83f33083ee2441b6be8839f26979b8bb6"
+            }
+          ],
+          "sourceSHA": "f8c5c4a4291e051eafac4d94d885d362960dd062c6a8f2d4dad98cd8fef1be51",
+          "targetSHA": "30b32fb30389be9ef73ed7eb4f769dd76994e5bdc1b321f05038512eec018aa9",
+          "target": "選擇適合製程的步進曝光機時，需要評估多項因素。各系統的大部分重要特性都列在上表中。",
+          "previousSHA": "c1c2f9b0f702b5793fd211948b35eef5fa698d5d232b782ff374def9daa45f0b",
+          "nextSHA": "67f629f6d2a1883c03f1e284e8f5cd2bca648591b3474dd7f8e4405200ce7300",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 2,
+              "sourceSHA": "67f629f6d2a1883c03f1e284e8f5cd2bca648591b3474dd7f8e4405200ce7300",
+              "ownerSHA": "ded2c48841033c31c22d234f6ffad08472c5029d17ca7ff7c26969901763f75a"
+            }
+          ],
+          "sourceSHA": "67f629f6d2a1883c03f1e284e8f5cd2bca648591b3474dd7f8e4405200ce7300",
+          "targetSHA": "1e0720ac27299fcb53cebca5fac302ebf554bf6cb32b6f3ac56a22eeb22b743f",
+          "target": "首先應判斷哪一項能力對製程成功最為重要，例如對準精度或解析度。逐項比較並排除不適合的設備，直到能有相當把握地選出一台設備。請留意各設備可使用的基板種類；這一點很重要，但未列在表中。也應考慮各設備的焦深。焦深（DOF）會隨圖案特徵尺寸變化，因此表列數值是在曝光最小特徵尺寸時量得；特徵尺寸越大，焦深也會增加。即使如此，根據基板的平坦度、光阻厚度等條件，焦深仍可能成為製程的重要限制。黃光製程人員可協助你作出這些決定。",
+          "previousSHA": "f8c5c4a4291e051eafac4d94d885d362960dd062c6a8f2d4dad98cd8fef1be51",
+          "nextSHA": "1ecfca92d6ae1b137a38edfc4500aa495913cf9bf07283856b1cba57b458113a",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 4,
+              "sourceSHA": "12beda256169ffed90330531b4793cfe8f17b38880b55245425ead462625ee7c",
+              "ownerSHA": "88915cf66b0f805b0352e1dcb85db0b35bda3846ef123aa67a8e07e75b79b936"
+            }
+          ],
+          "sourceSHA": "12beda256169ffed90330531b4793cfe8f17b38880b55245425ead462625ee7c",
+          "targetSHA": "1674dd8be46614c73cdbb4891606d0a1955efb60a93839786e208380f01f0f47",
+          "target": "光阻不匹配可能導致不佳的側壁斜度或製程表現。尤其要注意，以下兩種搭配都不可使用：DUV 光阻搭配 i-line 或 g-line 曝光設備，以及 i-line 或 g-line 光阻搭配 248nm 曝光。DUV 光阻還需要較高的烘烤溫度及曝光後烘烤，這可能影響你的基板。",
+          "previousSHA": "1ecfca92d6ae1b137a38edfc4500aa495913cf9bf07283856b1cba57b458113a",
+          "nextSHA": "75c21acda24672a6590505eb1069753442f1ed3f7130c1dac82daa657c78c409",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 10,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 50,
+      "rawSHA": "9833dd80cd98055525fe62967dab1724fe45d0219669e58c8920f7ab7ff2b4c5",
+      "nativeSHA": "a87a4c71d937b7cdfba7243b16f7a2492c677cc8831c8b2ba2b9284f5808f9f3",
+      "fontPartitionSHA": "8db650b248f3bda393d336115d5c6600ac5b45b8fefb593ce07a24dac97c933a",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 3,
+              "sourceSHA": "6262b540def7bb4dd3eb61f3f4aba4e4e72680787331be234fe57183786c6522",
+              "ownerSHA": "8fb2f86e4e412e36e328766fe68da3400e3e6ef74875679e82961b6a496d2dea"
+            }
+          ],
+          "sourceSHA": "6262b540def7bb4dd3eb61f3f4aba4e4e72680787331be234fe57183786c6522",
+          "targetSHA": "033a968ece373f40858a22528a9a316acf0c4dc6a9cfabc1fee37e7a55e886bb",
+          "target": "較高的深寬比可能造成線條倒塌或不合格的側壁斜度。應考慮所有薄膜堆疊的反射率，尤其若表面粗糙，更應留意。這會對曝光劑量產生顯著影響；若晶圓不同位置具有不同的薄膜堆疊結構，各位置所需的局部曝光劑量可能有很大差異。可以採用光罩尺寸補償（Mask Bias）來緩解此問題，也就是調整光罩圖案的尺寸，以補償這些效應及其他光學效應。曝光後的圖案尺寸不僅受反射率顯著影響，也會受到鄰近效應影響；光罩圖案相對於空白區域或未曝光區域的位置，可能以難以預料的方式改變最終結果。通常唯一能確定這些效應的方式，是在製作最終光罩前，實驗並量測不同的圖案及配置組合。使用 CNF 數台工作站上的 KLA-Tencor PROLITH 軟體進行製程模擬，在這類情況下非常有用。可以在模擬中改變對焦及曝光劑量範圍，確定在規劃的製程條件下可用的製程容許範圍，讓操作者選擇最容易執行的製程方案。",
+          "previousSHA": "5afda3b00a0f0f5293ff539a8defb52141d1d6f93d4045a2e457ded85ce57d7e",
+          "nextSHA": "e280f3f89601d7161f6d52eef65b8c3fdab25189f9b0a795af4af146148c4871",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 11,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 44,
+      "rawSHA": "56bc8cace0ff256f71d07641e1c599fd3e6acd6279694e6d895af10b454a04b5",
+      "nativeSHA": "95a91d2941d8a08aff0a5ba8b56c9e88116292964b8be4683d2bda174e70180a",
+      "fontPartitionSHA": "a228386a010fb3ec88173ac9e22fa4654216142f8e1049131600f204bbe68820",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 2,
+              "sourceSHA": "84ef7be63dfc9d2d6eba527d69d0a6b8b73ab693f4c8bd8b2130f76811fbd680",
+              "ownerSHA": "33f6f6ef2fba8bb7539122e2f3ca796c44c756c003d0306b6f78f1ae06d870cd"
+            }
+          ],
+          "sourceSHA": "84ef7be63dfc9d2d6eba527d69d0a6b8b73ab693f4c8bd8b2130f76811fbd680",
+          "targetSHA": "eea43b433597f8933c7f3bb2650f0d1dea4045bc84e7d5c3871983b00f884238",
+          "target": "選擇光阻時，除曝光波長外，製程所需的光阻厚度也是重要考量。另應注意，步進曝光機使用單一波長的光，因此曝光期間會在材料內形成駐波。由於相長及相消干涉，這種現象可能造成吸收能量波動達 40% 或以上。可預先確定發生這些效應的厚度，並選用能使效應受到控制的厚度；通常選擇曲線上波動的峰值所對應的厚度。製造商的資料表通常提供擺動曲線圖，但一般僅適用於裸矽基板。對於較複雜的薄膜堆疊，可以使用 PROLITH 模擬以找出適用的擺動曲線。所有製程批次均應監控光阻厚度，以取得一致結果。",
+          "previousSHA": "3d3bb3d8a0239a9efd534b00d6c2048c4b2adc57ecc6aeb5df138a36420b3ca2",
+          "nextSHA": "5590e4b285f33d5a4a82e9df35d5ceb1cadcdd2e311c2b26f4509f357f5273c5",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 12,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 98,
+      "rawSHA": "181b758f7ff28a3a8dc0b0e69ca52b13be6f4ffd01ba2e02df66a8a0e848b304",
+      "nativeSHA": "f3e006b3532d9a7043859f6f1ca3c74273fda11c50af072b80805b78605a5b86",
+      "fontPartitionSHA": "3505f4b46f7037a59ab57de0f42445aa6a1e5cbd213da068df1bd483d74c1962",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 5,
+              "sourceSHA": "23f12ecfc919ca36a59c4449ac10ce1237af029d961573589bce29c4691565ac",
+              "ownerSHA": "b40e2ce9b9c11fdff645880dbf6d045e12534e631b3c984bd36929a1df38036c"
+            }
+          ],
+          "sourceSHA": "23f12ecfc919ca36a59c4449ac10ce1237af029d961573589bce29c4691565ac",
+          "targetSHA": "e9a49358a21a0070e805f6e2639bdbd47861294217bd10e8faa80cb624d4d3c9",
+          "target": "圖中顯示的數值及矩陣尺寸並非實際可用數值，只是程序範例。圖中的每列曝光皆指定一個對焦值（英文字母），每欄則指定一個曝光劑量值（數字）。其結果是一個數值逐步變化的矩陣，應據此評估最佳結果。理想上，範圍應足夠大，使欄位頂端與底端都能看到對焦劣化，而在各列兩側則可看到曝光過度及曝光不足。為達到這個結果，必須有足夠大的矩陣配置，操作者也必須選擇足夠大的數值。最後應能清楚辨識兩個數值範圍的中心，不過曝光劑量的間隔可能過大，不足以確定最終數值，而且若使用解析度測試標的光罩，這些劑量間隔本身也不適用。",
+          "previousSHA": "97b9d04f4c793a1b67b82c02fca25731349a18cdf0eeee51b74385a50593c6c5",
+          "nextSHA": "7816070927487cdc94f84292d447fa8ff30dfcd8d9cffc0f4d2581eb828b60bf",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 13,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 74,
+      "rawSHA": "eee8a13aec40c298d6a526d3020b34b57d60ceade09236b02cdf670341360abb",
+      "nativeSHA": "0c8d71d5938eb6c10d8635189e0147e2066b2cba2e9e5f3383ac52ef8e8fc02d",
+      "fontPartitionSHA": "0857e9c7131be05352a1ea0d03ffea585c0c0aa72f7fc9f8c7ed650b75961d10",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 3,
+              "sourceSHA": "c46d87d43d33339c2fadd8bd7ad0c802f65e6757efd1bc5cbe70f60aeb696b85",
+              "ownerSHA": "86732fccd278da53b43479a260467fafecad191159e5a6635fcb2183f566618a"
+            }
+          ],
+          "sourceSHA": "c46d87d43d33339c2fadd8bd7ad0c802f65e6757efd1bc5cbe70f60aeb696b85",
+          "targetSHA": "e2600478c9c9cf916ef9d675d1e1e38e674c3c238ac441978e4f1e197c14acdf",
+          "target": "這項測試的目標是找出多個符合操作者製程標準的曝光條件，然後選用其中的中心值進行製程。若只有一個或兩個數值符合標準，應使用較小的數值間隔重新測試。請注意，在這項測試中，數值會沿同一列以線性方式增加，然後在下一列沿相反方向繼續增加。這稱為蛇形往復運動，所有步進曝光機都以此方式移動載台來提高效率。在對焦／曝光劑量測試中，載台仍以同樣的方式移動，但依軟體設定形成矩陣。在對焦陣列測試中，配置方式與曝光陣列相同，不過每次曝光使用不同的對焦值，同時所有晶粒的曝光劑量值均相同。請注意，圖示的陣列遵循 GCA 規格，使用 ASML 軟體時，運作方式則略有不同。請查閱所用設備的手冊，以確定最終的曝光陣列配置。",
+          "previousSHA": "60464da7dffa8c684393ca86e57d7c77e55c0dbf8bb347031f473042ef65c151",
+          "nextSHA": "f07b1fc1d5568637ab8911cb39c530374eb64d13878d0d7eafeb80fcb4425818",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
     }
   ],
   "additionalReviewReceiptSHA": "e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775",
@@ -3061,6 +3415,76 @@
       "sourceSHA": "2b8aea91ebafbc6fe7282b42da9c370c751eb6b12de758ff62eb3972be2bdb35",
       "target": "正確運用量測技術非常重要，其中包括使用光學顯微鏡；而在進行 DUV 製程時，則必須進行 SEM 檢查。這些技能十分重要，操作人員應努力提升這些技能。務必強調，適當的特性量測與分析對於可重複取得成功結果至關重要。取巧的做法並不會帶來長期成功，且在許多情況下會浪費時間與精力。工作人員隨時可提供相關諮詢，並常能為操作人員節省時間與精力。",
       "targetSHA": "b2f8dd263c0ce05ea947b9b28293f787fef8b100c2852199fafe07c418f1d075",
+      "profile": "litho",
+      "scope": null
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "pageCount": 14,
+      "left": {
+        "page": 1,
+        "rotation": 0,
+        "rawCount": 39,
+        "rawSHA": "c602f22bca56df16829ed53e30ab1ec82149f691fef38be9c2137a56a8f14b5b",
+        "nativeSHA": "14c145c6188ce475dfe5f0fec0a63cce3d311b395e8724f7973e439b177da735",
+        "fontPartitionSHA": "ea6e087b381e9bf97cd8ab5958ec1444892f38e7f03f8b28c6a2ff7cdbf86d64",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "index": 7,
+        "sourceSHA": "300d1b2fde90daca0335f17f2e9ccf5cf54ec7cb4eb3e208e254cf0662bfa76e",
+        "ownerSHA": "e15563cac5ffa7159b5c4d94aad994ec84be3645b95a32d0fb9a8a5bb2ed9af0",
+        "neighborSHA": "6e4728ffc2fc61d96ce55ff3c39425c9234ab7fb1affa88b163fc2de9673cb18"
+      },
+      "right": {
+        "page": 2,
+        "rotation": 0,
+        "rawCount": 30,
+        "rawSHA": "50d55dc4870cd5d29ef5863d739b141d600a6003fd6f7a78cf0f6e482fcf97ed",
+        "nativeSHA": "d2ffd870bd663a067cadc424d1be8aa0b0688e2f89dcd1809e549800e87fd5fc",
+        "fontPartitionSHA": "aad6018fa2dc2d1955827beaf8b80fcc8193ed2617d1ca733f4eccca40957f15",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "index": 0,
+        "sourceSHA": "137935aaa1d25153071a6afc1cd5ad8371d6a4961523d472369e61dfdd4ca78b",
+        "ownerSHA": "aaf8d8ba5b0ee595cbfd631f0123bbcfabef05630ca6be3fd489153ed65ba94d",
+        "neighborSHA": "05deaf4ccd78748c11147637550ca1663fa75868cb09322302dbdf15da71560b"
+      },
+      "sourceSHA": "8dbbb37eb14381b409e8727215366d1620ffc95c92b0e9f59887666e99787bd7",
+      "target": "這降低了最終光罩的成本，因為只需在光罩上製作一個高精度晶粒圖案副本，通常採用較大的尺寸，再將其投影印製到另一片光罩上，形成最終光罩版圖。早期設備以手動操作，精度不如後來的版本。這些設備逐步發展成由雷射干涉儀控制、用於製作光罩的可程式化曝光系統，最初使用母光罩，最終採用可程式化、可旋轉的多葉片系統來印製不同尺寸的矩形；此系統稱為圖案產生器（Pattern Generator）。將這些矩形拼接後，即可在光罩上形成幾乎任何形狀，但不能形成真正的曲線；曲線則由許多經旋轉且相互疊加的邊緣近似呈現。",
+      "targetSHA": "edfd266dec538aba2ac43013d2c5f890b71210651b16509c0408002f82fdad8c",
+      "profile": "litho",
+      "scope": null
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "pageCount": 14,
+      "left": {
+        "page": 5,
+        "rotation": 0,
+        "rawCount": 30,
+        "rawSHA": "66265d8fcfa130913c4d188d4716e11c8e7964730b5f88ceda9a10e6c2b53393",
+        "nativeSHA": "07cd458de261d635f5d00166c26fbac8dd586017aae1335de9042e4bf3777565",
+        "fontPartitionSHA": "1829a9b335d0970658ace447c6c382098e863fb962a0fd61ec06c78bdeb1729f",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "index": 6,
+        "sourceSHA": "2985949fb9c8eb1166b5d86db5327094aa4247263a67eb3a8cf7cfdaf13ad445",
+        "ownerSHA": "e62531c41f74f7102d388754b6da72d80cb4f491c026bb9847e40f2bca33fda4",
+        "neighborSHA": "9d597870c4b3f76d88d9f88411effb8f957b507e68be43af0b001e537bee0338"
+      },
+      "right": {
+        "page": 6,
+        "rotation": 0,
+        "rawCount": 50,
+        "rawSHA": "c483a3ccca64c41840194e97b095a8afd6f26363571b996a87ab7ae6acf4fd80",
+        "nativeSHA": "6f2cdde8fc8c098cdfc30eabef4bc763889cd577db967018769211b3bc3f268f",
+        "fontPartitionSHA": "f68564fa3d9a58f5d5fdfb57bc9a0695848ea464cba408aeab7ae92445c299aa",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "index": 0,
+        "sourceSHA": "288658d2f51dc0f980420e42bf5b0ac49f6a7f9a4e9278b4704ea038467e2f8b",
+        "ownerSHA": "ecf3cca87c8ff1f2d6c70e588565e741a73efda78f819d4bb8a1db7498273d58",
+        "neighborSHA": "c32f108c02dbace62d4eb5f48baa6d8060eaa6aaf998d33aa5dc08344c7909f9"
+      },
+      "sourceSHA": "18e50913c69d57eb834083325dbf26016a38be392f0d7018bec87923cffd9bfd",
+      "target": "在步進式曝光機上進行各層圖案的疊對或對準，可能不太直觀。操作人員並非將光罩上的標記與晶圓上的標記直接對準；而是將光罩與平台上的標記對準，並將晶圓與獨立晶圓對準系統中的標記對準。定期執行校正，以確保最終對準正確。光罩對準與晶圓對準各有專用標記。每部步進式曝光機使用不同的一組對準標記。務必在製作任何光罩之前充分規劃對準策略，以免重複作業。",
+      "targetSHA": "f62ead09a6b93edbf7fb51259aba2830c94b7c27435e731249047c8773bd7398",
       "profile": "litho",
       "scope": null
     }
@@ -3207,6 +3631,33 @@
           "previousSHA": "fa5ccbc5f86e2d8d401b8b058c03e5f9974401e7cf6306cb7ca2cf3f0ef60ee7",
           "nextSHA": "d02d4646dd558527977bd4946a84edc4ce142aeb47ba103fc5598cfe8044cac3",
           "singleMemberMainRole": "numbered-complete-v1"
+        }
+      ]
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 3,
+      "pageCount": 14,
+      "rotation": 0,
+      "rawCount": 100,
+      "rawSHA": "5ccdd4f19a17a31e4a801e212d1e92b53e539757e17f9b381f2b3769f1133978",
+      "nativeSHA": "f6da3134a3ded0b9a0a1b054e2f6301b0b922ef8cf22ec7dfb6fafe60a35c892",
+      "fontPartitionSHA": "7c03422ce18d6d3eda3b659ec3e0e543282dd5389c45c19c208f318920c86863",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 1,
+              "sourceSHA": "29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac",
+              "ownerSHA": "7e97d1cace55a8839a63ea0c322159d22c2e81553c842b3510d7d04afdc40a2e"
+            }
+          ],
+          "sourceSHA": "29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac",
+          "targetSHA": "748bf88ec5f62f18d711c391765bdcad5141587286377f935e3e2594698ad19e",
+          "target": "CNF 有三台晶圓步進曝光機，分別來自不同的製造年代，並使用不同的曝光波長。GCA 6300 DSW 5X g-line 晶圓步進曝光機是 1980 年代中期的設備，使用 436nm（g-line）光，其光源為 350W 汞（Hg）電弧燈。它具有 5X 縮小透鏡，但沒有自動化功能；由於運作表現不穩定且維修零件難以取得，所有自動化系統早已移除，因此以手動模式操作。它可處理由 150mm 晶圓至小型樣片的各種基板，最大厚度為 1.5mm。GCA AutoStep 200 DSW i-line 晶圓步進曝光機是 1990 年代初期的設備，使用 365nm（i-line）光，其光源為 1000W Hg 電弧燈。它同樣具有 5X 縮小透鏡，且幾乎完全自動化；自動光學對準系統已停用，但仍可使用自動晶圓位置映射功能，也可以手動模式操作。它可處理由 200mm 晶圓至小型樣片的各種基板，最大厚度為 1.5mm。只有 100mm 矽晶圓可使用自動晶圓搬運功能。",
+          "previousSHA": "a0b45ac857f3f53c56d3b17b79259058230faa5e177898ec928f73c7553985bc",
+          "nextSHA": "f157201b00de2c9c6a634263cb613cb13d780ff2232f55c6d4974906a416e57a",
+          "singleMemberMainRole": "closed-paragraph-v1"
         }
       ]
     }

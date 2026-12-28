@@ -18,7 +18,10 @@ import {translationIssues} from '../src/translation-quality.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex');
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
- const pin=reviewed.pages.find(p=>p.edition===args.edition&&p.page===args.section.p);
+ const s0=args.section,native=H(JSON.stringify([s0.p,s0.view.rotation,s0.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));
+ const pagePins=[...reviewed.pages,...(reviewed.sourceShapeVariants??[])].filter(p=>p.edition===args.edition&&p.page===s0.p);
+ const exact=pagePins.filter(p=>p.nativeSHA===native);if(pagePins.length)assert.equal(exact.length,1,'exact current reviewed native source shape');
+ const pin=exact[0];
  if(!pin)return {groups:0,singletons:0,members:0,newAffected:0,negatives:0,associations:{known:0,active:0,held:0,preprovider:0,provider:0,negatives:0,priorNoGroup:0,sourceContextHeld:0,currentTermConflict:0,wholeQualityHeld:0,currentContextHeld:0,memberProviderMiss:0}};
  const singleton=await verifyReviewedSingletonSource(doc,app,proof,pin,{sourceBytes:args.source});
  const associations=await verifyReviewedGroupAssociations(doc,pin,proof,args.source);

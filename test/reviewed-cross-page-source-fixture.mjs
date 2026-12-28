@@ -26,7 +26,11 @@ import {translationIssues as regionIssues} from '../src/translation-quality.mjs'
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=s=>createHash('sha256').update(s).digest('hex');
 export async function verifyReviewedCrossPageSource({source,doc,rawPages,appSource=null}){
- const pins=reviewed.crossPageGroups.filter(g=>g.edition===doc.fileDigest);
+ const all=reviewed.crossPageGroups.filter(g=>g.edition===doc.fileDigest);
+ const logical=new Map();
+ for(const g of all){const key=JSON.stringify([g.left.page,g.right.page,g.sourceSHA,g.targetSHA]);const list=logical.get(key)??[];list.push(g);logical.set(key,list);}
+ const nativeSHA=p=>{const s=doc.sections[p-1];return s&&H(JSON.stringify([s.p,s.view.rotation,s.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));};
+ const pins=[...logical.values()].map(list=>{const exact=list.filter(g=>g.left.nativeSHA===nativeSHA(g.left.page)&&g.right.nativeSHA===nativeSHA(g.right.page));assert.equal(exact.length,1,'exact current cross shape identity');return exact[0];});
  if(!pins.length)return {groups:0,negatives:0};
  const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),app=appSource??await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.ok(layout.includes('const token=await prepareReviewedCrossPageSourcePage({source:new Uint8Array(documentBuffer),edition,pageCount:pd.numPages,raw,section,sections})'));
