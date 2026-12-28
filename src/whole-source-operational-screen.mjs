@@ -181,6 +181,27 @@ function noLongerAbilityRole(source,target){
  }
  return sourceHits.length;
 }
+// A measured marker-width adjustment may be contingent on need. Bind
+// the natural Traditional Chinese necessity qualifier to the same action
+// and object, not a generic count of unrelated conditional words.
+function necessaryMarkerWidthCondition(source,target){
+ try{
+  const sourceRole=/(?:^|[，,:;])\s*(?:(?:expand(?:ing)?|increas(?:e|ing)|widen(?:ing)?)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line)\s+if\s+necessary|if\s+necessary\s*,?\s*(?:expand|increase|widen)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line))\b/giu;
+  const targetRole=/(?:^|[，,。；;])\s*(?:必要時|有需要時|視需要)\s*(?:可\s*)?(?:加大|擴大|增加)\s*(?:標記線|量測線|測量線)\s*(?:的\s*)?寬度(?=\s*(?:[。；，,;！？!?]|$))/gu;
+  if(![...source.matchAll(sourceRole)].length||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
+  const en=parts('en',source),zh=parts('zh-Hant',target);if(en.length!==zh.length||en.length>64)return 0;
+  let count=0;
+  for(let i=0;i<en.length;i++){
+   const a=[...en[i].matchAll(sourceRole)],b=[...zh[i].matchAll(targetRole)];
+   if(!a.length&&!b.length)continue;
+   if(a.length!==b.length||!printedNumericInvariant(en[i],zh[i]).exact||!exactBrandOrder(en[i],zh[i]))return 0;
+   count+=a.length;
+  }
+  return count;
+ }catch{return 0;}
+}
+
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
@@ -192,7 +213,8 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=completedWhenAfterCondition(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):0))&&
+ const necessaryWidth=necessaryMarkerWidthCondition(source,target);
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

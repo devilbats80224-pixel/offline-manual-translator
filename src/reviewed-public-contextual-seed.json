@@ -1560,6 +1560,276 @@
       "pageSha": "c36561bc7b79eefb3d0d761f3f46207bf104acabf9f90bf10e389b2ddc580033",
       "reviewSha": "786c63d41081a51b6b977df4bbc55ebfe71579167de9cd919e2712acbe6eb35a",
       "translation": "使用 HT174813PD 研磨頭（ScrubTIP®s）即可輕鬆清潔擋板。研磨頭（ScrubTIPs®）亦可有效去除「扇形區域（fan sector）」狹小空間內鬆動的殘留物。切記使用新的 UltraSOLV® 無塵研磨墊（ScrubPAD）清潔擋板兩面。"
+    },
+    {
+      "scope": "fab:document-0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "edition": "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "page": 3,
+      "unitSha": "3d2274c5a0baa2b59efa6cd8154d7817ce727d2d6b14fe83c371ebb1da5e31c4",
+      "targetSha": "bcc5bb9d079174969bc9bd4428c49d3a5833cee04cd49a27e8018d560ce60b34",
+      "pageSha": "0517579d5d408ac4ca1cc8ddb9abf5f9b1355c9d7db36d993b4906a6b4afcccf",
+      "reviewSha": "87f1f56539fb2ea825211131df6f9296632f5026e78d01b8297e37a632ba4841",
+      "translation": "將 HT4754 UltraSOLV® Sponge 海綿放回 去離子水（DI）容器，並再次用 去離子水（DI）潤濕 360 號 Diamond ScrubPAD 鑽石研磨墊。在整個清潔過程中，Diamond ScrubPAD 鑽石研磨墊和 UltraSOLV® Sponge 海綿都會維持良好狀態（見圖 4 和 5）。"
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "unitSha": "0d396c7af9f60558a81162d51b662a8856b2b0719c2f39c9884eb14f86a828ee",
+      "targetSha": "c7b64a69110e831c6370bc9a75f9a473118355de54d530f6baef2af281d9679e",
+      "pageSha": "0326decfb97fb0813c833ec6e1b7cd6274c4e0d4ad705ffcdb9fd134e2056846",
+      "reviewSha": "cad07f7fd8a46dbacffdc8efd3276e3b29bf779541432353f3dd8c245d491fca",
+      "translation": "可能需要使用 280 號 Diamond ScrubPAD 鑽石研磨墊，去除製程腔室邊緣多餘的無塵室膠帶。"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 1,
+      "unitSha": "e32a61fb82a8a0762d227c722d37bcff97c0eb427e21c3d50ef74b098b430c52",
+      "targetSha": "249b0ca5332c2342c3008d590a41501272562f822edef7b9fc0c968fe0d820ce",
+      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+      "reviewSha": "e35e28d962efe23197c1a67fa9eb40541955cc0865eb3d5113ce486d300cb1e3",
+      "translation": "• 使用晶圓廠用不吸水的聚酯擦拭布擦乾 CMP 基座。"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 1,
+      "unitSha": "f6e3eefeb22b5acb26a6ec4a0f119fce4f7ffca325f45443e0c68a5c3f35f53b",
+      "targetSha": "58eb8e5787a680647e82f42dd3f9c50922d93c4805b66aa1403ad2a7c4a8e11e",
+      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+      "reviewSha": "bd8146945eaa0d7126bc5ee28156bd29345039e63e4048b6b673b6637ebd81e9",
+      "translation": "• 新的拋光墊難以黏貼在潮濕的表面上。"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 1,
+      "unitSha": "42731bc9f5e9d5198adfaef80b3c422a75effbb03ee3afade91d7450c7c4728a",
+      "targetSha": "f6e67b0c6707678924ff6d0f2abc6f7814f965692e70aa8c53cae02ac0442923",
+      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+      "reviewSha": "e81ed7bc0022ef2175ce3af01d972d10ba32f3d63ff80cdcbc7133ab46bb48e9",
+      "translation": "• Diamond ScrubPAD 鑽石研磨墊：無須再使用 Scotch-Brite™ 菜瓜布及／或陶瓷刮刀，即可去除 CMP 設備上累積的研磨液殘留物。"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 1,
+      "unitSha": "657946d5e2270b3dd172913f68b5cb3ed740e7f6c8d1194d34a0037fcadb47a4",
+      "targetSha": "9b4fd6ea2f532142e54f5cbddbd275355c89b13f1488ba893c4a6065b9705b1a",
+      "pageSha": "53174afbf4b65e7e5ef23eae23e9e2711dd4259cd1d452394c384285d6544605",
+      "reviewSha": "1151b488d0f7e366c2149aee1175999ffbe6951e93ccc8e69919437d54cd3e65",
+      "translation": "• UltraSOLV® Sponge 海綿：有效擦乾 CMP 基座。"
+    },
+    {
+      "scope": "fab:document-165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "edition": "165a2166ea9a43845734524ad03aeea8474becbdb2cded4d0d540d30cae1e48b",
+      "page": 3,
+      "unitSha": "aeaa00befc0525b74db855db9a56753e15600072fe43c62860de7a008a4c32bc",
+      "targetSha": "7e3d5fcf7d0a4748b793882361fe19c9be7a308b6e01825bd373b6dcf006850d",
+      "pageSha": "62ef0096b85ca84f0bbe3db847071343892cc637ad073b8d2067404a67bcb4b0",
+      "reviewSha": "335759d518e4cd0566a4bb8b6477c87b324b21ce9c661539a5ddf3720e10986b",
+      "translation": "使用 Diamond ScrubPAD 鑽石研磨墊輕輕去除累積的研磨液殘留物。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 2,
+      "unitSha": "8a19a84165ac3560ff638b81675e3e2b615ea8093baa3c50d96b137b6eacf1dc",
+      "targetSha": "a4b63560061fc25dd87b641aed70cc22442ab7fd840da5f15b75e680e2761888",
+      "pageSha": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
+      "reviewSha": "5d0720e9bc660e2eb0711d91eb75795376a2f48a3bffe5b8a4d40174623d9083",
+      "translation": "將 HT9423 Cushion Pad 泡棉防護墊妥善放置在上蓋下方，吸收多餘的 去離子水（DI）（見圖 1）。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 5,
+      "unitSha": "c3e22c5f3a00ef345dea263e54077f5021ba22883cad84af0831dca1ed31e1c9",
+      "targetSha": "f8ca85b89b721e939f9573fe58a8fd0278c985d17719a8f671b2be002a98c14e",
+      "pageSha": "cdd751009d54da8f98538d643be4dd042365b892459be5f2a20734142263ed34",
+      "reviewSha": "4e5752e2029bdef96e47dc04e799ad9ad9215893a0554ba5a6765b0134cdd022",
+      "translation": "使用異丙醇（IPA）潤濕 HT1702-5 清潔拭子，擦拭 O-ring 溝槽，直到所有沉積物均已去除。另使用 HT1702-5 去除塞孔中的任何製程殘留物（見圖 9）。"
+    },
+    {
+      "scope": "fab:document-2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+      "edition": "2c5cfee880bb2c691e77d03e55d062bce1391722c6c12be2965cd72047dc94d8",
+      "page": 3,
+      "unitSha": "5fc9f037ed8adef4f6370e6dab7bf9ce225d295bb7ef13c7d6d3f3a161839b61",
+      "targetSha": "421521cdb20a227cda0cf3f0c19aeb3383594ed1d74af8dadf4f30a343551a1a",
+      "pageSha": "259761249727e92267f0d1909a8c853e23712f018c7def0ac472d97e16b25c71",
+      "reviewSha": "38d04958f7060ce8676d10886e6a0cdc7330ee961c99566417b60ab9033275a2",
+      "translation": "對於基座壁上極堅硬的殘留物，建議使用 HT4580D-10、800 號 Diamond UltraSOLV® ScrubPAD 鑽石研磨墊。難以觸及的區域和較小的垂直表面，請使用 HT174813PD ScrubTIP® 研磨棒。應使用 HT179060 ScrubTIP® 研磨棒清潔垂直表面。最後，使用足夠的 HT1748 和 HT1790 UltraSOLV® Swabs 清潔拭子清潔這些區域，直到表面不再有可見的污染物轉移至拭子上。"
+    },
+    {
+      "scope": "fab:document-5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "page": 3,
+      "unitSha": "9b6909eeb26676838916256694fe8e2918b7e23d045c5f139261078381fe7539",
+      "targetSha": "d44df417e4de879942d78646904eb910140c0e3390c3bc54e217ef090470312c",
+      "pageSha": "0fa8fd61013109e69bfc5036e53e9fc8220ace4afb45ffeb7a2794d563d01496",
+      "reviewSha": "8cf5cf8b0f43ff565d0b055e879be63673c4d80f7bda70af75bab8c1589e4992",
+      "translation": "對於沉積物累積較嚴重的部位，例如抽氣口和腔室密封件邊緣，可能需要使用 HT4536D-10-1 360 號 Diamond ScrubPAD 鑽石研磨墊，有效去除沉積物（見圖 5 和 6）。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 2,
+      "unitSha": "4662d5f751fb3424dc759d5e78067c9674229d1e1be6448c5e186a2dd0a12ff0",
+      "targetSha": "ed368bcbbdf52d0d2050dc222e684bf9802e76bf97638c3a5921723bc7186d89",
+      "pageSha": "5bdb5f7d1e94dbd6288cea8546b0d6191bc758de6c30ab89e85a0039a3cbda24",
+      "reviewSha": "b141f7aecddbf596aeceec594d45b1b29bdb14c086c9ed0e6857380a91ab6ac2",
+      "translation": "接著使用 UltraSOLV® 泡棉擦拭布和異丙醇（IPA）擦拭腔室。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "unitSha": "b4830926f3c2e7b2e819b6f3b9204aca73c22c6f6d162525cb402593fa1e470a",
+      "targetSha": "f58535deb6dc69340ec17e4459a2337db24e2462d3f9d29608b43788e3b2593b",
+      "pageSha": "3f52225f73421292f8c3726f53011ef95d3f828127b9f5e28644b5d99e101dc0",
+      "reviewSha": "4f85754a47a9232dddc935421f23f8efe6022c3051a04c479822d350891c3d75",
+      "translation": "完成所有刷洗後，使用 ScrubWRIGHT™ Pen 研磨筆搭配 ScrubBelt® 研磨帶，清潔晶圓吸盤邊緣及腔室外圍的凸緣（見圖 8）。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "unitSha": "ad4fb3a1e5c4a3ed4daee451291398485df275d1183898e43335d1cebf1ddd74",
+      "targetSha": "36f8deaff3992f16cbac97eb34a007ef7f53ad77bf963aa8eb46c32756051728",
+      "pageSha": "3f52225f73421292f8c3726f53011ef95d3f828127b9f5e28644b5d99e101dc0",
+      "reviewSha": "d6389dbdeedb880e35a2c354efd3b7490644f67111fc4cd537688ce98807ece9",
+      "translation": "LAM 4520 氧化物蝕刻腔室最後一道擦拭程序："
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 4,
+      "unitSha": "195fa77850c2dfef3490e254b55e250c5f9a417f76f3e86de8c12aed4d0731e3",
+      "targetSha": "dc941e5d6abe3fd136ec6141a9d57924bc9a6740c5c333d77827e74afba5b83b",
+      "pageSha": "3f52225f73421292f8c3726f53011ef95d3f828127b9f5e28644b5d99e101dc0",
+      "reviewSha": "f2f3b84653b8f7b5cdaabe523bd014d149167606e113be6fef983c99051812cb",
+      "translation": "本產品的超細纖維特性，有助於從零件上去除比任何其他標準晶圓廠擦拭布更多的沉積物。"
+    },
+    {
+      "scope": "fab:document-c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "page": 4,
+      "unitSha": "ce97060aa47d3a5f1337b5226779945a34027efd1730b759e365db5a14ccacf2",
+      "targetSha": "5203e653c924fbbdbfac47c8327354853e32f77ba18e579ef6d251931f1123b8",
+      "pageSha": "d1ae76aac9b5aaf3481e77bb8ba349fe2db4293b6b0b9538ddfc1ec6c69882bf",
+      "reviewSha": "5903c7f06c3ee9980766fa447855a9c3383b9014b8cb858d277c14d2a35235ce",
+      "translation": "取用 HT174936D-1 360 號 Diamond ScrubTIP® 鑽石研磨棒，以 去離子水（DI）潤濕後，接著去除靜電吸盤四周各狹窄角落內的所有沉積物。"
+    },
+    {
+      "scope": "fab:document-c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "edition": "c044b568e506cb860df010c9dc283fcc44587e9f0a73510e56ed851748ec69fe",
+      "page": 6,
+      "unitSha": "1ec9b8d3cb98a2e10494aeb2f932fc266e6e82bf9d2d6052aaca1bc1c7355399",
+      "targetSha": "c7cdafd49baeac3656bba2ae0db3e1a44a545e59914facd5cef3a3eb59cfa756",
+      "pageSha": "e2a4861c3ca348f82f9a22c4d2afdf671cfe439cb4d6e0b0d6a9e93fc08d56ef",
+      "reviewSha": "c68c2e126a29f17844b8c5cdc11f6a5b72456908d364fee6394bbb52eb0818fb",
+      "translation": "完成後，使用 MiraWIPE® 高纖無塵布和異丙醇（IPA）擦拭石英零件；若可行，再進行烘烤。"
+    },
+    {
+      "scope": "fab:document-3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "edition": "3b4c5d049ec50a503afe9a433796409d278b45cea4843f46334073a5c8fe1db4",
+      "page": 5,
+      "unitSha": "3c4dc00f0c414ebd76a4267075976f800bf3c996ebf889cf354d0a6775c291e7",
+      "targetSha": "680f293ec2dae853300180d81456cc9805120ebdf41c42cc928ff700095f651c",
+      "pageSha": "8a38125d3619589e834f2a924cd9bdf43a7f8a266c1d6df0a0463b5154364dd7",
+      "reviewSha": "83bca065ebaa8edc074d4d02f6fb283596c62500abb5e0023fc82662d9f88873",
+      "translation": "蝕刻腔室已準備好使用 MIRAWIPE 高纖無塵布及異丙醇（IPA）進行最後一道擦拭。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 13,
+      "unitSha": "c65d6882465488428d0f2c6ee3fc1abc1fc92f64564e13cf9c6ac4dc177d9bdb",
+      "targetSha": "dd03377dbc5d9dcbd126e84f97b22622562751b819dade8b559efa72a20e9c2a",
+      "pageSha": "dafbd141f49426e7abcd5c68e2a66bc4a52edd9dd1256d8380e4c9f954a670ab",
+      "reviewSha": "3d2e65f9c02331f71f47623ee16e5add5bf7cd0005dea33c6b77c15cce7a52c4",
+      "translation": "使用剩餘的產品，例如 HT4528D 和 HT4536D ScrubPADS 研磨墊，有效清潔所有要裝回 VAT 閥的其餘零件（閥蓋、擺動閥、密封環……）。"
+    },
+    {
+      "scope": "fab:document-fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "page": 1,
+      "unitSha": "96d6e54a332f8b0677553a2391fc99a7a0f133ba10630e0523e3f91ff00a5211",
+      "targetSha": "44bcacd41766e661f4e96807c79b115e23bab8689fae6372f69bb9297580e28e",
+      "pageSha": "bf2e071e5f9b085a89da80cf5f1d4a78d45ec373e566c1d82b8af527ba9984c3",
+      "reviewSha": "67d306fcd589b7af77c7aebc67c038a0349733cf8375bbfe664f1f70673dfdad",
+      "translation": "部分廠區由於目前的清潔方法效果不佳，無法清潔金屬蝕刻腔室。"
+    },
+    {
+      "scope": "fab:document-fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "page": 2,
+      "unitSha": "cfb80cfe523c0073f0733fa420c3a106bd5924620ac49d462c4976cf9c20a529",
+      "targetSha": "e59a21a9a97f7349fcbdca1951c6bfbe4fab4adbc154c10c65a7a044f77ccaf3",
+      "pageSha": "45ee256ef0638fc5f364565816f34d0bb66700540a2aa9b573fe76b99d81bfbc",
+      "reviewSha": "7a6810bd10ea56aa774eba7efa0a7cca64b7e5c3e1c65c4a8128b511acbe6680",
+      "translation": "從金屬蝕刻腔室內取出所有必要零件。"
+    },
+    {
+      "scope": "fab:document-fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "edition": "fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f",
+      "page": 3,
+      "unitSha": "8f71e104aff06ef4159e9a3d5b54258f05e09a866d6953e4cd3e788a13cda6df",
+      "targetSha": "27b7229185f3f81fbf9ee2d760dba8e71928d1248591b124ba7220c4a5b76417",
+      "pageSha": "e3123fea3fe59db7837aff995d0be236fdd22e196d37ba26f09300da05e8412a",
+      "reviewSha": "07220f74751644e0a0796765c5619f871c643199a311e663573df282d3800bf5",
+      "translation": "有效清潔金屬蝕刻腔室後，使用 HT4580D ScrubPAD 研磨墊與 HT4754 UltraSOLV® Sponge 海綿，按照先前使用 ScrubPADS 研磨墊的相同方式，輕輕刷磨使用 280 號 Diamond ScrubPAD 鑽石研磨墊可能留下的細微刮痕。這個步驟非常重要，必須在所有真空密封表面執行，以確保能有效抽真空。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+      "targetSha": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "f052fcb91f9e969e073b9862576fa59bc0508c455dc27480cc1516e996999bd6",
+      "translation": "e. 開啟製程氣體並使其穩定，接著開啟 RF 射頻電源，製程隨即開始。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+      "targetSha": "dfc9e7dc6e7cf62510dd43fdf06d263425b4917af4ce0e4c24650f0e67880b8e",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "4e61bfa05373f2b6c8e1b3fc16da1a10dec866c303e5215176dbfcfb6db97e6e",
+      "translation": "您必須先決定是否要對晶圓進行乾式鈍化及光阻去除。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 2,
+      "unitSha": "201e23645de378be3aad8581cad4a19e9761f88fa5653b434c011bb70262f768",
+      "targetSha": "56073ef57a366d999597f581dc76d18970c82d41c1d07b9a46f2f9e190de38d9",
+      "pageSha": "c4eb5cfd5cba09f5262b604c46ca5552b6ed97ba4cff3375ef5bf09f208ee621",
+      "reviewSha": "d7d15966f0726eefca5bc61479a08072c720029b64b87d40bd95418a78e2efbb",
+      "translation": "注意：蝕刻製程完成後，必須先進行排放式沖洗，再去除光阻。若未進行排放式沖洗，晶圓上的光阻將很難去除。6 英吋晶圓的濕式鈍化可編入製程程式。"
+    },
+    {
+      "scope": "fab:document-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "page": 1,
+      "unitSha": "2c2f11f7e4d7b88f827912967999d2c725cc8276f85fd720d820a237779218f8",
+      "targetSha": "228049c6dc038e3c4b1355d6bc78b75f9ce961a5792a3ef5a25ccf705f547841",
+      "pageSha": "51b5b894aa0e91e4b95cd03c262bd421ffdccc05680d24ca2136b576520bf523",
+      "reviewSha": "bf2b5b49fd8821dca287fa8da4dd9e08a38e3bcc2707cf1262a8a66c1f3956fe",
+      "translation": "1. 初步清潔：使用 MiraSAT® 擦拭靜電吸盤（ESC）的邊緣，去除任何鬆散的沉積物。重複操作，直到擦拭布上看不到任何沉積物。"
+    },
+    {
+      "scope": "fab:document-5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "edition": "5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",
+      "page": 3,
+      "unitSha": "ff324952f1e7f75f914330d10702d4373028cbfffecbce45725d0b81d08dc909",
+      "targetSha": "1d51a44f19162f725da99b6ea625ade4606abbe8caff1de6b8df0ae6341b90dc",
+      "pageSha": "59e5120c6307a38777fce36dc589c2fcbeab8e914e1692137450dfe22e32a76d",
+      "reviewSha": "4463606d940846c0bf71d2b010ab0bb6481e684b9048636420c37e9678a4caf5",
+      "translation": "可使用 HT4536D-10 UltraSOLV® Diamond ScrubPAD 鑽石研磨墊清潔陶瓷聚焦環。陶瓷零件的最後清潔，請使用 HT4790 UltraSOLV® Wipers 擦拭布擦拭，直到去除所有殘留物。"
     }
   ]
 }

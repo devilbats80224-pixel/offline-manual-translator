@@ -30,7 +30,7 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
 });
 test('only exact prior-reviewed source-context target fingerprints enter the bundled candidate',async()=>{
  const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
- assert.equal(H(bytes),'1bd9a740f1ff754c88aeabca10a32558b689a1c7578f25a14517accd97857462');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,156);
+ assert.equal(H(bytes),'92db264d27190ff426c73f62898f67b1d7a238dfabe961a9b92407d68892b2f0');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,183);
  const baseline={schema:seed.schema,rows:seed.rows.slice(0,127)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');
  const queryPairs=manifest.rows.filter(r=>verifiedPublicQuerySource(r.sha256)===r.sourceUrl).map(r=>[r.sha256,r.sourceUrl]).sort((a,b)=>a[0].localeCompare(b[0]));
  assert.equal(H(JSON.stringify(queryPairs)),'f98da762327eadf67ea03721713a3c3c1fc0d7e79136b3a9e7c84e10716c4b62');
@@ -39,8 +39,8 @@ test('only exact prior-reviewed source-context target fingerprints enter the bun
  const seen=new Set(),prior=new Set(backfill.rows.map(r=>JSON.stringify([r.edition,r.page,r.sourceSHA]))),targets=new Map();
  for(const r of backfill.rows){const a=targets.get(r.sourceSHA)??new Set();a.add(r.targetSHA);targets.set(r.sourceSHA,a);}
  for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),priorQueryEditions.has(r.edition)?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
- assert.equal(new Set(seed.rows.map(r=>r.edition)).size,36);
- assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,115);
+ assert.equal(new Set(seed.rows.map(r=>r.edition)).size,40);
+ assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,128);
 });
 
 test('nine newly current-source-reproved prior v2 entries append without displacing the original107',()=>{
@@ -108,6 +108,17 @@ test('three final lexical-held exact targets preserve prior152 after actual corr
 
 test('one repeated scoped lexical role appends without displacing exact155',()=>{
  const baseline={schema:seed.schema,rows:seed.rows.slice(0,155)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'112c353056a78256c14a60f2923bbe967c4729c5467bf3fd90a676eecf24df0c');
- const added=seed.rows.slice(155),expected=[["5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",3,"2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781","bb9dafe71f9ad685986d124154114e3d2a2a66c9f1c04129d0c31517f39086ab","c36561bc7b79eefb3d0d761f3f46207bf104acabf9f90bf10e389b2ddc580033","786c63d41081a51b6b977df4bbc55ebfe71579167de9cd919e2712acbe6eb35a"]];
+ const added=seed.rows.slice(155,156),expected=[["5f4259f3ac252a76195ab765034c46370c07c71a645c0828a7129cd0d799f630",3,"2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781","bb9dafe71f9ad685986d124154114e3d2a2a66c9f1c04129d0c31517f39086ab","c36561bc7b79eefb3d0d761f3f46207bf104acabf9f90bf10e389b2ddc580033","786c63d41081a51b6b977df4bbc55ebfe71579167de9cd919e2712acbe6eb35a"]];
  assert.deepEqual(added.map(r=>[r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),expected);assert.ok(added.every(r=>H(r.translation)===r.targetSha&&r.translation.split('擋板').length===3));
+});
+
+test('27 independently corrected current source-owner and selected-page-reviewed targets append without changing previous156',()=>{
+ const prior={schema:seed.schema,rows:seed.rows.slice(0,156)};
+ assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'1bd9a740f1ff754c88aeabca10a32558b689a1c7578f25a14517accd97857462');
+ const added=seed.rows.slice(156);assert.equal(added.length,27);
+ const tuple=r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha];
+ assert.equal(H(JSON.stringify(added.map(tuple))),'e3ac4ebb0118f9c883421ea2fec73b5d44a9236e8881122c18bce6611ca8f9a7');
+ assert.equal(new Set(added.map(r=>r.unitSha)).size,27);assert.equal(new Set(added.map(r=>r.edition)).size,14);assert.equal(new Set(added.map(r=>r.edition+':'+r.page)).size,21);
+ const existingSources=new Set([...prior.rows.map(r=>r.unitSha),...backfill.rows.map(r=>r.sourceSHA)]);
+ for(const row of added){assert.equal(existingSources.has(row.unitSha),false);assert.equal(H(row.translation),row.targetSha);assert.ok(verifiedPublicSource(row.edition));}
 });

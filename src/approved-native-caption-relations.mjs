@@ -57,7 +57,14 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if((m=t.match(/^out (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,unloadedSpongeFragment)&&hit(ctx?.prev2,/^Sponge$/iu)&&hit(ctx?.prev3,loadedSpongeFragment))
   return m[1]+' 無塵清潔海綿。';
  if(/^rinse$/iu.test(t)&&hit(ctx?.prev,afterSpongeFragment)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded UltraSOLV[®™]? Sponge$/iu))return '沖洗後。';
- if((m=t.match(/^onto (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Unloading technique$/iu)&&hit(ctx?.next,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu))
+
+ const scrubComplete=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Chamber Scrub Complete$/iu;
+ const scrubPrep=/^After (?![^,]{0,100}\b(?:not|never|without|avoid)\b)(?=[^,]{1,100}\bchamber\b)[^,]{1,100}\bcleaned,\s*(?:take|use) (?:freshly )?rinsed(?: out)? UltraSOLV[®™]? Sponge and (?:thoroughly )?wipe(?: out)? and prep(?:are)? (?:the )?chamber for FINAL IPA WIPE(?: PROCEDURE)? \(See Fig\.?\s+\d+[a-z]?\)$/iu;
+ const scrubTools=/^Diamond ScrubPAD[®™]? (?:&|and) UltraSOLV[®™]? Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time:$/iu;
+ const unloaded=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu;
+ const followingScrubComplete=hit(ctx?.next,scrubComplete)&&hit(ctx?.next2,scrubTools)&&hit(ctx?.prev2,unloaded)&&hit(ctx?.prev3,scrubPrep);
+ const wholeScrubComplete=hit(ctx?.next2,scrubComplete)&&hit(ctx?.next3,scrubTools)&&hit(ctx?.prev,unloaded)&&hit(ctx?.prev2,scrubPrep);
+ if((m=t.match(/^onto (UltraSOLV[®™]?) Sponge$/iu))&&hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Unloading technique$/iu)&&(hit(ctx?.next,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)||followingScrubComplete)&&hit(ctx?.prev2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu))
   return '至 '+m[1]+' 無塵清潔海綿上。';
  const f=t.match(fig);
  if(!f)return null;
@@ -65,7 +72,7 @@ export function readApprovedNativeCaptionRelation(t,ctx){
  if(/^Unloading technique$/iu.test(b)&&
   hit(ctx?.prev,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu)&&
   hit(ctx?.next,/^onto UltraSOLV[®™]? Sponge$/iu)&&
-  hit(ctx?.next2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu))
+  (hit(ctx?.next2,/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Loaded Diamond ScrubPAD[®™]?$/iu)||wholeScrubComplete))
   return p+'卸除研磨墊上沾附的殘留物';
  if((m=b.match(/^Loaded (Diamond ScrubPAD[®™]?)$/iu))){
   const comparison=hit(ctx?.prev,/^onto UltraSOLV[®™]? Sponge$/iu)&&

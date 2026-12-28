@@ -187,12 +187,12 @@ export function reservePdfPreviewForSave(job,generation,writeCurrent,signal){
 
 // Never hold a merged full-document preview in front of first-page paint.
 // Cache at most two pages from the exact current translation inputs.
-export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,bodyOnly=false,figureRevision,uiCurrent=null,uiPhase=null}={}){
+export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,bodyOnly=false,figureRevision,uiCurrent=null,uiPhase=null,nativeBasePreviewOnly=false}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.reject(new StaleRenderGenerationError());
  pdfPreviewSections(job.doc.sections??job.sections,page);
  const visualReader=previewVisualFigureReader(job,page,figureRevision),figure=bodyOnly?undefined:visualReader.figure(job,page);
- const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent,bodyOnly];
+ const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent,bodyOnly,nativeBasePreviewOnly];
  const generation=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
  requireCurrentRenderGeneration(generation);
  if(uiCurrent!==null&&(typeof uiCurrent!=='function'||uiCurrent()!==true))return Promise.reject(new StaleRenderGenerationError());
@@ -209,7 +209,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,body
  const stopped=()=>value.pending&&visible&&visible.current()!==true;
  value.promise=Promise.resolve().then(()=>runPdfPreviewExport(job,generation,stopped,()=>value.background,async (signal,uiCheckpoint)=>{
   requireCurrentRenderGeneration(generation);visible?.observe('ui-fallback-export-start');
-  const result=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted||stopped(),nativeReviewedCurrent:generation.current,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{})});
+  const result=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted||stopped(),nativeReviewedCurrent:generation.current,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{})});
   visible?.observe('ui-fallback-export-end');requireCurrentRenderGeneration(generation);if(stopped())throw new StaleRenderGenerationError();value.pending=false;return result;
  },null,visible));
  cache.set(page,value);
@@ -414,7 +414,7 @@ function priorBodyAlreadyHasAdaptiveOwners(old,cover){
   return good&&Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent')?.value===proof.value&&proof.value()===true&&currentDamagedPreviewCover(cover);
  }catch{return false;}
 }
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false}={}){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
@@ -422,8 +422,8 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  if(!state){state={cache:new Map(),tail:Promise.resolve(),last:null};directFrames.set(job,state);}
  const observation=createCachedAdaptiveObservation(nativeOrdinaryAdaptiveObserve),note=observation.emit;
  const visualReader=previewVisualFigureReader(job,page,figureRevision),figure=bodyOnly?undefined:visualReader.figure(job,page);
- const cover=currentDamagedPreviewCover(nativeReviewedDamagedCover)?nativeReviewedDamagedCover:null;
- const adaptive=currentDamagedPreviewCover(nativeOrdinaryAdaptiveCover)?nativeOrdinaryAdaptiveCover:null;
+ const cover=!nativeBasePreviewOnly&&currentDamagedPreviewCover(nativeReviewedDamagedCover)?nativeReviewedDamagedCover:null;
+ const adaptive=!nativeBasePreviewOnly&&currentDamagedPreviewCover(nativeOrdinaryAdaptiveCover)?nativeOrdinaryAdaptiveCover:null;
  const managedNormal=typeof nativeNormalPreviewReady==='function'&&typeof allocateTarget!=='function'&&typeof job.doc.nativeNormalPreviewRevision==='function';
  if(bodyOnly&&(!managedNormal||imageCurrent!==undefined)||priorBodyPreview!==null&&(!managedNormal||bodyOnly||!readCurrentBodyOnlyPreview(priorBodyPreview,{doc:job.doc,page})))return Promise.reject(new StaleRenderGenerationError());
  if(uiCurrent!==null&&(typeof allocateTarget==='function'||typeof uiCurrent!=='function'||uiCurrent()!==true))return Promise.reject(new StaleRenderGenerationError());
@@ -462,11 +462,11 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    }
   }
  }
- const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent,cover,adaptive,managedNormal,normalRevision,bodyOnly,priorBodyPreview];
+ const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent,cover,adaptive,managedNormal,normalRevision,bodyOnly,priorBodyPreview,nativeBasePreviewOnly];
  const generation=completedUnknownGeneration??capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
- if(old&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
+ if(old&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||nativeBasePreviewOnly||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
   if(background!==true)old.background=false;
   if(uiCurrent&&old.visible){old.uiCurrent=uiCurrent;old.uiPhase=uiPhase;old.refreshAdaptive=refreshNativeOrdinaryAdaptiveCover;old.prioritizeRecognition=nativeScopedPreview&&prioritizeRecognition===true;notifyRecognitionPriority();}
   state.cache.delete(page);state.cache.set(page,old);state.last=old;
@@ -477,7 +477,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  // Only the actual active holder may be retired. A newer queued
  // request cannot hide the still-running old selected page. Fallback
  // output and direct output share this same visible UI custody.
- const value={scope,generation,cover,adaptive,requestedAdaptive:nativeOrdinaryAdaptiveCover,observation,refreshAdaptive:refreshNativeOrdinaryAdaptiveCover,background:background===true,promise:null,uiCurrent,uiPhase,pending:true,visible:null,page,prioritizeRecognition:nativeScopedPreview&&prioritizeRecognition===true};
+ const value={scope,generation,cover,adaptive,requestedAdaptive:nativeBasePreviewOnly?null:nativeOrdinaryAdaptiveCover,observation,refreshAdaptive:refreshNativeOrdinaryAdaptiveCover,background:background===true,promise:null,uiCurrent,uiPhase,pending:true,visible:null,page,prioritizeRecognition:nativeScopedPreview&&prioritizeRecognition===true};
  const visible=value.visible=makeVisibleUiLease(job,page,value);visible?.observe('ui-direct-queued');retireStaleVisibleExports(visible);
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
@@ -513,7 +513,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
     deliveredAdaptive=null;note('direct-adaptive-cover-current-held');
     if(!selectedCurrent())throw new StaleRenderGenerationError();
    }
-   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativeBodyOnlyPreview:bodyOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
+   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;

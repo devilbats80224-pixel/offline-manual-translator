@@ -67,3 +67,14 @@ test('actual complete TEL and AMAT structured headings use current vacuum chambe
  assert.equal(pin.priorTargetSHA,am[7]);assert.equal(pin.targetSHA,H(catalogueTarget));assert.equal(currentCatalogueReadingTargets[pin.targetSHA],catalogueTarget);assert.deepEqual(translationIssues(am[0],catalogueTarget,true),[]);
  assert.equal(recoveredMaintenanceStructuredFieldLabels(am[0],catalogueTarget),null,'noncanonical catalogue variant needs its own current style proof');
 });
+
+test('generic chamber names in complete recovered maintenance roles remain Chinese while printed model fields stay literal',()=>{
+ const purpose=['The purpose of this document is to outline a detailed preventive maintenance (PM) procedure for AMAT PVD TxZ chamber tools','focusing on vacuum chamber cleaning to enhance tool uptime, 1st pass recovery rates, and post PM particle performance.','This procedure utilizes Foamtec’s vacuum chamber cleaning products to achieve these goals efficiently and effectively.'].join(', ').replace('performance., This','performance. This');
+ const p=recoveredMaintenanceReading(purpose);assert.ok(p?.text);assert.match(p.text,/AMAT PVD TxZ 腔室.*真空腔室清潔.*有效且高效率/u);assert.doesNotMatch(p.text,/Chamber/u);
+ const wipe=['8.6 Chamber Cleaning (Continued): Once the chamber has been thoroughly cleaned, perform a final wipe down using the HT5790S-EHS MiraSAT® MiraWIPE®.','Continue wiping the chamber surfaces with fresh MiraSAT® wipes until no visible residue remains on the wipe.','This confirms the completion of the cleaning process.'].join(' ');
+ const w=recoveredMaintenanceReading(wipe);assert.ok(w?.text);assert.match(w.text,/8\.6 腔室清潔（續）：腔室徹底清潔後.*HT5790S-EHS MiraSAT® MiraWIPE®.*直到.*殘留物/u);assert.doesNotMatch(w.text,/Chamber/u);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(wipe,w.text,{maintenance:true}),true);
+ assert.equal(recoveredMaintenanceReading(wipe.replace('fresh MiraSAT® wipes','unrelated material')),null);
+ const lid='5.2 Lid Cleaning: Use the same 360 Diamond ScrubPAD® for cleaning the lid that was used for the chamber portion. The 360 Diamond ScrubPAD® must ONLY be used on NON-VACUUM sealing surfaces, specifically the vertical surfaces of the lid.';
+ const l=recoveredMaintenanceReading(lid);assert.match(l.text,/清潔腔室時相同.*360.*僅可用於非真空密封表面/u);assert.doesNotMatch(l.text,/Chamber/u);
+});

@@ -1,6 +1,6 @@
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {readAdaptiveRecoveredAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
-import {matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.mjs';
+import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
@@ -737,7 +737,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
  const draftComplete=typeof ordinaryDraftCurrent==='function',reviewedComplete=typeof completeGroupCurrent==='function',completeGroup=draftComplete||reviewedComplete,exactLegacy=typeof exactLegacyCurrent==='function';
  const adaptiveChunked=typeof adaptiveChunkedCurrent==="function",decorated=!!decoration&&typeof decoration.current==="function",microUnit=typeof microCurrent==="function";
  const generic=typeof genericCurrent==='function';
- const singleton=typeof singletonCurrent==='function',selectedNormal=singleton?s=>normal(s).replace(/\uFB01/gu,'fi'):normal;
+ const singleton=typeof singletonCurrent==='function';
  const seventh=typeof seventhCurrent==='function',preserved=typeof preservedCurrent==='function';
  const exactOversize=source instanceof Uint8Array&&source.length===14783623&&sourceSha==='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03'&&pageNumber===1&&displayRotation===0&&Array.isArray(targets)&&targets.length===(seventh?7:6);
  if(seventh&&(!exactOversize||!exactTelSeventhTargets(targets)))return null;
@@ -824,21 +824,8 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   const selected=[],ranges=[],operatorGroups=[];let microChanges=0;
   for(const {scope,original} of targets){
    const needle=normal(original),matches=[],identity=microUnit?compileNativeMicroUnitIdentity(original):null;if(microUnit&&!identity)return fail('source-glyph-group');
-   if(recovered){const exact=matchRecoveredPhysicalLineShows(before.out,scope,original);if(!exact)return fail('source-glyph-group');matches.push(...exact);}
-   else{
-    for(let start=0;start<before.out.length;start++){
-     const first=before.out[start];
-     if(!normal(first.text)||!first.eligible||!inside(first.bounds,scope,.25))continue;
-     let reading='';const group=[];
-     for(let index=start;index<Math.min(before.out.length,start+24);index++){
-      const run=before.out[index],part=selectedNormal(run.text);if(!part)continue;
-      if(!run.eligible||!inside(run.bounds,scope,.25))break;
-      reading+=part;group.push(index);
-      if(identity?identity.exact(reading):reading===needle){matches.push(group);break;}
-      if(!(identity?identity.prefix(reading):needle.startsWith(reading)))break;
-     }
-    }
-   }
+   const exact=recovered?matchRecoveredPhysicalLineShows(before.out,scope,original):matchBoundedNativeLineShows(before.out,scope,original,{microIdentity:microUnit,ligatureFi:singleton});
+   if(!exact)return fail('source-glyph-group');matches.push(...exact);
    if(matches.length!==1)return fail('source-glyph-group');
    const [group]=matches;
    if(group.some(i=>selected.includes(i))||

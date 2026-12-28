@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import pack from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
+import {selectReviewedNativeShapeVariant,publicReconstructedBodyPages} from '../src/public-reconstructed-body-reading.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+test('exact current reviewed shapes keep prior source records and independently select whole native owners',()=>{
+ const expected=['35fb6a48a3412816365ba59d78537eade60e1575115f0dba7256eed5fad8d44a','d61709a9f9e5fa53270198b740289308e2227fa5fe0789b9c16fd5fcb5084d78','2acee82e98cbcd9be3598201313684fb86344c5c7183a239c358aa6111ee897c'];
+ assert.equal(pack.pages.length,74);assert.equal(H(JSON.stringify(pack.pages.slice(0,67))),'93b2b492771808cbc2573fe8708e69f67ca53a3228dd00326466377a58a1b466');
+ assert.deepEqual(pack.pages.slice(67).map(p=>H(JSON.stringify(p))),['67094865df6eef414452519a79e1fd76b9eadec9de0b9e4c8df1dcd1598cb0ab','bcda55b1a8ac0802430e6a18f17f23be1fefec13e501d03b0c42afe3e0ea8164','395c2a2e728940da15410b10984339dc08ca5bc629f8185d415e3ae337827628','f6878db10c0eb1e9d6d5e714e59c171cfaeef0be3a6c668a748134265a8e69e4','ccef8580bc3e05cafbc1be0660a5029cbf2dd8435e0ca800ec4a93ba11560930','e5512b95990be783e3812e540c3ea4b50020a23d4aab599ca460b5e08582bc9d','2726b42d7ff795e37a38cffbfeb8f30c9ad2eb289efd9c4c3362c3f88f131681']);
+ assert.deepEqual(pack.sourceShapeVariants.map(v=>H(JSON.stringify(v))),expected);
+ for(const variant of pack.sourceShapeVariants){
+  const prior=pack.pages.find(p=>p.edition===variant.edition&&p.page===variant.page);
+  assert.ok(prior);
+  const shape={rawSHA:variant.rawSHA,nativeSHA:variant.nativeSHA,fontPartitionSHA:variant.fontPartitionSHA};
+  assert.equal(selectReviewedNativeShapeVariant(prior,pack.sourceShapeVariants,shape),variant);
+  assert.equal(selectReviewedNativeShapeVariant(prior,pack.sourceShapeVariants,{...shape,nativeSHA:prior.nativeSHA}),null);
+  for(const key of Object.keys(shape))assert.equal(selectReviewedNativeShapeVariant(prior,pack.sourceShapeVariants,{...shape,[key]:'0'.repeat(64)}),null);
+  assert.equal(selectReviewedNativeShapeVariant(prior,[variant,{...variant}],shape),null);
+  assert.equal(selectReviewedNativeShapeVariant(prior,[{...variant,edition:'0'.repeat(64)}],shape),null);
+  assert.equal(selectReviewedNativeShapeVariant(prior,[{...variant,pageCount:prior.pageCount+1}],shape),null);
+  assert.equal(publicReconstructedBodyPages.filter(p=>p.edition===prior.edition&&p.page===prior.page).length,1);
+  assert.equal(prior.groups.some(g=>variant.groups.includes(g)),false);
+  for(const g of variant.groups){assert.equal(H(g.target),g.targetSHA);assert.ok(g.rows.every(r=>Object.keys(r).sort().join(',')==='index,ownerSHA,sourceSHA'));assert.match(g.target,/\p{Script=Han}/u);}
+ }
+ const prior=pack.pages.find(p=>p.edition===pack.sourceShapeVariants[0].edition&&p.page===1);
+ assert.equal(H(JSON.stringify(prior)),'3111c52ae286a76c7eee84445152a32d85f4041c649a211c9e99c8a18589d09b');
+ assert.equal(prior.groups.length,6);
+ assert.deepEqual(pack.sourceShapeVariants[0].groups.map(g=>g.sourceSHA),['383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce','d380956cde11929fe27068acd4a6c6e2ea8cb6978955df93071526bcfe3abf7b','a8bb4d9f62ebeac2723666e1e275a41b028944700db5c872b4f6dab18b49fa60']);
+});
+import {readFile} from 'node:fs/promises';
+import {compileSourceExtraction} from './source-extraction-closure.mjs';
+import {recordNativeItemOwnership,nativeLineSourceProjection,nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
+
+test('actual private reconstructed source reader chooses old or current independently, and rejects duplicate, foreign, and observed drift',async()=>{
+ const sourceURL=new URL('../src/public-reconstructed-body-reading.mjs',import.meta.url),code=await readFile(sourceURL,'utf8');
+ const compile=await compileSourceExtraction({sourceURL,source:code,body:code.replace(/^import .*;$/gmu,'').replace(/^export /gmu,''),mockImports:['catalog','reviewedComplete'],
+  suffix:'return {snapshot,reviewedFontNames,fontPartitionSHA,reviewedOwnerSHA,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading};'});
+ const source=new Uint8Array([16,38,5,42]),edition=H(source),texts=['Header row','Clean the component.','Inspect the component.','Other','note.'];
+ const raw={items:texts.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,20,100-i*16],width:60,height:10,hasEOL:true,fontName:'f'}))};
+ const view={width:220,height:140,rotation:0,transform:[1,0,0,-1,0,140],viewBox:[0,0,220,140],convertToPdfPoint:(x,y)=>[x,140-y]};
+ function section(group){
+  const boxes=raw.items.map(r=>({...nativeLineSourceProjection([r]),noOverlay:false}));
+  const units=group.map(ids=>{const selected=ids.map(i=>boxes[i]),text=selected.map(b=>b.text).join(' ');return {text,orig:text,boxes:selected,tr:null};});
+  const s={p:1,label:'PDF 第 1 頁',view:{...view},units};recordNativeItemOwnership(raw,s,new Map(boxes.map((b,i)=>[b,[i]])));return s;
+ }
+ const oldSection=section([[0],[1],[2],[3],[4]]),currentSection=section([[0],[1],[2],[3,4]]),basis=compile({catalog:[],reviewedComplete:{ownerProofVersion:2,pages:[]}});
+ function pin(s,indices,target){
+  const snap=basis.snapshot(raw,s),names=basis.reviewedFontNames(snap),owner=nativeItemOwnershipForPage(s);
+  assert.ok(owner);const rows=indices.map(index=>({index,sourceSHA:H(s.units[index].text),ownerSHA:basis.reviewedOwnerSHA(owner.rows[index],snap,names)}));assert.ok(rows.every(r=>r.ownerSHA));
+  return {edition,page:1,pageCount:1,rotation:0,rawCount:raw.items.length,rawSHA:H(snap.rawShape),nativeSHA:H(snap.nativeShape),fontPartitionSHA:basis.fontPartitionSHA(names),groups:[{rows,sourceSHA:H(indices.map(i=>s.units[i].text).join(' ')),targetSHA:H(target),target,previousSHA:H(s.units[indices[0]-1].text),nextSHA:H(s.units[indices.at(-1)+1].text)}]};
+ }
+ const old=pin(oldSection,[1],'清潔零組件。'),variant=pin(currentSection,[1,2],'清潔零組件。檢查零組件。');
+ assert.equal(old.rawSHA,variant.rawSHA);assert.notEqual(old.nativeSHA,variant.nativeSHA);
+ const run=(variants)=>compile({catalog:[],reviewedComplete:{ownerProofVersion:2,pages:[structuredClone(old)],sourceShapeVariants:structuredClone(variants)}});
+ const exact=run([variant]),input=s=>({source,edition,pageCount:1,raw,section:s,sections:[s]});
+ const a=await exact.preparePublicReconstructedBodyReading(input(oldSection));assert.ok(a);
+ assert.deepEqual(exact.readPublicReconstructedBodyReading(a).readings.map(r=>r.target),['清潔零組件。']);
+ const b=await exact.preparePublicReconstructedBodyReading(input(currentSection));assert.ok(b);
+ assert.deepEqual(exact.readPublicReconstructedBodyReading(b).readings.map(r=>r.target),['清潔零組件。檢查零組件。']);
+ assert.equal(exact.readPublicReconstructedBodyReading(b).paintAuthority,false);
+ const duplicate=run([variant,variant]);assert.equal(await duplicate.preparePublicReconstructedBodyReading(input(currentSection)),null);
+ assert.ok(await duplicate.preparePublicReconstructedBodyReading(input(oldSection)));
+ assert.equal(await exact.preparePublicReconstructedBodyReading({...input(currentSection),source:Uint8Array.of(9)}),null);
+ const box=currentSection.units[1].boxes[0],x=box.x;box.x+=1;assert.equal(exact.readPublicReconstructedBodyReading(b),null);box.x=x;
+ assert.equal(exact.readPublicReconstructedBodyReading(b),null,'observed drift remains revoked, no ABA');
+});

@@ -66,15 +66,15 @@ test('actual automatic document queue skips selected page, missing cover and unc
 
 });
 
-test('automatic current-page provisional frame avoids optional source carriers until that page is ready, not all figures',async()=>{
+test('first current preview avoids optional source carriers until the actual base frame has mounted',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('const adaptiveCover=',app.indexOf('async function renderComparisonPage(')),
    defer=app.lastIndexOf('const deferNativeProof=',start),end=app.indexOf('const frame=',start);
  assert.ok(start>=0&&end>start);
  // Run the actual producer selection seam, not an interchangeable mock of the decision.
  const source=app.slice(defer>=0?defer:start,end);
- const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false}={})=>{
-   let calls=[];const j={},stage={dataset:deferred?{nativeProofDeferred:'true'}:{}};
+ const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false}={})=>{
+   let calls=[];const j={},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
    const bind={background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,
     uiPhase:()=>{},coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
     prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return {rows:[]};},
@@ -85,8 +85,9 @@ test('automatic current-page provisional frame avoids optional source carriers u
  };
  assert.deepEqual(run(),{calls:[],result:{adaptiveCover:null,damagedCover:null}},'initial incomplete own-figure generation does not start expensive carriers');
  assert.deepEqual(run({retain:true,deferred:true}).calls,[],'same provisional frame cannot repeat carrier work');
- for(const input of [{imagesReady:true},{explicitSelection:true},{background:false},{retain:true,deferred:false},{bodyOnly:true}])
-   assert.deepEqual(run(input).calls,['adaptive','attempt','damaged'],'ready, explicit or previously full frame keeps complete native route');
+ for(const input of [{imagesReady:true},{explicitSelection:true},{background:false},{bodyOnly:true},{retain:true,priorBody:true,imagesReady:true}])
+   assert.deepEqual(run(input).calls,[],'first body/full or current figure upgrade mounts a truthful ordinary base without optional preflight');
+ for(const input of [{retain:true,imagesReady:true},{retain:true,explicitSelection:true},{retain:true,background:false}])assert.deepEqual(run(input).calls,['adaptive','attempt','damaged'],'already mounted current base enables exact advanced proof');
 });
 
 test('actual progressive UI reacts only to a private changed native receipt for the current mounted page',async()=>{

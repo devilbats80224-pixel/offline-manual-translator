@@ -13,7 +13,7 @@ import {noteCurrentPreviewAttempt} from '../src/current-page-completion.mjs';
 // native owners, placement queue or mounted completion. Normal source and
 // generation checks below still execute, with these optional boundaries held.
 const noReviewedCover=()=>null;
-const currentPreviewHarness=()=>({currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
+const currentPreviewHarness=()=>({currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
 
 function unseen(){
  const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});
@@ -232,7 +232,7 @@ test('image-only committed frame and cache latch exact OCR-current predicate aft
  assert.match(app,/imageCurrent=j\.doc\.hasEnglish===false&&!hasReviewedRaster\?imageOnlyPreviewCurrent:undefined/u);
  assert.match(app,/capturePdfPageRenderGeneration\(j,p,imageCurrent,\{bodyOnly,figureRevision:\(\)=>coverageRevision\(j\)\}\)/u);
  assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent,background,[^\n]*?bodyOnly,priorBodyPreview,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase/u);
- assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background,bodyOnly,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase\}\)/u);
+ assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background,bodyOnly,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase,nativeBasePreviewOnly:deferNativeProof\}\)/u);
  const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
  const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
  const image={lines:['FOCUS'],result:['對焦']};let calls=0,live=true;
@@ -625,17 +625,22 @@ test('actual mounted BODY and full direct completion audit do not block first br
  assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false),true);callbacks.shift()();stage.dataset.updating='true';callbacks.shift()();assert.equal(audits,2);
  assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false),false);assert.equal(callbacks.length,0);delete stage.dataset.updating;
  idle=false;assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false),true);callbacks.shift()();callbacks.shift()();current=false;idle=true;drainMountedCompletionAudit();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,2,'stale pending audit never starts after settle');current=true;
- // Full direct is newly deferred; non-direct and incomplete-image routes
- // keep the former synchronous audit. The old full-direct tail is RED.
+ // A deferred full fallback base must also schedule the exact current
+ // post-paint upgrade. Nondeferred fallback retains synchronous audit.
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
  const start=render.indexOf('    const compactControls='),end=render.indexOf('    setButtons();',start);assert.ok(start>=0&&end>start);
- let immediate=0,deferred=0;
- const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,p:2,bodyOnly:true,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:()=>{deferred++;return true;},ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
+ let immediate=0,deferred=0,upgrades=0,paintCallback=null;
+ const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,p:2,bodyOnly:true,deferNativeProof:false,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:(...args)=>{deferred++;paintCallback=args[9];return true;},refreshPdfPreviewProgress:()=>upgrades++,ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
  new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));
  assert.equal(immediate,0);assert.equal(deferred,1);
  tailBindings.bodyOnly=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,0);assert.equal(deferred,2);
  tailBindings.frame=null;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,1);assert.equal(deferred,2);
  tailBindings.frame={};tailBindings.imagesReady=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,2);
+ tailBindings.frame=null;tailBindings.pdf.direct=false;tailBindings.imagesReady=true;tailBindings.deferNativeProof=true;
+ new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,3);assert.equal(typeof paintCallback,'function');assert.equal(upgrades,0);
+ // Use the real mounted generation/RAF path, not just an acknowledged callback.
+ assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false,paintCallback),true);callbacks.shift()();assert.equal(upgrades,0);callbacks.shift()();assert.equal(upgrades,0);await new Promise(resolve=>setTimeout(resolve,5));assert.equal(upgrades,1);
+ assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false,paintCallback),true);callbacks.shift()();current=false;callbacks.shift()();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(upgrades,1,'stale non-direct generation cannot start advanced proof');current=true;
 });
 
 // Selected current reading witness does not re-prove unrelated page cards.

@@ -368,7 +368,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   }catch(error){await close();throw error;}
   finally{slot.busy=false;slot.range=null;
    if(sharedSource&&source&&!stopped()&&![...slots.values()].some(s=>s.busy)){
-    const cleanup=Promise.resolve().then(()=>source.cleanup?.());cleanupPromise=cleanup;try{await cleanup;if(!stopped())try{observe?.('band-cleanup',last);}catch{/* Diagnostic only. */}}catch(error){await close();throw error;}finally{if(cleanupPromise===cleanup)cleanupPromise=null;}
+    const cleanup=Promise.resolve().then(()=>source.cleanup?.());cleanupPromise=cleanup;try{await active(cleanup);if(!stopped())try{observe?.('band-cleanup',last);}catch{/* Diagnostic only. */}}catch(error){await close();throw error;}finally{if(cleanupPromise===cleanup)cleanupPromise=null;}
    }
   }
  }};

@@ -749,7 +749,13 @@ function refreshPdfPreviewProgress(j){
   if(compareJob!==j)return;
   syncPdfPreviewOptions(j);
   const page=Number($('pdf-compare-page').value),stage=$('pdf-compare-stage');
-  if(stage.dataset.ready!=='true'||stage.dataset.page!==String(page))return;
+  if(stage.dataset.ready!=='true'||stage.dataset.page!==String(page)){
+    const pending=typeof pendingInitialNativePreview==='undefined'?null:pendingInitialNativePreview;
+    if(pending&&j===current&&pending.job===j&&pending.doc===j.doc&&pending.page===page&&pending.ticket===compareTicket&&pending.imagesReady===false&&!pending.superseded&&!previewPageWaitingForImages(j,page)&&!pdfPreviewSaveReserved()){
+      pending.superseded=true;void renderComparisonPage({background:true});
+    }
+    return;
+  }
   const hasImages=String(!previewPageWaitingForImages(j,page));
   if(staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent)||stage.dataset.imagesReady!==hasImages){
     if(stage.dataset.nativeBodyOnly==='true'&&hasImages==='true'){
@@ -763,6 +769,11 @@ function refreshPdfPreviewProgress(j){
     }
     if(stage.dataset.updating!=='true')void renderComparisonPage({preserveVisible:true,background:true});
     return;
+  }
+  if(stage.dataset.nativeProofDeferred==='true'&&hasImages==='true'&&stage.dataset.updating!=='true'&&j===current&&!pdfPreviewSaveReserved()){
+    const before=$('pdf-compare-before'),pending=pendingMountedBodyPaints.get(before);
+    if(pending?.live()===true)return;
+    if(before&&!attemptedDeferredNativeFrames.has(before)){attemptedDeferredNativeFrames.add(before);void renderComparisonPage({preserveVisible:true,background:true});return;}
   }
   if(stage.dataset.updating!=='true'&&!pdfPreviewSaveReserved()&&typeof j.doc.nativeNormalPreviewRevision==='function'&&nativeNormalPreviewUpgradeNeeded(j,page,$('pdf-compare-before'),$('pdf-compare-after'))){void renderComparisonPage({preserveVisible:true,background:true});return;}
   // A new actual committed body/figure/approved cover warrants one
@@ -2317,7 +2328,8 @@ function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null}={}){
 // Current source-owner/group/association/actual Preview evidence. The
 // source-only observation is available on each page commit, before export.
 const currentNativeCompletionNotes=new WeakMap(),nativeDocumentPlacementQueues=new WeakMap();
-let activeNativeUiRenderTicket=null;
+let activeNativeUiRenderTicket=null,pendingInitialNativePreview=null;
+const attemptedDeferredNativeFrames=new WeakSet();
 function inspectCurrentNativePageCompletion(j,page,live,readPlacement,checkpoint=null){
  const doc=j.doc,entry=j.sections[page-1];
  const args={doc,entry,page,current:live,readCoverage:checkpoint?(current,cooperate)=>pageCoverageYielding(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc),current,checkpoint:cooperate}):()=>pageCoverage(doc,page-1,entry,{maintenance:documentMaintenanceFor(doc)}),readAssociation:()=>readTranslationAssociationPageEvidence(doc,entry,page),readParagraphs:()=>nativeParagraphObservation(j,entry),readPlacement};
@@ -2759,10 +2771,10 @@ function deferMountedNativeBodyCompletion(j,page,cover,ticket,generation,before,
   const doc=j.doc,stage=$('pdf-compare-stage'),live=()=>{try{return j===current&&compareJob===j&&j.doc===doc&&compareTicket===ticket&&stage===$('pdf-compare-stage')&&stage.dataset.page===String(page)&&stage.dataset.ready==='true'&&(bodyOnly?stage.dataset.nativeBodyOnly==='true'&&stage.dataset.imagesReady==='false':stage.dataset.nativeBodyOnly!=='true'&&stage.dataset.imagesReady==='true'&&stage.dataset.updating!=='true')&&Number($('pdf-compare-page').value)===page&&before===$('pdf-compare-before')&&after===$('pdf-compare-after')&&committedRenderFrameCurrent(before,generation)&&committedRenderFrameCurrent(after,generation);}catch{return false;}};
   if(!live()||typeof requestAnimationFrame!=='function')return false;
   const pending={live};releasePaint=()=>{if(pendingMountedBodyPaints.get(before)===pending)pendingMountedBodyPaints.delete(before);};
-  if(bodyOnly)pendingMountedBodyPaints.set(before,pending);
+  if(bodyOnly||typeof onPaint==='function')pendingMountedBodyPaints.set(before,pending);
   requestAnimationFrame(()=>{if(!live()){releasePaint();return;}requestAnimationFrame(()=>{
    if(!live()){releasePaint();return;}releasePaint();uiPhase('ui-first-paint');
-   if(bodyOnly&&typeof onPaint==='function')setTimeout(()=>{if(live())onPaint();},0);
+   if(typeof onPaint==='function')setTimeout(()=>{if(live())onPaint();},0);
    // Normal user input/frame observation is allowed before every expensive
    // passive audit phase, not only before the first paint. Never hold up
    // the already committed current Canvas or change Save eligibility.
@@ -2821,7 +2833,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
       ()=>{void renderComparisonPage();});
     return;
   }
-  activeNativeUiRenderTicket=ticket;let pendingCanvases,normalReviewReady=false;
+  activeNativeUiRenderTicket=ticket;pendingInitialNativePreview={job:j,doc:j.doc,page:p,ticket,imagesReady,superseded:false};let pendingCanvases,normalReviewReady=false;
   const previewTiming=j.ocrPipelineTiming,finishPreviewTiming=previewTiming?.begin(p,'preview');
   const onNativeNormalReviewReady=()=>{normalReviewReady=true;if(activeNativeUiRenderTicket!==ticket&&typeof refreshPdfPreviewProgress==='function'&&ticket===compareTicket&&compareJob===j)refreshPdfPreviewProgress(j);};
   try{
@@ -2867,7 +2879,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     // the two optional expensive source-carrier paths on a provisional
     // figure generation that is about to be replaced. Never downgrade an
     // already-mounted full request; explicit selection is always full.
-    const deferNativeProof=!bodyOnly&&background&&!explicitSelection&&!imagesReady&&!__LITE__&&!j.reviewedAtlas&&!hasReviewedRaster&&(!retain||stage.dataset.nativeProofDeferred==='true');
+    const deferNativeProof=!__LITE__&&!j.reviewedAtlas&&!hasReviewedRaster&&(!retain||background&&!explicitSelection&&(bodyOnly||stage.dataset.nativeBodyOnly==='true'&&imagesReady||!imagesReady&&stage.dataset.nativeProofDeferred==='true'));
     const adaptiveSurface=matchMedia("(max-width: 767px)").matches?"mobile":"normal";
     uiPhase('ui-adaptive-cover-start');const adaptiveCover=deferNativeProof?null:prepareOrdinaryAdaptivePreviewCover(j,p,adaptiveSurface,observeAdaptive);
     const refreshNativeOrdinaryAdaptiveCover=adaptiveCover&&!deferNativeProof?onStage=>{
@@ -2880,7 +2892,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     if(j.reviewedAtlas)observeAdaptive('direct-skipped-reviewed-atlas');else if(hasReviewedRaster)observeAdaptive('direct-skipped-reviewed-raster');
     uiPhase('ui-damaged-cover-start');const damagedCover=deferNativeProof?null:prepareReviewedDamagedExportCover(j,p);uiPhase('ui-damaged-cover-end');observeAdaptive(damagedCover?.previewSubset?'damaged-preview-subset-selected':damagedCover?'damaged-preview-cover-selected':'damaged-preview-cover-held');
     const priorBodyPreview=retain&&!bodyOnly?captureCurrentBodyOnlyPreview(j,p,$('pdf-compare-before'),$('pdf-compare-after')):null;
-    uiPhase('ui-direct-request');const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__,imageCurrent,background,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:adaptiveCover,nativeOrdinaryAdaptiveObserve:observeAdaptive,refreshNativeOrdinaryAdaptiveCover,nativeNormalPreviewReady:onNativeNormalReviewReady,bodyOnly,priorBodyPreview,figureRevision:()=>coverageRevision(j),uiCurrent,uiPhase,prioritizeRecognition:!retain}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;observeAdaptive(error instanceof TypeError?'direct-error-typeerror':error instanceof ReferenceError?'direct-error-referenceerror':error instanceof RangeError?'direct-error-rangeerror':'direct-error-other');return null;});
+    uiPhase('ui-direct-request');const frame=j.reviewedAtlas||hasReviewedRaster?null:await getPdfDirectPreview(j,p,allocate,{nativeScopedPreview:!__LITE__,imageCurrent,background,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:adaptiveCover,nativeOrdinaryAdaptiveObserve:observeAdaptive,refreshNativeOrdinaryAdaptiveCover,nativeNormalPreviewReady:onNativeNormalReviewReady,bodyOnly,priorBodyPreview,figureRevision:()=>coverageRevision(j),uiCurrent,uiPhase,prioritizeRecognition:!retain,nativeBasePreviewOnly:deferNativeProof}).catch(error=>{if(error instanceof StaleRenderGenerationError)throw error;observeAdaptive(error instanceof TypeError?'direct-error-typeerror':error instanceof ReferenceError?'direct-error-referenceerror':error instanceof RangeError?'direct-error-rangeerror':'direct-error-other');return null;});
     uiPhase('ui-direct-return');observeAdaptive(frame?.pdf?.nativeOrdinaryAdaptiveCurrent?'direct-adaptive-committed':frame?'direct-other-committed':'direct-unavailable');
     if(ticket!==compareTicket||compareJob!==j||!frame&&pdfPreviewSaveReserved())return;
     if(!frame&&!bodyOnly&&retain&&retainNativeBodyOnlyFrameOnRefusal(j,p,$('pdf-compare-before'),$('pdf-compare-after'),generation)){
@@ -2890,7 +2902,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     const cs=pendingCanvases=frame?.canvases??allocate();
     if(frame?.generation)generation=combineMountedPageRenderGenerations(generation,frame.generation);
     requireCurrentRenderGeneration(generation);
-    const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p,imageCurrent,{background,bodyOnly,figureRevision:()=>coverageRevision(j),uiCurrent,uiPhase});
+    const pdf=j.reviewedAtlas?{laidOutPages:0}:frame?.pdf??await getPdfPreviewOutput(j,p,imageCurrent,{background,bodyOnly,figureRevision:()=>coverageRevision(j),uiCurrent,uiPhase,nativeBasePreviewOnly:deferNativeProof});
     if(ticket!==compareTicket||compareJob!==j)return;
     requireCurrentRenderGeneration(generation);
     if(!(j.reviewedAtlas?await paintAtlasImages(j.reviewedAtlas,p,cs):pdf.direct||await j.doc.renderComparison(p,cs,pdf.blob)))return;
@@ -2959,13 +2971,13 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     stage.dataset.pageNote=j.reviewedAtlas?'整份 '+j.reviewedAtlas.pages.length+' 頁的已校對圖文對照皆已備妥。':caveat+(j.doc.hasEnglish?(hasInPlaceImageText?'已核對位置的圖字已在原位替換；其餘圖字保留原圖，可看閱讀對照。':(previewOnly?'其餘排版沿用 PDF 匯出路徑。':'目前頁面套用與 PDF 匯出相同的排版。')+'可安全放置的圖字譯文在圖旁，其餘列在閱讀對照；原圖不塗蓋。'):'掃描頁保留原圖；圖中文字請看對照閱讀區。')+
       (placed?' '+placed+' 處框選補譯已放在原圖旁。':'')+(unplaced?' '+unplaced+' 處補譯未放入 PDF，請看中英對照。':'');
     if(bodyOnly)stage.dataset.pageNote+=' 正文已按目前核對結果顯示，本頁未完成的圖中文字保留原圖；整頁及匯出仍待確認。';
-    if(deferNativeProof)stage.dataset.pageNote+=' 本頁原位進階核對尚未執行；本頁圖中文字完成後接續，也可立即選擇本頁進行。';
+    if(deferNativeProof)stage.dataset.pageNote+=' 本頁已先顯示目前可安全放置的譯文；尚未完成的原位核對會在目前畫面顯示後接續，不代表整頁完成或可匯出。';
     const controlNotes=(pdf.layout??[]).filter(q=>q.page===p&&(q.blocker==='reviewed-control-no-safe-fit'||q.blocker==='reviewed-bulk-source-reading-only'));
     if(controlNotes.length)stage.dataset.pageNote+=' 本頁控制圖字：'+controlNotes.map(q=>q.source+'＝'+q.translation+'（原圖保留，見圖字對照）').join('；')+'。';
     const compactControls=(pdf.layout??[]).filter(q=>q.page===p&&q.compact===true&&q.state==='ocr-image-text-replaced');
     if(compactControls.length)stage.dataset.pageNote+=' 本頁控制圖字採純中文：'+compactControls.map(q=>q.source+'＝'+q.translation).join('；')+'。';
     if(bodyOnly)deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,true,()=>refreshPdfPreviewProgress(j));
-    else if(!(frame&&pdf.direct&&imagesReady&&deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,false)))publishCurrentNativePageCompletion(j,p,{preview:true,cover:adaptiveCover});
+    else if(!(imagesReady&&(deferNativeProof||frame&&pdf.direct)&&deferMountedNativeBodyCompletion(j,p,adaptiveCover,ticket,generation,cs[0],cs[1],uiPhase,false,deferNativeProof?()=>refreshPdfPreviewProgress(j):null)))publishCurrentNativePageCompletion(j,p,{preview:true,cover:adaptiveCover});
     $('pdf-compare-note').textContent=previewPartial(j,p)+stage.dataset.pageNote+currentNativeCompletionNoteFor(j,p);
     setButtons();
     if(imagesReady===previewPageWaitingForImages(j,p))refreshPdfPreviewProgress(j);
@@ -2983,7 +2995,7 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
     }
     uiPhase('ui-error');if(ticket===compareTicket){delete stage.dataset.updating;$('pdf-compare-note').textContent=(retain?'已保留本頁正文，圖字暫未更新：':'無法顯示對照：')+e.message;}
   }
-  finally{finishPreviewTiming?.();if(previewTiming&&typeof reportImagePipelineTiming==='function')reportImagePipelineTiming(j,previewTiming);if(activeNativeUiRenderTicket===ticket)activeNativeUiRenderTicket=null;if(ticket===compareTicket){delete stage.dataset.updating;if(normalReviewReady&&compareJob===j)refreshPdfPreviewProgress(j);scheduleNativePlacementVerification(j);}uiPhase('ui-finished');}
+  finally{finishPreviewTiming?.();if(previewTiming&&typeof reportImagePipelineTiming==='function')reportImagePipelineTiming(j,previewTiming);if(activeNativeUiRenderTicket===ticket)activeNativeUiRenderTicket=null;if(pendingInitialNativePreview?.ticket===ticket)pendingInitialNativePreview=null;if(ticket===compareTicket){delete stage.dataset.updating;if(normalReviewReady&&compareJob===j)refreshPdfPreviewProgress(j);scheduleNativePlacementVerification(j);}uiPhase('ui-finished');}
 }
 function openPdfPreview(j,{automatic=false,background=automatic}={}){
   // The synthetic child cannot open/claim a preview before the parent has
