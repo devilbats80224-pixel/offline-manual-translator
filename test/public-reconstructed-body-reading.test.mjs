@@ -10,8 +10,19 @@ import {readFile} from 'node:fs/promises';import {createHash} from 'node:crypto'
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewedComplete from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 import {publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,closedReconstructedNativeOwnerPartition,readPublicReconstructedNativeOwnerGroups} from '../src/public-reconstructed-body-reading.mjs';
+const approvedAtomicPages=new Map([
+ ['1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122:8',{pageSHA:'29773492039982980e8ea22487c2073fed2093771711247c98060be73c3b92b7',sourceSHA:'be328782f6eca75621cc8e581e97ac4519f493ac39aeb9f3daa0e3338d225107',members:3}],
+ ['d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286:6',{pageSHA:'73c35e3ea5dbb4bb0a42fa5089f24072485f79ec86bea0405da0d383a1ec9d8c',sourceSHA:'6ad1c5df23ae257c3e63f497b1cf43c4e4c290d3fe6a67e2815eb82f7eb459de',members:2}]
+]);
+const pageKey=p=>p.edition+':'+p.page;
+const exactSHA=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 test('only exact source-only group metadata, no full source text, no authority or inferred painting',async()=>{
- assert.equal(publicReconstructedBodyPages.length,147);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
+ const baselinePages=reviewedComplete.pages.filter(p=>!approvedAtomicPages.has(pageKey(p))),base=new Set([...catalog,...baselinePages].map(pageKey));
+ assert.equal(base.size,147);
+ for(const key of approvedAtomicPages.keys())assert.equal(base.has(key),false);
+ const expected=new Set([...base,...approvedAtomicPages.keys()]);
+ assert.equal(publicReconstructedBodyPages.length,expected.size);assert.deepEqual(new Set(publicReconstructedBodyPages.map(pageKey)),expected);
+ for(const p of publicReconstructedBodyPages)assert.deepEqual(Object.keys(p).sort(),['edition','page','pageCount','rawCount','rotation']);assert.equal(catalog.reduce((n,g)=>n+g.affected.length,0),206);assert.equal(catalog.reduce((n,g)=>n+g.members.length,0),154);
  for(const g of catalog){assert.ok(Object.isFrozen(g));assert.match(g.rawSHA,/^[a-f0-9]{64}$/);assert.match(g.nativeSHA,/^[a-f0-9]{64}$/);
   for(const x of g.members){assert.equal(Object.hasOwn(x,'source'),false);assert.match(x.sourceSHA,/^[a-f0-9]{64}$/);if(x.slices)assert.ok(x.slices.every(([i,k,n])=>x.indices.includes(i)&&k>=0&&n>0));}
  }
@@ -39,7 +50,10 @@ test('independently reviewed native complete groups add exact whole readings, ne
  assert.equal(reviewedComplete.remainingPartialReviewReceiptSHA,'60b0aad20389f09221d1f03ce95794bf3997830e3d9e9424a1adf646a543f137');
  assert.equal(reviewedComplete.nonoverlapEightReviewReceiptSHA,'07c7f3aa89b5cca63e6e67ff9c402a53314cd903f2f1c3dc6a85460cc9ea890a');
  assert.equal(reviewedComplete.nonoverlapOrderedNumericReviewReceiptSHA,'292085612fb872c89f8451445405cb667dad79f82c059aca8c884f40e44b2935');
- assert.equal(reviewedComplete.cornellIntactGroupPeerReceiptSHA,'99158a05f8c81fc2d379cc43f646d88350b38a3d96b63e15af8617f9e06e9055');assert.equal(reviewedComplete.closedFragmentReviewReceiptSHA,'7c538a482833caa4467d6400ba0341aa9ac26808473324710ae50573287a93f2');assert.equal(reviewedComplete.pages.length,65);let groups=0,members=0,coexisting=0;
+ assert.equal(reviewedComplete.cornellIntactGroupPeerReceiptSHA,'99158a05f8c81fc2d379cc43f646d88350b38a3d96b63e15af8617f9e06e9055');assert.equal(reviewedComplete.closedFragmentReviewReceiptSHA,'7c538a482833caa4467d6400ba0341aa9ac26808473324710ae50573287a93f2');const baselinePages=reviewedComplete.pages.filter(p=>!approvedAtomicPages.has(pageKey(p)));
+ assert.equal(baselinePages.length,65);assert.equal(exactSHA(baselinePages),'2295fe24ac54fca7bc21d8b7a26dfca3839eb9a4e77bbdd07e3417009971698e');
+ assert.equal(reviewedComplete.pages.length,baselinePages.length+approvedAtomicPages.size);
+ const seenAtomic=new Set();let groups=0,members=0,coexisting=0;
  const scoped=(key,value,scope)=>({keySHA:hash(key),valueSHA:hash(value),targetTermSHA:hash(value),kind:'reviewed-scoped-source-lexical',scopeSHA:hash(scope)});
  const exactAssociations=new Map([
   ['7494ce40ab313a2eda98ef2f69288bd31cedfb243fabe0a742c3aeb79b841073',{edition:'1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122',targetSHA:'baaa5101518403045448652215d5642003f4b6f9786aa8bab728cd5e96aadd1f',pins:[{keySHA:hash('ht5790s'),valueSHA:hash('高纖無塵布（MiraWIPE）（HT5790S）'),targetTermSHA:hash('高纖無塵布')}]}],
@@ -58,6 +72,14 @@ test('independently reviewed native complete groups add exact whole readings, ne
   }
   for(const g of page.groups){
    const expectedKeys=g.associationSourceGlossary?['associationSourceGlossary',...(g.beforeProvider?['beforeProvider']:[]),'nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.beforeProvider?['beforeProvider','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.singletonBeforeProvider?['nextSHA','previousSHA','rows','singletonBeforeProvider','sourceSHA','target','targetSHA']:g.previousBoundary?['nextSHA','previousBoundary','previousSHA','rows','sourceSHA','target','targetSHA']:g.nextBoundary?['nextBoundary','nextSHA','previousSHA','rows','sourceSHA','target','targetSHA']:g.supersedes?['nextSHA','previousSHA','rows','sourceSHA','supersedes','target','targetSHA']:['nextSHA','previousSHA','rows','sourceSHA','target','targetSHA'];
+   const atomicPage=approvedAtomicPages.get(pageKey(page));
+   if(atomicPage){
+    assert.equal(page.groups.length,1);assert.ok(!seenAtomic.has(pageKey(page)));seenAtomic.add(pageKey(page));
+    assert.equal(exactSHA(page),atomicPage.pageSHA);assert.equal(g.sourceSHA,atomicPage.sourceSHA);assert.equal(g.rows.length,atomicPage.members);
+    assert.equal(g.atomicSemanticRole.kind,'reviewed-v3-atomic-complete-v1');assert.equal(g.atomicSemanticRole.members.length,g.rows.length);
+    for(const member of g.atomicSemanticRole.members){assert.deepEqual(Object.keys(member).sort(),['reviewSha','target','targetSha']);assert.ok(valid(member.reviewSha));assert.equal(hash(member.target),member.targetSha);}
+    expectedKeys.push('atomicSemanticRole');
+   }
    const role=exactRoles.get(g.sourceSHA);
    if(role){assert.ok(!seenRoles.has(g.sourceSHA));seenRoles.add(g.sourceSHA);assert.equal(page.edition,role.edition);assert.equal(page.page,role.page);assert.equal(g.targetSHA,role.targetSHA);assert.deepEqual(g.rows.map(r=>r.index),role.indices);
     const key=role.closedFragmentRole?'closedFragmentRole':'singleMemberMainRole';assert.deepEqual(g[key],role[key]);expectedKeys.push(key);}
@@ -66,7 +88,7 @@ test('independently reviewed native complete groups add exact whole readings, ne
    groups++;
   }
  }
- assert.equal(groups,85);assert.equal(members,138);assert.equal(coexisting,18);assert.deepEqual([...seenRoles].sort(),[...exactRoles.keys()].sort());assert.deepEqual([...seenAssociations].sort(),[...exactAssociations.keys()].sort());
+ assert.deepEqual([...seenAtomic].sort(),[...approvedAtomicPages.keys()].sort());assert.equal(groups,85+approvedAtomicPages.size);assert.equal(members,138+[...approvedAtomicPages.values()].reduce((n,p)=>n+p.members,0));assert.equal(coexisting,18);assert.deepEqual([...seenRoles].sort(),[...exactRoles.keys()].sort());assert.deepEqual([...seenAssociations].sort(),[...exactAssociations.keys()].sort());
 });
 test('actual app reading-only adapter keeps canonical rows, vetoes stale companion and correction, no stored authority',async()=>{
  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
