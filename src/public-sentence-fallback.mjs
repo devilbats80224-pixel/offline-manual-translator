@@ -81,7 +81,7 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
 // Separate explicit verified ordinary public-source route. The old 21
 // registry and unknown/private consent path are not expanded.
 export function isExplicitPublicSentenceFailure(failed){
- return failed?.untranslated===true&&(failed.issue==='mozilla-empty-target'||failed.issue==='natural-reading-screen-rejected');
+ return failed?.untranslated===true&&(failed.issue==='mozilla-empty-target'||failed.issue==='mozilla-vector-item-held'||failed.issue==='natural-reading-screen-rejected');
 }
 // Explicit metadata proves the whole file public; each requested source is
 // still only one current owned row. No terminal-punctuation or line count
