@@ -6,7 +6,7 @@ const VOID=new Set(['meta','link','br','img','input']);
 const attrs=Object.freeze({html:['lang'],head:[],body:[],main:['class','data-guide-state'],header:['class'],section:['class','id','data-guide-section'],div:['class'],span:['class'],p:['class'],h1:[],h2:[],title:[],br:[],ol:[],ul:[],li:[],figure:['class'],figcaption:[],img:['alt','src'],input:['class','id','type'],label:['class','for'],a:['href'],link:['rel','href'],meta:['charset','http-equiv','content','name']});
 const simple=/^[A-Za-z0-9_-]+(?: [A-Za-z0-9_-]+)*$/u;
 const IMG=/^images\/[a-z0-9]+(?:-[a-z0-9]+)*\.png$/u;
-export function assertStaticSop(html,css,official){
+export function assertStaticSop(html,css,official,{historicalGuide=false}={}){
  if(typeof html!=='string'||typeof css!=='string'||!html.startsWith(START)||html.length>512*1024||css.length>128*1024)throw Error('SOP inert policy: exact early guide CSP required');
  if(!['https://machine-logbook-beta.vercel.app/','https://devilbats80224-pixel.github.io/offline-manual-translator/'].includes(official))throw Error('SOP inert policy: official destination');
  // CSS cannot load resources, use escaped identifiers, or add unknown directives.
@@ -29,7 +29,7 @@ export function assertStaticSop(html,css,official){
   if(name==='img'&&(mapped.size!==2||!mapped.has('alt')||!IMG.test(mapped.get('src')??'')))throw Error('SOP inert policy: image path');
   if(name==='input'&&(mapped.size!==3||mapped.get('type')!=='checkbox'||!mapped.has('id')))throw Error('SOP inert policy: non-inert input');
   if(name==='label'){if(!mapped.has('for'))throw Error('SOP inert policy: label');labels.push(mapped.get('for'));}
-  if(name==='a'){const href=mapped.get('href');if(mapped.size!==1||!(href===official||/^#[A-Za-z0-9_-]+$/u.test(href??'')))throw Error('SOP inert policy: unapproved link');links.push(href);}
+  if(name==='a'){const href=mapped.get('href');if(mapped.size!==1||!(href===official||historicalGuide===true&&official==='https://devilbats80224-pixel.github.io/offline-manual-translator/'&&href==='history.html'||/^#[A-Za-z0-9_-]+$/u.test(href??'')))throw Error('SOP inert policy: unapproved link');links.push(href);}
   if(!VOID.has(name))stack.push(name);
  }
  if(stack.length||html.slice(end).trim()||styles!==1||main!==1||JSON.stringify(metas)!==JSON.stringify(['<meta charset="utf-8">',META,'<meta name="viewport" content="width=device-width,initial-scale=1">'])||

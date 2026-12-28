@@ -3,7 +3,7 @@
 import {createHash} from 'node:crypto';
 const SHA=/^[0-9a-f]{40}$/u;
 const DIGEST=/^[0-9a-f]{64}$/u;
-const PATH=/^(?:illustrated-sop\/(?:index\.html|style\.css|capture\.json|images\/[a-z0-9]+(?:-[a-z0-9]+)*\.png))$/u;
+const PATH=/^(?:illustrated-sop\/(?:index\.html|style\.css|capture\.json|current-ui\.html|current-ui-capture\.json|images\/[a-z0-9]+(?:-[a-z0-9]+)*\.png))$/u;
 const validRow=r=>r&&typeof r.path==='string'&&SHA.test(r.oid??'')&&['100644','100755','120000','160000'].includes(r.mode);
 function toMap(rows){
  if(!Array.isArray(rows)||!rows.every(validRow))throw Error('Invalid complete Git tree');
@@ -32,6 +32,8 @@ export function classifySopRelease({base,head,live,liveRuntimeTree,baseTree,head
   if(!changed.length||!sinceLive.length)return product('no-guide-change');
   if([...changed,...sinceLive].some(p=>![b.get(p),h.get(p),l.get(p)].every(row=>allowed(p,row))))return product('unknown-or-untrusted-path');
   if(!['illustrated-sop/index.html','illustrated-sop/style.css','illustrated-sop/capture.json'].every(p=>allowed(p,h.get(p))&&h.has(p)))return product('missing-guide-package');
+  const current=['illustrated-sop/current-ui.html','illustrated-sop/current-ui-capture.json'];
+  if(current.some(p=>b.has(p)||h.has(p)||l.has(p))&&!current.every(p=>h.has(p)&&allowed(p,h.get(p))))return product('missing-current-guide-package');
   return Object.freeze({lane:'docs-candidate',base,head,live,liveRuntimeTree,changed:Object.freeze(changed.sort()),publicationAuthorized:false});
  }catch{return product('invalid-tree');}
 }

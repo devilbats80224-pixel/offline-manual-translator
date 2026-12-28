@@ -27,3 +27,15 @@ test('only exact official release schemas, including prior verified guide assets
  assert.equal(validateLiveManifest('logbook',{commit:hash('1'),runtime_static_sha256:'a'.repeat(64)}),true);
  assert.equal(validateLiveManifest('logbook',runtime),false);
 });
+
+test('source-only current guide supplements do not change runtime identity, and cannot be partially removed',()=>{
+ const supplements=[row('illustrated-sop/current-ui.html'),row('illustrated-sop/current-ui-capture.json'),row('illustrated-sop/images/current-entry-mobile.png')];
+ const baseTree=[...root,...supplements],headTree=baseTree.map(r=>r.path.endsWith('current-ui.html')?{...r,oid:hash('b')}:r);
+ const x={...input,baseTree,liveTree:baseTree,headTree,liveRuntimeTree:runtimeTreeDigest(baseTree)};
+ assert.equal(runtimeTreeDigest(baseTree),runtimeTreeDigest(root));assert.equal(classifySopRelease(x).lane,'docs-candidate');
+ assert.equal(classifySopRelease({...x,headTree:headTree.filter(r=>!r.path.endsWith('current-ui-capture.json'))}).lane,'product');
+ const runtime={commit:hash('1'),index_sha256:'a'.repeat(64),sop_pdf_sha256:'b'.repeat(64),sop_full_sha256:'c'.repeat(64),sop_contextual_session_sha256:'d'.repeat(64)};
+ const guide={'sop/index.html':'e'.repeat(64),'sop/style.css':'f'.repeat(64),'sop/history.html':'d'.repeat(64),'sop/images/current-entry-mobile.png':'0'.repeat(64)};
+ assert.equal(validateLiveManifest('translator',{...runtime,illustrated_sop:guide}),true);
+ assert.equal(validateLiveManifest('translator',{...runtime,illustrated_sop:{...guide,'sop/other.html':'d'.repeat(64)}}),false);
+});

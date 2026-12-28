@@ -3,6 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {build} from 'esbuild';
 import {chromium,webkit} from '@playwright/test';
+import {verifyCurrentUtilityGuideViewport} from './current-utility-guide-viewport.mjs';
 const fixture=String.raw`
 import {mountUtilityPanel,mountRelationBrowser} from './src/relation-browser.mjs';
 import {mountStorageManagement} from './src/storage-management.mjs';
@@ -54,7 +55,8 @@ try{
    const relationOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(relationOverflow,false);
    await page.locator('#settings-open').click();assert.equal(await page.locator('#saved-results-enabled').isVisible(),true);assert.equal(await page.locator('#repeat-enabled').isVisible(),false);assert.equal(await page.locator('#history-enabled').isVisible(),false);
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false);assert.equal(outbound,0);
-   console.log(JSON.stringify({name,width:viewport.width,storageChoices:3,relationRows:2,directControls:true,overflow:false,otherOriginDataPreserved:true,outbound}));
+   const guidePage=await browser.newPage({viewport});let guide;try{guide=await verifyCurrentUtilityGuideViewport(guidePage,viewport.width);}finally{await guidePage.close();}
+   console.log(JSON.stringify({name,width:viewport.width,storageChoices:3,relationRows:2,directControls:true,overflow:false,otherOriginDataPreserved:true,outbound,guide}));
   }finally{await browser.close();}
  }
 }finally{await new Promise(resolve=>server.close(resolve));}
