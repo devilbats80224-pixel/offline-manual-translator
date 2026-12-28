@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {devNull} from 'node:os';
 
 const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const mobile=workflow.split(/^  mobile:\s*$/mu)[1]?.split(/^  mobile-retrieval:\s*$/mu)[0]??'';
@@ -72,19 +74,21 @@ test('macOS desktop stays native on the same major version and runs every previo
   assert.ok(desktop.includes('node test/'+file),'retains actual desktop test '+file);
 });
 
-test('the two native Intel desktop lanes gate the same full assertion set within the original budget',()=>{
+test('disjoint native Intel desktop lanes gate the same full assertion set within the original budget',()=>{
  const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
  const matrix=[...desktop.matchAll(/- \{platform: ([^,]+), runner: ([^,]+), lane: ([^}]+)\}/gu)].map(m=>m.slice(1));
  assert.deepEqual(matrix,[
   ['Windows','windows-latest','all'],['macOS','macos-26-intel','render'],
-  ['macOS hosted and catalog','macos-26-intel','hosted'],['Linux','ubuntu-24.04','all'],
+  ['macOS render verification','macos-26-intel','render-verify'],
+  ['macOS hosted','macos-26-intel','hosted'],['macOS cold formats','macos-26-intel','formats'],
+  ['macOS catalog','macos-26-intel','catalog'],['Linux','ubuntu-24.04','all'],
  ]);
- assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'both Intel lanes independently attest the native architecture');
- const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['hosted','public-catalog-smoke.mjs'],
-  'cold-formats':['hosted','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs'],
-  browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs'],
-  'scan-limit-render':['render','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs'],
-  'history-restart':['render','durable-vetted-browser.mjs']};
+ assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"),'every Intel lane independently attests the native architecture');
+ const assigned={hosted:['hosted','hosted-smoke.mjs'],catalog:['catalog','public-catalog-smoke.mjs'],
+  'cold-formats':['formats','format-smoke.mjs','lite-smoke.mjs','rotated-reviewed-packaged-browser.mjs','chamber-component-cache-browser.mjs','pdf-pair-smoke.mjs'],
+  browser:['render','reused-maintenance-smoke.mjs','pdf-bounded-white-prefix-browser.mjs','pdf-sku-white-knockout-browser.mjs','controlled-wipe-packaged-browser.mjs'],
+  'scan-limit-render':['render-verify','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs','scoped-shared-reuse-render-smoke.mjs','native-white-procedure-render-browser.mjs','ocr-admission-render-browser.mjs','source-graphic-inventory-browser.mjs'],
+  'history-restart':['render-verify','durable-vetted-browser.mjs']};
  const desktopSteps=desktop.split(/^      - name: /mu).slice(1);
  for(const [id,[lane,...scripts]] of Object.entries(assigned)){
   const step=desktopSteps.filter(s=>s.includes('\n        id: '+id+'\n'));
@@ -93,8 +97,29 @@ test('the two native Intel desktop lanes gate the same full assertion set within
   for(const script of scripts)assert.ok(step[0].includes('node test/'+script),id+' must still run '+script);
  }
  const audit=desktopSteps.find(s=>s.startsWith('Require every check assigned to this desktop lane'));
- assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED CATALOG FORMATS'));
- assert.ok(audit.includes('require_outcomes "$render" BROWSER SCAN_LIMIT HISTORY_RESTART'));
+ assert.ok(audit?.includes('require_outcomes "$hosted" HOSTED'));
+ assert.ok(audit.includes('require_outcomes "$formats" FORMATS'));
+ assert.ok(audit.includes('require_outcomes "$catalog" CATALOG'));
+ assert.ok(audit.includes('require_outcomes "$render" BROWSER'));
+ assert.ok(audit.includes('require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART'));
+ const nativeWorker=desktopSteps.find(s=>s.includes('id: native_pdf_worker\n'));
+ assert.match(nativeWorker,/if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render-verify'[\s\S]*timeout-minutes: 2[\s\S]*native-worker-normal-package-browser.mjs && node test\/native-worker-delayed-switch-browser.mjs/u);
  assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
+});
+
+test('actual desktop aggregate shell refuses any omitted, failed or unexpected lane outcome',()=>{
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const audit=desktop.split(/^      - name: /mu).find(s=>s.startsWith('Require every check assigned to this desktop lane'));
+ const shell=audit.split('        run: |\n')[1].replace(/^          /gmu,'');
+ const keys=['HOSTED','FORMATS','CATALOG','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER'];
+ const assigned={all:keys.slice(0,6),render:['BROWSER'],'render-verify':keys.slice(4),hosted:['HOSTED'],formats:['FORMATS'],catalog:['CATALOG']};
+ const run=(lane,os,values)=>spawnSync('bash',['-c',shell],{env:{...process.env,LANE:lane,RUNNER_OS:os,GITHUB_STEP_SUMMARY:devNull,...values},encoding:'utf8'}).status;
+ for(const [lane,expected] of Object.entries(assigned)){
+  const os=lane==='all'?'Linux':'macOS';
+  const values=Object.fromEntries(keys.map(k=>[k,expected.includes(k)?'success':'skipped']));
+  assert.equal(run(lane,os,values),0,lane+' exact expected outcomes');
+  for(const key of keys)for(const bad of ['failure','cancelled','',values[key]==='success'?'skipped':'success'])assert.notEqual(run(lane,os,{...values,[key]:bad}),0,lane+' must reject '+key+' '+bad);
+ }
+ assert.notEqual(run('unrecognized','macOS',Object.fromEntries(keys.map(k=>[k,'success']))),0);
 });
