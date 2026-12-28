@@ -15,9 +15,10 @@ test('only three exact original pages require fresh source proof; a fabricated c
 });
 test('source-only reading is bound into shared image scan and exact live repair, never paint or learning; packaged recipes include dependency',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
- assert.match(layout,/await page\.render\(\{canvas,viewport:view,background:'white'\}\)\.promise;[\s\S]+observeOriginalNativeOcrReadings\(\{digest:nativeReadingEdition[\s\S]+labels,canvas,view,current:/u);
+ assert.match(layout,/const sourceRenderTask=page\.render\(\{canvas,viewport:view,background:'white'\}\);await sourceRenderTask\.promise;[\s\S]+observeOriginalNativeOcrReadings\(\{digest:nativeReadingEdition[\s\S]+labels,canvas,view,current:/u);
+ assert.match(layout,/observeNativeOcrLineDuplicates\(\{doc:nativeOcrSourceDocument\(\),page:index,originalPage:page,sourceTask:sourceRenderTask,sourceCanvas:canvas,view,labels:vectorLabels,[\s\S]+current:\(\)=>!shouldStop\(\)/u);
  assert.match(app,/if\(\(tr\.untranslated\|\|tr\.text===x\.text\|\|reviewedNativeOcrPage\(j,index\)\)[\s\S]+!bulkClaimOverride\(j,\{source:x\.text\},terms\)\)[\s\S]+readOriginalNativeOcrReading\([\s\S]+current:alternateSourceCurrent\}\);/u);
- const pos=app.indexOf('if(originalReading&&guardedReading?.text===originalReading.text&&!guardedReading.untranslated&&'),end=app.indexOf('const ownerBound=',pos),block=app.slice(pos,end);
+ const pos=app.indexOf('if(originalReading&&printedNumericInvariant(x.text,originalReading.text).exact&&guardedReading?.text===originalReading.text&&!guardedReading.untranslated&&'),end=app.indexOf('const ownerBound=',pos),block=app.slice(pos,end);
  assert.ok(pos>=0&&end>pos);assert.match(block,/ownerBound:false,placement:'reading-only',unresolved:false/u);assert.match(block,/unplaced\+\+;alternateAccepted=true;acceptedNativeOcrReading=originalReading;continue;/u);
  assert.doesNotMatch(block,/labelBoxes\.push|pendingTermHints|recordLearning|publicImageSourceReadings\.push|\.put\(/u);
  assert.match(app,/const savedAt=i=>[^;]+reviewedNativeOcrPage\(job,i\)/u);

@@ -1,5 +1,4 @@
 import {fastExactPhysicalSourceBytesEqual} from './native-paragraph-physical-source.mjs';
-import {readReviewedWorkerJoinParts} from './native-reviewed-singleton-carrier.mjs';
 // Exact commit-only collector for the existing native owner transaction.
 // A tile token is not a placement grant. Only genuine deferred commands
 // that finish committed may contribute; final five-scale target/physical
@@ -7,7 +6,7 @@ import {readReviewedWorkerJoinParts} from './native-reviewed-singleton-carrier.m
 import {PDFDocument} from 'pdf-lib';
 import {beginProtectedOwnerPdf,stageProtectedOwnerPdfCommit,protectedOwnerPdfCommitState} from './pdf-native-scoped-layout.mjs';
 import {readReviewedGenericNativeTargetTile,reviewedGenericNativeTargetTileMatchesOwner,reviewedGenericNativeTileBounds,reviewedGenericNativeTargetGroupCurrent} from './native-generic-target-tile.mjs';
-import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerVisibilityForTile,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
+import {readReviewedGenericWorkerJoinParts,captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent,captureReviewedGenericNativeTransactionOwner,prepareReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerSource,readReviewedGenericFullOwnerVisibilityForTile,verifyReviewedGenericFullOwnerPage,readReviewedGenericFullOwnerPart,composeReviewedGenericDisjointOwnerPages,prepareReviewedGenericSamePageSource,readReviewedGenericSamePageSource,verifyReviewedGenericSamePageOutput,readReviewedGenericSamePageOutput,composeReviewedGenericMixedOwnerPages,readReviewedGenericMixedOwnerOutput} from './native-generic-stamped-page-verification.mjs';
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from './native-generic-page-paint.mjs';
 const max=512,hex=/^[a-f0-9]{64}$/u;
 const plainBytes=b=>b instanceof Uint8Array&&Object.getPrototypeOf(b)===Uint8Array.prototype&&b.buffer instanceof ArrayBuffer&&b.buffer.resizable!==true&&!['length','buffer','byteLength','byteOffset','slice','constructor'].some(k=>Object.hasOwn(b,k));
@@ -269,7 +268,7 @@ export function createReviewedGenericCommitCollector({doc,sourceSha,candidate,ca
    const f=freezeCommitted(expected);if(!f)return null;let success=false;
    try{
     if(!plainBytes(original)||original.length<1||original.length>8*1024*1024||typeof open!=='function'||!OPS||typeof createCanvas!=='function'||signal?.aborted||f.order.length<2||f.order.length>4)return null;
-    const worker=readReviewedWorkerJoinParts(host,original);
+    const worker=readReviewedGenericWorkerJoinParts(host,original,sourceDoc);
     if(!worker||worker.pages.length!==1||!f.order.includes(worker.pages[0]))return null;
     const samePage=worker.pages[0],originalSeal=original.slice();let valid=true;
     const current=()=>{try{return valid=valid&&!signal?.aborted&&f.allCurrent()&&worker.current()&&sameBytes(original,originalSeal);}catch{return valid=false;}};

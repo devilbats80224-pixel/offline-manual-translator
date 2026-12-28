@@ -1,3 +1,4 @@
+import {measuredWiperInnerPackCount} from './measured-consumable-pack.mjs';
 // Comparisons are intentionally limited to explicit, non-converted units
 // and complete commands with well-defined equipment names.
 // Exact names of already supported printed dimensions; there is no unit
@@ -91,9 +92,11 @@ function precedingDenominator(text,at){
 function unitPairs(value){
  const plain=value.replace(/[²³]/gu,m=>m==='²'?'^2':'^3').normalize('NFKC').replace(/(?<=\d),(?=\d{3}(?:\D|$))/gu,'')
   .replace(writtenUnit,m=>m.toLowerCase());
- const pairs=[];let consumed=0;
+ const pairs=[];let consumed=0;const packageCount=measuredWiperInnerPackCount(plain);
  for(const m of plain.matchAll(quantityPattern)){
-  if(m.index<consumed)continue;const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  if(m.index<consumed)continue;
+  if(packageCount&&m.index===packageCount.index){pairs.push({index:m.index,pair:[normNum(m[1]),'count/pack']});consumed=packageCount.end;continue;}
+  const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
   const throughput=waferThroughput.exec(plain.slice(start));
   if(throughput){
    const end=start+throughput[0].length,rest=plain.slice(end);
