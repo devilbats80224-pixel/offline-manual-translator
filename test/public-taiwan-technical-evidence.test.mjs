@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {renderText,parseGlossary,screenPublicReferenceReading} from '../src/core.mjs';
+import {renderText,parseGlossary,screenPublicReferenceReading,localGenerationHeldDraft,isMozillaVectorItemHeld,isMozillaEmptyTarget} from '../src/core.mjs';
 import {verifiedTaiwanTechnicalLabel,publicTaiwanTechnicalEvidence} from '../src/public-taiwan-technical-evidence.mjs';
 import {explicitOrdinaryPublicSource} from '../src/public-ordinary-source-provenance.mjs';
 import {createExplicitPublicSentenceFallback,safeExplicitPublicSourceOwner,approvedExplicitPublicDraft} from '../src/public-sentence-fallback.mjs';
@@ -53,4 +53,17 @@ test('vendor actual free quota permits >1600 public bytes, not >5000 daily chara
  const input={job,section,unit,source,failed:{untranslated:true,issue:'natural-reading-screen-rejected'},current:()=>true,enabled:true};
  assert.ok(await fallback(input));assert.equal(calls,1);assert.equal(JSON.parse(state).chars,2000+source.length);
  state=JSON.stringify({day,bytes:4980,chars:4980});assert.equal(await fallback({...input,job:{doc,file}}),null);assert.equal(calls,1);
+});
+
+import canonicalManifest from '../src/public-manual-source-manifest.json' with {type:'json'};
+import {verifiedPublicQuerySource} from '../src/verified-public-query.mjs';
+test('all exact canonical51 public origin metadata is admitted only with matching bytes/pages, old curated21 scope unchanged',()=>{
+ const rows=canonicalManifest.rows;assert.equal(rows.length,51);assert.equal(rows.filter(r=>verifiedPublicQuerySource(r.sha256)!==null).length,21);
+ for(const r of rows){assert.deepEqual(explicitOrdinaryPublicSource(r.sha256,r.bytes,r.pages),{sha256:r.sha256,bytes:r.bytes,pages:r.pages,url:r.sourceUrl});assert.equal(explicitOrdinaryPublicSource(r.sha256,r.bytes+1,r.pages),null);assert.equal(explicitOrdinaryPublicSource(r.sha256,r.bytes,r.pages+1),null);}
+});
+test('typed local vector owner held remains source only while separate next owner can complete',async()=>{
+ const held=localGenerationHeldDraft('Inspect the wafer.',{code:'MOZILLA_VECTOR_ITEM_HELD'});
+ assert.ok(isMozillaVectorItemHeld(held));assert.equal(isMozillaEmptyTarget(held),false);assert.equal(held.text,'Inspect the wafer.');assert.equal(held.verifiedProcedure,false);assert.equal(localGenerationHeldDraft('Source',{code:'UNKNOWN'}),null);
+ let calls=0;const terms=parseGlossary('');const next=await renderText('The coating surface is uniform.',terms,async()=>{calls++;return '塗佈表面均勻。';},{authoredWholeSource:true});
+ assert.equal(next.untranslated,false);assert.equal(calls,1);
 });
