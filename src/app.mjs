@@ -2523,14 +2523,14 @@ function clearCanonicalRegion(){
 }
 // Read-only product witness for independent Preview-only corpus observation.
 $('pdf-compare-stage').addEventListener('paperflow-preview-frame-observe',()=>{
- const stage=$('pdf-compare-stage');delete stage.dataset.previewFrameObservation;delete stage.dataset.provisionalFrameObservation;delete stage.dataset.bodyPreviewFrameObservation;
+ const stage=$('pdf-compare-stage');delete stage.dataset.previewFrameObservation;delete stage.dataset.provisionalFrameObservation;delete stage.dataset.bodyPreviewFrameObservation;delete stage.dataset.basePreviewFrameObservation;
  try{
   const before=$('pdf-compare-before'),after=$('pdf-compare-after'),j=compareJob,doc=j?.doc,ticket=compareTicket;
   const page=Number(stage.dataset.page),edition=doc?.fileDigest,generation=committedRenderFrameGeneration(before),width=before.width,height=before.height;
-  const imageState=stage.dataset.imagesReady,deferred=stage.dataset.nativeProofDeferred,bodyState=stage.dataset.nativeBodyOnly,bodyOnly=imageState==='false'&&bodyState==='true'&&deferred!=='true',provisional=imageState==='false'&&deferred==='true';
-  if(!bodyOnly&&!provisional&&(imageState!=='true'||deferred==='true'||bodyState==='true'))return;
+  const imageState=stage.dataset.imagesReady,deferred=stage.dataset.nativeProofDeferred,bodyState=stage.dataset.nativeBodyOnly,bodyOnly=imageState==='false'&&bodyState==='true'&&deferred!=='true',provisional=imageState==='false'&&deferred==='true',baseOnly=imageState==='true'&&deferred==='true'&&bodyState!=='true';
+  if(!bodyOnly&&!provisional&&!baseOnly&&(imageState!=='true'||deferred==='true'||bodyState==='true'))return;
   const same=()=>j===current&&compareJob===j&&j?.doc===doc&&doc?.fileDigest===edition&&compareTicket===ticket&&
-   stage===$('pdf-compare-stage')&&stage.isConnected&&!$('pdf-compare').hidden&&Number($('pdf-compare-page').value)===page&&stage.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady===imageState&&stage.dataset.nativeProofDeferred===deferred&&stage.dataset.nativeBodyOnly===bodyState&&(bodyOnly||stage.dataset.updating!=='true')&&
+   stage===$('pdf-compare-stage')&&stage.isConnected&&!$('pdf-compare').hidden&&Number($('pdf-compare-page').value)===page&&stage.dataset.page===String(page)&&stage.dataset.ready==='true'&&stage.dataset.imagesReady===imageState&&stage.dataset.nativeProofDeferred===deferred&&stage.dataset.nativeBodyOnly===bodyState&&(bodyOnly||baseOnly||stage.dataset.updating!=='true')&&
    before===$('pdf-compare-before')&&after===$('pdf-compare-after')&&before!==after&&before.isConnected&&after.isConnected&&width>0&&height>0&&before.width===width&&before.height===height&&after.width===width&&after.height===height&&
    generation!==undefined&&committedRenderFrameGeneration(before)===generation&&committedRenderFrameGeneration(after)===generation;
   if(!Number.isSafeInteger(page)||page<1||!/^[a-f0-9]{64}$/u.test(edition??'')||!same()||
@@ -2538,6 +2538,10 @@ $('pdf-compare-stage').addEventListener('paperflow-preview-frame-observe',()=>{
   // Passive evidence of the earlier *current* visible body frame only.
   // It cannot supply a physical-owner or current complete-frame receipt.
   if(provisional){stage.dataset.provisionalFrameObservation=JSON.stringify({schema:'current-provisional-frame-v1',edition,page,width,height,current:true,imagesReady:false,nativeProofDeferred:true});return;}
+  // A useful full-image base is genuinely visible before optional native
+  // proof. Record only this exact mounted current generation, even while
+  // its optional replacement is pending; never issue a complete/Save receipt.
+  if(baseOnly){stage.dataset.basePreviewFrameObservation=JSON.stringify({schema:'current-base-preview-frame-v1',edition,page,width,height,current:true,imagesReady:true,nativeProofDeferred:true,saveVerified:false});return;}
   const adaptive=readAdaptivePlacementObservation({before,after,edition,page});
   if(!same()||!committedRenderFrameCurrent(before,generation)||!same()||!committedRenderFrameCurrent(after,generation)||!same())return;
   const adaptiveGroups=readAdaptiveGroupPlacementObservation({before,after,edition,page});

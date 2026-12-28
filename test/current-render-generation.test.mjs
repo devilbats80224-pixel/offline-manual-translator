@@ -602,7 +602,9 @@ test('actual retained BODY-only committed witness survives distinct figure updat
  handler();assert.deepEqual(JSON.parse(stage.dataset.bodyPreviewFrameObservation),{schema:'current-body-preview-frame-v1',edition,page:2,width:4,height:4,current:true,imagesReady:false,nativeBodyOnly:true});
  assert.equal(stage.dataset.previewFrameObservation,undefined);
  stage.dataset.imagesReady='true';delete stage.dataset.nativeBodyOnly;handler();assert.equal(stage.dataset.previewFrameObservation,undefined);assert.equal(stage.dataset.bodyPreviewFrameObservation,undefined);
- stage.dataset.updating='false';handler();assert.equal(JSON.parse(stage.dataset.previewFrameObservation).schema,'current-preview-frame-v1');
+ stage.dataset.nativeProofDeferred='true';handler();assert.deepEqual(JSON.parse(stage.dataset.basePreviewFrameObservation),{schema:'current-base-preview-frame-v1',edition,page:2,width:4,height:4,current:true,imagesReady:true,nativeProofDeferred:true,saveVerified:false});assert.equal(stage.dataset.previewFrameObservation,undefined);assert.equal(stage.dataset.bodyPreviewFrameObservation,undefined);
+ select.value='1';handler();assert.equal(stage.dataset.basePreviewFrameObservation,undefined);select.value='2';live=false;handler();assert.equal(stage.dataset.basePreviewFrameObservation,undefined);live=true;
+ delete stage.dataset.nativeProofDeferred;stage.dataset.updating='false';handler();assert.equal(JSON.parse(stage.dataset.previewFrameObservation).schema,'current-preview-frame-v1');assert.equal(stage.dataset.basePreviewFrameObservation,undefined);
  stage.dataset.imagesReady='false';stage.dataset.nativeBodyOnly='true';stage.dataset.updating='true';live=false;handler();assert.equal(stage.dataset.bodyPreviewFrameObservation,undefined);assert.equal(stage.dataset.previewFrameObservation,undefined);
 });
 test('actual mounted BODY and full direct completion audit do not block first browser paint; stale after first frame never publishes',async()=>{
