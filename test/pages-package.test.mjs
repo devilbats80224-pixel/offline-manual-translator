@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,writeFile,readFile,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {launchFiles,launchHead,stripLaunchHtml,assertLaunchBytes,launchHtml,launchCompatibleCaptureRuntime} from '../scripts/pages-launch-icons.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
@@ -82,5 +83,20 @@ test('legacy local-only SOP refusal stays distinct from new exact launch metadat
   const metadata=join(dir,'metadata-refusal');
   await assert.rejects(stagePages(bundle,metadata,sha),/Exact root CSP needed for launch metadata/u);
   assert.deepEqual(await readdir(metadata),[]);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+test('byte-pinned launch manifest remains exact after Windows-style Git checkout',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'paperflow-launch-crlf-'));
+ try{
+  const name='pages-launch-icons/manifest.webmanifest',source=await readFile(new URL('../'+name,import.meta.url));
+  await mkdir(join(dir,'pages-launch-icons'));
+  await writeFile(join(dir,name),source);
+  try{await writeFile(join(dir,'.gitattributes'),await readFile(new URL('../.gitattributes',import.meta.url)));}catch(e){if(e.code!=='ENOENT')throw e;}
+  const git=(...args)=>execFileSync('git',['-c','core.autocrlf=true','-c','core.safecrlf=false',...args],{cwd:dir,stdio:'pipe'});
+  git('init','-q');git('add','--all');await rm(join(dir,name));git('checkout-index','--force','--',name);
+  const checked=await readFile(join(dir,name));
+  assert.deepEqual(checked,source,'Windows-style checkout must preserve the exact byte-pinned manifest');
+  assertLaunchBytes('manifest.webmanifest',checked);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
