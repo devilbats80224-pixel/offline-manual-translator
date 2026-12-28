@@ -1,0 +1,53 @@
+name: Actual approved public manual translator guide
+on:
+  push:
+    branches: [ci/translator-retina-guide-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: a69f722fc60a72f970c6cce2cb35b994348a7ff8
+          path: approved-source
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /fixtures/foamtec-01.pdf
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Current official package and one exact approved public original
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --proto '=https' --max-time 30 'https://devilbats80224-pixel.github.io/offline-manual-translator/build.json' -o "$RUNNER_TEMP/deployed-build.json"
+          node --input-type=module -e 'import fs from "node:fs";const x=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/deployed-build.json"));if(x.commit!=="2825aec2c9759ccf69d166d71d4aee7fa498c3f1"||x.index_sha256!=="bafadaf04463ee70d6ba20a974c1c35899a1e488b309efb72c268d149821e729")throw Error("Current deployed commit not approved");console.log("PAPERFLOW_TEST_SHA="+x.index_sha256);console.log("PAPERFLOW_DEPLOYED_COMMIT="+x.commit)' >> "$GITHUB_ENV"
+          curl --fail --silent --show-error --proto '=https' --max-time 120 'https://devilbats80224-pixel.github.io/offline-manual-translator/' -o "$RUNNER_TEMP/published-standalone.html"
+          printf '%s  %s\n' '4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61' "$GITHUB_WORKSPACE/approved-source/fixtures/foamtec-01.pdf" | sha256sum --check --strict
+          echo "PAPERFLOW_TEST_HTML=$RUNNER_TEMP/published-standalone.html" >> "$GITHUB_ENV"
+          echo "SOP_PUBLIC_MANUAL=$GITHUB_WORKSPACE/approved-source/fixtures/foamtec-01.pdf" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium webkit
+      - run: sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Actual device-pixel screenshots, exact visible slider endpoints and region comparison
+        env:
+          SOP_CAPTURE_DIR: ${{ runner.temp }}/translator-public-guide
+        run: node test/illustrated-sop-capture.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retina-public-guide-screenshots
+          path: ${{ runner.temp }}/translator-public-guide
+          if-no-files-found: error
+          retention-days: 2
+      - name: Clean only acquired public package and manual
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deployed-build.json" "$RUNNER_TEMP/published-standalone.html"
+      - if: failure()
+        run: echo 'Exact approved public manual and current package required. First failed actual operation is held; partial receipts do not grant whole translation or export acceptance.' >> "$GITHUB_STEP_SUMMARY"
