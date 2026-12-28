@@ -1,4 +1,7 @@
+import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
+import {isOfficeSourceDocument,officePlacementState} from './office-source.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {verifiedScopedCorpusEquipmentLiteral,renderScopedCorpusEquipmentTitle} from './maintenance-title-roles.mjs';
 import {nativeSemanticGroupsForPage,screenNativeSemanticGroup} from './source-semantic-group.mjs';
 import {nativeRaisedDegreeGroupsForDocument} from './native-raised-degree-groups.mjs';
@@ -32,6 +35,7 @@ export function screenReading(source,target,{unresolved=false,maintenance=false,
  if(typeof source!=='string'||!source.trim())return {state:'source-unknown',issues:[]};
  if(typeof target!=='string'||!target.trim())return {state:'missing-target',issues:[]};
  if(unresolved)return {state:'unresolved-target',issues:[]};
+ const printedRole=reconstructedPrintedRoleScreen(source,target);if(printedRole&&!printedRole.accepted)return {state:'quality-screen',issues:[printedRole.reason]};
  if(source!==target&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))return {state:'quality-screen',issues:['printed-filename-footer-changed']};
  if(source!==target&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))return {state:'quality-screen',issues:['printed-institution-header-changed']};
  const literalContext={maintenanceContext:maintenance,nativePageLines,documentDigest,sourcePage,sourceOrdinal,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef};
@@ -68,7 +72,7 @@ function sameThicknessPartRoles(source,target){
 // relation or an ambiguous short unchanged string. Existing transport policy
 // determines if the real alternate route is supplied by the caller.
 export async function tryTargetRepair({source,draft,maintenance,eligible,current,alternate,accept}){
- if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||!current())return draft;
+ if(!eligible||!draft?.untranslated||draft.verifiedProcedure||draft.privateReviewedSlot||draft.sourceConflict||['structured-safety-list-review','dense-technical-exclusion-list'].includes(draft.issue)||!current())return draft;
  // The existing native/public sentence fallback only admits a real failed
  // draft (untranslated=true). Quality-only observations remain review flags.
  if(printedLiteralPolicy(source,{maintenanceContext:maintenance}).preserve||!/[A-Za-z]{2,}/u.test(source))return draft;
@@ -82,7 +86,7 @@ export async function tryTargetRepair({source,draft,maintenance,eligible,current
 }
 // Live source and result must match ordinal AND exact source before a reading
 // can be counted. Native output placement is independent from reading text.
-export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
+function preparePageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const native=doc?.sections?.[pageIndex],units=native?.units;
  if(!Array.isArray(units))return null;
  const exactShape=validNativeSource(native,!!doc.renderComparison)&&(!section||(denseOwnDataArray(section.lines)&&denseOwnDataArray(section.result)&&
@@ -94,7 +98,7 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
  const semanticGroups=exactShape&&doc.renderComparison?nativeSemanticGroupsForPage(doc,pageIndex):[];
  const itemOwnership=exactShape&&doc.renderComparison?nativeItemOwnershipForDocument(doc,native.p):null;
  const semanticByOrdinal=new Map(semanticGroups.flatMap(g=>g.members.filter(m=>m.page===native.p).map(m=>[m.ordinal,g])));
- const rows=Array.from({length:units.length},(_,ordinal)=>{
+ const readRow=ordinal=>{
   const u=exactShape?units[ordinal]:null;
   const bound=exactShape&&u&&section?.lines?.[ordinal]===u.text;
   const target=bound?section.result?.[ordinal]:null;
@@ -113,14 +117,44 @@ export function pageCoverage(doc,pageIndex,section,{maintenance=false}={}){
    ...(group?{sourceGroupRole:group.role,sourceGroupMemberOrdinals:group.memberOrdinals,sourceGroupReading:'whole-reading-not-proved'}:{}),
    ...(itemReceipt?{nativeSourceItems:itemReceipt}:{}),
    ...(semantic?{sourceSemanticGroupRole:semantic.role,sourceSemanticGroupMembers:semantic.members,sourceSemanticGroupProvenance:semantic.sourceProvenance,sourceSemanticGroupReading:groupReading?.reading??'whole-reading-not-proved'}:{}),
-   placement:!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
- });
+   placement:isOfficeSourceDocument(doc)?officePlacementState(u,target):!doc.renderComparison?'not-native-pdf':u&&typeof target==='string'&&target!==u.text?(u.tr===target?'native-draft-set':'native-placement-held'):'not-assessed'};
+ };
+ const finish=rows=>{
  // Extra result rows must be explicit unknown, not invisible.
  const foreignRows=Math.max(0,(Array.isArray(section?.lines)?section.lines.length:0)-units.length,(Array.isArray(section?.result)?section.result.length:0)-units.length);
  for(let n=0;n<foreignRows;n++)rows.push({edition:doc.fileDigest??null,page:native.p??pageIndex+1,ordinal:units.length+n,state:'foreign-output-row',issues:[],placement:'not-assessed'});
  const counts={};for(const r of rows)counts[r.state]=(counts[r.state]??0)+1;
  const nativeGroupReview=sourceGroups.filter(g=>g.memberOrdinals.every(i=>rows[i]?.sourceGroupRole===g.role)).length;
- return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held').length};
+ return {rows,counts,nativeGroupReview,...(itemOwnership?{nativeItemScope:{itemCount:itemOwnership.itemCount,boundItemCount:itemOwnership.boundItemCount,unboundItemCount:itemOwnership.unboundItemCount,sourceAcceptance:'unknown',visualOwnership:'unknown'}}:{}),placementHeld:rows.filter(r=>r.placement==='native-placement-held'||r.placement==='office-placement-held').length};
+ };
+ return {length:units.length,readRow,finish};
+}
+export function pageCoverage(doc,pageIndex,section,options={}){
+ const p=preparePageCoverage(doc,pageIndex,section,options);return p?p.finish(Array.from({length:p.length},(_,i)=>p.readRow(i))):null;
+}
+// Same row and finish code, only for an already mounted current Preview
+// audit. The separate async route never changes ordinary source/Save authority.
+export async function pageCoverageYielding(doc,pageIndex,section,{maintenance=false,current,checkpoint}={}){
+ try{
+  if(typeof current!=='function'||typeof checkpoint!=='function'||current()!==true)return null;
+  // Existing callback-free own-data source graph seal; no new JSON graph
+  // serializer or untrusted geometry getter per cooperative row boundary.
+  const sourceSeal=captureNativeOwnGraphSeal(doc);if(!sourceSeal?.())return null;
+  const native=doc.sections[pageIndex],units=ownGraphField(native,'units'),refs=plainArray(units)?units.slice():null;
+  const lines=ownGraphField(section,'lines'),result=ownGraphField(section,'result'),unresolved=ownGraphField(section,'unresolved');
+  if(!refs||!plainArray(lines)||!plainArray(result)||!(unresolved===missingField||unresolved===undefined||plainArray(unresolved)))return null;
+  const body=[lines.slice(),result.slice(),Array.isArray(unresolved)?unresolved.slice():null],placements=refs.map(u=>ownGraphField(u,'tr'));
+  if(placements.some(x=>x===badField||x!==missingField&&x!==undefined&&x!==null&&typeof x!=='string'))return null;
+  let valid=true;
+  const structural=()=>sourceSeal()&&doc.sections[pageIndex]===native&&exactly(refs,units)&&ownGraphField(native,'units')===units&&ownGraphField(section,'lines')===lines&&ownGraphField(section,'result')===result&&ownGraphField(section,'unresolved')===unresolved&&exactly(body[0],lines)&&exactly(body[1],result)&&(!body[2]||exactly(body[2],unresolved))&&refs.every((u,i)=>Object.is(ownGraphField(u,'tr'),placements[i]));
+  const live=()=>{try{return valid=valid&&structural()&&current()===true&&structural();}catch{return valid=false;}};
+  if(!live())return null;const p=preparePageCoverage(doc,pageIndex,section,{maintenance});if(!p||!live())return null;
+  const rows=[];for(let i=0;i<p.length;i++){
+   rows.push(p.readRow(i));const pending=checkpoint(false);
+   if(pending!==null&&(!live()||await pending!==true||!live()))return null;
+  }
+  return live()?p.finish(rows):null;
+ }catch{return null;}
 }
 // A saved ordinary draft is not authority. Only current exact approved roles
 // are exempt; quality failures may use the existing local translator once.
@@ -172,6 +206,7 @@ export function captureDocumentSourceContext(doc){
 function documentSourceCurrent(token,doc,memo){
  if(memo?.has(token))return memo.get(token);
  const r=documentContexts.get(token);
+ if(r?.doc===doc&&r.ownSeal?.()){memo?.set(token,true);return true;}
  const current=!!r&&r.doc===doc&&r.edition===doc.fileDigest&&denseOwnDataArray(doc.sections)&&r.pages.length===doc.sections.length&&
   r.pages.every((p,i)=>p.page===doc.sections[i]&&p.page.p===i+1&&validNativeSource(p.page,true)&&exactly(p.units,p.page.units)&&p.graph===graphBytes(p.page));
  memo?.set(token,current);return current;
@@ -229,6 +264,55 @@ export function nativeAssociationGraphOwn(doc){
      (boxes===missingField||boxes===undefined||boxes===null||plainArray(boxes)&&boxes.every(box=>graphFieldsOwn(box,['text','orig','x','y','w','h','noOverlay','styleRuns','proof'])));
    });
   });
+ }catch{return false;}
+}
+// Private callback-free own-data seal of precisely nativeSourceGraph's
+// fields. Unlike the ordinary full serializer this does not allocate a new
+// complete document projection for every current split-source read.
+// Equivalent replacement/unsupported shape falls back to the original exact
+// graph comparison; no stale result is reused across an observed mutation.
+function captureNativeOwnGraphSeal(doc){
+ try{
+  const fields=[],shapes=[],seen=new Set(),walked=new Set();
+  function field(o,k,walk=false){const v=ownGraphField(o,k);if(v===badField)throw Error('own-source');fields.push([o,k,v]);if(walk)nested(v);return v;}
+  function shape(v,dense=false){
+   if(!v||typeof v!=='object')throw Error('own-source-shape');const known=seen.has(v);seen.add(v);
+   const proto=Object.getPrototypeOf(v),keys=Reflect.ownKeys(v);
+   if(dense?!plainArray(v):![Object.prototype,null,Array.prototype].includes(proto)||'toJSON' in v)throw Error('own-source-shape');
+   if(!known)shapes.push([v,proto,keys]);return keys;
+  }
+  function nested(v){
+   if(v===missingField||v===undefined||v===null||['string','boolean','number'].includes(typeof v))return;
+   if(walked.has(v))return;walked.add(v);const keys=shape(v,Array.isArray(v));for(const k of keys){if(typeof k!=='string')throw Error('own-source-key');field(v,k,true);}
+  }
+  function list(v,callback){shape(v,true);field(v,'length');for(let i=0;i<v.length;i++)callback(field(v,String(i)));}
+  const stable=(v,ks)=>ks.every(k=>{field(v,k,true);return true;});
+  field(doc,'fileDigest');const sections=field(doc,'sections');
+  list(sections,p=>{
+   stable(p,['p','label']);const view=field(p,'view');
+   if(view!==undefined&&view!==missingField&&view!==null)stable(view,['width','height','rotation','transform','viewBox']);
+   list(field(p,'units'),u=>{
+    stable(u,['text','orig','x','y','w','h','noOverlay','styleRuns','proof','recoveredBom','recoveredSupply','exactBathPlacement']);
+    const boxes=field(u,'boxes');if(boxes!==undefined&&boxes!==missingField&&boxes!==null)list(boxes,b=>stable(b,['text','orig','x','y','w','h','noOverlay','styleRuns','proof']));
+   });
+  });
+  return ()=>{try{
+   for(const [v,proto,keys] of shapes){if(Object.getPrototypeOf(v)!==proto||'toJSON' in v)return false;const now=Reflect.ownKeys(v);if(now.length!==keys.length||!keys.every((k,i)=>now[i]===k))return false;}
+   for(const [o,k,v] of fields)if(!Object.is(ownGraphField(o,k),v)||!Object.is(o[k],v===missingField?undefined:v))return false;
+   return true;
+  }catch{return false;}};
+ }catch{return null;}
+}
+export function ownPageSourceContextCurrent(token,doc,page,revision){
+ try{
+  const r=sourceContexts.get(token),whole=r&&documentContexts.get(r.whole),native=doc?.sections?.[page-1];
+  if(!r||!whole||whole.doc!==doc||r.page!==page||r.native!==native||native?.p!==page||!exactly(r.revision,revision))return false;
+  if(whole.ownSeal?.())return true;
+  // Existing exact own graph + complete graph comparison, not a new fast
+  // admission. Rebind only after the original full current proof succeeds.
+  if(!nativeAssociationGraphOwn(doc)||!documentSourceCurrent(r.whole,doc))return false;
+  const seal=captureNativeOwnGraphSeal(doc);if(seal?.())whole.ownSeal=seal;
+  return true;
  }catch{return false;}
 }
 // Synchronous terminal check only: all revisions are captured first, no
@@ -346,17 +430,44 @@ export function recordImageCoverage(doc,page,section,observations,{context,revis
     suffix.some(([source,target],i)=>section.lines[observations.length+i]!==source||section.result[observations.length+i]!==target))return false;
  const sourceObservations=readPublicImageOcrObservations(section);
  if(sourceObservations===null||sourceObservations.some(i=>observations[i]?.unresolved!==true||observations[i].ownerBound!==false||observations[i].placement!=='reading-only'))return false;
+ if(observations.filter(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved').length>1||observations.some(r=>r.retainedNativeTitle!==undefined||r.placement==='printed-literal-preserved'?r.placement!=='printed-literal-preserved'||r.ownerBound!==true||r.unresolved!==false||!currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target,true):false))return false;
  const bytes=imageSectionBytes(section);if(bytes===null)return false;
- imageObservations.set(section,{context,bytes,observations:observations.map(r=>({...r}))});return true;
+ imageObservations.set(section,{context,bytes,observations:observations.map(r=>({...r})),diagnostics:Object.freeze({empty:diagnostics.empty,uncertainRows:diagnostics.uncertainRows,sourceHeld:diagnostics.sourceHeld,untranslated:diagnostics.untranslated})});return true;
 }
 function readImageCoverage(doc,page,section,revision,memo){
  const receipt=section&&imageObservations.get(section);
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
  return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
-  ...screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance}),
+  ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance})),
   placement:r.placement,ownerBound:r.ownerBound}));
 }
 export function imageCoverage(doc,page,section,revision){return readImageCoverage(doc,page,section,revision);}
+// The real sealed source-reading record distinguishes genuinely verified
+// no-paint artwork from an unrecognized/unknown image. Empty OCR alone
+// can never promote a body-only preview to a completed image generation.
+export function currentImageNoPaintDisposition(doc,page,section,revision){
+ try{
+  const r=imageObservations.get(section),rows=readImageCoverage(doc,page,section,revision),d=r?.diagnostics,review=section?.imageReview;
+  if(!r||!rows||rows.length||!d||review?.labels!==0||section.imageAnchor!=null||section.verifiedWordmark!=null||
+     (section.labelBoxes!==undefined&&(!denseOwnDataArray(section.labelBoxes)||section.labelBoxes.length))||
+     (section.publicImageSourceReadings!==undefined&&(!denseOwnDataArray(section.publicImageSourceReadings)||section.publicImageSourceReadings.length))||
+     !pageContextCurrent(r.context,doc,page,revision)||r.bytes!==imageSectionBytes(section))return null;
+  if(d.empty==='unknown-image'||d.uncertainRows!==0||d.sourceHeld!==0||d.untranslated!==0||review.uncertain!==0||review.untranslated!==0||(review.graphicSourceUnknown??0)!==0)return 'unknown-no-paint';
+  return d.empty==='no-raster'&&review.images===0||d.empty==='reviewed-photo'&&review.images>0?'verified-no-paint':null;
+ }catch{return null;}
+}
+// The no-paint visual receipt is a separate current, one-object ledger
+// lease. The existing exact own-data source-context seal avoids serializing
+// the same whole document on every visual current boundary.
+export function captureImageNoPaintLedgerCurrent(doc,page,section,revision){
+ try{
+  const receipt=imageObservations.get(section);
+  if(!receipt||currentImageNoPaintDisposition(doc,page,section,revision)!=='verified-no-paint'||imageObservations.get(section)!==receipt)return null;
+  const stamp=revision.slice();let valid=true;
+  const current=next=>{try{return valid=valid&&imageObservations.get(section)===receipt&&exactly(stamp,next)&&ownPageSourceContextCurrent(receipt.context,doc,page,next)&&receipt.bytes===imageSectionBytes(section)&&imageObservations.get(section)===receipt;}catch{return valid=false;}};
+  return current(revision)?current:null;
+ }catch{return null;}
+}
 // Save output metadata is for one actual exact source/reading generation.
 // Keep the previous app export path intact, but never attribute its stale
 // result/overflow counts to a later source or corrected target.
