@@ -332,7 +332,13 @@ function graphicPixelRatio(a,b){
 }
 export function proveOwnedGraphicMaskPair({high,host,sourceBox,wordBoxes,frameBox,current}={}){
  try{
-  if(typeof current!=='function'||!Array.isArray(wordBoxes)||!wordBoxes.length)return null;
+  if(typeof current!=='function'||current()!==true)return null;
+  // Preserve the previously independently proved source routes, including
+  // source scopes with no retained word geometry. Cross-resolution evidence
+  // is relevant only to this exact measured higher-plane refusal.
+  const hostResult=proveOwnedGraphicMaskForPreview(host?.args),highResult=proveOwnedGraphicMaskForPreview(high?.args);
+  if(current()!==true)return null;
+  if(!hostResult.value||highResult.value||highResult.refusal!=='connected-foreign'||!Array.isArray(wordBoxes)||!wordBoxes.length)return {host:hostResult,high:highResult};
   const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
   const capture=p=>{
    const {args,view,origin}=p??{},matrix=view?.transform,viewBox=view?.viewBox;
@@ -349,12 +355,10 @@ export function proveOwnedGraphicMaskPair({high,host,sourceBox,wordBoxes,frameBo
    return fixed()?{args,origin:ob,matrix:mv,viewBox:vb,fixed}:null;
   };
   const highPlane=capture(high),hostPlane=capture(host);
-  if(!highPlane||!hostPlane||!same(highPlane.viewBox,hostPlane.viewBox)||highPlane.matrix[0]<=hostPlane.matrix[0])return null;
+  if(!highPlane||!hostPlane||!same(highPlane.viewBox,hostPlane.viewBox)||highPlane.matrix[0]<=hostPlane.matrix[0])return {host:hostResult,high:highResult};
   let active=true;const live=()=>{try{return active=active&&highPlane.fixed()&&hostPlane.fixed()&&current()===true&&highPlane.fixed()&&hostPlane.fixed();}catch{return active=false;}};
   if(!live())return null;
-  const hostResult=proveOwnedGraphicMaskForPreview(hostPlane.args),highResult=proveOwnedGraphicMaskForPreview(highPlane.args);
   if(!live())return null;
-  if(!hostResult.value||highResult.value||highResult.refusal!=='connected-foreign')return {host:hostResult,high:highResult};
   const proof=hostResult.value,privateMask=tightMasks.get(proof),retained=retainedGraphicSupport.get(proof),ratio=graphicPixelRatio(hostPlane.matrix[0],highPlane.matrix[0]);
   if(!privateMask?.current()||!ratio)return {host:hostResult,high:highResult};
   // Exact rational scale of two actual viewport pixel cells. A positive
@@ -364,7 +368,9 @@ export function proveOwnedGraphicMaskPair({high,host,sourceBox,wordBoxes,frameBo
   const floor=n=>n>=0n?n/den:-((-n+den-1n)/den),ceil=n=>-floor(-n);
   const cells=(v,axis)=>{const start=BigInt(v+highOrigin[axis])*num-BigInt(hostOrigin[axis])*den,end=start+num;return [Number(floor(start)),Number(ceil(end))];};
   const cross=(X,Y)=>{
-   if(!privateMask.current())return false;
+   // No callback or mutable external dispatch occurs during this exact
+   // synchronous cell scan. The private host source is checked on both
+   // sides of the complete proof, not rescanned for every glyph pixel.
    const [a,z]=cells(X,0),[b,t]=cells(Y,1);
    for(let y=b;y<t;y++)for(let x=a;x<z;x++){
     if(x<hostFrame[0]||x>=hostFrame[2]||y<hostFrame[1]||y>=hostFrame[3])continue;
