@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
+test('actual current ordinary native draft owner requires current real extracted source and committed Chinese, no approval or Save',async()=>{
+ const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
+ page.drawText('Verify that the cover is',{x:54,y:720,font,size:12});
+ page.drawText('closed before operating the tool.',{x:54,y:705,font,size:12});
+ const bytes=await pdf.save(),task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false});
+ try{
+  const original=await task.promise,pg=await original.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
+  const u=section.units.find(q=>q.boxes.length>=2);assert.ok(u);const ordinal=section.units.indexOf(u);
+  assert.equal(u.orig,'Verify that the cover is closed before operating the tool.');
+  const sections=[section],fileDigest=createHash('sha256').update(bytes).digest('hex'),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
+  const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map();
+  const context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
+  const target='操作設備前，確認外蓋已關閉。';u.tr=target;body.result[ordinal]=target;let live=true;
+  const args={doc,section,body,ordinal,terms,context,current:()=>live},read={doc,section,ordinal,target,terms,context};
+  const owner=captureOrdinaryDraftNativeOwner(args);assert.ok(owner);
+  const proof=readOrdinaryDraftNativeOwner(owner,read);assert.ok(proof);assert.equal(proof.membership.lines.length,2);
+  assert.equal(proof.previewOnly,true);assert.equal(proof.paintAuthority,false);assert.equal(proof.semanticApproved,false);assert.equal(proof.saveVerified,false);
+  assert.equal(readOrdinaryDraftNativeOwner({...owner},read),null);assert.equal(readOrdinaryDraftNativeOwner(owner,{...read,doc:{...doc}}),null);
+  assert.equal(readOrdinaryDraftNativeOwner(owner,{...read,target:'不同翻譯'}),null);
+  body.result[ordinal]='不同翻譯';assert.equal(readOrdinaryDraftNativeOwner(owner,read),null);body.result[ordinal]=target;assert.equal(readOrdinaryDraftNativeOwner(owner,read),null);
+  const second=captureOrdinaryDraftNativeOwner(args);assert.ok(second);const item=raw.items.find(x=>x.str.includes('Verify'));const old=item.transform[4];item.transform[4]++;assert.equal(readOrdinaryDraftNativeOwner(second,read),null);item.transform[4]=old;assert.equal(readOrdinaryDraftNativeOwner(second,read),null);
+  body.unresolved[ordinal]=true;assert.equal(captureOrdinaryDraftNativeOwner(args),null);body.unresolved[ordinal]=false;
+  u.tr='確認外蓋已關閉。';body.result[ordinal]=u.tr;assert.equal(captureOrdinaryDraftNativeOwner(args),null,'missing operating-before condition must remain held');
+ }finally{await task.destroy();}
+});
+test('actual app cover accepts ordinary owner without prior catalogue or arbitrary four-owner cap',async()=>{
+ const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=s.indexOf('function prepareOrdinaryAdaptivePreviewCover('),end=s.indexOf('function prepareReviewedDamagedExportCover',start),slice=s.slice(start,end);
+ assert.match(slice,/captureOrdinaryDraftNativeOwner\(\{doc,section,body,ordinal,terms,context:ownerContext,current:/u);
+ assert.match(slice,/ordinaryDraftOwner\?\!\!readOrdinaryDraftNativeOwner/u);assert.doesNotMatch(slice,/rows\.length\s*>\s*4/u);
+});
