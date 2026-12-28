@@ -211,3 +211,17 @@ test('actual in-place raster branch routes wide current labels to measured sourc
  assert.match(src,/composeOwnedTightGraphicTarget\(\{host:host.value,translation/u);
  assert.match(src,/if\(!composed\|\|!sourceCurrent\(\)\)return reject\('flat-tight-target-held'\)/u);
 });
+
+ test('actual screened natural reading retains review-only provenance and can enter exact graphic preview',async()=>{
+ const {renderText,readScreenedWholeDraft}=await import('../src/core.mjs');
+ const source='Green indicator at 5 mm',entry=label(source),labels=[entry];let calls=0;
+ const raw=await renderText(source,new Map(),async s=>{calls++;assert.equal(s,source);return '綠色指示燈位於 5 mm';},{authoredWholeSource:true});
+ assert.equal(calls,1);assert.equal(raw.review,true);assert.equal(raw.untranslated,false);assert.equal(raw.verifiedProcedure,false);assert.equal(raw.retryKind,'whole-source-reading-primary');
+ const draft={...raw};assert.equal(readScreenedWholeDraft(raw,draft,source),true);
+ const args={entry,draft,labels,ordinal:0,maintenance:true,current:()=>true};
+ assert.equal(prepareGraphicDraftPreview(args),null);assert.equal(prepareGraphicDraftPreview({...args,screenedDraft:{...raw}}),null);
+ assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,text:'綠色指示燈位於 6 mm'},screenedDraft:raw}),null);
+ const token=prepareGraphicDraftPreview({...args,screenedDraft:raw});assert.ok(token);
+ const notes={lines:[source],result:[draft.text],unresolved:[false],labelBoxes:[]};assert.equal(bindGraphicDraftPreview(notes,[token]),true);assert.equal(readGraphicDraftPreview(notes).rows.length,1);assert.deepEqual(notes.labelBoxes,[]);
+ raw.text='錯誤';assert.equal(readGraphicDraftPreview(notes),null);raw.text=draft.text;assert.equal(readGraphicDraftPreview(notes),null);
+ });
