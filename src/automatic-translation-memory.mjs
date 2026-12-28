@@ -1,4 +1,6 @@
 import {readNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
+import {readNativeTypedRole} from './native-typed-role-source.mjs';
+import {readVerifiedContextualLearning} from './verified-contextual-memory.mjs';
 // Only locally verified phrases may persist. This format never stores source
 // sentences, paths, filenames or original PDF content, and has no network API.
 import {translationIssues} from './translation-quality.mjs';
@@ -130,7 +132,7 @@ function disambiguatedHome(source){
  return navigation?!/\b(?:axis|axes|robot|loader|motion|stage)\b/iu.test(s):
    !/\b(?:home (?:page|screen|tab)|website|browser)\b/iu.test(s);
 }
-const admissible=(scope,source)=>(recognized(scope)||editionScope.test(scope??'')&&completeLocalSource(source))&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
+const admissible=(scope,source)=>readNativeTypedRole(source)?.occurrenceOnly!==true&&(recognized(scope)||editionScope.test(scope??'')&&completeLocalSource(source))&&typeof source==='string'&&source.length<=420&&!sensitive.test(source)&&!scopeOfTitle(norm(source.normalize('NFKC')))&&disambiguatedHome(source)&&
  (source.match(/[A-Za-z]+/gu)??[]).length>=4;
 export const automaticReuseSourceEligible=(scope,source)=>admissible(scope,source);
 const completeQueues=new WeakSet();
@@ -152,6 +154,18 @@ async function keyFor(scope,source){
  const bytes=new TextEncoder().encode(JSON.stringify(['verified-automatic-phrase-v1',scope,norm(source)]));
  const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));
  return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
+}
+// Reuse the existing generic key for actual current page-confirmed
+// relations; do not create another contextual row for that same relation.
+export async function captureCurrentAutomaticSourceKey(doc,scope,source){
+ try{const guard=captureAutomaticSourceGraph(doc,scope);if(!guard||!guard()||!editionAllowed(scope,source,guard))return null;
+  const key=await keyFor(scope,source);if(!key||!guard()||!editionAllowed(scope,source,guard))return null;
+  let valid=true;const current=()=>valid=valid&&guard()&&editionAllowed(scope,source,guard);return current()?Object.freeze({key,current}):null;
+ }catch{return null;}
+}
+export async function captureCurrentAutomaticRelationKey(doc,scope,source,target){
+ if(!acceptable(target)||!quality(source,target,scope)||!printedNumericInvariant(source,target).exact)return null;
+ return captureCurrentAutomaticSourceKey(doc,scope,source);
 }
 // Capture just the durable keys relevant to this exact source scope. The
 // caller separately checks native source and terms/correction revision.
@@ -217,23 +231,29 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
 }
 // Domain-separated occurrence keys share the existing bounded local payload
 // and single CAS writer. They can never match a generic phrase key.
-export function learnNativeTypedOccurrenceTranslations(base,tokens,{allowed=()=>true,onReport}={}){
+export function learnNativeTypedOccurrenceTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readNativeTypedOccurrence,512,options,false);}
+export function learnVerifiedContextualTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readVerifiedContextualLearning,5000,options,true);}
+export function verifiedContextualAssociationResolved(memory,token){
+ const r=readVerifiedContextualLearning(token);if(!r||!Array.isArray(memory))return false;
+ const old=memory.find(x=>x.key===r.key);return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
+}
+function learnExactOccurrenceTranslations(base,tokens,read,cap,{allowed=()=>true,onReport}={},contextual=false){
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
- if(!Array.isArray(tokens)||tokens.length>512||!allowed())return base;
+ if(!Array.isArray(tokens)||tokens.length>cap||!allowed())return base;
  let memory=base,used=serializeAutomaticMemory(base).length;
- const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Set(),records=[];
+ const index=new Map(base.map((r,i)=>[r.key,i])),seen=new Map(),records=[];
  for(const token of tokens){
-  const r=readNativeTypedOccurrence(token);if(!r||!acceptable(r.text))return base;
-  if(seen.has(r.key)){report.duplicateOrHeld++;continue;}seen.add(r.key);records.push(r);
+  const r=read(token);if(!r||!acceptable(r.text))return base;
+  if(seen.has(r.key)&&(!contextual||seen.get(r.key)===r.text)){report.duplicateOrHeld++;continue;}seen.set(r.key,r.text);records.push(r);
  }
  const live=()=>allowed()&&records.every(r=>r.current());
  if(!live())return base;
  report.eligible=records.length;
  for(const r of records){
-  if(!live())return base;
+  if(!contextual&&!live())return base;
   const position=index.get(r.key),old=position===undefined?null:memory[position];
   if(old?.blocked){report.duplicateOrHeld++;continue;}
-  if(old?.translation===r.text){report.alreadyBound++;continue;}
+  if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){report.alreadyBound++;continue;}
   if(old){
    const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;
   }
