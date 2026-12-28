@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,rm} from 'node:fs/promises';import {join} from 'node:path';
-import {stageIllustratedGuide,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';
+import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
 const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
 const isRetina=receipt.schema==='translator-retina-guide-manifest-v2';
 if(!isRetina)test('verified guide only stages exact real public manual and unchanged settings assets and independent live readback',async()=>{
@@ -27,7 +27,15 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
   // A standalone unit run exercises package mechanics only; the actual Pages
   // stage separately pins the independently built or streamed runtime.
   const mark=process.env.SOP_RUNTIME_PIN?JSON.parse(process.env.SOP_RUNTIME_PIN):{commit:receipt.capture.deployedCommit,index_sha256:receipt.capture.htmlSHA};
-  await writeFile(join(dir,'build.json'),JSON.stringify(mark));const files=await guideContents(undefined,{expectedRuntime:mark});assert.equal(files.size,40);
+  await writeFile(join(dir,'build.json'),JSON.stringify(mark));
+  if(mark.index_sha256!==receipt.capture.htmlSHA){
+   assert.ok(process.env.SOP_RUNTIME_STAGE,'Expected exact staged runtime for launch compatibility');
+   const stagedRuntime=JSON.parse(await readFile(join(process.env.SOP_RUNTIME_STAGE,'build.json'),'utf8'));
+   for(const [k,v] of Object.entries(mark))assert.equal(stagedRuntime[k],v,'Staged runtime pin changed '+k);
+   // Same immutable staged root already checked against its full hash, not a second download/copy.
+   await link(join(process.env.SOP_RUNTIME_STAGE,'index.html'),join(dir,'index.html'));
+  }
+  const compatible=await guideRuntimeForOutput(dir);const files=await guideContents(undefined,{expectedRuntime:compatible});assert.equal(files.size,40);
   const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,40);assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
   const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
   assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),retinaGuideFiles.length);

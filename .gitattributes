@@ -1,0 +1,2 @@
+# Root launch manifest is a byte-pinned release asset; Windows checkout must not convert LF.
+pages-launch-icons/manifest.webmanifest text eol=lf

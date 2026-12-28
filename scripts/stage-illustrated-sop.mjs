@@ -1,3 +1,4 @@
+import {launchCompatibleCaptureRuntime} from './pages-launch-icons.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
@@ -83,10 +84,21 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
  const journey=html.indexOf('data-guide-section="workflow"'),detail=html.indexOf('data-guide-section="appendix"');if(!(journey>=0&&journey<html.indexOf('id="01-input"')&&html.indexOf('id="06-check"')<html.indexOf('id="07-export"')&&html.indexOf('id="07-export"')<detail&&detail<html.indexOf('id="08-memory"')))throw Error('Complete workflow must precede control details');
  return files;
 }
+// Resolve the same exact staged root for both package acceptance and production CD.
+export async function guideRuntimeForOutput(output,source=join(root,'illustrated-sop')){
+ return await compatibleGuideRuntime(output,source,JSON.parse(await readFile(join(output,'build.json'),'utf8')));
+}
+async function compatibleGuideRuntime(output,source,old){
+ const runtime={commit:old.commit,index_sha256:old.index_sha256},receipt=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
+ if(receipt.schema==='translator-retina-guide-manifest-v2'&&old.index_sha256!==verifiedPriorCaptureRuntime.index_sha256)
+  return launchCompatibleCaptureRuntime(runtime,await readFile(join(output,'index.html')),verifiedPriorCaptureRuntime);
+ return runtime;
+}
 export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
  if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
  const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
- const files=await guideContents(source,{expectedRuntime:{commit:old.commit,index_sha256:old.index_sha256}});
+ const expectedRuntime=await compatibleGuideRuntime(output,source,old);
+ const files=await guideContents(source,{expectedRuntime});
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
  const next={...old,illustrated_sop:Object.fromEntries([...files].map(([name,data])=>[name,H(data)]))};
