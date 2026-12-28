@@ -16,10 +16,11 @@ const sentencePairs=(source,target)=>{
 };
 const actionWord={open:'(?:打開|開啟)',close:'關閉',closed:'(?:閉合|關閉|關上)'};
 const stateWord={'has dropped':'(?:已)?降至','has risen':'(?:已)?升至',is:'(?:為|是)?'};
-function negativeUntilPair(source,target){
+function negativeUntilPair(source,target,allowInclusiveAlias=false){
  const en=new RegExp('^Do not (open|close) the (valve|protective cover) until the (pressure|temperature|voltage) (has dropped|has risen|is) (below|above) ('+quantity+')[.]?$','u'),m=source.trim().match(en);if(!m)return null;
  const [_,act,obj,subject,state,compare,value]=m,v=esc(value),strict=compare==='below'?'低於':'高於',suffix=compare==='below'?'以下':'以上';
- const zh=new RegExp('^在'+noun[subject]+stateWord[state]+'(?:'+strict+'\\s*'+v+'|'+v+'\\s*'+suffix+')\\s*(?:之前|以前|前)'+punct+'(?:請勿|切勿|不得(?:（Do not）|[(]Do not[)])?|不要|不可)'+actionWord[act]+noun[obj]+stop+'$','u');
+ const comparison=strict+'\\s*'+v+(allowInclusiveAlias?'|'+v+'\\s*'+suffix:'');
+ const zh=new RegExp('^在'+noun[subject]+stateWord[state]+'(?:'+comparison+')\\s*(?:之前|以前|前)'+punct+'(?:請勿|切勿|不得(?:（Do not）|[(]Do not[)])?|不要|不可)'+actionWord[act]+noun[obj]+stop+'$','u');
  if(!zh.test(target.trim())||!printedNumericInvariant(source,target).exact)return null;
  return {act,obj,subject,state,compare,value};
 }
@@ -53,7 +54,7 @@ export function normalizeMozillaOperationalReading(source,target){
  if(typeof source!=='string'||typeof target!=='string')return target;
  const pairs=sentencePairs(source,target);if(!pairs)return target;let changed=false;
  const result=pairs.map(([a,b])=>{
-  const p=negativeUntilPair(a,b);if(p){
+  const p=negativeUntilPair(a,b,true);if(p){
    const state=p.state==='has dropped'?'降至':p.state==='has risen'?'升至':'',strict=p.compare==='below'?'低於':'高於';
    const current='在'+noun[p.subject]+state+strict+' '+p.value+'之前，不得'+(p.act==='open'?'打開':'關閉')+(p.obj==='valve'?'閥門':'防護蓋')+'。';
    changed=true;return current+(b.match(/\s+$/u)?.[0]??'');

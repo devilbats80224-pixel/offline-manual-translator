@@ -12,10 +12,10 @@ const drafts=['更換馬達前,請先確認電源是否已斷開,且壓力降至
 test('actual target sequence and fronted negative-until are source-bound equivalent, inversions held',()=>{
  const a=rebindMozillaPrintedUnits(sources[0],drafts[0]),b=rebindMozillaPrintedUnits(sources[1],drafts[1]);
  assert.equal(exactSequentialBeforeCount(sources[0],a),1);assert.ok(conditionScreen(sources[0],a));
- assert.equal(exactNegativeUntilBeforeCount(sources[1],b),1);assert.ok(conditionScreen(sources[1],b));
+ assert.equal(exactNegativeUntilBeforeCount(sources[1],b),0);assert.equal(conditionScreen(sources[1],b),false); // inclusive alias must first be repaired from exact source
  for(const bad of [a.replace('再安裝','先安裝'),a.replace('並檢查安裝表面是否有磨損跡象,',''),a.replace('CEE-200','CEE-201')])assert.equal(exactSequentialBeforeCount(sources[0],bad),0);
- for(const bad of [b.replace('之前','之後'),b.replace('請勿','請'),b.replace('打開閥門','關閉閥門'),b.replace('以下','以上'),b.replace('8 kPa','9 kPa')])assert.equal(exactNegativeUntilBeforeCount(sources[1],bad),0);
- const fixed=normalizeMozillaOperationalReading(sources[1],b);assert.ok(fixed.includes('低於 8 kPa之前，不得打開閥門'));assert.ok(fixed.includes('如果顯示器顯示錯誤 E-17，請停止幫浦並保持防護蓋關閉'));assert.ok(printedNumericInvariant(sources[1],fixed).exact);assert.ok(conditionScreen(sources[1],fixed));
+ for(const bad of [b.replace('之前','之後'),b.replace('請勿','請'),b.replace('打開閥門','關閉閥門'),b.replace('以下','以上'),b.replace('8 kPa','9 kPa')])assert.equal(exactNegativeUntilBeforeCount(sources[1],normalizeMozillaOperationalReading(sources[1],bad)),0);
+ const fixed=normalizeMozillaOperationalReading(sources[1],b);assert.ok(fixed.includes('低於 8 kPa之前，不得打開閥門'));assert.ok(fixed.includes('如果顯示器顯示錯誤 E-17，請停止幫浦並保持防護蓋關閉'));assert.ok(printedNumericInvariant(sources[1],fixed).exact);assert.equal(exactNegativeUntilBeforeCount(sources[1],fixed),1);assert.ok(conditionScreen(sources[1],fixed));
  const foreign=b.replace('E-17','E-18');assert.equal(normalizeMozillaOperationalReading(sources[1],foreign),foreign);
 });
 test('actual old model output is consumed once or known independent exact grammar bypasses it, never auto approves',async()=>{
