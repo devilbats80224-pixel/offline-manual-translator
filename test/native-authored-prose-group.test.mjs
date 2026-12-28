@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAuthoredProseUnit} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAuthoredProseUnit,bindNativeAuthoredChunkCurrent} from '../src/native-page-text.mjs';
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from '../src/native-item-ownership.mjs';
 import {isPdfAuthoredProseContinuation} from '../src/pdf-grouping.mjs';
 import {completeAuthoredSourceSentences} from '../src/source-semantic-group.mjs';
@@ -35,6 +35,10 @@ test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated 
   assert.ok(section.units.some(u=>u.text==='Separate column label'));
   const original=section.units[now].boxes[0].x;section.units[now].boxes[0].x++;
   assert.equal(map.current(),false);section.units[now].boxes[0].x=original;assert.equal(map.current(),false);
+  const ownerBox=section.units[0].boxes[0],ownerX=ownerBox.x;
+  const current=bindNativeAuthoredChunkCurrent(authored,()=>{ownerBox.x++;return true;});
+  assert.equal(current(),false,'terminal existing callback cannot invalidate the authored owner and still commit');
+  ownerBox.x=ownerX;assert.equal(current(),false);assert.equal(authored.current(),false);
  }finally{await task.destroy();}
 });
 test('authored continuation needs actual source column, same face and line rhythm, not a table or heading',()=>{

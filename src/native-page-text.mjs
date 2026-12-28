@@ -175,3 +175,11 @@ export function readNativeAuthoredProseUnit(section,unit){
    JSON.stringify(nativeOwnedLineIndicesForPage(section,owner.ordinal,record.raw))===owner.lines;}catch{return owner.valid=false;}};
  return current()?Object.freeze({source:owner.source,current}):null;
 }
+
+// An existing external page-current predicate may invoke callbacks; the
+// exact original owner lease must independently survive both boundaries.
+export function bindNativeAuthoredChunkCurrent(authored,current){
+ if(!authored)return current;
+ let valid=true;
+ return ()=>{if(!valid)return false;try{return valid=authored.current()===true&&current()===true&&authored.current()===true;}catch{return valid=false;}};
+}
