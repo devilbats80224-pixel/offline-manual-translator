@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {resolve,join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 
+import {launchHtml,stripLaunchHtml,writeLaunchAssets} from './pages-launch-icons.mjs';
+
 function offlineSopBundle(html,mode,{verifiedHostPreview=false}={}){
  let count=0, roots=0;
  const bridge=html.replace(/<html(?=\s)/u,()=>{roots++;return '<html data-sop-'+mode+'-bridge="v1"'+(mode==='full'?' data-sop-region-bridge="verified-v1"':'')+(mode==='full'&&verifiedHostPreview?' data-sop-native-host-preview="verified-v1"':'');})
@@ -24,11 +26,13 @@ export async function stagePages(bundle,dest,commit){
  const sessionBytes=await readFile(session);
  await mkdir(dest);
  const index=join(dest,'index.html');
- await copyFile(bundle,index);
+ const original=await readFile(bundle,'utf8');
+ // Preserve the established local-only SOP validation before inspecting new root-only metadata.
+ const bridge=localSopBundle(original),root=launchHtml(original);
+ if(stripLaunchHtml(root)!==original)throw Error('Root launch metadata changed tested runtime');
+ await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(index))hash.update(chunk);
- const original=await readFile(bundle,'utf8');
- const bridge=localSopBundle(original);
  await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
  const full=localFullSopBundle(original,{verifiedHostPreview:true});
  await writeFile(join(dest,'sop-full.html'),full,{flag:'wx'});

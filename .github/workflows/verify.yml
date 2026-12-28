@@ -6,8 +6,77 @@ on:
 permissions:
   contents: read
 jobs:
+  release-scope:
+    name: Prove current release scope
+    runs-on: ubuntu-24.04
+    outputs:
+      lane: ${{ steps.scope.outputs.lane }}
+      runtime: ${{ steps.scope.outputs.runtime }}
+      runtime_pin: ${{ steps.scope.outputs.runtime_pin }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Classify with the previously committed guard, fail closed
+        id: scope
+        env:
+          SOP_PROJECT: translator
+          SOP_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SOP_HEAD: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf -- "$temp"' EXIT
+          # Never execute a proposed classifier to authorize its own reduced scope.
+          if [[ "$SOP_BASE" =~ ^[a-f0-9]{40}$ ]] && [[ "$(git rev-parse HEAD)" = "$SOP_HEAD" ]] &&
+             git show "$SOP_BASE:scripts/sop-release-ci.mjs" > "$temp/sop-release-ci.mjs" &&
+             git show "$SOP_BASE:scripts/sop-release-observe.mjs" > "$temp/sop-release-observe.mjs" &&
+             git show "$SOP_BASE:scripts/sop-release-scope.mjs" > "$temp/sop-release-scope.mjs" &&
+             node "$temp/sop-release-ci.mjs" > "$temp/result"; then
+            cat "$temp/result" >> "$GITHUB_OUTPUT"
+          else
+            printf 'lane=product\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  sop-docs:
+    name: SOP-only actual package and dual-device acceptance
+    needs: release-scope
+    if: needs.release-scope.outputs.lane == 'docs-candidate'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - name: Stage the exact guide and actual candidate package
+        env:
+          SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}
+        run: |
+          node --input-type=module -e 'import {mkdir,writeFile} from "node:fs/promises";import {stageIllustratedGuide} from "./scripts/stage-illustrated-sop.mjs";import {stagePinnedTranslatorGuideRoot} from "./scripts/stage-pinned-sop-runtime.mjs";import {verifiedPriorCaptureRuntime} from "./scripts/retina-guide-manifest.mjs";const p=JSON.parse(process.env.SOP_RUNTIME_PIN);if(p.index_sha256===verifiedPriorCaptureRuntime.index_sha256){await mkdir("sop-check");await writeFile("sop-check/build.json",JSON.stringify(p));}else await stagePinnedTranslatorGuideRoot({dest:"sop-check",expectedRuntime:p});await stageIllustratedGuide("sop-check");'
+      - run: node --test test/static-sop-policy.test.mjs test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs test/retina-guide-manifest.test.mjs
+        env:
+          SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}
+          SOP_RUNTIME_STAGE: sop-check
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual Chromium and WebKit package view, links and responsive sizes
+        env:
+          SOP_PROJECT: translator
+          SOP_PACKAGE_ROOT: sop-check/sop
+        run: node test/sop-only-visual.mjs
+
   bundle:
     name: Build pinned HTML once
+    needs: release-scope
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     outputs:
@@ -78,6 +147,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   ubuntu-font:
+    needs: release-scope
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     name: Authenticated Ubuntu CJK font artifact
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -200,11 +271,13 @@ jobs:
       matrix:
         include:
           - {platform: Windows, runner: windows-latest, lane: all}
-          # Native Intel runs each of the same fixtures; isolate the two most
-          # expensive independent hosted/catalog paths and cold formats to balance
-          # measured runner time within the unchanged 17m cap.
+          # Native Intel independently proves each original cold case on the
+          # same tested bundle; disjoint lanes keep the unchanged 17m cap.
           - {platform: macOS, runner: macos-26-intel, lane: render}
-          - {platform: macOS hosted and catalog, runner: macos-26-intel, lane: hosted}
+          - {platform: macOS render verification, runner: macos-26-intel, lane: render-verify}
+          - {platform: macOS hosted, runner: macos-26-intel, lane: hosted}
+          - {platform: macOS cold formats, runner: macos-26-intel, lane: formats}
+          - {platform: macOS catalog, runner: macos-26-intel, lane: catalog}
           # The four independent canonical cases are each required on native
           # Intel; avoid competing with scoped rendering under the same cap.
           - {platform: macOS canonical reuse, runner: macos-26-intel, lane: canonical-reuse}
@@ -223,7 +296,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --ignore-scripts
+      - name: Install exact locked desktop dependencies
+        id: dependencies
+        run: npm ci --ignore-scripts --prefer-offline --fetch-retries=1 --fetch-timeout=60000
       - uses: actions/download-artifact@v4
         with:
           name: offline-html
@@ -256,7 +331,7 @@ jobs:
         run: set -o pipefail; node test/hosted-smoke.mjs 2>&1 | tee hosted-desktop.log
       - name: Run cold Office files, shared synthetic regression and paired PDF previews
         id: cold-formats
-        if: matrix.lane == 'all' || matrix.lane == 'hosted'
+        if: matrix.lane == 'all' || matrix.lane == 'formats'
         run: set -o pipefail; (node test/format-smoke.mjs && node test/shared-no-model-fixture-browser.mjs && node test/rotated-reviewed-packaged-browser.mjs && node test/chamber-component-cache-browser.mjs && node test/pdf-pair-smoke.mjs) 2>&1 | tee cold-formats.log
       - name: Verify active source senses in full package and controlled regression fixture
         id: active_domain_sense
@@ -294,17 +369,17 @@ jobs:
         run: set -o pipefail; node test/native-worker-delayed-switch-browser.mjs 2>&1 | tee native-pdf-desktop-delayed.log
       - name: Verify scan-limit, chamber-heading and reusable sentence painting and PDF readback
         id: scan-limit-render
-        if: matrix.lane == 'all' || matrix.lane == 'render'
+        if: matrix.lane == 'all' || matrix.lane == 'render-verify'
         run: set -o pipefail; (node test/pdf-verified-scan-step-render-smoke.mjs && node test/pdf-chamber-heading-anchor-render-smoke.mjs && node test/scoped-shared-reuse-render-smoke.mjs && node test/native-white-procedure-render-browser.mjs && node test/ocr-admission-render-browser.mjs && node test/source-graphic-inventory-browser.mjs) 2>&1 | tee scan-limit-render.log
       - name: Verify catalog reuse on desktop
         id: catalog
-        if: matrix.lane == 'all' || matrix.lane == 'hosted'
+        if: matrix.lane == 'all' || matrix.lane == 'catalog'
         run: |
           set -euo pipefail
           TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs desktop fixture 2>&1 | tee catalog-desktop.log
       - name: Verify five local histories and vetted terminology across actual Chromium restart
         id: history-restart
-        if: matrix.lane == 'all' || matrix.lane == 'render'
+        if: matrix.lane == 'all' || matrix.lane == 'render-verify'
         timeout-minutes: 4
         run: set -o pipefail; node test/durable-vetted-browser.mjs 2>&1 | tee history-restart.log
       - name: Require every check assigned to this desktop lane
@@ -324,12 +399,15 @@ jobs:
           NATIVE_PDF_WORKER_DELAYED: ${{ steps.native_pdf_worker_delayed.outcome }}
         run: |
           set -euo pipefail
-          hosted=skipped; render=skipped; combined=skipped
+          hosted=skipped; formats=skipped; catalog=skipped; render_verify=skipped; combined=skipped
           canonical_reuse=skipped; canonical_prefix=skipped; canonical_sku=skipped; canonical_wipe=skipped
           case "$LANE" in
-            all) hosted=success; render=success; combined=success ;;
+            all) hosted=success; formats=success; catalog=success; render_verify=success; combined=success ;;
             hosted) hosted=success ;;
-            render) render=success ;;
+            formats) formats=success ;;
+            catalog) catalog=success ;;
+            render) ;;
+            render-verify) render_verify=success ;;
             canonical-reuse) canonical_reuse=success ;;
             canonical-prefix) canonical_prefix=success ;;
             canonical-sku) canonical_sku=success ;;
@@ -347,8 +425,10 @@ jobs:
             done
             return "$bad"
           }
-          require_outcomes "$hosted" HOSTED CATALOG FORMATS
-          require_outcomes "$render" SCAN_LIMIT HISTORY_RESTART
+          require_outcomes "$hosted" HOSTED
+          require_outcomes "$formats" FORMATS
+          require_outcomes "$catalog" CATALOG
+          require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART
           require_outcomes "$combined" BROWSER
           require_outcomes "$canonical_reuse" CANONICAL_REUSE
           require_outcomes "$canonical_prefix" CANONICAL_PREFIX
@@ -359,6 +439,7 @@ jobs:
         if: failure()
         env:
           PLATFORM: ${{ matrix.platform }}
+          DEPENDENCIES: ${{ steps.dependencies.outcome }}
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
@@ -376,6 +457,7 @@ jobs:
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
+            printf '預期：鎖定套件安裝成功；實際：%s。若未完成，後續瀏覽器案例皆未驗證。\n' "$DEPENDENCIES"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
             printf 'Native canonical cases: reuse=%s, white prefix=%s, SKU=%s, controlled wipe=%s.\n' "$CANONICAL_REUSE" "$CANONICAL_PREFIX" "$CANONICAL_SKU" "$CANONICAL_WIPE"
             printf 'Native PDF stages: normal=%s, delayed=%s.\n' "$NATIVE_PDF_WORKER_NORMAL" "$NATIVE_PDF_WORKER_DELAYED"
@@ -455,6 +537,12 @@ jobs:
           else
             npx playwright install "$ENGINE"
           fi
+      - name: Verify readable illustrated guide at four phone widths
+        if: matrix.engine == 'chromium'
+        run: |
+          guide_tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$guide_tmp"' EXIT
+          GUIDE_ENGINE=chromium GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
       - name: Attest native Apple Silicon and the pinned iPhone WebKit engine
         id: mobile_webkit_host
         if: matrix.engine == 'webkit'
@@ -677,8 +765,8 @@ jobs:
 
   mobile-retrieval:
     name: Cold mobile on iPhone WebKit retrieval
-    needs: [bundle, public-publisher-native]
-    if: always()
+    needs: [release-scope, bundle, public-publisher-native]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     env:
@@ -714,8 +802,8 @@ jobs:
 
   mobile-iphone:
     name: Cold mobile on iPhone WebKit
-    needs: [public-publisher-native, mobile-retrieval]
-    if: always()
+    needs: [release-scope, public-publisher-native, mobile-retrieval]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -1442,11 +1530,11 @@ jobs:
 
   public-publisher-shard:
     name: Public publisher Save (${{ matrix.shard }})
-    needs: [bundle, public-publisher-native]
+    needs: [release-scope, bundle, public-publisher-native]
     permissions:
       contents: read
       actions: read
-    if: always()
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1495,8 +1583,8 @@ jobs:
 
   public-publisher-save:
     name: Authenticated public-source normal Save and independent reopen
-    needs: [public-publisher-native, public-publisher-shard]
-    if: always()
+    needs: [release-scope, public-publisher-native, public-publisher-shard]
+    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Require native host and each independent publisher shard
@@ -1655,6 +1743,11 @@ jobs:
           printf 'numeric-image-only=%s partial-owner-recovery=%s\n' "$numeric_status" "$partial_status"
           test "$numeric_status" = 0
           test "$partial_status" = 0
+      - name: Actual bounded masked owner gap OCR source reading
+        if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE" gap
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
@@ -1693,11 +1786,17 @@ jobs:
 
   offline-regression:
     name: Offline regression
-    needs: [bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units]
+    needs: [release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading, ubuntu-font, ubuntu-units]
     if: always()
     runs-on: ubuntu-24.04
     steps:
+      - name: Require actual guide-only package acceptance
+        if: needs.release-scope.outputs.lane == 'docs-candidate'
+        env:
+          SOP_RESULT: ${{ needs.sop-docs.result }}
+        run: test "$SOP_RESULT" = success
       - name: Require the build and every OS
+        if: needs.release-scope.outputs.lane != 'docs-candidate'
         env:
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
@@ -1717,8 +1816,8 @@ jobs:
 
   pages-deploy:
     name: Deploy verified GitHub Pages
-    needs: [bundle, browser, offline-regression]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [release-scope, bundle, browser, offline-regression]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane != 'docs-candidate' && needs.offline-regression.result == 'success' && needs.bundle.result == 'success' && needs.browser.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     concurrency:
@@ -1748,6 +1847,7 @@ jobs:
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
           node scripts/verify-dist.mjs
           node scripts/stage-pages.mjs pages-output
+          node scripts/stage-illustrated-sop.mjs pages-output
       - name: Choose an artifact name unique to this run attempt
         id: pages-artifact-name
         run: node --input-type=module -e 'import {pagesArtifactName} from "./scripts/stage-pages.mjs"; console.log("name="+pagesArtifactName(process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT));' >> "$GITHUB_OUTPUT"
@@ -1788,7 +1888,9 @@ jobs:
               curl --fail --silent --show-error --max-time 120 "$base/sop-pdf.html?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-sop.html" &&
               test "$(sha256sum "$RUNNER_TEMP/paperflow-sop.html" | cut -d' ' -f1)" = "$bridge" &&
               curl --fail --silent --show-error --max-time 30 "$base/sop-contextual-session-v1.mjs?v=$GITHUB_SHA" > "$RUNNER_TEMP/paperflow-contextual.mjs" &&
-              test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual"; then
+              test "$(sha256sum "$RUNNER_TEMP/paperflow-contextual.mjs" | cut -d' ' -f1)" = "$contextual" &&
+              node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
               printf 'GitHub Pages served the same HTML that passed all required browser checks.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -1804,3 +1906,89 @@ jobs:
           READ_BACK: ${{ steps.readback.outcome }}
         run: |
           printf 'Expected: exact main bundle staged, upload visible, deployed and read back. Actual: stage=%s, visible=%s, deployment=%s, readback=%s. First non-successful stage is the first available failure boundary.\n' "$STAGED" "$VISIBLE" "$DEPLOYED" "$READ_BACK" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  pages-sop-deploy:
+    name: Deploy only verified SOP on the unchanged official Pages runtime
+    needs: [release-scope, sop-docs, offline-regression]
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.release-scope.outputs.lane == 'docs-candidate' && needs.sop-docs.result == 'success' && needs.offline-regression.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    concurrency:
+      group: paperflow-production-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Recheck actual current runtime and stage verified guide
+        env:
+          SOP_BASE: ${{ github.event.before }}
+          SOP_HEAD: ${{ github.sha }}
+          SOP_RUNTIME_PIN: ${{ needs.release-scope.outputs.runtime_pin }}
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          import {observeReleaseScope} from './scripts/sop-release-observe.mjs';
+          import {stagePinnedTranslatorRuntime} from './scripts/stage-pinned-sop-runtime.mjs';
+          import {stageIllustratedGuide} from './scripts/stage-illustrated-sop.mjs';
+          const pin=JSON.parse(process.env.SOP_RUNTIME_PIN);
+          const scope=await observeReleaseScope({cwd:process.cwd(),project:'translator',base:process.env.SOP_BASE,head:process.env.SOP_HEAD});
+          assert.equal(scope.lane,'docs-candidate');assert.deepEqual(scope.runtimePin,pin);
+          await stagePinnedTranslatorRuntime({dest:'pages-output',expectedRuntime:pin});
+          const guide=await stageIllustratedGuide('pages-output');
+          await writeFile('pages-output/guide-build.json',JSON.stringify({guide_commit:process.env.GITHUB_SHA,runtime_commit:pin.commit,guide})+'\n',{flag:'wx'});
+          NODE
+      - name: Choose immutable current artifact name
+        id: pages-artifact-name
+        run: node --input-type=module -e 'import {pagesArtifactName} from "./scripts/stage-pages.mjs"; console.log("name="+pagesArtifactName(process.env.GITHUB_RUN_ID,process.env.GITHUB_RUN_ATTEMPT));' >> "$GITHUB_OUTPUT"
+      - id: pages-upload
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: ${{ steps.pages-artifact-name.outputs.name }}
+          path: pages-output
+      - name: Wait for that exact uploaded artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_ARTIFACT_NAME: ${{ steps.pages-artifact-name.outputs.name }}
+          PAGE_ARTIFACT_ID: ${{ steps.pages-upload.outputs.artifact_id }}
+        run: node scripts/await-pages-artifact.mjs
+      - name: Publish verified guide and byte-identical runtime
+        uses: actions/deploy-pages@v4
+        id: deployment
+        with:
+          artifact_name: ${{ steps.pages-artifact-name.outputs.name }}
+      - name: Verify all live runtime and guide bytes and new guide source identity
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          base="https://devilbats80224-pixel.github.io/offline-manual-translator"
+          test "${PAGE_URL%/}" = "$base"
+          for delay in 0 3 8 15; do
+            sleep "$delay"
+            if curl -fsS --max-time 30 "$base/guide-build.json?v=$GITHUB_SHA" | cmp -s - pages-output/guide-build.json &&
+               node scripts/stage-illustrated-sop.mjs --readback pages-output "$base" &&
+              node --input-type=module -e 'import {verifyLiveLaunchAssets} from "./scripts/pages-launch-icons.mjs"; await verifyLiveLaunchAssets(process.argv[1]);' "$base"; then
+              for file in index.html sop-pdf.html sop-full.html sop-contextual-session-v1.mjs; do
+                expected="$(sha256sum "pages-output/$file" | cut -d' ' -f1)"
+                actual="$(curl -fsS --max-time 180 "$base/$file?v=$GITHUB_SHA" | sha256sum | cut -d' ' -f1)"
+                test "$expected" = "$actual"
+              done
+              exit 0
+            fi
+          done
+          echo 'SOP-only publish failed exact guide/runtime readback' >&2; exit 1

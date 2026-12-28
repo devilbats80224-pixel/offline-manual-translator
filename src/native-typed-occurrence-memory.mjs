@@ -38,7 +38,7 @@ export async function prepareNativeTypedOccurrence({doc,page,unit,profile,terms,
     contextStamp===JSON.stringify([context.nativePageLines,context.nativeDocumentLines,context.nativeAdjacentPageLines,context.documentScope,context.automaticMemoryScope,context.maintenanceContext,context.documentMaintenanceContext,context.chamberScope,context.cassetteFeedContext]);
   }catch{valid=false;}return valid;};
   if(!live()||!admitsDomainSentence(source,role.target)||translationIssues(source,role.target,true).length||!printedNumericInvariant(source,role.target).exact||!acceptsApprovedBrandText(source,role.target))return null;
-  const verify=async map=>{let attempted=false;try{const a=await renderText(source,map,()=>{attempted=true;throw Error('Typed exact occurrence cannot infer');},context);return !attempted&&a.text===role.target&&a.verifiedProcedure===true&&!a.review&&!a.issue&&!a.untranslated&&!a.pageBoundRecovery;}catch{return false;}};
+  const verify=async map=>{let attempted=false;try{const a=await renderText(source,map,()=>{attempted=true;throw Error('Typed exact occurrence cannot infer');},{...context,sourceOrdinal:ordinal});return !attempted&&a.text===role.target&&a.verifiedProcedure===true&&!a.review&&!a.issue&&!a.untranslated&&!a.pageBoundRecovery;}catch{return false;}};
   if(!await verify(terms)||!live()||!await verify(parseGlossary(defaultTerms(profile)))||!live())return null;
   const token=Object.freeze({});tokens.set(token,Object.freeze({key,text:role.target,source,role:role.role,current:live}));return token;
  }catch{return null;}

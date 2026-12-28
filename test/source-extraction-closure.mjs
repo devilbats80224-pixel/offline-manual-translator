@@ -54,7 +54,7 @@ export async function compileReconstructedFixture(){
   const source=await readFile(reconstructedFixtureSource,'utf8');
   const body=source.replace(/^import .*;$/gmu,'').replace(/export /gu,'');
   const run=await compileSourceExtraction({sourceURL:reconstructedFixtureSource,source,body,mockImports:['catalog'],
-   suffix:'return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument};'});
+   suffix:'return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument,readPublicReconstructedNativeOwnerGroups,readPublicReconstructedFullRawGroups};'});
   return catalog=>run({catalog});
  })();
  return reconstructedCompiler;
@@ -71,8 +71,9 @@ export async function compileLayoutUnitPutHook(source){
 // declarations rather than inventing a null singleton intent. Callers bind
 // the original fixture document as the export receiver.
 export function layoutSingletonSelectionSource(source){
- const a=source.indexOf('  const reviewedSingletonPages=createReviewedSingletonPageCollection();'),b=source.indexOf('  const result={sections,publicManual',a);
- const c=source.indexOf('    const singletonEnabled=',b),d=source.indexOf('    const editionHex=await digest;',c);
+ const a=source.indexOf('  const reviewedSingletonPages=createReviewedSingletonPageCollection()'),b=source.indexOf('  const result={sections,publicManual',a);
+ const c=source.indexOf('    const singletonEnabled=',b),end=source.indexOf('    const singletonCompositionTrace=',c),d=source.indexOf('\n',end);
+ assert.ok(end>c&&d>end,'actual singleton-only capture declarations end before independently owned damaged/ordinary export');
  assert.ok(a>=0&&b>a&&c>b&&d>c,'actual singleton capture/helper scope');
  return source.slice(a,b)+source.slice(c,d);
 }
