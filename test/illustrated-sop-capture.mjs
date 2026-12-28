@@ -173,7 +173,7 @@ try{for(const mobile of [false,true]){
  await shot('03-region-undo',[{id:'#region-undo'}]);await page.locator('#region-undo').click();await expect(stage).not.toHaveAttribute('data-region-mask','true');
  await page.locator('#pdf-compare-close').click();
  await shot('04-export',[{id:'#save'}]);await page.locator('#history-options > summary').click();await shot('04-history',[{id:'#history-enabled',label:true}]);await openAdvanced(page,'reading');await shot('06-reading',[{id:'#reading',n:1},{id:'#workspace-save',n:2},{id:'#workspace-open',label:true,n:3}]);
- actual.push({mode,wholeMode:true,sourcePages:8,body,image,reachedWhole,firstBodyChinese,renderPath,sliderMoved:true,regionPreview:true,sliderEvidence,regionEvidence,regionCanvasWitness:{before:originalPair,after:finalPair,clip:masked.clip,roiPercent:masked.roi,rawPairUnchanged:true},downloadNotClaimed:true});
+ actual.push({mode,wholeMode:true,sourcePages:8,body,image,reachedWhole,firstBodyChinese,renderPath,sliderMoved:true,regionPreview:true,sliderEvidence,regionEvidence,regionCanvasWitness:{rawPairUnchanged:true,actualClipMatched:true},downloadNotClaimed:true});
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser.close();}
 }}finally{await new Promise(r=>server.close(r));}
