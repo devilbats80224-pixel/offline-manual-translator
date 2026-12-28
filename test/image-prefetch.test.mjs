@@ -394,14 +394,14 @@ test('closing shared OCR source destroys once even if idle cleanup has not yet r
  const ready=prefetchImagePages(async(send)=>{emit=send;await new Promise(r=>done=r);},{owner:job});await Promise.resolve();
  const q=construct(job,ready,batch,halt,createOrderedImageCommitBuffer,consumed,committed);
  try{
-  for(const n of [1,3,4])emit(n,{labels:[]});emit(5,{savedSection:{}});
+  for(const n of [4,1,3])emit(n,{labels:[]});emit(5,{savedSection:{}});assert.deepEqual(ready.readyPages(),[1,3,4,5]);
   assert.equal(await q.drain(),true);assert.deepEqual(consumed,[1,3,4]);assert.deepEqual(committed,[1]);assert.ok(q.buffer().has(3)&&q.buffer().has(4));assert.equal(ready.hasReady(5),true);
   emit(2,{labels:[]});emit(6,{labels:[]});assert.equal(await q.drain(),true);
   assert.deepEqual(consumed,[1,3,4,2,6]);assert.deepEqual(committed,[1,2,3,4]);assert.ok(q.buffer().has(6));assert.equal(ready.hasReady(5),true);
   // The earlier special page uses its existing later ordered path, then
   // drains the already consumed sixth source without re-recognition.
   const special=ready.takeReadyNow(5,()=>true);assert.ok(special);q.buffer().store(5,special.data,null,()=>true);assert.deepEqual(committed,[1,2,3,4,5,6]);assert.equal(job.imageSections.length,6);
- }finally{done();await ready.close();}
+ }finally{done();await ready.close();assert.deepEqual(ready.readyPages(),[]);}
  // A true later mutation of an already staged exact body source is never
  // hidden by the retired interleave token or a subsequent restoration.
  const changed={doc:{scanIllustrations(){},sections:[{p:1,units:[{text:'One'}]},{p:2,units:[{text:'Two'}]}]},sections:[{lines:['One'],result:['一'],unresolved:[false]},{lines:['Two'],result:['二'],unresolved:[false]}],imageSections:[],imageGlossary:'terms'};
