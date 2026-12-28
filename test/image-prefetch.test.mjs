@@ -412,6 +412,13 @@ test('closing shared OCR source destroys once even if idle cleanup has not yet r
   changed.sections[1].result[0]='錯誤';emit2(1,{labels:[]});assert.equal(await q2.drain(),false);assert.deepEqual(published,[1]);
   changed.sections[1].result[0]='二';assert.equal(q2.buffer().has(2),true);assert.deepEqual(published,[1]);
  }finally{done2();await ready2.close();}
+ // Body controller abort alone is sufficient to revoke a staged reading,
+ // even if the final owner starts another controller and cancelled is false.
+ const aborted={doc:{scanIllustrations(){},sections:[{p:1,units:[{text:'One'}]},{p:2,units:[{text:'Two'}]}]},sections:[{lines:['One'],result:['一'],unresolved:[false]},{lines:['Two'],result:['二'],unresolved:[false]}],imageSections:[],imageGlossary:'terms'};
+ let emit3,done3;const ready3=prefetchImagePages(async send=>{emit3=send;await new Promise(r=>done3=r);},{owner:aborted});await Promise.resolve();
+ const bodyController=new AbortController(),out=[],commits=[],q3=construct(aborted,ready3,batch,bodyController,createOrderedImageCommitBuffer,out,commits);
+ try{emit3(2,{labels:[]});assert.equal(await q3.drain(),true);bodyController.abort();assert.throws(()=>q3.buffer().store(1,{labels:[]},null,()=>true),/來源已變動/);assert.deepEqual(commits,[1]);}
+ finally{done3();await ready3.close();}
  });
  
  test('actual body model transport yields ready figure consumption only after the existing response has settled',async()=>{
