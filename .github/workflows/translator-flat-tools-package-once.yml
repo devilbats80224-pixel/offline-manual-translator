@@ -1,0 +1,86 @@
+name: Exact material flat-tools retained-asset Android control
+on:
+  push:
+    branches:
+      - qa/translator-flat-tools-package-control-20261229
+    paths:
+      - '.github/workflows/translator-flat-tools-package-once.yml'
+permissions:
+  contents: read
+  actions: read
+env:
+  PRODUCT_COMMIT: 34cfdaecca8078704d3e57e2f98824708fd0f934
+  FIX_COMMIT: 293845b81da1fda39e425a26d65dbc56c803c641
+  FIX_TREE: 813ee072407cb68a6776e46cdcd577700e412527
+  ARTIFACT_ID: '18082717768'
+  PRODUCER_RUN: '52374894804'
+  ARTIFACT_BYTES: '93368218'
+  ARTIFACT_SHA: 75a76288fe3a7534139ef715eba7feeb57f9d83a70c37695f4a2109823e0cddd
+jobs:
+  known:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/qa/translator-flat-tools-package-control-20261229' && github.run_attempt == 1 && github.event.before == 'be041d8628f0f82dbd7028e56248731ea0a06852'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 6
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.22.3'
+      - name: Verify exact material UI successor and existing prior artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD~3)" = "$FIX_COMMIT"
+          test "$(git rev-parse HEAD~5)" = "$PRODUCT_COMMIT"
+          test "$(git rev-parse "$FIX_COMMIT^{tree}")" = "$FIX_TREE"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/translator-flat-tools-package-once.yml"
+          test "$(git diff --name-only "$FIX_COMMIT" HEAD | tr '\n' ' ')" = ".github/workflows/translator-flat-tools-package-once.yml scripts/qa-retained-flat-tools-package.mjs "
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/retained.json"
+          python3 -B - <<'PY'
+          import json,os
+          p=json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'retained.json')))
+          assert p['id']==int(os.environ['ARTIFACT_ID']) and p['name']=='offline-html' and not p['expired']
+          assert p['size_in_bytes']==int(os.environ['ARTIFACT_BYTES']) and p['digest']=='sha256:'+os.environ['ARTIFACT_SHA']
+          assert p['workflow_run']['id']==int(os.environ['PRODUCER_RUN']) and p['workflow_run']['head_sha']==os.environ['PRODUCT_COMMIT']
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/current-package.zip"
+          test "$(wc -c < "$RUNNER_TEMP/current-package.zip")" = "$ARTIFACT_BYTES"
+          test "$(sha256sum "$RUNNER_TEMP/current-package.zip" | cut -d' ' -f1)" = "$ARTIFACT_SHA"
+          python3 -B - <<'PY'
+          import zipfile,pathlib,os,stat
+          dest=pathlib.Path('dist')
+          assert not dest.exists()
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],'current-package.zip')) as z:
+           for f in z.infolist():
+            q=pathlib.PurePosixPath(f.filename)
+            assert not q.is_absolute() and '..' not in q.parts and not stat.S_ISLNK(f.external_attr>>16)
+           z.extractall(dest)
+          PY
+          (cd dist && sha256sum -c SHA256SUMS)
+          test "$(wc -c < dist/維修手冊_離線翻譯.html)" = 129837933
+          rm "$RUNNER_TEMP/current-package.zip" "$RUNNER_TEMP/retained.json"
+          test "$(sha256sum package-lock.json | cut -d' ' -f1)" = ff490290ae63c89d868344efcebf11a326e71a68129b06986a203e2776bd6bb7
+          test ! -d fixtures
+      - name: Reconstruct only current exact application against sealed prior assets
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          node scripts/qa-retained-flat-tools-package.mjs
+          (cd dist && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flat-tools-diagnostic-html
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Existing locked Android browser and CJK font
+        run: |
+          npx playwright install --with-deps chromium
+          bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - name: Existing real synthetic Android known-text and reuse regression
+        timeout-minutes: 3
+        run: node test/reused-maintenance-smoke.mjs android-chromium
