@@ -16,6 +16,7 @@ const docScope=/^(?:fab|litho):document-[a-f0-9]{64}$/u;
 const verifiedScope=scope=>typeof scope==='string'&&(docScope.test(scope)||scopes.has(scope)&&scope.includes(':'));
 export const isNamedCorrectionScope=scope=>verifiedScope(scope)&&!docScope.test(scope);
 const scopeLabel=scope=>docScope.test(scope)?'僅同一份原檔':modelTitles.find(x=>x.scope===scope)?.label??(verifiedScope(scope)?'AMAT Endura／'+scope.split('-').at(-1):'舊記錄，僅供校對參考');
+export const correctionDisplayScope=scope=>scopeLabel(scope);
 export function fileCorrectionScope(profile,digest){
  return /^(?:fab|litho)$/u.test(profile)&&/^[a-f0-9]{64}$/u.test(digest??'')?profile+':document-'+digest:profile;
 }

@@ -23,66 +23,53 @@ export function formatStorageSize(bytes){
  }
 }
 
-export function mountStorageManagement({lookup:$,getStorage,origin,groups,actions,busy=()=>false,folderName=async()=>'',estimate=async()=>null,confirmAction}){
- const panel=$('storage-management');
- if(!panel)return;
- let refreshing=0,acting=false;
- const set=(id,value)=>{$(id).textContent=value;};
- const localText=keys=>{
-  const result=describeLocalStorage(getStorage,keys);
-  return result?(result.items?formatStorageSize(result.bytes)+'（內容估算）':'沒有已存項目'):'瀏覽器未提供此項儲存';
- };
- function openDetails(target){
-  for(let el=target;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
- }
- async function refresh(){
-  const request=++refreshing;
+
+// Only explicitly registered translator keys are measured. No origin-wide
+// enumeration or deletion; values are UTF-8 serialized-content estimates.
+export function selectStorageCategory(buttons){
+ return Array.from(buttons??[]).find(x=>x.checked===true&&['cache','history','memory'].includes(x.value))?.value??null;
+}
+export async function clearStorageCategory(category,{actions,busy=()=>false,confirmAction}){
+ if(!['cache','history','memory'].includes(category)||busy()||typeof actions?.[category]?.run!=='function')return '作業進行中或儲存尚未就緒，請稍後再試。';
+ if(!confirmAction(actions[category].warning))return '已取消，未清除任何資料。';
+ try{return await actions[category].run()||'未能確認清理結果。';}catch{return '未能確認清理結果；請重新讀取資料容量。';}
+}
+export function mountStorageManagement({lookup:$,getStorage,origin,groups,actions,busy=()=>false,estimate=async()=>null,usage=()=>({}),workingBytes=()=>null,confirmAction}){
+ const panel=$('storage-management'),button=$('storage-clear-selected');
+ if(!panel||!button)return null;
+ let refreshing=0,acting=false,timer=null;
+ const set=(id,value)=>{const el=$(id);if(el&&el.textContent!==value)el.textContent=value;};
+ const add=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)?a+b:null;
+ const local=kind=>describeLocalStorage(getStorage,groups[kind]??[]);
+ const text=(bytes)=>Number.isFinite(bytes)?formatStorageSize(bytes):'尚未取得';
+ async function refresh({shared=false}={}){
+  const request=++refreshing,cache=local('cache'),memory=local('memory'),prefs=local('settings'),db=usage()??{};
+  const localBytes=add(add(cache?.bytes,memory?.bytes),prefs?.bytes);
+  const total=add(add(localBytes,db.historyBytes),db.memoryBytes);
+  set('storage-compact','本機資料：'+(Number.isFinite(total)?formatStorageSize(total)+'（估算）':Number.isFinite(localBytes)?formatStorageSize(localBytes)+'＋紀錄／詞庫待讀':'尚未取得'));
+  set('storage-cache-size',text(cache?.bytes));
+  set('storage-history-state',text(db.historyBytes));
+  set('storage-memory-state',text(add(memory?.bytes,db.memoryBytes)));
+  set('storage-summary','本翻譯工具：LocalStorage '+text(localBytes)+'；IndexedDB 譯文 '+text(db.historyBytes)+'、詞句 '+text(db.memoryBytes)+'（序列化內容估算，不含瀏覽器索引開銷）。');
+  const working=workingBytes();
+  set('storage-working',Number.isFinite(working)?'目前選入檔案 '+formatStorageSize(working)+'（原檔大小，不是記憶體用量）。':'目前沒有選入檔案；瀏覽器不提供本工具實際記憶體用量。');
   set('storage-origin',origin==='null'?'本機檔案（由瀏覽器管理）':origin);
-  for(const [id,keys] of Object.entries(groups))set(id,localText(keys));
-  for(const [id,source] of [['storage-history-state','history-count'],['storage-memory-state','memory-count']]){
-   set(id,$(source)?.textContent?.trim()||'尚未取得紀錄數');
-  }
-  let estimateResult=null,name='';
-  try{estimateResult=await estimate();}catch{}
-  try{name=await folderName();}catch{}
-  if(request!==refreshing)return;
-  set('storage-folder-state',name?'資料夾名稱：'+name:'未選擇，或此瀏覽器未提供資料夾備份');
-  set('storage-shared-estimate',Number.isFinite(estimateResult?.usage)?'同網域瀏覽器資料估算：'+formatStorageSize(estimateResult.usage)+'（包含其他同網域頁面）':'此瀏覽器未提供同網域容量估算');
+  if(!shared)return;
+  let e=null;try{e=await estimate();}catch{}
+  if(refreshing!==request)return;
+  set('storage-shared-estimate',Number.isFinite(e?.usage)?'瀏覽器同網域總容量 '+formatStorageSize(e.usage)+'（含同網域其他工具，非本翻譯工具專用）。':'瀏覽器未提供同網域總容量估算。');
  }
- panel.addEventListener('toggle',()=>{if(panel.open)void refresh();});
- $('storage-refresh').addEventListener('click',()=>void refresh());
- for(const button of panel.querySelectorAll('[data-storage-action]')){
-  button.addEventListener('click',async()=>{
-   const action=actions[button.dataset.storageAction];
-   if(!action||acting)return;
-   const target=$(action.target);
-   if(action.navigate){
-    if(!target||target.hidden||target.closest('[hidden]')){set('storage-result','此瀏覽器目前不支援這項設定。');return;}
-    openDetails(target);target.scrollIntoView({block:'nearest'});target.focus();return;
-   }
-   if(busy()||!target||target.disabled||typeof target.onclick!=='function'){
-    set('storage-result','作業進行中或儲存尚未就緒，請稍後再試。');return;
-   }
-   if(action.warning&&!confirmAction(action.warning))return;
-   acting=true;button.disabled=true;
-   const status=$(action.status);
-   if(status)status.textContent='';
-   try{
-    await target.onclick();
-    set('storage-result',status?.textContent?.trim()||'未執行清理。');
-    await refresh();
-   }catch{set('storage-result','未能確認清理結果。請重新整理儲存資訊再試。');}
-   finally{acting=false;button.disabled=false;}
-  });
- }
- const counters=['history-count','memory-count'].map($).filter(Boolean);
- if(globalThis.MutationObserver){
-  const observe=new MutationObserver(()=>{
-   if(!panel.open)return;
-   for(const [id,source] of [['storage-history-state','history-count'],['storage-memory-state','memory-count']]){
-    set(id,$(source)?.textContent?.trim()||'尚未取得紀錄數');
-   }
-  });
-  for(const counter of counters)observe.observe(counter,{childList:true,characterData:true,subtree:true});
- }
+ const schedule=()=>{if(timer!==null)return;timer=setTimeout(()=>{timer=null;void refresh({shared:!panel.hidden&&panel.closest('#utility-panel')?.hidden===false});},200);};
+ button.addEventListener('click',async()=>{
+  if(acting)return;acting=true;button.disabled=true;
+  try{const selected=selectStorageCategory(panel.querySelectorAll('input[name="storage-category"]'));set('storage-result',await clearStorageCategory(selected,{actions,busy,confirmAction}));await refresh({shared:true});}
+  finally{acting=false;button.disabled=false;}
+ });
+ const counters=['history-count','memory-count','repeat-note','learning-storage','public-lookup-status','filename','history-status','memory-status'].map($).filter(Boolean);
+ if(globalThis.MutationObserver){const observe=new MutationObserver(schedule);for(const el of counters)observe.observe(el,{childList:true,characterData:true,subtree:true});}
+ globalThis.addEventListener?.('storage',schedule);
+ $('storage-open')?.addEventListener('click',()=>void refresh({shared:true}));
+ $('storage-refresh')?.addEventListener('click',()=>void refresh({shared:true}));
+ void refresh();
+ return Object.freeze({refresh,schedule});
 }

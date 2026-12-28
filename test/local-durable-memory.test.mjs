@@ -55,3 +55,7 @@ test('backup terms import preserves revision, never overwrites live terms or cle
  await m.clear();
  assert.equal(await m.restoreIfEmpty({...r,revision:50}),false);assert.equal(raw.cleared,true);
 });
+
+ test('memory usage is unknown before a verified readback and is exact serialized content thereafter',async()=>{
+ const f=fixture(),a=f.instance();assert.equal(a.usage(),null);const row=await a.start();assert.equal(a.usage(),new TextEncoder().encode(JSON.stringify(row)).byteLength);const reads=f.counters().reads;assert.equal(a.usage(),a.usage());assert.equal(f.counters().reads,reads);
+ });

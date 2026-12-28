@@ -208,3 +208,8 @@ test('quarantine only an adjacent split peroxide reversal without mutating the s
  assert.deepEqual(storage.dump(),persisted);
  assert.ok(JSON.stringify((await h.exportForBackup({includeDrafts:true}))).includes(affirmative),'the original backup record remains available, but not displayable');
 });
+
+ test('owned storage estimate reuses the existing snapshot payload and does not change records',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot();await h.save(doc(1),{generation});
+ const before=storage.dump(),s=await h.snapshot({usage:true});assert.ok(s.storedBytes>0);assert.deepEqual(storage.dump(),before);assert.equal(Object.hasOwn(await h.snapshot(),'storedBytes'),false);assert.equal(s.documents.length,1);
+ });
