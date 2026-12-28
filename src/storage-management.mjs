@@ -4,9 +4,10 @@ const bytesOf=value=>new TextEncoder().encode(value).byteLength;
 export function describeLocalStorage(getStorage,keys){
  try{
   const storage=getStorage();
-  let bytes=0,items=0;
+  let bytes=0,items=0;const seen=new Set();
   for(const key of typeof keys==='function'?keys():keys){
    if(typeof key!=='string')return null;
+   if(seen.has(key))continue;seen.add(key);
    const value=storage.getItem(key);
    if(value===null)continue;
    items++;bytes+=bytesOf(value);
@@ -30,7 +31,7 @@ export function selectStorageCategory(buttons){
  return Array.from(buttons??[]).find(x=>x.checked===true&&['cache','history','memory'].includes(x.value))?.value??null;
 }
 export async function clearStorageCategory(category,{actions,busy=()=>false,confirmAction}){
- if(!['cache','history','memory'].includes(category)||busy()||typeof actions?.[category]?.run!=='function')return '作業進行中或儲存尚未就緒，請稍後再試。';
+ if(!['cache','history','memory'].includes(category)||busy(category)||typeof actions?.[category]?.run!=='function')return '作業進行中或儲存尚未就緒，請稍後再試。';
  if(!confirmAction(actions[category].warning))return '已取消，未清除任何資料。';
  try{return await actions[category].run()||'未能確認清理結果。';}catch{return '未能確認清理結果；請重新讀取資料容量。';}
 }
@@ -65,9 +66,10 @@ export function mountStorageManagement({lookup:$,getStorage,origin,groups,action
   try{const selected=selectStorageCategory(panel.querySelectorAll('input[name="storage-category"]'));set('storage-result',await clearStorageCategory(selected,{actions,busy,confirmAction}));await refresh({shared:true});}
   finally{acting=false;button.disabled=false;}
  });
- const counters=['history-count','memory-count','repeat-note','learning-storage','public-lookup-status','filename','history-status','memory-status'].map($).filter(Boolean);
+ const counters=['history-count','memory-count','repeat-note','learning-storage','learning-count','public-lookup-status','filename','history-status','memory-status','saved-results-note','engine-error-detail'].map($).filter(Boolean);
  if(globalThis.MutationObserver){const observe=new MutationObserver(schedule);for(const el of counters)observe.observe(el,{childList:true,characterData:true,subtree:true});}
  globalThis.addEventListener?.('storage',schedule);
+ for(const id of ['saved-results-enabled','memory-enabled','online-lookup-mirror','public-sentence-enable','learning-collect','folder-backup-drafts'])$(id)?.addEventListener('change',schedule);
  $('storage-open')?.addEventListener('click',()=>void refresh({shared:true}));
  $('storage-refresh')?.addEventListener('click',()=>void refresh({shared:true}));
  void refresh();

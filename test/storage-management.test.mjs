@@ -7,6 +7,7 @@ test('inventory reads exact registered keys; distinguishes unavailable from empt
  const calls=[];
  const view=describeLocalStorage(()=>({getItem(k){calls.push(k);return k==='paperflow.cache'?'中a':null;}}),['paperflow.cache','paperflow.optional']);
  assert.deepEqual(calls,['paperflow.cache','paperflow.optional']);
+ assert.deepEqual(describeLocalStorage(()=>({getItem:()=> '中a'}),['owned','owned']),{bytes:4,items:1});
  assert.deepEqual(view,{bytes:4,items:1});
  assert.deepEqual(describeLocalStorage(()=>({getItem:()=>null}),['only']),{bytes:0,items:0});
  assert.equal(describeLocalStorage(()=>{throw Error('blocked');},['only']),null);
@@ -29,4 +30,5 @@ test('one intentional category cleanup has one confirmation and never affects ot
  assert.match(await clearStorageCategory('memory',{actions,confirmAction:()=>false}),/取消/u);
  assert.match(await clearStorageCategory('history',{actions,busy:()=>true,confirmAction:()=>{throw Error('must not prompt');}}),/稍後/u);
  assert.deepEqual(calls,['cache']);
+ assert.equal(await clearStorageCategory('memory',{actions,busy:kind=>kind!=='memory',confirmAction:()=>true}),'memory cleared');assert.deepEqual(calls,['cache','memory']);
 });

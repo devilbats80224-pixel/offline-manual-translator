@@ -106,7 +106,7 @@ const select=async(page,name,input)=>{
   }),true,'clearing translator cache must not touch same-origin SOP records');
   page.once('dialog',dialog=>dialog.dismiss());
   await page.locator('input[name="storage-category"][value="memory"]').check();await page.locator('#storage-clear-selected').click();
-  await page.locator('#storage-management > summary').click();
+  await page.locator('#storage-open').click();
   await page.evaluate(()=>localStorage.removeItem('sop-recent'));
   await page.setViewportSize({width:1280,height:720});
  });

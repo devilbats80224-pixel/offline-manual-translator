@@ -1102,7 +1102,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
   const aliases=await repeatLookupKeys(j,{visual:true});
   const pageProof=await sameContextPageProofs(j);
   if(!repeatOption.checkbox.checked)return false;
-  return await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});
+  const saved=await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});if(saved)storageUI?.schedule();return saved;
  }catch{return false;}
 }
 function setButtons(){
@@ -3214,18 +3214,22 @@ const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
 const onlineMirror=$('online-lookup-mirror');
 if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;onlineMirror.disabled=auto.disabled;onlineMirror.onchange=()=>{if(auto.disabled)return;auto.checked=onlineMirror.checked;auto.onchange?.();};auto.addEventListener('change',()=>onlineMirror.checked=auto.checked);}
 let storageUI=null;
-const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage')void storageUI?.refresh({shared:true});if(kind==='settings')syncSavedResults();}});
+const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage')void storageUI?.refresh({shared:true});if(kind==='settings')syncSavedResults();if(kind==='tools')refreshLearning();}});
+if(globalThis.MutationObserver&&relationUI){
+ let lastRelationNotice='';const watchRelation=new MutationObserver(()=>{const next=$('memory-count').textContent+'\n'+$('memory-status').textContent;if(next===lastRelationNotice)return;lastRelationNotice=next;if(utilityUI?.current()==='relations')relationUI.render();});
+ for(const id of ['memory-count','memory-status'])watchRelation.observe($(id),{childList:true,characterData:true,subtree:true});
+}
 if(!fullSopOffline){
  void memoryProtection();
  storageUI=mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,
   estimate:()=>navigator.storage?.estimate?.(),
   usage:()=>({historyBytes:historyStoredBytes,memoryBytes:vettedMemory?.usage()??null}),
   workingBytes:()=>jobs.length?jobs.reduce((n,j)=>n+(Number.isFinite(j.file?.size)?j.file.size:0),0):null,
-  confirmAction:message=>confirm(message),busy:()=>loading||!!running,
+  confirmAction:message=>confirm(message),busy:category=>loading||category==='memory'&&memoryPending||category!=='memory'&&!!running,
   groups:{
-   cache:()=>[repeatStoragePayloadKey(localStorage),learningKey,publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey],
+   cache:()=>[...new Set([repeatKey,repeatStoragePayloadKey(localStorage),learningKey,publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey].filter(k=>typeof k==='string'))],
    memory:[memoryKey,automaticMemoryKey,publicCatalogKey,publicChemicalKey,publicAcceptedEvidenceKey],
-   settings:[repeatKey+'.enabled',learningKey+'.enabled',memoryKey+'.enabled','paperflow.document-history.v1.enabled','paperflow.public-sentence-translation.v1.enabled',publicCatalogKey+'.auto.enabled','paperflow.folder-backup-drafts.enabled',engineDiagnosticKey]
+   settings:[repeatKey+'.enabled',learningKey+'.enabled',memoryKey+'.enabled','paperflow.document-history.v1.enabled','paperflow.public-sentence-translation.v1.enabled',publicCatalogKey+'.auto.enabled','paperflow.folder-backup-drafts.enabled','paperflow.private-repeat-cleared.v1','paperflow.public-sentence-budget.v1',engineDiagnosticKey]
   },
   actions:{
    cache:{warning:'清除暫存快取、待確認片段和可重新查詢的公開來源線索？已存譯文、核准詞庫及原始檔不受影響。',run:async()=>{
