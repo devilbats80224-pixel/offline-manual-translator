@@ -496,7 +496,8 @@ const learningLabels={
 function refreshLearning(){
  $('learning-count').textContent='本機 '+learning.length+' 筆待確認，不會自動套用。';
  $('learning-export').disabled=!learning.length;
- if(!$('learning-review').open)return;
+ // The optional review is now a section in the flat tools pane, not a details disclosure.
+ if($('learning-review').closest('[hidden]'))return;
  const rows=learning.slice(-25).reverse().map(x=>{
    const li=document.createElement('li');
    const label=learningLabels[x.reason]??'原文條件或譯文待核對';
@@ -519,7 +520,6 @@ function persistLearning(){
  }
  refreshLearning();
 }
-$('learning-review').addEventListener('toggle',refreshLearning);
 learningOption.checkbox.onchange=()=>{
  if(fullSopOffline)return;
  learningOption.write();learningDirty=false;

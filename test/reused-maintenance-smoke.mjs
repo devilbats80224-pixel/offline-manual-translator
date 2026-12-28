@@ -5,7 +5,7 @@ import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
-import {verifyTitleSurprise} from './title-surprise-check.mjs';
+import {verifyTitleSurprise,verifyFlatToolsOptIn} from './title-surprise-check.mjs';
 import {installKnownReuseWorkerWitness} from './reused-maintenance-worker-witness.mjs';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
@@ -34,6 +34,7 @@ try{
  p.on('worker',()=>workerStarts++);
  await p.goto(url,{timeout:90000});
  await verifyTitleSurprise(p);
+ await verifyFlatToolsOptIn(browser,profile,url);
  await expect(p.locator('#file')).toBeVisible();
  await expect(p.locator('#save')).toBeVisible();
  for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])
