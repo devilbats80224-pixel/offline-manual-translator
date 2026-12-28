@@ -8,6 +8,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {createHash} from 'node:crypto';
 import {resolve,join} from 'node:path';
+import {launchFiles,assertLaunchBytes} from '../scripts/pages-launch-icons.mjs';
 import {stagePages} from '../scripts/stage-pages.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument,PDFName,PDFRawStream,StandardFonts} from 'pdf-lib';
@@ -19,9 +20,11 @@ try{
 const output=join(tmp,'pages');
 await phase.during('package-stage',()=>stagePages(resolve('dist/維修手冊_離線翻譯.html'),output,process.env.GITHUB_SHA??'0'.repeat(40)));
 const full=join(output,'index.html'), bytes=(await stat(full)).size;
-const paths=[];
+const paths=[],launchPaths=new Set(launchFiles.map(n=>'/offline-manual-translator/'+n));
+for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(output,n)));
 server=createServer((req,res)=>{
   paths.push({method:req.method,path:req.url});
+  if(req.method==='GET'&&launchPaths.has(req.url)){const n=req.url.split('/').at(-1);res.writeHead(200,{'Content-Type':n.endsWith('.png')?'image/png':'application/manifest+json'});createReadStream(join(output,n)).pipe(res);return;}
   if(req.method!=='GET'||req.url!=='/offline-manual-translator/'){
     res.writeHead(404).end();return;
   }
@@ -42,6 +45,7 @@ const reopen=async()=>{
  await ctx.route(/^https?:/u,r=>{
    const req=r.request();
    if(req.method()==='GET'&&req.url()===url&&req.isNavigationRequest())return r.continue();
+   if(req.method()==='GET'&&launchPaths.has(new URL(req.url()).pathname)&&new URL(req.url()).origin===new URL(url).origin&&!new URL(req.url()).search)return r.continue();
    unexpected.push(req.method()+' '+new URL(req.url()).origin);return r.abort();
  });
  const page=ctx.pages()[0]??await ctx.newPage();
@@ -342,7 +346,7 @@ const select=async(page,name,input)=>{
   assert.match(await page.locator('#chamber-context').innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
- assert.deepEqual(paths,Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));
+ assert.deepEqual(paths.filter(p=>!launchPaths.has(p.path)),Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));
  assert.deepEqual(unexpected,[],'No file, model, telemetry or OCR requests after importing a document');
  assert.deepEqual(errors,[]);
  console.log(process.platform+' hosted subpath: approved pairs only by default; browser restart and explicit off; offline OCR, preview, download, opt-in reopen and clear passed');

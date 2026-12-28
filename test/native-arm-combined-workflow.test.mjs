@@ -15,7 +15,7 @@ test('exact single acquired native ARM runner and independently gated cold iPhon
  assert.match(native,/id: mobile_webkit_host[\s\S]*?\[\[ "\$version" == 26\.\* \]\][\s\S]*?webkit-2248/);
  assert.match(native,/id: iphone_upload[\s\S]*?name: webkit-retrieval-receipt-/);
  assert.match(job('mobile-iphone'),/name: Cold mobile on iPhone WebKit\n/);
- assert.match(job('mobile-retrieval'),/needs: \[bundle, public-publisher-native\]/);
+ assert.match(job('mobile-retrieval'),/needs: \[release-scope, bundle, public-publisher-native\]/);
  assert.match(job('offline-regression'),/test "\$IPHONE_RESULT" = success/);
  assert.match(job('offline-regression'),/test "\$NATIVE_RESULT" = success/);
 });
