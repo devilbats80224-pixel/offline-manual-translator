@@ -71,6 +71,7 @@ test('docs acceptance stages only the exact official root and matching launch as
   assert.deepEqual(launchCompatibleCaptureRuntime(pin,rootBytes,prior),{commit:pin.commit,index_sha256:prior.index_sha256});
   assert.throws(()=>launchCompatibleCaptureRuntime(pin,rootBytes,{...prior,index_sha256:'f'.repeat(64)}),/not the exact prior/);
   await assert.rejects(stagePinnedTranslatorGuideRoot({dest:join(d,'bad'),expectedRuntime:pin,fetcher:fetcher('index.html')}),/SHA mismatch/);
+  requested.length=0;
   await assert.rejects(stagePinnedTranslatorGuideRoot({dest:join(d,'race'),expectedRuntime:pin,fetcher:fetcher('',true)}),/changed during/);
  }finally{await rm(d,{recursive:true,force:true});}
 });
