@@ -234,6 +234,15 @@ test('current word-seeded measured raster route distinguishes a pale connected e
  try{Object.defineProperty(globalThis,'ImageData',{value:ImageData,configurable:true,writable:true});
   composed=review.composeOwnedTightGraphicTarget({host:proof.value,translation:'清潔',createCanvas,current:()=>true});
  }finally{if(previousImageData)Object.defineProperty(globalThis,'ImageData',previousImageData);else delete globalThis.ImageData;}
- assert.ok(composed);assert.ok(composed.pixels.some((v,i)=>v!==proof.value.original[i]));assert.equal(pixels[(16*width+81)*4],240);
+ assert.ok(composed);assert.ok(composed.targetInk>0);assert.deepEqual(composed.lines.join(""),"清潔");
+ let removed=0,added=0;
+ for(let j=0;j<proof.value.mask.length;j++){
+  const p=j*4,old=proof.value.original[p],now=composed.pixels[p];
+  if(proof.value.mask[j]&&old<128&&now>old)removed++;
+  if(!proof.value.mask[j]&&old===255&&now<old)added++;
+  if(!proof.value.available[j])assert.deepEqual(composed.pixels.slice(p,p+4),proof.value.original.slice(p,p+4));
+ }
+ assert.ok(removed>0&&added>0,"actual source ink cleared and target glyph drawn on measured vacancy");
+ assert.equal(pixels[(16*width+81)*4],240);
  put(81,16,8);const foreign=review.proveOwnedGraphicMaskForPreview(args);assert.equal(foreign.value,null);assert.equal(foreign.refusal,'connected-foreign');
 });
