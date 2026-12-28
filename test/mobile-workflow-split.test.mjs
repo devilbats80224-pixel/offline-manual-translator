@@ -66,7 +66,7 @@ test('macOS desktop stays native on the same major version and runs every previo
  assert.ok(desktop.includes("if: matrix.runner == 'macos-26-intel'"));
  for(const probe of ['RUNNER_OS','RUNNER_ARCH','sw_vers -productVersion',"process.platform!=='darwin'","process.arch!=='x64'"])
   assert.ok(desktop.includes(probe),'native host receipt must verify '+probe);
- assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
+ assert.match(desktop,/needs: \[bundle, public-publisher-native\][\s\S]*timeout-minutes: 17/u);
  assert.match(desktop,/name: offline-html\s+path: dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install chromium/u);
  for(const file of ['hosted-smoke.mjs','format-smoke.mjs','lite-smoke.mjs','pdf-pair-smoke.mjs','reused-maintenance-smoke.mjs',
   'pdf-bounded-white-prefix-browser.mjs','pdf-verified-scan-step-render-smoke.mjs','pdf-chamber-heading-anchor-render-smoke.mjs',
@@ -104,7 +104,7 @@ test('disjoint native Intel desktop lanes gate the same full assertion set withi
  assert.ok(audit.includes('require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART'));
  const nativeWorker=desktopSteps.find(s=>s.includes('id: native_pdf_worker\n'));
  assert.match(nativeWorker,/if: matrix.runner == 'macos-26-intel' && matrix.lane == 'render-verify'[\s\S]*timeout-minutes: 2[\s\S]*native-worker-normal-package-browser.mjs && node test\/native-worker-delayed-switch-browser.mjs/u);
- assert.match(desktop,/needs: bundle[\s\S]*timeout-minutes: 17/u);
+ assert.match(desktop,/needs: \[bundle, public-publisher-native\][\s\S]*timeout-minutes: 17/u);
  assert.match(workflow,/offline-regression:\s*\n\s+name: Offline regression\s*\n\s+needs: \[release-scope, sop-docs, bundle, browser, mobile, mobile-iphone, mobile-retrieval, folder-backup, public-publisher-native, public-publisher-save, public-synthetic-semantic-pair, public-technical-reading\][\s\S]*test "\$BROWSER_RESULT" = success/u);
 });
 
@@ -194,4 +194,16 @@ test('actual npm ci retains lock, audit and integrity on cached, missing and wro
   if(server)await new Promise(resolve=>server.close(resolve));
   await rm(work,{recursive:true,force:true});
  }
+});
+
+test('ARM is admitted before any competing Intel desktop job and no required result is waived',()=>{
+ const desktop=workflow.split(/^  browser:\s*$/mu)[1]?.split(/^  mobile:\s*$/mu)[0]??'';
+ const arm=workflow.split(/^  public-publisher-native:\s*$/mu)[1]?.split(/^  public-publisher-shard:\s*$/mu)[0]??'';
+ assert.match(desktop,/^    needs: \[bundle, public-publisher-native\]$/mu);
+ assert.ok(desktop.includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
+ assert.match(arm,/^    needs: bundle$/mu);
+ assert.match(arm,/^    runs-on: macos-26$/mu);
+ assert.equal([...workflow.matchAll(/runner: macos-26-intel/gu)].length,5);
+ assert.equal([...workflow.matchAll(/^    runs-on: macos-26$/gmu)].length,1);
+ assert.match(workflow,/offline-regression:[\s\S]*test "\$BROWSER_RESULT" = success[\s\S]*test "\$NATIVE_RESULT" = success/u);
 });

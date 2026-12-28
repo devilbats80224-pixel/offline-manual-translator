@@ -139,7 +139,10 @@ jobs:
 
   browser:
     name: Cold browser on ${{ matrix.platform }}
-    needs: bundle
+    # Give the scarce required native ARM job first admission to the shared
+    # macOS pool, then run all original desktop jobs even if ARM failed.
+    needs: [bundle, public-publisher-native]
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:

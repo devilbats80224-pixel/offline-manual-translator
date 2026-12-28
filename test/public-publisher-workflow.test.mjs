@@ -230,7 +230,9 @@ function releaseLaneContract(workflow){
   assert.ok(job(name).includes("    if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}"));
   assert.match(job(name),/^    needs: (?:\[)?release-scope(?:,|$)/mu);
  }
- for(const name of ['browser','mobile','folder-backup','public-publisher-native','public-synthetic-semantic-pair','public-technical-reading'])assert.match(job(name),/^    needs: bundle$/mu);
+ assert.match(job('browser'),/^    needs: \[bundle, public-publisher-native\]$/mu);
+ assert.ok(job('browser').includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
+ for(const name of ['mobile','folder-backup','public-publisher-native','public-synthetic-semantic-pair','public-technical-reading'])assert.match(job(name),/^    needs: bundle$/mu);
  assert.match(docs,/^    needs: release-scope$/mu);
  assert.ok(docs.includes("    if: needs.release-scope.outputs.lane == 'docs-candidate'"));
  for(const evidence of ['test/static-sop-policy.test.mjs','test/sop-release-scope.test.mjs','test/stage-pinned-sop-runtime.test.mjs','test/illustrated-sop-package.test.mjs','await stageIllustratedGuide("sop-check")','node test/sop-only-visual.mjs'])assert.ok(docs.includes(evidence),evidence);
@@ -248,6 +250,8 @@ test('independent SOP lane preserves all old product gates and exact live runtim
  releaseLaneContract(original);
  for(const [before,after] of [
   ['git show "$SOP_BASE:scripts/sop-release-ci.mjs"','cat scripts/sop-release-ci.mjs'],
+  ['needs: [bundle, public-publisher-native]','needs: bundle'],
+  ["if: ${{ !cancelled() && needs.bundle.result == 'success' }}","if: ${{ needs.bundle.result == 'success' && needs.public-publisher-native.result == 'success' }}"],
   ["printf 'lane=product\\n'","printf 'lane=docs-candidate\\n'"],
   ['needs: [release-scope, bundle, public-publisher-native]','needs: [bundle, public-publisher-native]'],
   ["if: ${{ always() && needs.release-scope.outputs.lane != 'docs-candidate' }}","if: always()"],
