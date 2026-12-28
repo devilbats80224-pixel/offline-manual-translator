@@ -4193,7 +4193,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
     if(signal.aborted)throw new DOMException('已暫停','AbortError');
     return await client.translate(text,{signal,provenance});
    }catch(error){
-    if(signal.aborted)throw error;
+    if(signal.aborted||error?.code==='MOZILLA_EMPTY_TARGET')throw error;
     extraUnavailable=true;releaseExtra();
     throw new SecondaryInferenceError('本機第二引擎不可用，改由主要引擎接手。',{cause:error});
    }

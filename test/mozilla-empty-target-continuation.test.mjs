@@ -27,3 +27,13 @@ test('one genuine empty complete source can recover only distinct ordered comple
  let live=true;assert.equal(await recoverDistinctEmptyCompleteSource(source,held,{current:()=>live,translate:async()=>{live=false;return {text:target[0]};}}),null);
  const wrong=composeSemanticChunkDraft(source,recovered.parts,[{text:target[0],untranslated:false},{text:'記錄參考值 99。',untranslated:false}],{current:()=>true});assert.equal(wrong.untranslated,true);
 });
+
+test('shared candidate auxiliary lane forwards typed empty status instead of reissuing the same source',async()=>{
+ const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('  async function translateDraft('),b=app.indexOf('  try{\n    for(const j of pending)',a);
+ assert.ok(a>=0&&b>a);
+ const fn=new Function('signal','translateOnDemand','createAuxiliaryEngine','__LITE__','openPackagedEngine','SecondaryInferenceError','releaseExtra','let extra=null,extraSession,extraUnavailable=false;'+app.slice(a,b)+'return translateDraft;');
+ let calls=0,release=0;const signal=new AbortController().signal,error=Object.assign(Error('actual typed empty'),{code:'MOZILLA_EMPTY_TARGET'});
+ const session={translate:async()=>{calls++;throw error;}},translate=fn(signal,()=>{throw Error('unexpected primary retry');},()=>({open:async()=>session}),false,async open=>open(),class extends Error{},()=>release++);
+ await assert.rejects(()=>translate('same exact source',1,{}),e=>e===error);assert.equal(calls,1);assert.equal(release,0);
+});
