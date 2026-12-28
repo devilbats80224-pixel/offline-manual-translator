@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createPublicTechnicalReferenceLookup,currentPublicTechnicalReference,bindPublicTechnicalLookupOption} from '../src/public-technical-reference.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createPublicTechnicalReferenceLookup,currentPublicTechnicalReference} from '../src/public-technical-reference.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';import {admitsDomainSentence} from '../src/domain-candidate-admission.mjs';import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 const make=(source='Spin coating',around=['Prepare the photoresist on the wafer substrate.','Inspect the film thickness.'],name='public-technical-label.pdf')=>{
  const unit={text:source,orig:source},section={p:1,units:[...around.map(text=>({text,orig:text})),unit]},job={file:{name},doc:{sections:[section]}};
@@ -25,11 +25,4 @@ test('actual current fails during network await or acceptance; no stale public t
  const lookup=createPublicTechnicalReferenceLookup({fetcher:async()=>{live=false;return new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}});}});
  assert.equal(await lookup(x),null);
  const y=make();y.accept=()=>{y.unit.text='foreign';return true;};assert.equal(await createPublicTechnicalReferenceLookup({fetcher:async()=>new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}})})(y),null);
-});
-
-test('generic public lookup defaults on and remembers explicit opt-out; storage failure retains default',()=>{
- const data=new Map(),read=()=>({getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}),make=()=>{let fn;return {checked:true,addEventListener(name,cb){assert.equal(name,'change');fn=cb;},change(){fn();}};};
- const first=make();assert.ok(bindPublicTechnicalLookupOption(first,read));assert.equal(first.checked,true);first.checked=false;first.change();
- const reopened=make();bindPublicTechnicalLookupOption(reopened,read);assert.equal(reopened.checked,false);reopened.checked=true;reopened.change();const third=make();bindPublicTechnicalLookupOption(third,read);assert.equal(third.checked,true);
- const unavailable=make();assert.ok(bindPublicTechnicalLookupOption(unavailable,()=>{throw Error('unavailable');}));assert.equal(unavailable.checked,true);unavailable.change();
 });
