@@ -7,7 +7,9 @@ import {chromium} from '@playwright/test';
 const source=String.raw`
 import {beginProtectedOwnerCanvas} from './src/pdf-native-scoped-layout.mjs';
 import {ocrFlatLabelBackdrop,proveOwnedTightGraphicMask,proveOwnedVariedGraphicMask,composeOwnedTightGraphicTarget} from './src/ocr-flat-label-layout.mjs';
-import {graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame} from './src/graphic-draft-preview.mjs';
+import {captureVectorGraphicOwner,sealVectorGraphicOwners,readVectorGraphicOwner} from "./src/graphic-vector-ocr-owner.mjs";
+import {graphicSourceBinding} from "./src/source-graphic-inventory.mjs";
+import {prepareGraphicDraftPreview,bindGraphicDraftPreview,readGraphicDraftPreview,graphicDraftExteriorScopes,exactGraphicDraftDelta,graphicDraftInwardHostFrame} from './src/graphic-draft-preview.mjs';
 globalThis.runGraphicDraftPreview=()=>{
  const make=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
  const canvas=make(64,32),g=canvas.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});
@@ -37,6 +39,13 @@ globalThis.runGraphicDraftPreview=()=>{
  const mask=proveOwnedTightGraphicMask({pixels:sourcePixels,width:96,height:36,frame:tightFrame,source:sourceBox,words:[sourceBox]});if(!mask)return {ok:false,stage:'actual-owned-tight-mask'};
  const badPixels=sourcePixels.slice(),edge=ink.find(q=>q[0]===sourceBox[2]-1);badPixels.set([40,65,80,255],(edge[1]*96+sourceBox[2])*4);let badReason='';
  if(proveOwnedTightGraphicMask({pixels:badPixels,width:96,height:36,frame:tightFrame,source:sourceBox,words:[sourceBox],note:r=>{badReason=r;}})!==null||badReason!=='connected-foreign')return {ok:false,stage:'actual-connected-foreign'};
+ const ownView={rotation:0,scale:1,viewBox:[0,0,96,36],transform:[1,0,0,-1,0,36],convertToPdfPoint:(x,y)=>[x,36-y]},inventory={vector:true,unboundRaster:false},sourceSection={p:1,units:[],view:ownView},sourceDoc={sections:[sourceSection]},binding=graphicSourceBinding(sourceSection,inventory),geometry={inventory};
+ const vectorEntry={kind:"label",text:"Roller",confidence:96,rect:{x:sourceBox[0],y:sourceBox[1],w:sourceBox[2]-sourceBox[0],h:sourceBox[3]-sourceBox[1]},box:[sourceBox[0],36-sourceBox[3],sourceBox[2],36-sourceBox[1]],sourceWordRects:[sourceBox]},vectorLabels=[vectorEntry];
+ const vectorArgs={doc:sourceDoc,page:1,section:sourceSection,binding,inventory,geometry,view:ownView,textRegions:[],imageRegions:[],current:()=>true};
+ if(!captureVectorGraphicOwner(vectorEntry,vectorArgs)||!sealVectorGraphicOwners(sourceDoc,1,vectorLabels)||!readVectorGraphicOwner(vectorEntry,{doc:sourceDoc,page:1,labels:vectorLabels}))return {ok:false,stage:"vector-actual-word-owner"};
+ const vectorToken=prepareGraphicDraftPreview({entry:vectorEntry,draft:{text:"清潔滾輪",review:false},labels:vectorLabels,ordinal:0,maintenance:true,current:()=>true}),vectorNote={lines:["Roller"],result:["清潔滾輪"],unresolved:[false],labelBoxes:[]};
+ if(!vectorToken||!bindGraphicDraftPreview(vectorNote,[vectorToken])||readGraphicDraftPreview(vectorNote)?.rows[0]?.sourceKind!=="vector"||vectorNote.labelBoxes.length||vectorEntry.figure!==undefined)return {ok:false,stage:"vector-exact-preview-only"};
+ if(captureVectorGraphicOwner({...vectorEntry},{...vectorArgs,imageRegions:[vectorEntry.rect]})!==null)return {ok:false,stage:"vector-foreign-raster-negative"};
  const localized=composeOwnedTightGraphicTarget({host:mask,translation:'清潔滾輪',createCanvas:make,current:()=>true});
  if(!localized||localized.lines.join('')!=='清潔滾輪'||localized.targetInk<=0||localized.paintAuthority!==false)return {ok:false,stage:'actual-tight-glyph-composition'};
  const tightTx=beginProtectedOwnerCanvas({target:tg,createCanvas:make,footprints:graphicDraftExteriorScopes(96,36,tightFrame),current:()=>true,verify:()=>true});if(!tightTx)return {ok:false,stage:'actual-tight-transaction'};
@@ -50,7 +59,7 @@ globalThis.runGraphicDraftPreview=()=>{
  const varTarget=composeOwnedTightGraphicTarget({host:varied,translation:'清潔滾輪',createCanvas:make,current:()=>true});if(!varTarget||varTarget.targetInk<=0||varTarget.lines.join('')!=='清潔滾輪')return {ok:false,stage:'actual-varied-target'};
  const varTx=beginProtectedOwnerCanvas({target:vg,createCanvas:make,footprints:graphicDraftExteriorScopes(130,42,varFrame),current:()=>true,verify:()=>true});if(!varTx)return {ok:false,stage:'actual-varied-transaction'};
  varTx.context.putImageData(new ImageData(varTarget.pixels,varied.w,varied.h),varFrame[0],varFrame[1]);if(varTx.finish({onCommit:(a,b)=>exactGraphicDraftDelta(a,b,130,42,varFrame)})!=='committed'||!exactGraphicDraftDelta(raw,vg.getImageData(0,0,130,42).data,130,42,varFrame))return {ok:false,stage:'actual-varied-exterior'};
- return {ok:true,actualCanvas:true,exactExterior:true,protectedNegative:true,staleNegative:true,tightOldEdgeRed:true,tightActualTargetInk:localized.targetInk,connectedForeignHeld:true,variedOldRed:true,variedActualTargetInk:varTarget.targetInk,variedSourceMask:varied.count,saveVerified:false};
+ return {ok:true,actualCanvas:true,vectorWordSourcePreviewOnly:true,exactExterior:true,protectedNegative:true,staleNegative:true,tightOldEdgeRed:true,tightActualTargetInk:localized.targetInk,connectedForeignHeld:true,variedOldRed:true,variedActualTargetInk:varTarget.targetInk,variedSourceMask:varied.count,saveVerified:false};
 };
 `;
 const bundle=await build({stdin:{contents:source,resolveDir:process.cwd(),sourcefile:'graphic-draft-preview-entry.mjs'},bundle:true,platform:'browser',format:'iife',target:'chrome138',write:false,logLevel:'silent'});

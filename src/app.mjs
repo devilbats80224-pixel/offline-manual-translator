@@ -89,6 +89,7 @@ import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
+import {readVectorGraphicOwner} from './graphic-vector-ocr-owner.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
 import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
@@ -5354,7 +5355,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
             lines.push(x.text);result.push(originalReading.text);unresolved.push(false);unplaced++;alternateAccepted=true;acceptedNativeOcrReading=originalReading;continue;
            }
           }
-          const ownerBound=Array.isArray(x.box)&&Array.isArray(x.figure)&&x.box.length===4&&x.figure.length===4;
+          const vectorOwner=readVectorGraphicOwner(x,{doc:coverageDoc,page:index,labels:data.labels});
+          const ownerBound=!!vectorOwner||Array.isArray(x.box)&&Array.isArray(x.figure)&&x.box.length===4&&x.figure.length===4;
           const ordinaryFigureSource=!conflict&&domainReading===null&&!approvedEquipment&&!remembered&&!cursorReading&&!lexicalLabel&&!rawDraft.privateReviewedSlot&&!bulkClaimOverride(j,{source:x.text},terms);
           const ordinaryFigureDraft=ordinaryFigureSource&&!rawDraft.verifiedProcedure;
           const numericRepair=figureNumericRetryEligible(x.text,x,tr,ordinaryFigureDraft);
@@ -5382,7 +5384,17 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
           // or model-only guesses remain in the separate review panel.
           const trusted=tr.sourceConflict?(!tr.untranslated&&readSupplyLabel(x.text)===tr.text?tr.text:null):domainReading||approvedEquipment||remembered||readSupplyLabel(x.text)||safeLabels(x.text)||terms.get(x.text.toLowerCase());
           const placementDecision=imagePlacementDecision(x,tr,trusted,labelBoxes.length);let placement=placementDecision.placement,previewReason="not-attempted";
-          if(placement==='candidate')labelBoxes.push({i:lines.length,box:x.box,figure:x.figure});
+          if(placement==='candidate'){
+            const labelBox={i:lines.length,box:x.box,figure:x.figure};labelBoxes.push(labelBox);
+            // A trusted exact reading previously used only the ideal flat
+            // legacy rectangle. Reuse the independently current visual
+            // source-owner path, with the original label retained for Save.
+            if(!focus&&typeof trusted==='string'&&trusted===tr.text&&labelBoxes.length+draftPreviewLabels.filter(t=>!labelBoxes.some(r=>r.i===t.ordinal)).length<=24&&alternateSourceCurrent()){
+             const current=()=>j.doc===coverageDoc&&activeGlossary(j)===stamp&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
+             const preview=prepareGraphicDraftPreviewWithReason({entry:x,draft:tr,labels:data.labels,ordinal:lines.length,maintenance:maintenanceContext(localLines),current,trustedPreview:{row:labelBox,target:trusted}});
+             previewReason=preview.reason;if(preview.token){draftPreviewLabels.push(preview.token);placement='preview-draft-candidate';}
+            }
+          }
           else if(placement==='budget-deferred')deferred++;
           else{
            // Novel current screen-clear ordinary labels may be painted in Preview
@@ -5391,8 +5403,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            const draftCurrent=()=>j.doc===coverageDoc&&activeGlossary(j)===stamp&&pageSourceContextCurrent(coverageContext,coverageDoc,index,coverageRevision(j))&&ocrSourceContextCurrent(ocrContext,data.labels);
            const maintenance=maintenanceContext(localLines);
            const verifiedProcedureDraft=()=>ordinaryFigureSource&&verifiedGraphicProcedureDraftCurrent(x,rawDraft,tr,maintenance);
-           const draftEligible=ordinaryFigureDraft||verifiedProcedureDraft();
-           const draftResult=trusted||!draftEligible?{token:null,reason:"draft-role-held"}:labelBoxes.length+draftPreviewLabels.length>=24?{token:null,reason:"draft-budget-held"}:!alternateSourceCurrent()?{token:null,reason:"draft-current-held"}:focus?{token:null,reason:"draft-role-held"}:prepareGraphicDraftPreviewWithReason({entry:x,draft:tr,labels:data.labels,ordinal:lines.length,maintenance,repairDraft:graphicRepairDraft,current:()=>draftCurrent()&&(ordinaryFigureDraft||verifiedProcedureDraft())});
+           const vectorExactTrusted=!!vectorOwner&&typeof trusted==='string'&&trusted===tr.text&&!tr.untranslated&&!tr.caution&&!tr.sourceConflict;
+           const draftEligible=ordinaryFigureDraft||verifiedProcedureDraft()||vectorExactTrusted;
+           const draftResult=trusted&&!vectorExactTrusted||!draftEligible?{token:null,reason:"draft-role-held"}:labelBoxes.length+draftPreviewLabels.filter(t=>!labelBoxes.some(r=>r.i===t.ordinal)).length>=24?{token:null,reason:"draft-budget-held"}:!alternateSourceCurrent()?{token:null,reason:"draft-current-held"}:focus?{token:null,reason:"draft-role-held"}:prepareGraphicDraftPreviewWithReason({entry:x,draft:tr,labels:data.labels,ordinal:lines.length,maintenance,repairDraft:graphicRepairDraft,trustedVectorTarget:vectorExactTrusted?trusted:null,current:()=>draftCurrent()&&(ordinaryFigureDraft||verifiedProcedureDraft()||vectorExactTrusted&&readVectorGraphicOwner(x,{doc:coverageDoc,page:index,labels:data.labels})===vectorOwner)});
            const draft=draftResult.token;previewReason=draftResult.reason;
            if(draft){draftPreviewLabels.push(draft);if(graphicRepairDraft)graphicRepairCommits.push({repairDraft:graphicRepairDraft,entry:x,labels:data.labels,ordinal:lines.length});placement='preview-draft-candidate';}
            if(x.kind==='label'&&!tr.untranslated&&tr.text!==x.text&&/\p{Script=Han}/u.test(tr.text))unplaced++;

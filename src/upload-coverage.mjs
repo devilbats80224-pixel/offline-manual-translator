@@ -1,3 +1,4 @@
+import {readVectorGraphicOwner} from './graphic-vector-ocr-owner.mjs';
 import {imagePlacementReasonCodes,graphicDraftReasonCodes} from "./image-review.mjs";
 import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
 import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
@@ -80,12 +81,12 @@ const graphicRepairProofs=new WeakMap();
 function captureGraphicRepairOwner(source,owner,current){
  try{
   const {entry,labels,ordinal,durableCurrent,doc,page,context,outputOrdinal}=owner??{},data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&"value" in d?d.value:undefined;},same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
-  const box=data(entry,"box"),figure=data(entry,"figure"),rect=data(entry,"rect"),confidence=data(entry,"confidence");
+  const box=data(entry,"box"),vector=readVectorGraphicOwner(entry,{doc,page,labels}),figure=vector?.frame??data(entry,"figure"),rect=data(entry,"rect"),confidence=data(entry,"confidence");
   const dense4=a=>Array.isArray(a)&&a.length===4&&[0,1,2,3].every(i=>Number.isFinite(data(a,String(i))));
   if(!entry||!doc||!context||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(outputOrdinal)||outputOrdinal<0||!denseOwnDataArray(labels)||!Number.isSafeInteger(ordinal)||labels[ordinal]!==entry||labels.filter(x=>x===entry).length!==1||
      !dense4(box)||!dense4(figure)||!rect||!["x","y","w","h"].every(k=>Number.isFinite(data(rect,k)))||!Number.isFinite(confidence)||typeof durableCurrent!=="function")return null;
   const refs=labels.slice(),b=box.slice(),f=figure.slice(),r=["x","y","w","h"].map(k=>data(rect,k));
-  const exact=()=>data(entry,"text")===source&&data(entry,"kind")==="label"&&data(entry,"readingOnly")!==true&&data(entry,"confidence")===confidence&&denseOwnDataArray(labels)&&same(labels,refs)&&labels[ordinal]===entry&&data(entry,"box")===box&&data(entry,"figure")===figure&&data(entry,"rect")===rect&&dense4(box)&&dense4(figure)&&same(box,b)&&same(figure,f)&&same(["x","y","w","h"].map(k=>data(rect,k)),r);
+  const exact=()=>data(entry,"text")===source&&data(entry,"kind")==="label"&&data(entry,"readingOnly")!==true&&data(entry,"confidence")===confidence&&denseOwnDataArray(labels)&&same(labels,refs)&&labels[ordinal]===entry&&data(entry,"box")===box&&(vector?readVectorGraphicOwner(entry,{doc,page,labels})===vector&&data(entry,"figure")==null:data(entry,"figure")===figure)&&data(entry,"rect")===rect&&dense4(box)&&dense4(figure)&&same(box,b)&&same(figure,f)&&same(["x","y","w","h"].map(k=>data(rect,k)),r);
   let valid=true;const checked=callback=>{try{return valid=valid&&exact()&&typeof callback==="function"&&callback()===true&&exact();}catch{return valid=false;}};
   const transient=()=>checked(current)&&checked(durableCurrent),durable=()=>checked(durableCurrent);
   return transient()?{entry,labels,source,transient,durable,doc,page,context,outputOrdinal}:null;
@@ -436,7 +437,7 @@ export function rememberSourceBoundDraft(memo,key,draft,{proof,source,maintenanc
 // source rows. Recompute exact suffix including its count; fail closed on any
 // extra/missing/mutated or untyped row.
 const observedLabels=new WeakMap();
-const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.sourceWordRects,x.readingOnly,x.sourceGroupedObservation,x.lowConfidenceSourceObservation,x.lowConfidenceVectorObservation,x.graphicMemberIDs]));
+const labelGraph=labels=>JSON.stringify(labels.map(x=>[x.text,x.kind,x.rect,x.box,x.figure,x.confidence,x.sourceWordRects,x.readingOnly,x.sourceGroupedObservation,x.lowConfidenceSourceObservation,x.lowConfidenceVectorObservation,x.graphicMemberIDs,readVectorGraphicOwner(x)?.sourceKind??null]));
 export function captureOcrSourceContext(labels){
  if(!denseOwnDataArray(labels))return null;
  try{const token=Object.freeze({});observedLabels.set(token,{labels,refs:labels.slice(),graph:labelGraph(labels)});return token;}catch{return null;}
