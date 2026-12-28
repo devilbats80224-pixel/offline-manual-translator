@@ -186,7 +186,7 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  const background=channels.map(a=>quantile(a,.5)),freeFloor=quantile(free,.025),freeMedian=quantile(free,.5),freeShoulder=quantile(free,.1);
  // Darker source cores must be distinct from the actually observed free
  // population, not from an ideal white or an arbitrary margin.
- let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
+ let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)))&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
  if(darkest<0||lum[darkest]>=freeFloor||freeShoulder<=lum[darkest])return held('ink-unresolved');
  const ink=Array.from(original.subarray(darkest*4,darkest*4+3)),direction=ink.map((v,c)=>v-background[c]),length=direction.reduce((n,v)=>n+v*v,0);
  if(!length||freeMedian<=lum[darkest])return held('ink-unresolved');
@@ -194,34 +194,50 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  const pigment=j=>direction.reduce((a,v,c)=>a+v*(original[j*4+c]-background[c]),0);
  const freePigmentShoulder=quantile(freePixels.map(pigment),.95),colorDistance=j=>Math.max(...background.map((v,c)=>Math.abs(original[j*4+c]-v))),freeDistances=freePixels.map(colorDistance),q1=quantile(freeDistances,.25),q3=quantile(freeDistances,.75),colorFence=q3+3*(q3-q1);
  const wordOwner=j=>words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)));
- const foreground=j=>lum[j]<freeFloor||lum[j]<freeShoulder&&pigment(j)>freePigmentShoulder||colorDistance(j)>colorFence;
+ // A free-pixel quantile is a background measurement, NOT a strong
+ // exterior ink threshold. It necessarily labels some genuine free pixels
+ // as dark. Measure actual pigment contrast halfway between the actual
+ // selected ink and free shoulder; softer edges are connected support.
+ const coreCut=(freeFloor+lum[darkest])/2;
+ const pigmentFit=(a,i)=>{const d=direction.reduce((sum,v,c)=>sum+v*(a[i+c]-background[c]),0),mix=Math.max(0,Math.min(1,d/length));return Math.max(...direction.map((v,c)=>Math.abs(a[i+c]-background[c]-mix*v)))<=colorFence;};
+ // The measured free-pixel distribution itself is not occupied
+ // artwork. Treat actual strong contrast or chromatic outliers as retained
+ // foreground; ordinary variation within the measured background class is
+ // available for actual target ink even if darker than another free pixel.
+ const foreground=j=>lum[j]<coreCut||colorDistance(j)>colorFence;
+ const strong=j=>lum[j]<coreCut&&pigment(j)>freePigmentShoulder&&pigmentFit(original,j*4);
+ const supported=j=>lum[j]<freeShoulder&&pigment(j)>freePigmentShoulder&&pigmentFit(original,j*4);
  for(let j=0;j<n;j++){
-  const mix=pigment(j);
   // Source-derived contrast shoulder accounts for the observed raster
   // variation. Connected antialias support may be softer than the core.
-  if(insideOwner[j]&&wordOwner(j)&&lum[j]<freeFloor&&mix>freePigmentShoulder)core[j]=1;
-  if(insideOwner[j]&&wordOwner(j)&&lum[j]<freeShoulder&&mix>freePigmentShoulder)weak[j]=1;
+  if(insideOwner[j]&&strong(j))core[j]=1;
+  if(insideOwner[j]&&supported(j))weak[j]=1;
   if(!foreground(j))available[j]=1;
  }
  const ownedWords=words.map(()=>false);
  let count=0,components=0;
  for(let j=0;j<n;j++)if(core[j]&&!seen[j]){
-  const q=[j];seen[j]=1;let wordOwned=false,hasForeignCore=false,loX=w,loY=h,hiX=0,hiY=0;
+  const q=[j];seen[j]=1;let wordOwned=false,hasForeignCore=false;
   for(let k=0;k<q.length;k++){
    const v=q[k],xx=v%w,yy=Math.floor(v/w),x=l+xx,y=t+yy;
-   loX=Math.min(loX,xx);loY=Math.min(loY,yy);hiX=Math.max(hiX,xx+1);hiY=Math.max(hiY,yy+1);
    if(core[v])for(let a=0;a<words.length;a++)if(inside(words[a],x,y))wordOwned=true;
    for(let Y=y-1;Y<=y+1;Y++)for(let X=x-1;X<=x+1;X++){
     if(!inside(frame,X,Y)){
-     if(core[v]&&X>=0&&Y>=0&&X<width&&Y<height&&luminance(pixels,offset(X,Y))<freeFloor)hasForeignCore=true;
+     if(X>=0&&Y>=0&&X<width&&Y<height&&luminance(pixels,offset(X,Y))<coreCut&&pigmentFit(pixels,offset(X,Y)))hasForeignCore=true;
      continue;
     }
     const m=(Y-t)*w+X-l;
-    if(!insideOwner[m]||!wordOwner(m)){
-     // Weak/bright exterior features are always retained and unavailable,
-     // not automatically classified as source or free. A strong foreign
-     // component directly joining a recognized core remains ambiguous.
-     if(core[v]&&lum[m]<freeFloor&&pigment(m)>freePigmentShoulder)hasForeignCore=true;
+    if(!insideOwner[m]){
+     // The whole recognized line is the ownership boundary; the exact
+     // word boxes seed components, not an artificial clipping margin.
+     // A softly antialiased pixel outside is retained and unavailable,
+     // not evidence of a strong foreign object. Real strong connected
+     // exterior foreground is still a refusal.
+     if(strong(m))hasForeignCore=true;
+     // A pale same-pigment connected exterior may be within the measured
+     // background color class; nevertheless it is retained, not target
+     // vacancy. Do not reject unrelated ordinary free pixels.
+     if(supported(m))available[m]=0;
      continue;
     }
     if((core[m]||weak[m])&&!seen[m]){seen[m]=1;q.push(m);}
@@ -237,7 +253,7 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  if(ownedWords.some(v=>!v))return held('word-ink-unresolved');
  // Unconnected dark or pigment-like features remain exactly unchanged and
  // unavailable for target ink, including within an OCR rectangle.
- for(let j=0;j<n;j++)if(!owned[j]&&(core[j]||weak[j]))available[j]=0;
+ for(let j=0;j<n;j++)if(!owned[j]&&(core[j]||weak[j]||foreground(j)))available[j]=0;
  // Preserve the actual local background variation rather than fill the
  // entire rectangle. Sample only visible, unowned background on each
  // horizontal/vertical ray, then interpolate at cleared glyph pixels.

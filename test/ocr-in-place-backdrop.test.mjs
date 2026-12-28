@@ -191,3 +191,24 @@ test('measured varying raster background uses actual connected owner glyphs, not
  for(let x=3;x<=7;x++)put(x,12,[0,68,101,255]);
  const connected=proveOwnedVariedGraphicMask({...args,note:r=>{reason=r;}});assert.equal(connected,null);
 });
+
+test('word-seeded actual pigment support extends through connected source glyph, not a weak JPEG fringe or actual foreign core',()=>{
+ const width=60,height=26,frame=[1,1,59,25],source=[4,3,56,23],words=[[5,5,22,21],[31,5,53,21]],pixels=new Uint8ClampedArray(width*height*4);
+ const put=(x,y,c)=>pixels.set(c,(y*width+x)*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)put(x,y,[245+(x+y)%11,249+(x*2+y)%7,252+(x+y)%4,255]);
+ for(let y=7;y<20;y++)for(const x of [6,7,20,21,33,34,51,52])put(x,y,[0,68,101,255]);
+ // Exact current OCR word envelope can clip weak antialias support inside
+ // its actual recognized line. This is owned by the word-seeded component.
+ for(let y=8;y<19;y++)put(22,y,[128,161,183,255]);
+ // A pale actual JPEG edge at the line boundary is retained, not a strong
+ // foreign object and not target vacancy if chromatically distinct.
+ put(4,10,[190,210,225,255]);put(5,10,[125,158,180,255]);put(3,10,[241,247,249,255]);
+ const args={pixels,width,height,frame,source,words};const proof=proveOwnedVariedGraphicMask(args);assert.ok(proof);
+ const i=(x,y)=>(y-1)*proof.w+x-1;assert.equal(proof.mask[i(22,12)],1);assert.equal(proof.mask[i(3,10)],0);assert.equal(proof.available[i(3,10)],0);
+ // Actual free variation within the measured background class is not an
+ // obstacle simply because it is darker than another free pixel.
+ assert.equal(proof.available[i(1,1)],1);
+ // Same actual source-color strong continuation outside the recognized line
+ // is a genuinely connected foreign component, not mere free-pixel noise.
+ for(let x=2;x<=6;x++)put(x,10,[0,68,101,255]);let reason='';assert.equal(proveOwnedVariedGraphicMask({...args,note:r=>reason=r}),null);assert.equal(reason,'connected-foreign');
+});
