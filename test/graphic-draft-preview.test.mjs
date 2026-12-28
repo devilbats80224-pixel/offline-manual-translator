@@ -170,3 +170,12 @@ test('genuine current vector OCR words have distinct private source owner, no fa
  const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);
  assert.equal(captureVectorGraphicOwner({...entry,sourceWordRects:[]},args),null);
 });
+test('legacy trusted row can coexist with independent current screen-clean target, not advisory unverified alternate',()=>{
+ const box=[12,12,45,24],figure=[0,0,70,60],entry={kind:'label',text:'Roller',confidence:96,box,figure,rect:{x:12,y:36,w:33,h:12}},labels=[entry],draft={text:'滾輪',review:false},row={i:0,box,figure};
+ const args={entry,draft,labels,ordinal:0,maintenance:true,current:()=>true,trustedPreview:{row,target:'轉輪',allowCurrentScreenDraft:true}};
+ assert.equal(prepareGraphicDraftPreview({...args,trustedPreview:{row,target:'轉輪'}}),null);
+ const token=prepareGraphicDraftPreview(args);assert.ok(token);
+ const note={lines:['Roller'],result:['滾輪'],unresolved:[false],labelBoxes:[row]};assert.ok(bindGraphicDraftPreview(note,[token]));assert.equal(note.labelBoxes[0],row);
+ assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,review:true}}),null);
+ assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,sourceConflict:true}}),null);
+});
