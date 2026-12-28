@@ -37,7 +37,7 @@ test('public current owner may lack punctuation, preserves numeric/condition and
  assert.equal(screenPublicReferenceReading('Inspect the wafer.','檢查晶圓 remaining English',terms),null);
 });
 test('same exact public owner cannot request twice; distinct owner reuses only untrusted reference with new current gate',async()=>{
- const origin=explicitOrdinaryPublicSource('33394eb525789f904f3a31a84da64577f03bd0775cf01f4b080026a3ca3efe0a',214944,2),source='The coating surface is uniform',a={text:source,orig:source},b={text:source,orig:source},section={p:1,units:[a,b]},file={},doc={sections:[section]},job={doc,file};
+ const origin=explicitOrdinaryPublicSource('33394eb525789f904f3a31a84da64577f03bd0775cf01f4b080026a3ca3efe0a',214944,2),source='The coating surface is uniform',a={text:source,orig:source},b={text:source,orig:source},section={p:1,units:[a,b]},file={name:'verified-public-control.pdf'},doc={sections:[section]},job={doc,file};
  const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};let calls=0,live=true;
  const fallback=createExplicitPublicSentenceFallback({storage,readOrigin:(d,f)=>d===doc&&f===file?origin:null,fetcher:async()=>{calls++;return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:'塗佈表面均勻'}}));}});
  const input={job,section,source,failed:{untranslated:true,issue:'natural-reading-screen-rejected'},current:()=>true,enabled:true};
@@ -46,7 +46,7 @@ test('same exact public owner cannot request twice; distinct owner reuses only u
  live=false;assert.equal(second.current(),false);live=true;assert.equal(second.current(),false);assert.equal(first.current(),true);
 });
 test('vendor actual free quota permits >1600 public bytes, not >5000 daily characters',async()=>{
- const source='The coating surface is uniform.',unit={text:source,orig:source},section={p:1,units:[unit]},file={},doc={sections:[section]},job={doc,file};
+ const source='The coating surface is uniform.',unit={text:source,orig:source},section={p:1,units:[unit]},file={name:'verified-public-control.pdf'},doc={sections:[section]},job={doc,file};
  const origin=explicitOrdinaryPublicSource('33394eb525789f904f3a31a84da64577f03bd0775cf01f4b080026a3ca3efe0a',214944,2),day=new Date().toISOString().slice(0,10);
  let state=JSON.stringify({day,bytes:2000,chars:2000}),calls=0;const storage={getItem:()=>state,setItem:(k,v)=>{state=v;}};
  const fallback=createExplicitPublicSentenceFallback({storage,readOrigin:()=>origin,fetcher:async()=>{calls++;return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:'塗佈表面均勻。'}}));}});
@@ -66,4 +66,16 @@ test('typed local vector owner held remains source only while separate next owne
  assert.ok(isMozillaVectorItemHeld(held));assert.equal(isMozillaEmptyTarget(held),false);assert.equal(held.text,'Inspect the wafer.');assert.equal(held.verifiedProcedure,false);assert.equal(localGenerationHeldDraft('Source',{code:'UNKNOWN'}),null);
  let calls=0;const terms=parseGlossary('');const next=await renderText('The coating surface is uniform.',terms,async()=>{calls++;return '塗佈表面均勻。';},{authoredWholeSource:true});
  assert.equal(next.untranslated,false);assert.equal(calls,1);
+});
+
+test('actual ordinary current glossary displays plain configured Chinese, preserves explicit bilingual and identity, no inference',async()=>{
+ const terms=parseGlossary('wafer = 晶圓\nchamber = 腔室\ncustom sample holder = 樣品固定座\ncustom reference label = 參考標籤（custom reference label）\ncustom model code = ZX-123');
+ let calls=0;
+ for(const [source,target] of [['Wafer','晶圓'],['Chamber','腔室'],['custom sample holder','樣品固定座'],['custom reference label','參考標籤（custom reference label）'],['custom model code','ZX-123']]){
+  const value=await renderText(source,terms,()=>{calls++;throw Error('known source must not infer');},{maintenanceContext:true});
+  assert.equal(value.text,target);assert.notEqual(value.untranslated,true);
+ }
+ assert.equal(calls,0);
+ assert.equal(screenPublicReferenceReading('Inspect the wafer.','檢查 wafer。',terms),'檢查 晶圓。');
+ assert.equal(screenPublicReferenceReading('Inspect the chamber.','檢查 chamber。',terms),'檢查 腔室。');
 });
