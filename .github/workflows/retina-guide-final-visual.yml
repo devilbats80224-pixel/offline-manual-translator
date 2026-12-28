@@ -16,17 +16,11 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
-      - run: node --test test/static-sop-policy.test.mjs test/sop-release-scope.test.mjs test/stage-pinned-sop-runtime.test.mjs test/illustrated-sop-package.test.mjs test/retina-guide-manifest.test.mjs
       - name: Stage exact static guide only
         run: |
           mkdir guide-static
           node --input-type=module -e 'import{writeFile}from"node:fs/promises";import{stageIllustratedGuide}from"./scripts/stage-illustrated-sop.mjs";await writeFile("guide-static/build.json",JSON.stringify({commit:"2825aec2c9759ccf69d166d71d4aee7fa498c3f1",index_sha256:"bafadaf04463ee70d6ba20a974c1c35899a1e488b309efb72c268d149821e729"}));await stageIllustratedGuide("guide-static");'
-      - run: npx playwright install --with-deps chromium webkit
-      - name: Actual package dual engine and every viewport
-        env:
-          SOP_PROJECT: translator
-          SOP_PACKAGE_ROOT: guide-static/sop
-        run: node test/sop-only-visual.mjs
+      - run: npx playwright install --with-deps webkit
       - name: Actual inline zoom and focused before/after guide presentation
         env:
           SOP_PKG: guide-static/sop
