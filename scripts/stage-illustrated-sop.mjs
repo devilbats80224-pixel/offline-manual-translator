@@ -79,7 +79,7 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
    const text=newHtml.toString('utf8');
    assertStaticSop(text,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/',{historicalGuide:true});
    const refs=[...text.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort();
-   if(!text.includes('data-guide-state="current-controls-historical-preview"')||!text.includes(manifest.capture.sourceCommit)||!text.includes('沒有執行翻譯引擎')||!text.includes('歷史公開手冊')||!text.includes('href="history.html"')||JSON.stringify(refs)!==JSON.stringify([...currentGuideNames,...guideHistoricalScenes].sort()))throw Error('Current guide disposition or screenshot reference mismatch');
+   if(!text.includes('data-guide-state="current-controls-historical-preview"')||!text.includes(manifest.capture.sourceCommit.slice(0,20)+'<br>'+manifest.capture.sourceCommit.slice(20))||!text.includes('沒有執行翻譯引擎')||!text.includes('歷史公開手冊')||!text.includes('href="history.html"')||JSON.stringify(refs)!==JSON.stringify([...currentGuideNames,...guideHistoricalScenes].sort()))throw Error('Current guide disposition or screenshot reference mismatch');
    // Leave the exact historical source in Git and verify its original hash above.
    // The published historical view carries an explicit label so a direct URL cannot masquerade as current UI.
    const historical=html.replace('<header class="hero">','<header class="hero"><p class="warn">歷史畫面：保留既有公開手冊實際操作與來源版本；本頁不是現行介面。</p>').replace('以下說明現行工具的操作','以下保留當時工具的操作');
