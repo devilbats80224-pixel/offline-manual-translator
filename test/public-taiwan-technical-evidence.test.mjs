@@ -69,12 +69,13 @@ test('typed local vector owner held remains source only while separate next owne
 });
 
 test('actual ordinary current glossary displays plain configured Chinese, preserves explicit bilingual and identity, no inference',async()=>{
- const terms=parseGlossary('wafer = 晶圓\nchamber = 腔室\ncustom sample holder = 樣品固定座\ncustom reference label = 參考標籤（custom reference label）\ncustom model code = ZX-123');
+ const terms=parseGlossary('wafer = 晶圓\nchamber = 腔室\ncustom sample holder = 樣品固定座\ncustom reference label = 參考標籤（custom reference label）\nZX-123 = ZX-123');
  let calls=0;
- for(const [source,target] of [['Wafer','晶圓'],['Chamber','腔室'],['custom sample holder','樣品固定座'],['custom reference label','參考標籤（custom reference label）'],['custom model code','ZX-123']]){
+ for(const [source,target] of [['Wafer','晶圓'],['Chamber','腔室'],['photoresist','光阻'],['custom sample holder','樣品固定座'],['custom reference label','參考標籤（custom reference label）'],['ZX-123','ZX-123']]){
   const value=await renderText(source,terms,()=>{calls++;throw Error('known source must not infer');},{maintenanceContext:true});
   assert.equal(value.text,target);assert.notEqual(value.untranslated,true);
  }
+ const branded=await renderText('MiraWIPE®',terms,()=>{calls++;throw Error('known brand must not infer');},{maintenanceContext:true});assert.match(branded.text,/MiraWIPE®/u);assert.match(branded.text,/高纖無塵布/u);
  assert.equal(calls,0);
  assert.equal(screenPublicReferenceReading('Inspect the wafer.','檢查 wafer。',terms),'檢查 晶圓。');
  assert.equal(screenPublicReferenceReading('Inspect the chamber.','檢查 chamber。',terms),'檢查 腔室。');
