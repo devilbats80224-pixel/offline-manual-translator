@@ -5378,6 +5378,43 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
+        // Resolve the current ordinary figure owners as one bounded local
+        // vector lane. Known exact labels/relations and special source proof
+        // keep priority, and each fresh reading keeps its own source/context
+        // and final QA/placement decision in the original ordered loop.
+        const figurePrepared=new Map();
+        const figureVector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(coverageDoc.fileDigest,index)&&!reviewedNativeOcrPage(j,index)&&!isPublicTechnicalImagePage(j,index)&&!bulkClaims.length;
+        if(figureVector){
+         const sourceLabels=data.labels,signal=halt.signal,localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
+         let live=true;const vectorCurrent=()=>live=live&&!signal.aborted&&running===j&&halt?.signal===signal&&activeGlossary(j)===stamp&&data.labels===sourceLabels&&alternateSourceCurrent();
+         const known=x=>{
+          if(x.lowConfidenceSourceObservation===true)return false;
+          if(x.bulkImageSourceHeld===true||x.sourceGroupedObservation===true||x.kind==='reference'||closedOcrReadings.has(x)||hasNativeLayeredTitleSource(x,coverageDoc,index)||readNativeOcrLineDuplicate(x,coverageDoc,index))return true;
+          const learned=canonicalMiraWipeReading(x.text,findScopedCorrection(corrections,memoryScopeFor(j),x.text));
+          return !!(acceptsApprovedEtchText(x.text,learned)&&acceptsApprovedBrandText(x.text,learned)&&learned||
+            approvedBrandTerm(x.text.trim())||approvedEtchEquipmentTerm(x.text.trim())||
+            p15CursorReading(j.doc.fileDigest,index,x.text,{image:true})||
+            catalogConflict(x.text,j.docConsumables)||scopedLexicalConflict(x.text,terms[lexicalResolutionKey])||
+            exactVerifiedEquipmentLabel(x.text,terms,localLines)||readApprovedDomainRelation(x.text,localLines)!==null);
+         };
+         if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
+         requireConfirmation();
+         const fresh=sourceLabels.map((x,ordinal)=>({x,ordinal,source:x.text,area:x.lowConfidenceSourceObservation===true||x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure'})).filter(r=>!known(r.x));
+         if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
+         const batch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(!vectorCurrent())throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal});},{signal,current:vectorCurrent});
+         try{
+          const prepared=await runOrderedMozillaOwners(fresh,async r=>{
+           const same=()=>vectorCurrent()&&sourceLabels[r.ordinal]===r.x&&r.x.text===r.source;
+           if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
+           const draft=await renderText(r.source,terms,(y,reason)=>{if(!same())throw new DOMException('已暫停','AbortError');return batch.request(y,requestMeta(r.area,coverageContext,r.x,reason));},{nativePageLines:localLines});
+           requireConfirmation();if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
+           return {r,draft,same};
+          },{signal});
+          for(const q of prepared)figurePrepared.set(q.r.x,q);
+         }finally{await batch.close();}
+         if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
+        }
+        const takeFigurePrepared=x=>{const q=figurePrepared.get(x);if(!q)return null;if(!q.same())throw Error('圖中文字辨識來源已變動，請重新辨識。');return q.draft;};
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
@@ -5385,7 +5422,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            const source=x.text,vectorObservation=x.lowConfidenceVectorObservation===true,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
            let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true&&(x.lowConfidenceVectorObservation===true)===vectorObservation;
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
-           const draft=await renderText(source,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-uncertain',coverageContext,x,reason)),{nativePageLines:localLines});
+           const draft=takeFigurePrepared(x)??await renderText(source,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-uncertain',coverageContext,x,reason)),{nativePageLines:localLines});
            requireConfirmation();if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            const screened=figureNumericDraftCurrent(source,guardDomainSenseDraft(source,draft));
            const target=!screened.untranslated&&!screened.issue&&!screened.review&&/\p{Script=Han}/u.test(screened.text)&&printedNumericInvariant(source,screened.text).exact?screened.text:source;
@@ -5448,9 +5485,10 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
           const figureArea=x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure';
           const candidateSource=x.text,candidateOrdinal=data.labels.indexOf(x);
           const candidateSignal=halt.signal;
-          const rawFigureAttempt=figureArea==='figure-uncertain'&&!x.maskedOwnerGapReading?beginRawFigureCandidate(rawFigureJob,coverageContext,x,()=>running===j&&halt?.signal===candidateSignal&&alternateSourceCurrent()&&data.labels[candidateOrdinal]===x&&x.text===candidateSource):null;
+          const preparedFigureDraft=takeFigurePrepared(x);
+          const rawFigureAttempt=!preparedFigureDraft&&figureArea==='figure-uncertain'&&!x.maskedOwnerGapReading?beginRawFigureCandidate(rawFigureJob,coverageContext,x,()=>running===j&&halt?.signal===candidateSignal&&alternateSourceCurrent()&&data.labels[candidateOrdinal]===x&&x.text===candidateSource):null;
           const rawDraft=x.kind==='reference'?{text:x.text}:conflict?await readPrintedConflict(x.text,j.docConsumables,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-conflict',coverageContext,x,reason)),{nativePageLines:localLines,maintenanceContext:maintenanceContext(localLines)}):domainReading!==null?{text:domainReading,verifiedProcedure:true}:approvedEquipment?{text:approvedEquipment}:
-            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(figureArea,coverageContext,x,reason),rawFigureAttempt),{nativePageLines:localLines});
+            remembered?{text:remembered}:cursorReading?{text:cursorReading}:lexicalLabel?{text:lexicalLabel}:preparedFigureDraft??await renderText(x.text,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta(figureArea,coverageContext,x,reason),rawFigureAttempt),{nativePageLines:localLines});
           requireConfirmation();
           let tr=figureNumericDraftCurrent(x.text,guardDomainSenseDraft(x.text,rawDraft));const screenedRaw=tr;let graphicRepairDraft=null;
           // Do not turn the native/visual overlap into a paint or automatic
