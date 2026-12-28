@@ -51,8 +51,9 @@ export function exactVerifiedEquipmentLabel(source,terms,nativePageLines){
  const zh=(terms.userKeys?.has(key)&&chosen)||(carrier&&/^(?:晶圓盒|晶圓匣)$/u.test(chosen??'')?chosen:entry[1]);
  // A verified equipment noun is an actual translated label, not a side-by-
  // side glossary. Preserve the configured label verbatim, and retain the
- // distinctive printed MiraWIPE brand/mark where it belongs to this source.
- const printedBrand=/^mirawipes?$/iu.test(key)?raw+brand:null;
+ // distinctive printed MiraWIPE brand/mark and exact established native
+ // profiler-control identifier where they belong to this source.
+ const printedBrand=/^mirawipes?$/iu.test(key)||entry[2]==='profiler-control-context'?raw+brand:null;
  const target=printedBrand&&!zh.toLowerCase().includes(printedBrand.toLowerCase())?zh+'（'+printedBrand+'）':zh;
  return target+(punct?'：':'');
 }
