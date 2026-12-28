@@ -61,7 +61,19 @@ test('actual selected source parser/IR reused across owners and independent orig
    assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);assert.equal(readAdaptivePreviewSessionSource(token,{doc:{},page:1,edition}),null);
    const first=await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc});assert.ok(first);const second=await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc});assert.equal(second,first);
    assert.equal(first.page,page);assert.equal(first.raw,uploaded.raw);assert.equal(first.list,uploaded.list);assert.equal(first.independent,doc.sections[0]);assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),true);assert.deepEqual(first.raw.items.map(r=>[r.str,r.transform,r.width,r.height]),raw.items.map(r=>[r.str,r.transform,r.width,r.height]));assert.deepEqual(reviewedSingletonSelectedRawSHAs(first.list,OPS,groups),sourceShowHashes);
-   const newRoles=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,indices:shows,current});assert.ok(newRoles);const semanticRoles=roles=>roles.map(({renderedFont,...facts})=>facts);assert.deepEqual(semanticRoles(newRoles.roles),semanticRoles(oldRoles.roles));
+   const loadOriginal=PDFDocument.load;let rawLoads=0;
+   PDFDocument.load=async function(bytes,...args){if(H(bytes)===edition)rawLoads++;return loadOriginal.call(this,bytes,...args);};
+   let newRoles;
+   try{
+    const opts={source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,current,sourceSession:token};
+    const a=await proveAdaptiveAuthoredShowFonts({...opts,indices:[shows[0]]}),b=await proveAdaptiveAuthoredShowFonts({...opts,indices:[shows[1]]});
+    assert.ok(a&&b);assert.equal(rawLoads,1,'one original raw resource parser for two distinct genuine current owners');
+    assert.deepEqual([...a.roles,...b.roles],(await proveAdaptiveAuthoredShowFonts({...opts,indices:shows})).roles);
+    assert.equal(await proveAdaptiveAuthoredShowFonts({...opts,indices:shows,sourceSession:{}}),null,'unbranded session cannot fall back to a raw parser');
+    assert.equal(rawLoads,1);
+    newRoles=await proveAdaptiveAuthoredShowFonts({...opts,indices:shows});
+   }finally{PDFDocument.load=loadOriginal;}
+   assert.ok(newRoles);const semanticRoles=roles=>roles.map(({renderedFont,...facts})=>facts);assert.deepEqual(semanticRoles(newRoles.roles),semanticRoles(oldRoles.roles));
    assert.ok(newRoles.roles.every(r=>first.raw.items.some(i=>i.fontName===r.renderedFont)));assert.ok(oldRoles.roles.every(r=>raw.items.some(i=>i.fontName===r.renderedFont)));
    const actual=await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale,proof,current,undefined,token);assert.ok(actual);assert.equal(H(actual.renders[0].pixels),H(before.renders[0].pixels));
    const filter=await prepareAdaptiveAuthoredSourceFilterSession({open:newOpen,source,pageNumber:1,createCanvas,scale,proof,expected:actual,sourceScopes:scopes,current});assert.ok(filter);try{for(let i=0;i<2;i++){const row=await filter.read(i);assert.ok(row);assert.equal(H(row.pixels),oldHashes[i]);}}finally{await filter.close();}
@@ -77,7 +89,7 @@ test('actual selected source parser/IR reused across owners and independent orig
    assert.equal(H(recovered.renders[0].pixels),H(before.renders[0].pixels));assert.deepEqual(recovered.renders[0].sourcePaintSupport,actual.renders[0].sourcePaintSupport);
    assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(newOpen,source,1,createCanvas,null,scale*.9,recoveredProof,current,undefined,token),null,'prior recorder at another scale held rather than falsely mapped');
    assert.equal(now.destroy,0,'borrowed selected source never destroys actual comparison reader');
-   const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
+   const box=first.independent.units[0].boxes[0],x=box.x;box.x+=1;assert.equal(await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:first.page,list:first.list,OPS,indices:shows,current,sourceSession:token}),null,'stale cached source cannot authorize another owner');assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null);box.x=x;assert.equal(await acquireAdaptivePreviewSourcePage(token,{source,page:1,edition,doc}),null,'observed extracted owner mutation remains held');assert.equal(retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section:doc.sections[0]}),false);
    const fresh=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:newOpen,OPS,directLease:lease,borrowedPage:page});assert.ok(fresh);try{assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null,'same initial observed stale owner cannot trigger a new extraction');source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);source[0]^=1;assert.equal(await acquireAdaptivePreviewSourcePage(fresh,{source,page:1,edition,doc}),null);}finally{await closeAdaptivePreviewSourceSession(fresh);}
   }finally{await closeAdaptivePreviewSourceSession(token);}
  });}finally{await direct.close();}
