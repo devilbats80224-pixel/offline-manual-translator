@@ -20,10 +20,14 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
  const html=await readFile(new URL('../illustrated-sop/index.html',import.meta.url),'utf8');
  assert.equal((html.match(/class="operation-context/g)||[]).length,38);assert.equal((html.match(/<figcaption>手機操作：/g)||[]).length,19);
  for(const stem of ['05-page-original','05-page-translated','03-region-baseline','03-region-drag','03-region-result','03-region-undo'])for(const mode of ['desktop','mobile'])assert.ok(html.includes('images/'+stem+'-'+mode+'.png'));
- for(const text of ['原文比例 100%','原文比例 0%','框選前','真正的綠色選取框','放開後','還原原文','未翻到的文字','單階色值差異','正文 8／8、圖片頁面 0／8','不代表本例已完成匯出'])assert.ok(html.includes(text),text);
+ for(const text of ['原文比例 100%','原文比例 0%','框選前','真正的綠色選取框','放開後','還原原文','尚未翻譯的文字','原稿與譯稿沒有改寫','正文 8／8、圖片頁面 0／8','不代表本例已完成匯出'])assert.ok(html.includes(text),text);
  assert.doesNotMatch(html,/iPhone 操作|<a[^>]+href="images\//);
  const dir=await mkdtemp(join(process.cwd(),'.paperflow-illustrated-guide-'));try{
-  const mark={commit:'a'.repeat(40),index_sha256:receipt.capture.htmlSHA};await writeFile(join(dir,'build.json'),JSON.stringify(mark));const files=await guideContents();assert.equal(files.size,40);
+  // The protected docs lane supplies the independent observed runtime pin.
+  // A standalone unit run exercises package mechanics only; the actual Pages
+  // stage separately pins the independently built or streamed runtime.
+  const mark=process.env.SOP_RUNTIME_PIN?JSON.parse(process.env.SOP_RUNTIME_PIN):{commit:receipt.capture.deployedCommit,index_sha256:receipt.capture.htmlSHA};
+  await writeFile(join(dir,'build.json'),JSON.stringify(mark));const files=await guideContents(undefined,{expectedRuntime:mark});assert.equal(files.size,40);
   const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,40);assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
   const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
   assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),retinaGuideFiles.length);
