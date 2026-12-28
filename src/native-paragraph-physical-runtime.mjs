@@ -46,14 +46,15 @@ export function readReviewedNativeParagraphAdaptiveOwner(token,doc){
   const r=owned.get(token),reading=r?.reading;
   if(r?.doc!==doc||!nativeParagraphPhysicalReadingCurrent(token)||reading?.group?.sourceProvenance!=='native-item-bound')return null;
   const page=reading.members[0]?.page,approval=currentApprovedCommittedParagraphReading(reading,doc,page),role=reading.group.role,complete=role==='native-reviewed-complete-reading'?reviewedNativeCompleteGroupTarget(reading.group,doc):null;
-  const approvedRole=role==='native-continued-paragraph'&&approval?.priorReviewedParagraphRole==='reviewed-native-paragraph-v1'?'reviewed-native-paragraph-v1':
+  const typed=role==='native-reviewed-complete-reading'&&approval?.singleMemberMainRole==='reviewed-typed-label-v1'&&complete?.singleMemberMainRole==='reviewed-typed-label-v1'&&complete.current()&&complete.text===approval.text&&!complete.joinedNativeAliasRole;
+  const approvedRole=typed?'reviewed-typed-label-v1':role==='native-continued-paragraph'&&approval?.priorReviewedParagraphRole==='reviewed-native-paragraph-v1'?'reviewed-native-paragraph-v1':
    role==='native-reviewed-complete-reading'&&approval&&complete?.current()&&complete.text===approval.text&&!complete.joinedNativeAliasRole?'native-reviewed-complete-reading':null;
   const ordinals=reading.members.map(m=>m.ordinal);
-  if(!approvedRole||!approval?.current()||ordinals.length<2||ordinals.length>4||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||reading.members[i].page!==page||i&&n!==ordinals[i-1]+1)||!exact(approval.ordinals,ordinals)||approval.source!==reading.source||approval.text!==reading.text||!nativeParagraphPhysicalReadingCurrent(token))return null;
+  if(!approvedRole||!approval?.current()||(typed?ordinals.length!==1:ordinals.length<2||ordinals.length>4)||ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||reading.members[i].page!==page||i&&n!==ordinals[i-1]+1)||!exact(approval.ordinals,ordinals)||approval.source!==reading.source||approval.text!==reading.text||!nativeParagraphPhysicalReadingCurrent(token))return null;
   const source=approval.source,target=approval.text,sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target);
   if(!sourceSHA||!targetSHA)return null;
   let valid=true;const current=()=>{try{return valid=valid&&nativeParagraphPhysicalReadingCurrent(token)&&approval.current()===true&&nativeParagraphPhysicalReadingCurrent(token)&&reading.source===source&&reading.text===target;}catch{return valid=false;}};
-  const prepareCompleteRawOmission=approvedRole?args=>current()&&args?.sourceSha===doc.fileDigest&&args.pageNumber===page&&typeof args.current==='function'?prepareAdaptiveReviewedCompleteGroupSourceOmission({...args,doc,group:reading.group,...(approvedRole==='reviewed-native-paragraph-v1'?{reading,marks:args.marks??[]}:{marks:undefined}),current:()=>current()&&args.current()===true&&current()}):null:undefined;
+  const prepareCompleteRawOmission=approvedRole?args=>current()&&args?.sourceSha===doc.fileDigest&&args.pageNumber===page&&typeof args.current==='function'?prepareAdaptiveReviewedCompleteGroupSourceOmission({...args,doc,group:reading.group,...(approvedRole==='reviewed-native-paragraph-v1'?{reading,marks:args.marks??[]}:{marks:undefined,...(typed?{typedReading:reading}:{})}),current:()=>current()&&args.current()===true&&current()}):null:undefined;
   return current()?Object.freeze({role:approvedRole,page,ordinals:Object.freeze(ordinals),source,target,sourceSHA,targetSHA,current,...(prepareCompleteRawOmission?{prepareCompleteRawOmission}:{}),sourceOnly:true,paintAuthority:false}):null;
  }catch{return null;}
 }

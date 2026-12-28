@@ -277,6 +277,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   // after the actual complete source/raster/protected inventory proved
   // disjoint. It is the same typed graph/neutral state witness, not a
   // new resource class or image paint grant; zero own marks remain zero.
+  if(ownerRole==='reviewed-typed-label-v1'&&raster.some(r=>sourceScopes.some(q=>overlap(q,r))))return hold('ordinary-primary-source-protected-overlap-held');
   const pairDisjointRaster=allowPairDisjointRaster===true&&raster.length>0,decorationResourceProof=marks.length>0||pairDisjointRaster;
   if(!stage('ordinary-primary-authored-font-boundary'))return null;
   const recoveredComplete=trace.out.length>192&&ownerRole==='native-run-in-celsius-complete-source'&&!!selectedRows[0].physical&&groupMembers?.length===2&&marks.length===0;
@@ -360,7 +361,8 @@ export async function prepareReviewedNativeParagraphAdaptiveSource({token,doc,se
    selectedRows.push({ordinal,u,owner,membership,sourceBoxes,stamp:JSON.stringify(owner),source:u.orig});
   }
   const sourceScopes=selectedRows.flatMap(r=>r.sourceBoxes.map(box)),sourceIndices=selectedRows.flatMap(r=>r.owner.indices);
-  if(sourceScopes.length<2||sourceScopes.length>24||!sourceScopes.every(q=>validBoxInPage(q,view.viewBox))||sourceScopes.some((q,i)=>sourceScopes.some((v,j)=>j!==i&&overlap(q,v)))||sourceIndices.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=sourceIndices[i-1])||selectedRows.map(r=>r.source).join(' ')!==ownerPlan.source)return hold('adaptive-group-source-union-held');
+  const typed=ownerPlan.role==='reviewed-typed-label-v1';
+  if((typed?ownerPlan.ordinals.length!==1||sourceScopes.length<1:sourceScopes.length<2)||sourceScopes.length>24||!sourceScopes.every(q=>validBoxInPage(q,view.viewBox))||sourceScopes.some((q,i)=>sourceScopes.some((v,j)=>j!==i&&overlap(q,v)))||sourceIndices.some((n,i)=>!Number.isSafeInteger(n)||n<0||i&&n<=sourceIndices[i-1])||selectedRows.map(r=>r.source).join(' ')!==ownerPlan.source)return hold('adaptive-group-source-union-held');
   const stamp=JSON.stringify([view.viewBox,sourceScopes,ownerPlan.role,ownerPlan.ordinals,ownerPlan.sourceSHA,ownerPlan.targetSHA]);
   const structural=()=>{try{
    const rows=nativeItemOwnershipForDocument(doc,page)?.rows;
@@ -373,7 +375,7 @@ export async function prepareReviewedNativeParagraphAdaptiveSource({token,doc,se
   stageCurrent=live;if(!live()||await hash(sealed)!==edition||!live())return hold('adaptive-group-source-binding-held');
   if(!stage('adaptive-group-source-current'))return null;
   const first=ownerPlan.ordinals[0],last=ownerPlan.ordinals.at(-1),lines=units.map(u=>u.text),styleContext={prev:lines[first-1],prev2:lines[first-2],next:lines[last+1],next2:lines[last+2]};
-  return await prepareAdaptiveSourcePhysical({sourceSession,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows,sourceScopes,target:ownerPlan.target,targetSHA:ownerPlan.targetSHA,styleSource:ownerPlan.source,styleContext,primaryTargetSHA:ownerPlan.targetSHA,ownerRole:ownerPlan.role,prepareCompleteRawOmission:ownerPlan.prepareCompleteRawOmission,open,OPS,onStage});
+  return await prepareAdaptiveSourcePhysical({sourceSession,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows,sourceScopes,target:ownerPlan.target,targetSHA:ownerPlan.targetSHA,styleSource:ownerPlan.source,styleContext,primaryTargetSHA:ownerPlan.targetSHA,ownerRole:ownerPlan.role,allowPairDisjointRaster:typed,prepareCompleteRawOmission:ownerPlan.prepareCompleteRawOmission,open,OPS,onStage});
  }catch{return null;}
 }
 const validBoxInPage=(q,v)=>valid(q)&&inside(q,v);
