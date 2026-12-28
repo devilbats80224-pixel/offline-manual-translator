@@ -80,7 +80,7 @@ import {detectDocumentProfile} from './document-profile.mjs';
 import {deriveConsumableTerms,bundledConsumableGuide,catalogConflict} from './document-consumables.mjs';
 import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
-import {correctionDisplayScope,memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
+import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
 import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
@@ -3195,6 +3195,13 @@ $('workspace-open').onchange=async e=>{if(syntheticPublic)return;
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
 if(memoryPending)memoryBootstrap=loadVettedMemory({retryOpening:true});
+const relationScopeLabel=scope=>{
+ if(/^(?:fab|litho):document-[a-f0-9]{64}$/u.test(scope))return '僅同一份原檔';
+ const titles={'fab:amat-p5000-pecvd':'AMAT P5000／PE-CVD','fab:amat-p5000-chamber-a-teos':'AMAT P5000／腔室 A TEOS','fab:lam-2300-exelan-flex-hotplate-oxide':'Lam 2300 Exelan Flex／氧化物蝕刻熱板'};
+ if(titles[scope])return titles[scope];
+ const m=scope.match(/^fab:amat-endura-(degas|preclean|transfer|buffer)$/u);
+ return m?'AMAT Endura／'+m[1]:'原始核對的適用範圍';
+};
 const builtinRelationRows=[
  ...['fab','litho'].flatMap(profile=>[...parseGlossary(defaultTerms(profile))].map(([source,target])=>({source,target,kind:'glossary',context:profile==='fab'?'薄膜／電鍍／PM':'黃光／量測／維修'}))),
  ...reviewedCorpusRelationRows(),
@@ -3202,7 +3209,7 @@ const builtinRelationRows=[
 ];
 const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
  ...builtinRelationRows,
- ...corrections.filter(row=>!isLegacyCorrection(row.scope)&&!regionIssues(row.source,row.translation).length).map(row=>({source:row.source,target:row.translation,kind:'local',context:correctionDisplayScope(row.scope),pages:Number.isSafeInteger(row.association?.page)?[row.association.page]:[]}))
+ ...corrections.filter(row=>!isLegacyCorrection(row.scope)&&!regionIssues(row.source,row.translation).length).map(row=>({source:row.source,target:row.translation,kind:'local',context:relationScopeLabel(row.scope),pages:Number.isSafeInteger(row.association?.page)?[row.association.page]:[]}))
 ],readHeld:()=>automaticMemory.length+corrections.filter(row=>isLegacyCorrection(row.scope)||regionIssues(row.source,row.translation).length).length});
 const onlineMirror=$('online-lookup-mirror');
 if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;onlineMirror.disabled=auto.disabled;onlineMirror.onchange=()=>{if(auto.disabled)return;auto.checked=onlineMirror.checked;auto.onchange?.();};auto.addEventListener('change',()=>onlineMirror.checked=auto.checked);}

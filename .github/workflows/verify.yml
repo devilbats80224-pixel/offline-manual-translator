@@ -196,7 +196,7 @@ jobs:
       - name: Run cold hosted subpath and staged SOP fixture
         id: hosted
         if: matrix.lane == 'all' || matrix.lane == 'hosted'
-        run: set -o pipefail; node test/hosted-smoke.mjs 2>&1 | tee hosted-desktop.log
+        run: set -o pipefail; (node test/simple-utility-browser.mjs desktop-chromium && node test/hosted-smoke.mjs) 2>&1 | tee hosted-desktop.log
       - name: Run cold Office files, lite and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'formats'
@@ -393,7 +393,8 @@ jobs:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture 2>&1 | tee catalog-mobile.log
+          case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
+          (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
       - name: Verify known text bypasses the mobile translation model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
@@ -1053,7 +1054,8 @@ jobs:
         working-directory: iphone-cold
         run: |
           set -euo pipefail
-          TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture 2>&1 | tee catalog-mobile.log
+          case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
+          (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
       - name: Verify known text bypasses the mobile translation model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}

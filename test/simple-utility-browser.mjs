@@ -26,8 +26,10 @@ const html=shell.replace('@@APP@@',()=>bundle).replaceAll('@@ASSETS@@','').repla
 const server=createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);});
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
 const origin='http://127.0.0.1:'+server.address().port;
+const profiles=[['desktop-chromium',chromium,{width:1280,height:800}],['mobile-webkit',webkit,{width:390,height:844}],['mobile-chromium',chromium,{width:390,height:844}]];
+const selected=process.argv[2]?profiles.filter(p=>p[0]===process.argv[2]):profiles.slice(0,2);assert.ok(selected.length,'unknown actual UI test profile');
 try{
- for(const [name,engine,viewport] of [['desktop-chromium',chromium,{width:1280,height:800}],['mobile-webkit',webkit,{width:390,height:844}]]){
+ for(const [name,engine,viewport] of selected){
   const browser=await engine.launch({headless:true}),page=await browser.newPage({viewport});let outbound=0;
   try{
    await page.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();outbound++;return route.abort();});
