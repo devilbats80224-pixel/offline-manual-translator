@@ -385,13 +385,13 @@ test('mounted stable body carry invokes the exact native reading lease once per 
 });
 
 
-test('verified no-paint figure rebinds actual same mounted body without second export; unknown figure remains held',async()=>{
+test('verified no-paint rebinds the actual same body; completed unknown figure uses normal full render and remains unverified',async()=>{
  const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame,combineMountedPageRenderGenerations}=await import('../src/current-render-generation.mjs');
- const {captureImageCoverageContext,recordImageCoverage}=await import('../src/upload-coverage.mjs');
+ const {captureImageCoverageContext,recordImageCoverage,currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent}=await import('../src/upload-coverage.mjs');
  const {noConfirmedImageText}=await import('../src/image-review.mjs');
  const run=async(empty)=>{
   const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',x:1,y:2,w:3,h:4,boxes:[{x:1,y:2,w:3,h:4}]};
-  let exports=0;const native={p:1,units:[unit]},doc={sections:[native],fileDigest:'same-body',hasEnglish:true,renderComparison(){},scanIllustrations(){},nativeNormalPreviewRevision:()=>null,async export(_images,_r,page){exports++;const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
+  let exports=0;const calls=[];const native={p:1,units:[unit]},doc={sections:[native],fileDigest:'same-body',hasEnglish:true,renderComparison(){},scanIllustrations(){},nativeNormalPreviewRevision:()=>null,async export(images,_r,page,_canvases,control){exports++;calls.push({images,control});const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
   const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
   const body=await scope.getPdfDirectPreview(job,1,allocate,opts);
   for(const c of body.canvases)bindCommittedRenderFrame(c,body.generation);
@@ -400,9 +400,17 @@ test('verified no-paint figure rebinds actual same mounted body without second e
   assert.ok(recordImageCoverage(doc,1,figure,[],{context,revision,diagnostics:{empty,uncertainRows:0,sourceHeld:0,untranslated:0}}));
   job.imageSections[0]=figure;const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);
   const full=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:false,priorBodyPreview:token,figureRevision:()=>revision});
-  assert.equal(exports,1,'verified empty or unknown no-paint does not export the body again');
-  if(empty==='unknown-image'){assert.equal(full,null);assert.ok(scope.retainNativeBodyOnlyFrameOnRefusal(job,1,...body.canvases,scope.capturePdfPageRenderGeneration(job,1)));return;}
-  assert.ok(full&&full!==body);assert.equal(full.canvases,body.canvases);assert.equal(full.pdf,body.pdf);assert.equal(full.generation.current(),true);
+  assert.ok(full&&full!==body);assert.equal(full.generation.current(),true);
+  if(empty==='unknown-image'){
+   assert.equal(exports,2,'genuine completed unresolved figure cannot strand the body-only frame or falsely promote it');
+   assert.notEqual(full.canvases,body.canvases);assert.notEqual(full.pdf,body.pdf);assert.equal(calls[1].images[0],figure);
+   assert.equal(calls[1].control.nativeBodyOnlyPreview,false);assert.equal(calls[1].control.nativePriorBodyPreview,token);
+   assert.equal(currentImageNoPaintDisposition(doc,1,figure,revision),'unknown-no-paint');
+   assert.equal(captureImageNoPaintLedgerCurrent(doc,1,figure,revision),null);
+  }else{
+   assert.equal(exports,1,'verified no-paint still reuses the actual current body without a new export');
+   assert.equal(full.canvases,body.canvases);assert.equal(full.pdf,body.pdf);
+  }
   // This new full generation survives the old mounted canvas binding;
   // actual source/figure mutation cannot be adopted as a new current frame.
   const combined=combineMountedPageRenderGenerations(scope.capturePdfPageRenderGeneration(job,1),full.generation);

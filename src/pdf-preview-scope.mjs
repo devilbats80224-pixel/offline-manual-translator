@@ -434,7 +434,14 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const r=bodyOnlyCarryTokens.get(priorBodyPreview),old=r?.old;
   const disposition=()=>{try{const actual=figureFor(job,page),revision=figureRevision(),value=currentImageNoPaintDisposition(job.doc,page,actual,revision);return figureFor(job,page)===actual?value:null;}catch{return null;}};
   const decision=disposition();
-  if(decision==='unknown-no-paint'&&r?.bodyCurrent()===true){note('body-only-figure-source-held');try{uiPhase?.('ui-body-figure-source-held');}catch{}return Promise.resolve(null);}
+  if(decision==='unknown-no-paint'&&r?.bodyCurrent()===true){
+   // The exact OCR ledger is complete but visual meaning/ownership is
+   // unknown. Never promote the old body as a verified no-paint frame.
+   // Do complete the normal current preview with the held figure input;
+   // its ordinary exporter preserves unresolved original artwork and
+   // retains the independent unknown source/semantic/Save status.
+   note('body-only-figure-source-held');try{uiPhase?.('ui-body-figure-source-held');}catch{}
+  }
   if(decision==='verified-no-paint'&&old?.revision===normalRevision&&r.data.current()===true&&(!nativeOrdinaryAdaptiveCover||adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive))){
    const generation=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly:false,figureRevision,visualReader}),oldPhysical=old.frameGeneration,seal=old.regionSeal;let live=true;
    const adaptiveCurrent=()=>!nativeOrdinaryAdaptiveCover||!!adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive);
