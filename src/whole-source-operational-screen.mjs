@@ -202,6 +202,40 @@ function necessaryMarkerWidthCondition(source,target){
  }catch{return 0;}
 }
 
+// An initial verification question is not an operational if-condition.
+// Credit only a paired affirmative inquiry at the same sentence boundary;
+// every other actual condition remains independently counted and checked.
+function verificationQuestionIfCount(source,target){
+ try{
+  const en=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:check|verify|determine)\s+if\s+([^,;.!?]+)[.!?]?$/iu;
+  const zh=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:請\s*)?(?:確認|檢查|判斷)\s*([^，；。！？]+?)是否\s*([^，；。！？]+)[。！？]?$/u;
+  if(source.length>2400||target.length>4800||!source.match(/\b(?:check|verify|determine)\s+if\b/iu)||!target.includes('是否')||typeof Intl.Segmenter!=='function'||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return 0;
+  const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
+  const left=parts('en',source),right=parts('zh-Hant',target);if(left.length!==right.length||left.length>64)return 0;
+  let count=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],m=a.match(en),n=b.match(zh),srcIf=[...a.matchAll(/\bif\b/giu)].length,realIf=[...b.matchAll(/(?:如果|若|假如|倘若)/gu)].length;
+   if(m||n){
+    if(!m||!n||srcIf!==1||realIf||[...b.matchAll(/是否/gu)].length!==1||
+       /\b(?:not|never|cannot|can['’]t|without|unless|avoid)\b/iu.test(m[1])||
+       /(?:不|無|未|沒|禁止|勿)/u.test(n[1]+n[2])||
+       !printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b))return 0;
+    count++;
+   }else if(srcIf){
+    // A genuine condition must have its own marker in its paired sentence.
+    // Keep explicit affirmative/negative condition polarity before the
+    // action boundary as well; an inquiry cannot absorb this other role.
+    if(srcIf!==1||realIf!==1||!/^if\s+/iu.test(a)||!/^(?:如果|若|假如|倘若)/u.test(b))return 0;
+    const i1=a.indexOf(','),i2=b.search(/[，,]/u);
+    if(i1<0||i2<0||!a.slice(i1+1).trim()||!b.slice(i2+1).trim()||
+       /\b(?:not|never|cannot|can['’]t|without)\b/iu.test(a.slice(0,i1))!==/(?:不|無|未|沒)/u.test(b.slice(0,i2))||
+       !printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b))return 0;
+   }
+  }
+  return count;
+ }catch{return 0;}
+}
+
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
@@ -214,7 +248,8 @@ export function conditionScreen(source,target){
  const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=completedWhenAfterCondition(source,target);
  const necessaryWidth=necessaryMarkerWidthCondition(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth:0))&&
+ const inquiryIf=verificationQuestionIfCount(source,target);
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

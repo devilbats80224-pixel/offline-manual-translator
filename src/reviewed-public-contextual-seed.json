@@ -1980,6 +1980,646 @@
       "pageSha": "9b6e2a4799769609b9709662203bdd59b2d688ed14de22bc8a620c3a1e62224e",
       "reviewSha": "d1a6525f906549c94575976b0b241a885083e906342ee97df861e228e9b2f2c6",
       "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+      "targetSha": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "12781abf4a11c1258eeeb8d5d6459d37ffefc6e9c54c55e69df91cf4d9b8cbee",
+      "translation": "地點：ICL"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+      "targetSha": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "f7189f29cce73a36b7ec19b5ca670e23ab25af09a2f119a5542a1b1e41994a34",
+      "translation": "b. 系統初始化後，傳送手臂會從裝載用晶圓匣取出晶圓，並將晶圓送往光學感測器，以定位晶圓的平邊方向。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+      "targetSha": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "abc0d3052854aad7492a1ea030bad63461fc6f04c6e33c02d73ebbe2ec1e6c49",
+      "translation": "c. 晶圓完成定向後，會被送至入口端真空裝載室，並抽氣至適當的傳送壓力。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+      "targetSha": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "eb64dee036ed6b445753af89b484e5f14a96c64f743198f32f7d8d62e4fc9c5d",
+      "translation": "d. 達到適當的傳送壓力後，晶圓才會被送入腔室進行製程處理。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+      "targetSha": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "8840ae01cbec83e1ca4eb95e6f5378ee355eb7d46e82705076f23eadfbd465ba",
+      "translation": "g. 晶圓會從出口端（電漿）真空裝載室送至沖洗站進行濕式鈍化處理，接著旋轉甩乾，再放入出口端的儲存晶圓匣。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
+      "targetSha": "e049320f2920c4e0d155d8965fb13a425f5ab7fc8747932e77bfaeba381dced9",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "c997f547c4d559c5039850da85a1ad5c35a0837c4fc76607595e3b440e85fc22",
+      "translation": "I 注意：製程進行期間，如果 ALARM（警報）警示閃爍，製程可能會中止。請選擇警報畫面（此指令位於畫面底部）。如果警報文字呈紅色，製程將中止（紅色為硬性警報）；如果文字呈白色，製程將繼續運作（白色為軟性警報），這表示製程期間發生了非關鍵性故障。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+      "targetSha": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "fe6612607902a9fad0fc770fc4c306b8095cb372a919057e788f22f54d764f77",
+      "translation": "4. 將晶圓匣放置於入口端升降台上。載入前不必先對晶圓進行定向，系統會自動完成定向。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+      "targetSha": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "19b2c22f2960667601f82e9419040566fefff9e5ddda97c4654d7767da0623f1",
+      "translation": "前往 STATUS（狀態）頁面監控制程："
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 2,
+      "unitSha": "d37475ac81bbe6347359241a70ddd2ab86e7ec7f1a9e22b62db382840aad86fc",
+      "targetSha": "775460b7197eae74f532fdd1e609c61b19b3b0be59b8ccd65301b3a8e13b42ed",
+      "pageSha": "c4eb5cfd5cba09f5262b604c46ca5552b6ed97ba4cff3375ef5bf09f208ee621",
+      "reviewSha": "5b1da439ad00b6187cb2ed4b077dcd794ee1a33ddaf03c07acc2eb65dede27db",
+      "translation": "5. 按下 START（啟動）按鈕。如果你正在讓首批晶圓通過系統進行蝕刻製程測試，且不希望讓其他晶圓通過系統，請在第一片晶圓開始載入後按下停止按鈕。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 2,
+      "unitSha": "5f32a0d41dc60bed33cea747ae73ee567583fe9155d335ac9add947e5e30ab72",
+      "targetSha": "d15d949e963853aea4b484e7e32cf5f02b53e0bb1969cb0e73800776a1920aef",
+      "pageSha": "c4eb5cfd5cba09f5262b604c46ca5552b6ed97ba4cff3375ef5bf09f208ee621",
+      "reviewSha": "cdd2f822506fe81dfa2acb8a9080b7f534f4c2ee792e73f9ca759aeb1984a3f8",
+      "translation": "6. 從晶圓匣取出你的晶圓並去除光阻。晶圓匣必須放回升降台。切勿將晶圓匣帶離系統。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 5,
+      "unitSha": "e3d90fa1c9a92d6bf2fdfd6de1fd5dc9556c6a08d043b1557452f41868a4bb88",
+      "targetSha": "8b776b78dd2f6e5ad35600e6052a301c2d0730090c5c9b1d74ef900fdc2dd086",
+      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
+      "reviewSha": "5c807a0d83262c7b28d3754a736a4cfa83a384a342b3a245405e9c5fbfa04b5c",
+      "translation": "GCA 5X 基準對準標記"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 5,
+      "unitSha": "652bf3f00050b979fed74336338ca153b2e5c4ae38fdfbb88cebe31bb4368b4e",
+      "targetSha": "c1c76e8a75b49d8d9bf6d64f2a63f255a59e885ecbf19b3839e9a50cdcd3ab10",
+      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
+      "reviewSha": "98e575c2ce746c59424e3d2529eb8f9a282f820ecbdd220fd6c900e6d4d453c2",
+      "translation": "（未依實際比例繪製）"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 5,
+      "unitSha": "30b81a8d6430992430e53745bc016d15612f53c60766350000b54dab87c6c356",
+      "targetSha": "bfbbf30dc505b68070c11df42357512cdd588ada6851a0904014e91bf619979f",
+      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
+      "reviewSha": "2504469767d8c5412830b70445b7d57d219fa0d441b13f5fa92d09d83b1d2780",
+      "translation": "CAD 中的圖層通常用來製作同一元件製程所需的不同曝光光罩。元件 CAD 的所有圖層都應位於同一個單元內，並共用相同的座標空間；不可為同一元件的不同圖層分別建立單元。CAD 資料匯出成 GDSII 檔案後，所有圖層名稱都會遺失，因此務必確認各曝光光罩對應的 GDS 圖層編號。也務必確認最上層單元的名稱，也就是包含 CAD 中所有子單元的單元名稱。單元名稱應簡短，僅使用英文字母及數字。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 5,
+      "unitSha": "de8c30b1cf4e5f6d1a11acf6669d217e58faee55e2797b97b89a7db47cbafe8c",
+      "targetSha": "deacdcf9301196b2c7122a6c74da534f9dc6e6a65f0e7ea2982a189dc906dec3",
+      "pageSha": "07327e508487b638cff47fd8651e2d7878791838d66140a423515a22856e6b23",
+      "reviewSha": "a3d3122ac7117649f662c471ff7f1adb7281ff31d36705d5d992ec5db7eb7790",
+      "translation": "單元的原點，也就是座標（0, 0），將成為曝光光罩的中心。務必確認原點正是你希望作為光罩中心的位置。在將 CAD 資料匯出成 GDSII 之前，可以在 CAD 中移動原點。也務必確認所有對準標記相對於原點的位置。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 6,
+      "unitSha": "465c20450a8c89963b4e1fe31596bd59ad583b3196414c5ddcca8989d7457fdf",
+      "targetSha": "02167f5115449dccbbda4f512f11ac4e8bb7f30cca86cd196066dc621465ed4a",
+      "pageSha": "a798cf9f31da80f1fd8e14aecd1f3de1fdc12c9d14bc73bb94624522f5c51f90",
+      "reviewSha": "8f9a3821502ef5de346244b0b6c1478457d7916f95da23a8fe7470a6870a22e5",
+      "translation": "理想上，兩個 GCA 對準標記應放置在晶圓上，相距 63.5mm，以便同時觀察兩個標記，讓手動光學對準較為容易。使用小型樣片時無法做到這一點，但仍可進行對準。操作人員必須在兩個標記間交替觀察，直到完成對準。無論採用何種對準程序，都建議先使用兩個標記確定旋轉角度，再只使用右側標記調整 X 和 Y 方向的對準。這些系統只使用右側對準標記的對準資訊。左側顯微鏡只能用於校正晶圓旋轉，不能校正 X 方向的對準。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 6,
+      "unitSha": "11f6c2d7494a948590c781e8e91f34bc17a2dd4a4a1c8a8c57688b097c96d460",
+      "targetSha": "5d623bc3b1d69b1972f119461e407a0e7b6dad9e00fd9bc152141a9620804ee0",
+      "pageSha": "a798cf9f31da80f1fd8e14aecd1f3de1fdc12c9d14bc73bb94624522f5c51f90",
+      "reviewSha": "9f561e0d7c2e8f90403d94ae830e3ccc78191a2bd7ec367477381bba0f7d1d54",
+      "translation": "GCA 對準標記"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 7,
+      "unitSha": "397003c58c4945b63a1525aebe5be05efacdf72764e904dfbc3729c20664bf56",
+      "targetSha": "3bf27315abcd5180d54f6bcad67ba6e03eb3a69daf8c2d6a810c1bbfea44db28",
+      "pageSha": "6d74b3742e4dff48fb5ae1b6a3dfa82f31841fa5fc3eef623e3438f85ab96f08",
+      "reviewSha": "d9d74766fda8d60bcb31ea26b608990bf3598ca50754a59575ec6ff72b177754",
+      "translation": "建議的 GCA 對準標記配置"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 7,
+      "unitSha": "6dc1a0493c079808c3f0f9b5d85f248d2fb3d62aea0075fcdd801893c6233cf7",
+      "targetSha": "711409b22f2d75129521b53d9dcfd4f5eddbd613dee484391bbc5d18567de2e6",
+      "pageSha": "6d74b3742e4dff48fb5ae1b6a3dfa82f31841fa5fc3eef623e3438f85ab96f08",
+      "reviewSha": "9d3c18c13728bebc2eaa5494c008440a503c0fc06c498ce53ba050898970e187",
+      "translation": "Y 應等於零。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 8,
+      "unitSha": "312733ae76f23a11ae0a6a93afc5372694c5ab24b9a68513bcff803acceb1360",
+      "targetSha": "1ed9cf36bf207c58dc55b9f17e3671737577644294f3ff975b3064a59e3d317e",
+      "pageSha": "c6391dd57ec004d2b3e0143fc8ef899b20bc4caaf70a602fdf9b074218d72f2a",
+      "reviewSha": "c97829753b3ad86730d18a79beb8d98eabef42c82639d11ceda50c10fc35f61b",
+      "translation": "AS200 還可以使用 μDFAS 系統進行自動對準。這套系統採用暗場照明方式，安裝於曝光透鏡底部的偏軸位置。DFAS 標記提供 GDS 格式，可從 AS200 網頁上的 AS200.zip 檔案下載。檔案中的 MASK_BLANK 單元可以忽略，因為光罩寫入機的邊框資料已包含這些資料。通常使用 DFAS_SOLID_POS 標記即可取得良好效果，但標記必須具有清晰的垂直邊緣。建議進行乾式蝕刻，深度至少為數百奈米。以薄膜沉積方式製作的標記也可以使用，但邊緣高度及反射率是產生良好訊號強度的重要因素。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 8,
+      "unitSha": "a2968db21c8d569a73446763190ce5efb2563c6518f64695b46f24c4e70ad34f",
+      "targetSha": "bd3e26c2323180b3a9258d19f9a393d15d229474fb68e68a91c038177426b85b",
+      "pageSha": "c6391dd57ec004d2b3e0143fc8ef899b20bc4caaf70a602fdf9b074218d72f2a",
+      "reviewSha": "72769a678397734f6bedebfc3c8e1fca162607693cc5dd222a81e1301569edc4",
+      "translation": "DFAS 實心標記"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+      "targetSha": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+      "pageSha": "d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846",
+      "reviewSha": "7f401f878f195e745a04b557415ceb0134f49a2130d17fb925d4417081ea9a01",
+      "translation": "3. 進行 6-inch 晶圓處理時，只需將晶圓放入晶圓匣，載入前不需要進行晶圓定向。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 1,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "eaae168fc3dc604a5247ea9040f9758e20911b003e19fba361beeb2aa32ae93a",
+      "reviewSha": "497bffce48cd1160f3a99efa1f4b1303d4ed311431981fcdd2faebc9993e860f",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 1,
+      "unitSha": "2b6fa09c3b22a1200f959b8fff034367406be5c27d51a11a758e396f218804f8",
+      "targetSha": "1da182e987ba9e3b701380e50897e7f836a204e7421f54dcad1bff36ff896da7",
+      "pageSha": "eaae168fc3dc604a5247ea9040f9758e20911b003e19fba361beeb2aa32ae93a",
+      "reviewSha": "7322b9515162faa5657d4e651b829e39815ee130d0f3367c4356b6d7091a94c5",
+      "translation": "KLA P-7 接觸式表面輪廓儀的標準操作程序。KLA P-7 是一種接觸式探針輪廓儀，可量測最長達 150 mm 的掃描長度，以及小於 10 nm 的段差高度。探針尖端半徑為 2 μm，斜角為 60°。此系統非常適合量測薄膜段差高度、表面粗糙度及蝕刻深度。此系統不適合特別柔軟的基板（探針可能損傷樣品）、超過 440 μm 的段差高度（會損壞探針），以及圖案特徵寬度小於 2 μm 的段差量測（探針無法進入該圖案）。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 2,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "f1588fba812863f649cca2fbe69cc4e3208d426ea52c4119fd9a1673f4c97a83",
+      "reviewSha": "90c7328f76caaced9f8b18598c233486f4d60f0fef9f814bd97b6ad5df5758d5",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 2,
+      "unitSha": "b673bccdc2fc39d41b1ae42cda01620f932aaef5aa835ae6c40fec016774773b",
+      "targetSha": "ad4dd25bfc79d1436aa79c317484e2f8b250097685b9039c757d53d9306f2913",
+      "pageSha": "f1588fba812863f649cca2fbe69cc4e3208d426ea52c4119fd9a1673f4c97a83",
+      "reviewSha": "6b55800da2e7dbecb51db8230290828c594d6b1f21af7cb53702cf84800ddc6a",
+      "translation": "1. 進行預約，並透過 FOM 登入設備，以啟用系統。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "ddbec4c4fee8f3032d478bd51aa164c412d475c337c63950f2812cefea0d93b1",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "dffc4ac5aa3b79cc452e32333cc9ee77c7f1861aa0c5d6e0c531a34885e77027",
+      "targetSha": "551fdde35232da7256a919e44b5719081a89a2a49d30c20e87263bbbbc6cd6a9",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "1fd8647c53577b83a8a1ed04fb6e486e76cde9718cc03aa9d88a6d6b8297d08b",
+      "translation": "你可以儲存配方，但切記不可用他人的配方覆蓋自己的配方。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "57ba12669658525246e79eb03885b100a55d96d0db3facaf1276bf4b6f6980d1",
+      "targetSha": "710d5bd355180876b3b7907c7fc5763e816f5d1ebcdce07e5c1a44027528f027",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "eb3b21f6337804eae53e14d5798b73f3588fcd46016da840b16f12cf7c4a5252",
+      "translation": "c. 顯示位置（Show position）：決定 XY 畫面中的原點是掃描的起點、中心點或終點。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "88d339de89b4f005b5c34604f33264f9584ba0527e1d33868c62a0193bdea4ab",
+      "targetSha": "7896ea4a98c425ca28831bb510c16583da0db93a82659c83a85850ec609aa072",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "483306c9932b0030a87d56563433ce043ab571cbe3a474a05272eabd1a603897",
+      "translation": "d. 掃描速度（Scan speed）：較快的速度可縮短掃描時間，但會犧牲資料解析度及部分精度。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "af6df5dc0cec740f711e832164d2ef233588ac57d794e87185d81bf8fd2c5f7b",
+      "targetSha": "90ce739e82e179b0a4cb185f0b538551aa6e7d308c347229dfbc3ae78d94daef",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "345e42f49150f0f1f2e1b5b95d1f1b276dba4873ea081cb54dc160e6da98a83f",
+      "translation": "e. 取樣率（Sampling rate）：較高的取樣率可提高資料解析度，但超過 200 Hz 時可能引入雜訊。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 3,
+      "unitSha": "0a1a98f2639b67a24f2e59498c5263e49199c87c589cea16115b2dc0c976daff",
+      "targetSha": "cc3929946c4f053daaa7b16aca6a692a4f8a689cae349ab8ac61d5ad42bbe905",
+      "pageSha": "27b658443b81f72d2a261b625ec2a05534f9ba3c8e150bb0180ba3b39a529b6b",
+      "reviewSha": "1d72068535777d85d7a2cb6e4e2fd0d9c1be13d314ab44a9c965a16d4bfdf8db",
+      "translation": "g. 施加力（Applied Force）：最大為 2.00 mg；對於光阻等較柔軟的基板，請使用 0.50 mg。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 4,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "74407bb8fb6c9067a318bd0b9dde645bfd5bd65c32799239693e30c4df248b92",
+      "reviewSha": "5d3ab37c490adb7f23a3151f0869e972dbaca8d47ffc575a7847fea2eb9aeddd",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 4,
+      "unitSha": "da91aa357e41506807e10506ec6dedcd4a9d74e5181c1d07ffe723810155b7d0",
+      "targetSha": "423a6dbef091f646ff22ea2833e70432ca6c040ea50353a24d24db92f08cd6c1",
+      "pageSha": "74407bb8fb6c9067a318bd0b9dde645bfd5bd65c32799239693e30c4df248b92",
+      "reviewSha": "85d342307f9bc917e334075d511ac8006e014a2e4857de797efb149aee1db94d",
+      "translation": "3. 如有需要，可扳動門左側的真空開關。非序列掃描不需要此操作，而且只有在五個真空孔全部被完全覆蓋時，真空功能才會生效。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 5,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "93bc14514767347812c6f21f8e0ab52b5d803fa4249c83fcc5cc83eb94f96391",
+      "reviewSha": "9b71061d85e2af10210bd0065af4035a3bc3c0be91838229d9ef8b97b7d6d38b",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 6,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "15ab75bea15ee27a9250ec9956371957b7796cb02ab3b408fd44f524ae155ada",
+      "reviewSha": "42dd16ce88aa0a1664cf128d8bcfebf10117788a829f689515af04c1e46da20c",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 6,
+      "unitSha": "066ad741636b8f8c8555944442862804ddf449d6d38c5ad07754d7c4c94a4143",
+      "targetSha": "468c629c27220788bc186c1afdeab15903ca942e5269fb6c7907d2cfe46f53c5",
+      "pageSha": "15ab75bea15ee27a9250ec9956371957b7796cb02ab3b408fd44f524ae155ada",
+      "reviewSha": "f772833c1c98e75f351d81e679966dd69aa5b11005b3f4410380bf53a9ac659c",
+      "translation": "另請再次確認掃描長度，確保掃描的起點與終點均不會超出樣品邊緣。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "4ee8ac0a4179d902c10fa07ad6ce9233a07bcdfe5a972f504b8e977ca252c87c",
+      "reviewSha": "d42cc46c4746e42bd8f54dc3cedd861bfd66cc09a4ba3008f10ff5d4b6452209",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "unitSha": "2cbe7b5eb404f906cc9c8072cc848e8e4d57ec532355678674ecbaf1394f8cea",
+      "targetSha": "49c2b5103684ffe8581722421faad8e1b1fcc743c377595bba98e8cedc1d5f6b",
+      "pageSha": "4ee8ac0a4179d902c10fa07ad6ce9233a07bcdfe5a972f504b8e977ca252c87c",
+      "reviewSha": "d722b32ef3070d98330a286f4aca3441584538d27e741fdc2b948b06982bc4c4",
+      "translation": "b. 將水平校正游標拖曳到兩個已知為同一水平高度的點。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "unitSha": "2243bcf1c885e50494e2d8c121ad742a0f86f009d7f93a6606b507b78000f654",
+      "targetSha": "7e6ee921cabd73debf59db4dc37fe127da74d4c72f4295f06a71f65eb6c4026a",
+      "pageSha": "4ee8ac0a4179d902c10fa07ad6ce9233a07bcdfe5a972f504b8e977ca252c87c",
+      "reviewSha": "51553e7b8d10ff314e80e47487dd5616096f3c2de72bda6cc474bd24a91b7a82",
+      "translation": "4. 在 FOM 上登出系統。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "unitSha": "427f5ea90b74a0b20efcc66d3e0c6bbd3c033f9ae2156604f1a591a74a49703c",
+      "targetSha": "6e3982ae0077be2a5d659e9611a80f6e26154153fb3575130422f9aff7b22da0",
+      "pageSha": "4ee8ac0a4179d902c10fa07ad6ce9233a07bcdfe5a972f504b8e977ca252c87c",
+      "reviewSha": "d128c17e423fe0f60d12f77a5e0604d761203f570bd2428d361906e01485cfb7",
+      "translation": "1. 使用桌面上的 Profiler 9.0 圖示開啟軟體，進入主選單。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "unitSha": "1483d1aa1d942c0386a7551688c23b94ed7c806950f493abbc3d647518ef6a22",
+      "targetSha": "fe4a9215dd4db58c4ce767d4c03fc4c477b8beb9b08a701271df3ca857e7fe1e",
+      "pageSha": "4ee8ac0a4179d902c10fa07ad6ce9233a07bcdfe5a972f504b8e977ca252c87c",
+      "reviewSha": "dd8a949f46f2ed5937605e81dce81fccf9548fc7dac2af4ed75f7626f56a9dd9",
+      "translation": "2. 等待系統完成初始化後，再選擇選單項目。"
+    },
+    {
+      "scope": "fab:document-74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 8,
+      "unitSha": "338c684266161b232c2a0d3c2cffcdc99343aa5f5b4e3d7eb7aeef97b4424b1a",
+      "targetSha": "d6f54d828959f0a0f9593758b78c17c42896ae1a7cf40945a72da9468b28e352",
+      "pageSha": "732d87292f8380b7849af64b644307b033351a78debdf778e7a21a5cfb890602",
+      "reviewSha": "474e95d4ab96b4cdec0c0f43124b3dc4ceb5c878f9b5186096af357e2deb6c04",
+      "translation": "SOP 負責人"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 3,
+      "unitSha": "6399c11847d0c8fff1b597f55151ada3576539237a737c4099e6855b23585d68",
+      "targetSha": "c5e23c3cd97675a0b88aaad6fb6c98b4645c1154257699ac125ec58bb491f565",
+      "pageSha": "0a6f6f2629e459b31d88a80dfefad1682d83e36fcdbdeea3dca7c8b424b4f267",
+      "reviewSha": "bd992d3a5f647d7b9dd07a47e5ce5b24196b80a680b8ab1bcd51b41ddcb4f7b8",
+      "translation": "單元矩陣（Cell Matrix）：可選擇由 C（電腦）或 O（操作者）決定陣列配置位置。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 4,
+      "unitSha": "3884eecfdd515d7250bca11068b336914b266edb83588ca9bc1c84fb7cb01fb0",
+      "targetSha": "f9d60c36ee37d9c02b137ce333c02b046de84f1891b2028e4b4ae7b11a40b24e",
+      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
+      "reviewSha": "b9f63d03fd8101f2e212f8876f50fc97e4c7409f1fd950563f954163b297e2ea",
+      "translation": "在此設定製程中晶圓上各對準標記的位置。建議至少在畫面中的深灰色區域內放置兩個標記，以便進行光學預對準。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 4,
+      "unitSha": "c48f52acc0b8b65dafaf16c6e8cb283baaf43a42265b58a697d8eb90752881db",
+      "targetSha": "0ce8edca9242261dab88b676f464e84fd929c1403464c9b86ff11f50dc6e1ab4",
+      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
+      "reviewSha": "e04f3eb8af9322ab2c2328124b8e0fac4f71dad96ef1e77609756d44468caccf",
+      "translation": "標記識別碼（Mark ID）：選擇 PM 標記。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 4,
+      "unitSha": "da07b681ff2e51641bf239f49e977c2a0ae73577bef6519437532062c471266d",
+      "targetSha": "84eeac2c65d43de5ea2e5c205a212d7501901db3cc2b9be606a1d18a8e9bbb5f",
+      "pageSha": "0045ebadd64cc41f9d91a238f48ca636e55f50f7663d3b35859c328b53faef67",
+      "reviewSha": "520e640886ee6903557f98681d95b4a099d4e1a50a80c8cbe1895ec3bce56d96",
+      "translation": "標記規格（Mark Specification）：使用 W（晶圓）或 C（單元）方式定義標記位置。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 5,
+      "unitSha": "3f1af4691878bb2f469dfd894dc6f368da79490312b42998906fc60e3f346b50",
+      "targetSha": "5ee0c9aa7e8110ea30bf75e0c9e7e70d0f416704864c5526c604b067b1b173cb",
+      "pageSha": "2c7774ad483b1b6d0a95f272a922e69afbddfe73e81bfced7ccf52da661a35e9",
+      "reviewSha": "38dbd9f2cad416b5413dbe6e00a771d165471a760b013638164be62c1073c60a",
+      "translation": "晶圓對準方式（Wafer Alignment Method）：選擇 TTL。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 6,
+      "unitSha": "76787368beebd524b2f7251244413c3a734aa3dd3aa40f20262dbc02efc1afbe",
+      "targetSha": "35d049ef73ed4f6680de57434798a77cecd997c14b6e78d0373a8158a91f2f60",
+      "pageSha": "2ca4c3d4e9eee7320720c6c146b585323163371967866ac7e6ee4c783e089880",
+      "reviewSha": "f10e3435e2ae14bf8825db9eeb786977ad7d694968576ef5792d0a37e4e577f6",
+      "translation": "在新畫面中，選擇要使用的標記。按一下各對準標記即可選取或取消選取。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 7,
+      "unitSha": "e5c66e9590d5bb5e2d38f259441698fdbb2b8811d800e8baa53282c01a208102",
+      "targetSha": "6adff4d14049489aac22929d895d61b9d84169428e113a87da7aca2413f1d52d",
+      "pageSha": "43957d93e382388a13c62929a402a2a562aca7c38dd31f04c846ab79abea4e50",
+      "reviewSha": "6be7f9b3f1a3a35a7cdbc56c8c367dca286959110345e379e576e9cc83dc1d1d",
+      "translation": "圖案偏移（Image Shift）：各圖案中心相對於曝光光罩中心的偏移量。請使用晶圓實際比例的數值。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 11,
+      "unitSha": "0b35a0e85d86bf375431d7cf3fc0bc7852cc2f4f17bb1f75ba23d56304ddc184",
+      "targetSha": "31de7dcc6c905cae4435df62506b6109ceb57d29509889a470bb5ce5e163ca33",
+      "pageSha": "8c7b2f0b389281751a2cd285ba01385e776ffc5f93b16c7183ef1bb8cdb23bf1",
+      "reviewSha": "9471b4a0c3115c6e4f9ac3e1b517d3753e0fa4813ef459dbcb4c1d277495af51",
+      "translation": "勾選「標記曝光」（Mark Exposure）方塊，接著按一下「套用」（Apply）。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 11,
+      "unitSha": "19fd9a49520b5f844910c79e767ae7b5d22a3dd01ce1c2393f7f08e4ff482790",
+      "targetSha": "42c2bf19063ec59440800c850c27fcf8e86a4c7f7d7849fd2c669cd01d425200",
+      "pageSha": "8c7b2f0b389281751a2cd285ba01385e776ffc5f93b16c7183ef1bb8cdb23bf1",
+      "reviewSha": "a32a4264f3d0a5dcd50e3d80ff5e51a4b1eb4ea6a7a3839fb6b7b3ee84e30c4a",
+      "translation": "完成後，按一下「離開」（Exit），再按一次「離開」（Exit）。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 12,
+      "unitSha": "3ab75693b7e4163e4bdb1ad9a4f92bbc39bdcbbd4fb3c2a4ef07efd803a85025",
+      "targetSha": "5913aa3d99393b852d536671a80e7b1b4615c367c05ed5b4836462b9c6ab7017",
+      "pageSha": "bbb1b0164ca802e4b490dcc741704b537bd94eaac9ba3be03bee6be37c5d49cc",
+      "reviewSha": "2757d73d8f0b32d31477fd532375a6d1c8968ca6f569584419e7c06cedc425e8",
+      "translation": "曝光光罩對準方式（Reticle Alignment Method）：確認其設定為 TTL。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 14,
+      "unitSha": "e56d4c8d5db95f0885f2c12a283163fbace36384708e8d5c83a8a01f23e79aa4",
+      "targetSha": "48c92c44ddedaea32f701166937ee511023093850e7eaef96ca24aebf300b124",
+      "pageSha": "ced2f7509a9ff5cc1d418f74ecd52fe8e1e3260e1eaf73131baa05d666596742",
+      "reviewSha": "729702b550674884168e25e12aec5b197c20c0371fad9a1d2578498fdfc61642",
+      "translation": "指定各圖層要曝光哪些曝光光罩圖案。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 15,
+      "unitSha": "af550e556d09ce29bcc47b03067dee959a5901db42fee692cb84dcaccbf6b7ec",
+      "targetSha": "a1dc6f884c5c96a91440ef1d82ad8dd78ffec29437139998f3e6700b09eaffbc",
+      "pageSha": "3b30516990a4897528b79f99b15e1605d4f094b3fc268f0f67343806ea890682",
+      "reviewSha": "3b279480a20b3860c3f2c9ce91d22d81e4c0c9157a5b953c2227fe20877c7cfc",
+      "translation": "在圖層（Layer）欄位按一下「下一步」（Next），前往下一個圖層。完成後按一下「離開」（Exit）。"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 15,
+      "unitSha": "268c7f2bdd162e919264c5fa162b134ef4624415b808e067c01b51ee4d37bf0d",
+      "targetSha": "0c726e8f68c5354918c94638455451a9e8cfae0ce3da24907a0c0b215425591e",
+      "pageSha": "3b30516990a4897528b79f99b15e1605d4f094b3fc268f0f67343806ea890682",
+      "reviewSha": "579035b631232a2f7af6fdd8ae1bd66e0417af65c7e37e7db073e45d47600393",
+      "translation": "若需要建立資料夾，請使用你的 NetID 作為資料夾名稱。"
+    },
+    {
+      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "page": 5,
+      "unitSha": "6ecf051f117200b4ef6c2784ff2fbe5c78a6e63bbb01ca499f57206c6c875634",
+      "targetSha": "ca2726734d61aa782c3e8a183bc2249d4a2d5ebf3bb97d4226b748c8499eda18",
+      "pageSha": "80cfaaaf8b979149ffdb860db844902bc9d34c3a94d568d36e808faf3fc453fd",
+      "reviewSha": "86e9eec2094f7f959442e4c1abd1433b4b54cb5548c9501041668bb5d6651714",
+      "translation": "掃描完成後，系統會進入「分析」（Analysis）視窗。"
+    },
+    {
+      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "page": 5,
+      "unitSha": "8ed11e5bd93770e46f245b0d2613d189b9b3b06eb1b6ec7f39dcf0e75036d8ab",
+      "targetSha": "05e7d7cea5722447dde00def22fb90a5c2e78a410e62098fcd5d85182c08f6a7",
+      "pageSha": "80cfaaaf8b979149ffdb860db844902bc9d34c3a94d568d36e808faf3fc453fd",
+      "reviewSha": "ae6b0e694bc5676ee8c753a085feffa3a6228c5c394ed6f5bedb22e87e2c1ccd",
+      "translation": "A = 3.5\" 軟式磁碟、C = 硬碟、E = ZIP 磁碟。"
+    },
+    {
+      "scope": "fab:document-762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "edition": "762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3",
+      "page": 6,
+      "unitSha": "87e47d42b4be32d2c2e15516fa92295c39cbbe8468cf6403ad7384e853e56a0b",
+      "targetSha": "2389ad1b3f1e5c2cf6a63cade91b3ae3e3160c629d6930f7e721b3b3c8ad7718",
+      "pageSha": "bdadf8edf80d4f871f941c8d6546c78591a911c149a3b5be59bbdd8ef68cb18f",
+      "reviewSha": "7c18caba63ec660f64e9f2bd02d98b7df261e1e027e8f52fc82c3a1286ee458d",
+      "translation": "晶圓影像"
+    },
+    {
+      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 4,
+      "unitSha": "6ecf051f117200b4ef6c2784ff2fbe5c78a6e63bbb01ca499f57206c6c875634",
+      "targetSha": "ca2726734d61aa782c3e8a183bc2249d4a2d5ebf3bb97d4226b748c8499eda18",
+      "pageSha": "684d57d2533e9743d3fe2e93f06573d29f3384aa272a5cded40df764a6a7da27",
+      "reviewSha": "6c27025e5db6e4621a01babd24a0f401b9e52b898f7b134227d8b4dde13e02fa",
+      "translation": "掃描完成後，系統會進入「分析」（Analysis）視窗。"
+    },
+    {
+      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 4,
+      "unitSha": "8ed11e5bd93770e46f245b0d2613d189b9b3b06eb1b6ec7f39dcf0e75036d8ab",
+      "targetSha": "05e7d7cea5722447dde00def22fb90a5c2e78a410e62098fcd5d85182c08f6a7",
+      "pageSha": "684d57d2533e9743d3fe2e93f06573d29f3384aa272a5cded40df764a6a7da27",
+      "reviewSha": "d8569ec60dd4ff3eaf3450c4319b13b48655bc9fac08efcbaead6f45dfa7189a",
+      "translation": "A = 3.5\" 軟式磁碟、C = 硬碟、E = ZIP 磁碟。"
+    },
+    {
+      "scope": "fab:document-f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "edition": "f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793",
+      "page": 5,
+      "unitSha": "87e47d42b4be32d2c2e15516fa92295c39cbbe8468cf6403ad7384e853e56a0b",
+      "targetSha": "2389ad1b3f1e5c2cf6a63cade91b3ae3e3160c629d6930f7e721b3b3c8ad7718",
+      "pageSha": "26d4cdbbb12b1977a53da9e09c52d322639b1d4adddd5f7ec30d68042e1f5592",
+      "reviewSha": "39362f9235d802c6b6d4707ad2e7d31a967e943c2fec4b5088b7d4f3dd50450b",
+      "translation": "晶圓影像"
+    },
+    {
+      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 1,
+      "unitSha": "a88041534241d073c573d0dc1ec74f84fc244b80c5c77795af86385434d1af90",
+      "targetSha": "8d01332973bcd79b17a4ffb29a77802eb8a9768dd141fd5b42c63be2cf9b6bf6",
+      "pageSha": "716d0438fd7cef9c557846e12d21f01140c89fa9376495929c7741b734c338dd",
+      "reviewSha": "0f43d95e25d1b344d31e3e1532ff9547c3441806acbd8f53828eb90ca97c4f9c",
+      "translation": "HeWEB 製程產生的殘留物"
+    },
+    {
+      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 1,
+      "unitSha": "2ba9a7e0fc433f669c5a1618a0552f28edaf18df570d79d966b92146fd0b65c9",
+      "targetSha": "b4809a4af9efea2a1f649c35441a0fbd546be04e346c0afe05fbba1d143690cb",
+      "pageSha": "716d0438fd7cef9c557846e12d21f01140c89fa9376495929c7741b734c338dd",
+      "reviewSha": "97eadf5677a4bc1261fc398c9f05a7c0e4326882bc13ee07c027b9ad69c4e331",
+      "translation": "Scotch-Brite™、雙氧水、去離子水、擦拭布及異丙醇（IPA）"
+    },
+    {
+      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 6,
+      "unitSha": "14b5480230826abb55913b6f1a427591336bde7fbdd8027552fd4c0561e4ab7b",
+      "targetSha": "e54b3d10d90018f070519c5153bcf54b42df4dd57fb6cf527da82e3ce6546332",
+      "pageSha": "c35b6f36fabbeda5278a58a679b043b83134cd68fdedd398db83e28dfed630ac",
+      "reviewSha": "d9c18d9164f283fad4ef131d871b74d789702bfe88691db107df77f4079e48b0",
+      "translation": "最終異丙醇（IPA）擦拭程序："
     }
   ]
 }
