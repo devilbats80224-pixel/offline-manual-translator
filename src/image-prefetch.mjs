@@ -29,6 +29,7 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  return {
    ownedBy,
    hasReady(page){return sourceCurrent()&&Number.isSafeInteger(page)&&ready.has(page);},
+   readyPages(){return sourceCurrent()?[...ready.keys()].filter(Number.isSafeInteger).sort((a,b)=>a-b):[];},
    // The live body scheduler may consume its already-ready next ordered
    // page at a safe commit boundary. Never wait for OCR here or choose an
    // unrelated page; retain buffer custody if the admission callback holds.
