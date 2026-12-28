@@ -53,3 +53,29 @@ export function verifiedFinalWipeAction(source,pageLines){
  const result=resolveWipeActionRelationship(source,pageLines);
  return result?.relations[0].startsWith('final-wipe.')?result.text:null;
 }
+
+
+// Complete native prose may regroup a run-in recommendation and its
+// following condition when the printed Celsius mark is recovered. Match
+// both independent whole meanings and their actual adjacency, not an old
+// physical line count, edition, or saved target.
+const pairedChamberPad=/^The (?:tech|technician) should mix and match the (UltraSOLV[®™]?) (HT[0-9]{3,5}[A-Z0-9-]{0,16}) Diamond[- ]based (ScrubPAD[®™]?) with an (UltraSOLV[®™]?) (HT[0-9]{3,5}[A-Z0-9-]{0,16}) (SIC)-based, slitted (ScrubPAD[®™]?) to clean the lid, lip and walls of the chamber[.]$/iu;
+const pairedChamberWipe=/^(?:Since|Because) the chamber is (normally|typically) cleaned at (\d{1,4}(?:\.\d+)?)\s*°C, then it is (?:best|recommended) to immediately wipe the (?:recently|just) scrubbed areas with the back of (?:the )?(ScrubPAD[®™]?) or an (UltraSOLV[®™]?) (HT[0-9]{3,5}[A-Z0-9-]{0,16}) Wiper, (?:as to|so as to|to) prevent re-adhesion to the chamber[.]$/iu;
+export function resolveCompleteChamberWipePair(source,pageLines,terms){
+ if(typeof source!=='string'||!Array.isArray(pageLines)||!(terms instanceof Map)||source!==source.trim())return null;
+ const ids=pageLines.flatMap((x,i)=>x===source?[i]:[]);if(ids.length!==1)return null;
+ const i=ids[0],pad=pairedChamberPad.exec(source),wipe=pairedChamberWipe.exec(source);
+ const first=pad??(typeof pageLines[i-1]==='string'?pairedChamberPad.exec(pageLines[i-1]):null),second=wipe??(typeof pageLines[i+1]==='string'?pairedChamberWipe.exec(pageLines[i+1]):null);
+ if(!first||!second||(!pad&&!wipe)||first[2]===first[5]||
+    pageLines.filter(x=>x===first[0]).length!==1||pageLines.filter(x=>x===second[0]).length!==1)return null;
+ const whole=first[0]+' '+second[0];
+ const relevant=key=>typeof key==='string'&&key.length>0&&whole.toLowerCase().includes(key.toLowerCase());
+ // Explicit current overrides or conflict markers take the ordinary
+ // current translation route; they never silently acquire this reading.
+ if(['userKeys','conflicts'].some(k=>terms[k] instanceof Set&&[...terms[k]].some(relevant))||
+  [['chamber','腔室'],['scrubpad','清潔研磨墊'],['diamond scrubpad','鑽石研磨墊'],['ultrasolv wiper','無塵泡棉擦拭片']]
+   .some(([key,value])=>terms.has(key)&&terms.get(key)!==value))return null;
+ const text=pad?'技術人員應搭配使用 '+first[1]+' '+first[2]+' 鑽石研磨墊（'+first[3]+'）與 '+first[4]+' '+first[5]+' 碳化矽（'+first[6]+'）開槽研磨墊（'+first[7]+'），清潔腔室的蓋、唇緣及壁面。':
+  '由於腔室通常在 '+second[2]+'°C 下清潔，因此建議立即使用 '+second[3]+' 研磨墊的背面或 '+second[4]+' '+second[5]+' 無塵泡棉擦拭片，擦拭剛刷洗過的區域，以防止殘留物重新附著於腔室。';
+ return {text,relations:[pad?'wet-clean.complete-pad-pair':'wet-clean.complete-temperature-wipe']};
+}
