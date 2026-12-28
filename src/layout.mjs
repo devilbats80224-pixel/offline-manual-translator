@@ -2717,7 +2717,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // in this page's normal cleanup. Its completed exact mask was
               // sealed before commit; keep the actual mounted original host
               // pixels and source generation current without retaining it.
-              const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&host.current()&&draftCurrent()&&host.current();}catch{return validSource=false;}};
+              const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&hostPlane.current()&&draftCurrent()&&hostPlane.current();}catch{return validSource=false;}};
               if(!durable()){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
               const priorVectorOwner=reused?reused.rebind(tx,durable):captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
               if(reused&&!priorVectorOwner){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}

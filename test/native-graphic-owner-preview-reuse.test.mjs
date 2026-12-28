@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import {createCanvas,ImageData} from '@napi-rs/canvas';
 import * as vectors from '../src/native-vector-optical-protection.mjs';
 import {proveOwnedTightGraphicMask,composeOwnedTightGraphicTarget} from '../src/ocr-flat-label-layout.mjs';
@@ -32,7 +33,19 @@ test('one actual prior graphic composition reused only after exact current sourc
   const taken=reuse?.take(next),candidate=taken?.read({key,region:rect,high:crop(nextBefore),current:next.current,after:nextAfter});
   const second=candidate?null:fresh(nextBefore,next.current);
   const target=candidate?.target??second.composed.pixels,tx2=commit(nextAfter,target,next.current);
-  if(candidate){assert.ok(candidate.rebind(tx2,next.current));assert.equal(candidate.verify(),true);}
+  if(candidate){
+    // Execute the actual layout durable/rebind branch, not a replacement
+    // callback: on reuse there is deliberately no new host mask object.
+    const src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),begin=src.indexOf('const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]'),end=src.indexOf('if(reused&&!priorVectorOwner)',begin);
+    assert.ok(begin>=0&&end>begin);
+    const actual=new Function('sourceCanvas','directCanvases','host','hostPlane','draftCurrent','reused','ownerTarget','region','composed','tx','captureNativeVectorPriorOwner','procedureGuards','reject','let validSource=true;'+src.slice(begin,end)+'return {durable,priorVectorOwner};');
+    const hostPlane={current:()=>nowCurrent},guard=[];
+    const result=actual(nextBefore,[nextBefore,nextAfter],null,hostPlane,next.current,candidate,nextAfter.getContext('2d'),rect,null,tx2,vectors.captureNativeVectorPriorOwner,guard,()=>null);
+    assert.ok(result?.priorVectorOwner,'actual layout reuse must bind a current new graphic owner even without a freshly computed host mask');assert.equal(result.durable(),true);assert.equal(candidate.verify(),true);assert.deepEqual(guard,[]);
+    const freshGuard=[];const freshBranch=()=>actual(before,[before,after],{current:()=>oldCurrent},{current:()=>oldCurrent},()=>true,null,after.getContext('2d'),rect,first.composed,tx,vectors.captureNativeVectorPriorOwner,freshGuard,()=>null);
+    oldCurrent=true;assert.ok(freshBranch()?.priorVectorOwner,'actual fresh branch still binds genuine composition and committed crop');assert.deepEqual(freshGuard,[]);
+    oldCurrent=false;assert.equal(freshBranch(),null);assert.equal(freshGuard.length,1,'actual fallback held when prior owner is stale');
+   }
   console.log(JSON.stringify({actualSecondOwnerMs:Math.round((performance.now()-started)*1000)/1000,expensive}));assert.equal(expensive,1,'second actual graphic mask and target composition must not repeat');
   assert.deepEqual(bytes(nextAfter),bytes(after));assert.notDeepEqual(crop(nextBefore),crop(nextAfter));const oldTarget=crop(nextAfter);nextAfter.getContext('2d').fillRect(40,45,1,1);assert.equal(candidate.verify(),false);nextAfter.getContext('2d').putImageData(new ImageData(oldTarget,regionWidth,regionHeight),rect[0],rect[1]);assert.equal(candidate.verify(),false);assert.equal(taken.read({key,region:rect,high,current:next.current,after:nextAfter}),null);
   taken.close();oldCurrent=true;
