@@ -732,6 +732,7 @@ export function localGenerationHeldDraft(source,error){
  return marianBudgetHeldDraft(source,error)??(issue?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue}:null);
 }
 export function isMozillaEmptyTarget(draft){return draft?.untranslated===true&&draft.issue==='mozilla-empty-target';}
+export function isMozillaVectorItemHeld(draft){return draft?.untranslated===true&&draft.issue==='mozilla-vector-item-held';}
 
 // A separately printed Step label and its complete right-column action are
 // distinct native owners. Reuse exact closed grammar without joining placement
