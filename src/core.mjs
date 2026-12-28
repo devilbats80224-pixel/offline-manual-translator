@@ -728,7 +728,8 @@ export function marianBudgetHeldDraft(source,error){
 }
 export function isMarianBudgetHold(draft){return draft?.untranslated===true&&(draft.issue==='marian-input-token-limit'||draft.issue==='marian-output-token-limit');}
 export function localGenerationHeldDraft(source,error){
- return marianBudgetHeldDraft(source,error)??(error?.code==='MOZILLA_EMPTY_TARGET'?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue:'mozilla-empty-target'}:null);
+ const issue=error?.code==='MOZILLA_EMPTY_TARGET'?'mozilla-empty-target':error?.code==='MOZILLA_VECTOR_ITEM_HELD'?'mozilla-vector-item-held':null;
+ return marianBudgetHeldDraft(source,error)??(issue?{text:source,caution:preserveInstruction(source),review:true,untranslated:true,verifiedProcedure:false,issue}:null);
 }
 export function isMozillaEmptyTarget(draft){return draft?.untranslated===true&&draft.issue==='mozilla-empty-target';}
 
