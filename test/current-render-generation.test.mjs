@@ -271,6 +271,7 @@ test('reviewed singleton source-only reading generation invalidates actual previ
 
 test('actual ready Save queues once across batch learning/history and acquires loading before releasing the batch; stale intent never exports',async()=>{
  const {requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs');
+ const {chooseBatchImagePrefetchOwner}=await import('../src/image-prefetch.mjs');
  const {captureOutputCoverageContext,outputCoverageCurrent}=await import('../src/upload-coverage.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const extract=(a,b)=>{const start=app.indexOf(a),end=app.indexOf(b,start);assert.ok(start>=0&&end>start);return app.slice(start,end);};
@@ -279,7 +280,7 @@ test('actual ready Save queues once across batch learning/history and acquires l
  for(const scenario of ['stable','duplicate','selection','epoch-aba','doc','source','target','revision','cancel','not-ready','batch-failed','batch-throw']){
   const {job,a}=unseen(),events=new Map(),learning=Promise.withResolvers(),entered=Promise.withResolvers(),calls=[];let ready=true;
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},checked:false});return events.get(id);};
-  const env={flushCommittedContextualPages:async()=>{},memoryBootstrap:Promise.resolve(),loading:false,running:null,activeBatch:null,queuedExport:null,current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,pendingImagePrefetch:null,__LITE__:false,$,syntheticPublic:false,syntheticFixtureCurrent:()=>true,
+  const env={chooseBatchImagePrefetchOwner,flushCommittedContextualPages:async()=>{},memoryBootstrap:Promise.resolve(),loading:false,running:null,activeBatch:null,queuedExport:null,current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,pendingImagePrefetch:null,__LITE__:false,$,syntheticPublic:false,syntheticFixtureCurrent:()=>true,
    captureDocumentRenderGeneration,requireCurrentRenderGeneration,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
    readyDocument:j=>j===job&&ready,finished:()=>true,awaitingImages:()=>false,activeGlossary:j=>j.glossary,refreshDocumentCatalog:()=>{},publicCatalog:{startFor(){}},createImageRecognitionCounter:()=>({snapshot:()=>({})}),startImagePipelineTiming:()=>{},readTranslationAssociationEvidence:()=>[],setButtons:()=>{},redraw:()=>{},offerProgressivePreview:()=>{},
    translateJobs:async()=>{calls.push('body');},learnFinishedJob:async()=>{calls.push('learning');entered.resolve();await learning.promise;if(scenario==='batch-throw')throw Error('synthetic batch failure');},translateImages:async()=>{assert.fail('no images pending');},saveHistory:async()=>{calls.push('history');return true;},saveRepeat:async()=>{},captureAssociationBatchTerminalCurrent:()=>()=>true,updateAssociationBatchTerminal:()=>{},retrySettledEvidence:async()=>{calls.push('retry');}};
