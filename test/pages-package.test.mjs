@@ -100,3 +100,11 @@ test('byte-pinned launch manifest remains exact after Windows-style Git checkout
   assertLaunchBytes('manifest.webmanifest',checked);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test('protected guide-only acceptance stages the root before both package and browser checks',async()=>{
+ const workflow=await readFile(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
+ const docs=workflow.split('  sop-docs:')[1].split('  bundle:')[0];
+ assert.match(docs,/Stage the exact guide and actual candidate package[\s\S]*stagePinnedTranslatorGuideRoot[\s\S]*expectedRuntime:p[\s\S]*stageIllustratedGuide\("sop-check"\)[\s\S]*node --test[^\n]*illustrated-sop-package.test.mjs[\s\S]*SOP_RUNTIME_STAGE: sop-check[\s\S]*SOP_PACKAGE_ROOT: sop-check\/sop/u);
+ const testSource=await readFile(new URL('./illustrated-sop-package.test.mjs',import.meta.url),'utf8');
+ assert.match(testSource,/SOP_RUNTIME_STAGE[\s\S]*await link\(join\(process.env.SOP_RUNTIME_STAGE,'index.html'\)[\s\S]*compatible=await guideRuntimeForOutput\(dir\)[\s\S]*guideContents\(undefined,\{expectedRuntime:compatible\}\)[\s\S]*stageIllustratedGuide\(dir\)/u);
+});

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {mkdtemp,readFile,rm} from 'node:fs/promises';import {join} from 'node:path';
-import {stagePinnedTranslatorRuntime} from '../scripts/stage-pinned-sop-runtime.mjs';
+import {stagePinnedTranslatorRuntime,stagePinnedTranslatorGuideRoot} from '../scripts/stage-pinned-sop-runtime.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const paths={'index.html':'index fixture','sop-pdf.html':'pdf fixture','sop-full.html':'full fixture','sop-contextual-session-v1.mjs':'module fixture'};
 const m={commit:'1'.repeat(40),index_sha256:H(paths['index.html']),sop_pdf_sha256:H(paths['sop-pdf.html']),sop_full_sha256:H(paths['sop-full.html']),sop_contextual_session_sha256:H(paths['sop-contextual-session-v1.mjs'])};
@@ -45,5 +45,32 @@ test('guide-only deployment retains exact official root launch assets and reject
   assert.equal(q.publicationAuthorized,false);
   for(const name of launchFiles){assert.ok(q.assetNames.includes(name));assert.deepEqual(await readFile(join(dest,name)),published[name]);}
   await assert.rejects(stagePinnedTranslatorRuntime({dest:join(d,'bad'),expectedRuntime:pin,fetcher:fetcher('icon-192.png')}),/Launch asset hash mismatch/);
+ }finally{await rm(d,{recursive:true,force:true});}
+});
+
+test('docs acceptance stages only the exact official root and matching launch assets once, no deployment authority',async()=>{
+ const {launchFiles,launchHtml,launchCompatibleCaptureRuntime}=await import('../scripts/pages-launch-icons.mjs');
+ const original='<html><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src blob: data:;"></html>';
+ const published={'index.html':launchHtml(original)};
+ for(const name of launchFiles)published[name]=await readFile(new URL('../pages-launch-icons/'+name,import.meta.url));
+ const pin={...m,index_sha256:H(published['index.html'])},prior={commit:'a'.repeat(40),index_sha256:H(original)};
+ const requested=[];
+ const fetcher=(bad='',raced=false)=>async(url,opts)=>{
+  assert.equal(opts.redirect,'error');assert.ok(url.startsWith('https://devilbats80224-pixel.github.io/offline-manual-translator/'));
+  const key=url.split('/').at(-1);requested.push(key);
+  const body=key==='build.json'?JSON.stringify(raced&&requested.filter(k=>k===key).length>1?{...pin,commit:'b'.repeat(40)}:pin):key===bad?'altered':published[key];
+  assert.notEqual(body,undefined,'No bridge bundle or private path requested');
+  const r=new Response(body,{status:200});Object.defineProperty(r,'url',{value:url});return r;
+ };
+ const d=await mkdtemp(join(process.cwd(),'.pinned-guide-root-'));try{
+  const dest=join(d,'ok'),q=await stagePinnedTranslatorGuideRoot({dest,expectedRuntime:pin,fetcher:fetcher()});
+  assert.equal(q.publicationAuthorized,false);assert.deepEqual(q.assetNames,['index.html',...launchFiles]);
+  assert.deepEqual(requested,['build.json','index.html',...launchFiles,'build.json']);
+  assert.deepEqual(JSON.parse(await readFile(join(dest,'build.json'),'utf8')),pin);
+  const rootBytes=await readFile(join(dest,'index.html'));
+  assert.deepEqual(launchCompatibleCaptureRuntime(pin,rootBytes,prior),{commit:pin.commit,index_sha256:prior.index_sha256});
+  assert.throws(()=>launchCompatibleCaptureRuntime(pin,rootBytes,{...prior,index_sha256:'f'.repeat(64)}),/not the exact prior/);
+  await assert.rejects(stagePinnedTranslatorGuideRoot({dest:join(d,'bad'),expectedRuntime:pin,fetcher:fetcher('index.html')}),/SHA mismatch/);
+  await assert.rejects(stagePinnedTranslatorGuideRoot({dest:join(d,'race'),expectedRuntime:pin,fetcher:fetcher('',true)}),/changed during/);
  }finally{await rm(d,{recursive:true,force:true});}
 });

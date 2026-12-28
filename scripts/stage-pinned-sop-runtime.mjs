@@ -22,7 +22,11 @@ async function current(fetcher){
  for await(const b of Readable.fromWeb(r.body)){size+=b.length;if(size>32768)throw Error('Runtime manifest unbounded');buf.push(b);}
  const m=JSON.parse(Buffer.concat(buf).toString());if(!validateLiveManifest('translator',m))throw Error('Invalid official runtime identity');return runtimeOnly(m);
 }
-export async function stagePinnedTranslatorRuntime({dest,expectedRuntime,fetcher=fetch}){
+export const stagePinnedTranslatorRuntime=options=>stagePinned(options,false);
+// Docs acceptance needs only the independently pinned root and exact launch assets;
+// the main-only CD path still stages and verifies all four runtime files.
+export const stagePinnedTranslatorGuideRoot=options=>stagePinned(options,true);
+async function stagePinned({dest,expectedRuntime,fetcher=fetch},rootOnly){
  // Snapshot exact data properties before any awaited fetch; a mutable caller cannot switch pins mid-stage.
  if(!expectedRuntime||typeof expectedRuntime!=='object'||Array.isArray(expectedRuntime)||Object.keys(expectedRuntime).length!==keyset.length)throw Error('Exact observed runtime required');
  const data=keyset.map(k=>Object.getOwnPropertyDescriptor(expectedRuntime,k));
@@ -32,7 +36,8 @@ export async function stagePinnedTranslatorRuntime({dest,expectedRuntime,fetcher
  const matches=m=>JSON.stringify(pin)===JSON.stringify(runtimeOnly(m));
  if(!matches(await current(fetcher)))throw Error('Official runtime changed before stage');
  await mkdir(dest); // no overwrite/merge into an existing directory
- for(const [name,key] of Object.entries(ASSETS)){
+ const selected=Object.entries(ASSETS).filter(([name])=>!rootOnly||name==='index.html');
+ for(const [name,key] of selected){
   const r=await get(fetcher,name),h=createHash('sha256');let n=0;
   const meter=new Transform({transform(chunk,_enc,done){n+=chunk.length;if(n>250*1024*1024)return done(new Error('Official runtime asset exceeds bound'));h.update(chunk);done(null,chunk);}});
   const file=join(dest,name);await pipeline(Readable.fromWeb(r.body),meter,createWriteStream(file,{flags:'wx',mode:0o600}));
@@ -50,5 +55,5 @@ export async function stagePinnedTranslatorRuntime({dest,expectedRuntime,fetcher
  if(!matches(await current(fetcher)))throw Error('Official runtime changed during stage');
  await writeFile(join(dest,'build.json'),JSON.stringify(pin)+'\n',{flag:'wx',mode:0o600});
  // The existing stageIllustratedGuide appends only guide manifest; it cannot alter these runtime identities.
- return Object.freeze({runtime:pin,assetNames:Object.freeze([...Object.keys(ASSETS),...(hasLaunch?launchFiles:[])]),publicationAuthorized:false});
+ return Object.freeze({runtime:pin,assetNames:Object.freeze([...selected.map(([name])=>name),...(hasLaunch?launchFiles:[])]),publicationAuthorized:false});
 }
