@@ -3,6 +3,7 @@
 import {BergamotUtils} from 'mozilla-pinned-engine-utils';
 import pins from './mozilla-candidate-assets.json' with {type:'json'};
 import {requireMozillaTarget} from './mozilla-model-result.mjs';
+import {translateMozillaSourceVector} from './mozilla-owner-batch.mjs';
 const abort=signal=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');};
 const names=['model','lex','srcvocab','trgvocab'];
 export async function loadWasmEngine(load,resources,progress){
@@ -22,7 +23,7 @@ export async function loadWasmEngine(load,resources,progress){
  for(const key of names)delete languageModelFiles[key];
  const service=new engine.BlockingService({cacheSize:0});let disposed=false;
  progress?.('ready');
- return {dispose(){if(disposed)return;disposed=true;service.delete();model.delete();},async translate(source,opts){
+ return {dispose(){if(disposed)return;disposed=true;service.delete();model.delete();},async translateBatch(sources,opts){if(disposed)throw Error('Mozilla candidate disposed');return translateMozillaSourceVector({engine,service,model,sources,requireTarget:requireMozillaTarget,signal:opts?.signal});},async translate(source,opts){
   abort(opts?.signal);if(disposed||typeof source!=='string'||!source.trim())throw Error('Mozilla candidate source invalid');
   if(/^\s*>>[^<>]+<</u.test(source))throw Error('Mozilla candidate does not accept synthetic language markers');
   const {messages,options}=BergamotUtils.getTranslationArgs(engine,source,false);let response;

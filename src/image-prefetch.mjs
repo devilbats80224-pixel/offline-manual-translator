@@ -85,10 +85,17 @@ export function sourceImageWorkload(doc,first,last){
 // Small light documents or constrained devices retain the original single
 // worker. The same maximum two lanes applies to short dense graphic jobs;
 // each lane still independently scans its assigned pages/regions unchanged.
-export function chooseImageLanes({pages,memory,cores,pointer,workload}){
+// True source inventory distinguishes a vector-only scan from a page with
+// no graphical source. This is work scheduling only, not semantic closure.
+export function sourceImageRecognitionWorkload(doc,first,last){
+ if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||!Array.isArray(doc?.sections)||last>doc.sections.length||typeof doc.graphicInventoryAt!=='function')return null;
+ try{const rows=[];for(let p=first;p<=last;p++){const inv=doc.graphicInventoryAt(p);if(doc.sections[p-1]?.p!==p||!inv||typeof inv.needsQuickScan!=='boolean')return null;rows.push(inv.needsQuickScan);}return rows;}catch{return null;}
+}
+export function chooseImageLanes({pages,memory,cores,pointer,workload,recognitionWorkload}){
  if(!Number.isSafeInteger(pages)||pages<1||!Number.isFinite(memory)||memory<8||
     !Number.isSafeInteger(cores)||cores<4||pointer!=='fine')return 1;
  if(pages>=10)return 2;
+ if(Array.isArray(recognitionWorkload)&&recognitionWorkload.length===pages){const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(recognitionWorkload,String(i)));if(values.every(d=>d&&Object.hasOwn(d,'value')&&typeof d.value==='boolean')&&values.filter(d=>d.value).length>=2)return 2;}
  if(pages<4||!Array.isArray(workload)||workload.length!==pages)return 1;
  const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(workload,String(i)));
  if(values.some(d=>!d||!Object.hasOwn(d,'value')||!Number.isSafeInteger(d.value)||d.value<0||d.value>500000))return 1;
@@ -317,18 +324,18 @@ export function createDocumentOCRSession(open,upstream,priority){
 // A document-wide illustration pass may scan multiple bounded bands on each
 // lane. Reuse its immutable PDF source task within each lane only; the caller
 // must never reuse a session across selected files or OCR operations.
-export function createDocumentIllustrationSession(open, readRange, upstream, isCurrent=()=>true){
+export function createDocumentIllustrationSession(open, readRange, upstream, isCurrent=()=>true,{sharedSource=false}={}){
  const controller=new AbortController(),signal=controller.signal,slots=new Map();
  const stopped=()=>signal.aborted||!isCurrent();
  const interrupted=()=>new DOMException('已停止本次 PDF 圖片讀取','AbortError');
- let closing;
+ let closing,sharedTask=null,cleanupPromise=null;
  function close(){
   if(closing)return closing;
   controller.abort();
   upstream?.removeEventListener('abort',close);
-  const owned=[...slots.values()];
-  slots.clear();
-  closing=Promise.allSettled(owned.map(({task})=>Promise.resolve().then(()=>task.destroy())));
+  const owned=[...new Set([...slots.values()].map(s=>s.task))];
+  slots.clear();sharedTask=null;
+  closing=Promise.resolve(cleanupPromise).catch(()=>{}).then(()=>Promise.allSettled(owned.map(task=>Promise.resolve().then(()=>task.destroy()))));
   return closing;
  }
  if(upstream?.aborted)close();
@@ -346,18 +353,24 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   if(stopped()){await close();throw interrupted();}
   if(lane!==0&&lane!==1)throw new Error('不支援的 PDF 圖片讀取工作編號');
   let slot=slots.get(lane);
-  if(!slot){slot={task:open(lane),busy:false};slots.set(lane,slot);}
+  if(!slot){slot={task:sharedSource?(sharedTask??=open(lane)):open(lane),busy:false,range:null};slots.set(lane,slot);}
   if(slot.busy)throw new Error('同一 PDF 圖片讀取工作不能同時處理兩段');
-  slot.busy=true;
+  if(sharedSource&&(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||[...slots.values()].some(q=>q.busy&&q.range&&first<=q.range[1]&&last>=q.range[0])))throw new Error('PDF 原始頁面辨識工作重疊');
+  slot.busy=true;slot.range=[first,last];let source;
   try{
-   const source=await active(slot.task.promise);
+   if(sharedSource&&cleanupPromise)await active(cleanupPromise);
+   source=await active(slot.task.promise);
    if(stopped())throw interrupted();
    const isStopped=()=>stopped()||shouldStop();
    return await active(readRange(source,first,last,(p,data)=>{
     if(!isStopped())return consume(p,data);
-   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}},confirmLabel,graphicReadingRevision));
+   },isStopped,recognize,signal,(...fields)=>{if(!isStopped())try{observe?.(...fields);}catch{/* Diagnostic only. */}},confirmLabel,graphicReadingRevision,!sharedSource));
   }catch(error){await close();throw error;}
-  finally{slot.busy=false;}
+  finally{slot.busy=false;slot.range=null;
+   if(sharedSource&&source&&!stopped()&&![...slots.values()].some(s=>s.busy)){
+    const cleanup=Promise.resolve().then(()=>source.cleanup?.());cleanupPromise=cleanup;try{await cleanup;if(!stopped())observe?.('band-cleanup',last);}catch(error){await close();throw error;}finally{if(cleanupPromise===cleanup)cleanupPromise=null;}
+   }
+  }
  }};
 }
 

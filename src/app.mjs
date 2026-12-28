@@ -65,7 +65,7 @@ import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
-import {createPublicTechnicalReferenceLookup,bindPublicTechnicalLookupOption} from './public-technical-reference.mjs';
+import {createPublicTechnicalReferenceLookup} from './public-technical-reference.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,isExplicitPublicSentenceFailure,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
@@ -90,7 +90,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
+import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,chooseImageLanes,sourceImageWorkload,sourceImageRecognitionWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
 import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-vector-ocr-owner.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
@@ -99,6 +99,7 @@ import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
+import {createMozillaPageBatch,runOrderedMozillaOwners} from './mozilla-owner-batch.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,screenPublicReferenceReading,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,isMozillaVectorItemHeld,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
@@ -3121,7 +3122,6 @@ $('profile').addEventListener('change',()=>{
 });
 $('terms').addEventListener('input',invalidateReviewedCrossPageCards);
 $('terms').addEventListener('change',()=>{updateAssociationBatchTerminal(current);refreshReviewedCrossPageCards();});
-bindPublicTechnicalLookupOption($('public-auto'));
 for(const id of ['public-auto','public-sentence-enable'])$(id).addEventListener('change',refreshReviewedCrossPageCards);
 let engineBoot=null;
 async function ensureEngine(){
@@ -3795,7 +3795,7 @@ async function runBatch(eligible){
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
     if(!prefetch.ownedBy(j))return;
     const last=j.doc.sections.length;
-    const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
+    const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),recognitionWorkload:sourceImageRecognitionWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     if(current===j){$('progress').dataset.ocrLanes=String(lanes);
      delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;}
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
@@ -4185,11 +4185,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
   const signal=halt.signal;
-  let extra=null,extraSession,extraUnavailable=false;
+  let extra=null,extraSession,extraUnavailable=false,ownerModelBatch=null;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
   async function translateDraft(text,lane,provenance){
-   if(lane===0)return translateOnDemand(text,signal,provenance);
+   if(lane===0){if(ownerModelBatch&&['body','body-conflict'].includes(provenance?.area)&&provenance.source&&typeof provenance.source==='object'&&provenance.context&&typeof provenance.context==='object')return ownerModelBatch.request(text,provenance);return translateOnDemand(text,signal,provenance);}
    if(signal.aborted)throw new DOMException('已暫停','AbortError');
    if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
    try{
@@ -4224,7 +4224,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const reusesAhead=new Map();
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
       const documentMaintenance=documentMaintenanceFor(j.doc),alternateDocumentContext=captureDocumentSourceContext(j.doc);
-      async function preparePageDraft(index){
+      const preparedDocumentRelations=new Map();
+      async function preparePageRelations(index){
         const s=j.doc.sections[index],revision=pageRevision(),coverageDoc=j.doc,automaticRevision=coverageRevision(j);
         const alternatePageContext=captureImageCoverageContext(coverageDoc,s.p,automaticRevision,alternateDocumentContext),officeContext=officeSourceContext(coverageDoc);
         let officeValid=true;const officeCurrent=u=>officeValid=officeValid&&officeContext?.current(u,s)===true&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&Array.isArray(automaticRevision)&&(()=>{const now=coverageRevision(j);return Array.isArray(now)&&now.length===automaticRevision.length&&automaticRevision.every((v,k)=>now[k]===v);})();
@@ -4286,6 +4287,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
+        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
+      }
+      async function preparePageDraft(index){
+        let preflight=preparedDocumentRelations.get(index);preparedDocumentRelations.delete(index);
+        if(!preflight?.batchCurrent())preflight=await preparePageRelations(index);
+        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
         async function currentAutomaticHit(u,canonical=null){
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
@@ -4714,17 +4721,31 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           translate:localFresh?wire=>translateDraft(wire,lane,requestMeta('body',renderContext,d.u,'anchor-retry')):null});
          return d;
         }:null;
-        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
+        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,modelBatchCurrent:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&!!alternatePageContext&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
       }
       async function computePageDrafts(first,count){
         const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
         const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
-        const result=await runOrderedInference(input,({index,u},lane)=>{const plan=plans[index],draft=plan.resolveDraft(u,lane);return plan.prepareOfficeStyle?draft.then(value=>plan.prepareOfficeStyle(value,lane)):draft;},{parallel:canPair(first),signal});
+        const work=({index,u},lane)=>{const plan=plans[index],draft=plan.resolveDraft(u,lane);return plan.prepareOfficeStyle?draft.then(value=>plan.prepareOfficeStyle(value,lane)):draft;};
+        const vector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!!j.doc.renderComparison&&plans.every(p=>p.modelBatchCurrent());let result;
+        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal});},{signal,current:()=>ownerModelBatch===owner&&j.doc===doc&&plans.every(p=>p.modelBatchCurrent())});
+         try{result=await runOrderedMozillaOwners(input,work,{signal});}finally{await owner.close();if(ownerModelBatch===owner)ownerModelBatch=null;}
+        }else result=await runOrderedInference(input,work,{parallel:canPair(first),signal});
         let offset=0;
         for(const [i,plan] of plans.entries()){
           reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,officeCurrent:plan.officeCurrent,association:plan.association,reviewedCompleteAssociations:plan.reviewedCompleteAssociations,guarded:count>1});
           offset+=plan.units.length;
         }
+      }
+      // Native candidate: establish every current approved page relation
+      // before any fresh model request. Reuse the same captured lookup at
+      // ordinary page resolution; only an actual changed generation may
+      // require a fresh lookup. Geometry and owner-specific QA remain local.
+      if(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!focus&&!one&&j.doc.renderComparison){
+       for(let index=j.sections.length;index<stopAt;index++){
+        if(signal.aborted||cancelled)throw new DOMException('已暫停','AbortError');
+        const p=await preparePageRelations(index);if(!p.batchCurrent())throw Error('原始頁面或詞庫已變更，請重新翻譯。');preparedDocumentRelations.set(index,p);
+       }
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
         // Prior page and all paired drafts have safely settled here; never

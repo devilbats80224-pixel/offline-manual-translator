@@ -1,4 +1,4 @@
-import {recordLocalModelRequest,recordRawFigureModelMemo} from './local-model-request-observation.mjs';
+import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';
 import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -32,15 +32,17 @@ function call(type,rest={},provenance){
  const id=++serial;
  return new Promise((resolve,reject)=>{
   const owner=worker;
-  const giveUp=type==='translate'?setTimeout(()=>{
+  const inference=type==='translate'||type==='translate-batch';
+  const inferenceLength=type==='translate-batch'?rest.sources.reduce((n,s)=>n+s.length,0):rest.text?.length??0;
+  const giveUp=inference?setTimeout(()=>{
    if(owner!==worker||!waiting.has(id))return;
    const error=Error('本機翻譯執行緒已啟動，但譯文未回傳，已保留原稿。');
    error.code=inferenceSilence;
    closeWorker(error);
-  },Math.min(26000,12000+rest.text.length*40)):null;
+  },Math.min(26000,12000+inferenceLength*40)):null;
   const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
   waiting.set(id,{resolve:settle(resolve),reject:settle(reject)});
-  try{owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);}catch(err){waiting.delete(id);settle(reject)(err);}
+  try{owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);else if(type==='translate-batch'){recordLocalModelBatchDispatch(rest.sources.length);for(let i=0;i<rest.sources.length;i++)recordLocalModelRequest(rest.sources[i],provenance[i]);}}catch(err){waiting.delete(id);settle(reject)(err);}
  });
 }
 function startAttempt(progress){
@@ -165,7 +167,13 @@ function prepare(progress){
  ready=loading.catch(e=>{if(epoch===pageEpoch)ready=null;throw e;});
  return ready;
 }
-const session={async translate(t,opts){
+const session={async translateBatch(rows,opts){
+ if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');await prepare(progressReporter);
+ const epoch=pageEpoch,owner=worker,sources=rows.map(r=>r.text),provenance=rows.map(r=>r.provenance);
+ if(opts?.signal?.aborted||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');
+ if(localFallback){if(typeof localFallback.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');for(let i=0;i<sources.length;i++)recordLocalModelRequest(sources[i],provenance[i],'local-fallback');return localFallback.translateBatch(sources,opts);}
+ const value=await call('translate-batch',{sources},provenance);if(opts?.signal?.aborted||owner!==worker||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');return value;
+},async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
  const epoch=pageEpoch;

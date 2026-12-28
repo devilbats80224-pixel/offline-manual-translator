@@ -444,14 +444,14 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   function openIllustrationSession(signal,isCurrent){
     return createDocumentIllustrationSession(
       ()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),
-      scanIllustrationRange,signal,isCurrent);
+      scanIllustrationRange,signal,isCurrent,{sharedSource:true});
   }
   async function scanIllustrations(recognize,from,to,consume,shouldStop,{signal,observe,confirmLabel,graphicReadingRevision}={}){
     const session=openIllustrationSession(signal);
     try{return await session.scan(0,from,to,consume,shouldStop,recognize,observe,confirmLabel,graphicReadingRevision);}
     finally{await session.close();}
   }
-  async function scanIllustrationRange(d,from,to,consume,shouldStop,recognize,signal,observe,confirmLabel,graphicReadingRevision){
+  async function scanIllustrationRange(d,from,to,consume,shouldStop,recognize,signal,observe,confirmLabel,graphicReadingRevision,cleanupDocument=true){
     const artwork=createOptionalPdfArtworkWait({signal,shouldStop});
     for(let index=from;index<=to;index++){
       if(shouldStop())break;
@@ -745,7 +745,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }
     // Release global page/image resources between bounded bands without
     // reopening the immutable PDF source or the OCR worker.
-    if(!shouldStop()){observe?.('band-cleanup',to);await d.cleanup();}
+    if(cleanupDocument&&!shouldStop()){observe?.('band-cleanup',to);await d.cleanup();}
   }
   async function regionCanvas(pageNumber,box){
     const work=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});
