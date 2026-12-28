@@ -79,15 +79,15 @@ const subLengthSource=/(?<![A-Za-z0-9._/-])sub-[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\
 // independently explicit positive dimensional comparison at its own
 // numeric ordinal. It does not have a lexical hyphen to normalize.
 const explicitSubLengthSource=/\b(?:feature widths?|step heights?|line widths?|thickness(?:es)?|dimensions?|gaps?|distances?|particle sizes?)\s+(?:is|are)\s+(?:smaller than|less than|below)[ \t]+((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
-const decadeTarget=/(?<![0-9])((?:18|19|20)\d0)[ \t]*年代[ \t]*(初期|中期|末期|晚期)/gu;
+const decadeTarget=/(?<![0-9])((?:18|19|20)\d0)[ \t]*年代[ \t]*(初期|中期|末期|晚期|後期)/gu;
 // Reviewed bilingual reading with Chinese digit-by-digit year and its
 // exact English temporal label. The parenthetical hyphen is lexical only
 // when the independent Chinese phase/year agree with the printed label.
-const bilingualDecadeTarget=/(?<![0-9零〇○一二三四五六七八九])([一二][零〇○一二三四五六七八九]{3})[ \t]*年代[ \t]*(初期|中期|末期|晚期)[ \t]*（(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)）/gu;
+const bilingualDecadeTarget=/(?<![0-9零〇○一二三四五六七八九])([一二][零〇○一二三四五六七八九]{3})[ \t]*年代[ \t]*(初期|中期|末期|晚期|後期)[ \t]*（(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)）/gu;
 const chineseYearDigits=Object.freeze({'零':'0','〇':'0','○':'0','一':'1','二':'2','三':'3','四':'4','五':'5','六':'6','七':'7','八':'8','九':'9'});
 
 const subLengthTarget=/(低於|小於)[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
-const phase={初期:'early',中期:'mid',末期:'late',晚期:'late'};
+const phase={初期:'early',中期:'mid',末期:'late',晚期:'late',後期:'late'};
 const numericOrdinal=(s,at)=>printedNumericTokens(s.slice(0,at)).length;
 function lexicalNumericQualification(source,target){
  const found=[];

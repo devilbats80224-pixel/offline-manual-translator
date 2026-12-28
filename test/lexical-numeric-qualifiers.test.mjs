@@ -58,3 +58,10 @@ test('whole threshold witnesses cannot be borrowed from a different number, pola
  assert.equal(printedNumericInvariant(source.replace('step height','part number'),target).exact,false);
  assert.equal(printedNumericInvariant(source,source).exact,true);
 });
+
+test('late-decade 後期 is the natural same phase, not a negative year or changed ordinal',()=>{
+ const source='A late-1990’s instrument uses 10W at -2 V.',target='1990 年代後期的儀器使用 10W，電壓為 -2 V。';
+ assert.equal(printedNumericInvariant(source,target).exact,true);
+ for(const wrong of [target.replace('後期','初期'),target.replace('後期','中期'),target.replace('1990','1980'),target.replace('1990','-1990'),target.replace('-2 V','2 V'),target.replace('1990 年代後期','1990 年代')])assert.equal(printedNumericInvariant(source,wrong).exact,false);
+ assert.equal(printedNumericInvariant('Apply -1990 V.','施加 1990 V。').exact,false);
+});

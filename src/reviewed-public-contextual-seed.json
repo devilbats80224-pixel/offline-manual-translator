@@ -1440,6 +1440,56 @@
       "pageSha": "d4c80f272af2d13e304e4299afbea81e6e8cc88e111d1fae2b7ef662b65543c5",
       "reviewSha": "aeead3fc248eee060de855567cc828cd4e52da2bfd3550a8a50d49cf2ee90bd6",
       "translation": "去離子水、Foamtec 產品、3.5 小時、2-3 名技術員。機台復機："
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 3,
+      "unitSha": "5163656d650c754852cb5f1fe10579583f772b9349f04aa39dd0e1603a6f786e",
+      "targetSha": "e61d05a0bc348a03931691705db67b7860bf0c261dee66596ad7bd3ee6bc4dc1",
+      "pageSha": "0a6f6f2629e459b31d88a80dfefad1682d83e36fcdbdeea3dca7c8b424b4f267",
+      "reviewSha": "ceaa537010153e11f099f9f944e46f5ad80933598731437050a1abfad351377f",
+      "translation": "每個單元 的最小數量（Minimum per Cell）：每個單元 中至少須落在晶圓有效區域內的晶粒（Dies）數量；有效區域由晶圓邊緣排除區（Edge Exclusion）界定。通常可忽略此設定。"
+    },
+    {
+      "scope": "fab:document-0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "edition": "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "page": 1,
+      "unitSha": "0fe8b31119da4196f5fad275b000e30c416a32129427b5d6fd20c16cb63eaed5",
+      "targetSha": "c417a83b83a9cd06ef7d31d19276ce53ffd46522e96d4e655efc2fae6b4836f3",
+      "pageSha": "dfb6c89225727ad15153aecf108e5b88715d46ff7e8a74beddee33eaa69080ea",
+      "reviewSha": "01b6b3c85409e62d400d6aec097d4d0c2fb82ae9a0bb5875e3b6c98ec5e8bdbc",
+      "translation": "Foamtec 產品、去離子水（DI water）及最後一道擦拭：使用 MiraWIPE® 高纖無塵布搭配異丙醇（IPA）（去離子水可選用）。"
+    },
+    {
+      "scope": "fab:document-0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "edition": "0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a",
+      "page": 2,
+      "unitSha": "ceae25d063a5642ccf052e9425153008567f1d3385a9652a56b5988806d88041",
+      "targetSha": "dc139170767d3ecc80005bb232ad0c93cc9ce3474d74578d6d2cfb2fdd7cdfe6",
+      "pageSha": "3b924d8bbc96e28c3f22629f59aa7a2f785f159baf8528441494950777d08456",
+      "reviewSha": "89898ea0562818f56dff0d0c9f30546891fa5ad039170329ca81faefe79ed4bd",
+      "translation": "妥善備妥 腔室刷洗所需的 Foamtec 產品，並將有害物質專用袋（HazMat bag）放在方便取用之處。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 1,
+      "unitSha": "73484b02f594d1584620de311016f2f58cb387bac89c72282b3484b8ee46bb8f",
+      "targetSha": "962cd17f988686a7dc6766f4d0d6cc4b425a86a8c45b53f574aeaa9beaa6a72c",
+      "pageSha": "410769f70020553beee36d529aff6c7850d1bebd4369e32d0852d7f6e890c108",
+      "reviewSha": "e3a95197922fde31af0c38ff01d0de3f7126ca77f3fc6e0f844ca6b80b8f0ccb",
+      "translation": "使用 Scotch-Brite™、異丙醇（IPA）與擦拭布。機台恢復運轉：清潔時間 1 hour（小時）。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 3,
+      "unitSha": "f157201b00de2c9c6a634263cb613cb13d780ff2232f55c6d4974906a416e57a",
+      "targetSha": "b9301ddf744c98477f3bd98ea7f3d3298f5e12d06ac302f6426e1b5b7dab44b2",
+      "pageSha": "513dfdc1402530aa9a4645fa57d9379f25cc67a7480b6c332808b1860d399804",
+      "reviewSha": "110985b774c624245ba563024d9d7dd8407a30a64d6686f613cb7b5f7ff2ee90",
+      "translation": "ASML PAS 5500/300C DUV Wafer Stepper 是 1990 年代後期的設備，採用 10W 氪氟（KrF）準分子雷射光源。具 4X 縮小投影鏡頭，具有可變數值孔徑（N.A.）及稱為 AERIAL 的可程式光源形狀調整系統。"
     }
   ]
 }

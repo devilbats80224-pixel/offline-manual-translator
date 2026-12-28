@@ -318,7 +318,8 @@ const groups=[
    "ht4513pd-10-1": "1350 號鑽石研磨墊",
    "ht5790s-25": "MiraWIPES® 無塵擦拭布",
    "ht5790s": "MiraWIPES® 無塵擦拭布"
-  }
+  },
+  {"sha256":"0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a","pages":{"ipa":[1],"final wipe":[1],"hazmat bag":[2]}}
  ],
  [
   "amat-etchers",
@@ -387,7 +388,8 @@ const groups=[
    "ht4580dw-5": "800 號鑽石研磨帶（ScrubBelt®）",
    "ht5790s-5": "MiraWIPES® 無塵擦拭布",
    "ht5790s": "MiraWIPES® 無塵擦拭布"
-  }
+  },
+  {"sha256":"f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677","pages":{"ipa":[1],"tool recovery":[1]}}
  ],
  [
   "lam-9600",
