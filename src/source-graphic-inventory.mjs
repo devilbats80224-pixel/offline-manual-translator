@@ -32,7 +32,72 @@ export function currentGraphicInventory(binding,section){
  try{return binding?.section===section&&validNativeSource(section,true)&&section.units.length===binding.units.length&&binding.units.every((u,i)=>section.units[i]===u)&&
   JSON.stringify(nativeSourceGraph(section))===binding.graph?binding.inventory:undefined;}catch{return undefined;}
 }
-export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null){
+// A direct PDF may paint native text underlines as vector fills. Treating
+// every such fill as an independent graphic forces whole-page OCR over
+// already extracted native text. Only an exact simple direct text stream
+// plus uniquely associated horizontal rectangle decorations can avoid that
+// scan. The original vector paint is still present in the source inventory.
+// No source text, geometry, translation or physical-paint grant is emitted.
+function nativeUnderlineOnlyCount(list,ops,nativePage){
+ try{
+  const {items,viewBox,rotation}=nativePage??{};
+  if(rotation!==0||!boxOK(viewBox)||!denseOwnDataArray(items)||!items.length||
+     !denseOwnDataArray(list?.fnArray)||!denseOwnDataArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||
+     list.fnArray.length>100000||items.length>10000||![ops.beginText,ops.endText,ops.showText,ops.constructPath,ops.fill,ops.eoFill].every(Number.isInteger))return 0;
+  const data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+  const simple=new Set(['beginText','endText','showText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
+  const bad=s=>[...s].some(c=>!(/\s/u.test(c))&&/[\uFFFD\p{Co}\p{Cc}\p{Cf}\p{Cs}]/u.test(c)),normalized=s=>s.replace(/\s/gu,'');
+  const native=[],text=[];
+  for(const item of items){
+   const str=data(item,'str');if(typeof str!=='string'||bad(str))return 0;text.push(str);if(!str.trim())continue;
+   const m=data(item,'transform'),w=data(item,'width'),h=data(item,'height');
+   if(data(item,'dir')!=='ltr'||!denseOwnDataArray(m)||m.length!==6||!m.every(Number.isFinite)||m[0]<=0||m[1]!==0||m[2]!==0||m[3]<=0||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return 0;
+   const envelope=[m[4],m[5]-h*.23,m[4]+w,m[5]+h];if(!boxOK(envelope)||envelope[0]<viewBox[0]||envelope[1]<viewBox[1]||envelope[2]>viewBox[2]||envelope[3]>viewBox[3])return 0;
+   native.push({x:m[4],y:m[5],w,h});
+  }
+  const typed=a=>a instanceof Float32Array&&Object.getPrototypeOf(a)===Float32Array.prototype&&a.buffer instanceof ArrayBuffer&&a.buffer.resizable!==true&&!['buffer','byteOffset','byteLength','length','constructor','slice'].some(k=>Object.hasOwn(a,k));
+  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+  const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+  const stream=[],marks=[];let inText=false,glyphs=0,markedDepth=0;
+  for(const [i,op] of list.fnArray.entries()){
+   if(!simple.has(op))return 0;
+   if(op===ops.beginText){if(inText)return 0;inText=true;continue;}
+   if(op===ops.endText){if(!inText)return 0;inText=false;continue;}
+   if(op===ops.beginMarkedContent||op===ops.beginMarkedContentProps){markedDepth++;continue;}
+   if(op===ops.endMarkedContent){if(markedDepth<1)return 0;markedDepth--;continue;}
+   const args=list.argsArray[i];
+   if(op===ops.showText){
+    if(!inText||!denseOwnDataArray(args)||args.length!==1||!denseOwnDataArray(args[0]))return 0;
+    for(const glyph of args[0]){
+     if(typeof glyph==='number'){if(!Number.isFinite(glyph))return 0;continue;}
+     const unicode=data(glyph,'unicode');if(typeof unicode!=='string'||!unicode||bad(unicode)||++glyphs>100000)return 0;
+     stream.push(unicode);
+    }continue;
+   }
+   if(op!==ops.constructPath)continue;
+   if(inText||!denseOwnDataArray(args)||args.length!==3||![ops.fill,ops.eoFill].includes(args[0])||
+      !denseOwnDataArray(args[1])||args[1].length!==1||!typed(args[1][0])||args[1][0].length!==13||!typed(args[2])||args[2].length!==4)return 0;
+   const path=Array.from(args[1][0]),r=Array.from(args[2]);
+   if(!path.every(Number.isFinite)||path[0]!==0||path[3]!==1||path[6]!==1||path[9]!==1||path[12]!==4||!boxOK(r)||
+      r[0]<viewBox[0]||r[1]<viewBox[1]||r[2]>viewBox[2]||r[3]>viewBox[3])return 0;
+   const points=[[path[1],path[2]],[path[4],path[5]],[path[7],path[8]],[path[10],path[11]]],corners=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];
+   if(!corners.some((_,start)=>[1,-1].some(dir=>points.every((q,k)=>same(q,corners[(start+dir*k+4)%4])))))return 0;
+   const wide=r[2]-r[0],thin=r[3]-r[1];if(wide<10*thin||marks.some(q=>overlap(q,r)))return 0;
+   // The authored rectangle is entirely within the horizontal span of
+   // one real native run, below its baseline, well inside the typography
+   // band. A separate outlined glyph/bar/foreign vector stays on OCR.
+   const hits=native.filter(u=>overlap(r,[u.x,u.y-u.h*.23,u.x+u.w,u.y+u.h]));
+   const own=hits.filter(u=>{const eps=Math.min(.25,u.h*.02);return r[0]>=u.x-eps&&r[2]<=u.x+u.w+eps&&r[3]<=u.y-u.h*.03&&r[1]>=u.y-u.h*.23&&thin<=u.h*.15;});
+   if(hits.length!==1||own.length!==1)return 0;marks.push(r);
+  }
+  if(inText||markedDepth!==0||!marks.length||!native.length||!glyphs)return 0;
+  const source=normalized(stream.join('')),extracted=normalized(text.join(''));
+  return source&&source===extracted?marks.length:0;
+ }catch{return 0;}
+}
+const nativeDecorationInventories=new WeakSet();
+export function isNativeDecorationOnlyInventory(inventory){return nativeDecorationInventories.has(inventory);}
+export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null,nativePage=null){
  if(!Array.isArray(operatorList?.fnArray)||!Array.isArray(raster)||!raster.every(boxOK))throw new RangeError('Source graphic inventory not readable');
  const ids=new Set(vectorPaintNames.map(n=>ops[n]).filter(Number.isInteger));
  const vector=operatorList.fnArray.some((n,i)=>ids.has(n)||n===ops.constructPath&&ids.has(operatorList.argsArray?.[i]?.[0]));
@@ -45,7 +110,9 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
  const unboundRaster=indexes.some(i=>{const p=unique.get(i);return !p||p.malformed!==false||!Number.isInteger(p.expected)||p.expected<1||p.expected!==p.bound;})||
  indexes.length!==unique.size||[...unique.values()].reduce((n,p)=>n+p.bound,0)!==raster.length;
  const tiny=raster.filter(([l,b,r,t])=>r-l<12||t-b<12).length;
- return Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,needsQuickScan:vector||annotation||annotationUnknown||unboundRaster||raster.length>0});
+ const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?nativeUnderlineOnlyCount(operatorList,ops,nativePage):0;
+ const inventory=Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,...(nativeDecorationCount?{nativeDecorationCount}:{}),needsQuickScan:vector&&!nativeDecorationCount||annotation||annotationUnknown||unboundRaster||raster.length>0});
+ if(nativeDecorationCount)nativeDecorationInventories.add(inventory);return inventory;
 }
 // Record the actual scan work and owner binding, not just recognized count.
 // This is page-local metadata; exact named photo/wordmark closure is the
@@ -60,7 +127,7 @@ export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDon
  const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{
   const touches=p=>p.fragmentGeometry===true?p.members?.some(m=>m.index===index):intersects(p,r);
-  const planned=plans.filter(touches).length,done=made.filter(touches).length,fullyCropped=made.some(p=>p.fragmentGeometry!==true&&contains(p,r)),groupContextCropCompleted=made.some(p=>p.fragmentGeometry===true&&touches(p)&&contains(p,r));
+  const planned=plans.filter(touches).length,done=made.filter(touches).length,fullyCropped=made.some(p=>p.fragmentGeometry!==true&&p.maskedOwnerGap!==true&&contains(p,r)),groupContextCropCompleted=made.some(p=>p.fragmentGeometry===true&&touches(p)&&contains(p,r));
   const partial=plans.filter(p=>p.partialOwner===true&&['x','y','w','h'].every(k=>p.ownerBounds?.[k]===r[k]));
   const residual=partial.length===1?{planned:true,completed:made.includes(partial[0]),unscannedBands:partial[0].unscannedResidualBounds.length,ownerRemainderHeld:true}:null;
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;

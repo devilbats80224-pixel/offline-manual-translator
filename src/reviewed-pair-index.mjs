@@ -9,7 +9,8 @@ import {translationIssues} from './translation-quality.mjs';
 import {safeLabels} from './core.mjs';
 import {exactReviewedContextualLabel,reviewedContextualLabelRoles} from './reviewed-contextual-labels.mjs';
 import {exactReviewedEquipmentNoun,exactReviewedNavigationLabel} from './reviewed-pair-role-reproof.mjs';
-import {captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent} from './upload-coverage.mjs';
+import {captureDocumentSourceContext,captureImageCoverageContext,pageSourceContextCurrent,ownPageSourceContextCurrent,sealedOwnPageSourceContextCurrent} from './upload-coverage.mjs';
+import {recordReviewedPairEligibility,reviewedPairEligibilityObservationEnabled} from './local-model-request-observation.mjs';
 
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -37,7 +38,8 @@ const profileValid=r=>structural(r)?r.profile===null&&r.scope===null:
 // The physical occurrence evidence key is never the semantic lookup key.
 const contextKey=r=>JSON.stringify(['en','zh-Hant-TW',r.sourceSHA,r.contextSHA,r.profile,r.scope,r.role]);
 const occurrenceKey=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceNativeSHA,r.sourceGeometrySHA,r.nativeAnchorSHA]);
-const indexes=new WeakMap(),documents=new WeakMap(),pairReceipts=new WeakMap();
+const indexes=new WeakMap(),documents=new WeakMap(),pairReceipts=new WeakMap(),committedReviewedAssociations=new WeakMap();
+const reviewedSourceSnapshots=new WeakMap();
 function snapshotList(list,fields){
  const refs=list.slice(),values=refs.map(r=>closed(r,fields)?Object.freeze(Object.fromEntries(fields.map(k=>[k,own(r,k)]))):null);
  return {values,current:()=>dense(list,20000)&&list.length===refs.length&&refs.every((r,i)=>list[i]===r&&
@@ -109,24 +111,41 @@ export async function reviewedStructuralRoleSHA({role:sourceRole,sourceSHA}={}){
 // One source graph per batch. Callers provide an exact live policy closure
 // over active glossary/corrections/cancel/revision. No candidate is minted
 // when the original PDF graph is unavailable or already inconsistent.
+// One exact private source-context artifact per immutable native document.
+// Per-lookup policy and actual mutable target rows remain separate.
+function reviewedPairSourceSnapshot(document){
+ try{
+  const prior=reviewedSourceSnapshots.get(document);if(prior)return prior.sourceLive()?prior:null;
+  const sections=document.sections,renderer=document.renderComparison,edition=document.fileDigest,scope=detectAutomaticMemoryScope(sections),sourceCurrent=captureAutomaticSourceGraph(document,scope);
+  if(!sourceCurrent?.()||!dense(sections,400)||!sections.length||sections.some((s,i)=>s?.p!==i+1||!dense(s.units,1500)))return null;
+  const geometry=captureImageCoverageContext(document,1,[],captureDocumentSourceContext(document));if(!geometry)return null;
+  ownPageSourceContextCurrent(geometry,document,1,[]);
+  const ownRenderer=()=>{const d=Object.getOwnPropertyDescriptor(document,'renderComparison');return !!d&&Object.hasOwn(d,'value')&&d.value===renderer;};
+  // The previously independently admitted exact own-data graph seals
+  // original source text, page/unit order and geometry. The named/null
+  // scope/profile are deterministic functions of that same source graph.
+  const shared=ownRenderer()&&sealedOwnPageSourceContextCurrent(geometry,document,1,[]);
+  let valid=true;const sourceLive=()=>{if(!valid)return false;try{
+   return valid=shared?ownRenderer()&&sealedOwnPageSourceContextCurrent(geometry,document,1,[]):Boolean(sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));
+  }catch{return valid=false;}};
+  const profile=detectDocumentProfile(sections),sourceRows=[],byUnit=new Map();
+  for(const s of sections)for(const [i,u] of s.units.entries()){
+   if(byUnit.has(u)||typeof u.orig!=='string'||u.orig!==u.text)return null;
+   const entry=Object.freeze({unit:u,page:s.p,ordinal:i+1,source:u.orig});byUnit.set(u,sourceRows.length);sourceRows.push(entry);
+  }
+  if(sourceRows.length>30000)return null;
+  const result={document,edition,profile,scope,sourceRows:Object.freeze(sourceRows),byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:Object.freeze(sections.map(s=>Object.freeze(s.units.map(u=>u.orig)))),pageCount:sections.length,sourceLive};if(!sourceLive())return null;
+  if(shared)reviewedSourceSnapshots.set(document,result);return result;
+ }catch{return null;}
+}
 export function captureReviewedPairDocument(document,{current}={}){
  try{
   if(typeof current!=='function'||!current()||typeof document?.renderComparison!=='function'||!hex(document.fileDigest))return null;
-  const sections=document.sections,scope=detectAutomaticMemoryScope(sections),sourceCurrent=captureAutomaticSourceGraph(document,scope);
-  if(!sourceCurrent?.()||!dense(sections,400)||!sections.length||sections.some((s,i)=>s?.p!==i+1||!dense(s.units,1500)))return null;
-  const geometry=captureImageCoverageContext(document,1,[],captureDocumentSourceContext(document));if(!geometry)return null;
-  const profile=detectDocumentProfile(sections),flat=[],byUnit=new Map();
-  for(const s of sections)for(const [i,u] of s.units.entries()){
-   if(byUnit.has(u)||typeof u.orig!=='string'||u.orig!==u.text)return null;
-   const entry={unit:u,page:s.p,ordinal:i+1,source:u.orig,target:u.tr};byUnit.set(u,flat.length);flat.push(entry);
-  }
-  if(flat.length>30000)return null;
-  let sourceValid=true,valid=true;
-  const sourceLive=()=>{if(!sourceValid)return false;try{return sourceValid=Boolean(sourceCurrent()&&pageSourceContextCurrent(geometry,document,1,[]));}catch{return sourceValid=false;}};
-  const live=()=>{if(!valid)return false;try{return valid=Boolean(current()&&sourceLive());}catch{return valid=false;}};
-  const token=Object.freeze({edition:document.fileDigest,profile,scope,current:live});
-  if(!live())return null;
-  documents.set(token,{document,flat,byUnit,hashes:new Map(),pageHashes:new Map(),pageLines:sections.map(s=>s.units.map(u=>u.orig)),live,sourceLive,profile,scope,pageCount:sections.length});return token;
+  const source=reviewedPairSourceSnapshot(document);if(!source)return null;
+  const flat=source.sourceRows.map(entry=>({...entry,target:entry.unit.tr}));
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=Boolean(current()&&source.sourceLive());}catch{return valid=false;}};
+  const token=Object.freeze({edition:source.edition,profile:source.profile,scope:source.scope,current:live});if(!live())return null;
+  documents.set(token,{document,flat,byUnit:source.byUnit,hashes:source.hashes,pageHashes:source.pageHashes,pageLines:source.pageLines,live,sourceLive:source.sourceLive,profile:source.profile,scope:source.scope,pageCount:source.pageCount});return token;
  }catch{return null;}
 }
 function sourceSafe(source,target,r={role,state:'approved-complete'}){
@@ -195,35 +214,49 @@ export async function compileReviewedPairRecords(document,entries,{verifySourceR
   return Object.freeze({records:Object.freeze(records),held,automaticStore:false,paintAuthority:false});
  }catch{return null;}
 }
-export async function lookupReviewedPairs(index,document,units,{verifyRelation}={}){
+// Physical reuse needs the actual current relevant lexical snapshot, not
+// a generic hash-only relation or a prior same-value explicit override.
+function physicalPairTermsCurrent(terms,source){
+ try{if(!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype)return null;
+  const lower=source.toLowerCase(),relevant=k=>typeof k==='string'&&k.trim()!==''&&lower.includes(k.toLowerCase());
+  const desc=Object.getOwnPropertyDescriptor(terms,'userKeys'),keys=desc?.value;
+  if(desc&&!Object.hasOwn(desc,'value')||keys!==undefined&&(!(keys instanceof Set)||Object.getPrototypeOf(keys)!==Set.prototype))return null;
+  const stamp=()=>{const now=Object.getOwnPropertyDescriptor(terms,'userKeys');if(!!now!==!!desc||now&&(!Object.hasOwn(now,'value')||now.value!==keys))return null;
+   if(keys&&[...Set.prototype.values.call(keys)].some(k=>typeof k!=='string'||!k.trim()||relevant(k)))return null;
+   const rows=[];for(const [k,v] of Map.prototype.entries.call(terms)){if(typeof k!=='string'||typeof v!=='string'||!k.trim())return null;if(relevant(k))rows.push([k,v]);}return JSON.stringify(rows);
+  };
+  const initial=stamp();if(initial===null)return null;let valid=true;return ()=>{try{return valid=valid&&stamp()===initial;}catch{return valid=false;}};
+ }catch{return null;}
+}
+export async function lookupReviewedPairs(index,document,units,{verifyRelation,terms,verifyFallbackPolicy,observeContext=null}={}){
  try{
   const ix=indexes.get(index),d=documents.get(document);
   if(!ix||!d||!dense(units,1500)||new Set(units).size!==units.length||!d.live())return null;
-  const outputs=[],requested=units.slice(),requestCurrent=()=>dense(units,1500)&&units.length===requested.length&&requested.every((u,i)=>units[i]===u);
+  const outputs=[],eligibility=observeContext&&reviewedPairEligibilityObservationEnabled()?[]:null,note=(entry,kind)=>{if(eligibility)eligibility.push([entry,kind]);},requested=units.slice(),requestCurrent=()=>dense(units,1500)&&units.length===requested.length&&requested.every((u,i)=>units[i]===u);
   for(const unit of requested){
    const i=d.byUnit.get(unit);if(!Number.isInteger(i))return null;
    const entry=d.flat[i];if(entry.unit.tr!==entry.target)continue;
-   const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA))continue;
-   const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map();let conflict=false;
+   const sourceSHA=await hashSource(d,i);if(!requestCurrent())return null;if(!sourceSHA||!ix.bySource.has(sourceSHA)){note(entry,sourceSHA?'no-catalogue':'source-ineligible');continue;}
+   const alternatives=ix.bySource.get(sourceSHA),matched=[],keysSeen=new Set(),contexts=new Map();let conflict=false,contextMatched=false,occurrenceConsidered=false;
    const physical=r=>r.state==='approved-complete'&&ix.verifyApprovedOccurrence?r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal:!reviewedContextualLabelRoles.includes(r.role)||r.scope!==null||r.edition===document.edition&&r.page===entry.page&&r.ordinal===entry.ordinal;
    for(const r of alternatives){
-    if(!physical(r))continue;
+    if(!physical(r))continue;occurrenceConsidered=true;
     // Pending candidates contribute to an exact-context conflict but cannot
     // activate a role. Reject multiple otherwise eligible different targets.
     const signature=JSON.stringify([r.profile,r.scope,r.role,local(r),structural(r)]);
     let contextSHA=contexts.get(signature);
     if(contextSHA===undefined){contextSHA=await contextFor(d,i,sourceSHA,r);if(!requestCurrent()||!d.live())return null;contexts.set(signature,contextSHA);}
-    if(contextSHA!==r.contextSHA)continue;
+    if(contextSHA!==r.contextSHA)continue;contextMatched=true;
     const k=contextKey(r);if(keysSeen.has(k))continue;keysSeen.add(k);
     if(ix.conflicts.has(k)){conflict=true;break;}matched.push(...(ix.byContext.get(k)??[]).filter(r=>physical(r)&&approved(r)));
    }
-   if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1)continue;
-   const r=matched[0];if(!r)continue;let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state)continue;
+   if(conflict||new Set(matched.map(r=>r.targetSHA)).size>1){note(entry,'exact-conflict');continue;}
+   const r=matched[0];if(!r){note(entry,!occurrenceConsidered?'occurrence-held':contextMatched?'review-held':'context-mismatch');continue;}let selected=r;const verified=await ix.verifyReview(r);if(!requestCurrent()||!d.live())return null;if(verified!==r.state){note(entry,'review-held');continue;}
    let occurrenceCurrent=null,occurrenceSourceCurrent=null;
    if(r.state==='approved-complete'&&ix.verifyApprovedOccurrence){
-    occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit);
+    occurrenceCurrent=await ix.verifyApprovedOccurrence(r,d.document,unit,{terms});
     if(!requestCurrent()||!d.live())return null;
-    if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent())continue;occurrenceSourceCurrent=occurrenceCurrent;
+    if(typeof occurrenceCurrent!=='function'||!occurrenceCurrent()){note(entry,'reproof-held');continue;}occurrenceSourceCurrent=occurrenceCurrent;
    }
    let target=deterministic(r)?(typeof verifyRelation==='function'?await verifyRelation(entry.source,r.targetSHA,unit,r):null):r.target;
    if(!requestCurrent()||!d.live())return null;
@@ -238,19 +271,36 @@ export async function lookupReviewedPairs(index,document,units,{verifyRelation}=
      const proof=await ix.verifyApprovedFallback(fallback,d.document,unit);
      if(!requestCurrent()||!d.live())return null;
      if(proof&&typeof proof.text==='string'&&typeof proof.current==='function'&&proof.current()){
-      target=proof.text;occurrenceCurrent=proof.current;occurrenceSourceCurrent=typeof proof.sourceCurrent==='function'?proof.sourceCurrent:proof.current;disposition='approved-complete';selected=fallback;
+      const policy=typeof verifyFallbackPolicy==='function'?verifyFallbackPolicy(entry.source,unit,fallback):()=>true;
+      if(typeof policy==='function'&&policy()===true){
+       target=proof.text;occurrenceCurrent=()=>proof.current()&&policy()===true;
+       const sourceCurrent=typeof proof.sourceCurrent==='function'?proof.sourceCurrent:proof.current;
+       occurrenceSourceCurrent=()=>sourceCurrent()&&policy()===true;disposition='approved-complete';selected=fallback;
+      }
      }
     }
    }
-   if(!sourceSafe(entry.source,target,disposition==='approved-complete'?{...selected,state:disposition}:selected))continue;const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==selected.targetSHA)continue;
+   if(!sourceSafe(entry.source,target,disposition==='approved-complete'?{...selected,state:disposition}:selected)){note(entry,'reproof-held');continue;}const targetSHA=await hash(target);if(!requestCurrent()||!d.live())return null;if(targetSHA!==selected.targetSHA){note(entry,'reproof-held');continue;}
    let valid=true;
    const current=()=>{if(!valid)return false;try{return valid=Boolean(requestCurrent()&&d.live()&&unit.tr===entry.target&&(!occurrenceCurrent||occurrenceCurrent()));}catch{return valid=false;}};
    if(!current())continue;
    const receipt=Object.freeze({unit,text:target,sourceSHA,targetSHA:selected.targetSHA,contextSHA:selected.contextSHA,reviewEvidenceSHA:selected.reviewEvidenceSHA,state:disposition,...(disposition!==selected.state?{reviewedFallback:true}:{}),sourceOnly:false,automaticStore:false,paintAuthority:false,current});
-   pairReceipts.set(receipt,{d,entry,target,requestCurrent,occurrenceSourceCurrent,used:false});
-   outputs.push(receipt);
+   let explicitPhysicalPolicy=null;if(disposition==='approved-complete'&&typeof verifyFallbackPolicy==='function')try{const policy=verifyFallbackPolicy(entry.source,unit,selected);if(typeof policy==='function'&&policy()===true)explicitPhysicalPolicy=policy;}catch{/* old lookup authority unchanged */}
+   pairReceipts.set(receipt,{index,d,entry,target,requestCurrent,occurrenceSourceCurrent,physicalTermsRef:terms,explicitPhysicalPolicy,physicalTermsCurrent:disposition==='approved-complete'?physicalPairTermsCurrent(terms,entry.source):null,used:false});
+   outputs.push(receipt);note(entry,'eligible-unfinalized');
   }
-  return requestCurrent()&&d.live()&&outputs.every(x=>x.current())?Object.freeze(outputs):null;
+  if(!requestCurrent()||!d.live()||!outputs.every(x=>x.current()))return null;
+  if(eligibility)for(const [entry,kind] of eligibility)recordReviewedPairEligibility(observeContext,entry.unit,kind,entry.source);return Object.freeze(outputs);
+ }catch{return null;}
+}
+
+// Separate current physical candidate source read. A caller-supplied
+// receipt/target or prior commit never grants paint or persistence.
+export function readReviewedPairCandidateForExactIndex(receipt,{index,doc,unit,target,terms,policy}={}){
+ try{
+  const r=pairReceipts.get(receipt);if(!r||r.index!==index||r.physicalTermsRef!==terms||typeof policy!=='function'||typeof r.explicitPhysicalPolicy!=='function'||r.d.document!==doc||r.entry.unit!==unit||r.target!==target||receipt.state!=='approved-complete'||typeof r.occurrenceSourceCurrent!=='function'||typeof r.physicalTermsCurrent!=='function'||unit.tr!==target||unit.orig!==r.entry.source||unit.text!==r.entry.source)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&receipt.current()===true&&r.occurrenceSourceCurrent()===true&&r.explicitPhysicalPolicy()===true&&policy()===true&&r.d.sourceLive()===true&&r.physicalTermsCurrent()===true&&r.d.document===doc&&r.entry.unit===unit&&unit.tr===target&&unit.orig===r.entry.source&&unit.text===r.entry.source;}catch{return valid=false;}};
+  if(!current())return null;return Object.freeze({doc,unit,page:r.entry.page,ordinal:r.entry.ordinal-1,sourceSHA:receipt.sourceSHA,targetSHA:receipt.targetSHA,contextSHA:receipt.contextSHA,target,current,sourceOnly:true,paintAuthority:false,automaticStore:false});
  }catch{return null;}
 }
 
@@ -271,8 +321,22 @@ export function beginReviewedPairCommit(receipt,{doc,unit,target,current}={}){
    // Recheck the original pre-provider policy during the synchronous
    // handoff. The renderer's running flag may end after this instant.
    if(!r.d.live()||!live())return null;
+   committedReviewedAssociations.set(live,{doc,unit,source:r.entry.source,target,page:r.entry.page,ordinal:r.entry.ordinal-1,entry:null,sourceSHA:receipt.sourceSHA,targetSHA:receipt.targetSHA,contextSHA:receipt.contextSHA,reviewEvidenceSHA:receipt.reviewEvidenceSHA});
    return Object.freeze({current:live,automaticStore:false,paintAuthority:false});
   };
+ }catch{return null;}
+}
+
+// Only a genuine one-use post-draft commit can attach its existing reviewed
+// context to the exact live page entry. Old/history or generic callbacks
+// remain observations; this does not mint reusable generic TM authority.
+export function readCommittedReviewedPairAssociation(proof,{doc,unit,source,target,entry,page,ordinal,sourceSHA,targetSHA}={}){
+ try{
+  const r=committedReviewedAssociations.get(proof);
+  if(!r||r.doc!==doc||r.unit!==unit||r.source!==source||r.target!==target||r.page!==page||r.ordinal!==ordinal||
+   r.sourceSHA!==sourceSHA||r.targetSHA!==targetSHA||!entry||typeof entry!=='object'||r.entry!==null&&r.entry!==entry||proof()!==true||r.entry!==null&&r.entry!==entry)return null;
+  r.entry=entry;
+  return Object.freeze({contextSHA:r.contextSHA,reviewEvidenceSHA:r.reviewEvidenceSHA});
  }catch{return null;}
 }
 
