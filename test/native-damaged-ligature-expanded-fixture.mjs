@@ -5,6 +5,7 @@ import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {captureSplitClipNativePage,bindSplitClipNativePage,prepareSplitClipNativeInputs,readSplitClipNativeInput,translateSplitClipLogicalInput,readSplitClipLogicalOutcome,readSplitClipLogicalDraft,prepareAdjacentLogicalReading,translateAdjacentLogicalReading,readAdjacentLogicalDraft} from '../src/native-split-clip-runtime.mjs';
+import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssociationProjection} from '../src/native-reviewed-split-body-projection.mjs';
 import {verifiedEmbeddedBoldTi} from '../src/native-embedded-ti-constituent.mjs';
 import {currentCatalogueReadingPins} from '../src/reviewed-reconstructed-reading-pins.mjs';
 import {compatibleReviewedParagraphTerms} from '../src/source-semantic-group.mjs';
@@ -51,6 +52,32 @@ export async function verifyExpandedDamagedGlyphFixture(root){
      const task=getDocument({...base,...extra,data});
      return {promise:task.promise,destroy(){closes++;return task.destroy();}};
     }});
+    if(id==='tel-oxs-appnote'&&p===1){
+     // Actual paired caption uses the already-open exact original native
+     // source; no model, new PDF worker or physical paint.
+     const section=sections[p-1],unit=section.units[9],mate=section.units[8],token=tokens.find(t=>readSplitClipNativeInput(t,doc,p,unit));
+     const proof=readSplitClipNativeInput(token,doc,p,unit);
+     assert.equal(proof?.sourceSHA,'7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330');
+     const nativePageLines=section.units.map(u=>u.text),nativeDocumentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.text));
+     const context={documentDigest:edition,sourcePage:p,nativeAdjacentPageLines:{prev:null,next:{page:2,lines:sections[1].units.map(u=>u.text)}},nativePageLines,nativeDocumentLines,maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines)};
+     let mutate=false,foreignMapCalls=0;
+     for(const key of ['keys','get']){
+      Object.defineProperty(activeTerms,key,{value:()=>{foreignMapCalls++;throw Error('foreign term method called');},configurable:true});
+      assert.equal(await translateSplitClipLogicalInput(token,doc,p,unit,{terms:activeTerms,context,current:()=>true,companionCurrent:u=>u===mate,translate:async()=>{providerCalls++;throw Error('foreign map must not invoke provider');}}),null);
+      delete activeTerms[key];
+     }
+     assert.equal(foreignMapCalls,0);
+     const reading=await translateSplitClipLogicalInput(token,doc,p,unit,{terms:activeTerms,context,current:()=>true,companionCurrent:u=>{if(mutate)activeTerms.userKeys.add('before');return u===mate;},translate:async()=>{providerCalls++;throw Error('paired comparison must not invoke model');}});
+     assert.equal(reading?.targetSHA,'ade39a88c14e55685a77f58f958227ed7d105394722293b106e8324979f5107b');
+     assert.equal(reading.reviewedRelation?.kind,'bundled-reviewed-comparison-caption');
+     const body={label:section.label,lines:nativePageLines.slice(),result:nativePageLines.slice(),unresolved:nativePageLines.map(()=>true)};
+     const record={token,page:p,ordinal:9,source:proof.source,sourceSHA:proof.sourceSHA};
+     const args={doc,body,records:[record],terms:activeTerms,current:()=>true,blocked:()=>false};
+     const main=prepareNativeReviewedSplitBodyProjection(args);
+     assert.ok(main?.current());assert.equal(H(main.result[9]),reading.targetSHA);assert.equal(main.raw[9],body.result[9]);assert.equal(unit.tr,null);assert.equal(main.paintAuthority,false);assert.equal(prepareNativeReviewedSplitAssociationProjection(args),null);
+     assert.ok(activeTerms.userKeys instanceof Set&&!activeTerms.userKeys.has('before'));mutate=true;
+     assert.equal(main.current(),false);activeTerms.userKeys.delete('before');mutate=false;assert.equal(main.current(),false);assert.equal(readSplitClipLogicalDraft(token,doc,p,unit),null);
+    }
     for(const [_,ordinal,original,recovered,expected] of records.filter(r=>r[0]===p)){
      const unit=sections[p-1].units[ordinal-1];assert.equal(H(unit.orig),original);
      const matches=tokens.filter(t=>readSplitClipNativeInput(t,doc,p,unit));

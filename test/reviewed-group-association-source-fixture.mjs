@@ -11,7 +11,7 @@ import {createNativePdfWorkerClient,readReviewedCompleteGroupWorkerReceipt,readR
 import {bindNativeWorkerPreparation} from '../src/pdf-native-browser-worker-client.mjs';
 import {readFile} from 'node:fs/promises';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
-import {nativeSemanticGroupsForPage,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,reviewedShortStepTarget,translateNativeContinuedParagraph,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,nativeSemanticGroupCurrent,reviewedNumberedParagraphPrefix,reviewedLetterParagraphPrefix,screenReviewedSingleMemberMainRole,currentApprovedCommittedParagraphReading,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,reviewedShortStepTarget,translateNativeContinuedParagraph,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {detectAutomaticMemoryScopeForDocument,captureAutomaticMemberMemory,serializeAutomaticMemory} from '../src/automatic-translation-memory.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
@@ -30,13 +30,16 @@ import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,historyAssociationTargetsMatch,translationAssociationProposalCurrent,liveWholeHistoryEvidenceCurrent} from '../src/translation-time-association.mjs';
 import {makeDocumentHistory} from '../src/document-history.mjs';
+import {verifyNativeMainBodyProjectionSource,verifyNativeMainBodyRestoreSource} from './native-main-body-projection-source-fixture.mjs';
+import {prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked} from '../src/native-main-body-projection.mjs';
+import {prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,prepareReviewedClosedFragmentGroup} from '../src/native-closed-caption-group.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const start=app.indexOf('async function paragraphDraft(u,lane)'),end=app.indexOf('async function resolveDraft(u,lane)',start);
 const selectStart=app.indexOf('        const reviewedCompleteAssociations='),selectEnd=app.indexOf('        const paragraphMemory=',selectStart);
 const cardStart=app.indexOf('async function reconstructedBodySection('),cardEnd=app.indexOf('function card(',cardStart);
 assert.ok(start>0&&end>start&&selectStart>0&&selectEnd>selectStart&&cardStart>0&&cardEnd>cardStart);
-const choose=new Function('bindings','return (async()=>{const {syntheticPublic,__LITE__,alternatePageContext,scopeFor,j,coverageDoc,index,terms,batchContextCurrent,nativeSelectionEpoch,batchSelectionEpoch,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory,serializeAutomaticMemory,batchCurrent,pageSourceContextCurrent,coverageRevision,sourceConflictFor,catalog,paragraphBlocked,nativeParagraphMemberEstablished,completeParagraphSentences,splitLong,renderContext,currentAutomaticHit,s,findScopedCorrection,correctionSnapshot,scope,exactScope}=bindings;'+app.slice(selectStart,selectEnd)+'return {reviewedCompleteAssociations,paragraphGroups};})();');
-const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');
+const choose=new Function('bindings','return (async()=>{const {syntheticPublic,__LITE__,alternatePageContext,scopeFor,j,coverageDoc,index,terms,batchContextCurrent,nativeSelectionEpoch,batchSelectionEpoch,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory,serializeAutomaticMemory,batchCurrent,pageSourceContextCurrent,coverageRevision,sourceConflictFor,catalog,paragraphBlocked,nativeParagraphMemberEstablished,completeParagraphSentences,splitLong,renderContext,currentAutomaticHit,s,findScopedCorrection,correctionSnapshot,scope,exactScope,prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,prepareReviewedClosedFragmentGroup}=bindings;'+app.slice(selectStart,selectEnd)+'return {reviewedCompleteAssociations,paragraphGroups};})();');
+const run=new Function('bindings','const {paragraphByUnit,paragraphPromises,coverageRevision,j,signal,coverageDoc,index,s,automaticRevision,terms,batchTerms,batchSession,batchSessionState,paragraphMemory,paragraphMemoryStamp,captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked,currentAutomaticHit,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,closedPublisherCaptionMember,translateNativeContinuedParagraph,maintenance,renderText,translateDraft,requestMeta,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText}=bindings;let automaticMemory=bindings.automaticMemory;'+app.slice(start,end)+'return paragraphDraft;');
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 export async function verifyReviewedGroupAssociations(doc,pin,proof,sourceBytes,onExactGroupFlow=null){
  const wanted=pin.groups.filter(g=>(!g.beforeProvider||g.associationSourceGlossary)&&!g.singletonBeforeProvider),stats={known:wanted.length,active:0,held:0,preprovider:0,provider:0,negatives:0,priorNoGroup:0,sourceContextHeld:0,currentTermConflict:0,wholeQualityHeld:0,currentContextHeld:0,memberProviderMiss:0};
@@ -48,7 +51,7 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof,sourceBytes,
  const renderContext={nativePageLines,nativeDocumentLines,nativeAdjacentPageLines:{prev:adjacent(-1),next:adjacent(1)},maintenanceContext:maintenanceContext(nativePageLines),documentMaintenanceContext:maintenanceContext(nativeDocumentLines),sourcePage:pin.page,documentScope:scope,documentDigest:doc.fileDigest,nativeDocumentRef:coverageDoc,nativeSectionRef:s,nativePageUnits:s.units,nativePageRotation:s.view.rotation,nativePageView:s.view};
  const revision=['current-reviewed-groups'],docSource=captureDocumentSourceContext(coverageDoc),alternatePageContext=captureImageCoverageContext(coverageDoc,pin.page,revision,docSource);assert.ok(alternatePageContext);
  let blocked=null,live=true;const logicalGroupSourceBlocked=source=>source===blocked,j={doc:coverageDoc,profile,automaticScope:scope,sessionContextualEntries:[]};
- const selection=({blockedMember=null,establishedMember=null,reuseMember=null}={})=>choose({syntheticPublic:false,__LITE__:false,alternatePageContext,scopeFor:()=>profile,j,coverageDoc,index,terms,batchContextCurrent:()=>live,nativeSelectionEpoch:1,batchSelectionEpoch:1,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory:[],serializeAutomaticMemory,batchCurrent:()=>live,pageSourceContextCurrent,coverageRevision:()=>revision,sourceConflictFor:()=>false,catalog:null,paragraphBlocked:u=>u===blockedMember,nativeParagraphMemberEstablished:(source,...args)=>source===establishedMember?.text?true:nativeParagraphMemberEstablished(source,...args),completeParagraphSentences,splitLong,renderContext,currentAutomaticHit:async u=>u===reuseMember?{text:"fixture existing relation"}:null,s,findScopedCorrection:()=>null,correctionSnapshot:new Map(),scope,exactScope:scope});
+ const selection=({blockedMember=null,establishedMember=null,reuseMember=null}={})=>choose({syntheticPublic:false,__LITE__:false,alternatePageContext,scopeFor:()=>profile,j,coverageDoc,index,terms,batchContextCurrent:()=>live,nativeSelectionEpoch:1,batchSelectionEpoch:1,logicalGroupSourceBlocked,prepareReviewedCompleteNativeAssociations,nativeSemanticGroupsForPage,completeParagraphParts,reviewedShortStepTarget,reviewedNativeSingletonGroupsForPage,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,automaticMemory:[],serializeAutomaticMemory,batchCurrent:()=>live,pageSourceContextCurrent,coverageRevision:()=>revision,sourceConflictFor:()=>false,catalog:null,paragraphBlocked:u=>u===blockedMember,nativeParagraphMemberEstablished:(source,...args)=>source===establishedMember?.text?true:nativeParagraphMemberEstablished(source,...args),completeParagraphSentences,splitLong,renderContext,currentAutomaticHit:async u=>u===reuseMember?{text:"fixture existing relation"}:null,s,findScopedCorrection:()=>null,correctionSnapshot:new Map(),scope,exactScope:scope,prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,prepareReviewedClosedFragmentGroup});
  const {reviewedCompleteAssociations:lookup,paragraphGroups}=await selection();assert.ok(lookup);assert.equal(lookup.known.length,wanted.length);
  if(doc.fileDigest==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'&&pin.page===3){
   const group=reviewedNativeCompleteGroupsForPage(coverageDoc,index,lookup).find(g=>H(g.source)==='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac');
@@ -139,24 +142,102 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof,sourceBytes,
  if(doc.fileDigest==='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9'&&pin.page===7){const preference=lookup.active.find(r=>r.reading.sourceSHA==='480a3830f5007fbd29c8f9b9337fbe39586e5fa5afe2a340081e5d0df8725a28');assert.ok(preference?.current());assert.equal(H(preference.text),'8ee445256888f7f4e7eced01ad528310e7c8472b9719cb08578dc3ee92bb44f3');assert.ok(!preference.paintAuthority&&!preference.automaticStore);}
  const memory=[],session=j.sessionContextualEntries;
  let rawEntries=[];
- const makeCard=()=>new Function('bindings','const {memoryPending,coverageRevision,termsFor,memoryScopeFor,fileCorrectionScope,scopeFor,sourceConflictFor,findScopedCorrection,corrections,guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent,reviewedNativeCompleteGroupTarget,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedMemoryOverridePresent,activePrivateEntriesFor,nativeSelectionEpoch}=bindings;'+app.slice(cardStart,cardEnd)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,associations,readings)=>{reviewedCompleteAssociationReadings.set(body,associations);nativeParagraphReadings.set(body,readings);}};')({memoryPending:false,coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'exact',scopeFor:()=>profile,sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent,reviewedNativeCompleteGroupTarget,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedMemoryOverridePresent,activePrivateEntriesFor:()=>rawEntries,nativeSelectionEpoch:1});
+ const makeCard=()=>new Function('bindings','const {memoryPending,coverageRevision,termsFor,memoryScopeFor,fileCorrectionScope,scopeFor,sourceConflictFor,findScopedCorrection,corrections,guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent,reviewedNativeCompleteGroupTarget,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedMemoryOverridePresent,activePrivateEntriesFor,nativeSelectionEpoch,prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked}=bindings;'+app.slice(cardStart,cardEnd)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,associations,readings)=>{reviewedCompleteAssociationReadings.set(body,associations);nativeParagraphReadings.set(body,readings);}};')({memoryPending:false,coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'exact',scopeFor:()=>profile,sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent,reviewedNativeCompleteGroupTarget,compatibleReviewedParagraphTerms,prepareReviewedCompleteNativeAssociations,reviewedMemoryOverridePresent,activePrivateEntriesFor:()=>rawEntries,nativeSelectionEpoch:1,prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked});
  const body={label:s.label,lines:s.units.map(u=>u.text),result:s.units.map(u=>u.orig),unresolved:s.units.map(()=>true)},job={...j,sections:[body]},readings=[];
  for(const g of wanted){
   const source=g.rows.map(r=>s.units[r.index].text).join(' ');assert.equal(H(source),g.sourceSHA);const reading=proof.readings.find(r=>r.sourceSHA===g.sourceSHA&&r.targetSHA===g.targetSHA);assert.ok(reading);
   const association=lookup.active.find(r=>r.reading===reading);if(!association){stats.held++;continue;}
   assert.ok(association.current());assert.equal(H(association.text),g.targetSHA);assert.ok(!association.paintAuthority&&!association.automaticStore);stats.active++;
   const native=candidates.find(r=>r.source===source&&r.members.length===g.rows.length&&r.members.every((m,i)=>m.ordinal===g.rows[i].index));
+  const numberedExpected=new Map([
+   ['69e484cd2d1142b43268e0984c4379d368273d031ea9fa2b2db3f6967d5235ce','6.4.4 '],
+   ['480a3830f5007fbd29c8f9b9337fbe39586e5fa5afe2a340081e1a579bd6213bf8','6.4.11 '],
+   ['cd0920620eb2deccec1d24e8ff1f34a9d5bd4c1ef58e7960368b68e174a6753c','6.7.1 '],
+   ['c33a92bdcf69136973e25b819178a1a2eca778b5f912fc184bdb37ff24852833','6.9.1 '],
+   ['aa5425d98b6058b1709158294050255126f6fe13396b78595e4163e79383a3aa','16. '],
+   ['00bf74660885a0827ff579ccd47c0b4181c55053253a7268f84566122baa5347','f. '],
+   ['1f63787528a1c5467f43895e41433b7b4199265834e1374c1749693f167d6adf','a.) '],
+  ]).get(g.sourceSHA);
+  if(numberedExpected){
+   assert.ok(native,'actual printed numbered group must enter current complete source selector');
+   assert.equal(completeParagraphParts(source),null,'original ordinary prose grammar was RED');
+   const syntax=/^[a-z]/u.test(numberedExpected)?reviewedLetterParagraphPrefix:reviewedNumberedParagraphPrefix;
+   assert.equal(syntax(source,association.text),numberedExpected);
+   assert.equal(syntax(source,'999. '+association.text.slice(numberedExpected.length)),null);
+   if(syntax===reviewedLetterParagraphPrefix){
+    const next=s.units[g.rows.at(-1).index+1],first=s.units[g.rows[0].index],last=s.units[g.rows.at(-1).index];
+    assert.ok(next.text.startsWith(String.fromCharCode(numberedExpected.charCodeAt(0)+1)+numberedExpected.slice(1)));
+    assert.ok(Math.abs(first.boxes[0].x-next.boxes[0].x)<=.1&&first.boxes[0].y>last.boxes.at(-1).y&&last.boxes.at(-1).y>next.boxes[0].y);
+   }
+   assert.equal(nativeSemanticGroupCurrent({...native},coverageDoc),false);
+   assert.equal(nativeSemanticGroupCurrent(native,{...coverageDoc}),false);
+   const blockedLookup=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms,current:()=>true,blocked:t=>t===s.units[g.rows[0].index].text});
+   assert.ok(!reviewedNativeCompleteGroupsForPage(coverageDoc,index,blockedLookup).some(x=>x.source===source));
+  }
+  if(g.singleMemberMainRole){
+   assert.ok(native,'explicit single-member reviewed complete main role must enter actual selector');
+   assert.equal(native.members.length,1);assert.equal(screenReviewedSingleMemberMainRole(source,association.text,g.singleMemberMainRole),true);
+   assert.equal(screenReviewedSingleMemberMainRole(source,'999. '+association.text,g.singleMemberMainRole),false);
+   assert.equal(nativeSemanticGroupCurrent({...native},coverageDoc),false);
+   assert.equal(nativeSemanticGroupCurrent(native,{...coverageDoc}),false);
+   const blockedLookup=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms,current:()=>true,blocked:t=>t===source});
+   assert.ok(!reviewedNativeCompleteGroupsForPage(coverageDoc,index,blockedLookup).some(x=>x.source===source));
+  }
+  const noteExpected=g.sourceSHA==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba';
+  if(noteExpected){assert.ok(native,'exact canonical complete NOTE enters current source selection');assert.equal(g.targetSHA,'931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0');}
   if(!native)continue;
-  const members=native.members.map(m=>s.units[m.ordinal]),map=new Map(members.map(u=>[u,{group:native,members,shortCurrent:()=>association.current()}]));
+  const members=native.members.map(m=>s.units[m.ordinal]);
+  const noteArgs={doc:coverageDoc,group:native,context:renderContext,terms,current:()=>association.current()},caption=noteExpected?await prepareReviewedClosedFragmentGroup(noteArgs):null;
+  if(noteExpected){
+   const label=await renderText(members[0].text,terms,()=>{throw Error('current NOTE label cannot infer');},renderContext);
+   assert.equal(label.text,'備註：');assert.ok(association.text.startsWith(label.text));assert.ok(caption?.current());
+   assert.equal(closedPublisherCaptionMember(caption,members[0]),true);assert.ok(members.slice(1).every(u=>!closedPublisherCaptionMember(caption,u)));
+   assert.equal(closedPublisherCaptionMember({...caption},members[0]),false);
+   assert.equal(await prepareReviewedClosedFragmentGroup({...noteArgs,group:{...native}}),null);
+   assert.equal(await prepareReviewedClosedFragmentGroup({...noteArgs,context:{...renderContext,nativePageLines:renderContext.nativePageLines.map((x,i)=>i===native.members[0].ordinal?'WARNING:':x)}}),null);
+   const sameValue=new Map(terms);Object.defineProperty(sameValue,'userKeys',{value:new Set(['note'])});
+   assert.equal((await renderText(members[0].text,sameValue,()=>{throw Error('same-value NOTE cannot infer');},renderContext)).text,'備註：');
+   assert.equal(await prepareReviewedClosedFragmentGroup({...noteArgs,terms:sameValue}),null);
+   const explicit=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms:sameValue,current:()=>true,blocked:()=>false});
+   assert.ok(!explicit?.active.some(x=>x.source===source));assert.ok(!reviewedNativeCompleteGroupsForPage(coverageDoc,index,explicit).some(x=>x.source===source));
+   const malformed=new Map(terms);let getterReads=0;Object.defineProperty(malformed,'userKeys',{get(){getterReads++;return new Set();}});
+   assert.equal(await prepareReviewedClosedFragmentGroup({...noteArgs,terms:malformed}),null);
+   const malformedLookup=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms:malformed,current:()=>true,blocked:()=>false});
+   assert.ok(!malformedLookup?.active.some(x=>x.source===source));assert.equal(getterReads,0);
+   const emptyKey=new Map(terms);Object.defineProperty(emptyKey,'userKeys',{value:new Set([''])});
+   assert.equal(await prepareReviewedClosedFragmentGroup({...noteArgs,terms:emptyKey}),null);
+   const currentTerms=new Map(terms),users=new Set();Object.defineProperty(currentTerms,'userKeys',{value:users});
+   const newLookup=prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile,scope,terms:currentTerms,current:()=>true,blocked:()=>false}),newGroup=reviewedNativeCompleteGroupsForPage(coverageDoc,index,newLookup).find(x=>x.source===source);
+   const freshNote=await prepareReviewedClosedFragmentGroup({...noteArgs,group:newGroup,terms:currentTerms});assert.ok(freshNote?.current());
+   users.add('note');assert.equal(freshNote.current(),false);users.delete('note');assert.equal(freshNote.current(),false);assert.equal(nativeSemanticGroupCurrent(newGroup,coverageDoc),false);
+
+  }
+  const map=new Map(members.map(u=>[u,{group:native,members,shortCurrent:()=>association.current(),caption}]));
   // The actual ordinary/SOP paragraph seam independently rejects established
   // member paths and uses this whole source only when no provider is needed.
   let memberProviderMiss=0;const preflight=async(source,...args)=>{const hit=await nativeParagraphMemberEstablished(source,...args);if(!hit&&members.some(u=>u.text===source))memberProviderMiss++;return hit;};
-  const draft=run({paragraphByUnit:map,paragraphPromises:new Map(),coverageRevision:()=>revision,j,signal:{aborted:false},coverageDoc,index,s,automaticRevision:revision.slice(),terms,batchTerms:JSON.stringify([...terms]),batchSession:session,batchSessionState:JSON.stringify(session),automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked:()=>false,currentAutomaticHit:async()=>null,nativeParagraphMemberEstablished:preflight,splitLong,completeParagraphParts,completeParagraphSentences,translateNativeContinuedParagraph,maintenance:renderContext.maintenanceContext,renderText,translateDraft:()=>{stats.provider++;throw Error('reviewed association must not infer');},requestMeta:()=>null,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText});
+  const draft=run({paragraphByUnit:map,paragraphPromises:new Map(),coverageRevision:()=>revision,j,signal:{aborted:false},coverageDoc,index,s,automaticRevision:revision.slice(),terms,batchTerms:JSON.stringify([...terms]),batchSession:session,batchSessionState:JSON.stringify(session),automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked:()=>false,currentAutomaticHit:async()=>null,nativeParagraphMemberEstablished:preflight,splitLong,completeParagraphParts,completeParagraphSentences,closedPublisherCaptionMember,translateNativeContinuedParagraph,maintenance:renderContext.maintenanceContext,renderText,translateDraft:()=>{stats.provider++;throw Error('reviewed association must not infer');},requestMeta:()=>null,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText});
   const result=[];for(const u of members)result.push(await draft(u,0));
+  if(noteExpected)assert.ok(result.every(v=>v?.nativeParagraph),'exact canonical note dependent label must not block complete source');
+  if(numberedExpected)assert.equal(result.every(v=>v===undefined),g.sourceSHA==='c33a92bdcf69136973e25b819178a1a2eca778b5f912fc184bdb37ff24852833','independent member precedence remains distinct');
+  if(g.singleMemberMainRole)assert.ok(result.every(v=>v?.nativeParagraph),'explicit current one-member body must commit');
   if(result.every(v=>v===undefined))continue;
   assert.ok(result.every(v=>v?.nativeParagraph===result[0].nativeParagraph&&v.a.untranslated&&v.u.tr===null));
   const v=result[0],whole=v.nativeParagraph;assert.equal(H(whole.text),g.targetSHA);assert.equal(whole.paintAuthority,false);assert.equal(whole.automaticMemory,false);
   assert.ok(commitContinuedParagraphReading(whole,coverageDoc,v.paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(whole,coverageDoc));readings.push(whole);stats.preprovider++;stats.memberProviderMiss+=memberProviderMiss;
+  await verifyNativeMainBodyProjectionSource({doc:coverageDoc,section:s,reading:whole,sourceBytes});
+  if(g.singleMemberMainRole){
+   const approved=currentApprovedCommittedParagraphReading(whole,coverageDoc,pin.page);assert.equal(approved?.singleMemberMainRole,g.singleMemberMainRole);assert.deepEqual(approved.ordinals,[g.rows[0].index]);
+   const ordinaryJob={...j,sessionContextualEntries:undefined};
+   const ordinaryDraft=run({paragraphByUnit:map,paragraphPromises:new Map(),coverageRevision:()=>revision,j:ordinaryJob,signal:{aborted:false},coverageDoc,index,s,automaticRevision:revision.slice(),terms,batchTerms:JSON.stringify([...terms]),batchSession:undefined,batchSessionState:'null',automaticMemory:memory,paragraphMemory:memory,paragraphMemoryStamp:serializeAutomaticMemory(memory),captureAutomaticMemberMemory,serializeAutomaticMemory,pageSourceContextCurrent,alternatePageContext,paragraphBlocked:()=>false,currentAutomaticHit:async()=>null,nativeParagraphMemberEstablished,splitLong,completeParagraphParts,completeParagraphSentences,closedPublisherCaptionMember,translateNativeContinuedParagraph,maintenance:renderContext.maintenanceContext,renderText,translateDraft:()=>{stats.provider++;throw Error('reviewed association must not infer');},requestMeta:()=>null,renderContext,acceptsApprovedEtchText,acceptsApprovedBrandText});
+   const ordinary=await ordinaryDraft(members[0],0);assert.ok(ordinary?.nativeParagraph&&ordinary.a.untranslated&&ordinary.u.tr===null);assert.equal(H(ordinary.nativeParagraph.text),g.targetSHA);assert.ok(commitContinuedParagraphReading(ordinary.nativeParagraph,coverageDoc,ordinary.paragraphReadCurrent));
+   await verifyNativeMainBodyProjectionSource({doc:coverageDoc,section:s,reading:ordinary.nativeParagraph,sourceBytes});
+   for(const mode of [true,false]){const restored=await verifyNativeMainBodyRestoreSource({doc:coverageDoc,section:s,reading:whole,sourceBytes,ordinary:mode});assert.deepEqual(restored,{restored:true,physical:'held',sourceSHA:g.sourceSHA,targetSHA:g.targetSHA});}
+  }
+  if(numberedExpected||noteExpected){
+   const reopened=await verifyNativeMainBodyRestoreSource({doc:coverageDoc,section:s,reading:whole,sourceBytes,appSource:app,ordinary:true});
+   assert.deepEqual(reopened,{restored:true,physical:'held',sourceSHA:g.sourceSHA,targetSHA:g.targetSHA});
+  }
   if(doc.fileDigest==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'&&pin.page===3){
    // Actual committed whole reading and exact extracted app/layout source-
    // only registration methods, not a fabricated group or first ordinal.
