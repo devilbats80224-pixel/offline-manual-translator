@@ -1,4 +1,4 @@
-export const graphicDraftReasonCodes=Object.freeze(["not-attempted","draft-role-held","draft-budget-held","draft-current-held","draft-semantic-held","draft-geometry-held","draft-candidate"]);
+export const graphicDraftReasonCodes=Object.freeze(["not-attempted","draft-role-held","draft-budget-held","draft-current-held","draft-semantic-held","draft-geometry-held","draft-trusted-kind-held","draft-trusted-current-target-held","draft-candidate"]);
 export const maxOcrPlacementCandidates=24;
 export const maxOcrPaintedLabels=12;
 export const noConfirmedImageText='本頁無可確認的圖中文字。';

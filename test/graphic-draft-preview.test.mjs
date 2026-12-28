@@ -130,6 +130,10 @@ test("actual graphic bind/lease and physical refusal observation grants no new a
  assert.equal(graphicDraftPhysicalObservation(graphicDraftBindingObservation(notes),[{ordinal:3,reason:"placed"}]),null);
  assert.deepEqual(graphicDraftPhysicalObservation(binding,[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held"}]),{ordinals:[3],binding:"bound",lease:"current",attempts:[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held",conflictingStamp:false}],observationalOnly:true});
  assert.equal(graphicDraftBindingObservation({...notes},lease),null);
+ const painted={ordinal:3,reason:"placed",sourceMask:{kind:"raster",mode:"varied",pixels:17}};
+ const measured=graphicDraftPhysicalObservation(binding,[painted]);assert.deepEqual(measured.attempts[0].sourceMask,painted.sourceMask);
+ assert.equal(graphicDraftPhysicalObservation(binding,[{...painted,reason:"flat-backdrop"}]).attempts[0].sourceMask,undefined);
+ assert.equal(graphicDraftPhysicalObservation(binding,[{...painted,sourceMask:{...painted.sourceMask,kind:"foreign"}}]).attempts[0].sourceMask,undefined);
 });
 
 test("word geometry from exact current OCR projects within selected graphic source",()=>{
@@ -153,7 +157,7 @@ test('current trusted exact label reuses physical preview owner, retains indepen
  assert.equal(bindGraphicDraftPreview({...section,labelBoxes:[other]},[second]),false);
 });
 
-import {captureVectorGraphicOwner,readVectorGraphicOwner,sealVectorGraphicOwners} from '../src/graphic-vector-ocr-owner.mjs';
+import {captureVectorGraphicOwner,readVectorGraphicOwner,sealVectorGraphicOwners,readVectorGraphicSourceReason} from '../src/graphic-vector-ocr-owner.mjs';
 import {graphicSourceBinding} from '../src/source-graphic-inventory.mjs';
 
 test('genuine current vector OCR words have distinct private source owner, no fake raster or Save label',()=>{
@@ -167,6 +171,26 @@ test('genuine current vector OCR words have distinct private source owner, no fa
  const oldConverter=view.convertToPdfPoint;let getterCalls=0;Object.defineProperty(view,"convertToPdfPoint",{configurable:true,get(){getterCalls++;return oldConverter;}});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(getterCalls,0);Object.defineProperty(view,"convertToPdfPoint",{configurable:true,writable:true,value:oldConverter});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(readGraphicDraftPreview(notes),null);
  const other={...entry},otherLabels=[other];assert.ok(captureVectorGraphicOwner(other,args));assert.equal(sealVectorGraphicOwners(doc,1,otherLabels),true);view.transform[4]=1;assert.equal(readVectorGraphicOwner(other),null);view.transform[4]=0;assert.equal(readVectorGraphicOwner(other),null);
  const third={...entry},thirdLabels=[third];assert.ok(captureVectorGraphicOwner(third,args));assert.equal(sealVectorGraphicOwners(doc,1,thirdLabels),true);current=false;assert.equal(readVectorGraphicOwner(third),null);current=true;assert.equal(readVectorGraphicOwner(third),null);
- const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);
- assert.equal(captureVectorGraphicOwner({...entry,sourceWordRects:[]},args),null);
+ const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);assert.equal(readVectorGraphicSourceReason(foreign),'vector-native-overlap');
+ const missing={...entry,sourceWordRects:[]};assert.equal(captureVectorGraphicOwner(missing,args),null);assert.equal(readVectorGraphicSourceReason(missing),'vector-word-held');
+ const raster={...entry};assert.equal(captureVectorGraphicOwner(raster,{...args,imageRegions:[{x:10,y:20,w:1,h:1}]}),null);assert.equal(readVectorGraphicSourceReason(raster),'vector-raster-overlap');
+ const low={...entry,confidence:78};assert.equal(captureVectorGraphicOwner(low,args),null);assert.equal(readVectorGraphicSourceReason(low),'vector-confidence-held');
+
+});
+test('legacy trusted row can coexist with independent current screen-clean target, not advisory unverified alternate',()=>{
+ const box=[12,12,45,24],figure=[0,0,70,60],entry={kind:'label',text:'Roller',confidence:96,box,figure,rect:{x:12,y:36,w:33,h:12}},labels=[entry],draft={text:'滾輪',review:false},row={i:0,box,figure};
+ const args={entry,draft,labels,ordinal:0,maintenance:true,current:()=>true,trustedPreview:{row,target:'轉輪',allowCurrentScreenDraft:true}};
+ assert.equal(prepareGraphicDraftPreview({...args,trustedPreview:{row,target:'轉輪'}}),null);
+ const token=prepareGraphicDraftPreview(args);assert.ok(token);
+ const note={lines:['Roller'],result:['滾輪'],unresolved:[false],labelBoxes:[row]};assert.ok(bindGraphicDraftPreview(note,[token]));assert.equal(note.labelBoxes[0],row);
+ assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,review:true}}),null);
+ assert.equal(prepareGraphicDraftPreview({...args,draft:{...draft,sourceConflict:true}}),null);
+});
+
+test('actual trusted candidate dispatch reports precise first reason and attempts independently screen-clean target',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf("if(placement==='candidate'){"),end=app.indexOf("else if(placement==='budget-deferred')",start);assert.ok(start>0&&end>start);
+ const x=label('Roller'),tr={text:'滾輪',review:false},doc={},stamp={};
+ const run=extra=>{const bind={placement:'candidate',previewReason:'not-attempted',x,tr,trusted:'轉輪',lines:[],labelBoxes:[],draftPreviewLabels:[],focus:false,alternateSourceCurrent:()=>true,j:{doc},coverageDoc:doc,stamp,index:1,activeGlossary:()=>stamp,pageSourceContextCurrent:()=>true,coverageContext:null,coverageRevision:()=>null,ocrSourceContextCurrent:()=>true,ocrContext:null,data:{labels:[x]},maintenanceContext:()=>true,localLines:[],prepareGraphicDraftPreviewWithReason,...extra};return new Function(...Object.keys(bind),app.slice(start,end)+'return {previewReason,placement,labelBoxes,draftPreviewLabels};')(...Object.values(bind));};
+ const ready=run({});assert.equal(ready.placement,'preview-draft-candidate');assert.equal(ready.previewReason,'draft-candidate');assert.equal(ready.labelBoxes.length,1);assert.equal(ready.draftPreviewLabels.length,1);
+ assert.equal(run({focus:true}).previewReason,'draft-role-held');assert.equal(run({trusted:{}}).previewReason,'draft-trusted-kind-held');assert.equal(run({alternateSourceCurrent:()=>false}).previewReason,'draft-current-held');assert.equal(run({tr:{...tr,review:true}}).previewReason,'draft-trusted-current-target-held');
 });

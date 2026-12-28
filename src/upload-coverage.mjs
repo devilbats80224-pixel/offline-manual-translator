@@ -1,4 +1,4 @@
-import {readVectorGraphicOwner} from './graphic-vector-ocr-owner.mjs';
+import {readVectorGraphicOwner,graphicSourceOwnerReasonCodes} from './graphic-vector-ocr-owner.mjs';
 import {imagePlacementReasonCodes,graphicDraftReasonCodes} from "./image-review.mjs";
 import {readNativeRunInCelsiusPhysicalRows} from './native-run-in-celsius-source.mjs';
 import {reconstructedPrintedRoleScreen} from './reconstructed-printed-role.mjs';
@@ -498,8 +498,9 @@ function readImageCoverage(doc,page,section,revision,memo){
  if(!receipt||!pageContextCurrent(receipt.context,doc,page,revision,memo)||receipt.bytes!==imageSectionBytes(section))return null;
  return receipt.observations.map(r=>({edition:doc.fileDigest,page,ordinal:r.ordinal,
   ...(r.retainedNativeTitle!==undefined?currentNativeLayeredTitleLiteral(r.retainedNativeTitle,doc,page,r.source,r.target)?{state:'exact-printed-literal',issues:[]}:{state:'source-unknown',issues:[]}:screenReading(r.source,r.target,{unresolved:r.unresolved,maintenance:r.maintenance})),
-  placement:r.placement,ownerBound:r.ownerBound,placementReason:imagePlacementReasonCodes.includes(r.placementReason)?r.placementReason:"special-reading",previewReason:graphicDraftReasonCodes.includes(r.previewReason)?r.previewReason:"not-attempted"}));
+  placement:r.placement,ownerBound:r.ownerBound,...(validGraphicSourceOwnerReason(r)?{sourceOwnerKind:r.sourceOwnerKind,sourceOwnerReason:r.sourceOwnerReason}:{}),placementReason:imagePlacementReasonCodes.includes(r.placementReason)?r.placementReason:"special-reading",previewReason:graphicDraftReasonCodes.includes(r.previewReason)?r.previewReason:"not-attempted"}));
 }
+const validGraphicSourceOwnerReason=r=>graphicSourceOwnerReasonCodes.includes(r.sourceOwnerReason)&&((r.ownerBound===true&&['raster-current','vector-current'].includes(r.sourceOwnerReason)&&r.sourceOwnerKind===r.sourceOwnerReason.split('-')[0])||(r.ownerBound===false&&((r.sourceOwnerReason==='native-duplicate'&&r.sourceOwnerKind==='native-duplicate')||r.sourceOwnerKind==='unbound'&&!['vector-current','raster-current','native-duplicate'].includes(r.sourceOwnerReason))));
 export function imageCoverage(doc,page,section,revision){return readImageCoverage(doc,page,section,revision);}
 // The real sealed source-reading record distinguishes genuinely verified
 // no-paint artwork from an unrecognized/unknown image. Empty OCR alone
@@ -555,7 +556,7 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
    // No receipt for cached/legacy image rows means unknown, not zero source.
    const r=imageSections?.[i]?.imageReview;
    const observations=readImageCoverage(doc,i+1,imageSections?.[i],revision,sourceMemo);
-   if(observations){imageObserved+=observations.length;if(doc.sections.length===1&&observations.length<=64&&observations.every((x,n)=>x.ordinal===n&&typeof x.ownerBound==="boolean"))imageReasonRows=observations.map((x,n)=>({ordinal:n+1,ownerBound:x.ownerBound,state:x.state,placement:placementStages.has(x.placement)?x.placement:"unknown",placementReason:x.placementReason,previewReason:x.previewReason}));for(const x of observations){imageCounts[x.state]=(imageCounts[x.state]??0)+1;const stage=placementStages.has(x.placement)?x.placement:"unknown";imagePlacementCounts[stage]=(imagePlacementCounts[stage]??0)+1;if(x.ownerBound===true)imageOwnerBound++;imagePlacementReasonCounts[x.placementReason]=(imagePlacementReasonCounts[x.placementReason]??0)+1;imagePreviewReasonCounts[x.previewReason]=(imagePreviewReasonCounts[x.previewReason]??0)+1;}}else imageSourceUnknown++;
+   if(observations){imageObserved+=observations.length;if(doc.sections.length===1&&observations.length<=64&&observations.every((x,n)=>x.ordinal===n&&typeof x.ownerBound==="boolean"))imageReasonRows=observations.map((x,n)=>({ordinal:n+1,ownerBound:x.ownerBound,state:x.state,placement:placementStages.has(x.placement)?x.placement:"unknown",placementReason:x.placementReason,previewReason:x.previewReason,...(validGraphicSourceOwnerReason(x)?{sourceOwnerKind:x.sourceOwnerKind,sourceOwnerReason:x.sourceOwnerReason}:{})}));for(const x of observations){imageCounts[x.state]=(imageCounts[x.state]??0)+1;const stage=placementStages.has(x.placement)?x.placement:"unknown";imagePlacementCounts[stage]=(imagePlacementCounts[stage]??0)+1;if(x.ownerBound===true)imageOwnerBound++;imagePlacementReasonCounts[x.placementReason]=(imagePlacementReasonCounts[x.placementReason]??0)+1;imagePreviewReasonCounts[x.previewReason]=(imagePreviewReasonCounts[x.previewReason]??0)+1;}}else imageSourceUnknown++;
    const actual=doc.graphicInventoryAt?.(s.p??i+1);
    // Only a current native source inventory with zero graphic operations is
    // exempt. A generic positive/negative OCR scan is still not owner closure.
