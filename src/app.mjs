@@ -65,6 +65,7 @@ import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
+import {createPublicTechnicalReferenceLookup} from './public-technical-reference.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
 import {automaticMemoryKey,captureAutomaticMemberMemory,readAutomaticMemory,serializeAutomaticMemory,learnFinishedTranslations,learnNativeTypedOccurrenceTranslations,learnVerifiedContextualTranslations,getAutomaticTranslation,detectAutomaticMemoryScopeForDocument,automaticRenderingScope,captureAutomaticSourceGraph,automaticReuseSourceEligible,newAutomaticProposals,newAutomaticBatchProposals,offerAutomaticProposal,automaticMemoryStatus} from './automatic-translation-memory.mjs';
@@ -276,6 +277,7 @@ const crossMainLeases=new WeakMap(),activeCrossMainBodies=new Set(),activeCrossM
 const status=(m,bad=false)=>{$('status').textContent=m;$('status').dataset.bad=String(bad);};
 $('terms').value=glossarySeed;
 const localCache=new Map();
+const publicTechnicalReference=createPublicTechnicalReferenceLookup();
 const publicFallback=createPublicSentenceFallback({get storage(){if(contextualSopReceiver)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const consentedExcerpts=createConsentedExcerptFallback();
 let consentUI=null;
@@ -4672,6 +4674,15 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           }
           let fallbackCurrent=cachedDraft?same:chunkCurrent&&!a.untranslated?chunkCurrent:null;
           if(a.nativeOldProcedureCell===true){const target=a.text;let valid=true;fallbackCurrent=()=>valid=valid&&same()&&readNativeOldProcedureCell(source,terms,renderContext)===target;}
+          // Public generic isolated terms only, after actual exact local
+          // corpus/role/memory and model failure. No sentence, ID or adjacent
+          // private content leaves this source job.
+          if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&$('public-auto').checked){
+           const online=await publicTechnicalReference({job:j,section:s,unit:u,source,terms,failed:a,signal,enabled:true,
+            current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),
+            accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!translationIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
+           if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
+          }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&!isMozillaEmptyTarget(a)){
             const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,

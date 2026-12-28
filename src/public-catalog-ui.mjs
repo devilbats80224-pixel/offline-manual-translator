@@ -1,4 +1,5 @@
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
+import {currentPublicTechnicalReference} from './public-technical-reference.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
 import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicCandidateEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
@@ -6,6 +7,7 @@ import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,l
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
 export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowStorage=true}={}){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
+ const technicalReferences=new Map();
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
  const servedDocuments=new Map();let excerptTurn=0;
  const discardExcerpts=(predicate=()=>true)=>{
@@ -64,6 +66,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    }
    return li;
   }));
+  for(const r of technicalReferences.values()){const li=document.createElement('li');li.append(link(r.url,r.query+'：'+r.target),'（Wikimedia 公開術語參考，待核對；非自動核准）');list.append(li);}
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
   $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length);
@@ -223,9 +226,9 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};technicalReferences.clear();discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- return {apply:(documentTerms,sections,digest)=>{
+ return {noteTechnicalReference:receipt=>{const r=currentPublicTechnicalReference(receipt);if(!r)return false;technicalReferences.set(r.query+'|'+r.role,r);paint();return true;},apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
