@@ -153,7 +153,7 @@ test('current trusted exact label reuses physical preview owner, retains indepen
  assert.equal(bindGraphicDraftPreview({...section,labelBoxes:[other]},[second]),false);
 });
 
-import {captureVectorGraphicOwner,readVectorGraphicOwner,sealVectorGraphicOwners} from '../src/graphic-vector-ocr-owner.mjs';
+import {captureVectorGraphicOwner,readVectorGraphicOwner,sealVectorGraphicOwners,readVectorGraphicSourceReason} from '../src/graphic-vector-ocr-owner.mjs';
 import {graphicSourceBinding} from '../src/source-graphic-inventory.mjs';
 
 test('genuine current vector OCR words have distinct private source owner, no fake raster or Save label',()=>{
@@ -167,8 +167,11 @@ test('genuine current vector OCR words have distinct private source owner, no fa
  const oldConverter=view.convertToPdfPoint;let getterCalls=0;Object.defineProperty(view,"convertToPdfPoint",{configurable:true,get(){getterCalls++;return oldConverter;}});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(getterCalls,0);Object.defineProperty(view,"convertToPdfPoint",{configurable:true,writable:true,value:oldConverter});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(readGraphicDraftPreview(notes),null);
  const other={...entry},otherLabels=[other];assert.ok(captureVectorGraphicOwner(other,args));assert.equal(sealVectorGraphicOwners(doc,1,otherLabels),true);view.transform[4]=1;assert.equal(readVectorGraphicOwner(other),null);view.transform[4]=0;assert.equal(readVectorGraphicOwner(other),null);
  const third={...entry},thirdLabels=[third];assert.ok(captureVectorGraphicOwner(third,args));assert.equal(sealVectorGraphicOwners(doc,1,thirdLabels),true);current=false;assert.equal(readVectorGraphicOwner(third),null);current=true;assert.equal(readVectorGraphicOwner(third),null);
- const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);
- assert.equal(captureVectorGraphicOwner({...entry,sourceWordRects:[]},args),null);
+ const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);assert.equal(readVectorGraphicSourceReason(foreign),'vector-native-overlap');
+ const missing={...entry,sourceWordRects:[]};assert.equal(captureVectorGraphicOwner(missing,args),null);assert.equal(readVectorGraphicSourceReason(missing),'vector-word-held');
+ const raster={...entry};assert.equal(captureVectorGraphicOwner(raster,{...args,imageRegions:[{x:10,y:20,w:1,h:1}]}),null);assert.equal(readVectorGraphicSourceReason(raster),'vector-raster-overlap');
+ const low={...entry,confidence:78};assert.equal(captureVectorGraphicOwner(low,args),null);assert.equal(readVectorGraphicSourceReason(low),'vector-confidence-held');
+
 });
 test('legacy trusted row can coexist with independent current screen-clean target, not advisory unverified alternate',()=>{
  const box=[12,12,45,24],figure=[0,0,70,60],entry={kind:'label',text:'Roller',confidence:96,box,figure,rect:{x:12,y:36,w:33,h:12}},labels=[entry],draft={text:'滾輪',review:false},row={i:0,box,figure};
