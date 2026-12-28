@@ -33,7 +33,7 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
  const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
  assert.ok(wf>=0&&wl>wf&&sf>=0&&sl>sf&&rf>sl&&rl>rf);
  const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
- const names=['native-rect-vector-source','native-disjoint-icc-raster-source','pdf-native-row-span-pilot','pdf-preserved-raster-resource-closure','pdf-image-bounds','native-paragraph-physical-source','native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame','native-reviewed-singleton-wire','native-reviewed-singleton-worker-source','native-reviewed-singleton-carrier','native-generic-page-paint','native-generic-stamped-page-verification','native-generic-target-tile','native-generic-commit-collector','pdf-native-scoped-layout','native-logical-role-physical-candidate','native-logical-role-page-omission','native-logical-role-clip-geometry','logical-role-source-pins','verified-corpus-terms','layout-report'];
+ const names=['native-rect-vector-source','native-disjoint-icc-raster-source','pdf-native-row-span-pilot','pdf-preserved-raster-resource-closure','pdf-image-bounds','native-paragraph-physical-source','native-reviewed-singleton-effective-style','native-original-resource-preservation','pdf-native-scoped-omission','pdf-native-resource-witness','rotated-native-frame','native-reviewed-singleton-wire','native-reviewed-singleton-worker-source','native-reviewed-singleton-carrier','native-generic-page-paint','native-generic-stamped-page-verification','native-generic-target-tile','native-generic-commit-collector','pdf-native-scoped-layout','native-logical-role-physical-candidate','native-straight-alpha-png','native-authored-color-witness','native-reviewed-fixed-bytes','reviewed-pair-bundled','reviewed-pair-index','reviewed-pair-app-bridge','native-logical-role-page-omission','native-reviewed-damaged-physical-source','native-logical-role-clip-geometry','logical-role-source-pins','verified-corpus-terms','layout-report'];
  const read=changedRead;
  const workerVersion=(changed,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,readFile:read(changed)});
  // Execute the actual list/recipe expression for both semantic modes;
@@ -56,4 +56,34 @@ test('reviewed singleton style and actual native-resource dependencies invalidat
  }
  // The carrier is now an actual scoped worker import, so its source
  // must invalidate both the worker and semantic recipe above.
+});
+
+test('Office extraction, association and adaptive proof edits invalidate the appropriate current recipes',async()=>{
+ const packager=await file('build.mjs'),wf=packager.indexOf('const nativeWorkerFiles='),wl=packager.indexOf('const nativePdfWorker=',wf),sf=packager.indexOf('const semanticFiles='),sl=packager.indexOf('const domainRecipeSources=',sf),rf=packager.indexOf('const portions='),rl=packager.indexOf('const auditedLegacyRecipe=',rf);
+ const semantic=runInNewContext(packager.slice(sf,sl)+'\nsemanticFiles;'),worker=runInNewContext(packager.slice(wf,packager.indexOf('const nativeWorkerVersion=',wf))+'\nnativeWorkerFiles;');
+ const names=['office-source','office-style-alignment','translation-time-association','native-adaptive-authored-font','native-ordinary-primary-adaptive-source','pdf-adaptive-paragraph-carrier','pdf-adaptive-paragraph-style','pdf-paragraph-reflow'],preview='office-original-preview';
+ const reads=new Map(),cached=async(path,encoding)=>{const key=path+'\0'+encoding;if(!reads.has(key))reads.set(key,actualRead(path,encoding));return reads.get(key);};
+ const mutate=(changed,edit)=>async(path,encoding)=>{const v=await cached(path,encoding);if(changed!==path)return v;const text=typeof v==='string'?v:v.toString('utf8'),next=edit?edit(text):text+'\n// synthetic source change';assert.notEqual(next,text);return typeof v==='string'?next:Buffer.from(next);};
+ const workerVersion=(readFile,opaque)=>runInNewContext('(async()=>{'+packager.slice(wf,wl)+'return nativeWorkerVersion;})()',{nativeWorkerBuild:true,nativeOpaqueReview:opaque,createHash,readFile});
+ const semanticVersion=async(readFile,lite)=>{const nativeSerif=await verifiedPackagerSerifIdentity(packager,readFile);return runInNewContext('(async()=>{'+packager.slice(sf,sl)+packager.slice(rf,rl)+'return recipe;})()',{lite,codec:[],lock:'fixed-lock',ocrAssets:[],domainRecipeSources:new Map(),createHash,readFile,nativeSerif});};
+ const baselines=[];
+ for(const mode of [false,true])baselines.push([await workerVersion(cached,mode),await semanticVersion(cached,mode)]);
+ for(const name of [...names,preview]){
+  const path='src/'+name+'.mjs';assert.equal(worker.filter(x=>x===path).length,1,path+' worker membership');assert.equal(semantic.filter(x=>x===name).length,name===preview?0:1,path+' semantic membership');
+  for(const [i,mode] of [false,true].entries()){
+   const read=mutate(path);assert.notEqual(await workerVersion(read,mode),baselines[i][0],path+' worker');
+   const changed=await semanticVersion(read,mode);if(name===preview)assert.equal(changed,baselines[i][1],path+' presentation only');else assert.notEqual(changed,baselines[i][1],path+' semantic');
+  }
+ }
+ const extraction=mutate('src/layout.mjs',v=>v.replace("const ar=zip(buffer), updates=new Map()", "const ar=zip(buffer), /* source grouping regression */ updates=new Map()"));
+ const presentation=mutate('src/layout.mjs',v=>v.replace('source.attachPreview(preview);','source.attachPreview(preview); /* preview presentation regression */'));
+ const identity=mutate('src/layout.mjs',v=>v.replace('if(digest)d.fileDigest=await digest;','if(digest)d.fileDigest=null;'));
+ const dispatch=mutate('src/layout.mjs',v=>v.replace("type==='pptx'?presentation(bytes):office(bytes,type)","type==='pptx'?office(bytes,type):presentation(bytes)"));
+ for(const [i,mode] of [false,true].entries()){
+  assert.notEqual(await semanticVersion(extraction,mode),baselines[i][1],'Office selection must be part of semantic history');
+  assert.notEqual(await semanticVersion(identity,mode),baselines[i][1],'exact source edition binding must change semantic history');
+  assert.notEqual(await semanticVersion(dispatch,mode),baselines[i][1],'source format dispatch must change semantic history');
+  assert.equal(await semanticVersion(presentation,mode),baselines[i][1],'Office presentation-only edit must not invalidate semantic history');
+  assert.notEqual(await workerVersion(presentation,mode),baselines[i][0],'actual host layout identity still changes');
+ }
 });

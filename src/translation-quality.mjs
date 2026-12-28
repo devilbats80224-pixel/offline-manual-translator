@@ -90,7 +90,30 @@ export function translationIssues(source,candidate,fromPage=false){
    .replace(/(?:https?:\/\/|www\.)\S+/giu,' · ');
  const common=/^(?:the|a|an|with|and|before|after|of|when|then|not|in|it|that|into|to|is|must|should|until|shall|from|on|if|only)$/iu;
  const fromSource=new Set((source.match(/[a-z]+/giu)??[]).map(x=>x.toLowerCase()));
- if(Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
+ // A bilingual noun, model or printed ID is allowed in parentheses, but
+ // punctuation cannot exempt an unchanged procedural or finite clause.
+ // Require linked English source words and actual grammatical structure,
+ // not merely an English multiword term or uppercase token.
+ const imperative=/^(?:please[ \t]+)?(?:(?:do[ \t]+not|never)[ \t]+)?(?:allow|apply|attach|bring|check|clean|close|continue|disconnect|ensure|inspect|install|load|move|open|place|press|remove|repeat|replace|rinse|scrub|select|switch|tighten|turn|unload|use|verify|wait|wipe)(?:[ \t]+(?:off|on|up|down|out|back))?[ \t]+(?:the|a|an|this|that|these|those|all|each|your|with|from|until|for)[ \t]+[a-z]+\b/iu;
+ const condition=/^(?:before|after|when|until|if)[ \t]+(?:(?:re)?(?:install|remov|plac|load|unload|clean|wip|scrub|rins|clos|open|attach|inspect|replac|check)(?:ing|ed)|(?:the|a|an)[ \t]+[a-z]+[ \t]+(?:is|are|was|were|must|should|shall|will))[ \t]+(?:the|a|an|this|that|all|each|[a-z]+)\b/iu;
+ const finite=/\b(?:is|are|was|were)[ \t]+(?:not[ \t]+)?[a-z]+\b|\b(?:must|should|shall|will|can|could|may|cannot)[ \t]+(?:not[ \t]+)?(?:be|have|allow|apply|check|clean|close|continue|ensure|inspect|install|load|move|open|place|remove|repeat|replace|rinse|scrub|select|switch|tighten|turn|unload|use|verify|wait|wipe)\b/iu;
+ const quotedLabels=Array.from(source.matchAll(/["“]([^"”]+)["”]/gu)).filter(m=>
+   /^\s*(?:button|menu|key|tab|field|option|label|control)\b/iu.test(source.slice(m.index+m[0].length))||
+   /\b(?:button|menu|key|tab|field|option|label|control)[ \t]+(?:labeled|labelled|named|marked)[ \t]*$/iu.test(source.slice(0,m.index))
+ ).map(m=>m[1].trim().toLowerCase());
+ const parentheticalClause=Array.from(candidate.matchAll(/（([^（）]*)）|\(([^()]*)\)/gu)).some(m=>{
+   const original=(m[1]??m[2]).trim();
+   const targetLabelContext=candidate.slice(Math.max(0,m.index-12),m.index)+candidate.slice(m.index+m[0].length,m.index+m[0].length+12);
+   if(!original||quotedLabels.includes(original.toLowerCase())&&/(?:按鈕|選單|功能表|鍵|畫面|標籤|欄位|選項)/u.test(targetLabelContext))return false;
+   const phrase=original.replace(/(?:https?:\/\/|www\.)\S+/giu,' ').replace(/\s+/gu,' ');
+   return Array.from(phrase.matchAll(/\b(?:[a-z]+[ \t]+){2,}[a-z]+\b/giu)).some(([span])=>{
+     const words=span.toLowerCase().split(/[ \t]+/u);
+     if(words.filter(w=>fromSource.has(w)).length<Math.min(4,words.length))return false;
+     // A finite predicate is not the first word of a standalone gloss.
+     return imperative.test(span)||condition.test(span)||words.length>=4&&finite.test(words.slice(1).join(' '));
+   });
+ });
+ if(parentheticalClause||Array.from(plain.matchAll(/\b(?:[a-z]+[ \t]+){3,}[a-z]+\b/giu)).some(([span])=>{
    const words=span.toLowerCase().split(/[ \t]+/u);
    return words.filter(x=>common.test(x)).length>=2&&words.filter(w=>fromSource.has(w)).length>=Math.min(4,words.length);
  }))out.push('english-clause-left');

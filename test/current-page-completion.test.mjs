@@ -1,0 +1,69 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {boundedSourceSHA256 as sha} from '../src/bounded-source-sha.mjs';
+import {observeCurrentNativePage,noteCurrentPreviewAttempt,claimChangedPreviewRepair} from '../src/current-page-completion.mjs';
+const h='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64);
+function fixture(){
+ const sources=['LAM 4520 OXIDE ETCHER','Clean the panel','before opening.','https://example.test'],targets=['LAM 4520 氧化物蝕刻機',sources[1],sources[2],sources[3]],wholeSource=sources.slice(1,3).join(' '),wholeTarget='開啟前請清潔面板。';
+ const section={p:1,units:sources.map(text=>({text,orig:text}))},doc={fileDigest:h,sections:[section]},entry={lines:sources.slice(),result:targets.slice(),unresolved:[false,true,true,false]},group={members:[{page:1,ordinal:2},{page:1,ordinal:3}],source:wholeSource,target:wholeTarget,status:'whole-reading-screened'};
+ const native=sources.map((source,i)=>({page:1,ordinal:i,state:i===0?'reading-screen-clear':i===3?'exact-printed-literal':'untranslated',nativeSourceItems:{role:'native-extraction-source-items-only',sourceSHA:sha(source)}}));
+ const assoc={edition:h,page:1,rows:sources.map((s,i)=>({ordinal:i,sourceSHA:sha(s),targetSHA:sha(targets[i]),state:i===0?'verified-current-relation':'untranslated'})),whole:[{state:'approved-current-whole-reading',members:[1,2].map(n=>({ordinal:n,sourceSHA:sha(sources[n])})),sourceSHA:sha(wholeSource),targetSHA:sha(wholeTarget)}]};
+ const placement={ordinary:{schema:'adaptive-owner-preview-placement-v1',edition:h,page:1,rows:[{ordinal:0,sourceSha:sha(sources[0]),targetSha:sha(targets[0]),anchorSha:h,geometrySha:h,beforeRegionSha:b,afterRegionSha:c,changedPixels:10,kind:'adaptive-owner-region',previewOnly:true,saveVerified:false}]},group:{schema:'adaptive-reviewed-paragraph-preview-placement-v1',edition:h,page:1,groups:[{members:[1,2],sourceSHA:sha(wholeSource),targetSHA:sha(wholeTarget),geometrySha:h,beforeRegionSha:b,afterRegionSha:c,changedPixels:20,kind:'adaptive-reviewed-paragraph-region',previewOnly:true,saveVerified:false}]}};
+ const coverage={rows:native,nativeItemScope:{unboundItemCount:0}};let live=true;
+ const args={doc,entry,page:1,current:()=>live,readCoverage:()=>coverage,readAssociation:()=>assoc,readParagraphs:()=>[group],readPlacement:()=>placement};
+ return {args,coverage,assoc,group,placement,doc,entry,stop:()=>{live=false;}};
+}
+test('exact row and whole paragraph current source, association and actual private Preview observations are separate; no Save grant',()=>{
+ const f=fixture(),r=observeCurrentNativePage(f.args);assert.equal(r.state,'native-reading-and-preview-proof-observed');assert.deepEqual(r.groups.map(g=>g.state),['verified-preview','verified-preview','protected-literal']);assert.deepEqual(r.groups[1].members,[1,2]);assert.equal(r.graphicAcceptance,'unknown');assert.equal(r.saveVerified,false);assert.equal(r.automaticPromotion,false);assert.ok(!JSON.stringify(r).includes(f.group.target));
+});
+test('missing/drifted/foreign actual receipts cannot be credited, unchanged raw rows need whole proof',()=>{
+ const f=fixture();assert.deepEqual(observeCurrentNativePage({...f.args,readPlacement:()=>null}).groups.map(g=>g.state),['placement-held','placement-held','protected-literal']);
+ assert.deepEqual(observeCurrentNativePage({...f.args,readAssociation:()=>null}).groups.map(g=>g.state),['association-held','association-held','protected-literal']);
+ assert.equal(observeCurrentNativePage({...f.args,readParagraphs:()=>[]}).groups[1].state,'translation-held');
+ f.placement.group.groups[0].targetSHA=h;assert.equal(observeCurrentNativePage(f.args).groups[1].state,'placement-held');
+ f.placement.ordinary.page=2;assert.equal(observeCurrentNativePage(f.args).groups[0].state,'placement-held');
+ f.coverage.rows[1].nativeSourceItems.sourceSHA=h;assert.equal(observeCurrentNativePage(f.args).groups[1].state,'source-held');
+ assert.equal(observeCurrentNativePage({...f.args,readParagraphs:()=>[f.group,{...f.group}]}),null);
+ f.stop();assert.equal(observeCurrentNativePage(f.args),null);
+ const damaged=fixture();damaged.doc.sections[0].units[1].orig='damaged glyph';const d=observeCurrentNativePage(damaged.args);assert.equal(d.groups[0].state,'verified-preview');assert.equal(d.groups[1].state,'source-held');
+});
+test('callback source or body drift must remain held',()=>{
+ const f=fixture();
+ assert.equal(observeCurrentNativePage({...f.args,readPlacement:()=>{f.entry.result[0]='foreign';return f.placement;}}),null);
+});
+test('a fresh current body, figure or group cover is automatically retried once only; no clone, unchanged failure or stale callback',()=>{
+ const {doc,entry}=fixture(),job={doc,sections:[entry],imageSections:[null]},cover={rows:[]};
+ assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true),false);
+ assert.equal(noteCurrentPreviewAttempt(job,1,cover),true);
+ assert.equal(claimChangedPreviewRepair(job,1,{...cover},()=>true),false);
+ const reviewed={rows:[{ordinal:1,source:'Clean the panel before opening.',target:'開啟前請清潔面板。',group:{role:'native-reviewed-complete-reading',ordinals:[1,2]}}]};
+ assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>false),false);
+ assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),true);
+ assert.equal(claimChangedPreviewRepair(job,1,{...reviewed,rows:[...reviewed.rows]},()=>true),false);
+ assert.equal(claimChangedPreviewRepair(job,1,null,()=>true),false);
+ job.imageSections[0]={lines:['Graphic'],result:['圖示']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),true);
+ job.imageSections[0]={lines:['Other'],result:['其他']};assert.equal(claimChangedPreviewRepair(job,1,reviewed,()=>true),false,'max two automatic changed inputs');
+});
+test('physical work may proceed for exact complete approved cover despite held association; no target or matching owner no work',async()=>{
+ const {hasCurrentPlacementWork,claimBackgroundPlacementAttempt}=await import('../src/current-page-completion.mjs'),f=fixture();
+ const r=observeCurrentNativePage({...f.args,readAssociation:()=>null,readPlacement:()=>null});
+ const cover={current:()=>true,rows:[{ordinal:1,group:{ordinals:[1,2]},source:f.group.source,target:f.group.target}]};
+ assert.equal(r.groups[1].associationState,'held');assert.equal(r.groups[1].placementState,'held');assert.equal(hasCurrentPlacementWork(r,cover),true);
+ assert.equal(hasCurrentPlacementWork(r,{...cover,rows:[{...cover.rows[0],target:'foreign'}]}),false);
+ assert.equal(hasCurrentPlacementWork(r,{...cover,current:()=>false}),false);
+ const job={doc:f.doc,sections:[f.entry],imageSections:[]};
+ assert.equal(claimBackgroundPlacementAttempt(job,1,cover,()=>true),true);
+ assert.equal(claimBackgroundPlacementAttempt(job,1,{...cover},()=>true),false);
+ const actual=observeCurrentNativePage({...f.args,readAssociation:()=>null});
+ assert.equal(actual.groups[1].associationState,'held');assert.equal(actual.groups[1].placementState,'verified-preview');assert.equal(actual.groups[1].state,'association-held');
+ assert.equal(hasCurrentPlacementWork(actual,cover),false);
+});
+
+test('typed label extras cannot borrow an ordinary canonical placement receipt',()=>{
+ const f=fixture(),r=f.placement.ordinary.rows[0];
+ Object.assign(r,{role:'reviewed-native-raster-label-v1',typedLabelRole:'wafer-workpiece-noun',displayTargetSha:r.targetSha,graphicGraphSHA:h});
+ assert.equal(observeCurrentNativePage(f.args).groups[0].state,'placement-held');
+ delete r.role;
+ assert.equal(observeCurrentNativePage(f.args).groups[0].state,'placement-held');
+ for(const k of ['typedLabelRole','displayTargetSha','graphicGraphSHA'])delete r[k];
+ assert.equal(observeCurrentNativePage(f.args).groups[0].state,'verified-preview');
+});
