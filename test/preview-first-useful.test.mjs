@@ -19,3 +19,13 @@ test('actual layout route flags short-circuit every optional worker on the base 
  const save={...bind,basePreviewOnly:false,explicitSave:true,direct:false,previewPage:null,singletonIntent:{current:()=>true}};const saveRun=new Function(...Object.keys(save),'return async function(){'+lane+'return {legacy,scopedPending,telPending,existingPending,singletonPending};}')(...Object.values(save));await saveRun.call({});assert.deepEqual(calls,['fit','normal-capture','legacy','scoped','tel','display','singleton']);
  assert.match(layout,/const singletonEnabled=!basePreviewOnly/u);assert.match(scope,/nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly/u);assert.match(scope,/nativeReviewedCurrent:generation.current,nativeBasePreviewOnly/u);
 });
+
+test('figure readiness while a native body upgrade is busy is reconciled at the exact terminal ticket',()=>{
+ const lo=app.indexOf('if(activeNativeUiRenderTicket===ticket)activeNativeUiRenderTicket=null;',app.indexOf('async function renderComparisonPage(')),hi=app.indexOf("uiPhase('ui-finished');",lo);assert.ok(lo>=0&&hi>lo);
+ const j={doc:{}},stage={dataset:{ready:'true',page:'1',nativeBodyOnly:'true',imagesReady:'false',updating:'true'}},calls=[];
+ const run=({ticket=7,compareTicket=7,compareJob=j,waiting=false}={})=>{
+  let activeNativeUiRenderTicket=7,pendingInitialNativePreview={ticket:7};const b={ticket,compareTicket,compareJob,current:j,j,p:1,stage,activeNativeUiRenderTicket,pendingInitialNativePreview,normalReviewReady:false,previewPageWaitingForImages:()=>waiting,refreshPdfPreviewProgress:()=>calls.push('ready'),scheduleNativePlacementVerification:()=>{}};
+  new Function(...Object.keys(b),app.slice(lo,hi))(...Object.values(b));
+ };
+ run({waiting:true});assert.deepEqual(calls,[]);run({compareTicket:8});assert.deepEqual(calls,[]);run({compareJob:{}});assert.deepEqual(calls,[]);run();assert.deepEqual(calls,['ready']);assert.equal(stage.dataset.updating,undefined);
+});

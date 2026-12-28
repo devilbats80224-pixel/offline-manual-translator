@@ -13,7 +13,7 @@ import {noteCurrentPreviewAttempt} from '../src/current-page-completion.mjs';
 // native owners, placement queue or mounted completion. Normal source and
 // generation checks below still execute, with these optional boundaries held.
 const noReviewedCover=()=>null;
-const currentPreviewHarness=()=>({currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
+const currentPreviewHarness=()=>({noteMountedBodyFigureUpgrade:()=>true,currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
 
 function unseen(){
  const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});
@@ -619,6 +619,14 @@ test('actual mounted BODY and full direct completion audit do not block first br
  await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,0,'actual active batch does not begin audit');idle=true;drainMountedCompletionAudit();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,1);assert.equal(note.textContent,'已核正文');
  assert.deepEqual(phases,['ui-first-paint','ui-completion-audit-start','ui-completion-audit-end']);
  defer(job,2,null,7,generation,before,after,p=>phases.push(p));callbacks.shift()();current=false;callbacks.shift()();assert.equal(audits,1);assert.equal(callbacks.length,0);
+ // The actual active body can retire after the readiness event while
+ // waiting for its first paint. No stale audit, but the still-selected
+ // mount must wake the fresh full input. A foreign selection cannot.
+ let staleResumes=0,paintResumes=0;current=true;
+ assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),true,()=>paintResumes++,()=>staleResumes++),true);
+ callbacks.shift()();current=false;callbacks.shift()();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(staleResumes,1);assert.equal(paintResumes,0);assert.equal(audits,1);
+ current=true;assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),true,()=>paintResumes++,()=>staleResumes++),true);
+ callbacks.shift()();current=false;callbacks.shift()();select.value='1';await new Promise(resolve=>setTimeout(resolve,5));assert.equal(staleResumes,1);select.value='2';current=true;
  // A full current direct frame has a separate exact image-ready state.
  current=true;delete stage.dataset.nativeBodyOnly;stage.dataset.imagesReady='true';
  assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false),true);assert.equal(audits,1);callbacks.shift()();assert.equal(audits,1);callbacks.shift()();assert.equal(audits,1);await new Promise(resolve=>setTimeout(resolve,5));assert.equal(audits,2);
@@ -666,6 +674,6 @@ test('already committed body is painted once before current ready figures upgrad
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),lo=app.indexOf('function refreshPdfPreviewProgress(j)'),hi=app.indexOf('function offerProgressivePreview(j)',lo);assert.ok(lo>0&&hi>lo);
  const j={},before={},after={},stage={dataset:{ready:'true',page:'1',nativeBodyOnly:'true',imagesReady:'false'}},selection={value:'1'},latch=new WeakMap(),events=[];let current=true;
  const $=k=>({'pdf-compare-page':selection,'pdf-compare-stage':stage,'pdf-compare-before':before,'pdf-compare-after':after}[k]);
- const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','staleOriginalPdfPreview','imageOnlyPreviewCurrent','pendingMountedBodyPaints','nativeBodyOnlyFigureUpgradeNeeded','renderComparisonPage',app.slice(lo,hi)+'return refreshPdfPreviewProgress;')(j,()=>{},$,()=>false,()=>false,()=>false,latch,()=>true,()=>events.push('upgrade'));
+ const refresh=new Function('compareJob','current','syncPdfPreviewOptions','$','previewPageWaitingForImages','staleOriginalPdfPreview','imageOnlyPreviewCurrent','pendingMountedBodyPaints','claimNativeBodyOnlyFigureUpgrade','pdfPreviewSaveReserved','renderComparisonPage',app.slice(lo,hi)+'return refreshPdfPreviewProgress;')(j,j,()=>{},$,()=>false,()=>false,()=>false,latch,()=>true,()=>false,()=>events.push('upgrade'));
  latch.set(before,{live:()=>current});refresh(j);assert.deepEqual(events,[]);current=false;refresh(j);assert.deepEqual(events,['upgrade']);assert.equal(latch.has(before),false);
 });
