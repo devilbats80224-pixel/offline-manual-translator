@@ -101,7 +101,7 @@ import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
-import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
+import {glossarySeed,parseGlossary,splitLong,renderText,screenPublicReferenceReading,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
 import {createLiveReaderLedger,liveCoverageLabel} from './live-reader-coverage.mjs';
 import {observeCurrentNativePage,observeCurrentNativePageYielding,noteCurrentPreviewAttempt,claimChangedPreviewRepair,hasCurrentPlacementWork,claimBackgroundPlacementAttempt,createMountedCompletionAuditQueue} from './current-page-completion.mjs';
@@ -4688,8 +4688,9 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           }
           if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&freshDraft&&isExplicitPublicSentenceFailure(a)&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
            const online=await explicitPublicSentence({job:j,section:s,unit:u,source,failed:a,signal,enabled:true,current:()=>same()&&$('public-auto').checked&&$('public-sentence-enable').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms)});
-           if(online?.current()&&printedNumericInvariant(source,online.text).exact&&!regionIssues(source,online.text,maintenance).length&&admitsDomainSentence(source,online.text)&&acceptsApprovedEtchText(source,online.text)&&acceptsApprovedBrandText(source,online.text)&&conditionScreen(source,online.text)&&exactBrandOrder(source,online.text)&&online.current()){
-            a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
+           const aligned=online?.current()?screenPublicReferenceReading(source,online.text,terms,{fromPage:maintenance}):null;
+           if(aligned!==null&&online.current()&&printedNumericInvariant(source,aligned).exact&&!regionIssues(source,aligned,maintenance).length&&admitsDomainSentence(source,aligned)&&acceptsApprovedEtchText(source,aligned)&&acceptsApprovedBrandText(source,aligned)&&conditionScreen(source,aligned)&&exactBrandOrder(source,aligned)&&online.current()){
+            a={text:aligned,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-sentence-draft'};fallbackCurrent=online.current;cacheableFresh=false;
            }
           }
           if(!__LITE__&&!conflict&&Number.isInteger(s.p)&&!fullSopOffline&&a.untranslated&&a.issue!=='whole-source-group-unproved'&&!isMozillaEmptyTarget(a)){
