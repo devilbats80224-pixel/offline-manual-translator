@@ -3799,9 +3799,12 @@ async function consumeReadySelectedFigureDuringBody(j,signal,prefetch,batch){
   let consumed=false;
   // Iterate only actual completed body pages; no wait for a missing source,
   // no second model/recognition session and no fixed content-count ceiling.
-  for(let page=first;page<=last;page++){
+  const attempted=new Set();
+  for(;;){
    if(signal.aborted||cancelled||activeBatch!==batch||pendingImagePrefetch!==prefetch||running!==j||j.doc!==doc||activeGlossary(j)!==stamp||prefetch.ownedBy(j)!==true)return consumed;
    const cursor=j.imageGlossary===stamp?j.imageSections.length+1:1;
+   const page=prefetch.readyPages().find(p=>p>=cursor&&p<=last&&!attempted.has(p));
+   if(page===undefined)break;attempted.add(page);
    const staged=bodyFigureStageBuffers.get(prefetch);
    if(page<cursor||staged?.job===j&&staged.doc===doc&&staged.stamp===stamp&&staged.sections===j.imageSections&&staged.batch===batch&&staged.buffer.has(page)||!prefetch.hasReady(page))continue;
    const entry=j.sections[page-1],native=doc.sections[page-1];
