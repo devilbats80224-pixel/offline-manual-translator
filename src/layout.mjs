@@ -1,5 +1,5 @@
 import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
-import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
+import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
 import {retainedDamagedPreviewEligible,readReviewedDamagedPreviewSubset,createReviewedDamagedHostCollection,renderReviewedDamagedHostPreview,mergeReviewedDamagedHostPreview,readReusableReviewedDamagedBodyPreview,collectReviewedPreviewHardFootprints,saveReviewedDamagedHost} from './native-reviewed-damaged-host.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -1437,7 +1437,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     },
     // Immediate optical Preview scoped to one exact ordinary primary owner.
     // No Save/download or full-document CI is required to assess this route.
-    async prepareOrdinaryAdaptiveParagraphPreview({page,ordinal,terms,context,current,signal,onStage,previewScale=1,committedTarget,readReviewedPair,recoveredRunIn=false,sourceSession=null}={}){
+    async prepareOrdinaryAdaptiveParagraphPreview({page,ordinal,terms,context,current,signal,onStage,previewScale=1,committedTarget,readReviewedPair,ordinaryDraftOwner,recoveredRunIn=false,sourceSession=null}={}){
       const note=phase=>{try{onStage?.(phase);}catch{}};note("adaptive-hook-enter");
       try{
         if(this!==result||this.fileDigest!==inventoryEdition||this.sections!==sections||!Number.isSafeInteger(page)||!Number.isSafeInteger(ordinal)||typeof current!=='function'||typeof document==='undefined'){note('adaptive-hook-precondition-held');return null;}
@@ -1448,7 +1448,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!live()){note('adaptive-hook-current-held');return null;}
         const open=(data,extra={})=>pdfjs.getDocument({...pipePDF(),...extra,data}),createCanvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
         note('adaptive-hook-source-enter');const receipt=typeof readReviewedPair==='function'?await readReviewedPair(live):null;if(!live()||typeof readReviewedPair==='function'&&!receipt)return null;
-        const token=await (recoveredRunIn===true&&!receipt?prepareRecoveredRunInAdaptiveSource:receipt?prepareReviewedCompletePairAdaptiveSource:prepareOrdinaryPrimaryAdaptiveSource)({doc:this,section,ordinal,source,open,OPS:pdfjs.OPS,terms,context,current:live,onStage,committedTarget,sourceSession,...(receipt?{receipt}:{})});
+        const token=await (recoveredRunIn===true&&!receipt?prepareRecoveredRunInAdaptiveSource:receipt?prepareReviewedCompletePairAdaptiveSource:ordinaryDraftOwner?prepareOrdinaryDraftNativeParagraphAdaptiveSource:prepareOrdinaryPrimaryAdaptiveSource)({doc:this,section,ordinal,source,open,OPS:pdfjs.OPS,terms,context,current:live,onStage,committedTarget,ordinaryDraftOwner,sourceSession,...(receipt?{receipt}:{})});
         if(!token||!live()||!ordinaryAdaptivePrimarySourceCurrent(token)){note('adaptive-hook-source-held');return null;}
         note('adaptive-hook-carrier-enter');const candidate=await prepareAdaptiveParagraphPreviewCandidate({source,sourceToken:token,open,createCanvas,signal,onStage,previewScale});
         const active=()=>live()&&ordinaryAdaptivePrimarySourceCurrent(token);
@@ -4374,7 +4374,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const priorBody=readCurrentBodyOnlyPreview(artworkControl.nativePriorBodyPreview,{doc:this,page:s.p});
             let reused=null;
             if(priorBody){const boxes=retainedPreviewHardBoxes();reused=await carryAdaptiveBodyPreviewOwner({prior:priorBody,before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:s.p,owner:row,viewport:canvasViewport,protectedBoxes:boxes,surface:adaptiveCover.surface,current,postCommit:retainedPreviewProtectedCurrent,signal:artworkControl.signal,onStage:adaptiveNote});if(reused)adaptiveNote('adaptive-owner-body-carry-current');}else if(artworkControl.nativePriorBodyPreview)adaptiveNote('adaptive-owner-body-carry-prior-token-held');
-            const prepared=reused?null:await (row.group&&!row.recoveredRunIn?sourceOwnerDocument.prepareReviewedNativeParagraphAdaptivePreview({page:s.p,token:row.token,current,signal:artworkControl.signal,previewScale:canvasViewport.scale,onStage:adaptiveNote,sourceSession}):sourceOwnerDocument.prepareOrdinaryAdaptiveParagraphPreview({page:s.p,ordinal:row.ordinal,terms:adaptiveCover.terms,context:row.context,current,signal:artworkControl.signal,previewScale:canvasViewport.scale,committedTarget:row.target,onStage:adaptiveNote,sourceSession,...(row.reviewedCompletePair?{readReviewedPair:row.readReviewedPair}:row.recoveredRunIn?{recoveredRunIn:true}:{})}));
+            const prepared=reused?null:await (row.group&&!row.recoveredRunIn?sourceOwnerDocument.prepareReviewedNativeParagraphAdaptivePreview({page:s.p,token:row.token,current,signal:artworkControl.signal,previewScale:canvasViewport.scale,onStage:adaptiveNote,sourceSession}):sourceOwnerDocument.prepareOrdinaryAdaptiveParagraphPreview({page:s.p,ordinal:row.ordinal,terms:adaptiveCover.terms,context:row.context,current,signal:artworkControl.signal,previewScale:canvasViewport.scale,committedTarget:row.target,onStage:adaptiveNote,sourceSession,...(row.reviewedCompletePair?{readReviewedPair:row.readReviewedPair}:row.recoveredRunIn?{recoveredRunIn:true}:row.ordinaryDraftOwner?{ordinaryDraftOwner:row.ordinaryDraftOwner}:{})}));
             if(acceptedAdaptive.length&&(!reused&&!acceptedAdaptive.at(-1).proof.current()||acceptedAdaptive.some(x=>!x.current()||!x.receipt.current()||!x.proof.scopeCurrent())))return staleProcedure;
             if(!reused&&!prepared||!current()){adaptiveNote('adaptive-owner-prepare-held');continue;}
             adaptiveNote('adaptive-owner-prepare-current');
@@ -4383,7 +4383,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const proof=reused?.proof??await prepared.mergeInto({before:directCanvases[0],after:directCanvases[1],viewport:canvasViewport,protectedBoxes,surface:adaptiveCover.surface,current,postCommit:retainedPreviewProtectedCurrent,retainBodyPatch:artworkControl.nativeBodyOnlyPreview===true});
             if(!proof?.wholePageComposed||!current()){adaptiveNote('adaptive-owner-compose-held');continue;}
             adaptiveNote('adaptive-owner-compose-current');
-            const receipt=reused?.receipt??prepared.previewReceipt(adaptiveCover.surface);if(!receipt?.wholePageComposed||receipt.target!==row.target||!receipt.current()||(row.group&&(receipt.binding.ownerRole!==row.group.role||JSON.stringify(receipt.binding.members)!==JSON.stringify(row.group.ordinals))))return rejected;
+            const receipt=reused?.receipt??prepared.previewReceipt(adaptiveCover.surface);if(!receipt?.wholePageComposed||receipt.target!==row.target||!receipt.current()||(row.ordinaryDraftOwner&&receipt.binding.draftOnly!==true)||(row.group&&(receipt.binding.ownerRole!==row.group.role||JSON.stringify(receipt.binding.members)!==JSON.stringify(row.group.ordinals))))return rejected;
             const boxes=proof.pixelScopes;if(!boxes?.length||!proof.scopeCurrent?.())return rejected;
             nativeRegion.placements.push({rowId:row.ordinal,source:row.source,translation:receipt.target,boxes,previewOnly:true,...(row.group?{wholeNativeGroup:true,memberOrdinals:row.group.ordinals}:{})});
             acceptedAdaptive.push({proof,receipt,current,group:!!row.group});

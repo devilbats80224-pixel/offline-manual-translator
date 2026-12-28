@@ -208,7 +208,7 @@ export function bindAdaptiveCarrierSourceCurrent({source,sourceLease,sourceProof
   if(!Object.isFrozen(sourceProof)||!bytes(source)||!bytes(originalBytes)||!bytes(cleanBytes)||typeof sourceLease?.current!=='function')return null;
   const ownerCurrent=ownData(sourceProof,'current'),cleanPdf=ownData(sourceProof,'cleanPdf');
   if(typeof ownerCurrent!=='function'||!bytes(cleanPdf))return null;
-  const keys=['sourceSha','sourceRowSha','sourceOrdinal','sourceAnchorSha','recoveredSourceRole','recoveredGroupAnchorSha','ownerRole','sourceGroupSha','members','cleanSha','cleanRefCount','targetSha','target','page','sourceScopes','protectedScopes','selectedItems','sourceShowGroups','sourceShowHashes','sourceOperatorCount','sourceShowOpCode','sourceMicroUnitRows','sourceUnderlineGroups','sourceUnderlineHashes','sourceUnderlineOpCode','sourceRasterCount','sourceRasterOps','sourceDisplayDependencyOpCode','baseStyle','styles','area','nominalSize','authoredBackground'];
+  const keys=['sourceSha','sourceRowSha','sourceOrdinal','sourceAnchorSha','draftOnly','semanticApproved','recoveredSourceRole','recoveredGroupAnchorSha','ownerRole','sourceGroupSha','members','cleanSha','cleanRefCount','targetSha','target','page','sourceScopes','protectedScopes','selectedItems','sourceShowGroups','sourceShowHashes','sourceOperatorCount','sourceShowOpCode','sourceMicroUnitRows','sourceUnderlineGroups','sourceUnderlineHashes','sourceUnderlineOpCode','sourceRasterCount','sourceRasterOps','sourceDisplayDependencyOpCode','baseStyle','styles','area','nominalSize','authoredBackground'];
   // The actual private source view recursively freezes its metadata.
   // Prove every relevant own data value immutable once; no getters, exotic
   // object/prototype, cycles, functions, mutable buffers or nonfinite data.
@@ -315,7 +315,7 @@ async function prepareAdaptiveDirectParagraphPreview({source,originalBytes,clean
   const want=Object.freeze({w:authored.w,h:authored.h,originalSHA:await hashPrivate(beforePixels),candidateSHA:await hashPrivate(provedPixels),rawCandidateSHA:await hashPrivate(rawPixels)});
   const layoutSHA=boundedSourceSHA256(sealed.layoutStamp);
   if(!hash(layoutSHA)||!exactFrames()||!targetSession.current()||!sealed.fixed()||!current()||!exactFrames())return null;
-  const candidate=Object.freeze({bytes:null,binding:Object.freeze({sourceSha:sourceProof.sourceSha,sha:want.candidateSHA,layoutSHA,directCanvas:true,pageNumber:sourceProof.page,sourceScopes:plan.sourceScopes,targetScopes:plan.targetScopes,targetSha:sourceProof.targetSha,...(sourceProof.ownerRole?{ownerRole:sourceProof.ownerRole,sourceGroupSha:sourceProof.sourceGroupSha,members:sourceProof.members}:{}),sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,proof:Object.freeze([Object.freeze({mode:'default',scale:previewScale,...proof})]),stage:'preview'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'preview-candidate-held',saveVerified:false});
+  const candidate=Object.freeze({bytes:null,binding:Object.freeze({sourceSha:sourceProof.sourceSha,sha:want.candidateSHA,layoutSHA,directCanvas:true,pageNumber:sourceProof.page,sourceScopes:plan.sourceScopes,targetScopes:plan.targetScopes,targetSha:sourceProof.targetSha,...(sourceProof.draftOnly===true?{draftOnly:true,semanticApproved:false}:{}),...(sourceProof.ownerRole?{ownerRole:sourceProof.ownerRole,sourceGroupSha:sourceProof.sourceGroupSha,members:sourceProof.members}:{}),sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,proof:Object.freeze([Object.freeze({mode:'default',scale:previewScale,...proof})]),stage:'preview'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'preview-candidate-held',saveVerified:false});
   candidates.set(candidate,{stage:'preview',neighborSupport,vectorSupport,direct:sealed,previewClipped:cleanClip.discarded>0||visibleClip.discarded>0||!same(sourceScopes,sourceProof.sourceScopes),source,originalBytes,bytes:null,cleanBytes,selectableRows:first.selectableRows,opticalTiles:first.opticalTiles,sourceProof,plan,view:original.view.slice(),authoredBackground,current,expectedHost:new Map([[previewScale,want]]),hostFrames:new Map([[previewScale,Object.freeze({want,transform:viewport,originalPixels:beforePixels,rawPixels,provedPixels})]]),cleanItems:JSON.stringify(clean.items),target:sourceProof.target,valid:true,preview:false,previewSurfaces:new Set(),composedSurfaces:new Set(),save:false});
   if(!stage('adaptive-preview-direct-current')||!sealed.fixed()||!current()||!exactFrames()){candidates.delete(candidate);return null;}return candidate;
  }catch{return null;}finally{await sourceFilter?.close();await targetSession?.close();}
@@ -359,7 +359,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!same(remaining,clean.items))return null;
   if(!stage('adaptive-preview-source-clip'))return null;
   let recoveredRows=null,neighborSupport=null,vectorSupport=null,sourceScopes=null,measured=null;
-  if(sourceProof.ownerRole==='native-run-in-celsius-complete-source'){
+  if(sourceProof.ownerRole==='native-run-in-celsius-complete-source'||sourceProof.draftOnly===true&&(sourceProof.recoveredNeighborPlan||sourceProof.recoveredVectorPlan||sourceProof.sourceScopes.some((q,i)=>sourceProof.sourceScopes.some((r,j)=>i!==j&&Math.min(q[2],r[2])>Math.max(q[0],r[0])&&Math.min(q[3],r[3])>Math.max(q[1],r[1]))))){
    const exactProof=sourceProof,coarse=exactProof.protectedScopes;
    let effective=coarse;
    if(exactProof.recoveredNeighborPlan){
@@ -488,7 +488,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!exactFrame()||!current()||!exactFrame())return null;
   const expectedHost=new Map([[previewScale,want]]),hostFrames=new Map([[previewScale,{want,transform,rawPixels,provedPixels}]]);
 
-  const candidate=Object.freeze({bytes:visible.visiblePdf,binding:Object.freeze({sourceSha:sourceProof.sourceSha,sha:candidateSha,pageNumber:sourceProof.page,sourceScopes:plan.sourceScopes,targetScopes:plan.targetScopes,targetSha:sourceProof.targetSha,...(sourceProof.ownerRole?{ownerRole:sourceProof.ownerRole,sourceGroupSha:sourceProof.sourceGroupSha,members:sourceProof.members}:{}),sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,proof:Object.freeze([Object.freeze({mode:'default',scale:previewScale,...proof})]),stage:'preview'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'preview-candidate-held',saveVerified:false});
+  const candidate=Object.freeze({bytes:visible.visiblePdf,binding:Object.freeze({sourceSha:sourceProof.sourceSha,sha:candidateSha,pageNumber:sourceProof.page,sourceScopes:plan.sourceScopes,targetScopes:plan.targetScopes,targetSha:sourceProof.targetSha,...(sourceProof.draftOnly===true?{draftOnly:true,semanticApproved:false}:{}),...(sourceProof.ownerRole?{ownerRole:sourceProof.ownerRole,sourceGroupSha:sourceProof.sourceGroupSha,members:sourceProof.members}:{}),sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,proof:Object.freeze([Object.freeze({mode:'default',scale:previewScale,...proof})]),stage:'preview'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'preview-candidate-held',saveVerified:false});
   // The bounded private host frame is consumed once. Save still reuses
   // only exact visible bytes, authored line plan and omission variants.
   candidates.set(candidate,{stage:'preview',neighborSupport,vectorSupport,previewClipped:cleanClip.discarded>0||visibleClip.discarded>0||!same(sourceScopes,sourceProof.sourceScopes),source,originalBytes,bytes:copyReviewedFixedBytes(visible.visiblePdf),cleanBytes,readIsolatedTarget,selectableRows:visible.selectableRows,opticalTiles:visible.opticalTiles,sourceProof,plan,view:original.view.slice(),authoredBackground,current,expectedHost,hostFrames,cleanItems:JSON.stringify(clean.items),target:sourceProof.target,valid:true,preview:false,previewSurfaces:new Set(),composedSurfaces:new Set(),save:false});return candidate;
@@ -515,7 +515,7 @@ function currentRecord(candidate,source){
 export async function prepareAdaptiveParagraphSaveCandidate({previewCandidate,source,open,createCanvas,signal,onStage}={}){
  try{
   const p=currentRecord(previewCandidate,source),required=['normal','sop','mobile'];
-  if(!p||p.stage!=='preview'||p.sourceProof?.ownerRole||p.previewClipped||!required.every(mode=>p.composedSurfaces.has(mode))||!Array.isArray(p.selectableRows)||!p.selectableRows.length||
+  if(!p||p.stage!=='preview'||p.sourceProof?.ownerRole||p.sourceProof?.draftOnly===true||p.previewClipped||!required.every(mode=>p.composedSurfaces.has(mode))||!Array.isArray(p.selectableRows)||!p.selectableRows.length||
      typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
   let valid=true;const current=()=>{try{return valid=valid&&!signal?.aborted&&currentRecord(previewCandidate,source)===p&&required.every(mode=>p.composedSurfaces.has(mode));}catch{return valid=false;}};
   const stage=s=>{if(!current())return false;try{onStage?.(s);}catch{}return current();};
@@ -770,7 +770,7 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   if(!live()||!scopeCurrent()){rollback();rollback=null;return held('adaptive-host-terminal-held');}
   if(region&&eligible&&Number.isSafeInteger(identity.sourceOrdinal)&&identity.sourceOrdinal>=0&&identity.page===candidate.binding.pageNumber&&identity.sourceSha===candidate.binding.sourceSha&&identity.targetSha===candidate.binding.targetSha&&hash(region.beforeRegionSha)&&hash(region.afterRegionSha)&&region.beforeRegionSha!==region.afterRegionSha){
    const geometrySha=boundedSourceSHA256(JSON.stringify([candidate.binding.sourceScopes,candidate.binding.targetScopes,scoped.rects,transform,boxes]));
-   if(hash(geometrySha))adaptivePlacementProofs.set(result,{before,after,source,record:r,candidate,surface,carryPatch,row:Object.freeze({ordinal:identity.sourceOrdinal,sourceSha:identity.sourceRowSha,targetSha:identity.targetSha,anchorSha:identity.sourceAnchorSha,...(identity.recoveredSourceRole?{sourceRole:identity.recoveredSourceRole}:{}),geometrySha,beforeRegionSha:region.beforeRegionSha,afterRegionSha:region.afterRegionSha,changedPixels:delta.changed,sourceLines:candidate.binding.sourceScopes.length,targetLines:candidate.binding.targetScopes.length,kind:'adaptive-owner-region',previewOnly:true,saveVerified:false})});
+   if(hash(geometrySha))adaptivePlacementProofs.set(result,{before,after,source,record:r,candidate,surface,carryPatch,row:Object.freeze({ordinal:identity.sourceOrdinal,sourceSha:identity.sourceRowSha,targetSha:identity.targetSha,anchorSha:identity.sourceAnchorSha,...(identity.recoveredSourceRole?{sourceRole:identity.recoveredSourceRole}:{}),geometrySha,beforeRegionSha:region.beforeRegionSha,afterRegionSha:region.afterRegionSha,changedPixels:delta.changed,sourceLines:candidate.binding.sourceScopes.length,targetLines:candidate.binding.targetScopes.length,kind:'adaptive-owner-region',...(identity.draftOnly===true?{draftOnly:true,semanticApproved:false}:{}),previewOnly:true,saveVerified:false})});
   }
   if(region&&groupEligible&&identity.page===candidate.binding.pageNumber&&identity.sourceSha===candidate.binding.sourceSha&&identity.targetSha===candidate.binding.targetSha&&hash(region.beforeRegionSha)&&hash(region.afterRegionSha)&&region.beforeRegionSha!==region.afterRegionSha){
    const geometrySha=boundedSourceSHA256(JSON.stringify([candidate.binding.sourceScopes,candidate.binding.targetScopes,scoped.rects,transform,boxes]));
@@ -792,11 +792,11 @@ function bindAdaptiveBodyArtifactInput(entries,inputCurrent){
 }
 export function bindAdaptivePlacementObservation({before,after,edition,page,proofs,terminal,bodyInputCurrent}={}){
  try{
-  if(!before||!after||before===after||adaptivePlacementFrames.has(after)||!hash(edition)||!Number.isSafeInteger(page)||page<1||!Array.isArray(proofs)||proofs.length<1||proofs.length>4)return false;
+  if(!before||!after||before===after||adaptivePlacementFrames.has(after)||!hash(edition)||!Number.isSafeInteger(page)||page<1||!Array.isArray(proofs)||proofs.length<1||proofs.length>before.width*before.height)return false;
   const entries=proofs.map(p=>({proof:p,held:adaptivePlacementProofs.get(p)})),last=terminal??proofs.at(-1);
   const terminalRecord=()=>adaptivePlacementProofs.get(last)??adaptiveGroupPlacementProofs.get(last),terminalHeld=terminalRecord();
   const exact=h=>h&&h.before===before&&h.after===after&&h.candidate.binding.sourceSha===edition&&h.candidate.binding.pageNumber===page;
-  if(!exact(terminalHeld)||entries.some(({held})=>!exact(held))||new Set(entries.map(x=>x.held.row.ordinal)).size!==entries.length)return false;
+  if(!exact(terminalHeld)||entries.some(({held})=>!exact(held))||new Set(entries.map(x=>x.held.row.ordinal)).size!==entries.length||proofs.length>4&&(!entries.some(x=>x.held.row.draftOnly===true)||entries.reduce((n,x)=>n+x.held.row.changedPixels,0)>before.width*before.height))return false;
   let valid=true;const live=()=>{if(!valid)return false;try{
    const terminalCurrent=()=>terminalRecord()===terminalHeld&&currentRecord(terminalHeld.candidate,terminalHeld.source)===terminalHeld.record&&terminalHeld.record.composedSurfaces.has(terminalHeld.surface)&&last.current()===true;
    return valid=terminalCurrent()&&entries.every(({proof,held})=>adaptivePlacementProofs.get(proof)===held&&currentRecord(held.candidate,held.source)===held.record&&held.record.composedSurfaces.has(held.surface)&&proof.scopeCurrent()===true)&&terminalCurrent();
