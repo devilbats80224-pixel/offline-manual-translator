@@ -1005,12 +1005,39 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     }catch{trace.stage='intent-exception';return null;}finally{if(c)c.width=c.height=1;}
   }
   let trailingUrlRevision=0;
-  async function checkedDisplaySave(signal,diagnostic,prior,previewPage=null,initialCurrent=()=>true,urlStart=null,fo13Start=null,fo13Page4Start=null,atomicStart=null,fitStart=null,legacySingleStart=null,legacyMultiStart=null){
+  async function checkedDisplaySave(signal,diagnostic,prior,previewPage=null,initialCurrent=()=>true,urlStart=null,fo13Start=null,fo13Page4Start=null,atomicStart=null,fitStart=null,legacySingleStart=null,legacyMultiStart=null,independentPreview=false){
     const trace=diagnostic?diagnostic.displayTrace={stage:'layout-admission',pages:[]}:null;
     if(!initialCurrent())return null;
     if(signal?.aborted||typeof nativeReplacementProducer!=='function'||documentBuffer.byteLength>8*1024*1024){if(trace)trace.stage=signal?.aborted?'scope-aborted':typeof nativeReplacementProducer!=='function'?'no-producer':'source-size';if(diagnostic?.url)diagnostic.url.stage=trace?.stage??'unavailable';return null;}
     let current=new Uint8Array(documentBuffer.slice(0)),sourceSha=await digest;
     const contextualEdition=sourceSha;if(!sourceSha||!initialCurrent())return null;
+
+    // A direct Preview may show independently proved, non-overlapping owner
+    // deltas from the same original. The worker still sees the immutable
+    // ORIGINAL transcript; never claim native Save bytes for the combined view.
+    async function attachIndependentUrl(s,primary){
+      if(!independentPreview||!urlStart||s.p!==urlStart.pageNumber||!primary||!Array.isArray(primary.rows)||primary.rows.some(r=>urlStart.rows.some(q=>s.units[q.rowIndex]===r.unit)))return initialCurrent();
+      let valid=true;
+      const live=()=>{try{return valid=valid&&initialCurrent()&&urlStart.current()&&!signal?.aborted&&primary.rows.every(r=>r.current()===true);}catch{return valid=false;}};
+      if(!live())return false;
+      const revision=++trailingUrlRevision,original=new Uint8Array(documentBuffer.slice(0));
+      if(diagnostic?.url)diagnostic.url.stage='worker-dispatch';
+      const receipt=await nativeReplacementProducer({source:original,sourceSha:contextualEdition,
+        scopedPage:{pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:0,trailingUrl:{edition:contextualEdition,layoutSHA:urlStart.layoutSHA,revision},rows:urlStart.rows},signal,directPreview:false,
+        onStage:(stage,pixel)=>{if(diagnostic?.url){diagnostic.url.workerStage=stage;if(pixel)diagnostic.url.workerPixel=pixel;}}});
+      if(!live())return false;
+      const evidence=receipt?.urlReceipt;
+      if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==contextualEdition||receipt.pageNumber!==s.p||receipt.displayRotation!==0||
+        evidence?.edition!==contextualEdition||evidence.layoutSHA!==urlStart.layoutSHA||evidence.revision!==revision||evidence.transactionCount!==1||
+        evidence.rows.length!==urlStart.rows.length||!evidence.rows.every((r,i)=>r.rowIndex===urlStart.rows[i].rowIndex&&r.sourceSHA===urlStart.rows[i].sourceSHA&&r.targetSHA===urlStart.rows[i].targetSHA)){
+        if(diagnostic?.url)diagnostic.url.stage='worker-held';return live();
+      }
+      const rows=evidence.rows.map((r,i)=>({unit:s.units[r.rowIndex],scope:r.scope,protectedScope:r.protectedScope,
+        translation:urlStart.rows[i].localized,kind:r.kind==='trailing-url-prefix'?'trailing-url-prefix':'trailing-url-companion',line:0,used:true,current:live}));
+      primary.independentUrl=Object.freeze({rows:Object.freeze(rows),current:live,read:receipt.read,finalSha:receipt.finalSha,previewOnly:true,saveVerified:false});
+      return live();
+    }
+
     if(prior?.scoped||prior?.review){current=prior.scoped?prior.read():prior.review.read('export');sourceSha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',current)),v=>v.toString(16).padStart(2,'0')).join('');}
     if(!initialCurrent())return null;
     const task=pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))});const proved=[],unresolved=[];
@@ -1042,7 +1069,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // can overlap within this whole BODY. Independently proved
               // scale-bound disjoint integer masks own the actual Preview.
               proved.push({page:s.p,legacyPrimaryMulti:proof,rows:receipt.scopes.map((scope,line)=>({unit:legacyMultiStart.unit,scope,protectedScope:[scope[0]-1,scope[1]-1,scope[2]+1,scope[3]+1],translation:row.localized,kind:'legacy-primary-multiline',line,used:proof.used[line],current:legacyMultiStart.current}))});
-              if(pageTrace){pageTrace.stage='legacy-primary-multi-worker-verified';pageTrace.verified=1;}continue;
+              if(pageTrace){pageTrace.stage='legacy-primary-multi-worker-verified';pageTrace.verified=1;}if(!await attachIndependentUrl(s,proved.at(-1)))return null;continue;
             }
             if(pageTrace)pageTrace.stage='legacy-primary-multi-worker-held';
           }
@@ -1057,7 +1084,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(receipt&&isNativeWorkerReceipt(receipt)&&receipt.sourceSha===sourceSha&&receipt.pageNumber===s.p&&receipt.displayRotation===0&&receipt.scopes.length===1&&receipt.legacyPrimaryProof?.group===row.group&&receipt.legacyPrimaryProof?.revision===row.revision&&receipt.legacyPrimaryProof?.rowIndex===row.rowIndex&&receipt.legacyPrimaryProof?.sourceSHA===boundedSourceSHA256(row.original)&&receipt.legacyPrimaryProof?.targetSHA===boundedSourceSHA256(row.localized)){
               current=receipt.read();sourceSha=receipt.finalSha;
               proved.push({page:s.p,legacyPrimarySingle:true,rows:[{unit:legacySingleStart.unit,scope:receipt.scopes[0],translation:row.localized,kind:'legacy-primary-single',current:legacySingleStart.current}]});
-              if(pageTrace){pageTrace.stage='legacy-primary-single-worker-verified';pageTrace.verified=1;}continue;
+              if(pageTrace){pageTrace.stage='legacy-primary-single-worker-verified';pageTrace.verified=1;}if(!await attachIndependentUrl(s,proved.at(-1)))return null;continue;
             }
             if(pageTrace)pageTrace.stage='legacy-primary-single-worker-held';
           }
@@ -1080,7 +1107,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(verified){
                 current=bytes;sourceSha=receipt.finalSha;let i=0;
                 proved.push({page:s.p,atomicPrimary:true,rows:atomicStart.request.rows.flatMap((r,j)=>r.boxes.map((_,line)=>({unit:atomicStart.units[j],scope:receipt.scopes[i++],translation:r.localized,kind:'atomic-primary',line,current:atomicStart.current})))});
-                if(pageTrace){pageTrace.stage='atomic-primary-host-proved';pageTrace.verified=own.size;}continue;
+                if(pageTrace){pageTrace.stage='atomic-primary-host-proved';pageTrace.verified=own.size;}if(!await attachIndependentUrl(s,proved.at(-1)))return null;continue;
               }
               if(pageTrace)pageTrace.stage='atomic-primary-host-held';
             }else if(pageTrace)pageTrace.stage='atomic-primary-worker-held';
@@ -1102,7 +1129,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(verified){
                 current=bytes;sourceSha=receipt.finalSha;
                 proved.push({page:s.p,disjointFit:true,rows:[{unit:fitStart.unit,scope:receipt.scopes[0],translation:fitStart.request.rows[0].localized,kind:'disjoint-fit',current:fitStart.current}]});
-                if(pageTrace){pageTrace.stage='disjoint-fit-host-proved';pageTrace.verified=1;}continue;
+                if(pageTrace){pageTrace.stage='disjoint-fit-host-proved';pageTrace.verified=1;}if(!await attachIndependentUrl(s,proved.at(-1)))return null;continue;
               }
               if(pageTrace)pageTrace.stage='disjoint-fit-host-held';
             }else if(pageTrace)pageTrace.stage='disjoint-fit-worker-held';
@@ -1644,7 +1671,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const telPending=telEligible?await checkedTelCompositeSave(artworkControl.signal,scopedDiagnostic,previewPage,telStart):null;
     if(!telStartCurrent()||!(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current()&&atomicCurrent())||!urlCurrent()){observeGeneric('native-export-null-tel-current');return null;}
     if(!fitCurrent()){observeGeneric('native-export-null-fit-current');return null;}
-    const existingPending=telPending??(!normalPreviewPending&&(!direct&&(explicitSave||previewPage!==null)||contextualPreview||rasterHeadingPreview||direct&&scopedPreview&&urlStart)?await checkedDisplaySave(artworkControl.signal,scopedDiagnostic,scopedPending,previewPage,()=>telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current()&&atomicCurrent())&&urlCurrent()&&fitCurrent(),urlStart,fo13Start,fo13Page4Start,atomicStart,fitStart,legacySingleStart,legacyMultiStart)??scopedPending:scopedPending);
+    const existingPending=telPending??(!normalPreviewPending&&(!direct&&(explicitSave||previewPage!==null)||contextualPreview||rasterHeadingPreview||direct&&scopedPreview&&urlStart)?await checkedDisplaySave(artworkControl.signal,scopedDiagnostic,scopedPending,previewPage,()=>telStartCurrent()&&(publicBomStartCurrent()&&klaBoldStartCurrent()&&fo13Current()&&atomicCurrent())&&urlCurrent()&&fitCurrent(),urlStart,fo13Start,fo13Page4Start,atomicStart,fitStart,legacySingleStart,legacyMultiStart,direct&&scopedPreview)??scopedPending:scopedPending);
     const singletonPending=!normalPreviewPending&&singletonIntent&&singletonIntent.current()?await checkedReviewedSingletonSave(singletonIntent,existingPending,artworkControl.signal,singletonTrace,explicitSave||scopedPreview):null;
     uiLayoutPhase('ui-layout-admission-end');
     const pending=singletonPending??existingPending;
