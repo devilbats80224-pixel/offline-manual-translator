@@ -20,7 +20,7 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.match(app,/if\(cached&&j\.doc\.nativeSplitClipCandidatesAt\?\.\(s\.p\)\?\.length\)cached=null/);
  assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip/);
  assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\)u\.put\(null\)/);
- assert.match(app,/const paragraphBlocked=u=>splitClipUnits\.has\(u\)\|\|batchOverridden/);
+ assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|batchOverridden/);
  assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
  assert.match(actual,/await translateSplitClipLogicalInput\(token,coverageDoc,s\.p,u/);
  assert.match(actual,/requestMeta\('body',logicalContext,token,reason\)/);
@@ -114,7 +114,7 @@ test('actual absent-owner session guard rejects SOP slot arrival during pending 
  const captureStart=app.indexOf('function captureSplitClipSessionCurrent('),captureEnd=app.indexOf('// Owner-controlled contextual',captureStart);
  const capture=new Function(app.slice(captureStart,captureEnd)+'return captureSplitClipSessionCurrent;')();
  const guardStart=app.indexOf('const splitClipSessionCurrent=captureSplitClipSessionCurrent(j,batchSession,batchSessionState);'),guardEnd=app.indexOf('const splitClipTokens=',guardStart);
- const guard=new Function('captureSplitClipSessionCurrent','j','batchSession','batchSessionState','coverageDoc','index','s','signal','cancelled','alternatePageContext','pageSourceContextCurrent','coverageRevision','terms','batchTerms',app.slice(guardStart,guardEnd)+'return splitClipCurrent;');
+ const guard=new Function('captureSplitClipSessionCurrent','j','batchSession','batchSessionState','coverageDoc','index','s','signal','cancelled','alternatePageContext','ownPageSourceContextCurrent','coverageRevision','terms','batchTerms',app.slice(guardStart,guardEnd)+'return splitClipCurrent;');
  const begin=app.indexOf('const groupOwner=splitClipOwners.get(u)?.group?'),end=app.indexOf('const grouped=await paragraphDraft(',begin);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const invoke=new AsyncFunction('u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners',app.slice(begin,end)+'return "ordinary";');
@@ -133,4 +133,17 @@ test('actual absent-owner session guard rejects SOP slot arrival during pending 
  assert.match(app,/restoreSplitSessionCurrent=captureSplitClipSessionCurrent\(j\),restoreSplitCurrent=\(\)=>restoreSplitSessionCurrent\(\)&&/);
  const restored={sessionContextualEntries:[]},rs=restored.sessionContextualEntries,read=capture(restored);
  rs.push({scope:'new'});assert.equal(read(),false);rs.pop();assert.equal(read(),false);
+});
+
+test('same privately bound logical draft checks one actual source read, rejects foreign and revoked input',()=>{
+ const runtime=readFileSync(new URL('../src/native-split-clip-runtime.mjs',import.meta.url),'utf8');
+ const a=runtime.indexOf('export function readSplitClipNativeInput('),b=runtime.indexOf('// Manufacturer spelling',a),c=runtime.indexOf('export function readSplitClipLogicalDraft('),d=runtime.indexOf('// A corrected logical fragment',c);
+ const draftInputs=new WeakMap(),logicalDrafts=new WeakMap(),api=new Function('draftInputs','logicalDrafts',runtime.slice(a,b).replace('export function','function')+runtime.slice(c,d).replace('export function','function')+'return {readSplitClipNativeInput,readSplitClipLogicalDraft};')(draftInputs,logicalDrafts);
+ const token={},unit={},doc={};let reads=0,valid=true;
+ const input={doc,page:2,row:{unit,sourceSHA:'source'},live:()=>{reads++;return valid;}},target=Object.freeze({sourceSHA:'source',targetSHA:'target',text:'正確譯文'});
+ draftInputs.set(token,input);logicalDrafts.set(token,{target,live:()=>!!api.readSplitClipNativeInput(token,doc,2,unit)});
+ assert.equal(api.readSplitClipLogicalDraft(token,doc,2,unit),target);assert.equal(reads,1);
+ assert.equal(api.readSplitClipLogicalDraft(token,{},2,unit),null);assert.equal(api.readSplitClipLogicalDraft(token,doc,3,unit),null);assert.equal(api.readSplitClipLogicalDraft(token,doc,2,{}),null);assert.equal(api.readSplitClipLogicalDraft({},doc,2,unit),null);assert.equal(reads,1);
+ valid=false;assert.equal(api.readSplitClipLogicalDraft(token,doc,2,unit),null);assert.equal(reads,2);
+ valid=true;logicalDrafts.set(token,{target,live:()=>{valid=false;return !!api.readSplitClipNativeInput(token,doc,2,unit);}});assert.equal(api.readSplitClipLogicalDraft(token,doc,2,unit),null);
 });

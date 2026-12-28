@@ -1,0 +1,130 @@
+// One page's actual in-product source/read/association/Preview evidence.
+// Output is diagnostic state only, never translation, placement or storage authority.
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const han=/\p{Script=Han}/u;
+const order=[ 'source-held','translation-held','association-held','placement-held','verified-preview' ];
+const nextAction=state=>({ 'source-held':'reprove-current-owner','translation-held':'whole-reading-required','association-held':'reprove-current-association','placement-held':'await-current-placement-proof','verified-preview':'none','protected-literal':'preserve-original' })[state];
+const validPlacement=r=>r?.previewOnly===true&&r.saveVerified===false&&hex(r.geometrySha)&&hex(r.beforeRegionSha)&&hex(r.afterRegionSha)&&r.beforeRegionSha!==r.afterRegionSha&&Number.isSafeInteger(r.changedPixels)&&r.changedPixels>0;
+function matchingPlacement(receipt,edition,page,kind,members,sourceSHA,targetSHA){
+ try{
+  if(receipt?.edition!==edition||receipt.page!==page)return false;
+  const group=kind==='whole',expected=group?'adaptive-reviewed-paragraph-preview-placement-v1':'adaptive-owner-preview-placement-v1';
+  if(receipt.schema!==expected)return false;
+  const rows=group?receipt.groups:receipt.rows;if(!Array.isArray(rows))return false;
+  const found=rows.filter(r=>group?eq(r.members,members):members.length===1&&r.ordinal===members[0]);
+  return found.length===1&&validPlacement(found[0])&&(group?found[0].kind==='adaptive-reviewed-paragraph-region'&&found[0].sourceSHA===sourceSHA&&found[0].targetSHA===targetSHA:
+   found[0].kind==='adaptive-owner-region'&&hex(found[0].anchorSha)&&found[0].sourceSha===sourceSHA&&found[0].targetSha===targetSHA);
+ }catch{return false;}
+}
+function prepareCurrentNativePageObservation({doc,entry,page,current}={}){
+ try{
+  const edition=doc?.fileDigest,section=doc?.sections?.[page-1],units=section?.units;
+  if(!hex(edition)||!section||section.p!==page||!Array.isArray(units)||!units.length||!entry||!Array.isArray(entry.lines)||!Array.isArray(entry.result)||entry.lines.length!==units.length||entry.result.length!==units.length||typeof current!=='function')return null;
+  const refs=units.slice(),lines=entry.lines,targets=entry.result,old=JSON.stringify([lines,targets,entry.unresolved]),sources=refs.map(u=>u.text),originals=refs.map(u=>u.orig);
+  const stable=()=>doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units.length===refs.length&&units.every((u,k)=>u===refs[k]&&u.text===sources[k]&&u.orig===originals[k]&&entry.lines[k]===sources[k])&&entry.lines===lines&&entry.result===targets&&JSON.stringify([lines,targets,entry.unresolved])===old;
+  let valid=true;const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};if(!live())return null;
+  const finish=(coverage,association,paragraphs,placement)=>{
+  if(!live()||!Array.isArray(coverage?.rows)||coverage.rows.length!==units.length||!coverage.rows.every((r,i)=>r.ordinal===i&&r.page===page))return null;
+  const assoc=association?.edition===edition&&association.page===page&&Array.isArray(association.rows)&&association.rows.length===units.length?association:null;
+  const native=coverage.rows.map((r,i)=>{const sourceSHA=sha(sources[i]);return {r,sourceSHA,targetSHA:sha(targets[i]),owned:originals[i]===sources[i]&&r.nativeSourceItems?.role==='native-extraction-source-items-only'&&r.nativeSourceItems.sourceSHA===sourceSHA};});
+  const grouped=new Map(),groups=[];
+  for(const observed of Array.isArray(paragraphs)?paragraphs:[]){
+   if(observed?.status!=='whole-reading-screened'||typeof observed.source!=='string'||typeof observed.target!=='string'||observed.target===observed.source||!han.test(observed.target)||!Array.isArray(observed.members)||!observed.members.length||observed.members.some(m=>m.page!==page))continue;
+   const members=observed.members.map(m=>m.ordinal-1),sourceSHA=sha(observed.source),targetSHA=sha(observed.target);
+   if(!hex(sourceSHA)||!hex(targetSHA)||members.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=units.length||i&&n<=members[i-1])||members.map(n=>sources[n]).join(' ')!==observed.source )continue;
+   if(members.some(n=>grouped.has(n)))return null;
+   const groupAssoc=assoc?.whole?.filter(g=>g.state==='approved-current-whole-reading'&&g.sourceSHA===sourceSHA&&g.targetSHA===targetSHA&&eq(g.members,members.map(n=>({ordinal:n,sourceSHA:native[n].sourceSHA}))));
+   const owned=members.every(n=>native[n].owned&&targets[n]===sources[n]&&entry.unresolved?.[n]===true);
+   const associationState=owned&&groupAssoc?.length===1?'verified-current':'held',placementState=owned&&matchingPlacement(placement?.group,edition,page,'whole',members,sourceSHA,targetSHA)?'verified-preview':'held';
+   const readingState=owned?'whole-reading-screened':'held',state=!owned?'source-held':associationState!=='verified-current'?'association-held':placementState==='verified-preview'?'verified-preview':'placement-held';
+   const row={kind:'whole',members,sourceSHA,targetSHA,readingState,associationState,placementState,state,nextAction:nextAction(state)};
+   for(const n of members)grouped.set(n,row);groups.push(row);
+  }
+  for(const [i,{r,sourceSHA,targetSHA,owned}] of native.entries()){
+   if(grouped.has(i))continue;
+   const literal=owned&&r.state==='exact-printed-literal'&&sources[i]===targets[i]&&!entry.unresolved?.[i];
+   const wholePending=(r.sourceSemanticGroupMembers??[]).length>1&&r.sourceSemanticGroupReading!=='whole-reading-screened'||(r.sourceGroupMemberOrdinals??[]).length>1&&r.sourceGroupReading!=='whole-reading-screened';
+   const translated=r.state==='reading-screen-clear'&&!entry.unresolved?.[i]&&!wholePending&&han.test(targets[i]??'')&&sourceSHA!==targetSHA;
+   const a=assoc?.rows[i],associated=a?.ordinal===i&&a.sourceSHA===sourceSHA&&a.targetSHA===targetSHA&&['verified-current-relation','existing-reviewed-context'].includes(a.state);
+   const readingState=owned&&(literal||translated)?literal?'protected-literal':'reading-screen-clear':'held',associationState=owned&&translated&&associated?'verified-current':'held',
+    placementState=owned&&translated&&matchingPlacement(placement?.ordinary,edition,page,'row',[i],sourceSHA,targetSHA)?'verified-preview':'held';
+   const state=!owned||!hex(sourceSHA)||!hex(targetSHA)?'source-held':literal?'protected-literal':!translated?'translation-held':associationState!=='verified-current'?'association-held':placementState==='verified-preview'?'verified-preview':'placement-held';
+   groups.push({kind:'row',members:[i],sourceSHA,targetSHA,readingState,associationState,placementState,state,nextAction:nextAction(state)});
+  }
+  groups.sort((a,b)=>a.members[0]-b.members[0]);if(!live())return null;
+  const unknownNative=!coverage.nativeItemScope||coverage.nativeItemScope.unboundItemCount!==0;
+  const pending=groups.filter(g=>g.state!=='verified-preview'&&g.state!=='protected-literal');
+  const state=unknownNative?'source-held':pending.length?order.find(x=>pending.some(g=>g.state===x)):'native-reading-and-preview-proof-observed';
+  return {schema:'current-native-page-completion-v1',edition,page,state,groups,graphicAcceptance:'unknown',saveVerified:false,automaticPromotion:false};
+  };
+  return Object.freeze({live,finish});
+ }catch{return null;}
+}
+export function observeCurrentNativePage(args={}){
+ try{const p=prepareCurrentNativePageObservation(args);if(!p)return null;return p.finish(args.readCoverage(),args.readAssociation(),args.readParagraphs(),args.readPlacement());}catch{return null;}
+}
+// Interactive read-only completion observation only. Preserve the exact
+// source/target/placement evaluation and bracket every real task yield or
+// async callback by the same sticky private live source/frame identity.
+export async function observeCurrentNativePageYielding(args={},checkpoint){
+ try{
+  const p=prepareCurrentNativePageObservation(args);if(!p||typeof checkpoint!=='function')return null;
+  const values=[];
+  for(const [phase,read] of [['coverage',args.readCoverage],['association',args.readAssociation],['paragraphs',args.readParagraphs],['placement',args.readPlacement]]){
+   if(typeof read!=='function'||!p.live()||await checkpoint(true)!==true||!p.live())return null;
+   const value=await read(p.live,checkpoint);if(!p.live())return null;values.push(value);
+  }
+  if(await checkpoint(true)!==true||!p.live())return null;
+  return p.finish(...values);
+ }catch{return null;}
+}
+
+// A changed source/target/figure/cover is a distinct retry input. Merely
+// reopening the same held frame, cloning a cover or rerendering the same
+// candidate never authorizes another automatic request.
+const refreshes=new WeakMap();
+function scope(job,page,cover){
+ try{
+  const doc=job.doc,body=job.sections[page-1],figure=job.imageSections?.[page-1]??null;
+  if(!body||body.lines?.length!==body.result?.length||doc.sections[page-1]?.p!==page)return null;
+  const coverRows=cover?.rows??[];
+  if(!Array.isArray(coverRows)||coverRows.length>32)return null;
+  const compact=value=>{const bytes=JSON.stringify(value);if(bytes.length>2_000_000)return null;const chunks=[];for(let i=0;i<bytes.length;i+=16384)chunks.push(sha(bytes.slice(i,i+16384)));return sha(JSON.stringify([bytes.length,chunks]));};
+  const content=compact([body.lines,body.result,body.unresolved,figure]),coverStamp=compact(coverRows.map(r=>[r.ordinal,r.source,r.target,r.group?.role??null,r.group?.ordinals??null]));
+  if(!hex(content)||!hex(coverStamp))return null;const stamp=sha(JSON.stringify([content,coverStamp]));
+  return hex(stamp)?{doc,stamp,content,hasCover:coverRows.length>0}:null;
+ }catch{return null;}
+}
+export function noteCurrentPreviewAttempt(job,page,cover){
+ const q=scope(job,page,cover);if(!q)return false;
+ let map=refreshes.get(job);if(!map){map=new Map();refreshes.set(job,map);}
+ let row=map.get(page);if(!row||row.doc!==q.doc){row={doc:q.doc,last:q.stamp,content:q.content,seen:new Set([q.stamp]),automatic:0};map.set(page,row);}
+ else{row.last=q.stamp;row.content=q.content;if(row.seen.size<24)row.seen.add(q.stamp);else row.automatic=2;}
+ return true;
+}
+export function claimChangedPreviewRepair(job,page,cover,current){
+ const q=scope(job,page,cover),row=refreshes.get(job)?.get(page);
+ if(!q||!row||row.doc!==q.doc||row.last===q.stamp||row.seen.has(q.stamp)||row.automatic>=2||!q.hasCover&&q.content===row.content||typeof current!=='function')return false;
+ try{if(current()!==true)return false;const fresh=scope(job,page,cover);if(fresh?.doc!==q.doc||fresh.stamp!==q.stamp)return false;}catch{return false;}
+ row.seen.add(q.stamp);row.last=q.stamp;row.content=q.content;row.automatic++;return true;
+}
+
+
+// Only a genuinely current approved renderer cover whose complete source
+// and target match the observed owner may enter the detached queue. A
+// still-held association never gets promoted by the physical observation.
+export function hasCurrentPlacementWork(report,cover){
+ try{return Array.isArray(cover?.rows)&&cover.rows.length>0&&cover.current()===true&&Array.isArray(report?.groups)&&cover.rows.some(r=>{
+  const members=r.group?.ordinals??[r.ordinal],sourceSHA=sha(r.source),targetSHA=sha(r.target);
+  return report.groups.some(g=>g.placementState==='held'&&['reading-screen-clear','whole-reading-screened'].includes(g.readingState)&&eq(g.members,members)&&g.sourceSHA===sourceSHA&&g.targetSHA===targetSHA);
+ })&&cover.current()===true;}catch{return false;}
+}
+export function claimBackgroundPlacementAttempt(job,page,cover,current){
+ const q=scope(job,page,cover);if(!q?.hasCover||typeof current!=='function')return false;
+ const old=refreshes.get(job)?.get(page);if(old&&old.doc===q.doc)return claimChangedPreviewRepair(job,page,cover,current);
+ try{if(current()!==true)return false;const again=scope(job,page,cover);if(again?.doc!==q.doc||again.stamp!==q.stamp)return false;}catch{return false;}
+ if(!noteCurrentPreviewAttempt(job,page,cover))return false;
+ refreshes.get(job).get(page).automatic=1;return true;
+}
