@@ -189,7 +189,9 @@ export function proveOwnedVariedGraphicMask(args={}){return variedGraphicMask(ar
 function variedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{}}={},cross=null){
  const held=r=>{note(r);return null;},rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height,contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
- const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
+ const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),wordMembership=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
+ // Exact existing word geometry, once per source cell (not a new margin).
+ for(const q of words)for(let y=q[1];y<q[3];y++)wordMembership.fill(1,(y-t)*w+q[0]-l,(y-t)*w+q[2]-l);
  const luminance=(a,i)=>Math.round((54*a[i]+183*a[i+1]+19*a[i+2])/256),offset=(x,y)=>(y*width+x)*4;
  for(let y=t;y<b;y++)for(let x=l;x<r;x++){
   const i=offset(x,y),j=(y-t)*w+x-l;if(pixels[i+3]!==255)return held('alpha');
@@ -199,36 +201,46 @@ function variedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{
  // Exact actual word gaps provide a second local background sampling
  // option when the recognized source fills every available frame pixel.
  if(!free.length&&words.length)for(let j=0;j<n;j++){
-  const x=l+j%w,y=t+Math.floor(j/w);if(words.some(q=>inside(q,x,y)))continue;
+  if(wordMembership[j])continue;
   free.push(lum[j]);freePixels.push(j);for(let c=0;c<3;c++)channels[c].push(original[j*4+c]);
  }
  if(!free.length)return held('background-unresolved');
  if(!words.length)return held('unowned-component');
  const quantile=(a,p)=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor((s.length-1)*p)];};
- const background=channels.map(a=>quantile(a,.5)),freeFloor=quantile(free,.025),freeMedian=quantile(free,.5),freeShoulder=quantile(free,.1);
+ // Byte-valued populations use the exact same sorted-rank statistic. One
+ // fixed histogram per distribution replaces repeated allocation/sorting.
+ const byteRanks=(a,ps)=>{const counts=new Uint32Array(256);for(const v of a)counts[v]++;return ps.map(p=>{const rank=Math.floor((a.length-1)*p);let total=0;for(let v=0;v<256;v++){total+=counts[v];if(total>rank)return v;}return undefined;});};
+ const background=channels.map(a=>byteRanks(a,[.5])[0]),[freeFloor,freeMedian,freeShoulder]=byteRanks(free,[.025,.5,.1]);
  // Darker source cores must be distinct from the actually observed free
  // population, not from an ideal white or an arbitrary margin.
- let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)))&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
+ let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&wordMembership[j]&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
  if(darkest<0||lum[darkest]>=freeFloor||freeShoulder<=lum[darkest])return held('ink-unresolved');
  const ink=Array.from(original.subarray(darkest*4,darkest*4+3)),direction=ink.map((v,c)=>v-background[c]),length=direction.reduce((n,v)=>n+v*v,0);
  if(!length||freeMedian<=lum[darkest])return held('ink-unresolved');
  const core=new Uint8Array(n),weak=new Uint8Array(n),owned=new Uint8Array(n),available=new Uint8Array(n),seen=new Uint8Array(n),retainedSupport=new Uint8Array(n),crossed=new Uint8Array(n);
- const pigment=j=>direction.reduce((a,v,c)=>a+v*(original[j*4+c]-background[c]),0);
- const freePigmentShoulder=quantile(freePixels.map(pigment),.95),colorDistance=j=>Math.max(...background.map((v,c)=>Math.abs(original[j*4+c]-v))),freeDistances=freePixels.map(colorDistance),q1=quantile(freeDistances,.25),q3=quantile(freeDistances,.75),colorFence=q3+3*(q3-q1);
- const wordOwner=j=>words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)));
+ const pigmentAt=(a,i)=>direction[0]*(a[i]-background[0])+direction[1]*(a[i+1]-background[1])+direction[2]*(a[i+2]-background[2]);
+ const pigment=j=>pigmentAt(original,j*4);
+ const colorDistance=j=>{const i=j*4;return Math.max(Math.abs(original[i]-background[0]),Math.abs(original[i+1]-background[1]),Math.abs(original[i+2]-background[2]));};
+ const freePigmentShoulder=quantile(freePixels.map(pigment),.95),freeDistances=freePixels.map(colorDistance),[q1,q3]=byteRanks(freeDistances,[.25,.75]),colorFence=q3+3*(q3-q1);
+ const wordOwner=j=>wordMembership[j]!==0;
  // A free-pixel quantile is a background measurement, NOT a strong
  // exterior ink threshold. It necessarily labels some genuine free pixels
  // as dark. Measure actual pigment contrast halfway between the actual
  // selected ink and free shoulder; softer edges are connected support.
  const coreCut=(freeFloor+lum[darkest])/2;
- const pigmentFit=(a,i)=>{const d=direction.reduce((sum,v,c)=>sum+v*(a[i+c]-background[c]),0),mix=Math.max(0,Math.min(1,d/length));return Math.max(...direction.map((v,c)=>Math.abs(a[i+c]-background[c]-mix*v)))<=colorFence;};
+ const pigmentFit=(a,i,d=pigmentAt(a,i))=>{const mix=Math.max(0,Math.min(1,d/length));return Math.max(Math.abs(a[i]-background[0]-mix*direction[0]),Math.abs(a[i+1]-background[1]-mix*direction[1]),Math.abs(a[i+2]-background[2]-mix*direction[2]))<=colorFence;};
  // The measured free-pixel distribution itself is not occupied
  // artwork. Treat actual strong contrast or chromatic outliers as retained
  // foreground; ordinary variation within the measured background class is
  // available for actual target ink even if darker than another free pixel.
- const foreground=j=>lum[j]<coreCut||colorDistance(j)>colorFence;
- const strong=j=>lum[j]<coreCut&&pigment(j)>freePigmentShoulder&&pigmentFit(original,j*4);
- const supported=j=>lum[j]<freeShoulder&&pigment(j)>freePigmentShoulder&&pigmentFit(original,j*4);
+ const foregroundFlag=new Uint8Array(n),strongFlag=new Uint8Array(n),supportedFlag=new Uint8Array(n);
+ // The exact immutable contrast/pigment predicates are independent of the
+ // component walk; calculate each cell once and retain its actual flags.
+ for(let j=0;j<n;j++){
+  foregroundFlag[j]=lum[j]<coreCut||colorDistance(j)>colorFence?1:0;
+  if(lum[j]<coreCut||lum[j]<freeShoulder){const d=pigment(j);if(d>freePigmentShoulder&&pigmentFit(original,j*4,d)){strongFlag[j]=lum[j]<coreCut?1:0;supportedFlag[j]=lum[j]<freeShoulder?1:0;}}
+ }
+ const foreground=j=>foregroundFlag[j]!==0,strong=j=>strongFlag[j]!==0,supported=j=>supportedFlag[j]!==0;
  for(let j=0;j<n;j++){
   // Source-derived contrast shoulder accounts for the observed raster
   // variation. Connected antialias support may be softer than the core.
@@ -250,7 +262,7 @@ function variedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{
   };
   for(let k=0;k<q.length;k++){
    const v=q[k],xx=v%w,yy=Math.floor(v/w),x=l+xx,y=t+yy;
-   if(core[v])for(let a=0;a<words.length;a++)if(inside(words[a],x,y))wordOwned=true;
+   if(core[v])wordOwned=true;
    for(let Y=y-1;Y<=y+1;Y++)for(let X=x-1;X<=x+1;X++){
     if(!inside(frame,X,Y)){
      if(X>=0&&Y>=0&&X<width&&Y<height&&luminance(pixels,offset(X,Y))<coreCut&&pigmentFit(pixels,offset(X,Y)))hasForeignCore=true;
