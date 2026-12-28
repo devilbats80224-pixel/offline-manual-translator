@@ -10,6 +10,7 @@ import {proveDisjointNativeIccRasterSource} from './native-disjoint-icc-raster-s
 import {proveNativeOriginalResourcePreservation} from './native-original-resource-preservation.mjs';
 import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
 import {pdfWrapAtoms} from './layout-report.mjs';
+import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {reviewedEquipmentEmphasisRanges} from './pdf-contextual-emphasis.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
@@ -205,6 +206,21 @@ export function prepareReviewedCompleteGroupSourceWire(emphasis,revision){
   const record=groupEmphasisPlans.get(emphasis),plan=record?.plan,p=plans.get(plan);
   if(!p||!reviewedCompleteGroupEmphasisCurrent(emphasis))return null;
   return reviewedCompleteGroupSourceWire({kind:'reviewed-complete-group-source:v1',edition:emphasis.edition,page:emphasis.page,revision,members:emphasis.members.slice(),view:p.doc.sections[plan.page-1].view.viewBox.slice(),scopes:plan.scopes.map(q=>q.slice()),sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,sourcePlanSHA:emphasis.sourcePlanSHA,styleTranscriptSHA:emphasis.styleTranscriptSHA});
+ }catch{return null;}
+}
+// Independently current complete source can proceed through the ordinary
+// adaptive geometry/real measurement path without a historical subset.
+// This is only target fit; actual glyph, original omission pixels and host
+// preview must still prove the resulting layout before any paint credit.
+export function prepareReviewedCompleteGroupAdaptiveFit({emphasis,measure,isVacant,current=()=>false}={}){
+ try{
+  const record=groupEmphasisPlans.get(emphasis),plan=record?.plan,target=record?.target,p=plans.get(plan);
+  if(!record||!p?.doc||!reviewedCompleteGroupEmphasisCurrent(emphasis)||!nativeParagraphPhysicalSourceCurrent(plan)||typeof measure!=='function'||typeof isVacant!=='function'||typeof current!=='function')return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&reviewedCompleteGroupEmphasisCurrent(emphasis)&&nativeParagraphPhysicalSourceCurrent(plan);}catch{return valid=false;}};
+  if(!live())return null;
+  const page=p.doc.sections[plan.page-1]?.view?.viewBox,styles=emphasis.segments.map(r=>({start:r.start,end:r.end,bold:r.bold,italic:false,ink:'#000000'}));
+  const fit=planAdaptivePdfParagraph({target,sourceScopes:plan.scopes,page,protectedScopes:plan.protectedSource,nominalSize:Math.min(...plan.lines.map(r=>r.h)),styles,baseStyle:{bold:false,italic:false,ink:'#000000'},measure,isVacant,current:live});
+  return fit&&live()?Object.freeze({fit,edition:emphasis.edition,page:emphasis.page,members:emphasis.members,sourceSHA:emphasis.sourceSHA,targetSHA:emphasis.targetSHA,current:live,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'}):null;
  }catch{return null;}
 }
 // Exact complete-group physical flow contract. This is not a renderer or a
