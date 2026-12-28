@@ -75,7 +75,7 @@ try{
  const preview=await pixels(['pdf-compare-before','pdf-compare-after']);check(preview,'preview');
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:55000}),page.locator('#save').click()]);
  const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
- await page.locator('#finished-pair summary').click();await page.locator('#pair-source').setInputFiles(input);
+ assert.equal(await page.locator('#finished-pair').isVisible(),false,'legacy two-file comparison is not available in ordinary UI');await page.locator('#finished-pair').evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});await page.locator('#finished-pair summary').click();await page.locator('#pair-source').setInputFiles(input);
  await page.locator('#pair-translation').setInputFiles({name:'independently-reopened-output.pdf',mimeType:'application/pdf',buffer:bytes});
  await page.locator('#pair-open').click();await expect(page.locator('#pair-stage')).toHaveAttribute('data-ready','true',{timeout:45000});
  const saved=await pixels(['pair-before','pair-after']);check(saved,'save independent PDF reopen');

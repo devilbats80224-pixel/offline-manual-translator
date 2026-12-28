@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import {readVetted,replaceVettedAutomaticForCapacityTest} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
@@ -83,7 +84,7 @@ try{
    await page.locator('.doc-tab').waitFor({state:'detached'});
   }
   assert.equal(await page.locator('#memory-enabled').isChecked(),true);
-  assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+  await openUtility(page,'settings');await page.locator('#saved-results-enabled').uncheck();await page.locator('#settings-open').click();assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});

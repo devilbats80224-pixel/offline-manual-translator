@@ -177,8 +177,7 @@ async function verifyReconstructed(view){
 }
 async function verifyReconstructedDownload(page,view){
  if(!isReconstructed)return;
- const more=view.locator('#result-more');
- if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+ const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
  const reading=view.locator('#reading');
  need(await reading.isVisible()&&await reading.isEnabled(),'reading download control not visible/enabled after actual disclosure');
  const html=(await downloaded(page,view,'#reading')).toString('utf8');
@@ -196,8 +195,7 @@ async function verifyReconstructedDownload(page,view){
  need(primary+supplemental===reconstructedRoles.members,'reading download exact role coverage');
 }
 async function openWorkspaceTools(view){
- const more=view.locator('#result-more');
- if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:15000});
+ const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
  need(await view.locator('#workspace-save').isVisible()&&await view.locator('#workspace-open').isVisible(),'workspace controls not visible after actual disclosure');
 }
 const normalizedBox=([l,b,r,t])=>[l/612,(792-t)/792,r/612,(792-b)/792];

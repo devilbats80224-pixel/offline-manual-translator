@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
@@ -164,9 +165,9 @@ try{
     // Existing ordinary UI exposes the actual already-produced render report.
     // Only its allowlisted placement states are retained, not row/reason text.
     try{
-     const resultMore=page.locator('#result-more'),feature=page.locator('#layout-download-option');
+     const feature=page.locator('#layout-download-option');
      if(await feature.getAttribute('hidden')===null){
-      if(await resultMore.getAttribute('open')===null)await resultMore.locator('summary').click({timeout:4000});
+      await openUtility(page,'tools');
       const [reportFile]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
       try{
        const path=await reportFile.path();

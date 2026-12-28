@@ -1,4 +1,4 @@
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
@@ -118,7 +118,7 @@ try{
  await pg.locator('#region-remember').click();
  assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
  assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only after explicitly disabling memory');
- await openAdvanced(pg,'memory-options');
+ await openUtility(pg,'settings');
  const exp=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-export')).click();
  const memory=await readFile(await (await exp).path());
  const md=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-md')).click();

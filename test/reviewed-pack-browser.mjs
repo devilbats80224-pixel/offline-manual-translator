@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -160,7 +161,7 @@ try {
     const p=await cx.newPage();p.on('worker',()=>workers++);
     await p.goto(url);
     assert.equal(await p.evaluate(()=>localStorage.length),seedsLegacy?1:0,'only legacy migration fixture may pre-seed one key');
-    assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
+    await openUtility(p,'settings');await p.locator('#saved-results-enabled').uncheck();await p.locator('#settings-open').click();assert.equal(await p.locator('#repeat-enabled').isChecked(),false);
     if(seedsLegacy){
      assert.equal(await p.locator('#memory-enabled').isChecked(),true);
      await p.waitForFunction(()=>/1 筆可套用的修正.*1 筆舊記錄/u.test(document.getElementById('memory-count').textContent));

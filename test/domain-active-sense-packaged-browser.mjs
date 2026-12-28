@@ -8,7 +8,7 @@ import {resolve} from 'node:path';
 import {defaultTerms} from '../src/glossary.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {makeWorkspace} from '../src/workspace.mjs';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
 
 const full=resolve('dist/維修手冊_離線翻譯.html'),lite=resolve('dist/維修手冊_輕量翻譯.html');
 const terms=new Map(parseGlossary(defaultTerms('fab')));
@@ -55,9 +55,9 @@ try{
   verifyKnown(await pair(page,2));assert.deepEqual((await pair(page,1)).target,[badSource]);
  });
  await usePackage(lite,async page=>{
-  await page.locator('#reference-tools > summary').click();
-  await page.locator('#reference-tools summary').filter({hasText:'進階：指定現場術語'}).click();
-  const text=page.locator('#terms');await text.fill(glossary);await (await openAdvanced(page,'prep')).click();
+  await openUtility(page,'settings');
+  
+  const text=page.locator('#terms');await text.fill(glossary);assert.equal(await page.locator('#prep').isVisible(),false);await page.locator('#prep').dispatchEvent('click');
   await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('已啟用'),null,{timeout:10000});
   await page.locator('#file').setInputFiles({name:'synthetic-fresh-source.pdf',mimeType:'application/pdf',buffer:fresh});
   await page.waitForFunction(()=>document.getElementById('count')?.textContent==='正文 1 / 1',null,{timeout:30000});

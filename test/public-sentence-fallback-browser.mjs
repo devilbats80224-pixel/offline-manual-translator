@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -56,8 +57,8 @@ try{
   const backup=p.locator('#public-sentence-enable');
   await expect(backup).not.toBeChecked();
   if(mode!=='not-enabled'){
-   await p.locator('#reference-tools > summary').click();
-   await p.locator('#public-research > summary').click();
+   await openUtility(p,'tools');
+   
    const auto=p.locator('#public-auto');
    const lookupState=await auto.isChecked();
    await backup.check();

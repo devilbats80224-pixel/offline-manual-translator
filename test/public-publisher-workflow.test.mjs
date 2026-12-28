@@ -183,7 +183,7 @@ test('public technical readings require exact candidate ordinary and authenticat
 test('ordinary Save cannot be suppressed by a closed or unresolved preview',()=>{
  const probe=readFileSync(new URL('./public-publisher-save-browser.mjs',import.meta.url),'utf8');
  const shell=readFileSync(new URL('../src/shell.html',import.meta.url),'utf8');
- assert.match(shell,/<details id="preview-more"[^>]*>[\s\S]*?id="pdf-compare-close"[\s\S]*?<\/details>/u);
+ assert.match(shell,/<div id="preview-more"[^>]*>[\s\S]*?id="pdf-compare-close"[\s\S]*?<\/div>/u);
  assert.doesNotMatch(probe,/locator\('#pdf-compare-close'\)/u);
  assert.match(probe,/await check\('ordinary Save download',[\s\S]*?'#save'\)\.click[\s\S]*?await check\('open preview'/u);
  assert.match(probe,/state\.imagesReady==='true'&&state\.updating!=='true'/u);

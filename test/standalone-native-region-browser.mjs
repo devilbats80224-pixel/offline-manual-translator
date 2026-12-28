@@ -70,7 +70,7 @@ try{
   try{return await snap();}
   finally{await after.evaluate((el,[v,c])=>{el.style.visibility=v;el.style.clipPath=c;},previous);}
  }
- await page.locator('#preview-more > summary').click();
+ 
  regionActive=true;
  const w0=workers.length;
  let downloads=0;page.on('download',()=>downloads++);
