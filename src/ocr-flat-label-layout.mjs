@@ -1,6 +1,6 @@
 import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
-const tightMasks=new WeakMap(),tightCompositions=new WeakMap();
+const tightMasks=new WeakMap(),tightCompositions=new WeakMap(),retainedGraphicSupport=new WeakMap();
 const ownValue=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,"value")?d.value:undefined;};
 const samePixels=(a,b)=>{
  try{
@@ -185,7 +185,8 @@ export function proveOwnedTightGraphicMask({pixels,width,height,frame,source,wor
 // pigment support. Only the selected source/word components are cleared;
 // other components remain occupied. The interpolated hidden background is
 // a Preview-only visual reconstruction, not a recovered original photo.
-export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{}}={}){
+export function proveOwnedVariedGraphicMask(args={}){return variedGraphicMask(args);}
+function variedGraphicMask({pixels,width,height,frame,source,words=[],note=()=>{}}={},cross=null){
  const held=r=>{note(r);return null;},rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]>q[0]&&q[3]>q[1]&&q[2]<=width&&q[3]<=height,contains=(a,b)=>b.every((v,i)=>i<2?v>=a[i]:v<=a[i]),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>350000||!(pixels instanceof Uint8ClampedArray)||pixels.length!==width*height*4||!rect(frame)||!rect(source)||!contains(frame,source)||!Array.isArray(words)||words.length>85||words.some(q=>!rect(q)||!contains(source,q)))return held('dimensions');
  const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
@@ -211,7 +212,7 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  if(darkest<0||lum[darkest]>=freeFloor||freeShoulder<=lum[darkest])return held('ink-unresolved');
  const ink=Array.from(original.subarray(darkest*4,darkest*4+3)),direction=ink.map((v,c)=>v-background[c]),length=direction.reduce((n,v)=>n+v*v,0);
  if(!length||freeMedian<=lum[darkest])return held('ink-unresolved');
- const core=new Uint8Array(n),weak=new Uint8Array(n),owned=new Uint8Array(n),available=new Uint8Array(n),seen=new Uint8Array(n);
+ const core=new Uint8Array(n),weak=new Uint8Array(n),owned=new Uint8Array(n),available=new Uint8Array(n),seen=new Uint8Array(n),retainedSupport=new Uint8Array(n),crossed=new Uint8Array(n);
  const pigment=j=>direction.reduce((a,v,c)=>a+v*(original[j*4+c]-background[c]),0);
  const freePigmentShoulder=quantile(freePixels.map(pigment),.95),colorDistance=j=>Math.max(...background.map((v,c)=>Math.abs(original[j*4+c]-v))),freeDistances=freePixels.map(colorDistance),q1=quantile(freeDistances,.25),q3=quantile(freeDistances,.75),colorFence=q3+3*(q3-q1);
  const wordOwner=j=>words.some(q=>inside(q,l+j%w,t+Math.floor(j/w)));
@@ -239,6 +240,14 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
  let count=0,components=0;
  for(let j=0;j<n;j++)if(core[j]&&!seen[j]){
   const q=[j];seen[j]=1;let wordOwned=false,hasForeignCore=false;
+  // The high-resolution source-only pass may inspect additional connected
+  // pixels only if the independently proved host source actually supports
+  // the same physical pixel cell. These remain retained, never owned paint.
+  const follow=(m,X,Y,strongPixel)=>{
+   if(strongPixel&&(!cross||!cross(X,Y))){hasForeignCore=true;return;}
+   available[m]=0;retainedSupport[m]=1;
+   if(cross&&!seen[m]){seen[m]=1;crossed[m]=1;q.push(m);}
+  };
   for(let k=0;k<q.length;k++){
    const v=q[k],xx=v%w,yy=Math.floor(v/w),x=l+xx,y=t+yy;
    if(core[v])for(let a=0;a<words.length;a++)if(inside(words[a],x,y))wordOwned=true;
@@ -254,17 +263,18 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
      // A softly antialiased pixel outside is retained and unavailable,
      // not evidence of a strong foreign object. Real strong connected
      // exterior foreground is still a refusal.
-     if(strong(m))hasForeignCore=true;
+     if(strong(m))follow(m,X,Y,true);
      // A pale same-pigment connected exterior may be within the measured
      // background color class; nevertheless it is retained, not target
-     // vacancy. Do not reject unrelated ordinary free pixels.
-     if(supported(m))available[m]=0;
+     // vacancy. If the high path follows a connected exterior edge, keep
+     // examining it for every further genuine strong foreign component.
+     if(supported(m)){available[m]=0;retainedSupport[m]=1;if(crossed[v]&&!strong(m))follow(m,X,Y,false);}
      continue;
     }
     // A weak connected edge may extend inside the OCR line,
     // but an independently unowned strong shape cannot become a source
     // glyph solely by touching a recognized word.
-    if(!wordOwner(m)&&strong(m)){hasForeignCore=true;continue;}
+    if(!wordOwner(m)&&strong(m)){follow(m,X,Y,true);continue;}
     if((core[m]||weak[m])&&!seen[m]){seen[m]=1;q.push(m);}
    }
   }
@@ -272,7 +282,7 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
   // strong component cannot be erased as source merely because OCR is near.
   if(hasForeignCore)return held('connected-foreign');
   if(!wordOwned)continue;
-  components++;for(const v of q){owned[v]=1;available[v]=1;count++;const x=l+v%w,y=t+Math.floor(v/w);for(let a=0;a<words.length;a++)if(inside(words[a],x,y))ownedWords[a]=true;}
+  components++;for(const v of q){if(crossed[v])continue;owned[v]=1;available[v]=1;count++;const x=l+v%w,y=t+Math.floor(v/w);for(let a=0;a<words.length;a++)if(inside(words[a],x,y))ownedWords[a]=true;}
  }
  if(!count||!components)return held('ink-unresolved');
  if(ownedWords.some(v=>!v))return held('word-ink-unresolved');
@@ -292,7 +302,8 @@ export function proveOwnedVariedGraphicMask({pixels,width,height,frame,source,wo
   for(let c=0;c<3;c++)replacement[j*4+c]=Math.round(neighbors.reduce((a,v,k)=>a+original[v*4+c]*weights[k],0)/sum);
   replacement[j*4+3]=255;
  }
- return brandTightMask({background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false});
+ const proof=brandTightMask({background,ink,mask:owned,available,replacement,original,w,h,count,components,mode:'varied',sourceOnly:true,paintAuthority:false});
+ retainedGraphicSupport.set(proof,retainedSupport);return proof;
 }
 
 // The strict flat sampler cannot distinguish a pale rasterized glyph
@@ -308,6 +319,68 @@ export function proveOwnedGraphicMaskForPreview(args={}){
   reason=null;value=proveOwnedVariedGraphicMask({...args,note});
  }
  return {value,refusal:value?null:reason,firstRefusal:first};
+}
+
+// The actual host and independently higher-sampled original planes refer
+// to the same upright source geometry. Source-derived pixel-cell projection
+// is exact; it does not invent a margin or an epsilon around OCR boxes.
+function graphicPixelRatio(a,b){
+ const fraction=n=>{const m=String(n).match(/^(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/iu);if(!m)return null;
+  const tail=m[2]??'',exp=Number(m[3]??0)-tail.length,v=BigInt(m[1]+tail);
+  return exp>=0?[v*10n**BigInt(exp),1n]:[v,10n**BigInt(-exp)];};
+ const x=fraction(a),y=fraction(b);return x&&y&&x[0]>0n&&y[0]>0n?[x[0]*y[1],x[1]*y[0]]:null;
+}
+export function proveOwnedGraphicMaskPair({high,host,sourceBox,wordBoxes,frameBox,current}={}){
+ try{
+  if(typeof current!=='function'||current()!==true)return null;
+  // Preserve the previously independently proved source routes, including
+  // source scopes with no retained word geometry. Cross-resolution evidence
+  // is relevant only to this exact measured higher-plane refusal.
+  const hostResult=proveOwnedGraphicMaskForPreview(host?.args),highResult=proveOwnedGraphicMaskForPreview(high?.args);
+  if(current()!==true)return null;
+  if(!hostResult.value||highResult.value||highResult.refusal!=='connected-foreign'||!Array.isArray(wordBoxes)||!wordBoxes.length)return {host:hostResult,high:highResult};
+  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+  const capture=p=>{
+   const {args,view,origin}=p??{},matrix=view?.transform,viewBox=view?.viewBox;
+   if(!args||!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isSafeInteger)||
+      !Array.isArray(matrix)||matrix.length!==6||!matrix.every(Number.isFinite)||matrix[0]<=0||matrix[1]!==0||matrix[2]!==0||matrix[3]!==-matrix[0]||
+      view.rotation!==0||view.offsetX!==0||view.offsetY!==0||!Array.isArray(viewBox)||viewBox.length!==4||!viewBox.every(Number.isFinite)||
+      typeof view.convertToViewportPoint!=='function')return null;
+   const project=q=>{const a=view.convertToViewportPoint(q[0],q[3]),z=view.convertToViewportPoint(q[2],q[1]);
+    return [Math.floor(a[0])-origin[0],Math.floor(a[1])-origin[1],Math.ceil(z[0])-origin[0],Math.ceil(z[1])-origin[1]];};
+   const ob=origin.slice(),mv=matrix.slice(),vb=viewBox.slice(),convert=view.convertToViewportPoint,words=wordBoxes.map(q=>q.slice()),source=sourceBox.slice(),frame=frameBox.slice();
+   const fixed=()=>p.args===args&&p.view===view&&p.origin===origin&&same(origin,ob)&&view.transform===matrix&&same(matrix,mv)&&view.viewBox===viewBox&&same(viewBox,vb)&&
+    view.rotation===0&&view.offsetX===0&&view.offsetY===0&&view.convertToViewportPoint===convert&&same(sourceBox,source)&&same(frameBox,frame)&&wordBoxes.length===words.length&&wordBoxes.every((q,i)=>same(q,words[i]))&&
+    same(args.source,project(sourceBox))&&same(args.frame,project(frameBox))&&args.words.length===words.length&&args.words.every((q,i)=>same(q,project(wordBoxes[i])));
+   return fixed()?{args,origin:ob,matrix:mv,viewBox:vb,fixed}:null;
+  };
+  const highPlane=capture(high),hostPlane=capture(host);
+  if(!highPlane||!hostPlane||!same(highPlane.viewBox,hostPlane.viewBox)||highPlane.matrix[0]<=hostPlane.matrix[0])return {host:hostResult,high:highResult};
+  let active=true;const live=()=>{try{return active=active&&highPlane.fixed()&&hostPlane.fixed()&&current()===true&&highPlane.fixed()&&hostPlane.fixed();}catch{return active=false;}};
+  if(!live())return null;
+  const proof=hostResult.value,privateMask=tightMasks.get(proof),retained=retainedGraphicSupport.get(proof),ratio=graphicPixelRatio(hostPlane.matrix[0],highPlane.matrix[0]);
+  if(!privateMask?.current()||!ratio)return {host:hostResult,high:highResult};
+  // Exact rational scale of two actual viewport pixel cells. A positive
+  // overlap with real owned ink or its independently retained connected
+  // weak fringe is required; mere adjacency or free pixels cannot qualify.
+  const [num,den]=ratio,hostFrame=hostPlane.args.frame,highOrigin=highPlane.origin,hostOrigin=hostPlane.origin;
+  const floor=n=>n>=0n?n/den:-((-n+den-1n)/den),ceil=n=>-floor(-n);
+  const cells=(v,axis)=>{const start=BigInt(v+highOrigin[axis])*num-BigInt(hostOrigin[axis])*den,end=start+num;return [Number(floor(start)),Number(ceil(end))];};
+  const cross=(X,Y)=>{
+   // No callback or mutable external dispatch occurs during this exact
+   // synchronous cell scan. The private host source is checked on both
+   // sides of the complete proof, not rescanned for every glyph pixel.
+   const [a,z]=cells(X,0),[b,t]=cells(Y,1);
+   for(let y=b;y<t;y++)for(let x=a;x<z;x++){
+    if(x<hostFrame[0]||x>=hostFrame[2]||y<hostFrame[1]||y>=hostFrame[3])continue;
+    const j=(y-hostFrame[1])*proof.w+x-hostFrame[0];
+    if(proof.mask[j]||retained?.[j])return true;
+   }return false;
+  };
+  let reason=null;const value=variedGraphicMask({...highPlane.args,note:r=>reason=r},cross);
+  if(!live()||!privateMask.current())return null;
+  return {host:hostResult,high:{value,refusal:value?null:reason,firstRefusal:highResult.firstRefusal}};
+ }catch{return null;}
 }
 
 // Actual available pixels may have an irregular occupied shape. Choose the
