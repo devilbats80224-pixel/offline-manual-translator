@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {denseOwnDataArray} from '../src/source-graphic-inventory.mjs';
 import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
 import {domainCandidateIndex} from '../src/domain-candidate-admission.mjs';
-import {nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,nativeSemanticGroupCurrent,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent} from '../src/source-semantic-group.mjs';
+import {nativeSemanticGroupsForPage,reviewedNativeSingletonGroupsForPage,nativeSemanticGroupCurrent,reviewedShortStepTarget,translateNativeContinuedParagraph,completeParagraphParts,completeParagraphSentences,commitContinuedParagraphReading,continuedParagraphReadingCurrent,currentApprovedCommittedParagraphReading} from '../src/source-semantic-group.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished,splitLong,renderText} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -21,9 +21,11 @@ import {detectDocumentProfile} from '../src/document-profile.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton} from '../src/public-reconstructed-body-reading.mjs';
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
+import {nativeMainBodyProjectionRevoked,prepareNativeMainBodyProjection} from '../src/native-main-body-projection.mjs';
+import {verifyNativeMainBodyProjectionSource,verifyNativeMainBodyRestoreSource} from './native-main-body-projection-source-fixture.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
-export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted,onCommittedBatch,ownedDocument}={}){
+export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitted,onCommittedBatch,ownedDocument,sourceBytes}={}){
  const expected=pin.groups.filter(g=>g.singletonBeforeProvider);if(!expected.length)return {groups:0,negatives:0};
  const owned=ownedDocument??{...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(doc.sections,doc.fileDigest),publicReconstructedBodyReadingAt:p=>p===pin.page?proof:null},index=pin.page-1,s=owned.sections[index];
  assert.equal(owned.sections,doc.sections);assert.equal(owned.fileDigest,doc.fileDigest);assert.equal(owned.publicReconstructedBodyReadingAt(pin.page),proof);
@@ -72,12 +74,21 @@ export async function verifyReviewedSingletonSource(doc,app,proof,pin,{onCommitt
    assert.ok(commitContinuedParagraphReading(reading,owned,v.paragraphReadCurrent));assert.ok(continuedParagraphReadingCurrent(reading,owned));
    const body={label:s.label,lines:s.units.map(x=>x.text),result:s.units.map(x=>x.text),unresolved:s.units.map(x=>x===u)},job={doc:owned,sections:[body],profile,automaticScope:scope};
    if(onCommitted)await onCommitted({doc:owned,body,job,reading,mode:sop?'sop':'ordinary',ordinal,page:pin.page});
-   const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),bindings={memoryPending:false,coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>profile,sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent};
+   if(sourceBytes&&!onCommitted){
+    const approved=currentApprovedCommittedParagraphReading(reading,owned,pin.page);assert.equal(approved?.singleMemberMainRole,'reviewed-native-singleton-v1');
+    await verifyNativeMainBodyProjectionSource({doc:owned,section:s,reading,sourceBytes,appSource:app});
+    if(!sop){const restored=await verifyNativeMainBodyRestoreSource({doc:owned,section:s,reading,sourceBytes,appSource:app,ordinary:true});assert.deepEqual(restored,{restored:true,physical:'held',sourceSHA:g.sourceSHA,targetSHA:g.targetSHA});}
+   }
+
+   const a=app.indexOf('async function reconstructedBodySection('),b=app.indexOf('function card(',a),bindings={memoryPending:false,coverageRevision:()=>revision,termsFor:()=>terms,memoryScopeFor:()=>scope,fileCorrectionScope:()=>'document-scope',scopeFor:()=>profile,sourceConflictFor:()=>false,findScopedCorrection:()=>null,corrections:[],guardDomainSenseDraft,readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readPublicPrimaryBodyReading,continuedParagraphReadingCurrent,nativeMainBodyProjectionRevoked,prepareNativeMainBodyProjection};
    const displays=new Function(...Object.keys(bindings),app.slice(a,b)+'return {reconstruct:reconstructedBodySection,paragraph:nativeParagraphSection,put:(body,r)=>nativeParagraphReadings.set(body,[r])};')(...Object.values(bindings));displays.put(body,reading);
    const combined=await displays.reconstruct(job,body);assert.ok(!combined||!combined.section.result.includes(reading.text));assert.deepEqual(displays.paragraph(job,body,{singletonOnly:true}).section.result,[reading.text]);negatives++;
    assert.equal(await build({hit:{text:'已有核准內容'}})(u,0),undefined);negatives++;
    ownerBlocked=true;assert.equal(await build()(u,0),undefined);ownerBlocked=false;negatives++;
    const altered=new Map(terms),word=group.source.match(/[A-Za-z]{3,}/u)[0].toLowerCase();altered.set(word,'測試術語');assert.equal(await build({effectiveTerms:altered})(u,0),undefined);negatives++;
+   const sameValue=new Map(terms);Object.defineProperty(sameValue,'userKeys',{value:new Set([word])});
+   assert.equal(await build({effectiveTerms:sameValue})(u,0),undefined);
+
    const glossaryPins=g.singletonBeforeProvider.sourceGlossary;
    if(glossaryPins){
     // Actual document-derived approved term values, not a user baseline.

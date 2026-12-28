@@ -1,3 +1,4 @@
+import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -168,7 +169,7 @@ try {
     if(seedsLegacy){
      assert.equal(await p.locator('#memory-enabled').isChecked(),true);
      await p.waitForFunction(()=>/1 筆可套用的修正.*1 筆舊記錄/u.test(document.getElementById('memory-count').textContent));
-     assert.match(await p.locator('#memory-count').textContent(),/0 筆自動驗過的句子/u,'old unscoped record must not become automatically learned memory');
+     const base=await verifyContextualBackfillBoot(p,{fresh:true});assert.equal(base.verified,contextualSeedCount);assert.match(await p.locator('#memory-count').textContent(),new RegExp(contextualSeedCount+' 筆自動驗過的句子','u'),'old unscoped record must not add to independently approved base');
     }
     const start=performance.now();
     await p.locator('#file').setInputFiles({name:label+'.pdf',mimeType:'application/pdf',buffer:payload});
