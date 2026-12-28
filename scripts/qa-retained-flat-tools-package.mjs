@@ -52,4 +52,6 @@ const newManifest=oldManifest.replace(oldHash+'  維修手冊_離線翻譯.html'
 const recheck=final.toString('utf8');assert.equal(sha(Buffer.from(recheck.slice(prefix.length,recheck.length-nextSuffix.length))),sha(Buffer.from(assetBytes)));
 await writeFile(packedPath+'.candidate',final,{flag:'wx'});await rename(packedPath+'.candidate',packedPath);
 await writeFile('dist/SHA256SUMS',newManifest);
-console.log(JSON.stringify({diagnosticOnly:true,oldHash,newHash,oldBytes:packedBytes.length,newBytes:final.length,identicalAssetBytes:Buffer.byteLength(assetBytes),assetSHA:sha(Buffer.from(assetBytes)),semanticRecipe:nextRecipe,oldPrefixExact:true,sourceModelAssetChange:false}));
+const receipt={diagnosticOnly:true,productCommit:oldCommit,fixCommit:newCommit,oldHash,newHash,oldBytes:packedBytes.length,newBytes:final.length,identicalAssetBytes:Buffer.byteLength(assetBytes),assetSHA:sha(Buffer.from(assetBytes)),semanticRecipe:nextRecipe,oldPrefixExact:true,sourceModelAssetChange:false};
+await writeFile('dist/qa-flat-tools-receipt.json',JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+console.log(JSON.stringify(receipt));
