@@ -9,7 +9,7 @@ import {createCanvas,ImageData} from '@napi-rs/canvas';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {captureOrdinaryDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
-import {prepareOrdinaryDraftNativeParagraphAdaptiveSource,readAdaptiveParagraphSource,readOrdinaryAdaptivePrimarySource} from '../src/native-ordinary-primary-adaptive-source.mjs';
+import {prepareOrdinaryDraftNativeParagraphAdaptiveSource,readAdaptiveParagraphSource,readOrdinaryAdaptivePrimarySource,ordinaryDraftAdaptiveSourceMatches} from '../src/native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,mergeAdaptiveParagraphHostPreview,readAdaptiveParagraphPreviewReceipt,prepareAdaptiveParagraphSaveCandidate} from '../src/pdf-adaptive-paragraph-carrier.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
@@ -46,10 +46,10 @@ test('actual ordinary embedded native source and complete target enter physical 
  try{
   const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
   assert.ok(token,'actual source proof last closed stage: '+stages.at(-1));const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.paintAuthority===false);
-  assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(readOrdinaryAdaptivePrimarySource(token),null,'ordinary draft is not the reviewed primary source reader');
+  assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,2),true);assert.equal(ordinaryDraftAdaptiveSourceMatches({...token},f.committedTarget,2),false);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,1),false);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,'替代內容',2),false);assert.equal(readOrdinaryAdaptivePrimarySource(token),null,'ordinary draft is not the reviewed primary source reader');
   assert.equal(await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,ordinaryDraftOwner:{...f.ordinaryDraftOwner}}),null);
   const candidate=await prepareAdaptiveParagraphPreviewCandidate({source:f.source,sourceToken:token,open,createCanvas:canvas,previewScale:1,onStage:s=>stages.push(s)});
-  assert.ok(candidate,'actual visible draft carrier closed stages: '+stages.slice(-20).join(','));assert.equal(candidate.binding.draftOnly,true);
+  assert.ok(candidate,'actual visible draft carrier closed stages: '+stages.slice(-20).join(','));assert.equal(candidate.binding.draftOnly,true);assert.ok(candidate.binding.proof[0].source.every(r=>r.changed>0));
   const reader=open(f.source),d=await reader.promise,pg=await d.getPage(1),viewport=pg.getViewport({scale:1}),before=canvas(300,180),after=canvas(300,180);
   try{
    await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,300,180),0,0);
@@ -58,7 +58,7 @@ test('actual ordinary embedded native source and complete target enter physical 
    const receipt=readAdaptiveParagraphPreviewReceipt(candidate,f.source,'normal');assert.ok(receipt?.wholePageComposed&&receipt.binding.draftOnly&&receipt.target===f.committedTarget);
    assert.equal(await prepareAdaptiveParagraphSaveCandidate({previewCandidate:candidate,source:f.source,open,createCanvas:canvas}),null);
   }finally{await reader.destroy();}
-  f.body.result[f.ordinal]='替代內容';assert.equal(readAdaptiveParagraphSource(token),null);
+  f.body.result[f.ordinal]='替代內容';assert.equal(readAdaptiveParagraphSource(token),null);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,2),false);
  }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
 });
 test('actual long ordinary original retains full raw transcript without reviewed-complete authority',async()=>{
