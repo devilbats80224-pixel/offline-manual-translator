@@ -335,7 +335,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   upstream?.removeEventListener('abort',close);
   const owned=[...new Set([...slots.values()].map(s=>s.task))];
   slots.clear();sharedTask=null;
-  closing=Promise.resolve(cleanupPromise).catch(()=>{}).then(()=>Promise.allSettled(owned.map(task=>Promise.resolve().then(()=>task.destroy()))));
+  closing=Promise.allSettled(owned.map(task=>Promise.resolve().then(()=>task.destroy())));
   return closing;
  }
  if(upstream?.aborted)close();
@@ -368,7 +368,7 @@ export function createDocumentIllustrationSession(open, readRange, upstream, isC
   }catch(error){await close();throw error;}
   finally{slot.busy=false;slot.range=null;
    if(sharedSource&&source&&!stopped()&&![...slots.values()].some(s=>s.busy)){
-    const cleanup=Promise.resolve().then(()=>source.cleanup?.());cleanupPromise=cleanup;try{await cleanup;if(!stopped())observe?.('band-cleanup',last);}catch(error){await close();throw error;}finally{if(cleanupPromise===cleanup)cleanupPromise=null;}
+    const cleanup=Promise.resolve().then(()=>source.cleanup?.());cleanupPromise=cleanup;try{await cleanup;if(!stopped())try{observe?.('band-cleanup',last);}catch{/* Diagnostic only. */}}catch(error){await close();throw error;}finally{if(cleanupPromise===cleanup)cleanupPromise=null;}
    }
   }
  }};
