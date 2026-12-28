@@ -1,0 +1,75 @@
+name: Exact retained Android current-file consent control
+on:
+  push:
+    branches:
+      - qa/translator-exact-mobile-consent-20261229
+    paths:
+      - '.github/workflows/translator-consent-mobile-once.yml'
+permissions:
+  contents: read
+  actions: read
+env:
+  PRODUCT_COMMIT: 293845b81da1fda39e425a26d65dbc56c803c641
+  TEST_COMMIT: 144023fa0c82bde3824ad444b1e6f1df0893ec13
+  TEST_TREE: 09415897418483bb574ac06399ceb46e77dac795
+  ARTIFACT_ID: '18086070792'
+  PRODUCER_RUN: '52378963447'
+  ARTIFACT_BYTES: '93368205'
+  ARTIFACT_SHA: e66341e96e46fde782fc05f0290b9869acfed5c6d9d7735e398823cc8fb09bac
+jobs:
+  known:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/qa/translator-exact-mobile-consent-20261229' && github.run_attempt == 1 && github.event.before == '144023fa0c82bde3824ad444b1e6f1df0893ec13'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.22.3'
+      - name: Verify exact test-only successor and existing prior artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$TEST_COMMIT"
+          test "$(git rev-parse HEAD^^)" = "$PRODUCT_COMMIT"
+          test "$(git rev-parse "$TEST_COMMIT^{tree}")" = "$TEST_TREE"
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/translator-consent-mobile-once.yml"
+          test "$(git diff --name-only HEAD^^ HEAD^)" = "test/consented-excerpts-browser.mjs"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$RUNNER_TEMP/retained.json"
+          python3 -B - <<'PY'
+          import json,os
+          p=json.load(open(os.path.join(os.environ['RUNNER_TEMP'],'retained.json')))
+          assert p['id']==int(os.environ['ARTIFACT_ID']) and p['name']=='offline-html' and not p['expired']
+          assert p['size_in_bytes']==int(os.environ['ARTIFACT_BYTES']) and p['digest']=='sha256:'+os.environ['ARTIFACT_SHA']
+          assert p['workflow_run']['id']==int(os.environ['PRODUCER_RUN']) and p['workflow_run']['head_sha']==os.environ['PRODUCT_COMMIT']
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/current-package.zip"
+          test "$(wc -c < "$RUNNER_TEMP/current-package.zip")" = "$ARTIFACT_BYTES"
+          test "$(sha256sum "$RUNNER_TEMP/current-package.zip" | cut -d' ' -f1)" = "$ARTIFACT_SHA"
+          python3 -B - <<'PY'
+          import zipfile,pathlib,os,stat
+          dest=pathlib.Path('dist')
+          assert not dest.exists()
+          with zipfile.ZipFile(os.path.join(os.environ['RUNNER_TEMP'],'current-package.zip')) as z:
+           for f in z.infolist():
+            q=pathlib.PurePosixPath(f.filename)
+            assert not q.is_absolute() and '..' not in q.parts and not stat.S_ISLNK(f.external_attr>>16)
+           z.extractall(dest)
+          PY
+          (cd dist && sha256sum -c SHA256SUMS)
+          test "$(wc -c < dist/維修手冊_離線翻譯.html)" = 129837895
+          rm "$RUNNER_TEMP/current-package.zip" "$RUNNER_TEMP/retained.json"
+          test "$(sha256sum package-lock.json | cut -d' ' -f1)" = ff490290ae63c89d868344efcebf11a326e71a68129b06986a203e2776bd6bb7
+          test ! -d fixtures
+      - name: Existing locked Android browser and CJK font
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - name: Existing actual synthetic Android current-file consent regression
+        timeout-minutes: 3
+        run: node test/consented-excerpts-browser.mjs android-chromium
