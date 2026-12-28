@@ -1,6 +1,14 @@
+import {reviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {compactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
 const tightMasks=new WeakMap(),tightCompositions=new WeakMap();
-const samePixels=(a,b)=>a?.length===b?.length&&a.every((x,i)=>x===b[i]);
+const samePixels=(a,b)=>{
+ try{
+  if(Array.isArray(a)){if(!Array.isArray(b)||Object.getPrototypeOf(a)!==Array.prototype||Reflect.ownKeys(a).length!==a.length+1||a.length!==b.length)return false;
+   for(let i=0;i<a.length;i++){const q=Object.getOwnPropertyDescriptor(a,String(i));if(!q||!Object.hasOwn(q,'value')||q.value!==b[i])return false;}return true;}
+  const clamped=reviewedFixedBytes(a,true);if(!reviewedFixedBytes(a,clamped)||!reviewedFixedBytes(b,clamped)||a.length!==b.length)return false;
+  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;
+ }catch{return false;}
+};
 function brandTightMask(record){
  const fields=['original','mask','background','ink',...(record.mode==='varied'?['available','replacement']:[])],refs=fields.map(k=>record[k]),copies=refs.map(x=>x.slice()),w=record.w,h=record.h,mode=record.mode;let live=true;
  const current=()=>{try{return live=live&&record.w===w&&record.h===h&&record.mode===mode&&fields.every((k,i)=>record[k]===refs[i]&&samePixels(refs[i],copies[i]));}catch{return live=false;}};
