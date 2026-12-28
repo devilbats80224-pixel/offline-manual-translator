@@ -88,6 +88,13 @@ test('partial retained preview does not require unrelated completion, but exact 
  assert.equal(retainedDamagedPreviewEligible(args),true);assert.equal(retainedDamagedPreviewEligible({...args,partial:false}),false);assert.equal(retainedDamagedPreviewEligible({...args,placements:[{rowId:2}]}),false);
  const original=new Uint8Array(16).fill(255),base=original.slice(),visible=original.slice();base[0]=15;visible[8]=30;
  const delta=mergeReviewedDamagedPreviewPixels(original,base,visible,4,1,[[0,0,1,1],[1,0,2,1]]);assert.ok(delta);assert.equal(delta.merged[0],base[0]);assert.equal(delta.merged[8],30);assert.equal(delta.changed,1);
+ // Same already-present target pixel is an adaptive no-op, not a new
+ // write or claim. A conflicting prior cell and all protected new writes
+ // stay held, and old damaged composition remains unchanged.
+ const identical=visible.slice();identical[0]=15;
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,identical,4,1,[]),null);
+ const samePrior=mergeReviewedDamagedPreviewPixels(original,base,identical,4,1,[[0,0,1,1]],undefined,{allowIdenticalPrior:true});assert.equal(samePrior?.changed,1);assert.equal(samePrior?.merged[0],15);
+ const conflict=identical.slice();conflict[0]=16;assert.equal(mergeReviewedDamagedPreviewPixels(original,base,conflict,4,1,[],undefined,{allowIdenticalPrior:true}),null);
  const g={ordinal:2,sourceSHA:'a'.repeat(64),targetSHA:'b'.repeat(64),rects:[[2,0,3,1]]},inputs={original,base,merged:delta.merged,width:4,height:1,groups:[g],changed:delta.changed};
  const receipt=await projectReviewedDamagedMergedRegions(inputs);assert.equal(receipt?.[0].changedPixels,1);assert.notEqual(receipt[0].beforeRegionSha,receipt[0].afterRegionSha);
  assert.equal(await projectReviewedDamagedMergedRegions({...inputs,groups:[{...g,rects:[[0,0,3,1]]}]}),null);
@@ -96,7 +103,7 @@ test('partial retained preview does not require unrelated completion, but exact 
 });
 
 test('current damaged preview retries only a genuinely named held owner and preserves its source, not arbitrary unknown failures',async()=>{
- const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=raw.indexOf('async function prepareRetainedHostPreview('),b=raw.indexOf('async function prepareHost(',a);assert.ok(a>=0&&b>a);
+ const raw=await readFile(new URL('../src/native-reviewed-damaged-host.mjs',import.meta.url),'utf8'),a=raw.indexOf('async function prepareRetainedHostPreview('),b=raw.indexOf('async function prepareHost(',a),leaseStart=raw.indexOf('function retainedPreviewSourceCurrent('),leaseEnd=raw.indexOf('function reviewedHostSourceCurrent(',leaseStart);assert.ok(a>=0&&b>a&&leaseStart>=0&&leaseEnd>leaseStart);
  const brands=new WeakMap(),source=new Uint8Array([1,2,3]),doc={fileDigest:'a'.repeat(64)},r={doc,ordinals:Object.freeze([4,5,9,11])},args={source,sourceSha:doc.fileDigest,ordinaryOrdinals:[]};
  let mode='known',current=true,attempts=[];
  const stub=async(row,live,options,seal,previewOnly)=>{assert.ok(previewOnly&&live()&&equalReviewedFixedBytes(source,seal));attempts.push([...row.ordinals]);
@@ -108,7 +115,7 @@ test('current damaged preview retries only a genuinely named held owner and pres
   const prepared=Object.freeze({current:live,host:{binding:{ordinals:row.ordinals}}});brands.set(prepared,{doc,source});return prepared;
  };
  const exact=a=>Array.isArray(a)&&denseOwnDataArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1;
- const run=new Function('reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes','own','exactArray','arrayCurrent','same','prepareHost','preparedPreviews',raw.slice(a,b)+'return prepareRetainedHostPreview;')(reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes,(o,k)=>o[k],exact,(a,b)=>exact(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]),(a,b)=>JSON.stringify(a)===JSON.stringify(b),stub,brands);
+ const run=new Function('reviewedFixedBytes','copyReviewedFixedBytes','equalReviewedFixedBytes','own','exactArray','arrayCurrent','same','prepareHost','preparedPreviews','const retainedPreviewSourceLeases=new WeakMap();'+raw.slice(leaseStart,leaseEnd)+raw.slice(a,b)+'return prepareRetainedHostPreview;')(reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes,(o,k)=>o[k],exact,(a,b)=>exact(a)&&a.length===b.length&&a.every((v,i)=>v===b[i]),(a,b)=>JSON.stringify(a)===JSON.stringify(b),stub,brands);
  const result=await run(r,()=>current,args);assert.deepEqual(attempts,[[4,5,9,11],[4,5,11]]);assert.deepEqual(result.heldOrdinals,[9]);assert.ok(brands.has(result)&&result.current());assert.deepEqual(r.ordinals,[4,5,9,11]);
  mode='second';attempts=[];const two=await run(r,()=>current,args);assert.deepEqual(attempts,[[4,5,9,11],[4,5,11],[4,11]]);assert.deepEqual(two.heldOrdinals,[5,9]);
  for(const m of ['unknown','foreign','stale']){mode=m;attempts=[];current=true;assert.equal(await run(r,()=>current,args),null,m);assert.equal(attempts.length,1);}

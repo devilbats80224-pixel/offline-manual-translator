@@ -1,9 +1,10 @@
+import {mergeReviewedDamagedPreviewPixels} from '../src/native-reviewed-damaged-host.mjs';
 import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent} from '../src/native-vector-optical-protection.mjs';
 import {deriveAdaptiveRecordedSourceScopes,deriveRecoveredRecordedSourceScopes,clipAdaptivePreviewFrame} from '../src/pdf-paragraph-reflow.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {captureNativeProtectedNeighborPlan,prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent} from '../src/native-protected-neighbor-optical.mjs';
+import {captureNativeProtectedNeighborPlan,prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent,nativeProtectedNeighborHostDeltaCurrent} from '../src/native-protected-neighbor-optical.mjs';
 import {proveRecoveredOverlappingSourceRows} from '../src/native-recovered-overlap-optical.mjs';
 import {atomicSourceProtectedGeometry} from '../src/pdf-native-atomic-removal-proof.mjs';
 import {reviewedSingletonSelectedRawSHAs} from '../src/pdf-native-scoped-omission.mjs';
@@ -62,6 +63,24 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   assert.ok(target);assert.ok(target.items.some(r=>r[0]==='Replacement'));assert.equal(target.items.some(r=>r[0]==='Second source row'),false);
   assert.equal(nativeProtectedVectorTargetCurrent(vector,{target:new Uint8Array(target.renders[0].pixels),current}),true);
   assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:target.renders[0].pixels,current}),true);
+  // A genuine earlier independent owner translated the adjacent heading on
+  // another rendered PDF. The second independently rendered replacement
+  // must preserve that current actual prior heading rather than restoring
+  // its old English ink, while preserving the source artwork exactly.
+  const priorDoc=await PDFDocument.load(source),priorPage=priorDoc.getPage(0);
+  priorPage.node.set(N('Contents'),priorDoc.context.register(priorDoc.context.flateStream([fills,content(0).replace('(Retained)','(Prepared)'),content(1),content(2)].join('\n'))));
+  const prior=await readReviewedVisiblePreviewPageAtScale(open,new Uint8Array(await priorDoc.save({useObjectStreams:false})),1,createCanvas,null,1);
+  assert.ok(prior);assert.ok(prior.items.some(r=>r[0].includes('Prepared')));
+  const previous=new Uint8Array(prior.renders[0].pixels),original=new Uint8Array(before.renders[0].pixels),isolated=new Uint8Array(target.renders[0].pixels);
+  assert.notDeepEqual(previous,original);
+  const merged=mergeReviewedDamagedPreviewPixels(original,previous,isolated,240,120,[],undefined,{allowIdenticalPrior:true});
+  assert.ok(merged,'actual prior and selected target deltas are physically compatible');assert.ok(merged.changed>0);
+  const legacyNeighbor=await prepareNativeProtectedNeighborSupport({plan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});
+  assert.ok(legacyNeighbor);
+  assert.equal(nativeProtectedNeighborTargetCurrent(legacyNeighbor,{target:merged.merged,current}),false,'actual prior pristine host gate RED on independently rendered changed neighboring heading');
+  assert.equal(nativeProtectedNeighborHostDeltaCurrent(neighbor,{isolated,base:previous,merged:merged.merged,current}),true,'retain actual prior translated neighbor, not pristine old ink');
+  assert.equal(nativeProtectedVectorTargetCurrent(vector,{target:merged.merged,current}),true);
+  for(let i=0;i<previous.length;i+=4)if([0,1,2,3].some(k=>previous[i+k]!==original[i+k]))assert.deepEqual(merged.merged.subarray(i,i+4),previous.subarray(i,i+4));
   const targetRect=[20,65,100,79],clipped=clipAdaptivePreviewFrame({original:after.renders[0],derived:target.renders[0],scopes:[targetRect],protectedScopes});
   assert.ok(clipped);assert.equal(clipped.discarded,0);
   const badVector=new Uint8Array(target.renders[0].pixels);let vectorCell=-1;
@@ -71,6 +90,8 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   const bad=new Uint8ClampedArray(after.renders[0].pixels),q=protectedScopes[0],x=Math.floor(q[0]),y=Math.floor(120-q[3]);let k=-1;
   for(let yy=y;yy<Math.ceil(120-q[1]);yy++)for(let xx=x;xx<Math.ceil(q[2]);xx++)if(bad[(yy*240+xx)*4]!==255)k=(yy*240+xx)*4;
   assert.ok(k>=0);bad[k]=255;bad[k+1]=255;bad[k+2]=255;
+  const tampered=merged.merged.slice();tampered[k]=tampered[k]===255?0:255;
+  assert.equal(nativeProtectedNeighborHostDeltaCurrent(neighbor,{isolated,base:previous,merged:tampered,current}),false,'second owner must not overwrite actual earlier neighbor');
   assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:bad,current}),false);assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:after.renders[0].pixels,current}),false);
  }finally{await filter?.close();await releaseRetainedAdaptiveAuthoredReadback(before);await task.destroy();}
 });

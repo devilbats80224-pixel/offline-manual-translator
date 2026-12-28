@@ -246,7 +246,7 @@ export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,sco
    const noteRole=reading.sourceSHA==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba',noteUserCurrent=noteRole?captureReviewedNoteUserKeyPolicy(terms,source):null;
    if(noteRole&&!noteUserCurrent)return hold('current-term-conflict');
    const userKeys=terms.userKeys,relevant=k=>typeof k==='string'&&k.length&&source.toLowerCase().includes(k.toLowerCase());
-   const legacyUserCurrent=()=>!prior.legacyCompleteRole||terms.userKeys===userKeys&&(userKeys===undefined||![...Set.prototype.values.call(userKeys)].some(relevant));
+   const legacyUserCurrent=()=>!prior.legacyCompleteRole&&!prior.atomicSemanticComplete||terms.userKeys===userKeys&&(userKeys===undefined||![...Set.prototype.values.call(userKeys)].some(relevant));
    if(!legacyUserCurrent())return hold('current-term-conflict');
    const closedCatalogue=prior.closedFragmentRole==='raised-degree-procedure-v1';
    const glossary=closedCatalogue?closedFragmentCatalogueCurrent(prior,doc,profile,terms):prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior,page:index+1}):null;
@@ -366,8 +366,8 @@ export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
   // calls only when the exact whole source passes the existing complete
   // paragraph grammar. Established individual routes still win in app.
   if(!prior.current())return [];
-  const paragraphPlan=prior.legacyCompleteRole?null:completeParagraphParts(prior.source),numberedComplete=!prior.legacyCompleteRole&&!paragraphPlan&&reviewedNumberedCompleteRole(prior,doc,index),singleMemberMain=prior.singleMemberMainRole?reviewedSingleMemberMainRole(prior,doc,index):null;
-  if(prior.singleMemberMainRole&&!singleMemberMain||!prior.legacyCompleteRole&&!paragraphPlan&&!numberedComplete&&!singleMemberMain)return [];
+  const paragraphPlan=prior.legacyCompleteRole||prior.atomicSemanticComplete?null:completeParagraphParts(prior.source),numberedComplete=!prior.legacyCompleteRole&&!prior.atomicSemanticComplete&&!paragraphPlan&&reviewedNumberedCompleteRole(prior,doc,index),singleMemberMain=prior.singleMemberMainRole?reviewedSingleMemberMainRole(prior,doc,index):null;
+  if(prior.singleMemberMainRole&&!singleMemberMain||!prior.legacyCompleteRole&&!prior.atomicSemanticComplete&&!paragraphPlan&&!numberedComplete&&!singleMemberMain)return [];
   const page=index+1,members=Object.freeze(prior.ordinals.map(ordinal=>Object.freeze({page,ordinal}))),token=Object.freeze({}),source=prior.source,role='native-reviewed-complete-reading',group=Object.freeze({token,source,members,role,sourceProvenance:'native-item-bound'});
   receipts.set(token,{group,doc,edition:doc.fileDigest,source,members,role,prior,numberedComplete,singleMemberMain});
   return [group];
@@ -806,9 +806,10 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const legacyComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.legacyCompleteRole===true;
+ const atomicComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.atomicSemanticComplete===true;
  const numberedComplete=completeReview&&receipts.get(group.token)?.numberedComplete===true&&reviewedNumberedCompleteRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
  const singleMemberMain=completeReview&&receipts.get(group.token)?.singleMemberMain&&reviewedSingleMemberMainRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
- const parts=short||singleton||legacyComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+ const parts=short||singleton||legacyComplete||atomicComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  const fail=(stage,issue='other')=>{
   if(typeof observeFailure==='function'&&live())try{observeFailure(Object.freeze({stage,issue:paragraphFailureIssues.has(issue)?issue:'other'}));}catch{}
   return null;

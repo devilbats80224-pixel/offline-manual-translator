@@ -322,6 +322,33 @@ function reviewedAdjacentBoundary(pin,s,sections,direction){
   }catch{valid=false;return false;}
  };
 }
+// A V3 source group already independently reviewed as one complete authored
+// meaning may lack printed terminal punctuation. Bind its original V3
+// reviewer digest to every actual source member, target part and neighbor;
+// the existing raw/native/font owner, whole QA and current terms remain
+// mandatory. A boolean diagnostic is not a reading/paint/store authority.
+export function reviewedAtomicSemanticEvidenceCurrent({role,edition,page,rotation,nativeRows,rows,target}={}){
+ try{
+  const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+  const keys=(v,expected)=>v&&Reflect.ownKeys(v).length===expected.length&&expected.every(k=>own(v,k));
+  if(!keys(role,['kind','scope','pageSha','sourceReviewSha','members'])||role.kind!=='reviewed-v3-atomic-complete-v1'||!hash(edition)||!hash(role.pageSha)||!hash(role.sourceReviewSha)||
+     !['fab:document-','litho:document-'].some(p=>role.scope===p+edition)||!Number.isSafeInteger(page)||page<1||![0,90,180,270].includes(rotation)||
+     !dense(rows,8)||rows.length<2||!dense(role.members,8)||role.members.length!==rows.length||!dense(nativeRows,1500))return false;
+  const quant=b=>b.slice(0,4).map(v=>Math.round(v*1000));
+  const parts=nativeRows.map(r=>[r[0],r[2].map(quant),r[2].map(b=>b[4]===true)]);
+  if(boundedSourceSHA256(JSON.stringify([3,rotation,parts]))!==role.pageSha)return false;
+  const group=rows.map((r,i)=>[r.sourceSHA,role.members[i].targetSha]);
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i],m=role.members[i],index=r.index,row=nativeRows[index];
+   if(!row||index<1||index>=nativeRows.length-1||i&&index!==rows[i-1].index+1||!hash(r.sourceSHA)||boundedSourceSHA256(row[0])!==r.sourceSHA||row[0]!==row[1]||
+      !keys(m,['target','targetSha','reviewSha'])||typeof m.target!=='string'||!m.target.trim()||!hash(m.targetSha)||!hash(m.reviewSha)||boundedSourceSHA256(m.target)!==m.targetSha)return false;
+   const neighbors=[boundedSourceSHA256(nativeRows[index-1][0]),boundedSourceSHA256(nativeRows[index+1][0])];
+   const binding=[role.scope,edition,page,rotation,r.sourceSHA,m.targetSha,role.pageSha,row[2].map(quant),neighbors,3,'semantic-contextual',role.sourceReviewSha,group];
+   if(boundedSourceSHA256(JSON.stringify(binding))!==m.reviewSha)return false;
+  }
+  return role.members.map(m=>m.target).join(' ')===target;
+ }catch{return false;}
+}
 function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sections){
  if(reviewedComplete.ownerProofVersion!==2||!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
  const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),newlyOwned=new Set(),superseded=[],proofs=[],boundaries=[],reviewedGroups=[];
@@ -371,6 +398,9 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
    if(q.previousSHA!==null||!q.previousBoundary||!/^\s*[A-Z][A-Za-z]/u.test(source)||!/[.!?]$/u.test(source))return null;
    const bound=reviewedAdjacentBoundary(q.previousBoundary,s,sections,-1);if(!bound||bound()!==true)return null;boundaries.push(bound);
   }else if(Object.hasOwn(q,'previousBoundary')||boundedSourceSHA256(s.nativeRows[first-1][0])!==q.previousSHA)return null;
+  const atomic=Object.hasOwn(q,'atomicSemanticRole');
+  if(atomic&&(!own(q,'atomicSemanticRole')||prior||q.beforeProvider||q.singletonBeforeProvider||q.singleMemberMainRole||q.closedFragmentRole||q.associationSourceGlossary||
+     !reviewedAtomicSemanticEvidenceCurrent({role:q.atomicSemanticRole,edition:g.edition,page:g.page,rotation:s.rotation,nativeRows:s.nativeRows,rows:q.rows,target:q.target})))return null;
   const closed=Object.hasOwn(q,'closedFragmentRole')?readClosedReviewedFragmentRole(q,{edition:g.edition,page:g.page,source,rawRows:s.rawRows,owner}):null;
   if(Object.hasOwn(q,'closedFragmentRole')&&!closed)return null;
   const qaSource=closed?.qaSource??source;
@@ -390,7 +420,7 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(Object.hasOwn(q,'singleMemberMainRole')&&(!own(q,'singleMemberMainRole')||!['closed-standalone-v1','closed-paragraph-v1','numbered-complete-v1','numbered-colon-v1','numbered-batch-field-v1'].includes(q.singleMemberMainRole)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')||Object.hasOwn(q,'singletonBeforeProvider')||Object.hasOwn(q,'closedFragmentRole')))return null;
   if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider&&!scopedShort||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
   const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
-  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior,...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
+  readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior,...(atomic?{atomicSemanticScope:q.atomicSemanticRole.scope}:{}),...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
  }
  const boundCurrent=()=>{
   if(!ownerCurrent())return false;
@@ -1005,10 +1035,10 @@ export function readReviewedCompleteNativeAssociations(proof,{doc,page,profile,s
   const scanRefs=hasScans?scans.slice():null;
   let valid=true;const current=()=>{if(!valid)return false;try{return valid=doc.fileDigest===p.edition&&doc.sections===p.sections&&doc.sections[page-1]===section&&section.units===units&&Object.hasOwn(doc,'scannedPages')===hasScans&&doc.scannedPages===scans&&(!hasScans||own(doc,'scannedPages')&&plainCrossArray(scans,400)&&equalRefs(scans,scanRefs))&&graph()&&p.reviewedCurrent()&&p.current();}catch{return valid=false;}};
   if(!current())return [];
-  return p.reviewedGroups.filter(g=>g.reading.reviewedAssociationRequired).map(g=>{
+  return p.reviewedGroups.filter(g=>g.reading.reviewedAssociationRequired&&(!g.atomicSemanticScope||g.atomicSemanticScope===profile+':document-'+doc.fileDigest)).map(g=>{
    const refs=g.indices.map(i=>units[i]);let live=true;
    const bound=()=>{if(!live)return false;try{return live=current()&&g.indices.every((i,k)=>units[i]===refs[k]);}catch{return live=false;}};
-   return Object.freeze({reading:g.reading,ordinals:g.indices,source:g.reading.source,text:g.reading.target,sourceGlossary:g.associationSourceGlossary,...(g.legacyCompleteRole?{legacyCompleteRole:true}:{}),...(g.joinedNativeAliasRole?{joinedNativeAliasRole:g.joinedNativeAliasRole}:{}),...(g.dependentFragmentTargetSHAs?{dependentFragmentTargetSHAs:g.dependentFragmentTargetSHAs}:{}),...(g.closedFragmentRole?{closedFragmentRole:g.closedFragmentRole,qaSource:g.qaSource}:{}),...(g.singleMemberMainRole?{singleMemberMainRole:g.singleMemberMainRole}:{}),current:bound,sourceOnly:true,automaticStore:false,paintAuthority:false});
+   return Object.freeze({reading:g.reading,ordinals:g.indices,source:g.reading.source,text:g.reading.target,sourceGlossary:g.associationSourceGlossary,...(g.atomicSemanticScope?{atomicSemanticComplete:true}:{}),...(g.legacyCompleteRole?{legacyCompleteRole:true}:{}),...(g.joinedNativeAliasRole?{joinedNativeAliasRole:g.joinedNativeAliasRole}:{}),...(g.dependentFragmentTargetSHAs?{dependentFragmentTargetSHAs:g.dependentFragmentTargetSHAs}:{}),...(g.closedFragmentRole?{closedFragmentRole:g.closedFragmentRole,qaSource:g.qaSource}:{}),...(g.singleMemberMainRole?{singleMemberMainRole:g.singleMemberMainRole}:{}),current:bound,sourceOnly:true,automaticStore:false,paintAuthority:false});
   });
  }catch{return [];}
 }
