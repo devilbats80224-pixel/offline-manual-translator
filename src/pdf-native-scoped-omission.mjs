@@ -31,6 +31,42 @@ const raw=b=>Array.from(b,c=>String.fromCharCode(c)).join('');
 const bytes=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 const normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+// Closed first failure of the existing slot marker roundtrip, no source text,
+// geometry bytes or paint authority. Called only when the real guard failed.
+export function nativeRawSlotProbeReason({before,probe,attested,selected,completeChunks}={}){
+ try{
+  if(!probe)return 'probe-unavailable';
+  if(!attested)return 'reopen-unavailable';
+  if(!same(before.items,attested.items)){
+   if(before.items.length!==attested.items.length)return 'item-count';
+   const i=before.items.findIndex((r,j)=>!same(r,attested.items[j]));
+   const k=['text','transform','width','height'].findIndex((_,j)=>!same(before.items[i][j],attested.items[i][j]));
+   return 'item-'+(['text','transform','width','height'][k]??'shape')+'-'+i;
+  }
+  if(!same(before.view,attested.view))return 'view';
+  if(before.pages!==attested.pages)return 'pages';
+  if(before.out.length!==attested.out.length)return 'run-count';
+  for(let i=0;i<before.out.length;i++){
+   const {i:a,...expected}=before.out[i],{i:b,...actual}=attested.out[i];
+   if(!same(expected,actual)){
+    for(const k of ['text','eligible','units','bounds','style'])if(!same(expected[k],actual[k]))return 'run-'+k+'-'+i;
+    return 'run-shape-'+i;
+   }
+  }
+  if(completeChunks)for(const chunk of completeChunks)for(const [i] of chunk){
+   const a=attested.out[i]?.i;if(!Number.isSafeInteger(a)||i&&a<=attested.out[i-1].i)return 'run-order-'+i;
+  }
+  const modes=selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]]);
+  if(!same(attested.modes,modes)){
+   if(attested.modes.length!==modes.length)return 'mode-count';
+   const i=modes.findIndex((v,j)=>!same(v,attested.modes[j]));
+   return 'mode-'+i;
+  }
+  return 'other';
+ }catch{return 'comparison-unavailable';}
+}
+
 // Passive exact first difference: no raw source/target strings leave the
 // omission comparator, no fallback or acceptance change.
 export function nativeOmissionReadbackDifference(before,after,expectedText,expectedRuns){
@@ -859,7 +895,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     completeGroup&&!completeChunks.every(chunk=>chunk.every(([i])=>{const {i:a,...x}=attested.out[i],{i:b,...y}=before.out[i];return same(x,y)&&Number.isSafeInteger(a)&&(!i||a>attested.out[i-1].i);}))||
-    !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
+    !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]]))){note('asp-probe-'+nativeRawSlotProbeReason({before,probe,attested,selected,completeChunks:completeGroup?completeChunks:null}));return fail('raw-slot-probe-unbound');}
   if(singleton||generic||completeGroup||decorated||microUnit){const probeGroups=operatorGroups.map(g=>g.map(op=>attested.out[before.out.findIndex(r=>r.i===op)]?.i));if(!same(reviewedSingletonSelectedRawSHAs(attested.rawOperatorList,OPS,probeGroups),selectedRawSHAs))return fail('selected-raw-probe');}
   note('numeric-omission');
   const values=selected.map(i=>-before.out[i].units),fixed=values.map(v=>v.toFixed(9));

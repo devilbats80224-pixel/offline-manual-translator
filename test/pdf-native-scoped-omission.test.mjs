@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {fileURLToPath} from 'node:url';
-import {prepareSourceBoundTextOmission} from '../src/pdf-native-scoped-omission.mjs';
+import {prepareSourceBoundTextOmission,nativeRawSlotProbeReason} from '../src/pdf-native-scoped-omission.mjs';
 const N=PDFName.of;
 const standardFontDataUrl=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=data=>getDocument({data,standardFontDataUrl,isEvalSupported:false,disableFontFace:true,useSystemFonts:false});
@@ -114,4 +114,16 @@ test('ordinary adaptive raw probe and numeric edit use only already proven graph
  assert.deepEqual(loads[3],{speed:1024,sha:ordinary.binding.sha},'independent serialized derivative graph reopens untouched');
  spy.mock.restore();
  const small=await fixture(),smallSha=await digest(small);assert.equal(await prepareAdaptiveChunkedDisplayBoundPageOmission({...args,source:small,sourceSha:smallSha,current:()=>true}),null,'ordinary small graph must not use adaptive scheduling path');
+});
+
+test('slot probe first exact field is closed and never exports native source text',()=>{
+ const r={i:3,text:'UNCHANGED',eligible:true,units:4,bounds:[1,2,3,4],style:{ink:'#000000'}};
+ const before={items:[['UNCHANGED',[1,0,0,1,0,0],3,4]],view:[0,0,300,180],pages:1,out:[r]},a={...before,out:[{...r,i:5}],modes:[[3,3],[4,0]]};
+ const reason=(attested,probe={})=>nativeRawSlotProbeReason({before,probe,attested,selected:[0],completeChunks:[[[0]]]});
+ assert.equal(reason(a,null),'probe-unavailable');assert.equal(reason(null),'reopen-unavailable');
+ assert.equal(reason({...a,items:[['DIFFERENT',[1,0,0,1,0,0],3,4]]}),'item-text-0');
+ assert.equal(reason({...a,out:[{...a.out[0],bounds:[1,2,3,5]}]}),'run-bounds-0');
+ assert.equal(reason({...a,out:[{...a.out[0],eligible:false}]}),'run-eligible-0');
+ assert.equal(reason({...a,modes:[[2,3],[4,0]]}),'mode-0');
+ assert.equal(reason(a),'other');
 });
