@@ -65,8 +65,11 @@ function formatTerm(original,terms) {
   const zh=terms.get(original.toLowerCase());
   if(!zh)return original;
   if(zh.toLowerCase()===original.toLowerCase())return original;
-  if(zh.toLowerCase().includes('（'+original.toLowerCase()+'）')||zh.toLowerCase().includes('('+original.toLowerCase()+')'))return zh;
-  return zh+'（'+original+'）';
+  // The active glossary already specifies the intended rendered label. Do
+  // not invent an English suffix for a plain Chinese value. An explicitly
+  // configured bilingual term, protected domain, brand, or literal above
+  // continues to retain its own exact current spelling.
+  return zh;
 }
 export function tokens(text, terms) {
   terms=domainCandidateIndex(terms);
