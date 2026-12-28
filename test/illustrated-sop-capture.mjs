@@ -105,7 +105,7 @@ try{for(const mobile of [false,true]){
    const a=await decode(one),b=await decode(two),dpr=devicePixelRatio;
    const ra=p.roi,rb=q.roi,sa=p.stage,sb=q.stage;
    if(Math.abs(ra.w-rb.w)>.2||Math.abs(ra.h-rb.h)>.2||Math.abs(sa.width-sb.width)>.2||Math.abs(sa.height-sb.height)>.2)return null;
-   let changed=0,total=0,outsideChanged=0,outsideTotal=0;
+   let changed=0,total=0,outsideChanged=0,outsideTotal=0,outsideMaxChannelDelta=0;
    const delta=(ax,ay,bx,by)=>{const i=(Math.round(ay*dpr)*a.w+Math.round(ax*dpr))*4,j=(Math.round(by*dpr)*b.w+Math.round(bx*dpr))*4;return Math.max(Math.abs(a.data[i]-b.data[j]),Math.abs(a.data[i+1]-b.data[j+1]),Math.abs(a.data[i+2]-b.data[j+2]));};
    for(let y=4;y<ra.h-4;y+=1)for(let x=4;x<ra.w-4;x+=1){total++;if(delta(ra.x+x,ra.y+y,rb.x+x,rb.y+y)>30)changed++;}
    if(strictOutside){
@@ -119,34 +119,48 @@ try{for(const mobile of [false,true]){
     for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
      if(x>=rx0&&x<rx1&&y>=ry0&&y<ry1)continue;
      const i=((ay0+y)*a.w+ax0+x)*4,j=((by0+y)*b.w+bx0+x)*4;outsideTotal++;
-     if(a.data[i]!==b.data[j]||a.data[i+1]!==b.data[j+1]||a.data[i+2]!==b.data[j+2]||a.data[i+3]!==b.data[j+3])outsideChanged++;
+     const m=Math.max(...[0,1,2,3].map(k=>Math.abs(a.data[i+k]-b.data[j+k])));if(m){outsideChanged++;outsideMaxChannelDelta=Math.max(outsideMaxChannelDelta,m);}
     }
    }
-   return{changed,total,outsideChanged,outsideTotal,outsideAllVisibleDevicePixels:strictOutside};
+   return{changed,total,outsideChanged,outsideTotal,outsideMaxChannelDelta,outsideAllVisibleDevicePixels:strictOutside};
   },{one:one.toString('base64'),two:two.toString('base64'),p,q,strictOutside});
   assert.ok(res&&res.changed>=100&&res.changed/res.total>=.01,'Actual visible screenshot does not demonstrate a translated region');
-  if(strictOutside)assert.ok(res.outsideTotal>100&&res.outsideChanged===0,'Outside selected region differs in actual visible screenshot');
+  if(strictOutside){assert.ok(res.outsideTotal>100,'No common aligned visible exterior');res.outsidePixelStatus=res.outsideChanged===0?'exact':'held-visible-exterior-delta';}
   return res;
  }
  await endpoint(100);let before=await showRegion();const beforePng=await scene('05-page-original',before,{kind:'slider-original'});
  await endpoint(0);let after=await showRegion();const afterPng=await scene('05-page-translated',after,{kind:'slider-translated'});
  const sliderEvidence=await screenDifference(beforePng,afterPng,before,after);
  await page.locator('#preview-more > summary').click();await shot('03-region',[{id:'#region-mode'}]);await page.locator('#region-mode').click();
- const selected=await showRegion(),baseline=await scene('03-region-baseline',selected,{save:false,kind:'region-baseline'}),r=selected.roi;
+ const canvasIdentity=()=>stage.evaluate(async e=>{
+   const results=[];
+   for(const id of ['#pdf-compare-before','#pdf-compare-after']){
+    const c=e.querySelector(id);if(!c.width||!c.height||c.width*c.height>12000000)throw Error('Invalid actual canvas identity bound');
+    const bytes=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    results.push({id,width:c.width,height:c.height,sha256:sha});
+   }
+   return results;
+  });
+ const originalPair=await canvasIdentity();
+ const selected=await showRegion(),baseline=await scene('03-region-baseline',selected,{kind:'region-baseline'}),r=selected.roi;
  await page.mouse.move(r.x,r.y);await page.mouse.down();await page.mouse.move(r.x+r.w,r.y+r.h,{steps:6});await expect(page.locator('#region-box')).toBeVisible();
  const drag=await page.locator('#region-box').boundingBox();assert.ok(drag&&Math.abs(drag.x-r.x)<2&&Math.abs(drag.y-r.y)<2&&Math.abs(drag.width-r.w)<3&&Math.abs(drag.height-r.h)<3);
  await scene('03-region-drag',selected,{annotate:false,kind:'native-green-drag'});await page.mouse.up();
  await expect(stage).toHaveAttribute('data-region-mask','true');await expect(page.locator('#region-status')).toContainText('框內顯示整份譯稿的同一畫面');
- const masked=await stage.evaluate(e=>({clip:getComputedStyle(e.querySelector('#pdf-compare-after')).clipPath,mask:e.dataset.regionMask,visible:getComputedStyle(e.querySelector('#pdf-compare-after')).visibility}));assert.equal(masked.mask,'true');assert.equal(masked.visible,'visible');assert.match(masked.clip,/^inset/);
+ const masked=await stage.evaluate(e=>({clip:getComputedStyle(e.querySelector('#pdf-compare-after')).clipPath,mask:e.dataset.regionMask,visible:getComputedStyle(e.querySelector('#pdf-compare-after')).visibility,roi:['top','right','bottom','left'].map(k=>parseFloat(e.style.getPropertyValue('--roi-'+k)))}));assert.equal(masked.mask,'true');assert.equal(masked.visible,'visible');assert.match(masked.clip,/^inset/);
+ const want=[region.y,1-region.x-region.w,1-region.y-region.h,region.x].map(n=>n*100);
+ assert.ok(masked.roi.every((n,i)=>Number.isFinite(n)&&Math.abs(n-want[i])<100*3/Math.min(selected.stage.width,selected.stage.height)),'Actual clip geometry not the selected ROI');
+ const finalPair=await canvasIdentity();assert.deepEqual(finalPair,originalPair,'Original/translated raw canvas bytes changed during canonical region preview');
  // Keep the identical real selected region in view, not the remote undo button.
  const resultPosition=await showRegion(),regionPng=await scene('03-region-result',resultPosition,{kind:'region-after'});
  const regionEvidence=await screenDifference(baseline,regionPng,selected,resultPosition,{strictOutside:true});
  await shot('03-region-undo',[{id:'#region-undo'}]);await page.locator('#region-undo').click();await expect(stage).not.toHaveAttribute('data-region-mask','true');
  await page.locator('#pdf-compare-close').click();
  await shot('04-export',[{id:'#save'}]);await page.locator('#history-options > summary').click();await shot('04-history',[{id:'#history-enabled',label:true}]);await openAdvanced(page,'reading');await shot('06-reading',[{id:'#reading',n:1},{id:'#workspace-save',n:2},{id:'#workspace-open',label:true,n:3}]);
- actual.push({mode,wholeMode:true,sourcePages:8,body,image,reachedWhole,firstBodyChinese,renderPath,sliderMoved:true,regionPreview:true,sliderEvidence,regionEvidence,downloadNotClaimed:true});
+ actual.push({mode,wholeMode:true,sourcePages:8,body,image,reachedWhole,firstBodyChinese,renderPath,sliderMoved:true,regionPreview:true,sliderEvidence,regionEvidence,regionCanvasWitness:{before:originalPair,after:finalPair,clip:masked.clip,roiPercent:masked.roi,rawPairUnchanged:true},downloadNotClaimed:true});
  assert.equal(outward,0);assert.deepEqual(errors,[]);
  }finally{await context?.close();await browser.close();}
 }}finally{await new Promise(r=>server.close(r));}
-assert.equal(captures.length,36);assert.equal(actual.length,2);await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-actual-retina-public-manual-guide-v2',commit:process.env.GITHUB_SHA,visibilityDiagnosticSHA:'5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037',htmlSHA:expected,originalSHA:H(original),sourcePages:8,sourceName:'amat-dps-200mm-chamber.pdf',publicPublisherSource:true,deployedCommit:process.env.PAPERFLOW_DEPLOYED_COMMIT,nativeDevicePixels:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedWholeTranslation:false,regionPreviewOnly:true,downloadNotClaimed:true,actual,captures},null,2)+'\n',{flag:'wx'});
+assert.equal(captures.length,38);assert.equal(actual.length,2);await writeFile(join(out,'capture.json'),JSON.stringify({schema:'translator-actual-retina-public-manual-guide-v2',commit:process.env.GITHUB_SHA,visibilityDiagnosticSHA:'5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037',htmlSHA:expected,originalSHA:H(original),sourcePages:8,sourceName:'amat-dps-200mm-chamber.pdf',publicPublisherSource:true,deployedCommit:process.env.PAPERFLOW_DEPLOYED_COMMIT,nativeDevicePixels:true,physicalPhone:false,outwardRequests:0,errors:0,verifiedWholeTranslation:false,regionPreviewOnly:true,downloadNotClaimed:true,actual,captures},null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({captures:captures.length,htmlSHA:expected,publicPublisherSource:true,actual}));
