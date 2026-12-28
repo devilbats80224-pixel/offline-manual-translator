@@ -1022,9 +1022,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(!live())return false;
       const revision=++trailingUrlRevision,original=new Uint8Array(documentBuffer.slice(0));
       if(diagnostic?.url)diagnostic.url.stage='worker-dispatch';
-      const receipt=await nativeReplacementProducer({source:original,sourceSha:contextualEdition,
+      let receipt;try{receipt=await nativeReplacementProducer({source:original,sourceSha:contextualEdition,
         scopedPage:{pageNumber:s.p,view:s.view.viewBox.slice(),displayRotation:0,trailingUrl:{edition:contextualEdition,layoutSHA:urlStart.layoutSHA,revision},rows:urlStart.rows},signal,directPreview:false,
-        onStage:(stage,pixel)=>{if(diagnostic?.url){diagnostic.url.workerStage=stage;if(pixel)diagnostic.url.workerPixel=pixel;}}});
+        onStage:(stage,pixel)=>{if(diagnostic?.url){diagnostic.url.workerStage=stage;if(pixel)diagnostic.url.workerPixel=pixel;}}});}catch{if(diagnostic?.url)diagnostic.url.stage='worker-held';return live();}
       if(!live())return false;
       const evidence=receipt?.urlReceipt;
       if(!receipt||!isNativeWorkerReceipt(receipt)||receipt.sourceSha!==contextualEdition||receipt.pageNumber!==s.p||receipt.displayRotation!==0||
@@ -1034,7 +1034,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       }
       const rows=evidence.rows.map((r,i)=>({unit:s.units[r.rowIndex],scope:r.scope,protectedScope:r.protectedScope,
         translation:urlStart.rows[i].localized,kind:r.kind==='trailing-url-prefix'?'trailing-url-prefix':'trailing-url-companion',line:0,used:true,current:live}));
-      primary.independentUrl=Object.freeze({rows:Object.freeze(rows),current:live,read:receipt.read,finalSha:receipt.finalSha,previewOnly:true,saveVerified:false});
+      primary.independentUrl=Object.freeze({rows:Object.freeze(rows.map(Object.freeze)),current:live,read:receipt.read,finalSha:receipt.finalSha,previewOnly:true,saveVerified:false});
       return live();
     }
 
@@ -1991,7 +1991,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                       await page.render({canvas:b,viewport:view,background:'white'}).promise;if(!live())return null;
                       if(!composeTrailingUrlDefaultTiles({before,after:other,alphaBefore:a,alphaAfter:b,scopes,protectedScopes,urlX:sourcePlan.urlX,viewport:canvasViewport,current:live,onDiagnostic:detail=>{if(scopedDiagnostic?.url)scopedDiagnostic.url.hostTile=detail;}})||!live())return null;
                     }
-                    const primary=captureIndependentScopedOwner({before,candidate:after,viewport:canvasViewport,scopes:nativeScopes,crossProtectedScopes:[literal],current:live});
+                    const primary=captureIndependentScopedOwner({before,candidate:after,viewport:canvasViewport,scopes:nativeScopes,protectedScopes:[literal],crossProtectedScopes:[literal],current:live});
                     const secondary=captureIndependentScopedOwner({before,candidate:other,viewport:canvasViewport,scopes,protectedScopes:[literal],crossProtectedScopes:[literal],current:live});
                     if(!primary||!secondary||!live())return null;
                     return composeIndependentScopedOwnerCanvases({before,target:after,viewport:canvasViewport,owners:[primary,secondary],current:live});
