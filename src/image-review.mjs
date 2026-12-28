@@ -2,14 +2,23 @@ export const maxOcrPlacementCandidates=24;
 export const maxOcrPaintedLabels=12;
 export const noConfirmedImageText='本頁無可確認的圖中文字。';
 // Candidate admission is distinct from painting or replacing the source.
-export function imagePlacementDisposition(entry, translated, trusted, candidateCount){
- if(entry.kind==='reference')return 'retained-reference';
- if(entry.kind!=='label')return 'reading-only';
- if(translated.untranslated||translated.caution||!trusted||entry.confidence<82||
-    !/\p{Script=Han}/u.test(translated.text))return 'unverified';
- if(!entry.box||!entry.figure||entry.text.length>85||translated.text.length>70)return 'anchor-blocked';
- return candidateCount>=maxOcrPlacementCandidates?'budget-deferred':'candidate';
+export const imagePlacementReasonCodes=Object.freeze(["low-confidence-observation","retained-reference","non-label-reading","untranslated-target","caution","no-trusted-label","confidence-below-placement","no-target-han","missing-source-anchor","source-label-length","target-label-length","candidate-budget","trusted-candidate","special-reading"]);
+export function imagePlacementDecision(entry, translated, trusted, candidateCount){
+ const result=(placement,reason)=>({placement,reason});
+ if(entry.lowConfidenceSourceObservation===true)return result("reading-only","low-confidence-observation");
+ if(entry.kind==="reference")return result("retained-reference","retained-reference");
+ if(entry.kind!=="label")return result("reading-only","non-label-reading");
+ if(translated.untranslated)return result("unverified","untranslated-target");
+ if(translated.caution)return result("unverified","caution");
+ if(!trusted)return result("unverified","no-trusted-label");
+ if(entry.confidence<82)return result("unverified","confidence-below-placement");
+ if(!/\p{Script=Han}/u.test(translated.text))return result("unverified","no-target-han");
+ if(!entry.box||!entry.figure)return result("anchor-blocked","missing-source-anchor");
+ if(entry.text.length>85)return result("anchor-blocked","source-label-length");
+ if(translated.text.length>70)return result("anchor-blocked","target-label-length");
+ return candidateCount>=maxOcrPlacementCandidates?result("budget-deferred","candidate-budget"):result("candidate","trusted-candidate");
 }
+export function imagePlacementDisposition(entry,translated,trusted,candidateCount){return imagePlacementDecision(entry,translated,trusted,candidateCount).placement;}
 export function ocrPlacementBlock({page,source,translation,box,figure,current,rotation}){
  const raw=String(source??''), chinese=String(translation??'');
  const failure=!current?'figure-mismatch':rotation!==0?'rotated-page':
@@ -26,6 +35,7 @@ export function checkedImageReview(value){
  if(value?.unplaced!==undefined)keys.push('unplaced');
  if(value?.deferred!==undefined)keys.push('deferred');
  if(value?.graphicSourceUnknown!==undefined)keys.push('graphicSourceUnknown');
+ if(value?.nativeDuplicate!==undefined)keys.push('nativeDuplicate');
  if(!value||Object.keys(value).length!==keys.length||keys.some(k=>!Number.isSafeInteger(value[k])||value[k]<0||value[k]>100000)||value.untranslated+(value.unplaced??0)+(value.deferred??0)>value.labels)
    throw Error('快照內的圖片辨識狀態不符。');
  return Object.fromEntries(keys.map(k=>[k,value[k]]));
@@ -41,18 +51,18 @@ function imageReviewOf(section){
  return {labels:lines[0]&&lines[0]!==noConfirmedImageText?1:0,uncertain,untranslated:0};
 }
 export function keepImageReading(section){
- const {labels,uncertain,untranslated,graphicSourceUnknown=0}=imageReviewOf(section);
- return labels>0||uncertain>0||untranslated>0||graphicSourceUnknown>0;
+ const {labels,uncertain,untranslated,graphicSourceUnknown=0,nativeDuplicate=0}=imageReviewOf(section);
+ return labels>0||uncertain>0||untranslated>0||graphicSourceUnknown>0||nativeDuplicate>0;
 }
 export function imageReviewReport(sections=[]){
  return sections.flatMap(section=>{
    const page=pageNumber(section);
    if(!Number.isSafeInteger(page)||page<1)return [];
-   const {uncertain,untranslated,unplaced=0,deferred=0,graphicSourceUnknown=0}=imageReviewOf(section);
+   const {uncertain,untranslated,unplaced=0,deferred=0,graphicSourceUnknown=0,nativeDuplicate=0}=imageReviewOf(section);
    if(!uncertain&&!untranslated&&!unplaced&&!deferred&&!graphicSourceUnknown)return [];
    return [{page,state:'image-ocr-review',uncertain,untranslated,
-     ...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{}),
-     reason:(deferred?'部分圖字因每頁候選上限而未進入排版；不等同於無法安全回填。':unplaced?'部分圖中文字已有譯文，但尚未放回圖上；不算已完成翻譯。':'圖中文字辨識或翻譯尚未確認，已保留原圖；不算已完成翻譯。')+(graphicSourceUnknown?' 另有 '+graphicSourceUnknown+' 個原圖文字候選尚待來源核對，不視為已核准。':'')}];
+     ...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{}),...(nativeDuplicate?{nativeDuplicate}:{}),
+     reason:(deferred?'部分圖字因每頁候選上限而未進入排版；不等同於無法安全回填。':unplaced?'部分圖中文字已有譯文，但尚未放回圖上；不算已完成翻譯。':'圖中文字辨識或翻譯尚未確認，已保留原圖；不算已完成翻譯。')+(graphicSourceUnknown?' 另有 '+graphicSourceUnknown+' 個原圖文字候選尚待來源核對，不視為已核准。':'')+(nativeDuplicate?' 另有 '+nativeDuplicate+' 筆與已核對正文來源重複的 OCR 觀察，仍由正文位置驗證，不列新增圖字。':'')}];
  });
 }
 export function imageReviewNotice(report){

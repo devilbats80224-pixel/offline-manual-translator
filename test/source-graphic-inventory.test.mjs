@@ -56,3 +56,20 @@ test('whole-page OCR without a complete source-area crop stays quick-only unknow
  const complete=sourceCoverageCensus(inv,{...data,plans:[{x:0,y:0,w:100,h:50}],completed:1});
  assert.equal(complete.regions[0].state,'negative-unverified');assert.equal(complete.regions[0].fullyCropped,true);assert.equal(complete.held,1);
 });
+
+
+test('only exact direct native text stream with unique closed underline rectangles skips graphic OCR; unknown paint stays',()=>{
+ const ops={beginText:1,endText:2,showText:3,constructPath:4,fill:5,eoFill:6,dependency:7,setFont:8,setTextMatrix:9,paintImageXObject:10,beginAnnotation:11,shadingFill:12};
+ const glyph=unicode=>({unicode}),nativePage={rotation:0,viewBox:[0,0,200,200],items:[{str:'Inspect 2 parts',dir:'ltr',transform:[12,0,0,12,20,100],width:100,height:12}]};
+ const rect=(l,b,r,t,paint=ops.fill)=>[paint,[new Float32Array([0,l,b,1,r,b,1,r,t,1,l,t,4])],new Float32Array([l,b,r,t])];
+ const list={fnArray:[ops.beginText,ops.setFont,ops.showText,ops.endText,ops.constructPath,ops.constructPath],argsArray:[[],['f',12],[[glyph('Inspect'),-10,glyph(' 2'),glyph(' parts')]],[],rect(20,98,60,99),rect(80,98,120,99,ops.eoFill)]};
+ const observe=(l=list,p=nativePage,raster=[],annotations=0,receipts=[])=>sourceGraphicInventory(l,ops,raster,receipts,annotations,p);
+ const admitted=observe();assert.equal(admitted.vector,true);assert.equal(admitted.needsQuickScan,false);assert.equal(admitted.nativeDecorationCount,2);
+ assert.equal(sourceGraphicInventory(list,ops,[],[],0).needsQuickScan,true,'no actual native source proof remains unknown');
+ for(const q of [{...nativePage,rotation:90},{...nativePage,items:[{...nativePage.items[0],str:'Inspect 3 parts'}]},{...nativePage,items:[nativePage.items[0],{...nativePage.items[0]}]},{...nativePage,items:[{...nativePage.items[0],transform:[12,1,0,12,20,100]}]},{...nativePage,items:[{...nativePage.items[0],transform:[12,0,0,12,-10,100]}]},{...nativePage,items:[{...nativePage.items[0],width:200}]},{...nativePage,items:[{...nativePage.items[0],height:Number.MAX_VALUE}]},{...nativePage,items:[{...nativePage.items[0],str:'Inspect 2 parts\u200B'}]}])assert.equal(observe(list,q).needsQuickScan,true);
+ const alter=(i,x)=>({...list,argsArray:list.argsArray.map((v,j)=>j===i?x:v)});
+ for(const l of [alter(4,rect(5,98,15,99)),alter(4,rect(20,96,60,99)),alter(4,[ops.fill,[new Float32Array([0,20,98,2,20,99,30,99,60,98,4])],new Float32Array([20,98,60,99])]),alter(2,[[glyph('Inspect'),glyph(' 2'),glyph('\uFFFD')]]),alter(2,[[glyph('Inspect'),glyph(' 2'),glyph(' parts\u0001')]]),{...list,fnArray:[...list.fnArray,ops.shadingFill],argsArray:[...list.argsArray,[]]}])assert.equal(observe(l).needsQuickScan,true);
+ assert.equal(observe(list,nativePage,[],1).needsQuickScan,true);assert.equal(observe(list,nativePage,[],null).needsQuickScan,true);
+ const image={...list,fnArray:[...list.fnArray,ops.paintImageXObject],argsArray:[...list.argsArray,['image',100,100]]};
+ assert.equal(observe(image,nativePage,[[10,10,20,20]],0,[{operatorIndex:list.fnArray.length,expected:1,bound:1,malformed:false}]).needsQuickScan,true);
+});
