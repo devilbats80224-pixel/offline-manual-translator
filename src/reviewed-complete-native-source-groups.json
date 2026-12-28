@@ -3358,6 +3358,125 @@
           "singleMemberMainRole": "closed-standalone-v1"
         }
       ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 10,
+      "pageCount": 17,
+      "rotation": 0,
+      "rawCount": 76,
+      "rawSHA": "60c276d747b0774b0847965e9ece671fcf9d0e9249553bec3cc731954ddeade1",
+      "nativeSHA": "dd41f5e5d43462bca8cf13230768d6628d4b69289d7a7fc3f22a1e9b491f8f1e",
+      "fontPartitionSHA": "2251cd5b2ad50952614de8971b5faa82ef8351b31db9a3464eaf1b023527a5d5",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 12,
+              "sourceSHA": "5cb225b388f9cfaaa6dd82c36ca4242b091f489f9f7514928718035736ff6e77",
+              "ownerSHA": "ab8b0c769ed24506c03c7b8825269ae7a56e8274641311a2c820980d5abaddd3"
+            },
+            {
+              "index": 13,
+              "sourceSHA": "fa04ae3d5198bd40ecd7b91e5180b808dec7c9c8242ba5f06a103ecd2d1eac5b",
+              "ownerSHA": "15bbea8c60ac8fe7a08315ec769b0221abfa92c055c542db9e136bc73b5b15c2"
+            }
+          ],
+          "sourceSHA": "50f03c8f475a1804b5b1604d2828d3b91185ceb38a36710efa3cfe2f683b5ad0",
+          "targetSHA": "6a709efa27ac3912f2623a7b002136b64bf6412eef6b6d9235d4e17f257bdb9c",
+          "target": "圖 32：FT812C MiniMOP 握柄",
+          "previousSHA": "2859dccc464253b875648eddc18d1af86d71a1757231cdfe563fc549ffc54738",
+          "nextSHA": "9d17de4cdf9460761bf7272db465b155f57830dfb29708ce0b2b103bd5db6096",
+          "typedCaptionRole": {
+            "kind": "reviewed-complete-typed-caption-v1",
+            "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122"
+          }
+        }
+      ]
+    },
+    {
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "pageCount": 7,
+      "rotation": 0,
+      "rawCount": 195,
+      "rawSHA": "32a7944cebddd63047d9968d0f54c61eda79ca94ecae150633cc9ef452cadfa5",
+      "nativeSHA": "8ef36f6ab844a933de21151c2eec4e74861d3f17b0851f30f246cb66165faf4f",
+      "fontPartitionSHA": "222c5294f6861057d77bb5b4b84e0e6e17e9537d28029cebfc1cded4286be755",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 25,
+              "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+              "ownerSHA": "5ffb4f36b949370d288cfd6375027c65d8950b594a2483232c24737c9c6404f6"
+            }
+          ],
+          "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+          "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+          "target": "清潔前",
+          "previousSHA": "b3db50489670f59bfdd4f0f7a1b3cf2b89cf7b500fe6cd2d91a62c04ddeb3068",
+          "nextSHA": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
+    },
+    {
+      "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+      "page": 1,
+      "pageCount": 7,
+      "rotation": 0,
+      "rawCount": 86,
+      "rawSHA": "b58c6065587a9ba461ea7f5415539bb30291056373ccd76eb86c31097b4336d0",
+      "nativeSHA": "53c4af1590bc318ad3fd0a5badedab414894d453df3e765627756d3ecb7c612b",
+      "fontPartitionSHA": "bc4bf365b4cf4184feadb327b94bf9276d9ea9b4d9489d39c39a4f9ddc13ded3",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 4,
+              "sourceSHA": "d00cac15001d02bf839fa51e610db831dd0159d300a0fe06f31286405f779d24",
+              "ownerSHA": "ad7580f954700005371c824579fe6225ff7239731a497326afe095fa499ccf95"
+            }
+          ],
+          "sourceSHA": "d00cac15001d02bf839fa51e610db831dd0159d300a0fe06f31286405f779d24",
+          "targetSHA": "84c3c0ba3d107c50da674e294454d5f00f0be4213cc8817f663d6d2ed5cc3138",
+          "target": "AMAT QUANTUM – X™ 離子植入機",
+          "previousSHA": "125aaea27d9f12b3325b3f81d0643ebd552d1689a07dd620eea4cbb699c4193a",
+          "nextSHA": "19c5dd3a80b2c6e90dca0fa0ab1e2155baaa12052efcc3c552f1fe078ffb4383",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 9,
+              "sourceSHA": "629869095718326d3b8794474eb7914f41d41930a9374e8ac6c6d8d13b19a240",
+              "ownerSHA": "2603e8264b564fdd1a0c8aa24bcc9c78380b5ae9b3f518cd3b08eae4e5399bfe"
+            }
+          ],
+          "sourceSHA": "629869095718326d3b8794474eb7914f41d41930a9374e8ac6c6d8d13b19a240",
+          "targetSHA": "b0c1a8836a66ba6094a172369c4d4bdf51b6cdf85f6e2dd4fd1ec8f5ec1c5487",
+          "target": "AMAT QUANTUM–X™ 高電流離子植入機",
+          "previousSHA": "55a30ec335622fef6593cd11d1c21247ef18615e737dccdf00691cc02180ecf9",
+          "nextSHA": "f955afeb9c2ccec44014310dd14b2363e54d8d422897bd1d17c28244233cc53e",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 26,
+              "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+              "ownerSHA": "c4c5b6a3794bc6faf9a496111c0f81f48d120755a5098f2bb47f625ee07283a5"
+            }
+          ],
+          "sourceSHA": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+          "targetSHA": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+          "target": "清潔前",
+          "previousSHA": "b3db50489670f59bfdd4f0f7a1b3cf2b89cf7b500fe6cd2d91a62c04ddeb3068",
+          "nextSHA": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        }
+      ]
     }
   ],
   "additionalReviewReceiptSHA": "e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775",

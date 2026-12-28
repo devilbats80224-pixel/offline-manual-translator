@@ -2890,6 +2890,416 @@
       "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
       "reviewSha": "6a4d1a03dbc27505ebd9f9d8afad286240e00ef24d8f77905178602c05dc129d",
       "translation": "清潔後"
+    },
+    {
+      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "page": 1,
+      "unitSha": "73379a4afe3d4eab2a98a00b8e6998cd021aea50e77cc4789b69f49c2e3f2b47",
+      "targetSha": "30e3e3d85b0214dfe33d88f509b4dd623779036896f72be85e1ae7d545f3c913",
+      "pageSha": "48e308cd9b33d23185d3037e6c5a5ae9255dea739e7901313767f5ddeb5b529e",
+      "reviewSha": "341273a60089071990a85b94c7b1a20f2d724de6d5676cd911c61feec7182eef",
+      "translation": "2: 使用觸控筆進入 Wafer>Monitor Wafers。需要時開啟機門。"
+    },
+    {
+      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "page": 4,
+      "unitSha": "0dc9fcb348bcafa6a61e8ff276f762f5ef12280a36e2d874e150cb5c02b16740",
+      "targetSha": "f46ace6f9eb55f2f14f21c5416bd4cad0d5af0f48f8207a74726c9fb0a460d9a",
+      "pageSha": "4fa617bceb4154e78297d4ccf5dfcbc4319dcf497dac0a341220de54f4f117d2",
+      "reviewSha": "fe42c2d10bbac0a48da0bf915adba4d4bf65943dc1260778a20a2c5682e299e6",
+      "translation": "21. 在 Wafer>Monitor Wafers 中鬆開夾具。"
+    },
+    {
+      "scope": "fab:document-817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "page": 4,
+      "unitSha": "9916812d94ac8b78d2a5cd40923280756c5ae884e8fbbcc7e20450a162a77f45",
+      "targetSha": "345b3b6c49efde7b1963130b609d205cce6107b5055b91c635c3256c17b75517",
+      "pageSha": "4fa617bceb4154e78297d4ccf5dfcbc4319dcf497dac0a341220de54f4f117d2",
+      "reviewSha": "e4983a07364f849b4a897e378ac422121a5de968318b82ea47aca52b990ee10c",
+      "translation": "23. 在 Wafer>Monitor Wafers 中關閉機門。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "e460fc98de44022663565d7bd34dcf354bb64cc4cc5d21faf36fe582d7ef085f",
+      "reviewSha": "3a7b573f9d1625dcc99c7ec612b5044b5a7be3493703563cb66891fb00efb910",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 1,
+      "unitSha": "e96af4260f5a58699afa88610007f6ba0171f69e6acf535fbf7ddc246a991265",
+      "targetSha": "030f2a95d1cfdc8726c3ea0f3ac3192f8a5f30180b9f3a44b312807e2c5b97d2",
+      "pageSha": "e460fc98de44022663565d7bd34dcf354bb64cc4cc5d21faf36fe582d7ef085f",
+      "reviewSha": "5ef371746d1f8efb1ceec982737fd2395972054c5c29a60dd29ebe964fd921a8",
+      "translation": "SiC 刷洗墊及擦拭布"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 1,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "e460fc98de44022663565d7bd34dcf354bb64cc4cc5d21faf36fe582d7ef085f",
+      "reviewSha": "0fccff9b330d000ec86f387f53eead6db9e40950811ca1b97bf90d8a994bb3c9",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 2,
+      "unitSha": "8d67e4f4cb1a17a70c3efa1e4a77cf6ccd55899c73e5826b6709a6ea08038dc7",
+      "targetSha": "7f80ebb14914cd9c7dadbcf98e594f1d22c02687002ec284479ec40b4e43ff47",
+      "pageSha": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
+      "reviewSha": "d28e85585f3577f83d089ce83ff8b155e8bd548d47736507739af390ddb072c6",
+      "translation": "遵循所有安全程序及指引，從機台內拆除完成保養所需拆卸的零件。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 2,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "d0e0de4dca95db320d9e0e014833549248fde1ed1549dbe3e6c0b44a3555f66d",
+      "reviewSha": "4d046cd9c6d1358be0a47286509d4e6b906a0e3d09014809e5cf8628f509c1b7",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 3,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "8a6919161f59994ad99b7a0f61bf9d0a6ccba545d0025cbbadbd5eab27a2a7c2",
+      "reviewSha": "664c33e61a46c71dc3dd71fb853e80d37ec714534a9d6b6ca0cd9da596427140",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 4,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "894f15c96c846ad701fc95c4235160c7d66a2a91760296942a26b0c1daabd3bb",
+      "reviewSha": "f8f07c59c3e81acf936911ed9408ae5789f3907297bb8423496dd5594da1cacb",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 5,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "cdd751009d54da8f98538d643be4dd042365b892459be5f2a20734142263ed34",
+      "reviewSha": "478efeafbcf54d6038331f5f0615c89c695ecbc912e6a983a21d3ba8332d102a",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "edition": "40328dda117a2b4d8c16b962d95bfd19b81482e5a6d7b556da4692ab63972589",
+      "page": 6,
+      "unitSha": "5f9b798ad0f47bbe30b6cb6e18211c6f824ac939f9d7c26d71c23498ea1d057f",
+      "targetSha": "52896ca015a7a63556a1b2743c5fc53b6bb751c910f065651abc31b45e7f5f73",
+      "pageSha": "891d5b8fc7b19fc8b87eb67c9e00625a4db67bc8a81c3611115aac597c01079d",
+      "reviewSha": "3c1b07da88ffbc9c86655afac34acd795b5f65e022fffa1f7bee7f164ba44a3d",
+      "translation": "*Endura® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 1,
+      "unitSha": "3c1ee23d0ea5078ba34c1ba0ac9c0732e04a11dcb6318710b23f890f96c8c961",
+      "targetSha": "9756962437326ecfea8632fbf26c99adcf5156aaad282cfb6fa40f59481aa89e",
+      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
+      "reviewSha": "7fc3aa19975bdfb692c5c93147996d116d1148f63f850b343cc25388a5dd57aa",
+      "translation": "保養套件料號："
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 1,
+      "unitSha": "090f7179b328884800554c3d2dfe870c80ec462d891e3ba8d793a00ceae31c47",
+      "targetSha": "5c64bd7abb0804aa662891eb78088b9f4f71cbe84ca8b8776603994c7a607fe8",
+      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
+      "reviewSha": "32b37d7619256fbe435fcc5e6c5b172fc0cf6f135ac2a930c35cd64de1f6b4ad",
+      "translation": "AMAT 加熱器保養前"
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 1,
+      "unitSha": "7e321a8205cb3b8d816b2cc396b3994155322722da914a8331c40549de585fbe",
+      "targetSha": "4bc99d207c1e22c650f9566d8cf42937825ebe10041df8025f531100fb33efc9",
+      "pageSha": "d8f6bf68f1389a64a001726a74d2c70cf245a2226158a9d329a4091a8c9d7371",
+      "reviewSha": "c704560d1a6f465bc84e3c01cf6f1f40f9bdb900cdfe91df959fc1257fd8ac0a",
+      "translation": "保養後"
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 2,
+      "unitSha": "1d502a39dae11b674507ae039f6678fec734ecff9d2592642a465ea867639135",
+      "targetSha": "b6b8eac12db792ef610cc8e91ea2a58133af0385c45b5dc98c24893028c3fda3",
+      "pageSha": "ab2e22bf897349992c9dd3a11e2be80a29315ad5dedca7634d8a5de6d029d1a8",
+      "reviewSha": "948a690c55b2dbbdada917db65c54ed6c31d9bfa15a92153fc11a93c0a0a3d66",
+      "translation": "加熱器保養："
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 5,
+      "unitSha": "bce9e56607e2ed905d2d454a55138c234dc0e7a51c6836959f6e4d77dc175b2c",
+      "targetSha": "7ed2f2f22eaeece431807807ea53569bbfec1fe92251adb767a02c4736f88aeb",
+      "pageSha": "5a9f96770e499bf0e3816a991a351f8c27921f78e9e931d7be76569fca6b60ac",
+      "reviewSha": "aa10cf9884091cf472a8fa97ffcd266e1c1af4d89ef99bd7b620a74faedb0460",
+      "translation": "圖 12：使用 ScrubWRIGHT™ 筆刷洗加熱器邊緣。"
+    },
+    {
+      "scope": "fab:document-80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 1,
+      "unitSha": "028c94d0fb0dd8eec20e5f5211b67a338dc6197ff43270e581372f7064263440",
+      "targetSha": "cc0692ea301cb95e47143fb26269e2f324bc550d77b4b2f453065951a063e6e8",
+      "pageSha": "436215ed2d6ac8a00a07aa8f44240a28b8ba7ab72c35e9998ee43817fe145403",
+      "reviewSha": "dd93652f92762080d0c7e93c7e1574fe00ca3ecb15b9fc730cdb39dcbe52ce05",
+      "translation": "Foamtec 清潔套件組件"
+    },
+    {
+      "scope": "fab:document-80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 2,
+      "unitSha": "128bc2a61223f9e759abb8e1797291c6f6cb33071cd3aa66d4e01b0e0b5bada5",
+      "targetSha": "9127795866dbaaa6ce5d3432d02ff020a74ea1882b651aa15960599c424e7b3f",
+      "pageSha": "821c78cc0c99df0abf226b823e6abbfb230b2f12f1f1d9618ef42ebe50979b39",
+      "reviewSha": "e1dd5954879e702032150fc4c8e5759b0ea6cf811bee8eabd675a2e411da1708",
+      "translation": "2. 將 UltraSOLV® 海綿及 360 號和 800 號 Diamond ScrubPADs 放入桶內充分浸濕。"
+    },
+    {
+      "scope": "fab:document-80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 3,
+      "unitSha": "cc0fa7551fc90c526f91a36674d34dfe751d6e261d01ec914202e8a9607a878b",
+      "targetSha": "0e8595285fd36be173dcb6e92086a0eadf3f3d8a4d6a733e48bdb394d2fb82f1",
+      "pageSha": "34c29f97e62fba29d7350240da6742091cfc89edae383f284e203d78ef0fa14a",
+      "reviewSha": "cab41b304b9628f44115ea8ea3833e30068d2a9671b69c55ad5a53adce5619b4",
+      "translation": "3. 必要時使用海綿去除 ScrubDISK® 上的碎屑。"
+    },
+    {
+      "scope": "fab:document-80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 3,
+      "unitSha": "5b2915274f90cb8b491b70103bdae49962e03c7dfa9f17e8b2968a44457e1bf6",
+      "targetSha": "eadfecae68116f9da78f521d085d892756fd5d3aeb311cfd67d0becf112c8a6b",
+      "pageSha": "34c29f97e62fba29d7350240da6742091cfc89edae383f284e203d78ef0fa14a",
+      "reviewSha": "b376e8e9391a8867ff7ff36d4079833e4af7cbca860f6557e671ae83e8797c6b",
+      "translation": "2. 以輕至中等力道輕柔清潔 MCA 邊緣。"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "9072b07d280eee714fbb6b97768649750d8c141d4c21617cc9d05085928263a2",
+      "reviewSha": "5640c55d4388ba31ae105e1353df019a231c826f6ddac021e44e5577581539a1",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 1,
+      "unitSha": "ecf363917bcb92685e9518eb1163a951e00f8a38851da0ce8d8b41b2fde88202",
+      "targetSha": "b067ed2e8a7694c92875039a639fb8e025b57cea39bba36d95bfb31a25b01b53",
+      "pageSha": "9072b07d280eee714fbb6b97768649750d8c141d4c21617cc9d05085928263a2",
+      "reviewSha": "d56e9f39f576c8b2a977a88a0b03d33dfe35aea5e2b4b655175bff22f1eee1a9",
+      "translation": "電極背面累積的殘留物"
+    },
+    {
+      "scope": "fab:document-b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 2,
+      "unitSha": "a4d653130fb4f2b226c0749d53c49048ee97fc115b91dc27ebddb3121504484f",
+      "targetSha": "8706037d0857dccb6943aeba330a7bcc952a0596af2c0717e491261bbdcb5ad5",
+      "pageSha": "9d3356e5be2058a657589813983b0ee13d6db29f092b9394f9138edb9a2574c4",
+      "reviewSha": "cd1e4fabdaa0c9efbbadf9964d18e1c062ab4ab5f45ebe2d5bd2266af3b7eea5",
+      "translation": "將 HT9423 泡棉防護墊 放在平坦且堅固的工作區，以在清潔過程中保護加熱板（見圖 1）。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 2,
+      "unitSha": "9ee877cac0a55914475153ab1212fbc9d3a26390732c31a7611fce09243ef64b",
+      "targetSha": "20b9662e58f748e295290c55040271edabc0093c5f55033e97d53c856feb6ce6",
+      "pageSha": "5bdb5f7d1e94dbd6288cea8546b0d6191bc758de6c30ab89e85a0039a3cbda24",
+      "reviewSha": "eceb12e8221f205bbb0aa32c47b11da404e562edb09459bbf8c2940fb4caad36",
+      "translation": "圖 2：使用 800 號 Diamond ScrubPAD 清潔腔室壁及底部。將 ScrubPAD 對折可能較方便操作。"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 1,
+      "unitSha": "1fa07002810211826773f1686c9153f97d1ebc8c2f8b1090e8ce40b779ac19e0",
+      "targetSha": "8c6fb9572c7ea8481e435e8074e9965eb8cfb655bd336c23c02d4ac1da958406",
+      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
+      "reviewSha": "acd0f7f30afb84dca3c88409776763176b2758b171d64769bb501313409d6434",
+      "translation": "修訂日期：05/23/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 1,
+      "unitSha": "a683c5c5349f6f7fb903ba8a9e7e55d0ba1b8f03579f95be83f4954c33e81098",
+      "targetSha": "190b16ffcdce91e43a4082053f10e701c8a46c78d5281152771cf7e09655a791",
+      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
+      "reviewSha": "09f5272f583532bdbf04c4813bc2cabea62c3bbdc821e52e2e8b35a14e1b9402",
+      "translation": "不適用"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 2,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "32d9e5d533f3c8d24bed1eef4bc9b8d159068ea67c0ab357708a1ed5fa25546c",
+      "reviewSha": "5b837b4f2586d9514be71aa516a53a9f39cc7b2baeef2b3e514222795fd00c74",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 2,
+      "unitSha": "f153d6fefd897f95d111735d00716a8c108a9960664d86f01f7312d9d332cfac",
+      "targetSha": "7dcfd5f9bb4ef4eed04d8fe097e0d5abb732c8c4f8c21e242f55deba7b4e3469",
+      "pageSha": "32d9e5d533f3c8d24bed1eef4bc9b8d159068ea67c0ab357708a1ed5fa25546c",
+      "reviewSha": "323d88e38a66fa144b40e87c1db7c99d33565d5de91ec76c5994e1745f12cee0",
+      "translation": "← 光罩條碼"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 3,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "6e85fabcea0dd6c4544a72ade88c2be3cde9453e54eef10ab0addc58d062fcfa",
+      "reviewSha": "e5cf0827c885a165bd38c20e903c022d0f5090a2a55b3d3a00660b44b8a12a2d",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 4,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "817db07aa19070f8af24b2b4530dd0fe6f030f3e9ad1d68c8ef9b5bcddfc484f",
+      "reviewSha": "7e133f5ff866d4f9adf667eb356cc1ad3a398cc2562c15104bc008faded5ac1f",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 5,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "9879220b452b7654ea87fd5a78e478f3ce94b08c6755c0b82238b0c7a77a6551",
+      "reviewSha": "b1d9026a5e5a323618d469a971b3b0eca2aec4060e231ad5d7d0027692ae1bf9",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 5,
+      "unitSha": "5e5c9e4e46bf4570f77fa8bf2439704cd08289e917156a1d0307c4f13571c697",
+      "targetSha": "4d00acb16a8c677d20570362f9961745990d8d5bebcb173d23f82ac46e2065da",
+      "pageSha": "9879220b452b7654ea87fd5a78e478f3ce94b08c6755c0b82238b0c7a77a6551",
+      "reviewSha": "3fefa0102f7892d7c69e055839322c5d5293ada694c343891571d6c89af6cf21",
+      "translation": "裝載光罩"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 6,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "34cb7d212687ba28be41e40ff10f69b15429d5cde144217de13cc3889c416be7",
+      "reviewSha": "4a9d20dafd12901fa1975382c8f559279bd926ac6a19df7db3c7b777647492fd",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 7,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "455986a73a387468d04546565ee284041eca2ddbe10c1a0a394f38658a6c04a6",
+      "reviewSha": "d03131d0d89ace3b1008a5bf7b6b21f8e93d71f674af8be81f0c66c51016c422",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 7,
+      "unitSha": "15bfe3311e3aeac5a6ab38a9bd69db6bff0d64f8174171afc4421bbcc4075102",
+      "targetSha": "8196cb2e5dbae2d592c7ca54e146eb889b8e901de470e0be7e954c6f965f1a5b",
+      "pageSha": "455986a73a387468d04546565ee284041eca2ddbe10c1a0a394f38658a6c04a6",
+      "reviewSha": "9a67ee8ca5c611d0811c55283ba2f0b9f60c1961eef4d1e7ddf1a3e09e519f1b",
+      "translation": "卸載晶圓"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 8,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "ea4edea8e40826ccf7123875043e1aefdcefa4db8e913d842ba7742d69fbbdfa",
+      "reviewSha": "109b83de6967ba3cb95db30257e83da0b7faa5cb4f5da1b20f13215163528863",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 9,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "7cea6b566b468c799a39e5190c05b14b7c2fe721ae8b51a8caaf0578e2095261",
+      "reviewSha": "3d395700dffbb334def30fb8163b79fab290e63c8391b5c52892cb77058b18cb",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 9,
+      "unitSha": "f040af94aecf79fc1684d7e08336d172037b2e2edefba43a619ba923ae9c3716",
+      "targetSha": "8b087e17f8b21d594f7b4eba387dc7f439d6831ef7e1a749e9a75cd88e4387f6",
+      "pageSha": "7cea6b566b468c799a39e5190c05b14b7c2fe721ae8b51a8caaf0578e2095261",
+      "reviewSha": "e991a8a9eabfa985611659fada49c68ca593838914ee540cc61208d55b6c4ddc",
+      "translation": "執行 RIT Daily"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 10,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "f0ae9922454418ff6a22dae930bd8e2aa3b94c3e7bac5f593086a00de6511904",
+      "reviewSha": "6aba6ba73562fbca9b7c39b84c70125a6c91ea33c1f19039f6e26355e1274561",
+      "translation": "修訂日期：05/22/2022"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 11,
+      "unitSha": "32aaef91c5a4fee44fe3741fedc52ef1f29ff6d63d9a298d6a51dd7c8c480461",
+      "targetSha": "4e98f5ae416cd0de780157c68aadedabcb0a488256c9bdd653cf2d344e0953c5",
+      "pageSha": "9fc4e6e18b700e05bce387301ba4e48186ce258c31c82e9ae339813512044558",
+      "reviewSha": "169a574bb5efb6857d93ff907234b11fb5c7494c1fc73c3def82934437bd934c",
+      "translation": "修訂日期：05/22/2022"
     }
   ]
 }

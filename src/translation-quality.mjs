@@ -13,6 +13,8 @@ const figureTokens=x=>[...stripCompoundExponents(x).normalize('NFKC').replace(/(
 
  .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s+代(?:加熱器|產品|機型|設備)|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
+ // Printed compact abrasive grade before the exact named diamond tool.
+ .replace(/(?<![A-Za-z0-9])(\d{2,4})(?=Grit\s+Diamond\s+Scrub(?:TIP|PAD|DISK|BELT)\b)/giu,'$1 ')
  .matchAll(/(?<![A-Za-z0-9])[-+−]?(?:\d+(?:\.\d+)?|\.\d+)(?:[Ee][-+−]?\d+)?(?![A-Za-z0-9])/gu)]
  .map(v=>v[0].toLowerCase().replace('−','-'));
 const figures=x=>figureTokens(x).sort().join('|');
