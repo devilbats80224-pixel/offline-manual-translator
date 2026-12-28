@@ -2,6 +2,8 @@ import {documentDisallowsEgress} from './document-egress-scope.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
 import {preserveInstruction} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {Converter} from 'opencc-js/cn2t';
 const toTaiwan=Converter({from:'cn',to:'tw'});
 const bytes=s=>new TextEncoder().encode(s).byteLength;
@@ -23,36 +25,38 @@ export function approvedBackupDraft(q,raw){
     /\b[a-z]{2,}\s+[a-z]{2,}\s+[a-z]{2,}\b/iu.test(zh)||identifiers(q)!==identifiers(zh)||units(q)!==units(zh)||translationIssues(q,zh,true).length)return null;
  return zh;
 }
-function charge(storage,size){
+function charge(storage,size,{publicChars=null}={}){
  try{
   const day=new Date().toISOString().slice(0,10);
   const old=JSON.parse(storage.getItem(dailyKey)||'null');
   const used=old?.day===day&&Number.isSafeInteger(old.bytes)&&old.bytes>=0?old.bytes:0;
-  if(used+size>1600)return false;
-  storage.setItem(dailyKey,JSON.stringify({day,bytes:used+size}));return true;
+  const usedChars=old?.day===day&&Number.isSafeInteger(old.chars)&&old.chars>=0?old.chars:used;
+  const chars=publicChars??size;
+  if(!Number.isSafeInteger(chars)||chars<1||publicChars===null&&used+size>1600||usedChars+chars>5000)return false;
+  storage.setItem(dailyKey,JSON.stringify({day,bytes:used+size,chars:usedChars+chars}));return true;
  }catch{return false;}
 }
-async function boundedJson(res){
+async function boundedJson(res,maxBytes=4096){
  const r=res.body?.getReader();if(!r)return null;
  let b=0,t='';const decode=new TextDecoder();
  try{for(;;){
   const {done,value}=await r.read();if(done)break;
-  if((b+=value.length)>4096){await r.cancel();return null;}
+  if((b+=value.length)>maxBytes){await r.cancel();return null;}
   t+=decode.decode(value,{stream:true});
  }
  return JSON.parse(t+decode.decode());
  }finally{r.releaseLock();}
 }
-async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft}){
+async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft,maxBytes=4096,timeout=1600}){
  if(signal?.aborted)return null;
  const abort=new AbortController(),stop=()=>abort.abort();
- const timer=setTimeout(stop,1600);signal?.addEventListener('abort',stop,{once:true});
+ const timer=setTimeout(stop,timeout);signal?.addEventListener('abort',stop,{once:true});
  try{
   const u=new URL('https://api.mymemory.translated.net/get');
   u.searchParams.set('q',q);u.searchParams.set('langpair','en|zh-TW');
   const res=await fetcher(u,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort.signal});
   if(!res.ok||abort.signal.aborted)return null;
-  const parsed=await boundedJson(res),raw=parsed?.responseData?.translatedText;
+  const parsed=await boundedJson(res,maxBytes),raw=parsed?.responseData?.translatedText;
   if(parsed?.responseStatus!==200||abort.signal.aborted)return null;
   return accept(q,raw);
  }catch{return null;}
@@ -79,17 +83,41 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
 export function isExplicitPublicSentenceFailure(failed){
  return failed?.untranslated===true&&(failed.issue==='mozilla-empty-target'||failed.issue==='natural-reading-screen-rejected');
 }
+// Explicit metadata proves the whole file public; each requested source is
+// still only one current owned row. No terminal-punctuation or line count
+// inference, and the provider's documented UTF-8 500-byte request bound.
+export function safeExplicitPublicSourceOwner(q){
+ return typeof q==='string'&&q===q.trim()&&bytes(q)>0&&bytes(q)<=500&&/[A-Za-z]/u.test(q)&&
+ !/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]|https?:|www\.|[\w.+-]+@[\w.-]+/iu.test(q)&&
+ !/\b(?:password|passcode|credential|access token|private key)\s*[:=]/iu.test(q);
+}
+export function approvedExplicitPublicDraft(q,raw){
+ if(typeof raw!=='string'||bytes(raw)>4096)return null;
+ const zh=toTaiwan(raw.trim());
+ if(!/\p{Script=Han}/u.test(zh)||/[<>\u0000-\u001f\u202a-\u202e]|https?:|@/iu.test(zh)||
+   !sourceRisk.test(q)&&candidateRisk.test(zh)||identifiers(q)!==identifiers(zh)||units(q)!==units(zh)||
+   translationIssues(q,zh,true).length||!printedNumericInvariant(q,zh).exact||!conditionScreen(q,zh)||!exactBrandOrder(q,zh))return null;
+ return zh;
+}
 export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis.fetch,readOrigin}={}){
- const seen=new WeakMap();
+ const requests=new WeakMap();let running=0;const queue=[];
+ const drain=()=>{while(running<3&&queue.length){const next=queue.shift();running++;Promise.resolve().then(next.call).then(next.resolve,next.reject).finally(()=>{running--;drain();});}};
+ const bounded=call=>new Promise((resolve,reject)=>{queue.push({call,resolve,reject});drain();});
  return async ({job,section,unit,source,failed,current,signal,enabled}={})=>{
   if(enabled!==true||!isExplicitPublicSentenceFailure(failed)||typeof readOrigin!=='function'||typeof current!=='function'||signal?.aborted)return null;
   let valid=true;
   const live=()=>{if(!valid)return false;try{return valid=current()===true&&!!readOrigin(job.doc,job.file)&&!documentDisallowsEgress(job)&&job.doc.sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===source&&unit.orig===source&&!signal?.aborted;}catch{return valid=false;}};
-  if(!live()||!safeBackupSentence(source))return null;
-  const sent=seen.get(job)??new Set();
-  if(sent.has(source)||!charge(storage,bytes(source))||!live())return null;
-  sent.add(source);seen.set(job,sent);
-  const target=await requestBackup(source,{fetcher,signal});
+  if(!live()||!safeExplicitPublicSourceOwner(source))return null;
+  const state=requests.get(job)??{sent:new Map(),owners:new WeakSet()};if(state.owners.has(unit))return null;state.owners.add(unit);requests.set(job,state);
+  const sent=state.sent;let request=sent.get(source);
+  if(!request){
+   if(!charge(storage,bytes(source),{publicChars:[...source].length})||!live())return null;
+   request=bounded(()=>live()?requestBackup(source,{fetcher,signal,accept:approvedExplicitPublicDraft,maxBytes:256*1024,timeout:5000}):null);
+   sent.set(source,request);
+  }
+  const target=await request;
+  // The shared untrusted reference is screened for each independent current
+  // owner at call site, never treated as an approved context association.
   return target&&live()?Object.freeze({text:target,current:live,reviewOnly:true}):null;
  };
 }
