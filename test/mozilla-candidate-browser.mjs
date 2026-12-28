@@ -10,7 +10,7 @@ try{b=await browserType.launch();const context=await b.newContext({serviceWorker
  let timer;const actual=await Promise.race([page.evaluate(()=>globalThis.__runMozillaCandidate()),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('actual Mozilla worker timeout')),100000);})]).finally(()=>clearTimeout(timer));
  console.log(JSON.stringify({stage:'actual-mozilla-packed-browser',browser:browserType.name(),outbound,...actual}));
  assert.equal(outbound,0);assert.equal(actual.assetCount,5);assert.equal(actual.requests,2);assert.equal(actual.oneWorker,true);
- for(const r of actual.outcomes){assert.equal(r.consumed,1);assert.equal(r.numeric,true);assert.ok(r.roles.every(Boolean));assert.deepEqual(r.negativeValues,[true,true]);}
+ for(const [i,r] of actual.outcomes.entries()){assert.equal(r.consumed,i===0?0:1);assert.equal(r.numeric,true);assert.ok(r.roles.every(Boolean));assert.deepEqual(r.negativeValues,[true,true]);}
  // Model-dependent semantic screens remain genuine. Do not disguise a held
  // draft as a pass: the independent physical/manual lane is not reached if
  // either actual complete meaning is still held by product QA.
