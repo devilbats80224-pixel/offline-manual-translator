@@ -1,5 +1,5 @@
 import {exactRectVectorSourceWitness,exactRectVectorSourcesEqual,rectVectorDisjointFromScopes} from './native-rect-vector-source.mjs';
-import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget} from './source-semantic-group.mjs';
+import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {adjacentOperatorSnapshot} from './rotated-native-frame.mjs';
 import {samePreservedRasterResourceClosure} from './pdf-preserved-raster-resource-closure.mjs';
@@ -10,6 +10,9 @@ export {fo13NativeScopes};
 // no bytes may be shown or saved until Chinese paint, native text, and
 // independent original/outside-region visual comparisons are all proved.
 import {PDFArray,PDFDocument,PDFName,PDFRawStream,decodePDFRawStream} from 'pdf-lib';
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
+import {proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
 import {pdfVectorMarks,pdfFontTraits} from './pdf-style.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {telCompositeEdition,telCompositeBytes,telCompositeScopes,telCompositeProtectedNeighbor} from './public-tel-composite.mjs';
@@ -171,10 +174,17 @@ async function read(open,OPS,buffer,pageNumber,displayRotation,allowHelveticaDef
   return {...transcript,items,view:page.view,rotation:page.rotate,pages:doc.numPages,...(sealRaw?{rawOperatorList:rawSnapshot.list}:{})};
  }finally{if(task)await task.destroy().catch(()=>{});}
 }
-async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,preservedDigest=null,modeOnlyClosure=null){
- const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true}),page=doc.getPage(p-1);
- const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha,preservedRasterResources:preservedDigest!==null,soleOverprintModeResources:modeOnlyClosure!==null});
- if(!witness||preservedDigest!==null&&witness.preservedRasterResourceClosure!==preservedDigest||!same(witness.soleOverprintModeResourceClosure??null,modeOnlyClosure))return null;
+async function stage(source,p,expected,edits,scopedOriginalSha,seventh=false,preservedDigest=null,modeOnlyClosure=null,adaptiveOriginalRefs=null,adaptiveDecorationClosure=null){
+ // Existing ordinary adaptive original witness has independently proved the
+ // total graph contains 513–1024 refs. This changes parser yielding only,
+ // not the byte, owner, graph, native readback or serialized result gates.
+ const adaptive=adaptiveOriginalRefs!==null;
+ if(adaptive&&(!Number.isSafeInteger(adaptiveOriginalRefs)||adaptiveOriginalRefs<=512||adaptiveOriginalRefs>1024))return null;
+ const doc=await PDFDocument.load(source,{updateMetadata:false,throwOnInvalidObject:true,...(adaptive?{parseSpeed:1024}:{})});
+ if(adaptive&&doc.context.enumerateIndirectObjects().length!==adaptiveOriginalRefs)return null;
+ const page=doc.getPage(p-1);
+ const witness=await readNativePageResourceWitness({document:doc,pageNumber:p,expectedDecodedSha:expected,ordered:true,scopedOriginalSha,preservedRasterResources:preservedDigest!==null,soleOverprintModeResources:modeOnlyClosure!==null,adaptiveDecorationResources:adaptiveDecorationClosure!==null});
+ if(!witness||adaptiveDecorationClosure!==null&&witness.adaptiveDecorationResourceClosure!==adaptiveDecorationClosure||preservedDigest!==null&&witness.preservedRasterResourceClosure!==preservedDigest||!same(witness.soleOverprintModeResourceClosure??null,modeOnlyClosure))return null;
  const content=page.node.get(N('Contents')),refs=content instanceof PDFArray?content.asArray():[content],changed=new Map();
  const expectedStreams=seventh?[]:null;
  // The independently reopened structural transaction keeps every byte
@@ -319,6 +329,90 @@ export async function prepareDisplayBoundPageOmission({displayRotation,...args}=
  if(![0,90,180,270].includes(displayRotation))return null;
  return prepareSourceBoundPageOmission({...args,displayRotation});
 }
+// Only the selected ordinary adaptive route uses the private original parser
+// witness; existing omission, worker and Save paths are untouched.
+const adaptiveChunkedGraphMode=Symbol("adaptive exact original witness");
+const adaptiveDecorationMode=Symbol("adaptive exact source underline");
+const adaptiveMicroUnitMode=Symbol("adaptive exact numeric micro unit identity");
+const adaptiveChunkedOmissions=new WeakMap(),adaptiveChunkedHostCurrents=new WeakMap();
+export async function prepareAdaptiveChunkedDisplayBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,current,onStage}={}){
+ try{
+  if(displayRotation!==0||typeof current!=="function"||!reviewedFixedBytes(source)||source.length<1||source.length>8*1024*1024||!Array.isArray(targets)||targets.length<1||targets.length>192)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+  let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
+  const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
+  if(!live())return null;
+  adaptiveChunkedHostCurrents.set(live,current);
+  return await prepareSourceBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets:fence.snapshot,open,OPS,onStage,[adaptiveChunkedGraphMode]:live});
+ }catch{return null;}
+}
+// Source-only lexical decoration transaction. The caller's requested marks
+// are re-derived from the independent original operator list and exact
+// selected text-show membership; original graphics and fonts are preserved.
+export async function prepareAdaptiveUnderlinedDisplayBoundPageOmission({source,sourceSha,pageNumber,displayRotation,targets,marks,open,OPS,current,onStage,authoredOriginal}={}){
+ try{
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<1||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>24||!Array.isArray(marks)||marks.length>24)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length),snapshot=structuredClone(marks);if(!fence||!Array.isArray(snapshot))return null;
+  const stamp=JSON.stringify(snapshot);let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current()&&JSON.stringify(marks)===stamp;
+  const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
+  if(!live())return null;
+  return await prepareSourceBoundPageOmission({source:sealed,sourceSha,pageNumber,displayRotation,targets:fence.snapshot,open,OPS,onStage,authoredOriginal,[adaptiveDecorationMode]:{current:live,marks:snapshot}});
+ }catch{return null;}
+}
+// Numeric μm reference only; retain independently sealed raw show identity,
+// exact source byte/target fence and ordinary graph limits.
+export async function prepareAdaptiveMicroUnitSourceOmission({source,sourceSha,pageNumber,displayRotation,targets,open,OPS,current,onStage,authoredOriginal}={}){
+ try{
+  if(displayRotation!==0||typeof current!=='function'||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence||!fence.snapshot.some(t=>compileNativeMicroUnitIdentity(t.original)?.unitCount>0))return null;
+  let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current(),live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
+  if(!live())return null;
+  const result=await prepareSourceBoundPageOmission({source:sealed,sourceSha,pageNumber,displayRotation,targets:fence.snapshot,open,OPS,onStage,authoredOriginal,[adaptiveMicroUnitMode]:live});
+  return result&&live()&&result.binding.microUnitIdentityCount>0?result:null;
+ }catch{return null;}
+}
+export async function proveAdaptiveChunkedOmissionGraph({omission,source,sourceSha,selectedPage,current,onRefusal}={}){
+ try{
+  const proof=adaptiveChunkedOmissions.get(omission);if(!proof||proof.sourceSha!==sourceSha||proof.pageNumber!==selectedPage||proof.bytes!==omission.bytes||omission.binding?.sha!==proof.finalSha||typeof current!=="function"||!proof.current())return null;
+  adaptiveChunkedOmissions.delete(omission);
+  const {proveChunkedNativeOriginalResourcePreservation}=await import("./native-original-resource-preservation.mjs");
+  // Only the exact originally captured host callback can select the
+  // witness's own source+target fence as its graph current policy.
+  // A different caller callback remains separately checked by the graph.
+  const graphCurrent=proof.hostCurrent===current?proof.current:current;
+  const graph=await proveChunkedNativeOriginalResourcePreservation({source,sourceSha,candidate:proof.bytes,selectedPage,current:graphCurrent,onRefusal,originalWitness:proof.token});
+  return graph?.candidateSHA===proof.finalSha&&proof.current()?graph:null;
+ }catch{return null;}
+}
+
+// Encode the exact finite JS advance as a PDF decimal, never an exponent,
+// and independently require the encoded value to round-trip without loss.
+// This does not grant a numerical tolerance or change any source scope.
+export function exactNativeAdvanceDecimal(value){
+ try{
+  if(!bounded(value))return null;
+  const text=String(value),m=/^(-?)(\d+)(?:\.(\d+))?[eE]([+-]?\d+)$/u.exec(text);
+  let result=text;
+  if(m){const [,sign,whole,fraction='',exponent]=m,point=whole.length+Number(exponent),digits=whole+fraction;
+   if(!Number.isSafeInteger(point)||Math.abs(point)>64)return null;
+   result=sign+(point<=0?'0.'+'0'.repeat(-point)+digits:point>=digits.length?digits+'0'.repeat(point-digits.length):digits.slice(0,point)+'.'+digits.slice(point));
+  }
+  return result.length<=80&&/^-?\d+(?:\.\d+)?$/u.test(result)&&Number(result)===value?result:null;
+ }catch{return null;}
+}
+const exactLegacyAdvanceMode=Symbol('legacy-primary-multiline-exact-advance-source-only');
+// Same stock source proof, with one causal exact-decimal reserialization
+// only when the existing readback identifies solely numerical bounds drift.
+// The result is still source-only and requires all existing exact checks.
+export async function prepareLegacyPrimaryMultilineOmission({current,displayRotation,targets,...args}={}){
+ try{
+  if(typeof current!=='function'||current()!==true||displayRotation!==0||!Array.isArray(targets)||targets.length<1||targets.length>4)return null;
+  const fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+  const live=()=>current()===true&&fence.current();
+  return live()?await prepareSourceBoundPageOmission({...args,targets:fence.snapshot,displayRotation,[exactLegacyAdvanceMode]:live}):null;
+ }catch{return null;}
+}
+
 // Source-only experimental structural proof. No caller may treat the
 // resulting receipt as paint, layout or Save authority.
 const preservedRasterMode=Symbol('preserved-raster-resource-source-only');
@@ -386,6 +480,55 @@ export async function prepareReviewedCompleteGroupSourceOmission({source,sourceS
   return await prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,onStage,[reviewedCompleteGroupMode]:current});
  }catch{return null;}
 }
+
+// Adaptive isolated rows are not separate translations. Only the same
+// genuinely reviewed complete group can submit its full exact line cover
+// or one exact original line for the independent removal pixel witness.
+export async function prepareAdaptiveReviewedCompleteGroupSourceOmission({source,sourceSha,doc,group,reading,marks,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,authoredOriginal}={}){
+ try{
+  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>24)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+  let valid=true;const bytesCurrent=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
+  if(!bytesCurrent())return null;
+  const pinned=reading!==undefined;
+  const markSnapshot=pinned&&Array.isArray(marks)&&marks.length<=24?structuredClone(marks):null,markStamp=markSnapshot?JSON.stringify(markSnapshot):null;
+  if(pinned&&!markSnapshot||!pinned&&marks!==undefined)return null;
+  const prior=pinned?currentApprovedCommittedParagraphReading(reading,doc,pageNumber):reviewedNativeCompleteGroupTarget(group,doc),members=group?.members,section=doc?.sections?.[pageNumber-1];
+  if(pinned&&(reading?.group!==group||prior?.priorReviewedParagraphRole!=='reviewed-native-paragraph-v1'||prior.source!==group.source||prior.text!==reading.text||!same(prior.ordinals,members?.map(m=>m.ordinal))))return null;
+  if(!bytesCurrent()||!prior?.current()||!bytesCurrent()||group.role!==(pinned?'native-continued-paragraph':'native-reviewed-complete-reading')||group.sourceProvenance!=='native-item-bound'||sourceSha!==doc.fileDigest||section?.p!==pageNumber||!Array.isArray(members)||members.length<2||members.length>4||members.some((m,i)=>m.page!==pageNumber||i&&m.ordinal!==members[i-1].ordinal+1))return null;
+  const units=members.map(m=>section.units[m.ordinal]),owners=nativeItemOwnershipForDocument(doc,pageNumber)?.rows,indices=members.flatMap(m=>owners?.[m.ordinal]?.indices??[]);
+  if(!bytesCurrent()||units.some((u,i)=>!u||u.tr!==null||u.text!==u.orig||owners?.[members[i].ordinal]?.role!=='native-extraction-source-items-only'||owners[members[i].ordinal].sourceSHA!==boundedSourceSHA256(u.text)||!owners[members[i].ordinal].indices.length)||units.map(u=>u.text).join(' ')!==group.source||indices.some((n,i)=>i&&n<=indices[i-1]))return null;
+  const expected=()=>units.flatMap(u=>u.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})));
+  const full=expected(),graph=JSON.stringify(members.map(m=>owners[m.ordinal])),lineStamp=JSON.stringify(full),isolated=isolatedIndex!==undefined;
+  if(full.length<2||full.length>24||isolated&&(!Number.isSafeInteger(isolatedIndex)||isolatedIndex<0||isolatedIndex>=full.length)||!same(fence.snapshot,isolated?[full[isolatedIndex]]:full))return null;
+  const structural=()=>bytesCurrent()&&(!pinned||reading.group===group&&reading.source===prior.source&&reading.text===prior.text&&JSON.stringify(marks)===markStamp)&&doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&members.every((m,i)=>section.units[m.ordinal]===units[i]&&units[i].tr===null)&&graph===JSON.stringify(members.map(m=>nativeItemOwnershipForDocument(doc,pageNumber)?.rows[m.ordinal]))&&JSON.stringify(expected())===lineStamp&&bytesCurrent();
+  const current=()=>{try{return valid=valid&&structural()&&hostCurrent()===true&&structural()&&nativeSemanticGroupCurrent(group,doc)&&structural()&&prior.current()===true&&structural();}catch{return valid=false;}};
+  if(!current())return null;
+  const result=await prepareSourceBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,onStage,authoredOriginal,[reviewedCompleteGroupMode]:current,...(pinned?{[adaptiveDecorationMode]:{current,marks:markSnapshot}}:{})});
+  return result&&current()&&result.binding.reviewedCompleteGroup===true?result:null;
+ }catch{return null;}
+}
+// Same bounded, lossless raw transcript kernel for an independently current
+// committed exact ordinary reviewed pair, never a partial source/model row.
+export async function prepareAdaptiveReviewedCompletePairSourceOmission({source,sourceSha,doc,unit,receipt,terms,open,OPS,pageNumber,targets,displayRotation,isolatedIndex,current:hostCurrent,onStage,marks,authoredOriginal}={}){
+ try{
+  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof hostCurrent!=='function'||displayRotation!==0||!Array.isArray(targets)||!targets.length||targets.length>20||!Array.isArray(marks)||marks.length!==0)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+  const section=doc?.sections?.[pageNumber-1],ordinal=section?.units?.indexOf(unit),original=unit?.orig,target=unit?.tr,owner=nativeItemOwnershipForDocument(doc,pageNumber)?.rows?.[ordinal];
+  if(section?.p!==pageNumber||doc.fileDigest!==sourceSha||!Number.isSafeInteger(ordinal)||ordinal<0||typeof target!=='string'||unit.text!==original||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(original)||unit.boxes.length<2||unit.boxes.length>20||owner.lineItemSHAs.length!==unit.boxes.length)return null;
+  const expected=()=>unit.boxes.map(b=>({original:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88]})),full=expected(),lineStamp=JSON.stringify(full),ownerStamp=JSON.stringify(owner),isolated=isolatedIndex!==undefined,boxRefs=unit.boxes.slice();
+  if(isolated&&(!Number.isSafeInteger(isolatedIndex)||isolatedIndex<0||isolatedIndex>=full.length)||!same(fence.snapshot,isolated?[full[isolatedIndex]]:full))return null;
+  let valid=true,prior=null;
+  const structural=()=>equalReviewedFixedBytes(source,sealed)&&fence.current()&&marks.length===0&&doc.fileDigest===sourceSha&&doc.sections[pageNumber-1]===section&&section.units[ordinal]===unit&&unit.orig===original&&unit.text===original&&unit.tr===target&&unit.boxes.length===boxRefs.length&&boxRefs.every((b,i)=>b===unit.boxes[i])&&JSON.stringify(expected())===lineStamp&&JSON.stringify(nativeItemOwnershipForDocument(doc,pageNumber)?.rows?.[ordinal])===ownerStamp;
+  const current=()=>{try{return valid=valid&&structural()&&hostCurrent()===true&&structural()&&(!prior||prior.current()===true)&&structural();}catch{return valid=false;}};
+  if(!current())return null;
+  const {matchesBundledApprovedCompleteNativeProse,readCurrentReviewedPairPhysicalCandidate}=await import('./reviewed-pair-bundled.mjs');if(!current()||!matchesBundledApprovedCompleteNativeProse({edition:sourceSha,page:pageNumber,ordinal,source:original,target}))return null;
+  prior=await readCurrentReviewedPairPhysicalCandidate(receipt,{doc,unit,target,terms});
+  if(!prior||prior.sourceOnly!==true||prior.paintAuthority!==false||prior.doc!==doc||prior.unit!==unit||prior.page!==pageNumber||prior.ordinal!==ordinal||prior.sourceSHA!==owner.sourceSHA||prior.targetSHA!==boundedSourceSHA256(target)||!current())return null;
+  const result=await prepareSourceBoundPageOmission({source:sealed,sourceSha,open,OPS,pageNumber,targets:fence.snapshot,displayRotation,onStage,authoredOriginal,[reviewedCompleteGroupMode]:current});
+  return result&&current()&&result.binding.reviewedCompleteGroup===true?result:null;
+ }catch{return null;}
+}
 const reviewedSingletonLigatureMode=Symbol('reviewed-native-singleton-ligature-source-only');
 export async function prepareReviewedNativeSingletonSourceOmission({group,...args}={}){
  return prepareReviewedSingletonOmission({...args,groups:[group]});
@@ -439,8 +582,9 @@ export function genericUnselectedFiSearchOffset(before,OPS,group,string,needle){
   return string.slice(offset,offset+needle.length)===needle?offset:-1;
  }catch{return -1;}
 }
-export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null,[atomicPrimarySourceMode]:atomicPrimary=false,[reviewedSingletonLigatureMode]:singletonCurrent=null,[genericSourceVisibilityMode]:genericCurrent=null,[reviewedCompleteGroupMode]:completeGroupCurrent=null}={}){
- const completeGroup=typeof completeGroupCurrent==='function';
+export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,pageNumber,targets,displayRotation,contextualFontDefaults=false,fo13Page4Original,fo13PriorPage5,onStage,authoredOriginal,[telSeventhMode]:seventhCurrent=null,[preservedRasterMode]:preservedCurrent=null,[atomicPrimarySourceMode]:atomicPrimary=false,[reviewedSingletonLigatureMode]:singletonCurrent=null,[genericSourceVisibilityMode]:genericCurrent=null,[reviewedCompleteGroupMode]:completeGroupCurrent=null,[exactLegacyAdvanceMode]:exactLegacyCurrent=null,[adaptiveChunkedGraphMode]:adaptiveChunkedCurrent=null,[adaptiveDecorationMode]:decoration=null,[adaptiveMicroUnitMode]:microCurrent=null}={}){
+ const completeGroup=typeof completeGroupCurrent==='function',exactLegacy=typeof exactLegacyCurrent==='function';
+ const adaptiveChunked=typeof adaptiveChunkedCurrent==="function",decorated=!!decoration&&typeof decoration.current==="function",microUnit=typeof microCurrent==="function";
  const generic=typeof genericCurrent==='function';
  const singleton=typeof singletonCurrent==='function',selectedNormal=singleton?s=>normal(s).replace(/\uFB01/gu,'fi'):normal;
  const seventh=typeof seventhCurrent==='function',preserved=typeof preservedCurrent==='function';
@@ -457,7 +601,11 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    targets.some(t=>!box(t?.scope)||typeof t.original!=='string'||t.original.length>300||normal(t.original).length<2)||
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
- const check=()=>{if(completeGroup&&!completeGroupCurrent()||generic&&!genericCurrent()||singleton&&!singletonCurrent()||preserved&&!preservedCurrent()||seventh&&!seventhCurrent()||fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
+ if(exactLegacy&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults))return null;
+ if(adaptiveChunked&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy))return null;
+ if(decorated&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||contextualFontDefaults||exactLegacy||adaptiveChunked))return null;
+ if(microUnit&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||decorated))return null;
+ const check=()=>{if(microUnit&&!microCurrent()||decorated&&!decoration.current()||adaptiveChunked&&!adaptiveChunkedCurrent()||exactLegacy&&!exactLegacyCurrent()||completeGroup&&!completeGroupCurrent()||generic&&!genericCurrent()||singleton&&!singletonCurrent()||preserved&&!preservedCurrent()||seventh&&!seventhCurrent()||fence&&!fence.current()||derivativeFo13&&(!sameFo13Source(fo13Page4Original,originalFo13)||!verifiedFo13Page5Bytes(fo13PriorPage5,source,sourceSha)))throw Error('stale-exact-source-target');};
  const note=stage=>{check();try{onStage?.(stage);}catch{}check();};
  const fail=stage=>{note(stage);return null;};
  try{
@@ -469,11 +617,23 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    const scopes=pageNumber===4?[fo13Page4Scope]:fo13NativeScopes,hashes=pageNumber===4?[fo13Page4Source]:fo13LineHashes;
    for(let i=0;i<scopes.length;i++){if(!same(targets[i].scope,scopes[i])||await hash(new TextEncoder().encode(targets[i].original))!==hashes[i])return fail('source-resource-scope');check();}
   }
-  const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
   const scopedOriginalSha=displayRotation===0?(derivativeFo13?fo13NativeEdition:sealedSha):undefined;
-  const witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved,soleOverprintModeResources:atomicPrimary});check();if(!witness||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure)||witness.soleOverprintModeResourceClosure&&displayRotation!==0)return fail('source-resource');
+  let originalWitness=null,witness;
+  if(adaptiveChunked){
+   const {prepareChunkedNativeOriginalWitness}=await import("./native-original-resource-preservation.mjs");check();
+   originalWitness=await prepareChunkedNativeOriginalWitness({source:sealed,sourceSha:sealedSha,pageNumber,current:adaptiveChunkedCurrent});check();
+   if(!Number.isSafeInteger(originalWitness?.originalRefs)||originalWitness.originalRefs<=512||originalWitness.originalRefs>1024)return fail("adaptive-original-ref-count");
+   witness=originalWitness.witness;
+  }else if(authoredOriginal!==undefined){
+   if(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||exactLegacy||contextualFontDefaults)return fail('source-resource');
+   const {takeAdaptiveAuthoredOriginalWitness}=await import('./native-adaptive-authored-font.mjs');check();
+   witness=takeAdaptiveAuthoredOriginalWitness(authoredOriginal,{source:sealed,sourceSha:sealedSha,pageNumber,mode:decorated,targets,current:()=>{check();return true;}});check();
+   if(!witness)return fail('source-resource');
+  }else{const pdf=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});check();
+   witness=await readNativePageResourceWitness({document:pdf,pageNumber,ordered:true,scopedOriginalSha,preservedRasterResources:preserved,soleOverprintModeResources:atomicPrimary,adaptiveDecorationResources:decorated});check();}
+  if(!witness||decorated&&!witness.adaptiveDecorationResourceClosure||exactOversize&&!witness.exactTelResourceClosure||exactFo13!==Boolean(witness.exactFo13ResourceClosure)||witness.soleOverprintModeResourceClosure&&displayRotation!==0)return fail('source-resource');
   if(generic&&(exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||displayRotation!==0||Object.keys(witness.graphics.images).length||Object.keys(witness.graphics.extStates).length))return fail('generic-source-visibility-resource');
-  if(completeGroup&&(exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||displayRotation!==0||Object.keys(witness.graphics.images).length||Object.keys(witness.graphics.extStates).length))return fail('reviewed-group-source-resource');
+  if(completeGroup&&(exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||displayRotation!==0||!decorated&&(Object.keys(witness.graphics.images).length||Object.keys(witness.graphics.extStates).length)))return fail('reviewed-group-source-resource');
   const styleProof=!!witness.soleOverprintModeResourceClosure;
   // PDF.js CanvasGraphics.setFont uses the pinned identity matrix only
   // when a font omits its matrix. For contextual rows only, a single exact
@@ -503,15 +663,15 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    targets=pairedTargets;
   }
   note('native-transcript');
-  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,singleton||generic||completeGroup);check();
+  const before=await read(open,OPS,sealed,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,singleton||generic||completeGroup||decorated||microUnit);check();
   if(!before)return fail('native-transcript-unavailable');
   if(before.modes.length)return fail('preexisting-render-mode');
   if(targets.some(t=>!inside(t.scope,before.view)))return fail('scope-outside-page');
   if(before.out.length!==slots.length||completeGroup&&(!completeChunks.every(chunk=>chunk.every(([i,from,to,k])=>slots[i].from===from&&slots[i].to===to&&slots[i].k===k&&Number.isSafeInteger(before.out[i]?.i)&&(!i||before.out[i].i>before.out[i-1].i))))||slots.some((r,i)=>r.k==='blank-next-line'&&before.out[i].text!==' '))return fail('raw-native-slot-count');
   const string=normal(before.items.map(v=>v[0]).join('')),runText=normal(before.out.map(r=>r.text).join(''));
-  const selected=[],ranges=[],operatorGroups=[];
+  const selected=[],ranges=[],operatorGroups=[];let microChanges=0;
   for(const {scope,original} of targets){
-   const needle=normal(original),matches=[];
+   const needle=normal(original),matches=[],identity=microUnit?compileNativeMicroUnitIdentity(original):null;if(microUnit&&!identity)return fail('source-glyph-group');
    for(let start=0;start<before.out.length;start++){
     const first=before.out[start];
     if(!normal(first.text)||!first.eligible||!inside(first.bounds,scope,.25))continue;
@@ -520,8 +680,8 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
      const run=before.out[index],part=selectedNormal(run.text);if(!part)continue;
      if(!run.eligible||!inside(run.bounds,scope,.25))break;
      reading+=part;group.push(index);
-     if(reading===needle){matches.push(group);break;}
-     if(!needle.startsWith(reading))break;
+     if(identity?identity.exact(reading):reading===needle){matches.push(group);break;}
+     if(!(identity?identity.prefix(reading):needle.startsWith(reading)))break;
     }
    }
    if(matches.length!==1)return fail('source-glyph-group');
@@ -534,6 +694,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    const offset=runText===string&&string.slice(scopedOffset,scopedOffset+needle.length)===needle
     ?scopedOffset:string.split(needle).length===2?string.indexOf(needle):generic?genericUnselectedFiSearchOffset(before,OPS,group,string,needle):-1;
    if(offset<0)return fail('search-source-offset');
+   if(identity){const diff=identity.differences(group.map(i=>before.out[i].text).join(''));if(diff===null||diff>0&&(offset!==scopedOffset||string.slice(scopedOffset,scopedOffset+needle.length)!==needle))return fail('search-source-offset');microChanges+=diff;}
    ranges.push([offset,offset+needle.length]);
    selected.push(...group);operatorGroups.push(group.map(i=>before.out[i].i));
   }
@@ -543,8 +704,9 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   // downstream pixel proof requirements remain in force.
   if(witness.exactTelResourceClosure&&!(seventh?same(operatorGroups,telSeventhGroups):exactTelOperatorGroups(operatorGroups)))return fail('source-resource-scope');
   if(witness.exactFo13ResourceClosure&&!(pageNumber===4?same(operatorGroups,[fo13Page4Operators]):exactFo13OperatorGroups(operatorGroups)))return fail('source-resource-scope');
-  const selectedRawSHAs=singleton||generic||completeGroup?reviewedSingletonSelectedRawSHAs(before.rawOperatorList,OPS,operatorGroups):null;
-  if((singleton||generic||completeGroup)&&!selectedRawSHAs)return fail('selected-raw-source');
+  if(microUnit&&!microChanges)return fail('source-glyph-group');
+  const selectedRawSHAs=singleton||generic||completeGroup||decorated||microUnit?reviewedSingletonSelectedRawSHAs(before.rawOperatorList,OPS,operatorGroups):null;
+  if((singleton||generic||completeGroup||decorated||microUnit)&&!selectedRawSHAs)return fail('selected-raw-source');
   selected.sort((a,b)=>a-b);
   if(completeGroup&&(new Set(selected).size!==selected.length||selected.some(i=>!Number.isSafeInteger(i)||i<0||i>=slots.length)))return fail('source-glyph-group');
   if(selected.some(i=>slots[i].k==='blank-next-line'))return fail('source-glyph-group');
@@ -555,26 +717,54 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
   let expectedText=string;
   for(const [a,b] of ranges.toReversed())expectedText=expectedText.slice(0,a)+expectedText.slice(b);
   const edits=selected.map(i=>({...slots[i],offset:slots[i].from,length:slots[i].to-slots[i].from}));
+  let vectorEdits=[];
+  if(decorated){
+   const actual=proveAtomicSelectedUnderlineMarks({list:before.rawOperatorList,OPS,trace:before,selectedShows:operatorGroups.flat(),view:before.view});
+   if(!actual||!same(actual,decoration.marks))return fail('adaptive-owned-underline-source-held');
+   if(actual.length){
+    vectorEdits=atomicUnderlineRawFillSlots(witness.decodedBytes,actual);if(!vectorEdits)return fail('adaptive-owned-underline-raw-held');
+    note('adaptive-owned-underline-raw-current');
+    const vectorProbe=await stage(sealed,pageNumber,witness.decodedSha,vectorEdits,scopedOriginalSha,false,null,null,null,witness.adaptiveDecorationResourceClosure);check();
+    const vectorRead=vectorProbe&&await read(open,OPS,vectorProbe.bytes,pageNumber,displayRotation,allowHelveticaDefault,false,false,true);check();
+    if(!vectorRead||!same(before.items,vectorRead.items)||!same(before.out,vectorRead.out)||!verifyAtomicUnderlineOperatorDelta(before.rawOperatorList,vectorRead.rawOperatorList,OPS,actual))return fail('adaptive-owned-underline-probe-held');
+    note('adaptive-owned-underline-probe-current');
+   }
+  }
   note('raw-slot-probe');
-  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null);check();
-  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,singleton||generic||completeGroup);check();
+  const probe=await stage(sealed,pageNumber,witness.decodedSha,edits.map(e=>({...e,length:1,value:' 3 Tr 0 Tr '+text[e.from]})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null,adaptiveChunked?originalWitness.originalRefs:null,decorated?witness.adaptiveDecorationResourceClosure:null);check();
+  const attested=probe&&await read(open,OPS,probe.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,singleton||generic||completeGroup||decorated||microUnit);check();
   if(!attested||!same(before.items,attested.items)||!same(before.view,attested.view)||attested.pages!==before.pages||
     !same(attested.out.map(({i,...r})=>r),before.out.map(({i,...r})=>r))||
     completeGroup&&!completeChunks.every(chunk=>chunk.every(([i])=>{const {i:a,...x}=attested.out[i],{i:b,...y}=before.out[i];return same(x,y)&&Number.isSafeInteger(a)&&(!i||a>attested.out[i-1].i);}))||
     !same(attested.modes,selected.flatMap(i=>[[attested.out[i].i-2,3],[attested.out[i].i-1,0]])))return fail('raw-slot-probe-unbound');
-  if(singleton||generic||completeGroup){const probeGroups=operatorGroups.map(g=>g.map(op=>attested.out[before.out.findIndex(r=>r.i===op)]?.i));if(!same(reviewedSingletonSelectedRawSHAs(attested.rawOperatorList,OPS,probeGroups),selectedRawSHAs))return fail('selected-raw-probe');}
+  if(singleton||generic||completeGroup||decorated||microUnit){const probeGroups=operatorGroups.map(g=>g.map(op=>attested.out[before.out.findIndex(r=>r.i===op)]?.i));if(!same(reviewedSingletonSelectedRawSHAs(attested.rawOperatorList,OPS,probeGroups),selectedRawSHAs))return fail('selected-raw-probe');}
   note('numeric-omission');
-  const omission=await stage(sealed,pageNumber,witness.decodedSha,edits.map((e,j)=>({...e,
-   value:'['+(-before.out[selected[j]].units).toFixed(9)+'] TJ'})),scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null);check();
-  const after=omission&&await read(open,OPS,omission.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof);check();
-  if(!after||after.pages!==before.pages||!same(after.view,before.view)||after.rotation!==before.rotation||
-    normal(after.items.map(v=>v[0]).join(''))!==expectedText||
-    !same(after.out.filter(r=>r.text).map(({i,...r})=>r),before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r)))return fail('native-readback-drift');
+  const values=selected.map(i=>-before.out[i].units),fixed=values.map(v=>v.toFixed(9));
+  const numeric=async decimals=>{const result=await stage(sealed,pageNumber,witness.decodedSha,[...edits.map((e,j)=>({...e,value:'['+decimals[j]+'] TJ'})),...vectorEdits],scopedOriginalSha,seventh,witness.preservedRasterResourceClosure??null,witness.soleOverprintModeResourceClosure??null,adaptiveChunked?originalWitness.originalRefs:null,decorated?witness.adaptiveDecorationResourceClosure:null);check();
+   const readback=result&&await read(open,OPS,result.bytes,pageNumber,displayRotation,allowHelveticaDefault,seventh,styleProof,decorated);check();return {result,readback};};
+  let {result:omission,readback:after}=await numeric(fixed),exactAdvance=false;
+  const expectedRuns=before.out.filter((r,i)=>r.text&&!selected.includes(i)).map(({i,...r})=>r);
+  const runs=q=>q?.out.filter(r=>r.text).map(({i,...r})=>r);
+  const baseExact=q=>q&&q.pages===before.pages&&same(q.view,before.view)&&q.rotation===before.rotation&&normal(q.items.map(v=>v[0]).join(''))===expectedText;
+  if(exactLegacy&&baseExact(after)&&!same(runs(after),expectedRuns)){
+   const actual=runs(after),withoutBounds=r=>{const {bounds,...other}=r;return other;};
+   const onlyBounds=actual.length===expectedRuns.length&&actual.every((r,i)=>Array.isArray(r.bounds)&&r.bounds.length===4&&r.bounds.every(Number.isFinite)&&same(withoutBounds(r),withoutBounds(expectedRuns[i])));
+   const precise=onlyBounds&&values.map(exactNativeAdvanceDecimal);
+   if(precise&&precise.every(Boolean)&&precise.some((v,i)=>v!==fixed[i])){
+    note('numeric-omission-exact-advance');({result:omission,readback:after}=await numeric(precise));exactAdvance=true;
+   }
+  }
+  if(!baseExact(after)||!same(runs(after),expectedRuns))return fail('native-readback-drift');
+  if(decorated&&!verifyAtomicUnderlineVectorReadback(before.rawOperatorList,after.rawOperatorList,OPS,decoration.marks))return fail('adaptive-owned-underline-readback-held');
   note('native-omission-proved');
   const finalSha=await hash(omission.bytes);check();
   if((seventh||preserved||singleton||completeGroup)&&(source.length!==sealed.length||!Uint8Array.prototype.every.call(sealed,(v,i)=>source[i]===v)))return null;
   const result={bytes:omission.bytes,binding:{sourceSha:sealedSha,pageNumber,sha:finalSha,scopes:targets.map(t=>t.scope.slice()),...(targets.length===1?{scope:targets[0].scope.slice()}:{}),
-   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {}),...(singleton?{sourceOnly:true,paintAuthority:false,reviewedSingletonLigature:true,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(completeGroup?{sourceOnly:true,paintAuthority:false,reviewedCompleteGroup:true,rawSlotCount:slots.length,rawSlotChunkCounts:completeChunks.map(c=>c.length),rawSlotTranscriptSHA:boundedSourceSHA256(JSON.stringify([witness.decodedSha,completeChunks])),selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{})}};
+   ...(displayRotation!==undefined?{displayRotation}:{}),operators:edits.length,changedStreams:omission.changedStreams,...(microUnit?{sourceOnly:true,paintAuthority:false,microUnitIdentityCount:microChanges,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(decorated?{sourceOnly:true,paintAuthority:false,ownedUnderlineCount:vectorEdits.length,ownedUnderlineSHA:boundedSourceSHA256(JSON.stringify(decoration.marks)),adaptiveDecorationResourceClosure:witness.adaptiveDecorationResourceClosure}:{}),...(exactLegacy&&exactAdvance?{exactAdvance:true}:{}),...(styleProof?{sourceOnly:true,paintAuthority:false,sourceStyles:operatorGroups.map(g=>g.map(op=>{const r=before.out.find(x=>x.i===op);return {operatorIndex:op,sourceSHA:boundedSourceSHA256(r.text.trim()),style:r.style};})),soleOverprintModeResourceClosure:witness.soleOverprintModeResourceClosure}:{}),...(preserved?{sourceOnly:true,paintAuthority:false,preservedRasterResourceClosure:witness.preservedRasterResourceClosure}:{}),...(seventh?{sourceOnly:true,paintAuthority:false,seventhTargetSHA:telSeventhTargetHash}: {}),...(singleton?{sourceOnly:true,paintAuthority:false,reviewedSingletonLigature:true,selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{}),...(completeGroup?{sourceOnly:true,paintAuthority:false,reviewedCompleteGroup:true,rawSlotCount:slots.length,rawSlotChunkCounts:completeChunks.map(c=>c.length),rawSlotTranscriptSHA:boundedSourceSHA256(JSON.stringify([witness.decodedSha,completeChunks])),selectedOperatorGroups:operatorGroups.map(g=>g.slice()),selectedRawSHAs}:{})}};
+  if(adaptiveChunked){
+   if(!originalWitness?.token||!adaptiveChunkedCurrent())return null;
+   adaptiveChunkedOmissions.set(result,{token:originalWitness.token,sourceSha:sealedSha,pageNumber,bytes:omission.bytes,finalSha,current:adaptiveChunkedCurrent,hostCurrent:adaptiveChunkedHostCurrents.get(adaptiveChunkedCurrent)});
+  }
   if(generic){
    const groups=operatorGroups.map(g=>g.map(op=>before.out.findIndex(r=>r.i===op)));
    if(!groups.every(g=>g.length&&g.every(i=>i>=0&&slots[i].k!=='blank-next-line')))return null;
@@ -691,4 +881,49 @@ async function prepareNativeOwnerVisibility({source,sourceSha,pageNumber,targets
   if(!live())return null;
   const omitted=omission.bytes.slice(),visibility=v.bytes.slice(),proof=Object.freeze({sourceSHA:sourceSha,pageNumber,omissionSHA:r.finalSha,visibilitySHA:hiddenSHA,selectedOrdinals:Object.freeze([...matched.keys()]),selectedOperatorGroups:Object.freeze(r.groups.map(g=>Object.freeze(g.map(i=>r.before.out[i].i)))),selectedRawSHAs:Object.freeze(r.selectedRawSHAs.map(g=>Object.freeze(g.slice()))),...(vectorOnly?{protectedVectorScopes:vector.rects,vectorCount:vector.vectorCount,vectorWitness:vector}:{}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'held',readOmission:()=>live()?omitted.slice():null,readVisibility:()=>live()?visibility.slice():null,current:live});if(!vectorOnly)pureNativeOwnerVisibilityProofs.set(proof,{edition:sourceSha,page:pageNumber,rows:Object.freeze(singleOwners)});return proof;
  }catch{return null;}finally{await task?.destroy().catch(()=>{});}
+}
+
+// A raw rectangle fill terminal is independently matched to a previously
+// verified selected show decoration by the four exact Float32 PDF.js bounds.
+// Unique path, current source and independent original/probe readback must
+// still be established; no caller may request arbitrary raw byte edits.
+export function atomicUnderlineRawFillSlots(decoded,marks){
+ try{
+  if(!reviewedFixedBytes(decoded)||decoded.length>65536||!Array.isArray(marks)||!marks.length||marks.length>24)return null;
+  const text=raw(decoded),tokens=tokenize(text);if(!tokens)return null;const used=new Set(),result=[];
+  for(const mark of marks){
+   if(mark?.sourceOnly!==true||mark.paintAuthority!==false||mark.ink!=='#000000'||!box(mark.bounds)||!Number.isSafeInteger(mark.pathIndex)||!Number.isSafeInteger(mark.showIndex)||!/^[a-f0-9]{64}$/u.test(mark.sourceSpanSHA??''))return null;
+   const candidates=tokens.flatMap((q,i)=>{
+    if(q.word!=='f'||q.to-q.from!==1||tokens[i-1]?.word!=='re'||i<6)return [];
+    const nums=tokens.slice(i-5,i-1),preceding=tokens[i-6];if(nums.length!==4||nums.some(n=>n.kind!=='number')||!['ET','f'].includes(preceding?.word))return [];
+    const [x,y,w,h]=nums.map(n=>Number(n.word)),r=[x,y,x+w,y+h].map(Math.fround);
+    return w>0&&h>0&&same(r,mark.bounds)?[{offset:q.from,length:1,value:'n',pathIndex:mark.pathIndex,showIndex:mark.showIndex,sourceSpanSHA:mark.sourceSpanSHA}]:[];
+   });
+   if(candidates.length!==1||used.has(candidates[0].offset))return null;used.add(candidates[0].offset);result.push(Object.freeze(candidates[0]));
+  }
+  return Object.freeze(result);
+ }catch{return null;}
+}
+
+// Normalize only task-local PDF.js font identifiers at their explicitly
+// typed dependency/setFont sites, not arbitrary string operands or source
+// glyph text. A kind or argument drift elsewhere rejects.
+function underlineOperatorSeal(k,a,OPS){
+ const args=(k===OPS.dependency||k===OPS.setFont)&&Array.isArray(a)?a.map(x=>typeof x==='string'?x.replace(/^g_d\d+_(f\d+)$/u,'$1'):x):a;
+ return adjacentOperatorSnapshot({fnArray:[k],argsArray:[args]})?.seal??null;
+}
+export function verifyAtomicUnderlineOperatorDelta(before,after,OPS,marks){
+ try{
+  const a=adjacentOperatorSnapshot(before)?.list,b=adjacentOperatorSnapshot(after)?.list,selected=new Set(marks.map(m=>m.pathIndex));
+  if(!a||!b||selected.size!==marks.length||!same(a.fnArray,b.fnArray)||marks.some(m=>a.fnArray[m.pathIndex]!==OPS.constructPath||a.argsArray[m.pathIndex]?.[0]!==OPS.fill))return false;
+  return a.fnArray.every((k,i)=>{const expected=selected.has(i)?[OPS.endPath,...a.argsArray[i].slice(1)]:a.argsArray[i],x=underlineOperatorSeal(k,expected,OPS);return x!==null&&x===underlineOperatorSeal(k,b.argsArray[i],OPS);});
+ }catch{return false;}
+}
+export function verifyAtomicUnderlineVectorReadback(before,after,OPS,marks){
+ try{
+  const a=adjacentOperatorSnapshot(before)?.list,b=adjacentOperatorSnapshot(after)?.list,selected=new Set(marks.map(m=>m.pathIndex));
+  if(!a||!b||selected.size!==marks.length||marks.some(m=>a.fnArray[m.pathIndex]!==OPS.constructPath))return false;
+  const v=(l,edit)=>l.fnArray.flatMap((k,i)=>k===OPS.constructPath?[underlineOperatorSeal(k,edit&&selected.has(i)?[OPS.endPath,...l.argsArray[i].slice(1)]:l.argsArray[i],OPS)]:[]);
+  const expected=v(a,true),actual=v(b,false);return expected.every(Boolean)&&same(expected,actual);
+ }catch{return false;}
 }

@@ -3,7 +3,7 @@
 // independently of the source/semantic quality screen. Never grant paint,
 // semantic acceptance, memory approval or permission to change a PDF.
 import {nativeSourceGraph,denseOwnDataArray} from './source-graphic-inventory.mjs';
-import {captureOutputCoverageContext,outputCoverageCurrent} from './upload-coverage.mjs';
+import {captureOutputCoverageContext,outputCoverageCurrent,imageCoverage} from './upload-coverage.mjs';
 import {readPublicPrimaryBodyReading} from './public-technical-phrases.mjs';
 import {readReviewedContextualNative} from './private-reviewed-source-association.mjs';
 
@@ -31,7 +31,34 @@ function latch(check){
 // Only the chosen page and the effective figure reading belong to its
 // progressive preview generation. Changes on later pages must not
 // invalidate an otherwise current first-page image.
-export const effectiveFigureInput=(job,page)=>job.verifiedFigurePreview?.get(page)??job.imageSections?.[page-1];
+// A ready ahead page may independently expose its exact completed figure
+// section to page Preview only. The ordered authoritative imageSections and
+// document Save remain unchanged. Never trust a detached or plain candidate.
+const stagedPreviewFigures=new WeakMap(),retiredStagedFigureSections=new WeakSet();
+function stagedFigure(job,page){
+ const pages=stagedPreviewFigures.get(job),slot=pages?.get(page);
+ if(!slot)return undefined;
+ if(job.imageSections?.[page-1]!==undefined){pages.delete(page);return undefined;}
+ if(!slot.current()){retiredStagedFigureSections.add(slot.section);pages.delete(page);return undefined;}
+ return slot.section;
+}
+export function stagedFigurePreviewCurrent(job,page){return stagedFigure(job,page)!==undefined;}
+export function clearStagedFigurePreviews(job){for(const slot of stagedPreviewFigures.get(job)?.values()??[])retiredStagedFigureSections.add(slot.section);stagedPreviewFigures.delete(job);}
+export function retainStagedFigurePreview(job,page,section,{current,revision}={}){
+ try{
+  if(!job?.doc||!Number.isSafeInteger(page)||page<=job.imageSections.length+1||job.doc.sections?.[page-1]?.p!==page||
+     typeof current!=='function'||typeof revision!=='function'||!section||typeof section!=='object'||retiredStagedFigureSections.has(section)||job.imageSections[page-1]!==undefined)return false;
+  const doc=job.doc,source=doc.sections[page-1],seal=captureDerivedFigure(section);
+  const live=latch(()=>current()===true&&job.doc===doc&&doc.sections[page-1]===source&&
+   job.imageSections[page-1]===undefined&&seal()&&imageCoverage(doc,page,section,revision())!==null&&seal());
+  if(!live())return false;
+  let pages=stagedPreviewFigures.get(job);if(!pages)stagedPreviewFigures.set(job,pages=new Map());
+  for(const [p,slot] of pages)if(job.imageSections[p-1]!==undefined){pages.delete(p);}else if(!slot.current()){retiredStagedFigureSections.add(slot.section);pages.delete(p);}
+  if(retiredStagedFigureSections.has(section)||pages.has(page)||pages.size>=8)return false;
+  pages.set(page,{section,current:live});return true;
+ }catch{return false;}
+}
+export const effectiveFigureInput=(job,page)=>job.verifiedFigurePreview?.get(page)??job.imageSections?.[page-1]??stagedFigure(job,page);
 // The reviewed result is a detached derived object. Its custody is not
 // transferable to a newer input, correction or document.
 const reviewedFigures=new WeakMap(),derivedFigures=new WeakMap();
@@ -78,20 +105,45 @@ const committedFrames=new WeakMap();
 export function bindCommittedRenderFrame(canvas,generation){requireCurrentRenderGeneration(generation);committedFrames.set(canvas,generation);}
 export function committedRenderFrameGeneration(canvas){return committedFrames.get(canvas);}
 export function committedRenderFrameCurrent(canvas,generation=committedFrames.get(canvas)){return generation!==undefined&&committedFrames.get(canvas)===generation&&generation.current()===true;}
-export function capturePageRenderGeneration(job,page,figureFor,imageCurrent){
+// Exact composition provenance: a mounted pair may already run the same
+// physical-frame lease inside its combined page generation. Do not execute
+// that nested lease a second time at the same synchronous boundary.
+const mountedGenerationComponents=new WeakMap();
+export function combineMountedPageRenderGenerations(original,physical){
+ if(!original||!physical||typeof original.current!=='function'||typeof physical.current!=='function')throw new StaleRenderGenerationError();
+ const outer=original.current,inner=physical.current;let valid=true;
+ const structural=()=>original.current===outer&&physical.current===inner;
+ const current=()=>{try{return valid=valid&&structural()&&outer.call(original)===true&&structural()&&inner.call(physical)===true&&structural()&&outer.call(original)===true&&structural();}catch{return valid=false;}};
+ const combined=Object.freeze({current});
+ mountedGenerationComponents.set(combined,{physical,inner});
+ return combined;
+}
+export function mountedGenerationIncludesPhysical(generation,physical){
+ if(generation===physical)return true;
+ const r=mountedGenerationComponents.get(generation);
+ return !!r&&r.physical===physical&&r.inner===physical.current;
+}
+function capturePageGeneration(job,page,figureFor,imageCurrent,bodyOnly=false){
  try{
   const doc=job?.doc,native=(doc?.sections??job?.sections)?.[page-1],body=job?.sections?.[page-1],
-    figure=figureFor(job,page),underlying=effectiveFigureInput(job,page),repairs=job?.repairs,glossary=job?.glossary,edition=doc?.fileDigest;
-  if(!doc||!native||typeof figureFor!=='function'||imageCurrent!==undefined&&typeof imageCurrent!=='function')return null;
+    figure=bodyOnly?undefined:figureFor(job,page),underlying=bodyOnly?undefined:effectiveFigureInput(job,page),repairs=job?.repairs,glossary=job?.glossary,edition=doc?.fileDigest;
+  if(!doc||!native||!body&&bodyOnly||bodyOnly&&(doc.hasEnglish===false||typeof doc.renderComparison!=='function'||imageCurrent!==undefined)||!bodyOnly&&typeof figureFor!=='function'||imageCurrent!==undefined&&typeof imageCurrent!=='function')return null;
   const paint=nativePaintGeneration(native,doc),reading=doc.captureNativeSingletonRenderState?.([page]);
   const state=()=>encode([body,figure,underlying,repairs]);
   const bytes=state();
   const current=latch(()=>job.doc===doc&&doc.fileDigest===edition&&(doc.sections??job.sections)[page-1]===native&&
-   job.sections?.[page-1]===body&&effectiveFigureInput(job,page)===underlying&&figureFor(job,page)===figure&&job.repairs===repairs&&job.glossary===glossary&&
+   job.sections?.[page-1]===body&&(bodyOnly||effectiveFigureInput(job,page)===underlying&&figureFor(job,page)===figure)&&job.repairs===repairs&&job.glossary===glossary&&
    state()===bytes&&paint()&&(!reading||reading()===true)&&(imageCurrent===undefined||imageCurrent(job,page)===true));
   return current()?Object.freeze({current}):null;
  }catch{return null;}
 }
+
+export function capturePageRenderGeneration(job,page,figureFor,imageCurrent){return capturePageGeneration(job,page,figureFor,imageCurrent);}
+// A visible native text-only Preview explicitly carries no current image
+// overlay. Arrival of an independently processed image cannot revoke that
+// already verified native body. All original source, native paint targets,
+// body, corrections and terms retain the exact same sticky generation.
+export function captureBodyOnlyPageRenderGeneration(job,page){return capturePageGeneration(job,page,null,undefined,true);}
 
 // Whole-document Save uses all source/reading pages, live native placement
 // targets, current correction/term revision and exact repair metadata.

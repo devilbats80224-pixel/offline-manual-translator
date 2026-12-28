@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
+import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,ownPageSourceContextCurrent,nativeAssociationGraphOwn,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
 test('unchanged screen distinguishes exact literal, prose, missing, partial and quality',()=>{
  assert.equal(screenReading('https://example.test','https://example.test').state,'exact-printed-literal');
  assert.equal(screenReading('40 nm','40 nm').state,'exact-printed-literal');
@@ -33,6 +33,8 @@ test('one targeted draft retry on existing route, rejects stale, wrong unit, inc
  assert.equal(await tryTargetRepair({...args,source:'IPA'}),draft);
  const qualityOnly={text:'使用水',untranslated:false};assert.equal(await tryTargetRepair({...args,source:'Use DI water',draft:qualityOnly}),qualityOnly);
  assert.equal(await tryTargetRepair({...args,draft:{...draft,verifiedProcedure:true}}).then(r=>r.verifiedProcedure),true);
+ const list={text:'* 電氣連接器 * Unknown Bracket * 橡膠密封件',untranslated:true,review:true,caution:true,issue:'structured-safety-list-review'};
+ assert.equal(await tryTargetRepair({...args,source:'* Electrical Connectors * Unknown Bracket * Rubber Seals',draft:list,alternate:async()=>{throw Error('whole list alternate must not replace item proof');}}),list);
  assert.equal(calls,2);
 });
 
@@ -332,4 +334,28 @@ test('actual final restore and partial commit predicates reject same-ref content
  assert.equal(r(),false);assert.equal(p(),false);
  await Promise.resolve();originalReceipt.result[0]='後續同物件異動';cached.result[0]='後續同物件異動';
  assert.equal(r(),true);assert.equal(p(),true);
+});
+
+test('private complete native source own graph reuse preserves page revision, exact geometry and original unrelated source',()=>{
+ const make=(p)=>({p,label:'page'+p,view:{rotation:0,width:612,height:792,transform:[1,0,0,-1,0,792],viewBox:[0,0,612,792]},units:[{text:'Native source '+p,orig:'Native source '+p,tr:null,boxes:[{text:'Native source '+p,orig:'Native source '+p,x:10,y:20,w:30,h:12,noOverlay:false,styleRuns:[{text:'Native',bold:false,ink:'#2c2e35'}]}]}]});
+ const sections=Array.from({length:7},(_,i)=>make(i+1)),doc={fileDigest:'exact',sections},rev=[1],whole=captureDocumentSourceContext(doc),token=captureImageCoverageContext(doc,2,rev,whole);
+ const current=()=>ownPageSourceContextCurrent(token,doc,2,rev);assert.ok(current());for(let i=0;i<64;i++)assert.ok(current());
+ assert.equal(ownPageSourceContextCurrent(token,{...doc},2,rev),false);assert.equal(ownPageSourceContextCurrent(token,doc,1,rev),false);assert.equal(ownPageSourceContextCurrent(token,doc,2,[2]),false);
+ const u=sections[6].units[0],b=u.boxes[0],style=b.styleRuns[0];
+ u.tr='譯文';assert.ok(current(),'unrelated mutable translation does not change native source');
+ u.text='Foreign';assert.equal(current(),false);u.text=u.orig;assert.ok(current());
+ b.x+=1;assert.equal(current(),false);b.x-=1;assert.ok(current());
+ style.bold=true;assert.equal(current(),false);style.bold=false;assert.ok(current());
+ b.styleRuns=[{...style}];assert.ok(current(),'equivalent source graph replacement is checked by old exact fallback');
+ const old=b.styleRuns;b.styleRuns.length=2;assert.equal(current(),false);old.length=1;assert.ok(current());
+ let getters=0;Object.defineProperty(b,'x',{get(){getters++;return 10;},configurable:true});assert.equal(current(),false);assert.equal(getters,0);
+ Object.defineProperty(b,'x',{value:10,writable:true,enumerable:true,configurable:true});assert.ok(current());
+ const saved=sections[6];sections[6]=make(7);assert.equal(current(),false);sections[6]=saved;assert.ok(current());
+ assert.ok(nativeAssociationGraphOwn(doc)&&pageSourceContextCurrent(token,doc,2,rev));
+});
+
+test('mounted cooperative coverage evaluates same rows, yields only existing checkpoints and holds source mutation',async()=>{
+ const {pageCoverageYielding}=await import('../src/upload-coverage.mjs'),doc={fileDigest:'a'.repeat(64),sections:[{p:1,units:[{text:'Wait four minutes',orig:'Wait four minutes'},{text:'Clean the panel',orig:'Clean the panel'}]}]},section={lines:['Wait four minutes','Clean the panel'],result:['等待四分鐘','清潔面板'],unresolved:[false,false]};
+ const expected=pageCoverage(doc,0,section),seen=[];assert.deepEqual(await pageCoverageYielding(doc,0,section,{current:()=>true,checkpoint:()=>{seen.push('yield');return Promise.resolve(true);}}),expected);assert.equal(seen.length,2);
+ const drift=await pageCoverageYielding(doc,0,section,{current:()=>true,checkpoint:()=>Promise.resolve().then(()=>{section.result[1]='foreign';return true;})});assert.equal(drift,null);
 });
