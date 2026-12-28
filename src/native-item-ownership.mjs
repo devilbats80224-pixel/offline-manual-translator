@@ -291,14 +291,14 @@ export function nativeSingleLineRawSourceMatches(doc,page,ordinal,items){
 // preimages. Current reads still rebind every actual selected raw run, page
 // owner, native line geometry and ordered membership. Literal equality is
 // strictly at least as strong as repeating the same bounded digest.
-function verifyNativeOwnedMultiline(doc,page,ordinal,includeLines=false,allowSingle=false,prior=null){
+function verifyNativeOwnedMultiline(doc,page,ordinal,includeLines=false,allowSingle=false,prior=null,allowWide=false){
  try{
   if(!Number.isSafeInteger(ordinal)||ordinal<0)return null;
   const selected=prior?selectedNativeOwnershipForMembership(doc,page,ordinal,prior):null;
   if(prior&&!selected)return null;
   const proof=prior?null:nativeItemOwnershipForDocument(doc,page),section=selected?.section??doc?.sections?.[page-1],r=selected?.r??evidence.get(section),row=selected?.row??proof?.rows[ordinal],saved=r?.rows[ordinal],itemCount=selected?.itemCount??proof?.itemCount,single=allowSingle&&row?.lineItemSHAs.length===1,raw=single?r?.nativeRaw:r?.multilineRaw;
   if(row?.role!=='native-extraction-source-items-only'||!saved||!raw||own(raw.raw,'items')!==raw.items||!Array.isArray(raw.items)||Object.getPrototypeOf(raw.items)!==Array.prototype||raw.items.length!==itemCount||
-    row.lineItemSHAs.length<(allowSingle?1:2)||row.lineItemSHAs.length>20||saved.boxReceipts.length!==row.lineItemSHAs.length)return null;
+    row.lineItemSHAs.length<(allowSingle?1:2)||row.lineItemSHAs.length>(allowWide?itemCount:20)||saved.boxReceipts.length!==row.lineItemSHAs.length)return null;
   const stable=[],lines=includeLines?[]:null,preimages=includeLines&&!prior?[]:null;
   if(prior&&prior.lines.length!==saved.boxReceipts.length)return null;
   for(const [i,b] of saved.boxReceipts.entries()){
@@ -330,15 +330,15 @@ export function nativeOwnedMultilineAnchorForDocument(doc,page,ordinal){
 // ownership or approval. Only the private live receipt can be re-read;
 // copied arrays/objects or a foreign document cannot supply authority.
 const nativeMultilineLineReceipts=new WeakMap();
-function captureNativeOwnedLineMembership(doc,page,ordinal,allowSingle){
+function captureNativeOwnedLineMembership(doc,page,ordinal,allowSingle,allowWide=false){
  try{
-  const value=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle);if(!value)return null;
+  const value=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle,null,allowWide);if(!value)return null;
   const {anchorSHA,lines,section,unit,preimages}=value,stamp=JSON.stringify([anchorSHA,lines]);if(!preimages)return null;let valid=true;
   // The same private reproof already reads the full current owner row
   // while verifying selected raw line membership. Return that exact row
   // internally so callers needing both facts do not repeat the owner scan.
   const readCurrentOwner=()=>{if(!valid)return null;try{
-   const now=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle,preimages);valid=now?.section===section&&now?.unit===unit&&JSON.stringify([now.anchorSHA,now.lines])===stamp;
+   const now=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle,preimages,allowWide);valid=now?.section===section&&now?.unit===unit&&JSON.stringify([now.anchorSHA,now.lines])===stamp;
    return valid?now.row:null;
   }catch{valid=false;return null;}};
   const current=()=>!!readCurrentOwner();
@@ -350,6 +350,8 @@ export function nativeOwnedMultilineLineIndicesForDocument(doc,page,ordinal){ret
 // Exact selected original line(s), including a single authored line;
 // same private raw membership and currentness, no altered old entry point.
 export function nativeOwnedPrimaryLineIndicesForDocument(doc,page,ordinal){return captureNativeOwnedLineMembership(doc,page,ordinal,true);}
+// Ordinary complete source uses actual selected raw item count, not a fixed line count.
+export function nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal){return captureNativeOwnedLineMembership(doc,page,ordinal,true,true);}
 export function readNativeOwnedMultilineLineIndices(receipt,{doc,page,ordinal}={}){
  try{const r=nativeMultilineLineReceipts.get(receipt);return r?.doc===doc&&r.page===page&&r.ordinal===ordinal&&r.current()?receipt:null;}catch{return null;}
 }

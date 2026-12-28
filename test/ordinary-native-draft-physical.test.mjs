@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {PDFDocument,PDFName} from 'pdf-lib';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {createCanvas,ImageData} from '@napi-rs/canvas';
+import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {captureOrdinaryDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
+import {prepareOrdinaryDraftNativeParagraphAdaptiveSource,readAdaptiveParagraphSource,readOrdinaryAdaptivePrimarySource,ordinaryDraftAdaptiveSourceMatches} from '../src/native-ordinary-primary-adaptive-source.mjs';
+import {prepareAdaptiveParagraphPreviewCandidate,mergeAdaptiveParagraphHostPreview,readAdaptiveParagraphPreviewReceipt,prepareAdaptiveParagraphSaveCandidate} from '../src/pdf-adaptive-paragraph-carrier.mjs';
+import {proveRecoveredOverlappingSourceRows,recoveredOpticalSourceRowsCurrent} from '../src/native-recovered-overlap-optical.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex');
+const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
+const current=()=>true;
+async function originalFixture(longTranscript){
+ const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
+ const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
+ const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
+ const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),fontScale=n=>Math.round(1000*n/units);
+ const record=Array.from({length:u(cmap+2)},(_,k)=>cmap+4+k*8).find(k=>u(k)===3&&u(k+2)===1&&u(cmap+U(k+4))===4);assert.ok(record&&units&&metrics);
+ const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
+ const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2);if(!x)return (code+i(delta+k*2))&65535;const g=u(range+k*2+x+2*(code-u(start+k*2)));return g?(g+i(delta+k*2))&65535:0;};
+ const widths=Array.from({length:95},(_,k)=>fontScale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
+ const pdf=await PDFDocument.create({updateMetadata:false}),page=pdf.addPage([300,180]),ctx=pdf.context;
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
+ page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
+ const lines=['BT /F1 10 Tf 20 142 Td (Verify that the cover is) Tj ET','BT /F1 10 Tf 20 128 Td (closed before operating the tool.) Tj ET','BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET'];
+ if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
+ page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
+}
+function canvas(w,h){const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;}
+async function actualOwner(longTranscript){
+ const source=await originalFixture(longTranscript),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
+ const unit=section.units.find(u=>u.orig==='Verify that the cover is closed before operating the tool.');assert.ok(unit&&unit.boxes.length===2);
+ const ordinal=section.units.indexOf(unit),sections=[section],fileDigest=H(source),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
+ const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map(),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
+ const committedTarget='操作設備前，確認外蓋已關閉。';unit.tr=committedTarget;body.result[ordinal]=committedTarget;
+ const ordinaryDraftOwner=captureOrdinaryDraftNativeOwner({doc,section,body,ordinal,terms,context,current});assert.ok(ordinaryDraftOwner);
+ return {source,task,pg,view,doc,section,ordinal,body,terms,context,committedTarget,ordinaryDraftOwner,open,OPS,current};
+}
+test('actual ordinary embedded native source and complete target enter physical preview without approved pair or Save',async()=>{
+ const f=await actualOwner(false),stages=[],oldImageData=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.ok(token,'actual source proof last closed stage: '+stages.at(-1));const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.paintAuthority===false);
+  assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,2),true);assert.equal(ordinaryDraftAdaptiveSourceMatches({...token},f.committedTarget,2),false);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,1),false);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,'替代內容',2),false);assert.equal(readOrdinaryAdaptivePrimarySource(token),null,'ordinary draft is not the reviewed primary source reader');
+  assert.equal(await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,ordinaryDraftOwner:{...f.ordinaryDraftOwner}}),null);
+  // Same target and source count does not permit borrowing another
+  // authentic exact token's independently bound optical row receipt.
+  const secondToken=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f});assert.ok(secondToken&&secondToken!==token);
+  const point=(x,y)=>[x,8-y],frame=pixels=>({w:8,h:8,pixels,point,viewportTransform:[1,0,0,-1,0,8]}),a=new Uint8ClampedArray(8*8*4).fill(255),b=a.slice();
+  a.set([180,180,180,255],(2*8+2)*4);a.set([200,200,200,255],(5*8+2)*4);
+  const first=a.slice(),second=a.slice();first.set(b.subarray((2*8+2)*4,(2*8+3)*4),(2*8+2)*4);second.set(b.subarray((5*8+2)*4,(5*8+3)*4),(5*8+2)*4);
+  const original=frame(a),clean=frame(b),scope=Object.freeze([[1,5,4,7],[1,2,4,4]].map(Object.freeze));
+  const r=await proveRecoveredOverlappingSourceRows({original,clean,sourceScopes:scope,protectedScopes:Object.freeze([]),read:async i=>frame((i?second:first).slice()),current,ordinaryDraftSourceToken:token,ordinaryDraftTarget:f.committedTarget});
+  assert.ok(r);const exact={original,clean,sourceScopes:r.scopes};assert.equal(recoveredOpticalSourceRowsCurrent(r,{...exact,ordinaryDraftSourceToken:secondToken}),false);assert.equal(recoveredOpticalSourceRowsCurrent(r,exact),false);assert.equal(recoveredOpticalSourceRowsCurrent(r,{...exact,ordinaryDraftSourceToken:token}),true);
+  const candidate=await prepareAdaptiveParagraphPreviewCandidate({source:f.source,sourceToken:token,open,createCanvas:canvas,previewScale:1,onStage:s=>stages.push(s)});
+  assert.ok(candidate,'actual visible draft carrier closed stages: '+stages.slice(-20).join(','));assert.equal(candidate.binding.draftOnly,true);assert.ok(candidate.binding.proof[0].source.every(r=>r.changed>0));
+  const reader=open(f.source),d=await reader.promise,pg=await d.getPage(1),viewport=pg.getViewport({scale:1}),before=canvas(300,180),after=canvas(300,180);
+  try{
+   await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,300,180),0,0);
+   const host=await mergeAdaptiveParagraphHostPreview({candidate,source:f.source,before,after,viewport,protectedBoxes:[],open,createCanvas:canvas,current,postCommit:current,onStage:s=>stages.push(s)});
+   assert.ok(host?.wholePageComposed&&host.changed>0,'actual mounted physical preview last stage '+stages.at(-1));
+   const receipt=readAdaptiveParagraphPreviewReceipt(candidate,f.source,'normal');assert.ok(receipt?.wholePageComposed&&receipt.binding.draftOnly&&receipt.target===f.committedTarget);
+   assert.equal(await prepareAdaptiveParagraphSaveCandidate({previewCandidate:candidate,source:f.source,open,createCanvas:canvas}),null);
+  }finally{await reader.destroy();}
+  f.body.result[f.ordinal]='替代內容';assert.equal(readAdaptiveParagraphSource(token),null);assert.equal(ordinaryDraftAdaptiveSourceMatches(token,f.committedTarget,2),false);
+ }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
+});
+test('actual long ordinary original retains full raw transcript without reviewed-complete authority',async()=>{
+ const f=await actualOwner(true),stages=[];
+ try{
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.ok(token,'actual complete raw original last stage '+stages.at(-1));const proof=readAdaptiveParagraphSource(token);
+  assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.sourceOperatorCount>192);assert.equal(proof.target,f.committedTarget);
+ }finally{await f.task.destroy();}
+});

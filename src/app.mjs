@@ -1,3 +1,4 @@
+import {captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
 import {captureReviewedDamagedPreviewSubset,readReviewedDamagedPreviewSubset,readReviewedDamagedPlacementObservation} from './native-reviewed-damaged-host.mjs';
@@ -1730,14 +1731,33 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
    const ownerContext=Object.freeze({...context,sourceOrdinal:ordinal}),group=Object.freeze({role:physical.role,ordinals:members,current:accepted});
    rows.push(Object.freeze({ordinal,unit:u,source:physical.source,target:targets.join(' '),bodyTarget:targets.join(' '),context:ownerContext,recoveredRunIn:true,physical,group}));
   }
-  if(!rows.length||rows.length>4)return held(rows.length?'adaptive-cover-owner-count-held':'adaptive-cover-no-owner-held');Object.freeze(rows);
+  // Ordinary current authenticated native BODY draft may use independent
+  // visual source proof, without prior public approval or a publisher role.
+  // Source and host/target occupancy are still independently measured.
+  const draftRevision=coverageRevision(j),draftScope=memoryScopeFor(j),draftExactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest);
+  const draftBlocked=u=>{
+   if(sourceConflictFor(u.text,j.docConsumables,terms))return true;
+   const byScope=findScopedCorrection(corrections,draftScope,u.text),byFile=findScopedCorrection(corrections,draftExactScope,u.text);
+   // An actual current correction agreeing with the committed target is not
+   // a reason to hold its visual preview. A competing or unidentified
+   // override cannot silently certify a different current target.
+   if(byScope!==null&&!isReviewedCorrection(corrections,draftScope,u.text,u.tr)||byFile!==null&&!isReviewedCorrection(corrections,draftExactScope,u.text,u.tr))return true;
+   return reviewedMemoryOverride(j,u)&&byScope===null&&byFile===null;
+  };
+  const draftCurrent=()=>{const revision=coverageRevision(j);return j.doc===doc&&j.sections[page-1]===body&&doc.sections[page-1]===section&&Array.isArray(draftRevision)&&draftRevision.length===revision?.length&&draftRevision.every((v,i)=>v===revision[i])&&draftScope===memoryScopeFor(j)&&draftExactScope===fileCorrectionScope(scopeFor(j),doc.fileDigest)&&resolvedCurrent()&&(!lexicalCurrent||lexicalCurrent());};
+  for(const [ordinal,u] of section.units.entries()){
+   if(readPublicPrimaryBodyReading(u)||u.boxes?.length<2||rows.some(r=>r.ordinal===ordinal||r.group?.ordinals.includes(ordinal))||groupRefs?.some(g=>g.members.some(m=>m.page===page&&m.ordinal===ordinal))||draftBlocked(u))continue;
+   const ownerContext=Object.freeze({...context,sourceOrdinal:ordinal}),token=captureOrdinaryDraftNativeOwner({doc,section,body,ordinal,terms,context:ownerContext,current:()=>draftCurrent()&&!draftBlocked(u)&&draftCurrent()});
+   if(token)rows.push(Object.freeze({ordinal,unit:u,source:u.orig,target:u.tr,bodyTarget:u.tr,context:ownerContext,ordinaryDraftOwner:token}));
+  }
+  if(!rows.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
   const fingerprint=m=>JSON.stringify([Array.from(Map.prototype.entries.call(m)),Array.from(Set.prototype.values.call(Object.getOwnPropertyDescriptor(m,'userKeys')?.value??new Set()))]);
   const termsStamp=fingerprint(terms),glossary=j.glossary,bodyLines=body.lines,bodyResults=body.result,all=j.sections;
   const sameResolved=()=>{const m=termsFor(j),seal=captureScopedLexicalResultCurrent(m);return !!seal&&seal()&&fingerprint(m)===termsStamp&&seal();};
   const termsCurrent=()=>resolvedCurrent()&&(lexicalCurrent?lexicalCurrent():sameResolved()&&sameResolved())&&resolvedCurrent();
   const pairCurrent=r=>{const u=r.unit,sameRow=()=>section.units[r.ordinal]===u&&u?.orig===r.source&&u.text===r.source&&u.tr===r.target&&!readPublicPrimaryBodyReading(u)&&body.lines[r.ordinal]===r.source&&body.result[r.ordinal]===r.target&&body.unresolved?.[r.ordinal]!==true;if(!sameRow())return false;const revision=coverageRevision(j);return sameRow()&&Array.isArray(pairRevision)&&pairRevision.length===revision?.length&&pairRevision.every((v,i)=>v===revision[i])&&pairScope===memoryScopeFor(j)&&pairExactScope===fileCorrectionScope(scopeFor(j),doc.fileDigest)&&!pairBlocked(u)&&sameRow();};
   const recoveredCurrent=r=>r.physical.current()&&r.group.current()&&r.physical.current();
-  let valid=true;const current=()=>{try{return valid=valid&&j.doc===doc&&j.sections===all&&j.glossary===glossary&&all[page-1]===body&&doc.sections[page-1]===section&&body.lines===bodyLines&&body.result===bodyResults&&groupRecordsCurrent()&&termsCurrent()&&groupRecordsCurrent()&&rows.every(r=>r.recoveredRunIn?recoveredCurrent(r):r.group?r.group.current()===true&&nativeParagraphReadings.get(body)===groupRecords&&r.group.ordinals.every(i=>section.units[i]?.tr===null&&!readPublicPrimaryBodyReading(section.units[i])&&body.lines[i]===section.units[i].text&&body.result[i]===body.lines[i]&&body.unresolved?.[i]===true):r.reviewedCompletePair?pairCurrent(r):section.units[r.ordinal]?.orig===r.source&&section.units[r.ordinal].tr===null&&readPublicPrimaryBodyReading(section.units[r.ordinal])===r.mark&&body.lines[r.ordinal]===r.source&&body.result[r.ordinal]===r.bodyTarget)&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
+  let valid=true;const current=()=>{try{return valid=valid&&j.doc===doc&&j.sections===all&&j.glossary===glossary&&all[page-1]===body&&doc.sections[page-1]===section&&body.lines===bodyLines&&body.result===bodyResults&&groupRecordsCurrent()&&termsCurrent()&&groupRecordsCurrent()&&rows.every(r=>r.recoveredRunIn?recoveredCurrent(r):r.group?r.group.current()===true&&nativeParagraphReadings.get(body)===groupRecords&&r.group.ordinals.every(i=>section.units[i]?.tr===null&&!readPublicPrimaryBodyReading(section.units[i])&&body.lines[i]===section.units[i].text&&body.result[i]===body.lines[i]&&body.unresolved?.[i]===true):r.reviewedCompletePair?pairCurrent(r):r.ordinaryDraftOwner?!!readOrdinaryDraftNativeOwner(r.ordinaryDraftOwner,{doc,section,ordinal:r.ordinal,target:r.target,terms,context:r.context}):section.units[r.ordinal]?.orig===r.source&&section.units[r.ordinal].tr===null&&readPublicPrimaryBodyReading(section.units[r.ordinal])===r.mark&&body.lines[r.ordinal]===r.source&&body.result[r.ordinal]===r.bodyTarget)&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
   if(!current())return held('adaptive-cover-terminal-current-held');const cover=Object.freeze({page,surface,rows,terms,current});map.set(key,cover);while(map.size>4)map.delete(map.keys().next().value);return cover;
  }catch{return held('adaptive-cover-exception-held');}
 }
