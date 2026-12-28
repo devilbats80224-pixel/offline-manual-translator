@@ -34,7 +34,7 @@ test('actual current ordinary native draft owner requires current real extracted
 test('actual app cover accepts ordinary owner without prior catalogue or arbitrary four-owner cap',async()=>{
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=s.indexOf('function prepareOrdinaryAdaptivePreviewCover('),end=s.indexOf('function prepareReviewedDamagedExportCover',start),slice=s.slice(start,end);
  assert.match(slice,/captureOrdinaryDraftNativeOwner\(\{doc,section,body,ordinal,terms,context:ownerContext,current:/u);
- assert.match(slice,/ordinaryDraftOwner\?\!\!readOrdinaryDraftNativeOwner/u);assert.doesNotMatch(slice,/rows\.length\s*>\s*4/u);
+ assert.match(slice,/ordinaryDraftOwner\?!!readOrdinaryDraftNativeOwner/u);assert.doesNotMatch(slice,/rows\.length\s*>\s*4/u);
 });
 test('actual ordinary cover correction gate accepts agreeing current target, holds competing or unidentified correction',async()=>{
  const {readFile}=await import('node:fs/promises'),{findScopedCorrection,isReviewedCorrection}=await import('../src/translation-memory.mjs'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');

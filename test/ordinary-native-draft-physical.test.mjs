@@ -49,7 +49,7 @@ test('actual ordinary embedded native source and complete target enter physical 
   assert.equal(proof.target,f.committedTarget);assert.equal(proof.sourceScopes.length,2);assert.equal(readOrdinaryAdaptivePrimarySource(token),null,'ordinary draft is not the reviewed primary source reader');
   assert.equal(await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,ordinaryDraftOwner:{...f.ordinaryDraftOwner}}),null);
   const candidate=await prepareAdaptiveParagraphPreviewCandidate({source:f.source,sourceToken:token,open,createCanvas:canvas,previewScale:1,onStage:s=>stages.push(s)});
-  assert.ok(candidate,'actual visible draft carrier last closed stage: '+stages.at(-1));assert.equal(candidate.binding.draftOnly,true);
+  assert.ok(candidate,'actual visible draft carrier closed stages: '+stages.slice(-20).join(','));assert.equal(candidate.binding.draftOnly,true);
   const reader=open(f.source),d=await reader.promise,pg=await d.getPage(1),viewport=pg.getViewport({scale:1}),before=canvas(300,180),after=canvas(300,180);
   try{
    await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,300,180),0,0);
