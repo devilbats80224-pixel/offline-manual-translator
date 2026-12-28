@@ -314,3 +314,15 @@ export function readVerifiedAbrasivePreparation(source,pageLines){
  }
  return matches.length===1?matches[0]:null;
 }
+
+// Complete final-wiping combination. Every printed SKU and material role,
+// both swab models, and the referenced document title remain literal.
+export function readFinalWipingCombination(source){
+ if(typeof source!=='string'||source.length>650)return null;
+ const parts=source.trim().replace(/\s+/gu,' ').split(/\.\s+/u);
+ if(parts.length!==2||!parts[1].endsWith('.'))return null;
+ const m=parts[0].match(/^(?:for final wiping|for the final wipe), a combination of (HT\s*\d{3,6}[A-Z]?) (MiraWIPES?[®™]?) wiper, (HT\s*\d{3,6}[A-Z]?) (UltraSOLV[®™]?) wiper, (HT\s*\d{3,6}[A-Z]?) and (HT\s*\d{3,6}[A-Z]?) (UltraSOLV[®™]?) swabs should be used$/iu);
+ const ref=parts[1].match(/^please (?:be sure to|ensure you) follow the usage procedures as outlined in the (\d{3,6}) [“"](How to)[”"] document\.$/iu);
+ if(!m||!ref||m[4]!==m[7]||new Set([m[1],m[3],m[5],m[6]]).size!==4)return null;
+ return '最後一道擦拭應搭配使用 '+m[1]+' '+m[2]+' 高纖無塵布、'+m[3]+' '+m[4]+' 擦拭布，以及 '+m[5]+' 和 '+m[6]+' '+m[7]+' 清潔拭子。請務必依照 '+ref[1]+'「'+ref[2]+'（操作方法）」文件所列的使用程序。';
+}

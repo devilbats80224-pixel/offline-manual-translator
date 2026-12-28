@@ -44,3 +44,21 @@ export function readMeasuredLargeWiperPack(source){
  const bullet=t.match(/^• ((?:\(\d+\)|\d+x)) ((?:HT|FT|PT)[0-9]+[A-Z0-9-]*) Large (MiraWIPE[®™]?) Wiper (\(\d+[”″"]x\d+[”″"]\))$/iu);
  return bullet?'• '+bullet[1]+' '+bullet[2]+' '+bullet[3]+' 大尺寸高纖無塵布 '+bullet[4]:null;
 }
+
+// A package count is not a physical measured compound unit. Recognize
+// "N/pk" only within the complete, measured wiper + solvent BOM; its
+// exact Traditional Chinese counterpart uses N/包. An isolated unknown
+// abbreviation remains unresolved in the ordinary numerical guard.
+export function readMeasuredWipersAndSolvent(t){
+ const m=t.match(/^([1-9]\d{0,3}(?:\.\d{1,3})?) packs? of ([1-9]\d{0,2}(?:\.\d{1,3})?[”″"])\s*([x×])\s*([1-9]\d{0,2}(?:\.\d{1,3})?[”″"]) wipers? \(([1-9]\d{0,3})\/pk\),\s*([1-9]\d{0,3}(?:\.\d{1,3})?) (?:liters?|litres?) of solvent$/iu);
+ return m?m[1]+' 包 '+m[2]+' '+m[3]+' '+m[4]+' 擦拭布（'+m[5]+'/包）， '+m[6]+' 公升溶劑':null;
+}
+
+export function measuredWiperInnerPackCount(text){
+ if(typeof text!=='string'||text.length>420)return null;
+ const t=text.normalize('NFKC');
+ const target=/^[1-9]\d{0,3}(?:\.\d{1,3})? 包 [1-9]\d{0,2}(?:\.\d{1,3})?[”″"]\s*[x×]\s*[1-9]\d{0,2}(?:\.\d{1,3})?[”″"] 擦拭布\s*\([1-9]\d{0,3}\/包\),\s*[1-9]\d{0,3}(?:\.\d{1,3})? 公升溶劑$/u;
+ if(readMeasuredWipersAndSolvent(t)===null&&!target.test(t))return null;
+ const m=/\(([1-9]\d{0,3})\/(?:pk|包)\)/iu.exec(t);
+ return m&&t===text?{index:m.index+1,end:m.index+m[0].length-1}:null;
+}
