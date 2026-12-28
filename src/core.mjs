@@ -1101,8 +1101,6 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
   }
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
-  const protectedInput=lockedTerminology?protect(source,terms):null;
-  const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   // A physically authenticated complete native owner already is the
   // intended model input. Do not replace its action/conditions with an
@@ -1128,6 +1126,8 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     return {text:source,caution,review:true,untranslated:true,issue:'natural-reading-screen-rejected'};
   }
 
+  const protectedInput=lockedTerminology?protect(source,terms):null;
+  const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   // First-pass natural-language reading, not a second request for a
   // marker-encoded source that the local model never learned to decode.
   // Closed descriptive and timed instruction shapes still have every

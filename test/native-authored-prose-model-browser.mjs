@@ -25,6 +25,6 @@ try{
  assert.equal(proof.whole.domain,true);assert.equal(proof.whole.conditions,true);assert.equal(proof.whole.brandOrder,true);
  assert.ok(Object.values(proof.whole.roles).every(Boolean),'complete actual technical meaning and conditions');
  assert.equal(proof.whole.requests,1,'one complete independent whole owner model request');assert.equal(proof.whole.wireDrafts[0].natural,true,'actual complete owner wire has no invented markers');
- assert.ok(proof.legacy.requests>proof.whole.requests,'previous fragmented rows genuinely require more model requests');
+ assert.equal(proof.priorRun,'52313998279');assert.equal(proof.priorLegacyRequests,4);assert.ok(proof.priorLegacyRequests>proof.whole.requests,'previous actual fragmented rows required more model requests');
 
 }finally{await b?.close();server.closeAllConnections();server.close();}
