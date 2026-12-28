@@ -55,7 +55,7 @@ export function normalizeMozillaOperationalReading(source,target){
  const result=pairs.map(([a,b])=>{
   const p=negativeUntilPair(a,b);if(p){
    const state=p.state==='has dropped'?'降至':p.state==='has risen'?'升至':'',strict=p.compare==='below'?'低於':'高於';
-   const current='在'+noun[p.subject]+state+strict+' '+p.value+'之前，請勿'+(p.act==='open'?'打開':'關閉')+(p.obj==='valve'?'閥門':'防護蓋')+'。';
+   const current='在'+noun[p.subject]+state+strict+' '+p.value+'之前，不得'+(p.act==='open'?'打開':'關閉')+(p.obj==='valve'?'閥門':'防護蓋')+'。';
    changed=true;return current+(b.match(/\s+$/u)?.[0]??'');
   }
   const fixed=repairedErrorCondition(a,b);if(fixed){changed=true;return fixed+(b.match(/\s+$/u)?.[0]??'');}
