@@ -70,14 +70,14 @@ test('actual normal direct layout selection does not await the private worker, w
  const {captureNormalNativePreviewScope:capture,createNormalNativePreviewContinuation:create}=await import('../src/pdf-native-layout-plan.mjs');
  const first=layout.indexOf('const managedNormal=direct'),last=layout.indexOf('const normalPreviewPending=normalChoice?.pending===true;',first);
  assert.ok(first>=0&&last>first);
- const body=layout.slice(first,last+'const normalPreviewPending=normalChoice?.pending===true;'.length);
+ const phaseStart=layout.indexOf('const uiLayoutPhase='),phaseEnd=layout.indexOf('\n',phaseStart);assert.ok(phaseStart>=0&&phaseEnd>phaseStart);const body=layout.slice(phaseStart,phaseEnd)+'\n'+layout.slice(first,last+'const normalPreviewPending=normalChoice?.pending===true;'.length);
  const scopedStart=layout.indexOf('const scopedPending=legacy??',last),scopedEnd=layout.indexOf(';',scopedStart);
  assert.ok(scopedStart>last&&scopedEnd>scopedStart);
  const scoped=layout.slice(scopedStart,scopedEnd+1);
  const {s,u}=input(),doc={},proof=Object.freeze({unit:u}),wait=Promise.withResolvers();let nativeOnce=null,starts=0,notified=0,scopedCalls=0;
  const checkedNativeReview=()=>nativeOnce??=(starts++,wait.promise);
  const q=create({capture:page=>capture(s,page),prepare:checkedNativeReview,admit:value=>value===proof?value:null});
- const active={result:doc,allowHost:false,nativeReplacementProducer:()=>{},documentBuffer:new Uint8Array(100),fo17Start:[],reviewedReplacement:null,nativePageReviewFor:()=>null,inventoryEdition:'a'.repeat(64),sections:s,previewPage:1,normalPreviewContinuation:q,captureNormalNativePreviewScope:capture,checkedNativeReview,scopedPreview:true,checkedScopedSave:()=>{scopedCalls++;return null;},scopedDiagnostic:null};
+ const active={uiCheckpoint:null,result:doc,allowHost:false,nativeReplacementProducer:()=>{},documentBuffer:new Uint8Array(100),fo17Start:[],reviewedReplacement:null,nativePageReviewFor:()=>null,inventoryEdition:'a'.repeat(64),sections:s,previewPage:1,normalPreviewContinuation:q,captureNormalNativePreviewScope:capture,checkedNativeReview,scopedPreview:true,checkedScopedSave:()=>{scopedCalls++;return null;},scopedDiagnostic:null};
  const run=({direct,explicitSave,revision=null})=>{
   const bind={...active,direct,explicitSave,artworkControl:{nativeNormalPreviewRevision:revision,nativeNormalPreviewReady:()=>notified++}};
   return new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bind),body+scoped+'return {legacy,normalPreviewPending,scopedPending};').call(doc,...Object.values(bind));
