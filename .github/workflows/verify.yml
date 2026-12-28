@@ -164,7 +164,9 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci --ignore-scripts
+      - name: Install exact locked desktop dependencies
+        id: dependencies
+        run: npm ci --ignore-scripts --prefer-offline --fetch-retries=1 --fetch-timeout=60000
       - uses: actions/download-artifact@v4
         with:
           name: offline-html
@@ -267,6 +269,7 @@ jobs:
         if: failure()
         env:
           PLATFORM: ${{ matrix.platform }}
+          DEPENDENCIES: ${{ steps.dependencies.outcome }}
           INTEGRITY: ${{ steps.integrity.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
@@ -279,6 +282,7 @@ jobs:
         run: |
           {
             printf '## %s 冷瀏覽器驗證失敗\n' "$PLATFORM"
+            printf '預期：鎖定套件安裝成功；實際：%s。若未完成，後續瀏覽器案例皆未驗證。\n' "$DEPENDENCIES"
             printf '預期：同一產物、選檔後零上傳及斷網匯出；實際：指紋 %s、Chromium %s、網站子路徑 %s、離線文件 %s。\n' "$INTEGRITY" "$CHROMIUM" "$HOSTED" "$BROWSER"
             if [[ "$NATIVE_PDF_WORKER" == failure && -f native-pdf-desktop.log ]]; then
               echo '預期：正式封裝的原位中文可搜尋、來源不符或不支援時保留原文，切檔取消不能覆蓋新檔；實際失敗階段如下。'
