@@ -54,7 +54,7 @@ test('actual same original graphic phase and ordinary native phase carry only ex
   };
   await direct.withDocument(async(pdf,lease)=>{
    baseContext=await context(pdf,lease);const start=kernel?.begin(baseContext);paint(baseContext);
-   basePdf={direct:true};if(kernel){assert.ok(start);const candidate=kernel.seal(start,baseContext);assert.ok(candidate);assert.equal(kernel.bind(basePdf,candidate),true);assert.deepEqual(baseContext.phases.slice(-2),['seal-current','bind-current']);}
+   basePdf={direct:true,nativeRegion:baseContext.region};if(kernel){assert.ok(start);const candidate=kernel.seal(start,baseContext);assert.ok(candidate);assert.equal(kernel.bind(basePdf,candidate),true);assert.deepEqual(baseContext.phases.slice(-2),['seal-current','bind-current']);}
   });
   const basePixels=baseContext.after.getContext('2d').getImageData(0,0,240,120).data;
   await direct.withDocument(async(pdf,lease)=>{
@@ -67,13 +67,32 @@ test('actual same original graphic phase and ordinary native phase carry only ex
   });
   let negative;
   await direct.withDocument(async(pdf,lease)=>{
-   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);negative={direct:true};assert.equal(kernel.bind(negative,kernel.seal(start,c)),true);
+   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);negative={direct:true,nativeRegion:c.region};assert.equal(kernel.bind(negative,kernel.seal(start,c)),true);
   });
   await direct.withDocument(async(pdf,lease)=>{
    const c=await context(pdf,lease,true),before=c.after.getContext('2d').getImageData(0,0,240,120).data;assert.equal(kernel.carry(negative,c,()=>true).state,'held','independent different current graphic input must not receive prior ordinary frame');assert.equal(c.phases.at(-1),'carry-pre-pixels-held');assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,before);
   });
   await direct.withDocument(async(pdf,lease)=>{
    const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);c.after.getContext('2d').fillRect(232,108,3,3);assert.equal(kernel.seal(start,c),null,'ordinary pixels outside actual stamp/placement cannot be retained');assert.equal(c.phases.at(-1),'seal-exterior-held');
+  });
+  // A terminal passive observer cannot become a new source of pixels or
+  // owner metadata while returning true from the ordinary current callback.
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);c.observe=phase=>{if(phase==='seal-current')c.after.getContext('2d').fillRect(232,108,3,3);};
+   assert.equal(kernel.seal(start,c),null,'post-check seal observer pixel mutation must not mint candidate');
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);const candidate=kernel.seal(start,c);assert.ok(candidate);c.observe=phase=>{if(phase==='bind-current')c.layout[0].kind='mutated';};
+   assert.equal(kernel.bind({direct:true,nativeRegion:c.region},candidate),false,'post-check bind observer ledger mutation must not mint bound result');
+  });
+  let terminalBase;
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);terminalBase={direct:true,nativeRegion:c.region};assert.equal(kernel.bind(terminalBase,kernel.seal(start,c)),true);
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await context(pdf,lease),pre=c.after.getContext('2d').getImageData(0,0,240,120).data;c.observe=phase=>{if(phase==='carry-current')c.after.getContext('2d').fillRect(232,108,3,3);};
+   assert.notEqual(kernel.carry(terminalBase,c,()=>true).state,'current','terminal observer cannot change foreign pixels after actual write check');
+   assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,pre);assert.equal(c.region.placements.length,0);
   });
  }finally{await direct.close();}
 });

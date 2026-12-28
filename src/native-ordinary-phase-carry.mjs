@@ -22,14 +22,15 @@ export function createOrdinaryPhaseCarryKernel(){
    if(!current(c)||c.before===c.after||c.region.page!==c.page||c.region.width!==c.before.width||c.region.height!==c.before.height)return hold(c,'begin-context-held');
    const w=c.before.width,h=c.before.height,original=pixels(c.before),pre=pixels(c.after),p=prefix(c),refs=arrays(c),sizes=lengths(c),token=Object.freeze({});
    if(!current(c)||c.before.width!==w||c.after.width!==w||c.before.height!==h||c.after.height!==h)return hold(c,'begin-frame-held');
-   pending.set(token,{c,doc:c.doc,section:c.section,sourceDoc:c.sourceDoc,originalPage:c.originalPage,edition:c.edition,page:c.page,notes:c.notes,repairs:c.repairs,inputs:inputs(c),w,h,original,pre,p,refs,sizes});
-   note(c,'begin-current');return current(c)?token:null;
+   const record={c,doc:c.doc,section:c.section,sourceDoc:c.sourceDoc,originalPage:c.originalPage,edition:c.edition,page:c.page,notes:c.notes,repairs:c.repairs,inputs:inputs(c),w,h,original,pre,p,refs,sizes,guardRefs:c.guards.slice()};
+   const exact=()=>matches(c,record)&&arrays(c).every((a,i)=>a===refs[i])&&json(lengths(c))===json(sizes)&&record.guardRefs.every((f,i)=>c.guards[i]===f)&&json(prefix(c))===json(p)&&equal(pixels(c.before),original)&&equal(pixels(c.after),pre);
+   note(c,'begin-current');if(!exact())return null;pending.set(token,record);return token;
   }catch{return hold(c,'begin-exception-held');}
  }
  function seal(token,c){
   try{
    const r=pending.get(token);pending.delete(token);
-   if(!r||r.c!==c||!matches(c,r)||!arrays(c).every((a,i)=>a===r.refs[i]))return hold(c,'seal-context-held');
+   if(!r||r.c!==c||!matches(c,r)||!arrays(c).every((a,i)=>a===r.refs[i])||!r.guardRefs.every((f,i)=>c.guards[i]===f))return hold(c,'seal-context-held');
    if(!prefixSame(c,r.p))return hold(c,'seal-prefix-held');
    if(!equal(pixels(c.before),r.original))return hold(c,'seal-source-pixels-held');
    const [n,b,s,l,o,g]=r.sizes,placements=c.region.placements.slice(n),protectedPaint=c.region.protectedPaint.slice(b),stamps=c.stamps.slice(s),layout=c.layout.slice(l),overflow=c.overflow.slice(o),guards=c.guards.slice(g);
@@ -45,18 +46,31 @@ export function createOrdinaryPhaseCarryKernel(){
    if(!count||!current(c))return hold(c,'seal-empty-current-held');
    // Preserve the real stamp->native placement array relationship, not a
    // fabricated row index. Unclassified stamps remain guarded hard regions.
-   const stampLinks=stamps.map(q=>{const a=c.receipts.get(q);if(!a)return null;const index=placements.findIndex(p=>p.boxes===a.painted);if(index<0||!bounds(a.box,r.w,r.h)||!placements[index].boxes.some(b=>json(b)===json(a.box)))throw Error('ordinary-stamp-owner');return {index,box:snap(a.box)};});
-   note(c,'seal-current');if(!current(c))return null;
-   return {r,post,changed,placements:snap(placements),protectedPaint:snap(protectedPaint),stamps:snap(stamps),layout:snap(layout),overflow:snap(overflow),guards,stampLinks,endRegion:json(c.region),endStamps:json(c.stamps),c};
+   const evidence=stamps.map(q=>{const receipt=c.receipts.get(q);return {stamp:q,receipt,painted:receipt?.painted,box:receipt?.box};});
+   const stampLinks=evidence.map(a=>{if(!a.receipt)return null;const index=placements.findIndex(p=>p.boxes===a.painted);if(index<0||!bounds(a.box,r.w,r.h)||!placements[index].boxes.some(b=>json(b)===json(a.box)))throw Error('ordinary-stamp-owner');return {index,box:snap(a.box)};});
+   const candidate={r,post,changed,placements:snap(placements),protectedPaint:snap(protectedPaint),stamps:snap(stamps),layout:snap(layout),overflow:snap(overflow),guards,stampLinks,evidence,guardRefs:c.guards.slice(),endRegion:json(c.region),endStamps:json(c.stamps),endLayout:snap(c.layout),endOverflow:snap(c.overflow),endSizes:lengths(c),c};
+   note(c,'seal-current');return candidateExact(candidate,true)?candidate:null;
   }catch{return hold(c,'seal-exception-held');}
+ }
+ // Observers may run user-side code. Freeze the completed evidence before
+ // emitting any terminal phase, and re-read every mutable part afterwards.
+ function candidateExact(q,exactLengths=false){
+  const c=q.c,r=q.r;
+  const structural=()=>arrays(c).every((a,i)=>a===r.refs[i])&&json(c.region)===q.endRegion&&json(c.stamps)===q.endStamps&&prefixSame(c,r.p)&&
+   json(c.layout.slice(0,q.endLayout.length))===json(q.endLayout)&&json(c.overflow.slice(0,q.endOverflow.length))===json(q.endOverflow)&&
+   (!exactLengths||json(lengths(c))===json(q.endSizes))&&q.guardRefs.every((f,i)=>c.guards[i]===f)&&q.evidence.every((a,i)=>c.stamps[r.sizes[2]+i]===a.stamp&&c.receipts.get(a.stamp)===a.receipt&&(!a.receipt||a.receipt.painted===a.painted&&a.receipt.box===a.box))&&
+   equal(pixels(c.before),r.original)&&equal(pixels(c.after),q.post);
+  return matches(c,r)&&structural()&&c.guards.every(f=>typeof f==='function'&&f()===true)&&matches(c,r)&&structural();
  }
  function bind(result,candidate){
   try{
-   if(!result||!candidate)return false;
+   if(!result||!candidate||result.direct!==true||result.nativeRegion!==candidate.c.region)return false;
    const c=candidate.c;
-   if(!current(c)||candidate.guards.some(f=>f()!==true))return !!hold(c,'bind-current-held');
-   if(json(c.region)!==candidate.endRegion||json(c.stamps)!==candidate.endStamps||!prefixSame(c,candidate.r.p)||json(c.layout.slice(candidate.r.sizes[3],candidate.r.sizes[3]+candidate.layout.length))!==json(candidate.layout)||json(c.overflow.slice(candidate.r.sizes[4],candidate.r.sizes[4]+candidate.overflow.length))!==json(candidate.overflow)||!equal(pixels(c.before),candidate.r.original)||!equal(pixels(c.after),candidate.post))return !!hold(c,'bind-final-frame-held');
-   note(c,'bind-current');if(!current(c))return false;bound.set(result,candidate);return true;
+   if(!candidateExact(candidate))return !!hold(c,'bind-final-frame-held');
+   const final={layout:snap(c.layout),overflow:snap(c.overflow),guards:c.guards.slice(),sizes:lengths(c)};
+   note(c,'bind-current');
+   if(result.direct!==true||result.nativeRegion!==c.region||!candidateExact(candidate)||json(c.layout)!==json(final.layout)||json(c.overflow)!==json(final.overflow)||json(lengths(c))!==json(final.sizes)||!final.guards.every((f,i)=>c.guards[i]===f))return false;
+   bound.set(result,candidate);return true;
   }catch{note(candidate?.c??{},'bind-exception-held');return false;}
  }
  function carry(result,c,priorCurrent){
@@ -64,7 +78,7 @@ export function createOrdinaryPhaseCarryKernel(){
   const q=bound.get(result);if(!q)return refuse('carry-base-unbound');bound.delete(result);
   const r=q.r;let wrote=false,rollback=null,sizes=null;
   const restore=()=>{
-   try{if(!wrote)return true;const g=c.after.getContext('2d',{willReadFrequently:true}),im=g.createImageData(r.w,r.h);im.data.set(rollback);g.putImageData(im,0,0);if(sizes)arrays(c).forEach((a,i)=>a.length=sizes[i]);return equal(pixels(c.after),rollback);}catch{return false;}
+   try{if(!wrote)return true;const g=c.after.getContext('2d',{willReadFrequently:true}),im=g.createImageData(r.w,r.h);im.data.set(rollback);g.putImageData(im,0,0);if(sizes)arrays(c).forEach((a,i)=>a.length=sizes[i]);return equal(pixels(c.after),rollback)&&json(prefix(c))===json(r.p);}catch{return false;}
   };
   try{
    if(typeof priorCurrent!=='function'||priorCurrent()!==true||!matches(c,r))return refuse('carry-context-held');
@@ -72,7 +86,8 @@ export function createOrdinaryPhaseCarryKernel(){
    if(!equal(pixels(c.before),r.original))return refuse('carry-source-pixels-held');
    if(!equal(pixels(c.after),r.pre))return refuse('carry-pre-pixels-held');
    if(!equal(pixels(q.c.before),r.original)||!equal(pixels(q.c.after),q.post))return refuse('carry-prior-pixels-held');
-   if(q.guards.some(f=>f()!==true)||priorCurrent()!==true||!current(c))return refuse('carry-guard-held');
+   const preExact=()=>matches(c,r)&&json(prefix(c))===json(r.p)&&equal(pixels(c.before),r.original)&&equal(pixels(c.after),r.pre)&&equal(pixels(q.c.before),r.original)&&equal(pixels(q.c.after),q.post);
+   if(q.guards.some(f=>f()!==true)||priorCurrent()!==true||!preExact())return refuse('carry-guard-held');
    sizes=lengths(c);rollback=pixels(c.after);const g=c.after.getContext('2d',{willReadFrequently:true}),im=g.createImageData(r.w,r.h);im.data.set(q.post);wrote=true;g.putImageData(im,0,0);
    if(!equal(pixels(c.after),q.post)||!current(c)||priorCurrent()!==true){note(c,'carry-commit-held');return {state:restore()?'held':'invalid'};}
    const placements=snap(q.placements),stamps=snap(q.stamps);
@@ -87,8 +102,10 @@ export function createOrdinaryPhaseCarryKernel(){
     return live=current(c);
    }catch{return live=false;}};
    c.guards.push(check);
-   if(!check()||priorCurrent()!==true){note(c,'carry-commit-held');return {state:restore()?'held':'invalid'};}
-   note(c,'carry-current');if(!check()||priorCurrent()!==true)return {state:restore()?'held':'invalid'};
+   const committed={region:json(c.region),stamps:json(c.stamps),layout:json(c.layout),overflow:json(c.overflow),guards:c.guards.slice(),sizes:lengths(c),receipts:stamps.map(q=>c.receipts.get(q))};
+   const exactCommit=()=>check()&&priorCurrent()===true&&check()&&equal(pixels(c.after),q.post)&&json(c.region)===committed.region&&json(c.stamps)===committed.stamps&&json(c.layout)===committed.layout&&json(c.overflow)===committed.overflow&&json(lengths(c))===json(committed.sizes)&&committed.guards.every((f,i)=>c.guards[i]===f)&&stamps.every((stamp,i)=>c.stamps[sizes[2]+i]===stamp&&c.receipts.get(stamp)===committed.receipts[i]&&(!q.stampLinks[i]||committed.receipts[i].painted===placements[q.stampLinks[i].index].boxes&&placements[q.stampLinks[i].index].boxes.includes(committed.receipts[i].box)));
+   if(!exactCommit()){note(c,'carry-commit-held');return {state:restore()?'held':'invalid'};}
+   note(c,'carry-current');if(!exactCommit())return {state:restore()?'held':'invalid'};
    return {state:'current',priorPaintOnly:true,saveVerified:false};
   }catch{note(c,'carry-exception-held');return {state:restore()?'held':'invalid'};}
  }
