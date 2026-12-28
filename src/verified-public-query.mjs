@@ -107,7 +107,15 @@ function readCanonicalPublicSources(manifest){
   return result;
  }catch{return null;}
 }
-const canonicalSources=readCanonicalPublicSources(canonicalPublicManifest)??sources;
+const canonicalSourceIdentity=readCanonicalPublicSources(canonicalPublicManifest);
+const canonicalSources=canonicalSourceIdentity??sources;
+// Public-origin metadata only. The explicit current source opt-in and owner
+// proof in layout/public-sentence-fallback remain independently mandatory.
+export function verifiedCanonicalPublicSourceOrigin(digest,bytes,pages){
+ const url=canonicalSourceIdentity?.get(digest);if(!url)return null;
+ const row=canonicalPublicManifest.rows.find(r=>r.sha256===digest&&r.bytes===bytes&&r.pages===pages&&r.sourceUrl===url);
+ return row?Object.freeze({sha256:digest,bytes,pages,url}):null;
+}
 export const verifiedPublicSource=digest=>canonicalSources.get(digest)??null;
 // External public query scope stays exactly the independently reviewed original 21.
 export const verifiedPublicQuerySource=digest=>sources.get(digest)??null;
