@@ -576,7 +576,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             observe?.(plan.mode===7?'suspect-crop':'image-crop',index,i+1,crops.length,crop.width*crop.height);
             if(plan.sourceOwnerContinuation&&!ownerContinuation.ready(plan,imageTextCandidates(rows,settings).labels))break;
             // Independent/special source evidence always uses its own actual OCR.
-            const ordinaryExactCrop=initialImagePlans.includes(plan)&&!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly&&!plan.contrast&&(plan.mode===undefined||plan.mode===11);
+            const ordinaryUnownedCrop=!plan.partialOwner&&!plan.maskedOwnerGap&&!plan.sourceOwnerContinuation&&!plan.readingOnly;
+            const ordinaryExactCrop=ordinaryUnownedCrop&&(initialImagePlans.includes(plan)&&!plan.contrast&&(plan.mode===undefined||plan.mode===11)||ordinarySourceRecognition&&suspectPlans.includes(plan)&&plan.mode===7);
             const recognized=await recognize(crop,plan.mode,ordinaryExactCrop);
             if(plan.maskedOwnerGap){
               const accepted=acceptMaskedOwnerGapRows(plan,recognized,imageTextCandidates(rows,settings).labels);
