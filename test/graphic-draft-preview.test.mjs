@@ -43,10 +43,10 @@ test("complete current verified procedure can use private graphics Preview only,
 });
 test('actual app Preview dispatch no longer strands a clean current verified procedure behind the dictionary-only gate',async()=>{
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const sourceStart=app.indexOf('const ordinaryFigureSource='),sourceEnd=app.indexOf('const numericRepair=',sourceStart),dispatchStart=app.indexOf('const maintenance=maintenanceContext(localLines);',app.indexOf('let placement=imagePlacementDisposition(')),dispatchEnd=app.indexOf('if(draft){draftPreviewLabels.push',dispatchStart);
+ const sourceStart=app.indexOf('const ordinaryFigureSource='),sourceEnd=app.indexOf('const numericRepair=',sourceStart),dispatchStart=app.indexOf('const maintenance=maintenanceContext(localLines);',app.indexOf('const placementDecision=imagePlacementDecision(')),dispatchEnd=app.indexOf('if(draft){draftPreviewLabels.push',dispatchStart);
  assert.ok(sourceStart>0&&sourceEnd>sourceStart&&dispatchStart>sourceEnd&&dispatchEnd>dispatchStart);
  const x=label(),rawDraft={...target(),verifiedProcedure:true},tr={...rawDraft};
- const binding={x,rawDraft,tr,conflict:null,domainReading:null,approvedEquipment:null,remembered:null,cursorReading:null,lexicalLabel:null,j:{},terms:new Map(),bulkClaimOverride:()=>false,maintenanceContext:()=>true,localLines:[],trusted:null,labelBoxes:[],draftPreviewLabels:[],alternateSourceCurrent:()=>true,focus:null,data:{labels:[x]},lines:[],draftCurrent:()=>true,verifiedGraphicProcedureDraftCurrent,prepareGraphicDraftPreviewWithReason,graphicDraftInwardHostFrame,previewReason:null,graphicRepairDraft:null};
+ const binding={x,rawDraft,tr,vectorOwner:null,conflict:null,domainReading:null,approvedEquipment:null,remembered:null,cursorReading:null,lexicalLabel:null,j:{},terms:new Map(),bulkClaimOverride:()=>false,maintenanceContext:()=>true,localLines:[],trusted:null,labelBoxes:[],draftPreviewLabels:[],alternateSourceCurrent:()=>true,focus:null,data:{labels:[x]},lines:[],draftCurrent:()=>true,verifiedGraphicProcedureDraftCurrent,prepareGraphicDraftPreviewWithReason,graphicDraftInwardHostFrame,previewReason:null,graphicRepairDraft:null};
  const invoke=b=>new Function(...Object.keys(b),app.slice(sourceStart,sourceEnd)+app.slice(dispatchStart,dispatchEnd)+'return {draft,previewReason};')(...Object.values(b));
  assert.ok(invoke(binding).draft);assert.equal(invoke({...binding,rawDraft:{...rawDraft,sourceOnlyCandidate:true},tr:{...tr,sourceOnlyCandidate:true}}).draft,null);
  assert.equal(invoke({...binding,alternateSourceCurrent:()=>false}).previewReason,"draft-current-held");let checks=0;const focus={...binding,focus:true,alternateSourceCurrent:()=>{checks++;return false;}};assert.equal(invoke(focus).previewReason,"draft-current-held");assert.equal(checks,1);assert.equal(invoke({...focus,labelBoxes:Array(24).fill({})}).previewReason,"draft-budget-held");assert.equal(checks,1);
@@ -137,4 +137,36 @@ test("word geometry from exact current OCR projects within selected graphic sour
  const args={entry,draft,labels:[entry],ordinal:0,maintenance:true,current:()=>true},token=prepareGraphicDraftPreview(args);assert.ok(token);assert.deepEqual(token.words,[[10,10,28,25],[30,10,50,25]]);
  const notes={lines:[entry.text],result:[draft.text],unresolved:[false],labelBoxes:[]};assert.equal(bindGraphicDraftPreview(notes,[token]),true);
  entry.sourceWordRects=entry.sourceWordRects.slice();assert.equal(readGraphicDraftPreview(notes),null);
+});
+
+test('current trusted exact label reuses physical preview owner, retains independent legacy label and rejects foreign trusted proof',()=>{
+ const box=[12,12,45,24],figure=[0,0,70,60],entry={kind:'label',text:'Roller',confidence:96,box,figure,rect:{x:12,y:36,w:33,h:12}},labels=[entry],draft={text:'滾輪',review:true},trusted={i:0,box,figure};
+ let live=true;const args={entry,draft,labels,ordinal:0,maintenance:[],current:()=>live,trustedPreview:{row:trusted,target:'滾輪'}};
+ const r=prepareGraphicDraftPreviewWithReason(args);assert.ok(r.token);assert.equal(r.reason,'draft-candidate');
+ const section={lines:['Roller'],result:['滾輪'],unresolved:[false],labelBoxes:[trusted]};
+ assert.equal(bindGraphicDraftPreview(section,[r.token]),true);assert.equal(section.labelBoxes[0],trusted);
+ const proof=readGraphicDraftPreview(section);assert.ok(proof.current());assert.equal(proof.rows.length,1);assert.equal(proof.rows[0].i,0);
+ live=false;assert.equal(proof.current(),false);live=true;assert.equal(proof.current(),false);
+ assert.equal(prepareGraphicDraftPreviewWithReason({...args,trustedPreview:{row:trusted,target:'轉輪'}}).token,null);
+ const other={i:0,box:box.slice(),figure:figure.slice()};assert.equal(prepareGraphicDraftPreviewWithReason({...args,trustedPreview:{row:other,target:'滾輪'}}).token,null);
+ const second=prepareGraphicDraftPreviewWithReason(args).token;assert.ok(second);
+ assert.equal(bindGraphicDraftPreview({...section,labelBoxes:[other]},[second]),false);
+});
+
+import {captureVectorGraphicOwner,readVectorGraphicOwner,sealVectorGraphicOwners} from '../src/graphic-vector-ocr-owner.mjs';
+import {graphicSourceBinding} from '../src/source-graphic-inventory.mjs';
+
+test('genuine current vector OCR words have distinct private source owner, no fake raster or Save label',()=>{
+ const view={rotation:0,scale:1,viewBox:[0,0,120,100],transform:[1,0,0,-1,0,100],convertToPdfPoint:(x,y)=>[x,100-y]},inventory={vector:true,unboundRaster:false},section={p:1,units:[],view},binding=graphicSourceBinding(section,inventory),geometry={inventory},doc={sections:[section]};
+ const entry={kind:'label',confidence:96,text:'Roller',rect:{x:10,y:20,w:35,h:12},box:[10,68,45,80],sourceWordRects:[[10,20,45,32]]},textRegions=[{x:60,y:20,w:20,h:12}],imageRegions=[{x:70,y:60,w:30,h:30}];let current=true;
+ const args={doc,page:1,section,binding,inventory,geometry,view,textRegions,imageRegions,current:()=>current};
+ const owner=captureVectorGraphicOwner(entry,args);assert.ok(owner&&owner.previewOnly&&!owner.paintAuthority);assert.equal(entry.figure,undefined);
+ const draft={text:'滾輪',review:false,caution:false},labels=[entry];assert.equal(readVectorGraphicOwner(entry),null);assert.equal(sealVectorGraphicOwners(doc,1,labels),true);assert.equal(readVectorGraphicOwner(entry,{doc:{sections:[section]},page:1,labels}),null);assert.equal(readVectorGraphicOwner(entry,{doc,page:1,labels:[entry]}),null);const token=prepareGraphicDraftPreview({entry,draft,labels,ordinal:0,maintenance:true,current:()=>current});assert.ok(token);
+ const notes={lines:[entry.text],result:[draft.text],unresolved:[false],labelBoxes:[]};assert.equal(bindGraphicDraftPreview(notes,[token]),true);
+ assert.equal(readGraphicDraftPreview(notes).rows[0].sourceKind,'vector');assert.deepEqual(notes.labelBoxes,[]);
+ const oldConverter=view.convertToPdfPoint;let getterCalls=0;Object.defineProperty(view,"convertToPdfPoint",{configurable:true,get(){getterCalls++;return oldConverter;}});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(getterCalls,0);Object.defineProperty(view,"convertToPdfPoint",{configurable:true,writable:true,value:oldConverter});assert.equal(readVectorGraphicOwner(entry),null);assert.equal(readGraphicDraftPreview(notes),null);
+ const other={...entry},otherLabels=[other];assert.ok(captureVectorGraphicOwner(other,args));assert.equal(sealVectorGraphicOwners(doc,1,otherLabels),true);view.transform[4]=1;assert.equal(readVectorGraphicOwner(other),null);view.transform[4]=0;assert.equal(readVectorGraphicOwner(other),null);
+ const third={...entry},thirdLabels=[third];assert.ok(captureVectorGraphicOwner(third,args));assert.equal(sealVectorGraphicOwners(doc,1,thirdLabels),true);current=false;assert.equal(readVectorGraphicOwner(third),null);current=true;assert.equal(readVectorGraphicOwner(third),null);
+ const foreign={...entry};assert.equal(captureVectorGraphicOwner(foreign,{...args,textRegions:[{x:10,y:20,w:1,h:1}]}),null);
+ assert.equal(captureVectorGraphicOwner({...entry,sourceWordRects:[]},args),null);
 });

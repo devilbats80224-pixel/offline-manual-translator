@@ -2,11 +2,13 @@ import {currentGraphicRepairOwner} from "./upload-coverage.mjs";
 // Original-position preview-only draft admission. No approval, durable memory,
 // Save authorization, or OCR/source invention. Actual source painting remains
 // the independent protected-region renderer.
+import {readVectorGraphicOwner} from './graphic-vector-ocr-owner.mjs';
+import {imagePlacementDecision} from './image-review.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
-const tokens=new WeakMap(),used=new WeakSet(),bound=new WeakMap(),repairTokens=new WeakMap(),bindingAttempts=new WeakMap();
+const tokens=new WeakMap(),used=new WeakSet(),bound=new WeakMap(),repairTokens=new WeakMap(),trustedPreviewTokens=new WeakMap(),bindingAttempts=new WeakMap();
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&'value' in d?d.value:undefined;};
 const box=x=>Array.isArray(x)&&x.length===4&&[0,1,2,3].every(i=>Number.isFinite(own(x,String(i))))&&x[0]<x[2]&&x[1]<x[3];
 const same=(a,b)=>box(a)&&box(b)&&a.every((v,i)=>v===b[i]);
@@ -21,7 +23,7 @@ function rect(x){const q=own(x,'rect');const values=['x','y','w','h'].map(k=>own
 // figure, avoiding every other observed OCR rectangle. The actual renderer
 // still independently proves flat original pixels, target ink and exterior.
 function geometry(entry,labels){
- const b=own(entry,'box'),f=own(entry,'figure'),r=rect(entry);
+ const b=own(entry,'box'),vector=readVectorGraphicOwner(entry,{labels}),f=vector?.frame??own(entry,'figure'),r=rect(entry);
  if(!dense(labels)||!r||!box(b)||!box(f)||!contains(f,b)||labels.filter(x=>x===entry).length!==1)return null;
  const frame=[Math.max(f[0],b[0]-1.6),Math.max(f[1],b[1]-1.6),Math.min(f[2],b[2]+1.6),Math.min(f[3],b[3]+1.6)];
  const sx=(b[2]-b[0])/(r[2]-r[0]),sy=(b[3]-b[1])/(r[3]-r[1]);
@@ -52,18 +54,18 @@ function geometry(entry,labels){
   }
  }
  if(!box(frame)||!contains(frame,b)||neighbors.some(q=>overlaps(q,frame)))return null;
- return {box:b,figure:f,rect:r,frame,neighbors,words,wordRefs};
+ return {box:b,figure:f,rect:r,frame,neighbors,words,wordRefs,vector};
 }
 function currentGraphicRepair(entry,draft,repairDraft,labels,ordinal){
  const source=own(entry,"text"),target=own(draft,"text"),retryKind=own(draft,"retryKind");
  const exact=()=>own(entry,"text")===source&&own(draft,"text")===target&&own(draft,"review")===true&&own(draft,"issue")==="native-image-reading-draft"&&own(draft,"verifiedProcedure")===false&&own(draft,"retryKind")===retryKind&&own(draft,"untranslated")===false&&clear(draft,"caution")&&clear(draft,"sourceConflict");
  return exact()&&currentGraphicRepairOwner(repairDraft,{entry,labels,source,target,retryKind,ordinal})&&exact();
 }
-function cleanDraft(entry,draft,maintenance,repairDraft=null,labels=null,ordinal=null){
+function cleanDraft(entry,draft,maintenance,repairDraft=null,labels=null,ordinal=null,trustedPreview=null){
  const source=own(entry,'text'),target=own(draft,'text'),c=own(entry,'confidence');
  if(own(entry,'kind')!=='label'||!['readingOnly','sourceGroupedObservation','bulkImageSourceHeld','maskedOwnerGapReading','lowConfidenceSourceObservation'].every(k=>clear(entry,k))||
     !Number.isFinite(c)||c<82||c>100||typeof source!=='string'||typeof target!=='string'||source.length<2||source.length>85||target.length>70||/[\r\n\uFFFD\uFFFC]/u.test(source+target)||target===source||! /\p{Script=Han}/u.test(target)||
-    !(repairDraft===null?flags.every(k=>clear(draft,k)):currentGraphicRepair(entry,draft,repairDraft,labels,ordinal))||translationIssues(source,target,maintenance).length||!printedNumericInvariant(source,target).exact||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
+    !(repairDraft===null?flags.every(k=>trustedPreview&&k==='review'||clear(draft,k)):currentGraphicRepair(entry,draft,repairDraft,labels,ordinal))||translationIssues(source,target,maintenance).length||!printedNumericInvariant(source,target).exact||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
  return {source,target,confidence:c};
 }
 // A current verified complete procedure is not merely a dictionary label.
@@ -77,16 +79,29 @@ export function verifiedGraphicProcedureDraftCurrent(entry,rawDraft,draft,mainte
   return cleanDraft(entry,draft,maintenance)!==null;
  }catch{return false;}
 }
-export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal,maintenance,current,repairDraft=null}={}){
+// Existing trusted source/target authority may use the same current visual
+// owner painter, without replacing the durable legacy label or granting this
+// source-conditioned raster preview to PDF Save.
+function trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal){
+ if(!trustedPreview)return false;const row=own(trustedPreview,'row'),target=own(trustedPreview,'target');
+ return own(row,'i')===ordinal&&own(row,'box')===own(entry,'box')&&own(row,'figure')===own(entry,'figure')&&typeof target==='string'&&target===own(draft,'text')&&imagePlacementDecision({kind:own(entry,'kind'),text:own(entry,'text'),confidence:own(entry,'confidence'),box:own(entry,'box'),figure:own(entry,'figure'),lowConfidenceSourceObservation:own(entry,'lowConfidenceSourceObservation')},{text:own(draft,'text'),untranslated:own(draft,'untranslated'),caution:own(draft,'caution')},target,0).placement==='candidate';
+}
+export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal,maintenance,current,repairDraft=null,trustedPreview=null,trustedVectorTarget=null}={}){
+
  try{
   if(!dense(labels)||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||current()!==true)return {token:null,reason:"draft-current-held"};
-  const text=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal),g=geometry(entry,labels);
+  const trusted=trustedPreview!==null,vectorTrusted=trustedVectorTarget!==null;
+  const vectorProof=vectorTrusted?readVectorGraphicOwner(entry,{labels}):null;
+  if(vectorTrusted&&(!vectorProof||trusted||repairDraft!==null||typeof trustedVectorTarget!=='string'||trustedVectorTarget!==own(draft,'text')))return {token:null,reason:'draft-role-held'};
+  if(trusted&&(!trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal)||repairDraft!==null))return {token:null,reason:"draft-role-held"};
+  const trustedRow=trusted?trustedPreview.row:null,trustedTarget=trusted?trustedPreview.target:null;
+  const text=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trusted||vectorTrusted),g=geometry(entry,labels);
   if(!text)return {token:null,reason:"draft-semantic-held"};if(!g)return {token:null,reason:"draft-geometry-held"};
   const refs=labels.slice(),box0=Object.freeze(g.box.slice()),figure0=Object.freeze(g.figure.slice()),rect0=g.rect.slice(),frame0=Object.freeze(g.frame.slice()),neighbors0=Object.freeze(g.neighbors.map(q=>Object.freeze(q.slice()))),words0=Object.freeze(g.words.map(q=>Object.freeze(q.slice())));
-  const exact=()=>{const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&v.wordRefs===g.wordRefs&&v.words.length===words0.length&&v.words.every((q,i)=>same(q,words0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
+  const exact=()=>{if(vectorTrusted&&(readVectorGraphicOwner(entry,{labels})!==vectorProof||trustedVectorTarget!==own(draft,'text')))return false;if(trusted&&(!trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal)||trustedPreview.row!==trustedRow||trustedPreview.target!==trustedTarget))return false;const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trusted||vectorTrusted),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.vector===g.vector&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&v.wordRefs===g.wordRefs&&v.words.length===words0.length&&v.words.every((q,i)=>same(q,words0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
   let valid=true;const live=()=>{try{return valid=valid&&exact()&&current()===true&&exact();}catch{return valid=false;}};
   if(!live())return {token:null,reason:"draft-current-held"};
-  const token=Object.freeze({ordinal,source:text.source,target:text.target,box:box0,figure:figure0,frame:frame0,neighbors:neighbors0,words:words0});tokens.set(token,live);if(repairDraft)repairTokens.set(token,{repairDraft,entry,labels});return {token,reason:"draft-candidate"};
+  const token=Object.freeze({ordinal,source:text.source,target:text.target,box:box0,figure:figure0,frame:frame0,neighbors:neighbors0,words:words0,...(g.vector?{sourceKind:'vector'}:{})});tokens.set(token,live);if(trusted)trustedPreviewTokens.set(token,trustedRow);if(repairDraft)repairTokens.set(token,{repairDraft,entry,labels});return {token,reason:"draft-candidate"};
  }catch{return {token:null,reason:"draft-current-held"};}
 }
 export function prepareGraphicDraftPreview(args){return prepareGraphicDraftPreviewWithReason(args).token;}
@@ -96,9 +111,14 @@ export function bindGraphicDraftPreview(section,items){
   // Record only after the existing structural admission; no new callback.
   if(items.every(t=>tokens.has(t)))bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(items.map(t=>t.ordinal+1)),binding:'held'}));
   const lines=section.lines,result=section.result,unresolved=section.unresolved,trusted=section.labelBoxes;
-  const exact=()=>section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===trusted&&items.every(t=>lines[t.ordinal]===t.source&&result[t.ordinal]===t.target&&unresolved[t.ordinal]===false&&!(trusted??[]).some(q=>q.i===t.ordinal||overlaps(q.box,t.frame)));
+  const exact=()=>section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===trusted&&items.every(t=>{
+   if(lines[t.ordinal]!==t.source||result[t.ordinal]!==t.target||unresolved[t.ordinal]!==false)return false;
+   const ownTrusted=trustedPreviewTokens.get(t);
+   if(ownTrusted&&((trusted??[]).filter(q=>q===ownTrusted).length!==1||own(ownTrusted,'i')!==t.ordinal||!same(ownTrusted.box,t.box)||!same(ownTrusted.figure,t.figure)))return false;
+   return !(trusted??[]).some(q=>q!==ownTrusted&&(q.i===t.ordinal||overlaps(q.box,t.frame)));
+  });
   if(!exact()||items.some(t=>{const repair=repairTokens.get(t);return used.has(t)||!tokens.get(t)?.()||repair&&!currentGraphicRepairOwner(repair.repairDraft,{entry:repair.entry,labels:repair.labels,source:t.source,target:t.target,retryKind:own(repair.repairDraft,"retryKind"),ordinal:t.ordinal,section});}))return false;
-  const rows=Object.freeze(items.map(t=>Object.freeze({i:t.ordinal,box:t.box,figure:t.figure,frame:t.frame,neighbors:t.neighbors,words:t.words})));
+  const rows=Object.freeze(items.map(t=>Object.freeze({i:t.ordinal,box:t.box,figure:t.figure,frame:t.frame,neighbors:t.neighbors,words:t.words,...(t.sourceKind==='vector'?{sourceKind:'vector'}:{})})));
   const refs=items.slice();let valid=true;const current=()=>{try{return valid=valid&&exact()&&refs.length===items.length&&refs.every((t,i)=>items[i]===t&&tokens.get(t)?.())&&exact();}catch{return valid=false;}};
   if(!current())return false;
   for(const t of refs)used.add(t);
