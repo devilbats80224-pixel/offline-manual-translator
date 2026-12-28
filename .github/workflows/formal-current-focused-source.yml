@@ -1,0 +1,37 @@
+name: Current exact focused source controls
+on:
+  push:
+    branches: [test/formal-current-focused-source-20261228]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: setup
+        run: |
+          test "$(git rev-parse HEAD^)" = 9f0f10664e6f36d392d40e9693819b5dccf9cee7
+          test "$(git rev-parse HEAD^^)" = e23554c2f80f16202150cfba584c1931a687dae7
+          test "$(git rev-parse HEAD~2^{tree})" = dd5723a0f261ea28c7e69e4b2d3e9c0a975ef666
+          test "$(git rev-parse HEAD^1^{tree})" = f343d94ef1cf20a20889106f38ceac948f405778
+          npm ci --ignore-scripts --prefer-offline --fetch-retries=1 --fetch-timeout=60000
+          if ! fc-list ':lang=zh-tw' | grep -q .; then sudo apt-get update -qq && sudo apt-get install -y fonts-noto-cjk; fi
+      - name: Current footer image backup and independent guide source
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node --test test/native-filename-footer.test.mjs test/image-commit-coalescence.test.mjs test/local-backup-source-import-route.test.mjs test/illustrated-sop-package.test.mjs
+      - name: Current native source harness and historical scope
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node --test --test-name-pattern 'actual layout route chooses exact disjoint|actual singleton Preview dataset|actual composition-held diagnostic|actual normal UI singleton route|actual export boundary distinguishes|mixed stale plus competing|initial exact BOM custody|bounded damaged multi-page graph|actual complete mixed collector|retained damaged preview includes|actual host style refusal|historical subset stays immutable|independent required font job' test/native-generic-layout-routing.test.mjs test/native-reviewed-singleton-wire.test.mjs test/native-white-procedure-row.test.mjs test/public-dual-bom-version.test.mjs test/native-chunked-resource-preservation.test.mjs test/native-generic-complete-mixed-collector.test.mjs test/native-logical-role-physical-candidate.test.mjs test/native-reviewed-serif-fonts.test.mjs test/ubuntu-cjk-font-artifact.test.mjs
+      - name: Actual synthetic graphic and independent same-original owner composition
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node --test --test-name-pattern 'current word-seeded measured raster route|same-original independently rendered|same-page current URL owner' test/ocr-in-place-backdrop.test.mjs test/pdf-native-scoped-layout.test.mjs test/public-trailing-url-host-intent.test.mjs
+      - name: Actual synthetic independent alpha renderer diagnosis
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node --test test/native-straight-alpha-mixture-diagnostic.test.mjs
