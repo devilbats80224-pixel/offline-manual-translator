@@ -155,6 +155,18 @@ async function keyFor(scope,source){
  const hash=new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes));
  return Array.from(hash,x=>x.toString(16).padStart(2,'0')).join('');
 }
+// Reuse the existing generic key for actual current page-confirmed
+// relations; do not create another contextual row for that same relation.
+export async function captureCurrentAutomaticSourceKey(doc,scope,source){
+ try{const guard=captureAutomaticSourceGraph(doc,scope);if(!guard||!guard()||!editionAllowed(scope,source,guard))return null;
+  const key=await keyFor(scope,source);if(!key||!guard()||!editionAllowed(scope,source,guard))return null;
+  let valid=true;const current=()=>valid=valid&&guard()&&editionAllowed(scope,source,guard);return current()?Object.freeze({key,current}):null;
+ }catch{return null;}
+}
+export async function captureCurrentAutomaticRelationKey(doc,scope,source,target){
+ if(!acceptable(target)||!quality(source,target,scope)||!printedNumericInvariant(source,target).exact)return null;
+ return captureCurrentAutomaticSourceKey(doc,scope,source);
+}
 // Capture just the durable keys relevant to this exact source scope. The
 // caller separately checks native source and terms/correction revision.
 export async function captureAutomaticMemberMemory(memory,scope,sources){
@@ -221,6 +233,10 @@ export async function learnFinishedTranslations(base,proposals,{completed,verify
 // and single CAS writer. They can never match a generic phrase key.
 export function learnNativeTypedOccurrenceTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readNativeTypedOccurrence,512,options,false);}
 export function learnVerifiedContextualTranslations(base,tokens,options={}){return learnExactOccurrenceTranslations(base,tokens,readVerifiedContextualLearning,5000,options,true);}
+export function verifiedContextualAssociationResolved(memory,token){
+ const r=readVerifiedContextualLearning(token);if(!r||!Array.isArray(memory))return false;
+ const old=memory.find(x=>x.key===r.key);return !!old&&(old.blocked===true||old.translation===r.text||!!r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text));
+}
 function learnExactOccurrenceTranslations(base,tokens,read,cap,{allowed=()=>true,onReport}={},contextual=false){
  const report={input:tokens?.length??0,eligible:0,alreadyBound:0,duplicateOrHeld:0,reproofRejected:0,capacityHeld:0,newPairs:0,conflictBlocked:0};
  if(!Array.isArray(tokens)||tokens.length>cap||!allowed())return base;
@@ -237,7 +253,7 @@ function learnExactOccurrenceTranslations(base,tokens,read,cap,{allowed=()=>true
   if(!contextual&&!live())return base;
   const position=index.get(r.key),old=position===undefined?null:memory[position];
   if(old?.blocked){report.duplicateOrHeld++;continue;}
-  if(old?.translation===r.text){report.alreadyBound++;continue;}
+  if(old?.translation===r.text||old&&r.genericSource&&equivalentVerifiedRinseOutcome(r.genericSource,old.translation,r.text)){report.alreadyBound++;continue;}
   if(old){
    const blocked={key:r.key,blocked:true};if(memory===base)memory=base.slice();memory[position]=blocked;used+=JSON.stringify(blocked).length-JSON.stringify(old).length;report.conflictBlocked++;continue;
   }

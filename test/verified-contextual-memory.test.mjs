@@ -7,14 +7,17 @@ import {maintenanceContext} from '../src/translation-quality.mjs';
 import {parseGlossary,verifySavedProcedure,verifyAutomaticRelation} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationContextualLearningCurrent,translationAssociationProposalCurrent,currentContextualLearningRows} from '../src/translation-time-association.mjs';
-import {prepareVerifiedContextualLearning,lookupVerifiedContextualMemory,readVerifiedContextualLearning,prepareVerifiedContextualGroupLearning} from '../src/verified-contextual-memory.mjs';
+import {prepareVerifiedContextualLearning,lookupVerifiedContextualMemory,readVerifiedContextualLearning,prepareVerifiedContextualGroupLearning,reprovePendingVerifiedContextualProposal} from '../src/verified-contextual-memory.mjs';
 import {readCommittedExactSupplementalGroups} from '../src/native-main-body-projection.mjs';
-import {learnVerifiedContextualTranslations,readAutomaticMemory,serializeAutomaticMemory,getAutomaticTranslation} from '../src/automatic-translation-memory.mjs';
+import {learnVerifiedContextualTranslations,readAutomaticMemory,serializeAutomaticMemory,getAutomaticTranslation,verifiedContextualAssociationResolved} from '../src/automatic-translation-memory.mjs';
+import {pendingVerifiedAssociationCount,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,clearPendingVerifiedAssociations} from '../src/pending-verified-association.mjs';
 // Existing reviewed contextual relation; test source geometry is invented,
 // not an assertion of real PDF placement or all-manual completion.
 const source='MiraWIPES® are the key step for defect reduction and improved tool recovery',target='使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。';
-function fixture({note='Preventive maintenance procedure',edition='a'.repeat(64),extra=false,later=false}={}){
- const lines=['P5000 Chamber A TEOS SOP',...(extra?['Another instruction before the note.']:[]),note,source],index=lines.length-1,items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,40,100-i*20],width:Math.min(500,str.length*5),height:10,hasEOL:true,fontName:'F1'}));
+function fixture({note='Preventive maintenance procedure',edition='a'.repeat(64),extra=false,later=false,extraGeneric=false,sourceText=source,targetText=target}={}){
+ const source=sourceText,target=targetText;
+ const genericSource='Once the etch is complete, transfer the wafers back into the cassette.',genericTarget='蝕刻完成後，將這些晶圓移回晶圓盒。';
+ const lines=['P5000 Chamber A TEOS SOP',...(extraGeneric?[genericSource]:[]),...(extra?['Another instruction before the note.']:[]),note,source],index=lines.length-1,items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,40,100-i*20],width:Math.min(500,str.length*5),height:10,hasEOL:true,fontName:'F1'}));
  const raw={items},units=items.map((item,i)=>({text:lines[i],orig:lines[i],tr:null,boxes:[{...nativeLineSourceProjection([item]),noOverlay:false}]})),view={width:600,height:800,rotation:0,viewBox:[0,0,600,800],transform:[1,0,0,-1,0,800]},section={p:1,view,units};
  recordNativeItemOwnership(raw,section,new Map(units.map((u,i)=>[u.boxes[0],[i]])));
  const doc={fileDigest:edition,sections:[section],scannedPages:[],renderComparison(){}};
@@ -23,7 +26,7 @@ function fixture({note='Preventive maintenance procedure',edition='a'.repeat(64)
  doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,edition);
  const profile=detectDocumentProfile(doc.sections),terms=parseGlossary(defaultTerms(profile)),revision=['current'],sourceProof=captureImageCoverageContext(doc,1,revision,captureDocumentSourceContext(doc));
  const context={nativePageLines:lines,nativeDocumentLines:later?[...lines,laterSource]:lines,nativeAdjacentPageLines:{prev:null,next:later?{page:2,lines:[laterSource]}:null},documentDigest:edition,sourcePage:1,nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:units,nativePageView:view,nativePageRotation:0,maintenanceContext:maintenanceContext(lines),documentMaintenanceContext:maintenanceContext(later?[...lines,laterSource]:lines),documentScope:'fab:amat-p5000-chamber-a-teos',automaticMemoryScope:'fab:amat-p5000-chamber-a-teos'};
- const entry={lines:lines.slice(),result:lines.map((t,i)=>i===index?target:t),unresolved:lines.map((_,i)=>i!==index)},rows=units.map((u,i)=>Object.freeze({unit:u,source:lines[i],target:entry.result[i],disposition:i===index?'verified-current-relation':'untranslated'}));
+ const entry={lines:lines.slice(),result:lines.map((t,i)=>i===index?target:extraGeneric&&i===1?genericTarget:t),unresolved:lines.map((_,i)=>i!==index&&!(extraGeneric&&i===1))},rows=units.map((u,i)=>Object.freeze({unit:u,source:lines[i],target:entry.result[i],disposition:i===index||extraGeneric&&i===1?'verified-current-relation':'untranslated'}));
  let blocked=false;const input={doc,page:1,unit:units[index],profile,terms,context,sourceProof,readRevision:()=>revision,current:()=>true,blocked:()=>blocked};
  return {input,doc,section,entry,rows,index,token:sourceProof,revision,readRevision:()=>revision,current:()=>true,verify:(s,t)=>verifySavedProcedure(s,t,terms,context),block:()=>{blocked=true;}};
 }
@@ -76,19 +79,71 @@ test('new page current candidates are immediately available before later pages c
  x.entry.result[x.index]='different';assert.deepEqual(currentContextualLearningRows(x.doc,x.entry,1),[]);
 });
 
-test('actual app incremental collection and CAS occur before next page is translated, current source/terms remain mandatory',async()=>{
+test('actual app incremental collection, durable retry, reopen and cross-document readback occur before next page',async()=>{
  const {readFile}=await import('node:fs/promises'),{createDurableMemory}=await import('../src/local-durable-memory.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const contextualLearningQueues=new WeakMap()'),b=app.indexOf('async function learnFinishedJob(job){',a);assert.ok(a>=0&&b>a);
- const x=fixture({later:true}),job={doc:x.doc,sections:[x.entry],profile:x.input.profile,automaticScope:x.input.context.automaticMemoryScope,docConsumables:null};assert.equal(await sealTranslationAssociationPage(x),true);
- let durable,writes=0;const move=async update=>{if(update){const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
- const seed={automatic:serializeAutomaticMemory([]),corrections:'[]',glossary:'fixed'},vettedMemory=createDurableMemory({move,seed:()=>seed,validate:v=>v});await vettedMemory.start();writes=0;
- const deps={fullSopOffline:false,syntheticPublic:false,memoryOption:{checkbox:{checked:true}},cancelled:false,$:()=>({checked:false}),jobs:[job],memoryEpoch:0,memoryScopeFor:()=>x.input.context.documentScope,scopeFor:()=>job.profile,fileCorrectionScope:(scope,edition)=>scope+edition,corrections:[],serializeCorrections:JSON.stringify,termsFor:()=>x.input.terms,activeGlossary:()=>seed.glossary,coverageRevision:()=>x.revision,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],findScopedCorrection:()=>null,maintenanceRenderingContext:()=>x.input.context,chamberScopeFor:()=>null,currentContextualLearningRows,prepareVerifiedContextualLearning,readCommittedExactSupplementalGroups,prepareVerifiedContextualGroupLearning,readVerifiedContextualLearning,learnVerifiedContextualTranslations,serializeAutomaticMemory,vettedMemory,queueFolderBackup:()=>{},refreshMemory:()=>{}};
- const api=new Function(...Object.keys(deps),'let automaticMemory=[],automaticMemoryStoredBytes='+JSON.stringify(seed.automatic)+',automaticMemoryBasis=Object.freeze({corrections:"[]",glossary:"fixed"});'+app.slice(a,b)+'\nreturn {collectCommittedContextualPage,flushCommittedContextualPages,memory:()=>automaticMemory};')(...Object.values(deps));
- await api.collectCommittedContextualPage(job,x.entry,1,x.token,x.revision);assert.equal(writes,0);
- await api.flushCommittedContextualPages(job);assert.equal(writes,1);assert.equal(job.sections.length,1);assert.equal(job.doc.sections.length,2);assert.equal(api.memory().length,1);
- const next=fixture({later:true,edition:'b'.repeat(64),extra:true});assert.equal((await lookupVerifiedContextualMemory(api.memory(),next.input))?.text,target);
- Object.defineProperty(next.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(api.memory(),next.input),null);
+ for(const mode of ['ordinary','generic-retry','generic-reopen','mixed-capacity']){
+  const capacity=mode==='mixed-capacity',generic=mode.startsWith('generic'),params=generic?{sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。'}:capacity?{extraGeneric:true}:{};
+  let durable,writes=0,failCount=0;const disk=new Map(),storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
+  const move=async update=>{if(update){if(failCount&&durable){const next=update(durable);if(next!==undefined){failCount--;throw Error('Transient verified local write failure');}}const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
+  const seed={automatic:serializeAutomaticMemory(capacity?Array.from({length:4999},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已核對。'})):[]),corrections:'[]',glossary:'fixed'};
+  const make=async (x,reopen=false)=>{
+   const job={doc:x.doc,sections:[x.entry],profile:x.input.profile,automaticScope:x.input.context.automaticMemoryScope,docConsumables:null},sourceNow=x.input.unit.text;let targetNow=x.entry.result[x.index];
+   if(reopen){
+    // Execute the exact normal app consumer before any provider/draft
+    // fallback. The newly reopened draft is deliberately different.
+    const oldDraft=targetNow,start=app.indexOf('if(!syntheticPublic&&!fullSopOffline&&coverageDoc.renderComparison&&alternatePageContext&&memoryOption.checkbox.checked&&!conflict&&!abrasiveBath'),end=app.indexOf('// Context-sensitive verified rules',start);assert.ok(start>=0&&end>start);
+    const bindings={syntheticPublic:false,fullSopOffline:false,coverageDoc:x.doc,alternatePageContext:x.token,memoryOption:{checkbox:{checked:true}},conflict:false,abrasiveBath:null,nativeObjective:null,remembered:null,lexicalLabel:null,builtinText:null,autoHit:null,batchOverridden:()=>false,u:x.input.unit,globalThis:{localStorage:storage},pendingAssociationStorage:()=>storage,pendingVerifiedAssociationCount,automaticMemory:[],serializeAutomaticMemory,same:()=>true,reprovePendingVerifiedContextualProposal,s:x.section,j:job,terms:x.input.terms,renderContext:x.input.context,coverageRevision:()=>x.revision,preserveInstruction:()=>true,source:sourceNow};
+    const execute=new Function(...Object.keys(bindings),'return (async()=>{'+app.slice(start,end)+'})()');
+    const wrong=fixture({later:true,edition:'e'.repeat(64),extra:true,sourceText:sourceNow.replace('complete','not complete'),targetText:oldDraft});
+    assert.equal(await reprovePendingVerifiedContextualProposal(storage,[],wrong.input),null);
+    assert.equal(await execute(...Object.values({...bindings,batchOverridden:()=>true})),undefined);
+    const result=await execute(...Object.values(bindings));assert.ok(result?.fallbackCurrent());assert.equal(result.a.verifiedProcedure,true);assert.notEqual(result.a.text,oldDraft);
+    targetNow=result.a.text;x.entry.result[x.index]=targetNow;x.rows[x.index]=Object.freeze({...x.rows[x.index],target:targetNow});
+   }
+   assert.equal(await verifyAutomaticRelation(sourceNow,targetNow,x.input.terms,x.input.context),generic);assert.equal(await sealTranslationAssociationPage(x),true);
+   const vettedMemory=createDurableMemory({move,seed:()=>seed,validate:v=>v});const record=await vettedMemory.start(),timers=[];
+   const deps={globalThis:{localStorage:storage},setTimeout:f=>{timers.push(f);return timers.length;},fullSopOffline:false,syntheticPublic:false,memoryOption:{checkbox:{checked:true}},cancelled:false,$:()=>({checked:generic}),jobs:[job],memoryEpoch:0,memoryScopeFor:()=>x.input.context.documentScope,scopeFor:()=>job.profile,fileCorrectionScope:(scope,edition)=>scope+edition,corrections:[],serializeCorrections:JSON.stringify,termsFor:()=>x.input.terms,activeGlossary:()=>seed.glossary,coverageRevision:()=>x.revision,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],findScopedCorrection:()=>null,maintenanceRenderingContext:()=>x.input.context,chamberScopeFor:()=>null,currentContextualLearningRows,prepareVerifiedContextualLearning,readCommittedExactSupplementalGroups,prepareVerifiedContextualGroupLearning,readVerifiedContextualLearning,learnVerifiedContextualTranslations,serializeAutomaticMemory,readAutomaticMemory,verifiedContextualAssociationResolved,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,vettedMemory,queueFolderBackup:()=>{},refreshMemory:()=>{}};
+   const api=new Function(...Object.keys(deps),'let automaticMemory=readAutomaticMemory('+JSON.stringify(record.data.automatic)+'),automaticMemoryStoredBytes='+JSON.stringify(record.data.automatic)+',automaticMemoryBasis=Object.freeze({corrections:"[]",glossary:"fixed"});'+app.slice(a,b)+'\nreturn {collectCommittedContextualPage,flushCommittedContextualPages,memory:()=>automaticMemory};')(...Object.values(deps));
+   return {api,job,x,sourceNow,targetNow,timers};
+  };
+  let active=await make(fixture({later:true,...params}));writes=0;
+  await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);assert.equal(writes,0);
+  failCount=generic?2:0;await active.api.flushCommittedContextualPages(active.job);assert.equal(failCount,0);
+  if(capacity){assert.equal(writes,1);assert.equal(active.api.memory().length,5000);assert.equal(pendingVerifiedAssociationCount(storage),1,'actual app preserves the capacity-held candidate after partial successful write');assert.equal(active.timers.length,0,'full capacity is not retried blindly');await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(pendingVerifiedAssociationCount(storage),1);continue;}
+  if(generic){
+   assert.equal(writes,0);assert.equal(pendingVerifiedAssociationCount(storage),1,'actual two failed writes retain current intent');assert.equal(active.timers.length,1);
+   if(mode==='generic-retry'){active.timers.shift()();await active.api.flushCommittedContextualPages(active.job,false);}
+   else{
+    // Reopen a distinct exact current original. Pending local data never
+    // supplied a translation hit or a token: real current source/target
+    // verification must mint a new private token on the reopened page.
+    assert.equal(active.api.memory().length,0);
+    active=await make(fixture({later:true,edition:'b'.repeat(64),extra:true,...params,targetText:'剛重新開啟尚未核對的不同譯文。'}),true);assert.equal(pendingVerifiedAssociationCount(storage),1);assert.equal(active.api.memory().length,0);
+    await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);
+   }
+  }
+  assert.equal(writes,1,'confirmed actual page must durably bind once');assert.equal(pendingVerifiedAssociationCount(storage),0);assert.equal(active.job.sections.length,1);assert.equal(active.job.doc.sections.length,2);assert.equal(active.api.memory().length,1);
+  const next=fixture({later:true,edition:'c'.repeat(64),extra:true,...params});if(generic){const verify=(s,t)=>verifyAutomaticRelation(s,t,next.input.terms,next.input.context);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow,verify),active.targetNow);assert.equal(await getAutomaticTranslation(active.api.memory(),'fab:other-equipment',active.sourceNow,verify),null);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow.replace('complete','not complete'),verify),null);await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1,'idempotent current page reproof');
+   // Another tab appended a different verified key while the in-memory
+   // candidate was already present. The unchanged path must rebase the
+   // actual durable record, not strand the pending intent or overwrite it.
+   const foreignRow={key:'f'.repeat(64),translation:'另已核對。'};durable={...durable,revision:durable.revision+1,data:{...durable.data,automatic:serializeAutomaticMemory([...active.api.memory(),foreignRow])}};
+   await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(active.api.memory().length,2);assert.equal(active.api.memory().find(x=>x.key===foreignRow.key)?.translation,foreignRow.translation);assert.equal(pendingVerifiedAssociationCount(storage),0);
+  }else{assert.equal((await lookupVerifiedContextualMemory(active.api.memory(),next.input))?.text,target);Object.defineProperty(next.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(active.api.memory(),next.input),null);}
+ }
  assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);if\(!reusesAhead\.size\)await flushCommittedContextualPages\(j\);\}/u);
+});
+
+test('mixed capacity success keeps the other actual verified pending intent until fresh proof can bind it',async()=>{
+ const one=fixture(),two=fixture({sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。',edition:'d'.repeat(64)});assert.equal(await sealTranslationAssociationPage(one),true);assert.equal(await sealTranslationAssociationPage(two),true);
+ const tokens=await Promise.all([one,two].map(x=>prepareVerifiedContextualLearning(x.input,{entry:x.entry,target:x.entry.result[x.index]})));assert.ok(tokens.every(Boolean));assert.notEqual(readVerifiedContextualLearning(tokens[0]).key,readVerifiedContextualLearning(tokens[1]).key);
+ const disk=new Map(),storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
+ for(const token of tokens)assert.equal(await retainPendingVerifiedAssociation(storage,token),true);assert.equal(pendingVerifiedAssociationCount(storage),2);
+ const base=Array.from({length:4999},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已核對。'}));let report;
+ const next=learnVerifiedContextualTranslations(base,tokens,{onReport:r=>{report=r;}});assert.equal(next.length,5000);assert.equal(report.capacityHeld,1);
+ assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[0]),true);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,tokens[1]),false);assert.equal(pendingVerifiedAssociationCount(storage),1);
+ assert.equal(await retainPendingVerifiedAssociation(storage,{}),false);assert.equal(await clearResolvedPendingVerifiedAssociation(storage,next,{}),false);assert.equal(pendingVerifiedAssociationCount(storage),1);assert.equal(clearPendingVerifiedAssociations(storage),true);assert.equal(pendingVerifiedAssociationCount(storage),0);
 });
 
 test('revision and sealed association callbacks cannot return valid stale terms then restore a learning receipt',async()=>{

@@ -9,12 +9,13 @@ import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {pageSourceContextCurrent} from './upload-coverage.mjs';
 import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent} from './translation-time-association.mjs';
-import {automaticReuseSourceEligible} from './automatic-translation-memory.mjs';
+import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey} from './automatic-translation-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {captureNativeRecoveredCurrentOwner,captureReviewedRecoveredNativeTarget,proveReviewedRecoveredNativeTarget} from './reviewed-recovered-native-target.mjs';
 import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
 import {readCommittedExactSupplementalWhole} from './native-main-body-projection.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
+import {readPendingVerifiedAssociationCandidates} from './pending-verified-association.mjs';
 const tokens=new WeakMap(),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const H=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -99,13 +100,51 @@ export async function prepareVerifiedContextualLearning(input,{entry,target}={})
   const entryStill=()=>entry?.unresolved?.[r.ordinal]!==true&&entry?.lines?.[r.ordinal]===r.source&&entry?.result?.[r.ordinal]===target;
   let valid=true;const exact=()=>{if(!valid)return false;try{if(!entryStill()||!r.live()||!entryStill())return valid=false;const approved=translationAssociationContextualCandidateCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});return valid=r.terminal()&&entryStill()&&approved===true;}catch{return valid=false;}};
   if(!exact())return null;
-  // Existing generic authority wins; never double-store the same relation.
+  // Existing generic authority wins, but the current page must mint the
+  // same durable key now instead of waiting for whole-document completion.
   const generic=automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&translationAssociationProposalCurrent({doc:input.doc,entry,page:input.page,ordinal:r.ordinal,source:r.source,target});
-  if(!exact()||generic&&await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal})||!exact()||!await r.prove(target)||!exact())return null;
+  if(!exact())return null;
+  if(generic&&await verifyAutomaticRelation(r.source,target,input.terms,{...input.context,sourceOrdinal:r.ordinal})){
+   if(!exact())return null;const lease=await captureCurrentAutomaticRelationKey(input.doc,input.context.automaticMemoryScope,r.source,target);
+   if(!lease||!exact())return null;
+   let currentValid=true;const current=()=>currentValid=currentValid&&lease.current()&&exact()&&lease.current();
+   if(!current())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:lease.key,text:target,genericSource:r.source,current}));return token;
+  }
+  if(!exact()||!await r.prove(target)||!exact())return null;
   const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:exact}));return token;
  }catch{return null;}
 }
 export function readVerifiedContextualLearning(token){const r=tokens.get(token);return r?.current()?r:null;}
+// A pending local write is not a memory hit or automatic approval. Read
+// only proposals for the independently current exact source key; verify
+// current semantics first, then the normal page commit creates authority.
+function pendingKeyCompatible(memory,key,target){
+ try{if(!Array.isArray(memory)||memory.length>5000)return false;let count=0;
+  for(let i=0;i<memory.length;i++){const row=own(memory,String(i))?.value,k=own(row,'key')?.value;if(typeof k!=='string')return false;if(k!==key)continue;
+   if(++count>1||own(row,'blocked')?.value===true||own(row,'translation')?.value!==target)return false;
+  }return true;
+ }catch{return false;}
+}
+export async function reprovePendingVerifiedContextualProposal(storage,memory,input,canonical=null){
+ try{const r=await sourceContext(input);if(!r||!r.activate())return null;
+  const scope=input.context.automaticMemoryScope,genre=automaticReuseSourceEligible(scope,r.source)?await captureCurrentAutomaticSourceKey(input.doc,scope,r.source):null;
+  if(!r.live())return null;
+  const matches=[],keys=[{key:r.key,generic:false},...(genre?[{key:genre.key,generic:true}]:[])];
+  for(const route of keys){
+   if(!r.live()||route.generic&&!genre.current())return null;
+   const rows=await readPendingVerifiedAssociationCandidates(storage,route.key);
+   if(!r.live()||route.generic&&!genre.current())return null;
+   for(const candidate of rows){
+    const current=()=>r.live()&&candidate.current()&&(!route.generic||genre.current())&&pendingKeyCompatible(memory,route.key,candidate.text)&&r.live()&&candidate.current()&&pendingKeyCompatible(memory,route.key,candidate.text);
+    if(!current()||canonical!==null&&candidate.text!==canonical||!targetOK(r.source,candidate.text))continue;
+    const proved=route.generic?await verifyAutomaticRelation(r.source,candidate.text,input.terms,{...input.context,sourceOrdinal:r.ordinal}):await r.prove(candidate.text);
+    if(proved&&current())matches.push({text:candidate.text,current});
+   }
+  }
+  if(!matches.length||new Set(matches.map(m=>m.text)).size!==1||!r.live())return null;
+  const match=matches[0];return match.current()?Object.freeze({text:match.text,current:match.current,pendingProposal:true,automaticStore:false,paintAuthority:false}):null;
+ }catch{return null;}
+}
 export async function lookupVerifiedContextualMemory(memory,input,canonical=null){
  try{
   if(!Array.isArray(memory)||!memory.length)return null;
@@ -191,6 +230,12 @@ function captureGroupMemoryTarget(memory,key){
     own(memory,String(index))?.value===match&&own(match,'translation')?.value===text&&!!now===!!blocked&&(!blocked||Object.hasOwn(now,'value')&&Object.is(now.value,blocked.value));
   }catch{return valid=false;}};
   return current()?Object.freeze({text,current}):null;
+ }catch{return null;}
+}
+export async function reprovePendingVerifiedContextualGroupProposal(storage,memory,input){
+ try{const r=await exactGroupSourceContext(input);if(!r)return null;const candidates=await readPendingVerifiedAssociationCandidates(storage,r.key);if(!r.live())return null;const matches=[];
+  for(const c of candidates){const current=()=>r.live()&&c.current()&&pendingKeyCompatible(memory,r.key,c.text)&&r.live()&&c.current()&&pendingKeyCompatible(memory,r.key,c.text);if(current()&&await r.prove(c.text)&&current())matches.push({text:c.text,current});}
+  if(!matches.length||new Set(matches.map(m=>m.text)).size!==1)return null;const match=matches[0];return match.current()?Object.freeze({text:match.text,current:match.current,pendingProposal:true,automaticStore:false,paintAuthority:false}):null;
  }catch{return null;}
 }
 export async function lookupVerifiedContextualGroupMemory(memory,input){

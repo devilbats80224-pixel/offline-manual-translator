@@ -8,7 +8,8 @@ import {parseGlossary,renderText} from '../src/core.mjs';import {defaultTerms} f
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {detectDocumentProfile} from '../src/document-profile.mjs';import {maintenanceContext} from '../src/translation-quality.mjs';
 import {captureDocumentSourceContext,captureImageCoverageContext} from '../src/upload-coverage.mjs';
-import {prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory} from '../src/verified-contextual-memory.mjs';
+import {prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,reprovePendingVerifiedContextualGroupProposal} from '../src/verified-contextual-memory.mjs';
+import {retainPendingVerifiedAssociation} from '../src/pending-verified-association.mjs';
 import {learnVerifiedContextualTranslations,serializeAutomaticMemory,readAutomaticMemory} from '../src/automatic-translation-memory.mjs';
 const fragments=[
  'Processes that deposit a nitride passivation layer develop residue',
@@ -37,6 +38,10 @@ test('complete current native source recipe is independent of old catalogue, exa
  const current=readCommittedExactSupplementalWhole({doc:x.doc,body:x.body,ordinals:x.ordinals});assert.equal(current?.target,x.target);assert.equal(current.paintAuthority,false);
  const input={doc:x.doc,page:1,ordinals:x.ordinals,source:x.source,profile:x.profile,terms:x.terms,context:x.context,sourceProof:x.sourceProof,readRevision:()=>x.revision,current:()=>true,blocked:()=>false};
  const token=await prepareVerifiedContextualGroupLearning(input,{body:x.body,target:x.target});assert.ok(token);
+ const pending=new Map(),storage={get length(){return pending.size;},key:i=>[...pending.keys()][i]??null,getItem:k=>pending.get(k)??null,setItem:(k,v)=>pending.set(k,v),removeItem:k=>pending.delete(k)};assert.equal(await retainPendingVerifiedAssociation(storage,token),true);
+ const reopened=fixture({edition:'e'.repeat(64)}),newInput={...input,doc:reopened.doc,terms:reopened.terms,context:reopened.context,sourceProof:reopened.sourceProof,readRevision:()=>reopened.revision};
+ const candidate=await reprovePendingVerifiedContextualGroupProposal(storage,[],newInput);assert.equal(candidate?.text,x.target);assert.equal(candidate?.automaticStore,false);
+ assert.equal(await reprovePendingVerifiedContextualGroupProposal(storage,[],{...newInput,blocked:()=>true}),null);
  const stored=readAutomaticMemory(serializeAutomaticMemory(learnVerifiedContextualTranslations([],[token])));assert.equal(stored.length,1);assert.equal((await lookupVerifiedContextualGroupMemory(stored,input))?.text,x.target);
  assert.equal(readCurrent(x,groups),true);x.section.units[2].boxes[0].x++;assert.equal(readCurrent(x,groups),false);x.section.units[2].boxes[0].x--;assert.equal(readCurrent(x,groups),false);
 });
