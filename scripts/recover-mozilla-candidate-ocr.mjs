@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';import {gunzipSync} from 'node:zlib';
 import {extractPinnedOcrFrontend} from './mozilla-ocr-frontend.mjs';
 if(process.env.CI!=='true'||process.env.MOZILLA_CANDIDATE!=='1'||process.argv.length!==3)throw Error('candidate OCR reuse requires exact isolated CI');
 const old=await readFile(process.argv[2]),hash=b=>createHash('sha256').update(b).digest('hex');
-const digest=hash(old);if(digest!=='4c1da5c26aaa03788916e533fa5d402e329958b663e821b560e93be46356e97d'&&(digest!=='413fd7eca577f44aa4b7e510fa28c1e02ae8497c82d6174afcf2a51e119c9185'||old.length!==75915578))throw Error('old package exact pin mismatch');
+const digest=hash(old);if(digest!=='4c1da5c26aaa03788916e533fa5d402e329958b663e821b560e93be46356e97d'&&![[75915578,'413fd7eca577f44aa4b7e510fa28c1e02ae8497c82d6174afcf2a51e119c9185'],[76067982,'7f701a89e0bdc6437d7c8d2cb611617e29e464637147e96e981870753cbce2ef']].some(([size,sha])=>old.length===size&&digest===sha))throw Error('old package exact pin mismatch');
 const text=old.toString('utf8'),pins={
  'frontend.js':'000c27d9cd0def655f77b36c72a389c0ab13793aa31cb4d7aab56d09c0afbc7e',
  'worker.js':'576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d',
