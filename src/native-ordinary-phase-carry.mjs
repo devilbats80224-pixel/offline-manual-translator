@@ -70,13 +70,17 @@ export function createOrdinaryPhaseCarryKernel(){
    const final={layout:snap(c.layout),overflow:snap(c.overflow),guards:c.guards.slice(),sizes:lengths(c)};
    note(c,'bind-current');
    if(result.direct!==true||result.nativeRegion!==c.region||!candidateExact(candidate)||json(c.layout)!==json(final.layout)||json(c.overflow)!==json(final.overflow)||json(lengths(c))!==json(final.sizes)||!final.guards.every((f,i)=>c.guards[i]===f))return false;
-   bound.set(result,candidate);return true;
+   candidate.boundState=final;bound.set(result,candidate);return true;
   }catch{note(candidate?.c??{},'bind-exception-held');return false;}
  }
  function carry(result,c,priorCurrent){
   const refuse=phase=>{note(c,phase);return {state:'held'};};
   const q=bound.get(result);if(!q)return refuse('carry-base-unbound');bound.delete(result);
   const r=q.r;let wrote=false,rollback=null,sizes=null;
+  // The old direct parser lease has expired by design. Its actual stored
+  // accepted base pixels and final ledger must nevertheless remain exact
+  // until the new current original and the new host transaction both finish.
+  const priorExact=()=>{try{const old=q.c,f=q.boundState;return !!f&&result.direct===true&&result.nativeRegion===old.region&&arrays(old).every((a,i)=>a===r.refs[i])&&json(old.region)===q.endRegion&&json(old.stamps)===q.endStamps&&json(old.layout)===json(f.layout)&&json(old.overflow)===json(f.overflow)&&json(lengths(old))===json(f.sizes)&&f.guards.every((v,i)=>old.guards[i]===v)&&q.evidence.every((a,i)=>old.stamps[r.sizes[2]+i]===a.stamp&&old.receipts.get(a.stamp)===a.receipt&&(!a.receipt||a.receipt.painted===a.painted&&a.receipt.box===a.box))&&equal(pixels(old.before),r.original)&&equal(pixels(old.after),q.post);}catch{return false;}};
   const restore=()=>{
    try{if(!wrote)return true;const g=c.after.getContext('2d',{willReadFrequently:true}),im=g.createImageData(r.w,r.h);im.data.set(rollback);g.putImageData(im,0,0);if(sizes)arrays(c).forEach((a,i)=>a.length=sizes[i]);return equal(pixels(c.after),rollback)&&json(prefix(c))===json(r.p);}catch{return false;}
   };
@@ -85,8 +89,8 @@ export function createOrdinaryPhaseCarryKernel(){
    if(json(prefix(c))!==json(r.p))return refuse('carry-pre-ledger-held');
    if(!equal(pixels(c.before),r.original))return refuse('carry-source-pixels-held');
    if(!equal(pixels(c.after),r.pre))return refuse('carry-pre-pixels-held');
-   if(!equal(pixels(q.c.before),r.original)||!equal(pixels(q.c.after),q.post))return refuse('carry-prior-pixels-held');
-   const preExact=()=>matches(c,r)&&json(prefix(c))===json(r.p)&&equal(pixels(c.before),r.original)&&equal(pixels(c.after),r.pre)&&equal(pixels(q.c.before),r.original)&&equal(pixels(q.c.after),q.post);
+   if(!priorExact())return refuse('carry-prior-pixels-held');
+   const preExact=()=>matches(c,r)&&json(prefix(c))===json(r.p)&&equal(pixels(c.before),r.original)&&equal(pixels(c.after),r.pre)&&priorExact();
    if(q.guards.some(f=>f()!==true)||priorCurrent()!==true||!preExact())return refuse('carry-guard-held');
    sizes=lengths(c);rollback=pixels(c.after);const g=c.after.getContext('2d',{willReadFrequently:true}),im=g.createImageData(r.w,r.h);im.data.set(q.post);wrote=true;g.putImageData(im,0,0);
    if(!equal(pixels(c.after),q.post)||!current(c)||priorCurrent()!==true){note(c,'carry-commit-held');return {state:restore()?'held':'invalid'};}
@@ -103,7 +107,7 @@ export function createOrdinaryPhaseCarryKernel(){
    }catch{return live=false;}};
    c.guards.push(check);
    const committed={region:json(c.region),stamps:json(c.stamps),layout:json(c.layout),overflow:json(c.overflow),guards:c.guards.slice(),sizes:lengths(c),receipts:stamps.map(q=>c.receipts.get(q))};
-   const exactCommit=()=>check()&&priorCurrent()===true&&check()&&equal(pixels(c.after),q.post)&&json(c.region)===committed.region&&json(c.stamps)===committed.stamps&&json(c.layout)===committed.layout&&json(c.overflow)===committed.overflow&&json(lengths(c))===json(committed.sizes)&&committed.guards.every((f,i)=>c.guards[i]===f)&&stamps.every((stamp,i)=>c.stamps[sizes[2]+i]===stamp&&c.receipts.get(stamp)===committed.receipts[i]&&(!q.stampLinks[i]||committed.receipts[i].painted===placements[q.stampLinks[i].index].boxes&&placements[q.stampLinks[i].index].boxes.includes(committed.receipts[i].box)));
+   const exactCommit=()=>check()&&priorCurrent()===true&&check()&&priorExact()&&equal(pixels(c.after),q.post)&&json(c.region)===committed.region&&json(c.stamps)===committed.stamps&&json(c.layout)===committed.layout&&json(c.overflow)===committed.overflow&&json(lengths(c))===json(committed.sizes)&&committed.guards.every((f,i)=>c.guards[i]===f)&&stamps.every((stamp,i)=>c.stamps[sizes[2]+i]===stamp&&c.receipts.get(stamp)===committed.receipts[i]&&(!q.stampLinks[i]||committed.receipts[i].painted===placements[q.stampLinks[i].index].boxes&&placements[q.stampLinks[i].index].boxes.includes(committed.receipts[i].box)));
    if(!exactCommit()){note(c,'carry-commit-held');return {state:restore()?'held':'invalid'};}
    note(c,'carry-current');if(!exactCommit())return {state:restore()?'held':'invalid'};
    return {state:'current',priorPaintOnly:true,saveVerified:false};

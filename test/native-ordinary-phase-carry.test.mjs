@@ -94,6 +94,15 @@ test('actual same original graphic phase and ordinary native phase carry only ex
    assert.notEqual(kernel.carry(terminalBase,c,()=>true).state,'current','terminal observer cannot change foreign pixels after actual write check');
    assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,pre);assert.equal(c.region.placements.length,0);
   });
+  let priorHost,priorHostResult;
+  await direct.withDocument(async(pdf,lease)=>{
+   priorHost=await context(pdf,lease);const start=kernel.begin(priorHost);paint(priorHost);priorHostResult={direct:true,nativeRegion:priorHost.region};assert.equal(kernel.bind(priorHostResult,kernel.seal(start,priorHost)),true);
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await context(pdf,lease),pre=c.after.getContext('2d').getImageData(0,0,240,120).data;c.observe=phase=>{if(phase==='carry-current')priorHost.after.getContext('2d').fillRect(232,108,3,3);};
+   assert.notEqual(kernel.carry(priorHostResult,c,()=>true).state,'current','terminal observer cannot mutate prior mounted base while current new host stays unchanged');
+   assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,pre);assert.equal(c.region.placements.length,0);
+  });
  }finally{await direct.close();}
 });
 test('actual direct preview only carries the private mounted same-input base and preserves all ordinary and Save fallbacks',async()=>{
