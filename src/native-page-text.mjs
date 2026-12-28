@@ -1,5 +1,6 @@
 import {nativeLineSourceProjection,recordNativeItemOwnership} from './native-item-ownership.mjs';
 import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
+import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups} from './native-run-in-celsius-source.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
 import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow} from './pdf-grouping.mjs';
@@ -35,6 +36,9 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
           provedRows=[...graded,...supplies];
         }catch{/* Original native stream remains the fallback when operator proof cannot be read. */}
       }
+      const runInRows=recoverNativeRunInCelsiusSourceRows(raw.items,{rotation:pg.rotate??0});
+      const admittedRunIn=runInRows.length&&!runInRows.some(r=>provedRows.some(old=>old.indices.some(i=>r.indices.includes(i))))?runInRows:[];
+      if(admittedRunIn.length)provedRows=[...provedRows,...admittedRunIn];
       const provedStarts=new Map(provedRows.map(r=>[r.indices[0],r]));
       const provedIndices=new Set(provedRows.flatMap(r=>r.indices));
       const runs=raw.items.flatMap((k,i)=>{
@@ -52,7 +56,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
           // untouched until each overlap and its nearby graphics can be
           // independently cleared at the actual output coordinates.
           units.push({text:r.text,orig:r.text,x:r.x,y:r.y,w:right-r.x,h:height,
-           noOverlay:true,...(r.kind==='source-only-supply'?{recoveredSupply:true}:{recoveredBom:true}),proof:{sourceItemIndices:r.indices,duplicateOperators:r.duplicates.map(x=>x.operatorIndices),duplicateGlyphs:r.duplicates.map(({char,x,y,width})=>({char,x,y,width}))},styleRuns:[],tr:null,put(s){this.tr=s;}});
+           noOverlay:true,...(r.kind==='source-only-native-run-in-celsius'?{recoveredRunInCelsiusSource:true}:r.kind==='source-only-supply'?{recoveredSupply:true}:{recoveredBom:true}),proof:{sourceItemIndices:r.indices,duplicateOperators:r.duplicates.map(x=>x.operatorIndices),duplicateGlyphs:r.duplicates.map(({char,x,y,width})=>({char,x,y,width}))},styleRuns:[],tr:null,put(s){this.tr=s;}});
           continue;
         }
         if(typeof k.str!=='string')continue;
@@ -83,6 +87,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       }
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
+      if(admittedRunIn.length)recordNativeRunInCelsiusSourceGroups(raw,section,admittedRunIn);
       recordNativeItemOwnership(raw,section,lineBindings);
       return {section,operatorList};
 }

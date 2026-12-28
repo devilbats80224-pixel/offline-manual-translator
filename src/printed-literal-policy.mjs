@@ -1,4 +1,4 @@
-import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
+import {verifiedPublicFilenameFooterLiteral,verifiedRepeatedNativeFilenameLiteral} from './native-filename-footer.mjs';
 // Whole source roles, not a general English/no-English classifier. Only a
 // complete immutable role is eligible. Unknown printed part shapes may be
 // preserved, but their identity still requires independent context review.
@@ -55,6 +55,7 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
+ if(!role&&verifiedRepeatedNativeFilenameLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeDocumentRef,nativeSectionRef}))role='verified-repeated-native-filename';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  if(!role&&pureNumber.test(t))role='printed-number';
  if(!role&&isStandalonePrintedNotation(source)){
@@ -75,6 +76,10 @@ export const printedNumericTokens=s=>s.normalize('NFKC').match(/(?:[-+−±][ \t
 // is included. Keep offsets stable and all other printed bytes unchanged.
 const decadeSource=/(?<![A-Za-z0-9_/-])(early|mid|late)-[ \t]*((?:18|19|20)\d0)(?:['’]s|s)(?![A-Za-z0-9])/gu;
 const subLengthSource=/(?<![A-Za-z0-9._/-])sub-[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])(?=[ \t]+(?:step heights?|feature widths?|line widths?|features?|dimensions?|thickness(?:es)?|resolution|gaps?|distances?|particles?)\b)/gu;
+// In a whole source containing a lexical sub-length, recognize an
+// independently explicit positive dimensional comparison at its own
+// numeric ordinal. It does not have a lexical hyphen to normalize.
+const explicitSubLengthSource=/\b(?:feature widths?|step heights?|line widths?|thickness(?:es)?|dimensions?|gaps?|distances?|particle sizes?)\s+(?:is|are)\s+(?:smaller than|less than|below)[ \t]+((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
 const decadeTarget=/(?<![0-9])((?:18|19|20)\d0)[ \t]*年代[ \t]*(初期|中期|末期|晚期)/gu;
 // Reviewed bilingual reading with Chinese digit-by-digit year and its
 // exact English temporal label. The parenthetical hyphen is lexical only
@@ -90,6 +95,11 @@ function lexicalNumericQualification(source,target){
  for(const m of source.matchAll(decadeSource))found.push({at:m.index,hyphen:m.index+m[1].length,role:['decade',m[1],m[2]]});
  for(const m of source.matchAll(subLengthSource))if(Number.isFinite(Number(m[1]))&&Number(m[1])>0)found.push({at:m.index,hyphen:m.index+3,role:['strict-below',m[1],m[2]]});
  if(!found.length)return {source,target,match:true};
+ if(found.some(x=>x.role[0]==='strict-below'))for(const m of source.matchAll(explicitSubLengthSource)){
+  if(!Number.isFinite(Number(m[1]))||Number(m[1])<=0)continue;
+  const at=m.index+m[0].lastIndexOf(m[1]);
+  found.push({at,hyphen:null,role:['strict-below',m[1],m[2]]});
+ }
  const observed=[],targetChars=target.split('');
  for(const m of target.matchAll(decadeTarget))observed.push({at:m.index,role:['decade',phase[m[2]],m[1]]});
  for(const m of target.matchAll(bilingualDecadeTarget)){
@@ -105,7 +115,7 @@ function lexicalNumericQualification(source,target){
   observed.push({at:m.index,role:['strict-below',m[2],m[3]]});
  }
  const witness=(text,items)=>items.sort((a,b)=>a.at-b.at).map(x=>[numericOrdinal(text,x.at),...x.role]);
- const chars=source.split('');for(const x of found)chars[x.hyphen]=' ';
+ const chars=source.split('');for(const x of found)if(x.hyphen!==null)chars[x.hyphen]=' ';
  const normalized=chars.join('');
  return {source:normalized,target:source===target?normalized:targetChars.join(''),match:source===target||same(witness(source,found),witness(target,observed))};
 }
