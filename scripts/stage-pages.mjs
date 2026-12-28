@@ -26,12 +26,13 @@ export async function stagePages(bundle,dest,commit){
  const sessionBytes=await readFile(session);
  await mkdir(dest);
  const index=join(dest,'index.html');
- const original=await readFile(bundle,'utf8'),root=launchHtml(original);
+ const original=await readFile(bundle,'utf8');
+ // Preserve the established local-only SOP validation before inspecting new root-only metadata.
+ const bridge=localSopBundle(original),root=launchHtml(original);
  if(stripLaunchHtml(root)!==original)throw Error('Root launch metadata changed tested runtime');
  await writeFile(index,root,{flag:'wx'});await writeLaunchAssets(dest);
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(index))hash.update(chunk);
- const bridge=localSopBundle(original);
  await writeFile(join(dest,'sop-pdf.html'),bridge,{flag:'wx'});
  const full=localFullSopBundle(original,{verifiedHostPreview:true});
  await writeFile(join(dest,'sop-full.html'),full,{flag:'wx'});

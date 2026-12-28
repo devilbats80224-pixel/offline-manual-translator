@@ -68,3 +68,19 @@ test('only exact metadata reversal can rebind the prior actually captured runtim
  const wrong=Buffer.from(launchHtml(html.replace('unchanged runtime','changed runtime')));
  assert.throws(()=>launchCompatibleCaptureRuntime({...runtime,index_sha256:H(wrong)},wrong,prior),/not the exact prior/);
 });
+
+test('legacy local-only SOP refusal stays distinct from new exact launch metadata refusal',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'paperflow-pages-negative-'));
+ try{
+  const bundle=join(dir,'original.html'),sha='1'.repeat(40);
+  await writeFile(join(dir,'sop-contextual-session-v1.mjs'),'export const exact=1;');
+  await writeFile(bundle,'<html lang="en"><title>missing CSP</title></html>');
+  const old=join(dir,'old-refusal');
+  await assert.rejects(stagePages(bundle,old,sha),/Local-only SOP policy not applied/u);
+  assert.deepEqual(await readdir(old),[]);
+  await writeFile(bundle,"<html lang=\"en\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; connect-src blob: https://example.test/;\"></html>");
+  const metadata=join(dir,'metadata-refusal');
+  await assert.rejects(stagePages(bundle,metadata,sha),/Exact root CSP needed for launch metadata/u);
+  assert.deepEqual(await readdir(metadata),[]);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
