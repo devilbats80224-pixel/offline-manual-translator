@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';import {createContextualReviewEntry,contextualReviewPack,contextualPageDigest,contextualUnitNeighbors,admitContextualReviewPack,reconfirmStoredContextualRows,authorizeContextualFolderRestore} from '../src/private-contextual-reviewed-batch.mjs';
+import {createHash} from 'node:crypto';import {createContextualReviewEntry,contextualReviewPack,contextualPageDigest,contextualUnitNeighbors,verifyReviewedContextualSeedBinding,verifyReviewedContextualSeedPageBindings,admitContextualReviewPack,reconfirmStoredContextualRows,authorizeContextualFolderRestore} from '../src/private-contextual-reviewed-batch.mjs';
 import {resolveReviewedSourcePage} from '../src/private-reviewed-source-association.mjs';
 import {readCorrections,serializeCorrections,findScopedCorrection,mergeCorrections,fileCorrectionScope} from '../src/translation-memory.mjs';
 const sha=s=>createHash('sha256').update(s).digest('hex');
@@ -67,4 +67,50 @@ test('self-computable owner-approved legacy transport must be reconfirmed; exter
  const unrelated={scope,source:'Another unrelated source sentence.',translation:'另一個不相關的原文句子。'};
  assert.equal(await authorizeContextualFolderRestore(record,{entries:transported,ordinary:[unrelated],serialize:serializeCorrections,confirm:()=>assert.fail('record binding must precede owner confirmation')}),null);
  await first.clear();assert.equal(await first.restoreIfEmpty(record),false);
+});
+
+test('target-only prior reviewed public seed rebinds exact current source geometry/context; no private owner approval',async()=>{
+ const f=await fixture(),a=f.entry.association;
+ const row={scope,edition,page:1,unitSha:a.unitSha,targetSha:a.targetSha,pageSha:a.pageSha,reviewSha:a.reviewSha,translation:target};
+ const check=async(d,r=row)=>{const section=d.sections[0],unit=section.units[1];unit.orig=unit.text;return verifyReviewedContextualSeedBinding(r,{doc:d,section,unit,index:1,pageSha:await contextualPageDigest(section)});};
+ assert.equal(await check(f.doc),true);
+ assert.deepEqual(Object.keys(row).sort(),['scope','edition','page','unitSha','targetSha','pageSha','reviewSha','translation'].sort());
+ for(const mutate of [d=>d.fileDigest='b'.repeat(64),d=>d.sections[0].units[0].text='Different neighbor',d=>d.sections[0].units[2].boxes[0].x++,d=>d.sections[0].units[1].boxes[0].w++,d=>d.sections[0].units[1].text+=' changed',d=>d.sections[0].view.rotation=90,d=>d.sections[0].units.push(unit(source,120))]){
+  const d=make();mutate(d);assert.equal(await check(d),false);
+ }
+ for(const r of [{...row,translation:target.replace('250μm','251μm')},{...row,targetSha:'f'.repeat(64)},{...row,reviewSha:'f'.repeat(64)},{...row,pageSha:'f'.repeat(64)},{...row,scope:'fab:document-'+edition},{...row,page:2}])assert.equal(await check(f.doc,r),false);
+ assert.equal(await admitContextualReviewPack({raw:f.raw,existing:[],confirm:()=>false}),null,'a bundled target-only review is not a private transport approval');
+});
+
+test('once parsed source seed page reproof binds actual neighbor/geometry and rejects duplicate/foreign/stale source',async()=>{
+ const f=await fixture(),a=f.entry.association,doc=f.doc,section=f.section;
+ for(const u of section.units)u.orig=u.text;
+ const row=Object.freeze({scope,edition,page:1,unitSha:a.unitSha,targetSha:a.targetSha,pageSha:a.pageSha,reviewSha:a.reviewSha,translation:target});
+ const run=(rs=[row],d=doc,s=section)=>verifyReviewedContextualSeedPageBindings(rs,{doc:d,section:s});
+ assert.equal((await run()).get(f.u),row);
+ assert.equal((await run()).get(f.u),row,'reuse actual parsed source digest only');
+ assert.equal((await run([row,{...row}])).size,0,'duplicate exact identity held');
+ assert.equal((await run([{...row,targetSha:'f'.repeat(64)}])).size,0);
+ assert.equal((await run([{...row,reviewSha:'f'.repeat(64)}])).size,0);
+ assert.equal((await run([{...row,scope:'fab:document-'+edition}])).size,0);
+ section.units[0].text='foreign neighbor';assert.equal((await run()).size,0);
+ section.units[0].text=section.units[0].orig;assert.equal((await run()).size,0,'observed source drift cannot remint');
+ const fresh=make();for(const u of fresh.sections[0].units)u.orig=u.text;
+ assert.equal((await run([row],fresh,fresh.sections[0])).size,1,'independently current new parse');
+ fresh.sections[0].units[2].boxes[0].x++;assert.equal((await run([row],fresh,fresh.sections[0])).size,0);
+});
+
+test('prior seed owns exact previous target through current callbacks and holds complete canonical disagreement',async()=>{
+ const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/reviewed-public-contextual-seed.mjs',import.meta.url),'utf8');
+ const functions=code.slice(code.indexOf('function priorSeedCanonicalAllows('),code.indexOf('// Bind current native source/target once'));
+ const {capturePriorSeedTargetLeases,priorSeedCanonicalAllows}=new Function(functions+'return {capturePriorSeedTargetLeases,priorSeedCanonicalAllows};')();
+ const a={tr:null},b={tr:null},c={get tr(){throw Error('no accessor');}},lease=capturePriorSeedTargetLeases([a,b,c]);lease.observe();
+ assert.equal(lease.current(0),true);assert.equal(lease.current(2),false);
+ a.tr='new';lease.observe();a.tr=null;lease.observe();assert.equal(lease.current(0),false);assert.equal(lease.current(1),true);
+ lease.select([1]);assert.equal(lease.current(1),true);b.tr='other';lease.observe();b.tr=null;assert.equal(lease.current(1),false);
+ assert.equal(priorSeedCanonicalAllows({text:target,review:false},target),true);
+ assert.equal(priorSeedCanonicalAllows({text:'另一個已完整核對的翻譯',review:false,verifiedProcedure:false},target),false);
+ assert.equal(priorSeedCanonicalAllows({issue:'source-context-conflict'},target),false);
+ assert.equal(priorSeedCanonicalAllows({text:'仍待確認',review:true},target),true);
+ assert.match(code,/const rowFixed=\(\)=>targets\.current\(i\)&&selected\.current\(\).*lexical\(\)&&targets\.current\(i\)/u);assert.match(code,/const active=current\(\);targets\.observe\(\)/u);assert.match(code,/const now=readRevision\(\);targets\.observe\(\)/u);assert.match(code,/const override=blocked\(unit\);targets\.observe\(\)/u);
 });
