@@ -99,6 +99,7 @@ import {openEngine,createAuxiliaryEngine} from './engine.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
 import {openPackagedEngine} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
+import {createMozillaPageBatch,runOrderedMozillaOwners} from './mozilla-owner-batch.mjs';
 import {readNativeOcrLineDuplicate,reviewedNativeOcrDuplicateBody,hasNativeLayeredTitleSource,reviewedNativeLayeredTitleLiteral,currentNativeLayeredTitleLiteral} from './native-ocr-line-duplicate.mjs';
 import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,renderClosedNativeLabelGroup,revalidateClosedNativeStepBody,localGenerationHeldDraft,isMarianBudgetHold,isMozillaEmptyTarget,nativeParagraphMemberEstablished,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
@@ -4185,11 +4186,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
   const signal=halt.signal;
-  let extra=null,extraSession,extraUnavailable=false;
+  let extra=null,extraSession,extraUnavailable=false,ownerModelBatch=null;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
   async function translateDraft(text,lane,provenance){
-   if(lane===0)return translateOnDemand(text,signal,provenance);
+   if(lane===0){if(ownerModelBatch&&['body','body-conflict'].includes(provenance?.area)&&provenance.source&&typeof provenance.source==='object'&&provenance.context&&typeof provenance.context==='object')return ownerModelBatch.request(text,provenance);return translateOnDemand(text,signal,provenance);}
    if(signal.aborted)throw new DOMException('已暫停','AbortError');
    if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
    try{
@@ -4713,12 +4714,16 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           translate:localFresh?wire=>translateDraft(wire,lane,requestMeta('body',renderContext,d.u,'anchor-retry')):null});
          return d;
         }:null;
-        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
+        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,modelBatchCurrent:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&!!alternatePageContext&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
       }
       async function computePageDrafts(first,count){
         const plans=await Promise.all(Array.from({length:count},(_,offset)=>preparePageDraft(first+offset)));
         const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
-        const result=await runOrderedInference(input,({index,u},lane)=>{const plan=plans[index],draft=plan.resolveDraft(u,lane);return plan.prepareOfficeStyle?draft.then(value=>plan.prepareOfficeStyle(value,lane)):draft;},{parallel:canPair(first),signal});
+        const work=({index,u},lane)=>{const plan=plans[index],draft=plan.resolveDraft(u,lane);return plan.prepareOfficeStyle?draft.then(value=>plan.prepareOfficeStyle(value,lane)):draft;};
+        const vector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!!j.doc.renderComparison&&plans.every(p=>p.modelBatchCurrent());let result;
+        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');return engine.translateBatch(rows,{signal});},{signal,current:()=>ownerModelBatch===owner&&j.doc===doc&&plans.every(p=>p.modelBatchCurrent())});
+         try{result=await runOrderedMozillaOwners(input,work,{signal});}finally{await owner.close();if(ownerModelBatch===owner)ownerModelBatch=null;}
+        }else result=await runOrderedInference(input,work,{parallel:canPair(first),signal});
         let offset=0;
         for(const [i,plan] of plans.entries()){
           reusesAhead.set(first+i,{drafts:result.slice(offset,offset+plan.units.length),revision:plan.revision,officeCurrent:plan.officeCurrent,association:plan.association,reviewedCompleteAssociations:plan.reviewedCompleteAssociations,guarded:count>1});
