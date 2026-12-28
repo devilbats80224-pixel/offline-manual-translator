@@ -136,7 +136,7 @@ export function graphicDraftPhysicalObservation(binding,attempts){
  if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>24||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
  const rows=[];for(const r of attempts){
   if(!r||!binding.ordinals.includes(r.ordinal)||rows.some(q=>q.ordinal===r.ordinal)||binding.lease!=='current')return null;
-  rows.push({ordinal:r.ordinal,reason:physicalReasons.has(r.reason)?r.reason:'other-held',backdrop:backdropReasons.has(r.backdrop)?r.backdrop:null,outer:['committed','held','stale','invalid','cancelled'].includes(r.outer)?r.outer:null,conflictingStamp:r.conflictingStamp===true});
+  rows.push({ordinal:r.ordinal,reason:physicalReasons.has(r.reason)?r.reason:'other-held',backdrop:backdropReasons.has(r.backdrop)?r.backdrop:null,outer:['committed','held','stale','invalid','cancelled'].includes(r.outer)?r.outer:null,conflictingStamp:r.conflictingStamp===true,...(r.reason==='placed'&&r.sourceMask&&['raster','vector'].includes(r.sourceMask.kind)&&['tight','varied'].includes(r.sourceMask.mode)&&Number.isSafeInteger(r.sourceMask.pixels)&&r.sourceMask.pixels>0&&r.sourceMask.pixels<=350000?{sourceMask:{kind:r.sourceMask.kind,mode:r.sourceMask.mode,pixels:r.sourceMask.pixels}}:{})});
  }
  return {ordinals:binding.ordinals.slice(),binding:binding.binding,lease:binding.lease,attempts:rows,observationalOnly:true};
 }

@@ -130,6 +130,10 @@ test("actual graphic bind/lease and physical refusal observation grants no new a
  assert.equal(graphicDraftPhysicalObservation(graphicDraftBindingObservation(notes),[{ordinal:3,reason:"placed"}]),null);
  assert.deepEqual(graphicDraftPhysicalObservation(binding,[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held"}]),{ordinals:[3],binding:"bound",lease:"current",attempts:[{ordinal:3,reason:"flat-backdrop",backdrop:"edge",outer:"held",conflictingStamp:false}],observationalOnly:true});
  assert.equal(graphicDraftBindingObservation({...notes},lease),null);
+ const painted={ordinal:3,reason:"placed",sourceMask:{kind:"raster",mode:"varied",pixels:17}};
+ const measured=graphicDraftPhysicalObservation(binding,[painted]);assert.deepEqual(measured.attempts[0].sourceMask,painted.sourceMask);
+ assert.equal(graphicDraftPhysicalObservation(binding,[{...painted,reason:"flat-backdrop"}]).attempts[0].sourceMask,undefined);
+ assert.equal(graphicDraftPhysicalObservation(binding,[{...painted,sourceMask:{...painted.sourceMask,kind:"foreign"}}]).attempts[0].sourceMask,undefined);
 });
 
 test("word geometry from exact current OCR projects within selected graphic source",()=>{
