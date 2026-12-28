@@ -138,3 +138,8 @@ export function typedReviewedPairEligibilityObservation(value){
   if(total(out.eligible)!==out.observedUnits||total(out.sameCapturedOwnerContextRequests)+out.unboundBodyRequests!==out.bodyRequests)return null;return out;
  }catch{return null;}
 }
+
+// Separate transport counts: per-owner model requests remain exactly the
+// existing schema, while actual vector sends are visible independently.
+let batchSends=0,batchMembers=0,maxBatchMembers=0;
+export function recordLocalModelBatchDispatch(size){try{if(!reviewedPairEligibilityObservationEnabled()||!Number.isSafeInteger(size)||size<1||size>8)return;if(!Object.hasOwn(globalThis,'__readLocalModelBatchObservation'))Object.defineProperty(globalThis,'__readLocalModelBatchObservation',{value:()=>({schema:'local-model-vector-transport-v1',batchSends,batchMembers,maxBatchMembers}),configurable:false});batchSends++;batchMembers+=size;maxBatchMembers=Math.max(maxBatchMembers,size);}catch{}}
