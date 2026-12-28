@@ -31,7 +31,7 @@ test('a byte cap, error or cancellation leaves unrecognised pages to the origina
  await q.close();
 });
 
-test('two OCR lanes split the short tail and deliver every page in original order',async()=>{
+test('two OCR lanes steal unclaimed pages while a slow first page retains ordered publication',async()=>{
  const {scanImageGroups,chooseImageLanes}=await import('../src/image-prefetch.mjs');
  const active=[],emitted=[];
  let release;
@@ -41,12 +41,12 @@ test('two OCR lanes split the short tail and deliver every page in original orde
    active.push([first,last]);
    if(first===1)await waiting;
    for(let i=first;i<=last;i++)send(i,{labels:[]});
-   if(first===5){
+   if(first===8){
      assert.deepEqual(emitted,[]);
      release();
    }
  },options);
- assert.deepEqual(active,[[1,4],[5,8],[9,9],[10,10]]);
+ assert.deepEqual(active.sort((a,b)=>a[0]-b[0]),Array.from({length:10},(_,i)=>[i+1,i+1]));
  assert.deepEqual(emitted,[1,2,3,4,5,6,7,8,9,10]);
  assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'fine'}),2);
  assert.equal(chooseImageLanes({pages:10,memory:8,cores:4,pointer:'fine'}),2);
@@ -66,7 +66,7 @@ test('an incomplete range cannot silently allow later OCR pages through',async()
   if(first===1){emit(1,{});throw new Error('worker incomplete');}
   for(let i=first;i<=last;i++)emit(i,{});
  },{first:1,last:8,lanes:2,shouldStop:()=>false,emit:i=>emitted.push(i)}),/worker incomplete/u);
- assert.deepEqual(emitted,[1]);
+ assert.deepEqual(emitted,[]);
 });
 
 test('PDF artwork source loads once per lane across groups and closes each task once',async()=>{
@@ -257,11 +257,11 @@ test('ready ordinary page can begin reading before an earlier OCR page, commits 
   for(let p=from;p<=to;p++)send(p,{labels:[p]});
  },{first:1,last:4,lanes:2,shouldStop:()=>signal.aborted,emit,emitReady:true}));
  const staged=createOrderedImageCommitBuffer({next:()=>commits.length+1,commit:(p,s)=>commits.push([p,s])});
- const next=await q.takeReady(1,(p)=>staged.canStage(p));assert.equal(next.page,3);
- staged.store(3,'three',null,()=>true);assert.deepEqual(commits,[]);
+ const next=await q.takeReady(1,(p)=>staged.canStage(p));assert.equal(next.page,2);
+ staged.store(2,'two',null,()=>true);assert.deepEqual(commits,[]);
  release();
- for(let p=1;p<=2;p++){const item=await q.takeReady(p);assert.equal(item.page,p);staged.store(p,String(p),null,()=>true);}
- assert.deepEqual(commits,[[1,'1'],[2,'2'],[3,'three']]);
+ for(const p of [1,3]){const item=await q.takeReady(p);assert.equal(item.page,p);staged.store(p,String(p),null,()=>true);}
+ assert.deepEqual(commits,[[1,'1'],[2,'two'],[3,'3']]);
  assert.equal((await q.takeReady(4)).page,4);await q.close();
  const observed=[];let live=true;
  const other=createOrderedImageCommitBuffer({next:()=>observed.length+1,commit:(p)=>observed.push(p)});
@@ -350,3 +350,14 @@ test('closing shared OCR source destroys once even if idle cleanup has not yet r
  const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');let entered,release,closed=0;const ready=new Promise(r=>entered=r),held=new Promise(r=>release=r),doc={async cleanup(){entered();await held;}};
  const src=createDocumentIllustrationSession(()=>({promise:Promise.resolve(doc),destroy(){closed++;}}),async()=>{},undefined,()=>true,{sharedSource:true});const scan=src.scan(0,1,1,()=>{},()=>false,()=>[]);scan.catch(()=>{});await ready;await src.close();assert.equal(closed,1);await assert.rejects(scan,{name:'AbortError'});release();await src.close();assert.equal(closed,1);
 });
+
+ test('exact ordinary suspect crop reuses a completed pixel/mode observation, not independent confirmation',async()=>{
+ const {createDocumentOCRSession}=await import('../src/image-prefetch.mjs');
+ const calls=[],starts=[];const pixels=new Uint8ClampedArray(640*640*4);pixels[3]=255;
+ const frame={width:640,height:640,getContext:()=>({getImageData:()=>({data:pixels})})};
+ const session=createDocumentOCRSession(async lane=>({recognize(_canvas,mode){calls.push([lane,mode]);return Promise.resolve(mode===7?[]:[{text:'Example'}]);},close(){}}));
+ const read=(lane,mode,ordinary)=>session.recognize(lane,frame,mode,ordinary,1,()=>starts.push(1));
+ try{assert.deepEqual(await read(0,7,true),[]);assert.deepEqual(await read(1,7,true),[]);assert.equal(calls.length,1);assert.equal(starts.length,1);
+ await read(1,11,true);assert.equal(calls.length,2);await read(1,7,false);assert.equal(calls.length,3);pixels[0]=1;await read(0,7,true);assert.equal(calls.length,4);assert.equal(starts.length,4);assert.equal(session.cropReuseHits(),1);
+ }finally{session.close();}
+ });
