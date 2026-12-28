@@ -83,3 +83,13 @@ export function createPublicTechnicalReferenceLookup({fetcher=globalThis.fetch}=
   return live()?receipt:null;
  };
 }
+
+// Persist only the generic public-term lookup choice. Explicit consent to
+// send public source sentences stays a separate unremembered option.
+const publicTermChoiceKey='paperflow.public-term-auto.v1';
+export function bindPublicTechnicalLookupOption(option,readStorage=()=>globalThis.localStorage){
+ if(!option||typeof option.addEventListener!=='function')return false;
+ try{const saved=readStorage()?.getItem(publicTermChoiceKey);if(saved==='0'||saved==='1')option.checked=saved==='1';}catch{}
+ option.addEventListener('change',()=>{try{readStorage()?.setItem(publicTermChoiceKey,option.checked?'1':'0');}catch{}});
+ return true;
+}
