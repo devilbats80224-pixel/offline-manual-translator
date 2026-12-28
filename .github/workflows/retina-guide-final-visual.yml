@@ -1,4 +1,4 @@
-name: Exact native-resolution guide visual acceptance
+name: Exact current formal illustrated guide viewport regression
 on:
   push:
     branches: [ci/translator-retina-guide-visual]
@@ -16,20 +16,20 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts
-      - name: Stage exact static guide only
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Actual same formal viewport check on the exact latest guide
         run: |
-          mkdir guide-static
-          node --input-type=module -e 'import{writeFile}from"node:fs/promises";import{stageIllustratedGuide}from"./scripts/stage-illustrated-sop.mjs";await writeFile("guide-static/build.json",JSON.stringify({commit:"2825aec2c9759ccf69d166d71d4aee7fa498c3f1",index_sha256:"bafadaf04463ee70d6ba20a974c1c35899a1e488b309efb72c268d149821e729"}));await stageIllustratedGuide("guide-static");'
-      - run: npx playwright install --with-deps webkit
-      - name: Actual inline zoom and focused before/after guide presentation
-        env:
-          SOP_PKG: guide-static/sop
-          SOP_VISUAL_OUT: ${{ runner.temp }}/retina-guide-visual
-        run: node test/retina-guide-final-visual.mjs
+          set -euo pipefail
+          guide_tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$guide_tmp"' EXIT
+          GUIDE_OUTPUT="$guide_tmp/capture" node test/illustrated-guide-viewport.mjs
+          mkdir "$RUNNER_TEMP/guide-viewport-receipt"
+          cp "$guide_tmp/capture/capture.json" "$RUNNER_TEMP/guide-viewport-receipt/capture.json"
+          node --input-type=module -e 'import fs from "node:fs";const r=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/guide-viewport-receipt/capture.json"));if(r.checks.length!==10||r.captures.length!==86||r.checks.some(x=>!x.actualTap||x.overflow!==0))throw Error("Expected actual 10 viewport checks and 86 exact current captures");console.log("Actual formal guide viewport checks",r.checks.length,"captures",r.captures.length);'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
-          name: retina-final-guide-visual
-          path: ${{ runner.temp }}/retina-guide-visual
+          name: exact-formal-guide-viewport-receipt
+          path: ${{ runner.temp }}/guide-viewport-receipt/capture.json
           if-no-files-found: error
           retention-days: 2
