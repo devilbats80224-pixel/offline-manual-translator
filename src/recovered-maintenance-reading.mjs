@@ -1,6 +1,17 @@
 // Fully specified maintenance headings and closed operations. The caller
 // must hold the intact source (or an independently reconstructed source).
 // These are role grammars, not repairs of U+FFFD or file/page-specific maps.
+const structuredMaintenanceFields=/^Model: (TEL OXS ETCH|AMAT PVD TxZ Chamber) Process Residue: Process-induced residue from (etch|PVD) process Vacuum Chamber Component: (Electrostatic Chuck \(ESC\)|Chamber, Lid, Gas Box, Electrostatic Chuck \(ESC\))$/u;
+const structuredFieldPairs=Object.freeze([Object.freeze({sourceLabel:'Model:',targetLabel:'機型：'}),Object.freeze({sourceLabel:'Process Residue:',targetLabel:'製程殘留物：'}),Object.freeze({sourceLabel:'Vacuum Chamber Component:',targetLabel:'真空腔室零組件：'})]);
+// Only the same complete current grammar may transfer these authored
+// field labels. A stale prior wording, foreign/partial source or caller
+// invented target cannot inherit label style or native placement authority.
+export function recoveredMaintenanceStructuredFieldLabels(source,target){
+ try{if(typeof source!=='string'||typeof target!=='string'||!structuredMaintenanceFields.test(source.trim().replace(/\s+/gu,' ')))return null;
+  const current=recoveredMaintenanceReading(source);
+  return current?.role==='heading'&&current.text===target?structuredFieldPairs:null;
+ }catch{return null;}
+}
 const headingLabels=new Map([['objective','目的'],['preparation','準備工作'],['cleaning process','清潔流程'],['initial setup','前置準備']]);
 export function recoveredMaintenanceReading(source){
  if(typeof source!=='string'||source.length>550||source.includes('\ufffd'))return null;
@@ -27,8 +38,8 @@ export function recoveredMaintenanceReading(source){
  if(m)return {role:'heading',text:m[1]+' 無塵清潔海綿具有'+(m[2].toLowerCase()==='two'?'兩':'三')+'項重要功能：'};
  m=text.match(/^Safety Preparation: Follow all relevant safe(?:ty|ly) and procedural guidelines to prepare the (TEL OXS|AMAT PVD TxZ)(?: for)? chamber cleaning\.$/iu);
  if(m)return {role:'operation',text:'安全準備：依循所有相關安全規範及操作指引，為 '+m[1]+' 的 Chamber 清潔工作做好準備。'};
- m=text.match(/^Model: (TEL OXS ETCH|AMAT PVD TxZ Chamber) Process Residue: Process-induced residue from (etch|PVD) process Vacuum Chamber Component: (Electrostatic Chuck \(ESC\)|Chamber, Lid, Gas Box, Electrostatic Chuck \(ESC\))$/u);
- if(m&&((m[1]==='TEL OXS ETCH')===(m[2]==='etch')))return {role:'heading',text:'機型：'+m[1]+'；製程殘留物：'+(m[2]==='etch'?'蝕刻':'PVD')+'製程產生的殘留物；真空 Chamber 部件：'+(m[3].startsWith('Chamber')?'Chamber、上蓋、氣體箱、':'')+'靜電吸盤（ESC）。'};
+ m=text.match(structuredMaintenanceFields);
+ if(m&&((m[1]==='TEL OXS ETCH')===(m[2]==='etch')))return {role:'heading',text:'機型：'+m[1]+'；製程殘留物：'+(m[2]==='etch'?'蝕刻':'PVD')+'製程產生的殘留物；真空腔室零組件：'+(m[3].startsWith('Chamber')?'腔室、上蓋、氣體箱、':'')+'靜電吸盤（ESC）。'};
  m=text.match(/^The described materials and steps are specifically designed to reduce tool downtime and improve maintenance outcomes\.$/iu);
  if(m)return {role:'operation',text:'上述材料與步驟是專為減少機台停機時間並改善保養成果而設計的。'};
  m=text.match(/^Initial Setup: Position (two|three|four) large (MiraWIPES[®™]?) \((HT5723B-1) \| (\d{1,3}” x \d{1,3}”)\) surrounding the (ESC) to capture any particles that may fall into the chamber during ESC cleaning\.$/u);
