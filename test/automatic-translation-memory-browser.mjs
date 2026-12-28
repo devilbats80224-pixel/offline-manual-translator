@@ -1,3 +1,4 @@
+import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
 import {readVetted,replaceVettedAutomaticForCapacityTest} from './read-vetted-browser.mjs';
 import assert from 'node:assert/strict';
@@ -11,7 +12,8 @@ const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html
 const bytes=statSync(file).size;
 const source='Once the etch is complete, transfer the wafers back into the cassette.';
 const target='蝕刻完成後，將這些晶圓移回晶圓盒。';
-const key='automatic', slowInit=ios&&process.argv.includes('--slow-vetted-open'), firstOnly=process.argv.includes('--first-and-reopen-only');
+const key='automatic', slowInit=ios&&process.argv.includes('--slow-vetted-open'), firstOnly=process.argv.includes('--first-and-reopen-only'),externalWriterNegative=process.argv.includes('--external-writer-negative');
+if(externalWriterNegative&&!firstOnly)throw Error('external writer control is only the isolated first-and-reopen fixture');
 const automaticRows=async page=>JSON.parse(await page.evaluate(readVetted,key)||'{}').rows??[];
 const countRows=async (page,n)=>{const end=Date.now()+10000;let seen=null;while(Date.now()<end){seen=(await automaticRows(page)).length;if(seen===n)return;await new Promise(r=>setTimeout(r,150));}throw Error('Expected '+n+' durable verified rows; observed '+seen+'. Storage status: '+await page.locator('#memory-status').textContent());};
 // Independent read-only snapshots of the exact application's real IndexedDB
@@ -131,7 +133,8 @@ try{
  const after=await page.evaluate(readAssociationStorage,firstEdition);
  const actual=after.receipts.filter(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA);
  const expectedKey=sha(JSON.stringify(['verified-automatic-phrase-v1','fab:amat-p5000-pecvd',source.trim().replace(/\s+/gu,' ')]));
- assert.ok(firstTerminal.historySaved===true&&firstTerminal.state==='readback-confirmed'&&firstTerminal.batch?.newPairs===1&&firstTerminal.batch?.durableReadback===true,'fresh ordinary completion must attest actual one-pair durable commit');
+ assert.ok(firstTerminal.historySaved===true&&firstTerminal.state==='readback-confirmed'&&firstTerminal.batch?.newPairs===1&&firstTerminal.batch?.durableReadback===true,'fresh ordinary completion must attest actual one-pair durable commit '+JSON.stringify({historySaved:firstTerminal.historySaved,state:firstTerminal.state,newPairs:firstTerminal.batch?.newPairs??null,durableReadback:firstTerminal.batch?.durableReadback??null,incremental:firstTerminal.batch?.incrementalNewPairs??null,completion:firstTerminal.batch?.completionNewPairs??null}));
+ if(!slowInit)assert.equal(firstTerminal.batch.incrementalNewPairs,1,'ordinary early CAS must be attested as one actual new generic pair');
  assert.ok(after.records===1&&actual.length===1&&actual[0].edition===firstEdition&&actual[0].page===1&&actual[0].ordinal===1&&/^[a-f0-9]{64}$/u.test(actual[0].pageSHA)&&actual[0].storedTargetSHA===targetSHA&&actual[0].state==='verified-current-relation'&&actual[0].automaticStore===false&&actual[0].paintAuthority===false,'actual fresh source-bound history receipt missing or changed');
  assert.ok(Number.isSafeInteger(after.revision)&&after.revision>=2&&(before.revision===null||after.revision>before.revision)&&after.rows.length===contextualSeedCount+1&&after.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>after.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'independent IDB CAS readback not attributable to this pair');
  assert.equal(await page.evaluate(()=>window.syntheticVerifiedPhraseProviderCalls),0,'verified source/target must not invoke provider');
@@ -180,7 +183,27 @@ try{
  assert.ok(secondTerminal.historySaved===true&&secondTerminal.state!=='readback-confirmed'&&reopened.records===1&&reopened.rows.length===contextualSeedCount+1&&reopened.rows.some(r=>r.key===expectedKey&&r.targetSHA===targetSHA)&&before.rows.every(r=>reopened.rows.some(v=>v.key===r.key&&v.targetSHA===r.targetSHA)),'distinct PDF reuse must not become a new admission');
  assert.ok(reopened.receipts.some(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA&&r.storedTargetSHA===targetSHA&&r.edition===secondEdition&&r.state!=='verified-current-relation'),'second exact edition must not impersonate fresh relation');
  console.log(JSON.stringify({stage:'actual-current-association',freshHistory:actual.length,historicalSeedRows:boot.verified,newDurableRows:after.rows.length-before.rows.length,providerCalls:0,staleTerminalRevoked:true,distinctEditionReuse:true,automaticPromotion:false}));
- if(firstOnly){assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);}
+ if(firstOnly){
+  if(externalWriterNegative){
+   // An independent real same-origin browser tab installs the exact known
+   // target before this stale ordinary page can claim its own fresh CAS.
+   const foreignScope=namedCorrectionHeading('AMAT P5000 Chamber A TEOS SOP');assert.ok(foreignScope&&foreignScope!=='fab:amat-p5000-pecvd');
+   const otherKey=sha(JSON.stringify(['verified-automatic-phrase-v1',foreignScope,source.trim().replace(/\s+/gu,' ')])),foreignEdition=sha(foreign);
+   const baseRows=JSON.parse(initial).rows;assert.ok(!baseRows.some(r=>r.key===otherKey));
+   const other=await c.newPage();try{
+    await other.goto(link,{timeout:90000});
+    assert.equal(await other.evaluate(readVetted,key),initial);
+    await other.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows:[...baseRows,{key:otherKey,translation:target}]}));
+    const written=await other.evaluate(readAssociationStorage,foreignEdition);
+    assert.equal(written.rows.length,contextualSeedCount+2);assert.ok(written.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
+   }finally{await other.close();}
+   await translate(foreign);const externalTerminal=await waitTerminal(page,foreignEdition),afterExternal=await page.evaluate(readAssociationStorage,foreignEdition);
+   assert.ok(externalTerminal.historySaved===true&&externalTerminal.state!=='readback-confirmed'&&!(externalTerminal.batch?.newPairs>0),'an independent exact durable row cannot attest this job as its writer');
+   assert.equal(afterExternal.rows.length,contextualSeedCount+2);assert.ok(afterExternal.rows.some(r=>r.key===otherKey&&r.targetSHA===targetSHA));
+   console.log(JSON.stringify({stage:'actual-other-tab-association',ownFreshCredit:false,exactExternalTarget:true,duplicateRows:false}));
+  }
+  assert.equal(outside.length,0);console.log('First durable write and distinct-PDF reuse after close/reopen passed: '+profile);
+ }
  if(!firstOnly){
  await translate(foreign);
  assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0');

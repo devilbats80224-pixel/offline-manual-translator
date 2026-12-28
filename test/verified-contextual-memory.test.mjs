@@ -1,3 +1,4 @@
+import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from '../src/fresh-generic-association-receipt.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {recordNativeItemOwnership,nativeLineSourceProjection,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
@@ -82,10 +83,10 @@ test('new page current candidates are immediately available before later pages c
 test('actual app incremental collection, durable retry, reopen and cross-document readback occur before next page',async()=>{
  const {readFile}=await import('node:fs/promises'),{createDurableMemory}=await import('../src/local-durable-memory.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf('const contextualLearningQueues=new WeakMap()'),b=app.indexOf('async function learnFinishedJob(job){',a);assert.ok(a>=0&&b>a);
- for(const mode of ['ordinary','generic-retry','generic-reopen','mixed-capacity']){
-  const capacity=mode==='mixed-capacity',generic=mode.startsWith('generic'),params=generic?{sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。'}:capacity?{extraGeneric:true}:{};
+ for(const mode of ['ordinary','generic-retry','generic-reopen','generic-external-match','mixed-capacity']){
+  const capacity=mode==='mixed-capacity',generic=mode.startsWith('generic'),externalMatch=mode==='generic-external-match',params=generic?{sourceText:'Once the etch is complete, transfer the wafers back into the cassette.',targetText:'蝕刻完成後，將這些晶圓移回晶圓盒。'}:capacity?{extraGeneric:true}:{};
   let durable,writes=0,failCount=0;const disk=new Map(),storage={get length(){return disk.size;},key:i=>[...disk.keys()][i]??null,getItem:k=>disk.get(k)??null,setItem:(k,v)=>disk.set(k,v),removeItem:k=>disk.delete(k)};
-  const move=async update=>{if(update){if(failCount&&durable){const next=update(durable);if(next!==undefined){failCount--;throw Error('Transient verified local write failure');}}const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
+  const move=async update=>{if(update){if(failCount&&durable){const next=update(durable);if(next!==undefined){failCount--;if(externalMatch)durable=structuredClone(next);throw Error('Transient verified local write failure');}}const next=update(durable);if(next!==undefined){durable=structuredClone(next);writes++;}}return structuredClone(durable);};
   const seed={automatic:serializeAutomaticMemory(capacity?Array.from({length:4999},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已核對。'})):[]),corrections:'[]',glossary:'fixed'};
   const make=async (x,reopen=false)=>{
    const job={doc:x.doc,sections:[x.entry],profile:x.input.profile,automaticScope:x.input.context.automaticMemoryScope,docConsumables:null},sourceNow=x.input.unit.text;let targetNow=x.entry.result[x.index];
@@ -103,16 +104,17 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
    }
    assert.equal(await verifyAutomaticRelation(sourceNow,targetNow,x.input.terms,x.input.context),generic);assert.equal(await sealTranslationAssociationPage(x),true);
    const vettedMemory=createDurableMemory({move,seed:()=>seed,validate:v=>v});const record=await vettedMemory.start(),timers=[];
-   const deps={globalThis:{localStorage:storage},setTimeout:f=>{timers.push(f);return timers.length;},fullSopOffline:false,syntheticPublic:false,memoryOption:{checkbox:{checked:true}},cancelled:false,$:()=>({checked:generic}),jobs:[job],memoryEpoch:0,memoryScopeFor:()=>x.input.context.documentScope,scopeFor:()=>job.profile,fileCorrectionScope:(scope,edition)=>scope+edition,corrections:[],serializeCorrections:JSON.stringify,termsFor:()=>x.input.terms,activeGlossary:()=>seed.glossary,coverageRevision:()=>x.revision,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],findScopedCorrection:()=>null,maintenanceRenderingContext:()=>x.input.context,chamberScopeFor:()=>null,currentContextualLearningRows,prepareVerifiedContextualLearning,readCommittedExactSupplementalGroups,prepareVerifiedContextualGroupLearning,readVerifiedContextualLearning,learnVerifiedContextualTranslations,serializeAutomaticMemory,readAutomaticMemory,verifiedContextualAssociationResolved,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,vettedMemory,queueFolderBackup:()=>{},refreshMemory:()=>{}};
-   const api=new Function(...Object.keys(deps),'let automaticMemory=readAutomaticMemory('+JSON.stringify(record.data.automatic)+'),automaticMemoryStoredBytes='+JSON.stringify(record.data.automatic)+',automaticMemoryBasis=Object.freeze({corrections:"[]",glossary:"fixed"});'+app.slice(a,b)+'\nreturn {collectCommittedContextualPage,flushCommittedContextualPages,memory:()=>automaticMemory};')(...Object.values(deps));
+   const deps={globalThis:{localStorage:storage},setTimeout:f=>{timers.push(f);return timers.length;},fullSopOffline:false,syntheticPublic:false,memoryOption:{checkbox:{checked:true}},cancelled:false,$:(id)=>({checked:id==='page-step'?false:generic}),jobs:[job],memoryEpoch:0,memoryScopeFor:()=>x.input.context.documentScope,scopeFor:()=>job.profile,fileCorrectionScope:(scope,edition)=>scope+edition,corrections:[],serializeCorrections:JSON.stringify,termsFor:()=>x.input.terms,activeGlossary:()=>seed.glossary,coverageRevision:()=>x.revision,reviewedMemoryOverride:()=>false,sourceConflictFor:()=>false,reviewedMemoryOverridePresent:()=>false,activePrivateEntriesFor:()=>[],findScopedCorrection:()=>null,maintenanceRenderingContext:()=>x.input.context,chamberScopeFor:()=>null,currentContextualLearningRows,prepareVerifiedContextualLearning,readCommittedExactSupplementalGroups,prepareVerifiedContextualGroupLearning,readVerifiedContextualLearning,learnVerifiedContextualTranslations,serializeAutomaticMemory,readAutomaticMemory,captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent,verifiedContextualAssociationResolved,retainPendingVerifiedAssociation,clearResolvedPendingVerifiedAssociation,vettedMemory,queueFolderBackup:()=>{},refreshMemory:()=>{}};
+   const api=new Function(...Object.keys(deps),'let automaticMemory=readAutomaticMemory('+JSON.stringify(record.data.automatic)+'),automaticMemoryStoredBytes='+JSON.stringify(record.data.automatic)+',automaticMemoryBasis=Object.freeze({corrections:"[]",glossary:"fixed"});'+app.slice(a,b)+'\nreturn {collectCommittedContextualPage,flushCommittedContextualPages,finalizeIncrementalGenericCompletion,memory:()=>automaticMemory};')(...Object.values(deps));
    return {api,job,x,sourceNow,targetNow,timers};
   };
   let active=await make(fixture({later:true,...params}));writes=0;
   await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);assert.equal(writes,0);
-  failCount=generic?2:0;await active.api.flushCommittedContextualPages(active.job);assert.equal(failCount,0);
+  failCount=externalMatch?1:generic?2:0;await active.api.flushCommittedContextualPages(active.job);assert.equal(failCount,0);
+  if(externalMatch){assert.equal(writes,0,'the actual own save failed');assert.equal(active.api.memory().length,1,'independent matching durable row resolves the queue');assert.equal(pendingVerifiedAssociationCount(storage),0);await active.api.finalizeIncrementalGenericCompletion(active.job);assert.notEqual(active.job.associationBatchState,'readback-confirmed','other writer exact bytes cannot attest a fresh own pair');continue;}
   if(capacity){assert.equal(writes,1);assert.equal(active.api.memory().length,5000);assert.equal(pendingVerifiedAssociationCount(storage),1,'actual app preserves the capacity-held candidate after partial successful write');assert.equal(active.timers.length,0,'full capacity is not retried blindly');await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1);assert.equal(pendingVerifiedAssociationCount(storage),1);continue;}
   if(generic){
-   assert.equal(writes,0);assert.equal(pendingVerifiedAssociationCount(storage),1,'actual two failed writes retain current intent');assert.equal(active.timers.length,1);
+   assert.equal(writes,0);await active.api.finalizeIncrementalGenericCompletion(active.job);assert.notEqual(active.job.associationBatchState,'readback-confirmed','failed CAS cannot earn fresh generic terminal credit');assert.equal(pendingVerifiedAssociationCount(storage),1,'actual two failed writes retain current intent');assert.equal(active.timers.length,1);
    if(mode==='generic-retry'){active.timers.shift()();await active.api.flushCommittedContextualPages(active.job,false);}
    else{
     // Reopen a distinct exact current original. Pending local data never
@@ -124,7 +126,9 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
    }
   }
   assert.equal(writes,1,'confirmed actual page must durably bind once');assert.equal(pendingVerifiedAssociationCount(storage),0);assert.equal(active.job.sections.length,1);assert.equal(active.job.doc.sections.length,2);assert.equal(active.api.memory().length,1);
-  const next=fixture({later:true,edition:'c'.repeat(64),extra:true,...params});if(generic){const verify=(s,t)=>verifyAutomaticRelation(s,t,next.input.terms,next.input.context);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow,verify),active.targetNow);assert.equal(await getAutomaticTranslation(active.api.memory(),'fab:other-equipment',active.sourceNow,verify),null);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow.replace('complete','not complete'),verify),null);await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1,'idempotent current page reproof');
+  await active.api.finalizeIncrementalGenericCompletion(active.job);
+  if(generic){assert.equal(active.job.associationBatchState,'readback-confirmed');assert.equal(active.job.automaticBatchSummary.newPairs,1);assert.equal(active.job.automaticBatchSummary.incrementalNewPairs,1);assert.equal(active.job.automaticBatchSummary.completionNewPairs,0);assert.equal(active.job.automaticIncrementalCurrent(),true);}else assert.notEqual(active.job.associationBatchState,'readback-confirmed','contextual-only key is not a generic terminal commit');
+  const next=fixture({later:true,edition:'c'.repeat(64),extra:true,...params});if(generic){const verify=(s,t)=>verifyAutomaticRelation(s,t,next.input.terms,next.input.context);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow,verify),active.targetNow);assert.equal(await getAutomaticTranslation(active.api.memory(),'fab:other-equipment',active.sourceNow,verify),null);assert.equal(await getAutomaticTranslation(active.api.memory(),next.input.context.automaticMemoryScope,active.sourceNow.replace('complete','not complete'),verify),null);await active.api.collectCommittedContextualPage(active.job,active.x.entry,1,active.x.token,active.x.revision);await active.api.flushCommittedContextualPages(active.job);assert.equal(writes,1,'idempotent current page reproof');await active.api.finalizeIncrementalGenericCompletion(active.job);assert.equal(active.job.automaticBatchSummary.newPairs,1,'existing key never earns duplicate fresh credit');
    // Another tab appended a different verified key while the in-memory
    // candidate was already present. The unchanged path must rebase the
    // actual durable record, not strand the pending intent or overwrite it.
@@ -133,6 +137,26 @@ test('actual app incremental collection, durable retry, reopen and cross-documen
   }else{assert.equal((await lookupVerifiedContextualMemory(active.api.memory(),next.input))?.text,target);Object.defineProperty(next.input.terms,'userKeys',{value:new Set(['mirawipes'])});assert.equal(await lookupVerifiedContextualMemory(active.api.memory(),next.input),null);}
  }
  assert.match(app,/showQueue\(\);setButtons\(\);offerProgressivePreview\(j\);\s*if\(associationToken\)\{await collectCommittedContextualPage\(j,entry,s\.p,associationToken,associationRevision\);if\(!reusesAhead\.size\)await flushCommittedContextualPages\(j\);\}/u);
+});
+
+test('reopened exact existing generic semantic target does not mint a second contextual key',async()=>{
+ const sourceText='Once the etch is complete, transfer the wafers back into the cassette.',targetText='蝕刻完成後，將這些晶圓移回晶圓盒。';
+ const first=fixture({sourceText,targetText});assert.equal(await sealTranslationAssociationPage(first),true);
+ const initial=await prepareVerifiedContextualLearning(first.input,{entry:first.entry,target:targetText});assert.ok(initial);
+ const rows=learnVerifiedContextualTranslations([],[initial]);assert.equal(rows.length,1);
+ const second=fixture({edition:'b'.repeat(64),extra:true,sourceText,targetText});
+ second.rows[second.index]=Object.freeze({...second.rows[second.index],disposition:'not-verified'});
+ assert.equal(await sealTranslationAssociationPage(second),true);
+ const candidate={entry:second.entry,target:targetText},input=second.input;
+ assert.equal(translationAssociationProposalCurrent({doc:second.doc,entry:second.entry,page:1,ordinal:second.index,source:sourceText,target:targetText}),false);
+ assert.equal(await verifyAutomaticRelation(sourceText,targetText,input.terms,input.context),true);
+ const distinct=await prepareVerifiedContextualLearning(input,candidate);assert.ok(distinct);assert.notEqual(readVerifiedContextualLearning(distinct).key,rows[0].key);
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows,current:()=>true})},candidate),null);
+ const foreign=[{...rows[0],key:'f'.repeat(64)}];
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows:foreign,current:()=>true})},candidate));
+ const changed=[{...rows[0],translation:'另一個譯文。'}];
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows:changed,current:()=>true})},candidate));
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows,current:()=>false})},candidate),null);
 });
 
 test('mixed capacity success keeps the other actual verified pending intent until fresh proof can bind it',async()=>{

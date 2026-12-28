@@ -7,6 +7,7 @@ import {prepareReviewedRecoveredNativeTargetPage} from './reviewed-recovered-nat
 import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {prepareVerifiedContextualLearning,readVerifiedContextualLearning,lookupVerifiedContextualMemory,prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,reprovePendingVerifiedContextualProposal,reprovePendingVerifiedContextualGroupProposal} from './verified-contextual-memory.mjs';
 import {installVerifiedContextualBackfill} from './verified-contextual-backfill.mjs';
+import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from './fresh-generic-association-receipt.mjs';
 import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,readReviewedNativeParagraphAdaptiveOwner} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
@@ -2992,9 +2993,12 @@ function captureAssociationBatchTerminalCurrent(job){
  const doc=job.doc,output=job.sections,images=job.imageSections,revision=coverageRevision(job);
  const token=captureOutputCoverageContext(doc,output,images,revision);
  const evidence=JSON.stringify(readTranslationAssociationEvidence(doc,output));
+ const incremental=job.automaticBatchSummary?.incrementalNewPairs>0?job.automaticIncrementalCurrent:null;
+ if(job.automaticBatchSummary?.incrementalNewPairs>0&&typeof incremental!=='function')return ()=>false;
  let valid=true;
  return ()=>{if(!valid)return false;try{return valid=job.doc===doc&&job.sections===output&&job.imageSections===images&&readyDocument(job)&&
-   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence;}catch{valid=false;return false;}};
+   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence&&
+   (!incremental||job.automaticIncrementalCurrent===incremental&&incremental());}catch{valid=false;return false;}};
 }
 function updateAssociationBatchTerminal(job){
  if(job===current&&job?.associationBatchTerminal&&job.associationBatchTerminalCurrent?.())$('progress').dataset.associationBatchTerminal=JSON.stringify(job.associationBatchTerminal);
@@ -3521,7 +3525,9 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
  const queue=contextualLearningQueues.get(job)??[];contextualLearningQueues.set(job,queue);
  const context=maintenanceRenderingContext(doc,page-1,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
  for(const row of rows){if(!current()||queue.length>=5000)return;const u=section.units[row.unit];
-  const token=await prepareVerifiedContextualLearning({doc,page,unit:u,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:()=>blocked(u)},{entry,target:row.translation});
+  const existingGenericMemory=()=>{const existingRows=automaticMemory,existingBytes=serializeAutomaticMemory(existingRows),existingBasis=automaticMemoryBasis;
+   let memoryLive=true;return {rows:existingRows,current:()=>memoryLive=memoryLive&&automaticMemory===existingRows&&automaticMemoryBasis===existingBasis&&serializeAutomaticMemory(existingRows)===existingBytes};};
+  const token=await prepareVerifiedContextualLearning({doc,page,unit:u,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:()=>blocked(u),existingGenericMemory},{entry,target:row.translation});
   if(token&&current())queue.push(token);
  }
  for(const group of groups){
@@ -3532,6 +3538,8 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
  }
 }
 const contextualFlushes=new WeakMap(),contextualRetryTimers=new WeakMap();
+// Only actual fresh generic keys inserted by this job's early durable CAS.
+const incrementalGenericReceipts=new WeakMap();
 function scheduleContextualRetry(job){
  if(contextualRetryTimers.has(job)||!contextualLearningEnabled(job))return;
  const queue=contextualLearningQueues.get(job),id=setTimeout(()=>{contextualRetryTimers.delete(job);if(contextualLearningQueues.get(job)===queue&&contextualLearningEnabled(job))void flushCommittedContextualPages(job,false);},1000);
@@ -3559,33 +3567,42 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   const next=learnVerifiedContextualTranslations(base,tokens,{allowed,onReport:r=>{report=r;}});
   if(!allowed())return;capacity=!!report?.capacityHeld;
   const exact=serializeAutomaticMemory(next);
-  const publish=async changed=>{
+  const publish=async (changed,observedBytes,ownWriteConfirmed=false)=>{
    if(!allowed())return;
    const resolved=tokens.filter(t=>verifiedContextualAssociationResolved(next,t));
+   const fresh=changed&&ownWriteConfirmed?captureFreshGenericAssociationReceipts({base,next,tokens:resolved,read:readVerifiedContextualLearning,active:allowed,serialize:serializeAutomaticMemory,beforeBytes:bytes,observedBytes,ownWriteConfirmed}):[];
+   if(!allowed())return;
    const stored=changed?exact:bytes;automaticMemory=next;automaticMemoryStoredBytes=stored;
    const confirmed=await Promise.all(resolved.map(t=>clearResolvedPendingVerifiedAssociation(pendingAssociationStorage(),next,t)));
    if(!lease()||automaticMemory!==next||automaticMemoryStoredBytes!==stored)return;
    for(let i=queue.length-1;i>=0;i--)if(resolved.includes(queue[i]))queue.splice(i,1);
    if(!queue.length){contextualLearningQueues.delete(job);job.contextualPendingNotDurable=false;}
-   if(report){const prior=job.contextualBatchSummary;job.contextualBatchSummary={...Object.fromEntries(Object.keys(report).map(k=>[k,(prior?.[k]??0)+report[k]])),durableReadback:true,changed};}
+   if(report){
+    const prior=job.contextualBatchSummary,previous=incrementalGenericReceipts.get(job);
+    job.contextualBatchSummary={...Object.fromEntries(Object.keys(report).map(k=>[k,(prior?.[k]??0)+report[k]])),durableReadback:true,changed};
+    const records=new Map((previous&&previous.summary===prior?previous.records:[]).map(r=>[r.key,r]));
+    for(const r of fresh)if(!records.has(r.key))records.set(r.key,r);
+    if(records.size)incrementalGenericReceipts.set(job,Object.freeze({summary:job.contextualBatchSummary,records:Object.freeze([...records.values()])}));
+    else incrementalGenericReceipts.delete(job);
+   }
    if(confirmed.some(x=>!x))job.contextualPendingNotDurable=true;queueFolderBackup();refreshMemory();
   };
   // An unchanged in-memory ledger is not a fresh durable readback. Check
   // it against the actual existing local record before clearing intent.
   if(next===base){try{const durable=await vettedMemory.start(),data=durable?.data;if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
-   if(data.automatic===bytes){await publish(false);return;}
+   if(data.automatic===bytes){await publish(false,data.automatic);return;}
    const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;continue;
    }catch{return;}}
   try{
    const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary}});
-   if(readback?.data?.automatic===exact&&allowed()){await publish(true);return;}
+   if(readback?.data?.automatic===exact&&allowed()){await publish(true,readback.data.automatic,true);return;}
   }catch{}
   if(!allowed())return;
   try{
    const durable=await vettedMemory.start(),data=durable?.data;
    if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
-   if(data.automatic===exact){await publish(true);return;}
+   if(data.automatic===exact){await publish(true,data.automatic);return;}
    const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;
   }catch{return;}
@@ -3594,8 +3611,33 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   if(contextualLearningQueues.get(job)?.length&&contextualLearningEnabled(job)){refreshMemory();if(allowDelayedRetry&&!capacity)scheduleContextualRetry(job);}
  }
 }
+// The ordinary final learner may find the key already present because the
+// earlier page CAS inserted it. Re-attest only those exact fresh generic
+// receipts against the real current durable ledger; a hit, retry or restored
+// existing row cannot acquire new-pair credit.
+async function finalizeIncrementalGenericCompletion(job){
+ try{
+  const state=incrementalGenericReceipts.get(job),basis=automaticMemoryBasis,epoch=memoryEpoch;
+  if(!state?.records?.length||job.contextualBatchSummary!==state.summary||!basis||$('page-step').checked)return;
+  let valid=true;
+  const active=()=>{try{return contextualLearningEnabled(job)&&memoryEpoch===epoch&&automaticMemoryBasis===basis&&job.contextualBatchSummary===state.summary;}catch{return false;}};
+  const current=()=>{if(!valid)return false;const memory=automaticMemory;return valid=active()&&freshGenericAssociationReceiptsCurrent(state.records,memory,readVerifiedContextualLearning,()=>active()&&automaticMemory===memory)&&active()&&automaticMemory===memory;};
+  if(!current())return;
+  const memory=automaticMemory,bytes=automaticMemoryStoredBytes,prior=job.automaticBatchSummary,priorState=job.associationBatchState;
+  const durable=await vettedMemory.start(),data=durable?.data;
+  if(!current()||automaticMemory!==memory||automaticMemoryStoredBytes!==bytes||durable?.cleared||data?.automatic!==bytes||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary||serializeAutomaticMemory(memory)!==bytes||job.automaticBatchSummary!==prior||job.associationBatchState!==priorState)return;
+  const completionCount=prior?.incrementalNewPairs>0?prior.completionNewPairs:prior?.newPairs;
+  const completion=priorState==='readback-confirmed'&&prior?.durableReadback===true&&Number.isSafeInteger(completionCount)&&completionCount>=0?completionCount:0;
+  const incremental=state.records.length;
+  if(!current())return;
+  job.automaticIncrementalCurrent=current;
+  job.automaticBatchSummary={...(prior??{}),newPairs:incremental+completion,incrementalNewPairs:incremental,completionNewPairs:completion,durableReadback:true,changed:true};
+  job.associationBatchState='readback-confirmed';
+ }catch{/* Earlier durable rows remain intact; no terminal credit without proof. */}
+}
 async function learnFinishedJob(job){
  await flushCommittedContextualPages(job);
+ try{
  job.associationBatchState='not-eligible';
  // Native pages carry their own sealed source/target observation. An
  // unrelated unfinished page or image must not withhold an already
@@ -3672,6 +3714,7 @@ async function learnFinishedJob(job){
   // corrections, source-bound bundled entries, storage cap or permission.
   const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
+ }finally{if(job.contextualBatchSummary?.durableReadback===true)await finalizeIncrementalGenericCompletion(job);}
 }
 // A private lease exists only while the body scheduler is at an actual
 // committed-page boundary. It shares the active batch/abort controller and
@@ -5217,15 +5260,15 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const closedOcrBulkOverride=x=>closedOcrOverride(x)||!disjointBulkClosedOcrOwner(x,coverageDoc.fileDigest,index,coverageDoc.sections[index-1]?.view?.rotation??0)||!!readNativeOcrLineDuplicate(x,coverageDoc,index)||hasNativeLayeredTitleSource(x,coverageDoc,index)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),memoryScopeFor(j),fileCorrectionScope(scopeFor(j),coverageDoc.fileDigest),x.text);
         const closedOcrReadings=closedOcrBaseAllowed&&!bulkRecovery?prepareOwnedOcrContextReadings(data.labels,{current:alternateSourceCurrent,overridden:closedOcrOverride}):closedOcrBulkCurrent?prepareOwnedOcrContextReadings(data.labels,{current:closedOcrBulkCurrent,overridden:closedOcrBulkOverride}):new Map();
         let alternateAccepted=false,acceptedNativeOcrReading=null;
-        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0;
+        const lines=[],result=[],unresolved=[],hints=[],labelBoxes=[],draftPreviewLabels=[],graphicRepairCommits=[],publicImageSourceReadings=[],publicImageOcrObservations=[],observations=[],nativeDuplicateGuards=[],nativeTitleGuards=[],closedOcrGuards=[];let untranslated=0,unplaced=0,deferred=0,sourceObservationUncertain=0,retainedVectorLowConfidence=0;
         if(data.wordmark){lines.push(data.wordmark.source);result.push(data.wordmark.translation);unresolved.push(false);observations.push({ordinal:0,source:data.wordmark.source,target:data.wordmark.translation,ownerBound:!!data.wordmark.anchor,placement:'existing-wordmark-reading',unresolved:false});}
         if(typeof pipelineTiming!=='undefined')readingTiming=pipelineTiming?.begin(index,'reading');
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
           if(x.lowConfidenceSourceObservation===true){
-           const source=x.text,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
-           let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true;
+           const source=x.text,vectorObservation=x.lowConfidenceVectorObservation===true,ordinal=data.labels.indexOf(x),localLines=coverageDoc.sections[index-1]?.units.map(u=>u.text)??[];
+           let live=true;const same=()=>live=live&&alternateSourceCurrent()&&data.labels[ordinal]===x&&x.text===source&&x.lowConfidenceSourceObservation===true&&(x.lowConfidenceVectorObservation===true)===vectorObservation;
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            const draft=await renderText(source,terms,(y,reason)=>translateOnDemand(y,halt.signal,requestMeta('figure-uncertain',coverageContext,x,reason)),{nativePageLines:localLines});
            requireConfirmation();if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
@@ -5234,7 +5277,8 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            if(!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            closedOcrGuards.push(same);
            observations.push({ordinal:lines.length,source,target,ownerBound:false,placement:'reading-only',unresolved:true});
-           if(target===source){publicImageOcrObservations.push(lines.length);untranslated++;}
+           if(vectorObservation)retainedVectorLowConfidence++;
+           if(target===source)publicImageOcrObservations.push(lines.length);
            lines.push(source);result.push(target);unresolved.push(true);continue;
           }
           if(!publicImageRecovery&&!bulkRecovery&&!graphicSourceUnknownAt(coverageDoc.fileDigest,index)&&!reviewedNativeOcrPage(j,index)&&hasNativeLayeredTitleSource(x,coverageDoc,index)){
@@ -5370,7 +5414,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
         const labels=lines.length,empty=labels?null:data.reviewedPhotoOnly?'reviewed-photo':data.imageCount?'unknown-image':'no-raster';
         if(!lines.length){lines.push(noConfirmedImageText);result.push(data.reviewedPhotoOnly?'此版照片已逐張核對。當頁的操作圖說仍由正文處理；照片上的日期、衣物或其他非操作標記保留原樣。':data.imageCount?'可能無英文，或辨識不清。請查看原圖。':'本頁無可辨識的點陣圖片。');unresolved.push(false);}
         const counts=data.rejected;
-        const uncertainRows=(counts.lowConfidence??0)+(counts.unverified??0)+sourceObservationUncertain;
+        // Retained vector-only observations may not be in the raster rejection counter.
+        // Keep source uncertainty separate from actual untranslated owners.
+        const uncertainRows=(counts.lowConfidence??0)+retainedVectorLowConfidence+(counts.unverified??0)+sourceObservationUncertain;
         const sourceHeld=data.sourceCoverageHeld??0;
         const unsure=uncertainRows+sourceHeld;
         if(uncertainRows){lines.push('另有 '+uncertainRows+' 段辨識不確定。');result.push('辨識未確認；已保留原圖。');unresolved.push(false);}
