@@ -1,3 +1,5 @@
+import {readOwnedTightGraphicComposition} from './ocr-flat-label-layout.mjs';
+import {readCommittedProtectedOwnerCrop} from './pdf-native-scoped-layout.mjs';
 // Source/optical control only. A genuine fill or stroke remains in the
 // original PDF and in every final output. Counterfactual filters remove
 // exactly one independently matched renderer operation in a temporary
@@ -172,15 +174,18 @@ export function nativeProtectedVectorTargetCurrent(token,{target,current}={}){
 // retained vector background. Its independently checked commit, never a
 // broad protection rectangle, supplies exact current cropped pixel custody.
 const priorVectorOwners=new WeakMap();
-export function captureNativeVectorPriorOwner({before,after,region,sourcePixels,resultPixels,current}={}){
+export function captureNativeVectorPriorOwner({before,after,region,composition,transaction,current}={}){
  try{
   const width=before?.width,height=before?.height;
   if(before===after||after?.width!==width||after?.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!dense(region)||region.length!==4||!region.every(Number.isSafeInteger)||!valid(region)||region[0]<0||region[1]<0||region[2]>width||region[3]>height||typeof current!=='function')return null;
   const [l,t,r,b]=region,w=r-l,h=b-t;
+  const composed=readOwnedTightGraphicComposition(composition),committed=readCommittedProtectedOwnerCrop(transaction);
+  if(!composed||!committed||composed.w!==w||composed.h!==h||committed.canvas!==after||!same(committed.region,region))return null;
+  const sourcePixels=composed.source,resultPixels=composed.target;
   const copy=p=>copyReviewedFixedBytes(p,reviewedFixedBytes(p,true));
   if(w*h>300000)return null;
   const source=copy(sourcePixels),target=copy(resultPixels),rect=Object.freeze(region.slice());
-  if(source.length!==w*h*4||target.length!==source.length)return null;
+  if(source.length!==w*h*4||target.length!==source.length||!equalReviewedFixedBytes(source,copy(committed.source))||!equalReviewedFixedBytes(target,copy(committed.target)))return null;
   if(equalReviewedFixedBytes(source,target))return null;
   let live=true;
   const fixed=()=>before.width===width&&before.height===height&&after.width===width&&after.height===height&&equalReviewedFixedBytes(copy(before.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data),source)&&equalReviewedFixedBytes(copy(after.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data),target);

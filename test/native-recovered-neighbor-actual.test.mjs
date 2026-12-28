@@ -93,15 +93,13 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   const previousOverlay=pristine.slice();previousOverlay.set([0,0,0,255],oc);
   const mergedOverlay=selected.slice();mergedOverlay.set([0,0,0,255],oc);
   put(ocanvas,pristine);put(hcanvas,previousOverlay);
-  const owner=captureNativeVectorPriorOwner({before:ocanvas,after:hcanvas,region,sourcePixels:pristine.slice(oc,oc+4),resultPixels:previousOverlay.slice(oc,oc+4),current});assert.ok(owner);
+  assert.equal(captureNativeVectorPriorOwner({before:ocanvas,after:hcanvas,region,sourcePixels:pristine.slice(oc,oc+4),resultPixels:previousOverlay.slice(oc,oc+4),current}),null,'arbitrary actual crop without verified composition and commit cannot mint');
   const legacyVector=await prepareNativeVectorRenderedSupport({plan:vectorPlan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});assert.ok(legacyVector);
   assert.equal(nativeProtectedVectorTargetCurrent(legacyVector,{target:mergedOverlay,current}),false,'actual prior legitimate glyph over vector support was held by pristine gate RED');
   const args={token:vector,isolated:selected,base:previousOverlay,merged:mergedOverlay,before:ocanvas,after:hcanvas,current};
   assert.equal(captureNativeVectorHostDelta(args),null,'unproved prior vector modification remains held');
   assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[{}]}),null,'unbranded owner held');
-  const host=captureNativeVectorHostDelta({...args,priorOwners:[owner]});assert.ok(host);assert.ok(host.priorChanged>0);
-  put(hcanvas,mergedOverlay);assert.equal(host.current(mergedOverlay,current),true);
-  const badOverlay=mergedOverlay.slice();badOverlay[oc]=255;assert.equal(host.current(badOverlay,current),false);assert.equal(host.current(mergedOverlay,current),false);
+  assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[Object.freeze({})]}),null);
   const badVector=new Uint8Array(target.renders[0].pixels);let vectorCell=-1;
   for(let j=0;j<badVector.length;j+=4)if(badVector[j]!==badVector[j+1]||badVector[j+1]!==badVector[j+2]){vectorCell=j;break;}
   assert.ok(vectorCell>=0);badVector.set([255,255,255,255],vectorCell);

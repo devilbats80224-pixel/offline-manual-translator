@@ -2572,7 +2572,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!tx)return reject('flat-tight-exterior-held');
               let provedAfter=null,error=false;
               try{tx.context.putImageData(new ImageData(planned,rw,rh),region[0],region[1]);}catch{error=true;}
-              const state=tx.finish({cancel:error,onCommit:(before,after)=>{
+              const state=tx.finish({cancel:error,captureRegion:region,onCommit:(before,after)=>{
                 if(!sourceCurrent()||!exactGraphicDraftDelta(before,after,W,H,region))return false;
                 for(let yy=0;yy<rh;yy++){const start=((region[1]+yy)*W+region[0])*4;if(!before.subarray(start,start+rw*4).every((v,i)=>v===origin[yy*rw*4+i])||!after.subarray(start,start+rw*4).every((v,i)=>v===planned[yy*rw*4+i]))return false;}
                 provedAfter=new Uint8ClampedArray(after);return true;
@@ -2585,7 +2585,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // pixels and source generation current without retaining it.
               const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&host.current()&&draftCurrent()&&host.current();}catch{return validSource=false;}};
               if(!durable()){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
-              const priorVectorOwner=captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,sourcePixels:origin,resultPixels:planned,current:durable});
+              const priorVectorOwner=captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
               if(priorVectorOwner)priorVectorOwners.push(priorVectorOwner);
               nativeRegion.protectedPaint.push(region);stampedRegions.push(rect.slice());procedureGuards.push(durable);committedCaptions.push(rect);
               layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:composed.size/canvasViewport.scale,previewDraft:true,tightMask:true,semanticApproved:false,saveVerified:false});

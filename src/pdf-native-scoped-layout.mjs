@@ -328,6 +328,11 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
 // Every proposed physical footprint is projected before painting; the
 // owner's actual scratch delta, not a rectangle guess, decides rejection.
 // No owner may commit through a prior native/raster witness failure.
+const committedProtectedOwnerCrops=new WeakMap();
+export function readCommittedProtectedOwnerCrop(transaction){
+ const r=committedProtectedOwnerCrops.get(transaction);if(!r)return null;
+ return {canvas:r.canvas,region:r.region.slice(),source:r.source.slice(),target:r.target.slice()};
+}
 export function beginProtectedOwnerCanvas({target,createCanvas,footprints,current,verify}={}){
  const equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
  let scratch;
@@ -346,7 +351,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
   if(!equal(read(ctx).data,baseline.data)){scratch.width=scratch.height=1;return null;}
   let done=false;
   const dispose=()=>{scratch.width=scratch.height=1;};
-  const finish=({conflictingStamp=false,cancel=false,onCommit}={})=>{
+  const finish=({conflictingStamp=false,cancel=false,onCommit,captureRegion}={})=>{
    if(done)return 'invalid';done=true;
    try{
     if(cancel||!current())return 'stale';
@@ -362,13 +367,18 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
      target.putImageData(baseline,0,0);
      return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
     }
+    if(captureRegion!==undefined&&valid(captureRegion)&&typeof onCommit==='function'&&equal(read(target).data,next.data)){
+     const [l,t,r,b]=captureRegion,cw=r-l,ch=b-t,source=new Uint8ClampedArray(cw*ch*4),result=new Uint8ClampedArray(source.length);
+     for(let y=t;y<b;y++){const i=(y*w+l)*4;source.set(baseline.data.subarray(i,i+cw*4),(y-t)*cw*4);result.set(next.data.subarray(i,i+cw*4),(y-t)*cw*4);}
+     committedProtectedOwnerCrops.set(transaction,{canvas,region:captureRegion.slice(),source,target:result});
+    }
     return 'committed';
    }catch{
     try{if(current()&&canvas.width===w&&canvas.height===h)target.putImageData(baseline,0,0);}catch{}
     return 'invalid';
    }finally{dispose();}
   };
-  return {context:ctx,finish};
+  const transaction={context:ctx,finish};return transaction;
  }catch{if(scratch)scratch.width=scratch.height=1;return null;}
 }
 
