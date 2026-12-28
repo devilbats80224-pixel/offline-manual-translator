@@ -3,7 +3,7 @@ import {matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.
 // Source-only authored font proof for adaptive ordinary paragraph layout.
 // Raw font resources and actual rendered show identity are independent
 // evidence; missingFile alone never authorizes a font or a paint operation.
-import {PDFDocument,PDFDict,PDFName,PDFRef} from 'pdf-lib';
+import {PDFDocument,PDFDict,PDFName,PDFRef,PDFNumber} from 'pdf-lib';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 import {readNativePageResourceWitness,attestHorizontalFont} from './pdf-native-resource-witness.mjs';
 import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
@@ -21,6 +21,27 @@ const authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new We
 // selected source session, not per translated owner. Never expose its PDFDict
 // or mutable byte buffers; independent derivative and optical proofs remain.
 const authoredPageContexts=new WeakMap();
+// Only the already existing strict sole page overprint-mode proof may
+// rescue the authored source-font read. The exact dictionary precheck
+// avoids another parse for unrelated resource refusals; it does NOT attest
+// the content, operators, annotations, or graphics state itself.
+function soleAuthoredOverprintCandidate(document,pageNumber){
+ try{
+  const page=document.getPage(pageNumber-1),resources=page.node.Resources(),table=resources?.lookup(N('ExtGState'));
+  if(!(resources instanceof PDFDict)||!same(resources.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet'])||!(table instanceof PDFDict)||table.keys().length!==1)return false;
+  const [key]=table.keys(),d=table.lookup(key),mode=d?.get(N('OPM'));
+  return table.get(key) instanceof PDFRef&&d instanceof PDFDict&&same(d.keys().map(s).sort(),['/OPM','/Type'])&&s(d.get(N('Type')))==='/ExtGState'&&mode instanceof PDFNumber&&mode.asNumber()===1;
+ }catch{return false;}
+}
+async function readAuthoredResourceMode({document,pageNumber,scopedOriginalSha,adaptiveDecorationResources},current){
+ if(typeof adaptiveDecorationResources!=='boolean'||!current())return null;
+ const primary=await readNativePageResourceWitness({document,pageNumber,ordered:true,scopedOriginalSha,adaptiveDecorationResources});
+ if(!current())return null;
+ if(primary||!soleAuthoredOverprintCandidate(document,pageNumber))return primary;
+ const sourceOnly=await readNativePageResourceWitness({document,pageNumber,ordered:true,scopedOriginalSha,soleOverprintModeResources:true});
+ return current()&&sourceOnly?.soleOverprintModeResourceClosure?sourceOnly:null;
+}
+
 async function sharedAuthoredPageContext(token,{source,sealed,sourceSha,pageNumber,page,list}){
  const artifact=await readAdaptivePreviewSourceForRender(token,{source,page:pageNumber,edition:sourceSha});
  if(!artifact||artifact.page!==page||artifact.list!==list||!artifact.current())return null;
@@ -35,7 +56,7 @@ async function sharedAuthoredPageContext(token,{source,sealed,sourceSha,pageNumb
  async function mode(adaptiveDecorationResources){
   if(typeof adaptiveDecorationResources!=='boolean'||!fixed())return null;
   if(!r.modes.has(adaptiveDecorationResources))r.modes.set(adaptiveDecorationResources,(async()=>{
-   const witness=await readNativePageResourceWitness({document:doc,pageNumber,ordered:true,scopedOriginalSha:sourceSha,adaptiveDecorationResources});
+   const witness=await readAuthoredResourceMode({document:doc,pageNumber,scopedOriginalSha:sourceSha,adaptiveDecorationResources},fixed);
    if(!witness||!fixed())return null;
    const rawShows=adaptiveRawFontShows(witness.decodedBytes,witness.fonts);
    return rawShows?{witness,rawShows}:null;
@@ -214,7 +235,8 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
   if(sourceSession&&!shared)return hold("authored-font-resource-witness-held");
   const doc=shared?shared.doc:await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
   const sharedMode=shared?await shared.mode(adaptiveDecorationResources):null;
-  const witness=shared?sharedMode?.witness:await readNativePageResourceWitness({document:doc,pageNumber,ordered:true,scopedOriginalSha:sourceSha,adaptiveDecorationResources});if(!witness||!live())return hold("authored-font-resource-witness-held");
+  const witness=shared?sharedMode?.witness:await readAuthoredResourceMode({document:doc,pageNumber,scopedOriginalSha:sourceSha,adaptiveDecorationResources},live);if(!witness||!live())return hold("authored-font-resource-witness-held");
+  if(witness.soleOverprintModeResourceClosure&&!note('authored-font-sole-overprint-source-current'))return null;
   const rawShows=shared?sharedMode.rawShows:adaptiveRawFontShows(witness.decodedBytes,witness.fonts),resources=doc.getPage(pageNumber-1).node.Resources();
   if(!rawShows||rawShows.length!==transcript.out.length||!live()||adjacentOperatorSnapshot(list)?.seal!==snapshot.seal)return hold("authored-font-raw-show-order-held");
   const roles=[];
@@ -246,7 +268,7 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
     if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,valid:true});
    }
   }
-  if(retained&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){
+  if(retained&&!retained.soleOverprintModeResourceClosure&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){
    let retainedLive=true;const ownerLive=()=>{try{return retainedLive=retainedLive&&(!shared||shared.fixed())&&adjacentOperatorSnapshot(list)?.seal===snapshot.seal&&live()&&adjacentOperatorSnapshot(list)?.seal===snapshot.seal&&(!shared||shared.fixed());}catch{return retainedLive=false;}};
    if(!ownerLive()||authoredOriginalTargetsStamp(retainOriginalTargets)!==retainTargetStamp)return null;
    authoredOriginalWitnesses.set(proof,{source,sealed,sourceSha,pageNumber,mode:retainOriginalMode,targets:retainOriginalTargets,targetStamp:retainTargetStamp,witness:shared?detachAuthoredResourceWitness(retained):retained,live:ownerLive});
