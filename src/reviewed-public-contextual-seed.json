@@ -1310,6 +1310,136 @@
       "pageSha": "cbd3f79049e7b666ac3bad3e5aa933272eb392fa5222c9b50cd52603b1a8171f",
       "reviewSha": "ae50b18ab4431d7021bbf7e06d57008438092a0eea30c0cba5403bf64a5ee197",
       "translation": "使用 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）搭配 FTPEN-1 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen），清潔難以觸及的區域周圍，例如通常非常髒污的「導引銷（guide pins）」。（見圖 13）"
+    },
+    {
+      "scope": "litho:document-4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+      "page": 3,
+      "unitSha": "3e3ec904f282df85a444e268ebb3cad499881c8d0a5d817c5b48edf32251915c",
+      "targetSha": "ee0175959a46a5f965f04fb27c6fcc5707aca00f63005025dfa35ca319966412",
+      "pageSha": "0a6f6f2629e459b31d88a80dfefad1682d83e36fcdbdeea3dca7c8b424b4f267",
+      "reviewSha": "7de973fb18dec8e72e5ba654e6f9f7dea0aa77448623d3f68df13caa8a1ddb5a",
+      "translation": "Results/Stepper（結果／步進曝光機）：可檢視在晶圓上定義的陣列。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 2,
+      "unitSha": "de8229fe3d5299dacdad0e5f4a4c20d6de475066f98d0ce352fada2c96c96137",
+      "targetSha": "78b836481c3a9e3540990ae78010892eb4a108daf5204f547f58a84222db3619",
+      "pageSha": "2e6d45d6f349d964800ba915f01bfcd361f80d6e38d772b4d4381323f771f6c7",
+      "reviewSha": "264225264a443966d8d72beddd9c59b0852d2f9ba46eb4b9f5f60019920b7481",
+      "translation": "步進曝光機很快成為半導體製造中的主要微影方式，並一直維持此地位。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 3,
+      "unitSha": "3669ad2e3006a637a962eea402ded5170691b2cfbd7a240ca1677ab35e1b9501",
+      "targetSha": "84bd4d89e222c7567a90d74d5059acfc1fe64a77b5fab529e08d207837a10c5f",
+      "pageSha": "513dfdc1402530aa9a4645fa57d9379f25cc67a7480b6c332808b1860d399804",
+      "reviewSha": "ddcf214d11f6b94302b45a711472dcdb8e249169bf5be122b44f13260b6d0581",
+      "translation": "這套系統是全自動化設備，和其他兩台 GCA 設備不同，只能以完全自動化模式操作。此外，它配備 3D-Align 系統，能對 100mm 及 150mm 晶圓進行高精度背面對準。可容納 200mm 至 3” 的晶圓，標準設定為 100mm 晶圓。其他晶圓尺寸需要數小時的換型與校正，必須在使用前很早預約。"
+    },
+    {
+      "scope": "litho:document-00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "page": 5,
+      "unitSha": "746c4b736cf374124c03883b4559ce95855f5044e2d6afca058909515401ac44",
+      "targetSha": "dddb13ee2be6f5a7622ffcb967c4041cfacad8004ca2dbe7001358d69ed1ff37",
+      "pageSha": "a3c18fcab34d28939e41b724fc84499b625b6158c66f7ed7dbe81748d62cbb4a",
+      "reviewSha": "220c657f101579850c70fe96e856179fc85d7ffe64efed9e983888812a5c9d5a",
+      "translation": "CAD 圖案設計應一律以晶圓尺寸為準，也就是依元件上圖形的最終尺寸進行設計。不要考慮鏡頭縮小倍率，這會在光罩製作過程中處理。如此可將設計用於任何設備，包括接觸式對準機、直寫曝光設備或任何步進曝光機，也能避免常見的設計錯誤。只需要考慮曝光設備的視場尺寸和解析度限制。"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 3,
+      "unitSha": "927601f3853f90c2d4de2554d410ef7d9b15d9ac18e57cd9c3d81d3f61ba421c",
+      "targetSha": "92e54db9c58a1a38ae598345feba4577e72dfc28af0c1b8f6a8356211ba6ab58",
+      "pageSha": "0742fce58eba54bc25cb2294d4156d1947e384de473148a3d4791fb63640ddf3",
+      "reviewSha": "f1a86af2643b127af3c8ec2135a0ef21ba20a7887871ea5cbe92a3c792a15512",
+      "translation": "注意：進行任何使用鑽石研磨墊（Diamond ScrubPAD®）或鑽石研磨盤（Diamond ScrubDISK®）的清潔作業時，另一隻手必須使用 HT4754 UltraSOLV® 無塵清潔海綿。"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 8,
+      "unitSha": "43741a50d2c9faf34ada0013ebf7fdb36c82589d4e66b4c21a974f06b2900f1a",
+      "targetSha": "0078d0f221efbf9d8ea9519efe8589cd2cdb870fdfb9ad74215fc797048e4572",
+      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
+      "reviewSha": "5891d75b1b315cee913c21df68311136912de9229d14a51d5d73e6d5d2aee0dc",
+      "translation": "搭配 UltraSOLV® ScrubPAD 研磨墊及海綿使用，MiraSAT 能鬆脫、捕捉並去除牢固附著的污染物，因而減少擦拭布用量、危害廢棄物及設備復機時間。"
+    },
+    {
+      "scope": "fab:document-74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 3,
+      "unitSha": "6c23f8160981657e51aa292d3f9b7960af1661c2e19ef1eea647f49405aafc3b",
+      "targetSha": "19bba17d0f2c3e17adf4ecbc1db0b46a14b229ddbc99f3fa2d95d0b4fdf3be7e",
+      "pageSha": "8079cdbcedb7fd18904b51c36a5c20add7712d2a87b21302dfea02a5cf77f3c5",
+      "reviewSha": "b8485542ed9e49b94ef01aefe0e47fde58584700f7a95c32d56c340cb35304b7",
+      "translation": "沾濕及折疊擦拭布：以 IPA 稍微沾濕 4 片 MiraSAT® 擦拭布，以提升清潔效率。將 MiraSAT® 對折成三角形，再對折一次，使厚度加倍。"
+    },
+    {
+      "scope": "fab:document-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "page": 3,
+      "unitSha": "0c0025e07172f8ddf59886a51e7cc7a2c9ad94ffdaf5301550b98aee205b55d1",
+      "targetSha": "fe07ce4c1d368b904885629e31453e01af6941f1a894fa2d8ff11ae304ae2ccd",
+      "pageSha": "38f1aa2c2b5ef1ffd36dc920d5303d19b493c73686e5ddc2a3c0159bfbee1c23",
+      "reviewSha": "5f8ec4b2532863f450849835ac4bb3af518a2a2a2a68b8c617c59fdc2b1730c5",
+      "translation": "*TEL OXS® 為 Tokyo Electron Limited 的註冊商標。本 SOP 使用 Foamtec 真空腔室清潔產品，對 TEL OXS 模組進行預防保養。"
+    },
+    {
+      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 3,
+      "unitSha": "6545d82c68a391ff0123fd4b6c13bf010c451f7b31271294cf5979a50c9c34fb",
+      "targetSha": "e92477e710e2caf43c1c322f812dad934a2519dfca8cea8816a1c98958d01011",
+      "pageSha": "3520d4ffca3c4975c11dc798dd700a616e1fc830b7cbc0a4aeed28eec0a84117",
+      "reviewSha": "15d54397d7031ee9ed7d688a8530f87c4ff5b6ea99f5e58889a5d27bca597693",
+      "translation": "WXP 腔室 PM 的刷洗階段只能使用去離子水（DI WATER）作為溶劑。"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 3,
+      "unitSha": "518cd46eb745c6e340be8e2a6ba373099d60ef1a054875969634a8d02f74bf1d",
+      "targetSha": "44d8b5ad886c97c561be8a3eeb354a7cfe3ab258f35d8a701b4440ff5a409e0a",
+      "pageSha": "dc208c680e6b1293de7a6db642a6b957d075501bed2534f5d3aa2b290f7b8fb0",
+      "reviewSha": "ba6f2fc7c85cb0e99666d04db59dabe314250bf5d0d2cd8baf34399b53c57822",
+      "translation": "在 FT1301 密封塑膠容器中加入約 3” 至 4” 深的去離子水。"
+    },
+    {
+      "scope": "fab:document-e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "unitSha": "4f85ee75fa974367667e328cfef410c10c99d8430c263def82ada215bbffc592",
+      "targetSha": "fdb60bcb14bfc4871ffc715c718e881235647087602868e3ba195a1b9e91989f",
+      "pageSha": "f7c116134793fbe98cea52c038627871e3fd3379912e60fc6f21d4e47e9596aa",
+      "reviewSha": "6c977adae908aecf9d5459ffa3872b9e2c2094d15f5a29dd20b9234fab92a5f0",
+      "translation": "使用碳化矽研磨墊與乙醇（或同等最終擦拭溶劑）清潔 2+ hours，使用 100+ wipes（片擦拭布）。機台復機：以晶圓進行調理（conditioning wafers），需 6 至 8 hours。"
+    },
+    {
+      "scope": "fab:document-27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+      "page": 1,
+      "unitSha": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+      "targetSha": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+      "pageSha": "b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e",
+      "reviewSha": "c8e7eed35654437d12c89dcb73d5253241a0226faa69a73aa8c218fdfbf30167",
+      "translation": "1. 從硬碟或 A 磁碟機選取所需配方。"
+    },
+    {
+      "scope": "fab:document-288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 1,
+      "unitSha": "4053a9cac3b054220d165592a76d0527f4ec78babcd0bccf5c9733fe1690984b",
+      "targetSha": "9fded2ec14602a1c703c3ad09a6c5a3413927372f939c0ee84b35ccdb71dcf50",
+      "pageSha": "d4c80f272af2d13e304e4299afbea81e6e8cc88e111d1fae2b7ef662b65543c5",
+      "reviewSha": "aeead3fc248eee060de855567cc828cd4e52da2bfd3550a8a50d49cf2ee90bd6",
+      "translation": "去離子水、Foamtec 產品、3.5 小時、2-3 名技術員。機台復機："
     }
   ]
 }
