@@ -87,7 +87,7 @@ test('real adaptive layout loop refuses exterior drift occurring during next own
  const doc={prepareOrdinaryAdaptiveParagraphPreview:async({ordinal,sourceSession})=>{assert.equal(sourceSession,null);if(ordinal===1&&drift)exterior=false;return {mergeInto:async()=>{merges++;return {wholePageComposed:true,current:()=>ordinal===0?exterior:true,scopeCurrent:()=>true,pixelScopes:[[ordinal,0,ordinal+1,1]]};},previewReceipt:()=>({wholePageComposed:true,target:ordinal===0?'甲':'乙',current:()=>true,binding:{sourceLineCount:2,targetLineCount:1}})};}};
  state.sourceOwnerDocument=doc;assert.equal(await run(state,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession),'stale');assert.equal(merges,1,'next merge cannot snapshot an already drifted ordinary plate');
  drift=false;exterior=true;merges=0;
- const intact={...state,nativeRegion:{placements:[]},layout:[],overflow:[]};
+ const intact={...state,nativeRegion:{placements:[],protectedPaint:[]},layout:[],overflow:[]};
  assert.equal(await run(intact,readCurrentBodyOnlyPreview,closeAdaptivePreviewSourceSession),'accepted');assert.equal(merges,2,'unchanged earlier owner permits exact next merge');assert.equal(intact.nativeRegion.placements.length,2);
 });
 
