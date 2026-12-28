@@ -1,0 +1,24 @@
+name: One standard hosted macOS 26 ARM capability observation
+on:
+  push:
+    branches:
+      - qa/translator-arm26-capability-20261229
+    paths:
+      - '.github/workflows/translator-arm26-capability-once.yml'
+permissions: {}
+jobs:
+  native-host-capability:
+    if: github.event_name == 'push' && github.repository == 'devilbats80224-pixel/offline-manual-translator' && github.ref == 'refs/heads/qa/translator-arm26-capability-20261229' && github.event.before == 'e7bef45f5ecc9d786287893c30a6cbcd87e6a3c8' && github.run_attempt == 1
+    runs-on: macos-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify actual standard macOS 26 ARM host
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${RUNNER_OS}" = macOS
+          test "${RUNNER_ARCH}" = ARM64
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          printf 'HOST_CAPABILITY os=%s architecture=%s productVersion=%s imageOS=%s imageVersion=%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$(sw_vers -productVersion)" "${ImageOS:-not-reported}" "${ImageVersion:-not-reported}"
+          sw_vers
