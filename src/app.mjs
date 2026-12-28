@@ -1735,7 +1735,15 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   // visual source proof, without prior public approval or a publisher role.
   // Source and host/target occupancy are still independently measured.
   const draftRevision=coverageRevision(j),draftScope=memoryScopeFor(j),draftExactScope=fileCorrectionScope(scopeFor(j),doc.fileDigest);
-  const draftBlocked=u=>reviewedMemoryOverride(j,u)||!!sourceConflictFor(u.text,j.docConsumables,terms)||findScopedCorrection(corrections,draftScope,u.text)!==null||findScopedCorrection(corrections,draftExactScope,u.text)!==null;
+  const draftBlocked=u=>{
+   if(sourceConflictFor(u.text,j.docConsumables,terms))return true;
+   const byScope=findScopedCorrection(corrections,draftScope,u.text),byFile=findScopedCorrection(corrections,draftExactScope,u.text);
+   // An actual current correction agreeing with the committed target is not
+   // a reason to hold its visual preview. A competing or unidentified
+   // override cannot silently certify a different current target.
+   if(byScope!==null&&!isReviewedCorrection(corrections,draftScope,u.text,u.tr)||byFile!==null&&!isReviewedCorrection(corrections,draftExactScope,u.text,u.tr))return true;
+   return reviewedMemoryOverride(j,u)&&byScope===null&&byFile===null;
+  };
   const draftCurrent=()=>{const revision=coverageRevision(j);return j.doc===doc&&j.sections[page-1]===body&&doc.sections[page-1]===section&&Array.isArray(draftRevision)&&draftRevision.length===revision?.length&&draftRevision.every((v,i)=>v===revision[i])&&draftScope===memoryScopeFor(j)&&draftExactScope===fileCorrectionScope(scopeFor(j),doc.fileDigest)&&resolvedCurrent()&&(!lexicalCurrent||lexicalCurrent());};
   for(const [ordinal,u] of section.units.entries()){
    if(readPublicPrimaryBodyReading(u)||u.boxes?.length<2||rows.some(r=>r.ordinal===ordinal||r.group?.ordinals.includes(ordinal))||groupRefs?.some(g=>g.members.some(m=>m.page===page&&m.ordinal===ordinal))||draftBlocked(u))continue;

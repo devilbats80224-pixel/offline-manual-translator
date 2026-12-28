@@ -10,12 +10,12 @@ test('actual current ordinary native draft owner requires current real extracted
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
  page.drawText('Verify that the cover is',{x:54,y:720,font,size:12});
  page.drawText('closed before operating the tool.',{x:54,y:705,font,size:12});
- const bytes=await pdf.save(),task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false});
+ const bytes=await pdf.save(),fileDigest=createHash('sha256').update(bytes).digest('hex'),task=getDocument({data:new Uint8Array(bytes),disableFontFace:true,useSystemFonts:false});
  try{
   const original=await task.promise,pg=await original.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
   const u=section.units.find(q=>q.boxes.length>=2);assert.ok(u);const ordinal=section.units.indexOf(u);
   assert.equal(u.orig,'Verify that the cover is closed before operating the tool.');
-  const sections=[section],fileDigest=createHash('sha256').update(bytes).digest('hex'),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
+  const sections=[section],doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
   const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map();
   const context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
   const target='操作設備前，確認外蓋已關閉。';u.tr=target;body.result[ordinal]=target;let live=true;
@@ -35,4 +35,12 @@ test('actual app cover accepts ordinary owner without prior catalogue or arbitra
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=s.indexOf('function prepareOrdinaryAdaptivePreviewCover('),end=s.indexOf('function prepareReviewedDamagedExportCover',start),slice=s.slice(start,end);
  assert.match(slice,/captureOrdinaryDraftNativeOwner\(\{doc,section,body,ordinal,terms,context:ownerContext,current:/u);
  assert.match(slice,/ordinaryDraftOwner\?\!\!readOrdinaryDraftNativeOwner/u);assert.doesNotMatch(slice,/rows\.length\s*>\s*4/u);
+});
+test('actual ordinary cover correction gate accepts agreeing current target, holds competing or unidentified correction',async()=>{
+ const {readFile}=await import('node:fs/promises'),{findScopedCorrection,isReviewedCorrection}=await import('../src/translation-memory.mjs'),s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=s.indexOf('const draftBlocked=u=>{'),end=s.indexOf('const draftCurrent=',start);assert.ok(start>=0&&end>start);
+ const draftScope='fab',draftExactScope='fab:document-'+'a'.repeat(64),u={text:'Clean the cover.',tr:'清潔外蓋。'},j={docConsumables:null},terms=new Map();
+ const resolve=(corrections,override=false,conflict=false)=>new Function('corrections','draftScope','draftExactScope','j','terms','sourceConflictFor','reviewedMemoryOverride','findScopedCorrection','isReviewedCorrection',s.slice(start,end)+'return draftBlocked;')(corrections,draftScope,draftExactScope,j,terms,()=>conflict,()=>override,findScopedCorrection,isReviewedCorrection)(u);
+ const agreeing={scope:draftScope,source:u.text,translation:u.tr};
+ assert.equal(resolve([agreeing],true),false);assert.equal(resolve([{...agreeing,translation:'擦拭外蓋。'}],true),true);assert.equal(resolve([],true),true);assert.equal(resolve([agreeing],true,true),true);assert.equal(resolve([]),false);
 });
