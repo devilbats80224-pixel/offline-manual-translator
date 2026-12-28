@@ -6,7 +6,7 @@ import {pageSourceContextCurrent,pageSourceContextsEvaluation,nativeAssociationG
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
-import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
+import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading,currentCommittedNativeWholeCandidate} from './source-semantic-group.mjs';
 import {currentApprovedNativeReviewedSplitReadings} from './native-reviewed-split-body-projection.mjs';
 import {readCommittedReviewedPairAssociation} from './reviewed-pair-index.mjs';
 import {reviewedConflictCommitCurrent} from './reviewed-pair-app-bridge.mjs';
@@ -64,7 +64,7 @@ async function sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,
   if(!live()||!committed.current())return [];
   if(!a.current())continue;
   const evidence=Object.freeze({state:'approved-current-whole-reading',sourceSHA,targetSHA,contextSHA,members,automaticStore:false,paintAuthority:false,...(a.sourceRole==='reviewed-damaged-logical-reading'?{sourceRole:a.sourceRole}:{})});
-  groups.push({evidence,current:a.current});
+  groups.push({evidence,current:a.current,source,target,ordinals,approvedTermsCurrent:a.approvedTermsCurrent});
  }
  return disjointApprovedWholeRelations(groups).filter(r=>r.current()===true);
 }
@@ -141,7 +141,12 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
   const whole=approvedAssociations||committedReadings.length||splitProjection?await sealApprovedWholeRelations({doc,section,entry,identities,pageSHA,approvedAssociations,committedReadings,splitProjection,live}):[];
   if(!live())return false;
   const receiptCurrent=()=>sourceCurrent()&&reviewedCurrent()&&contextDataCurrent();
-  if(!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,contextDataCurrent,hasContext:contextProofs.length>0,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>reviewedState(r.state))});return true;
+  const committedInput=arraySnapshot(committedReadings,1500);if(!committedInput)return false;
+  const candidates=committedInput.refs.flatMap(reading=>{
+   const a=currentCommittedNativeWholeCandidate(reading,doc,page);
+   return a&&a.ordinals.every(n=>entry.lines[n]===entry.result[n]&&entry.unresolved?.[n]===true)?[a]:[];
+  });
+  if(!committedInput.current()||!receiptCurrent())return false;receipts.set(entry,{doc,evidence,whole,candidates,current:receiptCurrent,refs,rowCurrent,rowDataCurrent:()=>rowDataOwn(entry,rows),reviewedCurrent,contextDataCurrent,hasContext:contextProofs.length>0,request:()=>({token,page,revision:readRevision()}),hasReviewed:out.some(r=>reviewedState(r.state))});return true;
  }catch{return false;}
 }
 // No marker callback is memoized or repeated for final source proof.
@@ -233,6 +238,27 @@ export function currentContextualLearningRows(doc,entry,page){
    const row=r.refs[ordinal],source=ownData(row,'source')?.value,target=ownData(row,'target')?.value;
    return (proof.state==='verified-current-relation'||proof.state==='existing-reviewed-context'&&proof.reviewedContext||proof.state==='not-verified'&&cleanContextualCandidate(source,target))&&entry.unresolved?.[ordinal]!==true&&typeof source==='string'&&typeof target==='string'?[Object.freeze({unit:ordinal,source,translation:target})]:[];
   });
+ }catch{return [];}
+}
+// Only authenticated committed page readings or independently approved
+// complete source relations are candidates. Every native owner and semantic
+// term/target is re-proved by the contextual learner before durable insertion.
+export function currentNativeWholeContextualLearningRows(doc,entry,page){
+ try{
+  const r=receipts.get(entry);if(!r||r.doc!==doc||r.evidence.page!==page||!r.current())return [];
+  const candidates=[...(r.whole??[]).filter(a=>!a.evidence.sourceRole).map(a=>({...a,approved:true})),...(r.candidates??[])];
+  const valid=[],section=doc.sections[page-1];
+  for(const a of candidates){
+   if(!r.current()||!a.current())continue;
+   const {ordinals,source,target}=a;
+   if(!cleanArray(ordinals)||ordinals.length<2||ordinals.some((n,k)=>k&&n!==ordinals[k-1]+1)||
+      ordinals.some(n=>entry.lines[n]!==entry.result[n]||entry.unresolved?.[n]!==true)||ordinals.map(n=>section.units[n]?.orig).join(' ')!==source||!cleanContextualCandidate(source,target))continue;
+   let live=true;const current=()=>{try{return live=live&&r.current()&&a.current()&&r.current();}catch{return live=false;}};
+   if(current())valid.push(Object.freeze({ordinals,source,target,group:a.group,approved:a.approved===true,approvedTermsCurrent:typeof a.approvedTermsCurrent==='function'?a.approvedTermsCurrent:null,current}));
+  }
+  const same=(a,b)=>a.source===b.source&&a.target===b.target&&a.ordinals.length===b.ordinals.length&&a.ordinals.every((n,i)=>n===b.ordinals[i]);
+  const disjoint=valid.filter(a=>!valid.some(b=>a!==b&&a.ordinals.some(n=>b.ordinals.includes(n))&&!same(a,b)));
+  return Object.freeze(disjoint.filter((a,i)=>!disjoint.slice(0,i).some(b=>same(a,b))));
  }catch{return [];}
 }
 export function translationAssociationContextualLearningCurrent({doc,entry,page,ordinal,source,target}={}){

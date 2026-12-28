@@ -6,9 +6,10 @@ import {defaultTerms} from './glossary.mjs';
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
-import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
+import {nativeItemOwnershipForDocument,nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
+import {nativeSemanticGroupCurrent,reviewedNativeCompleteGroupTarget} from './source-semantic-group.mjs';
 import {pageSourceContextCurrent} from './upload-coverage.mjs';
-import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent} from './translation-time-association.mjs';
+import {translationAssociationContextualCandidateCurrent,translationAssociationProposalCurrent,currentNativeWholeContextualLearningRows} from './translation-time-association.mjs';
 import {automaticReuseSourceEligible,captureCurrentAutomaticRelationKey,captureCurrentAutomaticSourceKey} from './automatic-translation-memory.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {captureNativeRecoveredCurrentOwner,captureReviewedRecoveredNativeTarget,proveReviewedRecoveredNativeTarget} from './reviewed-recovered-native-target.mjs';
@@ -201,7 +202,23 @@ function groupContextBytes(doc,page,ordinals,source,context,profile,termStamp){
   return {key,stamp};
  }catch{return null;}
 }
-async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,context,sourceProof,readRevision,current,blocked}={}){
+// Capture the actual raw membership of each ordered native member, once.
+// An equal-looking source from another owner or a raw replacement is held.
+function nativeWholeOwnerCurrent(doc,page,list){
+ try{
+  const roster=nativeItemOwnershipForDocument(doc,page),owners=list.map(n=>roster?.rows[n]),raw=owners.flatMap(o=>o?.indices??[]);
+  if(list.length<2||owners.some(o=>o?.role!=='native-extraction-source-items-only'||!o.indices.length)||raw.some((n,i)=>!Number.isSafeInteger(n)||i&&n<=raw[i-1])||
+    roster.rows.some((o,i)=>!list.includes(i)&&o?.indices?.some(n=>raw.includes(n))))return null;
+  const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+  const receipts=list.map(n=>nativeOwnedOrdinaryLineIndicesForDocument(doc,page,n));
+  if(receipts.some((r,i)=>!r||!same(r.lines.flatMap(l=>l.indices),owners[i].indices)))return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=receipts.every((r,i)=>{
+   const now=readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page,ordinal:list[i]});return now?.owner?.sourceSHA===owners[i].sourceSHA&&same(now.owner.indices,owners[i].indices);
+  })&&(()=>{const now=nativeItemOwnershipForDocument(doc,page);return !!now&&!now.rows.some((o,i)=>!list.includes(i)&&o?.indices?.some(n=>raw.includes(n)));})();}catch{return valid=false;}};
+  return current()?current:null;
+ }catch{return null;}
+}
+async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,context,sourceProof,readRevision,current,blocked,nativeGroup}={},committedNative=null){
  try{
   if(!doc?.renderComparison||!hex(doc.fileDigest)||!Number.isSafeInteger(page)||page<1||doc.scannedPages?.includes(page)||!['fab','litho'].includes(profile)||detectDocumentProfile(doc.sections)!==profile||
      [readRevision,current,blocked].some(f=>typeof f!=='function'))return null;
@@ -209,7 +226,11 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
   if(!bytes||bytes.key.length>65536||bytes.stamp.length>262144)return null;
   const list=Object.freeze(ordinals.slice()),refs=list.map(i=>units[i]),proof=doc.publicReconstructedBodyReadingAt?.(page);
   const match=readPublicReconstructedFullRawGroups(proof,{doc,page}).filter(g=>g.exactSupplementalWhole===true&&g.source===source&&g.ordinals.length===list.length&&g.ordinals.every((i,k)=>i===list[k]));
-  if(match.length!==1)return null;const group=match[0];let valid=true,extra=()=>true,extraBound=false;
+  if(match.length>1)return null;
+  const ordinary=committedNative??(nativeGroup&&nativeGroup.sourceProvenance==='native-item-bound'&&nativeGroup.source===source&&nativeGroup.members.length===list.length&&nativeGroup.members.every((m,i)=>m.page===page&&m.ordinal===list[i])&&nativeSemanticGroupCurrent(nativeGroup,doc)?{current:()=>nativeSemanticGroupCurrent(nativeGroup,doc)}:null);
+  const ownerCurrent=!match.length&&ordinary?nativeWholeOwnerCurrent(doc,page,list):null;
+  const group=match[0]??(ownerCurrent?{current:()=>ownerCurrent()&&ordinary.current()&&ownerCurrent()}:null);
+  if(!group)return null;let valid=true,extra=()=>true,extraBound=false;
   const fixed=()=>{if(!valid)return false;try{return valid=extra()&&lexical.current()&&group.current()&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&ordinals.length===list.length&&list.every((i,k)=>ordinals[k]===i&&units[i]===refs[k]&&units[i].text===units[i].orig)&&groupContextBytes(doc,page,list,source,context,profile,lexical.stamp)?.stamp===bytes.stamp&&extra();}catch{return valid=false;}};
   const live=()=>{if(!fixed())return false;try{
    if(current()!==true||!fixed())return valid=false;
@@ -220,6 +241,10 @@ async function exactGroupSourceContext({doc,page,ordinals,source,profile,terms,c
   if(!live())return null;const key=await H(bytes.key);if(!live())return null;
   const prove=async target=>{
    if(!targetOK(source,target)||!live())return false;
+   // An already independently reviewed complete group can re-prove the
+   // exact durable target through its actual private reviewed current role.
+   const prior=nativeGroup&&reviewedNativeCompleteGroupTarget(nativeGroup,doc);
+   if(prior&&prior.source===source&&prior.text===target&&typeof prior.approvedTermsCurrent==='function'&&live()&&prior.approvedTermsCurrent(terms)&&prior.current()&&live()&&prior.approvedTermsCurrent(terms))return true;
    for(const map of [terms,parseGlossary(defaultTerms(profile))]){
     let inferred=false;const r=await renderText(source,map,()=>{inferred=true;throw Error('Verified whole context never infers');},{...context,sourceOrdinal:list[0],allowSentenceRetry:false,allowInstructionRetry:false});
     if(inferred||!live()||r?.verifiedProcedure!==true||r.review||r.issue||r.untranslated||r.pageBoundRecovery||r.sourceOnlyCandidate||r.text!==target)return false;
@@ -270,10 +295,13 @@ export async function lookupVerifiedContextualGroupMemory(memory,input){
 }
 export async function prepareVerifiedContextualGroupLearning(input,{body,target}={}){
  try{
-  const committed=readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals});
+  const native=currentNativeWholeContextualLearningRows(input.doc,body,input.page).filter(g=>g.source===input.source&&g.target===target&&g.ordinals.length===input.ordinals.length&&g.ordinals.every((n,i)=>n===input.ordinals[i]));
+  const supplemental=readCommittedExactSupplementalWhole({doc:input.doc,body,ordinals:input.ordinals}),committed=supplemental??(native.length===1?native[0]:null);
   if(!committed||committed.source!==input.source||committed.target!==target||!committed.current())return null;
-  const r=await exactGroupSourceContext(input);if(!r||!committed.current()||!await r.prove(target)||!committed.current()||!r.live())return null;
-  let valid=true;const live=()=>{try{return valid=valid&&committed.current()&&r.live()&&committed.current();}catch{return valid=false;}};
+  const r=await exactGroupSourceContext(input,supplemental?null:committed);
+  if(!r||!committed.current()||!targetOK(input.source,target)||!(committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms)&&committed.current()&&r.live()&&committed.approvedTermsCurrent(input.terms)||await r.prove(target))||!committed.current()||!r.live())return null;
+  let valid=true;const usedApproved=committed.approved===true&&typeof committed.approvedTermsCurrent==='function'&&committed.approvedTermsCurrent(input.terms);
+  const live=()=>{try{return valid=valid&&committed.current()&&r.live()&&committed.current()&&(!usedApproved||committed.approvedTermsCurrent(input.terms));}catch{return valid=false;}};
   if(!live())return null;const token=Object.freeze({});tokens.set(token,Object.freeze({key:r.key,text:target,current:live}));return token;
  }catch{return null;}
 }

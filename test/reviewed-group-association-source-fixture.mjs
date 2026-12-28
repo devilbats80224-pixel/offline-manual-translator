@@ -28,7 +28,7 @@ import {readPublicReconstructedPrimaryGroups,readReviewedCompleteNativeGroup,rea
 import {readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
-import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,historyAssociationTargetsMatch,translationAssociationProposalCurrent,liveWholeHistoryEvidenceCurrent} from '../src/translation-time-association.mjs';
+import {sealTranslationAssociationPage,readTranslationAssociationEvidence,historyAssociationEvidence,historyAssociationTargetsMatch,translationAssociationProposalCurrent,liveWholeHistoryEvidenceCurrent,currentNativeWholeContextualLearningRows} from '../src/translation-time-association.mjs';
 import {makeDocumentHistory} from '../src/document-history.mjs';
 import {verifyNativeMainBodyProjectionSource,verifyNativeMainBodyRestoreSource} from './native-main-body-projection-source-fixture.mjs';
 import {prepareNativeMainBodyProjection,nativeMainBodyProjectionRevoked} from '../src/native-main-body-projection.mjs';
@@ -330,6 +330,23 @@ export async function verifyReviewedGroupAssociations(doc,pin,proof,sourceBytes,
   assert.deepEqual(g.members.map(m=>m.ordinal),a.ordinals);assert.ok(g.members.every(m=>m.sourceSHA===H(s.units[m.ordinal].text)));
   assert.equal(g.automaticStore,false);assert.equal(g.paintAuthority,false);assert.equal(g.state,'approved-current-whole-reading');
   assert.equal(translationAssociationProposalCurrent({doc:coverageDoc,entry:body,page:s.p,ordinal:a.ordinals[0],source:a.source,target:a.text}),false);
+ }
+ if(doc.fileDigest==='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'&&pin.page===3){
+  const {prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,readVerifiedContextualLearning}=await import('../src/verified-contextual-memory.mjs');
+  const {learnVerifiedContextualTranslations,readAutomaticMemory}=await import('../src/automatic-translation-memory.mjs');
+  const knownSource='29584747f0809da3580e14b2013c3b584184a15703b985c3c13a344ae9d6f0ac';
+  const native=reviewedNativeCompleteGroupsForPage(coverageDoc,index,lookup).find(g=>H(g.source)===knownSource);
+  const candidate=currentNativeWholeContextualLearningRows(coverageDoc,body,s.p).find(g=>H(g.source)===knownSource);
+  assert.ok(candidate?.approved);assert.deepEqual(candidate.ordinals,[1,2]);assert.ok(candidate.approvedTermsCurrent(terms));
+  const input={doc:coverageDoc,page:s.p,ordinals:candidate.ordinals,source:candidate.source,nativeGroup:native,profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>revision,current:()=>live,blocked:()=>false};
+  const learned=await prepareVerifiedContextualGroupLearning(input,{body,target:candidate.target});assert.ok(learned);assert.ok(readVerifiedContextualLearning(learned));
+  const memory=learnVerifiedContextualTranslations([],[learned,learned]);assert.equal(memory.length,1);
+  const reopened=readAutomaticMemory(serializeAutomaticMemory(memory));assert.equal((await lookupVerifiedContextualGroupMemory(reopened,input))?.text,candidate.target);
+  const changed=new Map(terms);const relevant=[...terms].find(([k])=>candidate.source.toLowerCase().includes(k.toLowerCase()));assert.ok(relevant);changed.set(relevant[0],'不相容的術語');
+  assert.equal(candidate.approvedTermsCurrent(changed),false);assert.equal(await prepareVerifiedContextualGroupLearning({...input,terms:changed},{body,target:candidate.target}),null);
+  assert.equal(await lookupVerifiedContextualGroupMemory(reopened,{...input,nativeGroup:{...native}}),null);
+  assert.equal(await prepareVerifiedContextualGroupLearning(input,{body:{...body},target:candidate.target}),null);
+  assert.equal(await prepareVerifiedContextualGroupLearning({...input,ordinals:[2,1]},{body,target:candidate.target}),null);
  }
  if(whole.length){
   assert.deepEqual(historyAssociationEvidence(evidence,coverageDoc.fileDigest,entries),evidence);

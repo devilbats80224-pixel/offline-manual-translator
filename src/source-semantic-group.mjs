@@ -231,6 +231,24 @@ function captureReviewedSourceUserKeyPolicy(terms,source){
 export function captureReviewedNoteUserKeyPolicy(terms,source){
  return typeof source==='string'&&boundedSourceSHA256(source)==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba'?captureReviewedSourceUserKeyPolicy(terms,source):null;
 }
+// Exact relevant lexical inputs from the actual approved relation, not a
+// caller's replacement Map. A regenerated current terms Map may match only
+// by the same literal relevant keys and values, with no user override.
+function captureApprovedWholeTerms(terms,source){
+ try{
+  const lower=source.toLowerCase(),relevant=k=>lower.includes(k.toLowerCase());
+  const read=map=>{
+   if(Object.getPrototypeOf(map)!==Map.prototype)return null;
+   const d=Object.getOwnPropertyDescriptor(map,'userKeys');
+   if(d&&(!Object.hasOwn(d,'value')||Object.getPrototypeOf(d.value)!==Set.prototype)||!d&&'userKeys' in map)return null;
+   if(d&&[...Set.prototype.values.call(d.value)].some(k=>typeof k!=='string'||!k.trim()||relevant(k)))return null;
+   const rows=[...Map.prototype.entries.call(map)];if(rows.some(([k,v])=>typeof k!=='string'||!k.trim()||typeof v!=='string'))return null;
+   return JSON.stringify(rows.filter(([k])=>relevant(k)).sort((a,b)=>a[0].localeCompare(b[0])));
+  };
+  const before=read(terms);if(before===null)return null;let valid=true;
+  return other=>{if(!valid)return false;try{valid=read(terms)===before;return valid&&read(other)===before&&read(terms)===before;}catch{return false;}};
+ }catch{return null;}
+}
 const reviewedCompleteAssociationScopes=new WeakMap();
 export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,scope,terms,current,blocked}={}){
  try{
@@ -253,7 +271,8 @@ export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,sco
    if(closedCatalogue||prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
    if(!clean(prior.closedFragmentRole?prior.qaSource:source,prior.text,true))return hold('whole-quality-held');
    let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&legacyUserCurrent()&&(!noteUserCurrent||noteUserCurrent())&&prior.current()&&(!glossary||glossary.current())&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
-   return live()?[Object.freeze({...prior,current:live})]:hold('current-context-held');
+   const approvedTermsCurrent=captureApprovedWholeTerms(terms,source);
+   return live()?[Object.freeze({...prior,current:live,approvedTermsCurrent})]:hold('current-context-held');
   });
   const result=Object.freeze({known,active:Object.freeze(active),held:Object.freeze(held),supersessions:reviewedCompleteNativeAssociationSupersessions(proof),sourceOnly:true,automaticStore:false,paintAuthority:false});
   reviewedCompleteAssociationScopes.set(result,{doc,index});return result;
@@ -655,6 +674,16 @@ export function continuedParagraphReadingCurrent(reading,doc){
 export function committedContinuedParagraphReadingCurrent(reading,doc){
  const r=wholeParagraphReadings.get(reading);return !!r?.committed&&continuedParagraphReadingCurrent(reading,doc);
 }
+// Current committed native whole reading is only a candidate for independent
+// semantic reproof. No approval, placement or store authority is minted here.
+export function currentCommittedNativeWholeCandidate(reading,doc,page){
+ try{
+  const r=wholeParagraphReadings.get(reading),g=r?.group;
+  if(!r?.committed||r.doc!==doc||g?.sourceProvenance!=='native-item-bound'||g.members.length<2||g.members.some((m,i)=>m.page!==page||i&&m.ordinal!==g.members[i-1].ordinal+1)||!committedContinuedParagraphReadingCurrent(reading,doc))return null;
+  const ordinals=Object.freeze(g.members.map(m=>m.ordinal)),source=g.source,target=r.text;
+  return Object.freeze({source,target,ordinals,group:g,current:()=>committedContinuedParagraphReadingCurrent(reading,doc)});
+ }catch{return null;}
+}
 // A whole reading from model inference is not independently approved.
 // Only the genuine reviewed target selected above and committed by the
 // existing page transaction may be observed as an approved association.
@@ -677,7 +706,7 @@ export function currentApprovedCommittedParagraphReading(reading,doc,page){
   const priorReviewedParagraphRole=r.priorReviewedParagraph===true&&reading.reviewedPinnedParagraph===true&&r.group.role==='native-continued-paragraph'?'reviewed-native-paragraph-v1':null;
   if(prior?.singleMemberMainRole&&(!singleMemberMain||receipts.get(r.group.token)?.singleMemberMain!==singleMemberMain))return null;
   return Object.freeze({source:r.group.source,text:r.text,ordinals:Object.freeze(r.group.members.map(m=>m.ordinal)),...(prior?.closedFragmentRole?{closedFragmentRole:prior.closedFragmentRole}:{}),...(singleMemberMain||nativeSingletonMain?{singleMemberMainRole:singleMemberMain??nativeSingletonMain}:{}),...(priorReviewedParagraphRole?{priorReviewedParagraphRole}:{}),
-    current:()=>committedContinuedParagraphReadingCurrent(reading,doc)&&(!nativeSingletonOwnerCurrent||nativeSingletonOwnerCurrent())});
+    approvedTermsCurrent:r.approvedTermsCurrent,current:()=>committedContinuedParagraphReadingCurrent(reading,doc)&&(!nativeSingletonOwnerCurrent||nativeSingletonOwnerCurrent())});
  }catch{return null;}
 }
 // Only a still-current pending reading can cross the page commit boundary.
@@ -822,7 +851,7 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
 // Closed diagnostic vocabulary. This is an observation of the live renderer
 // and whole-source QA, never an inference or authority to accept a target.
 const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false}={}){
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false,wholeReading=null}={}){
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
  const legacyComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.legacyCompleteRole===true;
@@ -851,12 +880,22 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
   const priorReviewedParagraph=group.role==='native-continued-paragraph'&&prior.priorPinnedParagraph===true;
   const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true,...(priorReviewedParagraph?{reviewedPinnedParagraph:true}:{})});
-  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:singleton?prior.sourceProofCurrent:prior.current,priorReviewedParagraph,valid:true});
+  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:singleton?prior.sourceProofCurrent:prior.current,approvedTermsCurrent:captureApprovedWholeTerms(reviewedTerms,group.source),priorReviewedParagraph,valid:true});
   return continuedParagraphReadingCurrent(reading,doc)?reading:null;
  }
  // Unreviewed or stale short steps must use the existing independent row
  // pipeline. Never generate a new grouped draft or mark the rows translated.
  if(short||singleton||completeReview||reviewedPinnedOnly===true)return null;
+ // A current contextual whole hit was independently proved by the caller's
+ // contextual reader. Keep it as a reading (not reviewed or paint authority).
+ // Refused/stale hits must not fall through to another inference.
+ if(wholeReading){
+  const text=wholeReading.text,readCurrent=()=>live()&&wholeReading.current()===true&&live();
+  if(!readCurrent()||!accept(text)||!screenNativeSemanticGroup(group,doc,{text},{maintenance,current:readCurrent})||!readCurrent())return null;
+  const reading=Object.freeze({group,text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
+  wholeParagraphReadings.set(reading,{doc,group,text,current:readCurrent,valid:true});
+  return continuedParagraphReadingCurrent(reading,doc)?reading:null;
+ }
  const drafts=[];
  for(const part of parts){
   if(!live())return null;
