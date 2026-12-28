@@ -391,12 +391,12 @@ test('actual page selection during reserved Save invalidates old UI ticket and r
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
  const onchange=app.slice(app.indexOf("$('pdf-compare-page').onchange="),app.indexOf('let nativeSelectionEpoch='));
  for(const scenario of ['stable','latest','close','selection','cancel','document']){
-  const {job}=unseen(),entered=Promise.withResolvers(),done=Promise.withResolvers(),committed=[],calls=[];const elements=new Map();
+  const {job}=unseen(),entered=Promise.withResolvers(),done=Promise.withResolvers(),selectedMount=Promise.withResolvers(),committed=[],calls=[],deferredCalls=[];const elements=new Map();
   job.doc.export=async(_im,_rep,p,cs)=>{calls.push(p);if(p===1&&calls.length===1){entered.resolve();await done.promise;}return {direct:!!cs,layout:[],overflow:[],laidOutPages:1};};
-  const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},value:'1',hidden:false,replaceWith(c){if(id==='pdf-compare-after')committed.push(c.page);}});return elements.get(id);};
+  const $=id=>{if(!elements.has(id))elements.set(id,{dataset:{},value:'1',hidden:false,replaceWith(c){if(id==='pdf-compare-after'){committed.push(c.page);if(c.page===2)selectedMount.resolve();}}});return elements.get(id);};
   const env={...currentPreviewHarness(),$,
    compareJob:job,current:job,compareTicket:0,nativeSelectionEpoch:1,cancelled:false,syntheticPublic:false,fullSopOffline:false,__LITE__:false,
-   pdfPreviewSaveReserved,deferPdfPreviewSelection,promotePdfPreview,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
+   pdfPreviewSaveReserved,deferPdfPreviewSelection:(j,current,render)=>deferPdfPreviewSelection(j,current,()=>{deferredCalls.push('render');render();}),promotePdfPreview,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
    effectiveFigureInput,corrections:[],captureReviewedFigureInput:()=>()=>true,reviewedRasterNotes:async(_j,_p,v)=>v,retainReviewedFigure:()=>{},
    hasSourceReviewedRaster:()=>false,hasCommittedPdfPreviewPage:()=>false,imageOnlyPreviewCurrent:()=>true,
    capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,getPdfPreviewOutput,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,bindCommittedRenderFrame,
@@ -417,7 +417,12 @@ test('actual page selection during reserved Save invalidates old UI ticket and r
    if(scenario==='document')job.doc={...job.doc};
    assert.equal(reservePdfPreviewForSave(job,generation(job),()=>true),null);
   }finally{r.release();done.resolve();}
-  await new Promise(r=>setImmediate(r));const accepted=['stable','latest'].includes(scenario);
+  const accepted=['stable','latest'].includes(scenario);
+  // Actual visible render yields to the input queue before export, so one
+  // setImmediate is not a committed-frame criterion. Wait only for the
+  // exact selected mounted Canvas, not an arbitrary deadline extension.
+  let timer;try{if(accepted)await Promise.race([selectedMount.promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Expected actual selected page mount; '+$('pdf-compare-note').textContent)),2000);})]);else await new Promise(r=>setImmediate(r));}finally{clearTimeout(timer);}
+  assert.deepEqual(deferredCalls,accepted?['render']:[],scenario+' exact deferred dispatch');
   assert.deepEqual(calls,accepted?[1,2]:[1],scenario);
   assert.deepEqual(committed,accepted?[2]:[],scenario);
   if(accepted)assert.equal($('pdf-compare-stage').dataset.page,'2');
