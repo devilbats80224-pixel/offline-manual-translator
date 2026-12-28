@@ -570,7 +570,7 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
    }
    if(!changed||!exact())return null;
    const token=Object.freeze({previewOnly:true,sourceOnly:true,paintAuthority:false,saveVerified:false});
-   independentScopedOwners.set(token,{before,candidate,viewport,w,h,transform,source,output,mask,ranges,protectedRanges,crossRanges,identityCurrent,originalCurrent,candidateFixed,exact,consume:()=>{consumed=true;}});
+   independentScopedOwners.set(token,{before,candidate,viewport,w,h,transform,source,output,mask,ranges,protectedRanges,crossRanges,identityCurrent,originalCurrent,candidateFixed,exact,available:()=>!consumed,consume:()=>{consumed=true;}});
    return token;
   }catch{return null;}
  }
@@ -581,7 +581,7 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
    if(typeof current!=='function'||!Array.isArray(owners)||owners.length<2||Reflect.ownKeys(owners).length!==owners.length+1)return null;
    const tokens=Array.from({length:owners.length},(_,i)=>{const d=Object.getOwnPropertyDescriptor(owners,String(i));return d&&Object.hasOwn(d,'value')?d.value:null;});if(tokens.some(t=>!t)||new Set(tokens).size!==tokens.length)return null;
    const proofs=tokens.map(t=>independentScopedOwners.get(t)),first=proofs[0];
-   if(!first||first.before!==before||first.candidate!==target||first.viewport!==viewport||proofs.some(p=>!p||p.before!==before||p.viewport!==viewport||p.w!==first.w||p.h!==first.h||!scopedEqual(p.transform,first.transform)||!scopedEqual(p.source,first.source))||new Set(proofs.map(p=>p.candidate)).size!==proofs.length)return null;
+   if(!first||proofs.some(p=>!p||!p.available())||first.before!==before||first.candidate!==target||first.viewport!==viewport||proofs.some(p=>!p||p.before!==before||p.viewport!==viewport||p.w!==first.w||p.h!==first.h||!scopedEqual(p.transform,first.transform)||!scopedEqual(p.source,first.source))||new Set(proofs.map(p=>p.candidate)).size!==proofs.length)return null;
    w=first.w;h=first.h;ctx=target.getContext('2d',{willReadFrequently:true});prior=first.output.slice();
    const ownRefs=()=>owners.length===tokens.length&&tokens.every((t,i)=>{const d=Object.getOwnPropertyDescriptor(owners,String(i));return d&&Object.hasOwn(d,'value')&&d.value===t;});
    const stable=()=>ownRefs()&&proofs.every(p=>p.originalCurrent()&&p.candidateFixed());
