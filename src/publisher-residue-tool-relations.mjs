@@ -2,6 +2,8 @@
 // Preserve explicit direction, wear, replacement material, source identifiers,
 // liquid and figures. Closed full clauses prevent unrelated word senses.
 const fig=x=>x?'（見圖 '+x+'）':'';
+const residueToolReflowSource=/^Moisten the (360 Grit Diamond ScrubPAD) in container of DI water and re-scrub all areas of the decel column using the same technique described above \(UNLOAD (ScrubPAD) AS NECESSARY\), concentrating on the areas of heavier deposition buildup and hard to reach areas throughout the decel column[.] \(See Fig (11)\)$/u;
+export const isPublisherResidueToolReflowSource=source=>typeof source==='string'&&residueToolReflowSource.test(source);
 export function readPublisherResidueToolRelation(t,ctx){if(!ctx)return null;let m;
  if((m=t.match(/^Unload the (360 Grit Diamond ScrubPAD) as needed by wiping onto the (HT4754 UltraSOLV® Sponge) in ONE direction \(See Fig (1, 2 & 3)\)$/u)))return '視需要將 '+m[1]+' 鑽石研磨墊朝單一方向擦過 '+m[2]+' 無塵清潔海綿，以去除研磨墊附著的沉積物'+fig(m[3])+'。';
  if(/^EXAMPLE ABOVE SHOWS ScrubPAD LOADED WITH A DARKER DEPOSITION\. ScrubPAD WILL NOT APPEAR AS LOADED WITH DEPOSITION, BUT THE UNLOADING PROCESS IS A CRITICAL STEP THAT MUST BE FOLLOWED$/u.test(t))return '上方範例顯示 ScrubPAD 研磨墊附著較深色的沉積物。ScrubPAD 研磨墊未必看起來附著這麼多沉積物，但清除研磨墊上沉積物仍是務必執行的重要步驟。';
@@ -22,7 +24,7 @@ export function readPublisherResidueToolRelation(t,ctx){if(!ctx)return null;let 
  if((m=t.match(/^To help unload (ScrubPAD) and (UltraSOLV® Sponge) of deposition, continually return them back into container of DI water as necessary \(See Fig (1 & 2)\)$/u)))return '為利清除 '+m[1]+' 研磨墊及 '+m[2]+' 無塵清潔海綿附著的沉積物，視需要反覆將兩者放回去離子水容器內'+fig(m[3])+'。';
  if((m=t.match(/^It will also be effective to unload the (ScrubPAD) of deposition by pulling across the (UltraSOLV® Sponge) in one direction \(See Fig (3, 4 & 5)\)$/u)))return '將 '+m[1]+' 研磨墊朝單一方向擦過 '+m[2]+' 無塵清潔海綿，也能有效清除研磨墊附著的沉積物'+fig(m[3])+'。';
  if((m=t.match(/^When (Diamond ScrubPAD) and (ScrubTIP®) become worn, replace with second set of (ScrubPAD) and (ScrubTIP®) within PM Kit$/u)))return '當 '+m[1]+' 鑽石研磨墊及 '+m[2]+' 研磨頭磨耗時，使用保養套件內第二組 '+m[3]+' 研磨墊及 '+m[4]+' 研磨頭更換。';
- if((m=t.match(/^Moisten the (360 Grit Diamond ScrubPAD) in container of DI water and re-scrub all areas of the decel column using the same technique described above \(UNLOAD (ScrubPAD) AS NECESSARY\), concentrating on the areas of heavier deposition buildup and hard to reach areas throughout the decel column[.] \(See Fig (11)\)$/u)))return '在去離子水容器內沾濕 '+m[1]+' 鑽石研磨墊，使用上述相同技術重新刷洗減速柱所有區域（視需要清除 '+m[2]+' 研磨墊附著的沉積物），著重於減速柱上沉積物累積較多及難以觸及的區域'+fig(m[3])+'。';
+ if((m=t.match(residueToolReflowSource)))return '在去離子水容器內沾濕 '+m[1]+' 鑽石研磨墊，使用上述相同技術重新刷洗減速柱所有區域（視需要清除 '+m[2]+' 研磨墊附著的沉積物），著重於減速柱上沉積物累積較多及難以觸及的區域'+fig(m[3])+'。';
  if((m=t.match(/^Cover the ESC to prevent scratching\. Lightly scrub the upper ceramic areas with the (HT4540A-10 UltraSOLV® ScrubPAD) to remove residue\. Occasionally wipe scrubbed areas with (HT4754 UltraSOLV® Sponge) to remove loosened residue\. The same sponge can also be used to “unload” the (ScrubPAD) for maximum effectiveness[.] \(See steps (3 & 4)\)$/u)))return '覆蓋 ESC 以防刮傷。使用 '+m[1]+' 研磨墊輕刷上方陶瓷區域，去除殘留物。不時使用 '+m[2]+' 無塵清潔海綿擦拭已刷洗的區域，清除鬆動的殘留物。同一海綿也可用來清除 '+m[3]+' 研磨墊附著的沉積物，以獲得最佳清潔效果（見步驟 '+m[4]+'）。';
  // Same complete printed component procedure in two manuals; one source
  // page splits its final word. The split requires exact adjacent row evidence.
@@ -35,4 +37,21 @@ export function readPublisherResidueToolRelation(t,ctx){if(!ctx)return null;let 
  if(t==='ScrubPAD®, lightly dampened with IPA or DI Water, to scrub around the ESC. Use the UltraSOLV® Sponge to unload deposition from the ScrubPAD®.'&&ctx.prev==='6. Detailed Cleaning: For areas needing further cleaning, use the 800 Grit Diamond'&&/^7\. ScrubBELT® Assembly:/u.test(ctx.next??''))return 'ScrubPAD® 研磨墊（使用 IPA 或去離子水稍微沾濕），刷洗 ESC 周圍。使用 UltraSOLV® 無塵清潔海綿清除 ScrubPAD® 研磨墊附著的沉積物。';
  if(t==='6. Detailed Cleaning: For areas needing further cleaning, use the 800 Grit Diamond'&&ctx.next==='ScrubPAD®, lightly dampened with IPA or DI Water, to scrub around the ESC. Use the UltraSOLV® Sponge to unload deposition from the ScrubPAD®.'&&/^7\. ScrubBELT® Assembly:/u.test(ctx.next2??''))return '6. 細部清潔：需要進一步清潔的區域，使用 800 Grit 鑽石';
  return null;
+}
+
+// Bind an already committed independently approved target to the current
+// closed relation. A known equally correct wording is not a reason to
+// retranslate the paragraph or substitute a different string at paint.
+export function resolvePublisherResidueToolCommittedTarget(source,ctx,committed){
+ const canonical=readPublisherResidueToolRelation(source,ctx);
+ if(typeof canonical!=='string'||typeof committed!=='string'||!committed)return null;
+ if(committed===canonical)return Object.freeze({canonical,target:committed,variant:false});
+ // Exact full publisher clause only: 清潔研磨墊 and 研磨墊 denote the
+ // same explicitly named ScrubPAD here. Never normalize across arbitrary
+ // text, erase operations, or accept an unreviewed candidate from QA alone.
+ if(!isPublisherResidueToolReflowSource(source))return null;
+ const phrase='視需要清除 ScrubPAD 研磨墊附著的沉積物',i=canonical.indexOf(phrase);
+ if(i<0||canonical.indexOf(phrase,i+phrase.length)>=0)return null;
+ const reviewed=canonical.slice(0,i)+phrase.replace('ScrubPAD 研磨墊','ScrubPAD 清潔研磨墊')+canonical.slice(i+phrase.length);
+ return committed===reviewed?Object.freeze({canonical,target:committed,variant:true}):null;
 }

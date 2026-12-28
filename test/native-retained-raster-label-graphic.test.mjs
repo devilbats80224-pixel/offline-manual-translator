@@ -1,0 +1,52 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {PDFDocument,PDFName,PDFRawStream} from 'pdf-lib';
+import {deflateSync} from 'node:zlib';
+import {readRetainedRasterLabelImage,readRetainedRasterLabelState} from '../src/native-retained-raster-label-graphic.mjs';
+import {readNativePageResourceWitness} from '../src/pdf-native-resource-witness.mjs';
+import {captureNativeRasterLabelRetainedResourceIntent,readNativeRasterLabelRetainedResourceIntent} from '../src/native-reviewed-raster-label-source.mjs';
+const N=PDFName.of;
+async function specimen(){
+ const d=await PDFDocument.create(),page=d.addPage([40,40]),c=d.context,raw=Uint8Array.from(deflateSync(new Uint8Array(12).fill(4))),maskBytes=Uint8Array.from(deflateSync(new Uint8Array(4).fill(127)));
+ const stream=(data,fields)=>c.register(PDFRawStream.of(c.obj({Type:'XObject',Subtype:'Image',BitsPerComponent:8,Width:2,Height:2,Filter:'FlateDecode',Length:data.length,...fields}),data));
+ const mask=stream(maskBytes,{ColorSpace:'DeviceGray'}),image=stream(raw,{ColorSpace:'DeviceRGB',SMask:mask}),opaque=stream(raw,{ColorSpace:'DeviceRGB'}),state=c.register(c.obj({Type:'ExtGState',BM:'Normal',ca:.8}));
+ const text=c.register(c.flateStream(new TextEncoder().encode('q /gs0 gs /Im0 Do Q')));page.node.set(N('Contents'),text);
+ page.node.set(N('Resources'),c.obj({XObject:{Im0:image},ExtGState:{gs0:state},Font:{},ProcSet:[]}));
+ return {d,c,mask,image,opaque,state};
+}
+test('masked direct image and nonneutral Normal state are retained source facts only, old generic and forged routes remain denied',async()=>{
+ const {d,c,mask,image,opaque,state}=await specimen();
+ assert.deepEqual(readRetainedRasterLabelImage(d,image),{kind:'retained-direct-image',softMask:true,sourceOnly:true,paintAuthority:false});
+ assert.equal(readRetainedRasterLabelImage(d,opaque).softMask,false);
+ assert.deepEqual(readRetainedRasterLabelState(d,state),{kind:'retained-normal-graphics-state',sourceOnly:true,paintAuthority:false});
+ assert.equal(await readNativePageResourceWitness({document:d,pageNumber:1,ordered:true,adaptiveDecorationResources:true}),null);
+ const fake=Object.freeze({sourceOnly:true,paintAuthority:false});assert.equal(captureNativeRasterLabelRetainedResourceIntent(fake,{}),null);assert.equal(readNativeRasterLabelRetainedResourceIntent(fake,{sourceSha:'a'.repeat(64),pageNumber:1}),null);
+ assert.equal(await readNativePageResourceWitness({document:d,pageNumber:1,ordered:true,adaptiveDecorationResources:true,retainedRasterLabelIntent:fake,scopedOriginalSha:'a'.repeat(64)}),null);
+ const img=c.lookup(image),a=c.lookup(mask);
+ img.dict.set(N('SMask'),opaque);assert.equal(readRetainedRasterLabelImage(d,image),null);
+ img.dict.set(N('SMask'),image);assert.equal(readRetainedRasterLabelImage(d,image),null);
+ img.dict.set(N('SMask'),mask);a.dict.set(N('Width'),c.obj(3));assert.equal(readRetainedRasterLabelImage(d,image),null);
+ a.dict.set(N('Width'),c.obj(2));a.dict.set(N('ColorSpace'),N('DeviceRGB'));assert.equal(readRetainedRasterLabelImage(d,image),null);
+ const gs=c.lookup(state);gs.set(N('ca'),c.obj(1.1));assert.equal(readRetainedRasterLabelState(d,state),null);
+ gs.set(N('ca'),c.obj(.8));gs.set(N('SMask'),mask);assert.equal(readRetainedRasterLabelState(d,state),null);
+ gs.delete(N('SMask'));gs.set(N('BM'),N('Multiply'));assert.equal(readRetainedRasterLabelState(d,state),null);
+});
+import {retainedRasterLabelSelectedShowOpacity} from '../src/native-adaptive-authored-font.mjs';
+test('retained state source-only never mistakes an inherited translucent, masked or nonnormal selected glyph for opaque',()=>{
+ const OPS=Object.fromEntries(['showText','save','restore','setGState','paintFormXObjectBegin','paintFormXObjectEnd','beginGroup','endGroup','beginAnnotation','endAnnotation'].map((k,i)=>[k,i+1]));
+ const op=(k,...pairs)=>[OPS[k],k==='setGState'?[pairs]:[]],show=op('showText'),save=op('save'),restore=op('restore');
+ const check=(rows,index)=>retainedRasterLabelSelectedShowOpacity({fnArray:rows.map(x=>x[0]),argsArray:rows.map(x=>x[1])},OPS,[index]);
+ assert.equal(check([show],0),true);
+ assert.equal(check([save,op('setGState',['ca',.7]),show,restore],2),false);
+ assert.equal(check([save,op('setGState',['ca',.7]),restore,show],3),true);
+ assert.equal(check([op('setGState',['ca',.7]),op('setGState',['ca',1]),show],2),true);
+ assert.equal(check([op('setGState',['BM','multiply']),show],1),false);
+ assert.equal(check([op('setGState',['BM','multiply']),op('setGState',['BM','source-over']),show],2),true);
+ assert.equal(check([op('setGState',['SMask',true]),show],1),false);
+ assert.equal(check([op('setGState',['SMask',true]),op('setGState',['SMask',false]),show],2),true);
+ assert.equal(check([op('setGState',['ca',.7],['ca',1]),show],1),false);
+ assert.equal(check([op('setGState',['TR',null]),op('setGState',['ca',1]),show],2),false);
+ assert.equal(check([save,op('setGState',['TR',null]),restore,show],3),true);
+ assert.equal(check([op('beginGroup'),show,op('endGroup')],1),false);
+ assert.equal(check([op('beginGroup'),op('endGroup'),show],2),true);
+ assert.equal(check([save,show,op('endGroup')],1),false);
+});

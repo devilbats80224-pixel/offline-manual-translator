@@ -1,3 +1,4 @@
+import {readRetainedRasterLabelImage,readRetainedRasterLabelState} from './native-retained-raster-label-graphic.mjs';
 import {readPreservedRasterResourceClosure} from './pdf-preserved-raster-resource-closure.mjs';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 export {fo13NativeEdition};
@@ -115,6 +116,27 @@ function typedImage(img){
  return {type:'XObject',subtype:'Image',bitsPerComponent:8,colorSpace,imageMask:false,mask:false,smask:false,alternate:false};
 }
 
+// A narrow adaptive source-only role for a directly executed opaque image
+// and exact default-compatible graphics state. It does not call an unknown
+// mask, pattern, alpha or blending mode neutral. The entire resource graph
+// is sealed and unchanged, and the caller must independently prove raster
+// geometry disjoint and all foreign pixels unchanged.
+function typedAdaptiveDecorationExt(v){
+ if(!(v instanceof PDFDict)||!eq(v.keys().map(s).sort(),['/AIS','/BM','/CA','/OP','/OPM','/SA','/SMask','/Type','/ca','/op'])||
+    s(v.get(N('Type')))!=='/ExtGState'||s(v.get(N('BM')))!=='/Normal'||s(v.get(N('SMask')))!=='/None'||
+    ['CA','ca','OPM'].some(k=>!(v.get(N(k)) instanceof PDFNumber)||v.get(N(k)).asNumber()!==1)||
+    ['AIS','OP','op'].some(k=>v.get(N(k))!==PDFBool.False)||v.get(N('SA'))!==PDFBool.True)return null;
+ return Object.freeze({Type:'ExtGState',BM:'Normal',CA:1,ca:1,OP:false,op:false,OPM:1,SA:true,AIS:false,SMask:'None',sourceOnly:true,paintAuthority:false});
+}
+function typedAdaptiveDecorationImage(img){
+ if(!(img instanceof PDFRawStream))return null;const d=img.dict,filter=d.get(N('Filter')),params=d.get(N('DecodeParms'));
+ if(!eq(d.keys().map(s).sort(),['/BitsPerComponent','/ColorSpace','/DecodeParms','/Filter','/Height','/Length','/Subtype','/Type','/Width'])||
+    s(d.get(N('Subtype')))!=='/Image'||s(d.get(N('Type')))!=='/XObject'||s(d.get(N('ColorSpace')))!=='/DeviceRGB'||s(d.get(N('BitsPerComponent')))!=='8'||
+    !(filter instanceof PDFArray)||filter.size()!==1||s(filter.get(0))!=='/DCTDecode'||!(params instanceof PDFArray)||params.size()!==1||
+    !(params.get(0) instanceof PDFDict)||params.get(0).keys().length!==0||
+    !['Width','Height'].every(k=>d.get(N(k)) instanceof PDFNumber&&Number.isSafeInteger(d.get(N(k)).asNumber())&&d.get(N(k)).asNumber()>0&&d.get(N(k)).asNumber()<=8192))return null;
+ return Object.freeze({type:'XObject',subtype:'Image',colorSpace:'DeviceRGB',bitsPerComponent:8,filter:'DCTDecode',emptyDecodeParams:true,sourceOnly:true,paintAuthority:false});
+}
 // Exact public TEL APPNOTE first-page structural exception. The caller must
 // hash its sealed original bytes independently, and the parsed page's entire
 // resource graph and original raw content references must agree. These facts
@@ -279,11 +301,13 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false,retainedRasterLabelIntent=null}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
+  const retained=retainedRasterLabelIntent===null?null:await import('./native-reviewed-raster-label-source.mjs').then(m=>m.readNativeRasterLabelRetainedResourceIntent(retainedRasterLabelIntent,{sourceSha:scopedOriginalSha,pageNumber}));
+  if(retainedRasterLabelIntent!==null&&(!retained||!adaptiveDecorationResources||!ordered||preservedRasterResources||soleOverprintModeResources))return null;
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||(preservedRasterResources||soleOverprintModeResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
@@ -312,6 +336,8 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   const modeOnly=soleOverprintModeResources?solePageOverprintMode(tokens,r,p):null,modeOnlyClosure=modeOnly?await boundedGraphReceipt(document,r):null;
   if(soleOverprintModeResources&&!modeOnlyClosure)return null;
   if(preservedRasterResources&&!preserved)return null;
+  const adaptiveDecorationClosure=adaptiveDecorationResources?await boundedGraphReceipt(document,r):null;
+  if(adaptiveDecorationResources&&!adaptiveDecorationClosure)return null;
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
     const raw=tokens[i-2];if(raw?.kind!=='name')return null;
@@ -321,7 +347,9 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
     if(!(table instanceof PDFDict)||!(table.get(key) instanceof PDFRef))return null;
     const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key))??(modeOnly?.name===raw.word?modeOnly.facts:null);
-    const facts=ordinary??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
+    const decorated=adaptiveDecorationClosure?(t.word==='Do'?typedAdaptiveDecorationImage(table.lookup(key)):typedAdaptiveDecorationExt(table.lookup(key))):null;
+    const retainedGraphic=retained&&adaptiveDecorationClosure?(t.word==='Do'?readRetainedRasterLabelImage(document,table.get(key)):readRetainedRasterLabelState(document,table.get(key))):null;
+    const facts=ordinary??decorated??retainedGraphic??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
       (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null)??
       (preserved&&(t.word==='Do'?preserved.images:preserved.states).includes(raw.word)?Object.freeze({preservedRasterResourceClosure:preserved.digest,ref:s(table.get(key)),kind:t.word==='Do'?'preserved-image':'opaque-normal-state'}):null);
@@ -329,7 +357,8 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {})};
+  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {}),...(adaptiveDecorationClosure?{adaptiveDecorationResourceClosure:adaptiveDecorationClosure.digest}: {}),...(retained?{retainedRasterLabelResourceClosure:adaptiveDecorationClosure.digest}: {})};
+  if(retained&&(retained.current()!==true||!sameResourceReceipt(await boundedGraphReceipt(document,r),adaptiveDecorationClosure)))return null;
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{

@@ -30,6 +30,8 @@ export function readPublisherStructuralRelation(t,ctx){if(!ctx)return null;let m
  if(t==='Metal Etch Chamber – Post-Clean'&&ctx.prev==='Metal Etch Chamber – Pre-Clean')return '金屬蝕刻腔室－清潔後';
  if(t==='METAL ETCH CHAMBER AFTER'&&ctx.prev==='METAL ETCH CHAMBER BEFORE')return '金屬蝕刻腔室清潔後';
  if((m=t.match(/^(TEL Lithius Clean Track) – (COATER|DEVELOPER|BAKE OVEN STACK|PRA ROBOT HANDLER) PM:$/u)))return m[1]+'－'+telParts[m[2]]+'保養：';
+ // Complete named schedule header; retain printed equipment identity.
+ if((m=t.match(/^(TEL Lithius Cleantrack) SCHEDULED PM:$/iu)))return m[1]+' 定期保養：';
  if((m=t.match(/^(TEL Lithius Cleantrack) (Developer PM|BakeOven Stack PM|Exterior Clean) uses (MiraWIPE) lightly dampened with DI Water only\. Please view video link on how to properly lightly dampen (25pk) (MiraWIPE) with DI Water[.]$/u))){const task={'Developer PM':'顯影機保養','BakeOven Stack PM':'烘箱堆疊模組保養','Exterior Clean':'外部清潔'}[m[2]];return m[1]+' '+task+'只使用去離子水稍微沾濕的 '+m[3]+' 高纖無塵布。請觀看影片連結，了解如何正確使用去離子水將 '+m[4]+' '+m[5]+' 高纖無塵布稍微沾濕。';}
  if(/^TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM DEGAS CHAMBER$/u.test(t))return '有效清除 Degas 腔室內造成粒子缺陷的微粒。';
  if((m=t.match(/^TO EFFECTIVELY REMOVE THE DEPOSITION ON THE EDGE OF THE (APPLIED MATERIALS®\* PRODUCER®) HEATER ASSEMBLY IN A TIMELY MANNER IMPROVING WAFER UNIFORMITY$/u)))return '及時有效去除 '+m[1]+' 加熱器總成邊緣的沉積物，以改善晶圓均勻性。';
