@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from '../src/fresh-generic-association-receipt.mjs';
+import {serializeAutomaticMemory} from '../src/automatic-translation-memory.mjs';
+const key='1'.repeat(64),foreign='2'.repeat(64),text='已驗證的完整譯句。',genericSource='A verified complete ordinary sentence.';
+test('fresh generic receipt requires actual durable changed bytes, new key, exact target and live token',()=>{
+ const token={},p={key,text,genericSource},old=[{key:foreign,translation:'既有。'}],next=[...old,{key,translation:text}],read=t=>t===token?p:null;
+ const input={base:old,next,tokens:[token],read,active:()=>true,serialize:serializeAutomaticMemory,beforeBytes:serializeAutomaticMemory(old),observedBytes:serializeAutomaticMemory(next),ownWriteConfirmed:true};
+ const fresh=captureFreshGenericAssociationReceipts(input);
+ assert.equal(fresh.length,1);assert.equal(fresh[0].key,key);assert.equal(freshGenericAssociationReceiptsCurrent(fresh,next,read,()=>true),true);
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,observedBytes:input.beforeBytes}),[]);
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,ownWriteConfirmed:false}),[],'matching readback without own successful write must not earn fresh credit');
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,base:next,beforeBytes:input.observedBytes}),[]);
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,read:()=>({key,text})}),[]);
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,read:()=>({...p,text:'不同。'})}),[]);
+ assert.deepEqual(captureFreshGenericAssociationReceipts({...input,active:()=>false}),[]);
+ assert.equal(freshGenericAssociationReceiptsCurrent(fresh,next,()=>null,()=>true),false);
+ assert.equal(freshGenericAssociationReceiptsCurrent(fresh,[...old,{key,blocked:true}],read,()=>true),false);
+ assert.equal(freshGenericAssociationReceiptsCurrent(fresh,next,()=>{next[1].translation='其他。';return p;},()=>true),false);
+});

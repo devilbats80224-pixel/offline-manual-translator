@@ -7,6 +7,7 @@ import {prepareReviewedRecoveredNativeTargetPage} from './reviewed-recovered-nat
 import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {prepareVerifiedContextualLearning,readVerifiedContextualLearning,lookupVerifiedContextualMemory,prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,reprovePendingVerifiedContextualProposal,reprovePendingVerifiedContextualGroupProposal} from './verified-contextual-memory.mjs';
 import {installVerifiedContextualBackfill} from './verified-contextual-backfill.mjs';
+import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from './fresh-generic-association-receipt.mjs';
 import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,readReviewedNativeParagraphAdaptiveOwner} from './native-paragraph-physical-runtime.mjs';
 import {stickyHeldConfirmationCurrent,takeHeldConfirmationRecord,takeOwnerContinuationRecord} from './ocr-coverage.mjs';
@@ -2992,9 +2993,12 @@ function captureAssociationBatchTerminalCurrent(job){
  const doc=job.doc,output=job.sections,images=job.imageSections,revision=coverageRevision(job);
  const token=captureOutputCoverageContext(doc,output,images,revision);
  const evidence=JSON.stringify(readTranslationAssociationEvidence(doc,output));
+ const incremental=job.automaticBatchSummary?.incrementalNewPairs>0?job.automaticIncrementalCurrent:null;
+ if(job.automaticBatchSummary?.incrementalNewPairs>0&&typeof incremental!=='function')return ()=>false;
  let valid=true;
  return ()=>{if(!valid)return false;try{return valid=job.doc===doc&&job.sections===output&&job.imageSections===images&&readyDocument(job)&&
-   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence;}catch{valid=false;return false;}};
+   outputCoverageCurrent(token,doc,output,images,coverageRevision(job))&&JSON.stringify(readTranslationAssociationEvidence(doc,output))===evidence&&
+   (!incremental||job.automaticIncrementalCurrent===incremental&&incremental());}catch{valid=false;return false;}};
 }
 function updateAssociationBatchTerminal(job){
  if(job===current&&job?.associationBatchTerminal&&job.associationBatchTerminalCurrent?.())$('progress').dataset.associationBatchTerminal=JSON.stringify(job.associationBatchTerminal);
@@ -3532,6 +3536,8 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
  }
 }
 const contextualFlushes=new WeakMap(),contextualRetryTimers=new WeakMap();
+// Only actual fresh generic keys inserted by this job's early durable CAS.
+const incrementalGenericReceipts=new WeakMap();
 function scheduleContextualRetry(job){
  if(contextualRetryTimers.has(job)||!contextualLearningEnabled(job))return;
  const queue=contextualLearningQueues.get(job),id=setTimeout(()=>{contextualRetryTimers.delete(job);if(contextualLearningQueues.get(job)===queue&&contextualLearningEnabled(job))void flushCommittedContextualPages(job,false);},1000);
@@ -3559,33 +3565,42 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   const next=learnVerifiedContextualTranslations(base,tokens,{allowed,onReport:r=>{report=r;}});
   if(!allowed())return;capacity=!!report?.capacityHeld;
   const exact=serializeAutomaticMemory(next);
-  const publish=async changed=>{
+  const publish=async (changed,observedBytes,ownWriteConfirmed=false)=>{
    if(!allowed())return;
    const resolved=tokens.filter(t=>verifiedContextualAssociationResolved(next,t));
+   const fresh=changed&&ownWriteConfirmed?captureFreshGenericAssociationReceipts({base,next,tokens:resolved,read:readVerifiedContextualLearning,active:allowed,serialize:serializeAutomaticMemory,beforeBytes:bytes,observedBytes,ownWriteConfirmed}):[];
+   if(!allowed())return;
    const stored=changed?exact:bytes;automaticMemory=next;automaticMemoryStoredBytes=stored;
    const confirmed=await Promise.all(resolved.map(t=>clearResolvedPendingVerifiedAssociation(pendingAssociationStorage(),next,t)));
    if(!lease()||automaticMemory!==next||automaticMemoryStoredBytes!==stored)return;
    for(let i=queue.length-1;i>=0;i--)if(resolved.includes(queue[i]))queue.splice(i,1);
    if(!queue.length){contextualLearningQueues.delete(job);job.contextualPendingNotDurable=false;}
-   if(report){const prior=job.contextualBatchSummary;job.contextualBatchSummary={...Object.fromEntries(Object.keys(report).map(k=>[k,(prior?.[k]??0)+report[k]])),durableReadback:true,changed};}
+   if(report){
+    const prior=job.contextualBatchSummary,previous=incrementalGenericReceipts.get(job);
+    job.contextualBatchSummary={...Object.fromEntries(Object.keys(report).map(k=>[k,(prior?.[k]??0)+report[k]])),durableReadback:true,changed};
+    const records=new Map((previous?.summary===prior?previous.records:[]).map(r=>[r.key,r]));
+    for(const r of fresh)if(!records.has(r.key))records.set(r.key,r);
+    if(records.size)incrementalGenericReceipts.set(job,Object.freeze({summary:job.contextualBatchSummary,records:Object.freeze([...records.values()])}));
+    else incrementalGenericReceipts.delete(job);
+   }
    if(confirmed.some(x=>!x))job.contextualPendingNotDurable=true;queueFolderBackup();refreshMemory();
   };
   // An unchanged in-memory ledger is not a fresh durable readback. Check
   // it against the actual existing local record before clearing intent.
   if(next===base){try{const durable=await vettedMemory.start(),data=durable?.data;if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
-   if(data.automatic===bytes){await publish(false);return;}
+   if(data.automatic===bytes){await publish(false,data.automatic);return;}
    const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;continue;
    }catch{return;}}
   try{
    const readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:bytes,corrections:basis.corrections,glossary:basis.glossary}});
-   if(readback?.data?.automatic===exact&&allowed()){await publish(true);return;}
+   if(readback?.data?.automatic===exact&&allowed()){await publish(true,readback.data.automatic,true);return;}
   }catch{}
   if(!allowed())return;
   try{
    const durable=await vettedMemory.start(),data=durable?.data;
    if(!allowed()||durable.cleared||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary)return;
-   if(data.automatic===exact){await publish(true);return;}
+   if(data.automatic===exact){await publish(true,data.automatic);return;}
    const fresh=readAutomaticMemory(data.automatic);if(typeof data.automatic!=='string'||data.automatic!==''&&serializeAutomaticMemory(fresh)!==data.automatic)return;
    automaticMemory=fresh;automaticMemoryStoredBytes=data.automatic;
   }catch{return;}
@@ -3594,8 +3609,33 @@ async function flushCurrentContextualQueue(job,allowDelayedRetry){
   if(contextualLearningQueues.get(job)?.length&&contextualLearningEnabled(job)){refreshMemory();if(allowDelayedRetry&&!capacity)scheduleContextualRetry(job);}
  }
 }
+// The ordinary final learner may find the key already present because the
+// earlier page CAS inserted it. Re-attest only those exact fresh generic
+// receipts against the real current durable ledger; a hit, retry or restored
+// existing row cannot acquire new-pair credit.
+async function finalizeIncrementalGenericCompletion(job){
+ try{
+  const state=incrementalGenericReceipts.get(job),basis=automaticMemoryBasis,epoch=memoryEpoch;
+  if(!state?.records?.length||job.contextualBatchSummary!==state.summary||!basis||$('page-step').checked)return;
+  let valid=true;
+  const active=()=>{try{return contextualLearningEnabled(job)&&memoryEpoch===epoch&&automaticMemoryBasis===basis&&job.contextualBatchSummary===state.summary;}catch{return false;}};
+  const current=()=>{if(!valid)return false;const memory=automaticMemory;return valid=active()&&freshGenericAssociationReceiptsCurrent(state.records,memory,readVerifiedContextualLearning,()=>active()&&automaticMemory===memory)&&active()&&automaticMemory===memory;};
+  if(!current())return;
+  const memory=automaticMemory,bytes=automaticMemoryStoredBytes,prior=job.automaticBatchSummary,priorState=job.associationBatchState;
+  const durable=await vettedMemory.start(),data=durable?.data;
+  if(!current()||automaticMemory!==memory||automaticMemoryStoredBytes!==bytes||durable?.cleared||data?.automatic!==bytes||data?.corrections!==basis.corrections||data?.glossary!==basis.glossary||serializeAutomaticMemory(memory)!==bytes||job.automaticBatchSummary!==prior||job.associationBatchState!==priorState)return;
+  const completionCount=prior?.incrementalNewPairs>0?prior.completionNewPairs:prior?.newPairs;
+  const completion=priorState==='readback-confirmed'&&prior?.durableReadback===true&&Number.isSafeInteger(completionCount)&&completionCount>=0?completionCount:0;
+  const incremental=state.records.length;
+  if(!current())return;
+  job.automaticIncrementalCurrent=current;
+  job.automaticBatchSummary={...(prior??{}),newPairs:incremental+completion,incrementalNewPairs:incremental,completionNewPairs:completion,durableReadback:true,changed:true};
+  job.associationBatchState='readback-confirmed';
+ }catch{/* Earlier durable rows remain intact; no terminal credit without proof. */}
+}
 async function learnFinishedJob(job){
  await flushCommittedContextualPages(job);
+ try{
  job.associationBatchState='not-eligible';
  // Native pages carry their own sealed source/target observation. An
  // unrelated unfinished page or image must not withhold an already
@@ -3672,6 +3712,7 @@ async function learnFinishedJob(job){
   // corrections, source-bound bundled entries, storage cap or permission.
   const exact=serializeAutomaticMemory(memory),readback=await vettedMemory.save({automatic:exact},{allowed,expected:{automatic:savedBytes,corrections:savedBasis.corrections,glossary:savedBasis.glossary}});if(readback?.data?.automatic!==exact)return;queueFolderBackup();if(allowed()&&automaticMemory===savedState){automaticMemory=memory;automaticMemoryStoredBytes=exact;refreshMemory();if(batchReport){job.automaticBatchSummary={...batchReport,durableReadback:true,changed:true};job.associationBatchState='readback-confirmed';}}}
  catch{/* Manual corrections and the current translation are untouched. */}
+ }finally{if(job.contextualBatchSummary?.durableReadback===true)await finalizeIncrementalGenericCompletion(job);}
 }
 // A private lease exists only while the body scheduler is at an actual
 // committed-page boundary. It shares the active batch/abort controller and
