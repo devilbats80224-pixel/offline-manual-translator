@@ -365,11 +365,61 @@ test('closing shared OCR source destroys once even if idle cleanup has not yet r
  test('actual ordinary figure app preflight skips known roles, vectors independent fresh readings, and refuses stale reuse',async()=>{
  const {readFileSync}=await import('node:fs');const {createMozillaPageBatch,runOrderedMozillaOwners}=await import('../src/mozilla-owner-batch.mjs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');const begin=app.indexOf('        const figurePrepared=new Map();'),end=app.indexOf('        for(const x of data.labels){',begin);assert.ok(begin>=0&&end>begin);
- const args=['__MOZILLA_ENGINE__','syntheticPublic','publicImageRecovery','bulkRecovery','graphicSourceUnknownAt','coverageDoc','index','reviewedNativeOcrPage','j','isPublicTechnicalImagePage','bulkClaims','data','halt','running','activeGlossary','stamp','alternateSourceCurrent','closedOcrReadings','hasNativeLayeredTitleSource','readNativeOcrLineDuplicate','canonicalMiraWipeReading','findScopedCorrection','corrections','memoryScopeFor','acceptsApprovedEtchText','acceptsApprovedBrandText','approvedBrandTerm','approvedEtchEquipmentTerm','p15CursorReading','catalogConflict','scopedLexicalConflict','terms','lexicalResolutionKey','exactVerifiedEquipmentLabel','readApprovedDomainRelation','requireConfirmation','createMozillaPageBatch','runOrderedMozillaOwners','ensureEngine','renderText','requestMeta','coverageContext','closedOcrGuards'];
+ const args=['__MOZILLA_ENGINE__','syntheticPublic','publicImageRecovery','bulkRecovery','graphicSourceUnknownAt','coverageDoc','index','reviewedNativeOcrPage','j','isPublicTechnicalImagePage','bulkClaims','data','halt','running','activeGlossary','stamp','alternateSourceCurrent','closedOcrReadings','hasNativeLayeredTitleSource','readNativeOcrLineDuplicate','canonicalMiraWipeReading','findScopedCorrection','corrections','memoryScopeFor','acceptsApprovedEtchText','acceptsApprovedBrandText','approvedBrandTerm','approvedEtchEquipmentTerm','p15CursorReading','catalogConflict','scopedLexicalConflict','terms','lexicalResolutionKey','exactVerifiedEquipmentLabel','readApprovedDomainRelation','requireConfirmation','createMozillaPageBatch','runOrderedMozillaOwners','ensureEngine','renderText','requestMeta','coverageContext','closedOcrGuards','stopped'];
  const prepare=new Function(...args,'return (async()=>{'+app.slice(begin,end)+';return takeFigurePrepared;})();');
  const labels=[{text:'Wafer',kind:'label'},{text:'Unknown A',kind:'label',box:[0,0,1,1],figure:[0,0,2,2]},{text:'Unknown B',kind:'label',lowConfidenceSourceObservation:true},{text:'Reference',kind:'reference'},{text:'Unknown C',kind:'label',box:[2,2,1,1],figure:[0,0,4,4]}],data={labels};
  const doc={fileDigest:'synthetic',sections:[{units:[{text:'Current local page'}]}]},j={doc},halt=new AbortController(),scope={},sent=[];let valid=true;
  const no=()=>false,nil=()=>null,sourceCurrent=()=>valid,closed=new Map();
- const guards=[];const getter=await prepare(true,false,null,null,no,doc,1,no,j,no,[],data,halt,j,()=> 'stamp','stamp',sourceCurrent,closed,no,no,(_s,v)=>v,nil,{},()=>scope,no,no,s=>s==='Wafer'?'晶圓':null,nil,nil,nil,nil,new Map(),'lexical',nil,nil,()=>{},createMozillaPageBatch,runOrderedMozillaOwners,async()=>({translateBatch(rows){sent.push(rows.map(r=>r.text));return rows.map(r=>({ok:true,target:'測試 '+r.text.slice(-1)}));}}),async(s,_terms,call)=>({text:await call(s,'primary')}),(area,context,source,reason)=>({area,context,source,reason}),scope,guards);
+ const guards=[];const getter=await prepare(true,false,null,null,no,doc,1,no,j,no,[],data,halt,j,()=> 'stamp','stamp',sourceCurrent,closed,no,no,(_s,v)=>v,nil,{},()=>scope,no,no,s=>s==='Wafer'?'晶圓':null,nil,nil,nil,nil,new Map(),'lexical',nil,nil,()=>{},createMozillaPageBatch,runOrderedMozillaOwners,async()=>({translateBatch(rows){sent.push(rows.map(r=>r.text));return rows.map(r=>({ok:true,target:'測試 '+r.text.slice(-1)}));}}),async(s,_terms,call)=>({text:await call(s,'primary')}),(area,context,source,reason)=>({area,context,source,reason}),scope,guards,()=>false);
  assert.deepEqual(sent,[['Unknown A','Unknown B','Unknown C']]);assert.equal(getter(labels[0]),null);assert.equal(getter(labels[3]),null);assert.equal(getter(labels[1]).text,'測試 A');assert.equal(getter(labels[2]).text,'測試 B');assert.equal(getter(labels[4]).text,'測試 C');assert.equal(guards.length,3);valid=false;assert.equal(guards.every(g=>g()),false);assert.throws(()=>getter(labels[1]),/來源已變動/);valid=true;assert.throws(()=>getter(labels[1]),/來源已變動/);
+ });
+
+ test('actual body boundary drains ready independent figure owners and commits ordered across retired interleave tokens',async()=>{
+ const {readFileSync}=await import('node:fs');const {prefetchImagePages,createOrderedImageCommitBuffer}=await import('../src/image-prefetch.mjs');
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const x=app.indexOf('const bodyFigureInterleaves=new WeakMap()'),y=app.indexOf('async function runBatch(eligible)',x);
+ const z=app.indexOf('    const existingStage=prefetch&&!focus?'),e=app.indexOf('    const store=',z);
+ const k=app.indexOf('const item=prefetch.takeReadyNow(early.page'),l=app.indexOf('\n    }',k);
+ assert.ok(x>=0&&y>x&&z>=0&&e>z&&k>=0&&l>k);
+ const construct=new Function('j','prefetch','batch','halt','createOrderedImageCommitBuffer','consumed','committed',app.slice(x,y)+
+  `const pendingImagePrefetch=prefetch,activeBatch=batch,running=j,current={},compareJob=null,cancelled=false;const $=()=>({checked:false,value:'1'}),activeGlossary=()=> 'terms',nativeSourceGraph=x=>x,previewPageWaitingForImages=()=>false,reviewedNativeOcrPage=()=>false,isPublicTechnicalImagePage=()=>false,bulkClaimAt=()=>[],graphicSourceUnknownAt=()=>false;
+  async function translateImages(j,prefetch,{bodyInterleave}){const early=bodyFigureInterleaves.get(bodyInterleave),focus=null,stamp='terms',imageJobDocument=j.doc;const stopped=()=>!early.live(),commit=(page,section)=>{j.imageSections.push(section);committed.push(page);};
+  `+app.slice(z,e)+`
+  const consume=async(page,data)=>{consumed.push(page);staged.store(page,data,null,early.durableCurrent);};
+  `+app.slice(k,l)+`
+  }
+  return {drain:()=>consumeReadySelectedFigureDuringBody(j,halt.signal,prefetch,batch),buffer:()=>bodyFigureStageBuffers.get(prefetch)?.buffer};`);
+ const job={doc:{scanIllustrations(){},sections:Array.from({length:6},(_,i)=>({p:i+1,units:[{text:'Source '+i}]}))},sections:Array.from({length:6},(_,i)=>({lines:['Source '+i],result:['翻譯 '+i],unresolved:[false]})),imageSections:[],imageGlossary:'terms'};
+ const halt=new AbortController(),batch={},consumed=[],committed=[];let emit,done;
+ const ready=prefetchImagePages(async(send)=>{emit=send;await new Promise(r=>done=r);},{owner:job});await Promise.resolve();
+ const q=construct(job,ready,batch,halt,createOrderedImageCommitBuffer,consumed,committed);
+ try{
+  for(const n of [1,3,4])emit(n,{labels:[]});emit(5,{savedSection:{}});
+  assert.equal(await q.drain(),true);assert.deepEqual(consumed,[1,3,4]);assert.deepEqual(committed,[1]);assert.ok(q.buffer().has(3)&&q.buffer().has(4));assert.equal(ready.hasReady(5),true);
+  emit(2,{labels:[]});emit(6,{labels:[]});assert.equal(await q.drain(),true);
+  assert.deepEqual(consumed,[1,3,4,2,6]);assert.deepEqual(committed,[1,2,3,4]);assert.ok(q.buffer().has(6));assert.equal(ready.hasReady(5),true);
+  // The earlier special page uses its existing later ordered path, then
+  // drains the already consumed sixth source without re-recognition.
+  const special=ready.takeReadyNow(5,()=>true);assert.ok(special);q.buffer().store(5,special.data,null,()=>true);assert.deepEqual(committed,[1,2,3,4,5,6]);assert.equal(job.imageSections.length,6);
+ }finally{done();await ready.close();}
+ // A true later mutation of an already staged exact body source is never
+ // hidden by the retired interleave token or a subsequent restoration.
+ const changed={doc:{scanIllustrations(){},sections:[{p:1,units:[{text:'One'}]},{p:2,units:[{text:'Two'}]}]},sections:[{lines:['One'],result:['一'],unresolved:[false]},{lines:['Two'],result:['二'],unresolved:[false]}],imageSections:[],imageGlossary:'terms'};
+ let emit2,done2;const ready2=prefetchImagePages(async send=>{emit2=send;await new Promise(r=>done2=r);},{owner:changed});await Promise.resolve();
+ const c=[],published=[],q2=construct(changed,ready2,batch,new AbortController(),createOrderedImageCommitBuffer,c,published);
+ try{
+  emit2(2,{labels:[]});assert.equal(await q2.drain(),true);assert.deepEqual(published,[]);
+  changed.sections[1].result[0]='錯誤';emit2(1,{labels:[]});assert.equal(await q2.drain(),false);assert.deepEqual(published,[1]);
+  changed.sections[1].result[0]='二';assert.equal(q2.buffer().has(2),true);assert.deepEqual(published,[1]);
+ }finally{done2();await ready2.close();}
+ });
+ 
+ test('actual body model transport yields ready figure consumption only after the existing response has settled',async()=>{
+ const {readFileSync}=await import('node:fs'),app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('owner=ownerModelBatch=createMozillaPageBatch(async rows=>{'),end=app.indexOf('},{signal,current:()=>ownerModelBatch===owner',start);
+ assert.ok(start>=0&&end>start);
+ const fn=app.slice(start+ 'owner=ownerModelBatch=createMozillaPageBatch('.length,end+1);
+ const events=[],response=Promise.withResolvers(),owner={},doc={},j={doc},signal=new AbortController().signal;
+ const send=new Function('ensureEngine','signal','ownerModelBatch','owner','j','doc','focus','one','bodyFigurePrefetch','bodyFigureBatch','consumeReadySelectedFigureDuringBody','return '+fn)(async()=>({translateBatch(rows){events.push('transport');return response.promise;}}),signal,owner,owner,j,doc,false,false,{ownedBy:()=>true},{},async()=>{events.push('ready-consume');});
+ const pending=send([{text:'Fictional'}]);await Promise.resolve();assert.deepEqual(events,['transport']);response.resolve(['result']);assert.deepEqual(await pending,['result']);assert.deepEqual(events,['transport','ready-consume']);
  });
