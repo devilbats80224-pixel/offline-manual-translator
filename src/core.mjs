@@ -1,5 +1,7 @@
+import {resolveClosedPrintedRole} from './reconstructed-printed-role.mjs';
 import {observeLocalBodyModelFailure,childLocalBodyFailureProbe,observeLocalBodyTerminalSubtype} from './local-body-failure-observation.mjs';
 import {readScopedVerifiedCatalogueLabel} from './scoped-lexical-resolution.mjs';
+import {readClosedOcrWholeMeaning} from './ocr-closed-context.mjs';
 import {nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
@@ -23,6 +25,7 @@ import {verifiedNativeHeading,verifiedNativeMaintenanceObjective,verifiedNativeW
 import {readScanStepHeightContract,verifyCanonicalScanStepHeight,renderScanStepHeight} from './scan-step-height-recovery.mjs';
 import {contextualDataRetryRequest,acceptsContextualDataRetry,composeVerifiedDataRetry,scopedDataRetryTerms} from './contextual-data-retry.mjs';
 import {renderScopedChamberTitle,renderScopedEquipmentProcessTitle,renderScopedCorpusEquipmentTitle} from './maintenance-title-roles.mjs';
+import {readNativeOldProcedureCell} from './native-old-procedure-cell.mjs';
 import {renderScopedHomeSentence,renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft,renderExplicitWaferTransfer,renderExplicitWaferMoveMenu,renderExplicitTemperatureHold} from './operation-bindings.mjs';
 import {readMaintenanceHeading,hasUntranslatedMaintenanceHeading,readHdpMaintenanceLabel,readMaintenanceRationale,readSemiconductorRecipeNavigation} from './maintenance-headings.mjs';
 import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
@@ -672,9 +675,18 @@ export async function renderText(source,terms,call,options={}){
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const catalogueLabel=readScopedVerifiedCatalogueLabel(source,terms);
  if(catalogueLabel!==null)return guardDomainSenseDraft(source,{text:catalogueLabel,caution:false,review:false,verifiedProcedure:false});
+ const printedRole=options.bodyPrintedRole===true?resolveClosedPrintedRole(source,terms):null;
+ if(printedRole){
+  if(printedRole.text&&printedNumericInvariant(source,printedRole.text).exact&&!translationIssues(source,printedRole.text,options.maintenanceContext).length&&admitsDomainSentence(source,printedRole.text))
+   return guardDomainSenseDraft(source,{text:printedRole.text,caution:false,review:false,verifiedProcedure:false});
+  return {text:source,caution:false,review:true,untranslated:true,verifiedProcedure:false,issue:'printed-role-current-terms-held'};
+ }
  const equipmentTitle=renderScopedCorpusEquipmentTitle(source,terms,options);
  if(equipmentTitle&&printedNumericInvariant(source,equipmentTitle.text).exact&&!translationIssues(source,equipmentTitle.text,options.maintenanceContext).length&&admitsDomainSentence(source,equipmentTitle.text))
   return guardDomainSenseDraft(source,{text:equipmentTitle.text,caution:false,review:false,verifiedProcedure:false});
+ const oldProcedureCell=readNativeOldProcedureCell(source,terms,options);
+ if(oldProcedureCell!==null&&printedNumericInvariant(source,oldProcedureCell).exact&&!translationIssues(source,oldProcedureCell,options.maintenanceContext).length&&admitsDomainSentence(source,oldProcedureCell))
+  return guardDomainSenseDraft(source,{text:oldProcedureCell,caution:false,review:false,verifiedProcedure:true,pageBoundRecovery:true,sourceOnlyCandidate:true,nativeOldProcedureCell:true});
  let result;
  try{result=guardDomainSenseDraft(source,await renderTextInternal(source,domainCandidateIndex(terms),call,options));}catch(error){const held=marianBudgetHeldDraft(source,error);if(!held)throw error;return held;}
  if(result.untranslated)return result;
@@ -688,6 +700,38 @@ export function marianBudgetHeldDraft(source,error){
 }
 export function isMarianBudgetHold(draft){return draft?.untranslated===true&&(draft.issue==='marian-input-token-limit'||draft.issue==='marian-output-token-limit');}
 
+// A separately printed Step label and its complete right-column action are
+// distinct native owners. Reuse exact closed grammar without joining placement
+// scopes or changing the already independent left-hand translation.
+function renderClosedNativeStepBody({doc,page,section,ordinal,unit,terms,profile,context,current,blocked}){
+ if(profile!=='fab'||ordinal<1)return null;
+ const label=section.units[ordinal-1],boxes=unit.boxes,left=label?.boxes?.[0],source=unit.text;
+ const step=typeof label?.text==='string'&&label.text.match(/^Step (\d{1,3}):$/u);
+ if(!step||label.orig!==label.text||label.boxes.length!==1||!left)return null;
+ const all=[left,...boxes],texts=all.map(b=>b.text);
+ if(all.some((b,i)=>b.orig!==texts[i]||b.noOverlay!==false||!['x','y','w','h'].every(k=>Number.isFinite(b[k]))||b.w<=0||b.h<=0)||left.text!==label.text||source!==texts.slice(1).join(' '))return null;
+ const h=Math.max(left.h,boxes[0].h),gap=boxes[0].x-left.x-left.w;
+ if(Math.abs(left.y-boxes[0].y)>Math.min(1,h*.1)||gap<2||gap>4*h)return null;
+ if(boxes.some((b,i)=>Math.abs(b.x-boxes[0].x)>2||i>0&&(boxes[i-1].y-b.y<.8*Math.max(b.h,boxes[i-1].h)||boxes[i-1].y-b.y>1.65*Math.max(b.h,boxes[i-1].h))))return null;
+ const whole=label.text+' '+source,full=readClosedOcrWholeMeaning(whole),prefix='步驟 '+step[1]+'：';
+ if(!full?.startsWith(prefix))return null;
+ const text=full.slice(prefix.length);
+ if(!text||!printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||!admitsDomainSentence(source,text))return null;
+ // Any relevant non-default term or explicit override must take precedence.
+ const defaults=domainCandidateIndex(parseGlossary(defaultTerms(profile))),lower=whole.toLowerCase();
+ const relevant=k=>typeof k==='string'&&new RegExp('(?:^|[^a-z0-9])'+literal(k)+'(?:$|[^a-z0-9])','iu').test(lower);
+ const users=terms.userKeys;
+ if([...new Set([...defaults.keys(),...terms.keys()])].some(k=>relevant(k)&&defaults.get(k)!==terms.get(k))||users instanceof Set&&[...users].some(relevant))return null;
+ const own=()=>{const rows=nativeItemOwnershipForDocument(doc,page)?.rows;return [rows?.[ordinal-1],rows?.[ordinal]];};
+ const rc=own();if(rc.some((r,i)=>r?.role!=='native-extraction-source-items-only'||r.lineItemSHAs.length!==(i?boxes.length:1)||new Set(r.lineItemSHAs).size!==r.lineItemSHAs.length||new Set(r.indices).size!==r.indices.length)||rc[0].indices.some(x=>rc[1].indices.includes(x)))return null;
+ const seal=JSON.stringify(rc),stamp=JSON.stringify([...terms]),userStamp=users instanceof Set?JSON.stringify([...users]):null,lbox=label.boxes,positions=all.map(b=>JSON.stringify([b.x,b.y,b.w,b.h,b.text,b.orig,b.noOverlay]));let revoked=false;
+ const live=()=>{if(revoked)return false;try{
+  if(current()!==true||doc.sections?.[page-1]!==section||context.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section.units||context.documentDigest!==doc.fileDigest||section.units[ordinal-1]!==label||section.units[ordinal]!==unit||label.boxes!==lbox||lbox[0]!==left||label.text!==texts[0]||label.orig!==texts[0]||unit.text!==source||unit.orig!==source||unit.boxes!==boxes||boxes.length!==all.length-1||boxes.some((b,i)=>b!==all[i+1])||all.some((b,i)=>JSON.stringify([b.x,b.y,b.w,b.h,b.text,b.orig,b.noOverlay])!==positions[i])||[whole,source,...texts].some(blocked)||JSON.stringify([...terms])!==stamp||terms.userKeys!==users||(users instanceof Set?JSON.stringify([...users]):null)!==userStamp||JSON.stringify(own())!==seal)revoked=true;
+ }catch{revoked=true;}return !revoked;};
+ const draft=guardDomainSenseDraft(source,{text,caution:preserveInstruction(source),review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,nativeClosedStepBody:true});
+ return live()&&!draft.issue&&!draft.untranslated&&draft.text===text?{draft,current:live}:null;
+}
+
 // Native extraction can combine separately printed terminology labels. Only
 // exact independent built-in labels with an original item receipt qualify.
 // This is a reading, never a raster/native placement or learning authority.
@@ -695,6 +739,8 @@ export async function renderClosedNativeLabelGroup({doc,page,unit,terms,profile,
  if(!doc||!Number.isSafeInteger(page)||typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map))return null;
  const section=doc.sections?.[page-1],ordinal=section?.units?.indexOf(unit),source=unit?.text,boxes=unit?.boxes;
  if(context?.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.nativePageUnits!==section?.units||context.documentDigest!==doc.fileDigest||typeof source!=='string'||source!==unit.orig||!Array.isArray(boxes)||boxes.length<2||boxes.length>4||!Number.isSafeInteger(ordinal)||ordinal<0)return null;
+ const stepBody=renderClosedNativeStepBody({doc,page,section,ordinal,unit,terms,profile,context,current,blocked});
+ if(stepBody)return stepBody;
  const labels=boxes.map(b=>b.text),canonical=parseGlossary(defaultTerms(profile)),stamp=JSON.stringify([...terms]);
  if(source!==labels.join(' ')||terms.has(source.toLowerCase())||new Set(labels.map(x=>String(x).toLowerCase())).size!==labels.length)return null;
  const forbidden=/\b(?:and|or|if|when|before|after|without|not|never|no|must|shall|warning|danger|caution|safety|emergency|lockout|interlock|hazard|stop|clean|remove|install|inspect)\b/iu;
@@ -716,6 +762,12 @@ export async function renderClosedNativeLabelGroup({doc,page,unit,terms,profile,
  const text=targets.join('\n'),draft=guardDomainSenseDraft(source,{text,caution:false,review:false,verifiedProcedure:false,sourceOnlyCandidate:true,pageBoundRecovery:true,nativeClosedLabelGroup:true});
  return live()&&!draft.issue&&!draft.untranslated&&draft.text===text?{draft,current:live}:null;
 }
+// A saved marker is an inert row index. Re-mint only from the current
+// original two-owner source, current glossary/corrections and exact target.
+export async function revalidateClosedNativeStepBody(args,storedTarget){
+ const result=await renderClosedNativeLabelGroup(args);
+ return result?.draft.nativeClosedStepBody===true&&result.current()&&result.draft.text===storedTarget?result:null;
+}
 // The existing deterministic renderer, not a duplicated list of roles,
 // decides whether a physical source member already has its own reading.
 // Any returned result (including an explicit protected hold) stays on the
@@ -728,6 +780,96 @@ export async function nativeParagraphMemberEstablished(source,terms,options={}){
   return true;
  }catch(error){return error!==unavailable;}
 }
+// Closed printed safety-list roles. These are noun phrases, not permission
+// to infer a missing prohibition or replace a higher-priority glossary value.
+const safetyListNouns=new Map([
+ ['electrical connector','電氣連接器'],['electrical connectors','電氣連接器'],
+ ['sliding joint','滑動接合處'],['sliding joints','滑動接合處'],
+ ['control cable','控制電纜'],['control cables','控制電纜'],
+ ['rubber seal','橡膠密封件'],['rubber seals','橡膠密封件'],
+ ['oxygen system','氧氣系統'],['oxygen systems','氧氣系統'],
+ ['hydraulic actuator','液壓致動器'],['hydraulic actuators','液壓致動器']
+]);
+const safetyListHeadings=new Map([['do not apply to:','不得塗用於：'],['do not use on:','不得使用於：'],['never apply to:','切勿塗用於：'],['never use on:','切勿使用於：']]);
+function closedSafetyList(source){
+ if(typeof source!=='string'||source.length>550||source.trim()!==source)return null;
+ const marks=[...source.matchAll(/(?:^|\s)([*•])(?=\s+[A-Za-z])/gu)];
+ if(marks.length<3||marks.length>12)return null;
+ const first=marks[0].index,heading=source.slice(0,first).trim(),head=safetyListHeadings.get(heading.toLowerCase());
+ if(heading&&!head)return null;
+ const items=marks.map((m,i)=>{
+  const start=m.index+m[0].length,raw=source.slice(start,marks[i+1]?.index??source.length),trimmed=raw.trim();
+  return {mark:m[1],prefix:source.slice(m.index,start)+raw.slice(0,raw.indexOf(trimmed)),text:trimmed,suffix:raw.slice(raw.indexOf(trimmed)+trimmed.length)};
+ });
+ if(items.some(x=>!/^\p{L}[A-Za-z0-9 /().-]{1,99}$/u.test(x.text))||new Set(items.map(x=>x.text.toLowerCase())).size!==items.length)return null;
+ if(!items.some(x=>safetyListNouns.has(x.text.toLowerCase())))return null;
+ if(source.slice(0,first)+items.map(x=>x.prefix+x.text+x.suffix).join('')!==source)return null;
+ return {heading:source.slice(0,first),head,items};
+}
+async function renderClosedSafetyList(source,terms,call,context){
+ const list=closedSafetyList(source);if(!list)return null;
+ const held=()=>({text:source,caution:true,review:true,untranslated:true,issue:'dense-technical-exclusion-list'});
+ const rows=[];
+ const baseline=parseGlossary(defaultTerms(typeof context.documentScope==='string'&&context.documentScope.startsWith('litho')?'litho':'fab'));
+ const userProof=Object.getOwnPropertyDescriptor(terms,'userKeys'),conflictProof=Object.getOwnPropertyDescriptor(terms,'conflicts');
+ if([userProof,conflictProof].some(d=>d&&(!Object.hasOwn(d,'value')||!(d.value instanceof Set))))return held();
+ const userKeys=userProof?.value??new Set(),conflicts=conflictProof?.value??new Set();
+ const sameProof=(name,before)=>{const now=Object.getOwnPropertyDescriptor(terms,name);return !!now===!!before&&(!now||Object.hasOwn(now,'value')&&now.value===before.value);};
+ const termState=()=>JSON.stringify([[...Map.prototype.entries.call(terms)],[...Set.prototype.values.call(userKeys)],[...Set.prototype.values.call(conflicts)]]);
+ const initialTermState=termState();let termsValid=true;const currentTerms=()=>{try{return termsValid=termsValid&&sameProof('userKeys',userProof)&&sameProof('conflicts',conflictProof)&&termState()===initialTermState;}catch{return termsValid=false;}};
+ const relevant=(key,source)=>typeof key==='string'&&key.length>0&&source.includes(key.toLowerCase());
+ const validItem=(item,target)=>typeof target==='string'&&target!==item.text&&/\p{Script=Han}/u.test(target)&&!/[\r\n*•]/u.test(target)&&!badRepeat(target)&&printedNumericInvariant(item.text,target).exact&&!translationIssues(item.text,target,context.maintenanceContext).length&&admitsDomainSentence(item.text,target);
+ for(const item of list.items){
+  const key=item.text.toLowerCase(),role=safetyListNouns.get(key),glossary=terms.get(key);
+  const row={item,target:item.text,exact:false};
+  rows.push(row);
+  // The source boundary is exact, but a dangling item is not a complete
+  // semantic input. Retain it alone, never send it to the model.
+  if(/[.;:!?]$/u.test(item.text)||/\b(?:and|or|but|because|that|which|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|without)$/iu.test(item.text))continue;
+  if(!currentTerms())return held();
+  if([...conflicts].some(k=>relevant(k,key)))continue;
+  const relevantKeys=[...new Set([...userKeys,...baseline.keys(),...terms.keys()])].filter(k=>relevant(k,key)&&(userKeys.has(k)||baseline.get(k)!==terms.get(k)));
+  if(relevantKeys.some(k=>typeof terms.get(k)!=='string'||!terms.get(k)))continue;
+  const partial=relevantKeys.some(k=>k!==key),required=relevantKeys.map(k=>terms.get(k)),currentWording=target=>required.every(v=>target.includes(v));
+  const verified=readApprovedDomainRelation(item.text,context.nativePageLines,context)??exactVerifiedEquipmentLabel(item.text,terms,context.nativePageLines)??approvedDomainTerm(item.text,terms)??approvedMechanicalTerm(item.text);
+  // Current exact-item wording wins. A relevant partial explicit/changed
+  // term can never be silently displaced by a fixed role. Even a matching
+  // current-value draft remains provisional under that independent change.
+  let target=glossary??verified??role;
+  if(target!=null&&validItem(item,target)&&currentWording(target)){
+   row.target=target;row.exact=!partial&&(target===verified||target===role);
+   continue;
+  }
+  if(target!=null&&!partial)continue;
+  const draft=await renderText(item.text,terms,call,{maintenanceContext:context.maintenanceContext,documentMaintenanceContext:context.documentMaintenanceContext,chamberScope:context.chamberScope,nativePageLines:context.nativePageLines,allowSentenceRetry:false,allowInstructionRetry:false,[compactRetryBudgetKey]:context.compactBudget});
+  if(!currentTerms())return held();
+  if(!draft.untranslated&&!draft.issue&&validItem(item,draft.text)&&currentWording(draft.text))row.target=draft.text;
+
+ }
+ // Distinct source objects must not silently collapse into identical
+ // inferred wording. Retain every independent exact role, but restore
+ // uncertain collisions to their own original item.
+ const byTarget=new Map();
+ for(const row of rows)if(row.target!==row.item.text){const peers=byTarget.get(row.target)??[];peers.push(row);byTarget.set(row.target,peers);}
+ for(const peers of byTarget.values())if(peers.length>1)for(const row of peers)if(!row.exact){row.target=row.item.text;}
+ if(!currentTerms())return held();
+ const uncertain=rows.some(r=>!r.exact),heading=list.head?list.heading.replace(/[^\s].*[^\s]/u,list.head):list.heading;
+ const compose=()=>heading+rows.map(r=>r.item.prefix+r.target+r.item.suffix).join('');
+ const wholeClear=text=>printedNumericInvariant(source,text).exact&&!translationIssues(source,text,context.maintenanceContext).length&&admitsDomainSentence(source,text);
+ let text=compose();
+ if(!wholeClear(text)){
+  // An incompatible tentative item may not revoke independent known roles.
+  // Retry only composition with exact roles, not another model call.
+  for(const row of rows)if(!row.exact)row.target=row.item.text;
+  text=compose();if(!wholeClear(text))return held();
+ }
+ // Explicit uncertainty remains visible in the ordinary body reading.
+ // The unresolved flag/caution prohibit automatic store or physical paint;
+ // exact reviewed neighbors never lose their complete Chinese reading.
+ return {text,caution:true,review:true,verifiedProcedure:false,...(uncertain?{untranslated:true,issue:'structured-safety-list-review'}:{})};
+
+}
+
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,modelFailureProbe=null,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
@@ -763,7 +905,9 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   if(nativeManufacturerRecovery)return nativeManufacturerRecovery;
   const scopedHeading=verifiedNativeHeading(source,nativePageLines);
   if(scopedHeading!==null)return {text:scopedHeading,caution:false,review:false,verifiedContextualHeading:true};
-  if(/^[*•]\s*[A-Za-z]/u.test(fragment)
+  const closedList=await renderClosedSafetyList(source,terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,chamberScope,nativePageLines,documentDigest,sourcePage,documentScope,compactBudget});
+  if(closedList)return closedList;
+  if((/^[*•]\s*[A-Za-z]/u.test(fragment)||[...safetyListHeadings.keys()].some(h=>fragment.toLowerCase().startsWith(h)))
      &&[...fragment.matchAll(/(?:^|\s)[*•]\s*(?=[A-Za-z])/gu)].length>=3
      &&/\b(?:electrical connectors?|control cables?|oxygen system|hydraulic actuators?|rubber seals?)\b/iu.test(fragment)){
     return {text:source,caution:true,review:true,untranslated:true,issue:'dense-technical-exclusion-list'};
