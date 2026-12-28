@@ -106,7 +106,7 @@ import {prepareNativeReviewedSplitBodyProjection,prepareNativeReviewedSplitAssoc
 import {prepareCrossPageMainProjection,readCrossPageMainProjection,nativeCrossMainPairRevoked} from './native-cross-page-main-projection.mjs';
 import {prepareClosedPublisherCaptionGroup,closedPublisherCaptionMember,hasClosedPublisherCaptionSource,prepareReviewedClosedFragmentGroup} from './native-closed-caption-group.mjs';
 import {readNativeAuthoredProseUnit,bindNativeAuthoredChunkCurrent} from './native-page-text.mjs';
-import {completeAuthoredSourceSentences,composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedPinnedParagraphCandidatesForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
+import {modelInputForOwnedSource,completeAuthoredSourceSentences,composeSemanticChunkDraft,repairSemanticChunkDraft,nativeSemanticGroupCurrent,nativeSemanticGroupsForPage,reviewedPinnedParagraphCandidatesForPage,reviewedNativeSingletonGroupsForPage,reviewedShortStepTarget,prepareReviewedCompleteNativeAssociations,reviewedNativeCompleteGroupsForPage,preferReviewedNativeCompleteOverlap,reviewedNativeCompleteGroupTarget,completeParagraphParts,completeParagraphSentences,compatibleReviewedParagraphTerms,translateNativeContinuedParagraph,continuedParagraphReadingCurrent,commitContinuedParagraphReading} from './source-semantic-group.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,readTranslationAssociationPageEvidence,translationAssociationProposalsCurrent,currentContextualLearningRows} from './translation-time-association.mjs';
 import {isOfficeSourceDocument,officeSourceContext,readOfficeSourceUnit,prepareOfficeStyledTarget} from './office-source.mjs';
 import {tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,uploadCoverage,pageCoverage,pageCoverageYielding,imageCoverage,recordImageCoverage,captureImageCoverageContext,captureDocumentSourceContext,pageSourceContextCurrent,ownPageSourceContextCurrent,captureOcrSourceContext,ocrSourceContextCurrent,captureOutputCoverageContext,outputCoverageCurrent,screenReading} from './upload-coverage.mjs';
@@ -2229,10 +2229,10 @@ async function recheckStoredOrdinary(j,section,u,ordinal,target,terms,context,ap
  const sourceContext={maintenance:context.maintenanceContext,documentDigest:doc.fileDigest,sourcePage:section.p,sourceOrdinal:ordinal,nativePageLines:context.nativePageLines,nativePageUnits:section.units,nativePageRotation:section.view?.rotation,nativePageView:section.view};
  return revalidateOrdinaryStoredDraft({source,target,context:sourceContext,proof:{token,doc,page:section.p,ordinal,revision},current:same,approved,
   repair:(session||signal)&&!reviewedMemoryOverride(j,u)?async text=>{
-   const pieces=(text.length>550?completeParagraphSentences(text):null)??splitLong(text),drafts=[];
+   const pieces=modelInputForOwnedSource(text,()=>((text.length>550?completeParagraphSentences(text):null)??splitLong(text)),typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__),drafts=[];
    for(const part of pieces){if(!same())return null;drafts.push(await renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason)),{...context,bodyPrintedRole:pieces.length===1}));}
    let draft=composeSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same});
-   if(draft.untranslated&&!drafts.some(isMarianBudgetHold))draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
+   if(!(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)&&draft.untranslated&&!drafts.some(isMarianBudgetHold))draft=await repairSemanticChunkDraft(text,pieces,drafts,{maintenance:context.maintenanceContext,current:same,
      translate:part=>renderText(part,terms,(x,reason)=>translateOnDemand(x,signal,requestMeta('restore',context,u,reason==='primary'?'sentence-retry':reason)),context)});
    return draft&&{...draft,text:canonicalMiraWipeReading(text,draft.text)};
   }:undefined,accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)});
@@ -2533,7 +2533,7 @@ async function renderPatch(source,j){
  if(!lines.length||source.length>1400||lines.length>25)throw Error('請只框選一小段字，並核對原文。');
  const out=[];let review=false;
  for(const line of lines){
-   for(const piece of splitLong(line)){
+   for(const piece of modelInputForOwnedSource(line,()=>splitLong(line),typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)){
      const r=sourceConflictFor(piece,j.docConsumables,terms)?await readPrintedConflict(piece,j.docConsumables,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}),{nativePageLines:lines,maintenanceContext:maintenanceContext(lines)}):await renderText(piece,terms,(x,reason)=>session.translate(x,{provenance:requestMeta('region',lines,null,reason)}));
      out.push(r.text);review||=Boolean(r.untranslated||r.review);
    }
@@ -4545,7 +4545,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(!a&&!conflict){const seed=await freshPublicSeed(u);if(seed)return {u,a:{text:seed.text,caution:preserveInstruction(u.text),review:false},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:seed.current,priorSeedReceipt:seed};}
           const freshDraft=!a;let cacheableFresh=false,chunkCurrent=null,modelFailureProbe=null;
           if(freshDraft){modelFailureProbe=localBodyFailureProbe(coverageDoc,s,u,ordinal,automaticRevision);const pieces=[],authored=readNativeAuthoredProseUnit(s,u);
-            let parts=authored?[source]:(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
+            const wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__;
+            let parts=modelInputForOwnedSource(source,()=>((source.length>550?completeParagraphSentences(source):null)??splitLong(source)),!!authored||wholeEngine);
             const renderPart=async part=>{
               if(cancelled)throw new DOMException('已暫停','AbortError');
               if(authored&&(!authored.current()||!same()||!authored.current()))throw Error('原始段落來源或用語已變更，請重新翻譯。');
@@ -4557,7 +4558,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
                }});
             };
             for(const part of parts)pieces.push(await renderPart(part));
-            if(authored&&pieces.length===1&&pieces[0].issue==='marian-input-token-limit'&&authored.current()&&same()){
+            if(!wholeEngine&&authored&&pieces.length===1&&pieces[0].issue==='marian-input-token-limit'&&authored.current()&&same()){
               const sentences=completeAuthoredSourceSentences(source);
               if(sentences){parts=sentences;pieces.length=0;for(const part of parts){
                 if(!same()||!authored.current())throw Error('原始段落來源或用語已變更，請重新翻譯。');
@@ -4571,7 +4572,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             }else {
               chunkCurrent=bindNativeAuthoredChunkCurrent(authored,()=>j.doc.renderComparison||officeContext?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]));
               a=pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
-              if(a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
+              if(!wholeEngine&&a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
                 translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
             }
             // Multi-piece composition needs its own whole-source receipt;
