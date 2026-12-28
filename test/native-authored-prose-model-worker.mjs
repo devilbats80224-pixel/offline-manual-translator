@@ -23,13 +23,13 @@ addEventListener('message',async({data})=>{
  try{
   owner=await loadMarianWasmRunner(load,new Set(data.resources));
   const terms=parseGlossary(defaultTerms('fab'));
-  const process=async sources=>{
-   let requests=0;const begin=performance.now(),results=[];
-   for(const source of sources)results.push(await renderText(source,terms,async wire=>{requests++;return translateMarianPrimary(owner.runner,wire);},{maintenanceContext:true,documentMaintenanceContext:true,nativePageLines:[...sources,...other],bodyPrintedRole:true}));
+  const process=async(sources,authoredWholeSource=false)=>{
+   let requests=0;const begin=performance.now(),results=[],wireDrafts=[];
+   for(const source of sources)results.push(await renderText(source,terms,async wire=>{requests++;const draft=await translateMarianPrimary(owner.runner,wire);wireDrafts.push({natural:wire===source,fictionalDraft:draft.slice(0,900)});return draft;},{maintenanceContext:true,documentMaintenanceContext:true,nativePageLines:[...sources,...other],bodyPrintedRole:true,authoredWholeSource}));
    const text=results.map(r=>r.text).join(' ');
-   return {requests,elapsedMs:Math.ceil(performance.now()-begin),...screen(text,results)};
+   return {requests,elapsedMs:Math.ceil(performance.now()-begin),wireDrafts,...screen(text,results)};
   };
-  const outcomes=[{legacy:await process(legacy),whole:await process([full])}];
+  const outcomes=[{legacy:await process(legacy),whole:await process([full],true)}];
   await owner.dispose();owner=null;postMessage({type:'done',outcomes});
  }catch(e){postMessage({type:'held',code:held(e)});}
  finally{await owner?.dispose();}

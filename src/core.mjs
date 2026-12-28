@@ -33,6 +33,7 @@ import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraf
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
 import {readReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
@@ -875,7 +876,7 @@ async function renderClosedSafetyList(source,terms,call,context){
 
 }
 
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,[compactRetryBudgetKey]:compactBudget}={}) {
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,authoredWholeSource=false,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const nativeOccurrence=readNativeTypedRole(source);
@@ -1103,6 +1104,30 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
+  // A physically authenticated complete native owner already is the
+  // intended model input. Do not replace its action/conditions with an
+  // invented marker language, or keep invoking failed marker variants.
+  // Natural output remains an ordinary draft: exact literal occurrence,
+  // glossary alignment, whole numeric/condition/domain and residual English
+  // all survive before accepting any Chinese. Known canonical routes above
+  // remain unchanged, and this is not a verified relation or paint grant.
+  if(authoredWholeSource===true){
+    const natural=await call(source,'primary');
+    const counts=new Map(),literalCounts=new Map();
+    for(const token of spans){counts.set(token.value,(counts.get(token.value)??0)+1);if(token.old===token.value)literalCounts.set(token.old,(literalCounts.get(token.old)??0)+1);}
+    const exactCount=(text,value)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9])'+literal(value)+'(?![A-Za-z0-9])','gu'))].length;
+    const fixed=typeof natural==='string'&&[...literalCounts].every(([value,count])=>exactCount(natural,value)===count)?alignWholeSentence(natural,spans):null;
+    let rest=fixed;
+    if(fixed!==null&&[...counts].every(([value,count])=>exactCount(fixed,value)===count)){
+      for(const value of counts.keys())rest=rest.replaceAll(value,' ');
+      if(!/\p{Script=Latin}/u.test(rest)&&/\p{Script=Han}/u.test(rest)&&!modelIssues(fixed).length&&
+         admitsDomainSentence(source,fixed)&&conditionScreen(source,fixed)&&exactBrandOrder(source,fixed))
+       return {text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-reading-primary'};
+    }
+    observeLocalBodyModelFailure(modelFailureProbe,'natural-primary',typeof natural!=='string'||!natural.trim()?'draft-empty':!/[\p{Script=Han}]/u.test(natural)?'draft-no-target-script':'natural-reading-screen-rejected');
+    return {text:source,caution,review:true,untranslated:true,issue:'natural-reading-screen-rejected'};
+  }
+
   // First-pass natural-language reading, not a second request for a
   // marker-encoded source that the local model never learned to decode.
   // Closed descriptive and timed instruction shapes still have every
