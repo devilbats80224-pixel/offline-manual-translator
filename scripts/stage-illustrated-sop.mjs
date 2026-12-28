@@ -1,4 +1,5 @@
 import {assertStaticSop} from './static-sop-policy.mjs';
+import {retinaNames,validateRetinaGuideManifest} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
 import {readFile,readdir,lstat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join,dirname} from 'node:path';
@@ -14,6 +15,7 @@ const CURRENT_NAMES=Object.freeze([...ALL_NAMES,...ADD_NAMES]);
 const expectedShell='be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5';
 const expectedCapture='ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554';
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...CURRENT_NAMES.map(n=>'sop/images/'+n)]);
+export const retinaGuideFiles=Object.freeze(['sop/index.html','sop/style.css',...retinaNames.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex'),root=fileURLToPath(new URL('../',import.meta.url));
 export function validateUnobscuredPresentation(r){
  const q=r?.presentation;if(q?.schema!=='translator-actual-unobscured-guide-v1'||q.commit!=='949b50c49af4207673165b1eef4190b4f2f95fc6'||q.htmlSHA!==expectedCapture||q.syntheticOnly!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.visibilityDiagnosticSHA!=='5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037'||q.verifiedTranslation!==true||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||!/^[0-9a-f]{64}$/.test(q.artifactSHA??'')||!/^[0-9a-f]{64}$/.test(q.originalSHA??'')||q.captures?.length!==ALL_NAMES.length)throw Error('Actual unobscured guide receipt missing');
@@ -48,9 +50,27 @@ export function validateCurrentPublicManual(r){
 export async function guideContents(source=join(root,'illustrated-sop')){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
  async function walk(rel=''){const result=[];for(const n of await readdir(join(source,rel))){const p=rel+n,st=await lstat(join(source,p));if(st.isSymbolicLink())throw Error('Guide symlink denied');if(st.isDirectory())result.push(...await walk(p+'/'));else if(st.isFile())result.push(p);else throw Error('Guide file denied');}return result;}
+ const names=(await walk()).sort(),r=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
+ if(r.schema==='translator-retina-guide-manifest-v2'){
+  const expected=['index.html','style.css','capture.json',...retinaNames.map(n=>'images/'+n)].sort();
+  if(JSON.stringify(names)!==JSON.stringify(expected))throw Error('Exact retina guide assets missing');
+  const rows=validateRetinaGuideManifest(r,{expectedShell}),files=new Map();
+  for(const name of retinaGuideFiles){
+   const b=await readFile(join(source,name.slice(4)));if(name.endsWith('.png')){
+    const q=rows.get(name.split('/').at(-1));
+    if(!q||q.bytes!==b.length||q.sha256!==H(b)||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.readUInt32BE(16)!==q.dimensions[0]||b.readUInt32BE(20)!==q.dimensions[1])throw Error('Retina guide screenshot mismatch: '+name);
+   }files.set(name,b);
+  }
+  const html=files.get('sop/index.html').toString('utf8');
+  assertStaticSop(html,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/');
+  if(!html.includes('data-guide-state="verified-actual-public-manual"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...retinaNames].sort()))throw Error('Retina guide HTML image refs mismatch');
+  if((html.match(/class="operation-context/g)||[]).length!==retinaNames.length||(html.match(/<figcaption>手機操作：/g)||[]).length!==retinaNames.length/2||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||html.includes('class="focus ')||(html.match(/data-mark=/g)||[]).length!==0||(html.match(/class="context-zoom" type="checkbox"/g)||[]).length!==retinaNames.length/2)throw Error('Retina guide inline operation context required');
+  const ordered=['01-input','03-start','04-preview','05-region','06-check','07-export','02-setup','08-memory','09-public','10-workspace','11-history'].map(id=>html.indexOf('id="'+id+'"'));
+  if(ordered.some((x,i)=>x<0||(i>0&&x<=ordered[i-1]))||!(html.indexOf('data-guide-section="workflow"')>=0&&html.indexOf('data-guide-section="workflow"')<ordered[0]&&ordered[5]<html.indexOf('data-guide-section="appendix"')&&html.indexOf('data-guide-section="appendix"')<ordered[6]))throw Error('Complete retina workflow must precede control details');
+  return files;
+ }
  const expected=['index.html','style.css','capture.json',...CURRENT_NAMES.map(n=>'images/'+n)].sort();
- if(JSON.stringify((await walk()).sort())!==JSON.stringify(expected))throw Error('Exact guide assets missing');
- const r=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
+ if(JSON.stringify(names)!==JSON.stringify(expected))throw Error('Exact guide assets missing');
  if(r.schema!=='translator-illustrated-synthetic-v1'||r.syntheticOnly!==true||r.physicalPhone!==false||r.outwardRequests!==0||r.errors!==0||r.verifiedTranslation!==true||r.regionPreviewOnly!==true||r.downloadNotClaimed!==true||r.htmlSHA!==expectedCapture||r.sourceShellSHA!==expectedShell||r.deployedCommit!=='58e5d4a32ffdad385015d7143e3fc9f6ec4f54c1')throw Error('Guide capture identity mismatch');
  const rows=new Map(r.captures.map(q=>[q.name,q]));if(rows.size!==ORIGINAL_NAMES.length||r.captures.length!==ORIGINAL_NAMES.length)throw Error('Guide image receipt count mismatch');
  const w=r.completeWorkflow;if(w?.schema!=='translator-complete-workflow-v1'||w.captureArtifactSHA!=='589bbce6ed91578d4673f5ade5a5e43efafbf6608efa3529b713b334fb661f3e'||w.setupArtifactSHA!=='5659e97ed5636443d718362ca55344c9fc6fc65ec4d9bc4bb968fff0d7f57a3f')throw Error('Complete workflow receipts missing');
@@ -77,9 +97,10 @@ export async function verifyIllustratedGuideReadback(output,base,{fetcher=fetch}
  const expected=JSON.parse(await readFile(join(output,'build.json'),'utf8'));
  const get=async name=>{const r=await fetcher(base.replace(/\/$/,'')+'/'+name+'?v='+expected.commit,{redirect:'error'});if(!r.ok)throw Error('Guide HTTP '+r.status+' '+name);return Buffer.from(await r.arrayBuffer());};
  const live=JSON.parse((await get('build.json')).toString()),m=expected.illustrated_sop;
- if(live.commit!==expected.commit||!m||JSON.stringify(live.illustrated_sop)!==JSON.stringify(m)||JSON.stringify(Object.keys(m).sort())!==JSON.stringify([...guideFiles].sort()))throw Error('Guide live release manifest mismatch');
- for(const name of guideFiles){const local=await readFile(join(output,name)),shown=await get(name);if(H(local)!==m[name]||!shown.equals(local))throw Error('Guide deployed bytes mismatch: '+name);}
- return guideFiles.length;
+ const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
+ if(live.commit!==expected.commit||!m||!matched||JSON.stringify(live.illustrated_sop)!==JSON.stringify(m))throw Error('Guide live release manifest mismatch');
+ for(const name of matched){const local=await readFile(join(output,name)),shown=await get(name);if(H(local)!==m[name]||!shown.equals(local))throw Error('Guide deployed bytes mismatch: '+name);}
+ return matched.length;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  if(process.argv[2]==='--readback')console.log('Verified illustrated assets',await verifyIllustratedGuideReadback(resolve(process.argv[3]),process.argv[4]));
