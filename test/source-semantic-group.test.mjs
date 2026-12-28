@@ -100,7 +100,7 @@ test('split drafts require exact contiguous source slices, complete sentence bou
  assert.equal(composeSemanticChunkDraft('Before checking power. Clean the cover.',['Before checking power.',' Clean the cover.'],[{text:'檢查電源之後。'},{text:'清潔蓋板。'}]).untranslated,true);
  const one={text:'清潔蓋板。',verifiedProcedure:true};assert.equal(composeSemanticChunkDraft('Clean the cover.',['Clean the cover.'],[one]),one);
 });
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAuthoredProseUnit} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForDocument,nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 const pdfRun=(str,x,y,width,hasEOL)=>({str,dir:'ltr',fontName:'F1',transform:[10,0,0,10,x,y],width,height:10,hasEOL});
 test('actual native extraction gives exact raw item-to-row provenance, not visual ownership',async()=>{
@@ -219,12 +219,19 @@ const paragraphLines=[
 async function continuedFixture(mutate=()=>{}){
  const v=page(1,[]).view,raw={items:paragraphLines.map((s,i)=>pdfRun(s,40,720-i*13,400,true))};
  mutate(raw,v);
- const {section:p}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}});
+ const {section:current}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}});
+ // These existing contracts exercise the retained old reading-only pipeline
+ // against its actual old source projection, not a reintroduced six-line cap
+ // in the current native extractor.
+ const map=readNativeRecoveredLegacyOwnerMap(raw,current),p=map?.current()?map.legacy:current;
  const d=source(p);d.nativeSourceItemAt=bindNativeItemOwnershipDocument(d.sections,d.fileDigest);
- return {d,p,groups:nativeSemanticGroupsForPage(d,0).filter(g=>g.role==='native-continued-paragraph')};
+ return {d,p,current,groups:nativeSemanticGroupsForPage(d,0).filter(g=>g.role==='native-continued-paragraph')};
 }
 test('closed native paragraph runs cross only exact same-column six-line source cap; group translation never overwrites physical rows',async()=>{
- const {d,p,groups}=await continuedFixture();
+ const {d,p,current,groups}=await continuedFixture();
+ assert.equal(current.units.length,1,'current actual extractor retains one complete authored owner');
+ assert.equal(current.units[0].text,paragraphLines.join(' '));
+ assert.equal(readNativeAuthoredProseUnit(current,current.units[0])?.current(),true);
  assert.equal(groups.length,1);const g=groups[0];assert.deepEqual(g.members,[{page:1,ordinal:0},{page:1,ordinal:1}]);assert.equal(g.sourceProvenance,'native-item-bound');
  assert.equal(g.source,paragraphLines.join(' '));assert.equal(p.units.length,2);assert.deepEqual(p.units.map(u=>u.boxes.length),[6,1]);
  const parts=completeParagraphParts(g.source);assert.ok(parts);assert.equal(parts.join(''),g.source);assert.ok(parts.every(t=>t.length<=550));
@@ -510,11 +517,13 @@ test('actual extractor short body heading-word boundary permits a complete sourc
  ];
  const fixture=async(mutate=()=>{})=>{
   const v=page(1,[]).view,raw={items:lines.map((s,i)=>pdfRun(s,40,720-i*13,i===4?190:370,true))};
-  mutate(raw);const {section:p}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}});
+  mutate(raw);const {section:current}=await extractNativePdfPageText({pg:{rotate:0},raw,view:v,p:1,OPS:{}});
+  const map=readNativeRecoveredLegacyOwnerMap(raw,current),p=map?.current()?map.legacy:current;
   const d=source(p);d.nativeSourceItemAt=bindNativeItemOwnershipDocument(d.sections,d.fileDigest);
-  return {p,d,groups:nativeSemanticGroupsForPage(d,0).filter(g=>g.role==='native-continued-paragraph')};
+  return {p,d,current,groups:nativeSemanticGroupsForPage(d,0).filter(g=>g.role==='native-continued-paragraph')};
  };
- const {p,d,groups}=await fixture();assert.equal(groups.length,1);assert.equal(groups[0].source,lines.join(' '));assert.equal(groups[0].sourceProvenance,'native-item-bound');assert.deepEqual(p.units.map(u=>u.boxes.length),[3,2]);assert.ok(p.units.every(u=>u.tr===null));
+ const {p,d,current,groups}=await fixture();assert.equal(current.units.length,1);assert.equal(current.units[0].text,lines.join(' '));assert.equal(readNativeAuthoredProseUnit(current,current.units[0])?.current(),true);
+ assert.equal(groups.length,1);assert.equal(groups[0].source,lines.join(' '));assert.equal(groups[0].sourceProvenance,'native-item-bound');assert.deepEqual(p.units.map(u=>u.boxes.length),[3,2]);assert.ok(p.units.every(u=>u.tr===null));
  assert.equal(nativeSemanticGroupCurrent(groups[0],d),true);
  for(const [i,mutation] of [
   raw=>raw.items[2].str='Maintenance procedure',

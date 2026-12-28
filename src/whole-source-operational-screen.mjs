@@ -2,6 +2,7 @@
 // checks for independently scoped whole-source readings. No authority or provider.
 import {approvedBrandTerm} from './approved-consumable-brands.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {exactSequentialBeforeCount,exactNegativeUntilBeforeCount} from './mozilla-operational-equivalence.mjs';
 const conditions=[
  [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
  [/\bafter\b/giu,/(?:之後|以後|後)/gu],
@@ -164,7 +165,7 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const sourceCount=operationalPolarity(source,false)+fit-preference,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=completedWhenAfterCondition(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length)&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

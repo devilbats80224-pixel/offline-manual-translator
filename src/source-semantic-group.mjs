@@ -528,6 +528,26 @@ export function completeParagraphSentences(source,limit=550){
   return Object.freeze(sentences);
  }catch{return null;}
 }
+// Real tokenizer input exhaustion, not a character or row threshold,
+// authorizes this sentence-only fallback for an exact native owner.
+// An authored final line need not have a printed period.
+export function completeAuthoredSourceSentences(source){
+ try{
+  if(typeof source!=='string'||!source.trim()||typeof Intl.Segmenter!=='function')return null;
+  const sentences=Array.from(new Intl.Segmenter('en',{granularity:'sentence'}).segment(source),x=>x.segment);
+  if(sentences.length<2||sentences.join('')!==source||sentences.some((part,i)=>!part.trim()||
+    i+1<sentences.length&&(!closedProse(part)||!boundary(part,sentences[i+1]))))return null;
+  const tail=sentences.at(-1).trim();
+  if(!closedProse(tail)&&/\b(?:and|or|but|because|that|which|who|then|except|only|including|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|before|after|until|unless|without|into|onto)$/iu.test(tail))return null;
+  return Object.freeze(sentences);
+ }catch{return null;}
+}
+// A genuine already selected source unit is submitted as one complete
+// string to an engine that performs its own token segmentation. This is
+// not a new grouping/ownership proof and cannot join independent rows.
+export function modelInputForOwnedSource(source,legacyPlan,whole=false){
+ return whole===true&&typeof source==='string'&&source.trim()?Object.freeze([source]):legacyPlan();
+}
 export function completeParagraphParts(source,limit=550){
  try{
   const sentences=completeParagraphSentences(source,limit);if(!sentences)return null;
@@ -809,7 +829,7 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  const atomicComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.atomicSemanticComplete===true;
  const numberedComplete=completeReview&&receipts.get(group.token)?.numberedComplete===true&&reviewedNumberedCompleteRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
  const singleMemberMain=completeReview&&receipts.get(group.token)?.singleMemberMain&&reviewedSingleMemberMainRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
- const parts=short||singleton||legacyComplete||atomicComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+ const legacyParts=short||singleton||legacyComplete||atomicComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),wholeEngine=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__,parts=legacyParts?modelInputForOwnedSource(group.source,()=>legacyParts,wholeEngine):null,live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  const fail=(stage,issue='other')=>{
   if(typeof observeFailure==='function'&&live())try{observeFailure(Object.freeze({stage,issue:paragraphFailureIssues.has(issue)?issue:'other'}));}catch{}
   return null;
@@ -846,7 +866,7 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
   drafts.push(draft.issue?{...draft,untranslated:true}:draft);
  }
  let merged=composeSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live});
- if(merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
+ if(!wholeEngine&&merged.untranslated&&!drafts.some(d=>d.untranslated===true&&(d.issue==="marian-input-token-limit"||d.issue==="marian-output-token-limit")))merged=await repairSemanticChunkDraft(group.source,parts,drafts,{maintenance,current:live,translate:async part=>{
    const draft=await translate(part);return draft?.issue?{...draft,untranslated:true}:draft;
  }});
  if(!live())return null;

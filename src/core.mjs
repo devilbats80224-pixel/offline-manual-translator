@@ -1,3 +1,5 @@
+import {rebindMozillaPrintedUnits} from './mozilla-literal-rebind.mjs';
+import {normalizeMozillaOperationalReading} from './mozilla-operational-equivalence.mjs';
 import {resolveClosedPrintedRole} from './reconstructed-printed-role.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {observeLocalBodyModelFailure,childLocalBodyFailureProbe,observeLocalBodyTerminalSubtype} from './local-body-failure-observation.mjs';
@@ -33,6 +35,7 @@ import {chamberProcessWording,readChamberComponentField,resolveChamberMethodDraf
 import {renderControlSettings,renderMeasurementField} from './control-settings.mjs';
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
 import {readReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
@@ -875,7 +878,49 @@ async function renderClosedSafetyList(source,terms,call,context){
 
 }
 
-async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,[compactRetryBudgetKey]:compactBudget}={}) {
+// Compose only a fully parsed, closed sequence of printed operational roles.
+// Unknown nouns, modifiers, syntax, polarity, or contextual user terminology
+// leave the complete original to the ordinary model path. This is a reading
+// draft, not an approval, verified relation, or replacement authority.
+function readAuthoredOperationalRoles(source,terms){
+ if(typeof source!=='string'||terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))return null;
+ const words={'motor':'馬達','pump':'幫浦','valve':'閥門','filter':'濾網','cable':'電纜','protective cover':'防護蓋','power supply':'電源供應器','mounting surface':'安裝面','contact surface':'接觸面','measured value':'量測值','pressure':'壓力','temperature':'溫度','voltage':'電壓','wear':'磨損','corrosion':'腐蝕','cracks':'裂痕','assembly':'組件','gap':'間隙'};
+ const noun=x=>{const k=x.toLowerCase(),expected=words[k];if(!expected)return null;const t=formatTerm(x,terms);return t===x?expected:t.split(/[（(]/u)[0]===expected?t:null;};
+ const object='(?:motor|pump|valve|filter|cable|protective cover)';
+ const measured='(?:measured value|pressure|temperature|voltage)';
+ const quantity='(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) (?:kPa|Pa|MPa|V|mV|°C|°F)';
+ const compare={below:'低於',above:'高於'};
+ const action=x=>{
+  let m=x.match(new RegExp('^(replace|remove|install) the ('+object+')$','iu'));
+  if(m){const n=noun(m[2]);return n?({replace:'更換',remove:'拆除',install:'安裝'}[m[1].toLowerCase()]+n):null;}
+  m=x.match(new RegExp('^record the ('+measured+')$','iu'));if(m){const n=noun(m[1]);return n?'記錄'+n:null;}
+  m=x.match(/^inspect the (mounting surface|contact surface) for signs of (wear|corrosion|cracks)$/iu);
+  if(m){const a=noun(m[1]),b=noun(m[2]);return a&&b?'檢查'+a+'是否有'+b+'跡象':null;}
+  m=x.match(/^install the model ([A-Z][A-Z0-9]*[-][A-Z0-9]+(?:[-][A-Z0-9]+)*) assembly with the specified ([0-9]+(?:\.[0-9]+)? (?:mm|cm|nm|μm)) gap$/u);
+  if(m){const a=noun('assembly'),g=noun('gap');return a&&g?'安裝型號 '+m[1]+' '+a+'（指定 '+m[2]+' '+g+'）':null;}
+  m=x.match(/^keep the (protective cover|valve) (closed|open)$/iu);
+  if(m){const n=noun(m[1]);return n?'保持'+n+({closed:'關閉',open:'開啟'}[m[2].toLowerCase()]):null;}
+  return null;
+ };
+ const state=x=>{
+  let m=x.match(/^the power supply is (disconnected|connected)$/iu);
+  if(m){const n=noun('power supply');return n?n+({disconnected:'已斷開',connected:'已連接'}[m[1].toLowerCase()]):null;}
+  m=x.match(new RegExp('^the (pressure|temperature|voltage) (is|has dropped|has risen) (below|above) ('+quantity+')$','u'));
+  if(m){const n=noun(m[1]);return n?n+({is:'', 'has dropped':'已降至','has risen':'已升至'}[m[2]])+compare[m[3]]+' '+m[4]:null;}
+  return null;
+ };
+ const sequence=(s,split,read)=>{const a=s.split(split).map(read);return a.length&&a.every(Boolean)?a.join('，並'):null;};
+ const m=source.trim().replace(/\.$/u,'').match(/^(Before|After) (replacing|removing|installing) the (motor|pump|valve|filter|cable|protective cover), (verify|confirm|check) that (.+?), then (.+?) before you (.+)$/iu);
+ if(!m)return null;
+ const first=action(({replacing:'replace',removing:'remove',installing:'install'}[m[2].toLowerCase()])+' the '+m[3]);
+ const states=sequence(m[5],/ and that /iu,state),middle=sequence(m[6],/ and /iu,action),last=sequence(m[7],/ and /iu,action);
+ if(!first||!states||!middle||!last)return null;
+ // Keep printed literal ordering (including equipment identity) and both
+ // source condition boundaries. No inferred action, state or sequencing.
+ return first+(m[1].toLowerCase()==='before'?'之前':'之後')+'，'+({verify:'確認',confirm:'確認',check:'檢查'}[m[4].toLowerCase()])+states+'。然後，'+last+'之前，'+middle+'。';
+}
+
+async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,authoredWholeSource=false,[compactRetryBudgetKey]:compactBudget}={}) {
   const reviewedDomain=readApprovedDomainRelation(source,nativePageLines,{documentDigest,sourcePage,nativeAdjacentPageLines,documentScope});
   if(reviewedDomain!==null)return {text:reviewedDomain,caution:preserveInstruction(source),review:false,verifiedProcedure:true};
   const nativeOccurrence=readNativeTypedRole(source);
@@ -1083,6 +1128,12 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   // Bind known equipment vocabulary before inference; never ask the
   // model to choose a generic dictionary sense for the protected phrase.
   const scanLimit=readScanStepHeightContract(source);
+  if(scanLimit){
+    const fixed=renderScanStepHeight(scanLimit);
+    if(verifyCanonicalScanStepHeight(source,fixed)&&!translationIssues(source,fixed,fromPage).length&&printedNumericInvariant(source,fixed).exact)
+      return {text:fixed,caution:true,review:true,verifiedProcedure:true,untranslated:false,retryKind:'verified-scan-step-height'};
+  }
+
   // The already verified closed scan-step source has a deliberately marker-free
   // first inference witness and independent exact deterministic recovery.
   // Model spans are independently protected by the exact printed role,
@@ -1094,9 +1145,38 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(held.untranslated&&held.issue==='printed-equipment-model-identity')return held;
   }
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
+  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
+  // A physically authenticated complete native owner already is the
+  // intended model input. Do not replace its action/conditions with an
+  // invented marker language, or keep invoking failed marker variants.
+  // Natural output remains an ordinary draft: exact literal occurrence,
+  // glossary alignment, whole numeric/condition/domain and residual English
+  // all survive before accepting any Chinese. Known canonical routes above
+  // remain unchanged, and this is not a verified relation or paint grant.
+  if(authoredWholeSource===true||typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__){
+    const roles=readAuthoredOperationalRoles(source,terms);
+    const structured=roles===null?null:alignWholeSentence(roles,spans);
+    if(structured!==null&&!modelIssues(structured).length&&admitsDomainSentence(source,structured)&&conditionScreen(source,structured)&&exactBrandOrder(source,structured))
+      return {text:structured,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'};
+    const rawNatural=await call(source,'primary');
+    const natural=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?normalizeMozillaOperationalReading(source,rebindMozillaPrintedUnits(source,rawNatural)):rawNatural;
+    const counts=new Map(),literalCounts=new Map();
+    for(const token of spans){counts.set(token.value,(counts.get(token.value)??0)+1);if(token.old===token.value)literalCounts.set(token.old,(literalCounts.get(token.old)??0)+1);}
+    const exactCount=(text,value)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9])'+literal(value)+'(?![A-Za-z0-9])','gu'))].length;
+    const fixed=typeof natural==='string'&&[...literalCounts].every(([value,count])=>exactCount(natural,value)===count)?alignWholeSentence(natural,spans):null;
+    let rest=fixed;
+    if(fixed!==null&&[...counts].every(([value,count])=>exactCount(fixed,value)===count)){
+      for(const value of counts.keys())rest=rest.replaceAll(value,' ');
+      if(!/\p{Script=Latin}/u.test(rest)&&/\p{Script=Han}/u.test(rest)&&!modelIssues(fixed).length&&
+         admitsDomainSentence(source,fixed)&&conditionScreen(source,fixed)&&exactBrandOrder(source,fixed))
+       return {text:fixed,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-reading-primary'};
+    }
+    observeLocalBodyModelFailure(modelFailureProbe,'natural-primary',typeof natural!=='string'||!natural.trim()?'draft-empty':!/[\p{Script=Han}]/u.test(natural)?'draft-no-target-script':'natural-reading-screen-rejected');
+    return {text:source,caution,review:true,untranslated:true,issue:'natural-reading-screen-rejected'};
+  }
+
   const protectedInput=lockedTerminology?protect(source,terms):null;
   const prompt=protectedInput?(input===source?protectedInput.text:expand(protectedInput.text)):input;
-  const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
   // First-pass natural-language reading, not a second request for a
   // marker-encoded source that the local model never learned to decode.
   // Closed descriptive and timed instruction shapes still have every

@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAuthoredProseUnit,bindNativeAuthoredChunkCurrent} from '../src/native-page-text.mjs';
+import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from '../src/native-item-ownership.mjs';
+import {isPdfAuthoredProseContinuation} from '../src/pdf-grouping.mjs';
+import {completeAuthoredSourceSentences} from '../src/source-semantic-group.mjs';
+import {sourceLines} from './native-authored-prose-cases.mjs';
+test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated owner, legacy unchanged neighbors remap',async()=>{
+ const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
+ for(const [i,text] of sourceLines.entries())page.drawText(text,{x:54,y:720-i*15,font,size:12});
+ page.drawText('Table 1: Settings',{x:54,y:580,font,size:12});
+ page.drawText('Voltage',{x:54,y:550,font,size:12});page.drawText('120 V',{x:230,y:550,font,size:12});
+ page.drawText('Pressure',{x:54,y:535,font,size:12});page.drawText('12 kPa',{x:230,y:535,font,size:12});
+ page.drawText('Separate column label',{x:330,y:630,font,size:12});
+ const bytes=await pdf.save(),task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false});
+ try{
+  const doc=await task.promise,pg=await doc.getPage(1),raw=await pg.getTextContent();
+  const {section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});
+  assert.equal(section.units[0].text,sourceLines.join(' '));
+  assert.equal(section.units[0].boxes.length,sourceLines.length);
+  const authored=readNativeAuthoredProseUnit(section,section.units[0]);
+  assert.equal(authored?.source,sourceLines.join(' '));assert.equal(authored.current(),true);
+  assert.equal(readNativeAuthoredProseUnit(section,{...section.units[0]}),null);
+  const proof=nativeItemOwnershipForPage(section),lines=nativeOwnedLineIndicesForPage(section,0,raw);
+  assert.equal(proof.rows[0].role,'native-extraction-source-items-only');assert.equal(lines.length,sourceLines.length);
+  assert.equal(new Set(lines.flat()).size,lines.flat().length);
+  const map=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(map?.current());
+  assert.notEqual(map.legacy.units[0].text,sourceLines.join(' '));
+  assert.equal(map.legacy.units[0].boxes.length,6);
+  const old=map.legacy.units.findIndex(u=>u.text==='Table 1: Settings'),now=section.units.findIndex(u=>u.text==='Table 1: Settings');
+  assert.ok(old>1&&now>0);assert.deepEqual(map.map([old]),[now]);
+  assert.equal(map.map([0]),null,'changed partial member must not replay');
+  assert.ok(section.units.some(u=>u.text==='Separate column label'));
+  const original=section.units[now].boxes[0].x;section.units[now].boxes[0].x++;
+  assert.equal(map.current(),false);section.units[now].boxes[0].x=original;assert.equal(map.current(),false);
+  const ownerBox=section.units[0].boxes[0],ownerX=ownerBox.x;
+  const current=bindNativeAuthoredChunkCurrent(authored,()=>{ownerBox.x++;return true;});
+  assert.equal(current(),false,'terminal existing callback cannot invalidate the authored owner and still commit');
+  ownerBox.x=ownerX;assert.equal(current(),false);assert.equal(authored.current(),false);
+ }finally{await task.destroy();}
+});
+test('authored continuation needs actual source column, same face and line rhythm, not a table or heading',()=>{
+ const b=(text,x=54,y=700,fontName='body',w=220)=>({text,x,y,w,h:12,noOverlay:false,styleRuns:[{text,fontName,x,y,w}]});
+ const prior=b('Verify that the valve remains'),paragraph={text:prior.text,boxes:[prior]};
+ assert.ok(isPdfAuthoredProseContinuation(paragraph,b('closed before removing the cover',54,685)));
+ for(const next of [b('closed before removing the cover',330,685),b('closed before removing the cover',54,685,'heading'),b('closed before removing the cover',54,660),b('2. Replace the motor',54,685),b('Table 1: Settings',54,685)])assert.equal(isPdfAuthoredProseContinuation(paragraph,next),false);
+ assert.equal(isPdfAuthoredProseContinuation({text:'Voltage',boxes:[b('Voltage')]},b('pressure',54,685)),false);
+});
+
+test('token-capacity fallback preserves complete source sentences and unpunctuated final authored instruction without a char cap',()=>{
+ const source='Verify that the power is disconnected. '+('Record the measured pressure in kPa and keep the original numerical reading. ').repeat(9)+'Keep the cover closed';
+ const parts=completeAuthoredSourceSentences(source);
+ assert.ok(source.length>550);assert.equal(parts.join(''),source);assert.equal(parts.at(-1),'Keep the cover closed');
+ assert.equal(completeAuthoredSourceSentences('Verify the power before removing the cover'),null);
+ assert.equal(completeAuthoredSourceSentences('Verify the power. Keep the valve open until'),null);
+});
