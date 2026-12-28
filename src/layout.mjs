@@ -2524,12 +2524,17 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             rect=tight.rect;w=rect[2]-rect[0];h=rect[3]-rect[1];
             if(!pixelBox({x:rect[0],y:rect[1],width:w,height:h}).every((v,i)=>v===tight.pixel[i]))return reject('flat-draft-owner-held');
           }
-          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||sourceKind!=='vector'&&(h>28||w<14||w>165))return reject('flat-source-size');
+          // Historical flat-rectangle sizing is not physical proof for an
+          // authenticated current graphic draft. Large/long labels go through
+          // the independent high+mounted source mask and actual fitted ink.
+          const outsideLegacyFlatSize=sourceKind!=='vector'&&(h>28||w<14||w>165);
+          const measuredDraftSize=!!draftCurrent&&outsideLegacyFlatSize;
+          if(!/^[\p{L}\d][^\r\n]{1,84}$/u.test(source)||/[\r\n]/u.test(translation)||outsideLegacyFlatSize&&!measuredDraftSize)return reject('flat-source-size');
           const nativePageLines=s.units.map(u=>u.orig);
           let draftProtected=[];
           const textRects=s.units.flatMap(line=>line.boxes.map(u=>[u.x-1,u.y-u.h*.25-1,u.x+u.w+1,u.y+u.h+1]));
           let live=()=>false;
-          if(h<8&&sourceKind!=='vector'){
+          if(h<8&&sourceKind!=='vector'&&!measuredDraftSize){
             if(draftCurrent&&!draftFrame.every((v,i)=>v===preferredDraftFrame[i]))return reject('flat-draft-target-held');
             const matches=labelBoxes.filter(x=>x.box===box&&notes.lines[x.i]===source&&notes.result[x.i]===translation);
             const candidate=matches.length===1?matches[0]:null;
@@ -2556,11 +2561,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             return inward?[Math.ceil(a[0]),Math.ceil(a[1]),Math.floor(z[0]),Math.floor(z[1])]:[Math.floor(a[0]),Math.floor(a[1]),Math.ceil(z[0]),Math.ceil(z[1])];
           };
           const [x,y,X0,Y0]=coords(pv,rect),pw=X0-x,ph=Y0-y;
-          if(x<0||y<0||X0>proof.width||Y0>proof.height||pw<=0||ph<=0||sourceKind!=='vector'&&(pw<14||ph<12))return reject('flat-pixel-size');
+          if(x<0||y<0||X0>proof.width||Y0>proof.height||pw<=0||ph<=0||!measuredDraftSize&&sourceKind!=='vector'&&(pw<14||ph<12)||measuredDraftSize&&pw*ph>350000)return reject('flat-pixel-size');
           let lowReason;
           const original=context.getImageData(x,y,pw,ph).data;
           let colors=(expanded?inspectLowFlatLabelBackdrop:ocrFlatLabelBackdrop)(original,pw,ph,r=>{lowReason=r;});
-          if(!expanded&&draftCurrent&&(sourceKind==='vector'||!colors&&['edge','dark-background'].includes(lowReason))){
+          if(!expanded&&draftCurrent&&(measuredDraftSize||sourceKind==='vector'||!colors&&['edge','dark-background'].includes(lowReason))){
             // The old flat rectangle expected an arbitrary blank border.
             // This Preview-only path instead clears actual source-owned
             // connected ink and paints actual fitted target glyph pixels.

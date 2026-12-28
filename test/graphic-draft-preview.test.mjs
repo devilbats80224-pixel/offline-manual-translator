@@ -194,3 +194,20 @@ test('actual trusted candidate dispatch reports precise first reason and attempt
  const ready=run({});assert.equal(ready.placement,'preview-draft-candidate');assert.equal(ready.previewReason,'draft-candidate');assert.equal(ready.labelBoxes.length,1);assert.equal(ready.draftPreviewLabels.length,1);
  assert.equal(run({focus:true}).previewReason,'draft-role-held');assert.equal(run({trusted:{}}).previewReason,'draft-trusted-kind-held');assert.equal(run({alternateSourceCurrent:()=>false}).previewReason,'draft-current-held');assert.equal(run({tr:{...tr,review:true}}).previewReason,'draft-trusted-current-target-held');
 });
+
+test('actual in-place raster branch routes wide current labels to measured source masks, not fixed flat geometry',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=src.indexOf('const outsideLegacyFlatSize='),end=src.indexOf('const nativePageLines=',start);
+ assert.ok(start>0&&end>start);
+ const gate=new Function('source','translation','sourceKind','w','h','draftCurrent','reject',src.slice(start,end)+'return {measuredDraftSize};');
+ const args=['DEGAS HEATER','除氣加熱器','raster',200,22],reject=reason=>({reason});
+ assert.deepEqual(gate(...args,null,reject),{reason:'flat-source-size'});
+ assert.deepEqual(gate(...args,()=>true,reject),{measuredDraftSize:true});
+ assert.deepEqual(gate(...args.slice(0,4),29,()=>true,reject),{measuredDraftSize:true});
+ assert.deepEqual(gate('DEGAS HEATER','除氣\n加熱器','raster',200,22,()=>true,reject),{reason:'flat-source-size'});
+ const route=src.match(/if\(!expanded&&draftCurrent&&\(measuredDraftSize[^\n]+\)\)\{/u)?.[0];
+ assert.ok(route,'actual measured branch must directly use the tight source mask path');
+ assert.match(src,/const high=maskFor\(context,pv,\[x,y,X0,Y0\]\)/u);
+ assert.match(src,/composeOwnedTightGraphicTarget\(\{host:host.value,translation/u);
+ assert.match(src,/if\(!composed\|\|!sourceCurrent\(\)\)return reject\('flat-tight-target-held'\)/u);
+});
