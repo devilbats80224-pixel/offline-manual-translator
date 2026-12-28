@@ -151,12 +151,12 @@ test('reopened exact existing generic semantic target does not mint a second con
  assert.equal(translationAssociationProposalCurrent({doc:second.doc,entry:second.entry,page:1,ordinal:second.index,source:sourceText,target:targetText}),false);
  assert.equal(await verifyAutomaticRelation(sourceText,targetText,input.terms,input.context),true);
  const distinct=await prepareVerifiedContextualLearning(input,candidate);assert.ok(distinct);assert.notEqual(readVerifiedContextualLearning(distinct).key,rows[0].key);
- assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows,current:()=>true}},candidate),null);
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows,current:()=>true})},candidate),null);
  const foreign=[{...rows[0],key:'f'.repeat(64)}];
- assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows:foreign,current:()=>true}},candidate));
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows:foreign,current:()=>true})},candidate));
  const changed=[{...rows[0],translation:'另一個譯文。'}];
- assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows:changed,current:()=>true}},candidate));
- assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:{rows,current:()=>false}},candidate),null);
+ assert.ok(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows:changed,current:()=>true})},candidate));
+ assert.equal(await prepareVerifiedContextualLearning({...input,existingGenericMemory:()=>({rows,current:()=>false})},candidate),null);
 });
 
 test('mixed capacity success keeps the other actual verified pending intent until fresh proof can bind it',async()=>{

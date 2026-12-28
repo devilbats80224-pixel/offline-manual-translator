@@ -3525,8 +3525,8 @@ async function collectCommittedContextualPage(job,entry,page,sourceProof,revisio
  const queue=contextualLearningQueues.get(job)??[];contextualLearningQueues.set(job,queue);
  const context=maintenanceRenderingContext(doc,page-1,chamberScopeFor(job),undefined,job.cassetteFeedContext,job.automaticScope);
  for(const row of rows){if(!current()||queue.length>=5000)return;const u=section.units[row.unit];
-  const existingRows=automaticMemory,existingBytes=serializeAutomaticMemory(existingRows),existingBasis=automaticMemoryBasis;
-  let memoryLive=true;const existingGenericMemory={rows:existingRows,current:()=>memoryLive=memoryLive&&automaticMemory===existingRows&&automaticMemoryBasis===existingBasis&&serializeAutomaticMemory(existingRows)===existingBytes};
+  const existingGenericMemory=()=>{const existingRows=automaticMemory,existingBytes=serializeAutomaticMemory(existingRows),existingBasis=automaticMemoryBasis;
+   let memoryLive=true;return {rows:existingRows,current:()=>memoryLive=memoryLive&&automaticMemory===existingRows&&automaticMemoryBasis===existingBasis&&serializeAutomaticMemory(existingRows)===existingBytes};};
   const token=await prepareVerifiedContextualLearning({doc,page,unit:u,profile,terms,context,sourceProof,readRevision:()=>coverageRevision(job),current,blocked:()=>blocked(u),existingGenericMemory},{entry,target:row.translation});
   if(token&&current())queue.push(token);
  }

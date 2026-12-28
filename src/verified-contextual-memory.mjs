@@ -113,8 +113,8 @@ export async function prepareVerifiedContextualLearning(input,{entry,target}={})
   // A reused generic target is deliberately not a fresh proposal receipt.
   // Re-prove the existing exact durable key before suppressing a redundant
   // contextual candidate. No key/target match or semantic proof is not a hit.
-  if(!generic&&automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&input.existingGenericMemory){
-   const stored=input.existingGenericMemory,rows=stored.rows,storedCurrent=stored.current;
+  if(!generic&&automaticReuseSourceEligible(input.context.automaticMemoryScope,r.source)&&typeof input.existingGenericMemory==='function'){
+   const stored=input.existingGenericMemory(),rows=stored.rows,storedCurrent=stored.current;
    if(!Array.isArray(rows)||typeof storedCurrent!=='function'||!storedCurrent()||!exact())return null;
    const lease=await captureCurrentAutomaticRelationKey(input.doc,input.context.automaticMemoryScope,r.source,target);
    if(!exact()||!storedCurrent())return null;
