@@ -1830,6 +1830,156 @@
       "pageSha": "59e5120c6307a38777fce36dc589c2fcbeab8e914e1692137450dfe22e32a76d",
       "reviewSha": "4463606d940846c0bf71d2b010ab0bb6481e684b9048636420c37e9678a4caf5",
       "translation": "可使用 HT4536D-10 UltraSOLV® Diamond ScrubPAD 鑽石研磨墊清潔陶瓷聚焦環。陶瓷零件的最後清潔，請使用 HT4790 UltraSOLV® Wipers 擦拭布擦拭，直到去除所有殘留物。"
+    },
+    {
+      "scope": "fab:document-4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 1,
+      "unitSha": "c341c7fe1027f9487e8019198223ad7af0b9cfe1564d41c7e7c4d139cd0226f3",
+      "targetSha": "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "pageSha": "115da028c826fbc30026edc401ddc66c9e77823175ae5d516ac71ee94f5f3532",
+      "reviewSha": "fa6fcc4c9f01bf80e6663933f7a52238df5a6de1eb09d041449aa8921ab2c8b9",
+      "translation": "清潔前"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 1,
+      "unitSha": "caa50583645b445b3cf5090766aacf9e1172135181229499dca5942da3d948de",
+      "targetSha": "0f45040ceb2637d98b110cf61bda1bd958c8998232e9ddb8812edaf1959bd508",
+      "pageSha": "09974e9d7fc869617724c9011b81f6b72a7b63506700303b4f23d16a96deac5c",
+      "reviewSha": "281ed95a4c70d9359b6e5409442bd30749e94ae818f2caee9cd4731bd96172be",
+      "translation": "AMAT XGEN 300 - CVD 多晶矽腔室濕式刷洗保養"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 5,
+      "unitSha": "ed479aa5d3c9fe6903b9dfd88b39cd4321ee41500f1211ad24cd4fb158b4c929",
+      "targetSha": "6587c305df2d827ecda404dd488ab6891980c7c00b5ff159ee26a4403ee5d787",
+      "pageSha": "31fc56099a885b0f5760945dcc977cfecb9f0349371e79ff9be0abacbde908ba",
+      "reviewSha": "c1bdad6dd31aaaae4762f03b0b9da67e3f3d7c07f24b1e78d8c8ef12321df274",
+      "translation": "圖 15：可能未累積沉積物的區域。"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 5,
+      "unitSha": "5372b816ce618a21943d9b26666549dab6281d399f56380538e0707c0125907a",
+      "targetSha": "df74503cc89c6709b7851c05d6bbb15e52a9ee4208cba22e470cbbd65689013a",
+      "pageSha": "31fc56099a885b0f5760945dcc977cfecb9f0349371e79ff9be0abacbde908ba",
+      "reviewSha": "4e0bd429465ea2247017c0bc24cab3093320d5f3b18b24b6f55c675d04725b9b",
+      "translation": "泵浦通道"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "unitSha": "c72e6cc167d8b3dea3524a59ee87da9d569a59b2312eb1af7370ed16df06c890",
+      "targetSha": "a9e35dca87d1a63cfa86f2fc750d1daa204074528db47c00b8194f1ced2de2cf",
+      "pageSha": "30d9836ab3e8a593738208e0adf28585d57b391c4592baf4030b581a8bc4d7cd",
+      "reviewSha": "c1036801083679d3c1da92758d2a1e58a3b62e42a8aa33df750b9412a313bb9b",
+      "translation": "*Applied Materials® 為 Applied Materials, Inc. 的註冊商標。"
+    },
+    {
+      "scope": "fab:document-009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 8,
+      "unitSha": "0c0f57472bfa1d362e7b3660fd35108f9f92130d4787fca6cb84afaea71a5135",
+      "targetSha": "cd4b0dd640dad50a0ce91954cace94bf4d7a2db17436d9d3db7b918542d465e2",
+      "pageSha": "30d9836ab3e8a593738208e0adf28585d57b391c4592baf4030b581a8bc4d7cd",
+      "reviewSha": "9396dcbc0c993c16e2dec6b0439a93e76c1142d228175855235111980c40f37c",
+      "translation": "微粒！！"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 1,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "18b22af58cef41bc6812da71b80fa0d98172db66be3e3ebd4973982defb2baa0",
+      "reviewSha": "265e89327c2cd98e0a7dde6a7f1ba2a5d6cae9afab0cf1bfac917b48e1c95aa6",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 1,
+      "unitSha": "a683c5c5349f6f7fb903ba8a9e7e55d0ba1b8f03579f95be83f4954c33e81098",
+      "targetSha": "190b16ffcdce91e43a4082053f10e701c8a46c78d5281152771cf7e09655a791",
+      "pageSha": "18b22af58cef41bc6812da71b80fa0d98172db66be3e3ebd4973982defb2baa0",
+      "reviewSha": "9cdf51a0a87f2f9142f914babb7693a601a0550372ac2855e81d02d295cee640",
+      "translation": "不適用"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 2,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "3365581888882b5fd6b81fc82622b4a19e098b0865a75cf47d29380a96a0af7f",
+      "reviewSha": "f3423b7cb4eb3f6188e730730582c818246b2632cdae7808e156204d45401ed3",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 3,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "19a50d36fcf0ec8e87c74ca30e36dbb1b877003ff4c0598ced8c8804762e89e7",
+      "reviewSha": "60a600c3b1914e68da0b483892f7087f2d29ae8a369c01a4f0c0a36c6bd00a2e",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 4,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "640eb2e0e8ac09f845d78b7d03ab7470e37d4fe3228f9eefa52844ca9503487d",
+      "reviewSha": "6f8fcf0ecdd96942e15779ba813701dc5b1a4421bd4b77a8f5b18fc9d64c269f",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 5,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "c2d329653dc6b11ec3f18d71f365e03a5fd7e8b793d554d95e4b9a11e5df8a0c",
+      "reviewSha": "07f85f62189b5f1d5365d07676ff088c614800f4677dbc8f7a956ea575b11956",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 6,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "f832324d5d2a107ce3efe4eb2824b7dadadfd8fc7b9b176a8d99f3f9a9865b73",
+      "reviewSha": "25663019ef0cb2e7a8adb329dbcb91411d2c1f3593990f53a1d26d2903cbffc4",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 7,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "8547ee3f8c494bdc3b90d243b4ce7550dc25624e622c09823fe1d8d2ca8c74ef",
+      "reviewSha": "b82eede5021b2438f012116d358abe2e54ab9b80d4a4576496f6384b424a73b5",
+      "translation": "修訂日期：11/07/2018"
+    },
+    {
+      "scope": "fab:document-5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 8,
+      "unitSha": "ff1608d8a5845b256140f3199cb1c26bde0129de540575f61f066113be1c99fb",
+      "targetSha": "cafeb7bb86da3ff7d1bb7aa8c4e9a86954fb09c9f71c66602c47dd40570e4c23",
+      "pageSha": "9b6e2a4799769609b9709662203bdd59b2d688ed14de22bc8a620c3a1e62224e",
+      "reviewSha": "d1a6525f906549c94575976b0b241a885083e906342ee97df861e228e9b2f2c6",
+      "translation": "修訂日期：11/07/2018"
     }
   ]
 }

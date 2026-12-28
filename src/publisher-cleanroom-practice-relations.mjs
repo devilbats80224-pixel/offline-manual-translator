@@ -13,6 +13,11 @@ export function readPublisherCleanroomPractice(t,ctx){
  if((m=t.match(/^Step\s*(\d+):$/u)))return '步驟 '+m[1]+'：';
  if((m=t.match(/^(\d+) of (\d+)$/u))&&Number(m[1])<=Number(m[2])&&ctx.prev==='Page #'&&ctx.next==='Last Reviewed/Update Date')return '第 '+m[1]+' 頁，共 '+m[2]+' 頁';
  if((m=t.match(/^(?:(\d+) )?(\*?Producer®) is a registered trademark of (Applied Materials, Inc\.)$/u)))return (m[1]?m[1]+' ':'')+m[2]+' 為 '+m[3]+' 的註冊商標。';
+ // Exact printed legal attribution for the independently verified
+ // manufacturer trademarks. The company name and mark remain literal;
+ // arbitrary claims about foreign marks or owners never match.
+ if((m=t.match(/^(\*(?:DPS®|Endura®|Applied Materials®)) is a registered trademark of (Applied Materials, Inc\.)$/u)))return m[1]+' 為 '+m[2]+' 的註冊商標。';
+ if((m=t.match(/^(\*Centura®) and (Applied Materials®) are registered trademarks of (Applied Materials, Inc\.)$/u)))return m[1]+' 及 '+m[2]+' 為 '+m[3]+' 的註冊商標。';
  // Exact independently reviewed printed singular legal attribution. Keep
  // the existing Producer variants; no new entity, punctuation or role.
  if((m=t.match(/^(\*Centura®) is a registered trademark of (Applied Materials, Inc\.)$/u))&&boundedSourceSHA256(t)==='994a1fdd1b4bf4e160975cb8e4fdb24b97c8a8cdcbb080e464b7ea0f507e242c')return m[1]+' 為 '+m[2]+' 的註冊商標。';

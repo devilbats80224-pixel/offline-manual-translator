@@ -10,7 +10,7 @@ test('general recovered heading forms preserve the full printed section ID and c
 test('new full operation variants preserve numbers, components, material and both printed directions',()=>{
  const a='Deposition Removal: After 20 mins to 2 hours, remove the ESC cover and use the 3 MiraSATS® to clean any loosened deposition from the ESC.';
  const r=recoveredMaintenanceReading(a);
- assert.match(r.text,/20 mins 至 2 hours.*3 張 MiraSATS®/u);
+ assert.match(r.text,/20 分鐘 至 2 小時.*3 張 MiraSATS®/u);
  assert.equal(screenReading(a,r.text,{maintenance:true}).state,'reading-screen-clear');
  assert.equal(screenClosedSourceOnlyDraft(a,r.text,{maintenance:true}),true);
  const b='Load Lock Area Cleaning: Wipedown load lock area with a MiraSAT® (HT5790S100) using proper HPM wiping techniques, bottom-to-top, front-to-back.';
@@ -42,7 +42,7 @@ test('full grouped procedure grammar preserves a printed header, material and ex
 });
 test('the complete polymer sentence requires the explicit DI Water and visible adhesion condition',()=>{
  const s='6.1 Chamber Cleaning(Continued): When using a damp Diamond ScrubPAD® on chamber surfaces, note that loosened polymer deposition will remain adhered to the wall—even on vertical surfaces—without dripping into the chamber. This swirl-patterned polymer residue is a clear indication that the Diamond ScrubPAD® is correctly saturated with DI Water.';
- const a=recoveredMaintenanceReading(s);assert.match(a.text,/6\.1.*垂直表面.*不會滴入 Chamber.*去離子水/u);
+ const a=recoveredMaintenanceReading(s);assert.match(a.text,/6\.1.*垂直表面.*不會滴入腔室.*去離子水/u);
  assert.equal(screenRecoveredStructuredSourceOnlyDraft(s,a.text,{maintenance:true}),true);
  assert.equal(recoveredMaintenanceReading(s.replace('DI Water.','DI')),null);
  assert.equal(recoveredMaintenanceReading(s.replace('without dripping','while dripping')),null);
@@ -77,4 +77,19 @@ test('generic chamber names in complete recovered maintenance roles remain Chine
  assert.equal(recoveredMaintenanceReading(wipe.replace('fresh MiraSAT® wipes','unrelated material')),null);
  const lid='5.2 Lid Cleaning: Use the same 360 Diamond ScrubPAD® for cleaning the lid that was used for the chamber portion. The 360 Diamond ScrubPAD® must ONLY be used on NON-VACUUM sealing surfaces, specifically the vertical surfaces of the lid.';
  const l=recoveredMaintenanceReading(lid);assert.match(l.text,/清潔腔室時相同.*360.*僅可用於非真空密封表面/u);assert.doesNotMatch(l.text,/Chamber/u);
+});
+
+test('exact recovered duration localizes words without changing amounts, protected printed min or operation',()=>{
+ const make=(a,b)=>['Deposition Removal: After',a,'to',b+',','remove the ESC cover and use the 3 MiraSATS® to clean any loosened deposition from the ESC.'].join(' ');
+ const a=make('45 mins','1 hour'),x=recoveredMaintenanceReading(a);
+ assert.match(x.text,/45 分鐘 至 1 小時.*3 張 MiraSATS®/u);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(a,x.text,{maintenance:true}),true);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(a,x.text.replace('45','46'),{maintenance:true}),false);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(a,x.text.replace('1 小時','1 分鐘'),{maintenance:true}),false);
+ const b=make('20 min','2 hours'),y=recoveredMaintenanceReading(b);
+ assert.match(y.text,/20 min（分鐘） 至 2 小時/u);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(b,y.text,{maintenance:true}),true);
+ assert.equal(screenRecoveredStructuredSourceOnlyDraft(b,y.text.replace('20 min（分鐘）','20 分鐘'),{maintenance:true}),false);
+ const h=recoveredMaintenanceReading('Application Note for Vacuum Chamber Preventative Maintenance (PM) Procedure');
+ assert.equal(h.text,'真空腔室預防保養（PM）流程應用說明');
 });
