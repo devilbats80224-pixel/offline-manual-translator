@@ -1,0 +1,58 @@
+import {deriveAdaptiveRecordedSourceScopes} from '../src/pdf-paragraph-reflow.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {captureNativeProtectedNeighborPlan,prepareNativeProtectedNeighborSupport,readNativeProtectedNeighborInkScopes,readNativeProtectedNeighborEnvelopeScopes,nativeProtectedNeighborTargetCurrent} from '../src/native-protected-neighbor-optical.mjs';
+import {proveRecoveredOverlappingSourceRows} from '../src/native-recovered-overlap-optical.mjs';
+import {atomicSourceProtectedGeometry} from '../src/pdf-native-atomic-removal-proof.mjs';
+import {reviewedSingletonSelectedRawSHAs} from '../src/pdf-native-scoped-omission.mjs';
+import {readRetainedAdaptiveAuthoredSourcePageAtScale,readReviewedVisiblePreviewPageAtScale,prepareAdaptiveAuthoredSourceFilterSession,releaseRetainedAdaptiveAuthoredReadback} from '../src/pdf-native-display-replacement.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex');
+test('actual embedded native glyph source rows with overlapping metric envelopes preserve independently filtered retained heading',async()=>{
+ const {PDFDocument,PDFName}=await import('pdf-lib'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const {readFile}=await import('node:fs/promises'),{fileURLToPath}=await import('node:url'),N=PDFName.of;
+ const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url));
+ const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
+ const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
+ const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),fontScale=n=>Math.round(1000*n/units);
+ const record=Array.from({length:u(cmap+2)},(_,k)=>cmap+4+k*8).find(k=>u(k)===3&&u(k+2)===1&&u(cmap+U(k+4))===4);
+ assert.ok(record&&units&&metrics);const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
+ const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2),g=x?u(range+k*2+x+2*(code-u(start+k*2))):code;return g?(g+i(delta+k*2))&65535:0;};
+ const widths=Array.from({length:95},(_,k)=>fontScale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
+ const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage([240,120]),ctx=d.context;
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
+ p.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
+
+ const content=i=>['BT /F1 12 Tf 20 80 Td (Retained heading) Tj ET','BT /F1 12 Tf 20 68 Td (First source row) Tj ET','BT /F1 12 Tf 20 56 Td (Second source row) Tj ET'][i];
+ p.node.set(N('Contents'),ctx.register(ctx.flateStream([0,1,2].map(content).join('\n'))));
+ const source=new Uint8Array(await d.save({useObjectStreams:false})),cleanDoc=await PDFDocument.load(source),cleanPage=cleanDoc.getPage(0);
+ cleanPage.node.set(N('Contents'),cleanDoc.context.register(cleanDoc.context.flateStream(content(0))));
+ const clean=new Uint8Array(await cleanDoc.save({useObjectStreams:false})),sourceSha=H(source),cleanSha=H(clean),current=()=>true;
+ const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:VerbosityLevel.ERRORS,...extra});
+ const task=open(source);let before,filter;
+ try{
+  const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.view,records=atomicSourceProtectedGeometry(raw,new Set(),list,view,OPS,{fillGeometry:true,records:true});
+  const native=records.filter(r=>r.kind==='native'),shows=list.fnArray.flatMap((n,i)=>n===OPS.showText?[i]:[]);
+  assert.equal(native.length,3);assert.equal(shows.length,3);
+  const selectedRaw=native.slice(1).map(r=>r.index),sourceScopes=Object.freeze(native.slice(1).map(r=>Object.freeze(r.scope.slice()))),sourceShowGroups=shows.slice(1).map(i=>[i]),sourceShowHashes=reviewedSingletonSelectedRawSHAs(list,OPS,sourceShowGroups);
+  const coarse=native[0].scope;assert.ok(coarse[1]<sourceScopes[0][3]&&sourceScopes[0][1]<sourceScopes[1][3]);
+  const plan=captureNativeProtectedNeighborPlan({page:pg,raw,list,view,OPS,sourceScopes,selectedRaw,selectedShows:shows.slice(1),sourceSha,pageNumber:1,current});assert.ok(plan,'exact actual retained native source role');
+  assert.deepEqual(readNativeProtectedNeighborEnvelopeScopes(plan),[coarse]);
+  const proof={ownerRole:'native-run-in-celsius-complete-source',sourceSha,sourceShowGroups,sourceShowHashes,sourceOperatorCount:list.fnArray.length,sourceShowOpCode:OPS.showText,sourceDisplayDependencyOpCode:OPS.dependency,sourceRasterOps:OPS,sourceUnderlineGroups:[[],[]],protectedScopes:[coarse]};
+  before=await readRetainedAdaptiveAuthoredSourcePageAtScale(open,source,1,createCanvas,null,1,proof,current);assert.ok(before,'actual completed original display binding');
+  const after=await readReviewedVisiblePreviewPageAtScale(open,clean,1,createCanvas,null,1);assert.ok(after);
+  let held=null;const neighbor=await prepareNativeProtectedNeighborSupport({plan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current,onRefusal:r=>{held=r;}});assert.ok(neighbor,'actual independently filtered heading remains visible: '+(held?held.mode+':'+held.reason:'no-stage'));
+  const protectedScopes=readNativeProtectedNeighborInkScopes(neighbor);assert.ok(protectedScopes?.length===1);
+  const exactRecorded=deriveAdaptiveRecordedSourceScopes({sourceScopes,sourcePaintSupport:before.renders[0].sourcePaintSupport,protectedScopes:[],page:view});assert.ok(exactRecorded);
+  const sourceEnvelope=Object.freeze(exactRecorded.map(q=>Object.freeze(q)));
+  filter=await prepareAdaptiveAuthoredSourceFilterSession({open,source,pageNumber:1,createCanvas,scale:1,proof,expected:before,expectedClean:after.renders[0],sourceScopes:sourceEnvelope,current});assert.ok(filter);
+  const rows=await proveRecoveredOverlappingSourceRows({original:before.renders[0],clean:after.renders[0],sourceScopes:sourceEnvelope,protectedScopes,read:i=>filter.read(i),current});
+  assert.ok(rows,'actual selected row delta union independently equals numeric clean');
+  assert.equal(rows.scopes.length,2);assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:after.renders[0].pixels,current}),true);
+  const bad=new Uint8ClampedArray(after.renders[0].pixels),q=protectedScopes[0],x=Math.floor(q[0]),y=Math.floor(120-q[3]);let k=-1;
+  for(let yy=y;yy<Math.ceil(120-q[1]);yy++)for(let xx=x;xx<Math.ceil(q[2]);xx++)if(bad[(yy*240+xx)*4]!==255)k=(yy*240+xx)*4;
+  assert.ok(k>=0);bad[k]=255;bad[k+1]=255;bad[k+2]=255;
+  assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:bad,current}),false);assert.equal(nativeProtectedNeighborTargetCurrent(neighbor,{target:after.renders[0].pixels,current}),false);
+ }finally{await filter?.close();await releaseRetainedAdaptiveAuthoredReadback(before);await task.destroy();}
+});
