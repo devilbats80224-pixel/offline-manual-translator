@@ -414,3 +414,26 @@ export function createNativeGraphicOwnerReuse(){
  }
  return Object.freeze({remember,take,clear});
 }
+
+// A completed direct preview can retain display custody after a later optional
+// export refuses. This is a snapshot of an actually admitted owner, not a
+// carrier, render generation, new paint, or Save proof.
+const graphicDisplayFrames=new WeakMap();
+export function bindNativeGraphicDisplayFrame(result,{before,after,owners}={}){
+ try{
+  if(!result||result.direct!==true||result.blob!==null||!dense(owners)||!owners.length||new Set(owners).size!==owners.length||before===after||graphicDisplayFrames.has(result))return false;
+  const records=owners.map(t=>priorVectorOwners.get(t));if(records.some(r=>!r||r.before!==before||r.after!==after||!r.active()))return false;
+  const width=before.width,height=before.height;if(width!==after.width||height!==after.height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>16000000)return false;
+  const read=c=>copyReviewedFixedBytes(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data,true);
+  const source=read(before),target=read(after);let live=true;
+  const fixed=()=>{try{return live=live&&before.width===width&&before.height===height&&after.width===width&&after.height===height&&equalReviewedFixedBytes(read(before),source)&&equalReviewedFixedBytes(read(after),target);}catch{return live=false;}};
+  if(!fixed()||records.some(r=>!r.active())||!fixed())return false;
+  graphicDisplayFrames.set(result,{before,after,records,fixed,claimed:false});return true;
+ }catch{return false;}
+}
+export function claimNativeGraphicDisplayFrame(result,{before,after}={}){
+ try{
+  const r=graphicDisplayFrames.get(result);if(!r||r.claimed||r.before!==before||r.after!==after||!r.fixed()||r.records.some(x=>!x.active())||!r.fixed())return null;
+  r.claimed=true;return Object.freeze({currentPixels:r.fixed,previewOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}

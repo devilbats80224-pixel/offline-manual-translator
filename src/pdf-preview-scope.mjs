@@ -1,3 +1,4 @@
+import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
 import {isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 import {currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent} from './upload-coverage.mjs';
 import {capturePageRenderGeneration,captureBodyOnlyPageRenderGeneration,captureDerivedFigure,requireCurrentRenderGeneration,currentReviewedFigure,effectiveFigureInput,StaleRenderGenerationError,committedRenderFrameGeneration,committedRenderFrameCurrent,mountedGenerationIncludesPhysical} from './current-render-generation.mjs';
@@ -221,6 +222,27 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,body
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap(),normalFrameMeta=new WeakMap(),mountedNormalFrames=new WeakMap();
+const graphicFrameInputs=new WeakMap(),mountedGraphicFrames=new WeakMap();
+// Private physical display only. No committed generation is reissued, and
+// the old carrier cannot be used for new semantic, native or Save authority.
+export function noteMountedNativeGraphicFrame(job,page,frame,before,after){
+ try{
+  const entry=graphicFrameInputs.get(frame),generation=committedRenderFrameGeneration(before);
+  if(!entry||entry.job!==job||entry.doc!==job.doc||entry.page!==page||frame.canvases[0]!==before||frame.canvases[1]!==after||!generation||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||entry.input.current()!==true)return false;
+  const proof=claimNativeGraphicDisplayFrame(frame.pdf,{before,after});
+  if(!proof||!proof.currentPixels()||entry.input.current()!==true||!committedRenderFrameCurrent(before,generation)||!committedRenderFrameCurrent(after,generation)||!proof.currentPixels())return false;
+  mountedGraphicFrames.set(before,{...entry,frame,after,generation,proof,retained:null});return true;
+ }catch{return false;}
+}
+export function retainNativeGraphicFrameOnRefusal(job,page,before,after,input,uiCurrent){
+ try{
+  const old=mountedGraphicFrames.get(before);if(!old||old.job!==job||old.doc!==job.doc||old.page!==page||old.after!==after||old.frame.canvases[0]!==before||old.frame.canvases[1]!==after||typeof uiCurrent!=='function'||!input||savePreviewReservation)return false;
+  const structure=()=>mountedGraphicFrames.get(before)===old&&job.doc===old.doc&&committedRenderFrameGeneration(before)===old.generation&&committedRenderFrameGeneration(after)===old.generation&&before.isConnected!==false&&after.isConnected!==false&&!savePreviewReservation;
+  let live=true;const current=()=>{try{return live=live&&structure()&&old.proof.currentPixels()&&old.input.current()===true&&input.current()===true&&uiCurrent()===true&&structure()&&old.input.current()===true&&input.current()===true&&old.proof.currentPixels();}catch{return live=false;}};
+  if(!current())return false;
+  old.retained=Object.freeze({current,displayOnly:true,paintAuthority:false,saveAuthority:false});return current();
+ }catch{return false;}
+}
 // Seal the real renderer-owned metadata when the frame is first returned,
 // before mount or any later carry request. Equal-valued replacement and
 // observed ABA must not acquire a new region stamp.
@@ -587,6 +609,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   }
   value.pending=false;
   const frame={pdf,canvases,generation:value.generation};
+  if(!bodyOnly&&visible&&!localHost)graphicFrameInputs.set(frame,{job,doc:scope[0],page,input:generation});
   if(managedNormal)normalFrameMeta.set(frame,{job,doc:scope[0],page,revision:normalRevision,bodyOnly,inputGeneration:generation,regionSeal});
   return frame;
  });

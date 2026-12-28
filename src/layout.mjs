@@ -1,5 +1,5 @@
 import {copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
-import {captureNativeVectorPriorOwner,createNativeGraphicOwnerReuse} from './native-vector-optical-protection.mjs';
+import {captureNativeVectorPriorOwner,createNativeGraphicOwnerReuse,bindNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
 import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
 import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
@@ -1758,11 +1758,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const overflow=[],layout=[];let independentUrlPlaced=0;
     let retainedGenericFinalCurrent=null,retainedDamagedFinalCurrent=null;
     let singletonStamps=null,singletonOtherWork=false;const singletonStampPages=[];
-    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null,graphicBaseCandidate=null;const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
+    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null,graphicBaseCandidate=null,graphicDisplayOwners=[];const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
     const procedureGuards=[fitCurrent,atomicCurrent,...klaBoldStart.map(binding=>binding.current),...(fo13Start||fo13Page4Start?[fo13Current]:[]),...(telStart?[telStartCurrent]:[]),...(publicBomStart.length||fo17Start.length?[publicBomStartCurrent]:[]),...(review?.compositeGuard?[review.compositeGuard]:[])];
     if(procedureGuards.some(check=>!check())){await alternate?.destroy().catch(()=>{});return staleProcedure;}
     async function compose(sourceDoc,directOriginalLease=null){
-      graphicBaseCandidate=null;
+      graphicBaseCandidate=null;graphicDisplayOwners=[];
       uiLayoutPhase('ui-layout-compose-start');
       let rotatedWork=false;
       const reviewedDoc=alternate&&await alternate.promise;
@@ -2722,7 +2722,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const priorVectorOwner=reused?reused.rebind(tx,durable):captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
               if(reused&&!priorVectorOwner){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
               if(reused){uiLayoutPhase('ui-layout-graphic-owner-reused');if(!durable()||!ownerTarget.getImageData(0,0,W,H).data.every((v,i)=>v===provedAfter[i])||!reused.verify()||!ownerTarget.getImageData(0,0,W,H).data.every((v,i)=>v===provedAfter[i])){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}}
-              if(priorVectorOwner){priorVectorOwners.push(priorVectorOwner);if(basePreviewOnly&&graphicReuseContext&&ownerTarget.canvas===directCanvases[1])graphicReuseEntries.push({token:priorVectorOwner,key:graphicKey,high:highPlane.args.pixels,count:sourceMaskCount,mode:sourceMaskMode,size:targetSize,current:pairCurrent});}
+              if(priorVectorOwner){priorVectorOwners.push(priorVectorOwner);if(direct&&previewPage===s.p&&ownerTarget.canvas===directCanvases[1]&&!explicitSave)graphicDisplayOwners.push(priorVectorOwner);if(basePreviewOnly&&graphicReuseContext&&ownerTarget.canvas===directCanvases[1])graphicReuseEntries.push({token:priorVectorOwner,key:graphicKey,high:highPlane.args.pixels,count:sourceMaskCount,mode:sourceMaskMode,size:targetSize,current:pairCurrent});}
               nativeRegion.protectedPaint.push(region);stampedRegions.push(rect.slice());procedureGuards.push(durable);committedCaptions.push(rect);
               layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:targetSize/canvasViewport.scale,previewDraft:true,tightMask:true,sourceMaskPixels:sourceMaskCount,sourceMaskMode,...(sourceKind==='vector'?{sourceKind:'vector'}:{}),semanticApproved:false,saveVerified:false});
               return true;
@@ -4668,6 +4668,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         previewGraphicOwners.remember(context,entries);
         if(!context.current()||procedureGuards.some(check=>!check())||!equalReviewedFixedBytes(read(context.before),sourceBefore)||!equalReviewedFixedBytes(read(context.after),targetBefore)){previewGraphicOwners.clear();return staleProcedure;}
       }
+      if(result.direct&&!explicitSave&&graphicDisplayOwners.length&&procedureGuards.every(check=>check()))bindNativeGraphicDisplayFrame(result,{before:directCanvases[0],after:directCanvases[1],owners:graphicDisplayOwners});
       return result;
     }
     const settled=await settleNativeWhiteProcedureAttempt(async()=>{
