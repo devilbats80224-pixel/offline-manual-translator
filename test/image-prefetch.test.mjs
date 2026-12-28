@@ -348,5 +348,5 @@ test('two disjoint OCR lanes share one actual source task and clean only after b
 
 test('closing shared OCR source destroys once even if idle cleanup has not yet returned',async()=>{
  const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');let entered,release,closed=0;const ready=new Promise(r=>entered=r),held=new Promise(r=>release=r),doc={async cleanup(){entered();await held;}};
- const src=createDocumentIllustrationSession(()=>({promise:Promise.resolve(doc),destroy(){closed++;}}),async()=>{},undefined,()=>true,{sharedSource:true});const scan=src.scan(0,1,1,()=>{},()=>false,()=>[]);await ready;await src.close();assert.equal(closed,1);release();await scan;await src.close();assert.equal(closed,1);
+ const src=createDocumentIllustrationSession(()=>({promise:Promise.resolve(doc),destroy(){closed++;}}),async()=>{},undefined,()=>true,{sharedSource:true});const scan=src.scan(0,1,1,()=>{},()=>false,()=>[]);scan.catch(()=>{});await ready;await src.close();assert.equal(closed,1);await assert.rejects(scan,{name:'AbortError'});release();await src.close();assert.equal(closed,1);
 });
