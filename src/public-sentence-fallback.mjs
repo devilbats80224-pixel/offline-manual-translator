@@ -76,10 +76,13 @@ export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}=
 
 // Separate explicit verified ordinary public-source route. The old 21
 // registry and unknown/private consent path are not expanded.
+export function isExplicitPublicSentenceFailure(failed){
+ return failed?.untranslated===true&&(failed.issue==='mozilla-empty-target'||failed.issue==='natural-reading-screen-rejected');
+}
 export function createExplicitPublicSentenceFallback({storage,fetcher=globalThis.fetch,readOrigin}={}){
  const seen=new WeakMap();
  return async ({job,section,unit,source,failed,current,signal,enabled}={})=>{
-  if(enabled!==true||failed?.untranslated!==true||failed.issue!=='mozilla-empty-target'||typeof readOrigin!=='function'||typeof current!=='function'||signal?.aborted)return null;
+  if(enabled!==true||!isExplicitPublicSentenceFailure(failed)||typeof readOrigin!=='function'||typeof current!=='function'||signal?.aborted)return null;
   let valid=true;
   const live=()=>{if(!valid)return false;try{return valid=current()===true&&!!readOrigin(job.doc,job.file)&&!documentDisallowsEgress(job)&&job.doc.sections[section.p-1]===section&&section.units.includes(unit)&&unit.text===source&&unit.orig===source&&!signal?.aborted;}catch{return valid=false;}};
   if(!live()||!safeBackupSentence(source))return null;
