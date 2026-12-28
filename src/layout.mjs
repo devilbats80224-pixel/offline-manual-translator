@@ -3682,11 +3682,13 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // re-established on this current original. Reuse only ordinary
         // native paint with the same exact pre-ordinary pixels and ownership.
         const carrySourceCurrent=()=>!!directOriginalLease&&!!uploadBytes&&retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s});
-        const ordinaryCarryContext=direct&&previewPage===s.p&&!explicitSave&&!accepted&&!scoped.length&&!displayRows.length&&!genericPageToken&&!exactOwnerLedger&&nativeRegion&&carrySourceCurrent()?{
-          doc:sourceOwnerDocument,section:s,sourceDoc,originalPage,edition:inventoryEdition,page:s.p,notes,repairs,before:directCanvases[0],after:directCanvases[1],region:nativeRegion,stamps:stampedRegions,receipts:directStampReceipts,layout,overflow,guards:procedureGuards,project:physical,sourceCurrent:carrySourceCurrent,current:()=>pendingCurrent()&&!artwork.stopped()&&artworkControl.nativeReviewedCurrent?.()===true
+        const ordinaryCarryContext=direct&&previewPage===s.p&&artworkControl.nativeBodyOnlyPreview!==true&&!explicitSave&&!accepted&&!scoped.length&&!displayRows.length&&!genericPageToken&&!exactOwnerLedger&&nativeRegion&&carrySourceCurrent()?{
+          doc:sourceOwnerDocument,section:s,sourceDoc,originalPage,edition:inventoryEdition,page:s.p,notes,repairs,before:directCanvases[0],after:directCanvases[1],region:nativeRegion,stamps:stampedRegions,receipts:directStampReceipts,layout,overflow,guards:procedureGuards,project:physical,sourceCurrent:carrySourceCurrent,current:()=>pendingCurrent()&&!artwork.stopped()&&artworkControl.nativeReviewedCurrent?.()===true,observe:phase=>uiLayoutPhase('ui-layout-ordinary-'+phase)
         }:null;
         const baseOrdinaryStart=basePreviewOnly&&ordinaryCarryContext?ordinaryPhaseCarry.begin(ordinaryCarryContext):null;
+        if(basePreviewOnly&&!ordinaryCarryContext)uiLayoutPhase('ui-layout-ordinary-base-context-held');
         const priorOrdinary=artworkControl.nativePriorOrdinaryBase;
+        if(!basePreviewOnly&&priorOrdinary&&!ordinaryCarryContext)uiLayoutPhase('ui-layout-ordinary-carry-route-held');
         const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary?ordinaryPhaseCarry.carry(priorOrdinary.result,ordinaryCarryContext,priorOrdinary.current):null;
         if(carriedOrdinary?.state==='invalid')return staleProcedure;
         if(carriedOrdinary)adaptiveNote(carriedOrdinary.state==='current'?'ordinary-phase-carry-current':'ordinary-phase-carry-held');

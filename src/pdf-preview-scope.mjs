@@ -514,9 +514,10 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    try{
     const prior=await previousOrdinary.promise,before=prior?.canvases?.[0],after=prior?.canvases?.[1],held=before&&mountedNormalFrames.get(before);
     const current=()=>{try{return held?.frame===prior&&held.job===job&&held.doc===job.doc&&held.page===page&&held.after===after&&mountedNormalFrames.get(before)===held&&prior.generation.current()===true&&generation.current()===true&&committedRenderFrameCurrent(before,held.generation)&&committedRenderFrameCurrent(after,held.generation);}catch{return false;}};
-    if(current())priorOrdinaryBase={result:prior.pdf,current};
-   }catch{/* exact ordinary source paint cache is optional */}
-  }
+    if(current()){priorOrdinaryBase={result:prior.pdf,current};visible?.observe('ui-ordinary-prior-current');}
+    else visible?.observe('ui-ordinary-prior-mount-held');
+   }catch{visible?.observe('ui-ordinary-prior-mount-held');}
+  }else if(!nativeBasePreviewOnly&&!bodyOnly&&managedNormal)visible?.observe('ui-ordinary-prior-input-held');
   const canvases=allocate();
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||value.pending&&value.uiCurrent&&value.uiCurrent()!==true||shouldStop?.();

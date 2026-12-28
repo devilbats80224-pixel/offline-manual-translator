@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage} from '../src/adaptive-preview-source-session.mjs';
+import {readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from '../src/adaptive-preview-source-session.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 test('actual same original graphic phase and ordinary native phase carry only exact accepted pixels into current advanced host',async()=>{
@@ -45,22 +45,22 @@ test('actual same original graphic phase and ordinary native phase carry only ex
    await page.render({canvas:before,viewport:view,background:'white'}).promise;
    const g=after.getContext('2d');g.drawImage(before,0,0);g.fillStyle=changeGraphic?'#00ff00':'#0000ff';g.fillRect(2,2,10,10);
    const region={page:1,width:240,height:120,rows:section.units.map((u,rowId)=>({rowId,source:u.orig,boxes:u.boxes.map(b=>[b.x,b.y,b.w,b.h])})),placements:[],protectedPaint:[foreign.slice()]};
-   return {doc,section,sourceDoc:pdf,originalPage:page,edition,page:1,notes:null,repairs:repairs,before,after,region,stamps:[[2,108,12,118]],receipts:new WeakMap(),layout:[{kind:'actual-graphic'}],overflow:[],guards:[],project,sourceCurrent:()=>retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section}),current:()=>bodyCurrent};
+   return {doc,section,sourceDoc:pdf,originalPage:page,edition,page:1,notes:null,repairs:repairs,before,after,region,stamps:[[2,108,12,118]],receipts:new WeakMap(),layout:[{kind:'actual-graphic'}],overflow:[],guards:[],project,sourceCurrent:()=>retainedAdaptiveUploadPage({directLease:lease,source,edition,page,section}),current:()=>bodyCurrent,phases:[],observe(phase){this.phases.push(phase);}};
   }
   const repairs=[];
   const paint=c=>{
-   ordinaryCalls++;const g=c.after.getContext('2d');g.fillStyle='#fff';g.fillRect(20,25,200,30);g.fillStyle='#111';g.font='16px sans-serif';g.fillText('Traditional Chinese target',24,44);
+   ordinaryCalls++;const g=c.after.getContext('2d');g.fillStyle='#fff';g.fillRect(20,25,200,30);g.fillStyle='#111';g.font='16px sans-serif';g.fillText('Chinese target',24,44);
    const boxes=[box.slice()],bounds=stamp.slice();c.region.placements.push({rowId:0,source:section.units[0].orig,translation:section.units[0].tr,boxes});c.stamps.push(bounds);c.receipts.set(bounds,{painted:boxes,box:boxes[0]});c.layout.push({kind:'ordinary',source:section.units[0].orig,translation:section.units[0].tr});
   };
   await direct.withDocument(async(pdf,lease)=>{
    baseContext=await context(pdf,lease);const start=kernel?.begin(baseContext);paint(baseContext);
-   basePdf={direct:true};if(kernel){assert.ok(start);const candidate=kernel.seal(start,baseContext);assert.ok(candidate);assert.equal(kernel.bind(basePdf,candidate),true);}
+   basePdf={direct:true};if(kernel){assert.ok(start);const candidate=kernel.seal(start,baseContext);assert.ok(candidate);assert.equal(kernel.bind(basePdf,candidate),true);assert.deepEqual(baseContext.phases.slice(-2),['seal-current','bind-current']);}
   });
   const basePixels=baseContext.after.getContext('2d').getImageData(0,0,240,120).data;
   await direct.withDocument(async(pdf,lease)=>{
    const c=await context(pdf,lease),pre=c.after.getContext('2d').getImageData(0,0,240,120).data;const result=kernel?.carry(basePdf,c,()=>bodyCurrent);if(result?.state!=='current')paint(c);
    assert.equal(ordinaryCalls,1,'second actual ordinary phase must reuse the independently accepted exact base paint, not execute again');
-   assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,basePixels);assert.deepEqual(c.region.placements,baseContext.region.placements);
+   assert.ok(c.phases.includes('carry-current'));assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,basePixels);assert.deepEqual(c.region.placements,baseContext.region.placements);
    const receipt=c.receipts.get(c.stamps[1]);assert.equal(receipt.painted,c.region.placements[0].boxes);assert.equal(receipt.box,c.region.placements[0].boxes[0]);
    assert.equal(kernel.carry(basePdf,c,()=>true).state,'held','one-use base cannot be replayed');
    const g=c.after.getContext('2d');g.fillStyle='#ff0000';g.fillRect(222,80,2,2);assert.equal(c.guards.at(-1)(),true,'independently admitted disjoint advanced pixels do not invalidate ordinary delta');const changed=Array.from({length:240*120},(_,i)=>i).find(i=>[0,1,2,3].some(k=>pre[i*4+k]!==basePixels[i*4+k]));assert.notEqual(changed,undefined);g.fillStyle=basePixels[changed*4]===255?'#000000':'#ffffff';g.fillRect(changed%240,Math.floor(changed/240),1,1);assert.equal(c.guards.at(-1)(),false,'changed ordinary footprint cannot be reaccepted');
@@ -70,10 +70,10 @@ test('actual same original graphic phase and ordinary native phase carry only ex
    const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);negative={direct:true};assert.equal(kernel.bind(negative,kernel.seal(start,c)),true);
   });
   await direct.withDocument(async(pdf,lease)=>{
-   const c=await context(pdf,lease,true),before=c.after.getContext('2d').getImageData(0,0,240,120).data;assert.equal(kernel.carry(negative,c,()=>true).state,'held','independent different current graphic input must not receive prior ordinary frame');assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,before);
+   const c=await context(pdf,lease,true),before=c.after.getContext('2d').getImageData(0,0,240,120).data;assert.equal(kernel.carry(negative,c,()=>true).state,'held','independent different current graphic input must not receive prior ordinary frame');assert.equal(c.phases.at(-1),'carry-pre-pixels-held');assert.deepEqual(c.after.getContext('2d').getImageData(0,0,240,120).data,before);
   });
   await direct.withDocument(async(pdf,lease)=>{
-   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);c.after.getContext('2d').fillRect(232,108,3,3);assert.equal(kernel.seal(start,c),null,'ordinary pixels outside actual stamp/placement cannot be retained');
+   const c=await context(pdf,lease);const start=kernel.begin(c);paint(c);c.after.getContext('2d').fillRect(232,108,3,3);assert.equal(kernel.seal(start,c),null,'ordinary pixels outside actual stamp/placement cannot be retained');assert.equal(c.phases.at(-1),'seal-exterior-held');
   });
  }finally{await direct.close();}
 });
@@ -81,7 +81,28 @@ test('actual direct preview only carries the private mounted same-input base and
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),scope=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8');
  assert.match(scope,/previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old\?\.pending===false&&old\.scope\.at\(-1\)===true/);
  assert.match(scope,/held\?\.frame===prior&&held\.job===job&&held\.doc===job\.doc/);assert.match(scope,/committedRenderFrameCurrent\(before,held\.generation\)&&committedRenderFrameCurrent\(after,held\.generation\)/);
- assert.match(layout,/direct&&previewPage===s\.p&&!explicitSave&&!accepted&&!scoped\.length&&!displayRows\.length&&!genericPageToken&&!exactOwnerLedger/);
+ assert.match(layout,/direct&&previewPage===s\.p&&artworkControl\.nativeBodyOnlyPreview!==true&&!explicitSave&&!accepted&&!scoped\.length&&!displayRows\.length&&!genericPageToken&&!exactOwnerLedger/);
  assert.match(layout,/if\(carriedOrdinary\?\.state!=='current'\)for\(const \[rowId,t\] of s\.units\.entries\(\)\)/);
  assert.match(layout,/if\(basePreviewOnly&&ordinaryBaseCandidate\)ordinaryPhaseCarry\.bind\(result,ordinaryBaseCandidate\)/);
+});
+
+test('actual mounted prior base is delivered only to the same current full Preview generation, never an unmounted or foreign frame',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ for(const mode of ['mounted','unmounted','changed','foreign']){
+  let ticket=1,prior=null,calls=0,baseResult=null;
+  const doc={sections:[{p:1}],nativeNormalPreviewRevision:()=>null,async export(_i,_r,page,canvases,control){
+   calls++;assert.equal(page,1);assert.equal(canvases.length,2);
+   const g=canvases[1].getContext('2d');g.fillStyle='#123456';g.fillRect(0,0,4,4);
+   if(control.nativeBasePreviewOnly){baseResult={direct:true,nativeRegion:{placements:[]}};return baseResult;}
+   prior=control.nativePriorOrdinaryBase;if(prior){assert.equal(prior.result,baseResult);assert.equal(prior.current(),true);}
+   return {direct:true,nativeRegion:{placements:[]}};
+  }};
+  const job={doc,sections:[{p:1}],imageSections:[],repairs:[]},allocate=()=>[createCanvas(4,4),createCanvas(4,4)],opts={nativeNormalPreviewReady:()=>{}};
+  const base=await scope.getPdfDirectPreview(job,1,allocate,{...opts,nativeBasePreviewOnly:true,uiCurrent:()=>ticket===1});assert.ok(base);
+  if(mode!=='unmounted'){for(const c of base.canvases)bindCommittedRenderFrame(c,base.generation);assert.equal(scope.noteNativeNormalPreviewFrame(job,1,base,...base.canvases),true);}
+  if(mode==='changed')job.sections[0]={p:1,lines:['other']};
+  if(mode==='foreign')job.doc={...doc};
+  ticket=2;const full=await scope.getPdfDirectPreview(job,1,allocate,{...opts,nativeBasePreviewOnly:false,uiCurrent:()=>ticket===2});assert.ok(full);assert.equal(calls,2);
+  assert.equal(Boolean(prior),mode==='mounted','only the actual prior mounted same-input base may be passed');
+ }
 });
