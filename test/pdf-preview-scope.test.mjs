@@ -389,7 +389,7 @@ test('verified no-paint rebinds the actual same body; completed unknown figure u
  const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame,combineMountedPageRenderGenerations}=await import('../src/current-render-generation.mjs');
  const {captureImageCoverageContext,recordImageCoverage,currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent}=await import('../src/upload-coverage.mjs');
  const {noConfirmedImageText}=await import('../src/image-review.mjs');
- const run=async(empty)=>{
+ const run=async(empty,drift=null)=>{
   const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',x:1,y:2,w:3,h:4,boxes:[{x:1,y:2,w:3,h:4}]};
   let exports=0;const calls=[];const native={p:1,units:[unit]},doc={sections:[native],fileDigest:'same-body',hasEnglish:true,renderComparison(){},scanIllustrations(){},nativeNormalPreviewRevision:()=>null,async export(images,_r,page,_canvases,control){exports++;calls.push({images,control});const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
   const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
@@ -399,7 +399,16 @@ test('verified no-paint rebinds the actual same body; completed unknown figure u
   const revision=['terms'],context=captureImageCoverageContext(doc,1,revision),figure={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[noConfirmedImageText],result:[empty==='no-raster'?'本頁無可辨識的點陣圖片。':'可能無英文，或辨識不清。請查看原圖。'],imageReview:{images:empty==='no-raster'?0:1,labels:0,uncertain:0,untranslated:0}};
   assert.ok(recordImageCoverage(doc,1,figure,[],{context,revision,diagnostics:{empty,uncertainRows:0,sourceHeld:0,untranslated:0}}));
   job.imageSections[0]=figure;const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);
-  const full=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:false,priorBodyPreview:token,figureRevision:()=>revision});
+  const next={...opts,bodyOnly:false,priorBodyPreview:token,figureRevision:()=>revision};
+  if(drift){
+   const substitute={...figure,imageReview:{...figure.imageReview}};
+   if(drift==='note')next.nativeOrdinaryAdaptiveObserve=phase=>{if(phase==='body-only-figure-source-held')job.imageSections[0]=substitute;};
+   next.uiPhase=phase=>{if(phase==='ui-body-figure-source-held')job.imageSections[0]=drift==='note'?figure:substitute;};
+   await assert.rejects(async()=>scope.getPdfDirectPreview(job,1,allocate,next),{name:'StaleRenderGenerationError'});
+   assert.equal(exports,1,'external observation cannot transfer full-render authority to replacement or restored figure');
+   job.imageSections[0]=figure;return;
+  }
+  const full=await scope.getPdfDirectPreview(job,1,allocate,next);
   assert.ok(full&&full!==body);assert.equal(full.generation.current(),true);
   if(empty==='unknown-image'){
    assert.equal(exports,2,'genuine completed unresolved figure cannot strand the body-only frame or falsely promote it');
@@ -417,7 +426,7 @@ test('verified no-paint rebinds the actual same body; completed unknown figure u
   for(const c of full.canvases)bindCommittedRenderFrame(c,combined);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,full,...full.canvases));
   assert.equal(full.generation.current(),true);figure.imageReview.uncertain=1;assert.equal(full.generation.current(),false);figure.imageReview.uncertain=0;assert.equal(full.generation.current(),false);
  };
- await run('no-raster');await run('unknown-image');
+ await run('no-raster');await run('unknown-image');await run('unknown-image','note');await run('unknown-image','ui');
 });
 
 

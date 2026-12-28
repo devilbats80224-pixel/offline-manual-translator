@@ -427,6 +427,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  if(bodyOnly&&(!managedNormal||imageCurrent!==undefined)||priorBodyPreview!==null&&(!managedNormal||bodyOnly||!readCurrentBodyOnlyPreview(priorBodyPreview,{doc:job.doc,page})))return Promise.reject(new StaleRenderGenerationError());
  if(uiCurrent!==null&&(typeof allocateTarget==='function'||typeof uiCurrent!=='function'||uiCurrent()!==true))return Promise.reject(new StaleRenderGenerationError());
  const normalRevision=managedNormal?job.doc.nativeNormalPreviewRevision(page):null;
+ let completedUnknownGeneration=null;
  // A genuine completed image source with no paint instructions cannot
  // change the already verified body pixels. Rebind the same exact mounted
  // body artifact to the fresh full figure generation, never export again.
@@ -440,7 +441,14 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    // Do complete the normal current preview with the held figure input;
    // its ordinary exporter preserves unresolved original artwork and
    // retains the independent unknown source/semantic/Save status.
-   note('body-only-figure-source-held');try{uiPhase?.('ui-body-figure-source-held');}catch{}
+   const heldDoc=job.doc,heldFigure=figureFor(job,page);
+   const frozen=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly:false,figureRevision,visualReader});
+   const still=()=>{try{return frozen?.current()===true&&job.doc===heldDoc&&figureFor(job,page)===heldFigure&&visualReader.figure(job,page)===figure&&disposition()==='unknown-no-paint'&&frozen.current()===true;}catch{return false;}};
+   if(!still())return Promise.reject(new StaleRenderGenerationError());
+   note('body-only-figure-source-held');if(!still())return Promise.reject(new StaleRenderGenerationError());
+   try{uiPhase?.('ui-body-figure-source-held');}catch{}
+   if(!still())return Promise.reject(new StaleRenderGenerationError());
+   completedUnknownGeneration=frozen;
   }
   if(decision==='verified-no-paint'&&old?.revision===normalRevision&&r.data.current()===true&&(!nativeOrdinaryAdaptiveCover||adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive))){
    const generation=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly:false,figureRevision,visualReader}),oldPhysical=old.frameGeneration,seal=old.regionSeal;let live=true;
@@ -454,7 +462,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   }
  }
  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent,cover,adaptive,managedNormal,normalRevision,bodyOnly,priorBodyPreview];
- const generation=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
+ const generation=completedUnknownGeneration??capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
  if(old&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
