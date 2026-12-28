@@ -177,11 +177,13 @@ export function captureNativeVectorPriorOwner({before,after,region,sourcePixels,
   const width=before?.width,height=before?.height;
   if(before===after||after?.width!==width||after?.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!dense(region)||region.length!==4||!region.every(Number.isSafeInteger)||!valid(region)||region[0]<0||region[1]<0||region[2]>width||region[3]>height||typeof current!=='function')return null;
   const [l,t,r,b]=region,w=r-l,h=b-t;
-  if(w*h>300000||!frameBytes(sourcePixels,w,h)||!frameBytes(resultPixels,w,h))return null;
-  const source=copyReviewedFixedBytes(sourcePixels),target=copyReviewedFixedBytes(resultPixels),rect=Object.freeze(region.slice());
+  const copy=p=>copyReviewedFixedBytes(p,reviewedFixedBytes(p,true));
+  if(w*h>300000)return null;
+  const source=copy(sourcePixels),target=copy(resultPixels),rect=Object.freeze(region.slice());
+  if(source.length!==w*h*4||target.length!==source.length)return null;
   if(equalReviewedFixedBytes(source,target))return null;
   let live=true;
-  const fixed=()=>before.width===width&&before.height===height&&after.width===width&&after.height===height&&equalReviewedFixedBytes(before.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data,source)&&equalReviewedFixedBytes(after.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data,target);
+  const fixed=()=>before.width===width&&before.height===height&&after.width===width&&after.height===height&&equalReviewedFixedBytes(copy(before.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data),source)&&equalReviewedFixedBytes(copy(after.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data),target);
   const active=()=>{try{return live=live&&fixed()&&current()===true&&fixed();}catch{return live=false;}};
   if(!active())return null;
   const token=Object.freeze({});priorVectorOwners.set(token,{before,after,width,height,rect,source,target,active});return token;
@@ -197,7 +199,7 @@ export function captureNativeVectorHostDelta({token,isolated,base,merged,before,
   if(!nativeProtectedVectorTargetCurrent(token,{target:isolated,current}))return null;
   const priors=priorOwners.map(x=>priorVectorOwners.get(x));if(priors.some(x=>!x||x.before!==before||x.after!==after||!x.active()))return null;
   const source=copyReviewedFixedBytes(base),expected=copyReviewedFixedBytes(merged);
-  const offsets=[],values=[];let priorChanged=0;
+  const count=r.mask.reduce((n,x)=>n+Number(x!==0),0),selected=new Uint32Array(count),pixels=new Uint8Array(count*4);let priorChanged=0,pos=0;
   for(let j=0;j<r.mask.length;j++)if(r.mask[j]){
    const i=j*4;if(!eq(source,expected,i))return null;
    if(!eq(source,r.cleanBytes,i)){
@@ -208,10 +210,10 @@ export function captureNativeVectorHostDelta({token,isolated,base,merged,before,
     });
     if(matches.length!==1)return null;priorChanged++;
    }
-   offsets.push(i);values.push(source[i],source[i+1],source[i+2],source[i+3]);
+   selected[pos]=i;pixels.set(source.subarray(i,i+4),pos*4);pos++;
   }
   if(!r.live()||current()!==true||!r.live()||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected)||priors.some(p=>!p.active())||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected))return null;
-  const selected=new Uint32Array(offsets),pixels=new Uint8Array(values);let live=true;
+  let live=true;
   const active=(actual,check)=>{try{
    if(!live||!frameBytes(actual,r.width,r.height)||typeof check!=='function')return live=false;
    const fixed=()=>selected.every((i,j)=>[0,1,2,3].every(c=>actual[i+c]===pixels[j*4+c]));
