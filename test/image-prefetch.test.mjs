@@ -333,3 +333,15 @@ test('owned OCR prefetch refuses replacement before deferred start and during em
  let release,started,proceed=new Promise(r=>release=r),observed=new Promise(r=>started=r),emitted;
  const q=prefetchImagePages(async(emit,signal)=>{started();await proceed;emitted=emit(2,{labels:[]});assert.equal(signal.aborted,true);},{owner});await observed;owner.doc={sections:[]};release();await Promise.resolve();await Promise.resolve();owner.doc=prior;assert.equal(q.ownedBy(owner),false);assert.equal(await q.take(2),null);await q.close();assert.equal(emitted,false);
 });
+
+test('two genuinely scan-required pages may use two bounded OCR lanes even with a vector-only page; unknown or constrained stays single',async()=>{
+ const {chooseImageLanes,sourceImageRecognitionWorkload}=await import('../src/image-prefetch.mjs'),doc={sections:[{p:1},{p:2}],graphicInventoryAt:p=>({needsQuickScan:true,rasterCount:p===1?1:0})};const options={pages:2,memory:8,cores:4,pointer:'fine',recognitionWorkload:sourceImageRecognitionWorkload(doc,1,2)};
+ assert.deepEqual(options.recognitionWorkload,[true,true]);assert.equal(chooseImageLanes(options),2);for(const q of [{memory:4},{cores:3},{pointer:'coarse'},{recognitionWorkload:[true,false]},{recognitionWorkload:[true,null]},{recognitionWorkload:null}])assert.equal(chooseImageLanes({...options,...q}),1);
+ assert.equal(sourceImageRecognitionWorkload({...doc,graphicInventoryAt:p=>p===1?{needsQuickScan:true}:null},1,2),null);
+});
+test('two disjoint OCR lanes share one actual source task and clean only after both complete',async()=>{
+ const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');let opens=0,destroys=0,cleanups=0,live=true,releaseA,releaseB,enterA,enterB;
+ const a=new Promise(r=>enterA=r),b=new Promise(r=>enterB=r),holdA=new Promise(r=>releaseA=r),holdB=new Promise(r=>releaseB=r),doc={async cleanup(){cleanups++;}};
+ const source=createDocumentIllustrationSession(()=>{opens++;return {promise:Promise.resolve(doc),destroy(){destroys++;}};},async(d,first,last,consume,stopped,recognize,signal,observe,confirmLabel,revision,cleanupDocument)=>{assert.equal(d,doc);assert.equal(cleanupDocument,false);if(first===1){enterA();await holdA;}else{enterB();await holdB;}if(!stopped())consume(first,{});},undefined,()=>live,{sharedSource:true});
+ const consumed=[],scan=(lane,page)=>source.scan(lane,page,page,n=>consumed.push(n),()=>false,()=>[]);const s=scan(0,1);await a;await assert.rejects(scan(1,1),/重疊/);const q=scan(1,2);await b;assert.equal(opens,1);assert.equal(cleanups,0);await assert.rejects(scan(1,1));releaseA();await s;assert.equal(cleanups,0);releaseB();await q;assert.equal(cleanups,1);assert.deepEqual(consumed,[1,2]);live=false;await source.close();assert.equal(destroys,1);
+});
