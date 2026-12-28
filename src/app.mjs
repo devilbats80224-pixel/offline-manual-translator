@@ -88,7 +88,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
+import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
 import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-vector-ocr-owner.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
@@ -3743,11 +3743,11 @@ async function learnFinishedJob(job){
 const bodyFigureInterleaves=new WeakMap();
 async function consumeReadySelectedFigureDuringBody(j,signal,prefetch,batch){
  try{
-  if(!prefetch||pendingImagePrefetch!==prefetch||activeBatch!==batch||!batch||running!==j||halt?.signal!==signal||signal.aborted||cancelled||j!==current||compareJob!==j||!j.doc?.scanIllustrations||j.doc.hasEnglish===false||$('page-step').checked)return false;
+  if(!prefetch||prefetch.ownedBy(j)!==true||pendingImagePrefetch!==prefetch||activeBatch!==batch||!batch||running!==j||halt?.signal!==signal||signal.aborted||cancelled||j!==current||compareJob!==j||!j.doc?.scanIllustrations||j.doc.hasEnglish===false||$('page-step').checked)return false;
   const doc=j.doc,page=Number($('pdf-compare-page').value),stamp=activeGlossary(j),entry=j.sections[page-1],native=doc.sections[page-1];
   if(!Number.isSafeInteger(page)||page<1||!entry||native?.p!==page||!previewPageWaitingForImages(j,page)||!prefetch.hasReady(page)||page!==(j.imageGlossary===stamp?j.imageSections.length+1:1))return false;
   const bodyLines=entry.lines,bodyTargets=entry.result,bodyState=JSON.stringify([bodyLines,bodyTargets,entry.unresolved]),sourceState=JSON.stringify(nativeSourceGraph(native));
-  let valid=true,token=null;const live=()=>{try{return valid=valid&&(!token||bodyFigureInterleaves.get(token)?.live===live)&&activeBatch===batch&&pendingImagePrefetch===prefetch&&prefetch.current()===true&&running===j&&halt?.signal===signal&&!signal.aborted&&!cancelled&&j.doc===doc&&activeGlossary(j)===stamp&&j.sections[page-1]===entry&&doc.sections[page-1]===native&&entry.lines===bodyLines&&entry.result===bodyTargets&&JSON.stringify([bodyLines,bodyTargets,entry.unresolved])===bodyState&&JSON.stringify(nativeSourceGraph(native))===sourceState;}catch{return valid=false;}};
+  let valid=true,token=null;const live=()=>{try{return valid=valid&&(!token||bodyFigureInterleaves.get(token)?.live===live)&&activeBatch===batch&&pendingImagePrefetch===prefetch&&prefetch.current()===true&&prefetch.ownedBy(j)===true&&running===j&&halt?.signal===signal&&!signal.aborted&&!cancelled&&j.doc===doc&&activeGlossary(j)===stamp&&j.sections[page-1]===entry&&doc.sections[page-1]===native&&entry.lines===bodyLines&&entry.result===bodyTargets&&JSON.stringify([bodyLines,bodyTargets,entry.unresolved])===bodyState&&JSON.stringify(nativeSourceGraph(native))===sourceState;}catch{return valid=false;}};
   if(!live())return false;token=Object.freeze({});bodyFigureInterleaves.set(token,{job:j,doc,page,prefetch,signal,live});
   try{return await translateImages(j,prefetch,{bodyInterleave:token})===true;}finally{bodyFigureInterleaves.delete(token);}
  }catch{return false;}
@@ -3765,25 +3765,25 @@ async function runBatch(eligible){
   cancelled=false;
   const selectedAtStart=current;
   for(const job of eligible){job.associationBatchTerminal=null;job.automaticBatchSummary=null;job.contextualBatchSummary=null;if(job===current)delete $('progress').dataset.associationBatchTerminal;job.ocrWork=createImageRecognitionCounter();startImagePipelineTiming(job);if(job===current)$('progress').dataset.ocrWork=JSON.stringify(job.ocrWork.snapshot());}
-  const j=eligible.length===1?eligible[0]:null;
+  const j=chooseBatchImagePrefetchOwner(eligible,selectedAtStart,{enabled:!__LITE__,onePage:$('page-step').checked,finished,awaitingImages});
   const stamp=j&&activeGlossary(j);
-  const usePrefetch=!__LITE__&&j&&j.doc?.hasEnglish!==false&&!$('page-step').checked&&!finished(j)&&awaitingImages(j)&&j.imageSections.length<j.doc.sections.length;
+  const usePrefetch=!!j;
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
   if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
     const last=j.doc.sections.length;
-    const lanes=chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
-    $('progress').dataset.ocrLanes=String(lanes);
-    delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
+    const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
+    if(current===j){$('progress').dataset.ocrLanes=String(lanes);
+     delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;}
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
       first,last,lanes,shouldStop:()=>ocr.signal.aborted,emitReady:true,
       emit(index,data){
-        $('progress').dataset.prefetchedImage=String(index);j.imageScanned++;
-        if(current===j)showImageProgress(j);
+        j.imageScanned++;
+        if(current===j){$('progress').dataset.prefetchedImage=String(index);showImageProgress(j);}
         emit(index,data);
       }
     });
-  })):null;
+  }),{owner:j}):null;
   pendingImagePrefetch=prefetch;
   const attemptedLearning=new Set(),learnedBodyCurrent=new Map();
   const learnCommittedOnce=async job=>{
@@ -4669,7 +4669,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
         // Prior page and all paired drafts have safely settled here; never
         // wait for an unready image or interrupt an in-flight body request.
-        if(!focus&&!one&&bodyFigurePrefetch&&bodyFigureBatch)await consumeReadySelectedFigureDuringBody(j,signal,bodyFigurePrefetch,bodyFigureBatch);
+        if(!focus&&!one&&bodyFigurePrefetch?.ownedBy(j)===true&&bodyFigureBatch)await consumeReadySelectedFigureDuringBody(j,signal,bodyFigurePrefetch,bodyFigureBatch);
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
@@ -5170,6 +5170,7 @@ function appendImageSection(j,section,scan=null){
 }
 async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyInterleave=null}={}){
   const early=bodyInterleave&&bodyFigureInterleaves.get(bodyInterleave);
+  if(prefetch&&prefetch.ownedBy(j)!==true)return false;
   if(__LITE__||loading||!j?.doc?.scanIllustrations||bodyInterleave&&(!early||early.job!==j||early.doc!==j.doc||early.prefetch!==prefetch||early.signal!==halt?.signal||focusPage||focusBody||!early.live())||running&&!early)return;
   const stamp=activeGlossary(j);
   if(!activeBatch||!j.ocrPipelineTiming)startImagePipelineTiming(j);

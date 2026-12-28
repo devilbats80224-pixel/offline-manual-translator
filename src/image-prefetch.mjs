@@ -1,8 +1,18 @@
 // Stash only plain recognized rows, not PDF pages, bitmaps, or model sessions.
 // Keep the OCR workers bounded upstream and the translation engine downstream.
-export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
+// One existing bounded prefetch session may be assigned to the actual image
+// work owner of a mixed batch. Prefer the selected eligible document, else
+// the first eligible document in the same original queue order.
+export function chooseBatchImagePrefetchOwner(jobs,selected,{enabled,onePage,finished,awaitingImages}={}){
+ if(enabled!==true||onePage===true||!Array.isArray(jobs)||typeof finished!=='function'||typeof awaitingImages!=='function')return null;
+ const candidates=jobs.filter(j=>j?.doc&&typeof j.doc.scanIllustrations==='function'&&j.doc.hasEnglish!==false&&!finished(j)&&awaitingImages(j)&&Array.isArray(j.imageSections)&&Array.isArray(j.doc.sections)&&j.imageSections.length<j.doc.sections.length);
+ return candidates.includes(selected)?selected:candidates[0]??null;
+}
+export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  const controller=new AbortController(),ready=new Map(),waiters=new Set();
- let bytes=0,done=false,revoked=false;
+ let bytes=0,done=false,revoked=false,ownerValid=true;
+ const sourceDocument=owner?.doc??null,sourceSections=sourceDocument?.sections;
+ const ownedBy=job=>{if(!owner||job!==owner)return false;return ownerValid=ownerValid&&!revoked&&owner.doc===sourceDocument&&sourceDocument?.sections===sourceSections;};
  const signal=controller.signal;
  const wake=()=>{for(const notify of waiters)notify();waiters.clear();};
  const emit=(page,data)=>{
@@ -15,6 +25,7 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000}={}){
  const settled=Promise.resolve().then(()=>produce(emit,signal))
    .catch(()=>{}).finally(()=>{done=true;wake();});
  return {
+   ownedBy,
    hasReady(page){return !revoked&&Number.isSafeInteger(page)&&ready.has(page);},
    // The live body scheduler may consume its already-ready next ordered
    // page at a safe commit boundary. Never wait for OCR here or choose an
