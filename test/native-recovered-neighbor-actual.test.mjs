@@ -1,5 +1,5 @@
 import {mergeReviewedDamagedPreviewPixels} from '../src/native-reviewed-damaged-host.mjs';
-import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent} from '../src/native-vector-optical-protection.mjs';
+import {captureNativeVectorOpticalSelection,prepareNativeVectorRenderedSupport,nativeProtectedVectorTargetCurrent,captureNativeVectorPriorOwner,captureNativeVectorHostDelta} from '../src/native-vector-optical-protection.mjs';
 import {deriveAdaptiveRecordedSourceScopes,deriveRecoveredRecordedSourceScopes,clipAdaptivePreviewFrame} from '../src/pdf-paragraph-reflow.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,6 +83,23 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   for(let i=0;i<previous.length;i+=4)if([0,1,2,3].some(k=>previous[i+k]!==original[i+k]))assert.deepEqual(merged.merged.subarray(i,i+4),previous.subarray(i,i+4));
   const targetRect=[20,65,100,79],clipped=clipAdaptivePreviewFrame({original:after.renders[0],derived:target.renders[0],scopes:[targetRect],protectedScopes});
   assert.ok(clipped);assert.equal(clipped.discarded,0);
+  // Actual retained vector-background cell can be covered only by an exact
+  // independently committed prior owner's glyph; the selected adaptive
+  // candidate must preserve the pristine vector itself.
+  const pristine=new Uint8Array(before.renders[0].pixels),selected=new Uint8Array(target.renders[0].pixels);
+  const oc=pristine.findIndex((n,i)=>i%4===0&&n!==pristine[i+1]&&n!==255);assert.ok(oc>=0);
+  const px=oc/4%240,py=Math.floor(oc/4/240),region=[px,py,px+1,py+1],ocanvas=createCanvas(240,120),hcanvas=createCanvas(240,120);
+  const put=(c,p)=>{const x=c.getContext('2d');const i=x.createImageData(240,120);i.data.set(p);x.putImageData(i,0,0);};
+  const previousOverlay=pristine.slice();previousOverlay.set([0,0,0,255],oc);
+  const mergedOverlay=selected.slice();mergedOverlay.set([0,0,0,255],oc);
+  put(ocanvas,pristine);put(hcanvas,previousOverlay);
+  const owner=captureNativeVectorPriorOwner({before:ocanvas,after:hcanvas,region,sourcePixels:pristine.slice(oc,oc+4),resultPixels:previousOverlay.slice(oc,oc+4),current});assert.ok(owner);
+  const args={token:vector,isolated:selected,base:previousOverlay,merged:mergedOverlay,before:ocanvas,after:hcanvas,current};
+  assert.equal(captureNativeVectorHostDelta(args),null,'unproved prior vector modification remains held');
+  assert.equal(captureNativeVectorHostDelta({...args,priorOwners:[{}]}),null,'unbranded owner held');
+  const host=captureNativeVectorHostDelta({...args,priorOwners:[owner]});assert.ok(host);assert.ok(host.priorChanged>0);
+  put(hcanvas,mergedOverlay);assert.equal(host.current(mergedOverlay,current),true);
+  const badOverlay=mergedOverlay.slice();badOverlay[oc]=255;assert.equal(host.current(badOverlay,current),false);assert.equal(host.current(mergedOverlay,current),false);
   const badVector=new Uint8Array(target.renders[0].pixels);let vectorCell=-1;
   for(let j=0;j<badVector.length;j+=4)if(badVector[j]!==badVector[j+1]||badVector[j+1]!==badVector[j+2]){vectorCell=j;break;}
   assert.ok(vectorCell>=0);badVector.set([255,255,255,255],vectorCell);

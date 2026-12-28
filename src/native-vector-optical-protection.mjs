@@ -168,6 +168,58 @@ export function nativeProtectedVectorTargetCurrent(token,{target,current}={}){
   return equalReviewedFixedBytes(target,candidate);
  }catch{return false;}
 }
+// A previous actual owner can legitimately paint translated glyphs over
+// retained vector background. Its independently checked commit, never a
+// broad protection rectangle, supplies exact current cropped pixel custody.
+const priorVectorOwners=new WeakMap();
+export function captureNativeVectorPriorOwner({before,after,region,sourcePixels,resultPixels,current}={}){
+ try{
+  const width=before?.width,height=before?.height;
+  if(before===after||after?.width!==width||after?.height!==height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!dense(region)||region.length!==4||!region.every(Number.isSafeInteger)||!valid(region)||region[0]<0||region[1]<0||region[2]>width||region[3]>height||typeof current!=='function')return null;
+  const [l,t,r,b]=region,w=r-l,h=b-t;
+  if(w*h>300000||!frameBytes(sourcePixels,w,h)||!frameBytes(resultPixels,w,h))return null;
+  const source=copyReviewedFixedBytes(sourcePixels),target=copyReviewedFixedBytes(resultPixels),rect=Object.freeze(region.slice());
+  if(equalReviewedFixedBytes(source,target))return null;
+  let live=true;
+  const fixed=()=>before.width===width&&before.height===height&&after.width===width&&after.height===height&&equalReviewedFixedBytes(before.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data,source)&&equalReviewedFixedBytes(after.getContext('2d',{willReadFrequently:true}).getImageData(l,t,w,h).data,target);
+  const active=()=>{try{return live=live&&fixed()&&current()===true&&fixed();}catch{return live=false;}};
+  if(!active())return null;
+  const token=Object.freeze({});priorVectorOwners.set(token,{before,after,width,height,rect,source,target,active});return token;
+ }catch{return null;}
+}
+// The isolated adaptive owner must STILL retain every pristine vector
+// support pixel. Only prior actual owner deltas may differ in the host.
+// The new owner's delta cannot change any of those mounted support pixels.
+export function captureNativeVectorHostDelta({token,isolated,base,merged,before,after,priorOwners=[],current}={}){
+ const r=supports.get(token);
+ try{
+  if(!r||r.targetHeld||!frameBytes(isolated,r.width,r.height)||!frameBytes(base,r.width,r.height)||!frameBytes(merged,r.width,r.height)||before===after||before?.width!==r.width||before?.height!==r.height||after?.width!==r.width||after?.height!==r.height||!dense(priorOwners)||priorOwners.length>24||new Set(priorOwners).size!==priorOwners.length||typeof current!=='function')return null;
+  if(!nativeProtectedVectorTargetCurrent(token,{target:isolated,current}))return null;
+  const priors=priorOwners.map(x=>priorVectorOwners.get(x));if(priors.some(x=>!x||x.before!==before||x.after!==after||!x.active()))return null;
+  const source=copyReviewedFixedBytes(base),expected=copyReviewedFixedBytes(merged);
+  const offsets=[],values=[];let priorChanged=0;
+  for(let j=0;j<r.mask.length;j++)if(r.mask[j]){
+   const i=j*4;if(!eq(source,expected,i))return null;
+   if(!eq(source,r.cleanBytes,i)){
+    const x=j%r.width,y=Math.floor(j/r.width),matches=priors.filter(p=>{
+     const [l,t,rr,bb]=p.rect;if(x<l||x>=rr||y<t||y>=bb)return false;
+     const k=((y-t)*(rr-l)+x-l)*4;
+     return [0,1,2,3].every(c=>p.source[k+c]===r.cleanBytes[i+c]&&p.target[k+c]===source[i+c])&&!eq(p.source,p.target,k);
+    });
+    if(matches.length!==1)return null;priorChanged++;
+   }
+   offsets.push(i);values.push(source[i],source[i+1],source[i+2],source[i+3]);
+  }
+  if(!r.live()||current()!==true||!r.live()||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected)||priors.some(p=>!p.active())||!equalReviewedFixedBytes(base,source)||!equalReviewedFixedBytes(merged,expected))return null;
+  const selected=new Uint32Array(offsets),pixels=new Uint8Array(values);let live=true;
+  const active=(actual,check)=>{try{
+   if(!live||!frameBytes(actual,r.width,r.height)||typeof check!=='function')return live=false;
+   const fixed=()=>selected.every((i,j)=>[0,1,2,3].every(c=>actual[i+c]===pixels[j*4+c]));
+   return live=fixed()&&r.live()&&fixed()&&check()===true&&fixed()&&priors.every(p=>p.active())&&fixed()&&r.live()&&fixed();
+  }catch{return live=false;}};
+  return Object.freeze({current:active,priorChanged});
+ }catch{return null;}
+}
 // Only the actual completed normal display task can supply the display
 // operator list for the independently reopened page. PDF.js OPLIST and
 // display lists can differ; do not infer display indices from an OPLIST.
