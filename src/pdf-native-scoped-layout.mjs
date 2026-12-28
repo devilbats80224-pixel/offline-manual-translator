@@ -354,6 +354,8 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
   const finish=({conflictingStamp=false,cancel=false,onCommit,captureRegion}={})=>{
    if(done)return 'invalid';done=true;
    try{
+    const capture=captureRegion===undefined?null:valid(captureRegion)?captureRegion.slice():null;
+    if(captureRegion!==undefined&&!capture)return 'invalid';
     if(cancel||!current())return 'stale';
     if(canvas.width!==w||canvas.height!==h||!equal(read(target).data,baseline.data)||!verify())return 'invalid';
     if(conflictingStamp)return 'held';
@@ -367,10 +369,10 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
      target.putImageData(baseline,0,0);
      return equal(read(target).data,baseline.data)&&verify()?'held':'invalid';
     }
-    if(captureRegion!==undefined&&valid(captureRegion)&&typeof onCommit==='function'&&equal(read(target).data,next.data)){
-     const [l,t,r,b]=captureRegion,cw=r-l,ch=b-t,source=new Uint8ClampedArray(cw*ch*4),result=new Uint8ClampedArray(source.length);
+    if(capture&&capture.every((x,i)=>captureRegion[i]===x)&&typeof onCommit==='function'&&equal(read(target).data,next.data)){
+     const [l,t,r,b]=capture,cw=r-l,ch=b-t,source=new Uint8ClampedArray(cw*ch*4),result=new Uint8ClampedArray(source.length);
      for(let y=t;y<b;y++){const i=(y*w+l)*4;source.set(baseline.data.subarray(i,i+cw*4),(y-t)*cw*4);result.set(next.data.subarray(i,i+cw*4),(y-t)*cw*4);}
-     committedProtectedOwnerCrops.set(transaction,{canvas,region:captureRegion.slice(),source,target:result});
+     committedProtectedOwnerCrops.set(transaction,{canvas,region:capture,source,target:result});
     }
     return 'committed';
    }catch{
