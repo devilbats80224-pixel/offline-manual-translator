@@ -3,7 +3,7 @@
 // PDF.js render task. The actual source canvases remain private to the
 // serialized direct source reader and are released after one reuse.
 export function createPreviewSourcePlaneCache(){
- let saved=null;
+ let saved=null,epoch=0;
  const modes=new Set(['white','clean','embedded']),maxPixels=12000000;
  const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
@@ -30,46 +30,51 @@ export function createPreviewSourcePlaneCache(){
  const input=c=>!!c&&!!c.document&&!!c.pageObject&&!!c.section&&typeof c.edition==='string'&&/^[a-f0-9]{64}$/u.test(c.edition)&&Number.isSafeInteger(c.page)&&c.page>0&&c.section.p===c.page&&c.pageObject.pageNumber===c.page&&dims(c.before)&&geometry(c.viewport)!==null&&current(c);
  const sameInput=(c,r)=>input(c)&&c.document===r.document&&c.pageObject===r.pageObject&&c.section===r.section&&c.edition===r.edition&&c.page===r.page&&geometry(c.viewport)===r.viewport;
  function dispose(r){if(!r)return;for(const p of r.planes.values())try{p.canvas.width=p.canvas.height=0;}catch{}r.planes.clear();}
- function clear(){const old=saved;saved=null;dispose(old);}
+ function clear(){epoch++;const old=saved;saved=null;dispose(old);}
  async function remember(c,planes){
-  clear();const owned=new Set();
+  clear();const generation=epoch,owned=new Set(),live=()=>generation===epoch;
   try{
-   if(!input(c)||!Array.isArray(planes))return owned;
+   if(!input(c)||!live()||!Array.isArray(planes))return owned;
    const fixed={document:c.document,pageObject:c.pageObject,section:c.section,edition:c.edition,page:c.page,viewport:geometry(c.viewport),hostCanvas:c.before,host:null,planes:new Map()};
-   const host=await pixels(c.before);if(!host||!sameInput(c,fixed))return owned;fixed.host=stamp(host);const snapshots=[];
+   const host=await pixels(c.before);if(!host||!sameInput(c,fixed)||!live())return owned;fixed.host=stamp(host);const snapshots=[];
    let total=0;
    for(const p of planes){
-    if(!p||!modes.has(p.kind)||fixed.planes.has(p.kind)||!dims(p.canvas)||p.canvas===c.before||owned.has(p.canvas)||!sameInput(c,fixed))continue;
+    if(!p||!modes.has(p.kind)||fixed.planes.has(p.kind)||!dims(p.canvas)||p.canvas===c.before||owned.has(p.canvas)||!sameInput(c,fixed)||!live())continue;
     const viewport=geometry(p.viewport),width=p.canvas.width,height=p.canvas.height;
     if(!viewport||Math.ceil(p.viewport.width)!==width||Math.ceil(p.viewport.height)!==height||total+width*height>maxPixels)continue;
-    const pixel=await pixels(p.canvas);if(!pixel||!sameInput(c,fixed)||geometry(p.viewport)!==viewport)continue;
+    const pixel=await pixels(p.canvas);if(!pixel||!sameInput(c,fixed)||!live()||geometry(p.viewport)!==viewport)continue;
     fixed.planes.set(p.kind,{canvas:p.canvas,viewport,pixel:stamp(pixel)});snapshots.push({plane:p,pixel,viewport});owned.add(p.canvas);total+=width*height;
    }
-   if(!owned.size||!sameInput(c,fixed)||!exact(c.before,host)||snapshots.some(p=>geometry(p.plane.viewport)!==p.viewport||!exact(p.plane.canvas,p.pixel)))return new Set();
-   saved=fixed;return owned;
+   if(!owned.size||!sameInput(c,fixed)||!live()||!exact(c.before,host)||snapshots.some(p=>geometry(p.plane.viewport)!==p.viewport||!exact(p.plane.canvas,p.pixel)))return new Set();
+   if(!live())return new Set();saved=fixed;return owned;
   }catch{return new Set();}
  }
  async function take(c){
-  const r=saved;saved=null;if(!r)return null;
+  const generation=++epoch,r=saved;saved=null;if(!r)return null;
+  const live=()=>generation===epoch;
   let closed=false,valid=true;
   const close=()=>{if(closed)return;closed=true;valid=false;dispose(r);};
   try{
    const fixed=async()=>{
-    if(closed||!valid||!sameInput(c,r))return valid=false;
+    if(closed||!valid||!live()||!sameInput(c,r)||!live())return valid=false;
     const old=await pixels(r.hostCanvas),now=await pixels(c.before);
-    if(!same(old,r.host)||!same(now,r.host)||!sameInput(c,r)||!exact(r.hostCanvas,old)||!exact(c.before,now))return valid=false;
+    if(closed||!valid||!same(old,r.host)||!same(now,r.host)||!sameInput(c,r)||!live()||!exact(r.hostCanvas,old)||!exact(c.before,now)||!live())return valid=false;
     return true;
    };
    if(!await fixed()){close();return null;}
    const used=new Set();
-   const read=async(kind,viewport)=>{
+   const read=async(kind,viewport,observe)=>{
     try{
      const q=r.planes.get(kind),stamp=geometry(viewport);
-     if(!q||used.has(kind)||!stamp||stamp!==q.viewport||!await fixed()||geometry(viewport)!==stamp)return null;
+     if(!q||used.has(kind)||!live()||!stamp||stamp!==q.viewport)return null;
+     used.add(kind); // Synchronously reserve before any asynchronous proof.
+     if(!await fixed()||geometry(viewport)!==stamp)return null;
      const actual=await pixels(q.canvas);
-     if(!same(actual,q.pixel)||!await fixed()||geometry(viewport)!==stamp||!exact(q.canvas,actual))return null;
+     if(!same(actual,q.pixel))return null;
+     if(typeof observe==='function')observe();
+     if(!await fixed()||closed||!valid||!live()||geometry(viewport)!==stamp||!exact(q.canvas,actual)||!live())return null;
      // Only this previously rendered source plane, never its render task.
-     used.add(kind);return q.canvas;
+     return q.canvas;
     }catch{return null;}
    };
    return Object.freeze({read,close});

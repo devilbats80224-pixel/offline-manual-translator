@@ -80,13 +80,32 @@ test('actual same original white and text-free source planes render once and rem
   await direct.withDocument(async(pdf,lease)=>{
    const c=await input(pdf,lease),old=await cache.take(c);assert.ok(old);assert.equal(await old.read('white',c.pageObject.getViewport({scale:3})),null,'foreign exact viewport cannot reuse');old.close();
   });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await input(pdf,lease),p=await plane(c,'white'),pending=cache.remember(c,[p]);cache.clear();
+   assert.equal((await pending).size,0,'clear must invalidate a pending source plane publication');assert.equal(await cache.take(c),null);
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await input(pdf,lease),p=await plane(c,'white');assert.equal((await cache.remember(c,[p])).size,1);
+   const old=await cache.take(c);assert.ok(old);const v=c.pageObject.getViewport({scale:2.7});
+   const [a,b]=await Promise.all([old.read('white',v),old.read('white',v)]);assert.equal([a,b].filter(Boolean).length,1,'concurrent same-kind cannot claim twice');old.close();
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await input(pdf,lease),p=await plane(c,'white');assert.equal((await cache.remember(c,[p])).size,1);
+   const old=await cache.take(c);assert.ok(old);const v=c.pageObject.getViewport({scale:2.7}),pending=old.read('white',v);cache.clear();
+   assert.equal(await pending,null,'clear invalidates active asynchronous reuse');old.close();
+  });
+  await direct.withDocument(async(pdf,lease)=>{
+   const c=await input(pdf,lease),p=await plane(c,'white');assert.equal((await cache.remember(c,[p])).size,1);
+   const old=await cache.take(c);assert.ok(old);const v=c.pageObject.getViewport({scale:2.7});
+   assert.equal(await old.read('white',v,()=>c.before.getContext('2d').fillRect(0,0,1,1)),null,'observer mutation cannot publish stale source plane');old.close();
+  });
  }finally{cache?.clear();await direct.close();}
 });
 test('actual direct current only retains source planes and never carries a PDF.js render task or uses Save evidence',async()=>{
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),build=await readFile(new URL('../build.mjs',import.meta.url),'utf8');
  assert.match(layout,/const sourcePlaneContext=direct&&previewPage===s\.p&&artworkControl\.nativeBodyOnlyPreview!==true&&!explicitSave&&!genericPageToken&&!accepted&&!scoped\.length&&!displayRows\.length&&directOriginalLease&&uploadBytes/);
- assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\(kind,pv\):null/);
+ assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\(kind,pv,\(\)=>uiLayoutPhase\(/);
  assert.match(layout,/const proof=cached\?\?document\.createElement\('canvas'\);let renderTask=null/);
- assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\('clean',proof\.pv\):null/);
+ assert.match(layout,/sourcePlaneReuse\?await sourcePlaneReuse\.read\('clean',proof\.pv,\(\)=>uiLayoutPhase\(/);
  assert.match(layout,/basePreviewOnly&&sourcePlaneContext\?await previewSourcePlanes\.remember/);assert.match(layout,/sourcePlaneReuse\?\.close\(\)/);assert.match(build,/'src\/native-preview-source-plane-cache\.mjs'/);
 });

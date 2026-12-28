@@ -2332,10 +2332,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(!(embedded?embeddedProof:whiteProof)){
             const pv=originalPage.getViewport({scale:embedded?embeddedWordmarkScale:2.7}),kind=embedded?'embedded':'white';
             if(Math.ceil(pv.width)*Math.ceil(pv.height)>12_000_000)return null;
-            const cached=sourcePlaneReuse?await sourcePlaneReuse.read(kind,pv):null;
+            const cached=sourcePlaneReuse?await sourcePlaneReuse.read(kind,pv,()=>uiLayoutPhase(embedded?'ui-layout-source-plane-embedded-current':'ui-layout-source-plane-white-current')):null;
             const proof=cached??document.createElement('canvas');let renderTask=null;
-            if(cached)uiLayoutPhase(embedded?'ui-layout-source-plane-embedded-current':'ui-layout-source-plane-white-current');
-            else{
+            if(!cached){
               proof.width=Math.ceil(pv.width);proof.height=Math.ceil(pv.height);
               if(genericPageToken&&!embedded)proof.getContext('2d',{alpha:false,colorSpace:'srgb',willReadFrequently:true});
               renderTask=originalPage.render({canvas:proof,viewport:pv,background:'white'});await renderTask.promise;
@@ -2348,8 +2347,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         async function getTextFreeProof(){
           const proof=await getPageProof();if(!proof)return null;
           if(!textFreeProof){
-            const cached=sourcePlaneReuse?await sourcePlaneReuse.read('clean',proof.pv):null;
-            if(cached){uiLayoutPhase('ui-layout-source-plane-clean-current');textFreeProof={canvas:cached,context:cached.getContext('2d',{willReadFrequently:true})};}
+            const cached=sourcePlaneReuse?await sourcePlaneReuse.read('clean',proof.pv,()=>uiLayoutPhase('ui-layout-source-plane-clean-current')):null;
+            if(cached){textFreeProof={canvas:cached,context:cached.getContext('2d',{willReadFrequently:true})};}
             else{
             const clean=document.createElement('canvas');
             clean.width=proof.proof.width;clean.height=proof.proof.height;
