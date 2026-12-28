@@ -15,47 +15,50 @@ export function prefetchImagePages(produce,{maxBytes=1_500_000,owner=null}={}){
  const ownedBy=job=>{if(!owner||job!==owner)return false;return ownerValid=ownerValid&&!revoked&&owner.doc===sourceDocument&&sourceDocument?.sections===sourceSections;};
  const signal=controller.signal;
  const wake=()=>{for(const notify of waiters)notify();waiters.clear();};
+ const sourceCurrent=()=>{if(!owner||ownedBy(owner))return !revoked;revoked=true;controller.abort();ready.clear();bytes=0;wake();return false;};
  const emit=(page,data)=>{
-   if(signal.aborted)return;
+   if(signal.aborted||!sourceCurrent())return false;
    const size=JSON.stringify(data).length*2;
-   if(bytes+size>maxBytes){controller.abort();return;}
+   if(!sourceCurrent()||signal.aborted)return false;
+   if(bytes+size>maxBytes){controller.abort();return false;}
    bytes+=size;
-   ready.set(page,{data,size});wake();
+   ready.set(page,{data,size});wake();return true;
  };
- const settled=Promise.resolve().then(()=>produce(emit,signal))
+ const settled=Promise.resolve().then(()=>{if(sourceCurrent()&&!signal.aborted)return produce(emit,signal);})
    .catch(()=>{}).finally(()=>{done=true;wake();});
  return {
    ownedBy,
-   hasReady(page){return !revoked&&Number.isSafeInteger(page)&&ready.has(page);},
+   hasReady(page){return sourceCurrent()&&Number.isSafeInteger(page)&&ready.has(page);},
    // The live body scheduler may consume its already-ready next ordered
    // page at a safe commit boundary. Never wait for OCR here or choose an
    // unrelated page; retain buffer custody if the admission callback holds.
    takeReadyNow(page,eligible){
-    if(revoked||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
+    if(!sourceCurrent()||!Number.isSafeInteger(page)||typeof eligible!=='function')return null;
     const item=ready.get(page);if(!item)return null;
-    try{if(eligible(page,item.data)!==true||revoked||ready.get(page)!==item)return null;}catch{return null;}
+    try{if(eligible(page,item.data)!==true||!sourceCurrent()||ready.get(page)!==item)return null;}catch{return null;}
     bytes-=item.size;ready.delete(page);return {page,data:item.data};
    },
    async take(page){
-     while(!ready.has(page)&&!done&&!signal.aborted)
+     while(sourceCurrent()&&!ready.has(page)&&!done&&!signal.aborted)
        await new Promise(resolve=>waiters.add(resolve));
+     if(!sourceCurrent())return null;
      const item=ready.get(page);
      if(!item)return null;
      bytes-=item.size;ready.delete(page);return item.data;
    },
    async takeReady(page,eligible=()=>false){
    while(true){
-    if(revoked)return null;
+    if(!sourceCurrent())return null;
     let chosen=ready.has(page)?page:null;
     if(chosen===null)for(const [p,item] of ready)if(p>page&&eligible(p,item.data)){chosen=p;break;}
-    if(chosen!==null){const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
+    if(chosen!==null){if(!sourceCurrent())return null;const item=ready.get(chosen);bytes-=item.size;ready.delete(chosen);return {page:chosen,data:item.data};}
     if(done||signal.aborted)return null;
     await new Promise(resolve=>waiters.add(resolve));
    }
   },
   // A normal producer EOF or buffer-cap stop preserves already buffered
    // pages. Explicit queue cancellation/closure revokes their custody.
-   current(){return !revoked;},
+   current(){return sourceCurrent();},
    cancel(){revoked=true;controller.abort();wake();},
    async close(){revoked=true;controller.abort();wake();await settled;ready.clear();},
  };

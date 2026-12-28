@@ -325,3 +325,11 @@ test('mixed Office and PDF batch begins one exact pending image owner without wa
  p.cancel();assert.equal(p.ownedBy(one),false);await p.close();
  const q=prefetchImagePages(async emit=>emit(1,{labels:[]} ),{owner:two});assert.equal(q.ownedBy(two),true);q.cancel();assert.equal(q.ownedBy(two),false);await q.close();
 });
+
+
+test('owned OCR prefetch refuses replacement before deferred start and during emit',async()=>{
+ const owner={doc:{sections:[]}};let calls=0;const prior=owner.doc;
+ const p=prefetchImagePages(async emit=>{calls++;emit(1,{labels:[]});},{owner});owner.doc={sections:[]};await Promise.resolve();owner.doc=prior;assert.equal(p.ownedBy(owner),false);assert.equal(p.hasReady(1),false);await p.close();assert.equal(calls,0);
+ let release,started,proceed=new Promise(r=>release=r),observed=new Promise(r=>started=r),emitted;
+ const q=prefetchImagePages(async(emit,signal)=>{started();await proceed;emitted=emit(2,{labels:[]});assert.equal(signal.aborted,true);},{owner});await observed;owner.doc={sections:[]};release();await Promise.resolve();await Promise.resolve();owner.doc=prior;assert.equal(q.ownedBy(owner),false);assert.equal(await q.take(2),null);await q.close();assert.equal(emitted,false);
+});

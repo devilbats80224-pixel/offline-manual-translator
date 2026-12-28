@@ -3771,16 +3771,17 @@ async function runBatch(eligible){
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
   if(usePrefetch)j.imageScanned=first-1;
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
+    if(!prefetch.ownedBy(j))return;
     const last=j.doc.sections.length;
     const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     if(current===j){$('progress').dataset.ocrLanes=String(lanes);
      delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;}
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
-      first,last,lanes,shouldStop:()=>ocr.signal.aborted,emitReady:true,
+      first,last,lanes,shouldStop:()=>ocr.signal.aborted||!prefetch.ownedBy(j),emitReady:true,
       emit(index,data){
+        if(!prefetch.ownedBy(j)||emit(index,data)!==true||!prefetch.ownedBy(j))return;
         j.imageScanned++;
         if(current===j){$('progress').dataset.prefetchedImage=String(index);showImageProgress(j);}
-        emit(index,data);
       }
     });
   }),{owner:j}):null;
