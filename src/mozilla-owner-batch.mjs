@@ -1,0 +1,62 @@
+// Local, page-scoped model transport. Never concatenate source owners or
+// substitute one row for another. Bounds limit concurrent work, not content.
+export const MOZILLA_BATCH_WIDTH=8;
+const validSource=s=>typeof s==='string'&&!!s.trim()&&!/^\s*>>[^<>]+<</u.test(s);
+const normalize=s=>s.replace(/\s+/gu,' ').trim();
+const failure=(e)=>({ok:false,error:e?.code==='MOZILLA_EMPTY_TARGET'?'Mozilla candidate empty target':'Mozilla candidate item refused',code:e?.code==='MOZILLA_EMPTY_TARGET'?'MOZILLA_EMPTY_TARGET':null});
+export function translateMozillaSourceVector({engine,service,model,sources,requireTarget,signal}){
+ if(!Array.isArray(sources)||!sources.length||sources.length>MOZILLA_BATCH_WIDTH||typeof requireTarget!=='function')throw Error('Mozilla source vector invalid');
+ const output=new Array(sources.length),members=[];
+ for(let i=0;i<sources.length;i++){const source=sources[i];if(validSource(source))members.push({i,source});else output[i]=failure();}
+ if(!members.length)return output;
+ let messages,options,response;
+ try{
+  if(signal?.aborted)throw new DOMException('已暫停','AbortError');
+  messages=new engine.VectorString();options=new engine.VectorResponseOptions();
+  for(const {source} of members){messages.push_back(source);options.push_back({qualityScores:false,alignment:true,html:false});}
+  response=service.translate(model,messages,options);
+  if(response.size()!==members.length)throw Error('Mozilla vector response extent mismatch');
+  for(let i=0;i<members.length;i++){const m=members[i];try{
+   const row=response.get(i);
+   if(typeof row?.getOriginalText!=='function'||normalize(row.getOriginalText())!==normalize(m.source))throw Error('Mozilla vector source extent mismatch');
+   const target=requireTarget(row.getTranslatedText()).trim();output[m.i]={ok:true,target};
+  }catch(e){output[m.i]=failure(e);}}
+  if(signal?.aborted)throw new DOMException('已暫停','AbortError');
+  return output;
+ }finally{response?.delete();messages?.delete();options?.delete();}
+}
+// At most eight independent owner resolutions are live at once; preserve
+// all original ordered publication and fail after already-started work settles.
+export async function runOrderedMozillaOwners(input,run,{signal}={}){
+ const output=new Array(input.length);const abort=()=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');};
+ for(let start=0;start<input.length;start+=MOZILLA_BATCH_WIDTH){
+  abort();const work=input.slice(start,start+MOZILLA_BATCH_WIDTH),rows=await Promise.allSettled(work.map((item,i)=>Promise.resolve().then(()=>run(item,0))));
+  const failed=rows.find(r=>r.status==='rejected');if(failed)throw failed.reason;
+  abort();for(let i=0;i<rows.length;i++)output[start+i]=rows[i].value;
+ }return output;
+}
+// Each request arrived only after its own existing corpus/context/term and
+// source check. Queue never deduplicates across physical owners and never
+// restarts a refused vector: per-row result/error is mapped to its own closure.
+export function createMozillaPageBatch(send,{signal,current=()=>true}={}){
+ let pending=[],timer=null,chain=Promise.resolve(),closed=false;
+ const abortError=()=>new DOMException('已暫停','AbortError');
+ const live=()=>!closed&&!signal?.aborted&&current()===true;
+ const eligible=r=>typeof r.text==='string'&&r.meta&&typeof r.meta.source==='object'&&r.meta.source!==null&&typeof r.meta.context==='object'&&r.meta.context!==null;
+ const rejectAll=(rows,e)=>{for(const r of rows)r.reject(e);};
+ const launch=()=>{
+  if(timer!==null){clearTimeout(timer);timer=null;}
+  const rows=pending.splice(0,MOZILLA_BATCH_WIDTH);if(!rows.length)return;
+  if(pending.length)timer=setTimeout(launch,0);
+  chain=chain.then(async()=>{
+   if(!live()){rejectAll(rows,abortError());return;}
+   let value;try{value=await send(rows.map(r=>({text:r.text,provenance:r.meta})));}catch(e){rejectAll(rows,e);return;}
+   if(!live()){rejectAll(rows,abortError());return;}
+   if(!Array.isArray(value)||value.length!==rows.length){rejectAll(rows,Error('Mozilla vector response extent mismatch'));return;}
+   for(let i=0;i<rows.length;i++){const r=rows[i],v=value[i];if(v?.ok===true&&typeof v.target==='string'&&v.target.trim())r.resolve(v.target);else{const e=Error('Mozilla candidate item refused');if(v?.code==='MOZILLA_EMPTY_TARGET')e.code=v.code;r.reject(e);}}
+  }).catch(e=>rejectAll(rows,e));
+ };
+ const close=()=>{closed=true;if(timer!==null){clearTimeout(timer);timer=null;}rejectAll(pending.splice(0),abortError());};
+ signal?.addEventListener('abort',close,{once:true});
+ return {request(text,meta){return new Promise((resolve,reject)=>{const row={text,meta,resolve,reject};if(!live()||!eligible(row)){reject(abortError());return;}pending.push(row);if(pending.length>=MOZILLA_BATCH_WIDTH)launch();else if(timer===null)timer=setTimeout(launch,0);});},async close(){if(timer!==null){clearTimeout(timer);timer=null;}if(pending.length)launch();await chain;close();signal?.removeEventListener('abort',close);}};
+}
