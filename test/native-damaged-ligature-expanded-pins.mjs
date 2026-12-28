@@ -23,7 +23,7 @@ export const expandedDamagedGlyphRows = [
     12,
     "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
     "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
-    "be4881e3a4d72dece83321369d4d02b2cc4cc5d536ef050a376d70205b6b3ea0"
+    "a22ca6a620aeecc5711a6915b3c51fd3abf33195d6d21dddb79072bdc9109d79"
    ],
    [
     1,
@@ -246,7 +246,7 @@ export const expandedDamagedGlyphRows = [
     6,
     "4c09aa3791153d06104b9c6f75e358153e5abf39825dc73c8c366d27d4e495c1",
     "60d7037b42b49bfae2c54ef5e40f5e8444483af18635c66f50b59ede3fa4edfa",
-    "269eba121d4990bab7a1a5eebbb587ff41355128d0e6833bfc7342aadeb9c9ff"
+    "3931c53370c0ff8d93a4cde5e91efc0377c5d9ce92fe8ad0cc83df042ae99e60"
    ],
    [
     2,
