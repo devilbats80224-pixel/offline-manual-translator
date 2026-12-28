@@ -2,6 +2,7 @@
 // as a build-verified module, never retrieved or evaluated at runtime.
 import {BergamotUtils} from 'mozilla-pinned-engine-utils';
 import pins from './mozilla-candidate-assets.json' with {type:'json'};
+import {requireMozillaTarget} from './mozilla-model-result.mjs';
 const abort=signal=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');};
 const names=['model','lex','srcvocab','trgvocab'];
 export async function loadWasmEngine(load,resources,progress){
@@ -28,8 +29,7 @@ export async function loadWasmEngine(load,resources,progress){
   try{
    response=service.translate(model,messages,options);
    if(response.size()!==1)throw Error('Mozilla candidate returned an incomplete response');
-   const row=response.get(0),target=row.getTranslatedText();
-   if(typeof target!=='string'||!target.trim())throw Error('Mozilla candidate returned no target');
+   const row=response.get(0),target=requireMozillaTarget(row.getTranslatedText());
    // Only the official response's actual source extent, where supplied; this
    // is not a semantic completeness assertion. Core performs ordinary QA.
    if(typeof row.getOriginalText==='function'&&row.getOriginalText().replace(/\s+/gu,' ').trim()!==source.replace(/\s+/gu,' ').trim())throw Error('Mozilla candidate source extent mismatch');

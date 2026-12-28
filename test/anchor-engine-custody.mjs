@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const files=Object.freeze(['package-lock.json','assets.sha256.json','src/engine-wasm-core.mjs','src/engine-worker.mjs','src/engine.mjs','src/packed-resource.mjs','src/raw-figure-model-candidate.mjs']);
+const candidateFiles=Object.freeze(['src/mozilla-candidate-assets.json','src/engine-mozilla-core.mjs','src/mozilla-model-result.mjs','src/mozilla-literal-rebind.mjs','src/mozilla-operational-equivalence.mjs','scripts/fetch-mozilla-candidate.mjs']);
 const previousEngineSHA='1d3cbd5f5f11ab18699b141bdee7b5f232b64fe895295cbd54b192eb1f462e47';
 const telemetryEngineSHA='fc29b25d55b5c561fa4bb6d8c112043a6c0ab670f7d2339319fed0bb64c2ec1f';
 const observationSHA='c38478da1813f67e946235fec05e5bc3bd15578a9eb89e7fdd5270a8234a16c4';
@@ -33,8 +34,11 @@ export function exactTransportProjection(engine,observation){
 const stamp=hashes=>H(JSON.stringify(hashes));
 export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
  const read=p=>readFile(new URL(p,root),'utf8');
- const build=await read('build.mjs'),identity=build.match(/const anchorEngineFiles=\[([^\]]+)\];/u);
- if(!identity||identity[1]!==files.map(x=>"'"+x+"'").join(','))throw Error('Anchor engine identity source changed');
+ const build=await read('build.mjs'),identity=build.match(/^const anchorEngineFiles=(.+);$/mu);
+ const literals=list=>list.map(x=>"'"+x+"'").join(',');
+ const bare='['+literals(files)+']',candidate='[...(mozilla?['+literals(candidateFiles)+']:[]),'+literals(files)+']';
+ if(!identity||![bare,candidate].includes(identity[1]))throw Error('Anchor engine identity source changed');
+ const hasCandidate=identity[1]===candidate;
  const proof=await read('src/anchor-retry-proof.mjs');
  const allowed=['provenEngine','reviewedChunkedEngine'].map(k=>proof.match(new RegExp("const "+k+"='([a-f0-9]{64})';","u"))?.[1]);
  if(allowed.some(x=>!x)||new Set(allowed).size!==2)throw Error('Anchor proof policy changed');
@@ -45,6 +49,8 @@ export async function anchorEngineCustody(root=new URL('../',import.meta.url)){
  const old=exactTransportProjection(bytes[4].toString('utf8'),await read('src/local-model-request-observation.mjs'));
  const projectedStamp=old?stamp(hashes.map(([f,h])=>[f,f==='src/engine.mjs'?H(old):h])):null;
  const approved=allowed.includes(engineStamp);
- return Object.freeze({engineStamp,approved,transportProjection:!!old&&allowed.includes(projectedStamp),projectedStamp,
+ const candidateStamp=hasCandidate?stamp([...(await Promise.all(candidateFiles.map(async f=>[f,H(await readFile(new URL(f,root)))]))),...hashes]):null;
+ const candidateApproved=candidateStamp!==null&&allowed.includes(candidateStamp);
+ return Object.freeze({engineStamp,approved,candidateStamp,candidateApproved,transportProjection:!!old&&allowed.includes(projectedStamp),projectedStamp,
   actualModelReplayRequired:!approved,requiredKnownRequests:25,requiredPositiveControls:1});
 }

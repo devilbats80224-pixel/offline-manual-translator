@@ -220,6 +220,7 @@ test('actual owner records exact successful Worker dispatch without adding prove
 test('exact telemetry transport projection preserves old worker wire, results, failure and deadline; never activates new stamp',async()=>{
  const engine=readFileSync(new URL('../src/engine.mjs',import.meta.url),'utf8'),observation=readFileSync(new URL('../src/local-model-request-observation.mjs',import.meta.url),'utf8');
  const custody=await anchorEngineCustody(),previous=exactTransportProjection(engine,observation);
+ assert.match(custody.candidateStamp,/^[a-f0-9]{64}$/u);assert.notEqual(custody.candidateStamp,custody.engineStamp);assert.equal(custody.candidateApproved,false);
  // Later source changes have no projection authority and require fresh
  // independent model evidence; don't silently treat a new hash as this patch.
  assert.equal(exactTransportProjection(engine+'\n',observation),null);
@@ -260,7 +261,7 @@ test('exact telemetry transport projection preserves old worker wire, results, f
 
 test('exact Marian input/output holds survive worker transport without retry or untrusted error codes',async()=>{
  const c=context(),opening=c.load(),w=c.workers[0],prep=w.sent.shift().m;w.emit({type:'result',id:prep.id,value:true});const engine=await opening;
- for(const code of ['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','UNTRUSTED']){
+ for(const code of ['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET','UNTRUSTED']){
   const result=engine.translate('invented sentence');await Promise.resolve();const req=w.sent.shift().m;
   w.emit({type:'result',id:req.id,error:'typed held',errorCode:code});
   await assert.rejects(result,e=>e.message==='typed held'&&e.code===(code==='UNTRUSTED'?undefined:code));
