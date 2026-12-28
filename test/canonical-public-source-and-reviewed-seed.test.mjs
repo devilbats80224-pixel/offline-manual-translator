@@ -27,15 +27,17 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
  // Identity alone cannot create an owner/context or target relation.
  assert.equal((await readReviewedPublicContextualSeedPage({doc:{fileDigest:heldEdition,renderComparison(){}},section:{p:1,units:[{text,orig:text,tr:null}]},profile:'fab',scope:'fab:document-'+heldEdition})).size,0);
 });
-test('only 127 current-ready reviewed target fingerprints enter the bundled candidate',async()=>{
+test('only exact prior-reviewed source-context target fingerprints enter the bundled candidate',async()=>{
  const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
- assert.equal(H(bytes),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,127);
+ assert.equal(H(bytes),'889a5fe1b574c82a953d9930bf38e91ba4b627532e5467fc6f8187db59c58a37');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,129);
+ const baseline={schema:seed.schema,rows:seed.rows.slice(0,127)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');
+ const priorQueryEditions=new Set(baseline.rows.slice(0,29).map(r=>r.edition));
  const fields=['scope','edition','page','unitSha','targetSha','pageSha','reviewSha','translation'].sort();
  const seen=new Set(),prior=new Set(backfill.rows.map(r=>JSON.stringify([r.edition,r.page,r.sourceSHA]))),targets=new Map();
  for(const r of backfill.rows){const a=targets.get(r.sourceSHA)??new Set();a.add(r.targetSHA);targets.set(r.sourceSHA,a);}
- for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),seed.rows.indexOf(r)<29?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
+ for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),priorQueryEditions.has(r.edition)?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
  assert.equal(new Set(seed.rows.map(r=>r.edition)).size,34);
- assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,99);
+ assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,101);
 });
 
 test('nine newly current-source-reproved prior v2 entries append without displacing the original107',()=>{
@@ -50,7 +52,16 @@ test('nine newly current-source-reproved prior v2 entries append without displac
 test('eleven corrected or unchanged prior targets append only after actual current source and terminology reproof',()=>{
  const prior={schema:seed.schema,rows:seed.rows.slice(0,116)};
  assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'da17d00a3cb66955aea17099ebbda805c54addafa38ea57114b15559e1bb580b');
- const added=seed.rows.slice(116);assert.equal(added.length,11);
+ const added=seed.rows.slice(116,127);assert.equal(added.length,11);
  assert.equal(H(JSON.stringify({schema:seed.schema,rows:added})+'\n'),'adb025f6488542a0f548872bfa2513246d294fd70b012a3a6118dfccc1f23c02');
  assert.ok(added.every(r=>H(r.translation)===r.targetSha&&/^[a-f0-9]{64}$/.test(r.reviewSha)));
+});
+
+
+test('two historically untranslated exact source rows add independently reviewed full Chinese context without expanding query permission',()=>{
+ const expected=[["c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",2,"af3913c4d56ab6358107cf20548572d9b1eb56ebe4fd5e68145b25111e51ca88","75e2312a66a04690f7e6da77c70772e7cc048d186eaaead41f54c6cc8bf468bd","90972f6310cd8a9f97ae6abdcf4a2fc0f458366540a47610f8b5fb38b6e5169a","d6b3d128d211d01ddea15351f80c616dd4cf6e20fa9e8d63c4fe3eca12533fcd"],["59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",7,"002c936b214c2e6215bbf461b6ef908b47bf007353206957dfc67fde572469a8","af796057c1a479902ceb56b17ff5f6f99201d6b3f5a6e56cb047dce90f3cee2b","8738f7aedd8be20a9f808c8de58a35bcd34c4a4c24c3f915b02a5e7b076d041d","3763d5ab751f06638066f3ea267635f8ff29b691c946de29806c11e1d070214e"]];
+ const added=seed.rows.slice(127);assert.deepEqual(added.map(r=>[r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),expected);
+ assert.ok(added.every(r=>H(r.translation)===r.targetSha));assert.match(added[0].translation,/WxP 腔室/u);assert.doesNotMatch(added[0].translation,/Chamber/iu);
+ assert.match(added[1].translation,/Diamond ScrubPAD/u);assert.doesNotMatch(added[1].translation,/手持/u);
+ assert.equal(verifiedPublicQuerySource(added[0].edition),verifiedPublicQuerySource(seed.rows[0].edition));assert.equal(verifiedPublicQuerySource(added[1].edition),null);
 });

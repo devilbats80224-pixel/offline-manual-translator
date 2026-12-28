@@ -1270,6 +1270,26 @@
       "pageSha": "5cd57f6404b27107e8fafc13fd19c2a27e525f341aa6368ada130f93b56f03bb",
       "reviewSha": "c59e152498415eed055220ff5e7bc9c328f3d2bb23570ffcf5307639051697c5",
       "translation": "從浸泡陶瓷環的去離子水中取出陶瓷環，使用 HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）刷洗並清除其剩餘製程殘留物。"
+    },
+    {
+      "scope": "fab:document-c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 2,
+      "unitSha": "af3913c4d56ab6358107cf20548572d9b1eb56ebe4fd5e68145b25111e51ca88",
+      "targetSha": "75e2312a66a04690f7e6da77c70772e7cc048d186eaaead41f54c6cc8bf468bd",
+      "pageSha": "90972f6310cd8a9f97ae6abdcf4a2fc0f458366540a47610f8b5fb38b6e5169a",
+      "reviewSha": "d6b3d128d211d01ddea15351f80c616dd4cf6e20fa9e8d63c4fe3eca12533fcd",
+      "translation": "打開 WxP 腔室 後，立即使用沾濕的 UltraSOLV® 無塵清潔海綿擦拭整個 腔室區域。特別注意靜電吸盤（e-chuck）邊緣，因為此區域接觸大氣時會開始反應（見圖 2）。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 7,
+      "unitSha": "002c936b214c2e6215bbf461b6ef908b47bf007353206957dfc67fde572469a8",
+      "targetSha": "af796057c1a479902ceb56b17ff5f6f99201d6b3f5a6e56cb047dce90f3cee2b",
+      "pageSha": "8738f7aedd8be20a9f808c8de58a35bcd34c4a4c24c3f915b02a5e7b076d041d",
+      "reviewSha": "3763d5ab751f06638066f3ea267635f8ff29b691c946de29806c11e1d070214e",
+      "translation": "擺動閥的步進馬達拆下後，使用鑽石研磨墊（Diamond ScrubPAD）伸入，刷洗原步進馬達安裝位置旁的區域，再以 UltraSOLV® 無塵清潔海綿擦拭（見圖 22）。"
     }
   ]
 }
