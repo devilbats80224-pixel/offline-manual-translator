@@ -5414,7 +5414,7 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
          }finally{await batch.close();}
          if(!vectorCurrent())throw Error('圖中文字辨識來源已變動，請重新辨識。');
         }
-        const takeFigurePrepared=x=>{const q=figurePrepared.get(x);if(!q)return null;if(!q.same())throw Error('圖中文字辨識來源已變動，請重新辨識。');return q.draft;};
+        const takeFigurePrepared=x=>{const q=figurePrepared.get(x);if(!q)return null;if(!q.same())throw Error('圖中文字辨識來源已變動，請重新辨識。');closedOcrGuards.push(q.same);return q.draft;};
         for(const x of data.labels){
           if(stopped())return;
           requireConfirmation();
