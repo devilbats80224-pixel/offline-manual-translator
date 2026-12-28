@@ -86,9 +86,9 @@ function currentNativeOverlapFrame(r){
     r.nativeContext.section===r.nativeContext.binding?.section&&r.nativeContext.inventory===r.nativeContext.binding?.inventory;
  }catch{return false;}
 }
-export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65,observeNativeOverlap=false}){
+export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence=65,observeNativeOverlap=false,preserveUncertain=false,wideSuspectRetry=false}){
  const nativeOverlap=[];let unknownNativeOverlap=false;
- const labels=[], suspects=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
+ const labels=[], suspects=[], uncertain=[], rejected={invalid:0,lowConfidence:0,outsideImage:0,textLayer:0,noEnglish:0,duplicate:0,unverified:0};
  const figures=imageRegions.filter(valid), prior=textRegions.filter(valid);
  for(const line of rows.flatMap(row=>splitOcrCaptionColumns(row,figures,minConfidence))){
   const rawRect=rowRect(line?.bbox);
@@ -109,7 +109,8 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
   if(prior.some(r=>overlap(rect,r)>=Math.min(area(rect),area(r))*.68&&overlap(rect,r)>=area(rect)*.4)){rejected.textLayer++;if(observation&&text===raw&&!readingOnly&&['x','y','w','h'].every(k=>rect[k]===rawRect[k]))observation.nativeMatch=true;continue;}
   if(line.confidence<minConfidence){
    rejected.lowConfidence++;
-   if(line.confidence>=22&&suspects.length<60&&rect.w>=rect.h*1.5&&labelKind(text)==='label')
+   if(preserveUncertain&&uncertain.length<1500&&line.confidence>=0&&line.confidence<=100&&labelKind(text))uncertain.push({text,confidence:line.confidence,rect:{...rect},kind:labelKind(text),readingOnly:true,lowConfidenceSourceObservation:true});
+   if(line.confidence>=(wideSuspectRetry===true?0:22)&&suspects.length<60&&rect.w>=rect.h*1.5&&labelKind(text)==='label')
     suspects.push({rect,confidence:line.confidence});
    continue;
   }
@@ -123,6 +124,15 @@ export function imageTextCandidates(rows,{imageRegions,textRegions,minConfidence
    continue;
   }
   labels.push(label);
+ }
+ // After the bounded original-pixel retry, keep actual surviving uncertain
+ // English as reading-only evidence. A confident competing observation wins
+ // the overlapping area; uncertain alternatives are never inferred as paint
+ // ownership, verified source or a learning record.
+ if(preserveUncertain)for(const q of uncertain.sort((a,b)=>b.confidence-a.confidence)){
+  if(labels.length>=1500)break;
+  if(labels.some(r=>overlap(r.rect,q.rect)/Math.min(area(r.rect),area(q.rect))>.65))continue;
+  labels.push(q);
  }
  const result={labels,rejected,suspects};
  if(observeNativeOverlap&&!unknownNativeOverlap&&nativeOverlap.some(x=>x.nativeMatch)){
@@ -581,18 +591,33 @@ export function currentOwnerContinuationRows(rows,plan){
 // Keep accepted continuation source custody nonserializable and one-use
 // across the consumer's exact source/revision checks and awaited reading.
 const ownerContinuationRecords=new WeakMap(),usedOwnerContinuationRecords=new WeakSet();
-export function bindOwnerContinuationRecord(record,current){
- if(!record||!record.sourceCoverage?.ownerContinuation?.completed||ownerContinuationRecords.has(record)||usedOwnerContinuationRecords.has(record)||typeof current!=='function')return false;
- const labels=record.labels,stamp=JSON.stringify([labels,record.sourceCoverage.ownerContinuation]);
- const live=stickyHeldConfirmationCurrent(()=>current()&&record.labels===labels&&JSON.stringify([record.labels,record.sourceCoverage.ownerContinuation])===stamp);
+export function bindOwnerContinuationRecord(record,current,gapResult){
+ if(!record||!(record.sourceCoverage?.ownerContinuation?.completed||record.sourceCoverage?.maskedOwnerGap?.completed===1)||ownerContinuationRecords.has(record)||usedOwnerContinuationRecords.has(record)||typeof current!=='function')return false;
+ const gap=record.sourceCoverage.maskedOwnerGap?maskedGapResults.get(gapResult):null;
+ if(record.sourceCoverage.maskedOwnerGap&&(!gap?.projection||usedMaskedGapResults.has(gapResult)||current!==gapResult.sourceCurrent||gap.projection.labels!==record.labels||!gap.projection.current()))return false;
+ const labels=record.labels,stamp=JSON.stringify([labels,record.sourceCoverage.ownerContinuation,record.sourceCoverage.maskedOwnerGap]);
+ const live=stickyHeldConfirmationCurrent(()=>current()&&(!gap||gap.projection.current())&&record.labels===labels&&JSON.stringify([record.labels,record.sourceCoverage.ownerContinuation,record.sourceCoverage.maskedOwnerGap])===stamp);
  if(!live())return false;
- ownerContinuationRecords.set(record,live);return true;
+ if(record.sourceCoverage.maskedOwnerGap)usedMaskedGapResults.add(gapResult);ownerContinuationRecords.set(record,live);return true;
 }
 export function takeOwnerContinuationRecord(record){
  if(!record||typeof record!=='object')return null;
  const live=ownerContinuationRecords.get(record);
  if(live){ownerContinuationRecords.delete(record);usedOwnerContinuationRecords.add(record);return stickyHeldConfirmationCurrent(live);}
- return usedOwnerContinuationRecords.has(record)||record.sourceCoverage?.ownerContinuation?.completed?()=>false:null;
+ return usedOwnerContinuationRecords.has(record)||record.sourceCoverage?.ownerContinuation?.completed||record.sourceCoverage?.maskedOwnerGap?()=>false:null;
+}
+// Ordinary and suspect source crops have the same page coordinate projection
+// as their old resampled bitmap, but must be rendered from the actual PDF
+// page at the requested scale. This is OCR input, not a placement proof.
+export function originalImageSourceCropFrame(plan,view){
+ if(!plan||!view||![plan.x,plan.y,plan.w,plan.h].every(Number.isSafeInteger)||
+    plan.x<0||plan.y<0||plan.w<1||plan.h<1||!Number.isFinite(view.scale)||view.scale<=0||view.scale>2.5||
+    !Number.isFinite(view.width)||!Number.isFinite(view.height)||view.width<=0||view.height<=0||
+    plan.x+plan.w>Math.ceil(view.width)||plan.y+plan.h>Math.ceil(view.height)||
+    !Number.isFinite(plan.zoom)||plan.zoom<1.18||plan.zoom>3.5)return null;
+ const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
+ if(width>1441||height>1441)return null;
+ return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
 }
 // Re-render only the already scheduled partial-owner crop from immutable
 // source PDF pixels. The first-page raster is a lower-resolution observation,
@@ -616,6 +641,96 @@ export function partialOwnerSourceCropFrame(plan,view){
  const width=Math.ceil(plan.w*plan.zoom),height=Math.ceil(plan.h*plan.zoom);
  if(width>1441||height>1441)return null;
  return {width,height,scale:view.scale*plan.zoom,transform:[1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]};
+}
+// One extra source-only request may use a spare *existing* partial-owner
+// slot. The previous enclosing rectangle was a scheduling exclusion, not
+// coverage: gaps between individually observed labels remain unknown.
+// The masked raster is OCR input only, never a clean/PDF/paint candidate.
+const maskedGapPlans=new WeakMap(),usedMaskedGapPlans=new WeakSet(),maskedGapResults=new WeakMap(),usedMaskedGapResults=new WeakSet();
+const gapLabelStamp=labels=>{
+ if(!stripDense(labels)||labels.length>1500)return null;
+ const out=[];for(const r of labels){const box=stripData(r,'rect'),text=stripData(r,'text'),confidence=stripData(r,'confidence'),kind=stripData(r,'kind');
+  const v=['x','y','w','h'].map(k=>stripData(box,k));if(typeof text!=='string'||text.length>4096||!Number.isFinite(confidence)||typeof kind!=='string'||!v.every(Number.isFinite)||v[2]<=0||v[3]<=0)return null;
+  out.push([text,confidence,kind,v,stripData(r,'readingOnly')===true]);
+ }return JSON.stringify(out);
+};
+export function prepareMaskedOwnerGap(context,{initialImagePlans,completedPlans,labels,view,current,sourceCurrent:sourceGate=current}={}){
+ try{
+  if(typeof current!=='function'||typeof sourceGate!=='function'||current()!==true||sourceGate()!==true||!stripDense(initialImagePlans)||initialImagePlans.length>=12||!stripDense(completedPlans)||!initialImagePlans.every(p=>completedPlans.includes(p)))return null;
+  const prior=initialImagePlans.filter(p=>p.partialOwner===true);if(prior.length!==1)return null;
+  const old=prior[0],stamp=gapLabelStamp(labels),reviewed=stripData(context,'reviewedGroups'),seal=stripSourceSeal(context,reviewed),regions=stripData(context,'regions'),receipts=stripData(context,'paintReceipts'),inventory=stripData(context,'inventory'),textRegions=stripData(context,'textRegions'),width=stripData(context,'width'),height=stripData(context,'height');
+  const viewStamp=nativeOverlapViewStamp(view),affine=stripData(view,'transform');if(!stamp||!seal||!viewStamp||affine[0]<=0||affine[1]!==0||affine[2]!==0||affine[3]>=0||Math.ceil(view.width)!==width||Math.ceil(view.height)!==height||stripData(context,'rotation')!==0||inventory?.annotationUnknown!==false||inventory.annotation!==false||inventory.annotationCount!==0||inventory.unboundRaster!==false||inventory.rasterCount!==regions.length||regions.length>3000||!regions.every(valid)||!textRegions.every(valid)||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||!partialOwnerSourceCropFrame(old,{scale:1,width,height}))return null;
+  const matches=regions.filter(r=>['x','y','w','h'].every(k=>r[k]===old.ownerBounds[k]));if(matches.length!==1)return null;const owner=matches[0],ownerIndex=regions.indexOf(owner);
+  if(!Array.isArray(owner.ownerFigure)||owner.ownerFigure.length!==4||!owner.ownerFigure.every(Number.isFinite)||regions.some(r=>r!==owner&&overlap(r,owner)>0))return null;
+  let bound=0,last=-1,ownerBound=false;for(const r of receipts){if(!Number.isSafeInteger(r.operatorIndex)||r.operatorIndex<=last||r.malformed!==false||!Number.isSafeInteger(r.bound)||r.bound<1||r.bound!==r.expected)return null;last=r.operatorIndex;if(ownerIndex>=bound&&ownerIndex<bound+r.bound)ownerBound=true;bound+=r.bound;}
+  if(!ownerBound||bound!==regions.length)return null;
+  const known=labels.filter(r=>overlap(r.rect,owner)>0);if(known.length<2||known.length>128)return null;
+  const x=Math.ceil(owner.x),y=Math.ceil(owner.y),w=Math.floor(owner.x+owner.w)-x,h=Math.floor(owner.y+owner.h)-y,zoom=Math.min(3,1440/Math.max(w,h));
+  if(w<28||h<20||x<0||y<0||x+w>width||y+h>height||zoom<1.18)return null;
+  const W=Math.ceil(w*zoom),H=Math.ceil(h*zoom);if(W>1441||H>1441)return null;
+  const maskInput=known.map(({rect:r})=>{const pad=Math.max(4,Math.ceil(r.h/2),Math.ceil(r.w*.06));return {x:r.x-pad,y:r.y-pad,w:r.w+2*pad,h:r.h+2*pad};});
+  maskInput.push(...textRegions.filter(r=>overlap(r,owner)>0),old.residualBounds);
+  if(maskInput.length>256)return null;
+  const masks=maskInput.map(r=>{const l=Math.max(0,Math.floor((r.x-x)*zoom)),t=Math.max(0,Math.floor((r.y-y)*zoom)),R=Math.min(W,Math.ceil((r.x+r.w-x)*zoom)),B=Math.min(H,Math.ceil((r.y+r.h-y)*zoom));return {x:l,y:t,w:R-l,h:B-t};}).filter(valid).map(Object.freeze);
+  if(!masks.length||masks.reduce((n,r)=>n+area(r),0)>=W*H)return null;
+  // Source seal covers physical object identities and values; false is
+  // sticky. The observation input is rechecked separately at each await.
+  const sourceCurrent=stickyHeldConfirmationCurrent(()=>{const fresh=stripSourceSeal(context,reviewed);return sourceGate()===true&&nativeOverlapViewStamp(view)===viewStamp&&stripData(context,'width')===width&&stripData(context,'height')===height&&stripData(context,'rotation')===0&&stripData(context,'reviewedGroups')===reviewed&&!!fresh&&fresh.graph===seal.graph&&fresh.refs.length===seal.refs.length&&fresh.refs.every((v,i)=>v===seal.refs[i]);});
+  const live=stickyHeldConfirmationCurrent(()=>current()===true&&sourceCurrent());let labelsLive=true;const currentLabels=latest=>{if(!labelsLive)return false;return labelsLive=live()&&gapLabelStamp(latest)===stamp;};
+  if(!currentLabels(labels))return null;
+  const plan=Object.freeze({x,y,w,h,zoom,maskedOwnerGap:true,readingOnly:true,sourceOwnerIndex:ownerIndex});
+  maskedGapPlans.set(plan,{context,owner,sourceCurrent,live:currentLabels,view,masks:Object.freeze(masks),width:W,height:H});return plan;
+ }catch{return null;}
+}
+export function maskedOwnerGapFrame(plan,view,labels){
+ try{const p=maskedGapPlans.get(plan);if(!p||p.view!==view||usedMaskedGapPlans.has(plan)||!p.live(labels)||!Number.isFinite(view?.scale)||view.scale<=0||view.scale>2.5||Math.ceil(view.width)!==stripData(p.context,'width')||Math.ceil(view.height)!==stripData(p.context,'height'))return null;
+  return Object.freeze({width:p.width,height:p.height,scale:view.scale*plan.zoom,transform:Object.freeze([1,0,0,1,-plan.x*plan.zoom,-plan.y*plan.zoom]),masks:p.masks});
+ }catch{return null;}
+}
+export function acceptMaskedOwnerGapRows(plan,rows,labels){
+ try{
+  const p=maskedGapPlans.get(plan);if(!p||usedMaskedGapPlans.has(plan)||!p.live(labels))return null;
+  usedMaskedGapPlans.add(plan);if(!stripDense(rows)||rows.length>1500)return null;
+  const inside=b=>{const v=['x0','y0','x1','y1'].map(k=>stripData(b,k));if(!v.every(Number.isFinite))return null;const r={x:v[0],y:v[1],w:v[2]-v[0],h:v[3]-v[1]};return valid(r)&&r.x>0&&r.y>0&&r.x+r.w<p.width&&r.y+r.h<p.height&&!p.masks.some(m=>overlap(r,m)>0)?r:null;};
+  const accepted=[];let held=0;
+  for(const row of rows){const text=stripData(row,'text'),confidence=stripData(row,'confidence'),r=inside(stripData(row,'bbox')),words=stripData(row,'words');
+   if(typeof text!=='string'||!text.trim()||text.length>4096||!Number.isFinite(confidence)||confidence<0||confidence>100||!r||words!==undefined&&(!stripDense(words)||!words.length||words.some(w=>{const q=inside(stripData(w,'bbox'));return !q||!contains(r,q)||typeof stripData(w,'text')!=='string';})||words.map(w=>stripData(w,'text')).join(' ').replace(/\s+/gu,' ').trim()!==text.replace(/\s+/gu,' ').trim())){held++;continue;}
+   accepted.push({text,confidence,bbox:{x0:r.x,y0:r.y,x1:r.x+r.w,y1:r.y+r.h},...(words?{words:words.map(w=>{const q=inside(stripData(w,'bbox'));return {text:stripData(w,'text'),bbox:{x0:q.x,y0:q.y,x1:q.x+q.w,y1:q.y+q.h},confidence:stripData(w,'confidence')};})}:{})});
+  }
+  const projected=projectOcrRows(accepted,plan),distinct=distinctPartialOwnerRows(projected,labels,p.owner,{x:plan.x,y:plan.y,w:plan.w,h:plan.h});
+  if(!p.live(labels))return null;
+  const freezeRow=row=>Object.freeze({...row,bbox:Object.freeze({...row.bbox}),...(row.words?{words:Object.freeze(row.words.map(w=>Object.freeze({...w,bbox:Object.freeze({...w.bbox})})))}:{})});
+  const result=Object.freeze({rows:Object.freeze(distinct.rows.map(freezeRow)),held:held+distinct.held,sourceCurrent:p.sourceCurrent});
+  maskedGapResults.set(result,{plan,proof:p,projection:null});return result;
+ }catch{return null;}
+}
+// Only the branded, immutable accepted rows may enter the final reading
+// array. Re-run the existing normal observation classifier against the
+// exact original owner/text context; keep overlap held, not guessed. The
+// returned scope authenticates new gap rows only, never other OCR output.
+export function appendMaskedOwnerGapLabels(result,labels){
+ try{
+  const rec=maskedGapResults.get(result);if(!rec||rec.projection||usedMaskedGapResults.has(result)||!rec.proof.sourceCurrent()||!stripDense(labels)||labels.length>1500||labels.some(x=>stripData(x,'maskedOwnerGapReading')===true))return null;
+  const p=rec.proof,classified=imageTextCandidates(result.rows,{imageRegions:stripData(p.context,'regions'),textRegions:stripData(p.context,'textRegions')}),[a,_,__,d,e,f]=stripData(p.view,'transform');
+  const added=[];let overlaps=0;
+  for(const x of classified.labels){const r=x.rect;
+   if(labels.some(y=>valid(stripData(y,'rect'))&&overlap(r,stripData(y,'rect'))>0)||added.some(y=>overlap(r,y.rect)>0)){overlaps++;continue;}
+   const l=(r.x-e)/a,right=(r.x+r.w-e)/a,b=(r.y+r.h-f)/d,t=(r.y-f)/d,box=[l,b,right,t];
+   if(!box.every(Number.isFinite)||right<=l||t<=b)return null;
+   added.push(Object.freeze({...x,rect:Object.freeze({...r}),readingOnly:true,maskedOwnerGapReading:true,box:Object.freeze(box)}));
+  }
+  if(!rec.proof.sourceCurrent()||labels.length+added.length>1500)return null;
+  // Freeze and bind the original final array's exact identities and
+  // complete own-data graph after legitimate overlap filtering. No caller
+  // can substitute, add, remove or mutate a new reading or grant a figure.
+  const existing=labels.slice();labels.push(...added);
+  const sealContext={regions:labels,paintReceipts:[],uprightNamed:[],textRegions:[],inventory:{}},reviewed=[],seal=stripSourceSeal(sealContext,reviewed);
+  if(!seal){labels.splice(existing.length);return null;}
+  const current=stickyHeldConfirmationCurrent(()=>{const now=stripSourceSeal(sealContext,reviewed);return rec.proof.sourceCurrent()&&!!now&&now.graph===seal.graph&&now.refs.length===seal.refs.length&&now.refs.every((v,i)=>v===seal.refs[i]);});
+  if(!current()){labels.splice(existing.length);return null;}
+  rec.projection={labels,current};
+  return Object.freeze({added:added.length,held:overlaps+(classified.rejected.lowConfidence??0)+(classified.rejected.unverified??0)});
+ }catch{return null;}
 }
 // New partial-owner scans may discover another line but cannot replace an
 // independently observed initial label or give an overlapping fragment an
