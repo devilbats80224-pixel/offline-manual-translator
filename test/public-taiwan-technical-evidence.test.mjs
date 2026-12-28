@@ -17,6 +17,9 @@ test('exact explicit public origin metadata, user opt-in and current sentence on
  const map=new Map(),storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v)},queries=[];
  const fallback=createExplicitPublicSentenceFallback({storage,readOrigin:(d,f)=>d===doc&&f===file?origin:null,fetcher:async(u,o)=>{queries.push(u);return new Response(JSON.stringify({responseStatus:200,responseData:{translatedText:'塗佈表面均勻。'}}));}});
  const input={job,section,unit,source,failed:{untranslated:true,issue:'mozilla-empty-target'},current:()=>true,enabled:true};
- assert.equal(await fallback({...input,enabled:false}),null);assert.equal(await fallback({...input,failed:{untranslated:true,issue:'natural-reading-screen-rejected'}}),null);const r=await fallback(input);assert.equal(r.text,'塗佈表面均勻。');assert.ok(r.reviewOnly);assert.equal(queries.length,1);assert.equal(await fallback(input),null);
+ assert.equal(await fallback({...input,enabled:false}),null);assert.equal(await fallback({...input,failed:{untranslated:true,issue:'printed-role-current-terms-held'}}),null);const r=await fallback(input);assert.equal(r.text,'塗佈表面均勻。');assert.ok(r.reviewOnly);assert.equal(queries.length,1);assert.equal(await fallback(input),null);
  assert.equal(queries[0].searchParams.get('q'),source);unit.orig='foreign';assert.equal(r.current(),false);unit.orig=source;assert.equal(r.current(),false);
+ const otherJob={doc,file};const wrongReading={...input,job:otherJob,failed:{untranslated:true,issue:'natural-reading-screen-rejected'}};
+ const alternative=await fallback(wrongReading);assert.equal(alternative?.text,'塗佈表面均勻。');assert.ok(alternative.reviewOnly);assert.equal(queries.length,2);assert.equal(await fallback(wrongReading),null);
+ assert.equal(await fallback({...wrongReading,job:{doc,file},failed:{untranslated:false,issue:'natural-reading-screen-rejected'}}),null);assert.equal(await fallback({...wrongReading,job:{doc,file:{name:'public.pdf'}}}),null);assert.equal(queries.length,2);
 });
