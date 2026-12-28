@@ -320,7 +320,16 @@ export function reviewedLetterParagraphPrefix(source,target){
 export function screenReviewedSingleMemberMainRole(source,target,role){
  try{
   if(typeof source!=='string'||typeof target!=='string'||!clean(source,target,true)||source===target)return false;
-  if(role==='closed-paragraph-v1')return screenClosedSourceOnlyDraft(source,target,{maintenance:true});
+  if(role==='closed-paragraph-v1'){
+   if(screenClosedSourceOnlyDraft(source,target,{maintenance:true}))return true;
+   // An independently reviewed entire native owner is not an inference
+   // request. Its exact authored sentence boundary, not a 550-character
+   // provider partition, decides whether this is a complete paragraph.
+   // All whole-source QA above and the private current owner below remain.
+   if(source!==source.trim()||!/^[A-Z]/u.test(source)||startsPdfIndependentRow(source)||isPdfContentsRow(source)||!closedProse(source))return false;
+   const authored=completeAuthoredSourceSentences(source);
+   return !!authored&&authored.length>1&&authored.join('')===source&&authored.every(closedProse);
+  }
   if(role==='closed-standalone-v1')return screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance:true});
   if(role==='numbered-complete-v1')return !!reviewedNumberedParagraphPrefix(source,target);
   if(role==='numbered-colon-v1'){
