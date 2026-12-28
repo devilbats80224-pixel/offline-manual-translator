@@ -108,7 +108,7 @@ export function protectPublicTrailingUrlCanvas(canvas,viewport,scope){
 // Passive typed diagnostics only. No source strings, pixels or authority are
 // exposed; this also keeps arbitrary worker/renderer text out of CI logs.
 const urlStages=new Set(['intent-ready','intent-held','worker-dispatch','incompatible-owner','worker-held','worker-verified','scope-aborted','no-producer','source-size','unavailable']);
-const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','direct-tiles-composed']);
+const urlHostStages=new Set(['direct-witness-held','protected-crop-held','post-stamp-witness-held','generic-stamp-overlap','host-composition-exception','direct-tiles-composed','direct-independent-composed']);
 const urlWorkerStages=new Set(['request-admission','worker-reply-admission','worker-timeout','worker-request','source-page','source-layout-bind','url-wire-source','trailing-url-source','trailing-url-omission-raster','trailing-url-visible','trailing-url-carrier','trailing-url-reopen','trailing-url-pixel-proof','mixed-source-bind','mixed-joint-omission','mixed-original-clean','mixed-joint-visible','mixed-joint-carrier','mixed-independent-reopen','mixed-joint-transcript','mixed-joint-pixels','visible-source-font-probe','visible-fit-floor','visible-ink-boundary','visible-ink-density','visible-encoding']);
 const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max;
 export function publicTrailingUrlDiagnostic(value){
