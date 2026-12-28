@@ -3301,6 +3301,63 @@
           "singleMemberMainRole": "closed-paragraph-v1"
         }
       ]
+    },
+    {
+      "edition": "cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178",
+      "page": 5,
+      "pageCount": 10,
+      "rotation": 0,
+      "rawCount": 80,
+      "rawSHA": "3efa08086eed13d80136ebf6bf576c91e6cbdcd324fdb5692fc09328cec2ecb1",
+      "nativeSHA": "f5930c7a68b03151d877a1c323e82591e44aa27f773acf2cb5a5ed2ac8592c37",
+      "fontPartitionSHA": "a0865324ff87d494995c1a553f16da2f70ef8311be61b5479e5c86d9490142aa",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 2,
+              "sourceSHA": "77530a101178fa55241d352033d8bdb6724524c9eed5c608f14db271945ed879",
+              "ownerSHA": "31ada4cfc82aa6039d25e1cce111d0c73024d44eb26765dd14458014f85f964e"
+            }
+          ],
+          "sourceSHA": "77530a101178fa55241d352033d8bdb6724524c9eed5c608f14db271945ed879",
+          "targetSHA": "e92337b3e0bd8c0d5ffd5cd30497443eb0197ce1c0aa21285c377b4fb1c0bd5e",
+          "target": "LAM 9600 金屬蝕刻濕式去除保養程序（續）：",
+          "previousSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+          "nextSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 5,
+              "sourceSHA": "765bc84c85f0adf72fab72345b2f7f86c30234a2c1d7e669831d34a12492e08e",
+              "ownerSHA": "7953ca27c6da5c0f61ec92166972cfdc16ed2cecaff5d9e85a7529684e19b5fe"
+            }
+          ],
+          "sourceSHA": "765bc84c85f0adf72fab72345b2f7f86c30234a2c1d7e669831d34a12492e08e",
+          "targetSHA": "dce26ac4a999c223214e5bfe3d210f67af194631cf0658ac40385a5787eabf47",
+          "target": "VAT 閥門：",
+          "previousSHA": "cf76b81f27e908f3f077297fa2e06198f84051b340d8aee0e61fbdec8d8850dd",
+          "nextSHA": "c7fb03cc8ceaff670ff9e82cc62c212ff9d2b678914f994268f6e6ccdaf049e5",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 14,
+              "sourceSHA": "c2adfbc08f709f955190050da77811a769fb1dadb4cf8dfa4a0cb72dc789973b",
+              "ownerSHA": "64a1ac455f2295ba496d10b3d3e84c4609e052f0fd998d21914a3205b9b74639"
+            }
+          ],
+          "sourceSHA": "c2adfbc08f709f955190050da77811a769fb1dadb4cf8dfa4a0cb72dc789973b",
+          "targetSHA": "8ff701f3f1d6f2d733695b5914fe55fceca41241db95d368566421d94e21c1f0",
+          "target": "清潔腔室後再使用 ScrubPAD，因為刷洗墊會變軟，在 VAT 閥門內更容易操作。",
+          "previousSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+          "nextSHA": "1164779e1f7388d433a6377353f7527d36b3bbd6ef7dc51aa567955e9dcd7582",
+          "singleMemberMainRole": "closed-standalone-v1"
+        }
+      ]
     }
   ],
   "additionalReviewReceiptSHA": "e91e108ac7c322f84df970e20501ffd1fe15bff6764c8f3b7df208fecd92d775",
@@ -3657,6 +3714,78 @@
           "target": "CNF 有三台晶圓步進曝光機，分別來自不同的製造年代，並使用不同的曝光波長。GCA 6300 DSW 5X g-line 晶圓步進曝光機是 1980 年代中期的設備，使用 436nm（g-line）光，其光源為 350W 汞（Hg）電弧燈。它具有 5X 縮小透鏡，但沒有自動化功能；由於運作表現不穩定且維修零件難以取得，所有自動化系統早已移除，因此以手動模式操作。它可處理由 150mm 晶圓至小型樣片的各種基板，最大厚度為 1.5mm。GCA AutoStep 200 DSW i-line 晶圓步進曝光機是 1990 年代初期的設備，使用 365nm（i-line）光，其光源為 1000W Hg 電弧燈。它同樣具有 5X 縮小透鏡，且幾乎完全自動化；自動光學對準系統已停用，但仍可使用自動晶圓位置映射功能，也可以手動模式操作。它可處理由 200mm 晶圓至小型樣片的各種基板，最大厚度為 1.5mm。只有 100mm 矽晶圓可使用自動晶圓搬運功能。",
           "previousSHA": "a0b45ac857f3f53c56d3b17b79259058230faa5e177898ec928f73c7553985bc",
           "nextSHA": "f157201b00de2c9c6a634263cb613cb13d780ff2232f55c6d4974906a416e57a",
+          "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899",
+      "page": 1,
+      "pageCount": 6,
+      "rotation": 0,
+      "rawCount": 129,
+      "rawSHA": "434b28009978dc7d551699b07e7241db65790481c52a5ce81daceffbc252c4ec",
+      "nativeSHA": "216b1a4eb49021ed620809e43245920863a4464f425f8816fa8966f99212fcda",
+      "fontPartitionSHA": "88735ae755bc375e907aeae6833ce0b30aadbe11dbeb81b44c74dc552e3088fd",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 5,
+              "sourceSHA": "afec1881dd1ca7fd66d0afe6e5489eb084e11c322cf60ebe3802c53e7159aa33",
+              "ownerSHA": "52175590c03110f8a59366273b7c5c01911e73a90f7f82b35d001fc39e3aca2e"
+            }
+          ],
+          "sourceSHA": "afec1881dd1ca7fd66d0afe6e5489eb084e11c322cf60ebe3802c53e7159aa33",
+          "targetSHA": "6c9495abd91402de12cdb81fb299f3e4956162af6eaa54007cb71b4659dcf578",
+          "target": "遠端電漿源（RPS）清潔",
+          "previousSHA": "316eb87e81a88c77e21ed7aff569c4d1f315470695d53b00bd36f7c8ee8b158b",
+          "nextSHA": "6757d38a90086f03abdb74972e51dbcf61952a52d5bab8f08ca07244687d4469",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 13,
+              "sourceSHA": "376c532a74b4806e44c18f6c8975439ad6dee5c5bd6d60dfc450c24c0827af4f",
+              "ownerSHA": "c20c2de78bb2e45147fb18b8848b0127a85401b757cc8950fb1140fb2763eab7"
+            }
+          ],
+          "sourceSHA": "376c532a74b4806e44c18f6c8975439ad6dee5c5bd6d60dfc450c24c0827af4f",
+          "targetSHA": "8486ba246bd9f4d71e1d35a4ffe6c56c8a14355cbd2cafc9382b5a699dd3c871",
+          "target": "薄膜微粒殘留物",
+          "previousSHA": "b5835bfc23d4baa07e14b295c6c5c46717a29cad14347e4113febadea502a0aa",
+          "nextSHA": "d13280078eeb56c95d9e7665e9ed4a225b35a9e2c50a9f36dbd150cd366f0f4e",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 15,
+              "sourceSHA": "e5f789779b65ef6e0c256e9fb6f130e87d56b4e7b5c2e3a96781ede3bbf953b5",
+              "ownerSHA": "dadb811f90be60697ee572cf4e1d1815b38c0458f7506f6cf850457ccbff75b3"
+            }
+          ],
+          "sourceSHA": "e5f789779b65ef6e0c256e9fb6f130e87d56b4e7b5c2e3a96781ede3bbf953b5",
+          "targetSHA": "4e5f7e4263598e570fcb3b8263b5846034db1769a76ff8a208612b59f6ab72bf",
+          "target": "遠端電漿源（RPS）",
+          "previousSHA": "d13280078eeb56c95d9e7665e9ed4a225b35a9e2c50a9f36dbd150cd366f0f4e",
+          "nextSHA": "425683572802e3d80d3bee8dd017e77e9b47f14c1f7ca45d0a64db770ea7b384",
+          "singleMemberMainRole": "reviewed-typed-label-v1"
+        },
+        {
+          "rows": [
+            {
+              "index": 19,
+              "sourceSHA": "c8c4110b9f04572a7558f1a3d418b8c0700891dbfd5bf667d2d91612b945b560",
+              "ownerSHA": "ff56c5c4cb1e0e4b34db84fbb3deebadb95fad327d0ce95626f93133ee8fb729"
+            }
+          ],
+          "sourceSHA": "c8c4110b9f04572a7558f1a3d418b8c0700891dbfd5bf667d2d91612b945b560",
+          "targetSHA": "8ea8baf5abe78bb95072fa798c8702b6ffd4666a40d1425acf60678f013adc21",
+          "target": "無法有效去除薄膜微粒，造成微粒表現不佳，機台因而頻繁停機，且需要重新清潔 RPS 單元。",
+          "previousSHA": "762d297e48ec1222b68eb77f8e84d5a1c5e496e2c640961881281c098bb24daf",
+          "nextSHA": "4ac0d1b5a6bdb81c71c4a2822460bb81e79c850bb64feeadb4e47ce9b2133789",
           "singleMemberMainRole": "closed-paragraph-v1"
         }
       ]

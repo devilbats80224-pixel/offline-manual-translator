@@ -8,6 +8,8 @@ import {startsPdfIndependentRow,isPdfContentsRow} from './pdf-grouping.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence,domainCandidateIndex} from './domain-candidate-admission.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {parseGlossary,nativeParagraphMemberEstablished} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
@@ -331,6 +333,18 @@ export function screenReviewedSingleMemberMainRole(source,target,role){
    return !!authored&&authored.length>1&&authored.join('')===source&&authored.every(closedProse);
   }
   if(role==='closed-standalone-v1')return screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance:true});
+  // Typed label is an explicit independently reviewed native owner role,
+  // never inferred from a short source or offered as a provider fallback.
+  // Keep the ordinary whole QA gate and exclude real complete authored
+  // paragraphs/procedures from this separate native reading type.
+  if(role==='reviewed-typed-label-v1'){
+   if(source!==source.trim()||screenReviewedSingleMemberMainRole(source,target,'closed-paragraph-v1')||
+      screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance:true}))return false;
+   const ordinal=source.match(/^(?:[1-9]\d{0,2}(?:\.\d{1,3}){1,4}|[1-9]\d{0,2}[.:]|[a-y](?:\.\)|\.)) /u)?.[0];
+   if(ordinal&&completeParagraphParts(source.slice(ordinal.length)))return false;
+   if(reviewedNumberedParagraphPrefix(source,target)||reviewedLetterParagraphPrefix(source,target))return false;
+   return acceptsApprovedBrandText(source,target)&&acceptsApprovedEtchText(source,target);
+  }
   if(role==='numbered-complete-v1')return !!reviewedNumberedParagraphPrefix(source,target);
   if(role==='numbered-colon-v1'){
    const prefix=source.match(/^[1-9]\d{0,2}: /u)?.[0];

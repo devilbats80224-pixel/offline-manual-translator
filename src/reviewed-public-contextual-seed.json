@@ -2620,6 +2620,276 @@
       "pageSha": "c35b6f36fabbeda5278a58a679b043b83134cd68fdedd398db83e28dfed630ac",
       "reviewSha": "d9c18d9164f283fad4ef131d871b74d789702bfe88691db107df77f4079e48b0",
       "translation": "最終異丙醇（IPA）擦拭程序："
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "unitSha": "d95c614e22746dedf00fc6ee402c26c411a7a5f4aa90a7ff6f745f4460269597",
+      "targetSha": "55f922babf0e4cbf9129c6c4556df668b292ef774996652832c585e5c052fafb",
+      "pageSha": "0326decfb97fb0813c833ec6e1b7cd6274c4e0d4ad705ffcdb9fd134e2056846",
+      "reviewSha": "886218722da985bc43d977467ccb1d0a1b22d54a025435738646cf3e42c02210",
+      "translation": "使用 FOAMTEC 保養套件的保養程序（續）："
+    },
+    {
+      "scope": "fab:document-7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 7,
+      "unitSha": "3a1de94eaa53b3ea547d2cc75a7e8306a9d0ccd57652099326eefbbc8900677c",
+      "targetSha": "889be8c4a1606b5f4cd1641e37d3fd9820b98f8e440296baeb78fd523d5c7489",
+      "pageSha": "0326decfb97fb0813c833ec6e1b7cd6274c4e0d4ad705ffcdb9fd134e2056846",
+      "reviewSha": "96373faaa6b304544c4698cef02aa81fd3f6195134be68da7537cb5cb250576c",
+      "translation": "將泡棉擦拭布翻面，使用未使用的一面，在 HDP 圓頂的另一區域重複步驟 15 和 16。"
+    },
+    {
+      "scope": "fab:document-8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "page": 2,
+      "unitSha": "5e2616aa238d9849e6209f4a2766684dd75088c698434e08ba7093efe06770e0",
+      "targetSha": "190d6d1adea58a7a6ec3dd07325ae1f009a01ec6dd5eb460ea022540ca5789d0",
+      "pageSha": "473223d18f68bbb00c680953f3ae70d78885de8ea6246965c073e3986b4799e4",
+      "reviewSha": "aabce85141f064065f58225e5edd9dfbc15d7528a15fd5214a812218b67b133f",
+      "translation": "遵循適當的程序及安全指引，停機、解除真空，並做好緩衝模組上蓋的保養準備。"
+    },
+    {
+      "scope": "fab:document-8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "page": 6,
+      "unitSha": "08b9f2e207a5c49a1fd7e06cc35305a57e07b65ef1acf3e2604970c123d69fee",
+      "targetSha": "304d7e9c8c211d3836a881e0ded116d197d6a584ff44c76a12534fd3aa5f71e7",
+      "pageSha": "505718cbe27373fd4971397b6d4b59444e3cfd34278aa9af938da179355e217c",
+      "reviewSha": "791fd3acbdf14fde2ac65f2fcdd1f4d428ee8303d72f2685363bdd15418ce9a3",
+      "translation": "使用剩餘可用的 800 號 Diamond ScrubPADs，採用上述相同技術，有效清潔整個緩衝模組區域的所有部位及零件。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "unitSha": "a096b7ef5122c489fd5f442e47349a46575e0c8351fc59f693e492a232f5aa69",
+      "targetSha": "cac20de00c4674e298be58271caa9e3805b9ad235f2c863332207aa8b08e4387",
+      "pageSha": "4649e0e4fc1056fb7d908029c7218fc7b41f14c5c786043eea1135d13059a764",
+      "reviewSha": "577f101431cf00e80d3fb7b140a0eb54526f4108e65987da9291ff83b7e87642",
+      "translation": "必須採用 Foamtec International 的 LAM 金屬蝕刻腔室清潔技術，以確保金屬蝕刻腔室不會污染 VAT 閥門。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "unitSha": "e29fa42577399e66012ce8e198261446e972f270994455935510250b39472c0d",
+      "targetSha": "5786acb419780507d657d709e6f84f9f5e3b689f201f1f4e4d8169036f443b32",
+      "pageSha": "4649e0e4fc1056fb7d908029c7218fc7b41f14c5c786043eea1135d13059a764",
+      "reviewSha": "402d9eaaf75691d03300f1c777d96f0c13ba0945496b5ea0d1df6f5e83a0919d",
+      "translation": "在保養程序的初始階段，務必將擺動式閥門的步進馬達留在閥體上（見圖 1）。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 2,
+      "unitSha": "69618a49c7f7b74c70b30db39ba219ae8c565f8cfb363339f2e918648802a3f9",
+      "targetSha": "ffd30b45bf2acb3850a99b9784da154733a60c72b98daf87d836b782a7db7852",
+      "pageSha": "4649e0e4fc1056fb7d908029c7218fc7b41f14c5c786043eea1135d13059a764",
+      "reviewSha": "f39e96ca959e05780e5338548aa1c67926ef19764e59f55abd75ac359ff548c0",
+      "translation": "拆卸並移除 VAT 閥門的所有其他組件。"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 9,
+      "unitSha": "603ac7f53689858ce390d748695d9b2ce19288c48184fe11290085f87d7505d4",
+      "targetSha": "45fd18cba420954c3682d4d8ea75b2e14089b9cd945cb87813a2b8deaee01005",
+      "pageSha": "9c115b360abe082830f5843840906dceaa0bb1fff95ffdfc4120f2f4c2316105",
+      "reviewSha": "15b20dd36fac6ac877dce6be6aa7ff0ad36680ea6096e40c0dd9ea9e5bec67c8",
+      "translation": "遵循適當的程序及指引，將擺動式閥門步進馬達裝回 VAT 65 擺動式閥門。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 1,
+      "unitSha": "2317a3acbcccae6ddb14e65e1952d1884edb44cc19bdf736bbf23e5d81b7b8a8",
+      "targetSha": "50f26a0a37b77704113d07c39434d9513665b894473d6d7e251ea1ce522e4b50",
+      "pageSha": "648490b63e99297c7a320b741126bf6d09c9d68b2f912c92aed1fcd62334a5d4",
+      "reviewSha": "7e0fb0449ab8dab562e0694df847b9e904674f98f66ca4f4fe795c02ab715f31",
+      "translation": "光阻殘留物"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 5,
+      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+      "pageSha": "1a07c57bcf94d840a333f62c1a9816499ed08091743d4cf5f49b3f4b644b5418",
+      "reviewSha": "2ae0337f7c74b109dbd28aebfb2d6e0790e35457e039fe2434c5239a1145a8cf",
+      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 10,
+      "unitSha": "a57842ea9bb4f7a730f0ddc539a8d6d3b6234d52611c9bfc5343ef0de8ddccc1",
+      "targetSha": "45f38bc286f437b67c455003c6422338374a89bc31b959ce2dcdad3a8830f489",
+      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
+      "reviewSha": "be7b2fbc2fe9b713e143347ddd3dd0a9b9fd48ae1e66047c2898ae71bab71860",
+      "translation": "將 FS750 UltraMOP 泡棉頭安裝在 FT812C MiniMOP 握柄上，為烘烤爐清潔準備好 MiniMOP 握柄。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 10,
+      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
+      "reviewSha": "af97e3d39bcb3264974fe1fa5bf468230f0671da8a6089026286e602233240b3",
+      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 10,
+      "unitSha": "9d17de4cdf9460761bf7272db465b155f57830dfb29708ce0b2b103bd5db6096",
+      "targetSha": "191f7f56de1c72a37a0048ef12a32dcae82cd993a67756c86b0dd6b976fe76cb",
+      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
+      "reviewSha": "412604a861c317c6951544de1d9e2d0323acded8c19d23ed88372164690b61fa",
+      "translation": "圖 33：FS750 UltraMOP 泡棉頭"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 10,
+      "unitSha": "cb07ca9519a3c3cabe0b3bc22ad2d6b89ccb1d0216c7f60f4609b2a590b54308",
+      "targetSha": "65bd7ac04eb3a870ba3983b73672aef83fd685d7d9c304d7f389ea27b7dc7da2",
+      "pageSha": "fe06c064eda042cf74f258f2d485a4ef93c1263f93e6c447f92880d5347da7d9",
+      "reviewSha": "6f45b4deaf5e3e6d495cfc762558c2271d76bcfbb989dd95075ae30d1e137951",
+      "translation": "圖 33：將 MiraWIPE 高纖無塵布覆在 MiniMOP 清潔頭上"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 12,
+      "unitSha": "3cbc5d4163f0c0428ccb7c0840eaa266368d8fc5f7f9c18a67a14ebc63592aa7",
+      "targetSha": "b68beff7b76e5367cde582e215617c5c96ba24a41a7f00610fd9115eac929327",
+      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
+      "reviewSha": "2e3de745d5535906097f3b00356bfd1efa4673e05abb4629344dcc96e5e61f6a",
+      "translation": "使用手電筒或 UV 紫外線燈，仔細檢查 TEL Cleantrack 烘烤爐各處是否有可見微粒。下一個步驟將使用 HT1716 UltraSOLV 12” 清潔拭子，直接去除任何可見微粒。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 12,
+      "unitSha": "f640294a371364a568aed56286c31b7ded8c6d72ca3c1dd5295ba487ae9e7910",
+      "targetSha": "28277fca418eb39fdf71bef33c4385e64d7ef353b1c7974ecec4329ab6d43ba3",
+      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
+      "reviewSha": "0be6a35be990daf5134a31cf7f6c0cfda338edad2a358912cd3fa16d87eba493",
+      "translation": "必要時更換 FS750 MiniMOP 清潔頭。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 12,
+      "unitSha": "a434f52060194adf068834705b7ee99e186df16127164046c9f17419a176598b",
+      "targetSha": "398806f75cc7712a7a15bba31aee9bbb1a8b5bd46646d8af6001af48925272cf",
+      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
+      "reviewSha": "50f264ea027f37d6ee0265f77bfbffd2ed57b51521aa9833c8afd83a93881732",
+      "translation": "圖 38：TEL Cleantrack 烘烤爐中殘留的微粒"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 12,
+      "unitSha": "e9fbfdf4f944e97478bafe5bc82e20147cfa9b87f19ef55f986c34940e9b9073",
+      "targetSha": "99f88bf16bca6d0848cd4ea16e35b2446bfb5df8f25999e81f417483638656d2",
+      "pageSha": "da0007568529f938cb34f02eeea25a2028a7e36a18a53dbc9060acef0745cf08",
+      "reviewSha": "b0ddb9100bf7695826af58923a2eb09dffd5a5f53ad142e38856a4e136b0d43c",
+      "translation": "圖 39：HT1716 UltraSOLV 12” 清潔拭子"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 13,
+      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+      "pageSha": "48de4b955671a77b4a4273771dad32c6ee2a6aa297c3fa8af1a0689a6b9003a9",
+      "reviewSha": "d2f1a43029e26ad8ef369c467656c71e3d872576cd8b97774f9e1472fd9009ce",
+      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 14,
+      "unitSha": "64a9724a588ce15972211dc6c3c59bf2e2788ecf7e3522073660bfe50970a681",
+      "targetSha": "3c017c3dd90e890286c16505d98b80b5611743ca4eba47cf47c17e35a058deb1",
+      "pageSha": "c0004ba70d383e35a1bb7263c35f5354b0766beb04ad55ebdb4ea1fd91d7f25b",
+      "reviewSha": "4197b754a99c976248a9180b02fabda1de50d37d361cb788866da467425b6b6f",
+      "translation": "繼續使用 MiraWIPE 高纖無塵布，按照相同的由上而下、由後往前方式清潔 PRA 搬運機械手臂。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 14,
+      "unitSha": "3cbe02ffb8706fa84c68d276b39da76ae0a2570472eca075e2469741e153eb06",
+      "targetSha": "aa4b5e33cb6aa784e71a449fb82b9d47231d3642c94afa8e61b5d959dae9771b",
+      "pageSha": "c0004ba70d383e35a1bb7263c35f5354b0766beb04ad55ebdb4ea1fd91d7f25b",
+      "reviewSha": "ba2205293d617972651597c5a7b730a29e0eb12ce25e45e9f9e68d3dc277bd9f",
+      "translation": "圖 44：繼續使用 MiraWIPE 高纖無塵布，按照相同的由上而下、由後往前方式清潔 PRA 搬運機械手臂"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 15,
+      "unitSha": "364e8e91f3c3b54139b83e32d2ff483b02c8c5602479f955be6cf37fb7782d23",
+      "targetSha": "f4b1cf32867470c2cc409072130fe849df383fc944f6c32ab1dc5b5e0a95589b",
+      "pageSha": "0e0d21a614730b574b507365e12f5e1ef52346e8637b24d62606ace9ddbf4a70",
+      "reviewSha": "93260fd3a2f65da81c4fce5a56de4c3fdf0c7edbf7c41dc49e602e8091a40fc3",
+      "translation": "使用 LED 放大鏡，檢查 PRA 機械手臂上的關鍵晶圓接觸點。"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 16,
+      "unitSha": "223eec4cb5284b4efff1e73c6bedef794ddd420f2e219f479dec229b81dc305a",
+      "targetSha": "4113a0cc8995fb5cd5d77128c9456d94b115ca1fd4a4652769c7d066864907e6",
+      "pageSha": "45e7b1f7fe4dfe602b4428025cb0805fe2ff0c9e4736a6277327a0a75f7f79c0",
+      "reviewSha": "c8b7189bc1223bf651e3c5912b70f9bd9c671ddd180e43f6abd20e7daa57871c",
+      "translation": "TEL Lithius Clean Track – 外部清潔"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 16,
+      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+      "pageSha": "45e7b1f7fe4dfe602b4428025cb0805fe2ff0c9e4736a6277327a0a75f7f79c0",
+      "reviewSha": "f624d9c4967fbde0651423ed4f2c28f93282cb81ecf5daab55f79b90ba1216c9",
+      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 17,
+      "unitSha": "223eec4cb5284b4efff1e73c6bedef794ddd420f2e219f479dec229b81dc305a",
+      "targetSha": "4113a0cc8995fb5cd5d77128c9456d94b115ca1fd4a4652769c7d066864907e6",
+      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
+      "reviewSha": "74c8de65557c5eda7af0f734be346134d58e681295e766667bb6ec8b6c40b4dc",
+      "translation": "TEL Lithius Clean Track – 外部清潔"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 17,
+      "unitSha": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+      "targetSha": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
+      "reviewSha": "fa8d422fe7327c050a7ad8b8e08c3172a05dca5e9ddbcebdf81fef504dabaebe",
+      "translation": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe"
+    },
+    {
+      "scope": "fab:document-1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 17,
+      "unitSha": "94c3f1415d2061d05e4cce4d33e43e26a5ad7ebcf6e89acace6e8b84240a629c",
+      "targetSha": "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "pageSha": "dcd04fe214ed8d572fdfe6569f8e5d76d8eeab2f6bea39ca12760e5e9c3749da",
+      "reviewSha": "6a4d1a03dbc27505ebd9f9d8afad286240e00ef24d8f77905178602c05dc129d",
+      "translation": "清潔後"
     }
   ]
 }
