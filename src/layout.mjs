@@ -1,4 +1,5 @@
-import {captureNativeVectorPriorOwner} from './native-vector-optical-protection.mjs';
+import {copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {captureNativeVectorPriorOwner,createNativeGraphicOwnerReuse} from './native-vector-optical-protection.mjs';
 import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
 import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
@@ -807,12 +808,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     return true;
   }
   const hostRenderer=nativeHostPreview?.open;
-  const previewSourcePlanes=createPreviewSourcePlaneCache();
+  const previewSourcePlanes=createPreviewSourcePlaneCache(),previewGraphicOwners=createNativeGraphicOwnerReuse();
   const directSource=uploadDirect??pdfDirectSourceSession({open:()=>typeof hostRenderer==='function'?hostRenderer(new Uint8Array(documentBuffer.slice(0))):
    pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),...(typeof hostRenderer==='function'?{}:{sourceBytes:new Uint8Array(documentBuffer),readEdition:()=>inventoryEdition,openSource:data=>pdfjs.getDocument({...pipePDF(),data,disableFontFace:false,fontExtraProperties:true})})});
   let nativeOnce;
   const closeComparison=()=>{
-    previewSourcePlanes.clear();
+    previewSourcePlanes.clear();previewGraphicOwners.clear();
     if(nativeHostPreview?.review)nativeOnce?.cancel();
     return Promise.all([preview.close(),directSource.close()]);
   };
@@ -1757,10 +1758,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const overflow=[],layout=[];let independentUrlPlaced=0;
     let retainedGenericFinalCurrent=null,retainedDamagedFinalCurrent=null;
     let singletonStamps=null,singletonOtherWork=false;const singletonStampPages=[];
-    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null;const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
+    let nativeRegion=null,scopedNeedsReproof=false,scopedStamps=null,ordinaryBaseCandidate=null,graphicBaseCandidate=null;const adaptivePreviewGuards=[],adaptivePlacementProofs=[],adaptiveGroupPlacementProofs=[];let adaptiveGroupTerminalProof=null;
     const procedureGuards=[fitCurrent,atomicCurrent,...klaBoldStart.map(binding=>binding.current),...(fo13Start||fo13Page4Start?[fo13Current]:[]),...(telStart?[telStartCurrent]:[]),...(publicBomStart.length||fo17Start.length?[publicBomStartCurrent]:[]),...(review?.compositeGuard?[review.compositeGuard]:[])];
     if(procedureGuards.some(check=>!check())){await alternate?.destroy().catch(()=>{});return staleProcedure;}
     async function compose(sourceDoc,directOriginalLease=null){
+      graphicBaseCandidate=null;
       uiLayoutPhase('ui-layout-compose-start');
       let rotatedWork=false;
       const reviewedDoc=alternate&&await alternate.promise;
@@ -1799,7 +1801,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!direct&&!hasWork)continue;
         const originalPage=await sourceDoc.getPage(s.p);uiLayoutPhase('ui-layout-original-ready');
         if(hasWork&&originalPage.rotate)rotatedWork=true;
-        let sourcePlaneReuse=null;
+        let sourcePlaneReuse=null,graphicOwnerReuse=null,graphicOwnerReuseAttempted=false;
         try {
         let canvasViewport,target,scopedDirect,telProtectedPixels,adaptiveHostContextHeld=false;const urlProtectedPixels=[],directProtectedHalos=[];
         const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap();
@@ -2057,7 +2059,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
           nativeRegion={page:s.p,width:before.width,height:before.height,rows:s.units.map((u,rowId)=>({
             rowId,source:u.orig,boxes:u.boxes.map(b=>pixelBox({x:b.x,y:b.y-b.h*.22,width:b.w,height:b.h*1.22}))})),placements:[],protectedPaint:[]};
-          if(!hasWork){previewSourcePlanes.clear();continue;}
+          if(!hasWork){previewSourcePlanes.clear();previewGraphicOwners.clear();continue;}
         }
         // Source-only planes come from the actual independently leased
         // original PDF reader, not a target review/figure/ordinary owner.
@@ -2072,6 +2074,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }:null;
         if(!sourcePlaneContext||basePreviewOnly)previewSourcePlanes.clear();
         else{sourcePlaneReuse=await previewSourcePlanes.take(sourcePlaneContext);uiLayoutPhase(sourcePlaneReuse?'ui-layout-source-plane-cache-current':'ui-layout-source-plane-cache-held');}
+        const graphicReuseContext=sourcePlaneContext&&notes&&typeof artworkControl.nativeGraphicReuseGlossary==='string'?{...sourcePlaneContext,after:directCanvases[1],notes,glossary:artworkControl.nativeGraphicReuseGlossary}:null;
+        const graphicReuseEntries=[];
+        if(basePreviewOnly||!graphicReuseContext||!sourcePlaneReuse)previewGraphicOwners.clear();
         function targetBox({x,y,width,height}){
           const [left,top]=canvasViewport.convertToViewportPoint(x,y+height);
           return [left,top,width*canvasViewport.scale,height*canvasViewport.scale];
@@ -2681,16 +2686,21 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             };
             const highPlane=maskFor(context,pv,[x,y,X0,Y0]),hostPlane=maskFor(sourceCanvas.getContext('2d',{willReadFrequently:true}),canvasViewport,region);
             const pairCurrent=()=>sourceCanvas===directCanvases[0]&&highPlane.current()&&hostPlane.current()&&draftCurrent()&&highPlane.current()&&hostPlane.current();
-            const masks=proveOwnedGraphicMaskPair({high:highPlane,host:hostPlane,sourceBox:box,wordBoxes:draftWords,frameBox:rect,current:pairCurrent});
+            const graphicKey=JSON.stringify([source,translation,sourceKind,box,figure,draftFrame,draftWords,draftNeighbors,rect,draftProtected,region,highPlane.origin,hostPlane.origin,highPlane.args.frame,highPlane.args.source,highPlane.args.words,hostPlane.args.frame,hostPlane.args.source,hostPlane.args.words]);
+            if(!basePreviewOnly&&!graphicOwnerReuseAttempted&&graphicReuseContext&&sourcePlaneReuse){graphicOwnerReuseAttempted=true;const lease=sourcePlaneReuse.graphicLease();if(lease)graphicOwnerReuse=previewGraphicOwners.take({...graphicReuseContext,plane:lease});else previewGraphicOwners.clear();}
+            const reused=graphicOwnerReuse&&ownerTarget.canvas===directCanvases[1]?graphicOwnerReuse.read({key:graphicKey,region,high:highPlane.args.pixels,current:pairCurrent,after:ownerTarget.canvas}):null;
+            const masks=reused?null:proveOwnedGraphicMaskPair({high:highPlane,host:hostPlane,sourceBox:box,wordBoxes:draftWords,frameBox:rect,current:pairCurrent});
             const high=masks?{...masks.high,current:highPlane.current}:null,host=masks?{...masks.host,current:hostPlane.current}:null;
-            if(!high?.value||!draftCurrent())return reject('flat-tight-source-held',{reason:high?.refusal});
-            if(!host?.value||host.value.w!==rw||host.value.h!==rh||(host.value.mode!=='varied'&&high.value.mode!=='varied'&&!host.value.background.every((v,i)=>v===high.value.background[i]))||!draftCurrent())return reject('flat-tight-host-held',{reason:host?.refusal});
-            const origin=host.value.original,actualBefore=ownerTarget.getImageData(region[0],region[1],rw,rh).data;
-            let validSource=true;const fixedSource=()=>sourceCanvas===directCanvases[0]&&high.current()&&host.current(),sourceCurrent=()=>{try{return validSource=validSource&&fixedSource()&&draftCurrent()&&fixedSource();}catch{return validSource=false;}};
+            if(!reused){
+              if(!high?.value||!draftCurrent())return reject('flat-tight-source-held',{reason:high?.refusal});
+              if(!host?.value||host.value.w!==rw||host.value.h!==rh||(host.value.mode!=='varied'&&high.value.mode!=='varied'&&!host.value.background.every((v,i)=>v===high.value.background[i]))||!draftCurrent())return reject('flat-tight-host-held',{reason:host?.refusal});
+            }
+            const origin=reused?.source??host.value.original,actualBefore=ownerTarget.getImageData(region[0],region[1],rw,rh).data;
+            let validSource=true;const fixedSource=()=>sourceCanvas===directCanvases[0]&&highPlane.current()&&hostPlane.current(),sourceCurrent=()=>{try{return validSource=validSource&&fixedSource()&&draftCurrent()&&fixedSource();}catch{return validSource=false;}};
             if(!sourceCurrent()||!origin.every((v,i)=>v===actualBefore[i]))return reject('flat-tight-current-held');
-            const composed=composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent});
-            if(!composed||!sourceCurrent())return reject('flat-tight-target-held');
-            const planned=composed.pixels;
+            const composed=reused?null:composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent});
+            if(!reused&&!composed||!sourceCurrent())return reject('flat-tight-target-held');
+            const planned=reused?.target??composed.pixels,sourceMaskCount=reused?.count??host.value.count,sourceMaskMode=reused?.mode??(host.value.mode==='varied'?'varied':'tight'),targetSize=reused?.size??composed.size;
               const exterior=graphicDraftExteriorScopes(W,H,region);if(!exterior||!sourceCurrent())return reject('flat-tight-exterior-held');
               const footprints=[...exterior,...draftProtected.map(q=>physical(q)).filter(q=>q[0]<q[2]&&q[1]<q[3])],tx=beginProtectedOwnerCanvas({target:ownerTarget,footprints,current:sourceCurrent,verify:sourceCurrent,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height})});
               if(!tx)return reject('flat-tight-exterior-held');
@@ -2709,10 +2719,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // pixels and source generation current without retaining it.
               const durable=()=>{try{return validSource=validSource&&sourceCanvas===directCanvases[0]&&host.current()&&draftCurrent()&&host.current();}catch{return validSource=false;}};
               if(!durable()){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
-              const priorVectorOwner=captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
-              if(priorVectorOwner)priorVectorOwners.push(priorVectorOwner);
+              const priorVectorOwner=reused?reused.rebind(tx,durable):captureNativeVectorPriorOwner({before:sourceCanvas,after:ownerTarget.canvas,region,composition:composed,transaction:tx,current:durable});
+              if(reused&&!priorVectorOwner){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}
+              if(reused){uiLayoutPhase('ui-layout-graphic-owner-reused');if(!durable()||!ownerTarget.getImageData(0,0,W,H).data.every((v,i)=>v===provedAfter[i])||!reused.verify()||!ownerTarget.getImageData(0,0,W,H).data.every((v,i)=>v===provedAfter[i])){procedureGuards.push(()=>false);return reject('flat-tight-current-held');}}
+              if(priorVectorOwner){priorVectorOwners.push(priorVectorOwner);if(basePreviewOnly&&graphicReuseContext&&ownerTarget.canvas===directCanvases[1])graphicReuseEntries.push({token:priorVectorOwner,key:graphicKey,high:highPlane.args.pixels,count:sourceMaskCount,mode:sourceMaskMode,size:targetSize,current:pairCurrent});}
               nativeRegion.protectedPaint.push(region);stampedRegions.push(rect.slice());procedureGuards.push(durable);committedCaptions.push(rect);
-              layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:composed.size/canvasViewport.scale,previewDraft:true,tightMask:true,sourceMaskPixels:host.value.count,sourceMaskMode:host.value.mode==='varied'?'varied':'tight',...(sourceKind==='vector'?{sourceKind:'vector'}:{}),semanticApproved:false,saveVerified:false});
+              layout.push({page:s.p,state:'ocr-image-text-replaced',source,translation,anchor:figure,sourceBox:box,box:rect,fontPoints:targetSize/canvasViewport.scale,previewDraft:true,tightMask:true,sourceMaskPixels:sourceMaskCount,sourceMaskMode,...(sourceKind==='vector'?{sourceKind:'vector'}:{}),semanticApproved:false,saveVerified:false});
               return true;
           }
           if(!expanded&&!colors)return reject('flat-backdrop',{reason:lowReason});
@@ -4381,6 +4393,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }
         }
         const retainedSourcePlanes=basePreviewOnly&&sourcePlaneContext?await previewSourcePlanes.remember(sourcePlaneContext,[...(whiteProof?[{kind:'white',canvas:whiteProof.proof,viewport:whiteProof.pv}]:[]),...(textFreeProof&&whiteProof?[{kind:'clean',canvas:textFreeProof.canvas,viewport:whiteProof.pv}]:[]),...(embeddedProof?[{kind:'embedded',canvas:embeddedProof.proof,viewport:embeddedProof.pv}]:[])]):null;
+        if(basePreviewOnly&&graphicReuseContext&&retainedSourcePlanes?.size&&graphicReuseEntries.length){const lease=previewSourcePlanes.graphicBaseLease();if(lease)graphicBaseCandidate={context:{...graphicReuseContext,plane:lease},entries:graphicReuseEntries};}
         if(retainedSourcePlanes?.size)uiLayoutPhase('ui-layout-source-plane-retained');else if(basePreviewOnly&&sourcePlaneContext)uiLayoutPhase(whiteProof||embeddedProof||textFreeProof?'ui-layout-source-plane-retain-held':'ui-layout-source-plane-no-planes');
         if(whiteProof&&!retainedSourcePlanes?.has(whiteProof.proof)){whiteProof.proof.width=whiteProof.proof.height=0;}
         if(embeddedProof&&!retainedSourcePlanes?.has(embeddedProof.proof)){embeddedProof.proof.width=embeddedProof.proof.height=0;}
@@ -4526,7 +4539,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           }}finally{await closeAdaptivePreviewSourceSession(sourceSession);}
           if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=acceptedAdaptive.at(-1);adaptivePlacementProofs.push(...acceptedAdaptive.filter(x=>!x.group).map(x=>x.proof));adaptiveGroupPlacementProofs.push(...acceptedAdaptive.filter(x=>x.group).map(x=>x.proof));adaptiveGroupTerminalProof=terminal.proof;adaptivePreviewGuards.push(()=>terminal.proof.current()&&acceptedAdaptive.every(x=>x.current()&&x.receipt.current()&&x.proof.scopeCurrent())&&terminal.proof.current());}
         }else if(adaptiveCover?.page===s.p)adaptiveNote(adaptiveHostContextHeld?'adaptive-owner-host-context-held':'adaptive-owner-competing-or-nondirect-held');
-        }finally{sourcePlaneReuse?.close();if(!uploadBytes||!retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s}))originalPage.cleanup();}
+        }finally{graphicOwnerReuse?.close();sourcePlaneReuse?.close();if(!uploadBytes||!retainedAdaptiveUploadPage({directLease:directOriginalLease,source:uploadBytes,edition:uploadedEdition,page:originalPage,section:s}))originalPage.cleanup();}
       }
       if(procedureGuards.some(check=>!check())||adaptivePreviewGuards.some(check=>!check()))return staleProcedure;
       if(reflowTarget&&scopedDiagnostic.retryPhase!=='fit-selected')return rejected;
@@ -4650,6 +4663,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       if(directRequested&&adaptivePlacementProofs.length)bindAdaptivePlacementObservation({before:directCanvases[0],after:directCanvases[1],edition:inventoryEdition,page:previewPage,proofs:adaptivePlacementProofs,terminal:adaptiveGroupTerminalProof,bodyInputCurrent:artworkControl.nativeBodyOnlyPreview===true?artworkControl.nativeReviewedCurrent:undefined});
       const result={blob:directRequested?null:new Blob([output],{type:'application/pdf'}),overflow,layout,nativeRegion,laidOutPages:previewPage===null?sections.length:1,direct:directRequested,...(retainedDamagedFinalCurrent?{nativeReviewedDamagedCurrent:retainedDamagedFinalCurrent}:{}),...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>adaptivePreviewGuards.every(check=>check())}: {})};
       if(basePreviewOnly&&ordinaryBaseCandidate)ordinaryPhaseCarry.bind(result,ordinaryBaseCandidate);
+      if(basePreviewOnly&&graphicBaseCandidate&&result.direct&&procedureGuards.every(check=>check())){
+        const {context,entries}=graphicBaseCandidate,read=c=>copyReviewedFixedBytes(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data,true),sourceBefore=read(context.before),targetBefore=read(context.after);
+        previewGraphicOwners.remember(context,entries);
+        if(!context.current()||procedureGuards.some(check=>!check())||!equalReviewedFixedBytes(read(context.before),sourceBefore)||!equalReviewedFixedBytes(read(context.after),targetBefore)){previewGraphicOwners.clear();return staleProcedure;}
+      }
       return result;
     }
     const settled=await settleNativeWhiteProcedureAttempt(async()=>{

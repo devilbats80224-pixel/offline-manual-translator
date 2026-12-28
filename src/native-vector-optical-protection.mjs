@@ -349,3 +349,68 @@ export function captureNativeVectorHostScopeCurrent({token,scopeCurrent,readActu
   return true;
  }catch{return valid=false;}};
 }
+
+import {matchPreviewSourcePlaneGraphicLeases} from './native-preview-source-plane-cache.mjs';
+
+// Exact one-use prior graphic commit. The previous Preview must already have
+// a genuine owned composition and committed protected transaction, and a
+// complete current returned base frame. This is never a Save/carrier proof.
+export function createNativeGraphicOwnerReuse(){
+ let saved=null,epoch=0;
+ const copy=p=>copyReviewedFixedBytes(p,reviewedFixedBytes(p,true)),eqBytes=(a,b)=>equalReviewedFixedBytes(a,b);
+ const live=c=>{try{return c.current()===true;}catch{return false;}};
+ const geometry=v=>{try{const keys=['viewBox','transform','rotation','scale','userUnit','offsetX','offsetY','width','height'],a=keys.map(k=>own(v,k));return Array.isArray(a[0])&&a[0].length===4&&Array.isArray(a[1])&&a[1].length===6&&a[0].every(Number.isFinite)&&a[1].every(Number.isFinite)&&a.slice(2).every(Number.isFinite)?JSON.stringify(a):null;}catch{return null;}};
+ const input=c=>!!c&&!!c.document&&!!c.pageObject&&!!c.section&&!!c.notes&&typeof c.glossary==='string'&&c.glossary.length>0&&typeof c.edition==='string'&&/^[a-f0-9]{64}$/u.test(c.edition)&&Number.isSafeInteger(c.page)&&c.page>0&&c.section.p===c.page&&c.pageObject.pageNumber===c.page&&c.before!==c.after&&Number.isSafeInteger(c.before?.width)&&Number.isSafeInteger(c.before?.height)&&c.before.width>0&&c.before.height>0&&c.before.width*c.before.height<=12000000&&c.after?.width===c.before.width&&c.after?.height===c.before.height&&geometry(c.viewport)!==null&&live(c);
+ const identity=(c,r)=>input(c)&&c.document===r.document&&c.pageObject===r.pageObject&&c.section===r.section&&c.notes===r.notes&&c.glossary===r.glossary&&c.edition===r.edition&&c.page===r.page&&geometry(c.viewport)===r.viewport&&c.before.width===r.width&&c.before.height===r.height;
+ const crop=(c,rect)=>{const [l,t,r,b]=rect;return copy(c.getContext('2d',{willReadFrequently:true}).getImageData(l,t,r-l,b-t).data);};
+ const exactOld=(p)=>p.before.width===p.width&&p.before.height===p.height&&p.after.width===p.width&&p.after.height===p.height&&eqBytes(crop(p.before,p.rect),p.source)&&eqBytes(crop(p.after,p.rect),p.target);
+ function clear(){epoch++;saved=null;}
+ function remember(c,entries){
+  clear();const generation=epoch;
+  try{
+   if(!input(c)||!Array.isArray(entries)||!entries.length||entries.length>24)return false;
+   const width=c.before.width,height=c.before.height,r={document:c.document,pageObject:c.pageObject,section:c.section,notes:c.notes,glossary:c.glossary,edition:c.edition,page:c.page,viewport:geometry(c.viewport),width,height,before:c.before,plane:c.plane,rows:new Map()};
+   for(const e of entries){
+    const p=priorVectorOwners.get(e?.token);
+    if(!p||p.before!==c.before||p.after!==c.after||typeof e.key!=='string'||!e.key||e.key.length>100000||r.rows.has(e.key)||!reviewedFixedBytes(e.high,true)||e.high.length<4||e.high.length>1400000||!Number.isSafeInteger(e.count)||e.count<1||!['tight','varied'].includes(e.mode)||!Number.isFinite(e.size)||e.size<=0||typeof e.current!=='function'||e.current()!==true||!p.active()||!exactOld(p))return false;
+    r.rows.set(e.key,{p,high:copy(e.high),count:e.count,mode:e.mode,size:e.size,entryCurrent:e.current});
+   }
+   if(generation!==epoch||!identity(c,r)||[...r.rows.values()].some(({p,entryCurrent})=>entryCurrent()!==true||!p.active()||!exactOld(p))||generation!==epoch||!identity(c,r)||!c.plane)return false;
+   for(const q of r.rows.values())delete q.entryCurrent; saved=r;return true;
+  }catch{return false;}
+ }
+ function take(c){
+  const r=saved,generation=++epoch;saved=null;
+  if(!r)return null;
+  let dwelling=true;
+  const fixed=()=>{try{return dwelling=dwelling&&generation===epoch&&identity(c,r)&&matchPreviewSourcePlaneGraphicLeases(r.plane,c.plane,{before:c.before})&&identity(c,r)&&generation===epoch;}catch{return dwelling=false;}};
+  if(!fixed())return null;
+  const used=new Set();
+  const read=({key,region,high,current,after}={})=>{
+   try{
+    if(used.has(key)||typeof current!=='function'||after!==c.after||!fixed())return null;
+    const q=r.rows.get(key);used.add(key);
+    if(!q||!same(region,q.p.rect)||!reviewedFixedBytes(high,true)||!eqBytes(copy(high),q.high)||!exactOld(q.p))return null;
+    const p=q.p,source=p.source,target=p.target,ready=()=>{try{return dwelling&&generation===epoch&&identity(c,r)&&current()===true&&exactOld(p)&&eqBytes(crop(c.before,p.rect),source)&&eqBytes(copy(high),q.high)&&generation===epoch&&fixed()&&eqBytes(crop(c.before,p.rect),source)&&eqBytes(copy(high),q.high)&&exactOld(p);}catch{return false;}};
+    if(!ready()||!eqBytes(crop(after,p.rect),source)||!ready()||!matchPreviewSourcePlaneGraphicLeases(r.plane,c.plane,{before:c.before,terminal:true}))return null;
+    let rebound=false,committedOwner=false,verified=true;
+    const rebind=(transaction,durable)=>{
+     if(rebound||typeof durable!=='function')return null;rebound=true;
+     try{
+      const committed=readCommittedProtectedOwnerCrop(transaction);
+      if(!committed||committed.canvas!==after||!same(committed.region,p.rect)||!eqBytes(copy(committed.source),source)||!eqBytes(copy(committed.target),target)||!ready()||!eqBytes(crop(after,p.rect),target)||!ready())return null;
+      // Fresh private owner token is supported by the new actual transaction.
+      let valid=true;const fixedNew=()=>c.before.width===r.width&&c.before.height===r.height&&after.width===r.width&&after.height===r.height&&eqBytes(crop(c.before,p.rect),source)&&eqBytes(crop(after,p.rect),target);
+      const active=()=>{try{return valid=valid&&fixedNew()&&durable()===true&&fixedNew();}catch{return valid=false;}};
+      if(!active()||!matchPreviewSourcePlaneGraphicLeases(r.plane,c.plane,{before:c.before,terminal:true}))return null;
+      const token=Object.freeze({});priorVectorOwners.set(token,{before:c.before,after,width:r.width,height:r.height,rect:p.rect,source:copy(source),target:copy(target),active});committedOwner=true;return token;
+     }catch{return null;}
+    };
+    const verify=()=>{try{return verified=verified&&committedOwner&&ready()&&eqBytes(crop(after,p.rect),target)&&matchPreviewSourcePlaneGraphicLeases(r.plane,c.plane,{before:c.before,terminal:true})&&eqBytes(crop(after,p.rect),target);}catch{return verified=false;}};
+    return Object.freeze({source:new Uint8ClampedArray(source),target:new Uint8ClampedArray(target),count:q.count,mode:q.mode,size:q.size,rebind,verify});
+   }catch{return null;}
+  };
+  return Object.freeze({read,close(){dwelling=false;}});
+ }
+ return Object.freeze({remember,take,clear});
+}
