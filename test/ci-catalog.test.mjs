@@ -30,7 +30,7 @@ test('mobile profiles use fresh isolated native phase and block release',()=>{
  const wf=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
  const mobile=wf.split('\n  mobile:\n')[1]?.split('\n  offline-regression:\n')[0]??'';
  assert.match(mobile,/strategy:\n\s+fail-fast: false\n\s+matrix:/);
- assert.doesNotMatch(mobile,/iPhone WebKit, runner: macos-26, engine: webkit, profile: ios-webkit/);
+ assert.doesNotMatch(mobile,/iPhone WebKit, runner: (?:macos-26|macos-latest), engine: webkit, profile: ios-webkit/);
  assert.match(mobile,/runs-on: macos-latest[\s\S]*path: iphone-cold[\s\S]*PROFILE: ios-webkit/);
  assert.match(mobile,/Android Chromium, runner: ubuntu-24\.04, engine: chromium, profile: android-chromium/);
  assert.match(mobile,/node scripts\/verify-dist\.mjs/);
