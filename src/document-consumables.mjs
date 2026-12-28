@@ -28,10 +28,14 @@ const catalogRoles=new Map([
 export const bundledConsumableGuide=Object.freeze([...foamtec].map(([sku,product])=>[sku.toUpperCase(),cleaningTool(product)+(catalogRoles.has(sku)?'。'+catalogRoles.get(sku):'')]));
 // Find an explicitly printed full SKU immediately followed by a known product
 // family. Never infer from a prefix, vendor mention, or neighbouring sentence.
-const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})(?:[\t ]*:[\t ]*|[\t ]+)((?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?(?:[\t ]+\d+ Grit)?|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;
+const pair=/(?<![A-Za-z0-9-])([A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20})(?:[\t ]*:[\t ]*|[\t ]+)((?:\d+ Diamond Grit ScrubBELT[®™]?|(?:\d+ Grit )?Diamond Scrub(?:PAD|BELT)[®™]?(?:[\t ]+\d+ Grit)?)|ScrubWRIGHT[®™]?\s+Pen|UltraSOLV[®™]?\s+(?:Sponge|Swabs?|Foam Wipers?|Wipers?)|MiraWIPE(?:S)?[®™]?|MiraSWAB(?:S)?[®™]?|CushionPAD[®™]?)(?![A-Za-z0-9-])/giu;
 const ids=/(?<![A-Za-z0-9-])[A-Z]{2,8}[-_]?\d[A-Z0-9-]{0,20}(?![A-Za-z0-9-])/giu;
-const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+grit\s+/u,'').replace(/\s+\d+\s+grit$/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
+const canonical=s=>s.toLowerCase().replace(/[®™]/gu,'').replace(/^\d+\s+diamond\s+grit\s+/u,'diamond ').replace(/^\d+\s+grit\s+/u,'').replace(/\s+\d+\s+grit$/u,'').replace(/(?:swabs|wipers|wipes)$/u,x=>x.slice(0,-1)).replace(/\s+/gu,' ');
 const gradeSpec=x=>{
+ // Some printed belt tables place Diamond before Grit. This still names
+ // one complete numeric grade and one adjacent, exact product family.
+ const alternate=x.match(/^(\d+) Diamond Grit (ScrubBELT[®™]?)$/iu);
+ if(alternate)return {grit:alternate[1],body:'Diamond '+alternate[2],alternate:true};
  const front=x.match(/^(\d+)\s+grit\b/iu)?.[1],tail=x.match(/\s+(\d+)\s+grit$/iu)?.[1];
  return front&&tail&&front!==tail?{conflict:true}:{grit:front??tail,body:x.replace(/^\d+\s+grit\s+/iu,'').replace(/\s+\d+\s+grit$/iu,'')};
 };
@@ -63,7 +67,7 @@ export function deriveConsumableTerms(sections){
     // contradictory. An independent next full SKU is an explicit boundary.
     const following=item.text.slice(hit.index+hit[0].length);
     const competingTail=/\s+\d+\s+grit$/iu.test(product)&&/^[\t ]+(?:Diamond Scrub(?:PAD|BELT)\b|\d+\s+Grit\b)/iu.test(following);
-    if(spec.conflict||competingTail){known.delete(key);conflicts.add(key);continue;}
+    if(spec.conflict||competingTail||spec.alternate&&/^[\t ]+\d+\s+Grit\b/iu.test(following)){known.delete(key);conflicts.add(key);continue;}
     const last=known.get(key);
     if(last&&(last.family!==family||last.grit&&grit&&last.grit!==grit)){
       known.delete(key);conflicts.add(key);continue;

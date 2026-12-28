@@ -22,7 +22,7 @@ function exactConsumableSlot(source,target,key,role,value){
  // the translated generic noun, not part of the protected trademark.
  // Keep the exact printed trademark and the full current Chinese sponge
  // reading; do not accept a different or incomplete consumable family.
- const brands=[brand],trademark=role.family==='ultrasolv sponge'&&brand.match(/^(UltraSOLV[®™]?) Sponge$/u)?.[1];
+ const brands=[brand],trademark=role.family==='ultrasolv sponge'?brand.match(/^(UltraSOLV[®™]?) Sponge$/u)?.[1]:role.family==='diamond scrubbelt'&&label.endsWith('鑽石研磨帶')?brand.match(/^Diamond (ScrubBELT[®™]?)$/u)?.[1]:null;
  if(trademark)brands.push(trademark);
  const variants=labels.flatMap(zh=>brands.flatMap(b=>[sku+' '+b+' '+zh,sku+' '+zh+'（'+b+'）',zh+'（'+b+'）（'+sku+'）']));
  // The selected target occurrence must be inside exactly one complete
@@ -37,9 +37,17 @@ function localPrintedConsumableDisplay(source,key,role,local,current){
  const parse=v=>v.match(/^(.+)（([^（）]+)）（([^（）]+)）$/u);
  const a=parse(local),b=parse(current);
  if(!a||!b||a[1]!==b[1]||a[3]!==b[3]||a[3].toLowerCase()!==key)return null;
- const shape=role.family==='miraswab'?/^(MiraSWABS?[®™]?)$/u:role.family==='scrubwright pen'?/^(ScrubWRIGHT[®™]?) Pen$/u:null;
+ const shape=role.family==='miraswab'?/^(MiraSWABS?[®™]?)$/u:role.family==='scrubwright pen'?/^(ScrubWRIGHT[®™]?) Pen$/u:role.family==='cushionpad'?/^(CushionPAD[®™]?)$/u:role.family==='diamond scrubbelt'?/^Diamond (ScrubBELT[®™]?)$/u:null;
  const printed=shape&&a[2].match(shape)?.[1],other=shape&&b[2].match(shape)?.[1];
  if(!printed||!other)return null;
+ // The same brand can also occur in another clause. Only the unique
+ // printed full-SKU pair can prove the missing or different mark.
+ if(role.family==='cushionpad'||role.family==='diamond scrubbelt'){
+  const grade=role.grit;if(role.family==='diamond scrubbelt'&&(typeof grade!=='string'||!/^[0-9]{1,4}$/u.test(grade)))return null;
+  const middle=role.family==='diamond scrubbelt'?'[\\t ]+'+grade+'[\\t ]+Diamond[\\t ]+Grit[\\t ]+':'(?:[\\t ]*:[\\t ]*|[\\t ]+)';
+  const pair=new RegExp('(?<![A-Za-z0-9-])'+escape(a[3])+middle+escape(printed)+'(?![A-Za-z0-9®™-])','gu');
+  return [...source.matchAll(pair)].length===1?local:null;
+ }
  const found=occurrences(source,printed);
  return found.length===1&&found[0][0]===printed?local:null;
 }

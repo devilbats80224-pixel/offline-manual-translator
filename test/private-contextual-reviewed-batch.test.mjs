@@ -177,3 +177,19 @@ test('reviewed IPA prose accepts only the actual current bilingual chemical read
  assert.equal(capturePriorSeedReviewedChemicalGlossary(source,target,changed,'fab',doc),null);
  const original=doc.sections;doc.sections=[];assert.equal(live(),false);doc.sections=original;assert.equal(live(),false);
 });
+
+test('exact alternate printed diamond grit belt and paired cushion trademark preserve source roles and hold conflicts',async()=>{
+ const {deriveConsumableTerms,catalogConflict}=await import('../src/document-consumables.mjs'),{resolveScopedLexicalTerms}=await import('../src/scoped-lexical-resolution.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{parseGlossary}=await import('../src/core.mjs'),{capturePriorSeedDirectConsumableGlossary}=await import('../src/prior-seed-current-consumable.mjs');
+ const defaults=parseGlossary(defaultTerms('fab'));
+ const source='Use XS101 CushionPAD and then clean CushionPAD. Use XS202DW-1 360 Diamond Grit ScrubBELT™.';
+ const target='使用 XS101 泡棉防護墊（CushionPAD），再清潔泡棉防護墊（CushionPAD）。使用 XS202DW-1 360 號鑽石研磨帶（ScrubBELT™）。';
+ const full='Use XS101 CushionPAD® and XS202DW-1 360 Grit Diamond ScrubBELT®.';
+ const catalogue=deriveConsumableTerms([{units:[{text:full}]}]),local=deriveConsumableTerms([{units:[{text:source}]}]);
+ assert.equal(local.identityBySku.get('xs202dw-1')?.family,'diamond scrubbelt');assert.equal(local.identityBySku.get('xs202dw-1')?.grit,'360');
+ const terms=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:new Map()}).terms;
+ assert.ok(capturePriorSeedDirectConsumableGlossary(source,target,terms,'fab')?.());
+ for(const bad of [target.replace('CushionPAD','CushionPAD®'),target.replace('ScrubBELT™','ScrubBELT®'),target.replace('360 號','800 號'),target.replace('鑽石研磨帶','鑽石研磨墊')])assert.equal(capturePriorSeedDirectConsumableGlossary(source,bad,terms,'fab'),null);
+ assert.equal(capturePriorSeedDirectConsumableGlossary(source.replace('360 Diamond Grit','360 Diamond'),target,terms,'fab'),null);
+ const conflicting='Use XS202DW-1 360 Diamond Grit ScrubBELT™ 800 Grit.';
+ const held=deriveConsumableTerms([{units:[{text:conflicting}]}]);assert.equal(catalogConflict(conflicting,held),'XS202DW-1');
+});

@@ -1490,6 +1490,66 @@
       "pageSha": "513dfdc1402530aa9a4645fa57d9379f25cc67a7480b6c332808b1860d399804",
       "reviewSha": "110985b774c624245ba563024d9d7dd8407a30a64d6686f613cb7b5f7ff2ee90",
       "translation": "ASML PAS 5500/300C DUV Wafer Stepper 是 1990 年代後期的設備，採用 10W 氪氟（KrF）準分子雷射光源。具 4X 縮小投影鏡頭，具有可變數值孔徑（N.A.）及稱為 AERIAL 的可程式光源形狀調整系統。"
+    },
+    {
+      "scope": "fab:document-e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "edition": "e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf",
+      "page": 2,
+      "unitSha": "64f8c96f20fb34fbf4db73e58dbfe8d335a7577f3c96bd5a9730fa8c35c9bc6f",
+      "targetSha": "3113b373362cf65b70c29f3b2ec2303a9067710f21d7b08fa19d27fb29189d25",
+      "pageSha": "9c3c8df3cda60a35e6c97224456823f3956075a6d7a09da5ecbd41e5a84204bf",
+      "reviewSha": "3929d276e8974be32584ba5dad649f9d66c08945856854aa0e7c461776aec1b2",
+      "translation": "將一個裝有去離子水的小容器放在大塑膠袋內，備置於 AMAT 減速柱（Decel Column）旁。"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 1,
+      "unitSha": "3cc60694e81fedf681b247be5ba628e1abdfc094261ce0a4a7c1059dba48318d",
+      "targetSha": "4733e3302dc93f06f1793f6045043b92d36293558848ff07064a4181771b7bf5",
+      "pageSha": "7045584e15952de5e36e752b84f443db9fd6d347b4db4fe4007f528b7f9090b9",
+      "reviewSha": "738b8d92de09dd4a6f19f0ed6a00fa3c23f5c11456c2a4dc6894037175cf08ea",
+      "translation": "疊對（overlay）能力優於 50nm。特定設計的所有微影層級都包含在單一的步進曝光工作內。"
+    },
+    {
+      "scope": "litho:document-311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 9,
+      "unitSha": "6b21038bed918f8d74ffe9ca60bdfe931811f5de170d1dc696e54f8a21138be6",
+      "targetSha": "65baca27b10b5a5fc48c623c5adf6e758f0db071627e8dcffd2feecbde51050b",
+      "pageSha": "7cea6b566b468c799a39e5190c05b14b7c2fe721ae8b51a8caaf0578e2095261",
+      "reviewSha": "3eb2a16cae4fc8551d9ef763e2d6216f574cda4911298365298d42ec19b2df90",
+      "translation": "8.2.11 焦點／曝光（Focus/Exposure）測試也可在定義批次所用的畫面執行。"
+    },
+    {
+      "scope": "fab:document-f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "edition": "f7d1ad71431854d5ccae3501aee8fc7e71d8f58215b6f4d09b598d64af067677",
+      "page": 1,
+      "unitSha": "b727d13725edfdeab647e38b713f21a87b5d9163f957ea84d802176b174880b7",
+      "targetSha": "742bd54499d898abc28083689ddb86cc68dea29f5771815d2879e07deb7d3483",
+      "pageSha": "410769f70020553beee36d529aff6c7850d1bebd4369e32d0852d7f6e890c108",
+      "reviewSha": "d502027d80ea59f10302fdd25b6cec0e0280a52808cb1800207aa2bb12ddeef4",
+      "translation": "作業時間 <1 hour（小時），使用 800 號 鑽石研磨墊（Diamond ScrubPAD）、去離子水與 異丙醇（IPA）。"
+    },
+    {
+      "scope": "fab:document-47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "edition": "47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef",
+      "page": 12,
+      "unitSha": "62eb5c2bdb027d04be5b41907dff37945f3a5912ebd8ff8d90bc412cf54ddaaf",
+      "targetSha": "2354b546a28e8e2af32d1dde8a7e60273916ff39a82f8f1983604570f7c3659d",
+      "pageSha": "540fd7661961d437b7833c3f93ca24effefe36e56e7dee9a3611a39f21f9b61f",
+      "reviewSha": "a96c1edb376311b1cb2dd9cd79749624c4109ae7bfc2976fffc046e40572523a",
+      "translation": "將 HT9423 泡棉防護墊（CushionPAD）放在具防護的工作台上，再將冷卻環放在泡棉防護墊（CushionPAD）上。（見圖 38）"
+    },
+    {
+      "scope": "fab:document-1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "edition": "1d868d583cf795292b20658601aab07d0e36960c072ca77d3ed3755e3b4338f4",
+      "page": 5,
+      "unitSha": "574cbe07c187eab0a99d8181b8291e7769472e1bf188ae8ba39e7e3e061278d1",
+      "targetSha": "f9b1df40b92bb4938e6e3577fa8ba226b8eb2258cb495ba9fcdb70f41d557428",
+      "pageSha": "5a9f96770e499bf0e3816a991a351f8c27921f78e9e931d7be76569fca6b60ac",
+      "reviewSha": "2b4e8f985bb4315acd18f1f327b377dc7ae2a129c9ce7876fc65c68453d27cc5",
+      "translation": "將 HT4536DW-1 360 號鑽石研磨帶（ScrubBELT™）裝上 FTPEN-1 腔室細部清潔研磨筆（ScrubWRIGHT™ Pen），並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）"
     }
   ]
 }
