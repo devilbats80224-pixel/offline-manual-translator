@@ -7,7 +7,7 @@ const browserType=process.env.MOZILLA_BROWSER==='webkit'?webkit:chromium;let b;
 try{b=await browserType.launch();const context=await b.newContext({serviceWorkers:'block'});let outbound=0;
  await context.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():(outbound++,r.abort()));
  const page=await context.newPage();await page.goto(url,{timeout:90000,waitUntil:'load'});await page.evaluate(code);
- const actual=await Promise.race([page.evaluate(()=>globalThis.__runMozillaCandidate()),new Promise((_,reject)=>setTimeout(()=>reject(Error('actual Mozilla worker timeout')),100000))]);
+ let timer;const actual=await Promise.race([page.evaluate(()=>globalThis.__runMozillaCandidate()),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('actual Mozilla worker timeout')),100000);})]).finally(()=>clearTimeout(timer));
  console.log(JSON.stringify({stage:'actual-mozilla-packed-browser',browser:browserType.name(),outbound,...actual}));
  assert.equal(outbound,0);assert.equal(actual.assetCount,5);assert.equal(actual.requests,2);assert.equal(actual.oneWorker,true);
  for(const r of actual.outcomes){assert.equal(r.consumed,1);assert.equal(r.numeric,true);assert.ok(r.roles.every(Boolean));assert.deepEqual(r.negativeValues,[true,true]);}
