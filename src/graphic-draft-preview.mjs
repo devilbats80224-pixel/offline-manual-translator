@@ -1,4 +1,5 @@
 import {currentGraphicRepairOwner} from "./upload-coverage.mjs";
+import {readScreenedWholeDraft} from './core.mjs';
 // Original-position preview-only draft admission. No approval, durable memory,
 // Save authorization, or OCR/source invention. Actual source painting remains
 // the independent protected-region renderer.
@@ -61,11 +62,12 @@ function currentGraphicRepair(entry,draft,repairDraft,labels,ordinal){
  const exact=()=>own(entry,"text")===source&&own(draft,"text")===target&&own(draft,"review")===true&&own(draft,"issue")==="native-image-reading-draft"&&own(draft,"verifiedProcedure")===false&&own(draft,"retryKind")===retryKind&&own(draft,"untranslated")===false&&clear(draft,"caution")&&clear(draft,"sourceConflict");
  return exact()&&currentGraphicRepairOwner(repairDraft,{entry,labels,source,target,retryKind,ordinal})&&exact();
 }
-function cleanDraft(entry,draft,maintenance,repairDraft=null,labels=null,ordinal=null,trustedPreview=null){
+function cleanDraft(entry,draft,maintenance,repairDraft=null,labels=null,ordinal=null,trustedPreview=null,screenedDraft=null){
  const source=own(entry,'text'),target=own(draft,'text'),c=own(entry,'confidence');
+ const screened=screenedDraft!==null&&readScreenedWholeDraft(screenedDraft,draft,source);
  if(own(entry,'kind')!=='label'||!['readingOnly','sourceGroupedObservation','bulkImageSourceHeld','maskedOwnerGapReading','lowConfidenceSourceObservation'].every(k=>clear(entry,k))||
     !Number.isFinite(c)||c<82||c>100||typeof source!=='string'||typeof target!=='string'||source.length<2||source.length>85||target.length>70||/[\r\n\uFFFD\uFFFC]/u.test(source+target)||target===source||! /\p{Script=Han}/u.test(target)||
-    !(repairDraft===null?flags.every(k=>trustedPreview&&k==='review'||clear(draft,k)):currentGraphicRepair(entry,draft,repairDraft,labels,ordinal))||translationIssues(source,target,maintenance).length||!printedNumericInvariant(source,target).exact||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
+    !(repairDraft===null?flags.every(k=>trustedPreview&&k==='review'||screened&&(k==='review'||k==='retryKind')||clear(draft,k)):currentGraphicRepair(entry,draft,repairDraft,labels,ordinal))||translationIssues(source,target,maintenance).length||!printedNumericInvariant(source,target).exact||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
  return {source,target,confidence:c};
 }
 // A current verified complete procedure is not merely a dictionary label.
@@ -86,7 +88,7 @@ function trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal){
  if(!trustedPreview)return false;const row=own(trustedPreview,'row'),target=own(trustedPreview,'target');
  return own(row,'i')===ordinal&&own(row,'box')===own(entry,'box')&&own(row,'figure')===own(entry,'figure')&&typeof target==='string'&&!!target&&(target===own(draft,'text')||own(trustedPreview,'allowCurrentScreenDraft')===true)&&imagePlacementDecision({kind:own(entry,'kind'),text:own(entry,'text'),confidence:own(entry,'confidence'),box:own(entry,'box'),figure:own(entry,'figure'),lowConfidenceSourceObservation:own(entry,'lowConfidenceSourceObservation')},{text:own(draft,'text'),untranslated:own(draft,'untranslated'),caution:own(draft,'caution')},target,0).placement==='candidate';
 }
-export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal,maintenance,current,repairDraft=null,trustedPreview=null,trustedVectorTarget=null}={}){
+export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal,maintenance,current,repairDraft=null,trustedPreview=null,trustedVectorTarget=null,screenedDraft=null}={}){
 
  try{
   if(!dense(labels)||!Number.isSafeInteger(ordinal)||ordinal<0||typeof current!=='function'||current()!==true)return {token:null,reason:"draft-current-held"};
@@ -95,10 +97,10 @@ export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal
   if(vectorTrusted&&(!vectorProof||trusted||repairDraft!==null||typeof trustedVectorTarget!=='string'||trustedVectorTarget!==own(draft,'text')))return {token:null,reason:'draft-role-held'};
   if(trusted&&(!trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal)||repairDraft!==null))return {token:null,reason:"draft-role-held"};
   const trustedRow=trusted?trustedPreview.row:null,trustedTarget=trusted?trustedPreview.target:null,trustedExact=trusted&&trustedTarget===own(draft,'text'),trustedCurrentScreen=trusted&&own(trustedPreview,'allowCurrentScreenDraft')===true;
-  const text=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trustedExact||vectorTrusted),g=geometry(entry,labels);
+  const text=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trustedExact||vectorTrusted,screenedDraft),g=geometry(entry,labels);
   if(!text)return {token:null,reason:"draft-semantic-held"};if(!g)return {token:null,reason:"draft-geometry-held"};
   const refs=labels.slice(),box0=Object.freeze(g.box.slice()),figure0=Object.freeze(g.figure.slice()),rect0=g.rect.slice(),frame0=Object.freeze(g.frame.slice()),neighbors0=Object.freeze(g.neighbors.map(q=>Object.freeze(q.slice()))),words0=Object.freeze(g.words.map(q=>Object.freeze(q.slice())));
-  const exact=()=>{if(vectorTrusted&&(readVectorGraphicOwner(entry,{labels})!==vectorProof||trustedVectorTarget!==own(draft,'text')))return false;if(trusted&&(!trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal)||trustedPreview.row!==trustedRow||trustedPreview.target!==trustedTarget||(own(trustedPreview,'allowCurrentScreenDraft')===true)!==trustedCurrentScreen))return false;const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trustedExact||vectorTrusted),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.vector===g.vector&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&v.wordRefs===g.wordRefs&&v.words.length===words0.length&&v.words.every((q,i)=>same(q,words0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
+  const exact=()=>{if(vectorTrusted&&(readVectorGraphicOwner(entry,{labels})!==vectorProof||trustedVectorTarget!==own(draft,'text')))return false;if(trusted&&(!trustedGraphicPreviewCurrent(trustedPreview,entry,draft,ordinal)||trustedPreview.row!==trustedRow||trustedPreview.target!==trustedTarget||(own(trustedPreview,'allowCurrentScreenDraft')===true)!==trustedCurrentScreen))return false;const q=cleanDraft(entry,draft,maintenance,repairDraft,labels,ordinal,trustedExact||vectorTrusted,screenedDraft),v=geometry(entry,labels);return !!q&&q.source===text.source&&q.target===text.target&&q.confidence===text.confidence&&!!v&&v.vector===g.vector&&v.box===g.box&&v.figure===g.figure&&same(v.box,box0)&&same(v.figure,figure0)&&v.rect.every((x,i)=>x===rect0[i])&&same(v.frame,frame0)&&v.neighbors.length===neighbors0.length&&v.neighbors.every((q,i)=>same(q,neighbors0[i]))&&v.wordRefs===g.wordRefs&&v.words.length===words0.length&&v.words.every((q,i)=>same(q,words0[i]))&&labels.length===refs.length&&refs.every((x,i)=>labels[i]===x);};
   let valid=true;const live=()=>{try{return valid=valid&&exact()&&current()===true&&exact();}catch{return valid=false;}};
   if(!live())return {token:null,reason:"draft-current-held"};
   const token=Object.freeze({ordinal,source:text.source,target:text.target,box:box0,figure:figure0,frame:frame0,neighbors:neighbors0,words:words0,...(g.vector?{sourceKind:'vector'}:{})});tokens.set(token,live);if(trusted)trustedPreviewTokens.set(token,trustedRow);if(repairDraft)repairTokens.set(token,{repairDraft,entry,labels});return {token,reason:"draft-candidate"};
