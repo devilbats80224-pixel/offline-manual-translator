@@ -26,6 +26,7 @@ export function checkedImageReview(value){
  if(value?.unplaced!==undefined)keys.push('unplaced');
  if(value?.deferred!==undefined)keys.push('deferred');
  if(value?.graphicSourceUnknown!==undefined)keys.push('graphicSourceUnknown');
+ if(value?.nativeDuplicate!==undefined)keys.push('nativeDuplicate');
  if(!value||Object.keys(value).length!==keys.length||keys.some(k=>!Number.isSafeInteger(value[k])||value[k]<0||value[k]>100000)||value.untranslated+(value.unplaced??0)+(value.deferred??0)>value.labels)
    throw Error('快照內的圖片辨識狀態不符。');
  return Object.fromEntries(keys.map(k=>[k,value[k]]));
@@ -41,18 +42,18 @@ function imageReviewOf(section){
  return {labels:lines[0]&&lines[0]!==noConfirmedImageText?1:0,uncertain,untranslated:0};
 }
 export function keepImageReading(section){
- const {labels,uncertain,untranslated,graphicSourceUnknown=0}=imageReviewOf(section);
- return labels>0||uncertain>0||untranslated>0||graphicSourceUnknown>0;
+ const {labels,uncertain,untranslated,graphicSourceUnknown=0,nativeDuplicate=0}=imageReviewOf(section);
+ return labels>0||uncertain>0||untranslated>0||graphicSourceUnknown>0||nativeDuplicate>0;
 }
 export function imageReviewReport(sections=[]){
  return sections.flatMap(section=>{
    const page=pageNumber(section);
    if(!Number.isSafeInteger(page)||page<1)return [];
-   const {uncertain,untranslated,unplaced=0,deferred=0,graphicSourceUnknown=0}=imageReviewOf(section);
+   const {uncertain,untranslated,unplaced=0,deferred=0,graphicSourceUnknown=0,nativeDuplicate=0}=imageReviewOf(section);
    if(!uncertain&&!untranslated&&!unplaced&&!deferred&&!graphicSourceUnknown)return [];
    return [{page,state:'image-ocr-review',uncertain,untranslated,
-     ...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{}),
-     reason:(deferred?'部分圖字因每頁候選上限而未進入排版；不等同於無法安全回填。':unplaced?'部分圖中文字已有譯文，但尚未放回圖上；不算已完成翻譯。':'圖中文字辨識或翻譯尚未確認，已保留原圖；不算已完成翻譯。')+(graphicSourceUnknown?' 另有 '+graphicSourceUnknown+' 個原圖文字候選尚待來源核對，不視為已核准。':'')}];
+     ...(unplaced?{unplaced}:{}),...(deferred?{deferred}:{}),...(graphicSourceUnknown?{graphicSourceUnknown}:{}),...(nativeDuplicate?{nativeDuplicate}:{}),
+     reason:(deferred?'部分圖字因每頁候選上限而未進入排版；不等同於無法安全回填。':unplaced?'部分圖中文字已有譯文，但尚未放回圖上；不算已完成翻譯。':'圖中文字辨識或翻譯尚未確認，已保留原圖；不算已完成翻譯。')+(graphicSourceUnknown?' 另有 '+graphicSourceUnknown+' 個原圖文字候選尚待來源核對，不視為已核准。':'')+(nativeDuplicate?' 另有 '+nativeDuplicate+' 筆與已核對正文來源重複的 OCR 觀察，仍由正文位置驗證，不列新增圖字。':'')}];
  });
 }
 export function imageReviewNotice(report){

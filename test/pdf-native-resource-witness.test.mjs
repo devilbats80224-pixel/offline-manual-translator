@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
-import {readNativePageResourceWitness,attestHorizontalFont,deriveNativeUnderlineWitness} from '../src/pdf-native-resource-witness.mjs';
+import {readNativePageResourceWitness,attestHorizontalFont,deriveNativeUnderlineWitness,preservedForeignFontSlotsClear} from '../src/pdf-native-resource-witness.mjs';
 const N=PDFName.of,sha=x=>createHash('sha256').update(x).digest('hex');
 const raw='BT /Courier 12 Tf 1 0 0 1 20 80 Tm (ZX4180) Tj ET\n20 78 30 .5 re f\nBT /Courier 12 Tf 1 0 0 1 50 80 Tm ( NEXT) Tj ET\n';
 async function inputs(add=''){
@@ -141,4 +141,28 @@ test('opt-in ordered witness pins exact bytes and owners, and rejects cross-stre
  reopened.node.set(N('Contents'),loaded.context.obj(refs));
  another.node.set(N('Contents'),refs[1]);
  assert.equal(await readNativePageResourceWitness(args),null,'operator content shared with a neighbor page is not owned');
+});
+
+test('graph-bound absent-encoding embedded foreign font preserves exact original slots but can never be selected',async()=>{
+ const x=await inputs('/Foreign 10 Tf BT 1 0 0 1 20 35 Tm (x) Tj ET\n'),ctx=x.document.context,p=x.document.getPage(0);
+ const fontFile=ctx.register(ctx.flateStream(new Uint8Array([1,2,3,4]))),descriptor=ctx.obj({Type:'FontDescriptor',FontName:'ForeignFont',Flags:4,FontFile2:fontFile}),dref=ctx.register(descriptor),font=ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'ForeignFont',FontDescriptor:dref}),ref=ctx.register(font);
+ p.node.setFontDictionary(N('Foreign'),ref);
+ const params={...x,ordered:true,scopedOriginalSha:'a'.repeat(64),adaptiveDecorationResources:true};
+ assert.equal(await readNativePageResourceWitness({...params,adaptiveDecorationResources:false}),null);
+ const proof=await readNativePageResourceWitness(params);assert.ok(proof?.adaptiveDecorationResourceClosure);assert.equal(proof.fonts['/Foreign']?.preservedForeignEncodingAbsent,true);
+ assert.equal(proof.preservedForeignFontSlots.length,1);assert.equal(proof.preservedForeignFontSlots[0].ordinal,2);
+ const {tokenize,quotedShowOps}=await import('../src/pdf-native-row-span-pilot.mjs'),slots=quotedShowOps(tokenize(x.text));
+ assert.equal(preservedForeignFontSlotsClear(proof,slots,[0,1]),true);
+ assert.equal(preservedForeignFontSlotsClear(proof,slots,[2]),false);
+ assert.equal(preservedForeignFontSlotsClear(proof,slots.map((q,i)=>i===2?{...q,to:q.to+1}:q),[0]),false);
+ assert.equal(attestHorizontalFont(proof.fonts,'/Foreign',{name:'ForeignFont',fontMatrix:[.001,0,0,.001,0,0],vertical:false,isType3Font:false}),null);
+ assert.ok(attestHorizontalFont(proof.fonts,'/Courier',{name:'Courier',fontMatrix:[.001,0,0,.001,0,0],vertical:false,isType3Font:false}));
+ for(const text of [x.text.replace('/Foreign 10 Tf BT','/Foreign 0 Tf BT'),x.text.replace('/Foreign 10 Tf BT','/Foreign -1 Tf BT'),x.text.replace('/Foreign 10 Tf BT','/Foreign 10 Tf'),x.text.replace('/Foreign 10 Tf BT','/Unknown 10 Tf BT')]){
+  ctx.assign(x.ref,ctx.flateStream(text));assert.equal(await readNativePageResourceWitness({...params,expectedDecodedSha:sha(text)}),null);
+ }
+ ctx.assign(x.ref,ctx.flateStream(x.text));
+ for(const bad of [undefined,0,32,36,4.5]){if(bad===undefined)descriptor.delete(N('Flags'));else descriptor.set(N('Flags'),ctx.obj(bad));assert.equal(await readNativePageResourceWitness(params),null);}
+ descriptor.set(N('Flags'),ctx.obj(4));
+ descriptor.delete(N('FontFile2'));assert.equal(await readNativePageResourceWitness(params),null);descriptor.set(N('FontFile2'),fontFile);
+ font.set(N('Encoding'),ctx.obj({Type:'Encoding',Differences:[0,'A']}));assert.equal(await readNativePageResourceWitness(params),null);
 });

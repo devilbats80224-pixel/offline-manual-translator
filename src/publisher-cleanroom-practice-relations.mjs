@@ -1,6 +1,7 @@
 // Bounded reusable source grammar for printed cleaning instructions, exact
 // product identities, safety and section labels. Split phrases require their
 // source neighbor; ambiguous damaged OCR fragments do not match.
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const headers={
  'Required Materials and Equipment':'所需材料與設備','Chamber Body Cleaning':'腔室本體清潔',
  'Gas Box Cleaning':'氣體箱清潔','MCA Heater Cleaning':'MCA 加熱器清潔',
@@ -12,6 +13,9 @@ export function readPublisherCleanroomPractice(t,ctx){
  if((m=t.match(/^Step\s*(\d+):$/u)))return '步驟 '+m[1]+'：';
  if((m=t.match(/^(\d+) of (\d+)$/u))&&Number(m[1])<=Number(m[2])&&ctx.prev==='Page #'&&ctx.next==='Last Reviewed/Update Date')return '第 '+m[1]+' 頁，共 '+m[2]+' 頁';
  if((m=t.match(/^(?:(\d+) )?(\*?Producer®) is a registered trademark of (Applied Materials, Inc\.)$/u)))return (m[1]?m[1]+' ':'')+m[2]+' 為 '+m[3]+' 的註冊商標。';
+ // Exact independently reviewed printed singular legal attribution. Keep
+ // the existing Producer variants; no new entity, punctuation or role.
+ if((m=t.match(/^(\*Centura®) is a registered trademark of (Applied Materials, Inc\.)$/u))&&boundedSourceSHA256(t)==='994a1fdd1b4bf4e160975cb8e4fdb24b97c8a8cdcbb080e464b7ea0f507e242c')return m[1]+' 為 '+m[2]+' 的註冊商標。';
  if((m=t.match(/^(\*?(?:Endura®|Quantum®|Producer®)) and (Applied Materials®) are registered trademarks of (Applied Materials, Inc\.)$/u)))return m[1]+' 與 '+m[2]+' 為 '+m[3]+' 的註冊商標。';
  if(t==='• Adhere to Lock-Out/Tag-Out (LOTO) procedures.')return '• 遵守上鎖／掛牌（LOTO）程序。';
  if(t==='• Wear appropriate PPE (gloves, goggles, cleanroom garments).')return '• 穿戴適當的個人防護裝備（PPE），包括手套、護目鏡及無塵衣。';
