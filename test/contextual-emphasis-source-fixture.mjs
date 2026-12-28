@@ -58,7 +58,7 @@ export async function verifyContextualEmphasisSourceFixture(root){
    }
   }finally{await task.destroy();}
  }
- assert.equal(positive,9);return {positive,negative,repeatedPrecondition:await verifyRepeatedReservationPreconditionSourceFixture(root),sourceOnly:true,actualPaint:false};
+ assert.equal(positive,9);return {positive,negative,repeatedPrecondition:await verifyRepeatedReservationPreconditionSourceFixture(root),countedSkuColor:await verifyCountedSkuColorSourceFixture(root),sourceOnly:true,actualPaint:false};
 }
 
 // The actual current 454d MIT row has an already verified semantic target,
@@ -111,4 +111,59 @@ export async function verifyRepeatedReservationPreconditionSourceFixture(root){
   const old=u.tr;u.tr+='!';u.tr=old;assert.equal(binding.current(),false);
   return {positive:1,negative:negatives.length+2,sourceOnly:true,actualPaint:false};
  }finally{await task.destroy();}
+}
+
+// Actual fixed51 Fo35 full-SKU counted source style refusals. Read only the
+// existing source page; no original text, PDF output or paint grant.
+export async function verifyCountedSkuColorSourceFixture(root){
+ const file=path.join(root,'fixtures','foamtec-35.pdf'),bytes=await readFile(file),edition=H(bytes);
+ assert.equal(await realpath(file),file);assert.equal(edition,'fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f');
+ const task=getDocument({data:new Uint8Array(bytes),disableFontFace:false,useSystemFonts:true,fontExtraProperties:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ const {createCanvas}=await import('@napi-rs/canvas'),{bindNativeItemOwnershipDocument,nativeSingleLineRawSourceMatches}=await import('../src/native-item-ownership.mjs'),{prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfInk,pdfInlineSkuMarks,pdfVectorMarks,pdfNativeBoundSkuInkSplit}=await import('../src/pdf-style.mjs');
+ const pins=[[22,'57cda44b9a935c1f972e5ac714aa23f2b772d3138062a5502ae2dc7b94687168','5b73da7c7350b57e846fa0844f8ad47312e625d3a71931d8a3db584df2f7af2e',true],[27,'8e367be4d95d0093a350a2439f218ef32590b63515989b14823a44e68f273423','0fb7a6c39ecbc87adc9ca6de7daebf44c27dec444d0f7af9fd73152b1b58097c',true],[28,'645d1d20dce4c5e3cfd7c15155c8a57f842d646eef4441c877873a67dc0d7ee4','120cc74be70c2ca6398deb12a79cf7f77985e1bbe5d15481600d838823236554',false]];
+ let admitted=0,held=0,paired=0,negatives=0;
+ try{
+  const p=await(await task.promise).getPage(1),raw=await p.getTextContent(),list=await p.getOperatorList(),{section}=await extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:1,OPS}),sections=[section],doc={fileDigest:edition,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},lookup=indexPdfPageFonts(raw.items),marks=pdfVectorMarks(list,OPS),nativePageLines=section.units.map(u=>u.orig),v=p.getViewport({scale:2.7});
+  for(const [ordinal,sourceSHA,targetSHA,positive] of pins){
+   const unit=section.units[ordinal-1],source=unit.orig,target=readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:1});assert.equal(H(source),sourceSHA);assert.equal(H(target),targetSHA);unit.put(target);assert.equal(unit.boxes.length,1);
+   const box=unit.boxes[0],runs=box.styleRuns.map(r=>({...r,...pdfFontTraits(p.commonObjs.get(lookup(r)))})),inline=pdfInlineSkuMarks(marks,runs,box,target),run=runs[0],args={doc,section,unit,box,run,rawItems:raw.items,list,ops:OPS,marks:inline,edition,current:()=>true};
+   assert.equal(nativeSingleLineRawSourceMatches(doc,1,ordinal-1,raw.items),true);
+   assert.equal(pdfNativeBoundSkuInkSplit(run,box.y,inline),null);
+   const proof=prepareNativeCountedSkuInkSource(args);
+   if(!positive){assert.equal(proof,null);held++;continue;}
+   assert.ok(proof?.current());assert.equal(proof.sourceSHA,sourceSHA);assert.equal(proof.paintAuthority,false);assert.ok(proof.matchesMark(inline[0]));admitted++;
+   // Independent actual source pixels, no font/target/physical authority.
+   const low=box.y-box.h*.22,high=low+Math.ceil(box.h*1.12*2.5)/2.5,[l,t]=v.convertToViewportPoint(box.x,high),[r,b]=v.convertToViewportPoint(box.x+box.w,low),x=Math.floor(l),y=Math.floor(t),w=Math.ceil(r)-x,h=Math.ceil(b)-y,planes=[];
+   assert.ok(w*h<70000);
+   for(const filter of [null,(i,o)=>![OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText].includes(o.fnArray[i])]){
+    const canvas=createCanvas(w,h);try{const g=canvas.getContext('2d',{alpha:false,colorSpace:'srgb',willReadFrequently:true});await p.render({canvas,viewport:v,background:'white',transform:[1,0,0,1,-x,-y],...(filter?{operationsFilter:filter}:{})}).promise;planes.push(g.getImageData(0,0,w,h).data.slice());}finally{canvas.width=canvas.height=1;}
+   }
+   const sample=(left,right)=>{const a=Math.floor(left)-x,z=Math.ceil(right)-x;assert.ok(a>=0&&z>a&&z<=w);const regions=planes.map(p=>{const out=new Uint8ClampedArray((z-a)*h*4);for(let i=0;i<h;i++)out.set(p.subarray((i*w+a)*4,(i*w+z)*4),i*(z-a)*4);return out;});return pdfInk(...regions);};
+   const runInk=runs.map(run=>{const [L]=v.convertToViewportPoint(run.x+Math.min(.21,run.w*.09),high),[R]=v.convertToViewportPoint(run.x+run.w-Math.min(.21,run.w*.09),low);return sample(L,R);});
+   const [L]=v.convertToViewportPoint(run.x+.21,high),[R]=v.convertToViewportPoint(run.x+run.w-.21,low),[a]=v.convertToViewportPoint(proof.left,high),[z]=v.convertToViewportPoint(proof.right,low),g=.3*2.5,colors=[sample(L,a-g),sample(a+g,z-g),sample(z+g,R)];
+   const split=nativeCountedSkuInkRuns(proof,run,colors);
+   if(split&&runInk.slice(1).every(Boolean)){
+    const plan=pdfEmphasisPlan([...split,...runs.slice(1).map((r,j)=>({...r,ink:runInk[j+1]}))],target,{source,edition,page:1,ordinal,nativePageLines,singleLine:true});
+    assert.deepEqual(plan?.base,{bold:false,italic:false,ink:'rgb(0, 0, 0)'});assert.deepEqual(plan?.spans,[{target:proof.code,bold:false,italic:false,ink:'rgb(0, 112, 192)'}]);paired++;
+   }
+   // Negative source identities, scope, wrong/missing native blue and wrong
+   // target; the original exact semantic reading is never changed by the helper.
+   const wrongItems=raw.items.slice(),owned=wrongItems.findIndex(r=>r.str===run.text&&r.transform[4]===run.x&&r.transform[5]===run.y);assert.ok(owned>=0);wrongItems[owned]={...wrongItems[owned],width:wrongItems[owned].width+.01};
+   for(const bad of [{...args,rawItems:wrongItems},{...args,edition:'0'.repeat(64)},{...args,marks:[{...inline[0],mark:{...inline[0].mark,pathIndex:inline[0].mark.pathIndex+1}}]},{...args,marks:[...inline,...inline]},{...args,run:{...run,x:run.x+.1}}]){assert.equal(prepareNativeCountedSkuInkSource(bad),null);negatives++;}
+   // Stable source hashes deliberately exclude the process-local font alias.
+   // The live actual run must nevertheless retain its exact item ref/alias.
+   const aliasProof=prepareNativeCountedSkuInkSource(args),priorItem=raw.items[owned];assert.ok(aliasProof?.current());
+   try{raw.items[owned]={...priorItem,fontName:'foreign-native-alias'};
+    assert.equal(nativeSingleLineRawSourceMatches(doc,1,ordinal-1,raw.items),true);
+    assert.equal(prepareNativeCountedSkuInkSource(args),null);
+    assert.equal(aliasProof.current(),false);
+   }finally{raw.items[owned]=priorItem;}
+   assert.equal(aliasProof.current(),false);assert.ok(prepareNativeCountedSkuInkSource(args)?.current());negatives+=4;
+   const foreign=structuredClone(list);foreign.argsArray[inline[0].mark.pathIndex-5][0]='#000000';assert.equal(prepareNativeCountedSkuInkSource({...args,list:foreign}),null);negatives++;
+   assert.equal(nativeCountedSkuInkRuns(proof,run,['rgb(0, 0, 0)','rgb(0, 0, 0)','rgb(0, 0, 0)']),null);assert.equal(nativeCountedSkuInkRuns({...proof},run,colors),null);negatives+=2;
+   unit.put(target.replace(proof.code,proof.code+'X'));assert.equal(prepareNativeCountedSkuInkSource(args),null);assert.equal(proof.current(),false);unit.put(target);assert.equal(proof.current(),false);negatives+=3;
+  }
+ }finally{await task.destroy();}
+ assert.equal(admitted,2);assert.equal(held,1);assert.equal(paired,2);
+ return {sourceAdmitted:admitted,partialHeld:held,actualLocalColorPlan:paired,negative:negatives,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'};
 }

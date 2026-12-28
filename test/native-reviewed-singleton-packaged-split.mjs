@@ -13,6 +13,7 @@ import {chromium} from '@playwright/test';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import {readGenericUiSaveReport} from './native-reviewed-generic-ui-proof.mjs';
 import {openAdvanced} from './open-advanced.mjs';
+import {installSingletonReceiptObserver,readSingletonReceiptPart,readSingletonSaveReceipt} from './native-reviewed-singleton-receipt-transfer.mjs';
 import {reviewedSingletonWorkerDiagnosticStage,reviewedSingletonPhaseRecipeSHA} from '../src/pdf-native-worker-boundary.mjs';
 import {reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonCompositionDiagnostic} from '../src/native-reviewed-singleton-carrier.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -176,22 +177,12 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
   if(mode==='sop'){bootstrapStage='sop-parent-ready';await page.waitForFunction(()=>window.ready===true,null,{timeout:120000});frame=page.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(frame);}
   bootstrapStage='packed-worker-ready';await frame.waitForFunction(v=>document.querySelector('script[data-native-pdf-worker]')?.dataset.nativePdfWorker===v&&typeof globalThis.__reviewedSingletonSplitProbe==='function',workerVersion,{timeout:120000});
   bootstrapStage='reviewed-serif-package';const compactAssets=await frame.evaluate(()=>globalThis.__inspectReviewedSerifPackage());assert.ok(compactAssets&&compactAssets.faces.length===2&&compactAssets.paintAuthority===false);for(const face of compactAssets.faces){const bytes=await readFile('assets/native-reviewed-serif-'+face.role.toLowerCase()+'.otf');assert.equal(H(bytes),face.sha);assert.equal(bytes.length,face.bytes);}console.log(JSON.stringify({stage:'reviewed-serif-packaged-custody',mode,schema:compactAssets.schema,scopeSHA:compactAssets.scopeSHA,faces:compactAssets.faces,paintAuthority:false}));
-  async function runUi({source,sourceSha,wire,pages}){
-   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};let fallbackComposition=null;
+  async function runUi({source,sourceSha,wire,pages,previewOnly=false,mobilePreview=false}){
+   const ui=await browser.newContext({acceptDownloads:true,serviceWorkers:'block',...(previewOnly===true&&mobilePreview===true?{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true}:{})});let outward=0,stage='upload',view=null,pointerComplete=false,downloadObserved=false,pageCrashed=false,pageClosed=false,frameDetached=false;const workerPhases={save:[],preview:[]};let fallbackComposition=null;
    const captureTrace=async phase=>{try{if(view)workerPhases[phase]=projectSingletonPhaseTrace(await view.evaluate(()=>globalThis.__takeReviewedSingletonPhaseTrace?.()??[]),wire);}catch{}};
    try{
     await ui.addInitScript({content:compiled});
-    await ui.addInitScript(edition=>{
-     const Native=globalThis.MessageChannel,receipts={save:[],preview:[]};let phase='';
-     Object.defineProperty(globalThis,'__singletonObservePhase',{value:p=>{phase=p;}});
-     Object.defineProperty(globalThis,'__singletonObserved',{value:p=>receipts[p]?.map(r=>({...r,bytes:Array.from(r.bytes),clean:Array.from(r.clean)}))??[]});
-     globalThis.MessageChannel=class extends Native{
-      constructor(){super();this.port1.addEventListener('message',e=>{const d=e.data;
-       if(!receipts[phase]||receipts[phase].length>=5||d?.kind!=='singleton-scoped-reviewed'||d.sourceSha!==edition||!(d.bytes instanceof Uint8Array)||!(d.clean instanceof Uint8Array)||d.bytes.length+d.clean.length>32*1024*1024)return;
-       receipts[phase].push({binding:d.binding,bytes:d.bytes.slice(),clean:d.clean.slice()});
-      });}
-     };
-    },sourceSha);
+    await ui.addInitScript(installSingletonReceiptObserver,sourceSha);
     await ui.route(/^https?:/u,r=>{const q=r.request(),u=new URL(q.url());if(q.method()==='GET'&&q.isNavigationRequest()&&u.origin===base&&[parentPath,'/offline-manual-translator/sop-full.html'].includes(u.pathname))return r.continue();outward++;return r.abort();});
     await ui.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
     const p=await ui.newPage();p.on('crash',()=>{pageCrashed=true;});p.on('close',()=>{pageClosed=true;});p.on('framedetached',frame=>{if(frame===view)frameDetached=true;});await p.goto(base+parentPath,{waitUntil:'load',timeout:120000});view=p;
@@ -201,12 +192,42 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     }else{
      await p.waitForFunction(()=>window.ready===true,null,{timeout:120000});
      view=p.frames().find(f=>f.url()===base+'/offline-manual-translator/sop-full.html');assert.ok(view);
-     await p.evaluate(bytes=>{const f=document.querySelector('iframe'),c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaTerminal=null;window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:window.readyNonce,page:1,file:new File([new Uint8Array(bytes)],'public-reviewed-singleton.pdf',{type:'application/pdf'})},location.origin,[c.port2]);},Array.from(source));
+     await p.evaluate(bytes=>{const f=document.querySelector('iframe'),c=new MessageChannel(),id='0123456789abcdef0123456789abcdef';window.qaTerminal=null;window.qaPort=c.port1;c.port1.onmessage=({data})=>{if(data?.id===id&&['sop:full-accepted:v1','sop:full-error:v1'].includes(data.type))window.qaTerminal=data.type;};c.port1.start();f.contentWindow.postMessage({type:'sop:full-open:v1',id,nonce:window.readyNonce,page:1,file:new File([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],'public-reviewed-singleton.pdf',{type:'application/pdf'})},location.origin,[c.port2]);},Buffer.from(source.buffer,source.byteOffset,source.byteLength).toString('base64'));
      await p.waitForFunction(()=>window.qaTerminal!==null,null,{timeout:120000});assert.equal(await p.evaluate(()=>window.qaTerminal),'sop:full-accepted:v1');await disable(view);await view.locator('#go').click({timeout:15000});
     }
     stage='translation';await view.waitForFunction(n=>document.getElementById('status')?.dataset.bad==='true'||document.getElementById('save')?.disabled===false&&document.querySelectorAll('#results > section').length===n,pages,{timeout:240000});assert.equal(await view.locator('#status').evaluate(e=>e.dataset.bad==='true'),false);
     const sourceReading=view.locator('#results > section').nth(wire.pageNumber-1).locator('[data-reviewed-native-singleton-reading=true]');
     const sourceReadingPresent=await sourceReading.count()===1;
+    const logReceipt=(phase,metadata,parts)=>console.log(JSON.stringify({stage:'singleton-receipt-readback',mode,phase,observedCount:metadata?.count??0,observedBytes:metadata?.observedBytes??0,peakRetainedBytes:metadata?.peakRetainedBytes??0,retainedBytes:metadata?.retainedBytes??0,verifiedTransferBytes:parts.reduce((n,r)=>n+(r?.transferredBytes??0),0),verifiedChunks:parts.reduce((n,r)=>n+(r?.chunks??0),0),largestVerifiedChunk:Math.max(0,...parts.map(r=>r?.largestChunk??0))}));
+    const provePreview=async(save=null)=>{
+    // Clear a prior progressive preview through the real disclosure and
+    // close control; the following click must build a fresh current frame.
+    if(await view.locator('#pdf-compare').isVisible())await (await openAdvanced(view,'pdf-compare-close',{timeout:15000})).click({timeout:15000});
+    await view.waitForFunction(()=>document.getElementById('pdf-compare')?.hidden===true,null,{timeout:15000});
+    stage='preview';await view.evaluate(()=>{globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('preview');});await view.locator('#pdf-compare-open').click({timeout:15000});
+    const select=view.locator('#pdf-compare-page');if(await select.inputValue()!==String(wire.pageNumber))await select.selectOption(String(wire.pageNumber),{timeout:15000});
+    await view.waitForFunction(page=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page===String(page)&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},wire.pageNumber,{timeout:120000});
+    const visual=await view.locator('#pdf-compare-stage').evaluate(e=>JSON.parse(e.dataset.reviewedSingletonStage??'null')),preview=await view.evaluate(()=>{window.__singletonObservePhase('');return window.__singletonObserved('preview');});await captureTrace('preview');
+    if(visual?.stage!=='preview-proved'||visual.placed!==wire.nativeSingleton.rows.length||preview?.count!==1){logReceipt('preview',preview,[]);return {stage:visual?.stage??'preview-no-admission',composition:reviewedSingletonCompositionDiagnostic(visual?.stage,visual?.composition),workerStage:reviewedSingletonWorkerDiagnosticStage(visual?.workerStage),workerPage:Number.isSafeInteger(visual?.workerPage)&&visual.workerPage===wire.pageNumber?visual.workerPage:null,saveVerified:save!==null,previewVerified:false,workerPhases};}
+    const b=preview;
+    if(b.binding?.sourceSha!==sourceSha||save&&(save.binding.finalSha!==b.binding?.finalSha||save.binding.cleanSha!==b.binding?.cleanSha)){logReceipt('preview',b,[]);return {stage:'same-carrier-held',saveVerified:save!==null,previewVerified:false,workerPhases};}
+    // Independently stream-hash actual Preview final bytes; no complete
+    // Preview PDF retained in Node. Same private browser snapshot supplies
+    // the independently rendered visual pixel proof.
+    const previewBytes=await readSingletonReceiptPart(view,'preview','bytes',b.bytesLength,b.binding.finalSha),previewClean=save===null?await readSingletonReceiptPart(view,'preview','clean',b.cleanLength,b.binding.cleanSha):null;
+    logReceipt('preview',b,[previewBytes,previewClean]);
+    if(!previewBytes||save===null&&!previewClean)return {stage:'same-carrier-held',saveVerified:save!==null,previewVerified:false,workerPhases};
+    const actualVisible=await view.evaluate(x=>window.__singletonVisiblePreview(x),{original:Buffer.from(source.buffer,source.byteOffset,source.byteLength).toString('base64'),expectedSHA:b.binding.finalSha,page:wire.pageNumber,scopes:b.binding.scopes});
+    if(!actualVisible||outward!==0||!await view.evaluate(()=>window.__singletonRelease('preview')))return {stage:'visible-independent-held',saveVerified:save!==null,previewVerified:false,workerPhases};
+    return {stage:save===null?'actual-ui-preview-only':'actual-ui-preview-proved',saveVerified:save!==null,previewVerified:true,binding:b.binding,workerPhases,select};
+    };
+    // Explicit diagnostic lane only. Same actual package/source/phase trace,
+    // independent final/clean byte digests and real visible pixel proof. It
+    // returns before Save, report download, and reopened-output acceptance.
+    if(previewOnly===true){
+     const {select,...outcome}=await provePreview();
+     return {...outcome,saveVerified:false,scope:'selected-page-visible-only',wholeDocumentSemanticAcceptance:false,viewportMode:mobilePreview===true?'mobile-chromium-emulation':'desktop-chromium'};
+    }
     stage='save';await view.evaluate(()=>{
      globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('save');
      const control=document.getElementById('save');let clicks=0;
@@ -220,7 +241,11 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     stage='save-report';const [reportFile]=await Promise.all([p.waitForEvent('download',{timeout:30000}),(await openAdvanced(view,'layout-report',{timeout:15000})).click({timeout:15000})]);let report;
     try{report=JSON.parse(await readFile(await reportFile.path(),'utf8'));}finally{await reportFile.delete();}
     const saveStage=report.find(r=>r.kind==='native-reviewed-singleton-boundary'&&r.page===wire.pageNumber),rows=report.filter(r=>r.kind==='native-searchable-reviewed-singleton'&&r.page===wire.pageNumber);
-    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save.length!==1)return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),composition:reviewedSingletonCompositionDiagnostic(saveStage?.stage,saveStage?.composition),reopenStage:saveStage?.stage==='save-reopen-held'?reviewedSingletonReopenDiagnosticStage(saveStage.reopenStage):null,reopenBound:saveStage?.stage==='save-reopen-held'&&saveStage?.reopenStage==='graph-bound'?reviewedSingletonReopenBoundDiagnostic(saveStage.reopenBound):null,workerStage:reviewedSingletonWorkerDiagnosticStage(saveStage?.workerStage),workerPage:Number.isSafeInteger(saveStage?.workerPage)&&saveStage.workerPage>0&&saveStage.workerPage<=pages?saveStage.workerPage:null,saveVerified:false,workerPhases};
+    if(saveStage?.stage!=='save-reopen-proved'||saveStage.placed!==wire.nativeSingleton.rows.length||rows.length!==wire.nativeSingleton.rows.length||save?.count!==1){logReceipt('save',save,[]);return {stage:saveStage?.stage??(sourceReadingPresent?(await sourceReading.count()===1?'save-reading-unregistered':'save-reading-revoked'):'save-reading-not-current'),composition:reviewedSingletonCompositionDiagnostic(saveStage?.stage,saveStage?.composition),reopenStage:saveStage?.stage==='save-reopen-held'?reviewedSingletonReopenDiagnosticStage(saveStage.reopenStage):null,reopenBound:saveStage?.stage==='save-reopen-held'&&saveStage?.reopenStage==='graph-bound'?reviewedSingletonReopenBoundDiagnostic(saveStage.reopenBound):null,workerStage:reviewedSingletonWorkerDiagnosticStage(saveStage?.workerStage),workerPage:Number.isSafeInteger(saveStage?.workerPage)&&saveStage.workerPage>0&&saveStage.workerPage<=pages?saveStage.workerPage:null,saveVerified:false,workerPhases};}
+    stage='save-receipt-readback';
+    const receipt=await readSingletonSaveReceipt(view,save,sourceSha),{saveBytes,saveClean}=receipt;
+    logReceipt('save',save,[saveBytes,saveClean]);
+    if(!receipt.saveVerified)return {stage:'same-carrier-held',saveVerified:false,previewVerified:false,workerPhases};
     stage='generic-save-receipt';const genericReceipt=readGenericUiSaveReport(report,H(output),wire.pageNumber,pages);
     const genericBodies=genericReceipt?await view.locator('#results > section').evaluateAll((xs,selectedPages)=>{
      const out={};for(const section of xs){const label=section.querySelector('h3')?.textContent?.match(/^PDF 第 (\d+) 頁$/u),page=Number(label?.[1]);if(!selectedPages.includes(page))continue;
@@ -229,19 +254,10 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
      }return out;
     },genericReceipt.pages.map(p=>p.page)):null;
     if(genericReceipt&&(!genericBodies||genericReceipt.pages.some(p=>!Array.isArray(genericBodies[p.page]?.source)||!Array.isArray(genericBodies[p.page]?.target))))return {stage:'generic-body-held',saveVerified:false,previewVerified:false,workerPhases};
-    // Clear a prior progressive preview through the real disclosure and
-    // close control; the following click must build a fresh current frame.
-    if(await view.locator('#pdf-compare').isVisible())await (await openAdvanced(view,'pdf-compare-close',{timeout:15000})).click({timeout:15000});
-    await view.waitForFunction(()=>document.getElementById('pdf-compare')?.hidden===true,null,{timeout:15000});
-    stage='preview';await view.evaluate(()=>{globalThis.__takeReviewedSingletonPhaseTrace?.();window.__singletonObservePhase('preview');});await view.locator('#pdf-compare-open').click({timeout:15000});
-    const select=view.locator('#pdf-compare-page');if(await select.inputValue()!==String(wire.pageNumber))await select.selectOption(String(wire.pageNumber),{timeout:15000});
-    await view.waitForFunction(page=>{const s=document.getElementById('pdf-compare-stage')?.dataset;return s?.page===String(page)&&s.ready==='true'&&s.imagesReady==='true'&&s.updating!=='true';},wire.pageNumber,{timeout:120000});
-    const visual=await view.locator('#pdf-compare-stage').evaluate(e=>JSON.parse(e.dataset.reviewedSingletonStage??'null')),preview=await view.evaluate(()=>{window.__singletonObservePhase('');return window.__singletonObserved('preview');});await captureTrace('preview');
-    if(visual?.stage!=='preview-proved'||visual.placed!==wire.nativeSingleton.rows.length||preview.length!==1)return {stage:visual?.stage??'preview-no-admission',composition:reviewedSingletonCompositionDiagnostic(visual?.stage,visual?.composition),workerStage:reviewedSingletonWorkerDiagnosticStage(visual?.workerStage),workerPage:Number.isSafeInteger(visual?.workerPage)&&visual.workerPage===wire.pageNumber?visual.workerPage:null,saveVerified:true,previewVerified:false,workerPhases};
-    const a=save[0],b=preview[0];
-    if(a.binding.finalSha!==b.binding.finalSha||a.binding.cleanSha!==b.binding.cleanSha||a.binding.sourceSha!==sourceSha||b.binding.sourceSha!==sourceSha||H(new Uint8Array(a.bytes))!==a.binding.finalSha||H(new Uint8Array(b.bytes))!==b.binding.finalSha||H(new Uint8Array(a.clean))!==a.binding.cleanSha)return {stage:'same-carrier-held',saveVerified:true,previewVerified:false,workerPhases};
-    const actualVisible=await view.evaluate(x=>window.__reviewedSingletonVisibleCheck(x),{original:Array.from(source),candidate:b.bytes,page:wire.pageNumber,scopes:b.binding.scopes});
-    if(!actualVisible||outward!==0)return {stage:'visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
+    const previewResult=await provePreview(save);
+    const {select,...previewOutcome}=previewResult;
+    if(!previewOutcome.previewVerified)return previewOutcome;
+    const a=save;
     if(genericReceipt){
      stage='generic-preview';
      for(const r of genericReceipt.pages){
@@ -251,7 +267,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
       if(!actualGeneric||outward!==0)return {stage:'generic-visible-independent-held',saveVerified:true,previewVerified:false,workerPhases};
      }
     }
-    return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:new Uint8Array(a.bytes),clean:new Uint8Array(a.clean),output,workerPhases,...(genericReceipt?{genericReceipt,genericBodies}: {})};
+    return {stage:'actual-ui-preview-save',saveVerified:true,previewVerified:true,binding:a.binding,bytes:saveBytes.bytes,clean:saveClean.bytes,output,workerPhases,...(genericReceipt?{genericReceipt,genericBodies}: {})};
    }catch(error){if(stage==='save'||stage==='preview')await captureTrace(stage);
     if(stage==='save'){
      let diagnostic={domCurrent:false};try{diagnostic=await view.evaluate(()=>globalThis.__singletonSaveDispatchState?.()??{domCurrent:false});}catch{}
@@ -261,7 +277,7 @@ export async function createPackagedSingletonSplitProbe(mode,glyphMetrics){
     }
     return {stage,saveVerified:false,previewVerified:false,workerPhases,...(fallbackComposition?{fallbackComposition}: {})};}finally{await ui.close();}
   }
-  return {packageSHA,workerVersion,runUi,async runCompleteGroupFit({source,wire,faces}){
+  return {packageSHA,workerVersion,runUi,runPreview:args=>runUi({...args,previewOnly:true}),async runCompleteGroupFit({source,wire,faces}){
    assert.equal(mode,'ordinary');assert.deepEqual(faces.map(f=>f.style),['Regular','Bold']);let cleared=false;
    try{
     for(const f of faces){const bytes=await readFile(f.fontPath);assert.equal(H(bytes),f.faceSHA);assert.ok(await frame.evaluate(x=>globalThis.__loadReviewedCompleteGroupFont(x),{style:f.style,faceSHA:f.faceSHA,base64:bytes.toString('base64'),advances:f.advances}),'actual Chromium signed Serif face load held');}
