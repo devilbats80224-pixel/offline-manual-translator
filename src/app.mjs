@@ -90,7 +90,7 @@ import {semiconductorNames} from './semiconductor-names.mjs';
 import {chamberContexts,detectDocumentChamber,resolveChamberComponentDraft,resolveChamberMethodDraft,resolveChamberEvaluationDraft} from './chamber-context.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {openOCR} from './ocr-engine.mjs';
-import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,chooseImageLanes,sourceImageWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
+import {prefetchImagePages,chooseBatchImagePrefetchOwner,scanImageGroups,chooseImageLanes,sourceImageWorkload,sourceImageRecognitionWorkload,createImageRecognitionCounter,createDocumentOCRSession,createImagePipelineTiming,createOrderedImageCommitBuffer} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDecision} from './image-review.mjs';
 import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-vector-ocr-owner.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
@@ -3796,7 +3796,7 @@ async function runBatch(eligible){
   const prefetch=usePrefetch?prefetchImagePages((emit,signal)=>withDocumentOCR(j,signal,async(ocr)=>{
     if(!prefetch.ownedBy(j))return;
     const last=j.doc.sections.length;
-    const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
+    const lanes=eligible.length>1?1:chooseImageLanes({pages:last-first+1,workload:sourceImageWorkload(j.doc,first,last),recognitionWorkload:sourceImageRecognitionWorkload(j.doc,first,last),memory:navigator.deviceMemory,cores:navigator.hardwareConcurrency,pointer:matchMedia('(pointer: fine)').matches?'fine':'coarse'});
     if(current===j){$('progress').dataset.ocrLanes=String(lanes);
      delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;}
     await scanImageGroups((from,to,deliver,stopped,lane)=>scanImageRange(j,from,to,deliver,stopped,ocr,lane),{
