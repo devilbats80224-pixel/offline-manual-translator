@@ -75,6 +75,9 @@ test('actual embedded native glyph source rows with overlapping metric envelopes
   assert.notDeepEqual(previous,original);
   const merged=mergeReviewedDamagedPreviewPixels(original,previous,isolated,240,120,[],undefined,{allowIdenticalPrior:true});
   assert.ok(merged,'actual prior and selected target deltas are physically compatible');assert.ok(merged.changed>0);
+  const legacyNeighbor=await prepareNativeProtectedNeighborSupport({plan,source,cleanPdf:clean,sourceSha,cleanSha,pageNumber:1,expectedOriginal:before,expectedClean:after,open,createCanvas,scale:1,current});
+  assert.ok(legacyNeighbor);
+  assert.equal(nativeProtectedNeighborTargetCurrent(legacyNeighbor,{target:merged.merged,current}),false,'actual prior pristine host gate RED on independently rendered changed neighboring heading');
   assert.equal(nativeProtectedNeighborHostDeltaCurrent(neighbor,{isolated,base:previous,merged:merged.merged,current}),true,'retain actual prior translated neighbor, not pristine old ink');
   assert.equal(nativeProtectedVectorTargetCurrent(vector,{target:merged.merged,current}),true);
   for(let i=0;i<previous.length;i+=4)if([0,1,2,3].some(k=>previous[i+k]!==original[i+k]))assert.deepEqual(merged.merged.subarray(i,i+4),previous.subarray(i,i+4));

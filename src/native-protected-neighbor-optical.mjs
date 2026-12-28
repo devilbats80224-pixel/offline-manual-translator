@@ -225,7 +225,7 @@ export function nativeProtectedNeighborHostDeltaCurrent(token,{isolated,base,mer
   const fixed=()=>equalReviewedFixedBytes(viewBytes(base),before)&&equalReviewedFixedBytes(viewBytes(merged),after)&&equalReviewedFixedBytes(viewBytes(isolated),candidate);
   if(!p.live()||!fixed()||current()!==true||!p.live()||!fixed())return p.held=true,false;
   for(let j=0;j<p.mask.length;j++)if(p.mask[j]&&(!eq(candidate,p.clean,j*4)||!eq(before,after,j*4)))return p.held=true,false;
-  return fixed()&&p.live()|| (p.held=true,false);
+  return p.live()&&fixed()|| (p.held=true,false);
  }catch{return p.held=true,false;}
 }
 
