@@ -1717,10 +1717,11 @@ async function prepareEngine(){
   try{await ensureEngine();}
   catch(e){status('本機翻譯無法啟用；請重試或複製診斷資訊。',true);}
   finally{loading=false;setButtons();}
-  if(session&&jobs.some(j=>j.doc&&(!finished(j)||awaitingImages(j))))await runBatch(jobs);
   return Boolean(session);
 }
-$('prep').onclick=prepareEngine;
+$('prep').onclick=async()=>{
+ if(await prepareEngine()&&!fullSopOffline&&!regionBusy&&jobs.some(j=>j.doc&&(!finished(j)||awaitingImages(j))))await runBatch(jobs);
+};
 $('engine-copy').onclick=async()=>{if(!engineDiagnostic)return;try{await navigator.clipboard.writeText(JSON.stringify(engineDiagnostic));$('engine-error-detail').textContent='已複製不含文件內容的診斷資訊。';}catch{$('engine-error-detail').textContent=JSON.stringify(engineDiagnostic);}};
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0,nativeHostPreview=null){
   if(!fullSopOffline)await historyBootstrap;
@@ -1997,7 +1998,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
-    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy)await saveHistory(job);}
+    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy||job.resumed&&!job.historyRestored)await saveHistory(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     if(eligible.includes(current)&&readyDocument(current))current?.doc?.prepareReadyNativeSave?.();
     openPdfPreview(current,{automatic:true});return;

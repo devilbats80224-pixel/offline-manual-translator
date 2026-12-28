@@ -97,10 +97,16 @@ try{
  await expect(p.locator('#pdf-compare-stage')).toHaveAttribute('data-page','2');
  assert.equal(await p.evaluate(()=>window.testInferencePosts),noWorker,'exact source reopen must not start OCR or model workers for these native PDFs');
  await p.locator('.remove').click();
- await p.locator('#file').setInputFiles(await payload(docs[4],'changed bytes',true));
+ const changedInput=await payload(docs[4],'changed bytes',true);
+ assert.notEqual(sha(changedInput.buffer),sha(inputs[4].buffer));
+ await p.locator('#file').setInputFiles(changedInput);
  await expect(p.locator('.doc-tab[data-stage=ready]')).toHaveCount(1);
  await expect(p.locator('.doc-tab[data-history-restored=true]')).toHaveCount(0);
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(6);
+ const distinct=await p.locator('#history-list button[data-history-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.historyKey));
+ const stored=await Promise.all(distinct.map(id=>p.evaluate(syntheticHistory,[id,null])));
+ assert.equal(stored.filter(row=>row?.fileDigest===sha(changedInput.buffer)).length,1,'Current exact source gets its own durable history even after content-equivalent cache reuse');
+ assert.equal(stored.filter(row=>row?.fileDigest===sha(inputs[4].buffer)).length,1,'Prior source history remains independently stored');
  await p.locator('.remove').click();
  await openUtility(p,'settings');
  await p.locator('#terms').fill('vacuum chamber = 真空工作腔');
