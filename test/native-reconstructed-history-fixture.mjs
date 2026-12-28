@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {restoreReconstructedReadingPage} from '../src/reconstructed-history-reading.mjs';
+import {nativeReviewedSplitBodyProjectionRevoked} from '../src/native-reviewed-split-body-projection.mjs';
 import {readSplitClipNativeInput,readSplitClipLogicalDraft,readAdjacentLogicalDraft,readAdjacentLogicalIntactMember} from '../src/native-split-clip-runtime.mjs';
 import {nativeParagraphMemberEstablished} from '../src/core.mjs';
 import {captureAutomaticMemberMemory} from '../src/automatic-translation-memory.mjs';
@@ -58,18 +59,18 @@ export async function verifyNativeReconstructedHistory({doc,section,tokens,terms
  // records and the saved physical row. No history receipt target is used.
  const nativeSplitClipReadings=new WeakMap([[originalReceipt,restoreSplitReadings]]);
  const readStart=app.indexOf('function nativeSplitClipSection('),readEnd=app.indexOf('function nativeParagraphSection(',readStart);
- const view=new Function('j','body','nativeSplitClipReadings','readSplitClipNativeInput','termsFor','readSplitClipLogicalDraft','readAdjacentLogicalIntactMember',app.slice(readStart,readEnd)+'return nativeSplitClipSection(j,body);');
+ const view=new Function('j','body','nativeSplitClipReadings','readSplitClipNativeInput','termsFor','readSplitClipLogicalDraft','readAdjacentLogicalIntactMember','nativeReviewedSplitBodyProjectionRevoked',app.slice(readStart,readEnd)+'return nativeSplitClipSection(j,body);');
  const job={doc,sections:[originalReceipt]};
- const printed=view(job,originalReceipt,nativeSplitClipReadings,readSplitClipNativeInput,()=>terms,readSplitClipLogicalDraft,readAdjacentLogicalIntactMember);
+ const printed=view(job,originalReceipt,nativeSplitClipReadings,readSplitClipNativeInput,()=>terms,readSplitClipLogicalDraft,readAdjacentLogicalIntactMember,nativeReviewedSplitBodyProjectionRevoked);
  if(singles.length||groups.length)assert.ok(printed?.current());
  for(const [_,ordinal,,,target] of singles){
   const r=restoreSplitReadings.find(r=>r.ordinal===ordinal-1),index=restoreSplitReadings.indexOf(r);
   assert.equal(printed.targets[index],readSplitClipLogicalDraft(r.token,doc,section.p,section.units[r.ordinal]).text);
  }
  const cardStart=app.indexOf('  if(j){\n   const groups=[...new Set((nativeSplitClipReadings.get(s)'),cardEnd=app.indexOf('  // Fresh committed attempt metadata',cardStart);
- const card=new Function('j','s','nativeSplitClipReadings','readAdjacentLogicalDraft','document','el',app.slice(cardStart,cardEnd));
+ const card=new Function('j','s','nativeSplitClipReadings','readAdjacentLogicalDraft','document','el','main','nativeReviewedSplitBodyProjectionRevoked',app.slice(cardStart,cardEnd));
  const nodes=[],createElement=()=>({dataset:{},children:[],append(...x){this.children.push(...x);}});
- card(job,originalReceipt,nativeSplitClipReadings,readAdjacentLogicalDraft,{createElement},{append:x=>nodes.push(x)});
+ card(job,originalReceipt,nativeSplitClipReadings,readAdjacentLogicalDraft,{createElement},{append:x=>nodes.push(x)},null,nativeReviewedSplitBodyProjectionRevoked);
  assert.equal(nodes.length,groups.length);
  for(const n of nodes)assert.ok(n.children[1].textContent&&n.dataset.nativeAdjacentLogicalReading==='true');
  assert.ok(section.units.every(u=>u.tr===null));

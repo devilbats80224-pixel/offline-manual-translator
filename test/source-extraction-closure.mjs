@@ -54,7 +54,7 @@ export async function compileReconstructedFixture(){
   const source=await readFile(reconstructedFixtureSource,'utf8');
   const body=source.replace(/^import .*;$/gmu,'').replace(/export /gu,'');
   const run=await compileSourceExtraction({sourceURL:reconstructedFixtureSource,source,body,mockImports:['catalog'],
-   suffix:'return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument};'});
+   suffix:'return {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,readPublicReconstructedPrimaryGroups,sealPublicReconstructedBodyDocument,readPublicReconstructedNativeOwnerGroups,readPublicReconstructedFullRawGroups,readReviewedDirectNativeAssociations,readReviewedCompleteNativeAssociations,reviewedCompleteNativeAssociationCandidates,reviewedCompleteNativeAssociationSupersessions};'});
   return catalog=>run({catalog});
  })();
  return reconstructedCompiler;

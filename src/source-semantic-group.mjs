@@ -12,7 +12,7 @@ import {parseGlossary,nativeParagraphMemberEstablished} from './core.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {contextualSemanticPageDigest,contextualUnitNeighbors} from './semantic-contextual-review-contract.mjs';
 import {reviewedNativeParagraphPins} from './reviewed-native-paragraph-pins.mjs';
-import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCompleteNativeAssociations,reviewedCompleteNativeAssociationCandidates,reviewedCompleteNativeAssociationSupersessions,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
+import {readReviewedCompleteNativeGroup,readReviewedCompleteNativeSingleton,readReviewedCompleteNativeAssociations,readReviewedDirectNativeAssociations,reviewedCompleteNativeAssociationCandidates,reviewedCompleteNativeAssociationSupersessions,publicReviewedNativeSingletonRows} from './public-reconstructed-body-reading.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {deriveConsumableTerms} from './document-consumables.mjs';
@@ -179,23 +179,89 @@ export function reviewedNativeSingletonGroupsForPage(doc,index,{profile,scope}={
 // One exact reviewed whole-source lookup serves both the supplemental
 // reading and the optional no-inference paragraph path. A changed relevant
 // term or active correction holds this particular association.
+// The exact raised-degree reviewed occurrence preserves printed material
+// and SKU identity. Catalog-only grit values are not part of this original
+// procedure; the existing QA must still compare printed numbers exactly.
+function closedFragmentCatalogueCurrent(prior,doc,profile,terms){
+ try{
+  if(prior.closedFragmentRole!=='raised-degree-procedure-v1'||!prior.current())return null;
+  const specs=new Map([
+   ['ht4790',['6e762d88fc4d99a442b9d1686ece6ef13f72f8fb79bb8a0a396433b47ca50d6d','UltraSOLV® HT4790 無塵泡棉擦拭片']],
+   ['re-adhesion',['7a2825890d7d16bebe14ed00672fa11db4b657f0f2f43879c9bbd123eafeeb68','再次附著']],
+   ['ht4536d-10',['14a157ec6d36ed02eb4f8f7f59a67469a0eecbe0e4fc7cf2a304dccdd30b61ee','HT4536D-10 鑽石基材']],
+   ['ht4540s-10',['c57de094a5d928b7ce29655ce739bbd969bdc6c18185d994c781ec7fa4bc5228','HT4540S-10 碳化矽（SIC）基材開槽式']]
+  ]);
+  const sections=doc.sections,refs=sections.map(s=>[s,s.units,s.units.map(u=>[u,u.text])]),source=prior.source,target=prior.text,normalized=source.toLowerCase(),keys=terms.userKeys,stamp=JSON.stringify([...terms]);
+  const relevant=k=>typeof k!=='string'||!k.trim()||normalized.includes(k.toLowerCase());
+  let valid=true;const current=()=>{if(!valid)return false;try{return valid=prior.current()&&doc.sections===sections&&sections.length===refs.length&&refs.every(([s,units,rows],i)=>sections[i]===s&&s.units===units&&units.length===rows.length&&rows.every(([u,text],j)=>units[j]===u&&u.text===text))&&JSON.stringify([...terms])===stamp&&terms.userKeys===keys&&(keys===undefined||keys instanceof Set&&Object.getPrototypeOf(keys)===Set.prototype&&![...Set.prototype.values.call(keys)].some(relevant));}catch{return valid=false;}};
+  if(!current())return null;
+  const defaults=parseGlossary(defaultTerms(profile)),baseline=domainCandidateIndex(defaults),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed=reviewedCorpusTerms(sections,doc.fileDigest),trusted=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed,reviewedAuthoritative:!!verifiedPublicSource(doc.fileDigest)}),seen=new Set();
+  for(const k of new Set([...baseline.keys(),...trusted.terms.keys(),...terms.keys()])){
+   if(!relevant(k))continue;
+   const value=trusted.terms.get(k);if(trusted.conflicts.has(k)||terms.get(k)!==value)return null;
+   if(value===baseline.get(k))continue;
+   const spec=specs.get(k);if(!spec||typeof value!=='string'||boundedSourceSHA256(value)!==spec[0]||target.split(spec[1]).length!==2||normalized.split(k).length!==2)return null;
+   if(k.startsWith('ht')&&target.toLowerCase().split(k).length!==2)return null;
+   seen.add(k);
+  }
+  return seen.size===specs.size&&current()?{current}:null;
+ }catch{return null;}
+}
+// An already explicit relevant user key is a higher-priority decision,
+// even when it resolves to the same visible label. Never invoke accessors
+// or trust inherited/exotic Set state. Used only after genuine reviewed
+// NOTE/singleton source authority, never as a translation grant.
+function captureReviewedSourceUserKeyPolicy(terms,source){
+ try{
+  if(!(terms instanceof Map)||Object.getPrototypeOf(terms)!==Map.prototype||typeof source!=='string'||!source)return null;
+  const descriptor=()=>Object.getOwnPropertyDescriptor(terms,'userKeys'),initial=descriptor();
+  const sameDescriptor=d=>initial===undefined?d===undefined&&!('userKeys' in terms):
+   !!d&&Object.hasOwn(d,'value')&&d.value===initial.value&&d.writable===initial.writable&&d.enumerable===initial.enumerable&&d.configurable===initial.configurable;
+  if(initial!==undefined&&(!Object.hasOwn(initial,'value')||Object.getPrototypeOf(initial.value)!==Set.prototype||Reflect.ownKeys(initial.value).length))return null;
+  if(!sameDescriptor(initial))return null;
+  const keys=()=>initial===undefined?[]:[...Set.prototype.values.call(initial.value)];
+  const sourceFold=source.toLowerCase(),before=keys();
+  if(before.some(k=>typeof k!=='string'||!k.length||k.trim()!==k||sourceFold.includes(k.toLowerCase())))return null;
+  let valid=true;const current=()=>{if(!valid)return false;try{
+   return valid=sameDescriptor(descriptor())&&(initial===undefined||Object.getPrototypeOf(initial.value)===Set.prototype&&Reflect.ownKeys(initial.value).length===0)&&same(before,keys());
+  }catch{return valid=false;}};
+  return current()?current:null;
+ }catch{return null;}
+}
+export function captureReviewedNoteUserKeyPolicy(terms,source){
+ return typeof source==='string'&&boundedSourceSHA256(source)==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba'?captureReviewedSourceUserKeyPolicy(terms,source):null;
+}
 const reviewedCompleteAssociationScopes=new WeakMap();
 export function prepareReviewedCompleteNativeAssociations(doc,index,{profile,scope,terms,current,blocked}={}){
  try{
   const section=doc?.sections?.[index],proof=doc?.publicReconstructedBodyReadingAt?.(index+1);
   if(!proof||typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||current()!==true)return null;
-  const known=reviewedCompleteNativeAssociationCandidates(proof);if(!known.length)return null;
+  const direct=readReviewedDirectNativeAssociations(proof,{doc,page:index+1,profile,scope});
+  const known=Object.freeze([...reviewedCompleteNativeAssociationCandidates(proof),...direct.map(r=>r.reading)]);if(!known.length)return null;
   const stamp=JSON.stringify([...terms]);
-  const sourceRelations=readReviewedCompleteNativeAssociations(proof,{doc,page:index+1,profile,scope}),held=[];
+  const sourceRelations=[...readReviewedCompleteNativeAssociations(proof,{doc,page:index+1,profile,scope}),...direct],held=[];
   const active=known.flatMap(reading=>{
    const prior=sourceRelations.find(r=>r.reading===reading),hold=reason=>{held.push(Object.freeze({reading,reason}));return [];};
    if(!prior)return hold('source-context-held');
    const members=prior.ordinals.map(i=>section.units[i]),source=prior.source;
-   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior,page:index+1}):null;
-   if(prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
-   if(!clean(source,prior.text,true))return hold('whole-quality-held');
-   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&JSON.stringify([...terms])===stamp&&prior.current()&&(!glossary||glossary.current())&&blocked(source)===false&&members.every(u=>blocked(u.text)===false);}catch{return valid=false;}};
-   return live()?[Object.freeze({...prior,current:live})]:hold('current-context-held');
+   const noteRole=reading.sourceSHA==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba',noteUserCurrent=noteRole?captureReviewedNoteUserKeyPolicy(terms,source):null;
+   if(noteRole&&!noteUserCurrent)return hold('current-term-conflict');
+   const directUserCurrent=prior.sourceOnlyDirectAlias?captureReviewedSourceUserKeyPolicy(terms,source):null;
+   if(prior.sourceOnlyDirectAlias&&!directUserCurrent)return hold('current-term-conflict');
+   const userKeys=terms.userKeys,relevant=k=>typeof k==='string'&&k.length&&source.toLowerCase().includes(k.toLowerCase());
+   const legacyUserCurrent=()=>!prior.legacyCompleteRole||terms.userKeys===userKeys&&(userKeys===undefined||![...Set.prototype.values.call(userKeys)].some(relevant));
+   if(!legacyUserCurrent())return hold('current-term-conflict');
+   const closedCatalogue=prior.closedFragmentRole==='raised-degree-procedure-v1';
+   const glossary=closedCatalogue?closedFragmentCatalogueCurrent(prior,doc,profile,terms):prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary,{strictAssociation:prior,page:index+1}):null;
+   if(closedCatalogue||prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return hold('current-term-conflict');
+   if(!clean(prior.closedFragmentRole?prior.qaSource:source,prior.text,true))return hold('whole-quality-held');
+   const directRole=prior.sourceOnlyDirectAlias?['closed-paragraph-v1','closed-standalone-v1'].find(role=>screenReviewedSingleMemberMainRole(source,prior.text,role)):null;
+   if(prior.sourceOnlyDirectAlias&&!directRole)return hold('whole-quality-held');
+   let valid=true;const live=()=>{if(!valid)return false;try{
+    const directCurrent=()=>!prior.sourceOnlyDirectAlias||directUserCurrent()&&JSON.stringify([...terms])===stamp&&prior.current()&&screenReviewedSingleMemberMainRole(source,prior.text,directRole);
+    return valid=current()===true&&JSON.stringify([...terms])===stamp&&legacyUserCurrent()&&(!noteUserCurrent||noteUserCurrent())&&prior.current()&&(!glossary||glossary.current())&&directCurrent()&&blocked(source)===false&&members.every(u=>blocked(u.text)===false)&&directCurrent()&&(!prior.sourceOnlyDirectAlias||current()===true&&directCurrent());
+   }catch{return valid=false;}};
+   return live()?[Object.freeze({...prior,...(directRole?{singleMemberMainRole:directRole}:{}),current:live})]:hold('current-context-held');
   });
   const result=Object.freeze({known,active:Object.freeze(active),held:Object.freeze(held),supersessions:reviewedCompleteNativeAssociationSupersessions(proof),sourceOnly:true,automaticStore:false,paintAuthority:false});
   reviewedCompleteAssociationScopes.set(result,{doc,index});return result;
@@ -210,6 +276,96 @@ export function currentApprovedCompleteAssociationReadings(associations,doc,page
   return associations.active.filter(a=>a.current()===true);
  }catch{return [];}
 }
+// Existing independently approved complete native groups can include a
+// printed hierarchical procedure number or a numbered step. Verify the
+// untouched original prefix and exact current target prefix, then apply
+// the ordinary closed paragraph grammar to the remainder only. This is
+// never a model plan, a singleton role, or a physical/store permission.
+export function reviewedNumberedParagraphPrefix(source,target){
+ try{
+  if(typeof source!=='string'||typeof target!=='string')return null;
+  const prefix=source.match(/^(?:[1-9]\d{0,2}(?:\.\d{1,3}){1,4}|[1-9]\d{0,2}\.) /u)?.[0];
+  return prefix&&target.startsWith(prefix)&&/^\p{Script=Han}/u.test(target.slice(prefix.length))&&
+    completeParagraphParts(source.slice(prefix.length))?prefix:null;
+ }catch{return null;}
+}
+// A printed alphabetic substep may use a literal a.) style without final
+// punctuation. The virtual period proves grammar only, never enters source,
+// QA, inference, target or storage. Exact adjacent next-step geometry and
+// owner proof are additionally required by the private group selector.
+export function reviewedLetterParagraphPrefix(source,target){
+ try{
+  if(typeof source!=='string'||typeof target!=='string')return null;
+  const prefix=source.match(/^[a-y](?:\.\)|\.) /u)?.[0];if(!prefix||!target.startsWith(prefix)||!/^\p{Script=Han}/u.test(target.slice(prefix.length)))return null;
+  const rest=source.slice(prefix.length);
+  if(completeParagraphParts(rest))return prefix;
+  if(!prefix.endsWith('.) ')||/[.!?;:,]$/u.test(rest)||/\b(?:and|or|but|because|that|which|who|then|so|except|including|such|where|the|a|an|to|of|in|on|with|from|for|by|as|if|while|when|before|after|until|without|into|onto)$/iu.test(rest)||!/[。！？]$/u.test(target))return null;
+  return completeParagraphParts(rest+'.')?prefix:null;
+ }catch{return null;}
+}
+// Only an explicitly opted-in reviewed single member may use these
+// standalone roles. The existing multi-member numbered grammar stays
+// unchanged, and no role grants ordinary row/paint/memory authority.
+export function screenReviewedSingleMemberMainRole(source,target,role){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||!clean(source,target,true)||source===target)return false;
+  if(role==='closed-paragraph-v1')return screenClosedSourceOnlyDraft(source,target,{maintenance:true});
+  if(role==='closed-standalone-v1')return screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance:true});
+  if(role==='numbered-complete-v1')return !!reviewedNumberedParagraphPrefix(source,target);
+  if(role==='numbered-colon-v1'){
+   const prefix=source.match(/^[1-9]\d{0,2}: /u)?.[0];
+   return !!prefix&&target.startsWith(prefix)&&/^\p{Script=Han}/u.test(target.slice(prefix.length))&&!!completeParagraphParts(source.slice(prefix.length));
+  }
+  if(role==='numbered-batch-field-v1'){
+   const prefix=source.match(/^[1-9]\d{0,2}(?:\.\d{1,3}){1,4} /u)?.[0];
+   if(!prefix||!target.startsWith(prefix+'Batch ID')||source.split('Batch ID').length!==2||target.split('Batch ID').length!==2||!completeParagraphParts(source.slice(prefix.length)))return false;
+   return /^(?:[ :：、（）()，,]+)?\p{Script=Han}/u.test(target.slice(prefix.length+'Batch ID'.length));
+  }
+  return false;
+ }catch{return false;}
+}
+function reviewedSingleMemberMainRole(prior,doc,index){
+ try{
+  if(!prior?.singleMemberMainRole||!prior.current()||!denseOwnDataArray(prior.ordinals)||prior.ordinals.length!==1||!screenReviewedSingleMemberMainRole(prior.source,prior.text,prior.singleMemberMainRole))return null;
+  const ordinal=prior.ordinals[0],unit=doc.sections[index]?.units[ordinal],owner=nativeItemOwnershipForDocument(doc,index+1)?.rows[ordinal];
+  return unit&&unit.text===unit.orig&&unit.text===prior.source&&owner?.role==='native-extraction-source-items-only'&&owner.sourceSHA===boundedSourceSHA256(unit.orig)&&denseOwnDataArray(owner.indices)&&owner.indices.length&&owner.indices.every((n,i)=>Number.isSafeInteger(n)&&(!i||n>owner.indices[i-1]))&&prior.current()?prior.singleMemberMainRole:null;
+ }catch{return null;}
+}
+function reviewedNumberedCompleteRole(prior,doc,index){
+ try{
+  if(!prior?.current()||!denseOwnDataArray(prior.ordinals)||prior.ordinals.length<2||prior.ordinals.length>4)return false;
+  const note=doc.fileDigest==='47ebfb3224f0748255fbe6187fd5daa26be55b5535c892d8fcaee0adb8b9abef'&&index===7&&
+   same(prior.ordinals,[5,6,7])&&boundedSourceSHA256(prior.source)==='eb8f567aa74c10ca53110a6b925e5489d3fed4b345d1353e3c2f1a15a9e0abba'&&
+   boundedSourceSHA256(prior.text)==='931bfa4a1e6435f67b5b4e3d9e194ec14c48d53db16c67ae402f06c795985cf0'&&prior.source.startsWith('NOTE: ')&&prior.text.startsWith('備註：')&&
+   completeParagraphParts(prior.source.slice(6)+'.');
+  const letter=reviewedLetterParagraphPrefix(prior.source,prior.text),prefix=note?'NOTE:':letter??reviewedNumberedParagraphPrefix(prior.source,prior.text);if(!prefix)return false;
+  const section=doc.sections[index],owners=nativeItemOwnershipForDocument(doc,index+1),indices=[];
+  const rows=prior.ordinals.map((ordinal,i)=>{
+   const u=section?.units[ordinal],owner=owners?.rows?.[ordinal];
+   if(!Number.isSafeInteger(ordinal)||i&&ordinal!==prior.ordinals[i-1]+1||!u||u.text!==u.orig||!owner||
+      owner.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(u.text)||
+      !denseOwnDataArray(owner.indices)||!owner.indices.length)return null;
+   indices.push(...owner.indices);return u.text;
+  });
+  if(!rows.every(x=>typeof x==='string')||rows.join(' ')!==prior.source||!rows[0].startsWith(prefix)||
+     !indices.every((n,i)=>Number.isSafeInteger(n)&&(!i||n>indices[i-1])))return false;
+  if(note){
+   const label=section.units[prior.ordinals[0]],body=section.units[prior.ordinals[1]],tail=section.units[prior.ordinals[2]],
+    a=label.boxes?.[0],b=body.boxes?.[0],c=tail.boxes?.[0],end=body.boxes?.at(-1);
+   if(label.text!=='NOTE:'||label.boxes.length!==1||!a||!b||!c||!end||![a.x,a.y,a.w,b.x,b.y,c.x,c.y,end.y].every(finite)||
+      a.x+a.w>=b.x||Math.abs(a.y-b.y)>1||Math.abs(b.x-c.x)>.1||end.y<=c.y)return false;
+  }
+  if(letter){
+   const first=section.units[prior.ordinals[0]],last=section.units[prior.ordinals.at(-1)],nextOrdinal=prior.ordinals.at(-1)+1,next=section.units[nextOrdinal],nextOwner=owners?.rows?.[nextOrdinal];
+   const expected=String.fromCharCode(letter.charCodeAt(0)+1)+letter.slice(1),
+    firstBox=first.boxes?.[0],lastBox=last.boxes?.at(-1),nextBox=next?.boxes?.[0];
+   if(!next||next.text!==next.orig||!next.text.startsWith(expected)||nextOwner?.role!=='native-extraction-source-items-only'||nextOwner.sourceSHA!==boundedSourceSHA256(next.text)||
+      !denseOwnDataArray(nextOwner.indices)||!nextOwner.indices.length||!nextOwner.indices.every((n,i)=>Number.isSafeInteger(n)&&n>indices.at(-1)&&(!i||n>nextOwner.indices[i-1]))||
+      !firstBox||!lastBox||!nextBox||![firstBox.x,firstBox.y,lastBox.y,nextBox.x,nextBox.y].every(finite)||Math.abs(firstBox.x-nextBox.x)>.1||firstBox.y<=lastBox.y||lastBox.y<=nextBox.y)return false;
+  }
+  return prior.current();
+ }catch{return false;}
+}
 export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
  try{
  const r=reviewedCompleteAssociationScopes.get(associations);if(r?.doc!==doc||r.index!==index)return [];
@@ -217,14 +373,16 @@ export function reviewedNativeCompleteGroupsForPage(doc,index,associations){
   // Independently approved source-only groups can bypass redundant model
   // calls only when the exact whole source passes the existing complete
   // paragraph grammar. Established individual routes still win in app.
-  if(!prior.current()||!completeParagraphParts(prior.source))return [];
+  if(!prior.current())return [];
+  const paragraphPlan=prior.legacyCompleteRole?null:completeParagraphParts(prior.source),numberedComplete=!prior.legacyCompleteRole&&!paragraphPlan&&reviewedNumberedCompleteRole(prior,doc,index),singleMemberMain=prior.singleMemberMainRole?reviewedSingleMemberMainRole(prior,doc,index):null;
+  if(prior.singleMemberMainRole&&!singleMemberMain||!prior.legacyCompleteRole&&!paragraphPlan&&!numberedComplete&&!singleMemberMain)return [];
   const page=index+1,members=Object.freeze(prior.ordinals.map(ordinal=>Object.freeze({page,ordinal}))),token=Object.freeze({}),source=prior.source,role='native-reviewed-complete-reading',group=Object.freeze({token,source,members,role,sourceProvenance:'native-item-bound'});
-  receipts.set(token,{group,doc,edition:doc.fileDigest,source,members,role,prior});
+  receipts.set(token,{group,doc,edition:doc.fileDigest,source,members,role,prior,numberedComplete,singleMemberMain});
   return [group];
  });}catch{return [];}
 }
 // An independently reviewed complete reading may displace one generic
-// continued-paragraph strict ordered subset, never a sibling, singleton,
+// continued-paragraph exact same source/owner or strict ordered subset, never a sibling, singleton,
 // conflicting reviewed owner, foreign source, or already established member.
 // This changes only which whole reading is attempted, not physical ownership.
 export async function preferReviewedNativeCompleteOverlap(doc,index,selected,associations,canDisplace){
@@ -246,7 +404,7 @@ export async function preferReviewedNativeCompleteOverlap(doc,index,selected,ass
   for(const g of approved){
    if(selected.some(x=>x.role==='native-reviewed-complete-reading'&&x.source===g.source&&x.members.length===g.members.length&&x.members.every((m,i)=>m.page===g.members[i].page&&m.ordinal===g.members[i].ordinal)))continue;
    const overlap=selected.filter(x=>overlaps(x,g));if(overlap.length!==1||approved.some(x=>x!==g&&overlaps(x,g)))continue;
-   const old=overlap[0];if(old.role!=='native-continued-paragraph'||old.members.length>=g.members.length)continue;
+   const old=overlap[0];if(old.role!=='native-continued-paragraph'||old.members.length>g.members.length||old.members.length===g.members.length&&old.source!==g.source)continue;
    const proper=()=>{const prior=reviewedNativeCompleteGroupTarget(g,doc),offset=g.members.findIndex(m=>m.page===old.members[0]?.page&&m.ordinal===old.members[0]?.ordinal);return prior?.reading?.sourceSHA===boundedSourceSHA256(g.source)&&exact(g)&&exact(old)&&offset>=0&&old.members.every((m,i)=>m.page===g.members[offset+i]?.page&&m.ordinal===g.members[offset+i]?.ordinal);};
    if(!proper())continue;
    const before=selected.slice(),where=before.indexOf(old);
@@ -262,7 +420,10 @@ export function nativeSemanticGroupCurrent(group,doc){
  const r=receipts.get(group?.token);
  try{
   if(!r||r.group!==group||r.doc!==doc||r.edition!==own(doc,'fileDigest')||group.source!==r.source||group.members!==r.members||group.role!==r.role)return false;
-  if(r.role==='native-reviewed-complete-reading')return r.prior.current();
+  if(r.role==='native-reviewed-complete-reading'){
+   if(r.numberedComplete){if(r.numberedRevoked)return false;if(!reviewedNumberedCompleteRole(r.prior,doc,r.members[0].page-1)){r.numberedRevoked=true;return false;}}
+   return r.prior.current();
+  }
   if(r.role==='native-reviewed-singleton')return r.prior.current()&&doc.sections[r.members[0].page-1]?.units[r.members[0].ordinal]===r.unit&&r.unit.text===r.source;
   // One synchronous exact graph and owner proof per physical page per
   // invocation. Never retain these mutable-source observations across calls,
@@ -334,7 +495,12 @@ function closedReviewedStandaloneLexicalBoundary(source){
  const command=new RegExp('^(?:(?:properly|effectively|carefully|thoroughly)\\s+)?'+verb+'\\b\\s+\\S','iu');
  const conditional=new RegExp('^(?:if|using)\\b[^,]{3,180},\\s*'+verb+'\\b\\s+\\S','iu');
  const declarative=/^(?:(?:the|this|these|initial)\b.{2,180}\b(?:helps?|requires?|may require|reduces?|improves?|prevents?|is|are|will|can)\b\s+\S|it is recommended to\s+\S|important to use\s+.+\bas\b.+\bwill\s+\S|[A-Z]{2}\d{2,}[A-Z0-9-]*\s+.+\bshould be used\s+\S)/iu;
- return sentences.every(s=>{const t=s.trim();return command.test(t)||conditional.test(t)||declarative.test(t);});
+ // An independently reviewed complete equipment wipe may print the
+ // ordered compound command 'proceed to reach into ... and wipe out ...'.
+ // Require both actions and the same explicit valve role; the ordinary
+ // dangling-terminal guard above and all complete QA still apply.
+ const reachWipe=/^Using\b[^,]{3,180},\s*proceed to reach into\s+the\s+(VAT valve|isolation valve)\s+and wipe out\s+as much of\s+the\s+\1\s+as possible[.]$/iu;
+ return sentences.every(s=>{const t=s.trim();return command.test(t)||conditional.test(t)||declarative.test(t)||reachWipe.test(t);});
 }
 export function screenReviewedStandaloneSourceOnlyDraft(source,target,{maintenance=false}={}){
  try{return source!==target&&closedReviewedStandaloneLexicalBoundary(source)&&clean(source,target,maintenance);}catch{return false;}
@@ -457,7 +623,8 @@ export async function repairSemanticChunkDraft(source,parts,drafts,{maintenance=
 // whole translation to its individual members, learn it, or paint it.
 export function screenNativeSemanticGroup(group,doc,draft,{maintenance=false,current=()=>true}={}){
  try{const stable=captureDataGraph(draft);
- if(!stable||!nativeSemanticGroupCurrent(group,doc)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc)||draft?.untranslated||!clean(group.source,draft?.text,maintenance)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc))return null;
+ const prior=reviewedNativeCompleteGroupTarget(group,doc),qaSource=prior?.closedFragmentRole&&prior.text===draft?.text?prior.qaSource:group.source;
+ if(!stable||!nativeSemanticGroupCurrent(group,doc)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc)||draft?.untranslated||!clean(qaSource,draft?.text,maintenance)||!current()||!stable()||!nativeSemanticGroupCurrent(group,doc))return null;
  return Object.freeze({role:group.role,members:group.members,sourceProvenance:group.sourceProvenance,reading:'whole-reading-screened',semanticAcceptance:'unknown',placementAcceptance:'unknown',automaticMemory:false});
  }catch{return null;}
 }
@@ -484,8 +651,21 @@ export function currentApprovedCommittedParagraphReading(reading,doc,page){
   const r=wholeParagraphReadings.get(reading);
   if(!r?.committed||r.doc!==doc||typeof r.reviewProofCurrent!=='function'||reading.reviewedWholeParagraph!==true||
     reading.members.some(m=>m.page!==page)||!committedContinuedParagraphReadingCurrent(reading,doc))return null;
-  return Object.freeze({source:r.group.source,text:r.text,ordinals:Object.freeze(r.group.members.map(m=>m.ordinal)),
-    current:()=>committedContinuedParagraphReadingCurrent(reading,doc)});
+  const prior=reviewedNativeCompleteGroupTarget(r.group,doc),singleMemberMain=prior?.singleMemberMainRole?reviewedSingleMemberMainRole(prior,doc,page-1):null;
+  let nativeSingletonMain=null,nativeSingletonOwnerCurrent=null;
+  if(r.group.role==='native-reviewed-singleton'){
+   const receipt=receipts.get(r.group.token),ordinal=r.group.members[0]?.ordinal,unit=doc.sections[page-1]?.units[ordinal],owner=nativeItemOwnershipForDocument(doc,page)?.rows[ordinal];
+   if(r.group.members.length!==1||receipt?.group!==r.group||receipt.unit!==unit||receipt.prior?.text!==r.text||!receipt.prior.current()||
+      unit?.orig!==r.group.source||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==boundedSourceSHA256(r.group.source)||!denseOwnDataArray(owner.indices)||!owner.indices.length||owner.indices.some((n,i)=>!Number.isSafeInteger(n)||i&&n<=owner.indices[i-1]))return null;
+   const ownerStamp=JSON.stringify(owner),sourceReader=doc.nativeSourceItemAt;let valid=true;
+   nativeSingletonOwnerCurrent=()=>{if(!valid)return false;try{return valid=doc.nativeSourceItemAt===sourceReader&&doc.sections[page-1]?.units[ordinal]===unit&&JSON.stringify(nativeItemOwnershipForDocument(doc,page)?.rows[ordinal])===ownerStamp;}catch{return valid=false;}};
+   if(!nativeSingletonOwnerCurrent())return null;
+   nativeSingletonMain='reviewed-native-singleton-v1';
+  }
+  const priorReviewedParagraphRole=r.priorReviewedParagraph===true&&reading.reviewedPinnedParagraph===true&&r.group.role==='native-continued-paragraph'?'reviewed-native-paragraph-v1':null;
+  if(prior?.singleMemberMainRole&&(!singleMemberMain||receipts.get(r.group.token)?.singleMemberMain!==singleMemberMain))return null;
+  return Object.freeze({source:r.group.source,text:r.text,ordinals:Object.freeze(r.group.members.map(m=>m.ordinal)),...(prior?.closedFragmentRole?{closedFragmentRole:prior.closedFragmentRole}:{}),...(singleMemberMain||nativeSingletonMain?{singleMemberMainRole:singleMemberMain??nativeSingletonMain}:{}),...(priorReviewedParagraphRole?{priorReviewedParagraphRole}:{}),
+    current:()=>committedContinuedParagraphReadingCurrent(reading,doc)&&(!nativeSingletonOwnerCurrent||nativeSingletonOwnerCurrent())});
  }catch{return null;}
 }
 // Only a still-current pending reading can cross the page commit boundary.
@@ -497,6 +677,16 @@ export function commitContinuedParagraphReading(reading,doc,readCurrent){
 }
 const reviewedParagraphByEdition=new Map();
 for(const pin of reviewedNativeParagraphPins){const group=reviewedParagraphByEdition.get(pin.edition)??[];group.push(pin);reviewedParagraphByEdition.set(pin.edition,group);}
+// Metadata only: select candidates from the exact edition/page/member hashes.
+ // The actual reviewedParagraphTarget still verifies all current raw ownership,
+ // neighbor/page digests and terms before any prior target can be used.
+export function reviewedPinnedParagraphCandidatesForPage(doc,index){
+ try{
+  const pins=reviewedParagraphByEdition.get(doc?.fileDigest)?.filter(p=>p.page===index+1);
+  if(!pins?.length)return [];
+  return nativeSemanticGroupsForPage(doc,index).filter(g=>g.role==='native-continued-paragraph'&&pins.some(p=>p.sourceSHA===boundedSourceSHA256(g.source)&&p.members.length===g.members.length&&p.members.every((m,i)=>m.ordinal===g.members[i].ordinal+1)));
+ }catch{return [];}
+}
 const paragraphDigest=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),v=>v.toString(16).padStart(2,'0')).join('');
 export function compatibleReviewedParagraphTerms(terms,profile,source){
  if(!(terms instanceof Map)||!['fab','litho'].includes(profile))return false;
@@ -566,15 +756,17 @@ export async function reviewedNativeSingletonReading({proof,doc,page,ordinal,uni
   if(scope===profile+':edition-local-'+doc?.fileDigest&&(!denseOwnDataArray(own(doc,'scannedPages'))||own(doc,'scannedPages').length))return null;
   const source=unit?.text,stamp=JSON.stringify([...terms]),prior=readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope});
   if(!prior||typeof source!=='string')return null;
+  const userCurrent=captureReviewedSourceUserKeyPolicy(terms,source);if(!userCurrent)return null;
   const glossary=prior.sourceGlossary?reviewedSingletonSourceGlossary(doc,profile,source,prior.text,terms,prior.sourceGlossary):null;
   if(prior.sourceGlossary?!glossary:!compatibleReviewedParagraphTerms(terms,profile,source))return null;
-  let valid=true;const live=()=>{if(!valid)return false;try{valid=current()===true&&blocked()===false&&prior.current()&&(!glossary||glossary.current())&&JSON.stringify([...terms])===stamp;}catch{valid=false;}return valid;};
+  let valid=true;const sourceProofCurrent=()=>{if(!valid)return false;try{valid=blocked()===false&&prior.current()&&(!glossary||glossary.current())&&JSON.stringify([...terms])===stamp&&userCurrent();}catch{valid=false;}return valid;};
+  const live=()=>{if(!valid)return false;try{return current()===true?sourceProofCurrent():(valid=false);}catch{return valid=false;}};
   const maintenance=context?.maintenanceContext===true||context?.documentMaintenanceContext===true;
   const passes=prior.structure==='closed-printed-observation'?screenReviewedPrintedObservation(source,prior.text,maintenance):(prior.structure==='closed-standalone'?screenReviewedStandaloneSourceOnlyDraft:screenClosedSourceOnlyDraft)(source,prior.text,{maintenance});
   if(!live()||!passes)return null;
   const established=await nativeParagraphMemberEstablished(source,terms,{...context,sourceOrdinal:ordinal,sourcePage:page,documentDigest:doc.fileDigest,documentScope:scope});
   if(!live()||established)return null;
-  return Object.freeze({source,text:prior.text,current:live,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
+  return Object.freeze({source,text:prior.text,current:live,sourceProofCurrent,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false});
  }catch{return null;}
 }
 async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
@@ -585,7 +777,13 @@ async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
   const before=()=>units[firstIndex-1]??sections[page-2]?.units?.at(-1)??null;
   const after=()=>units[lastIndex+1]??sections[page]?.units?.[0]??null;
   const prev=before(),next=after(),prevText=prev?.text,nextText=next?.text;
-  let stable=true;const reviewProofCurrent=()=>{if(!stable)return false;try{stable=doc.sections===sections&&sections[page-1]===section&&section.units===units&&before()===prev&&after()===next&&prev?.text===prevText&&next?.text===nextText;}catch{stable=false;}return stable;};
+  if(!(terms instanceof Map))return null;
+  const termStamp=JSON.stringify([...terms]),userDescriptor=Object.getOwnPropertyDescriptor(terms,'userKeys'),userKeys=userDescriptor?.value;
+  if(userDescriptor&&!Object.hasOwn(userDescriptor,'value')||userKeys!==undefined&&(!(userKeys instanceof Set)||Object.getPrototypeOf(userKeys)!==Set.prototype))return null;
+  const userValues=userKeys===undefined?null:[...Set.prototype.values.call(userKeys)],userStamp=userValues===null?null:JSON.stringify(userValues);
+  if(userValues?.some(k=>typeof k!=='string'||!k.trim()||group.source.toLowerCase().includes(k.toLowerCase())))return null;
+  const userCurrent=()=>{const now=Object.getOwnPropertyDescriptor(terms,'userKeys');return !!now===!!userDescriptor&&(!now||Object.hasOwn(now,'value')&&now.value===userKeys)&&(userKeys===undefined||JSON.stringify([...Set.prototype.values.call(userKeys)])===userStamp);};
+  let stable=true;const reviewProofCurrent=()=>{if(!stable)return false;try{stable=doc.sections===sections&&sections[page-1]===section&&section.units===units&&before()===prev&&after()===next&&prev?.text===prevText&&next?.text===nextText&&JSON.stringify([...terms])===termStamp&&userCurrent();}catch{stable=false;}return stable;};
   const valid=()=>live()&&reviewProofCurrent();
   const sourceSHA=await paragraphDigest(group.source);if(!valid())return null;
   const candidates=pins.filter(p=>p.page===page&&p.profile===profile&&p.sourceSHA===sourceSHA&&p.members.length===group.members.length&&p.members.every((m,i)=>m.ordinal===group.members[i].ordinal+1));
@@ -599,7 +797,7 @@ async function reviewedParagraphTarget(group,doc,{profile,terms,live}){
   if(await contextualSemanticPageDigest(section)!==pin.pageSHA||!valid())return null;
   const first=await contextualUnitNeighbors(doc,section,group.members[0].ordinal);if(!first||first[0]!==pin.previousSHA||!valid())return null;
   const last=await contextualUnitNeighbors(doc,section,group.members.at(-1).ordinal);if(!last||last[1]!==pin.nextSHA||!valid()||await paragraphDigest(pin.target)!==pin.targetSHA||!valid()||!compatibleReviewedParagraphTerms(terms,profile,group.source))return null;
-  return Object.freeze({text:pin.target,current:reviewProofCurrent});
+  return Object.freeze({text:pin.target,current:reviewProofCurrent,priorPinnedParagraph:true});
  }catch{return null;}
 }
 export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
@@ -612,10 +810,13 @@ export function reviewedShortStepTarget(group,doc,{profile,scope}={}){
 // Closed diagnostic vocabulary. This is an observation of the live renderer
 // and whole-source QA, never an inference or authority to accept a target.
 const paragraphFailureIssues=new Set(['draft-empty','draft-source-echo','draft-no-target-script','protected-anchor-unmatched','english-clause-left','changed-trademark','printed-numeric-order-screen','number-mismatch','number-unit-binding','printed-measurement-changed','missing-condition','missing-prohibition','printed-model-prose-echo','data-intent-unverified','whole-source-instruction-unverified','whole-source-group-unproved','marian-input-token-limit','marian-output-token-limit','source-context-conflict','inconsistent-procedure-source','mirawipe-material-role','native-continued-paragraph-reading-only']);
-export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure}={}){
+export async function translateNativeContinuedParagraph(group,doc,{current,translate,maintenance=false,accept=()=>true,reviewedTerms,reviewedProfile,reviewedScope,reviewedContext,observeFailure,reviewedPinnedOnly=false}={}){
  const singleton=group?.role==='native-reviewed-singleton',completeReview=group?.role==='native-reviewed-complete-reading',short=group?.role==='native-reviewed-short-step';
  if(!short&&!singleton&&!completeReview&&group?.role!=='native-continued-paragraph'||group.sourceProvenance!=='native-item-bound'||typeof current!=='function'||typeof translate!=='function'||typeof accept!=='function')return null;
- const parts=short||singleton?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
+ const legacyComplete=completeReview&&reviewedNativeCompleteGroupTarget(group,doc)?.legacyCompleteRole===true;
+ const numberedComplete=completeReview&&receipts.get(group.token)?.numberedComplete===true&&reviewedNumberedCompleteRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
+ const singleMemberMain=completeReview&&receipts.get(group.token)?.singleMemberMain&&reviewedSingleMemberMainRole(reviewedNativeCompleteGroupTarget(group,doc),doc,group.members[0].page-1);
+ const parts=short||singleton||legacyComplete||numberedComplete||singleMemberMain?[group.source]:completeParagraphParts(group.source),live=()=>current()===true&&nativeSemanticGroupCurrent(group,doc);
  const fail=(stage,issue='other')=>{
   if(typeof observeFailure==='function'&&live())try{observeFailure(Object.freeze({stage,issue:paragraphFailureIssues.has(issue)?issue:'other'}));}catch{}
   return null;
@@ -635,13 +836,14 @@ export async function translateNativeContinuedParagraph(group,doc,{current,trans
  const prior=completeReview?reviewedNativeCompleteGroupTarget(group,doc):singleton?await reviewedNativeSingletonReading({proof:receipt?.proof,doc,page:group.members[0].page,ordinal:group.members[0].ordinal,unit:receipt?.unit,profile:reviewedProfile,scope:reviewedScope,terms:reviewedTerms,context:reviewedContext,current:live,blocked:()=>false}):short?shortPrior:await reviewedParagraphTarget(group,doc,{profile:reviewedProfile,terms:reviewedTerms,live});
  if(!live())return null;
  if(prior&&accept(prior.text)&&live()&&prior.current()&&screenNativeSemanticGroup(group,doc,{text:prior.text},{maintenance,current:()=>live()&&prior.current()})){
-  const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true});
-  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:singleton?receipt.prior.current:prior.current,valid:true});
+  const priorReviewedParagraph=group.role==='native-continued-paragraph'&&prior.priorPinnedParagraph===true;
+  const reading=Object.freeze({group,text:prior.text,source:group.source,members:group.members,sourceOnly:true,review:true,paintAuthority:false,automaticMemory:false,reviewedWholeParagraph:true,...(priorReviewedParagraph?{reviewedPinnedParagraph:true}:{})});
+  wholeParagraphReadings.set(reading,{doc,group,text:prior.text,current,reviewProofCurrent:singleton?prior.sourceProofCurrent:prior.current,priorReviewedParagraph,valid:true});
   return continuedParagraphReadingCurrent(reading,doc)?reading:null;
  }
  // Unreviewed or stale short steps must use the existing independent row
  // pipeline. Never generate a new grouped draft or mark the rows translated.
- if(short||singleton||completeReview)return null;
+ if(short||singleton||completeReview||reviewedPinnedOnly===true)return null;
  const drafts=[];
  for(const part of parts){
   if(!live())return null;
