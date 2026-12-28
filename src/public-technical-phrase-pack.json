@@ -1116,13 +1116,19 @@
     "page": 8,
     "pageSHA": "30d9836ab3e8a593738208e0adf28585d57b391c4592baf4030b581a8bc4d7cd",
     "rotation": 0,
-    "group": "foamtec-21-role-v8-8-10",
+    "group": "foamtec-21-reviewed-caption-8-10-11",
     "rows": [
       {
         "index": 9,
         "sourceSHA": "e90a1f9fab6925860cd6a7f2e984bdaf1033c4413bca41e2c0aa1ae936a57b72",
         "target": "UltraSOLV® 無塵泡棉",
         "targetSHA": "d5ae8e3b6cc2aff9d23b6d366e37ba9d0fe1715f6638b882cdef5099fbcc023c"
+      },
+      {
+        "index": 10,
+        "sourceSHA": "c1b0f4e0c458fde0e5f5f9cd823bc1962cc9b88dca58ffe2f7a1ae7c2a272a86",
+        "target": "清潔拭子伸入壓力計通道進行清潔。",
+        "targetSHA": "f0aaf4e210f7dd05f8a8afa49ee0719b940177657209135f8d5d1d29fda4f3ec"
       }
     ]
   },
@@ -1342,6 +1348,34 @@
         "sourceSHA": "fca9a48e1314313d5e55bd3478c11ed76dcb430f6ebd863fd1077e33e600760c",
         "target": "ESC 的保護罩，再使用 360 Grit 鑽石研磨墊（Diamond ScrubPAD），依上述相同技巧清潔 ESC 背面（見圖 10 & 11）。",
         "targetSHA": "c74ffc9a77ea69cd878baa2b8e9604b61cc44c6ad624ef6432c6e60675eae4e1"
+      }
+    ]
+  },
+  {
+    "edition": "d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286",
+    "pageCount": 7,
+    "page": 5,
+    "pageSHA": "b0fe71347cfe937f4caf8cc71b427b5ecf91cbdbdc00e80336cae47aa91003bb",
+    "rotation": 0,
+    "group": "foamtec-20-reviewed-caption-5-13-15",
+    "rows": [
+      {
+        "index": 12,
+        "sourceSHA": "3d824908ff9eb9fac693e66cc665e488c9545a5e7fb5d69ef369957772846022",
+        "target": "圖 10：使用 360 Grit 鑽石",
+        "targetSHA": "a2b51166781027ad780a59e8f1eb173aa7630794191bc2d1e6279e497f3fdce5"
+      },
+      {
+        "index": 13,
+        "sourceSHA": "11aa18bed42b2ed9f7b1d55a611132cf2a607e2e6866eefe78fd400aaeaaad4c",
+        "target": "研磨墊（ScrubPAD）清潔",
+        "targetSHA": "156a658b9939aea6bcd78bab61ac265fb6305b0fc442bda61b00e20777805a55"
+      },
+      {
+        "index": 14,
+        "sourceSHA": "c5b7d0ec4f6976293bbbbbed43c8f538d66f22a8d8871d4178527e4388614c33",
+        "target": "ESC（靜電吸盤）背面。",
+        "targetSHA": "bd3c476af33d9af19bb806e229e7beacd24c33900f69d8e8a4037b293fdc1238"
       }
     ]
   },

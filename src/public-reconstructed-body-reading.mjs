@@ -173,7 +173,7 @@ async function exactTeosRaisedDegreeGroup(g,s,current){
 // reading after validating the existing primary group normally.
 const fo14FinalWipeEdition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
 const fo14FinalWipeSpecs=freeze({
- 4:{indices:[12],sourceSHA:'cc7a6b987ffa3f5789da144e7661b6ba03e615697ebb96ad1f70a6d9590f81b6',targetSHA:'16ecd9771e13f67fe5870a841d48f001799782e30e0df1083dc971fd769881f0'},
+ 4:{indices:[12],sourceSHA:'cc7a6b987ffa3f5789da144e7661b6ba03e615697ebb96ad1f70a6d9590f81b6',targetSHA:'ca6a7a9fdcac095dc1619742dd3234f6bfba013b3bcea585e37358ab4713ed87'},
  5:{indices:[6,7],primary:12,sourceSHA:'fde5ff875d29df5aa27532de9b9f587aeda07fb3e5b913a7e1236640a5fe4614',targetSHA:'4668b9b24b45f96e926a57649878fd7516a167e3e3242e5341b5790c16e2ccce'},
  6:{indices:[6],primary:10,sourceSHA:'cb8026669cdc17a6051e868de504d1deb23df5e25785bb0a12a868412a60be80',targetSHA:'aff10e31b9f98c3cc14cd8d62a60bf42d48040a8d7f7473b0d02d3da089d0e72'},
  7:{indices:[6,7],primary:10,sourceSHA:'2c77c3ad6bfa0f9247a4e092dbccc4a5ae67e1fec1c8efda1c679fbb64b46fa6',targetSHA:'b78daeb61671e1d03537f3763de24b6098a6b2e499f657d0ba29bc1a878a9d88'},

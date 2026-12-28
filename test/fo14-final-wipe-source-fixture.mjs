@@ -19,7 +19,7 @@ import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
 import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),edition='6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7';
-const scopes=new Map([[4,[[12],null,'16ecd9771e13f67fe5870a841d48f001799782e30e0df1083dc971fd769881f0']],[5,[[6,7],12,'4668b9b24b45f96e926a57649878fd7516a167e3e3242e5341b5790c16e2ccce']],[6,[[6],10,'aff10e31b9f98c3cc14cd8d62a60bf42d48040a8d7f7473b0d02d3da089d0e72']],[7,[[6,7],10,'b78daeb61671e1d03537f3763de24b6098a6b2e499f657d0ba29bc1a878a9d88']],[8,[[7,8],18,'0ca123d6751650a6319b1f6021d974b4418405f7cb6fd000c200430eb7150b8f']]]);
+const scopes=new Map([[4,[[12],null,'ca6a7a9fdcac095dc1619742dd3234f6bfba013b3bcea585e37358ab4713ed87']],[5,[[6,7],12,'4668b9b24b45f96e926a57649878fd7516a167e3e3242e5341b5790c16e2ccce']],[6,[[6],10,'aff10e31b9f98c3cc14cd8d62a60bf42d48040a8d7f7473b0d02d3da089d0e72']],[7,[[6,7],10,'b78daeb61671e1d03537f3763de24b6098a6b2e499f657d0ba29bc1a878a9d88']],[8,[[7,8],18,'0ca123d6751650a6319b1f6021d974b4418405f7cb6fd000c200430eb7150b8f']]]);
 export async function verifyFo14FinalWipeSourceFixture({doc,args,token,proof}){
  const page=args.section.p,scope=scopes.get(page);if(args.edition!==edition||!scope)return {groups:0,negatives:0};
  const [indices,primaryIndex,targetSHA]=scope,s=args.section,g=catalog.find(x=>x.edition===edition&&x.page===page),mixed=primaryIndex!==null,reading=proof.readings.at(-1),source=indices.map(i=>s.units[i].text).join(' ');

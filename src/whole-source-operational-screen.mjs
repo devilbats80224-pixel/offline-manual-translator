@@ -99,6 +99,61 @@ function conditionalNoVariationPreference(source,target){
   return !mismatch&&count===expected?count:pairedIntent?-1:0;
  }catch{return 0;}
 }
+// Chinese can express a completed 'when' condition with a first-clause
+// temporal 後. It is not a replacement for arbitrary when/while or a
+// reversed before/after instruction. Keep the completed role, printed
+// condition anchors and sentence order independent of punctuation style.
+function completedWhenAfterCondition(source,target){
+ try{
+  if(!/\bwhen\b/iu.test(source)||!/後[，,]/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  const anchorPairs=[
+   [/\bchamber\b/iu,/(?:腔室|腔體)/u],
+   [/\bturbo\s+pump\b/iu,/渦輪(?:分子)?(?:泵|幫浦)/u],
+   [/\broughing\s+up\b/iu,/粗化/u],
+   [/\bcleaning\b/iu,/清潔/u],
+   [/\bscrubbing\b/iu,/刷洗/u],
+   [/\b(?:inspection|inspecting)\b/iu,/檢查/u],
+   [/\bdeposition\b/iu,/沉積物/u],
+   [/\bassembly\b/iu,/(?:組件|組裝件)/u],
+   [/\b(?:entire|throughout)\b/iu,/(?:整個|全部|各處|全)/u],
+   [/\bsufficiently\b/iu,/(?:充分|足夠|足以)/u],
+  ];
+  let count=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],en=a.match(/^when\s+([^,]{3,240}),\s*\S/iu),zh=b.match(/^([^，,。；]{2,180}後)[，,]\s*\S/u);
+   if(!en||!zh||[...a.matchAll(/\b(?:when|while)\b/giu)].length!==1||/(?:當|之時|時|期間|同時)/u.test(b))continue;
+   const condition=en[1],translated=zh[1];
+   const finished=condition.match(/^finished\s+with\s+([^,]+)$/iu);
+   const explicitAction=/\b(?:roughing\s+up|cleaning|scrubbing|inspection|inspecting)\b/iu.test(condition);
+   // A bare finished-with object does not state cleaning, calibration or
+   // another action. Require the matching neutral object-work completion,
+   // unless the actual source itself names the completion action.
+   const neutralFinished=!!finished&&(
+     /^turbo\s+pump\s+chamber$/iu.test(finished[1])&&/^完成\s*渦輪(?:分子)?(?:泵|幫浦)腔室(?:的)?(?:作業|工作)?後$/u.test(translated)||
+     /^(?:[A-Z0-9-]+\s+)?chamber$/u.test(finished[1])&&/^完成\s*(?:[A-Z0-9-]+\s+)?腔室(?:的)?(?:作業|工作)?後$/u.test(translated));
+   const actionComplete=/^[^,]+\s+(?:is|are)\s+(?:complete|completed|finished)$/iu.test(condition)&&explicitAction;
+   const completed=neutralFinished||((!!finished&&explicitAction||actionComplete)&&/^完成[^，,。；]{1,170}後$/u.test(translated));
+   const removed=/^deposition\s+(?:has|have)\s+been\s+sufficiently\s+removed(?:\s+[^,]+)?$/iu.test(condition)&&
+     /^[^，,。；]*(?:已)?(?:充分|足夠|足以)(?:清除|去除|移除)後$/u.test(translated);
+   if((!completed&&!removed)||/\b(?:not|never|before|unless|until|if)\b/iu.test(condition)||/(?:尚未|仍未|還未|沒有|不得|不必|未完成|未清除|未去除|之前|以前|先)/u.test(translated))continue;
+   const anchors=anchorPairs.filter(([src])=>src.test(condition));
+   if(!anchors.length||!anchors.every(([,zh])=>zh.test(translated))||
+      !printedNumericInvariant(condition,translated).exact||!exactBrandOrder(condition,translated)||
+      operationalPolarity(condition,false)!==operationalPolarity(translated,true)||
+      JSON.stringify(directionRoles(condition,false))!==JSON.stringify(directionRoles(translated,true)))continue;
+   // Preserve explicitly printed uppercase model/identifier tokens. This
+   // bounded role is not a claim that all other target words are correct.
+   const models=[...condition.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
+   const literalTokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
+   if(JSON.stringify(models)!==JSON.stringify(literalTokens(translated)))continue;
+   count++;
+  }
+  return count;
+ }catch{return 0;}
+}
 export function conditionScreen(source,target){
  // Explicit inability is not a prohibition. Preserve the established
  // polarity count and require the corresponding inability wording only
@@ -108,7 +163,8 @@ export function conditionScreen(source,target){
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const sourceCount=operationalPolarity(source,false)+fit-preference,targetCount=operationalPolarity(target,true)+aliases;
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)<=[...target.matchAll(zh)].length)&&
+ const completedWhen=completedWhenAfterCondition(source,target);
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length)&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

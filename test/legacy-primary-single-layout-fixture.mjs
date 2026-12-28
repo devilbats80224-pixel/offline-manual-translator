@@ -24,7 +24,7 @@ import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),version='a'.repeat(64),page=6,ordinal=4;
-const edition='009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73',sourceSHA='1343c8356914b5af70cc34a2553b59e8791b6038ccdc98b7e67c11abc264c71d',targetSHA='cb1c921c1e417c2b2d447c61f32ec4b515fe2ef3da3576bf188b8f282ba042a0';
+const edition='009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73',sourceSHA='1343c8356914b5af70cc34a2553b59e8791b6038ccdc98b7e67c11abc264c71d',targetSHA='d865da6cb7f4f5940f85b2c626e8e5fd9132488ca28192254ffa7441af4e2d1f';
 const open=data=>getDocument({data,disableFontFace:true,useSystemFonts:true,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
 const createCanvas=(w,h)=>{const c=nodeCanvas(w,h);c.toBlob=fn=>c.encode('png').then(x=>fn(new Blob([x],{type:'image/png'})),()=>fn(null));return c;};
 export async function verifyLegacyPrimarySingleLayoutFixture(root){
