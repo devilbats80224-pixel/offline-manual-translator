@@ -3077,7 +3077,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             overflow.push(record);layout.push(record);noteDraft('reviewed-control-preserve-original');continue;
           }
           const figCurrent=previewDraft&&candidate.sourceKind==='vector'&&draftCurrent()?figure:photoRegions.find(q=>q.every((x,j)=>Math.abs(x-figure[j])<.5));
-          if(++triedImageLabels>maxOcrPlacementCandidates||paintedImageLabels>=maxOcrPaintedLabels){
+          // The legacy painted-label ceiling is not an optical refusal for the
+          // exact current direct Preview owner. Keep the existing bounded
+          // candidate set and every source/target/protected transaction.
+          if(++triedImageLabels>maxOcrPlacementCandidates||paintedImageLabels>=maxOcrPaintedLabels&&
+             !(previewDraft&&direct&&previewPage===s.p&&!explicitSave&&draftCurrent?.()===true)){
             const record={page:s.p,state:'image-caption-unplaced',blocker:'budget-deferred',source,translation,sourceBox:box,
               reason:'本頁已達圖字排版上限；此段未試排，不能視作無法安全回填。'};
             overflow.push(record);layout.push(record);noteDraft('budget-deferred');continue;
