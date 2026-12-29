@@ -413,7 +413,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   const cleanClip=clipSource(original.renders[0],clean.renders[0],sourceScopes,null);
   if(!cleanClip||!stage('adaptive-preview-source-clip-current'))return null;
   const vacancyFrames=[{before:original.renders[0],clean:cleanClip.frame}];
-  const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:sourceProof.authoredInkPolicy?recoveredRows:null});
+  const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:sourceProof.authoredInkPolicy?recoveredRows:null,ordinaryDraftSourceToken:sourceProof.authoredInkPolicy&&recoveredRows&&(sourceProof.draftOnly===true||sourceProof.previewMeasuredOverlap===true)?sourceToken:null});
   if(!authoredBackground||sourceProof.authoredBackground&&!same(sourceProof.authoredBackground,authoredBackground)||!current())return null;
   let vacancy=prepareAdaptiveParagraphVacancy(vacancyFrames,authoredBackground);if(!vacancy?.current()||!current())return null;
   let occupancy=null;if(recoveredRows&&cleanClip.discarded===0&&equalReviewedFixedBytes(copyReviewedFixedBytes(cleanClip.frame.pixels,true),copyReviewedFixedBytes(clean.renders[0].pixels,true))){

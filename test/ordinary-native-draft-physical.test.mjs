@@ -234,3 +234,28 @@ test('actual ordinary uniform source recorded display rebind preserves real neig
   f.body.result[f.ordinal]='替代內容';assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(open,f.source,1,canvas,undefined,1,proof,live),null);
  }finally{globalThis.ImageData=prior;await f.task.destroy();}
 });
+
+// The background proof must use the same genuine ordinary draft token
+// that owns the independently proved source rows; never infer identity
+// from the same source/target text or permit an omitted token.
+test('ordinary uniform authored backdrop requires exact authentic source token across clip',async()=>{
+ const f=await actualOwner(false,false,false,true);
+ try{
+  const {deriveAdaptiveParagraphBackdrop,clipAdaptivePreviewFrame}=await import('../src/pdf-paragraph-reflow.mjs');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f}),other=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f});assert.ok(token&&other&&token!==other);
+  const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.authoredInkPolicy&&proof.sourceOnly&&proof.paintAuthority===false);
+  const point=(x,y)=>[x,8-y],frame=pixels=>({w:8,h:8,pixels,point,viewportTransform:[1,0,0,-1,0,8]}),a=new Uint8ClampedArray(8*8*4).fill(255),b=a.slice();
+  a.set([204,51,102,255],(2*8+2)*4);a.set([204,51,102,255],(5*8+2)*4);
+  const one=a.slice(),two=a.slice();one.set(b.subarray((2*8+2)*4,(2*8+3)*4),(2*8+2)*4);two.set(b.subarray((5*8+2)*4,(5*8+3)*4),(5*8+2)*4);
+  const original=frame(a),clean=frame(b),scopes=Object.freeze([[1,5,4,7],[1,2,4,4]].map(Object.freeze));
+  const receipt=await proveRecoveredOverlappingSourceRows({original,clean,sourceScopes:scopes,protectedScopes:Object.freeze([]),read:async i=>frame((i?two:one).slice()),current,ordinaryDraftSourceToken:token,ordinaryDraftTarget:f.committedTarget});assert.ok(receipt);
+  const clipped=clipAdaptivePreviewFrame({original,derived:clean,scopes:receipt.scopes});assert.ok(clipped&&clipped.discarded===0);
+  const args={before:original,clean:clipped.frame,sourceScopes:receipt.scopes,recoveredSourceRows:receipt};
+  assert.equal(deriveAdaptiveParagraphBackdrop(args),null,'omitted authentic ordinary token must refuse');
+  assert.equal(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:other}),null,'a second genuine token is not the owner');
+  assert.equal(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:{...token}}),null,'forged token must refuse');
+  assert.deepEqual(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:token}),[255,255,255,255],'exact ordinary authored backdrop token must pass');
+  f.body.result[f.ordinal]='替代內容';assert.equal(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:token}),null,'stale owner must refuse');
+  f.body.result[f.ordinal]=f.committedTarget;assert.equal(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:token}),null,'stale ABA must remain refused');
+ }finally{await f.task.destroy();}
+});

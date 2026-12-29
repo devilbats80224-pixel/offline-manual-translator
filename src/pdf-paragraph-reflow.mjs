@@ -442,7 +442,7 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
 // pixels may be shaded; a nonuniform/foreign removal does not authorize a
 // guessed background or overwrite. Worker subsequently proves every change
 // at all independent physical scales.
-export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recoveredSourceRows=null}={}){
+export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recoveredSourceRows=null,ordinaryDraftSourceToken=null}={}){
  try{
   const w=ownData(before,'w'),h=ownData(before,'h'),a=ownData(before,'pixels'),b=ownData(clean,'pixels'),pa=ownData(before,'point'),pb=ownData(clean,'point');
   if(!before||!clean||before===clean||w!==ownData(clean,'w')||h!==ownData(clean,'h')||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>13_000_000||
@@ -454,7 +454,7 @@ export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recov
    return [Math.floor(Math.min(...points.map(p=>p[0]))),Math.floor(Math.min(...points.map(p=>p[1]))),Math.ceil(Math.max(...points.map(p=>p[0]))),Math.ceil(Math.max(...points.map(p=>p[1])))];
   });
   if(scopes.some(q=>!inside(q,[0,0,w,h]))||!equalClamped(a,aa)||!equalClamped(b,bb)||ownData(before,'pixels')!==a||ownData(clean,'pixels')!==b)return null;
-  const recovered=!!recoveredSourceRows;if(recovered&&!recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original:before,clean,sourceScopes}))return null;
+  const recovered=!!recoveredSourceRows;if(recovered&&!recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original:before,clean,sourceScopes,ordinaryDraftSourceToken}))return null;
   let color=null,count=0;const colors=new Map();
   for(let k=0;k<aa.length;k+=4){
    if(aa[k]===bb[k]&&aa[k+1]===bb[k+1]&&aa[k+2]===bb[k+2]&&aa[k+3]===bb[k+3])continue;
@@ -462,7 +462,7 @@ export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recov
    if(aa[k+3]!==255||bb[k+3]!==255||!scopes.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]))return null;
    const observed=[bb[k],bb[k+1],bb[k+2],bb[k+3]];color??=observed;if(!recovered&&!color.every((v,i)=>v===observed[i]))return null;if(recovered){const key=observed.join(','),entry=colors.get(key)??{color:observed,count:0};entry.count++;colors.set(key,entry);}count++;
   }
-  if(recovered){if(!recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original:before,clean,sourceScopes}))return null;const ranked=[...colors.values()].sort((a,b)=>b.count-a.count);color=ranked[0]?.color??null;}return count&&color?Object.freeze(color):null;
+  if(recovered){if(!recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original:before,clean,sourceScopes,ordinaryDraftSourceToken}))return null;const ranked=[...colors.values()].sort((a,b)=>b.count-a.count);color=ranked[0]?.color??null;}return count&&color?Object.freeze(color):null;
  }catch{return null;}
 }
 
