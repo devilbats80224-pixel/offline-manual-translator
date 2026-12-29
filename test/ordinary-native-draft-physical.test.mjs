@@ -137,8 +137,8 @@ test('actual ordinary authored color refusal carries only closed owner hash and 
  try{
   const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
   assert.equal(token,null,'existing refusal must remain held');
-  const expected='asp-p5-'+(f.ordinal+1)+'-'+H(f.section.units[f.ordinal].orig);
+  const expected='asp-p5o-'+(f.ordinal+1)+'-'+H(f.section.units[f.ordinal].orig);
   assert.ok(stages.includes('ordinary-primary-source-style-semantic-held'),'actual aggregate stage: '+stages.at(-1));
-  assert.deepEqual(stages.filter(s=>/^asp-(?:p|r|u|s|m|l)\d-/u.test(s)),[expected]);
+  assert.deepEqual(stages.filter(s=>/^asp-(?:p|r|u|s|m|l)\d[go]-/u.test(s)),[expected]);
  }finally{await f.task.destroy();}
 });

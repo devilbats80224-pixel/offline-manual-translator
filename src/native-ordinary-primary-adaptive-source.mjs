@@ -226,7 +226,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   // source/target strings, paths, run text or paint/Save authority are emitted.
   const scopedHold=(aggregate,code)=>{
    const result=hold(aggregate);
-   try{const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource);if(/^(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])$/u.test(code)&&Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live())stage('asp-'+code+'-'+(ownerOrdinal+1)+'-'+ownerSHA);}catch{}
+   try{const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource),ownerKind=selectedRows.length>1||Array.isArray(groupMembers)&&groupMembers.length>1?'g':'o';if(/^(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])$/u.test(code)&&Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live())stage('asp-'+code+ownerKind+'-'+(ownerOrdinal+1)+'-'+ownerSHA);}catch{}
    return result;
   };
   if(!stage('ordinary-primary-source-style'))return null;

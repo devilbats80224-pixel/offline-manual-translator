@@ -447,7 +447,7 @@ const adaptiveReplayStages=new Set('adaptive-filtered-source-bound adaptive-filt
 function createCachedAdaptiveObservation(observer){
  const history=[];let active=observer;
  const vectorCounts=phase=>{if(typeof phase!=='string')return false;const q=/^avm-(?:a((?:-(?:0|[1-9][0-9]{0,6})){7})|b((?:-(?:0|[1-9][0-9]{0,6})){5}))$/u.exec(phase);return !!q&&(q[1]??q[2]).slice(1).split('-').every(x=>Number(x)<=1440000);};
- const ownerRefusal=phase=>{if(typeof phase!=='string')return false;const match=/^asp-(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])-([1-9][0-9]{0,3})-[a-f0-9]{64}$/u.exec(phase);return !!match&&Number(match[1])<=6000;};
+ const ownerRefusal=phase=>{if(typeof phase!=='string')return false;const match=/^asp-(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])[go]-([1-9][0-9]{0,3})-[a-f0-9]{64}$/u.exec(phase);return !!match&&Number(match[1])<=6000;};
  const emit=phase=>{if((adaptiveReplayStages.has(phase)||vectorCounts(phase)||ownerRefusal(phase))&&history.at(-1)!==phase){if(history.length>=48)history.splice(8,1);history.push(phase);}try{active?.(phase);}catch{}};
  const rebind=(next,current)=>{const held=()=>{active=null;return false;};try{if(typeof current!=='function'||current()!==true)return held();
   active=next;for(const phase of history){if(current()!==true)return held();try{active?.(phase);}catch{}if(current()!==true)return held();}

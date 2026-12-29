@@ -36,17 +36,18 @@ test('owner diagnostic exact existing style and underline refusal predicates, no
 test('terminal scope diagnostic contains only exact finite owner hash; no new source authority and closed cache replay',async()=>{
  const src=await readFile(new URL('../src/native-ordinary-primary-adaptive-source.mjs',import.meta.url),'utf8'),start=src.indexOf('  const scopedHold=(aggregate,code)=>{'),end=src.indexOf("  if(!stage('ordinary-primary-source-style'))",start);
  assert.ok(start>0&&end>start);const code=src.slice(start,end);
- const sha=x=>createHash('sha256').update(x).digest('hex'),styleSource='Invented known source owner.',expected='asp-m5-3-'+sha(styleSource);
+ const sha=x=>createHash('sha256').update(x).digest('hex'),styleSource='Invented known source owner.',expected='asp-m5o-3-'+sha(styleSource);
  let valid=true,notes=[],hold=x=>{notes.push(x);return null;},stage=x=>{notes.push(x);return true;};
- const create=(ordinal,source=styleSource)=>new Function('hold','stage','selectedRows','styleSource','sha','live',code+'\nreturn scopedHold;')(hold,stage,[{ordinal}],source,sha,()=>valid);
+ const create=(ordinal,source=styleSource,groupMembers=null)=>new Function('hold','stage','selectedRows','styleSource','sha','live','groupMembers',code+'\nreturn scopedHold;')(hold,stage,[{ordinal}],source,sha,()=>valid,groupMembers);
  const observed=create(2);assert.equal(observed('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing',expected]);
  notes=[];assert.equal(observed('ordinary-primary-source-line-show-missing','raw private content'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing']);
+ notes=[];assert.equal(create(2,styleSource,[2,3])('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing','asp-m5g-3-'+sha(styleSource)]);
  notes=[];valid=false;assert.equal(observed('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing']);
  valid=true;notes=[];assert.equal(create(6000)('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing']);
  const scopeSrc=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8'),a=scopeSrc.indexOf('function createCachedAdaptiveObservation('),b=scopeSrc.indexOf('// A no-figure-paint promotion',a);
  assert.ok(a>=0&&b>a);
  const factory=new Function('adaptiveReplayStages',scopeSrc.slice(a,b)+'\nreturn createCachedAdaptiveObservation;')(new Set(['ordinary-primary-source-line-show-missing']));
- const pass=factory(()=>{});pass.emit('ordinary-primary-source-line-show-missing');pass.emit(expected);pass.emit('asp-m5-6001-'+sha(styleSource));pass.emit('asp-x5-3-'+sha(styleSource));pass.emit('raw private content');const replay=[];assert.equal(pass.rebind(x=>replay.push(x),()=>true),true);assert.deepEqual(replay,['ordinary-primary-source-line-show-missing',expected]);
+ const pass=factory(()=>{});pass.emit('ordinary-primary-source-line-show-missing');pass.emit(expected);pass.emit('asp-m5o-6001-'+sha(styleSource));pass.emit('asp-x5o-3-'+sha(styleSource));pass.emit('raw private content');const replay=[];assert.equal(pass.rebind(x=>replay.push(x),()=>true),true);assert.deepEqual(replay,['ordinary-primary-source-line-show-missing',expected]);
  assert.match(src,/if\(!identity\)return scopedHold\('ordinary-primary-source-line-show-missing','l1'\)/u);
  assert.match(src,/if\(!semanticRuns\)return scopedHold\('ordinary-primary-source-style-semantic-held','s1'\)/u);
  assert.match(src,/if\(!stylePlan\)return scopedHold\('ordinary-primary-source-style-semantic-held',plainStylePlan\?underlineRefusal/u);
