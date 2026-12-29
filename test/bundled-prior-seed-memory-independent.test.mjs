@@ -14,7 +14,7 @@ test('fresh browser with optional memory disabled, bundled prior before cached d
  const u={text:'source'},v={text:'other'},blocked=new Set(),pairs=new Map();let reads=0,cacheCalls=0,live=true,received;
  const receipt={text:'核准譯文',current:()=>live};
  const factory=new AsyncFunction('syntheticPublic','alternatePageContext','batchOverridden','batchReadings','readReviewedPublicContextualSeedPage','doc','section','scope','profile','terms','context','revision','current','memoryOption',`
- const coverageDoc=doc,s=section,exactScope=scope,j={profile},renderContext=context,automaticRevision=revision,batchCurrent=current,coverageRevision=()=>revision;
+ const coverageDoc=doc,s=section,exactScope=scope,j={profile},renderContext=context,automaticRevision=revision,batchCurrent=current,pairCommitCurrent=current,coverageRevision=()=>revision;
  ${seam}
  return {freshPublicSeed,publicSeedReadings:typeof publicSeedReadings==='undefined'?null:publicSeedReadings};
  `);
@@ -22,7 +22,7 @@ test('fresh browser with optional memory disabled, bundled prior before cached d
  const revision=[1],context={},sourceProof={},current=()=>true;
  const f=await factory(false,sourceProof,owner=>blocked.has(owner),pairs,read,{}, {},'fab:document-x','fab',[],context,revision,current,{checkbox:{checked:false}});
  assert.equal(await f.freshPublicSeed(u),receipt,'memory-off browser must receive the exact approved target');
- assert.equal(reads,1);assert.equal(received.sourceProof,sourceProof);assert.equal(received.current,current);
+ assert.equal(reads,1);assert.equal(received.sourceProof,sourceProof);assert.equal(received.current,current);assert.equal(received.committedCurrent,current);
  const resolve=new AsyncFunction('u','freshPublicSeed','readSourceBoundDraft','remembered','bundledBackfillReadings',`
  const abrasiveBath=null,nativeObjective=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null,conflict=false,cache=null,cacheKey=null,memoArgs=null,preserveInstruction=()=>false;
  ${draftSeam}
