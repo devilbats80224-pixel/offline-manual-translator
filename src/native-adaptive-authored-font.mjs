@@ -1,5 +1,5 @@
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
-import {matchRecoveredPhysicalLineShows} from './native-recovered-line-matching.mjs';
+import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
 // Source-only authored font proof for adaptive ordinary paragraph layout.
 // Raw font resources and actual rendered show identity are independent
 // evidence; missingFile alone never authorizes a font or a paint operation.
@@ -16,7 +16,7 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 const N=PDFName.of,s=x=>x?.toString();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new WeakMap();
+const authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new WeakMap(),uniformAuthoredColorRoles=new WeakMap();
 // One private read-only raw parser/resource inventory per genuine current
 // selected source session, not per translated owner. Never expose its PDFDict
 // or mutable byte buffers; independent derivative and optical proofs remain.
@@ -83,6 +83,13 @@ function detachAuthoredResourceWitness(witness){
 export function readAdaptiveRecoveredAuthoredColorRoles(proof,physical,targets){
  const p=recoveredAuthoredColorRoles.get(proof);
  if(!p||p.physical!==physical||!Array.isArray(targets)||!same(targets,p.targets))return null;
+ try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
+}
+// Uniform source color may only originate from the completed actual raw/SHOW
+// proof, with the exact selected line membership and sticky underlying lease.
+// It does not establish target semantics or paint authority.
+export function readAdaptiveUniformAuthoredColorRoles(proof){
+ const p=uniformAuthoredColorRoles.get(proof);if(!p)return null;
  try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
 }
 // The two exact edition-specific omission routes retain their independent
@@ -259,6 +266,14 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
   }
   if(!live()||shared&&!shared.fixed()||adjacentOperatorSnapshot(list)?.seal!==snapshot.seal||!note("authored-font-role-current")||adjacentOperatorSnapshot(list)?.seal!==snapshot.seal||shared&&!shared.fixed())return null;
   const proof=freeze({roles,sourceSha,pageNumber,originalRefs,sourceOnly:true,paintAuthority:false});
+  if(!recoveredOwner&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&roles.length&&roles[0].ink!=='#000000'&&roles.every(r=>r.ink===roles[0].ink&&r.bold===roles[0].bold&&r.italic===roles[0].italic)){
+   const groups=retainOriginalTargets.map(r=>matchBoundedNativeLineShows(transcript.out,r.scope,r.original,{microIdentity:true}));
+   if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)){
+    const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
+    const fixed=()=>authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&adjacentOperatorSnapshot(list)?.seal===snapshot.seal&&(!shared||shared.fixed());
+    if(fixed()&&live()&&fixed())uniformAuthoredColorRoles.set(proof,{rows,fixed,live,valid:true});
+   }
+  }
   if(recoveredOwner){
    const physical=recoveredOwner.physical,section=recoveredOwner.section,units=physical.members.map(n=>section.units[n]),targets=units.map(u=>u.tr);
    const groups=physical.rows.map(r=>matchRecoveredPhysicalLineShows(transcript.out,r.scope,r.text,{microIdentity:true}));

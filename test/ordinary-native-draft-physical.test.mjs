@@ -29,7 +29,7 @@ async function originalFixture(longTranscript,fragmented=false,vectorBorder=fals
  const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
  const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
- const lines=[`${colored?'0.8 0.1 0.2 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
+ const lines=[`${colored?'0.8 0.2 0.4 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`${colored==='mixed'?'0.2 0.4 0.8 rg ':''}BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
  if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
@@ -132,8 +132,8 @@ test('generic measured preview token is privately bound and cannot be borrowed i
  assert.equal(actual.adaptivePreviewMeasuredSourceMatches(arbitrary,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(other,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'錯誤譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',3),false);assert.equal(actual.readOrdinaryAdaptivePrimarySource(exact),null);live=false;assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),false);
 });
 
-test('actual ordinary authored color refusal carries only closed owner hash and specific terminal style reason',async()=>{
- const f=await actualOwner(false,false,false,true),stages=[];
+test('actual ordinary mixed authored color refusal carries only closed owner hash and specific terminal style reason',async()=>{
+ const f=await actualOwner(false,false,false,'mixed'),stages=[];
  try{
   const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
   assert.equal(token,null,'existing refusal must remain held');
@@ -141,4 +141,46 @@ test('actual ordinary authored color refusal carries only closed owner hash and 
   assert.ok(stages.includes('ordinary-primary-source-style-semantic-held'),'actual aggregate stage: '+stages.at(-1));
   assert.deepEqual(stages.filter(s=>/^asp-(?:p|r|u|s|m|l)\d[go]-/u.test(s)),[expected]);
  }finally{await f.task.destroy();}
+});
+
+test('actual uniform authored nonblack owner retains exact ink and traits in current full preview with protected exterior',async()=>{
+ const f=await actualOwner(false,false,false,true),stages=[],oldImageData=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent,resolveUniformAdaptiveParagraphStyles}=await import('../src/pdf-adaptive-paragraph-style.mjs');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.ok(token,'actual uniform authored source must pass, last stage '+stages.at(-1));
+  const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.paintAuthority===false);
+  assert.deepEqual(proof.baseStyle,{ink:'#cc3366',bold:false,italic:false});assert.deepEqual(proof.styles,[]);
+  const policy=readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget);assert.ok(policy&&policy.styleProjection==='authored-uniform-owner');
+  assert.deepEqual(policy.sourceInkRows,[['#cc3366'],['#cc3366']]);assert.deepEqual(policy.palette,['#cc3366']);
+  assert.equal(readRecoveredAuthoredInkPolicy({...proof.authoredInkPolicy},f.committedTarget),null);
+  assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,'替代內容'),null);
+  assert.equal(resolveUniformAdaptiveParagraphStyles({source:f.section.units[f.ordinal].orig,target:f.committedTarget,authoredProof:{roles:[{text:f.section.units[f.ordinal].orig,ink:'#cc3366',bold:false,italic:false}]},current}),null);
+  const fullRun={text:f.committedTarget,start:0,end:f.committedTarget.length,ink:'#cc3366',bold:false,italic:false};
+  assert.equal(recoveredAuthoredTargetRunsCurrent(proof.authoredInkPolicy,f.committedTarget,[fullRun]),true);
+  for(const changed of [{ink:'#000000'},{bold:true},{italic:true}])assert.equal(recoveredAuthoredTargetRunsCurrent(proof.authoredInkPolicy,f.committedTarget,[{...fullRun,...changed}]),false);
+  const candidate=await prepareAdaptiveParagraphPreviewCandidate({source:f.source,sourceToken:token,open,createCanvas:canvas,previewScale:1,onStage:s=>stages.push(s)});
+  assert.ok(candidate,'actual uniform authored source and target physical proof last stages '+stages.slice(-20).join(','));
+  const physical=candidate.binding.proof[0];assert.ok(physical.source.every(r=>r.changed>=20&&r.dark>=8)&&physical.target.every(r=>r.changed>=20&&r.dark>=8));
+  const reader=open(f.source);try{
+   const pg=await (await reader.promise).getPage(1),viewport=pg.getViewport({scale:1}),before=canvas(300,180),after=canvas(300,180);
+   await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,300,180),0,0);
+   const host=await mergeAdaptiveParagraphHostPreview({candidate,source:f.source,before,after,viewport,protectedBoxes:[],open,createCanvas:canvas,current,postCommit:current,onStage:s=>stages.push(s)});
+   assert.ok(host?.wholePageComposed&&host.changed>0,'actual uniform authored mounted host '+stages.at(-1));
+   const old=before.getContext('2d').getImageData(0,0,300,180).data,now=after.getContext('2d').getImageData(0,0,300,180).data;
+   const project=q=>{const a=viewport.convertToViewportPoint(q[0],q[1]),b=viewport.convertToViewportPoint(q[2],q[3]);return [Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.ceil(Math.max(a[0],b[0])),Math.ceil(Math.max(a[1],b[1]))];};
+   const scopes=[...candidate.binding.sourceScopes,...candidate.binding.targetScopes].map(project),protectedScopes=proof.protectedScopes.map(project),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+   const ink=(p,k)=>p[k]===204&&p[k+1]===51&&p[k+2]===102&&p[k+3]===255;
+   let removed=0,added=0,protectedInk=0,exterior=0;
+   for(let k=0;k<old.length;k+=4){
+    const x=k/4%300,y=Math.floor(k/4/300),changed=!old.subarray(k,k+4).every((v,i)=>now[k+i]===v);
+    if(protectedScopes.some(q=>inside(q,x,y))){if(old[k]<150&&old[k+1]<150&&old[k+2]<150)protectedInk++;assert.equal(changed,false,'actual protected neighbor unchanged');}
+    if(!scopes.some(q=>inside(q,x,y))){exterior++;assert.equal(changed,false,'entire actual exterior unchanged');}
+    if(changed&&ink(old,k)&&!ink(now,k))removed++;if(changed&&!ink(old,k)&&ink(now,k))added++;
+   }
+   assert.ok(removed>0&&added>0&&protectedInk>0&&exterior>0,'actual source red removed, target red added, real foreign protected ink and full exterior retained');
+   assert.equal(await prepareAdaptiveParagraphSaveCandidate({previewCandidate:candidate,source:f.source,open,createCanvas:canvas}),null);
+  }finally{await reader.destroy();}
+  f.body.result[f.ordinal]='替代內容';assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget),null);assert.equal(readAdaptiveParagraphSource(token),null);
+ }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
 });

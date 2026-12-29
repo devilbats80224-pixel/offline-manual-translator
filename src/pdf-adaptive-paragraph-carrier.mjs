@@ -413,7 +413,8 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   const cleanClip=clipSource(original.renders[0],clean.renders[0],sourceScopes,null);
   if(!cleanClip||!stage('adaptive-preview-source-clip-current'))return null;
   const vacancyFrames=[{before:original.renders[0],clean:cleanClip.frame}];
-  const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:sourceProof.authoredInkPolicy?recoveredRows:null});
+  const authoredPolicy=sourceProof.authoredInkPolicy?readRecoveredAuthoredInkPolicy(sourceProof.authoredInkPolicy,sourceProof.target):null;if(sourceProof.authoredInkPolicy&&!authoredPolicy)return null;
+  const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:authoredPolicy&&authoredPolicy.styleProjection!=='authored-uniform-owner'?recoveredRows:null});
   if(!authoredBackground||sourceProof.authoredBackground&&!same(sourceProof.authoredBackground,authoredBackground)||!current())return null;
   let vacancy=prepareAdaptiveParagraphVacancy(vacancyFrames,authoredBackground);if(!vacancy?.current()||!current())return null;
   let occupancy=null;if(recoveredRows&&cleanClip.discarded===0&&equalReviewedFixedBytes(copyReviewedFixedBytes(cleanClip.frame.pixels,true),copyReviewedFixedBytes(clean.renders[0].pixels,true))){
@@ -515,7 +516,7 @@ function currentRecord(candidate,source){
 export async function prepareAdaptiveParagraphSaveCandidate({previewCandidate,source,open,createCanvas,signal,onStage}={}){
  try{
   const p=currentRecord(previewCandidate,source),required=['normal','sop','mobile'];
-  if(!p||p.stage!=='preview'||p.sourceProof?.ownerRole||p.sourceProof?.draftOnly===true||p.sourceProof?.previewMeasuredOverlap===true||p.previewClipped||!required.every(mode=>p.composedSurfaces.has(mode))||!Array.isArray(p.selectableRows)||!p.selectableRows.length||
+  if(!p||p.stage!=='preview'||p.sourceProof?.ownerRole||p.sourceProof?.authoredInkPolicy||p.sourceProof?.draftOnly===true||p.sourceProof?.previewMeasuredOverlap===true||p.previewClipped||!required.every(mode=>p.composedSurfaces.has(mode))||!Array.isArray(p.selectableRows)||!p.selectableRows.length||
      typeof open!=='function'||typeof createCanvas!=='function'||signal?.aborted)return null;
   let valid=true;const current=()=>{try{return valid=valid&&!signal?.aborted&&currentRecord(previewCandidate,source)===p&&required.every(mode=>p.composedSurfaces.has(mode));}catch{return valid=false;}};
   const stage=s=>{if(!current())return false;try{onStage?.(s);}catch{}return current();};
