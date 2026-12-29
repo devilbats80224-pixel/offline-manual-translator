@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 
 const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
 const start=Math.max(app.indexOf('        const publicSeedReadings='),app.indexOf('        let publicSeedPending=null;'));
-const stop=app.indexOf('        const batchDraft=',start);
+const stop=app.indexOf('        // Earlier reviewed backfill',start)>=0?app.indexOf('        // Earlier reviewed backfill',start):app.indexOf('        const batchDraft=',start);
 const seam=app.slice(start,stop);
 const draftStart=app.indexOf('          let cachedDraft=null;');
 const draftEnd=app.indexOf('          if(!a&&coverageDoc.renderComparison',draftStart);

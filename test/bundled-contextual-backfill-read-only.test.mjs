@@ -17,7 +17,7 @@ test('all 421 immutable backfill entries are page-scoped exact and read-only, ne
  assert.equal(new Set(seen).size,421);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage('0'.repeat(64),1),[]);assert.deepEqual(backfill.readBundledVerifiedContextualBackfillPage(pack.rows[0].edition,0),[]);
 });
 test('ordinary preflight calls exact existing contextual proof even when memory off; current manual, batch, seed and local blocked targets cannot be overridden',async()=>{
- const a=pack.rows[0],row={key:a.key,translation:a.translation},u={},v={},units=Array(a.ordinal).fill(v);units[a.ordinal-1]=u;
+ const a=pack.rows.find(r=>pack.rows.filter(k=>k.edition===r.edition&&k.page===r.page&&k.ordinal===r.ordinal).length===1),row={key:a.key,translation:a.translation},u={},v={},units=Array(a.ordinal).fill(v);units[a.ordinal-1]=u;
  const start=app.indexOf('        const bundledBackfillReadings='),end=app.indexOf('        const batchDraft=',start),part=app.slice(start,end);
  const run=new AsyncFunction('coverageDoc','s','syntheticPublic','alternatePageContext','memoryOption','automaticMemory','batchOverridden','batchReadings','publicSeedReadings','lookupVerifiedContextualMemory','readBundledVerifiedContextualBackfillPage','j','terms','renderContext','batchCurrent','coverageRevision',part+'\nreturn bundledBackfillReadings;');
  const s={p:a.page,units},doc={fileDigest:a.edition};let calls=0,live=true,override=false,receipt;

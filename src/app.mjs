@@ -4379,12 +4379,18 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // contextual proof directly from read-only package data instead.
         const bundledBackfillReadings=new Map();
         if(!syntheticPublic&&alternatePageContext){
+         const rowsByOwner=new Map(),localConflict=row=>memoryOption.checkbox.checked&&automaticMemory.some(v=>v.key===row.key&&(v.blocked===true||v.translation!==row.translation));
          for(const {ordinal,row} of readBundledVerifiedContextualBackfillPage(coverageDoc.fileDigest,s.p)){
-          const u=s.units[ordinal-1];
-          const blocked=()=>!u||batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||
-           memoryOption.checkbox.checked&&automaticMemory.some(v=>v.key===row.key&&(v.blocked===true||v.translation!==row.translation));
+          const rows=rowsByOwner.get(ordinal)??[];rows.push(row);rowsByOwner.set(ordinal,rows);
+         }
+         for(const [ordinal,ownerRows] of rowsByOwner){
+          const u=s.units[ordinal-1],rows=ownerRows.filter(row=>!localConflict(row));
+          const blocked=()=>!u||!rows.length||batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||rows.some(localConflict);
           if(blocked())continue;
-          const receipt=await lookupVerifiedContextualMemory([row],{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked});
+          // Multiple historical lexical keys for one owner are normal. Let
+          // the existing current-context lookup admit its unique exact key,
+          // rather than trying each historical key or choosing the last one.
+          const receipt=await lookupVerifiedContextualMemory(rows,{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked});
           if(receipt?.current())bundledBackfillReadings.set(u,receipt);
          }
         }
