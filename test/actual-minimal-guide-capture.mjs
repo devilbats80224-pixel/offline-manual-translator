@@ -7,7 +7,9 @@ import {once} from 'node:events';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {chromium,webkit,expect} from '@playwright/test';
+import {PDFDocument} from 'pdf-lib';
 import {publisherSourcePdf} from './publisher-source.mjs';
+import {rememberCorrection,serializeCorrections} from '../src/translation-memory.mjs';
 import {openAdvanced,openUtility} from './open-advanced.mjs';
 
 const layout='維修手冊_離線翻譯.html',html='dist/'+layout,out=process.env.SOP_CAPTURE_DIR;
@@ -99,11 +101,40 @@ try{
    await expect(page.locator('.relation-row')).toHaveCount(1);
    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();
    await expect(page.locator('.relation-row')).toHaveCount(0);
+   // An isolated previously reviewed local phrase keeps its original scope.
+   // Import and edit/delete from the same real dictionary, never alter a source-bound approval.
+   const localSource='Check the film on the cover.';
+   const approved=rememberCorrection([],{scope:'fab:amat-endura-degas',source:localSource,translation:'確認外蓋上的薄膜。'});
+   await openUtility(page,'storage');
+   await page.locator('#memory-import').setInputFiles({name:'reviewed-local-qa.json',mimeType:'application/json',buffer:Buffer.from(serializeCorrections(approved))});
+   await expect(page.locator('#memory-status')).toContainText('已新增 1 筆修正');
+   await openUtility(page,'relations');await page.locator('#relation-search').fill(localSource);
+   let localRow=page.locator('.relation-row').filter({hasText:'確認外蓋上的薄膜'});
+   await expect(localRow).toHaveCount(1);await localRow.click();
+   await expect(page.locator('#relation-detail')).toContainText('AMAT Endura');
+   await page.getByRole('button',{name:'編輯',exact:true}).click();
+   await expect(page.locator('#relation-edit-source')).not.toBeEditable();
+   await page.locator('#relation-edit-target').fill('檢查蓋上的薄膜。');
+   await page.getByRole('button',{name:'儲存',exact:true}).click();
+   localRow=page.locator('.relation-row').filter({hasText:'檢查蓋上的薄膜'});
+   await expect(localRow).toHaveCount(1);await localRow.click();
+   await expect(page.locator('#relation-detail')).toContainText('AMAT Endura');
+   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();
+   await expect(localRow).toHaveCount(0);
    // Never allow egress when the real public source is loaded into this capture.
    await openUtility(page,'settings');await page.locator('#online-lookup-mirror').uncheck();await page.locator('#settings-open').click();
    await page.locator('#file').setInputFiles({name:sourceName,mimeType:'application/pdf',buffer:original});
    await expect(page.locator('#count')).toHaveText(/正文 8 \/ 8/u,{timeout:125000});
    await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/\p{Script=Han}/u);
+   await expect(page.locator('#save')).toBeEnabled({timeout:125000});
+   await shot('export',['#save','#pdf-compare-open']);
+   const [download]=await Promise.all([page.waitForEvent('download',{timeout:90000}),page.locator('#save').click()]);
+   try{
+    const bytes=await readFile(await download.path());
+    assert.ok(bytes.length>5&&bytes.length<=96*1024*1024&&bytes.subarray(0,5).toString()==='%PDF-'&&H(bytes)!==originalSHA,'distinct exported PDF');
+    assert.equal((await PDFDocument.load(bytes)).getPageCount(),8,'complete source page count is preserved');
+   }finally{await download.delete();}
+
    const stage=page.locator('#pdf-compare-stage[data-ready="true"]');
    if(!await stage.isVisible())await page.locator('#pdf-compare-open').click();
    await expect(stage).toBeVisible({timeout:35000});
@@ -111,11 +142,11 @@ try{
    await shot('reading-entry',['#pdf-compare-range','#region-mode']);
    await page.locator('#pdf-compare-range').focus();await page.keyboard.press('Home');await page.keyboard.press('ArrowRight');
    assert.equal(await page.locator('#pdf-compare-range').inputValue(),'1');
-   // This guide does not assert complete translation quality or successful export.
+   // This guide verifies format and page count, not all translation quality.
    assert.equal(await page.locator('#save').count(),1);
    assert.equal(outward,0);assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadNotClaimed:true,outbound:0,errors:0});
+   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0});
   }finally{await context.close();await browser.close();}
  }
 }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}

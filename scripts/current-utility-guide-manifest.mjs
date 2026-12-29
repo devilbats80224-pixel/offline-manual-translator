@@ -16,6 +16,7 @@ export const currentGuideControls=Object.freeze({
 export const minimalGuideControls=Object.freeze({
  entry:['#drop','#relation-open','#settings-open'],
  'reading-entry':['#pdf-compare-range','#region-mode'],
+ export:['#save','#pdf-compare-open'],
  storage:['.storage-choices','#storage-clear-selected'],
  relations:['#relation-search','#relation-process','#relation-add'],
  'relation-detail':['#relation-detail'],
@@ -23,6 +24,8 @@ export const minimalGuideControls=Object.freeze({
 });
 const modes=['desktop','mobile'];
 export const currentGuideNames=Object.freeze(Object.keys(currentGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
+export const minimalGuideNames=Object.freeze(Object.keys(minimalGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
+export const guideNamesForManifest=manifest=>manifest?.schema==='translator-current-utility-guide-manifest-v2'?minimalGuideNames:currentGuideNames;
 export const guideHistoricalScenes=Object.freeze(['05-page-original','05-page-translated','03-region-drag','03-region-result'].flatMap(scene=>modes.map(mode=>scene+'-'+mode+'.png')));
 export function validateCurrentUtilityManifest(manifest){
  const p=manifest?.provenance,r=manifest?.capture,fail=reason=>{throw Error('Current utility guide receipt: '+reason)};
@@ -31,7 +34,7 @@ export function validateCurrentUtilityManifest(manifest){
   if(H(Buffer.from(JSON.stringify(r,null,2)+'\n'))!==p.receiptSHA)fail('exact receipt bytes');
   if(r?.schema!=='translator-current-utility-guide-actual-v2'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
   for(const [i,x] of r.actual.entries()){
-   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,customRetainedOnReload:i===0,translationClaimed:false,downloadNotClaimed:true,outbound:0,errors:0}))fail('actual application operation');
+   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
   }
   return readCurrentRows(r,minimalGuideControls,fail);
  }
@@ -42,10 +45,11 @@ export function validateCurrentUtilityManifest(manifest){
  return readCurrentRows(r,currentGuideControls,fail);
 }
 function readCurrentRows(r,controls,fail){
- if(!Array.isArray(r.captures)||r.captures.length!==currentGuideNames.length)fail('capture count');
+ const names=controls===minimalGuideControls?minimalGuideNames:currentGuideNames;
+ if(!Array.isArray(r.captures)||r.captures.length!==names.length)fail('capture count');
  const rows=new Map();
  for(const c of r.captures){
-  if(!currentGuideNames.includes(c?.name)||rows.has(c.name)||!SHA.test(c.sha256??'')||!positive(c.bytes)||c.bytes>16*1024*1024||!modes.includes(c.mode)||!Object.hasOwn(controls,c.scene)||c.name!=='current-'+c.scene+'-'+c.mode+'.png')fail('capture identity');
+  if(!names.includes(c?.name)||rows.has(c.name)||!SHA.test(c.sha256??'')||!positive(c.bytes)||c.bytes>16*1024*1024||!modes.includes(c.mode)||!Object.hasOwn(controls,c.scene)||c.name!=='current-'+c.scene+'-'+c.mode+'.png')fail('capture identity');
   const v=c.mode==='desktop'?{width:1280,height:960}:{width:390,height:844},d=c.mode==='desktop'?2:3;
   if(!exact(c.viewport,v)||c.dpr!==d||!exact(c.dimensions,[v.width*d,v.height*d])||!Array.isArray(c.geometry)||!exact(c.geometry.map(g=>g.id),controls[c.scene]))fail('capture geometry set');
   for(const g of c.geometry)if(g.actualHit!==true||![g.x,g.y,g.width,g.height].every(Number.isFinite)||g.x<0||g.y<0||g.width<=0||g.height<=0||g.x+g.width>v.width+.5||g.y+g.height>v.height+.5)fail('unobscured current control');

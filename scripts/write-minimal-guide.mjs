@@ -15,7 +15,7 @@ const sections=[
  ['current-entry','1. 選檔後自動翻譯','<p>選擇 PDF、Word、PowerPoint 或 Excel，不需要另外按開始。原檔不會改寫。</p>'+pair('current-entry','選擇文件')],
  ['current-reading','2. 閱讀和比較','<p>翻譯完成的頁面直接預覽。拖曳分隔線：左邊原文、右邊繁中。</p>'+pair('current-reading-entry','新版公開手冊預覽與分隔線')],
  ['current-region','3. 框選需要補譯的位置','<p>按「框選翻譯」，拖曳文字所在範圍；不正確可修正或還原。</p><p class="small">歷史框選示範（舊介面，操作相同）：</p>'+pair('05-page-original','歷史同頁原文 100%')+pair('05-page-translated','歷史同頁原文 0%')+pair('03-region-drag','歷史框選位置')+pair('03-region-result','歷史框選結果')],
- ['current-export','4. 下載譯稿','<p>核對內容後按「下載譯稿」，再開啟下載檔確認。</p><p>需中英對照、儲存進度或相關資料報表時，使用「本文件的其他操作」。</p>'],
+ ['current-export','4. 下載譯稿','<p>核對內容後按「下載譯稿」，再開啟下載檔確認。</p><p>需中英對照、儲存進度或相關資料報表時，使用「本文件的其他操作」。</p>'+pair('current-export','下載譯稿與預覽入口')],
  ['current-relations','詞庫：搜尋、篩選和修正','<p>按「詞庫」，搜尋英文、中文或機型，也能選製程。同一英中詞對只顯示一筆，點開看所有來源。</p>'+pair('current-relations','搜尋及製程篩選')+'<p>按「新增術語」新增自訂詞。本機詞句可以編輯、保留或刪除；內建詞庫保留原來源，只能新增自訂譯法。</p>'+pair('current-relation-detail','詞語的適用情境和來源')],
  ['current-settings','設定：照自己的習慣','<p>預設自動翻譯、保留核對詞句及自動查公開資料。可按需要調整。</p>'+pair('current-settings','翻譯偏好')],
  ['current-storage','資料管理：備份或清除','<p>從設定開啟資料管理。需要時匯出或匯入詞句備份；清除前先選類別並確認。</p>'+pair('current-storage','本機資料分類與清除')]
