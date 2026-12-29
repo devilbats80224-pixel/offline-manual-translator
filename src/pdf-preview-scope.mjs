@@ -504,6 +504,27 @@ function priorBodyAlreadyHasAdaptiveOwners(old,cover){
   return good&&Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent')?.value===proof.value&&proof.value()===true&&currentDamagedPreviewCover(cover);
  }catch{return false;}
 }
+// The two-frame cache may already hold a completed full visible page. An
+// explicit selection would otherwise request the faster provisional base and
+// replace the stronger still-current frame. Return only the exact old inputs;
+// getPdfDirectPreview still rechecks the entire scope and render generation.
+export function currentSettledFullPreviewInputs(job,page,{nativeScopedPreview=false,imageCurrent,figureRevision,uiCurrent}={}){
+ try{
+  if(savePreviewReservation||typeof uiCurrent!=='function'||uiCurrent()!==true||typeof job?.doc?.nativeNormalPreviewRevision!=='function')return null;
+  const state=directFrames.get(job),old=state?.cache.get(page),scope=old?.scope;
+  if(!old?.visible||old.pending!==false||!scope||scope[9]!==true||scope[11]!==false||scope[12]!==null||scope[13]!==false)return null;
+  const current=()=>{
+   if(old.generation.current()!==true)return false;
+   const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page);
+   return directFrames.get(job)===state&&state.cache.get(page)===old&&uiCurrent()===true&&
+    [job.doc,job.sections[page-1],figure,job.repairs,job.glossary,nativeScopedPreview,imageCurrent].every((v,i)=>scope[i]===v)&&
+    scope[10]===job.doc.nativeNormalPreviewRevision(page)&&(!old.cover||currentDamagedPreviewCover(old.cover))&&
+    (!old.adaptive||currentDamagedPreviewCover(old.adaptive))&&(!old.requestedAdaptive||old.requestedAdaptive===old.adaptive)&&old.generation.current()===true;
+  };
+  if(!current()||!current())return null;
+  return Object.freeze({damaged:old.cover,adaptive:old.adaptive});
+ }catch{return null;}
+}
 export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.resolve(null);
@@ -839,13 +860,15 @@ export async function capturePdfVisualDraftFrameForSave({job,page,reservation,al
 // Only missing pages are dispatched, on bounded independent worker leases.
 // This function is scheduling only; the authenticated collector and source
 // renderer still validate each page, and no partial draft may be delivered.
-export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current}={}){
+export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false}={}){
  if(!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
+ const selected=pages===null?Array.from({length:pageCount},(_,i)=>i+1):pages.slice();
+ if(!selected.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>pageCount||(i>0&&p<=selected[i-1]))||allowPartial&&pages===null)return null;
  const frames=new Array(pageCount),missing=[],workers=[];let stopped=false,index=0;
  const live=()=>{try{return !stopped&&current()===true;}catch{return false;}};
  const close=async()=>Promise.allSettled(workers.map(w=>Promise.resolve().then(()=>w.close())));
  try{
-  for(let p=1;p<=pageCount;p++){
+  for(const p of selected){
    if(!live())return null;const f=await reuse(p,live);
    if(f?.page===p&&f.current()===true)frames[p-1]=f;else missing.push(p);
   }
@@ -862,12 +885,14 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
   const loop=async worker=>{
    while(live()&&index<missing.length){
     const p=missing[index++],f=await render(p,worker,live);
-    if(!f||f.page!==p||!f.current()||!live()){stopped=true;return;}
+    if(!live()){stopped=true;return;}
+    if(!f||f.page!==p||!f.current()){if(allowPartial)continue;stopped=true;return;}
     frames[p-1]=f;
    }
   };
   if(missing.length){const settled=await Promise.allSettled((workers.length?workers:[null]).map(worker=>loop(worker).catch(()=>{stopped=true;})));if(settled.some(s=>s.status!=='fulfilled'))stopped=true;}
-  return live()&&frames.filter(Boolean).length===pageCount&&frames.every(f=>f?.current()===true)?{frames,workers:missing.length?workers.length||1:0}:null;
+  const captured=frames.filter(Boolean);
+  return live()&&captured.length>0&&(allowPartial||captured.length===selected.length)&&captured.every(f=>f.current()===true)?{frames:captured,workers:missing.length?workers.length||1:0}:null;
  }catch{stopped=true;return null;}finally{await close();}
 }
 

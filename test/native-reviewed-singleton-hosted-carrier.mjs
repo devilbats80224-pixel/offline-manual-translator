@@ -1,4 +1,5 @@
 import {preparePureNativeOwnerVisibility} from '../src/pdf-native-scoped-omission.mjs';
+import {verifyInstalledReviewedNativeRestore} from './installed-reviewed-native-restore-fixture.mjs';
 import {verifyGenericFullTargetPlan} from './native-generic-full-target-plan.mjs';
 import {completeNativeRowTargetFixture} from './native-generic-complete-row-fixture.mjs';
 import {prepareReviewedGenericFullOwnerSource} from '../src/native-generic-stamped-page-verification.mjs';
@@ -259,6 +260,7 @@ try{
    }
    const ownedDocument={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>proofs.get(p)??null};
    for(const page of pages){
+    await verifyInstalledReviewedNativeRestore({app,doc:ownedDocument,source,page,expected:wanted.filter(w=>w.id===id&&w.page===page).map(w=>w.ordinal)});
     const sec=sections[page-1],nativeSHA=H(JSON.stringify([sec.p,sec.view.rotation,sec.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));const pins=[...reviewed.pages,...(reviewed.sourceShapeVariants??[])].filter(p=>p.edition===edition&&p.page===page&&p.nativeSHA===nativeSHA);assert.equal(pins.length,1,'same exact live source shape');const pin=pins[0],proof=proofs.get(page);
     await verifyReviewedSingletonSource(doc,app,proof,pin,{ownedDocument,onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
      const expected=wanted.find(w=>w.id===id&&w.page===page&&w.ordinal===ordinal);if(!expected||mode!=='both'&&lane!==mode)return;

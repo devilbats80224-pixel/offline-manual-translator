@@ -48,6 +48,29 @@ async function regionSHA(pixels,regions,width){
  }
  return sha(JSON.stringify(hashes));
 }
+// Exact half-open union of local pixel rectangles. The full-page
+// source/target/exterior comparisons above still run; this is solely the
+// independent receipt's count of changed pixels within a selected owner.
+// Overlapping source and target rectangles count a cell once.
+export function countOrdinaryChangedRegionPixels({original,rendered,regions,width,height}={}){
+ try{
+  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||
+   !reviewedFixedBytes(original,true)||!reviewedFixedBytes(rendered,true)||original.length!==width*height*4||rendered.length!==original.length||
+   !Array.isArray(regions)||!regions.length||regions.length>25||regions.some(q=>!valid(q)||!q.every(Number.isSafeInteger)||!inside(q,[0,0,width,height])))return null;
+  const ow=wordData(original),rw=wordData(rendered),sorted=regions.slice().sort((a,b)=>a[0]-b[0]);
+  const top=Math.min(...sorted.map(q=>q[1])),bottom=Math.max(...sorted.map(q=>q[3]));let changed=0;
+  for(let y=top;y<bottom;y++){
+   let left=-1,right=-1;const count=()=>{for(let cell=y*width+left;cell<y*width+right;cell++)if(ow[cell]!==rw[cell])changed++;};
+   for(const q of sorted){if(y<q[1]||y>=q[3])continue;
+    if(left<0){left=q[0];right=q[2];}
+    else if(q[0]<=right)right=Math.max(right,q[2]);
+    else{count();left=q[0];right=q[2];}
+   }
+   if(left>=0)count();
+  }
+  return changed;
+ }catch{return null;}
+}
 // The actual host transaction is the only registry writer. No caller-shaped
 // layout record or copied canvas can mint this current region observation.
 export function readOrdinaryFastPagePlacementObservation({before,after,edition,page}={}){
@@ -189,13 +212,19 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   const regions=planned.flatMap(o=>[sourcePixelScopes[o.oi],...o.targetPixels]),refs=selected.map(o=>o.owner),now=copyReviewedFixedBytes(pending.data,true);
   let mounted=true;const receiptCurrent=()=>{try{if(!mounted||!live()||!pixelEqual(canvasPixels(before),original))return mounted=false;const p=canvasPixels(after);for(const [l,t,r,b] of regions)for(let y=t;y<b;y++){const a=(y*W+l)*4,z=(y*W+r)*4;for(let k=a;k<z;k++)if(p[k]!==now[k])return mounted=false;}return mounted=selected.every((o,i)=>readOwner(o.row)===refs[i])&&live();}catch{return mounted=false;}};
   if(!receiptCurrent()){afterCtx.putImageData(base,0,0);committed=false;return hold('host-final');}
-  const observations=[];
-  for(const o of planned){
-   const region=[sourcePixelScopes[o.oi],...o.targetPixels],beforeRegionSha=await regionSHA(original,region,W),afterRegionSha=await regionSHA(now,region,W),geometrySha=sha(JSON.stringify([scopes[o.oi],o.plan.targetScopes,region,transform,fixedBoxes]));
-   let changedPixels=0;for(let cell=0;cell<ow.length;cell++)if(ow[cell]!==rw[cell]){const x=cell%W,y=Math.floor(cell/W);if(region.some(q=>has(q,x,y)))changedPixels++;}
-   const anchorSha=o.owner.membership.anchorSHA;
-   if(!hex(anchorSha)||!hex(geometrySha)||!hex(beforeRegionSha)||!hex(afterRegionSha)||beforeRegionSha===afterRegionSha||changedPixels<=0||!receiptCurrent()){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}
-   observations.push(Object.freeze({ordinal:o.owner.ordinal,sourceSha:o.owner.sourceSHA,targetSha:o.owner.targetSHA,anchorSha,geometrySha,beforeRegionSha,afterRegionSha,changedPixels,sourceLines:o.count,targetLines:o.plan.targetLineCount,kind:'adaptive-owner-region',draftOnly:true,semanticApproved:false,previewOnly:true,saveVerified:false}));
+  // The current exact mounted frame was checked immediately above.
+  // Seal every owner's immutable local geometry before any async hashing.
+  // Digest only private copied pixel planes/rectangles, with no mutable
+  // source or host reads between owners. Then revalidate the entire actual
+  // frame and all live owner/revision guards once before publication.
+  const observationPlans=planned.map(o=>{
+   const region=Object.freeze([sourcePixelScopes[o.oi],...o.targetPixels].map(q=>Object.freeze(q.slice())));
+   return Object.freeze({region,ordinal:o.owner.ordinal,sourceSha:o.owner.sourceSHA,targetSha:o.owner.targetSHA,anchorSha:o.owner.membership.anchorSHA,geometrySha:sha(JSON.stringify([scopes[o.oi],o.plan.targetScopes,region,transform,fixedBoxes])),changedPixels:countOrdinaryChangedRegionPixels({original,rendered,regions:region,width:W,height:H}),sourceLines:o.count,targetLines:o.plan.targetLineCount});
+  }),observations=[];
+  for(const {region,...facts} of observationPlans){
+   const beforeRegionSha=await regionSHA(original,region,W),afterRegionSha=await regionSHA(now,region,W);
+   if(!hex(facts.anchorSha)||!hex(facts.geometrySha)||!hex(beforeRegionSha)||!hex(afterRegionSha)||beforeRegionSha===afterRegionSha||!Number.isSafeInteger(facts.changedPixels)||facts.changedPixels<=0){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}
+   observations.push(Object.freeze({...facts,beforeRegionSha,afterRegionSha,kind:'adaptive-owner-region',draftOnly:true,semanticApproved:false,previewOnly:true,saveVerified:false}));
   }
   const record=Object.freeze({before,edition,page,current:receiptCurrent,rows:Object.freeze(observations)});if(!receiptCurrent()){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}fastFrames.set(after,record);
   note('committed');return Object.freeze({placements:Object.freeze(placements),current:receiptCurrent,previewOnly:true,saveVerified:false,sourceCount:sourceCounts.length,targetCount:targetCounts.length});

@@ -20,7 +20,7 @@ export function readVerifiedCleaningClause(value){
  if(affectedWipe){
   const [,liquid,brandFirst,partSecond,partFirst,brandSecond]=affectedWipe;
   const brand=brandFirst??brandSecond,part=partSecond??partFirst;
-  return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）擦拭 Chamber 受影響的區域。';
+  return '用'+(/^DI/iu.test(liquid)?'去離子水':'水')+'沾濕的無塵清潔海綿（'+brand+' '+part+'）擦拭腔室受影響的區域。';
  }
  // Keep the interior (not only an affected patch), the dampened sponge,
  // and the reason for the wipe. Abrasive pads loading up is not machine

@@ -35,7 +35,7 @@ import reconstructedPack from '../src/public-reconstructed-body-catalog.json' wi
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
-import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior,readStablePreviewRaster} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 import {buildRetainedIndependentPreview} from './native-retained-independent-preview.mjs';
@@ -455,7 +455,16 @@ async function verifyRasterHeadingOutput(output){
 async function verifyBomPreview(view,hostContext){
  const geo=await bomRegions();
  if(!await view.locator('#pdf-compare').isVisible())await view.locator('#pdf-compare-open').click({timeout:15000});
- await view.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='1'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});
+ try{await view.waitForFunction(()=>{const ds=document.getElementById('pdf-compare-stage')?.dataset;return ds?.page==='1'&&ds.ready==='true'&&ds.imagesReady==='true'&&ds.updating!=='true';},null,{timeout:60000});}catch(error){
+  // Fixed scalar readiness only. Do not emit raw labels, image bytes or
+  // dynamically supplied trace values from the inspected document.
+  const actual=await view.evaluate(()=>{
+   const node=id=>document.getElementById(id),d=node('pdf-compare-stage')?.dataset??{},num=v=>Number.isSafeInteger(Number(v))&&Number(v)>=1&&Number(v)<=20000?Number(v):null;
+   const flag=k=>d[k]==='true'?true:d[k]==='false'?false:null,canvas=id=>[num(node(id)?.width),num(node(id)?.height)];
+   return {selectedPage:num(node('pdf-compare-page')?.value),mountedPage:num(d.page),visible:node('pdf-compare')?.hidden===false,ready:flag('ready'),imagesReady:flag('imagesReady'),updating:flag('updating'),nativeBodyOnly:flag('nativeBodyOnly'),nativeProofDeferred:flag('nativeProofDeferred'),earlyDraft:flag('earlyDraft'),renderPath:['direct','pdf','local-region-original','reviewed-atlas'].includes(d.renderPath)?d.renderPath:null,before:canvas('pdf-compare-before'),after:canvas('pdf-compare-after')};
+  });
+  firstVisualFailure??={case:'BOM-original-position-preview-ready',page:1,expected:{ready:true,imagesReady:true,updating:false},actual};throw error;
+ }
  const width=Math.ceil(geo.view.width),height=Math.ceil(geo.view.height);
  const project=q=>exactPreviewPdfPixels(q,geo.view,width,height);
  const proof=await view.evaluate(dualBomPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project)});
@@ -524,7 +533,7 @@ async function verifyPreview(view,hostContext){
   if(!width||width!==dims.afterWidth||height!==dims.afterHeight||isFo13&&page===5&&(width!==Math.ceil(chosen.width)||height!==Math.ceil(chosen.height))||boxes.some(q=>!q)){
    firstVisualFailure={case:'preview-viewport-projection',page,width,height,expectedWidth:Math.ceil(chosen.width),expectedHeight:Math.ceil(chosen.height)};throw Error('actual preview viewport projection');
   }
-  const pixels=await view.evaluate(previewRasterChanges,{boxes,width,height,page,compactStart:native.length+protectedRegions.length});
+  const pixels=await readStablePreviewRaster(view,{boxes,width,height,page,compactStart:native.length+protectedRegions.length});
   if(pixels?.length!==boxes.length){firstVisualFailure={case:'preview-plate-dimensions',page,width,height};throw Error('actual preview plate dimensions');}
   const changed=pixels.slice(0,native.length).filter(n=>n.changed>=20&&n.removed>=8&&n.added>=8).length;previewRowsChanged+=changed;
   if(isTelComposite&&page===1)telCompositePreview=changed;

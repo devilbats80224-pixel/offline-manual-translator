@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {deriveConsumableTerms,catalogConflict} from '../src/document-consumables.mjs';
+import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
+import {detectDocumentProfile} from '../src/document-profile.mjs';
+import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
+import {applyCatalogFacts} from '../src/public-catalog.mjs';
+import {defaultTerms} from '../src/glossary.mjs';
+import {parseGlossary} from '../src/core.mjs';
+import {automaticGlossaryForProfile} from '../src/automatic-workflow.mjs';
+test('actual TEL Unity exact printed HT4790-5 identity no longer blocks all retained document reading',()=>{
+ const p=packs.find(p=>p.id==='tel-unity-drm'),sections=p.nativeSkeleton,profile=detectDocumentProfile(sections);
+ const catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),reviewed=reviewedCorpusTerms(sections,p.rawSHA);
+ const resolve=(catalogue,reviewed)=>resolveScopedLexicalTerms({defaults:parseGlossary(defaultTerms(profile)),current:parseGlossary(automaticGlossaryForProfile(profile,defaultTerms('auto'))),catalogue,reviewed,reviewedAuthoritative:true});
+ const u=sections[0].units[20],r=resolve(catalogue,reviewed),key='ht4790-5';
+ assert.match(u.text,/HT4790-5 UltraSOLV® Wipers \(40 Wipers\)/);
+ assert.equal(catalogue.identityBySku.get(key).family,'ultrasolv wiper');assert.equal(reviewed.get(key),'UltraSOLV® 無塵擦拭布');
+ assert.equal(catalogConflict(u.text,catalogue),null);assert.equal(scopedLexicalConflict(u.text,r),null);
+ assert.equal(r.terms.get(key),catalogue.get(key));
+ assert.ok(sections.every(s=>s.units.every(u=>!catalogConflict(u.text,catalogue)&&!scopedLexicalConflict(u.text,r))));
+ for(const bad of ['UltraSOLV® 清潔拭子','UltraSOLV® 無塵擦拭布（10 片）','MiraWIPE® 無塵擦拭布'])assert.equal(scopedLexicalConflict(u.text,resolve(catalogue,new Map([[key,bad]]))),key);
+ assert.equal(scopedLexicalConflict(u.text,resolve(new Map(catalogue),reviewed)),key);
+});

@@ -4260,5 +4260,77 @@
         }
       ]
     }
+  ],
+  "activeTargetVariants": [
+    {
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 1,
+      "nativeSHA": "c1069b7475b7dfb955938caf7c63a0d9331a122d102b7dd37713c129367f0ab4",
+      "rawSHA": "06fbbda6b634ff4563a1c1024b2712a2051bc5af82e247be3aec632633880fe0",
+      "fontPartitionSHA": "11d3e1cfce169cf825a18121bc29a44b3cd158264755a8232f831dbb3c6fdfbf",
+      "sourceSHA": "65322a76df5004967a941bf5362f2444033fb3d657ad9bcf695321ec32108a3e",
+      "ownerSHA": "c462915279b107f2fe8781d1768377c01473cc7a15a0186bc701a68f48436fc6",
+      "ordinal": 2,
+      "historicalTargetSHA": "99dcb1e06c4faa35dbcb13b0ec04e5317de3d69419221e931fbc845a19fe539c",
+      "target": "明確規範 AMAT PVD TxZ 真空腔室在預防性保養（PM）期間使用 Foamtec HPM（High Performance Method，高效能方法）系統清潔的逐步程序，以改善機台稼動時間、PM 後微粒數目及首次復機表現。",
+      "targetSHA": "3b5f863f23e2b8f2ccd8ed9af74fe629f9761e47d95b2ea694c0ad4b2e8fe7d0",
+      "policy": "required-terminology-v1"
+    },
+    {
+      "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+      "page": 2,
+      "nativeSHA": "711bcd2f9daad0ff56090a577affaba845c0f170ca8d02b0fe47b3b39dd8a7d0",
+      "rawSHA": "8bacd78e3ae3a48c5a9c28c17cc7d50402cee4bbedc14387c5ccd07308cb2296",
+      "fontPartitionSHA": "b41d4e99336c81c3b671abee599a1ab4026b6b8457f0bb8481947df983961393",
+      "sourceSHA": "3b322d06e3e610c0c562cb77ca012f161cb41b5de4f1fd1913e5b03c6606208f",
+      "ownerSHA": "a7d5e34f005be84af8029ac2634d4d523b783a90047e8aec9783500f804ab36c",
+      "ordinal": 7,
+      "historicalTargetSHA": "3003b06ea32729c9e74405153da57251d60f20169d53dc951fbcc41c0413b16a",
+      "target": "首次清潔可能需要使用額外的產品，才能有效清潔腔室至裸露金屬。建議對同一機台進行一輪 2-3 次 PM，以取得足夠的評估資料。",
+      "targetSHA": "8a6d38be71cb1f1384592b641282b5279f7f119f9f71cba0280a2f8cb62d5f4d",
+      "policy": "required-terminology-v1"
+    },
+    {
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 7,
+      "nativeSHA": "d76d8c96aee0220ed58008457313b02460afc612f8c7f7b1eedb86364e7bcf9d",
+      "rawSHA": "99366e2c1559f943a876d50a4c0549d39eebeabebbdf00fead3b055e6a426e47",
+      "fontPartitionSHA": "9616ee2571228da9d1c0e3eb16de29def34389b8b52ece094c15cc856a040298",
+      "sourceSHA": "402010c121d66d53447511b004133d82bb07e9d3e065af2e1beda0437de06e3f",
+      "ownerSHA": "cfb80751cc209897e710c8213cff34a5dbcec4456f9eb64d3655107afb3c2085",
+      "ordinal": 11,
+      "historicalTargetSHA": "e9cdc2d6135f6fb555e70d0ef3fbef10039c822c30972c81cac399ccf0723967",
+      "target": "依步驟重新安裝腔室零件，使製程機台恢復生產。",
+      "targetSHA": "b73a76700cd88d7811f479b453e276adf8756be7c66a642c9f30cc593f76cc60",
+      "policy": "required-terminology-v1"
+    },
+    {
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 2,
+      "nativeSHA": "aaca3a2ddd36912c68df6e172446aef2695b90fb8bbdc5b1529818456e36e5ad",
+      "rawSHA": "78e8a7ceae9708f9a0a99e1404abd77c52f6633724def7a4546cb442b47a0dcd",
+      "fontPartitionSHA": "5493d5362b7f58011398a058805929cb53f227032413c9d3b6b8f162a1f9aecf",
+      "sourceSHA": "6f61d5e5d347779735c86859b30ebac0cfa206907eaa736adbe9fb9959ec6787",
+      "ownerSHA": "b57bb482ed39a58ebe8dc107c839210f3ab02983f30aee56df77c9dbdace4e40",
+      "ordinal": 6,
+      "historicalTargetSHA": "52c1b974c531e65487877e5ed9b8b5ce86bbd174cdf6a1ba8d6f151a368a4026",
+      "target": "將 AMAT CENTURA® 腔室蓋妥善覆蓋在 HDP 腔室上，防止微粒進入製程腔室。",
+      "targetSHA": "3fa96b753ef20bcfb41bd45fb337e8b6947631e7c9ccad2c4e1d02add9883169",
+      "policy": "required-terminology-v1"
+    },
+    {
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 8,
+      "nativeSHA": "839d514aa1a1f66eb137e3f351b9c42addc992aae6467e29f82acb105a540b88",
+      "rawSHA": "39bf26cfe16c248e78f378e941bb3c2240f1affc7e46f774177063287a139bf7",
+      "fontPartitionSHA": "20855fa8b8bc1e210c946d257b12ecd191d3309146e9b510dc54ed9420400315",
+      "sourceSHA": "daeb6bf4d1434dc286ce1e6c12ce885da25b67224b3785f71d5f29b67988db2a",
+      "ownerSHA": "600b86c52769d5d4515fdc09d67b81b8990630ba07b2ba00019fad988226b4b1",
+      "ordinal": 13,
+      "historicalTargetSHA": "5a9ebd786d2f23ee2cb2d26135daad5c7119e54ba4f6b87896c0eb3554bc350a",
+      "target": "依 LAM 核准的程序將熱板和電極裝回 LAM 氧化物蝕刻腔室，並使機台恢復生產。",
+      "targetSHA": "c18c66c3c37acc53cec5a1c1f024b26ac66624d0f7dccc04cb1c9f8a41ce3aaf",
+      "policy": "required-terminology-v1"
+    }
   ]
 }

@@ -164,10 +164,10 @@ test('actual scan caller counts every OCR invocation by mode without replacing c
  const {readFileSync}=await import('node:fs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
- const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision','reportImagePipelineTiming',app.slice(start,end)+';return scanImageRange;');
+ const compile=new Function('current','$','activeGlossary','catalogStamp','coverageRevision','reportImagePipelineTiming','memoryScopeFor',app.slice(start,end)+';return scanImageRange;');
  let clock=100;const job={doc:{},ocrWork:createImageRecognitionCounter(),ocrPipelineTiming:createImagePipelineTiming({pageCurrent:()=>true,clock:()=>clock})},progress={dataset:{}},calls=[],results=[];
  const readingRevision=['current-source','terms'];
- const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision,(_job,timing)=>{progress.dataset.ocrPipelineTiming=JSON.stringify(timing.snapshot());});
+ const scan=compile(job,()=>progress,()=> 'current',()=> 'catalog',()=>readingRevision,(_job,timing)=>{progress.dataset.ocrPipelineTiming=JSON.stringify(timing.snapshot());},()=> 'fixture-scope');
  const signal=new AbortController();
  const ocr={signal:signal.signal,async recognize(lane,frame,mode,_memo,_page,onStart){onStart();calls.push([lane,frame,mode]);clock+=5;return [{frame}];},illustrations:{async scan(lane,lo,hi,deliver,stopped,recognize,observe,_confirm,revision){
   assert.equal(revision,readingRevision);
@@ -199,7 +199,7 @@ test('actual app confirmation policy is deterministic, current and source-only; 
  const {createDocumentIllustrationSession}=await import('../src/image-prefetch.mjs');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',start);
- const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent','coverageRevision',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
+ const compile=new Function('current','$','activeGlossary','catalogStamp','termsFor','bulkSourceFence','readApprovedDomainRelation','approvedBrandTerm','approvedEtchEquipmentTerm','readSupplyLabel','safeLabels','exactVerifiedEquipmentLabel','guardDomainSenseDraft','renderText','reviewedNativeOcrPage','isPublicTechnicalImagePage','bulkClaimAt','graphicSourceUnknownAt','ocrConfirmationRevision','nativeSelectionEpoch','memoryEpoch','scopedLexicalRevision','stickyHeldConfirmationCurrent','coverageRevision','memoryScopeFor',app.slice(start,end)+';return {scanImageRange,bump:()=>{ocrConfirmationRevision++;}};');
  const job={doc:{sections:[{units:[]}]}},progress={dataset:{}},terms=new Map([['focus','對焦']]);
  let current=true,override=false,mode='valid';
  const fence=()=>({current:()=>current,overridden:()=>override}),none=()=>null;
@@ -209,7 +209,7 @@ test('actual app confirmation policy is deterministic, current and source-only; 
   async(source,_terms,call)=>{
    if(mode==='provider')try{call('draft');}catch{}
    return {text:mode==='wrong'?'其他（FOCUS）':'對焦（FOCUS）',review:mode==='review',untranslated:false};
-  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent,()=>readingRevision);
+  },()=>false,()=>false,()=>[],()=>0,1,1,1,1,stickyHeldConfirmationCurrent,()=>readingRevision,()=> 'fixture-scope');
  const owner=createDocumentIllustrationSession(()=>({promise:Promise.resolve({}),destroy(){}}),
   async(_source,lo,_hi,deliver,_stop,_recognize,_signal,_observe,confirm,revision)=>{
    assert.equal(revision,readingRevision);

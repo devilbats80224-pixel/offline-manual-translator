@@ -2,7 +2,7 @@
 // A new image page never carries a hidden copy of the original English text.
 // Only current exact visible row evidence is added as searchable text. This
 // is not native PDF omission, original object preservation, or Save proof.
-import{PDFDocument,PDFName,PDFDict,degrees}from'pdf-lib';
+import{PDFDocument,PDFName,PDFDict,PDFArray,PDFRef,PDFStream,PDFPageLeaf,degrees}from'pdf-lib';
 const N=PDFName.of,limit=512*1024*1024;
 const H=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x)),v=>v.toString(16).padStart(2,'0')).join('');
 const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
@@ -32,16 +32,49 @@ function sourceRow(row,w,h){
  if(boxes.some(b=>!Array.isArray(b)||b.length!==4||!finite(b[0],0,w)||!finite(b[2],0,w)||!finite(b[1],0,h)||!finite(b[3],0,h)||b[2]<=b[0]||b[3]<=b[1]))return null;
  return {rowId:row.rowId,text:row.translation.replace(/[\r\n\t]+/gu,' '),box:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]};
 }
-export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current}={}){
+// Copy only retained native page graphs. An internal page/destination link
+// must not recursively pull a removed original page (and its old text) into
+// the new PDF. Such a document requires a different, explicitly complete
+// composition; do not silently discard links or copy the whole native base.
+function independentNativePageGraph(base,page){
+ const nodes=new Set(),refs=new Set(),pending=[page.node,page.node.Resources()];let count=0;
+ while(pending.length){const obj=pending.pop();if(!obj||nodes.has(obj))continue;if(++count>250000)return false;
+  nodes.add(obj);
+  if(obj instanceof PDFRef){if(refs.has(obj.tag))continue;refs.add(obj.tag);const v=base.context.lookup(obj);if(!v)return false;if(v instanceof PDFPageLeaf){if(v!==page.node)return false;continue;}pending.push(v);}
+  else if(obj instanceof PDFStream)pending.push(obj.dict);
+  else if(obj instanceof PDFArray)pending.push(...obj.asArray());
+  else if(obj instanceof PDFDict){if(obj instanceof PDFPageLeaf&&obj!==page.node)return false;for(const [k,v] of obj.entries())if(obj!==page.node||k!==N('Parent'))pending.push(v);}
+ }
+ return true;
+}
+export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current,nativeBase}={}){
  if(!Array.isArray(frames)||!frames.length||frames.length>2048||!exactDigest(sourceSHA)||typeof current!=='function')return null;
- const snapshot=frames.slice();let active=true;const live=()=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function'&&f.current()===true);}catch{return active=false;}};
+ const snapshot=frames.slice(),mixed=nativeBase!==undefined;
+ const baseBytes=mixed?nativeBase?.bytes:null,baseSHA=mixed?nativeBase?.sha:null,baseCount=mixed?nativeBase?.pageCount:snapshot.length,baseCurrent=mixed?nativeBase?.current:null;
+ if(mixed&&(!(baseBytes instanceof Uint8Array)||baseBytes.length<14||baseBytes.length>limit||!exactDigest(baseSHA)||nativeBase.sourceSHA!==sourceSHA||!Number.isSafeInteger(baseCount)||baseCount<snapshot.length||baseCount>2048||typeof baseCurrent!=='function'))return null;
+ let active=true;const live=()=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function'&&f.current()===true)&&(!mixed||nativeBase.bytes===baseBytes&&nativeBase.sha===baseSHA&&nativeBase.sourceSHA===sourceSHA&&nativeBase.pageCount===baseCount&&nativeBase.current===baseCurrent&&baseCurrent()===true);}catch{return active=false;}};
  if(!live())return null;
  try{
   const doc=await PDFDocument.create();doc.setTitle('繁中視覺草稿（未核准的原位匯出）');doc.setSubject('依當前原位預覽組成的草稿；非原生可驗證 PDF 修訂。');
-  let total=0,selectableRows=0;
-  for(const [i,f] of snapshot.entries()){
+  const byPage=new Map();for(const [i,f] of snapshot.entries()){
+   const p=f?.page;if(!Number.isSafeInteger(p)||p<1||p>baseCount||byPage.has(p)||!mixed&&p!==i+1)return null;byPage.set(p,f);
+  }
+  const nativePages=[],visualPages=[...byPage.keys()].sort((a,b)=>a-b),copies=new Map();let total=0,selectableRows=0;
+  if(mixed){
+   const sealed=baseBytes.slice();if(await H(sealed)!==baseSHA||!live())return null;
+   const base=await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||base.getPageCount()!==baseCount)return null;
+   for(let p=1;p<=baseCount;p++){
+    const basePage=base.getPage(p-1),f=byPage.get(p);
+    if(f){const size=basePage.getSize(),media=basePage.getMediaBox(),crop=basePage.getCropBox();if(size.width!==f.width||size.height!==f.height||basePage.getRotation().angle!==f.rotation||media.x!==0||media.y!==0||crop.x!==0||crop.y!==0||crop.width!==size.width||crop.height!==size.height)return null;}
+    else{if(!independentNativePageGraph(base,basePage))return null;nativePages.push(p);}
+   }
+   if(nativePages.length){const pages=await doc.copyPages(base,nativePages.map(p=>p-1));if(!live()||pages.length!==nativePages.length)return null;nativePages.forEach((p,i)=>copies.set(p,pages[i]));}
+   total=sealed.length;
+  }
+  for(let ordinalIndex=1;ordinalIndex<=baseCount;ordinalIndex++){
+   const f=byPage.get(ordinalIndex);if(!f){if(!live()||!copies.has(ordinalIndex))return null;doc.addPage(copies.get(ordinalIndex));continue;}
    const {page:ordinal,width:w,height:h,rotation:r,canvasWidth:pw,canvasHeight:ph,png,pngSHA}=f;
-   if(!live()||ordinal!==i+1||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||pw*ph>25e6||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
+   if(!live()||ordinal!==ordinalIndex||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||pw*ph>25e6||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
    total+=png.length;if(total>limit)return null;const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live())return null;
    const rows=f.rows.map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;
    const vw=r%180?h:w,vh=r%180?w:h,page=doc.addPage([w,h]);page.setRotation(degrees(r));
@@ -63,7 +96,7 @@ export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current}={}
    if(commands.length){const ref=doc.context.register(doc.context.flateStream(ascii(commands.join(''))));page.node.addContentStream(ref);}
    if(!live()||await H(png)!==pngSHA||!live())return null;
   }
-  const bytes=await doc.save({useObjectStreams:false});if(!live())return null;
-  return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:snapshot.length,sourceSHA});
+  const bytes=await doc.save({useObjectStreams:false});if(!live()||mixed&&await H(baseBytes)!==baseSHA||!live()||doc.getPageCount()!==baseCount)return null;
+  return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:baseCount,sourceSHA,...(mixed?{mixedVisualDraft:nativePages.length>0,nativePages:Object.freeze(nativePages),visualPages:Object.freeze(visualPages)}:{})});
  }catch{return null;}
 }

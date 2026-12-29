@@ -99,6 +99,28 @@ export async function applyPartialReviewedResult({sections,packs=publishedReview
 import installedDraftPacks from './public-draft-result-pack.json' with {type:'json'};
 import {readReceipt} from './workspace.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
+// Only the installed, canonical raw-edition reader may attest saved
+// source-only rows. An uploaded history/workspace or mutable caller-provided
+// pack cannot mint this capability. It is not physical image authority.
+const retainedImageEvidence=new WeakMap(),retainedBodyEvidence=new WeakMap();
+function installedReadingResult(value,pack,packs){
+ if(packs===installedDraftPacks){
+  retainedImageEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,rows:value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}))});
+  retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines]))});
+ }
+ return value;
+}
+// Exact installed source custody only; neither archived targets nor
+// archive coordinates give native source/group/paint/Save authority.
+export function retainedInstalledBodySource(prior,edition,page,ordinal,source){
+ const proof=retainedBodyEvidence.get(prior);
+ return !!proof&&proof.edition===edition&&prior.revision===proof.recipe&&Number.isSafeInteger(page)&&page>=1&&Number.isSafeInteger(ordinal)&&ordinal>=0&&proof.lines[page-1]?.[ordinal]===source&&prior.body[page-1]?.lines[ordinal]===source;
+}
+export function retainedInstalledImageReading(prior,edition,page){
+ const proof=retainedImageEvidence.get(prior),row=proof?.rows[page-1];
+ if(!row||proof.edition!==edition||prior.revision!==proof.recipe)return null;
+ return (claim,i,source,target,unresolved)=>claim?.edition===edition&&claim.page===page&&(i===null?!row.lines.includes(claim.source):Number.isSafeInteger(i)&&row.lines[i]===source&&row.result[i]===target&&row.flags[i]===Boolean(unresolved)&&source===claim.source);
+}
 export function readBundledDraftResult({source,origin,sections,recipe,packs=installedDraftPacks}={}){
  if(!origin||!Array.isArray(sections)||!digest.test(recipe??''))return null;
  const rows=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&(!source||p.id===source.id&&p.edition===source.key)&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.recipe===recipe&&p.pages===sections.length&&p.automaticStore===false&&p.paintAuthority===false);
@@ -109,7 +131,7 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
   if(body.length!==sections.length||images.length!==sections.length||
    body.some((r,i)=>r.label!==sections[i]?.label||r.lines.length!==sections[i].units.length||r.lines.some((x,k)=>x!==sections[i].units[k].text||x!==sections[i].units[k].orig))||
    images.some((r,i)=>!r.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（')))return null;
-  return {body,images,revision:pack.recipe,distribution:'draft',automaticStore:false,paintAuthority:false};
+  return installedReadingResult({body,images,revision:pack.recipe,distribution:'draft',automaticStore:false,paintAuthority:false},pack,packs);
  }catch{return null;}
 }
 
@@ -124,7 +146,7 @@ export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPack
  const p=matches[0];if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
  const candidates=frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
  if(candidates.length>1||candidates.length===0&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;
- try{const body=readReceipt(p.body),images=readReceipt(p.images);if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return {body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]??null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false};}catch{return null;}
+ try{const body=readReceipt(p.body),images=readReceipt(p.images);if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return installedReadingResult({body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]??null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false},p,packs);}catch{return null;}
 }
 
 export async function readBundledNativeSkeleton(token,{sha,bytes,recipe}={}){

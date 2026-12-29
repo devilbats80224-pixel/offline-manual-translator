@@ -17,13 +17,13 @@ import {reviewedGenericNativeTileBounds} from '../src/native-generic-target-tile
 import {prepareReviewedSingletonEffectiveStyle,reviewedSingletonEffectiveStyleCurrent} from '../src/native-reviewed-singleton-effective-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 const expected=[
- {id:'foamtec-15',page:1,index:2,target:'99dcb1e0',operators:9,rawItems:7,protected:81,old:false},
+ {id:'foamtec-15',page:1,index:2,target:'3b5f863f',operators:9,rawItems:7,protected:81,old:false},
  {id:'foamtec-15',page:1,index:4,target:'69dfd724',operators:4,rawItems:4,protected:84,old:false},
  {id:'tel-oxs-sop',page:1,index:1,target:'0be3f5de',operators:7,rawItems:5,protected:40,old:false},
  {id:'foamtec-15',page:2,index:19,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
  // Real vector conflict and raster-bearing page remain held.
  {id:'tel-unity-drm',page:3,index:11,target:'e9db3b48',held:true},
- {id:'foamtec-03',page:2,index:6,target:'52c1b974',held:true},
+ {id:'foamtec-03',page:2,index:6,target:'3fa96b75',held:true},
 ];
 export async function verifyReviewedSingletonPhysicalSourceFixture(root){
  root=await realpath(root);const manifestBytes=await readFile(join(root,'manifest.json'));assert.equal(H(manifestBytes),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');const manifest=JSON.parse(manifestBytes).rows;

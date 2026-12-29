@@ -104,7 +104,11 @@ export function installFormatAutoLifecycleWitness(){
     return [{lane,state,page,crop,total,pixels,atMs:at}];
    }catch{return [];}
   });
-  const s={phase,imagePage,imageTotal,stage,queue:tabs.map(t=>t.dataset.stage==='ready'?'ready':t.dataset.stage==='pending'?'pending':'other'),running:el('stop')?.disabled===false,error:el('status')?.dataset.bad==='true'};
+  const aftercare= tabs.flatMap((tab,index)=>{
+   const raw=tab.dataset.postBodyAftercare;if(typeof raw!=='string'||raw.length>240)return [];
+   try{const v=JSON.parse(raw),safe=Object.fromEntries(['contextualFlushStartMs','contextualFlushMs','bodyLearningStartMs','bodyLearningMs','figureConsumeStartMs','figureConsumeMs'].flatMap(k=>bounded(v?.[k],600000)===null?[]:[[k,v[k]]]));return Object.keys(safe).length?[{index,...safe}]:[];}catch{return [];}
+  });
+  const s={phase,imagePage,imageTotal,stage,aftercare,queue:tabs.map(t=>t.dataset.stage==='ready'?'ready':t.dataset.stage==='pending'?'pending':'other'),running:el('stop')?.disabled===false,error:el('status')?.dataset.bad==='true'};
   const key=JSON.stringify(s);
   if(key!==last){last=key;if(timeline.length<100)timeline.push({atMs:now(),...s});else maxima.overflow=cap(maxima.overflow);}
  }

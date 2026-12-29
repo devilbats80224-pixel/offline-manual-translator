@@ -233,7 +233,10 @@ try{
  }
  const inFile={name:'seed.pdf',mimeType:'application/pdf',buffer:Buffer.from(await four.save())};
  await p.locator('#file').setInputFiles(inFile);
- await p.waitForFunction(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.some(r=>r.pageProof?.keys?.length===4),null,{timeout:25000});
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows?.some(r=>r.pageProof?.keys?.length===4),null,{timeout:25000}).catch(async cause=>{
+  const state=await p.evaluate(()=>{const num=id=>document.querySelector('#'+id)?.textContent.match(/\d+\s*\/\s*\d+/u)?.[0]??null;let proofs=[];try{proofs=(JSON.parse(localStorage.getItem('paperflow.private-repeat.v1')||'{}').rows??[]).slice(0,20).map(r=>r.pageProof?.keys?.length??0);}catch{}return {queue:document.querySelector('.doc-tab')?.dataset.stage,body:num('count'),images:num('ocr-count'),repeatEnabled:!!document.querySelector('#repeat-enabled')?.checked,running:document.querySelector('#stop')?.disabled===false,error:document.querySelector('#status')?.dataset.bad==='true',proofs};}).catch(()=>null);
+  console.log('REPEAT_SEED_FIRST_FAILURE',JSON.stringify(state));throw cause;
+ });
  await p.locator('.remove').first().click();
  four.setSubject('New producer metadata only');
  const repacked=Buffer.from(await four.save());

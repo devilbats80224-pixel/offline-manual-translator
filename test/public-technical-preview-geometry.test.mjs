@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior} from './public-technical-preview-geometry.mjs';
+import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior,readStablePreviewRaster} from './public-technical-preview-geometry.mjs';
 const scale=1200/792,viewport={width:612*scale,height:792*scale,transform:[scale,0,0,-scale,0,792*scale]},width=928,height=1200;
 const focus=[190.0268402,617.9784493,207.8403549,630.1933593];
 const old=[Math.floor(focus[0]/612*width),Math.floor((792-focus[3])/792*height),Math.ceil(focus[2]/612*width),Math.ceil((792-focus[1])/792*height)];
@@ -76,4 +76,23 @@ test('direct owner projection selects only the exact independently matched viewp
  assert.equal(selectExactPreviewViewport(viewport,[native,one],{...actual,width:919,afterWidth:919}),null);
  assert.equal(selectExactPreviewViewport(viewport,[native,{...native,transform:[1.5,0,0,-1.5,.25,1188]}],actual),null);
  assert.equal(selectExactPreviewViewport(viewport,[native,one],{width:928,height:1200,afterWidth:928,afterHeight:1200,renderPath:'direct'}),viewport);
+});
+
+test('intervening progressive frame is sampled only after exact same page and dimensions settle, still rejects stale pixel pair',async()=>{
+ const args={page:3,width:928,height:1200,boxes:[[0,0,10,10]],compactStart:1};
+ const calls=[],current=[{changed:42,removed:14,added:14,exactChanged:42}];
+ const oldDocument=globalThis.document;
+ const elems={'pdf-compare-stage':{dataset:{page:'3',ready:'true',imagesReady:'true',updating:'true'}},'pdf-compare-page':{value:'3'},'pdf-compare-before':{width:928,height:1200},'pdf-compare-after':{width:928,height:1200}};
+ globalThis.document={getElementById:id=>elems[id]};
+ try{
+  const view={waitForFunction:async(fn,v)=>{
+   assert.equal(fn(v),false);elems['pdf-compare-stage'].dataset.updating='false';
+   for(const [id,k,foreign] of [['pdf-compare-stage','page','4'],['pdf-compare-page','value','4'],['pdf-compare-after','width',927]]){
+    const target=id==='pdf-compare-stage'?elems[id].dataset:elems[id],prev=target[k];target[k]=foreign;assert.equal(fn(v),false);target[k]=prev;
+   }
+   assert.equal(fn(v),true);calls.push('ready');
+  },evaluate:async(fn,v)=>{assert.equal(fn,previewRasterChanges);assert.equal(v,args);calls.push('pixels');if(calls.length===2){elems['pdf-compare-stage'].dataset.updating='true';return null;}return current;}};
+  assert.equal(await readStablePreviewRaster(view,args),current);assert.deepEqual(calls,['ready','pixels','ready','pixels']);
+  assert.equal(await readStablePreviewRaster({waitForFunction:async()=>{},evaluate:async()=>null},args),null);
+ }finally{if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
 });

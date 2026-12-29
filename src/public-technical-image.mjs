@@ -33,21 +33,26 @@ export function publicTechnicalImageTarget(token,entry){
 // Old saved rows without a provenance marker or actual source placement
 // cannot be relabeled merely from their text. Preserve them and ask the
 // normal scanner to revalidate just this original page.
-export function revalidatePublicTechnicalImageSection(token,section,claim=publicTechnicalImageClaim){
+export function revalidatePublicTechnicalImageSection(token,section,claim=publicTechnicalImageClaim,retainedReading=null){
  if(!trustedClaim(claim)||!readVerifiedPublicImageOwner(token,claim)||!section||!Array.isArray(section.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
  const {source,target,sourceReadingBox:box}=claim;
  const observations=readPublicImageOcrObservations(section);if(observations===null)return null;
  const hits=section.lines.flatMap((s,i)=>s===source&&!observations.includes(i)?[i]:[]);
+ if(hits.length===0&&retainedReading?.(claim,null)&&!section.lines.includes(source)&&!section.publicImageSourceReadings?.some(m=>rect(m.box)&&overlap(m.box,box)>0)&&!section.labelBoxes?.some(m=>rect(m.box)&&overlap(m.box,box)>0)){
+  const review=section.imageReview??{images:1,labels:0,uncertain:0,untranslated:0},i=section.lines.length;
+  return {...section,label:section.label.replace(/（\d+ 段）/u,'（'+(review.labels+1)+' 段）'),lines:[...section.lines,source],result:[...section.result,target],review:true,unresolved:[...(section.unresolved??section.lines.map(()=>false)),false],publicImageSourceReadings:[...(section.publicImageSourceReadings??[]),{i,owner:claim.rgbaSHA,box:box.slice()}],imageReview:{...review,labels:review.labels+1,unplaced:(review.unplaced??0)+1}};
+ }
  if(hits.length!==1)return null;
  const i=hits[0],markers=section.publicImageSourceReadings?.filter(m=>m.i===i)??[];
  if(markers.length===1&&markers[0].owner===claim.rgbaSHA&&same(markers[0].box,box)&&section.result[i]===target&&!section.unresolved?.[i]&&!section.labelBoxes?.some(b=>b.i===i))return section;
  // Only saved physical label coordinates can justify updating this old row.
  const placements=section.labelBoxes?.filter(b=>b.i===i&&same(b.figure,claim.anchor)&&near(b.box,box))??[];
- if(placements.length!==1||markers.length)return null;
+ const retained=retainedReading&&markers.length===0&&!section.labelBoxes?.some(b=>b.i===i)&&retainedReading(claim,i,source,section.result[i],section.unresolved?.[i]);
+ if(!retained&&(placements.length!==1||markers.length))return null;
  const result=section.result.slice();result[i]=target;const flags=section.unresolved?.slice();if(flags)flags[i]=false;
  const review=section.imageReview;
- return {...section,result,review:true,labelBoxes:section.labelBoxes.filter(b=>b.i!==i),...(flags?{unresolved:flags}:{}),
-  ...(review?{imageReview:{...review,untranslated:Math.max(0,review.untranslated-Number(section.result[i]===source)),unplaced:(review.unplaced??0)+1}}:{}),
+ return {...section,result,review:true,labelBoxes:(section.labelBoxes??[]).filter(b=>b.i!==i),...(flags?{unresolved:flags}:{}),
+  ...(review?{imageReview:{...review,untranslated:Math.max(0,review.untranslated-Number(section.result[i]===source)),unplaced:(review.unplaced??0)+Number(!retained||section.unresolved?.[i]===true)}}:{}),
   publicImageSourceReadings:[...(section.publicImageSourceReadings??[]),{i,owner:claim.rgbaSHA,box:box.slice()}]};
 }
 

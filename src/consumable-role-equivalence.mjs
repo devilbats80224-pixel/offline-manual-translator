@@ -10,7 +10,7 @@ const reviewedRoles=new Map([
  ['ultrasolv swab',/^UltraSOLV[®™]?\s+(?:清潔拭子|無塵泡棉清潔棉棒)$/iu],
  ['miraswab',/^MiraSWABS?[®™]?\s+(?:清潔拭子|超細纖維無塵清潔棉棒)$/iu],
  ['mirawipe',/^MiraWIPES?[®™]?\s+(?:無塵擦拭布|高纖無塵布)$/iu],
- ['ultrasolv wiper',/^UltraSOLV[®™]?\s+(?:擦拭布|無塵泡棉擦拭片)$/iu],
+ ['ultrasolv wiper',/^UltraSOLV[®™]?\s+(?:擦拭布|無塵擦拭布|無塵泡棉擦拭片)$/iu],
 ]);
 export function equivalentVerifiedConsumableRole(key,catalogue,catalogueValue,reviewedValue){
  const source=catalogue?.identityBySku?.get(key);

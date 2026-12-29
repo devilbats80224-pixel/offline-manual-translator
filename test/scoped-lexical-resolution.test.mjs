@@ -126,3 +126,25 @@ test('actual damaged main-body policy avoids repeated full resolver, retaining e
  view=main(j,body);assert.ok(view.current());corrections.push({scope:'exact',source:'Native source',translation:'另一譯文'});assert.equal(view.current(),false);corrections.pop();assert.equal(view.current(),false);
  const odd=new Map(j.docConsumables);Object.defineProperty(odd,'unknown',{value:true});j.docConsumables=odd;const before=resolutions;view=main(j,body);assert.ok(view.current());assert.ok(view.current());assert.equal(resolutions,before+3,'unsupported lexical input retains old resolver path');
 });
+
+test('actual per-job lexical resolver shares exact immutable result between body, graphic and learning consumers',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf("const lexicalResolutionKey=Symbol('document-scoped-terms')"),b=app.indexOf('// The lookup has already validated',a);assert.ok(a>=0&&b>a);
+ const base=actualDefaultTerms('fab'),other=actualDefaultTerms('litho');
+ let resolutions=0;
+ const deps={parseGlossary,defaultTerms:actualDefaultTerms,activeGlossary:j=>j.glossary,verifiedPublicSource:()=>false,captureScopedLexicalInputCurrent,captureScopedLexicalResultCurrent,resolveScopedLexicalTerms:x=>{resolutions++;return resolveScopedLexicalTerms(x);}};
+ const resolve=new Function(...Object.keys(deps),app.slice(a,b)+'return termsFor;')(...Object.values(deps));
+ const job={doc:{fileDigest:'a'.repeat(64)},profile:'fab',glossary:base,docConsumables:new Map(),reviewedTerms:new Map()};
+ const direct=resolveScopedLexicalTerms({defaults:parseGlossary(base),current:parseGlossary(base),catalogue:job.docConsumables,reviewed:job.reviewedTerms,reviewedAuthoritative:false});
+ const shared=resolve(job);assert.deepEqual([...shared],[...direct.terms]);assert.equal(shared.size,direct.terms.size);assert.ok(shared.size>=700);
+ const originalCurrent=captureScopedLexicalResultCurrent(shared);assert.ok(originalCurrent());
+ const body=resolve(job),figure=resolve(job),learning=resolve(job);assert.equal(resolutions,1);assert.equal(body,shared);assert.equal(figure,shared);assert.equal(learning,shared);
+ for(let i=0;i<300;i++)assert.equal(resolve(job),shared);assert.equal(resolutions,1);
+ const group={...job,doc:{fileDigest:'b'.repeat(64)},profile:'litho',glossary:other,docConsumables:new Map(),reviewedTerms:new Map()};const foreign=resolve(group);assert.notEqual(foreign,shared);assert.equal(resolutions,2);assert.equal(resolve(group),foreign);assert.equal(resolve(job),shared);
+ job.glossary=[...new Map([...parseGlossary(base),['wafer','自訂晶圓']])].map(([k,v])=>k+' = '+v).join('\n');const custom=resolve(job);assert.notEqual(custom,shared);assert.equal(custom.get('wafer'),'自訂晶圓');assert.equal(resolve(group),foreign);
+ job.glossary=base;const restored=resolve(job);assert.notEqual(restored,custom);assert.deepEqual([...restored],[...direct.terms]);
+ job.docConsumables.set('test-specific-part','本地料件');const catalogued=resolve(job);assert.notEqual(catalogued,restored);assert.equal(catalogued.get('test-specific-part'),'本地料件');assert.equal(resolve(group),foreign);
+ job.automaticScope='fab:equipment-a';const scoped=resolve(job);assert.notEqual(scoped,catalogued);job.automaticScope='fab:equipment-b';const nextScope=resolve(job);assert.notEqual(nextScope,scoped);assert.deepEqual([...nextScope],[...scoped]);
+ const ownCurrent=captureScopedLexicalResultCurrent(nextScope);nextScope.set('wafer','惡意更改');const rebuilt=resolve(job);assert.notEqual(rebuilt,nextScope);assert.equal(rebuilt.get('wafer'),restored.get('wafer'));assert.equal(ownCurrent(),false);
+ nextScope.set('wafer',rebuilt.get('wafer'));assert.equal(ownCurrent(),false);
+ const unusual=new Map(job.docConsumables);Object.defineProperty(unusual,'unknown',{value:true});job.docConsumables=unusual;const fallback=resolve(job);assert.notEqual(resolve(job),fallback);
+});

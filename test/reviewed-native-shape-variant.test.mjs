@@ -2,11 +2,22 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import pack from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
-import {selectReviewedNativeShapeVariant,publicReconstructedBodyPages} from '../src/public-reconstructed-body-reading.mjs';
+import {selectReviewedNativeShapeVariant,selectReviewedActiveTargetVariant,publicReconstructedBodyPages} from '../src/public-reconstructed-body-reading.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
 test('exact current reviewed shapes keep prior source records and independently select whole native owners',()=>{
- const expected=['35fb6a48a3412816365ba59d78537eade60e1575115f0dba7256eed5fad8d44a','d61709a9f9e5fa53270198b740289308e2227fa5fe0789b9c16fd5fcb5084d78','2acee82e98cbcd9be3598201313684fb86344c5c7183a239c358aa6111ee897c','b63590537364c13987a6c9f2650a1addf58bedacbe4a77afe676d3a5868db431','e97472ef79257b6bbe68e86f6047f32de9efa4ec81c86c617c6c7368e83e9509'];
- assert.equal(pack.pages.length,95);assert.equal(H(JSON.stringify(pack.pages.slice(0,87))),'0c7c4272eef20ba70b7b6fe49ebb53495fe936a08cb970de67e203e2745bc8a0');assert.equal(H(JSON.stringify(pack.sourceShapeVariants.slice(0,4))),'41c1b0aee89064d028a46ee6a5f8e5998cb17234a9988821b5aa174af03e50c5');assert.equal(H(JSON.stringify(pack.pages.slice(0,77))),'e0b77fc2a141506f52fedbe72970db885a7698e2dcbccf8a37a72b5a1299a317');assert.equal(H(JSON.stringify(pack.pages.slice(0,67))),'93b2b492771808cbc2573fe8708e69f67ca53a3228dd00326466377a58a1b466');
+ const oldExpected=['35fb6a48a3412816365ba59d78537eade60e1575115f0dba7256eed5fad8d44a','d61709a9f9e5fa53270198b740289308e2227fa5fe0789b9c16fd5fcb5084d78','2acee82e98cbcd9be3598201313684fb86344c5c7183a239c358aa6111ee897c','b63590537364c13987a6c9f2650a1addf58bedacbe4a77afe676d3a5868db431','e97472ef79257b6bbe68e86f6047f32de9efa4ec81c86c617c6c7368e83e9509'];
+ // MIT/TEL append one independently re-proved owner each; recover the
+ // original property order only to compare the old bytes exactly. All
+ // historical groups and source page/edition/raw/font metadata stay fixed.
+ const priorShape=({edition,page,pageCount,rotation,rawCount,rawSHA,nativeSHA,fontPartitionSHA,groups},n)=>({edition,page,pageCount,rotation,rawCount,rawSHA,nativeSHA,fontPartitionSHA,groups:groups.slice(0,n)});
+ const oldVariants=pack.sourceShapeVariants.slice(0,5).map((v,i)=>i===0?priorShape(v,3):i===1?priorShape(v,1):v);
+ assert.deepEqual(oldVariants.map(v=>H(JSON.stringify(v))),oldExpected);
+ const expected=['a1cefdaed61d4f20d56dd0536b65db4e512c0831657b7525da9768197c78a877','49c74cd54948565ef4f226f6c6ef8eed3e56c18b05cacf22687d03f6ea24afce',...oldExpected.slice(2),'faaa29cafe62b74c27f91790ae81f18a5909d383910a6a5093e7d038316cb89b','635e4f589f98b0da33571d35877799e9f57c287750d63029e7d610381528c489','3583342a3dd9f2a0f6032e2a2327dbbc927a6f317e1e82aa76eba349a847ff59','c012fbd922f7c79f9958a05f8181d0a25ebf9b3f039c3dedbd8cadbc80a75b40','b9185d60a9c940d7c0e01ad6ed21147cf05a096295bef5564b3e0902423b256d','3ecde0d9709f32d78476e3b1a6bf942dd1dd7ff98d50baf32dd85d4049752c1a'];
+ assert.equal(H(JSON.stringify(pack.pages)),'a2974f7c2bb0a626c7b2a2830376a4aac2023d1ef007e57180e41530fb254019');
+ assert.equal(H(JSON.stringify(pack.sourceShapeVariants[0].groups[3])),'4dd85e21011f3918749db66ddb0cf52873541acdc0313ad085d43596ebe2f920');
+ assert.equal(H(JSON.stringify(pack.sourceShapeVariants[1].groups[1])),'f0c386b5061a8a621b8b2173b70c8328e7af686c5d9e3c4b3faa2804b99bd369');
+ assert.deepEqual(pack.sourceShapeVariants.slice(5).map(v=>v.groups.map(g=>g.rows.map(r=>r.index))),[[[7,8],[6]],[[4,5]],[[13]],[[1],[7]],[[19]],[[13]]]);
+ assert.equal(pack.pages.length,95);assert.equal(H(JSON.stringify(pack.pages.slice(0,87))),'0c7c4272eef20ba70b7b6fe49ebb53495fe936a08cb970de67e203e2745bc8a0');assert.equal(H(JSON.stringify(oldVariants.slice(0,4))),'41c1b0aee89064d028a46ee6a5f8e5998cb17234a9988821b5aa174af03e50c5');assert.equal(H(JSON.stringify(pack.pages.slice(0,77))),'e0b77fc2a141506f52fedbe72970db885a7698e2dcbccf8a37a72b5a1299a317');assert.equal(H(JSON.stringify(pack.pages.slice(0,67))),'93b2b492771808cbc2573fe8708e69f67ca53a3228dd00326466377a58a1b466');
  assert.deepEqual(pack.pages.slice(67,74).map(p=>H(JSON.stringify(p))),['67094865df6eef414452519a79e1fd76b9eadec9de0b9e4c8df1dcd1598cb0ab','bcda55b1a8ac0802430e6a18f17f23be1fefec13e501d03b0c42afe3e0ea8164','395c2a2e728940da15410b10984339dc08ca5bc629f8185d415e3ae337827628','f6878db10c0eb1e9d6d5e714e59c171cfaeef0be3a6c668a748134265a8e69e4','ccef8580bc3e05cafbc1be0660a5029cbf2dd8435e0ca800ec4a93ba11560930','e5512b95990be783e3812e540c3ea4b50020a23d4aab599ca460b5e08582bc9d','2726b42d7ff795e37a38cffbfeb8f30c9ad2eb289efd9c4c3362c3f88f131681']);
  assert.deepEqual(pack.pages.slice(74,77).map(p=>H(JSON.stringify(p))),["6b688883ab09acea6df3a49fd3b730bb110cd03eaa67ba3e4c58caef1da57994","5940cb0f1e193aa9a156ceb226f730b21469af67922f1f9a8d71718d4cfc5355","baab7def4eda54b39bcd81b915daf25145c884fe9513ddce4518438b98d0ae99"]);
  assert.deepEqual(pack.pages.slice(77,87).map(p=>H(JSON.stringify(p))),["b79354db33fe9b1887ab63f7536b43c18c3af0b8a6b9e86f2cccca1eff8e1093","788ff12a74d94c1f9f48a988cb89aab95327440ee4d996f023412d04b134a4c3","3a92fbd5ce6a0af383c1b6d800c5df447ba65e1ae1daafe424acc9ddf192969b","964f670231fd78997304aab20b86f16c708347d729d595bbcf96d1a96bbaed18","9a17f3cc2ea8281ea3cafbf7d39a170d90a53c6eb9b444950f11de800281eafd","bfed403fe36c9687c0a5117ac830fcaac67d3404208380002eb81e30e396c847","bfdecf0c8c8653a0cc7b1500503b7284359c427a4ee5bf0f28e4a9b815580a29","5283df61e3e6e4c1b02ee31aca2c82b8f718e2cfc4f9b36de7a793cf19c84715","4fb92a1e985d302213e0dcb4cbad428b1c439f3f66f0a4f2fc9b29ae63e8c9ea","6d3d91cea85344005d06c67a3ff7527d7388c8ae13350b5fc2808a5683c64a4c"]);
@@ -35,7 +46,7 @@ test('exact current reviewed shapes keep prior source records and independently 
  const prior=pack.pages.find(p=>p.edition===pack.sourceShapeVariants[0].edition&&p.page===1);
  assert.equal(H(JSON.stringify(prior)),'3111c52ae286a76c7eee84445152a32d85f4041c649a211c9e99c8a18589d09b');
  assert.equal(prior.groups.length,6);
- assert.deepEqual(pack.sourceShapeVariants[0].groups.map(g=>g.sourceSHA),['383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce','d380956cde11929fe27068acd4a6c6e2ea8cb6978955df93071526bcfe3abf7b','a8bb4d9f62ebeac2723666e1e275a41b028944700db5c872b4f6dab18b49fa60']);
+ assert.deepEqual(pack.sourceShapeVariants[0].groups.map(g=>g.sourceSHA),['383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce','d380956cde11929fe27068acd4a6c6e2ea8cb6978955df93071526bcfe3abf7b','a8bb4d9f62ebeac2723666e1e275a41b028944700db5c872b4f6dab18b49fa60','c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a']);
 });
 import {readFile} from 'node:fs/promises';
 import {compileSourceExtraction} from './source-extraction-closure.mjs';
@@ -73,4 +84,20 @@ test('actual private reconstructed source reader chooses old or current independ
  assert.equal(await exact.preparePublicReconstructedBodyReading({...input(currentSection),source:Uint8Array.of(9)}),null);
  const box=currentSection.units[1].boxes[0],x=box.x;box.x+=1;assert.equal(exact.readPublicReconstructedBodyReading(b),null);box.x=x;
  assert.equal(exact.readPublicReconstructedBodyReading(b),null,'observed drift remains revoked, no ABA');
+});
+
+import retainedDrafts from '../src/public-draft-result-pack.json' with {type:'json'};
+test('five exact current singleton source owners use new terminology target while historical pins stay intact',()=>{
+ const all=[...pack.pages,...pack.sourceShapeVariants],variants=pack.activeTargetVariants;
+ assert.deepEqual(variants.map(v=>v.targetSHA.slice(0,8)),['3b5f863f','8a6d38be','b73a7670','3fa96b75','c18c66c3']);
+ for(const v of variants){
+  const pin=all.find(p=>p.edition===v.edition&&p.page===v.page&&p.nativeSHA===v.nativeSHA),group=pin?.groups.find(g=>g.rows[0].index===v.ordinal&&g.sourceSHA===v.sourceSHA);
+  const section=retainedDrafts.find(p=>p.rawSHA===v.edition).nativeSkeleton[v.page-1],source=section.units[v.ordinal].orig;
+  assert.equal(H(source),v.sourceSHA);assert.equal(H(group.target),v.historicalTargetSHA);assert.equal(group.targetSHA,v.historicalTargetSHA);assert.notEqual(v.targetSHA,v.historicalTargetSHA);
+  const active=selectReviewedActiveTargetVariant(pin,group,source);assert.deepEqual(active,{text:v.target,sha:v.targetSHA,historicalTargetSHA:v.historicalTargetSHA});assert.equal(H(active.text),active.sha);
+  for(const key of ['rawSHA','fontPartitionSHA','sourceSHA','ownerSHA','historicalTargetSHA','targetSHA'])assert.equal(selectReviewedActiveTargetVariant(pin,group,source,[{...v,[key]:'0'.repeat(64)}]),null);
+  assert.equal(selectReviewedActiveTargetVariant(pin,group,source+'?',variants),null);
+  assert.equal(selectReviewedActiveTargetVariant(pin,group,source,[v,v]),null);
+  assert.equal(selectReviewedActiveTargetVariant(pin,group,source,[{...v,target:'錯誤'}]),null);
+ }
 });

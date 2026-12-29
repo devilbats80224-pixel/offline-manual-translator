@@ -97,7 +97,7 @@ function disjointSavedPlacement(group,i,markers,boxes){
   const {box,figure}=placements[0];
   return rectangle(box)&&rectangle(figure)&&box[0]>=figure[0]&&box[1]>=figure[1]&&box[2]<=figure[2]&&box[3]<=figure[3]&&!group.some(c=>overlap(box,c.sourceReadingBox));
 }
-function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
+function savedGroupStage(group,lines,result,flags,markers,boxes,observations,retainedReading=null){
  const validIndex=i=>Number.isSafeInteger(i)&&i>=0&&i<lines.length;
  const touches=b=>group.some(c=>overlap(b,c.sourceReadingBox));
  const insideMarkers=markers.filter(m=>touches(m.box)),insideBoxes=boxes.filter(b=>touches(b.box));
@@ -114,14 +114,25 @@ function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
  }
 
  for(const c of group){
-  const m=markerMap.get(c),physical=physicalMap.get(c),i=m?.i??physical?.i??null;
+  const m=markerMap.get(c),physical=physicalMap.get(c);
+  // An exact installed prior row has no placement token. The current
+  // complete native group proof can nevertheless recover its unique
+  // source-only occurrence and use the current reviewed target.
+  const prior=!m&&!physical&&retainedReading?lines.flatMap((source,index)=>source===c.source&&!observations.includes(index)&&!markers.some(q=>q.i===index)&&!boxes.some(q=>q.i===index)&&retainedReading(c,index,source,result[index],flags[index])?[index]:[]):[];
+  // A verified current owner can emit its independently known reading
+  // once while retaining ambiguous extra archival OCR rows as observations.
+  // Do not classify an arbitrary workspace duplicate or a second placed
+  // occurrence as an observation. Exact current target selects at most one.
+  const exact=prior.filter(n=>result[n]===c.target&&!flags[n]);
+  const ambiguous=prior.length>1&&exact.length===1&&group.filter(x=>x.source===c.source).length===1?prior.filter(n=>n!==exact[0]):[];
+  const i=m?.i??physical?.i??(prior.length===1?prior[0]:ambiguous.length?exact[0]:null);
   // The same source can occur elsewhere on a control panel; do not delete
   // that independently placed occurrence. An unplaced duplicate cannot be
   // silently accepted by either the restored or renderer-only path.
-  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
+  if(lines.some((source,n)=>sourceMatches(c,source)&&n!==i&&!observations.includes(n)&&!ambiguous.includes(n)&&!disjointSavedPlacement(group,n,markers,boxes)))return null;
   if(m&&!physical&&!boxes.some(b=>b.i===m.i))stage.push({c,i:m.i,retained:true,marker:m});
   else if(!m&&physical&&!markers.some(q=>q.i===physical.i))stage.push({c,i:physical.i,physical});
-  else if(!m&&!physical)stage.push({c,i:null});
+  else if(!m&&!physical)stage.push({c,i,ambiguous});
   else return null;
  }
  const occupied=stage.filter(x=>x.i!==null);
@@ -131,12 +142,13 @@ function savedGroupStage(group,lines,result,flags,markers,boxes,observations){
 // require every member of each atomic group. A foreign old marker never
 // supplies new authority. Current source-only entries may be appended only
 // when the old page has no same-text/overlapping physical candidate.
-export function revalidateBulkImageSection(token,section,edition,page,rotation,overridden=()=>false){
+export function revalidateBulkImageSection(token,section,edition,page,rotation,overridden=()=>false,retainedReading=null){
  const claims=pageClaims(edition,page,rotation);
  if(!claims.length&&!graphicSourceUnknownAt(edition,page))return section;
  if(!section||!Array.isArray(section.lines)||!Array.isArray(section.result)||section.lines.length!==section.result.length)return null;
  const lines=section.lines.slice(),result=section.result.slice(),flags=section.unresolved?.slice()??section.lines.map(()=>false);
- const observations=readPublicImageOcrObservations(section);if(observations===null)return null;
+ const storedObservations=readPublicImageOcrObservations(section);if(storedObservations===null)return null;
+ const observations=[...storedObservations];
  const oldMarkers=section.publicImageSourceReadings??[],oldBoxes=section.labelBoxes??[],markers=[],boxes=oldBoxes.slice();
  let held=0,added=0;
  const touched=new Set();
@@ -151,7 +163,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   else markers.push(m);
  }
  for(const group of partition(claims)){
-  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations)??[]:[];
+  const stage=completeGroup(token,group,overridden)?savedGroupStage(group,lines,result,flags,oldMarkers,oldBoxes,observations,retainedReading)??[]:[];
   if(stage.length!==group.length||new Set(stage.filter(x=>x.i!==null).map(x=>x.i)).size!==stage.filter(x=>x.i!==null).length){
    held+=group.length;
    // An incomplete group or changed authority cannot keep a prior verified
@@ -169,7 +181,8 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
    }
    continue;
   }
-  for(const {c,i,retained,physical} of stage){
+  for(const {c,i,retained,physical,ambiguous=[]} of stage){
+   for(const n of ambiguous){holdRow(n);if(!observations.includes(n))observations.push(n);}
    const index=i??lines.length;
    if(i===null){lines.push(c.source);result.push(c.target);flags.push(false);added++;touched.add(index);}
    else if(!retained){touched.add(i);lines[i]=c.source;result[i]=c.target;flags[i]=false;}
@@ -187,9 +200,9 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
   if(i<section.lines.length){
    const wasUnresolved=section.unresolved?.[i]===true||(!section.unresolved&&section.lines[i]===section.result[i]);
    if(wasUnresolved)oldUntranslated++;
-   else if(oldMarkers.some(m=>m.i===i)&&!oldBoxes.some(b=>b.i===i))oldUnplaced++;
+   else if((oldMarkers.some(m=>m.i===i)||retainedReading&&claims.some(c=>retainedReading(c,i,section.lines[i],section.result[i],section.unresolved?.[i])))&&!oldBoxes.some(b=>b.i===i))oldUnplaced++;
   }
-  if(flags[i])newUntranslated++;
+  if(flags[i]&&!observations.includes(i))newUntranslated++;
   else if(markers.some(m=>m.i===i)&&!boxes.some(b=>b.i===i))newUnplaced++;
  }
  const countable=n-observations.length;
@@ -197,7 +210,7 @@ export function revalidateBulkImageSection(token,section,edition,page,rotation,o
  const deferred=Math.min(review.deferred??0,countable-untranslated);
  const unplaced=Math.max(0,Math.min(countable-untranslated-deferred,Math.max(0,(review.unplaced??0)-oldUnplaced)+newUnplaced));
  return {...section,label:section.label.replace(/（\d+ 段）/u,'（'+n+' 段）'),lines,result,review:true,unresolved:flags,labelBoxes:boxes,publicImageSourceReadings:markers,
-  imageReview:{...review,labels:n,untranslated,unplaced,...(review.deferred!==undefined?{deferred}:{}),graphicSourceUnknown:unknown}};
+  ...(observations.length?{publicImageOcrObservations:observations}:{}),imageReview:{...review,labels:n,uncertain:review.uncertain+observations.length-storedObservations.length,untranslated,unplaced,...(review.deferred!==undefined?{deferred}:{}),graphicSourceUnknown:unknown}};
 }
 
 // A saved marker is not itself authority. For a linked reading note the

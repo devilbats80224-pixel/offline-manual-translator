@@ -58,3 +58,19 @@ export function protectedUrlExterior({source,candidate,width,height,channels,pro
  }
  return examined>0?{examined,changed}:null;
 }
+
+// The independently parsed source regions may take long enough for a
+// progressive preview to publish another generation. Read only one exact
+// settled same-page canvas pair; a transient stage transition isn't a
+// dimension or pixel failure. No render request or resampling is issued.
+export async function readStablePreviewRaster(view,args){
+ for(let attempt=0;attempt<2;attempt++){
+  await view.waitForFunction(({page,width,height})=>{
+   const d=document.getElementById('pdf-compare-stage')?.dataset,a=document.getElementById('pdf-compare-before'),b=document.getElementById('pdf-compare-after');
+   return d?.page===String(page)&&d.ready==='true'&&d.imagesReady==='true'&&d.updating!=='true'&&document.getElementById('pdf-compare-page')?.value===String(page)&&a?.width===width&&b?.width===width&&a.height===height&&b.height===height;
+  },args,{timeout:60000});
+  const pixels=await view.evaluate(previewRasterChanges,args);
+  if(pixels!==null)return pixels;
+ }
+ return null;
+}

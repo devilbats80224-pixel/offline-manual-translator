@@ -307,7 +307,13 @@ export function createReviewedSingletonPageCollection(){
     return ()=>{try{return valid=valid&&captured.every(x=>pages.get(x.page)===x.slot&&active(x.slot)===x.active);}catch{return valid=false;}};
    }catch{return ()=>false;}
   },
-  captureOnly(doc,selected,current=()=>false){
+  // Non-dispatch source-route selection uses the same admission and
+  // registration checks without advancing any active carrier generation.
+  hasCurrentSelection(doc,selected,current=()=>false){
+   const intent=this.captureOnly(doc,selected,current,true);
+   return !!intent&&intent.current()===true;
+  },
+  captureOnly(doc,selected,current=()=>false,routingOnly=false){
    try{
     if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1||typeof current!=='function')return null;
     const chosen=Array.from({length:selected.length},(_,i)=>Object.getOwnPropertyDescriptor(selected,String(i))?.value);
@@ -318,12 +324,12 @@ export function createReviewedSingletonPageCollection(){
     const captured=chosen.map(page=>({page,section:doc.sections[page-1],slot:pages.get(page)}));
     const slots=captured.map(x=>x.slot).filter(slot=>slot?.doc===doc);
     if(!slots.length||slots.length>4||slots.some(s=>s.items.length>4)||captured.some(x=>x.slot&&x.slot.doc!==doc))return null;
-    const generation=++revision;let valid=true;
+    const generation=routingOnly?revision:++revision;let valid=true;
     const live=()=>{try{return valid=valid&&current()===true&&revision===generation&&captured.every(x=>pages.get(x.page)===x.slot&&doc.sections[x.page-1]===x.section)&&slots.every(slot=>slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;}));}catch{return valid=false;}};
     if(!live())return null;
     return Object.freeze({page:slots[0].section.p,revision:generation,current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
      try{
-      if(!live()||signal?.aborted)return null;
+      if(routingOnly||!live()||signal?.aborted)return null;
       const candidates=[],heldPages=[];
       // Source/operator proof is page-local. Two at a time bounds memory;
       // the transport itself has a single authenticated worker slot.

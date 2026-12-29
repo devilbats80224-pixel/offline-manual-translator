@@ -305,7 +305,7 @@ test('group postcommit memory projection preserves unrelated CAS but rejects exa
  assert.equal(member(m.readAutomaticMemory(m.serializeAutomaticMemory(unrelated))),true);
 });
 
-test('actual batch commits validated body relations before slow figures, once, and retains final history receipt',async()=>{
+test('actual batch overlaps validated body association learning with ready figures, once, and retains final durable history receipt',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const a=app.indexOf('async function runBatch('),b=app.indexOf("$('file').addEventListener",a);assert.ok(a>=0&&b>a);
  for(const scenario of ['ordinary','body-failed','stale-body','reenter']){
@@ -323,10 +323,15 @@ test('actual batch commits validated body relations before slow figures, once, a
    offerProgressivePreview:()=>{},saveOnlineDraftProposals:async target=>{assert.equal(target,job);calls.push('online-drafts');},saveHistory:async()=>{calls.push('history');return true;},saveRepeat:async()=>{},captureAssociationBatchTerminalCurrent:()=>()=>true,updateAssociationBatchTerminal:()=>{},retrySettledEvidence:async()=>{}};
   const fn=new Function(...Object.keys(env),app.slice(a,b)+'return runBatch;')(...Object.values(env));
   const work=fn([job]);let duplicate=null;
-  if(scenario==='reenter'){await learningStarted.promise;duplicate=fn([job]);await Promise.resolve();try{assert.deepEqual(calls,['body','learning']);}finally{learningWait.resolve();}}
-  if(!bodyFailed){await started.promise;try{assert.deepEqual(calls,['body','learning','figures']);}finally{wait.resolve();}}
+  if(scenario==='reenter'){
+   await learningStarted.promise;duplicate=fn([job]);await Promise.resolve();
+   try{assert.ok(calls.includes('figures'),'figure consumer starts while the actual learning write is still held');wait.resolve();await Promise.resolve();await Promise.resolve();assert.ok(!calls.includes('history'),'terminal history cannot outrun durable learning');}
+   finally{learningWait.resolve();wait.resolve();}
+  }
+  if(!bodyFailed){await started.promise;await learningStarted.promise;try{assert.deepEqual(new Set(calls.slice(0,3)),new Set(['body','learning','figures']));}finally{wait.resolve();}}
   await work;await duplicate;
-  assert.deepEqual(calls,bodyFailed?['body','learning']:['body','learning','figures','online-drafts','history']);
+  assert.deepEqual(bodyFailed?calls:calls.slice(3),bodyFailed?['body','learning']:['online-drafts','history']);
+  if(!bodyFailed)assert.equal(calls.filter(x=>x==='learning').length,1);
   if(scenario==='stale-body'){assert.equal(job.associationBatchTerminal.state,'held');assert.equal(job.associationBatchTerminal.batch,null);}
   else if(!bodyFailed)assert.equal(job.associationBatchTerminal.batch.durableReadback,true);
  }

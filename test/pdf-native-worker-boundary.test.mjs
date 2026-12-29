@@ -6,7 +6,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const version='a'.repeat(64);
 const bytes=new TextEncoder().encode('%PDF-1.7\nordinary fixture');
 const text='Wipe down the affected chamber area using a water-dampened HT1234 UltraSOLV sponge';
-const localized='用水沾濕的無塵清潔海綿（UltraSOLV HT1234）擦拭 Chamber 受影響的區域。';
+const localized='用水沾濕的無塵清潔海綿（UltraSOLV HT1234）擦拭腔室受影響的區域。';
 const [before,after]=localized.split('HT1234');
 const box={text:text.split(' UltraSOLV')[0],x:20,y:50,w:40,h:11};
 const input={source:bytes,sourceSha:sha(bytes),plan:{pageNumber:1,pageCount:2,source:text,localized,
@@ -18,6 +18,8 @@ test('snapshot strips nonprotocol fields and rejects oversized, wrong candidate 
  const proposed={...input,plan:{...input.plan,userSecret:'never transfer'},userSecret:'no'};
  const first=boundedNativeWorkerRequest(proposed,version);
  assert.ok(first);
+ const stale=localized.replace('擦拭腔室','擦拭 Chamber ');const [oldBefore,oldAfter]=stale.split('HT1234');
+ assert.equal(boundedNativeWorkerRequest({...input,plan:{...input.plan,localized:stale,segments:[{text:oldBefore,role:'body'},{text:'HT1234',role:'markedSku'},{text:oldAfter,role:'body'}]}},version),null,'superseded Chamber target cannot pass exact native admission');
  assert.equal(first.plan.userSecret,undefined);assert.equal(first.userSecret,undefined);
  assert.equal(boundedNativeWorkerRequest({...input,source:new Uint8Array(9*1024*1024)},version),null);
  assert.equal(boundedNativeWorkerRequest({...input,plan:{...input.plan,placement:{x:91,y:100,size:10}}},version),null);

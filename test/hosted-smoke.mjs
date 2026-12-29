@@ -151,6 +151,7 @@ const select=async(page,name,input)=>{
  phase.checkpoint('first-source-translate');
  const input=await pdf.save();
 
+ await page.evaluate(()=>{const events=[];window.__hostedPreviewPhases=events;document.querySelector('#pdf-compare-stage').addEventListener('paperflow-preview-ui-phase',e=>{const d=e.detail;if(events.length<96&&typeof d?.phase==='string'&&/^ui-[a-z-]{1,100}$/u.test(d.phase)&&Number.isSafeInteger(d.page)&&Number.isSafeInteger(d.ticket)&&Number.isSafeInteger(d.at))events.push({phase:d.phase,page:d.page,ticket:d.ticket,at:d.at});});});
  await select(page,'fresh-computer-private-marker.pdf',input);
  assert.match(await page.locator('#results').textContent(),/線圈/u);
  assert.match(await page.locator('#results').textContent(),/玻璃穿孔/u);
@@ -164,7 +165,10 @@ const select=async(page,name,input)=>{
  assert.match(await page.locator('#ocr-results').textContent(),/DEGAS HEATER/iu,'OCR must have captured source data for this privacy test to count');
  // A preview now stays visible while the OCR overlay is drawn. Do not
  // sample the pixels from the valid earlier (translated-body only) canvas.
- await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000});
+ await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000}).catch(async cause=>{
+  const observed=await page.evaluate(()=>{const s=document.querySelector('#pdf-compare-stage').dataset;return {ready:s.ready==='true',imagesReady:s.imagesReady==='true',deferred:s.nativeProofDeferred==='true',updating:s.updating==='true',bodyOnly:s.nativeBodyOnly==='true',phasePage:Number(s.page)||null,queue:document.querySelector('.doc-tab')?.dataset.stage,phases:window.__hostedPreviewPhases};}).catch(()=>null);
+  console.log('HOSTED_PREVIEW_FIRST_FAILURE',JSON.stringify(observed));throw cause;
+ });
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
  await assertCurrentPdfGuideControls(page);
@@ -176,13 +180,15 @@ const select=async(page,name,input)=>{
      const a=document.getElementById(before),b=document.getElementById(after),w=a.width,h=a.height;
      if(w!==b.width||h!==b.height)return null;
      const A=a.getContext('2d').getImageData(0,0,w,h).data,B=b.getContext('2d').getImageData(0,0,w,h).data;
-     const sx=w/500,sy=h/360,pixel=(x,y)=>(y*w+x)*4,ink=(v,i)=>Math.max(v[i],v[i+1],v[i+2])<160;
+     // Keep the original 3px at 1.8px/pt physical halo, not a different
+     // mask when the independent viewer renders the saved page at 2px/pt.
+     const sx=w/500,sy=h/360,padX=Math.ceil(3*sx/1.8-1e-9),padY=Math.ceil(3*sy/1.8-1e-9),pixel=(x,y)=>(y*w+x)*4,ink=(v,i)=>Math.max(v[i],v[i+1],v[i+2])<160;
      const left=Math.round(45*sx),right=Math.round(455*sx),top=Math.round(186*sy),bottom=Math.round(260*sy),adjacent=Math.round(301*sy);
      let xmin=w,xmax=0,ymin=h,ymax=0,sourceInk=0,targetInk=0,changed=0,exterior=0,green=0;
      for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)if(ink(A,pixel(x,y))){sourceInk++;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
      if(!sourceInk)return null;
      for(let y=top;y<adjacent;y++)for(let x=left;x<right;x++){
-       const i=pixel(x,y),inside=x>=xmin-3&&x<=xmax+3&&y>=ymin-3&&y<=ymax+3;
+       const i=pixel(x,y),inside=x>=xmin-padX&&x<=xmax+padX&&y>=ymin-padY&&y<=ymax+padY;
        if(inside&&ink(B,i))targetInk++;
        if(B[i]<65&&B[i+1]>60&&B[i+1]<150&&B[i+2]>65&&B[i+2]<165)green++;
        if(A[i]!==B[i]||A[i+1]!==B[i+1]||A[i+2]!==B[i+2]||A[i+3]!==B[i+3]){if(inside)changed++;else exterior++;}
@@ -219,8 +225,15 @@ const select=async(page,name,input)=>{
  const placement=evidence.find(x=>x.state==='ocr-image-text-replaced'&&/DEGAS HEATER/iu.test(x.source??''));
  assert.match(placement?.translation??'',/除氣加熱器/u,'Preview original-position replacement must survive actual Save, not become a neighboring caption');
  assert.ok(!evidence.some(x=>x.state==='ocr-image-caption'&&/DEGAS HEATER/iu.test(x.source??'')),'No neighboring caption may replace the visible original-position draft');
- assert.ok(placement?.sourceBox?.length===4&&placement.box?.length===4&&placement.anchor?.length===4);
- assert.ok(placement.box[0]>=placement.anchor[0]&&placement.box[1]>=placement.anchor[1]&&placement.box[2]<=placement.anchor[2]&&placement.box[3]<=placement.anchor[3]);
+ if(visualDraft){
+   // The exported visual draft deliberately strips unverified physical
+   // layout metadata. Its independent reopened pixels below are the proof.
+   assert.equal(placement.saveVerified,false);
+   assert.equal(placement.semanticApproved===true,false);
+ }else{
+   assert.ok(placement?.sourceBox?.length===4&&placement.box?.length===4&&placement.anchor?.length===4);
+   assert.ok(placement.box[0]>=placement.anchor[0]&&placement.box[1]>=placement.anchor[1]&&placement.box[2]<=placement.anchor[2]&&placement.box[3]<=placement.anchor[3]);
+ }
  await reported.delete();
  // Independently reopen the downloaded PDF via the real original/translated
  // pair viewer and compare pixels, not just the in-memory preview or report.

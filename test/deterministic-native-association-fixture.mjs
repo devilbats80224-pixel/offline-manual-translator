@@ -20,6 +20,7 @@ import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import * as memory from '../src/automatic-translation-memory.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,translationAssociationProposalsCurrent} from '../src/translation-time-association.mjs';
 import {createDurableMemory} from '../src/local-durable-memory.mjs';
+import {lookupVerifiedContextualMemory} from '../src/verified-contextual-memory.mjs';
 import {readNativeTypedRole} from '../src/native-typed-role-source.mjs';
 import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTypedOccurrence} from '../src/native-typed-occurrence-memory.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -92,7 +93,7 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
   for(const r of selectedRows.filter(x=>x.typed)){
    const s=reopened.sections[r.page],u=s.units[r.ordinal],context=maintenanceRenderingContext(reopened,r.page,chamber,undefined,feed,scope);
    const sourceContext=captureImageCoverageContext(reopened,r.page+1,freshRevision,freshWhole);assert.ok(sourceContext);
-   const args={memoryOption,automaticMemory:stored,automaticReuseSourceEligible:memory.automaticReuseSourceEligible,j:{doc:reopened,automaticScope:scope,profile},findScopedCorrection:()=>null,correctionSnapshot:[],scope:profile,exactScope:profile+':test',syntheticPublic:false,readNativeTypedRole,batchOverridden:()=>false,serializeAutomaticMemory:memory.serializeAutomaticMemory,batchCurrent:()=>true,nativeSelectionEpoch:0,batchSelectionEpoch:0,prepareNativeTypedOccurrence,lookupNativeTypedOccurrence,coverageDoc:reopened,s,terms,renderContext:context,alternatePageContext:sourceContext,coverageRevision:()=>freshRevision};
+   const args={memoryOption,automaticMemory:stored,automaticReuseSourceEligible:memory.automaticReuseSourceEligible,j:{doc:reopened,automaticScope:scope,profile},findScopedCorrection:()=>null,correctionSnapshot:[],scope:profile,exactScope:profile+':test',syntheticPublic:false,readNativeTypedRole,batchOverridden:()=>false,serializeAutomaticMemory:memory.serializeAutomaticMemory,batchCurrent:()=>true,nativeSelectionEpoch:0,batchSelectionEpoch:0,prepareNativeTypedOccurrence,lookupNativeTypedOccurrence,lookupVerifiedContextualMemory,coverageDoc:reopened,s,terms,renderContext:context,alternatePageContext:sourceContext,coverageRevision:()=>freshRevision};
    const lookup=new Function(...Object.keys(args),app.slice(helperStart,helperEnd)+'return currentAutomaticHit;')(...Object.values(args));
    const hit=await lookup(u);assert.equal(hit?.text,r.target);assert.equal(hit.current(),true);reopenedHits++;
    freshRevision[0]='changed';assert.equal(hit.current(),false);freshRevision[0]='reopened exact source';assert.equal(hit.current(),false);negatives++;

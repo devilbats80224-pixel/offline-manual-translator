@@ -21,6 +21,7 @@ import {translationIssues} from './translation-quality.mjs';
 import {captureAutomaticSourceGraph,detectAutomaticMemoryScopeForDocument} from './automatic-translation-memory.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readClosedReviewedFragmentRole} from './native-reviewed-closed-fragment-role.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
 freeze(catalog);
@@ -421,6 +422,24 @@ function reviewedTypedCaptionScope(q,edition,source){
  }catch{return null;}
 }
 
+// Current target vocabulary is an explicit source/owner/edition variant of
+// the previous reviewed wording. Preserve its original fingerprint and
+// require the deterministic user-approved projection and full target QA.
+// A variant only supplies a reviewed reading; physical Preview/Save must
+// independently construct and verify the new target bytes.
+export function selectReviewedActiveTargetVariant(pin,group,source,variants=reviewedComplete.activeTargetVariants??[]){
+ try{
+  const row=group.rows[0],historic={text:group.target,sha:group.targetSHA};
+  if(!group.singletonBeforeProvider||group.rows.length!==1)return historic;
+  const matching=variants.filter(v=>v.edition===pin.edition&&v.page===pin.page&&v.nativeSHA===pin.nativeSHA&&v.ordinal===row.index);
+  if(!matching.length)return historic;if(matching.length!==1)return null;
+  const v=matching[0],text=projectRequiredTerminology(source,group.target);
+  if(v.policy!=='required-terminology-v1'||v.rawSHA!==pin.rawSHA||v.fontPartitionSHA!==pin.fontPartitionSHA||v.sourceSHA!==group.sourceSHA||v.ownerSHA!==row.ownerSHA||v.historicalTargetSHA!==group.targetSHA||
+    boundedSourceSHA256(source)!==group.sourceSHA||boundedSourceSHA256(group.target)!==group.targetSHA||text===group.target||v.target!==text||boundedSourceSHA256(text)!==v.targetSHA||
+    !printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||!admitsDomainSentence(source,text)||!acceptsApprovedBrandText(source,text)||!acceptsApprovedEtchText(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text))return null;
+  return {text,sha:v.targetSHA,historicalTargetSHA:group.targetSHA};
+ }catch{return null;}
+}
 function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sections){
  if(reviewedComplete.ownerProofVersion!==2||!pin||['edition','page','pageCount','rotation','rawCount','rawSHA','nativeSHA'].some(k=>pin[k]!==g[k])||!dense(pin.groups,20)||!pin.groups.length||!current())return null;
  const affected=[],readings=[],seen=new Set(occupied.map(r=>r.index)),newlyOwned=new Set(),superseded=[],proofs=[],boundaries=[],reviewedGroups=[];
@@ -495,7 +514,8 @@ function reviewedCompleteNativeGroups(pin,g,s,occupied,priorReadings,current,sec
   if(Object.hasOwn(q,'singletonBeforeProvider')&&(!validReviewedSingletonRole(q.singletonBeforeProvider,g.edition)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')))return null;
   if(Object.hasOwn(q,'singleMemberMainRole')&&(!own(q,'singleMemberMainRole')||!['closed-standalone-v1','closed-paragraph-v1','numbered-complete-v1','numbered-colon-v1','numbered-batch-field-v1','reviewed-typed-label-v1'].includes(q.singleMemberMainRole)||indices.length!==1||prior||Object.hasOwn(q,'beforeProvider')||Object.hasOwn(q,'singletonBeforeProvider')||Object.hasOwn(q,'closedFragmentRole')))return null;
   if(Object.hasOwn(q,'associationSourceGlossary')&&(!own(q,'associationSourceGlossary')||q.beforeProvider&&!scopedShort||q.singletonBeforeProvider||prior||!validReviewedSourceGlossary(q.associationSourceGlossary,true)))return null;
-  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:q.target,targetSHA:q.targetSHA,index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
+  const active=selectReviewedActiveTargetVariant(pin,q,source);if(!active)return null;
+  const reading=Object.freeze({source,sourceSHA:q.sourceSHA,target:active.text,targetSHA:active.sha,...(active.historicalTargetSHA?{historicalTargetSHA:active.historicalTargetSHA,targetTerminologyVariant:'required-terminology-v1'}:{}),index:null,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,reviewedCompleteNativeGroup:true,reviewedAssociationRequired:(!q.beforeProvider||scopedShort)&&!q.singletonBeforeProvider});
   readings.push(reading);reviewedGroups.push(Object.freeze({reading,indices:Object.freeze(indices.slice()),beforeProvider:q.beforeProvider??null,singletonBeforeProvider:q.singletonBeforeProvider??null,associationSourceGlossary:q.associationSourceGlossary?Object.freeze(q.associationSourceGlossary.map(p=>Object.freeze({...p}))):null,supersedes:prior,...(atomic||edgeScope||captionScope?{atomicSemanticScope:atomic?q.atomicSemanticRole.scope:edgeScope??captionScope}:{}),...(captionScope?{typedCaptionRole:true}:{}),...(q.singleMemberMainRole?{singleMemberMainRole:q.singleMemberMainRole}:{}),...(closed?{closedFragmentRole:closed.role,qaSource:closed.qaSource,legacyCompleteRole:true}:{})}));
  }
  const boundCurrent=()=>{
@@ -1163,6 +1183,8 @@ function validReviewedSingletonRole(role,edition){
 // does not authorize a native owner by itself. No duplicate candidates.
 const singletonPins=[...reviewedComplete.pages,...(reviewedComplete.sourceShapeVariants??[])].flatMap(p=>p.groups.filter(g=>g.singletonBeforeProvider).map(g=>Object.freeze({edition:p.edition,page:p.page,ordinal:g.rows[0].index,profile:g.singletonBeforeProvider.profile,scope:g.singletonBeforeProvider.scope})));
 export const publicReviewedNativeSingletonRows=Object.freeze([...new Map(singletonPins.map(p=>[JSON.stringify(p),p])).values()]);
+// Scheduling metadata only: live original source/owner must still be read.
+export const publicReviewedNativeGroupPages=Object.freeze([...new Map([...reviewedComplete.pages,...(reviewedComplete.sourceShapeVariants??[])].filter(p=>p.groups.length).map(p=>[p.edition+':'+p.page,Object.freeze({edition:p.edition,page:p.page})])).values()]);
 export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit,profile,scope}={}){
  try{const p=proofs.get(proof),section=doc?.sections?.[page-1];
   if(!p||!Number.isSafeInteger(ordinal)||ordinal<0||p.edition!==doc.fileDigest||p.sections!==doc.sections||p.section!==section||section?.p!==page||section.units[ordinal]!==unit||proof.readings!==p.reviewedScope?.readings)return null;

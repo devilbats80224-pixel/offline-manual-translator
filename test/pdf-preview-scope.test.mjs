@@ -606,3 +606,44 @@ test('actual previously mounted visual draft survives unrelated lazy graph repla
   }finally{lease.release();}
  }
 });
+
+test('explicit return may reuse a settled full visible canvas instead of regressing to its faster base',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const allocate=()=>[{width:4,height:4},{width:4,height:4}],calls=[];
+ const native=Array.from({length:4},(_,i)=>({p:i+1,units:[]})),revisions=[{}, {}, {}, {}];
+ const doc={sections:native,nativeNormalPreviewRevision:p=>revisions[p-1],async export(_im,_r,p,cv,c){calls.push([p,c.nativeBasePreviewOnly===true]);return {direct:!!cv,p};}};
+ const job={doc,sections:native.map(s=>({p:s.p,lines:['source'],result:['中文']})),imageSections:[],repairs:[],glossary:'terms'};
+ const opts={nativeScopedPreview:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>true,figureRevision:()=>['terms']};
+ const request=async(page)=>{const cached=scope.currentSettledFullPreviewInputs?.(job,page,opts);return scope.getPdfDirectPreview(job,page,allocate,{...opts,nativeBasePreviewOnly:!cached,nativeReviewedDamagedCover:cached?.damaged,nativeOrdinaryAdaptiveCover:cached?.adaptive});};
+ const full=await scope.getPdfDirectPreview(job,1,allocate,opts);
+ await request(4);
+ assert.equal(await request(1),full,'base preference must not replace unchanged full canvas');
+ assert.deepEqual(calls,[[1,false],[4,true]]);
+ assert.equal(scope.currentSettledFullPreviewInputs(job,1,{...opts,uiCurrent:()=>false}),null);
+ // A changed page proof or target must not return the old full frame.
+ revisions[0]={};assert.equal(scope.currentSettledFullPreviewInputs(job,1,opts),null);
+ assert.notEqual(await request(1),full);
+ assert.deepEqual(calls.at(-1),[1,true]);
+ // A real full result for another page is independent and eviction still works.
+ await scope.getPdfDirectPreview(job,2,allocate,opts);
+ assert.equal(scope.currentSettledFullPreviewInputs(job,4,opts),null);
+ const exact=await scope.getPdfDirectPreview(job,2,allocate,opts);
+ assert.ok(scope.currentSettledFullPreviewInputs(job,2,opts));
+ job.sections[1].result[0]='其他譯文';assert.equal(scope.currentSettledFullPreviewInputs(job,2,opts),null);
+ job.sections[1].result[0]='中文';assert.equal(scope.currentSettledFullPreviewInputs(job,2,opts),null,'observed target ABA never revives the old frame');
+ assert.equal(exact.generation.current(),false);
+ let lease=true;const cover={page:3,current:()=>lease};
+ await scope.getPdfDirectPreview(job,3,allocate,{...opts,nativeOrdinaryAdaptiveCover:cover});
+ assert.equal(scope.currentSettledFullPreviewInputs(job,3,opts)?.adaptive,cover);
+ lease=false;assert.equal(scope.currentSettledFullPreviewInputs(job,3,opts),null,'retired physical proof cannot be reused');
+});
+
+test('mixed native base selects only exact visual pages, keeps cached required frame when another draft page is held',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs'),seen=[],closed=[];
+ const frame=p=>({page:p,current:()=>true});
+ const result=await collectVisualDraftFramesInOrder({pageCount:6,pages:[2,4,6],allowPartial:true,maximumWorkers:2,current:()=>true,
+  reuse:p=>{seen.push('reuse'+p);return p===2?frame(p):null;},render:async(p,w)=>{seen.push('render'+p);return p===4?null:frame(p);},
+  openWorker:async()=>{const id=closed.length;closed.push(false);return {exportPage(){},close(){closed[id]=true;}};}});
+ assert.deepEqual(result.frames.map(f=>f.page),[2,6]);assert.deepEqual(seen.slice(0,3),['reuse2','reuse4','reuse6']);assert.ok(!seen.includes('render2'));assert.ok(closed.every(Boolean));
+ assert.equal(await collectVisualDraftFramesInOrder({pageCount:6,pages:[2,2],allowPartial:true,current:()=>true,reuse:frame,render:frame}),null);
+});

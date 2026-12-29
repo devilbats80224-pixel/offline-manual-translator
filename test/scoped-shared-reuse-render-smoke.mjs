@@ -53,8 +53,18 @@ const url='http://127.0.0.1:'+server.address().port+'/';
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
 try{
  const c=await browser.newContext({acceptDownloads:true,serviceWorkers:'block'});
- const attempts=[];
- await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===url?r.continue():(attempts.push(r.request().method()),r.abort()));
+ const attempts=[],publicModelQueries=[];
+ await c.route(/^https?:/u,r=>{
+  const req=r.request(),u=new URL(req.url());
+  if(req.isNavigationRequest()&&req.url()===url)return r.continue();
+  // Default discovery may ask for the independently printed public model
+  // alone, not the foreign reading context, filename, or any document bytes.
+  const keys=[...u.searchParams.keys()].sort().join(',');
+  if(req.method()==='GET'&&u.origin==='https://www.foamtecintlwcc.com'&&u.pathname==='/wp-json/wp/v2/media'&&keys==='_fields,per_page,search'&&u.searchParams.get('search')==='amat-p5000'&&u.searchParams.get('per_page')==='20'&&u.searchParams.get('_fields')==='slug,source_url,mime_type'&&req.postData()===null){
+   publicModelQueries.push('AMAT P5000');return r.abort();
+  }
+  attempts.push({method:req.method(),origin:u.origin,path:u.pathname});return r.abort();
+ });
  await c.addInitScript(()=>{
   const Native=Worker;window.knownModelQueries=[];window.fixtureWorkerPhases=[];
   window.Worker=function(url,options){
@@ -175,7 +185,7 @@ try{
  await expect(page.locator('#results small')).toContainText('有待校對');
  assert.equal(await page.evaluate(readVetted,'automatic'),stored,'foreign stale workspace cannot grow trusted automatic memory');
 
- console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length}));
+ console.log(JSON.stringify({preview,exportPixels,contextHitAcrossDistinctPDFs:true,foreignScopeNoHit:true,verifiedTargetModelCalls:0,outside:attempts.length,publicModelQueries:publicModelQueries.length}));
  await page.close();page=await c.newPage();
  }
  for(const occupied of [false,true]){
@@ -226,4 +236,5 @@ try{
   console.log(JSON.stringify({case:'native-label-on-paper-island',occupied,preview,exported}));
  }
  assert.deepEqual(attempts,[]);
+ assert.deepEqual(publicModelQueries,process.env.PAPERFLOW_ONLY_NATIVE_PAPER_FIXTURE==='1'?[]:['AMAT P5000'],'Only one exact non-sensitive public model discovery may occur; no other source context or repeat lookup');
 }finally{await browser.close();server.closeAllConnections();server.close();}

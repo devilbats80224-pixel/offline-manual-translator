@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import {copyReviewedFixedBytes,equalReviewedFixedBytes,reviewedFixedByteLength} from '../src/native-reviewed-fixed-bytes.mjs';
+const source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+const code=source.match(/export async function readNativeOutputText[\s\S]*?\n}\nconst artworkLookupUnavailable/)?.[0]?.replace(/^export /u,'').split('\nconst artworkLookupUnavailable')[0];
+assert.ok(code,'actual native output readback function');
+const read=new Function('copyReviewedFixedBytes','equalReviewedFixedBytes','reviewedFixedByteLength',code+';return readNativeOutputText')(copyReviewedFixedBytes,equalReviewedFixedBytes,reviewedFixedByteLength);
+const open=data=>getDocument({data,isEvalSupported:false,disableFontFace:true,verbosity:VerbosityLevel.ERRORS});
+const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
+for(const text of ['A real native selectable row','Second actual page'])doc.addPage([612,792]).drawText(text,{x:30,y:600,font});
+const bytes=await doc.save(),sections=[1,2].map(p=>({p,view:{viewBox:[0,0,612,792],rotation:0}}));
+const args={bytes,sections,current:()=>true,open};
+test('actual PDF.js text only reads requested pages with exact geometry and native text',async()=>{
+ const r=await read(args);assert.equal(r.pageCount,2);assert.deepEqual(r.pages.map(p=>p.text),['A real native selectable row','Second actual page']);assert.deepEqual(r.pages.map(p=>p.items),[['A real native selectable row'],['Second actual page']]);assert.equal(Object.isFrozen(r.pages[0].items),true);
+ const one=await read({...args,pages:[2]});assert.deepEqual(one.pages.map(p=>p.page),[2]);
+ assert.equal(await read({...args,pages:[2,1]}),null);assert.equal(await read({...args,pages:[1,1]}),null);assert.equal(await read({...args,pages:[3]}),null);
+ const changed=structuredClone(sections);changed[1].view.viewBox[2]--;assert.equal(await read({...args,sections:changed}),null);
+ assert.equal(await read({...args,sections:sections.slice(0,1)}),null);
+ const rotated=structuredClone(sections);rotated[0].view.rotation=90;assert.equal(await read({...args,sections:rotated}),null);
+});
+test('current, abort, mutation, cleanup faults cannot yield a native reading',async()=>{
+ let opened=0;assert.equal(await read({...args,current:()=>false,open:()=>{opened++;return open(bytes.slice());}}),null);assert.equal(opened,0);
+ const ac=new AbortController();ac.abort();assert.equal(await read({...args,signal:ac.signal}),null);
+ const candidate=bytes.slice();let valid=true,destroyed=0;
+ const wrapped=data=>{const task=open(data);return {promise:task.promise.then(d=>({numPages:d.numPages,getPage:async p=>{const page=await d.getPage(p);return {view:page.view,rotate:page.rotate,cleanup:()=>page.cleanup(),getTextContent:async o=>{const t=await page.getTextContent(o);candidate[3]^=1;return t;}};}})),destroy:async()=>{destroyed++;await task.destroy();}};};
+ assert.equal(await read({...args,bytes:candidate,pages:[1],open:wrapped}),null);assert.equal(destroyed,1);
+ const stale=data=>{const task=open(data);return {promise:task.promise.then(d=>{valid=false;return d;}),destroy:()=>task.destroy()};};
+ assert.equal(await read({...args,current:()=>valid,open:stale}),null);
+ const lostCleanup=data=>{const task=open(data);return {promise:task.promise,destroy:async()=>{await task.destroy();throw Error('cleanup held');}};};assert.equal(await read({...args,open:lostCleanup}),null);
+});

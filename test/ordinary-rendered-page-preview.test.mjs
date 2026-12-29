@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {PDFDocument,PDFName} from 'pdf-lib';import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';import {createCanvas,ImageData} from '@napi-rs/canvas';
 import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
-import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,readOrdinaryFastPagePlacementObservation} from '../src/ordinary-rendered-page-preview.mjs';
+import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,readOrdinaryFastPagePlacementObservation,countOrdinaryChangedRegionPixels} from '../src/ordinary-rendered-page-preview.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
 import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame} from '../src/native-recovered-display-binding.mjs';
 const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
@@ -41,13 +41,44 @@ async function fixture(labelMode=null){
 }
 test('real ordinary two-owner page uses one selected SHOW clean plane and one final target render, preserves other labels/vector, no Save',async()=>{
  const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();try{
- const a=pix(f.input.before),r=await renderOrdinaryDisjointOwnerPage(f.input);assert.ok(r,'first actual refusal: '+f.stages.join(','));assert.ok(r.current());assert.equal(r.placements.length,2);assert.equal(r.sourceCount,2);assert.equal(r.saveVerified,false);
+ const a=pix(f.input.before);let fullReads=0,beginReceipt=-1,endReceipt=-1;
+ for(const c of [f.input.before,f.input.after]){
+  const g=c.getContext('2d'),read=g.getImageData.bind(g);
+  g.getImageData=(x,y,w,h,...args)=>{if(x===0&&y===0&&w===c.width&&h===c.height)fullReads++;return read(x,y,w,h,...args);};
+ }
+ const stage=f.input.onStage;f.input.onStage=s=>{stage(s);if(s==='ordinary-fast-target-ready')beginReceipt=fullReads;if(s==='ordinary-fast-committed')endReceipt=fullReads;};
+ const r=await renderOrdinaryDisjointOwnerPage(f.input);assert.ok(r,'first actual refusal: '+f.stages.join(','));assert.ok(r.current());assert.equal(r.placements.length,2);assert.equal(r.sourceCount,2);assert.equal(r.saveVerified,false);
+ assert.ok(beginReceipt>=0&&endReceipt>=beginReceipt);assert.equal(endReceipt-beginReceipt,8,'one exact source/host read pair before and after immutable owner-region digest batch');
  const evidence={before:f.input.before,after:f.input.after,edition:f.input.doc.fileDigest,page:1},receipt=readOrdinaryFastPagePlacementObservation(evidence);assert.equal(receipt?.rows.length,2);assert.ok(receipt.rows.every(q=>q.beforeRegionSha!==q.afterRegionSha&&q.changedPixels>0&&q.previewOnly&&!q.saveVerified&&q.semanticApproved===false));
  assert.equal(readOrdinaryFastPagePlacementObservation({...evidence,page:2}),null);assert.equal(readOrdinaryFastPagePlacementObservation({...evidence,after:canvas(600,450)}),null);
  assert.equal(f.stages.filter(s=>s==='ordinary-fast-source-ready').length,1);assert.equal(f.stages.filter(s=>s==='ordinary-fast-target-ready').length,1);
  const v=pix(f.input.after);let changed=0;for(let y=0;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;if(y>265||x>330)assert.deepEqual(v.subarray(k,k+4),a.subarray(k,k+4));else if(v[k]!==a[k])changed++;}
  assert.ok(changed>50);const current=r.current();assert.equal(current,true);f.body.result[r.placements[0].rowId]='不同譯文';assert.equal(r.current(),false);assert.equal(readOrdinaryFastPagePlacementObservation(evidence),null);f.body.result[r.placements[0].rowId]=r.placements[0].translation;assert.equal(r.current(),false);
  }finally{await f.close();globalThis.ImageData=old;}
+});
+test('ordinary local receipt counts the exact half-open region union, not overlapping rectangles twice',()=>{
+ const width=12,height=9,original=new Uint8ClampedArray(width*height*4).fill(255),rendered=original.slice();
+ for(let i=0;i<width*height;i++)if(i%3!==0)rendered[i*4]=i;
+ const regions=[[0,0,5,5],[2,1,8,6],[5,4,12,9],[1,7,3,9]],expected=Array.from({length:width*height},(_,i)=>i).filter(i=>original[i*4]!==rendered[i*4]&&regions.some(([l,t,r,b])=>i%width>=l&&i%width<r&&Math.floor(i/width)>=t&&Math.floor(i/width)<b)).length;
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions,width,height}),expected);
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions:[[-1,0,5,5]],width,height}),null);
+ assert.equal(countOrdinaryChangedRegionPixels({original,rendered,regions:[[1.5,0,5,5]],width,height}),null);
+});
+test('a real source/target revision change during private region digests rejects the complete batch and rolls back',async()=>{
+ const oldImage=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();
+ const subtle=crypto.subtle,originalDigest=subtle.digest;
+ try{
+  const base=sha(pix(f.input.after)),stage=f.input.onStage;let ready=false,changed=false;
+  f.input.onStage=s=>{stage(s);if(s==='ordinary-fast-target-ready')ready=true;};
+  subtle.digest=async function(...args){
+   const result=await originalDigest.apply(this,args);
+   if(ready&&!changed){changed=true;f.body.result[f.input.rows[0].ordinal]='不同譯文';}
+   return result;
+  };
+  assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);
+  assert.equal(changed,true);assert.equal(sha(pix(f.input.after)),base);
+  assert.equal(readOrdinaryFastPagePlacementObservation({before:f.input.before,after:f.input.after,edition:f.edition,page:1}),null);
+ }finally{subtle.digest=originalDigest;await f.close();globalThis.ImageData=oldImage;}
 });
 test('forged owner, protected overlap, changed actual host and post-commit refusal are not accepted or silently painted',async()=>{
  const old=globalThis.ImageData;globalThis.ImageData=ImageData;try{
