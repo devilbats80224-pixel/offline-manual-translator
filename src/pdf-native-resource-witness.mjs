@@ -3,6 +3,7 @@ import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 export {fo13NativeEdition};
 import {PDFArray,PDFBool,PDFDict,PDFName,PDFNumber,PDFRawStream,PDFRef} from 'pdf-lib';
 import {tokenize} from './pdf-native-row-span-pilot.mjs';
+import {immutableAdaptiveResourceCertificate,matchesImmutableAdaptiveResourceCertificate} from './immutable-adaptive-resource-catalog.mjs';
 const N=PDFName.of,limit=65536;
 const eq=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const s=v=>v?.toString?.();
@@ -151,13 +152,16 @@ const fo13Page4ResourceDigest='3fc40b0596ddd5576094a4542d55ae2a492373f390eaeafd6
 const fo13Page4ContentsDigest='913d3dfdf4a90436848861bcbeb1aab3ee9b8935569c0d373a76f3e345d38cf7';
 const utf=s=>new TextEncoder().encode(s);
 const textHash=s=>hash(utf(s));
-async function boundedGraphReceipt(document,r){
+async function boundedGraphReceipt(document,r,certificate=null){
+ // Only the private catalog caller can request the independently measured
+ // exact graph budget; generic callers retain the original hard limits.
+ const maxNodes=certificate?.maxNodes??20000,maxRefs=certificate?.refs??64;
  const seen=new Map(),active=new Set();let total=0,nodes=0;
  async function visit(v,depth=0){
-  if(++nodes>20000||depth>32||active.has(v))throw Error('bounded-resource-graph');
+  if(++nodes>maxNodes||depth>32||active.has(v))throw Error('bounded-resource-graph');
   if(v instanceof PDFRef){
    const key=s(v);if(seen.has(key))return;
-   if(seen.size>=64)throw Error('bounded-resource-refs');
+   if(seen.size>=maxRefs)throw Error('bounded-resource-refs');
    const o=document.context.lookup(v);if(!o)throw Error('missing-resource');
    seen.set(key,null);
    if(o instanceof PDFRawStream){
@@ -176,6 +180,17 @@ async function boundedGraphReceipt(document,r){
  await visit(r);
  const graph=await textHash(JSON.stringify([await textHash(s(r)),Array.from(seen.entries()).sort(([a],[b])=>a<b?-1:a>b?1:0)]));
  return {digest:graph,refs:seen.size,bytes:total};
+}
+async function adaptiveDecorationGraphReceipt(document,r,edition,pageNumber){
+ try{return await boundedGraphReceipt(document,r);}
+ catch(e){
+  // Unknown graphs keep precisely the same refusal. A known scope may try
+  // only the existing budget refusals, not invalid nodes or missing refs.
+  const certificate=immutableAdaptiveResourceCertificate(edition,pageNumber);
+  if(!certificate||!['bounded-resource-graph','bounded-resource-refs'].includes(e?.message))return null;
+  const graph=await boundedGraphReceipt(document,r,certificate);
+  return matchesImmutableAdaptiveResourceCertificate(certificate,graph)?graph:null;
+ }
 }
 async function exactBoundedGraph(document,r,count,byteCount,digest){
  const graph=await boundedGraphReceipt(document,r);return graph.refs===count&&graph.bytes===byteCount&&graph.digest===digest;
@@ -333,7 +348,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   const modeOnly=soleOverprintModeResources?solePageOverprintMode(tokens,r,p):null,modeOnlyClosure=modeOnly?await boundedGraphReceipt(document,r):null;
   if(soleOverprintModeResources&&!modeOnlyClosure)return null;
   if(preservedRasterResources&&!preserved)return null;
-  const adaptiveDecorationClosure=adaptiveDecorationResources?await boundedGraphReceipt(document,r):null;
+  const adaptiveDecorationClosure=adaptiveDecorationResources?await adaptiveDecorationGraphReceipt(document,r,scopedOriginalSha,pageNumber):null;
   if(adaptiveDecorationResources&&!adaptiveDecorationClosure)return null;
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
