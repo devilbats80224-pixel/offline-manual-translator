@@ -219,6 +219,8 @@ const select=async(page,name,input)=>{
  await importCorrection(sessionCorrection);
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
  assert.equal(await page.evaluate(readVetted,'corrections'),'','A different correction can be imported for this tab without durable active rows');
+ const sessionExport=page.waitForEvent('download');await (await openAdvanced(page,'memory-export')).click();
+ const sessionDownload=await sessionExport;try{const sessionRows=JSON.parse(await readFile(await sessionDownload.path(),'utf8')).items;assert.deepEqual(sessionRows.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}],'The active tab contains only B, never the recycled A');}finally{await sessionDownload.delete();}
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
  page=await reopen();
  assert.equal(await page.locator('#memory-enabled').isChecked(),false,'Explicit off must beat the new default after browser restart');
