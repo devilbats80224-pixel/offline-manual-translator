@@ -177,7 +177,7 @@ async function verifyReconstructed(view){
 }
 async function verifyReconstructedDownload(page,view){
  if(!isReconstructed)return;
- const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
+ const actions=view.locator('#document-actions');if(await actions.getAttribute('open')===null)await actions.locator(':scope > summary').click({timeout:15000});
  const reading=view.locator('#reading');
  need(await reading.isVisible()&&await reading.isEnabled(),'reading download control not visible/enabled after actual disclosure');
  const html=(await downloaded(page,view,'#reading')).toString('utf8');
@@ -195,8 +195,8 @@ async function verifyReconstructedDownload(page,view){
  need(primary+supplemental===reconstructedRoles.members,'reading download exact role coverage');
 }
 async function openWorkspaceTools(view){
- const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
- need(await view.locator('#workspace-save').isVisible()&&await view.locator('#workspace-open').isVisible(),'workspace controls not visible after actual disclosure');
+ const actions=view.locator('#document-actions');if(await actions.getAttribute('open')===null)await actions.locator(':scope > summary').click({timeout:15000});
+ need(await view.locator('#workspace-save').isVisible()&&await view.locator('#workspace-open').isVisible(),'save current progress and open saved progress remain directly reachable');
 }
 const normalizedBox=([l,b,r,t])=>[l/612,(792-t)/792,r/612,(792-b)/792];
 const ownerPixelBox=(c,[l,t,r,b])=>{

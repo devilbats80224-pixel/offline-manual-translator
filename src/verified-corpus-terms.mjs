@@ -940,11 +940,23 @@ function exactAmatEtchersWiper(sections,digest){
   u?.text==='\u0083 (4) HT4790-5 UltraSOLV® Wipers'&&u.orig===u.text&&u.boxes.length===1&&
   box?.noOverlay!==true&&[box?.x,box?.y,box?.w,box?.h].every((n,i)=>typeof n==='number'&&Number.isFinite(n)&&Math.round(n*1000)===[72000,260520,194376,13500][i]);
 }
+// Display-only tags from existing document identities: explicit exposure,
+// PVD/CVD, etch, metrology, CMP and cleaning titles/editions. An unspecified
+// equipment identity is deliberately unclassified, not guessed from its terms.
+const displayProcessByCorpus={
+ 'cornell-asml-job-cheat-sheet':['黃光'],'asml-duv':['黃光'],
+ 'penn-profilm3d-met05-v1':['量測'],'utah-tencor-p10':['量測'],'kla-p7':['量測'],
+ 'amat-pvd-txz':['薄膜'],'amat-endura-degas':['薄膜'],'amat-p5000-cvd':['薄膜'],
+ 'lam-2300-exelan-graphite-electrode':['蝕刻'],'amat-etchers':['蝕刻'],
+ 'lam-4520':['蝕刻'],'lam-9600':['蝕刻','清洗'],'lam-9600-ptx':['蝕刻'],
+ 'lam-rainbow-9600-metal-etch':['蝕刻'],'tel-oxs-etch':['蝕刻'],
+ 'amat-cmp-tungsten-oxide':['清洗','CMP'],
+};
 // Read-only display of the existing reviewed source/target pairs. Source
 // hashes are intentionally omitted; applicability remains in runtime proofs.
 export function reviewedCorpusRelationRows(){
- const rows=groups.flatMap(([id,_heading,url,terms,evidence])=>Object.entries(terms).map(([source,target])=>({source,target,kind:'equipment',context:id.replaceAll('-',' '),url,pages:evidence?.pages?.[source]??[]})));
- for(const [source,[target,pages]] of Object.entries(amatTxzDeepCleanTerms))rows.push({source,target,kind:'equipment',context:'AMAT 5500 TxZ 深度清潔',pages});
+ const rows=groups.flatMap(([id,_heading,url,terms,evidence])=>Object.entries(terms).map(([source,target])=>({source,target,kind:'equipment',context:id.replaceAll('-',' '),url,pages:evidence?.pages?.[source]??[],processes:[...(displayProcessByCorpus[id]??['未分類'])]})));
+ for(const [source,[target,pages]] of Object.entries(amatTxzDeepCleanTerms))rows.push({source,target,kind:'equipment',context:'AMAT 5500 TxZ 深度清潔',pages,processes:['清洗']});
  return rows;
 }
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;

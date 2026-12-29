@@ -238,7 +238,7 @@ try{
  assert.match(await learning.locator('#results').textContent(),/至少等 5 分鐘，再打開外蓋/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),knownProcedure),false,'Recognized conditions and timing must be handled without the model');
  assert.equal(await learning.evaluate(s=>window.modelInputs.includes(s),newSentence),true,'Unknown text must still reach the translator');
- await openUtility(learning,'tools');
+ await openAdvanced(learning,'learning-export');
   
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u);
@@ -252,7 +252,7 @@ try{
  assert.doesNotMatch(await learning.locator('#results').textContent(),/透明外蓋保持原位/u);
  assert.equal(await learning.evaluate(s=>window.modelInputs.filter(x=>x===s).length,sentence),2,'Different module must request its own translation');
  await learning.reload();
- await openUtility(learning,'tools');
+ await openAdvanced(learning,'learning-export');
   
  await learning.waitForFunction(()=>document.getElementById('learning-list').textContent.includes('HT-9441'),null,{timeout:5000});
  assert.match(await learning.locator('#learning-list').textContent(),/HT-9441/u,'Local review candidates must survive reopening');

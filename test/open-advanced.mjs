@@ -1,6 +1,13 @@
-// Open the actual flat utility pane (or a remaining native content disclosure).
+// Open only the user-facing contextual action or actual utility pane.
+export async function openDocumentActions(page){
+ const details=page.locator('#document-actions');
+ if(await details.getAttribute('hidden')!==null)return; // no current document: no document actions
+ if(!await details.evaluate(e=>e.open))await details.locator(':scope > summary').click();
+}
 export async function openUtility(page,kind){
+ if(kind==='tools')return openDocumentActions(page);
  const button=page.locator('[data-open-utility="'+kind+'"]');
+ if(kind==='storage'&&!await button.isVisible())await openUtility(page,'settings');
  if(await button.getAttribute('aria-expanded')!=='true')await button.click();
 }
 export async function openAdvanced(page,id){

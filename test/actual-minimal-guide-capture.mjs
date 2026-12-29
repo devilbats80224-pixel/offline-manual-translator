@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import {createReadStream} from 'node:fs';
+import {mkdir,readdir,readFile,writeFile,stat} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {chromium,webkit,expect} from '@playwright/test';
+import {publisherSourcePdf} from './publisher-source.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
+
+const layout='維修手冊_離線翻譯.html',html='dist/'+layout,out=process.env.SOP_CAPTURE_DIR;
+assert.ok(out,'require fresh hosted capture directory');
+const H=b=>createHash('sha256').update(b).digest('hex'),hash=createHash('sha256');
+for await(const b of createReadStream(html))hash.update(b);
+const htmlSHA=hash.digest('hex');
+assert.ok((await readFile('dist/SHA256SUMS','utf8')).includes(htmlSHA+'  '+layout),'exact tested bundle');
+await mkdir(out,{recursive:true});assert.deepEqual(await readdir(out),[]);
+const sourceName='amat-dps-200mm-chamber.pdf',originalSHA='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61';
+const original=await publisherSourcePdf('2022/10/'+sourceName,originalSHA);
+assert.equal(H(original),originalSHA);
+const captures=[],actual=[],size=(await stat(html)).size,server=createServer((req,res)=>{
+ if(req.method!=='GET'||req.url!=='/')return res.writeHead(404).end();
+ res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':size});createReadStream(html).pipe(res);
+});
+server.listen(0,'127.0.0.1');await once(server,'listening');const origin='http://127.0.0.1:'+server.address().port+'/';
+const profiles=[{mode:'desktop',type:chromium,viewport:{width:1280,height:960},dpr:2},{mode:'mobile',type:webkit,viewport:{width:390,height:844},dpr:3}];
+try{
+ for(const {mode,type,viewport,dpr} of profiles){
+  const browser=await type.launch({headless:true}),context=await browser.newContext({viewport,deviceScaleFactor:dpr,isMobile:mode==='mobile',hasTouch:mode==='mobile',serviceWorkers:'block',acceptDownloads:true});
+  let outward=0;const errors=[];
+  try{
+   await context.route(/^https?:/u,route=>route.request().url()===origin&&route.request().isNavigationRequest()?route.continue():(outward++,route.abort()));
+   await context.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});
+   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.name));
+   await page.goto(origin,{timeout:90000});await page.waitForFunction(()=>!document.getElementById('file').disabled,{timeout:15000});
+   async function shot(scene,ids){
+    // Scroll only the actual controls into view and paint noninteractive outlines.
+    // No DOM visibility or translation output is fabricated.
+    await page.locator(ids[0]).scrollIntoViewIfNeeded();
+    const geometry=await page.evaluate(ids=>{
+     const controls=ids.map(id=>{const el=document.querySelector(id);if(!el)throw Error('missing guide control '+id);return el;});
+     const y0=Math.min(...controls.map(x=>x.getBoundingClientRect().y)),y1=Math.max(...controls.map(x=>x.getBoundingClientRect().bottom));
+     if(y0<8||y1>innerHeight-8)window.scrollBy(0,(y0+y1-innerHeight)/2);
+     const rows=controls.map((el,i)=>{
+      const r=el.getBoundingClientRect(),center=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+      const actualHit=!!center&&(center===el||el.contains(center));
+      if(!actualHit||r.x<0||r.y<0||r.right>innerWidth+.5||r.bottom>innerHeight+.5)throw Error('unobscured guide control '+ids[i]);
+      const box=document.createElement('div');box.className='guide-callout';Object.assign(box.style,{position:'fixed',zIndex:'2147483647',pointerEvents:'none',boxSizing:'border-box',border:'3px solid #c92026',borderRadius:'6px',left:Math.max(0,r.x-3)+'px',top:Math.max(0,r.y-3)+'px',width:Math.min(innerWidth-r.x,r.width+5)+'px',height:Math.min(innerHeight-r.y,r.height+5)+'px'});document.body.append(box);
+      return {id:ids[i],x:r.x,y:r.y,width:r.width,height:r.height,actualHit};
+     });return rows;
+    },ids);
+    const name='current-'+scene+'-'+mode+'.png',png=await page.screenshot({animations:'disabled',scale:'device'});
+    await page.evaluate(()=>document.querySelectorAll('.guide-callout').forEach(el=>el.remove()));
+    assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[viewport.width*dpr,viewport.height*dpr]);
+    await writeFile(join(out,name),png,{flag:'wx'});
+    captures.push({name,scene,mode,viewport,dpr,geometry,bytes:png.length,sha256:H(png),dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)]});
+   }
+   await expect(page.locator('#drop')).toBeVisible();assert.equal(await page.locator('#tools-open').count(),0);
+   await expect(page.locator('#document-actions')).toBeHidden();
+   await shot('entry',['#drop','#relation-open','#settings-open']);
+   await openUtility(page,'settings');
+   await expect(page.locator('#auto-start')).toBeChecked();await expect(page.locator('#memory-enabled')).toBeChecked();
+   await shot('settings',['#auto-start','#memory-enabled','#online-lookup-mirror']);
+   await openUtility(page,'storage');
+   await shot('storage',['.storage-choices','#storage-clear-selected']);
+   await openUtility(page,'relations');
+   await page.locator('#relation-search').fill('Wafer');
+   await shot('relations',['#relation-search','#relation-process','#relation-add']);
+   await page.locator('#relation-search').fill('stylus force');
+   const selected=page.locator('.relation-row').first();await expect(selected).toBeVisible();await selected.click();
+   await shot('relation-detail',['#relation-detail']);
+   // Exercise actual local dictionary persistence; unique synthetic UI test
+   // data never enters the checked public corpus and is erased in this context.
+   const customSource='ui minimal review sample term';
+   await page.locator('#relation-add').click();
+   await page.locator('#relation-edit-source').fill(customSource);
+   await page.locator('#relation-edit-target').fill('使用者測試譯詞');
+   await page.getByRole('button',{name:'儲存',exact:true}).click();
+   await expect(page.locator('#relation-count')).toContainText('已儲存');
+   await page.locator('#relation-search').fill(customSource);
+   await expect(page.locator('.relation-row')).toHaveCount(1);
+   await page.locator('.relation-row').click();
+   await page.getByRole('button',{name:'編輯',exact:true}).click();
+   await page.locator('#relation-edit-target').fill('使用者更新譯詞');
+   await page.getByRole('button',{name:'儲存',exact:true}).click();
+   await expect(page.locator('.relation-row')).toContainText('使用者更新譯詞');
+   if(mode==='desktop'){
+    await page.reload({timeout:90000});
+    await page.waitForFunction(()=>!document.getElementById('file').disabled,{timeout:15000});
+    await openUtility(page,'relations');await page.locator('#relation-search').fill(customSource);
+    await expect(page.locator('.relation-row')).toContainText('使用者更新譯詞',{timeout:15000});
+   }
+   await page.locator('.relation-row').click();
+   await page.getByRole('button',{name:'保留',exact:true}).click();
+   await page.locator('.relation-row').click();
+   page.once('dialog',d=>d.dismiss());await page.getByRole('button',{name:'刪除',exact:true}).click();
+   await expect(page.locator('.relation-row')).toHaveCount(1);
+   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();
+   await expect(page.locator('.relation-row')).toHaveCount(0);
+   // Never allow egress when the real public source is loaded into this capture.
+   await openUtility(page,'settings');await page.locator('#online-lookup-mirror').uncheck();await page.locator('#settings-open').click();
+   await page.locator('#file').setInputFiles({name:sourceName,mimeType:'application/pdf',buffer:original});
+   await expect(page.locator('#count')).toHaveText(/正文 8 \/ 8/u,{timeout:125000});
+   await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/\p{Script=Han}/u);
+   const stage=page.locator('#pdf-compare-stage[data-ready="true"]');
+   if(!await stage.isVisible())await page.locator('#pdf-compare-open').click();
+   await expect(stage).toBeVisible({timeout:35000});
+   await page.locator('#pdf-compare-range').fill('50');
+   await shot('reading-entry',['#pdf-compare-range','#region-mode']);
+   await page.locator('#pdf-compare-range').fill('25');
+   assert.equal(await page.locator('#pdf-compare-range').inputValue(),'25');
+   // This guide does not assert complete translation quality or successful export.
+   assert.equal(await page.locator('#save').count(),1);
+   assert.equal(outward,0);assert.deepEqual(errors,[]);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadNotClaimed:true,outbound:0,errors:0});
+  }finally{await context.close();await browser.close();}
+ }
+}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
+const sourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),sourceTree=execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim();
+const receipt={schema:'translator-current-utility-guide-actual-v2',sourceCommit,sourceTree,shellSHA:H(await readFile('src/shell.html')),appSHA:H(await readFile('src/app.mjs')),htmlSHA,originalSHA,sourceName,sourcePages:8,publicPublisherSource:true,physicalPhone:false,actual,captures};
+await writeFile(join(out,'capture.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+console.log(JSON.stringify({captures:captures.length,actual,sourceCommit,htmlSHA,originalSHA}));

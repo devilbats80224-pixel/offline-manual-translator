@@ -36,16 +36,16 @@ try{
  await verifyTitleSurprise(p);
  await verifyFlatToolsOptIn(browser,profile,url);
  await expect(p.locator('#file')).toBeVisible();
- await expect(p.locator('#save')).toBeVisible();
- for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])
+ await expect(p.locator('#save')).toBeHidden();
+ for(const id of ['go','stop','page-step','reading','workspace-save','repeat-enabled'])
    await expect(p.locator('#'+id),id+' should not crowd the primary interface').toBeHidden({timeout:1500});
  const resultTools=p.locator('#result-more');
- const resultSummary=p.locator('#tools-open');
+ const resultSummary=p.locator('#settings-open');
  // Closing a native dialog queues its close event. Put focus on the next
  // control before that event runs, as a fast keyboard user can do.
  const nextFocus=await p.evaluate(async()=>{
   const dialog=document.getElementById('title-surprise');
-  const summary=document.getElementById('tools-open');
+  const summary=document.getElementById('settings-open');
   document.getElementById('title-surprise-trigger').click();
   if(!dialog.open)throw new Error('Title dialog did not open before the focus check');
   const afterClose=new Promise(resolve=>dialog.addEventListener('close',()=>resolve({
@@ -54,17 +54,17 @@ try{
   }),{once:true}));
   dialog.close();
   summary.focus();
-  if(document.activeElement!==summary)throw new Error('Could not focus the other-tools toolbar control after closing the dialog');
+  if(document.activeElement!==summary)throw new Error('Could not focus the settings toolbar control after closing the dialog');
   return afterClose;
  });
  assert.equal(nextFocus.onSummary,true,
-  'Expected focus to stay on the other-tools toolbar control after the title dialog close event; actual: '+nextFocus.actual);
+  'Expected focus to stay on the settings toolbar control after the title dialog close event; actual: '+nextFocus.actual);
  await resultSummary.press('Enter');
- await expect(resultTools).toBeVisible();
- await expect(p.locator('#workspace-open')).toBeVisible();
- await resultSummary.press('Enter');
+ await expect(p.locator('#settings-panel')).toBeVisible();
  await expect(resultTools).toBeHidden();
- await expect(p.locator('#workspace-open')).toBeHidden();
+ await resultSummary.press('Enter');
+ await expect(p.locator('#settings-panel')).toBeHidden();
+ await expect(p.locator('#workspace-open')).toHaveCount(1);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The simplified view must fit the mobile viewport');
 
  // After app load, the route above denies every HTTP(S) request other than navigation.

@@ -57,7 +57,7 @@ try{
   const backup=p.locator('#public-sentence-enable');
   await expect(backup).not.toBeChecked();
   if(mode!=='not-enabled'){
-   await openUtility(p,'tools');
+   await openUtility(p,'settings');
    
    const auto=p.locator('#public-auto');
    const lookupState=await auto.isChecked();

@@ -57,7 +57,7 @@ try{
  await usePackage(lite,async page=>{
   await openUtility(page,'settings');
   
-  const text=page.locator('#terms');await text.fill(glossary);assert.equal(await page.locator('#prep').isVisible(),false);await page.locator('#prep').dispatchEvent('click');
+  const text=page.locator('#terms');await text.evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));},glossary);assert.equal(await page.locator('#prep').isVisible(),false);await page.locator('#prep').dispatchEvent('click');
   await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('已啟用'),null,{timeout:10000});
   await page.locator('#file').setInputFiles({name:'synthetic-fresh-source.pdf',mimeType:'application/pdf',buffer:fresh});
   await page.waitForFunction(()=>document.getElementById('count')?.textContent==='正文 1 / 1',null,{timeout:30000});

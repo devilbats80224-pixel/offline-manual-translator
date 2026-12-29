@@ -137,6 +137,40 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  current-guide-capture:
+    name: Capture current minimal desktop/mobile public-document guide
+    needs: bundle
+    if: ${{ github.event_name == 'pull_request' && needs.bundle.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: bash scripts/ensure-ubuntu-zh-tw-font.sh
+      - uses: actions/download-artifact@v5
+        with:
+          name: offline-html
+          path: dist/
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Capture the exact bundle with authenticated public source (no user documents)
+        run: node test/actual-minimal-guide-capture.mjs
+        env:
+          SOP_CAPTURE_DIR: guide-capture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minimal-current-guide-capture
+          path: guide-capture/
+          if-no-files-found: error
+          retention-days: 7
+
   browser:
     name: Cold browser on ${{ matrix.platform }}
     # Give the scarce required native ARM job first admission to the shared
