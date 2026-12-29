@@ -30,6 +30,11 @@ const server=createServer((q,r)=>{
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const base='http://127.0.0.1:'+server.address().port;
+function readProbe(){
+ let rows=0,aliases=0,storageReadable=false;try{const k='paperflow.private-repeat.v1',e=localStorage.getItem('paperflow.private-repeat-cleared.v1'),r=JSON.parse(localStorage.getItem(k+(e?':'+e:''))??'null');rows=r?.rows?.length??0;aliases=(r?.rows??[]).reduce((n,x)=>n+(x.aliases?.length??0),0);storageReadable=true;}catch{}
+ const status=document.querySelector('#status'),note=document.querySelector('#repeat-note')?.textContent??'';
+ return {readyState:document.readyState,marker:!!document.querySelector('template[data-translation-assets-ready]'),status:status?.textContent,enginePhase:status?.dataset.enginePhase??null,visualProbeEntered:note.includes('正在比對頁面內容'),repeatRows:rows,repeatAliases:aliases,storageReadable,owners:globalThis.offlineOwners,diagnostic:globalThis.streamDiagnostic};
+}
 let b;
 try{
  b=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
@@ -39,8 +44,11 @@ try{
  await c.addInitScript(()=>{
   const Native=globalThis.Worker;
   globalThis.offlineOwners=0;
+  globalThis.streamDiagnostic={rafRequested:0,rafInvoked:0,workerCreated:0};
+  const raf=globalThis.requestAnimationFrame.bind(globalThis);
+  globalThis.requestAnimationFrame=callback=>{globalThis.streamDiagnostic.rafRequested++;return raf(t=>{globalThis.streamDiagnostic.rafInvoked++;callback(t);});};
   globalThis.Worker=class extends Native{
-   constructor(url,options){super(url,options);if(/^offline-translation/u.test(options?.name??''))globalThis.offlineOwners++;}
+   constructor(url,options){super(url,options);globalThis.streamDiagnostic.workerCreated++;if(/^offline-translation/u.test(options?.name??''))globalThis.offlineOwners++;}
   };
  });
  const host=await c.newPage();
@@ -67,6 +75,7 @@ try{
   // positive real preview/session is fully asserted above. Release its model
   // worker and PDF resources before exercising the truncated stream, while
   // retaining the same browser context and its persisted origin history.
+  console.log(JSON.stringify({probe:'positive-before-close',receipt:await frame.evaluate(readProbe)}));
   await host.close();
   assert.equal(c.pages().length,0,'positive page must release resources before the cold negative case');
   const n=await c.newPage();
@@ -74,7 +83,9 @@ try{
   await n.locator('#status').waitFor({state:'attached',timeout:18000});
   await n.waitForFunction(()=>document.querySelector('script[data-resource="onnx/encoder_model_quantized.onnx"]')?.textContent.length>1_000_000,null,{timeout:18000});
   await n.locator('#file').setInputFiles({name:'truncated-package.pdf',mimeType:'application/pdf',buffer:truncated});
-  await expect(n.locator('#status')).toHaveAttribute('data-engine-phase','waiting-for-package',{timeout:18000});
+  try{await expect(n.locator('#status')).toHaveAttribute('data-engine-phase','waiting-for-package',{timeout:18000});}
+  catch(error){console.log(JSON.stringify({probe:'negative-timeout',receipt:await n.evaluate(readProbe)}));throw error;}
+  console.log(JSON.stringify({probe:'negative-ready',receipt:await n.evaluate(readProbe)}));
   reply.end(); // successful HTTP completion with incomplete HTML, no marker
   await expect(n.locator('#status')).toContainText('離線翻譯模型尚未完整讀入',{timeout:15000});
   assert.equal(await n.evaluate(()=>globalThis.offlineOwners),0);

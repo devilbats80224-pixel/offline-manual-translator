@@ -1,0 +1,37 @@
+name: Isolated native streamed model boundary diagnosis
+on:
+  push:
+    branches: [diagnostic/translator-stream-gate-20261229]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stream-gate:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: 18129802186
+          run-id: 52486345927
+          github-token: ${{ github.token }}
+          digest-mismatch: error
+          path: dist
+      - name: Prove native runner and exact current candidate package
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          test "$(shasum -a 256 'dist/維修手冊_離線翻譯.html' | awk '{print $1}')" = 92af334051b4785692906a73f71fed9f116450cdf6a596ce21abeb1702b46a49
+          node scripts/verify-dist.mjs
+          npx playwright install webkit
+      - name: Native exact package two existing synthetic cases with bounded phase witness
+        run: node test/embedded-model-streaming-browser.mjs ios-webkit
