@@ -30,7 +30,7 @@ async function originalFixture(longTranscript,fragmented=false,vectorBorder=fals
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
  const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
  const lines=singleton?[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET']:[`${colored?'0.8 0.2 0.4 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`${colored==='mixed'?'0.2 0.4 0.8 rg ':''}BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
- if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
+ if(vectorBorder==='fold')lines.unshift('0.3 0.4 0.5 rg q 1 0 0 1 10 10 cm 1 1 12 5 re f Q');else if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
@@ -202,4 +202,35 @@ test('actual uniform authored color owner source-only preserves exact ink and re
   for(const changed of [{ink:'#000000'},{bold:true},{italic:true}])assert.equal(recoveredAuthoredTargetRunsCurrent(proof.authoredInkPolicy,f.committedTarget,[{...fullRun,...changed}]),false);
   f.body.result[f.ordinal]='替代內容';assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget),null);assert.equal(readAdaptiveParagraphSource(token),null);
  }finally{await f.task.destroy();}
+});
+
+// Actual renderer-optimized path before a complete ordinary uniform owner.
+// Source-only: the exact source and finished display have different op count,
+// and selected SHOW positions must be rebound before reading recorder bounds.
+test('actual ordinary uniform source recorded display rebind preserves real neighbor and rejects stale or altered show',async()=>{
+ const f=await actualOwner(false,false,'fold',true),prior=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const {readRetainedAdaptiveAuthoredSourcePageAtScale,releaseRetainedAdaptiveAuthoredReadback,readReviewedVisiblePreviewPageAtScale}=await import('../src/pdf-native-display-replacement.mjs');
+  const {deriveRecoveredRecordedSourceScopes}=await import('../src/pdf-paragraph-reflow.mjs');
+  const t=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f});assert.ok(t);const proof=readAdaptiveParagraphSource(t);assert.ok(proof?.sourceOnly&&proof.paintAuthority===false);
+  let sourceCount,displayCount,recordLength;
+  const observe=bytes=>{const task=open(bytes),p=task.promise;return {promise:p.then(d=>({numPages:d.numPages,getPage:async i=>{
+   const page=await d.getPage(i),get=page.getOperatorList.bind(page),render=page.render.bind(page);
+   page.getOperatorList=async (...args)=>{const list=await get(...args);sourceCount=list.fnArray.length;return list;};
+   page.render=(...args)=>{const r=render(...args);r.promise.then(()=>{displayCount=r._internalRenderTask?.operatorList?.fnArray?.length;recordLength=page.recordedBBoxes?.length;});return r;};
+   return page;}})),destroy:()=>task.destroy()};};
+  const live=()=>proof.current()===true;
+  const before=await readRetainedAdaptiveAuthoredSourcePageAtScale(observe,f.source,1,canvas,undefined,1,proof,live);
+  assert.ok(sourceCount>displayCount&&displayCount===recordLength,'actual optimized renderer must have different source and display count: '+sourceCount+'/'+displayCount+'/'+recordLength);
+  assert.ok(before,'actual ordinary uniform source renderer recorded binding must pass');
+  try{
+   const frame=before.renders[0],rows=deriveRecoveredRecordedSourceScopes({sourceScopes:proof.sourceScopes,sourcePaintSupport:frame.sourcePaintSupport,sourceShowGroups:proof.sourceShowGroups,protectedScopes:[],page:before.view});assert.ok(rows&&rows.length===2);
+   for(const r of rows)for(const p of proof.protectedScopes)assert.ok(r[2]<=p[0]||r[0]>=p[2]||r[3]<=p[1]||r[1]>=p[3],'actual source support must not absorb protected neighbor');
+   const clean=await readReviewedVisiblePreviewPageAtScale(open,proof.cleanPdf,1,canvas,undefined,1);assert.ok(clean);const after=clean.renders[0];
+   let protectedInk=0,protectedChanged=0;for(let k=0;k<frame.pixels.length;k+=4){const x=k/4%frame.w,y=Math.floor(k/4/frame.w),inside=proof.protectedScopes.some(q=>{const a=f.view.convertToViewportRectangle(q);return x>=Math.floor(Math.min(a[0],a[2]))&&x<Math.ceil(Math.max(a[0],a[2]))&&y>=Math.floor(Math.min(a[1],a[3]))&&y<Math.ceil(Math.max(a[1],a[3]));});if(inside){if(frame.pixels[k]<150&&frame.pixels[k+1]<150&&frame.pixels[k+2]<150)protectedInk++;if(!frame.pixels.subarray(k,k+4).every((v,i)=>after.pixels[k+i]===v))protectedChanged++;}}
+   assert.ok(protectedInk>0);assert.equal(protectedChanged,0);
+  }finally{await releaseRetainedAdaptiveAuthoredReadback(before);}
+  const bad={...proof,sourceShowHashes:proof.sourceShowHashes.map(g=>g.map(()=> '0'.repeat(64)))};assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(open,f.source,1,canvas,undefined,1,bad,live),null);
+  f.body.result[f.ordinal]='替代內容';assert.equal(await readRetainedAdaptiveAuthoredSourcePageAtScale(open,f.source,1,canvas,undefined,1,proof,live),null);
+ }finally{globalThis.ImageData=prior;await f.task.destroy();}
 });
