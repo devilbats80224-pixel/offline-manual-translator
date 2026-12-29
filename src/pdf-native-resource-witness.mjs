@@ -47,7 +47,7 @@ async function decodeFlate(bytes){
   return at?out.slice(0,at):null;
  }finally{reader.releaseLock();}
 }
-function fontWitness(resources,name){
+function fontWitness(resources,name,allowPreservedSymbolic=false){
  const map=resources.lookup(N('Font')),ref=map?.get(N(name.slice(1))),f=map?.lookup(N(name.slice(1)));
  if(!(map instanceof PDFDict)||!(ref instanceof PDFRef)||!(f instanceof PDFDict)||s(f.get(N('Type')))!=='/Font')return null;
  const kind=s(f.get(N('Subtype'))),encoding=s(f.get(N('Encoding'))),base=s(f.get(N('BaseFont')))?.slice(1);
@@ -58,6 +58,17 @@ function fontWitness(resources,name){
      !(descendants.get(0) instanceof PDFRef)||!(f.get(N('ToUnicode')) instanceof PDFRef))return null;
   const descendant=descendants.lookup(0);
   if(!(descendant instanceof PDFDict)||s(descendant.get(N('Subtype')))!=='/CIDFontType2')return null;
+ }else if(kind==='/TrueType'&&encoding===undefined&&allowPreservedSymbolic===true){
+  // This is only a foreign resource identity inside the exact source-only
+  // sole-OPM graph. Never infer its encoding or grant a rendered font role.
+  const descriptor=f.lookup(N('FontDescriptor')),first=f.get(N('FirstChar')),last=f.get(N('LastChar')),widths=f.lookup(N('Widths'));
+  if(!eq(f.keys().map(s).sort(),['/BaseFont','/FirstChar','/FontDescriptor','/LastChar','/Subtype','/ToUnicode','/Type','/Widths'])||
+     !(f.get(N('FontDescriptor')) instanceof PDFRef)||!(descriptor instanceof PDFDict)||s(descriptor.get(N('Type')))!=='/FontDescriptor'||s(descriptor.get(N('FontName')))!=='/'+base||
+     !(descriptor.get(N('Flags')) instanceof PDFNumber)||descriptor.get(N('Flags')).asNumber()!==4||!(descriptor.get(N('FontFile2')) instanceof PDFRef)||!(descriptor.lookup(N('FontFile2')) instanceof PDFRawStream)||
+     descriptor.has(N('FontFile'))||descriptor.has(N('FontFile3'))||!(f.get(N('ToUnicode')) instanceof PDFRef)||!(f.lookup(N('ToUnicode')) instanceof PDFRawStream)||
+     !(first instanceof PDFNumber)||!(last instanceof PDFNumber)||!Number.isSafeInteger(first.asNumber())||first.asNumber()<0||first.asNumber()>255||last.asNumber()!==first.asNumber()||
+     !(widths instanceof PDFArray)||widths.size()!==1||!(widths.get(0) instanceof PDFNumber)||!Number.isFinite(widths.get(0).asNumber())||widths.get(0).asNumber()<0||widths.get(0).asNumber()>10000)return null;
+  return {name,ref:s(ref),base,kind,foreignPreservedSymbolic:true};
  }else if(!['/TrueType','/Type1'].includes(kind)||encoding!=='/WinAnsiEncoding')return null;
  if(f.has(N('FontMatrix'))||f.has(N('CharProcs'))||f.has(N('WMode')))return null;
  const standardHelveticaDefaultMatrix=kind==='/Type1'&&base==='Helvetica'&&encoding==='/WinAnsiEncoding'&&eq(f.keys().map(s).sort(),['/BaseFont','/Encoding','/Subtype','/Type']);
@@ -85,7 +96,11 @@ function typedExt(v){
 // its sole referenced graphics-state dictionary is exactly this inert form.
 // Never infer defaults when another graphics state could enable overprint.
 function solePageOverprintMode(tokens,resources,page){
- const directWords=new Set(['q','Q','cm','gs','rg','RG','BT','ET','Tf','Tm','TJ','Tj','Td','TD','TL','T*',"'",'Tr','w','M','J','re','S']);
+ // Ordinary path construction/fill/clip operators cannot enable either
+ // overprint boolean. They are allowed only by this same complete direct
+ // page/sole OPM proof; XObject, pattern, other state and annotation remain
+ // excluded. Subsequent native selection and optical protection are unchanged.
+ const directWords=new Set(['q','Q','cm','gs','rg','RG','BT','ET','Tf','Tm','TJ','Tj','Td','TD','TL','T*',"'","Tr",'w','M','J','re','S','f','f*','m','l','h','W','n']);
  if(page.node.get(N('Resources'))!==resources||page.node.has(N('Group'))||page.node.has(N('Annots'))||
     !eq(resources.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet'])||tokens.some(t=>t.kind==='word'&&!directWords.has(t.word)))return null;
  const uses=tokens.flatMap((t,i)=>t.word==='gs'?[tokens[i-1]]:[]);
@@ -315,11 +330,11 @@ async function exactFo13Resources(document,pageNumber,refs,r,sourceSha){
 // A trusted parser opens the exact original before supplying this page handle.
 // This only bounds the page-stream read; it is not a PDF document sandbox.
 const contentRefs=node=>{const value=node.get(N('Contents'));return value instanceof PDFArray?value.asArray():[value];};
-export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false}={}){
+export async function readNativePageResourceWitness({document,pageNumber,expectedDecodedSha,ordered=false,scopedOriginalSha,preservedRasterResources=false,soleOverprintModeResources=false,adaptiveDecorationResources=false,preservedSymbolicFonts=false}={}){
  if(!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>2048||expectedDecodedSha!==undefined&&!/^[a-f0-9]{64}$/u.test(expectedDecodedSha))return null;
  try{
   const p=document.getPage(pageNumber-1),refs=contentRefs(p.node);
-  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
+  if(typeof ordered!=='boolean'||typeof preservedRasterResources!=='boolean'||typeof soleOverprintModeResources!=='boolean'||typeof adaptiveDecorationResources!=='boolean'||typeof preservedSymbolicFonts!=='boolean'||preservedSymbolicFonts&&!soleOverprintModeResources||(preservedRasterResources||soleOverprintModeResources||adaptiveDecorationResources)&&!ordered||preservedRasterResources&&soleOverprintModeResources||adaptiveDecorationResources&&(preservedRasterResources||soleOverprintModeResources)||refs.length<1||refs.length>(ordered?8:1)||refs.some(ref=>!(ref instanceof PDFRef)))return null;
   const ids=refs.map(s),idSet=new Set(ids);
   if(ids.length!==idSet.size||ordered&&document.getPages().some((page,index)=>index!==pageNumber-1&&
     contentRefs(page.node).some(value=>idSet.has(s(value)))))return null;
@@ -353,7 +368,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
   for(const [i,t] of tokens.entries()){
    if(t.word==='Tf'){
     const raw=tokens[i-2];if(raw?.kind!=='name')return null;
-    if(!Object.hasOwn(fonts,raw.word)){const f=fontWitness(r,raw.word);if(!f)return null;fonts[raw.word]=f;}
+    if(!Object.hasOwn(fonts,raw.word)){const f=fontWitness(r,raw.word,preservedSymbolicFonts&&!!modeOnlyClosure);if(!f)return null;fonts[raw.word]=f;}
    }else if(t.word==='gs'||t.word==='Do'){
     const raw=tokens[i-1];if(raw?.kind!=='name')return null;
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
@@ -368,7 +383,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     (t.word==='Do'?images:extStates)[raw.word]=facts;
    }
   }
-  const result={streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {}),...(adaptiveDecorationClosure?{adaptiveDecorationResourceClosure:adaptiveDecorationClosure.digest}: {})};
+  const result={...(Object.values(fonts).some(f=>f.foreignPreservedSymbolic===true)?{foreignPreservedSymbolicFonts:true}:{}),streamRef:refs.length===1?s(ref):null,decodedBytes,decodedSha,fonts,graphics:{images,extStates},...(exactTel?{exactTelResourceClosure:telResourceDigest}:{}),...(exactFo13?{exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest}:{}),...(preserved?{preservedRasterResourceClosure:preserved.digest}:{}),...(modeOnlyClosure?{soleOverprintModeResourceClosure:modeOnlyClosure}: {}),...(adaptiveDecorationClosure?{adaptiveDecorationResourceClosure:adaptiveDecorationClosure.digest}: {})};
   if(!ordered)return result;
   result.streams=Object.freeze(streams);
   result.ownerOf=(offset,length)=>{
@@ -382,7 +397,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
 
 export function attestHorizontalFont(fonts,alias,rendered){
  const f=fonts&&Object.hasOwn(fonts,alias)?fonts[alias]:null;
- if(!f||typeof rendered?.name!=='string'||strip(rendered.name)!==strip(f.base)||rendered.vertical!==false||
+ if(!f||f.foreignPreservedSymbolic===true||typeof rendered?.name!=='string'||strip(rendered.name)!==strip(f.base)||rendered.vertical!==false||
     rendered.isType3Font!==false||!eq(Array.from(rendered.fontMatrix??[]),[.001,0,0,.001,0,0]))return null;
  return {...f,horizontal:true,fontMatrix:.001};
 }

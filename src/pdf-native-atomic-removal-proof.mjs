@@ -5,12 +5,25 @@ import {pdfVectorMarks} from './pdf-style.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
-export function atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry=false,records=false}={}){
+export function atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry=false,records=false,retainOrthogonalVectorText=false}={}){
  try{
-  const native=[];
+  const native=[],rotated=[];
   for(const [i,r] of raw.items.entries()){
    if(selected.has(i)||typeof r.str!=='string'||!r.str.trim())continue;
-   const t=r.transform;if(!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite)||t[0]<=0||t[3]<=0||Math.abs(t[1])>1e-6||Math.abs(t[2])>1e-6)return null;
+   const t=r.transform;if(!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite))return null;
+   if(t[0]<=0||t[3]<=0||Math.abs(t[1])>1e-6||Math.abs(t[2])>1e-6){
+    // Only unrelated, unselected, orthogonally rotated labels which are
+    // fully enclosed by an existing proved vector region can be retained.
+    // The full measured text extent and a conservative full em-height on
+    // each side must be contained; never derive paint authority from this.
+    if(retainOrthogonalVectorText!==true||!fillGeometry||!records||!valid(view)||r.dir!=='ltr'||!Number.isFinite(r.width)||r.width<=0||!Number.isFinite(r.height)||r.height<=0)return null;
+    const [a,b,c,d,x,y]=t,sx=Math.hypot(a,b),sy=Math.hypot(c,d);
+    if(!Number.isFinite(sx)||!Number.isFinite(sy)||sx<=0||sy<=0||Math.abs(a)>1e-6||Math.abs(d)>1e-6||Math.abs(b)<=1e-6||Math.abs(c)<=1e-6||a*d-b*c<=0||Math.abs(a*c+b*d)>1e-6*sx*sy)return null;
+    const pts=[[-1,-r.height],[r.width+1,-r.height],[-1,r.height],[r.width+1,r.height]].map(([u,v])=>[x+a/sx*u+c/sy*v,y+b/sx*u+d/sy*v]);
+    const q=[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))];
+    if(!valid(q)||q[0]<view[0]||q[1]<view[1]||q[2]>view[2]||q[3]>view[3])return null;
+    rotated.push({kind:"native",index:i,scope:q});continue;
+   }
    const q=[t[4],t[5]-r.height*.22,t[4]+r.width,t[5]+r.height*.88];if(!valid(q))return null;native.push(records?{kind:"native",index:i,scope:q}:q);
   }
   const white=new Set(pdfVectorMarks(list,OPS).filter(r=>r.ink==='#ffffff'&&same(r.box,view)).map(r=>r.pathIndex));
@@ -32,7 +45,14 @@ export function atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGe
    const pad=pureFill?1:Math.max(Math.hypot(m[0],m[1]),Math.hypot(m[2],m[3]))*width*Math.max(2,miter)+1;
    const q=[Math.min(...pts.map(p=>p[0]))-pad,Math.min(...pts.map(p=>p[1]))-pad,Math.max(...pts.map(p=>p[0]))+pad,Math.max(...pts.map(p=>p[1]))+pad];if(!valid(q))return null;vector.push(records?{kind:"vector",index:i,scope:q}:q);
   }
-  return stack.length?null:[...native,...vector];
+  if(stack.length)return null;
+  for(const label of rotated){
+   const containers=vector.filter(v=>label.scope[0]>=v.scope[0]&&label.scope[1]>=v.scope[1]&&label.scope[2]<=v.scope[2]&&label.scope[3]<=v.scope[3]);
+   if(!containers.length)return null;
+   for(const v of containers)v.retainsOrthogonalText=true;
+   native.push(label);
+  }
+  return [...native,...vector];
  }catch{return null;}
 }
 const eq=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
