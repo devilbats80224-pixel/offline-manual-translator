@@ -1,3 +1,4 @@
+import {readAdaptiveTransparentTargetCoverage} from './pdf-native-display-replacement.mjs';
 // Adaptive paragraph geometry: source omission is independent of target reflow.
 // A fit is never a paint authorization. Preview and Save must reprove actual
 // strokes and source removal against independently rendered frames.
@@ -269,12 +270,12 @@ function exactAdaptiveSourceLineDelta(a,c,p,W,H,q,blocked,background,marker,inks
 // Same exact optical target pixel kernel as the existing full streaming
 // proof: every target change belongs to its actual row, uses clean
 // background, preserves protected pixels and cannot overlap another row.
-function exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,sourceQ,background,marker,inks=null,refuse=()=>null){
+function exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,sourceQ,background,marker,inks=null,refuse=()=>null,renderedCoverage=null){
  const has=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3],indices=[],cw=privatePixelWords(c),vw=privatePixelWords(v),pw=privatePixelWords(p);let dark=0;const directions=authoredDirections(inks,background);
  for(let cell=0;cell<pw.length;cell++){
   if(cw[cell]===pw[cell])continue;const k=cell*4,x=cell%W,y=Math.floor(cell/W);
   if(marker?.[cell])return refuse('duplicate-pixel',indices.length);if(vw[cell]!==pw[cell])return refuse('independent-combined-pixel',indices.length);if(!has(q,x,y))return refuse('outside-row',indices.length);if(blocked.some(r=>has(r,x,y)))return refuse('protected-pixel',indices.length);if(background.some((z,j)=>c[k+j]!==z))return refuse('clean-background',indices.length);if(c[k+3]!==255||p[k+3]!==255||v[k+3]!==255)return refuse('opaque-frame',indices.length);
-  const alpha=adaptiveAuthoredCoverage(v,k,background,directions);if(!alpha)return refuse('authored-color-coverage',indices.length);if(!sourceQ.some(r=>has(r,x,y))&&background.some((z,j)=>a[k+j]!==z))return refuse('original-vacancy',indices.length);
+  const alpha=renderedCoverage?renderedCoverage.alphaAt(cell):adaptiveAuthoredCoverage(v,k,background,directions);if(!alpha)return refuse('authored-color-coverage',indices.length);if(!sourceQ.some(r=>has(r,x,y))&&background.some((z,j)=>a[k+j]!==z))return refuse('original-vacancy',indices.length);
   if(marker)marker[cell]=1;indices.push(cell);if(alpha>=.75)dark++;
  }
  return (inks?indices.length>0:indices.length>=20&&dark>=8)?{changed:indices.length,dark,indices}:refuse('positive-ink-coverage',indices.length);
@@ -419,8 +420,10 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
     let f=capture(await read(i));if(!f)return refuse(phase,'isolated-capture',i);if(!live())return refuse(phase,'after-isolate-current',i);
     const p=f.pixels;
     if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
-    const row=exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,srcQ,background,marker,policy?[...new Set(plan.lines[i].runs.map(r=>r.ink))]:null,(why,n)=>refuse(phase,why,i,n));
-    if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;
+    const renderedCoverage=uniformOrdinary&&previewOnly?readAdaptiveTransparentTargetCoverage({frame:f.input,baseline:clean,scope:dstScopes[i],owner:ordinaryDraftSourceToken,policy:authoredInkPolicy,target:targetText,row:i,background}):null;
+    if(renderedCoverage&&!renderedCoverage.current())return refuse(phase,'renderer-alpha-current',i);
+    const row=exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,srcQ,background,marker,policy?[...new Set(plan.lines[i].runs.map(r=>r.ink))]:null,(why,n)=>refuse(phase,why,i,n),renderedCoverage);
+    if(!row||!live()||!equal(f.p,p)||renderedCoverage&&!renderedCoverage.current())return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark,...(renderedCoverage?{rendererAlpha:true}:{})});f=null;
    }
    const bw=privatePixelWords(base),cw=privatePixelWords(combined);for(let cell=0;cell<bw.length;cell++)if(Boolean(marker[cell])!==(bw[cell]!==cw[cell]))return refuse(phase,'full-union-coverage',-1,counts.reduce((n,r)=>n+r.changed,0));
    return counts;

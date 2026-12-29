@@ -1,3 +1,5 @@
+import {createAdaptiveTransparentRendererReceipts} from './adaptive-transparent-renderer-receipts.mjs';
+import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
 import {readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
 import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,beginAdaptiveRecordedRender,finishAdaptiveRecordedRender} from './native-recovered-display-binding.mjs';
 import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
@@ -574,7 +576,40 @@ export function composeAdaptiveOpticalImage({isolated,clean,scope,background,aut
   return (authoredInkPolicy?!!readRecoveredAuthoredInkPolicy(authoredInkPolicy,authoredTarget)&&changed>0:changed>=20)&&own(clean,'pixels')===a&&own(isolated,'pixels')===b&&own(clean,'point')===point&&own(isolated,'point')===otherPoint&&same(scope,scopeCopy)&&same(background,bg)&&equalReviewedFixedBytes(copyReviewedFixedBytes(a,true),aa)&&equalReviewedFixedBytes(copyReviewedFixedBytes(b,true),bb)?{w,h,pixels:out,point}:null;
  }catch{return null;}
 }
-export async function prepareAdaptiveOpticalTargetImageSession({open,clean,cleanSha,visible,visibleSha,pageNumber,createCanvas,signal,scale,expected,expectedClean,opticalTiles,targetScopes,sourceRasterCount,OPS,authoredBackground,current,onStage,imageToken,authoredInkPolicy=null,authoredTarget=null}={}){
+// Only this verified image session owns minting capability. Consumers can
+// derive exact clipped copies and read bound coverage, never mint arbitrary input.
+const authoredTransparentReceipts=createAdaptiveTransparentRendererReceipts();
+export const bindAdaptiveTransparentTargetClip=args=>authoredTransparentReceipts.bindClip(args);
+export const readAdaptiveTransparentTargetCoverage=args=>authoredTransparentReceipts.consume(args);
+async function exactUniformIsolatedImage(bytes,tile,ink,current){
+ try{
+  const doc=await PDFDocument.load(copyReviewedFixedBytes(bytes),{updateMetadata:false,throwOnInvalidObject:true}),N=PDFName.of;
+  if(doc.getPageCount()!==1)return false;const x=doc.getPage(0).node.Resources()?.lookup(N('XObject'));if(!(x instanceof PDFDict)||x.keys().length!==1)return false;
+  const ref=x.get(x.keys()[0]),image=ref instanceof PDFRef?doc.context.lookup(ref):null;
+  if(!(image instanceof PDFRawStream))return false;const maskRef=image.dict.get(N('SMask')),mask=maskRef instanceof PDFRef?doc.context.lookup(maskRef):null;
+  const shape=(s,space)=>s instanceof PDFRawStream&&String(s.dict.get(N('Type')))==='/XObject'&&String(s.dict.get(N('Subtype')))==='/Image'&&String(s.dict.get(N('ColorSpace')))===space&&String(s.dict.get(N('BitsPerComponent')))==='8'&&String(s.dict.get(N('Width')))===String(tile.width)&&String(s.dict.get(N('Height')))===String(tile.height)&&!s.dict.has(N('Decode'))&&!s.dict.has(N('DecodeParms'))&&!s.dict.has(N('Mask'))&&!s.dict.has(N('ImageMask'))&&!s.dict.has(N('Matte'));
+  if(!shape(image,'/DeviceRGB')||!shape(mask,'/DeviceGray')||mask.dict.has(N('SMask'))||!current())return false;
+  const rgb=decodePDFRawStream(image).decode(),alpha=decodePDFRawStream(mask).decode(),palette=ink.slice(1).match(/../g).map(x=>parseInt(x,16));
+  if(rgb.length!==tile.width*tile.height*3||alpha.length!==tile.width*tile.height)return false;
+  let opaque=0;for(let i=0;i<alpha.length;i++)if(alpha[i]){if(palette.some((z,j)=>rgb[i*3+j]!==z))return false;if(alpha[i]>=192)opaque++;}
+  return opaque>=8&&current();
+ }catch{return false;}
+}
+async function mintExactTransparentTarget({frame,baseline,white,page,viewport,w,h,scope,background,owner,policy,target,row,ink,createCanvas,whiteCanvas,current}){
+ let trans,replay;
+ try{
+  const openCanvas=c=>{const g=c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true}),a=g?.getContextAttributes?.();if(a?.alpha!==true||a.colorSpace!=='srgb'||g!==c.getContext('2d'))return null;return g;};
+  trans=createCanvas(w,h);replay=createCanvas(w,h);if(trans===replay||trans===whiteCanvas||replay===whiteCanvas)return false;
+  const tg=openCanvas(trans),rg=openCanvas(replay);if(!tg||!rg||!current())return false;
+  tg.clearRect(0,0,w,h);await page.render({canvas:trans,viewport,background:'rgba(0,0,0,0)'}).promise;
+  const transparent=tg.getImageData(0,0,w,h).data;if(!reviewedFixedBytes(transparent,true)||transparent.length!==w*h*4||!current())return false;
+  const palette=ink.slice(1).match(/../g).map(x=>parseInt(x,16));for(let k=0;k<transparent.length;k+=4)if(transparent[k+3]===255&&palette.some((z,j)=>transparent[k+j]!==z))return false;
+  rg.fillStyle='rgb('+background.slice(0,3).join(',')+')';rg.fillRect(0,0,w,h);rg.drawImage(trans,0,0);
+  const replayed=rg.getImageData(0,0,w,h).data;if(!reviewedFixedBytes(replayed,true)||!current())return false;
+  return authoredTransparentReceipts.mint({frame,baseline,white,transparent,replayed,scope,background,owner,policy,target,row,current});
+ }catch{return false;}finally{if(trans&&trans!==whiteCanvas)trans.width=trans.height=1;if(replay&&replay!==whiteCanvas)replay.width=replay.height=1;}
+}
+export async function prepareAdaptiveOpticalTargetImageSession({open,clean,cleanSha,visible,visibleSha,pageNumber,createCanvas,signal,scale,expected,expectedClean,opticalTiles,targetScopes,sourceRasterCount,OPS,authoredBackground,current,onStage,imageToken,authoredInkPolicy=null,authoredTarget=null,ordinarySourceToken=null}={}){
  let task,closed=false,busy=false,stageCurrent=()=>false;const stage=s=>{if(!stageCurrent())return false;try{onStage?.(s);}catch{}return stageCurrent();};
  try{
   if(!reviewedFixedBytes(clean)||!reviewedFixedBytes(visible)||typeof open!=='function'||typeof createCanvas!=='function'||typeof current!=='function'||!expected||!expectedClean||!Array.isArray(opticalTiles)||!opticalTiles.length||opticalTiles.length>24||!Array.isArray(targetScopes)||targetScopes.length!==opticalTiles.length||!Number.isSafeInteger(sourceRasterCount)||sourceRasterCount<0||!OPS||!Number.isFinite(scale)||scale<=0||scale>1.8)return null;
@@ -608,6 +643,8 @@ export async function prepareAdaptiveOpticalTargetImageSession({open,clean,clean
   await task.destroy();task=null;if(!stage('target-image-operator-current'))return null;
   if(!isolated){isolated=[];for(const [i,name] of names.entries()){const one=await copyAdaptiveOpticalImagePage(visibleDoc,now.get(name),name,tiles[i],expected.view);if(!one||!live())return null;isolated.push(one.bytes);}}
   if(!stage('target-image-copies-current'))return null;
+  const ordinaryProof=ordinarySourceToken&&readAdaptiveParagraphSource(ordinarySourceToken),uniform=ordinaryProof&&ordinaryProof.sourceOnly===true&&ordinaryProof.paintAuthority===false&&!ordinaryProof.ownerRole&&!ordinaryProof.sourceUnderlineGroups?.flat().length&&!ordinaryProof.sourceMicroUnitRows?.length&&ordinaryProof.cleanSha===cleanSha&&ordinaryProof.page===pageNumber&&ordinaryUniformAuthoredSourceMatches(ordinarySourceToken,authoredTarget,ordinaryProof.sourceScopes.length,authoredInkPolicy)&&readRecoveredAuthoredInkPolicy(authoredInkPolicy,authoredTarget);
+  const uniformInk=imageToken!==undefined&&uniform?.styleProjection==='authored-uniform-owner'&&uniform.palette.length===1?uniform.palette[0]:null;
   const close=async()=>{closed=true;};
   const read=async i=>{let t,canvas,acquired=false;try{
    if(busy||!Number.isSafeInteger(i)||i<0||i>=isolated.length||!live())return null;busy=true;acquired=true;
@@ -618,6 +655,7 @@ export async function prepareAdaptiveOpticalTargetImageSession({open,clean,clean
    await p.render({canvas,viewport,background:'rgb('+bg.slice(0,3).join(',')+')'}).promise;if(!live())return null;
    const pixels=g.getImageData(0,0,w,h).data,frame={w,h,pixels,point:(x,y)=>viewport.convertToViewportPoint(x,y)};
    const composed=composeAdaptiveOpticalImage({isolated:frame,clean:cleanFrame.frame,scope:scopes[i],background:bg,authoredInkPolicy,authoredTarget});
+   if(composed&&uniformInk){const exactCurrent=()=>live()&&ordinaryUniformAuthoredSourceMatches(ordinarySourceToken,authoredTarget,ordinaryProof.sourceScopes.length,authoredInkPolicy);if(await exactUniformIsolatedImage(isolated[i],tiles[i],uniformInk,exactCurrent)&&await mintExactTransparentTarget({frame:composed,baseline:cleanFrame.frame,white:pixels,page:p,viewport,w,h,scope:scopes[i],background:bg,owner:ordinarySourceToken,policy:authoredInkPolicy,target:authoredTarget,row:i,ink:uniformInk,createCanvas,whiteCanvas:canvas,current:exactCurrent}))stage('target-image-alpha-minted-current');}
    return composed&&stage('target-image-current')?composed:null;
   }catch{return null;}finally{if(acquired)busy=false;if(canvas)canvas.width=canvas.height=1;await t?.destroy().catch(()=>{});}};
   return Object.freeze({read,close,current:live,sourceOnly:true,paintAuthority:false,previewOnly:true});
