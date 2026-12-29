@@ -193,9 +193,9 @@ test('one immutable typed carrier source owner boundary stays exact and sticky a
 
 test('selected actual ordinary direct branch initializes both alpha-backed host contexts before PDF.js default no-alpha render; unrelated/fallback unchanged',async()=>{
  const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const begin=code.indexOf('            const cover=artworkControl.nativeOrdinaryAdaptiveCover;'),end=code.indexOf('          }\n          nativeRegion={page:s.p',begin);assert.ok(begin>=0&&end>begin,'selected ordinary host context must precede first PDF.js render');
+ const begin=code.indexOf('            const cover=basePreviewOnly?null:artworkControl.nativeOrdinaryAdaptiveCover;'),end=code.indexOf('          }\n          nativeRegion={page:s.p',begin);assert.ok(begin>=0&&end>begin,'selected ordinary host context must precede first PDF.js render');
  const execute=Object.getPrototypeOf(async function(){}).constructor('state','prepareAdaptiveOrdinaryHostRasterPair',`
- const {before,after,cover:coverState,notes,damage=null}=state,damageRetainedEligible=damage?.eligible===true,damagedIntent=damage?.intent,damageCurrent=()=>damage?.current()===true,artworkControl={nativeOrdinaryAdaptiveCover:coverState},s={p:5},pendingCurrent=()=>true,artwork={stopped:()=>false},adaptiveNote=x=>notes.push(x),canvasViewport={scale:1};
+ const {before,after,cover:coverState,notes,damage=null,basePreviewOnly=false}=state,damageRetainedEligible=damage?.eligible===true,damagedIntent=damage?.intent,damageCurrent=()=>damage?.current()===true,artworkControl={nativeOrdinaryAdaptiveCover:coverState},s={p:5},pendingCurrent=()=>true,artwork={stopped:()=>false},adaptiveNote=x=>notes.push(x),canvasViewport={scale:1};
  let target,adaptiveHostContextHeld=false,rendered=false;
  // Same PDF.js pinned InternalRenderTask CanvasFactory first
  // getNoAlphaContext request; Canvas options are immutable after creation.
@@ -205,6 +205,7 @@ test('selected actual ordinary direct branch initializes both alpha-backed host 
  const canvas=()=>{let context=null;return {width:20,height:20,getContext(_kind,options={}){if(!context){const attrs={alpha:options.alpha!==false,colorSpace:options.colorSpace??'srgb'};context={getContextAttributes:()=>attrs,fillRect(){},drawImage(){}};}return context;}};};
  const state=cover=>({before:canvas(),after:canvas(),cover,notes:[]}),attrs=c=>c.getContext('2d').getContextAttributes();
  const selected=state({page:5,current:()=>true}),good=await execute(selected,prepareAdaptiveOrdinaryHostRasterPair);assert.equal(good.adaptiveHostContextHeld,false);assert.equal(good.rendered,true);assert.equal(attrs(selected.before).alpha,true);assert.equal(attrs(selected.after).alpha,true);assert.deepEqual(selected.notes,['adaptive-host-context-current']);
+ const baseOnly=state({page:5,current:()=>true});baseOnly.basePreviewOnly=true;assert.equal((await execute(baseOnly,prepareAdaptiveOrdinaryHostRasterPair)).rendered,true);assert.equal(attrs(baseOnly.before).alpha,false);assert.deepEqual(baseOnly.notes,[]);
  const ordinary=state({page:4,current:()=>true});assert.equal((await execute(ordinary,prepareAdaptiveOrdinaryHostRasterPair)).rendered,true);assert.equal(attrs(ordinary.before).alpha,false);assert.deepEqual(ordinary.notes,[]);
  const existing=state({page:5,current:()=>true});existing.before.getContext('2d',{alpha:false});const held=await execute(existing,prepareAdaptiveOrdinaryHostRasterPair);assert.equal(held.adaptiveHostContextHeld,true);assert.equal(held.rendered,true);assert.equal(attrs(existing.before).alpha,false);assert.deepEqual(existing.notes,['adaptive-host-context-held']);
  const stale=state({page:5,current:()=>false});assert.equal((await execute(stale,prepareAdaptiveOrdinaryHostRasterPair)).adaptiveHostContextHeld,true);assert.equal(attrs(stale.before).alpha,false);
