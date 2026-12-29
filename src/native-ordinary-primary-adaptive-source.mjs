@@ -221,6 +221,14 @@ export function captureAdaptiveProtectedOverlapPlans({pdfPage,raw,list,view,OPS,
 async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows,sourceScopes,target,targetSHA,styleSource,styleContext,primaryTargetSHA,ownerRole,groupMembers,draftOnly=false,allowPairDisjointRaster=false,prepareCompleteRawOmission,open,OPS,onStage}){
  let task;try{
   const outerLive=live,rebound=[];let reboundValid=true;if(selectedRows.some(r=>r.physical))live=()=>{if(!reboundValid)return false;try{return reboundValid=rebound.every(p=>p.current())&&outerLive()===true&&rebound.every(p=>p.current());}catch{return reboundValid=false;}};
+  // Terminal-only passive observation. Keep the original aggregate hold and
+  // attach a single closed subpredicate to the same still-current owner. No
+  // source/target strings, paths, run text or paint/Save authority are emitted.
+  const scopedHold=(aggregate,code)=>{
+   const result=hold(aggregate);
+   try{const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource),ownerKind=selectedRows.length>1||Array.isArray(groupMembers)&&groupMembers.length>1?'g':'o';if(/^(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])$/u.test(code)&&Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live())stage('asp-'+code+ownerKind+'-'+(ownerOrdinal+1)+'-'+ownerSHA);}catch{}
+   return result;
+  };
   if(!stage('ordinary-primary-source-style'))return null;
   const shared=sourceSession?await acquireAdaptivePreviewSourcePage(sourceSession,{source,page,edition,doc}):null;
   if(sourceSession&&!shared)return hold('ordinary-primary-source-session-held');
@@ -253,12 +261,12 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);if(!trace)return hold('ordinary-primary-source-transcript-held');
   const sourceRuns=[],usedShows=new Set(),lineShowGroups=[];
   for(const [tile,{b,indices}] of lineRows.entries()){
-   const scope=sourceScopes[tile],identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return hold('ordinary-primary-source-line-show-missing');
+   const scope=sourceScopes[tile],identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return scopedHold('ordinary-primary-source-line-show-missing','l1');
    const matcher=ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical?matchRecoveredPhysicalLineShows:matchBoundedNativeLineShows;
-   const matched=matcher(trace.out,scope,b.text,{microIdentity:true});if(!matched)return hold('ordinary-primary-source-line-show-missing');
+   let matchRefusal=null;const matched=matcher(trace.out,scope,b.text,{microIdentity:true,onRefusal:code=>{matchRefusal=code;}});if(!matched)return scopedHold('ordinary-primary-source-line-show-missing',matchRefusal??'l2');
    candidates.push(...matched.map(g=>g.map(i=>trace.out[i])));
    const runs=candidates.length===1?candidates[0]:null,items=indices.map(i=>raw.items[i]);
-   if(!runs)return hold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing');if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return hold('ordinary-primary-source-line-membership-held');
+   if(!runs)return scopedHold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing',candidates.length?'l4':matchRefusal??'l3');if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return scopedHold('ordinary-primary-source-line-membership-held','l5');
    const aliases=new Set(items.map(i=>i.fontName));for(const r of runs)usedShows.add(r.i);
    lineShowGroups.push({runs,aliases,microUnits:identity.differences(runs.map(r=>r.text).join(''))});
   }
@@ -293,14 +301,16 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   // All ordered actual source show roles must map through the existing exact
   // semantic style planner. No equal-font inference, flattening or invented ink.
   const semanticRuns=selectedRows[0].physical?projectNativeRunInCelsiusStyleRuns(selectedRows[0].physical,sourceRuns):sourceRuns;
-  if(!semanticRuns)return hold('ordinary-primary-source-style-semantic-held');
-  let plainStylePlan=resolveAdaptiveParagraphStyles({source:styleSource,target,runs:semanticRuns,context:styleContext,edition,page,ordinal:selectedRows[0].ordinal,approvedTargetCurrent:live,committedTarget:target}),authoredInkPolicy=null;
+  if(!semanticRuns)return scopedHold('ordinary-primary-source-style-semantic-held','s1');
+  let plainRefusal=null,recoveredRefusal=null,underlineRefusal=null;
+  let plainStylePlan=resolveAdaptiveParagraphStyles({source:styleSource,target,runs:semanticRuns,context:styleContext,edition,page,ordinal:selectedRows[0].ordinal,approvedTargetCurrent:live,committedTarget:target,onRefusal:code=>{plainRefusal=code;}}),authoredInkPolicy=null;
   if(!plainStylePlan&&ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical&&groupMembers?.length===2&&!marks.length){
-   const reading=resolveRecoveredAdaptiveParagraphStyles({physical:selectedRows[0].physical,authoredProof:authored,sourceRunsByLine,targets:groupMembers.map(i=>section.units[i].tr),current:live});
+   const reading=resolveRecoveredAdaptiveParagraphStyles({physical:selectedRows[0].physical,authoredProof:authored,sourceRunsByLine,targets:groupMembers.map(i=>section.units[i].tr),current:live,onRefusal:code=>{recoveredRefusal=code;}});
    if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
   }
-  const stylePlan=mergeAdaptiveUnderlineStyles({source:styleSource,target,plan:plainStylePlan,marks,shows:trace.out});
-  if(!stylePlan||!live())return hold('ordinary-primary-source-style-semantic-held');
+  const stylePlan=mergeAdaptiveUnderlineStyles({source:styleSource,target,plan:plainStylePlan,marks,shows:trace.out,onRefusal:code=>{underlineRefusal=code;}});
+  if(!stylePlan)return scopedHold('ordinary-primary-source-style-semantic-held',plainStylePlan?underlineRefusal??'u1':recoveredRefusal??plainRefusal??'p1');
+  if(!live())return hold('ordinary-primary-source-style-semantic-held');
   const selectedItems=[];for(const [i,r] of raw.items.entries()){if(typeof r.str!=='string'||!r.str.trim())continue;const index=selectedItems.length;selectedItems.push({raw:i,item:[r.str,r.transform.slice(),r.width,r.height],index});}
   const actualSelected=selectedItems.filter(r=>selected.has(r.raw)).map(({index,item})=>({index,item}));
   if(actualSelected.length!==selected.size||!live())return hold('ordinary-primary-source-selected-items-held');

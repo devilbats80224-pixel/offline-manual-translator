@@ -15,7 +15,7 @@ import {proveRecoveredOverlappingSourceRows,recoveredOpticalSourceRowsCurrent} f
 const H=b=>createHash('sha256').update(b).digest('hex');
 const open=(bytes,extra={})=>getDocument({data:new Uint8Array(bytes),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
 const current=()=>true;
-async function originalFixture(longTranscript,fragmented=false,vectorBorder=false){
+async function originalFixture(longTranscript,fragmented=false,vectorBorder=false,colored=false){
  const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
  const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
  const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
@@ -29,14 +29,14 @@ async function originalFixture(longTranscript,fragmented=false,vectorBorder=fals
  const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
  const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
- const lines=[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET'];
+ const lines=[`${colored?'0.8 0.1 0.2 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
  if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
 }
 function canvas(w,h){const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;}
-async function actualOwner(longTranscript,fragmented=false,vectorBorder=false){
- const source=await originalFixture(longTranscript,fragmented,vectorBorder),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
+async function actualOwner(longTranscript,fragmented=false,vectorBorder=false,colored=false){
+ const source=await originalFixture(longTranscript,fragmented,vectorBorder,colored),task=open(source,{disableFontFace:true}),pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
  const unit=section.units.find(u=>u.orig==='Verify that the cover is closed before operating the tool.');assert.ok(unit&&unit.boxes.length===2);
  const ordinal=section.units.indexOf(unit),sections=[section],fileDigest=H(source),doc={sections,fileDigest,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,fileDigest)};
  const body={lines:section.units.map(q=>q.orig),result:section.units.map(q=>q.orig),unresolved:section.units.map(()=>false)},terms=new Map(),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
@@ -130,4 +130,15 @@ test('generic measured preview token is privately bound and cannot be borrowed i
  records.set(exact,{data,recoveredVectorPlan:{sourceOnly:true},current:()=>live});records.set(other,{data,current:()=>true});const actual=f(records,()=>({strict:true}));
  assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),true);assert.equal(actual.ordinaryDraftAdaptiveSourceMatches(exact,'正確譯文',2),false);
  assert.equal(actual.adaptivePreviewMeasuredSourceMatches(arbitrary,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(other,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'錯誤譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',3),false);assert.equal(actual.readOrdinaryAdaptivePrimarySource(exact),null);live=false;assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),false);
+});
+
+test('actual ordinary authored color refusal carries only closed owner hash and specific terminal style reason',async()=>{
+ const f=await actualOwner(false,false,false,true),stages=[];
+ try{
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.equal(token,null,'existing refusal must remain held');
+  const expected='asp-p5o-'+(f.ordinal+1)+'-'+H(f.section.units[f.ordinal].orig);
+  assert.ok(stages.includes('ordinary-primary-source-style-semantic-held'),'actual aggregate stage: '+stages.at(-1));
+  assert.deepEqual(stages.filter(s=>/^asp-(?:p|r|u|s|m|l)\d[go]-/u.test(s)),[expected]);
+ }finally{await f.task.destroy();}
 });

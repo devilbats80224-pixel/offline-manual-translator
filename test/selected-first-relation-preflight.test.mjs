@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
+const start=app.indexOf('function createSelectedPageRelationBarrier(');
+const end=app.indexOf('async function translateJobs(',start);
+assert.ok(start>=0&&end>start);
+const barrier=new Function(app.slice(start,end)+'\nreturn createSelectedPageRelationBarrier;')();
+const deferred=()=>{let release;const promise=new Promise(r=>release=r);return {promise,release};};
+const turn=()=>new Promise(r=>setImmediate(r));
+function fixture({early=true}={}){
+ let current=true;const hold=deferred(),events=[],plans=new Map();
+ const prepare=async index=>{
+  events.push('lookup-'+index+'-enter');
+  if(index===1)await hold.promise;
+  events.push('lookup-'+index+'-done');
+  return {batchCurrent:()=>current};
+ };
+ const schedule=barrier({start:0,stop:3,early,current:()=>current,prepare,retain:(i,p)=>{assert.ok(!plans.has(i));plans.set(i,p);}});
+ return {schedule,events,plans,hold,retire:()=>{current=false;}};
+}
+test('known selected first page can settle before later relation lookup; fresh provider remains fenced',async()=>{
+ const {schedule,events,plans,hold}=fixture();
+ await schedule.initial();
+ assert.deepEqual(events,['lookup-0-enter','lookup-0-done']);
+ assert.equal(schedule.complete(),false);
+ assert.ok(plans.get(0).batchCurrent());
+ events.push('current-verified-first-page-commit');
+ const a=schedule.all().then(()=>events.push('fresh-provider-A')),b=schedule.all().then(()=>events.push('fresh-provider-B'));
+ await turn();
+ assert.deepEqual(events,['lookup-0-enter','lookup-0-done','current-verified-first-page-commit','lookup-1-enter']);
+ hold.release();await Promise.all([a,b]);
+ assert.deepEqual([...plans.keys()],[0,1,2]);
+ assert.equal(schedule.complete(),true);
+ assert.equal(events.filter(x=>x==='lookup-1-enter').length,1);
+ assert.ok(events.indexOf('fresh-provider-A')>events.indexOf('lookup-2-done'));
+ assert.ok(events.indexOf('fresh-provider-B')>events.indexOf('lookup-2-done'));
+});
+test('ordinary or unknown selected page keeps complete relation barrier',async()=>{
+ for(const early of [false,true]){
+  const {schedule,events,hold}=fixture({early});let provider=0;
+  const pending=schedule.initial().then(()=>schedule.all()).then(()=>provider++);
+  await turn();
+  assert.equal(provider,0);
+  assert.equal(events.includes('lookup-1-enter'),true);
+  assert.equal(events.includes('lookup-2-enter'),false);
+  hold.release();await pending;
+  assert.equal(provider,1);
+  assert.deepEqual(events.slice(-2),['lookup-2-enter','lookup-2-done']);
+ }
+});
+test('retired source during later relation work cannot cross provider or publish',async()=>{
+ const {schedule,plans,hold,retire}=fixture();
+ await schedule.initial();let ran=0;
+ const pending=schedule.all().then(()=>ran++);
+ await turn();retire();hold.release();
+ await assert.rejects(pending,/已暫停/u);
+ await assert.rejects(schedule.all(),/已暫停/u);
+ assert.equal(ran,0);assert.deepEqual([...plans.keys()],[0]);assert.equal(schedule.complete(),false);
+});
+test('ordinary native selected fast path retains exact source, completeness and all fresh provider fences',()=>{
+ const body=app.slice(app.indexOf('async function translateJobs('),app.indexOf("$('go').onclick=()=>runBatch(jobs);"));
+ assert.match(body,/if\(beforeFreshBodyProvider\)await beforeFreshBodyProvider\(\);\s*if\(lane===0\)/u);
+ for(const name of ['nativeFallback.translate','publicTechnicalReference','explicitPublicSentence']){
+  const calls=[...body.matchAll(new RegExp('await '+name.replace('.','\\.')+'\\(','gu'))];
+  assert.ok(calls.length>0,name);
+  for(const call of calls)assert.match(body.slice(Math.max(0,call.index-300),call.index),/beforeFreshBodyProvider/u);
+ }
+ assert.match(body,/if\(earlySelectedRelation&&\(i>relationStart\|\|j\.pageReuse\)\)await relationBarrier\.all\(\);/u);
+ assert.match(body,/const allowAhead=\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&canPair\(i\)/u);
+ assert.match(body,/if\(\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&!focus[^\n]*consumeReadySelectedFigureDuringBody/u);
+ assert.match(body,/if\(excerptCandidates\.length&&beforeFreshBodyProvider\)\{await beforeFreshBodyProvider\(\);if\(!relationCurrent\(\)[^\n]*\n\s*for\(const candidate of excerptCandidates\)void publicCatalog\.searchExcerpt/u);
+ assert.match(body,/if\(!clear\)await relationBarrier\.all\(\);/u);
+ assert.match(body,/selectedCurrent=\(\)=>[^\n]*currentAssociation\(\)/u);
+ assert.match(body,/earlySelectedRelation=[^\n]*!j\.pageReuse[^\n]*!previewPageWaitingForImages\(j,1\)/u);
+ assert.match(body,/drafts\.every\(\(d,k\)=>\{/u);
+ assert.match(body,/reading-screen-clear','exact-printed-literal/u);
+ assert.match(body,/offerProgressivePreview\(j\)/u);
+});

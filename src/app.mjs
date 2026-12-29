@@ -4237,6 +4237,36 @@ if(document.documentElement.dataset.sopPdfBridge==='v1'&&!syntheticPublicChild&&
 $('drop').addEventListener('dragover',e=>{e.preventDefault();if(!syntheticPublicChild&&!loading)$('drop').dataset.over='true';});
 $('drop').addEventListener('dragleave',()=>{$('drop').dataset.over='false';});
 $('drop').addEventListener('drop',e=>{e.preventDefault();$('drop').dataset.over='false';if(!syntheticPublicChild)addFiles(e.dataTransfer.files);});
+// Scheduling only, one current lookup per actual page, no provider or
+// rendering authority. A failed source/current fence is never recaptured.
+function createSelectedPageRelationBarrier({start,stop,early,current,prepare,retain}){
+ let valid=true,first=null,allWork=null,complete=false;
+ const live=()=>{try{return valid=valid&&current()===true;}catch{return valid=false;}};
+ const require=()=>{if(!live())throw new DOMException('已暫停','AbortError');};
+ async function row(index){
+  require();const plan=await prepare(index);require();
+  if(!plan?.batchCurrent()){valid=false;throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
+  retain(index,plan);require();return plan;
+ }
+ async function range(from){
+  try{
+   for(let index=from;index<stop;index++)await row(index);
+   require();complete=true;
+  }catch(error){valid=false;throw error;}
+ }
+ const initial=()=>early?(first??=(async()=>{try{return await row(start);}catch(error){valid=false;throw error;}})()):all();
+ const all=async()=>{
+  require();
+  await (allWork??=(async()=>{
+   try{
+    if(early){const plan=await initial();require();if(!plan.batchCurrent())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
+    await range(early?start+1:start);
+   }catch(error){valid=false;throw error;}
+  })());
+  require();
+ };
+ return {initial,all,complete:()=>complete&&live()};
+}
 async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null,bodyFigureBatch=null}={}){
   if(loading||running)return;
 
@@ -4246,10 +4276,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
   const signal=halt.signal;
-  let extra=null,extraSession,extraUnavailable=false,ownerModelBatch=null;
+  let extra=null,extraSession,extraUnavailable=false,ownerModelBatch=null,beforeFreshBodyProvider=null;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
   async function translateDraft(text,lane,provenance){
+   if(beforeFreshBodyProvider)await beforeFreshBodyProvider();
    if(lane===0){if(ownerModelBatch&&['body','body-conflict'].includes(provenance?.area)&&provenance.source&&typeof provenance.source==='object'&&provenance.context&&typeof provenance.context==='object')return ownerModelBatch.request(text,provenance);return translateOnDemand(text,signal,provenance);}
    if(signal.aborted)throw new DOMException('已暫停','AbortError');
    if(extraUnavailable)throw new SecondaryInferenceError('本機第二引擎不可用。');
@@ -4267,6 +4298,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   }
   try{
     for(const j of pending){
+      beforeFreshBodyProvider=null;
       if(syntheticPublic&&!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer fixture held');
       const stamp=activeGlossary(j);
       if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.batchMemoryHits=0;j.autoProposals=newAutomaticBatchProposals();j.automaticBatchSummary=null;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.paperSafetyProvisional=false;j.compareExport=null;closeComparison();}
@@ -4614,6 +4646,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               const source=u.text,ordinal=s.units.indexOf(u);
               const same=()=>!signal.aborted&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
               if(same()){
+                if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
                 const alternate=await nativeFallback.translate(source,a,signal,requestMeta('body-conflict',renderContext,u,'native-alternate'));
                 const safe=same()&&alternate&&admitSourceConflictCandidate(source,{text:canonicalMiraWipeReading(source,alternate),caution:preserveInstruction(source)},renderContext);
                 if(safe){a=safe;fallbackCurrent=same;}
@@ -4749,12 +4782,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           // corpus/role/memory and model failure. No sentence, ID or adjacent
           // private content leaves this source job.
           if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&coverageDoc.renderComparison&&a.untranslated&&$('public-auto').checked){
+           if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
            const online=await publicTechnicalReference({job:j,section:s,unit:u,source,terms,failed:a,signal,enabled:true,
             current:()=>same()&&$('public-auto').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms),
             accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,maintenance).length&&admitsDomainSentence(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
            if(online?.current()){a={text:online.text,caution:false,review:true,untranslated:false,verifiedProcedure:false,issue:'public-technical-reference-draft'};fallbackCurrent=online.current;cacheableFresh=false;publicCatalog.noteTechnicalReference(online);}
           }
           if(!__LITE__&&!fullSopOffline&&!syntheticPublic&&!conflict&&freshDraft&&isExplicitPublicSentenceFailure(a)&&$('public-auto').checked&&$('public-sentence-enable').checked&&readOrdinaryPublicLayoutOrigin(j.doc,j.file)){
+           if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
            const online=await explicitPublicSentence({job:j,section:s,unit:u,source,failed:a,signal,enabled:true,current:()=>same()&&$('public-auto').checked&&$('public-sentence-enable').checked&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(source,j.docConsumables,terms)});
            const aligned=online?.current()?screenPublicReferenceReading(source,online.text,terms,{fromPage:maintenance}):null;
            if(aligned!==null&&online.current()&&printedNumericInvariant(source,aligned).exact&&!regionIssues(source,aligned,maintenance).length&&admitsDomainSentence(source,aligned)&&acceptsApprovedEtchText(source,aligned)&&acceptsApprovedBrandText(source,aligned)&&conditionScreen(source,aligned)&&exactBrandOrder(source,aligned)&&online.current()){
@@ -4765,6 +4800,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             const document=coverageDoc,prior=a;
             a=await tryTargetRepair({source,draft:a,maintenance,eligible:remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel,current:same,
              alternate:async failed=>{
+              if(beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!same())return null;}
               const native=await nativeFallback.translate(source,failed,signal,requestMeta('body',renderContext,u,'native-alternate'));
               if(!same())return null;
               const candidate=native??($('public-auto').checked&&$('public-sentence-enable').checked?await publicFallback({documentDigest:document.fileDigest,sections:document.sections,page:s.p,text:source,failed,signal}):null);
@@ -4803,20 +4839,26 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           offset+=plan.units.length;
         }
       }
-      // Native candidate: establish every current approved page relation
-      // before any fresh model request. Reuse the same captured lookup at
-      // ordinary page resolution; only an actual changed generation may
-      // require a fresh lookup. Geometry and owner-specific QA remain local.
-      if(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!focus&&!one&&j.doc.renderComparison){
-       for(let index=j.sections.length;index<stopAt;index++){
-        if(signal.aborted||cancelled)throw new DOMException('已暫停','AbortError');
-        const p=await preparePageRelations(index);if(!p.batchCurrent())throw Error('原始頁面或詞庫已變更，請重新翻譯。');preparedDocumentRelations.set(index,p);
-       }
+      // Keep whole-document relation preparation ahead of EVERY fresh
+      // provider. The currently selected untouched first native page may
+      // settle from already-authoritative current readings before later-page
+      // lookup. No pending figure, saved partial, or source-only draft earns
+      // this scheduling advantage, and no early Save authority is created.
+      const nativeRelationPreflight=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!focus&&!one&&!!j.doc.renderComparison;
+      const relationDoc=j.doc,relationStart=j.sections.length,selectedRelationEpoch=nativeSelectionEpoch;
+      const earlySelectedRelation=nativeRelationPreflight&&relationStart===0&&stopAt>1&&j===current&&!j.previewWasOpened&&!j.pageReuse&&!j.doc.scannedPages?.includes(1)&&!previewPageWaitingForImages(j,1);
+      const relationCurrent=()=>running===j&&j.doc===relationDoc&&!signal.aborted&&!cancelled;
+      const relationBarrier=createSelectedPageRelationBarrier({start:relationStart,stop:stopAt,early:earlySelectedRelation,current:relationCurrent,
+       prepare:preparePageRelations,retain:(index,plan)=>preparedDocumentRelations.set(index,plan)});
+      if(nativeRelationPreflight){
+       await relationBarrier.initial();
+       if(earlySelectedRelation)beforeFreshBodyProvider=relationBarrier.all;
       }
       for(let i=focus?.start??j.sections.length;i<stopAt;i++){
+        if(earlySelectedRelation&&(i>relationStart||j.pageReuse))await relationBarrier.all();
         // Prior page and all paired drafts have safely settled here; never
         // wait for an unready image or interrupt an in-flight body request.
-        if(!focus&&!one&&bodyFigurePrefetch?.ownedBy(j)===true&&bodyFigureBatch)await consumeReadySelectedFigureDuringBody(j,signal,bodyFigurePrefetch,bodyFigureBatch);
+        if((!earlySelectedRelation||relationBarrier.complete())&&!focus&&!one&&bodyFigurePrefetch?.ownedBy(j)===true&&bodyFigureBatch)await consumeReadySelectedFigureDuringBody(j,signal,bodyFigurePrefetch,bodyFigureBatch);
         if(cancelled)throw new DOMException('已暫停','AbortError');
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
@@ -4937,7 +4979,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         let caution=false,review=false;
         status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         if(!reusesAhead.has(i)){
-          const allowAhead=canPair(i)&&!j.pageReuse&&i+1<stopAt;
+          const allowAhead=(!earlySelectedRelation||relationBarrier.complete())&&canPair(i)&&!j.pageReuse&&i+1<stopAt;
           await computePageDrafts(i,allowAhead?2:1);
         }
         let evidence=reusesAhead.get(i);reusesAhead.delete(i);
@@ -4961,6 +5003,18 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const currentAssociation=()=>j.doc===associationDoc&&associationDoc.sections[i]===s&&evidence.association.section===s&&!signal.aborted&&!cancelled&&pageSourceContextCurrent(associationToken,associationDoc,s.p,coverageRevision(j));
         if((j.doc.renderComparison&&alternateDocumentContext&&!associationToken)||(associationToken&&!currentAssociation()))throw Error('譯文關聯來源或詞庫已變動，請重新處理此頁。');
         const drafts=evidence.drafts;
+        if(earlySelectedRelation&&i===relationStart&&!relationBarrier.complete()){
+          const selectedCurrent=()=>relationCurrent()&&j===current&&nativeSelectionEpoch===selectedRelationEpoch&&!j.previewWasOpened&&!j.pageReuse&&!previewPageWaitingForImages(j,1)&&!!associationToken&&currentAssociation();
+          const context=maintenanceRenderingContext(j.doc,i,chamberScopeFor(j),documentMaintenance,j.cassetteFeedContext,j.automaticScope);
+          const clear=selectedCurrent()&&drafts.length===s.units.length&&drafts.some(d=>typeof d.a?.text==='string'&&d.a.text!==d.u?.text&&/[\u3400-\u9fff]/u.test(d.a.text))&&drafts.every((d,k)=>{
+           const a=d.a,u=d.u;if(u!==s.units[k]||!a||a.untranslated||a.review||a.issue||a.sourceOnlyCandidate||a.primaryOnly||a.nativeSplitClip||a.nativeContinuedParagraph||a.nativeRawReconstructedBody||a.nativeClosedLabelGroup||a.nativeClosedStepBody||a.sourceConflict||d.memoCommit)return false;
+           const verified=a.verifiedProcedure===true||d.reviewedPairReceipt?.current()===true||d.priorSeedReceipt?.current()===true||typeof d.remembered==='string'||typeof d.builtinText==='string'||typeof d.autoHit==='string'&&d.automaticCurrent?.()===true;
+           const checked=screenReading(u.text,a.text,{maintenance:context.maintenanceContext,nativePageLines:context.nativePageLines,documentDigest:j.doc.fileDigest,sourcePage:s.p,sourceOrdinal:k,nativePageUnits:s.units,nativePageRotation:s.view?.rotation,nativePageView:s.view,nativeDocumentRef:j.doc,nativeSectionRef:s});
+           return verified&&['reading-screen-clear','exact-printed-literal'].includes(checked.state)&&!guardDomainSenseDraft(u.text,a).issue;
+          })&&selectedCurrent();
+          if(!clear)await relationBarrier.all();
+          if(!relationCurrent()||associationToken&&!currentAssociation())throw Error('原始頁面或詞庫已變更，請重新翻譯。');
+        }
         if(isOfficeSourceDocument(j.doc)&&(!evidence.officeCurrent||!drafts.every(({u})=>evidence.officeCurrent(u))))throw Error('Office 原始文字或用語已變更，請重新翻譯。');
         const automaticPage=drafts.some(({autoHit})=>autoHit!==null);
         const contextBatchPage=drafts.some(d=>d.reviewedPairReceipt);
@@ -4980,8 +5034,9 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const semanticOnly=[],nativeLabelReadings=[],nativeStepReadings=[],labelGroupDrafts=drafts.filter(d=>d.a.nativeClosedLabelGroup||d.a.nativeClosedStepBody);
         if(labelGroupDrafts.some(d=>!d.fallbackCurrent?.()))throw Error("原始標籤來源或用語已變更。");
         if(!fullSopOffline&&Number.isInteger(s.p)&&verifiedPublicSource(j.doc.fileDigest)){
-          for(const candidate of choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell)))
-            void publicCatalog.searchExcerpt(candidate);
+          const excerptCandidates=choosePublicResearchExcerpts(j.doc.fileDigest,j.doc.sections,s.p,drafts.filter(({a})=>!a.privateReviewedSlot&&!a.publicTechnicalToken&&!a.sourceFilenameFooter&&!a.reviewedPair&&!a.nativeContinuedParagraph&&!a.nativeSplitClip&&!a.nativeRawReconstructedBody&&!a.nativeClosedLabelGroup&&!a.nativeClosedStepBody&&!a.nativeOldProcedureCell));
+          if(excerptCandidates.length&&beforeFreshBodyProvider){await beforeFreshBodyProvider();if(!relationCurrent()||associationToken&&!currentAssociation())throw Error('原始頁面或詞庫已變更，請重新翻譯。');}
+          for(const candidate of excerptCandidates)void publicCatalog.searchExcerpt(candidate);
         }
 
         const publicPageDrafts=drafts.filter(({a})=>a.publicTechnicalToken);
