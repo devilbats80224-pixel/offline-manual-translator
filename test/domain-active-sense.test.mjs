@@ -111,14 +111,15 @@ test('actual selected-region source route uses the same guarded core and marks u
  // The only commit-time special route is the actual native split/clip
  // source-only held record. Execute the real current row-selection seam;
  // ordinary drafts must still pass through the domain guard.
- const start=app.indexOf('const text=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);'),
+ const start=app.indexOf('const originalTarget=draft.untranslated?draft.text:canonicalMiraWipeReading(u.text,draft.text);'),
   end=app.indexOf('const publicTechnicalValid=',start);
  assert.ok(start>=0&&end>start);
  const {canonicalMiraWipeReading}=await import('../src/approved-domain-relations.mjs');
  const {splitClipHeldPhysicalDraft}=await import('../src/native-split-clip-runtime.mjs');
  const guardedCalls=[];
- const commit=new Function('canonicalMiraWipeReading','guardDomainSenseDraft','u','draft',app.slice(start,end)+'\nreturn a;');
- const apply=(u,draft)=>commit(canonicalMiraWipeReading,(source,value)=>{guardedCalls.push([source,value]);return guardDomainSenseDraft(source,value);},u,draft);
+ const {projectRequiredChamberTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const commit=new Function('canonicalMiraWipeReading','guardDomainSenseDraft','u','draft','syntheticPublic','remembered','reviewedMemoryOverride','j','terms','projectRequiredChamberTerminology',app.slice(start,end)+'\nreturn a;');
+ const apply=(u,draft)=>commit(canonicalMiraWipeReading,(source,value)=>{guardedCalls.push([source,value]);return guardDomainSenseDraft(source,value);},u,draft,false,null,()=>false,{},parseGlossary(defaultTerms('fab')),projectRequiredChamberTerminology);
  const ordinary={text:'Prepare the sample.'},bad={text:'準備大學。',verifiedProcedure:true};
  const checked=apply(ordinary,bad);
  assert.equal(guardedCalls.length,1);assert.deepEqual(guardedCalls[0],[ordinary.text,bad]);
@@ -306,8 +307,8 @@ test('first mixed equipment prose inference protects exact model, rejects corrup
   const restored=q.match(/QZXMNAB\d{4}CDXZQ/gu);assert.equal(restored.length,2);
   return restored[0]+' 搬送 '+restored[1]+'。';
  },options);
- assert.equal(bilingual.text,model+' 搬送 晶圓（wafer）。');assert.notEqual(bilingual.untranslated,true);
- // Genuine restored bilingual term cannot mask an otherwise echoed
+ assert.equal(bilingual.text,model+' 搬送 晶圓。');assert.notEqual(bilingual.untranslated,true);
+ // Genuine restored source-linked term cannot mask an otherwise echoed
  // surrounding sentence: only its exact source-linked token is ignored.
  const bilingualEcho=await renderText(bilingualSource,bilingualTerms,q=>{
   const restored=q.match(/QZXMNAB\d{4}CDXZQ/gu);return restored[0]+'（The transports a）'+restored[1]+' 中文。';
