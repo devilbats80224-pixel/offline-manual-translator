@@ -6,6 +6,7 @@
 import {PDFDocument,PDFRawStream,PDFDict,PDFArray,PDFRef,PDFName,PDFNumber,PDFBool,PDFString,PDFHexString,PDFNull,PDFObjectCopier,decodePDFRawStream,drawImage,degrees} from 'pdf-lib';
 import {reviewedFixedBytes,reviewedFixedByteLength,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {immutableOriginalPreservationCertificate,matchesOriginalPreservationCertificate,selectedOmissionNodeAllowance} from './immutable-original-preservation-catalog.mjs';
 const N=PDFName.of,utf=new TextEncoder();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),x=>x.toString(16).padStart(2,'0')).join('');
 const textHash=s=>hash(utf.encode(s)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -22,10 +23,10 @@ function contentInfo(doc,p,maxContentRefs=8){
  if(!refs.length||refs.length>maxContentRefs||refs.some(r=>!(r instanceof PDFRef)||!(doc.context.lookup(r) instanceof PDFRawStream))||new Set(refs.map(key)).size!==refs.length)return null;
  return {refs:refs.map(key),kind:resolved instanceof PDFArray?(value instanceof PDFRef?'indirect-array':'direct-array'):'single',container:resolved instanceof PDFArray&&value instanceof PDFRef?key(value):null};
 }
-function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppend,withinBudget=()=>true,streamDigest=hash){
- const active=new Set();let nodes=0,bytes=0;
+function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppend,withinBudget=()=>true,streamDigest=hash,certifiedBudget=null){
+ const active=new Set();let nodes=0,bytes=0,objectStart=0,maxObjectNodes=0;
  async function visit(v,depth=0,ignoreContents=false){
-  if(!withinBudget()||++nodes>maxNodes||depth>maxDepth||active.has(v))throw Error('preservation-bound');
+  if(!withinBudget()||++nodes>(certifiedBudget?.nodes??maxNodes)||certifiedBudget&&nodes-objectStart>certifiedBudget.maxObjectNodes||depth>maxDepth||active.has(v))throw Error('preservation-bound');
   if(v instanceof PDFRef){const k=key(v);if(!objects.has(k))throw Error('missing-ref');return ['ref',k];}
   if(v instanceof PDFRawStream){
    const b=v.getContents(),length=v.dict.lookup(N('Length'));
@@ -45,12 +46,12 @@ function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppe
    for(const k of keys)out.push([key(k),await visit(v.get(k),depth+1)]);return out;
   }finally{active.delete(v);}
  }
- const canonicalValue=(k,o)=>visit(o,0,selectedRefs.has(k)),canonical=async (k,o)=>JSON.stringify(await canonicalValue(k,o));
+ const canonicalValue=async (k,o)=>{objectStart=nodes;const value=await visit(o,0,selectedRefs.has(k));maxObjectNodes=Math.max(maxObjectNodes,nodes-objectStart);return value;},canonical=async (k,o)=>JSON.stringify(await canonicalValue(k,o));
  return {canonicalValue,canonical,signature:async (k,o)=>textHash(await canonical(k,o)),
-  trailer:async doc=>{const trailer=[];for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}return textHash(JSON.stringify(trailer));},
-  bytes:()=>bytes,nodes:()=>nodes};
+  trailer:async doc=>{objectStart=nodes;const trailer=[];for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}return textHash(JSON.stringify(trailer));},
+  bytes:()=>bytes,nodes:()=>nodes,maxObjectNodes:()=>maxObjectNodes};
 }
-async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null){
+async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null,certifiedBudget=null){
  const selectedPages=Array.isArray(selectedPage)?selectedPage:[selectedPage];
  if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return null;
  const entries=doc.context.enumerateIndirectObjects(),objects=new Map(entries.map(([r,o])=>[key(r),o]));
@@ -75,7 +76,7 @@ async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=fa
   if(!privateOmissionGraph.prior){let row=streamRecords.get(atKey);if(!row){row=[];streamRecords.set(atKey,row);}row.push({bytes:b,digest:value});}
   return value;
  }:hash;
- const signatures=new Map(),canonicalRecords=new Map(),visitor=objectSignatureVisitor(objects,new Set([...selections.values()].map(s=>s.ref)),sourceStreamLimit,paintAppend,withinBudget,digest);
+ const signatures=new Map(),canonicalRecords=new Map(),visitor=objectSignatureVisitor(objects,new Set([...selections.values()].map(s=>s.ref)),sourceStreamLimit,paintAppend,withinBudget,digest,certifiedBudget);
  for(const [ref,o] of entries){const k=key(ref);atKey=k;atStream=0;
   if(privateOmissionGraph){
    const canonical=await visitor.canonical(k,o),old=privateOmissionGraph.prior?.canonical.get(k);
@@ -87,7 +88,7 @@ async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=fa
  }
  atKey='trailer';atStream=0;const trailerSHA=await visitor.trailer(doc);if(privateRoleGraph?.prior?.get(atKey)?.length!==undefined&&atStream!==privateRoleGraph.prior.get(atKey).length)throw Error('stream-content-changed');
  if(privateOmissionGraph?.prior?.streams.get(atKey)?.length!==undefined&&atStream!==privateOmissionGraph.prior.streams.get(atKey).length)throw Error('omission-stream-changed');
- return {objects,signatures,pageRefs,selectedRef,contents,selections,resources:selected.node.Resources(),trailerSHA,bytes:visitor.bytes(),refs:entries.length,...(privateRoleGraph?{streamRecords}: {}),...(privateOmissionGraph&&!privateOmissionGraph.prior?{omissionInventory:{streams:streamRecords,canonical:canonicalRecords}}:{})};
+ return {objects,signatures,pageRefs,selectedRef,contents,selections,resources:selected.node.Resources(),trailerSHA,bytes:visitor.bytes(),nodes:visitor.nodes(),maxObjectNodes:visitor.maxObjectNodes(),refs:entries.length,...(privateRoleGraph?{streamRecords}: {}),...(privateOmissionGraph&&!privateOmissionGraph.prior?{omissionInventory:{streams:streamRecords,canonical:canonicalRecords}}:{})};
 }
 // Two source-only derivatives (hidden operator probe and clean removal)
 // are separate candidate graphs but share the same private immutable
@@ -151,10 +152,25 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
   if(!live())return null;
   const wanted=session?.activeCandidate.expectedSelectedContent;
   if(wanted!==undefined){session.activeCandidate.contentAccepted=await reviewedOmissionSelectedContent(derivative,selectedPage,wanted);if(!session.activeCandidate.contentAccepted||!live())return null;}
-  const old=session?.old??await objectInventory(original,selectedPage,a.length);let now;
+  let old=session?.old,now,certificate=null;
+  if(!session){
+   try{old=await objectInventory(original,selectedPage,a.length);}
+   catch(e){
+    const exact=immutableOriginalPreservationCertificate(sourceSha,selectedPage,a.length);
+    if(e?.message!=='preservation-bound'||!exact||!live())return null;
+    old=await objectInventory(original,selectedPage,a.length,false,maxRefs,()=>true,null,null,{nodes:exact.nodes,maxObjectNodes:exact.maxObjectNodes});
+    if(!old||!live())return null;
+    const graphSHA=await textHash(JSON.stringify([...old.signatures].sort(([a],[b])=>order(a,b))));
+    if(!matchesOriginalPreservationCertificate(exact,{graphSHA,trailerSHA:old.trailerSHA,nodes:old.nodes,refs:old.refs,rawBytes:old.bytes,maxObjectNodes:old.maxObjectNodes})||!live())return null;
+    certificate=exact;
+   }
+  }
   if(session&&old?.omissionInventory){
    try{now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,{prior:old.omissionInventory});}
    catch(e){if(e?.message==='omission-object-changed'||e?.message==='omission-stream-changed'){session.activeCandidate.graphMismatch=true;return null;}if(e?.message!=='omission-stream-unsupported'||!live())return null;now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes);}
+  }else if(certificate){
+   const allowance=selectedOmissionNodeAllowance(old.contents);if(allowance===null)return null;
+   now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes,false,maxRefs,()=>true,null,null,{nodes:certificate.nodes+allowance,maxObjectNodes:certificate.maxObjectNodes});
   }else now=await objectInventory(derivative,selectedPage,a.length+8*contentBytes);
   if(!live()||!old||!now||!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.contents.kind!==now.contents.kind||old.trailerSHA!==now.trailerSHA||old.contents.refs.length!==now.contents.refs.length)return null;
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return null;
@@ -176,6 +192,14 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
   }
   const additions=[...now.signatures.keys()].filter(k=>!old.signatures.has(k));
   if(!same(additions.sort(order),expectedAdditions.sort(order))||!live())return null;
+  if(certificate){
+   // Existing signatures, selected-content ref identities and fresh-set
+   // equality are already checked. Derive the exact observed canonical
+   // node delta from each allowed fresh stream and optional array.
+   const streamNodes=fresh.reduce((n,k)=>n+1+(now.objects.get(k).dict.has(N('Filter'))?1:0),0);
+   const arrayNodes=old.contents.kind==='indirect-array'&&fresh.length?1+now.contents.refs.length:0;
+   if(now.nodes!==old.nodes+streamNodes+arrayNodes||now.maxObjectNodes!==old.maxObjectNodes)return null;
+  }
   const originalGraphSHA=session?.originalGraphSHA??await textHash(JSON.stringify([...old.signatures].sort(([a],[b])=>order(a,b)))),candidateSHA=await hash(b);
   if(!live())return null;
   return Object.freeze({sourceSha,candidateSHA,selectedPage,originalGraphSHA,originalRefs:old.refs,candidateRefs:now.refs,originalStreamBytes:old.bytes,nonselectedPages:old.pageRefs.length-1,
