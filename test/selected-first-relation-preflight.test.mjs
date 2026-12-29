@@ -66,7 +66,10 @@ test('ordinary native selected fast path retains exact source, completeness and 
   assert.ok(calls.length>0,name);
   for(const call of calls)assert.match(body.slice(Math.max(0,call.index-300),call.index),/beforeFreshBodyProvider/u);
  }
- assert.match(body,/if\(earlySelectedRelation&&i>relationStart\)await relationBarrier\.all\(\);/u);
+ assert.match(body,/if\(earlySelectedRelation&&\(i>relationStart\|\|j\.pageReuse\)\)await relationBarrier\.all\(\);/u);
+ assert.match(body,/const allowAhead=\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&canPair\(i\)/u);
+ assert.match(body,/if\(\(!earlySelectedRelation\|\|relationBarrier\.complete\(\)\)&&!focus[^\n]*consumeReadySelectedFigureDuringBody/u);
+ assert.match(body,/if\(excerptCandidates\.length&&beforeFreshBodyProvider\)\{await beforeFreshBodyProvider\(\);if\(!relationCurrent\(\)[^\n]*\n\s*for\(const candidate of excerptCandidates\)void publicCatalog\.searchExcerpt/u);
  assert.match(body,/if\(!clear\)await relationBarrier\.all\(\);/u);
  assert.match(body,/selectedCurrent=\(\)=>[^\n]*currentAssociation\(\)/u);
  assert.match(body,/earlySelectedRelation=[^\n]*!j\.pageReuse[^\n]*!previewPageWaitingForImages\(j,1\)/u);
