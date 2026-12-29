@@ -62,7 +62,7 @@ import {openOCR} from './ocr-engine.mjs';
 import {prefetchImagePages,scanImageGroups,chooseImageLanes,createDocumentOCRSession} from './image-prefetch.mjs';
 import {noConfirmedImageText,keepImageReading,imageReviewReport,imageReviewNotice,imagePlacementDisposition} from './image-review.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
-import {openPackagedEngine} from './embedded-model-package.mjs';
+import {openPackagedEngine,waitForVisualReusePackage} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
 import {glossarySeed,parseGlossary,splitLong,renderText,makeExport,escapeHTML,draftSuffix,untranslatedParagraphs,preserveInstruction,verifySavedProcedure,verifyAutomaticRelation,safeLabels,resolveVerifiedWipeDraft,resolveVerifiedAbrasiveBathDraft} from './core.mjs';
 import {maintenanceContext} from './translation-quality.mjs';
@@ -1841,6 +1841,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       }
      }catch{}
      const keys=approved||partial||j.historyRestored||j.historyLegacyBlocked?[]:await repeatLookupKeys(j,{legacy:true});
+     let visualPackageStall=null;
      if(keys.length)try{
       const started=readRepeatStorage(localStorage),raw=started?.raw;
       const get=k=>{
@@ -1853,9 +1854,27 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       if(!found&&hasRepeatAliases(raw)&&j.doc.snapshotPageContent){
        nearCurrent=partialRepeatReuseFence(j,started);
        $('repeat-note').textContent='沒有同一檔案的紀錄，正在比對頁面內容。';
-       const [visual]=await repeatLookupKeys(j,{visual:true});
-       if(visual)found=get(visual);
-       if(!found&&nearCurrent())near=findRepeatPages(raw,await sameContextPageProofs(j));
+       let visualReady=true;
+       if(!__LITE__&&document.readyState==='loading'){
+        try{
+         await waitForVisualReusePackage(phase=>{
+          $('status').dataset.enginePhase=phase;$('status').dataset.repeatVisualGate='waiting';
+          status('正在等本檔案內嵌的翻譯資源讀取完整…');
+         });
+         $('status').dataset.repeatVisualGate='ready';delete $('status').dataset.enginePhase;
+        }catch(e){
+         visualReady=false;$('status').dataset.repeatVisualGate='incomplete';
+         // A normal truncated stream has already ended; the original model
+         // gate will report the same incomplete-package error if work remains.
+         // If the deadline expired while parsing, do not wait a second time.
+         if(document.readyState==='loading')visualPackageStall=e;
+        }
+       }
+       if(visualReady){
+        const [visual]=await repeatLookupKeys(j,{visual:true});
+        if(visual)found=get(visual);
+        if(!found&&nearCurrent())near=findRepeatPages(raw,await sameContextPageProofs(j));
+       }
       }
       if(found&&found.k!==keys[0]&&repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started))try{
        const {entry,k}=found,pageProof=await sameContextPageProofs(j);
@@ -1876,6 +1895,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        }
       }
      }catch{}
+     if(visualPackageStall)throw visualPackageStall;
     }
     for(let i=0;i<receipt.length;i++){
       const s=j.doc.sections[i],r=receipt[i];

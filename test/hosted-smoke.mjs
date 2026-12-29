@@ -345,7 +345,9 @@ const select=async(page,name,input)=>{
   p.drawText(title,{x:40,y:250,font,size:14});
   p.drawText(english,{x:40,y:180,font,size:11});
   await select(page,name,await item.save());
-  assert.match(await page.locator('#chamber-context').innerText(),role,name);
+  const chamberContext=await openAdvanced(page,'chamber-context');
+  assert.equal(await chamberContext.isVisible(),true,'document-specific chamber context is reachable');
+  assert.match(await chamberContext.innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
  assert.deepEqual(paths.filter(p=>!launchPaths.has(p.path)),Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));

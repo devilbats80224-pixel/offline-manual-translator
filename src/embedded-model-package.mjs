@@ -47,3 +47,29 @@ export function openPackagedEngine(open,progress,signal){
   },error=>{cleanup();reject(error);});
  });
 }
+
+// Optional visual-cache rendering uses PDF.js display intent, which requires
+// requestAnimationFrame. Native WebKit cannot dispatch it while a large HTML
+// stream is paused. Exact byte/history lookup does not use this gate. Wait
+// for the existing package marker and the parser to finish before painting;
+// never create a model worker merely to check an alias.
+export function waitForVisualReusePackage(progress){
+ if(document.readyState!=='loading')return Promise.resolve();
+ progress?.('waiting-for-package');
+ return openPackagedEngine(()=>{
+  if(document.readyState!=='loading')return;
+  return new Promise((resolve,reject)=>{
+   const finish=error=>{
+    clearTimeout(timer);document.removeEventListener('DOMContentLoaded',ready);
+    removeEventListener('pagehide',leave);
+    if(error)reject(error);else resolve();
+   };
+   const ready=()=>finish(packedAssetsReady()?null:incompletePackage());
+   const leave=()=>finish(Error('頁面已關閉或離開。'));
+   const timer=setTimeout(()=>finish(incompletePackage()),120000);
+   document.addEventListener('DOMContentLoaded',ready,{once:true});
+   addEventListener('pagehide',leave,{once:true});
+   if(document.readyState!=='loading')ready();
+  });
+ });
+}

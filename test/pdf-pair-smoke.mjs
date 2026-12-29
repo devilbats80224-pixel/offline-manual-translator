@@ -81,7 +81,8 @@ try{
  await page.locator('#pair-translation').setInputFiles(zh);
  await page.locator('#pair-open').click();
  await expect(stage).toHaveAttribute('data-ready','true');
- if(!await root.evaluate(e=>e.open))await root.locator('summary').click();
+ await page.locator('#compare-existing').click();
+ await expect(root).toBeHidden();
  await expect(stage).toHaveAttribute('data-ready','false');
  assert.equal(await page.locator('#pair-source').evaluate(e=>e.files.length),0);
  assert.equal(await page.locator('#pair-translation').evaluate(e=>e.files.length),0);
