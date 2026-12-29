@@ -37,7 +37,7 @@ import {acceptedFullSopEnvelope,acceptedFullSopFile,createFullSopOpenGate,fullSo
 import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
-import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft} from './office-draft-recovery.mjs';
+import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
@@ -2007,6 +2007,14 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
         j.publicResultRevision=undefined;
       }
       const contradicted=sourceConflictFor(u.text,j.docConsumables,restoreTerms);
+      // Existing review drafts can correct a uniquely source-bound public
+      // reading without another inference. Never overwrite saved approved
+      // readings, local corrections, or a different Office source owner.
+      if(!fullSopOffline&&!j.doc.renderComparison&&!contradicted&&restoredRow.review===true&&!restoredRow.unresolved?.[k]&&
+         !hasScopedCorrections(corrections,memoryScopeFor(j))&&!exactPrivateSlotsFor(j)){
+        const prior=restoredRow.result[k],hint=officePublicDraftSense(u.text,prior,restoreTerms);
+        if(hint!==prior){restoredRow.result[k]=hint;j.officeDraftRefreshed=true;}
+      }
       if(!fullSopOffline&&!j.doc.renderComparison&&!contradicted&&restoredRow.unresolved?.[k]===true&&
          !hasScopedCorrections(corrections,memoryScopeFor(j))&&!exactPrivateSlotsFor(j)&&staleOfficeAliasDraft(u.text,restoredRow.result[k],restoreTerms)){
         const original=u.text,prior=restoredRow.result[k];

@@ -43,3 +43,15 @@ test('only a stale unresolved-looking Office placeholder is eligible; valid or c
  assert.equal(staleOfficeAliasDraft(source,'A translucent 校正（calibration） token',new Map([['calibration','標定']])),false);
  assert.equal(staleOfficeAliasDraft('A reference label.','A reference 校正（calibration） label',terms),false);
 });
+
+test('public reading hints distinguish optical and record roles without creating approved terminology',async()=>{
+ const {officePublicDraftSense}=await import('../src/office-draft-recovery.mjs');
+ const a='The reference ledger contains a violet witness label.',b='Photoluminescent microgrid bookmark';
+ assert.equal(officePublicDraftSense(a,'參考分類賬中包含紫外線證人標籤。',terms),'參考分類賬中包含紫色見證標籤（witness label）。');
+ assert.equal(officePublicDraftSense(b,'光亮微電網書籤',terms),'光致發光微型網格（microgrid）書籤');
+ assert.equal(officePublicDraftSense('A violet label and UV sensor.','紫外線標籤及紫外線感測器。',terms),'紫外線標籤及紫外線感測器。');
+ assert.equal(officePublicDraftSense('A witness label for court.','證人標籤',terms),'證人標籤');
+ assert.equal(officePublicDraftSense('Photoluminescent microgrid power supply.','光致發光微電網電源。',terms),'光致發光微電網電源。');
+ assert.equal(officePublicDraftSense('The inspection ledger has a witness label AB-042.','證人標籤 AB-043',terms),'證人標籤 AB-043');
+ assert.equal(officePublicDraftSense('The reference ledger holds a violet label.','紫外線標籤',new Map([['violet','紫羅蘭色']])), '紫外線標籤');
+});

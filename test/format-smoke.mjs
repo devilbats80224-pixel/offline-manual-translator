@@ -14,7 +14,7 @@ const t='Degas Heater AB-042';
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:p><w:r><w:t>A translucent calibration token marks the inspection record.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:p><w:r><w:t>A translucent calibration token marks the inspection record.</w:t></w:r></w:p><w:p><w:r><w:t>The reference ledger contains a violet witness label.</w:t></w:r></w:p><w:p><w:r><w:t>Photoluminescent microgrid bookmark</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
@@ -171,6 +171,9 @@ try {
    const independentDraft=translated.join('\n').split('\n').find(line=>/校正（calibration）/u.test(line)&&/檢查（inspection）/u.test(line));
    assert.ok(independentDraft&&/\p{Script=Han}/u.test(independentDraft)&&!/[A-Za-z]{2,}/u.test(independentDraft.replace(/（[^）]*）/gu,'')),
      'A source-bound approved alias must permit the complete ordinary Office draft, not a fragment of untranslated English');
+   assert.match(translated.join('\n'),/紫色見證標籤/u,'Visible violet and inspection witness label may not become UV and person label');
+   assert.match(translated.join('\n'),/光致發光微型網格/u,'Optical microgrid draft must not become an electrical microgrid');
+
 
 
   }else if(name.endsWith('.pptx')){
@@ -364,6 +367,15 @@ try {
     section.result[i]='A translucent 校正（calibration） token marks the 檢查（inspection） record.';
     (section.unresolved??=section.lines.map(()=>false))[i]=true;
     section.review=true;record.status='draft';record.exportMeta.warningCount++;
+    const knownDrafts=[
+      ['The reference ledger contains a violet witness label.','參考分類賬中包含紫外線證人標籤。'],
+      ['Photoluminescent microgrid bookmark','光亮微電網書籤'],
+    ];
+    for(const [source,target] of knownDrafts){
+     const owner=record.body.find(s=>s.lines.includes(source)),k=owner?.lines.indexOf(source);
+     if(!owner||k<0){reject(Error('Missing context-bound old review draft'));return;}
+     owner.result[k]=target;owner.review=true;
+    }
     store.put(record,record.key);
    };
    tx.oncomplete=()=>resolve(rows);tx.onerror=reject;tx.onabort=reject;
