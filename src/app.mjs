@@ -1,4 +1,4 @@
-import {captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
+import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
 import {captureReviewedDamagedPreviewSubset,readReviewedDamagedPreviewSubset,readReviewedDamagedPlacementObservation} from './native-reviewed-damaged-host.mjs';
@@ -1780,8 +1780,8 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   };
   const draftCurrent=()=>{const revision=coverageRevision(j);return j.doc===doc&&j.sections[page-1]===body&&doc.sections[page-1]===section&&Array.isArray(draftRevision)&&draftRevision.length===revision?.length&&draftRevision.every((v,i)=>v===revision[i])&&draftScope===memoryScopeFor(j)&&draftExactScope===fileCorrectionScope(scopeFor(j),doc.fileDigest)&&resolvedCurrent()&&(!lexicalCurrent||lexicalCurrent());};
   for(const [ordinal,u] of section.units.entries()){
-   if(readPublicPrimaryBodyReading(u)||u.boxes?.length<2||rows.some(r=>r.ordinal===ordinal||r.group?.ordinals.includes(ordinal))||groupRefs?.some(g=>g.members.some(m=>m.page===page&&m.ordinal===ordinal))||draftBlocked(u))continue;
-   const ownerContext=Object.freeze({...context,sourceOrdinal:ordinal}),token=captureOrdinaryDraftNativeOwner({doc,section,body,ordinal,terms,context:ownerContext,current:()=>draftCurrent()&&!draftBlocked(u)&&draftCurrent()});
+   if(readPublicPrimaryBodyReading(u)||!u.boxes?.length||rows.some(r=>r.ordinal===ordinal||r.group?.ordinals.includes(ordinal))||groupRefs?.some(g=>g.members.some(m=>m.page===page&&m.ordinal===ordinal))||draftBlocked(u))continue;
+   const ownerContext=Object.freeze({...context,sourceOrdinal:ordinal}),capture=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner,token=capture({doc,section,body,ordinal,terms,context:ownerContext,current:()=>draftCurrent()&&!draftBlocked(u)&&draftCurrent()});
    if(token)rows.push(Object.freeze({ordinal,unit:u,source:u.orig,target:u.tr,bodyTarget:u.tr,context:ownerContext,ordinaryDraftOwner:token}));
   }
   if(!rows.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
