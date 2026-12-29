@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+const content=async path=>process.env.GUIDE_ROUTE_BASELINE?execFileSync('git',['show',process.env.GUIDE_ROUTE_BASELINE+':'+path],{encoding:'utf8'}):readFile(new URL('../'+path,import.meta.url),'utf8');
+test('current public guide reuses native pinned source without source artifacts and validates exact same-run proof',async()=>{
+ const y=await content('.github/workflows/verify.yml'),p=await content('test/public-publisher-save-browser.mjs'),g=await content('test/actual-minimal-guide-capture.mjs');
+ const independent=y.split('  current-guide-capture:\n')[1].split('\n  browser:')[0],native=y.split('  public-publisher-native:\n')[1].split('\n  public-publisher-shard:')[0];
+ assert.match(independent,/needs: \[bundle, public-publisher-native\]/u);
+ assert.match(independent,/GUIDE_ARTIFACT_ID:[\s\S]*\^\[1-9\]\[0-9\]\*\$/u);
+ assert.match(independent,/artifact-ids: \$\{\{ needs.public-publisher-native.outputs.guide_artifact_id \}\}[\s\S]*digest-mismatch: error[\s\S]*verify-current-guide-run.mjs/u);
+ assert.doesNotMatch(independent,/publisherSourcePdf|actual-minimal-guide-capture.mjs/u);
+ assert.match(native,/PUBLIC_PUBLISHER_SHARD: core\n          SOP_CAPTURE_SOURCE_FILE:/u);
+ assert.match(native,/actual-guide|actual_guide/u);
+ assert.match(native,/trap 'rm -f -- "\$SOP_CAPTURE_SOURCE_FILE"' EXIT[\s\S]*actual-minimal-guide-capture.mjs[\s\S]*dictionary-scoped-crud-browser.mjs[\s\S]*verify-current-guide-run.mjs/u);
+ assert.match(native,/id: guide_upload[\s\S]*path: guide-capture\//u);
+ assert.doesNotMatch(native,/path: .*current-guide-public-source.pdf/u);
+ assert.match(p,/publisherSourcePdf\(path,digest\);[\s\S]*id==='dps'&&process.env.SOP_CAPTURE_SOURCE_FILE\)await writeFile\(process.env.SOP_CAPTURE_SOURCE_FILE,input,\{flag:'wx',mode:0o600\}\)/u);
+ assert.match(g,/await readFile\(process.env.SOP_CAPTURE_SOURCE_FILE\)[\s\S]*SOP_CAPTURE_CORE_REUSED!=='true'[\s\S]*publisherSourcePdf\('2022\/10\/'\+sourceName,originalSHA\)[\s\S]*assert.equal\(H\(original\),originalSHA\)/u);
+});

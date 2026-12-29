@@ -34,17 +34,21 @@ export function validateCurrentUtilityManifest(manifest){
  if(manifest?.schema==='translator-current-utility-guide-manifest-v2'){
   if(p?.workflow!=='verify.yml'||!GIT.test(p.producerCommit??'')||!positive(p.runId)||!positive(p.artifactId)||!positive(p.bytes)||p.bytes>100*1024*1024||!SHA.test(p.artifactSHA??'')||!SHA.test(p.receiptSHA??'')||!Number.isFinite(Date.parse(p.capturedAt??'')))fail('hosted provenance');
   if(H(Buffer.from(JSON.stringify(r,null,2)+'\n'))!==p.receiptSHA)fail('exact receipt bytes');
-  if(r?.schema!=='translator-current-utility-guide-actual-v2'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
-  for(const [i,x] of r.actual.entries()){
-   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
-  }
-  return readCurrentRows(r,minimalGuideControls,fail);
+  return validateMinimalGuideActual(r);
  }
  if(manifest?.schema!=='translator-current-utility-guide-manifest-v1'||p?.workflow!=='translator-utility-source-ui-once.yml'||!GIT.test(p.producerCommit??'')||!positive(p.runId)||!positive(p.artifactId)||!positive(p.bytes)||p.bytes>100*1024*1024||!SHA.test(p.artifactSHA??'')||!SHA.test(p.receiptSHA??'')||!Number.isFinite(Date.parse(p.capturedAt??'')))fail('hosted provenance');
  if(H(Buffer.from(JSON.stringify(r,null,2)+'\n'))!==p.receiptSHA)fail('exact receipt bytes');
  if(r?.schema!=='translator-current-utility-guide-source-v1'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!Array.isArray(r.actual)||r.actual.length!==2||!Array.isArray(r.captures)||r.captures.length!==currentGuideNames.length)fail('source-only identity');
  for(const [i,x] of r.actual.entries())if(!exact(x,{mode:modes[i],sourceOnly:true,originalLoaded:false,modelLoaded:false,translationClaimed:false,storageCategories:3,actualBuiltinRelation:true,entryControls:true,readingDisabledBeforeUpload:true,pdfPreviewHiddenBeforeUpload:true,outbound:0,errors:0}))fail('actual application operation');
  return readCurrentRows(r,currentGuideControls,fail);
+}
+export function validateMinimalGuideActual(r){
+ const fail=reason=>{throw Error('Current utility guide receipt: '+reason)};
+  if(r?.schema!=='translator-current-utility-guide-actual-v2'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
+  for(const [i,x] of r.actual.entries()){
+   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
+  }
+  return readCurrentRows(r,minimalGuideControls,fail);
 }
 function readCurrentRows(r,controls,fail){
  const names=controls===minimalGuideControls?minimalGuideNames:currentGuideNames;

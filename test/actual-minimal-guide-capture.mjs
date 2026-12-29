@@ -20,7 +20,14 @@ const htmlSHA=hash.digest('hex');
 assert.ok((await readFile('dist/SHA256SUMS','utf8')).includes(htmlSHA+'  '+layout),'exact tested bundle');
 await mkdir(out,{recursive:true});assert.deepEqual(await readdir(out),[]);
 const sourceName='amat-dps-200mm-chamber.pdf',originalSHA='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61';
-const original=await publisherSourcePdf('2022/10/'+sourceName,originalSHA);
+let original;
+if(process.env.SOP_CAPTURE_SOURCE_FILE){
+ try{original=await readFile(process.env.SOP_CAPTURE_SOURCE_FILE);}
+ catch(e){if(e.code!=='ENOENT'||process.env.SOP_CAPTURE_CORE_REUSED!=='true')throw e;}
+}
+// Only a verified prior core proof (no retained source) may reacquire on the
+// same native publisher runner; an absent or mismatched fresh source fails.
+if(!original)original=await publisherSourcePdf('2022/10/'+sourceName,originalSHA);
 assert.equal(H(original),originalSHA);
 const captures=[],actual=[],size=(await stat(html)).size,server=createServer((req,res)=>{
  if(req.method!=='GET'||req.url!=='/')return res.writeHead(404).end();
