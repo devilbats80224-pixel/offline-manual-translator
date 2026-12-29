@@ -580,6 +580,14 @@ async function saveCorrections(items,{approvedCorrection}={}){
  if(!memoryOption.checkbox.checked)return false;
  try{await vettedMemory.save({corrections:serializeCorrections(corrections)},{approvedCorrection});queueFolderBackup();return true;}catch(error){if(error?.name==='InvalidStateError'||error?.message==='Memory changed in another tab')await loadVettedMemory();return false;}
 }
+// Explicit edits still work for this tab when persistence is switched off.
+ // A blocked save or failed durable CAS is never advertised as retained.
+async function explicitCorrectionMessage(approvedCorrection,persistedText,sessionText){
+ const sessionOnly=!memoryOption.checkbox.checked;
+ const items=rememberCorrection(corrections,approvedCorrection);
+ const saved=await saveCorrections(items,{approvedCorrection});
+ return saved?persistedText:sessionOnly&&!memoryOption.checkbox.checked&&corrections===items?sessionText:'未保存到瀏覽器；請重新核對。';
+}
 memoryOption.checkbox.onchange=()=>{
  if(fullSopOffline||memoryPending)return;
  memoryOption.write();
@@ -1297,8 +1305,7 @@ function card(s,j=null){
         if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
         try{
           const approvedCorrection={scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value};
-          const persisted=await saveCorrections(rememberCorrection(corrections,approvedCorrection),{approvedCorrection});
-          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'未保存到瀏覽器；請重新核對。';
+          hint.textContent=await explicitCorrectionMessage(approvedCorrection,'已記住。下次讀到相同原文時會直接沿用。','本次分頁有效，未保存到瀏覽器；需要可匯出。');
         }catch(e){hint.textContent=e.message;}
       });
       details.append(selector,translation,confirm,hint);select();
@@ -1519,8 +1526,7 @@ $('region-remember').onclick=async()=>{
  const a=repairDraft;if(!a||regionBusy)return;
  try{
   const approvedCorrection={scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value};
-  const saved=await saveCorrections(rememberCorrection(corrections,approvedCorrection),{approvedCorrection});
-  $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'未保存到瀏覽器；請重新核對。';
+  $('region-status').textContent=await explicitCorrectionMessage(approvedCorrection,'已記住這個原句和修正。相同領域、相同原句才套用。','本次已記住，未保存到瀏覽器；需要可匯出。');
  }catch(e){$('region-status').textContent=e.message;}
 };
 $('region-save').onclick=()=>{
