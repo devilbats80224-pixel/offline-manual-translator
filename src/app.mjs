@@ -37,6 +37,7 @@ import {acceptedFullSopEnvelope,acceptedFullSopFile,createFullSopOpenGate,fullSo
 import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
 import {acceptedSopOpen} from './sop-pdf-bridge.mjs';
 import {p15CursorReading} from './verified-p15-cursor.mjs';
+import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createConsentedExcerptFallback,inspectConsentedExcerpts} from './public-sentence-fallback.mjs';
@@ -2006,6 +2007,31 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
         j.publicResultRevision=undefined;
       }
       const contradicted=sourceConflictFor(u.text,j.docConsumables,restoreTerms);
+      // Existing review drafts can correct a uniquely source-bound public
+      // reading without another inference. Never overwrite saved approved
+      // readings, local corrections, or a different Office source owner.
+      if(!fullSopOffline&&!j.doc.renderComparison&&!contradicted&&restoredRow.review===true&&!restoredRow.unresolved?.[k]&&
+         !hasScopedCorrections(corrections,memoryScopeFor(j))&&!exactPrivateSlotsFor(j)){
+        const prior=restoredRow.result[k],hint=officePublicDraftSense(u.text,prior,restoreTerms);
+        if(hint!==prior){restoredRow.result[k]=hint;j.officeDraftRefreshed=true;}
+      }
+      if(!fullSopOffline&&!j.doc.renderComparison&&!contradicted&&restoredRow.unresolved?.[k]===true&&
+         !hasScopedCorrections(corrections,memoryScopeFor(j))&&!exactPrivateSlotsFor(j)&&staleOfficeAliasDraft(u.text,restoredRow.result[k],restoreTerms)){
+        const original=u.text,prior=restoredRow.result[k];
+        const stillCurrent=()=>jobs.includes(j)&&j.doc===reviewedDoc&&reviewedDoc.sections[i]===sourcePage&&sourcePage.units[k]===u&&
+          u.text===original&&restoredRow.result[k]===prior&&corrections===reviewedCorrections&&reviewedStamp===activeGlossary(j)&&
+          reviewedCatalog===catalogStamp(j.docConsumables)&&reviewedTerms===catalogStamp(j.reviewedTerms);
+        let repaired;
+        try{repaired=await renderText(original,restoreTerms,async q=>{
+          const raw=await translateOnDemand(q);
+          return q===original?normalizeApprovedOfficeDraft(original,raw,restoreTerms):raw;
+        },restoredContext);}catch{}
+        if(!stillCurrent())throw Error('本機詞庫或原文已變更，請重新匯入。');
+        if(repaired&&!repaired.untranslated&&repaired.text!==original){
+          restoredRow.result[k]=repaired.text;restoredRow.unresolved[k]=false;restoredRow.review=true;
+          j.officeDraftRefreshed=true;provePublicResult=null;j.publicResultRevision=undefined;
+        }
+      }
       if(contradicted){
         const draft=await readPrintedConflict(u.text,j.docConsumables,restoreTerms,x=>translateOnDemand(x),restoredContext);
         restoredRow.result[k]=draft.text;(restoredRow.unresolved??=restoredRow.lines.map(()=>false))[k]=Boolean(draft.untranslated);
@@ -2101,7 +2127,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
-    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy||job.resumed&&!job.historyRestored)await saveHistory(job);}
+    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy||job.officeDraftRefreshed||job.resumed&&!job.historyRestored)await saveHistory(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     if(eligible.includes(current)&&readyDocument(current))current?.doc?.prepareReadyNativeSave?.();
     openPdfPreview(current,{automatic:true});return;
@@ -2666,12 +2692,20 @@ async function translateJobs(selection=jobs,{focusPage=0}={}){
           if(!a){const pieces=[];
             for(const part of splitLong(u.text)){
               if(cancelled)throw new DOMException('已暫停','AbortError');
-              pieces.push(await renderText(part,terms,x=>translateDraft(x,lane),{...renderContext,
+              let normalizedOfficeDraft=false;
+              const partDraft=await renderText(part,terms,async x=>{
+                const raw=await translateDraft(x,lane);
+                if(j.doc.renderComparison||x!==part)return raw;
+                const normalized=normalizeApprovedOfficeDraft(part,raw,terms);
+                normalizedOfficeDraft ||= normalized!==raw;
+                return normalized;
+              },{...renderContext,
                verifiedFailedAnchorRetry:__LITE__||!j.doc.fileDigest?null:async query=>{
                 const skip=await knownFailedAnchorRetry({documentDigest:j.doc.fileDigest,engine:__ANCHOR_ENGINE__,query});
                 if(skip){j.avoidedAnchorRetries=(j.avoidedAnchorRetries??0)+1;$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries);}
                 return skip;
-               }}));
+               }});
+              pieces.push(normalizedOfficeDraft&&!partDraft.untranslated?{...partDraft,review:true,verifiedProcedure:false}:partDraft);
             }
             a={text:pieces.map(x=>x.text).join(' '),review:pieces.some(x=>x.review),caution:pieces.some(x=>x.caution),verifiedProcedure:pieces.length===1&&pieces[0].verifiedProcedure===true};
             const rejected=pieces.find(x=>x.untranslated);

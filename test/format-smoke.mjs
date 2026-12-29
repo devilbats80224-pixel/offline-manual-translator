@@ -2,6 +2,9 @@ import {openAdvanced} from './open-advanced.mjs';
 import {installFormatAutoLifecycleWitness} from './format-auto-lifecycle-witness.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {chromium} from '@playwright/test';
@@ -14,7 +17,7 @@ const t='Degas Heater AB-042';
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:p><w:r><w:t>A translucent calibration token marks the inspection record.</w:t></w:r></w:p><w:p><w:r><w:t>The reference ledger contains a violet witness label.</w:t></w:r></w:p><w:p><w:r><w:t>Photoluminescent microgrid bookmark</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
@@ -162,6 +165,20 @@ try {
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
    assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
+   // All three distinct owners must stay in original reading order across an
+   // actual linked Word run and the downloaded XML must keep the link target.
+   const linkedParagraph=xml.match(/<w:p><w:bookmarkStart[^>]+w:id="17"[\s\S]*?<\/w:p>/u)?.[0];
+   assert.ok(linkedParagraph,'Word link fixture was not preserved in export');
+   assert.match(linkedParagraph,/<w:t>[^<]*晶圓[^<]*<\/w:t>[\s\S]*?<w:hyperlink w:anchor="fixtureJump">[\s\S]*?<w:t>[^<]*腔室[^<]*<\/w:t>[\s\S]*?<\/w:hyperlink>[\s\S]*?<w:t>[^<]*晶圓(?:匣|盒)[^<]*<\/w:t>/u,
+     'Word text on both sides of an embedded hyperlink must not be moved across that hyperlink');
+   const independentDraft=translated.join('\n').split('\n').find(line=>/校正（calibration）/u.test(line)&&/檢查（inspection）/u.test(line));
+   assert.ok(independentDraft&&/\p{Script=Han}/u.test(independentDraft)&&!/[A-Za-z]{2,}/u.test(independentDraft.replace(/（[^）]*）/gu,'')),
+     'A source-bound approved alias must permit the complete ordinary Office draft, not a fragment of untranslated English');
+   assert.match(translated.join('\n'),/紫色見證標籤/u,'Visible violet and inspection witness label may not become UV and person label');
+   assert.match(translated.join('\n'),/光致發光微型網格/u,'Optical microgrid draft must not become an electrical microgrid');
+
+
+
   }else if(name.endsWith('.pptx')){
    assert.match(f.suggestedFilename(),/\.pptx$/u);
    assert.match((await page.locator('#results h3').allTextContents())[0],/^PPT 第 1 張/u);
@@ -336,6 +353,73 @@ try {
  await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
  assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
+ // Migrate a genuine old unresolved Office receipt without touching normal
+ // saved rows or invalidating the complete exact-file history identity.
+ // The file:// suite above deliberately permits browsers to disable IndexedDB.
+ // Exercise durable history against an isolated loopback origin, with all other
+ // requests blocked, so the real persistence path is available on every OS.
+ const historyServer=createServer((req,res)=>{
+  if(req.url!=='/'||req.method!=='GET')return res.writeHead(404).end();
+  res.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(resolve('dist/維修手冊_離線翻譯.html')).pipe(res);
+ });
+ historyServer.listen(0,'127.0.0.1');await once(historyServer,'listening');
+ const historyURL='http://127.0.0.1:'+historyServer.address().port+'/';
+ const historyCtx=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true,viewport:{width:390,height:900}});
+ try{
+ await historyCtx.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===historyURL?r.continue():(attempted.push(r.request().url()),r.abort()));
+ await historyCtx.addInitScript(installFormatAutoLifecycleWitness);
+ await historyCtx.addInitScript(()=>Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true}));
+ const historyPage=await historyCtx.newPage();historyPage.on('pageerror',e=>errors.push(e.message));
+ await historyPage.goto(historyURL,{timeout:60_000});
+ await historyPage.locator('#file').setInputFiles({name:docxName,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(inputs[0][1])});
+ await historyPage.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:60000});
+ await historyPage.waitForFunction(()=>document.querySelector('#history-status').textContent.includes('已自動保存譯文'));
+ const oldSource='A translucent calibration token marks the inspection record.';
+ const sourceSections=(await historyPage.locator('#results pre[data-side="source"]').allTextContents()).map(t=>t.split('\n'));
+ const previousRows=await historyPage.evaluate(async ({name,oldSource,sourceSections})=>{
+  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('paperflow-document-history-v1');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error??Error('Cannot open durable history'));});
+  try{return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('docs','readwrite'),store=tx.objectStore('docs'),q=store.getAll();
+   let rows;
+   q.onsuccess=()=>{
+    const record=q.result.find(r=>r.name===name);
+    if(!record){reject(Error('Expected actual saved Word receipt'));return;}
+    if(record.body.length!==sourceSections.length||record.body.some((s,k)=>s.result.length!==sourceSections[k].length)){reject(Error('Saved receipt must align exactly with actual source sections'));return;}
+    const sectionIndex=sourceSections.findIndex(s=>s.includes(oldSource)),section=record.body[sectionIndex],i=sourceSections[sectionIndex]?.indexOf(oldSource);
+    if(!section||i<0){reject(Error('Missing old Office source'));return;}
+    rows=record.body.flatMap((s,k)=>sourceSections[k].map((source,i)=>({source,target:s.result[i]})));
+    section.result[i]='A translucent 校正（calibration） token marks the 檢查（inspection） record.';
+    (section.unresolved??=section.result.map(()=>false))[i]=true;
+    section.review=true;record.status='draft';record.exportMeta.warningCount++;
+    const knownDrafts=[
+      ['The reference ledger contains a violet witness label.','參考分類賬中包含紫外線證人標籤。'],
+      ['Photoluminescent microgrid bookmark','光亮微電網書籤'],
+    ];
+    for(const [source,target] of knownDrafts){
+     const ownerIndex=sourceSections.findIndex(s=>s.includes(source)),owner=record.body[ownerIndex],k=sourceSections[ownerIndex]?.indexOf(source);
+     if(!owner||k<0){reject(Error('Missing context-bound old review draft'));return;}
+     owner.result[k]=target;owner.review=true;
+    }
+    store.put(record,record.key);
+   };
+   tx.oncomplete=()=>resolve(rows);tx.onerror=e=>reject(e.target?.error??Error('Durable history write failed'));tx.onabort=()=>reject(tx.error??Error('Durable history write aborted'));
+  });}finally{db.close();}
+ },{name:docxName,oldSource,sourceSections});
+ const recovered=await historyCtx.newPage();
+ await recovered.goto(historyURL,{timeout:60_000});
+ await recovered.locator('#file').setInputFiles({name:docxName,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(inputs[0][1])});
+ await recovered.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
+ assert.equal(await recovered.locator('.doc-tab').getAttribute('data-history-restored'),'true');
+ const currentRows=await recovered.locator('#results pre[data-side="translation"]').allTextContents();
+ const expectedRows=previousRows.map(r=>r.target).join('\n').split('\n');
+ assert.deepEqual(currentRows.join('\n').split('\n'),expectedRows,
+   'Restored Office receipt must repair exactly the stale row and retain other saved rows');
+ const recoveryWitness=await recovered.evaluate(()=>globalThis.__formatAutoLifecycleWitness());
+ assert.equal(recoveryWitness.operations['translation-inference']?.posts,2,'Only one stale row inference plus engine safety check; no other saved row gets model inference');
+ await recovered.waitForFunction(()=>document.querySelector('#history-status').textContent.includes('已自動保存譯文'));
+ await recovered.close();
+ }finally{await historyCtx.close();historyServer.closeAllConnections();await new Promise(r=>historyServer.close(r));}
+
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');
 }finally{if(!closed)await browser.close();}
