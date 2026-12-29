@@ -1,5 +1,5 @@
 import {createAdaptiveTransparentRendererReceipts} from './adaptive-transparent-renderer-receipts.mjs';
-import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
+import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches,ordinaryNeutralRecordedSourceCurrent} from './native-ordinary-primary-adaptive-source.mjs';
 import {readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
 import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,beginAdaptiveRecordedRender,finishAdaptiveRecordedRender} from './native-recovered-display-binding.mjs';
 import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
@@ -408,7 +408,7 @@ export async function prepareAdaptiveAuthoredSourceFilterSession({open,source,pa
   const {sourceShowGroups,sourceShowHashes,sourceOperatorCount,sourceShowOpCode}=proof;
   if(docsPages!==expected.pages||page.rotate!==expected.rotation||!same(page.view,expected.view)||!same(items,expected.items)||!live()||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w>1200||h>1200||w*h>1440000||
    !Array.isArray(sourceShowGroups)||!sourceShowGroups.length||sourceShowGroups.length>24||list.fnArray.length!==sourceOperatorCount||!same(reviewedSingletonSelectedRawSHAs(list,{showText:sourceShowOpCode},sourceShowGroups),sourceShowHashes))return null;
-  const recovered=proof.ownerRole==='native-run-in-celsius-complete-source'||Boolean(ordinaryUniformRecordedDisplay(proof)),displayBinding=native?.displayBinding;
+  const recovered=proof.ownerRole==='native-run-in-celsius-complete-source'||Boolean(ordinaryRecordedDisplay(proof)),displayBinding=native?.displayBinding;
   if(recovered&&(!retained||!displayBinding?.current()||proof.sourceUnderlineGroups?.flat().length))return null;
   const groups=(recovered?displayBinding.groups:sourceShowGroups).map(g=>g.slice()),flat=groups.flat(),displayCount=recovered?displayBinding.count:sourceOperatorCount;
   const decorations=proof.sourceUnderlineGroups??groups.map(()=>[]),decorationHashes=proof.sourceUnderlineHashes;
@@ -668,6 +668,7 @@ export async function prepareAdaptiveOpticalTargetImageSession({open,clean,clean
 // or micro-unit route. Require the existing finished-record witness whenever
 // such source ordinals are consumed; never use guessed renderer ordinals.
 const ordinaryUniformRecordedDisplay=proof=>!proof?.ownerRole&&proof?.sourceOnly===true&&proof?.paintAuthority===false&&/^[a-f0-9]{64}$/u.test(proof?.sourceRowSha??'')&&!proof.sourceUnderlineGroups?.flat().length&&!proof.sourceMicroUnitRows?.length&&readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,proof.target)?.styleProjection==='authored-uniform-owner';
+const ordinaryRecordedDisplay=proof=>ordinaryUniformRecordedDisplay(proof)||ordinaryNeutralRecordedSourceCurrent(proof);
 async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha,includeRawItems,onStage,preparePage,scales,maxPixels,selectedPaintProof=null,retainAuthored=null,capturePreviewTransform=false,sharedGlyphLayer=null,sharedAuthoredSource=null){
  let task,prepared,sharedPage;const stage=s=>{try{onStage?.(s);}catch{}};
  try{
@@ -705,7 +706,7 @@ async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBac
     const urlContext=whiteBackedAlpha?prepareTrailingUrlRasterContext(canvas):null;
     if(whiteBackedAlpha&&!urlContext)return null;
     stage('render');if(sharedAuthoredSource&&!sharedAuthoredSource.current())return null;
-    const recoveredRecorded=selectedPaintProof?.ownerRole==='native-run-in-celsius-complete-source'||Boolean(retainAuthored&&ordinaryUniformRecordedDisplay(selectedPaintProof));
+    const recoveredRecorded=selectedPaintProof?.ownerRole==='native-run-in-celsius-complete-source'||Boolean(retainAuthored&&ordinaryRecordedDisplay(selectedPaintProof));
     const recordedStart=paintGroups?beginAdaptiveRecordedRender({page,canvas,viewport:vp}):null;
     if(recoveredRecorded&&!recordedStart)return null;
     const normalTask=page.render({canvas,viewport:vp,background:'white',...(paintGroups?{recordOperations:true}:{})});await normalTask.promise;

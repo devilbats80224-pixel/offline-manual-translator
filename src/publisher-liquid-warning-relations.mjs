@@ -10,6 +10,7 @@ export function readPublisherLiquidWarningRelation(t,ctx){if(!ctx)return null;le
  // Printed H202 uses a zero instead of letter O; only the same source
  // warning explicitly spelling hydrogen peroxide authorizes that meaning.
  if(t==='8 hours, H202, ScotchBrite™'&&ctx.next===', DI water 300+ wipes and IPA'&&ctx.next2===warning)return '8 小時、雙氧水（原文 H202）、ScotchBrite™';
+ if(t===', DI water 300+ wipes and IPA'&&ctx.prev==='8 hours, H202, ScotchBrite™'&&ctx.next===warning)return '、去離子水、300+ 片擦拭布及 IPA';
  if(t==='8 hours, H202, ScotchBrite®, DI water 300+ wipes and IPA '+warning)return '8 小時、雙氧水（原文 H202）、ScotchBrite®、去離子水、300+ 片擦拭布及 IPA '+warningZh;
  if(t==='Note: Use of H2O2 causes a variety of environmental, health, and safety concerns. It can cause prolonged pump down times.')return '注意：使用雙氧水（H2O2）會造成多種環境、健康及安全疑慮，並可能延長抽真空時間。';
  if(t===danger&&ctx.prev==='DANGER:'&&/^CAN CAUSE PROLONGED PUMP DOWN TIMES/u.test(ctx.next??''))return '使用雙氧水（H2O2）會造成多種環境、健康及安全疑慮。';
@@ -44,4 +45,15 @@ export function readPublisherLiquidWarningRelation(t,ctx){if(!ctx)return null;le
  if(/^CHAMBER, CHAMBER WALLS, VIEW PORT, PUMP PORT \. \. \. \.$/u.test(t))return '腔室、腔室壁面、視窗、抽氣口……';
  if(/^CHAMBER, CHAMBER WALLS, CHAMBER DOOR, PUMP PORT$/u.test(t))return '腔室、腔室壁面、腔室門、抽氣口';
  return null;
+}
+
+// The exact reviewed split warning has a printed trademark spelling rather
+// than a generic catalogue alias. It is only usable in its complete source
+// neighborhood. The generic brand gate must not authorize a different target.
+export function publisherPrintedWarningBrandTarget(source,context){
+ try{
+  const lines=context?.nativePageLines,i=context?.sourceOrdinal;
+  if(source!=='8 hours, H202, ScotchBrite™'||!Array.isArray(lines)||!Number.isSafeInteger(i)||i<0||lines[i]!==source||lines.filter(x=>x===source).length!==1||lines[i+1]!==', DI water 300+ wipes and IPA'||lines[i+2]!==warning)return null;
+  return readPublisherLiquidWarningRelation(source,{next:lines[i+1],next2:lines[i+2]});
+ }catch{return null;}
 }

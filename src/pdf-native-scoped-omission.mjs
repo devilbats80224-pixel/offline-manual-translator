@@ -524,7 +524,7 @@ export async function prepareAdaptiveOrdinaryExactAdvanceOmission({source,source
   const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
   let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
   const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
-  return live()?await prepareSourceBoundPageOmission({...args,source:sealed,sourceSha,targets:fence.snapshot,displayRotation,[exactLegacyAdvanceMode]:live}):null;
+  return live()?await prepareSourceBoundPageOmission({...args,source:sealed,sourceSha,targets:fence.snapshot,displayRotation,[adaptiveOrdinaryAdvanceMode]:live}):null;
  }catch{return null;}
 }
 
@@ -775,7 +775,7 @@ export async function prepareSourceBoundPageOmission({source,sourceSha,open,OPS,
    typeof open!=='function'||!OPS||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
    displayRotation!==undefined&&![0,90,180,270].includes(displayRotation)||typeof contextualFontDefaults!=='boolean'||contextualFontDefaults&&displayRotation!==0)return null;
  if(exactLegacy&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults))return null;
- if(exactOrdinaryAdvance&&(!decorated||decoration.marks.length!==0||authoredOriginal===undefined||displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||microUnit))return null;
+ if(exactOrdinaryAdvance&&(decorated&&(decoration.marks.length!==0||authoredOriginal===undefined)||displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||microUnit))return null;
  if(adaptiveChunked&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy))return null;
  if(decorated&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||contextualFontDefaults||exactLegacy||adaptiveChunked))return null;
  if(microUnit&&(displayRotation!==0||exactOversize||exactFo13||seventh||preserved||atomicPrimary||singleton||generic||completeGroup||contextualFontDefaults||exactLegacy||adaptiveChunked||decorated))return null;

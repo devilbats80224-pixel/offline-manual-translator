@@ -1,3 +1,4 @@
+import {publisherPrintedWarningBrandTarget} from './publisher-liquid-warning-relations.mjs';
 import {repeatedPrintedConsumablePackConflict,readMeasuredLargeWiperPack} from './measured-consumable-pack.mjs';
 // Reviewed consumable aliases, not a list of forbidden Chinese words.
 // Preserve the brand's identity and the printed trademark mark.
@@ -24,10 +25,11 @@ export function withApprovedBrandTerms(source, terms) {
  return bound;
 }
 
-export function acceptsApprovedBrandText(source,candidate) {
+export function acceptsApprovedBrandText(source,candidate,context=null) {
  if(repeatedPrintedConsumablePackConflict(source,candidate)||miraWipeMaterialRoleConflict(source,candidate))return false;
  const list=verifiedConsumableMaterialList(source);
  if(list)return candidate===list.full;
+ const printedWarning=publisherPrintedWarningBrandTarget(source,context);if(printedWarning!==null)return candidate===printedWarning;
  const expected=scan(source);
  if(!expected.length)return true;
  if(typeof candidate!=='string')return false;

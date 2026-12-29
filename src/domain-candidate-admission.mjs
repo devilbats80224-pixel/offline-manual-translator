@@ -68,8 +68,8 @@ const mechanicalSynonyms=new Map([
  ['load lock chamber',/(?:真空裝載室|裝卸載鎖腔|真空裝載腔室|Load Lock Chamber)/iu],
  ['vacuum pump',/(?:真空幫浦|真空泵)/u],
 ]);
-export function admitsDomainSentence(source,translation){
- if(typeof translation!=='string'||unrelatedDomainSenseIssues(source,translation).length||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation))return false;
+export function admitsDomainSentence(source,translation,context=null){
+ if(typeof translation!=='string'||unrelatedDomainSenseIssues(source,translation).length||!acceptsApprovedEtchText(source,translation)||!acceptsApprovedBrandText(source,translation,context))return false;
  const printedModel=readNativeDowntimeObjectiveModel(source);
  for(const hit of source.matchAll(mechanicalMatcher)){
   const [part]=hit,key=normalize(part),canonical=mechanicalPairs.get(key),alternate=mechanicalSynonyms.get(key);

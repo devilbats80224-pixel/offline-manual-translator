@@ -111,12 +111,13 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
   // Hash-only rows are batched once. Only the existing exact procedure
   // reproof calls require a live check before/after each await.
   const identities=await Promise.all(rows.map(async r=>({sourceSHA:await hash(r.source),targetSHA:await hash(r.target)})));
+  const nativePageLines=Object.freeze(rows.map(r=>r.source));
   if(!live())return false;
   for(const [ordinal,r] of rows.entries()){
    if(typeof r.source!=='string'||typeof r.target!=='string')return false;
    let state=r.disposition;
    if(state==='verified-current-relation'){
-    const clean=r.source!==r.target&&admitsDomainSentence(r.source,r.target)&&printedNumericInvariant(r.source,r.target).exact&&!translationIssues(r.source,r.target,true).length;
+    const clean=r.source!==r.target&&admitsDomainSentence(r.source,r.target,{nativePageLines,sourceOrdinal:ordinal})&&printedNumericInvariant(r.source,r.target).exact&&!translationIssues(r.source,r.target,true).length;
     let proof=false;if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
     if(!proof)state='target-reproof-held';
    }else if(reviewedState(state)){
