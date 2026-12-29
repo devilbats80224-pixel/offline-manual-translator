@@ -29,3 +29,16 @@ test('actual Lite bundle imports a shared lossless module for each catalogue; fu
  }
  assert.ok(lite.outputFiles[0].contents.length<full.outputFiles[0].contents.length);
 });
+
+test('Lite packs the exact image-reading literal into the existing lossless transport while preserving every frozen export',async()=>{
+ const entry="import * as a from './public-technical-image-reading-catalog.mjs';export {a};export {gunzipSync,strFromU8} from 'fflate';";
+ const options={stdin:{contents:entry,resolveDir:path.resolve('src'),loader:'js'},bundle:true,write:false,format:'esm',platform:'browser',metafile:true,minify:true};
+ const decode=out=>import('data:text/javascript;base64,'+Buffer.from(out.outputFiles[0].contents).toString('base64'));
+ const full=await build(options),lite=await build({...options,plugins:[liteCataloguePlugin()]});
+ const a=(await decode(full)).a,b=(await decode(lite)).a;
+ assert.deepEqual(a,b,'Every reading, source hash, protected region and composited group remains exact');
+ const frozen=x=>x===null||typeof x!=='object'||(Object.isFrozen(x)&&Object.values(x).every(frozen));
+ for(const key of Object.keys(a)){assert.ok(frozen(a[key]),key);assert.ok(frozen(b[key]),key);}
+ assert.ok(Object.keys(lite.metafile.inputs).some(k=>k.startsWith('lite-reading-catalogue:')&&k.endsWith('public-technical-image-reading-catalog.mjs')),'The real Lite module must use the pinned lossless plugin');
+ assert.ok(full.outputFiles[0].contents.length-lite.outputFiles[0].contents.length>20_000,'Recover more than 20KB through data packing, not a higher Lite limit');
+});
