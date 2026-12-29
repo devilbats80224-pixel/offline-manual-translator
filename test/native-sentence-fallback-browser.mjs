@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openDocumentActions,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -57,7 +57,12 @@ try{
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
   });
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
-  await openUtility(p,'settings');
+  // Load a real document without starting the diagnostic translation yet.
+  // The device-language-pack action belongs to this document, not settings.
+  await setTestWorkflowState(p,'auto-start',false);
+  await p.locator('#file').setInputFiles({name:'generated-PRIVATE.pdf',mimeType:'application/pdf',buffer:original});
+  await p.locator('#document-actions').waitFor({state:'visible'});
+  await openDocumentActions(p);
   if(mode==='unbranded')await expect(p.locator('#native-fallback-options')).toBeHidden();
   else await expect(p.locator('#native-fallback-options')).toBeVisible();
   assert.equal(await p.evaluate(()=>window.nativePrepares),0,'opening page or panel never downloads a language pack');
@@ -65,7 +70,7 @@ try{
    await p.locator('#native-fallback-enable').click();
    await expect(p.locator('#native-fallback-status')).toContainText(mode==='unavailable'?'未啟用':'已啟用');
   }
-  await p.locator('#file').setInputFiles({name:'generated-PRIVATE.pdf',mimeType:'application/pdf',buffer:original});
+  await p.locator('#go').click();
   await p.waitForFunction(()=>document.querySelector('#count').textContent==='正文 1 / 1'||document.querySelector('#status').dataset.bad==='true',null,{timeout:65000});assert.equal(await p.locator('#count').textContent(),'正文 1 / 1',await p.locator('#status').textContent());
   await p.locator('#pdf-compare-stage[data-ready="true"]').waitFor({timeout:20000});
   const pixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));

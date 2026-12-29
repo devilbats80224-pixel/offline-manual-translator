@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -71,7 +71,7 @@ try{
  });
  let page=await c.newPage();
  async function load(input,{nativePageOnly=false}={}){
-  if(nativePageOnly)await (await openAdvanced(page,'page-step')).check();
+  if(nativePageOnly)await setTestWorkflowState(page,'page-step',true);
   await page.locator('#file').setInputFiles(input);
   if(nativePageOnly)await page.locator('#go').click();
   try{

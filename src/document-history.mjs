@@ -35,7 +35,7 @@ function legacyRecord(row){
   repairs:repairNotes(row.value.repairs??[],Math.max(body.length,images.length)),status:'draft',layout:[],exportMeta:{requiresOriginal:true}};
 }
 function savedRecord(input,at){
- if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx'].includes(input.type)||
+ if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx','txt'].includes(input.type)||
     !simple(input.name,512)||!input.name||input.completed!==true||!['approved','draft'].includes(input.status))
   throw TypeError('只儲存已處理完、可識別檔案與翻譯設定的紀錄。');
  const rows=packRepeat(input.body,input.images??[],input.repairs??[]);
@@ -92,6 +92,31 @@ async function changeFolderKeys(db,store,folderId,keys,remove=false){
  const changed=remove?(previous?.keys??[]).filter(k=>!wanted.has(k)):[...new Set([...(previous?.keys??[]),...keys])];
  await db.put('meta',store,[...rows.filter(x=>x.folderId!==folderId),...(changed.length?[{folderId,keys:changed}]:[])]);
 }
+function portableSaved(row){
+ if(!validRecord(row)||!intDate(row.createdAt)||!intDate(row.updatedAt)||row.createdAt>row.updatedAt)throw TypeError('備份文件格式不符。');
+ const checked=savedRecord({...row,body:row.body.map(q=>({...q,lines:q.result.map(()=>'' )})),completed:true},row.updatedAt);
+ checked.createdAt=row.createdAt;return checked;
+}
+export function portableHistoryDTO(raw){
+ if(!raw||!intDate(raw.generation)||typeof raw.legacyBlocked!=='boolean'||!Array.isArray(raw.rows)||raw.rows.length>20000)throw TypeError('備份文件格式不符。');
+ const rows=raw.rows.map(row=>{
+  if(!id(row?.key))throw TypeError('備份文件識別不符。');
+  if(row.state==='saved')return portableSaved(row);
+  if(row.state==='legacy')return legacyRecord({key:row.key,value:row});
+  if(row.state!=='deleted')throw TypeError('備份文件狀態不符。');
+  if(row.recycle===undefined)return {key:row.key,state:'deleted'};
+  if(!validRecycle(row)||row.recycle.deletedGeneration>raw.generation)throw TypeError('備份回收文件格式不符。');
+  return {key:row.key,state:'deleted',recycle:{version:1,deletedAt:row.recycle.deletedAt,deletedGeneration:row.recycle.deletedGeneration,record:portableSaved(row.recycle.record)}};
+ });
+ if(new Set(rows.map(x=>x.key)).size!==rows.length)throw TypeError('備份文件重複。');
+ const pendingFolders={};
+ for(const name of [folderOutbox,folderSoftOutbox,folderRestores]){
+  const list=raw.pendingFolders?.[name]??[];
+  if(!Array.isArray(list)||list.length>30||list.some(x=>!isFolderId(x?.folderId)||!Array.isArray(x.keys)||x.keys.length>20000||!x.keys.every(id)||new Set(x.keys).size!==x.keys.length)||new Set(list.map(x=>x.folderId)).size!==list.length)throw TypeError('備份資料夾同步紀錄不符。');
+  pendingFolders[name]=list.map(x=>({folderId:x.folderId,keys:[...x.keys]}));
+ }
+ return {generation:raw.generation,legacyBlocked:raw.legacyBlocked,rows,pendingFolders};
+}
 export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
  const using=(mode,fn)=>transact(mode,async db=>fn(db,(await db.get('meta',rootKey))??initial()));
  return {
@@ -117,6 +142,29 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
     await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
+   });
+  },
+  exportPortable:()=>using('readonly',async(db,s)=>{
+   const pendingFolders={};for(const name of [folderOutbox,folderSoftOutbox,folderRestores])pendingFolders[name]=(await db.get('meta',name))??[];
+   return portableHistoryDTO({...s,rows:await db.all('docs'),pendingFolders});
+  }),
+  importPortable:(raw,{generation}={})=>{
+   const incoming=portableHistoryDTO(raw);
+   return using('readwrite',async(db,s)=>{
+    check(s,generation);let restored=0,skipped=0;const accepted=new Set();
+    for(const row of incoming.rows){
+     // Existing local state wins even when its timestamp is older: no
+     // imported clock can overrule a local edit, explicit restore or tombstone.
+     if(await db.get('docs',row.key)!==undefined||s.legacyBlocked&&row.state!=='deleted'){skipped++;continue;}
+     await db.put('docs',row.key,row);accepted.add(row.key);restored++;
+    }
+    for(const name of [folderOutbox,folderSoftOutbox,folderRestores])for(const row of incoming.pendingFolders[name]){
+     const keys=row.keys.filter(k=>accepted.has(k));if(keys.length)await changeFolderKeys(db,name,row.folderId,keys);
+    }
+    const nextGeneration=Math.max(s.generation,incoming.generation)+1;
+    if(!Number.isSafeInteger(nextGeneration))throw TypeError('備份文件版本超出容量。');
+    s.generation=nextGeneration;s.legacyBlocked||=incoming.legacyBlocked;
+    await db.put('meta',rootKey,s);return {restored,skipped,generation:s.generation};
    });
   },
   exportForBackup:({includeDrafts=false}={})=>using('readonly',async db=>

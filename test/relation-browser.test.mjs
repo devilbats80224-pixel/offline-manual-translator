@@ -22,10 +22,10 @@ test('process chips follow known corpus group metadata; unknown remains explicit
 test('ordinary entry has no separate pair tool or visible engine check, and primary preview controls are not nested',async()=>{
  const html=await readFile(new URL('../src/shell.html',import.meta.url),'utf8'),ids=[...html.matchAll(/\bid="([^"]+)"/gu)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size);
  assert.match(html,/<details id="finished-pair" hidden aria-hidden="true">/u);assert.match(html,/<div id="engine-recovery" hidden>/u);assert.doesNotMatch(html,/檢查翻譯引擎/u);
- assert.match(html,/<div id="preview-more" class="preview-actions"><div class="controls"><button id="region-mode"/u);assert.match(html,/<input id="saved-results-enabled" type="checkbox">/u);assert.match(html,/<input id="history-enabled" type="checkbox" hidden>/u);assert.match(html,/<input type="checkbox" id="repeat-enabled" hidden>/u);
+ assert.match(html,/<div id="preview-more" class="preview-actions"><div class="controls"><button id="region-mode"/u);assert.match(html,/<input(?=[^>]*id="saved-results-enabled")(?=[^>]*type="checkbox")[^>]*>/u);assert.match(html,/<div id="workflow-state" hidden inert/u);assert.match(html,/<input id="history-enabled" type="checkbox" hidden>/u);assert.match(html,/<input type="checkbox" id="repeat-enabled" hidden>/u);
 });
 
- test('actual combined saved preference preserves old mixed state until intentional user toggle',async()=>{
+ test('internal combined storage control preserves mixed diagnostic state without exposing a user toggle',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),a=app.indexOf("const savedResults=$('saved-results-enabled');"),b=app.indexOf("$('repeat-clear').onclick",a);assert.ok(a>=0&&b>a);
  const saved={},note={},writes=[];const historyOption={checkbox:{checked:true,onchange(){writes.push('history:'+this.checked);}}},repeatOption={checkbox:{checked:false,onchange(){writes.push('repeat:'+this.checked);}}};
  const $=id=>id==='saved-results-enabled'?saved:note;

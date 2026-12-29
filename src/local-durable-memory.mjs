@@ -1,3 +1,4 @@
+import {portableMemoryDTO,consumePortableMemory,mergePortableMemory} from './portable-memory.mjs';
 import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
 import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch} from './local-memory-recycle.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
@@ -38,7 +39,7 @@ export function createDurableMemory({move,seed,validate}){
  let state,tail=Promise.resolve();
  const enqueue=f=>{const p=tail.then(f);tail=p.catch(()=>{});return p;};
  const checked=r=>{
-  if(!r||r.version!==version||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.cleared!=='boolean')throw Error('Invalid memory record');
+  if(!r||r.version!==version||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.cleared!=='boolean'||r.draftsCleared!==undefined&&r.draftsCleared!==true)throw Error('Invalid memory record');
   const recycle=validateLocalMemoryRecycle(r.recycle),recycleFences=checkedFences(r.recycleFences),correctionTombstones=validateCorrectionTombstones(r.correctionTombstones);
   const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=r;
   return {...base,data:validate(r.data),...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{})};
@@ -84,7 +85,7 @@ export function createDurableMemory({move,seed,validate}){
      let recycleFences=current.recycleFences??[];
      if(backupFence){if(backupFence.floor!==current.revision)throw Error('Stale recycle backup fence');recycleFences=checkedFences([...recycleFences.filter(x=>x.folderId!==backupFence.folderId),backupFence]);}
      const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=current;
-     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{})};
+     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{}),...(next.draftsCleared===true?{draftsCleared:true}:{})};
     });return await read(checked(committed));
    }catch(e){try{await recover();}catch{}throw e;}
   }),
@@ -96,16 +97,32 @@ export function createDurableMemory({move,seed,validate}){
     return {...base,revision:current.revision+1,...(recycleFences.length?{recycleFences}:{})};
    });const candidate=checked(committed);if(!readOnly||prior?.revision===revision)return await read(candidate);const next=checked(await move());if(next.revision<candidate.revision)throw Error('Invalid durable memory readback');return next;}catch(e){if(!readOnly)try{await recover();}catch{}throw e;}
   }),
+  exportPortable:()=>enqueue(async()=>{const r=await move();return r===undefined?null:portableMemoryDTO(checked(r));}),
+  importPortable:(raw,{contextualApproval}={})=>enqueue(async()=>{
+   const incoming=consumePortableMemory(raw,contextualApproval);if(!incoming)throw new DOMException('尚未確認原文件位置譯文。','DataError');
+   // Async slot digest/merge preparation precedes the native synchronous CAS.
+   const previous=await move(),current=previous===undefined?null:checked(previous);
+   const plan=await mergePortableMemory(current,incoming);
+   const committed=await move(old=>{
+    const actual=old===undefined?null:checked(old);
+    if(JSON.stringify(actual)!==JSON.stringify(current))throw Error('Memory changed in another tab');
+    if(plan.record===current)return undefined;
+    const revision=Math.max(current?.revision??0,incoming.revision)+1;
+    if(!Number.isSafeInteger(revision))throw Error('Memory revision outside safe range');
+    return checked({...plan.record,revision});
+   });
+   const result=await read(checked(committed));return {...plan,record:result};
+  }),
   restoreIfEmpty:(record,{contextualApproval}={})=>enqueue(async()=>{
    if(!consumeContextualFolderRestore(record,contextualApproval))return false;
    const candidate=checked(record);
    // Recycle is a local recovery store, never an external approval channel.
-   if(candidate.cleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length)return false;
+   if(candidate.cleared||candidate.draftsCleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length)return false;
    let restored=false;
    const saved=await move(old=>{
     if(old!==undefined){
      const current=checked(old);
-     if(current.cleared||current.recycle?.length||current.recycleFences?.length||current.correctionTombstones?.length||Object.values(current.data).some(Boolean))return undefined;
+     if(current.cleared||current.draftsCleared||current.recycle?.length||current.recycleFences?.length||current.correctionTombstones?.length||Object.values(current.data).some(Boolean))return undefined;
      candidate.revision=Math.max(candidate.revision,current.revision+1);
     }
     if(!Number.isSafeInteger(candidate.revision))throw Error('Memory revision outside safe range');
@@ -115,7 +132,7 @@ export function createDurableMemory({move,seed,validate}){
    return restored;
   }),
   clear:()=>enqueue(async()=>{
-   const committed=await move(old=>({version,revision:old===undefined?1:checked(old).revision+1,cleared:true,data:validate({})}));
+   const committed=await move(old=>({version,revision:old===undefined?1:checked(old).revision+1,cleared:true,draftsCleared:true,data:validate({})}));
    return read(checked(committed));
   })
  };

@@ -26,7 +26,7 @@ test('unchanged pages are reused, and continued revision churn cannot commit an 
 test('actual bulk memory revocation invalidates the active page once even when durable recycle commits within its bounded draft retry',async()=>{
  const {readFile}=await import('node:fs/promises');
  const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const handler=source.slice(source.indexOf("$('memory-clear').onclick="),source.indexOf("$('memory-protect').onclick="));
+ const handler=source.slice(source.indexOf("$('memory-clear').onclick="),source.indexOf("async function saveManualGlossary("));
  const action=source.slice(source.indexOf('async function applyMemoryRecycle(action)'),source.indexOf("$('folder-backup-drafts').onchange="));
  const records=[{scope:'scope-a',source:'Example',translation:'舊譯文'}],blocks=[{key:'blocked',blocked:true}];
  let finish;
@@ -37,13 +37,13 @@ test('actual bulk memory revocation invalidates the active page once even when d
   setButtons(){},defaultTerms:()=> 'baseline',localCache:new Map(),folderBootstrap:Promise.resolve(),
   vettedMemory:{start:async()=>({revision:1}),changeRecycle:()=>durable},folderBackupId:null,
   memoryOption:{checkbox:{checked:true}},readCorrections:JSON.parse,serializeCorrections:JSON.stringify,
-  readAutomaticMemory:JSON.parse,serializeAutomaticMemory:JSON.stringify,refreshMemory(){},
+  readAutomaticMemory:JSON.parse,serializeAutomaticMemory:JSON.stringify,readOnlineDraftMemory:JSON.parse,normalizeAutomaticGlossary:(_preset,terms)=>terms,refreshMemory(){},
   queueFolderBackup(){},relationUI:null,recycleUI:null,localStorage:{removeItem(){}},
   memoryKey:'legacy',automaticMemoryKey:'auto',parseGlossary:()=>null
  };
  const page=new Function(...Object.keys(env),`
  let memoryPending=false,memoryEpoch=0,memoryNeedsRetry=false,lastPreset,memoryBootstrap=Promise.resolve();
- let corrections=records,automaticMemory=blocks;
+ let corrections=records,automaticMemory=blocks,onlineDraftMemory=[];
  ${handler}
  ${action}
  return {revision:()=>[$('terms').value,corrections,automaticMemory,memoryEpoch],

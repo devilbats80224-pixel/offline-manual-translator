@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {once} from 'node:events';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 
 const mode=process.argv[2]??'desktop',isIos=mode==='ios-webkit';
 const server=createServer((q,r)=>{
@@ -43,7 +43,7 @@ try{
  const external=[];
  await ctx.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();external.push(r.request().method());return r.abort();});
  const p=await ctx.newPage();await p.goto(url,{timeout:60000});
- await (await openAdvanced(p,'repeat-enabled')).check();
+ await setTestWorkflowState(p,'repeat-enabled',true);
  const open=async f=>{await p.locator('#file').setInputFiles(f);await expect(p.locator('#count')).toHaveText('正文 2 / 2',{timeout:65000});};
  const remove=()=>p.locator('.remove').first().click();
  const pixels=async()=>{

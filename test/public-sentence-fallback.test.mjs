@@ -33,7 +33,7 @@ test('requires a whole original sentence and enforces persisted byte quota acros
  const run=createPublicSentenceFallback({storage,fetcher});
  assert.equal(await run({...input(),sections:[{units:[{text:src+' Adjacent unrelated notes.'}]}]}),null);
  assert.equal(await run(input('Wafer scan reference chart')),null);
- storage.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:1599}));
+ storage.setItem('paperflow.public-sentence-budget.v1',JSON.stringify({day:new Date().toISOString().slice(0,10),bytes:4999}));
  assert.equal(await run(input()),null);
  assert.equal(await createPublicSentenceFallback({storage,fetcher})(input()),null);
  assert.equal(calls,0);

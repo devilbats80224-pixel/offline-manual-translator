@@ -1,4 +1,4 @@
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
@@ -35,14 +35,14 @@ try{
  const assets=d=>d.context.enumerateIndirectObjects().map(x=>x[1]).filter(p=>p instanceof PDFRawStream&&p.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')).map(p=>createHash('sha256').update(p.getContents()).digest('hex'));
  const originalAssets=assets(await PDFDocument.load(await pdf.save()));
  assert.equal(originalAssets.length,2);
- await (await openAdvanced(pg,'auto-start')).uncheck();
+ await setTestWorkflowState(pg,'auto-start',false);
  await pg.locator('#file').setInputFiles({name:'image-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到'));
  assert.equal(await pg.locator('#prep').isVisible(),false,'Separate engine check is absent from normal use');
  const until=(s)=>pg.waitForFunction(expected=>document.querySelector('#status').textContent.includes(expected)||document.querySelector('#status').dataset.bad==='true',s,{timeout:120000});
  const state=()=>pg.locator('#status').textContent();
  assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
- await (await openAdvanced(pg,'page-step')).check();
+ await setTestWorkflowState(pg,'page-step',true);
  await (await openAdvanced(pg,'ocr')).click();
  await until('已辨識 1 / 2');
  assert.match(await state(),/已辨識 1 \/ 2/u,await state());
@@ -117,9 +117,9 @@ try{
  assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
  assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only after explicitly disabling memory');
  await openUtility(pg,'settings');
- const exp=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-export')).click();
+ const exp=pg.waitForEvent('download');await pg.locator('#memory-export').evaluate(el=>el.click()); // legacy session-only diagnostic
  const memory=await readFile(await (await exp).path());
- const md=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-md')).click();
+ const md=pg.waitForEvent('download');await pg.locator('#memory-md').evaluate(el=>el.click()); // legacy format diagnostic
  assert.match(await readFile(await (await md).path(),'utf8'),/用照明燈檢查腔室/u);
  const other=await browser.newContext({offline:true,acceptDownloads:true});
  const migrated=await other.newPage();

@@ -269,3 +269,27 @@ test('single recycle and purge expose a durable exact tombstone without blocking
  const [row]=await h.recycleList();state=await h.purgeRecycle(a.key,{generation:state.generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true});
  assert.equal((await h.get(a)).deleted,true);assert.equal((await h.get(b)).deleted,false);assert.equal((await h.save(a,{generation:state.generation})).reason,'deleted');
 });
+
+test('portable snapshot keeps active drafts and deleted rows, and local tombstones defeat subsequent older imports',async()=>{
+ const original=store().open(),fresh=store().open();
+ let generation=(await original.snapshot()).generation;
+ for(const n of [1,2,3,4])await original.save(doc(n,{status:n===2?'draft':'approved'}),{generation});
+ const old=await original.exportPortable();
+ await original.moveToRecycle(doc(3).key,{generation});
+ generation=(await original.snapshot()).generation;
+ await original.moveToRecycle(doc(4).key,{generation});
+ generation=(await original.snapshot()).generation;
+ const p=(await original.recycleList()).find(r=>r.key===doc(4).key);
+ await original.purgeRecycle(p.key,{generation,deletedAt:p.deletedAt,deletedGeneration:p.deletedGeneration,confirmed:true});
+ const current=await original.exportPortable();
+ await fresh.importPortable(current,{generation:0});
+ assert.equal((await fresh.read(doc(2).key)).status,'draft');
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).deleted,true);
+ await fresh.importPortable(old,{generation:(await fresh.snapshot()).generation});
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).record,null);
+ assert.equal(await fresh.read(doc(3).key),null);
+ assert.match(JSON.stringify(await fresh.exportPortable()),/完整繁體中文/u);
+ assert.doesNotMatch(JSON.stringify(await fresh.exportPortable()),/SOURCE BODY|raw-file/u);
+});

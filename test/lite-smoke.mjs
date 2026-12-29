@@ -1,5 +1,5 @@
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
@@ -143,7 +143,7 @@ try{
  await stepper.addInitScript(fakeTranslate);
  await stepper.goto(pathToFileURL(name).href);
  assert.equal(await stepper.locator('#prep').isVisible(),false,'No routine engine-check button');
- await (await openAdvanced(stepper,'page-step')).check();
+ await setTestWorkflowState(stepper,'page-step',true);
  await stepper.locator('#file').setInputFiles({name:'stepwise.pdf',mimeType:'application/pdf',buffer:Buffer.from(await narrow.save())});
  await stepper.locator('#go').click();
  await stepper.waitForFunction(()=>document.getElementById('status').textContent.includes('已完成一頁')||document.getElementById('status').dataset.bad==='true',{}, {timeout:8000});

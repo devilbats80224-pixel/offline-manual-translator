@@ -32,7 +32,16 @@ async function launch(){
   };
  });
  p=ctx.pages()[0];p.on('pageerror',e=>errors.push(e.message));await p.goto(url,{timeout:80000});
- await openUtility(p,'storage');
+ await openUtility(p,'storage');await revealLegacyFolderFixture(p);
+}
+// The folder chooser is retired from ordinary settings. Preserve the
+// legacy recovery/barrier regression with an explicit isolated fixture
+// disclosure, never presenting it as a current user action.
+async function revealLegacyFolderFixture(page){
+ const folder=page.locator('#folder-backup');await expect(folder).toBeHidden();
+ assert.equal(await page.evaluate(()=>window.fixturePicks),0);
+ await folder.evaluate(el=>{el.inert=false;el.removeAttribute('aria-hidden');});
+ await page.addStyleTag({content:'#folder-backup[hidden]{display:block!important}'});
 }
 async function payload(name,text){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -68,7 +77,7 @@ try{
  // here OPFS is intentionally retained as the simulated external volume.
  const c=await ctx.newCDPSession(p);
  await c.send('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'indexeddb,local_storage'});
- await p.reload();await openUtility(p,'storage');
+ await p.reload();await openUtility(p,'storage');await revealLegacyFolderFixture(p);
  await expect(rows()).toHaveCount(0);
  await expect(p.locator('#folder-backup-restore')).toBeDisabled();
  await p.evaluate(()=>{window.fixtureWrongFolder=true;});
@@ -102,5 +111,5 @@ try{
  await openUtility(p,'storage');await rows().first().click();
  await expect(p.locator('#history-reading')).toContainText('真空腔室保養方法');
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
- console.log(JSON.stringify({packagedUI:true,picker:'synthetic OPFS handle',userOsChooser:false,fullSiteClear:false,automaticSaved:2,rememberedAfterRestart:true,selectiveRecovery:1,wrongFolderRestored:0,automaticResurrection:false,originalSourceStored:false,externalRequests:0}));
+ console.log(JSON.stringify({legacyHiddenFixture:true,packagedUI:true,picker:'synthetic OPFS handle',userOsChooser:false,fullSiteClear:false,automaticSaved:2,rememberedAfterRestart:true,selectiveRecovery:1,wrongFolderRestored:0,automaticResurrection:false,originalSourceStored:false,externalRequests:0}));
 }finally{await ctx?.close();loop.closeAllConnections();loop.close();await rm(profile,{recursive:true,force:true});}

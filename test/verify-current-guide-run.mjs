@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {readFile,readdir} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
-import {validateMinimalGuideActual,verifyGuideScreenshot,recycleGuideNames} from '../scripts/current-utility-guide-manifest.mjs';
+import {validateMinimalGuideActual,verifyGuideScreenshot,automaticGuideNames} from '../scripts/current-utility-guide-manifest.mjs';
 const dir='guide-capture',layout='維修手冊_離線翻譯.html',H=x=>createHash('sha256').update(x).digest('hex');
 const proof=JSON.parse(await readFile(join(dir,'capture.json'),'utf8'));
 assert.equal(proof.sourceCommit,execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim());
@@ -15,7 +15,7 @@ const digest=createHash('sha256');for await(const b of createReadStream(join('di
 assert.equal(proof.htmlSHA,digest.digest('hex'));
 assert.ok((await readFile('dist/SHA256SUMS','utf8')).includes(proof.htmlSHA+'  '+layout));
 const rows=validateMinimalGuideActual(proof);
-assert.deepEqual((await readdir(dir)).sort(),[...recycleGuideNames,'capture.json','scoped-crud.json'].sort(),'only screenshots + receipts, never source PDF');
-for(const name of recycleGuideNames)verifyGuideScreenshot(name,await readFile(join(dir,name)),rows.get(name));
+assert.deepEqual((await readdir(dir)).sort(),[...automaticGuideNames,'capture.json','scoped-crud.json'].sort(),'only screenshots + receipts, never source PDF');
+for(const name of automaticGuideNames)verifyGuideScreenshot(name,await readFile(join(dir,name)),rows.get(name));
 assert.deepEqual(JSON.parse(await readFile(join(dir,'scoped-crud.json'),'utf8')),{verified:'actual scoped correction isolation and immutable builtin override restoration',groupedPairScopes:2,scopeAReload:true,scopeADeletedOnly:true,scopeBPersisted:true,overridePersisted:true,builtinDefaultRestoredAfterReload:true,outward:0,errors:0});
 console.log(JSON.stringify({verifiedExactGuide:proof.sourceCommit,htmlSHA:proof.htmlSHA,originalSHA:proof.originalSHA,images:rows.size,scopedCRUD:true,noOriginalArtifact:true}));

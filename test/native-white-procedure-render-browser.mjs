@@ -4,7 +4,7 @@ import {PDFDocument,PDFName,PDFString,StandardFonts,rgb} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 
 // Synthetic source, generated independently: split PDF text paints above a
 // white raster and a second, colored raster. Only the white row may change.
@@ -52,7 +52,7 @@ try{
  const page=await context.newPage();
  await page.goto(pathToFileURL(resolve(process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html')).href,{timeout:60000});
  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
- await (await openAdvanced(page,'page-step')).check();
+ await setTestWorkflowState(page,'page-step',true);
  await page.locator('#file').setInputFiles(input);await page.locator('#go').click();
  await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:80000});
  await expect(page.locator('#results pre[data-side=translation]')).toContainText(target);

@@ -66,9 +66,9 @@ export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
  const buttons=Array.from(document.querySelectorAll('[data-open-utility]')),panes=Array.from(panel.querySelectorAll('[data-utility]')),close=$('utility-close');let active=null,returnY=0;
  function open(kind){
   const previous=active;if(!previous)returnY=globalThis.scrollY??0;active=active===kind?null:kind;
-  panel.hidden=active===null;if(close)close.hidden=!active;
+  panel.hidden=active===null;if(close){close.hidden=false;close.setAttribute('aria-pressed',String(active===null));}
   for(const p of panes)p.hidden=p.dataset.utility!==active;
-  for(const b of buttons)b.setAttribute('aria-expanded',String(b.dataset.openUtility===active));
+  for(const b of buttons){const selected=String(b.dataset.openUtility===active);b.setAttribute('aria-expanded',selected);b.setAttribute('aria-pressed',selected);}
   if(active)onOpen(active);else if(previous)globalThis.scrollTo?.({top:returnY,behavior:'instant'});
  }
  for(const b of buttons)b.addEventListener('click',()=>open(b.dataset.openUtility));
