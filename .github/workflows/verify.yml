@@ -909,6 +909,23 @@ jobs:
           path: guide-capture/
           if-no-files-found: error
           retention-days: 7
+      - name: Actual desktop and phone recoverable local data workflow
+        id: actual_recycle_browser
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.actual_guide.outcome == 'success' }}
+        env:
+          RECYCLE_CAPTURE_DIR: guide-recycle-capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          node test/recycle-panel-browser.mjs
+      - name: Upload actual recycle UI only (no source or private files)
+        if: ${{ !cancelled() && steps.actual_recycle_browser.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: local-recycle-ui-${{ github.run_attempt }}
+          path: guide-recycle-capture/
+          if-no-files-found: error
+          retention-days: 7
       - name: Discover verified earlier shard lam9400
         if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
         id: plan-lam9400
