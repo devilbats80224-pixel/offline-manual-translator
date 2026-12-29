@@ -29,7 +29,7 @@ async function originalFixture(longTranscript,fragmented=false,vectorBorder=fals
  const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
  page.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
  const shows=s=>fragmented?[...s].map(ch=>`(${ch}) Tj`).join(' '):`(${s}) Tj`;
- const lines=singleton?[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET']:[`${colored?'0.8 0.1 0.2 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
+ const lines=singleton?[`BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is closed before operating the tool.')} ET`,'BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET']:[`${colored?'0.8 0.2 0.4 rg ':''}BT /F1 10 Tf 20 142 Td ${shows('Verify that the cover is')} ET`,`${colored==='mixed'?'0.2 0.4 0.8 rg ':''}BT /F1 10 Tf 20 128 Td ${shows('closed before operating the tool.')} ET`,`${colored?'0 0 0 rg ':''}BT /F1 8 Tf 20 100 Td (Retained neighbor label) Tj ET`];
  if(vectorBorder)lines.push('q 0.15 0.35 0.7 RG 1 w 12 110 245 48 re S Q');
  if(longTranscript)for(let n=0;n<7;n++)lines.push('BT /F1 5 Tf 20 '+(10+n*8)+' Td '+Array.from({length:30},()=>'(A) Tj').join(' ')+' ET');
  page.node.set(N('Contents'),ctx.register(ctx.flateStream(lines.join('\n'))));return new Uint8Array(await pdf.save({useObjectStreams:false}));
@@ -133,8 +133,8 @@ test('generic measured preview token is privately bound and cannot be borrowed i
  assert.equal(actual.adaptivePreviewMeasuredSourceMatches(arbitrary,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(other,'正確譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'錯誤譯文',2),false);assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',3),false);assert.equal(actual.readOrdinaryAdaptivePrimarySource(exact),null);live=false;assert.equal(actual.adaptivePreviewMeasuredSourceMatches(exact,'正確譯文',2),false);
 });
 
-test('actual ordinary authored color refusal carries only closed owner hash and specific terminal style reason',async()=>{
- const f=await actualOwner(false,false,false,true),stages=[];
+test('actual ordinary mixed authored color refusal carries only closed owner hash and specific terminal style reason',async()=>{
+ const f=await actualOwner(false,false,false,'mixed'),stages=[];
  try{
   const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
   assert.equal(token,null,'existing refusal must remain held');
@@ -183,4 +183,23 @@ test('actual one-line ordinary native owner with current complete target reaches
   }finally{await reader.destroy();}
   f.body.result[f.ordinal]='替代內容';assert.equal(readAdaptiveParagraphSource(token),null);f.body.result[f.ordinal]=f.committedTarget;assert.equal(readAdaptiveParagraphSource(token),null,'sticky invalid after ABA');assert.equal(readOrdinaryDraftNativeOwner(f.ordinaryDraftOwner,args),null);
  }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
+});
+
+// Actual authored uniform source only. Never construct a target or Save candidate.
+test('actual uniform authored color owner source-only preserves exact ink and refuses forged or stale token',async()=>{
+ const f=await actualOwner(false,false,false,true),stages=[];
+ try{
+  const {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent,resolveUniformAdaptiveParagraphStyles}=await import('../src/pdf-adaptive-paragraph-style.mjs');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});
+  assert.ok(token,'actual uniform authored source-only must pass, last stage '+stages.at(-1));
+  const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.draftOnly&&proof.semanticApproved===false&&proof.paintAuthority===false&&proof.sourceOnly===true&&proof.physicalAcceptance==='held');
+  assert.deepEqual(proof.baseStyle,{ink:'#cc3366',bold:false,italic:false});assert.deepEqual(proof.styles,[]);
+  const policy=readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget);assert.ok(policy&&policy.styleProjection==='authored-uniform-owner');assert.deepEqual(policy.sourceInkRows,[['#cc3366'],['#cc3366']]);assert.deepEqual(policy.palette,['#cc3366']);
+  assert.equal(readRecoveredAuthoredInkPolicy({...proof.authoredInkPolicy},f.committedTarget),null);assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,'替代內容'),null);
+  assert.equal(resolveUniformAdaptiveParagraphStyles({source:f.section.units[f.ordinal].orig,target:f.committedTarget,authoredProof:{roles:[{text:f.section.units[f.ordinal].orig,ink:'#cc3366',bold:false,italic:false}]},current}),null);
+  const fullRun={text:f.committedTarget,start:0,end:f.committedTarget.length,ink:'#cc3366',bold:false,italic:false};
+  assert.equal(recoveredAuthoredTargetRunsCurrent(proof.authoredInkPolicy,f.committedTarget,[fullRun]),true);
+  for(const changed of [{ink:'#000000'},{bold:true},{italic:true}])assert.equal(recoveredAuthoredTargetRunsCurrent(proof.authoredInkPolicy,f.committedTarget,[{...fullRun,...changed}]),false);
+  f.body.result[f.ordinal]='替代內容';assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget),null);assert.equal(readAdaptiveParagraphSource(token),null);
+ }finally{await f.task.destroy();}
 });

@@ -126,12 +126,26 @@ export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onR
 // Unknown translated emphasis uses that member's real base style, never
 // leaves the correct target English or invents a different foreground.
 import {projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
-import {readAdaptiveRecoveredAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
-const recoveredInkPolicies=new WeakMap();
+import {readAdaptiveRecoveredAuthoredColorRoles,readAdaptiveUniformAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
+const recoveredInkPolicies=new WeakMap(),uniformInkPolicies=new WeakMap();
 const inkRGB=s=>typeof s==='string'&&/^#[0-9a-f]{6}$/iu.test(s)?s.toLowerCase():null;
 export function readRecoveredAuthoredInkPolicy(token,target){
+ const uniform=uniformInkPolicies.get(token);
+ if(uniform){if(uniform.target!==target)return null;try{uniform.valid=Boolean(uniform.valid&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof)&&uniform.current()===true&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof));return uniform.valid?uniform.data:null;}catch{uniform.valid=false;return null;}}
  const p=recoveredInkPolicies.get(token);if(!p||p.target!==target)return null;
  try{p.valid=Boolean(p.valid&&p.physical.current()===true&&!!readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets)&&p.current()===true&&p.physical.current()===true&&!!readAdaptiveRecoveredAuthoredColorRoles(p.authoredProof,p.physical,p.targets));return p.valid?p.data:null;}catch{p.valid=false;return null;}
+}
+// The whole ordinary owner has one genuinely authored foreground and
+// font trait role. No per-word guessed mapping or mixed-color flattening.
+export function resolveUniformAdaptiveParagraphStyles({source,target,authoredProof,current}={}){
+ try{
+  const rows=readAdaptiveUniformAuthoredColorRoles(authoredProof);
+  if(!rows?.length||typeof source!=='string'||typeof target!=='string'||!target.trim()||!compileNativeMicroUnitIdentity(source)?.exact(rows.flat().map(r=>r.text).join(''))||typeof current!=='function'||current()!==true)return null;
+  const all=rows.flat(),baseStyle=role(all[0]);if(!valid(all[0])||baseStyle.ink==='#000000'||!all.every(r=>valid(r)&&same(r,baseStyle))||!readAdaptiveUniformAuthoredColorRoles(authoredProof))return null;
+  const data=freeze({sourceInkRows:rows.map(()=>[baseStyle.ink]),palette:[baseStyle.ink],target,baseStyle,styles:[],styleProjection:'authored-uniform-owner',sourceOnly:true,paintAuthority:false}),token=Object.freeze({});
+  uniformInkPolicies.set(token,{authoredProof,target,current,valid:true,data});
+  return readRecoveredAuthoredInkPolicy(token,target)?Object.freeze({plan:Object.freeze({baseStyle:data.baseStyle,styles:data.styles}),token}):null;
+ }catch{return null;}
 }
 // Bind target color and traits to exact committed target offsets. The
 // policy may choose a source-derived base when translation emphasis is

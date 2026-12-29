@@ -11,7 +11,7 @@ import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {createAdaptiveIsolatedVariantReader} from './adaptive-isolated-variant-reader.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
-import {resolveAdaptiveParagraphStyles,mergeAdaptiveUnderlineStyles,resolveRecoveredAdaptiveParagraphStyles} from './pdf-adaptive-paragraph-style.mjs';
+import {resolveAdaptiveParagraphStyles,mergeAdaptiveUnderlineStyles,resolveRecoveredAdaptiveParagraphStyles,resolveUniformAdaptiveParagraphStyles} from './pdf-adaptive-paragraph-style.mjs';
 import {renderText,verifySavedProcedure} from './core.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
 import {readPublisherResidueToolRelation,resolvePublisherResidueToolCommittedTarget} from './publisher-residue-tool-relations.mjs';
@@ -304,6 +304,12 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   if(!semanticRuns)return scopedHold('ordinary-primary-source-style-semantic-held','s1');
   let plainRefusal=null,recoveredRefusal=null,underlineRefusal=null;
   let plainStylePlan=resolveAdaptiveParagraphStyles({source:styleSource,target,runs:semanticRuns,context:styleContext,edition,page,ordinal:selectedRows[0].ordinal,approvedTargetCurrent:live,committedTarget:target,onRefusal:code=>{plainRefusal=code;}}),authoredInkPolicy=null;
+  // Exact uniform authored foreground is a distinct private Preview-only
+  // path. Do not replace mixed roles, underlines or protected overlaps.
+  if(!plainStylePlan&&plainRefusal==='p5'&&!ownerRole&&!selectedRows[0].physical&&!marks.length&&overlapPlan.crossed===0){
+   const reading=resolveUniformAdaptiveParagraphStyles({source:styleSource,target,authoredProof:authored,current:live});
+   if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
+  }
   if(!plainStylePlan&&ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical&&groupMembers?.length===2&&!marks.length){
    const reading=resolveRecoveredAdaptiveParagraphStyles({physical:selectedRows[0].physical,authoredProof:authored,sourceRunsByLine,targets:groupMembers.map(i=>section.units[i].tr),current:live,onRefusal:code=>{recoveredRefusal=code;}});
    if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
