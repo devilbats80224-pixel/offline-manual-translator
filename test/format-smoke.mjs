@@ -14,7 +14,7 @@ const t='Degas Heater AB-042';
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:p><w:r><w:t>A translucent calibration token marks the inspection record.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
@@ -168,6 +168,10 @@ try {
    assert.ok(linkedParagraph,'Word link fixture was not preserved in export');
    assert.match(linkedParagraph,/<w:t>[^<]*晶圓[^<]*<\/w:t>[\s\S]*?<w:hyperlink w:anchor="fixtureJump">[\s\S]*?<w:t>[^<]*腔室[^<]*<\/w:t>[\s\S]*?<\/w:hyperlink>[\s\S]*?<w:t>[^<]*晶圓(?:匣|盒)[^<]*<\/w:t>/u,
      'Word text on both sides of an embedded hyperlink must not be moved across that hyperlink');
+   const independentDraft=translated.join('\n').split('\n').find(line=>/校正（calibration）/u.test(line)&&/檢查（inspection）/u.test(line));
+   assert.ok(independentDraft&&/\p{Script=Han}/u.test(independentDraft)&&!/[A-Za-z]{2,}/u.test(independentDraft.replace(/（[^）]*）/gu,'')),
+     'A source-bound approved alias must permit the complete ordinary Office draft, not a fragment of untranslated English');
+
 
   }else if(name.endsWith('.pptx')){
    assert.match(f.suggestedFilename(),/\.pptx$/u);
@@ -343,6 +347,42 @@ try {
  await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
  assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
+ // Migrate a genuine old unresolved Office receipt without touching normal
+ // saved rows or invalidating the complete exact-file history identity.
+ const oldSource='A translucent calibration token marks the inspection record.';
+ const previousRows=await page.evaluate(async ({name,oldSource})=>{
+  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('paperflow-document-history-v1');q.onsuccess=()=>resolve(q.result);q.onerror=reject;});
+  try{return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('docs','readwrite'),store=tx.objectStore('docs'),q=store.getAll();
+   let rows;
+   q.onsuccess=()=>{
+    const record=q.result.find(r=>r.name===name);
+    if(!record){reject(Error('Expected actual saved Word receipt'));return;}
+    const section=record.body.find(s=>s.lines.includes(oldSource)),i=section?.lines.indexOf(oldSource);
+    if(!section||i<0){reject(Error('Missing old Office source'));return;}
+    rows=record.body.flatMap(s=>s.lines.map((source,i)=>({source,target:s.result[i]})));
+    section.result[i]='A translucent 校正（calibration） token marks the 檢查（inspection） record.';
+    (section.unresolved??=section.lines.map(()=>false))[i]=true;
+    section.review=true;record.status='draft';record.exportMeta.warningCount++;
+    store.put(record,record.key);
+   };
+   tx.oncomplete=()=>resolve(rows);tx.onerror=reject;tx.onabort=reject;
+  });}finally{db.close();}
+ },{name:docxName,oldSource});
+ const recovered=await ctx.newPage();
+ await recovered.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60_000});
+ await recovered.locator('#file').setInputFiles({name:docxName,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(inputs[0][1])});
+ await recovered.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
+ assert.equal(await recovered.locator('.doc-tab').getAttribute('data-history-restored'),'true');
+ const currentRows=await recovered.locator('#results pre[data-side="translation"]').allTextContents();
+ const expectedRows=previousRows.map(r=>r.target).join('\n').split('\n');
+ assert.deepEqual(currentRows.join('\n').split('\n'),expectedRows,
+   'Restored Office receipt must repair exactly the stale row and retain other saved rows');
+ const recoveryWitness=await recovered.evaluate(()=>globalThis.__formatAutoLifecycleWitness());
+ assert.equal(recoveryWitness.operations['translation-inference']?.posts,2,'Only one stale row inference plus engine safety check; no other saved row gets model inference');
+ await recovered.waitForFunction(()=>document.querySelector('#history-status').textContent.includes('已自動保存譯文'));
+ await recovered.close();
+
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');
 }finally{if(!closed)await browser.close();}
