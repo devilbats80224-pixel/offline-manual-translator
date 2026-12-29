@@ -30,7 +30,7 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
 });
 test('only exact prior-reviewed source-context target fingerprints enter the bundled candidate',async()=>{
  const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
- assert.equal(H(bytes),'1a933b68b1649bf5e7058cb9fe0cd0a7bdec78117793a838875ca3d50e870e82');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,356);
+ assert.equal(H(bytes),'1a417b570eedf1c26cdc4c479ff3b9eff0b4b97806dd1d7956a3884ce1fe7e8e');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,358);
  const baseline={schema:seed.schema,rows:seed.rows.slice(0,127)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');
  const queryPairs=manifest.rows.filter(r=>verifiedPublicQuerySource(r.sha256)===r.sourceUrl).map(r=>[r.sha256,r.sourceUrl]).sort((a,b)=>a[0].localeCompare(b[0]));
  assert.equal(H(JSON.stringify(queryPairs)),'f98da762327eadf67ea03721713a3c3c1fc0d7e79136b3a9e7c84e10716c4b62');
@@ -40,7 +40,7 @@ test('only exact prior-reviewed source-context target fingerprints enter the bun
  for(const r of backfill.rows){const a=targets.get(r.sourceSHA)??new Set();a.add(r.targetSHA);targets.set(r.sourceSHA,a);}
  for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),priorQueryEditions.has(r.edition)?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
  assert.equal(new Set(seed.rows.map(r=>r.edition)).size,41);
- assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,190);
+ assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,192);
 });
 
 test('nine newly current-source-reproved prior v2 entries append without displacing the original107',()=>{
@@ -158,7 +158,14 @@ test('P3 forty-one current independently reviewed source bindings append without
 test('P4 twenty-six actual selected current owner bindings preserve previous330 exactly, no new query authority',()=>{
  const prior={schema:seed.schema,rows:seed.rows.slice(0,330)};
  assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'0ce0a4fe28e12a795a7538653cd4953edea92fbf53f30ebee48481002ef3be1f');
- const added=seed.rows.slice(330);assert.equal(added.length,26);
+ const added=seed.rows.slice(330,356);assert.equal(added.length,26);
  assert.equal(H(JSON.stringify(added.map(r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]))),'c7604118e0d7a762f36268e43122fa9478948d506d0644523c5151b92695733f');
  assert.ok(added.every(r=>H(r.translation)===r.targetSha&&verifiedPublicSource(r.edition)));
+});
+
+test('P5 Fo33 two actual current owner and whole-profile reproof records append without broader scope or query authority',async()=>{
+ const prior={schema:seed.schema,rows:seed.rows.slice(0,356)};assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'1a933b68b1649bf5e7058cb9fe0cd0a7bdec78117793a838875ca3d50e870e82');
+ const added=seed.rows.slice(356);assert.deepEqual(added.map(r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),[["fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a","59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",1,"85842dbf07e455db77ef9afad3fb8bdd08bbcd04293ce78db068085cc940a0b9","47dec4a33525ec4223bf4125078b18656bca21bdc0f128e3309cbb3124dd5903","9c200c5ef656e2add371d1d37e8d0b0dc22a906c4f2ab9aad8518ecfc6490256","7843bcf68b03992b93b9d65facec7df7fa9b5b8137e7af6ac622ae57b45692cd"],["fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a","59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",8,"222f3d8d38c275c7093956b8d6285dd21e49f861ee963ee5127e580def7aaf11","82c4629aee47994b36c3213a93224a2c71a19f150b567d224fc60ed545354b1d","b0990aaba6b730311659f01a8bce8bd128870cabcc6f197213d07dde61c1ac78","ad79795a02f6a1426bd2abb1f49e93ef32e996bdd6e3880a0b2b634e41b07c6c"]]);
+ assert.ok(added.every(r=>H(r.translation)===r.targetSha&&verifiedPublicSource(r.edition)));
+ for(const r of added){const doc={fileDigest:r.edition,renderComparison(){}},section={p:r.page,units:[]};assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'litho',scope:r.scope})).size,0);assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'fab',scope:r.scope})).size,0,'missing current live proof stays held');}
 });

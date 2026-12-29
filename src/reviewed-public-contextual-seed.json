@@ -3560,6 +3560,26 @@
       "pageSha": "8505f4bd3155ccac5ed6dba4dd6c4ef8c474aa4fce10e9a92a4f5c8df24f8c7f",
       "reviewSha": "a586b2b4dd648ee0bc7c644cabbf8de747594b280188fcb0c451f9c6add8e3f2",
       "translation": "具有陶瓷、陽極氧化鋁及聚醯胺表面的 TEL DRM 蝕刻設備"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 1,
+      "unitSha": "85842dbf07e455db77ef9afad3fb8bdd08bbcd04293ce78db068085cc940a0b9",
+      "targetSha": "47dec4a33525ec4223bf4125078b18656bca21bdc0f128e3309cbb3124dd5903",
+      "pageSha": "9c200c5ef656e2add371d1d37e8d0b0dc22a906c4f2ab9aad8518ecfc6490256",
+      "reviewSha": "7843bcf68b03992b93b9d65facec7df7fa9b5b8137e7af6ac622ae57b45692cd",
+      "translation": "LAM 9600 金屬蝕刻機台，或同等設備"
+    },
+    {
+      "scope": "fab:document-59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 8,
+      "unitSha": "222f3d8d38c275c7093956b8d6285dd21e49f861ee963ee5127e580def7aaf11",
+      "targetSha": "82c4629aee47994b36c3213a93224a2c71a19f150b567d224fc60ed545354b1d",
+      "pageSha": "b0990aaba6b730311659f01a8bce8bd128870cabcc6f197213d07dde61c1ac78",
+      "reviewSha": "ad79795a02f6a1426bd2abb1f49e93ef32e996bdd6e3880a0b2b634e41b07c6c",
+      "translation": "更換擺動閥步進馬達："
     }
   ]
 }
