@@ -25,18 +25,21 @@ function residueToolSpan(source,target,ctx,minor,committedTarget){
  return {start:at,end:at+targetFocus.length,...role(minor)};
 }
 
-export function resolveAdaptiveParagraphStyles({source,target,runs,context,edition,page,ordinal,approvedTargetCurrent=()=>false,committedTarget}={}){
+export function resolveAdaptiveParagraphStyles({source,target,runs,context,edition,page,ordinal,approvedTargetCurrent=()=>false,committedTarget,onRefusal}={}){
+ const refuse=code=>{try{onRefusal?.(code);}catch{}return null;};
  try{
   if(typeof source!=='string'||typeof target!=='string'||!source.trim()||!target.trim()||!Array.isArray(runs)||!runs.length||
-    runs.length>300||runs.some(r=>!valid(r))||!compileNativeMicroUnitIdentity(source)?.exact(runs.map(r=>r.text).join(''))||approvedTargetCurrent()!==true)return null;
+    runs.length>300||runs.some(r=>!valid(r)))return refuse('p1');
+  if(!compileNativeMicroUnitIdentity(source)?.exact(runs.map(r=>r.text).join('')))return refuse('p2');
+  if(approvedTargetCurrent()!==true)return refuse('p3');
   const totals=new Map();for(const r of runs){const key=JSON.stringify(role(r)),record=totals.get(key)??{style:role(r),weight:0};record.weight+=normal(r.text).length;totals.set(key,record);}
   const ranked=[...totals.values()].sort((a,b)=>b.weight-a.weight);
-  if(!ranked.length||ranked[1]?.weight===ranked[0].weight)return null;
+  if(!ranked.length||ranked[1]?.weight===ranked[0].weight)return refuse('p4');
   const baseStyle=ranked[0].style;
   // This neutral-ink carrier retains exact bold/italic variants. Other
   // authored foreground colors use the existing independent color witness
   // lane rather than a generalized near-color or guessed paint mapping.
-  if(ranked.some(r=>r.style.ink!=='#000000'))return null;
+  if(ranked.some(r=>r.style.ink!=='#000000'))return refuse('p5');
   const minors=[];let next=null;
   for(const r of runs){
    if(!normal(r.text))continue;
@@ -44,17 +47,18 @@ export function resolveAdaptiveParagraphStyles({source,target,runs,context,editi
    if(next&&same(role(next),role(r)))next.text+=r.text;
    else {next={...role(r),text:r.text};minors.push(next);}
   }
-  if(!minors.length)return approvedTargetCurrent()===true?freeze({baseStyle,styles:[]}):null;
+  if(!minors.length)return approvedTargetCurrent()===true?freeze({baseStyle,styles:[]}):refuse('p3');
   let styles=null;
   if(minors.length===1){const exact=residueToolSpan(source,target,context,minors[0],committedTarget);if(exact)styles=[exact];}
   if(!styles){
    const plan=pdfEmphasisPlan(runs,target,{source,edition,page,ordinal});
-   if(!plan||!same({...plan.base,ink:plan.base.ink??'#000000'},baseStyle)||plan.spans.length!==minors.length)return null;
+   if(!plan||!same({...plan.base,ink:plan.base.ink??'#000000'},baseStyle)||plan.spans.length!==minors.length)return refuse('p6');
    styles=plan.spans.map((span,i)=>{const at=exactOnce(target,span.target),s={ink:span.ink??'#000000',bold:span.bold,italic:span.italic};return at<0||!same(s,role(minors[i]))?null:{start:at,end:at+span.target.length,...s};});
   }
-  if(styles.some(x=>!x)||styles.some((x,i)=>i&&x.start<styles[i-1].end)||approvedTargetCurrent()!==true)return null;
+  if(styles.some(x=>!x)||styles.some((x,i)=>i&&x.start<styles[i-1].end))return refuse('p7');
+  if(approvedTargetCurrent()!==true)return refuse('p3');
   return freeze({baseStyle,styles});
- }catch{return null;}
+ }catch{return refuse('p8');}
 }
 
 // Exact reviewed whole content and ordered source-emphasis correspondences.
@@ -92,26 +96,27 @@ const underlinePins=new Map([
  ['4b030d50a48ae963581080a76e6f407e5161fac8d0d1bc3c66887ebf9219858d','精細曝光陣列（Exposure Array）','精細曝光陣列（Exposure Array）']]]]
 ]);
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
-export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows}={}){
+export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onRefusal}={}){
+ const refuse=code=>{try{onRefusal?.(code);}catch{}return null;};
  try{
-  if(!plan||!Array.isArray(marks)||!Array.isArray(shows))return null;
+  if(!plan||!Array.isArray(marks)||!Array.isArray(shows))return refuse('u1');
   if(!marks.length)return plan;
-  const pin=underlinePins.get(sha(source));if(!pin||pin[0]!==sha(target)||pin[1].length!==marks.length)return null;
+  const pin=underlinePins.get(sha(source));if(!pin||pin[0]!==sha(target)||pin[1].length!==marks.length)return refuse('u2');
   const spans=[];let prior=-1;
   for(const [i,m] of marks.entries()){
    const [sourceSha,context,part]=pin[1][i],indices=m.showIndices??[m.showIndex],at=shows.findIndex(v=>v.i===m.showIndex),q=shows[at],group=shows.slice(at,at+indices.length);
-   if(!q||!Array.isArray(indices)||!indices.length||indices.length>24||m.showIndex<=prior||group.length!==indices.length||group.some((v,j)=>v.i!==indices[j]||j&&v.i<=group[j-1].i)||m.sourceSpanSHA!==sourceSha||sha(group.map(v=>v.text).join(''))!==sourceSha||m.ink!=='#000000')return null;
+   if(!q||!Array.isArray(indices)||!indices.length||indices.length>24||m.showIndex<=prior||group.length!==indices.length||group.some((v,j)=>v.i!==indices[j]||j&&v.i<=group[j-1].i)||m.sourceSpanSHA!==sourceSha||sha(group.map(v=>v.text).join(''))!==sourceSha||m.ink!=='#000000')return refuse('u3');
    prior=indices.at(-1);
-   const a=exactOnce(target,context),b=exactOnce(context,part);if(a<0||b<0)return null;
+   const a=exactOnce(target,context),b=exactOnce(context,part);if(a<0||b<0)return refuse('u4');
    const h=(q.bounds[3]-q.bounds[1])/1.1,baseline=q.bounds[1]+.22*h,underlineOffset=(baseline-m.bounds[3])/h,underlineThickness=(m.bounds[3]-m.bounds[1])/h;
-   if(!Number.isFinite(underlineOffset)||!Number.isFinite(underlineThickness)||underlineOffset<.06||underlineOffset>.31||underlineThickness<=0||underlineThickness>.14||underlineOffset+underlineThickness>.31)return null;
+   if(!Number.isFinite(underlineOffset)||!Number.isFinite(underlineThickness)||underlineOffset<.06||underlineOffset>.31||underlineThickness<=0||underlineThickness>.14||underlineOffset+underlineThickness>.31)return refuse('u5');
    spans.push({start:a+b,end:a+b+part.length,underlineOffset,underlineThickness});
   }
-  if(spans.some((r,i)=>i&&r.start<spans[i-1].end))return null;
+  if(spans.some((r,i)=>i&&r.start<spans[i-1].end))return refuse('u6');
   const points=[...new Set([...plan.styles,...spans].flatMap(r=>[r.start,r.end]))].sort((a,b)=>a-b),styles=[];
   for(let i=0;i+1<points.length;i++){const start=points[i],end=points[i+1],s=plan.styles.find(r=>r.start<=start&&r.end>=end),u=spans.find(r=>r.start<=start&&r.end>=end);if(s||u)styles.push({start,end,...role(s??plan.baseStyle),...(u?{underlineOffset:u.underlineOffset,underlineThickness:u.underlineThickness}:{})});}
   return freeze({baseStyle:plan.baseStyle,styles});
- }catch{return null;}
+ }catch{return refuse('u7');}
 }
 
 // Exact current recovered source prose is already independently approved
@@ -142,20 +147,21 @@ export function recoveredAuthoredTargetRunsCurrent(token,target,runs){
   return at===target.length&&!!readRecoveredAuthoredInkPolicy(token,target);
  }catch{return false;}
 }
-export function resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof,sourceRunsByLine=null,targets,current}={}){
+export function resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof,sourceRunsByLine=null,targets,current,onRefusal}={}){
+ const refuse=code=>{try{onRefusal?.(code);}catch{}return null;};
  try{
-  const verified=readAdaptiveRecoveredAuthoredColorRoles(authoredProof,physical,targets);if(!verified||sourceRunsByLine!==null&&(!Array.isArray(sourceRunsByLine)||sourceRunsByLine.length!==verified.length||verified.some((row,i)=>{const r=Object.getOwnPropertyDescriptor(sourceRunsByLine,String(i))?.value;return !Array.isArray(r)||r.length!==row.length||row.some((q,j)=>{const x=Object.getOwnPropertyDescriptor(r,String(j))?.value;return !x||['text','ink','bold','italic'].some(k=>!Object.is(Object.getOwnPropertyDescriptor(x,k)?.value,q[k]));});})))return null;sourceRunsByLine=verified;
-  if(!physical?.current()||sourceRunsByLine.length!==physical.rows.length||!Array.isArray(targets)||targets.length!==physical.sources.length||targets.some(t=>typeof t!=='string'||!t.trim())||typeof current!=='function')return null;
+  const verified=readAdaptiveRecoveredAuthoredColorRoles(authoredProof,physical,targets);if(!verified||sourceRunsByLine!==null&&(!Array.isArray(sourceRunsByLine)||sourceRunsByLine.length!==verified.length||verified.some((row,i)=>{const r=Object.getOwnPropertyDescriptor(sourceRunsByLine,String(i))?.value;return !Array.isArray(r)||r.length!==row.length||row.some((q,j)=>{const x=Object.getOwnPropertyDescriptor(r,String(j))?.value;return !x||['text','ink','bold','italic'].some(k=>!Object.is(Object.getOwnPropertyDescriptor(x,k)?.value,q[k]));});})))return refuse('r1');sourceRunsByLine=verified;
+  if(!physical?.current()||sourceRunsByLine.length!==physical.rows.length||!Array.isArray(targets)||targets.length!==physical.sources.length||targets.some(t=>typeof t!=='string'||!t.trim())||typeof current!=='function')return refuse('r2');
   const raw=sourceRunsByLine.flat(),semantic=projectNativeRunInCelsiusStyleRuns(physical,raw);
-  if(!semantic||raw.some(r=>!valid(r))||current()!==true||!physical.current())return null;
-  const chars=[];for(const r of semantic){const style={...role(r),ink:inkRGB(r.ink)};if(!style.ink)return null;for(const c of normal(r.text))for(let i=0;i<c.length;i++)chars.push(style);}
+  if(!semantic||raw.some(r=>!valid(r))||current()!==true||!physical.current())return refuse('r3');
+  const chars=[];for(const r of semantic){const style={...role(r),ink:inkRGB(r.ink)};if(!style.ink)return refuse('r4');for(const c of normal(r.text))for(let i=0;i<c.length;i++)chars.push(style);}
   const dominant=styles=>{const totals=new Map();for(const r of styles){const k=JSON.stringify(r),q=totals.get(k)??{style:r,n:0};q.n++;totals.set(k,q);}return [...totals.values()].sort((a,b)=>b.n-a.n)[0]?.style;};
-  const baseStyle=dominant(chars);if(!baseStyle)return null;
+  const baseStyle=dominant(chars);if(!baseStyle)return refuse('r5');
   const sourceInkRows=sourceRunsByLine.map(rr=>[...new Set(rr.map(r=>inkRGB(r.ink)))]),palette=[...new Set(chars.map(r=>r.ink))];
-  if(sourceInkRows.some(a=>!a.length||a.some(x=>!x)))return null;
+  if(sourceInkRows.some(a=>!a.length||a.some(x=>!x)))return refuse('r5');
   const target=targets.join(' '),styles=[];let srcAt=0,dstAt=0;
   for(const [i,source] of physical.sources.entries()){
-   const text=targets[i],n=normal(source).length,member=chars.slice(srcAt,srcAt+n),memberStyle=dominant(member);if(!memberStyle||member.length!==n)return null;
+   const text=targets[i],n=normal(source).length,member=chars.slice(srcAt,srcAt+n),memberStyle=dominant(member);if(!memberStyle||member.length!==n)return refuse('r6');
    // Exact literal tokens are preserved only when the same unique
    // full token exists in this exact source and committed target member.
    const tokens=[...source.matchAll(/[A-Za-z][A-Za-z0-9®™-]*|\d+(?:\.\d+)?(?:°C)?/gu)],overrides=[];
@@ -166,14 +172,14 @@ export function resolveRecoveredAdaptiveParagraphStyles({physical,authoredProof,
     overrides.push({start:at,end:at+literal.length,...style});
    }
    overrides.sort((a,b)=>a.start-b.start);
-   if(overrides.some((r,j)=>j&&r.start<overrides[j-1].end))return null;
+   if(overrides.some((r,j)=>j&&r.start<overrides[j-1].end))return refuse('r7');
    const points=[...new Set([0,text.length,...overrides.flatMap(r=>[r.start,r.end])])].sort((a,b)=>a-b);
    for(let j=0;j+1<points.length;j++){const lo=points[j],hi=points[j+1],r=overrides.find(q=>q.start<=lo&&q.end>=hi)??memberStyle;if(!same(r,baseStyle))styles.push({start:dstAt+lo,end:dstAt+hi,...role(r)});}
    srcAt+=n;dstAt+=text.length+1;
   }
-  if(srcAt!==chars.length||current()!==true||!physical.current())return null;
+  if(srcAt!==chars.length||current()!==true||!physical.current())return refuse('r8');
   const data=freeze({sourceInkRows,palette,target,baseStyle,styles,styleProjection:'authored-member-base-and-literal',sourceOnly:true,paintAuthority:false}),token=Object.freeze({});
   recoveredInkPolicies.set(token,{physical,authoredProof,targets:Object.freeze(targets.slice()),target,current,valid:true,data});
-  return readRecoveredAuthoredInkPolicy(token,target)?Object.freeze({plan:Object.freeze({baseStyle:data.baseStyle,styles:data.styles}),token}):null;
- }catch{return null;}
+  return readRecoveredAuthoredInkPolicy(token,target)?Object.freeze({plan:Object.freeze({baseStyle:data.baseStyle,styles:data.styles}),token}):refuse('r8');
+ }catch{return refuse('r9');}
 }
