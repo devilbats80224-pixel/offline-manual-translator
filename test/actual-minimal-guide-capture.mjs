@@ -89,24 +89,24 @@ try{
    await shot('relation-detail',['#relation-detail']);
    // Exercise actual local dictionary persistence; unique synthetic UI test
    // data never enters the checked public corpus and is erased in this context.
-   const customSource='ui minimal review sample term';
+   const customSource='wafer alignment reference pin';
    await page.locator('#relation-add').click();
    await page.locator('#relation-edit-source').fill(customSource);
-   await page.locator('#relation-edit-target').fill('使用者測試譯詞');
+   await page.locator('#relation-edit-target').fill('晶圓對位參考銷');
    await page.getByRole('button',{name:'儲存',exact:true}).click();
    await expect(page.locator('#relation-count')).toContainText('已儲存');
    await page.locator('#relation-search').fill(customSource);
    await expect(page.locator('.relation-row')).toHaveCount(1);
    await page.locator('.relation-row').click();
    await page.getByRole('button',{name:'編輯',exact:true}).click();
-   await page.locator('#relation-edit-target').fill('使用者更新譯詞');
+   await page.locator('#relation-edit-target').fill('晶圓校準定位銷');
    await page.getByRole('button',{name:'儲存',exact:true}).click();
-   await expect(page.locator('.relation-row')).toContainText('使用者更新譯詞');
+   await expect(page.locator('.relation-row')).toContainText('晶圓校準定位銷');
    if(mode==='desktop'){
     await page.reload({timeout:90000});
     await page.waitForFunction(()=>!document.getElementById('file').disabled,{timeout:15000});
     await openUtility(page,'relations');await page.locator('#relation-search').fill(customSource);
-    await expect(page.locator('.relation-row')).toContainText('使用者更新譯詞',{timeout:15000});
+    await expect(page.locator('.relation-row')).toContainText('晶圓校準定位銷',{timeout:15000});
    }
    await page.locator('.relation-row').click();
    await page.getByRole('button',{name:'保留',exact:true}).click();
@@ -138,6 +138,17 @@ try{
    await shot('relation-local',['#relation-detail .relation-row-actions']);
    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();
    await expect(localRow).toHaveCount(0);
+   // This is the real scoped review operation from the guide; saved public
+   // built-in result editions are intentionally not local retained documents.
+   await openUtility(page,'storage');
+   const trashed=page.locator('#recycle-list .recycle-row').filter({hasText:localSource});
+   await expect(trashed).toBeVisible();await expect(trashed).toContainText('AMAT Endura');
+   await expect(page.locator('#recycle-list .recycle-row').first()).toContainText(localSource);
+   await shot('recycle',['#recycle-list .recycle-row:first-child .compact-actions']);
+   await trashed.getByRole('button',{name:'還原',exact:true}).click();await expect(trashed).toHaveCount(0);
+   await openUtility(page,'relations');await page.locator('#relation-search').fill(localSource);
+   await expect(localRow).toHaveCount(1);await localRow.click();
+   page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();await expect(localRow).toHaveCount(0);
    // Never allow egress when the real public source is loaded into this capture.
    await openUtility(page,'settings');await page.locator('#online-lookup-mirror').uncheck();await expect(page.locator('#utility-close')).toBeVisible();await page.locator('#utility-close').click();await expect(page.locator('#utility-panel')).toBeHidden();await expect(page.locator('#drop')).toBeVisible();
    await page.locator('#file').setInputFiles({name:sourceName,mimeType:'application/pdf',buffer:original});
@@ -163,11 +174,11 @@ try{
    assert.equal(await page.locator('#save').count(),1);
    assert.equal(outward,0);assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0});
+   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0,localScopedReviewRecycled:true,localScopedReviewRestored:true});
   }finally{await context.close();await browser.close();}
  }
 }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
 const sourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),sourceTree=execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8'}).trim();
-const receipt={schema:'translator-current-utility-guide-actual-v2',sourceCommit,sourceTree,shellSHA:H(await readFile('src/shell.html')),appSHA:H(await readFile('src/app.mjs')),htmlSHA,originalSHA,sourceName,sourcePages:8,publicPublisherSource:true,physicalPhone:false,actual,captures};
+const receipt={schema:'translator-current-utility-guide-actual-v3',sourceCommit,sourceTree,shellSHA:H(await readFile('src/shell.html')),appSHA:H(await readFile('src/app.mjs')),htmlSHA,originalSHA,sourceName,sourcePages:8,publicPublisherSource:true,physicalPhone:false,actual,captures};
 await writeFile(join(out,'capture.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
 console.log(JSON.stringify({captures:captures.length,actual,sourceCommit,htmlSHA,originalSHA}));
