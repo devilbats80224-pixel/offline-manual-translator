@@ -7,7 +7,7 @@ import {readNativeTypedRole} from './native-typed-role-source.mjs';
 import {prepareReviewedRecoveredNativeTargetPage} from './reviewed-recovered-native-target.mjs';
 import {prepareNativeTypedOccurrence,readNativeTypedOccurrence,lookupNativeTypedOccurrence} from './native-typed-occurrence-memory.mjs';
 import {prepareVerifiedContextualLearning,readVerifiedContextualLearning,lookupVerifiedContextualMemory,prepareVerifiedContextualGroupLearning,lookupVerifiedContextualGroupMemory,reprovePendingVerifiedContextualProposal,reprovePendingVerifiedContextualGroupProposal} from './verified-contextual-memory.mjs';
-import {installVerifiedContextualBackfill} from './verified-contextual-backfill.mjs';
+import {installVerifiedContextualBackfill,readBundledVerifiedContextualBackfillPage} from './verified-contextual-backfill.mjs';
 import {captureFreshGenericAssociationReceipts,freshGenericAssociationReceiptsCurrent} from './fresh-generic-association-receipt.mjs';
 import {retainedNativePreviewDiagnostic} from './native-retained-preview.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,readReviewedNativeParagraphAdaptiveOwner} from './native-paragraph-physical-runtime.mjs';
@@ -4374,6 +4374,20 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          const receipt=publicSeedReadings.get(u);
          return receipt?.current()?receipt:null;
         };
+        // Earlier reviewed backfill was also bundled, but its normal consumer
+        // depended on installing a browser-local ledger. Use the same exact
+        // contextual proof directly from read-only package data instead.
+        const bundledBackfillReadings=new Map();
+        if(!syntheticPublic&&alternatePageContext){
+         for(const {ordinal,row} of readBundledVerifiedContextualBackfillPage(coverageDoc.fileDigest,s.p)){
+          const u=s.units[ordinal-1];
+          const blocked=()=>!u||batchOverridden(u)||batchReadings.has(u)||publicSeedReadings.has(u)||
+           memoryOption.checkbox.checked&&automaticMemory.some(v=>v.key===row.key&&(v.blocked===true||v.translation!==row.translation));
+          if(blocked())continue;
+          const receipt=await lookupVerifiedContextualMemory([row],{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked});
+          if(receipt?.current())bundledBackfillReadings.set(u,receipt);
+         }
+        }
         const batchDraft=(u,canonical=null)=>{const receipt=batchReadings.get(u);if(!receipt)return null;if(!receipt.current()||batchOverridden(u))throw Error('已核對句庫來源或詞庫已變動，請重新處理此頁。');return contextBatchDraft(receipt,u,canonical);};
         const syntheticRows=syntheticPublic?publicSyntheticRows(j.syntheticBinding,s):null;
         if(syntheticPublic&&!syntheticRows)throw Error('Synthetic reviewer source held');
@@ -4382,12 +4396,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
-        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
+        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
       }
       async function preparePageDraft(index){
         let preflight=preparedDocumentRelations.get(index);preparedDocumentRelations.delete(index);
         if(!preflight?.batchCurrent())preflight=await preparePageRelations(index);
-        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
+        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
         async function currentAutomaticHit(u,canonical=null){
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
@@ -4453,7 +4467,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // candidate. Preserve every earlier source/owner/batch/correction
         // authority, then independently preflight its complete ordinary
         // reading and automatic memory before assigning any group owner.
-        const intactLogicalSourceBlocked=u=>syntheticTargets.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(u.orig)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+        const intactLogicalSourceBlocked=u=>syntheticTargets.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||batchOverridden(u)||logicalGroupSourceBlocked(u.orig)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           publicTechnicalPhraseReading(publicTechnical,u)||readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||
           currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)});
         const groupMemory=automaticMemory,groupMemoryStamp=logicalGroupClaims.length?serializeAutomaticMemory(groupMemory):null;
@@ -4481,7 +4495,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           break;
          }
         }
-        const paragraphBlocked=(u,caption=null)=>splitClipUnits.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
+        const paragraphBlocked=(u,caption=null)=>splitClipUnits.has(u)||recoveredTargets.has(u)||publicSeedReadings.has(u)||bundledBackfillReadings.has(u)||batchOverridden(u)||sourceConflictFor(u.text,catalog,terms)||renderUnscopedRobotAxisHomeDraft(u.text,renderContext)||publicTechnicalPhraseReading(publicTechnical,u)||builtIn.has(u)||reviewedMemory.actions.has(u)||batchReadings.has(u)||privateRows?.get(u)!=null||
           readApprovedDomainRelation(u.text,renderContext.nativePageLines,renderContext)!==null&&(!caption||!closedPublisherCaptionMember(caption,u))||verifiedRecoveryForPdfUnit(s,u,coverageDoc.fileDigest)||readCassetteFeedLimit(u.text,j.cassetteFeedContext)?.verifiedProcedure||
           exactVerifiedEquipmentLabel(u.text,terms,renderContext.nativePageLines)||resolveVerifiedWipeDraft(u.text,renderContext)||verifiedNativeMaintenanceObjective(u.text,renderContext.nativePageLines,null)||
           resolveVerifiedAbrasiveBathDraft(u.text,renderContext)||resolveChamberComponentDraft(u.text,renderContext.nativePageLines,null)||resolveChamberMethodDraft(u.text,renderContext.nativePageLines,null)||
@@ -4730,6 +4744,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           let cachedDraft=null;
           let a=abrasiveBath??nativeObjective??(remembered!==null?{text:remembered,review:false,caution:preserveInstruction(u.text)}:lexicalLabel?{text:lexicalLabel,review:false,caution:false}:builtinText!==null?{text:builtinText,review:false,caution:true,verifiedProcedure:true}:autoHit!==null?{text:autoHit,review:false,caution:true,verifiedProcedure:true}:controlledDraft??(panelLabel?{text:panelLabel,review:false,caution:false}:null));
           if(!a&&!conflict){const seed=await freshPublicSeed(u);if(seed)return {u,a:{text:seed.text,caution:preserveInstruction(u.text),review:false},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:seed.current,priorSeedReceipt:seed};}
+          if(!a&&!conflict){const backfill=bundledBackfillReadings.get(u);if(backfill?.current())return {u,a:{text:backfill.text,caution:preserveInstruction(u.text),review:false,verifiedProcedure:true},remembered:null,builtinText:null,autoHit:null,fallbackCurrent:backfill.current};}
           if(!a)a=cachedDraft=readSourceBoundDraft(cache,cacheKey,memoArgs);
           if(!a&&coverageDoc.renderComparison&&u.boxes?.length>1){
            const group=await renderClosedNativeLabelGroup({doc:coverageDoc,page:s.p,unit:u,terms,profile:j.profile,context:renderContext,current:same,

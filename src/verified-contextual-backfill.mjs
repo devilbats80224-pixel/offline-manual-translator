@@ -9,19 +9,28 @@ const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const keyOf=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA]);
 const allowedState=new Set(['verified-relation','context-verified-relation','approved-complete','page-local-context-verified']);
 const fields=['key','translation','edition','page','ordinal','sourceSHA','targetSHA','contextSHA','reviewEvidenceSHA'];
-let verified=null;
+let verified=null,verifiedPageRows=null;const emptyPage=Object.freeze([]);
 function verifiedRows(){
  if(verified)return verified;
  if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||pack.rows.length!==421)return null;
  const source=new Map(bundledReviewedPairSourcePins().filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
- const keys=new Set(),rows=[];
+ const keys=new Set(),rows=[],pages=new Map();
  for(const r of pack.rows){
   if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.key,r.edition,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA].every(hex)||keys.has(r.key)||
     typeof r.translation!=='string'||r.translation.length>760||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSHA||!source.has(keyOf(r)))return null;
   const prior=source.get(keyOf(r));if(prior.target!==null&&prior.target!==r.translation)return null;
-  keys.add(r.key);rows.push(Object.freeze({key:r.key,translation:r.translation}));
+  keys.add(r.key);const row=Object.freeze({key:r.key,translation:r.translation});rows.push(row);
+  const k=r.edition+':'+r.page,list=pages.get(k)??[];
+  list.push(Object.freeze({ordinal:r.ordinal,row}));pages.set(k,list);
  }
+ verifiedPageRows=new Map([...pages].map(([key,list])=>[key,Object.freeze(list.slice())]));
  return verified=Object.freeze(rows);
+}
+// Immutable application input; this does not initialize, read or write a
+// browser ledger. The consumer must independently reprove every live owner.
+export function readBundledVerifiedContextualBackfillPage(edition,page){
+ if(!hex(edition)||!Number.isSafeInteger(page)||page<1||page>400||!verifiedRows())return emptyPage;
+ return verifiedPageRows.get(edition+':'+page)??emptyPage;
 }
 // Existing local precedence, caps and explicit clear remain intact. An
 // existing different/blocked key is held, never overwritten by a seed.

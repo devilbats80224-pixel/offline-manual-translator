@@ -23,15 +23,15 @@ test('fresh browser with optional memory disabled, bundled prior before cached d
  const f=await factory(false,sourceProof,owner=>blocked.has(owner),pairs,read,{}, {},'fab:document-x','fab',[],context,revision,current,{checkbox:{checked:false}});
  assert.equal(await f.freshPublicSeed(u),receipt,'memory-off browser must receive the exact approved target');
  assert.equal(reads,1);assert.equal(received.sourceProof,sourceProof);assert.equal(received.current,current);
- const resolve=new AsyncFunction('u','freshPublicSeed','readSourceBoundDraft','remembered',`
+ const resolve=new AsyncFunction('u','freshPublicSeed','readSourceBoundDraft','remembered','bundledBackfillReadings',`
  const abrasiveBath=null,nativeObjective=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null,conflict=false,cache=null,cacheKey=null,memoArgs=null,preserveInstruction=()=>false;
  ${draftSeam}
  return {a,cachedDraft};`);
  const cache=()=>{cacheCalls++;return {text:'舊草稿'};};
- const result=await resolve(u,f.freshPublicSeed,cache,null);
+ const result=await resolve(u,f.freshPublicSeed,cache,null,new Map());
  assert.equal(result.a.text,'核准譯文');assert.equal(result.priorSeedReceipt,receipt);assert.equal(cacheCalls,0);
- assert.equal((await resolve(u,f.freshPublicSeed,cache,'手動覆寫')).a.text,'手動覆寫');assert.equal(cacheCalls,0);
- blocked.add(u);assert.equal(await f.freshPublicSeed(u),null);assert.equal((await resolve(u,f.freshPublicSeed,cache,null)).a.text,'舊草稿');
+ assert.equal((await resolve(u,f.freshPublicSeed,cache,'手動覆寫',new Map())).a.text,'手動覆寫');assert.equal(cacheCalls,0);
+ blocked.add(u);assert.equal(await f.freshPublicSeed(u),null);assert.equal((await resolve(u,f.freshPublicSeed,cache,null,new Map())).a.text,'舊草稿');
  pairs.set(v,{});assert.equal(await f.freshPublicSeed(v),null);pairs.delete(v);live=false;assert.equal(await f.freshPublicSeed(v),null);
  assert.equal(reads,1);
  for(const [synthetic,proof] of [[true,sourceProof],[false,null]]){const skipped=await factory(synthetic,proof,()=>false,new Map(),read,{}, {},'fab:document-x','fab',[],context,revision,current,{checkbox:{checked:false}});assert.equal(skipped.publicSeedReadings.size,0);}
