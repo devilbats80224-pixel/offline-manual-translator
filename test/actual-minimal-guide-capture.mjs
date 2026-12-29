@@ -107,10 +107,10 @@ try{
    const stage=page.locator('#pdf-compare-stage[data-ready="true"]');
    if(!await stage.isVisible())await page.locator('#pdf-compare-open').click();
    await expect(stage).toBeVisible({timeout:35000});
-   await page.locator('#pdf-compare-range').fill('50');
+   await page.locator('#pdf-compare-range').evaluate(el=>{el.value='50';el.dispatchEvent(new Event('input',{bubbles:true}));});
    await shot('reading-entry',['#pdf-compare-range','#region-mode']);
-   await page.locator('#pdf-compare-range').fill('25');
-   assert.equal(await page.locator('#pdf-compare-range').inputValue(),'25');
+   await page.locator('#pdf-compare-range').focus();await page.keyboard.press('Home');await page.keyboard.press('ArrowRight');
+   assert.equal(await page.locator('#pdf-compare-range').inputValue(),'1');
    // This guide does not assert complete translation quality or successful export.
    assert.equal(await page.locator('#save').count(),1);
    assert.equal(outward,0);assert.deepEqual(errors,[]);
