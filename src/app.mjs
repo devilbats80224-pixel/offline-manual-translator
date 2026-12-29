@@ -16,6 +16,8 @@ import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
 import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows} from './relation-browser.mjs';
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
+import {mountRecyclePanel} from './recycle-panel.mjs';
+import {changeLocalMemoryRecycle} from './local-memory-recycle.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
 import {publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey} from './public-excerpt-research.mjs';
@@ -27,7 +29,7 @@ import {sopPageFocus,sopFocusPageSpan,openSopPageFocusReply} from './sop-page-fo
 import {waitForPackedOCR} from './embedded-ocr-package.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict,scopedLexicalRevision} from './scoped-lexical-resolution.mjs';
 import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.mjs';
-import {chooseLocalBackupDirectory,flushFolderRemovals,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
+import {chooseLocalBackupDirectory,flushFolderRecycleChanges,backupTermsDigest,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
 import {admitSopContextualSession} from './sop-contextual-session.mjs';
@@ -587,20 +589,11 @@ memoryOption.checkbox.onchange=()=>{
 };
 $('memory-clear').onclick=async()=>{
  if(fullSopOffline||memoryPending||loading)return;
- // Revoke synchronously before an in-flight paired draft can be published.
- memoryEpoch++;memoryNeedsRetry=false;
- corrections=[];automaticMemory=[];localCache.clear();$('terms').value=defaultTerms($('profile').value);
- memoryPending=true;setButtons();
- memoryBootstrap=(async()=>{
-  try{
-   const current=await vettedMemory.start();
-   await protectFolderDeletion({termRevision:current.revision+1},()=>vettedMemory.clear());
-   try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
-   $('memory-status').textContent='已清除本機已存詞句及本次匯入的修正。';
-  }catch{$('memory-status').textContent='無法確認清除，未標記成功。';}
-  finally{memoryPending=false;setButtons();}
- })();
- await memoryBootstrap;
+ try{
+  await applyMemoryRecycle({type:'move-all'});
+  try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
+  $('memory-status').textContent='已移至本機回收區，內建詞庫保留。';
+ }catch{$('memory-status').textContent='未能確認移入回收區，原資料保留。';}
 };
 $('memory-protect').onclick=async event=>{
  if(!event.isTrusted||fullSopOffline)return;
@@ -813,10 +806,10 @@ async function refreshHistory(){
     }
    }catch{historyStatus('無法讀出這份翻譯紀錄。');}
   };
-  remove.textContent='移除紀錄';remove.onclick=async()=>{
-   if(!confirm('移除此翻譯紀錄？不會刪除你的原檔。'))return;
-   try{const synced=await removeHistoryThenSyncFolder(doc.key,generation);$('history-reading').replaceChildren();await refreshHistory();historyStatus(synced?'已移除；不會從舊暫存還原。':'已從瀏覽器移除；備份資料夾尚未同步。請先重連原資料夾再清除網站資料。');}
-   catch{historyStatus('未確認移除，請重新讀取紀錄。');}
+  remove.textContent='刪除紀錄';remove.onclick=async()=>{
+   if(!confirm('將這份譯稿移到回收區？原檔不受影響。'))return;
+   try{const synced=await changeHistoryRecycle(backupFolderId=>historyStore.moveToRecycle(doc.key,{generation,backupFolderId}));$('history-reading').replaceChildren();await refreshHistory();void recycleUI?.refresh();historyStatus(synced?'已移到回收區。':'已移到本機回收區；備份尚未同步。請重連原資料夾。');}
+   catch{historyStatus('未確認移入回收區，請重新讀取紀錄。');}
   };
   li.append(b);return li;
  }));
@@ -826,14 +819,14 @@ historyOption.checkbox.onchange=()=>{
  historyStatus(historyOption.checkbox.checked?'已開啟同一瀏覽器的自動翻譯紀錄。':'停止自動保存與自動套用；既有紀錄仍可查看或清除。');
 };
 const clearHistoryRecords=async(confirmed=false)=>{
- if(!historyStore||!confirmed&&!confirm('清掉所有翻譯紀錄和同檔快取？有連上備份時，已刪紀錄不會從備份還原。原檔和詞庫還在。'))return;
+ if(!historyStore||!confirmed&&!confirm('所有譯稿移入回收區並清除同檔快取？原檔和詞庫不變。'))return;
  try{
   const snap=await historyStore.snapshot();
-  await protectFolderDeletion({clearDocuments:true},()=>historyStore.clear({generation:snap.generation}));
+  const synced=await changeHistoryRecycle(backupFolderId=>historyStore.moveAllToRecycle({generation:snap.generation,backupFolderId}));
   if(!(await historyStore.snapshot()).legacyBlocked)throw Error('clear readback');
   await clearRepeatStorage(localStorage);
-  $('history-reading').replaceChildren();await refreshHistory();historyStatus('已清除文件紀錄；既有工作不會自動恢復已清除的檔案。');
- }catch{historyStatus('無法確認清除文件紀錄。');}
+  $('history-reading').replaceChildren();await refreshHistory();void recycleUI?.refresh();historyStatus(synced?'已將文件紀錄移至回收區。':'已移至本機回收區；備份尚未同步。');
+ }catch{historyStatus('未能確認文件回收。');}
 };
 $('history-clear').onclick=()=>clearHistoryRecords(false);
 const historyRecipe=()=>document.querySelector('meta[name="paperflow-build"]')?.content;
@@ -898,7 +891,7 @@ function queueFolderBackup(){
     await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
     const backup=folderBackup; if(!backup||folderDeleting)return;
     await historyBootstrap;
-    const state=await flushFolderRemovals(historyStore,backup,await backup.load());
+    const state=await flushFolderPending(backup,await backup.load());
     const includeDrafts=folderDrafts.checkbox.checked;
     const documents=historyOption.checkbox.checked?await historyStore?.exportForBackup({includeDrafts})??[]:[];
     let terms=null;
@@ -915,39 +908,54 @@ function queueFolderBackup(){
   finally{folderBackupRunning=false;}
  },0);
 }
-async function removeHistoryThenSyncFolder(key,generation){
+async function flushFolderPending(backup,state){
+ state=await flushFolderRecycleChanges(historyStore,backup,state,{includeDrafts:folderDrafts.checkbox.checked});
+ let memory;try{memory=await vettedMemory.start();}catch{return {...state,terms:null};}
+ const fence=memory.recycleFences?.find(x=>x.folderId===state.folderId);
+ if(fence){
+  if((state.terms?.revision??0)>fence.floor||state.terms?.revision===fence.floor&&await backupTermsDigest(state.terms)!==fence.beforeDigest)throw Error('備份詞庫版本不同，請先核對原備份；本機回收紀錄仍保留。');
+  if(state.termFloor<fence.floor)await backup.applyDeletion({epoch:state.epoch,termRevision:fence.floor});
+  state=await backup.load();if(state.termFloor<fence.floor)throw Error('未確認備份詞庫刪除屏障。');
+  await vettedMemory.confirmRecycleBackupFence(fence.folderId,fence.floor);
+ }
+ return state;
+}
+async function changeHistoryRecycle(operation){
  await folderBootstrap;
- if(!folderBackupId)return historyStore.remove(key,{generation}).then(()=>true);
+ if(!folderBackupId){await operation(undefined);return true;}
  return navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
-  await historyStore.remove(key,{generation,backupFolderId:folderBackupId});
+  await operation(folderBackupId);
   try{
-   const state=await folderBackup.load();
-   if(state.folderId!==folderBackupId)throw Error('Different backup folder');
-   await flushFolderRemovals(historyStore,folderBackup,state);
-   folderStatus('已驗證備份資料夾同步移除紀錄。');
-   return true;
-  }catch{
-   folderStatus('已在瀏覽器移除，備份尚未同步。請重連同一備份資料夾；目前不要清除網站資料。');
-   return false;
-  }
+   if(!folderBackup)throw Error('Backup unavailable');const state=await folderBackup.load();if(state.folderId!==folderBackupId)throw Error('Different backup folder');
+   await flushFolderRecycleChanges(historyStore,folderBackup,state,{includeDrafts:folderDrafts.checkbox.checked});
+   const pending=[...await historyStore.pendingFolderRemovals(),...await historyStore.pendingFolderRecycleRemovals(),...await historyStore.pendingFolderRestores()];
+   if(pending.some(x=>x.folderId===folderBackupId))return false;
+   folderStatus('已驗證備份資料夾同步回收操作。');return true;
+  }catch{folderStatus('已更新本機，備份尚未同步。請重連同一備份資料夾。');return false;}
  });
 }
-async function protectFolderDeletion(change,apply){
- await folderBootstrap;
- if(!folderBackup)return apply();
- folderDeleting=true;
+async function applyMemoryRecycle(action){
+ if(fullSopOffline||memoryPending||loading||running&&action.type!=='move-all')throw Error('目前作業中，請稍後再試。');
+ memoryPending=true;memoryEpoch++;memoryNeedsRetry=false;setButtons();
+ const immediate=action.type==='move-all'?{corrections,automaticMemory,terms:$('terms').value}:null;
+ // Preserve the existing synchronous revocation fence while a draft is in
+ // flight. Roll the visible state back if the durable move does not commit.
+ if(immediate){corrections=[];automaticMemory=automaticMemory.filter(x=>x.blocked);$('terms').value=defaultTerms($('profile').value);localCache.clear();}
+ let committed=false;
  try{
-  return await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
-   const before=await folderBackup.load();
-   const barrier=await folderBackup.applyDeletion({epoch:before.epoch,...change,
-    ...(change.termRevision===undefined?{}:{termRevision:Math.max(change.termRevision,before.terms?.revision??0)})});
-   const result=await apply();
-   if(change.termRevision!==undefined&&result?.revision>barrier.termFloor)
-    await folderBackup.applyDeletion({epoch:barrier.epoch,termRevision:result.revision});
-   return result;
-  });
- }catch(e){folderError(e);throw e;}
- finally{folderDeleting=false;}
+  await folderBootstrap;const prior=await vettedMemory.start();
+  const deleting=['move-custom','move-correction','move-all'].includes(action.type);
+  const backupFence=folderBackupId&&deleting?{folderId:folderBackupId,floor:prior.revision,beforeDigest:await backupTermsDigest(prior)}:null;
+  const preset=$('profile').value;
+  const result=await vettedMemory.changeRecycle(state=>changeLocalMemoryRecycle(state,action,{parse:parseGlossary,baseline:defaultTerms,preset}),{backupFence});committed=true;
+  if(memoryOption.checkbox.checked||action.type==='move-all'){
+   corrections=result.data.corrections?readCorrections(result.data.corrections,{contextual:'trusted-local'}):[];
+   automaticMemory=memoryOption.checkbox.checked&&result.data.automatic?readAutomaticMemory(result.data.automatic):[];
+   if(result.data.glossary){const g=JSON.parse(result.data.glossary);$('profile').value=lastPreset=g.preset;$('terms').value=g.terms;}else $('terms').value=defaultTerms(preset);
+   localCache.clear();refreshMemory();
+  }
+  queueFolderBackup();relationUI?.render();return result;
+ }catch(e){if(immediate&&!committed){corrections=immediate.corrections;automaticMemory=immediate.automaticMemory;$('terms').value=immediate.terms;localCache.clear();}throw e;}finally{memoryPending=false;setButtons();}
 }
 $('folder-backup-drafts').onchange=()=>{folderDrafts.write();if(folderDrafts.checkbox.checked)queueFolderBackup();};
 $('folder-backup-pick').onclick=async e=>{
@@ -959,11 +967,11 @@ $('folder-backup-pick').onclick=async e=>{
   await selected.initialize();
   let info=await selected.load();
   await historyBootstrap;
-  const outstanding=await historyStore.pendingFolderRemovals();
+  const outstanding=[...await historyStore.pendingFolderRemovals(),...await historyStore.pendingFolderRecycleRemovals(),...await historyStore.pendingFolderRestores(),...(await vettedMemory.start()).recycleFences??[]];
   if(outstanding.some(x=>x.folderId!==info.folderId)){
    folderStatus('有尚未同步的刪除紀錄，請先重連原備份資料夾。沒有切換備份目的地。');return;
   }
-  info=await flushFolderRemovals(historyStore,selected,info);
+  info=await flushFolderPending(selected,info);
   await folderPref.remember(chosen,info.folderId);folderBackup=selected;folderBackupId=info.folderId;$('folder-backup-restore').disabled=false;
   $('folder-backup-inventory').hidden=true;$('folder-backup-inventory').replaceChildren();
   folderStatus('已選取本機資料夾。可還原 '+info.documents.length+' 份，或等候下一次自動備份。');
@@ -977,7 +985,7 @@ $('folder-backup-restore').onclick=async()=>{
   const backup=folderBackup;
   const inventory=await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
    const before=await backup.load();
-   return flushFolderRemovals(historyStore,backup,before);
+   return flushFolderPending(backup,before);
   });
   const wrap=$('folder-backup-inventory');wrap.hidden=false;wrap.replaceChildren();
   const title=document.createElement('h5'),warning=document.createElement('p');
@@ -1005,7 +1013,7 @@ $('folder-backup-restore').onclick=async()=>{
    try{
     await navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
      if(backup!==folderBackup)throw Error('Folder changed');
-     const current=await flushFolderRemovals(historyStore,backup,await backup.load());
+     const current=await flushFolderPending(backup,await backup.load());
      const selected=selectBackupRestore(inventory,current,{acknowledged:acknowledge.checked,keys:picks.filter(x=>x.box.checked).map(x=>x.key),includeTerms:termsBox?.checked});
      let contextualRestore=null;
      if(selected.terms&&memoryOption.checkbox.checked&&hasContextualStoredRows(selected.terms.data?.corrections)){
@@ -3277,6 +3285,7 @@ async function editCustomTerm(action,values){
  try{
   const next=updateGlossaryText({raw:$('terms').value,baseline:currentGlossaryBaseline(),parse:parseGlossary,action,...values});
   if(!memoryOption.checkbox.checked){$('terms').value=next;localCache.clear();$('memory-status').textContent='本次使用，未跨次儲存。';return true;}
+  if(action==='delete'){await applyMemoryRecycle({type:'move-custom',source:values.source,target:values.target});$('memory-status').textContent='已移至回收區。';return true;}
   memoryPending=true;setButtons();
   const preset=$('profile').value;
   await vettedMemory.save({glossary:JSON.stringify({terms:next,preset})});
@@ -3290,7 +3299,7 @@ async function editLocalRelation(action,relation,values){
  const entry=relation.entry;
  try{
   let next;
-  if(action==='delete')next=corrections.filter(x=>x!==entry);
+  if(action==='delete'){await applyMemoryRecycle({type:'move-correction',record:entry});$('memory-status').textContent='已移至回收區。';return true;}
   else{
    // Reviewed page/raster associations bind exact source and approved content:
    // dispose only the explicitly chosen record, never forge a new approval.
@@ -3317,8 +3326,26 @@ const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
 });
 const onlineMirror=$('online-lookup-mirror');
 if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;onlineMirror.disabled=auto.disabled;onlineMirror.onchange=()=>{if(auto.disabled)return;auto.checked=onlineMirror.checked;auto.onchange?.();};auto.addEventListener('change',()=>onlineMirror.checked=auto.checked);}
-let storageUI=null;
-const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage'){void storageUI?.refresh({shared:true});refreshLearning();}if(kind==='settings')syncSavedResults();}});
+let storageUI=null,recycleUI=null;
+async function listRecycleRows(){
+ const rows=[];let unavailable=false;
+ try{await historyBootstrap;if(!historyStore)throw Error('history unavailable');for(const x of await historyStore.recycleList())rows.push({...x,kind:'document',title:x.name,subtitle:'保留譯稿 · '+(x.status==='approved'?'已通過':'待校對')});}catch{unavailable=true;}
+ try{const state=await vettedMemory.start();for(const x of state.recycle??[]){
+  const v=x.value,title=x.kind==='custom'?v.source:x.kind==='automatic'?v.translation:v.source,
+   subtitle=x.kind==='custom'?v.target+' · '+({fab:'薄膜／電鍍',litho:'黃光／量測',auto:'自動'}[v.preset]):x.kind==='correction'?v.translation+' · '+relationScopeLabel(v.scope):'本機自動核對譯句';
+  rows.push({...x,title,subtitle});
+ }}catch{unavailable=true;}
+ return {rows,unavailable};
+}
+async function recycleAction(row,type){
+ if(row.kind==='document'){
+  const {generation}=await historyStore.snapshot();const synced=await changeHistoryRecycle(backupFolderId=>type==='restore'?historyStore.restoreRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,backupFolderId}):historyStore.purgeRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true,backupFolderId}));
+  await refreshHistory();return (type==='restore'?'已還原譯稿。':'已永久刪除本機回收紀錄。')+(synced?'':' 備份尚未同步。');
+ }
+ await applyMemoryRecycle({type,id:row.id,deletedAt:row.deletedAt,...(type==='purge'?{confirmed:true}:{})});return type==='restore'?'已還原本機詞句。':'已永久刪除本機回收紀錄。';
+}
+if(!fullSopOffline)recycleUI=mountRecyclePanel({lookup:$,list:listRecycleRows,busy:()=>loading||!!running||memoryPending,restore:row=>recycleAction(row,'restore'),purge:row=>recycleAction(row,'purge')});
+const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage'){void storageUI?.refresh({shared:true});void recycleUI?.refresh();refreshLearning();}if(kind==='settings')syncSavedResults();}});
 if(globalThis.MutationObserver&&relationUI){
  const memoryNotice=$('memory-status');
  const showNotice=()=>{const text=memoryNotice.textContent.trim();memoryNotice.hidden=!text||text==='已讀回瀏覽器的本機詞句記憶。';};
@@ -3343,8 +3370,8 @@ if(!fullSopOffline){
     $('repeat-note').textContent='';$('learning-storage').textContent='';await $('repeat-clear').onclick();await $('learning-clear').onclick();const queries=publicCatalog.clearOwnedPublic('cache');
     return [$('repeat-note').textContent,$('learning-storage').textContent,queries?'已清除可重查的公開來源暫存。':'未確認清除公開查詢暫存。'].join(' ');
    }},
-   history:{warning:'清除所有翻譯紀錄與同檔快取？已連接備份時也會同步刪除。原始檔和詞庫不變。',run:async()=>{if(!historyStore)return '翻譯紀錄尚未就緒。';$('history-status').textContent='';await clearHistoryRecords(true);return $('history-status').textContent;}},
-   memory:{warning:'清除本機自訂術語、核准詞句、關聯與已保存型錄？已連接備份時也會同步。內建共用詞庫、原始檔及已存譯文不變。',run:async()=>{if(memoryPending)return '詞庫尚未就緒。';$('memory-status').textContent='';await $('memory-clear').onclick();const known=publicCatalog.clearOwnedPublic('memory');relationUI?.render();return [$('memory-status').textContent,known?'已清除本機查證型錄資料。':'未確認清除本機查證型錄資料。'].join(' ');}}
+   history:{warning:'所有譯稿移入回收區並清除同檔快取？原始檔和詞庫不變。',run:async()=>{if(!historyStore)return '翻譯紀錄尚未就緒。';$('history-status').textContent='';await clearHistoryRecords(true);return $('history-status').textContent;}},
+   memory:{warning:'自訂術語及核准詞句移入回收區，清除可重新查證的型錄？內建共用詞庫、原始檔及已存譯文不變。',run:async()=>{if(memoryPending)return '詞庫尚未就緒。';$('memory-status').textContent='';await $('memory-clear').onclick();const known=publicCatalog.clearOwnedPublic('memory');relationUI?.render();return [$('memory-status').textContent,known?'已清除本機查證型錄資料。':'未確認清除本機查證型錄資料。'].join(' ');}}
   }
  });
 }else $('storage-open').hidden=true;

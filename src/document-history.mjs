@@ -80,10 +80,18 @@ export function inflateHistory(r,identity,sections){
     r.state==='saved'&&(r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe))return null;
  return inflateRepeat(r,sections);
 }
-const rootKey='state',folderOutbox='folder-removals',isFolderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),initial=()=>({generation:0,legacyBlocked:false});
+const rootKey='state',folderOutbox='folder-removals',folderSoftOutbox='folder-recycle-removals',folderRestores='folder-restorations',isFolderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),initial=()=>({generation:0,legacyBlocked:false});
 const check=(s,g)=>{
  if(!Number.isSafeInteger(g)||s.generation!==g)throw new DOMException('文件紀錄已清除或刪除，請重新開始這次儲存。','InvalidStateError');
 };
+const validRecycle=r=>r?.state==='deleted'&&r.recycle?.version===1&&intDate(r.recycle.deletedAt)&&intDate(r.recycle.deletedGeneration)&&validRecord(r.recycle.record)&&r.key===r.recycle.record.key;
+async function changeFolderKeys(db,store,folderId,keys,remove=false){
+ if(folderId===undefined)return;
+ if(!isFolderId(folderId)||!Array.isArray(keys)||!keys.every(id))throw TypeError('備份資料夾身分不符。');
+ const rows=(await db.get('meta',store))??[],previous=rows.find(x=>x.folderId===folderId),wanted=new Set(keys);
+ const changed=remove?(previous?.keys??[]).filter(k=>!wanted.has(k)):[...new Set([...(previous?.keys??[]),...keys])];
+ await db.put('meta',store,[...rows.filter(x=>x.folderId!==folderId),...(changed.length?[{folderId,keys:changed}]:[])]);
+}
 export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
  const using=(mode,fn)=>transact(mode,async db=>fn(db,(await db.get('meta',rootKey))??initial()));
  return {
@@ -134,6 +142,46 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
    if(!validRecord(r)||r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe||!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>(r.exportMeta.pageCount??r.body.length))return false;
    r.exportMeta={...r.exportMeta,lastPage};await db.put('docs',r.key,r);return true;
   }),
+  // A deleted active document is held in its existing tombstone, never in
+  // the translation-reuse or active-backup index. Each move is atomic with
+  // generation and backup outbox changes; no raw original is introduced.
+  recycleList:()=>using('readonly',async db=>(await db.all('docs')).filter(validRecycle).map(x=>({...summary(x.recycle.record),deletedAt:x.recycle.deletedAt,deletedGeneration:x.recycle.deletedGeneration})).sort((a,b)=>b.deletedAt-a.deletedAt||a.key.localeCompare(b.key))),
+  moveToRecycle:(key,{generation,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!validRecord(row))throw TypeError('不是目前可回收的譯稿。');
+   await changeFolderKeys(db,folderRestores,backupFolderId,[key],true);
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,[key]);
+   const deletedAt=now();await db.put('docs',key,{key,state:'deleted',recycle:{version:1,deletedAt,deletedGeneration:s.generation+1,record:row}});
+   s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation,deletedAt};
+  }),
+  moveAllToRecycle:({generation,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const rows=(await db.all('docs')).filter(validRecord),deletedAt=now(),keys=rows.map(x=>x.key);
+   await changeFolderKeys(db,folderRestores,backupFolderId,keys,true);
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,keys);
+   for(const row of rows)await db.put('docs',row.key,{key:row.key,state:'deleted',recycle:{version:1,deletedAt,deletedGeneration:s.generation+1,record:row}});
+   s.generation++;s.legacyBlocked=true;await db.put('meta',rootKey,s);return {generation:s.generation,moved:rows.length};
+  }),
+  restoreRecycle:(key,{generation,deletedAt,deletedGeneration,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!validRecycle(row)||row.recycle.deletedAt!==deletedAt||row.recycle.deletedGeneration!==deletedGeneration)throw new DOMException('回收紀錄已變更。','InvalidStateError');
+   // The original identity, scope, recipe, render metadata and first-created
+   // timestamp stay exact. The newer timestamp prevents a stale backup copy
+   // from replacing this explicitly restored record.
+   const restored={...row.recycle.record,updatedAt:Math.max(now(),row.recycle.record.updatedAt+1)};
+   await db.put('docs',key,restored);await changeFolderKeys(db,folderRestores,backupFolderId,[key]);
+   s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation,record:summary(restored)};
+  }),
+  purgeRecycle:(key,{generation,deletedAt,deletedGeneration,confirmed=false,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!confirmed||!validRecycle(row)||row.recycle.deletedAt!==deletedAt||row.recycle.deletedGeneration!==deletedGeneration)throw new DOMException('未確認永久刪除這筆回收紀錄。','InvalidStateError');
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,[key],true);await changeFolderKeys(db,folderRestores,backupFolderId,[key],true);
+   await changeFolderKeys(db,folderOutbox,backupFolderId,[key]);
+   await db.put('docs',key,{key,state:'deleted'});s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation};
+  }),
+  pendingFolderRecycleRemovals:()=>using('readonly',async db=>(await db.get('meta',folderSoftOutbox))??[]),
+  confirmFolderRecycleRemovals:(folderId,keys)=>using('readwrite',async db=>changeFolderKeys(db,folderSoftOutbox,folderId,keys,true)),
+  pendingFolderRestores:()=>using('readonly',async db=>(await db.get('meta',folderRestores))??[]),
+  confirmFolderRestores:(folderId,keys)=>using('readwrite',async db=>changeFolderKeys(db,folderRestores,folderId,keys,true)),
   pendingFolderRemovals:()=>using('readonly',async db=>(await db.get('meta',folderOutbox))??[]),
   confirmFolderRemovals:(folderId,keys)=>using('readwrite',async db=>{
    const rows=(await db.get('meta',folderOutbox))??[],discard=new Set(keys);

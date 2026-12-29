@@ -122,7 +122,7 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
     const ops=node('div');ops.className='controls relation-row-actions';
     if(isEditable(row)&&typeof onEdit==='function')ops.append(action('編輯',()=>showEditor(row)));
     if(isEditable(row)&&typeof onRetain==='function')ops.append(action('保留',()=>void rowAction(row,onRetain,'已保留。')));
-    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
+    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？已儲存的詞句會移到回收區，內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
     if(ops.childElementCount)li.append(ops);
    }
    provenance.append(li);

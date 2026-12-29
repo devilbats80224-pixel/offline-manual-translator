@@ -210,8 +210,8 @@ const select=async(page,name,input)=>{
  assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
  await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await page.locator('#memory-clear').evaluate(el=>el.click());
- await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
- assert.equal((await page.evaluate(readVetted)).cleared,true);
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已移至本機回收區'));
+ assert.ok((await page.evaluate(readVetted)).recycle?.length>0);assert.equal(await page.evaluate(readVetted,'corrections'),'');
  await importCorrection();
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');

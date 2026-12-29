@@ -465,7 +465,7 @@ try{
  learning.on('dialog',dialog=>dialog.accept());
  await learning.locator('input[name="storage-category"][value="memory"]').check();
  await learning.locator('#storage-clear-selected').click();
- await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
+ await learning.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已移至本機回收區'));
  await learning.locator('input[name="storage-category"][value="cache"]').check();
  await learning.locator('#storage-clear-selected').click();
  await learning.waitForFunction(()=>document.getElementById('learning-storage').textContent.includes('已清除'));
