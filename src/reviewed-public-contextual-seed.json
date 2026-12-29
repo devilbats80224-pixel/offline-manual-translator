@@ -3580,6 +3580,26 @@
       "pageSha": "b0990aaba6b730311659f01a8bce8bd128870cabcc6f197213d07dde61c1ac78",
       "reviewSha": "ad79795a02f6a1426bd2abb1f49e93ef32e996bdd6e3880a0b2b634e41b07c6c",
       "translation": "更換擺動閥步進馬達："
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 2,
+      "unitSha": "b853f57aec9a9d54eaf6ab23e779e30996329f04f61747389a8963c5c8ac8263",
+      "targetSha": "4e991d96d01429558f89affbcfc765fc26dbf37b869b523aef97ad604be15f44",
+      "pageSha": "9956215b76f0d41b59632d09b22b0e865555c0c309f4e1f6a5394f060e40dec3",
+      "reviewSha": "578d1ae121656a844fd0a44f4ae31b1dbb2e84785f897d4a0288abfb6a943148",
+      "translation": "注意：可將水桶放在桶蓋上，讓底部更加穩固；將桶蓋牢固扣在水桶上方時，也可防止液體溢漏。"
+    },
+    {
+      "scope": "fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "edition": "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      "page": 8,
+      "unitSha": "8d85129c7b2556d3347ff9687e10882fc43a7f21f16376e5ecbc56b6b68bb542",
+      "targetSha": "2ac183ae5e6417a979699781807b85cec09d6cadb6dfc0c7ebea7397d03ed982",
+      "pageSha": "5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080",
+      "reviewSha": "b5b3b5a9acf4fd8b798c86d026dbdc070ee9124a9e12a5d1ab7bf104d19579e1",
+      "translation": "Foamtec HPM 方法"
     }
   ]
 }
