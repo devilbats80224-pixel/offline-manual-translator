@@ -130,3 +130,42 @@ test('exact historical edition-specific omission retains its original resource r
  assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),4),true);
  assert.equal(adaptiveAuthoredOriginalWitnessEligible('a'.repeat(64),25),false);
 });
+
+test('ordinary disjoint raster exact numeric advance requires real authored witness and preserves its original graph',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {fileURLToPath}=await import('node:url'),{createHash}=await import('node:crypto');
+ const {prepareAdaptiveUnderlinedDisplayBoundPageOmission,prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission,captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs');
+ const {hasAdaptiveAuthoredOriginalWitness,proveAdaptiveAuthoredShowFonts}=await import('../src/native-adaptive-authored-font.mjs');
+ const {proveNativeOriginalResourcePreservation}=await import('../src/native-original-resource-preservation.mjs');
+ const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url));
+ const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
+ const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
+ const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),scale=n=>Math.round(1000*n/units);
+ const record=Array.from({length:u(cmap+2)},(_,k)=>cmap+4+k*8).find(k=>u(k)===3&&u(k+2)===1&&u(cmap+U(k+4))===4);
+ assert.ok(record&&units&&metrics);const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
+ const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2),g=x?u(range+k*2+x+2*(code-u(start+k*2))):code;return g?(g+i(delta+k*2))&65535:0;};
+ const widths=Array.from({length:95},(_,k)=>scale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
+ const doc=await PDFDocument.create({updateMetadata:false}),page=doc.addPage([300,180]),ctx=doc.context;
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>scale(i(head+k))),ItalicAngle:0,Ascent:scale(i(hhea+4)),Descent:scale(i(hhea+6)),CapHeight:scale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
+
+ const im=ctx.register(ctx.flateStream(new Uint8Array([120,90,40]),{Type:'XObject',Subtype:'Image',Width:1,Height:1,ColorSpace:'DeviceRGB',BitsPerComponent:8}));
+ page.node.set(N('Resources'),ctx.obj({Font:{F1:font},XObject:{Im:im}}));
+ page.node.set(N('Contents'),ctx.register(ctx.flateStream('BT /F1 12 Tf 1 0 0 1 20 80 Tm 0.000000123456789 Tc (REPLACE THIS) Tj 0 Tc (KEEP) Tj ET\nq 10 0 0 10 250 20 cm /Im Do Q')));
+ const source=new Uint8Array(await doc.save({useObjectStreams:false})),sourceSha=createHash('sha256').update(source).digest('hex');
+ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,isEvalSupported:false,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),verbosity:VerbosityLevel.ERRORS,...extra});
+ const task=open(source),live=()=>true;
+ try{
+  const pg=await(await task.promise).getPage(1),list=await pg.getOperatorList(),trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS),show=trace.out.find(r=>r.text==='REPLACE THIS');assert.ok(show?.eligible);
+  const targets=[{scope:show.bounds.slice(),original:show.text}],args={source,sourceSha,pageNumber:1,displayRotation:0,targets,marks:[],open,OPS,current:live};
+  const make=async()=>{const proof=await proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumber:1,page:pg,list,OPS,indices:[show.i],adaptiveDecorationResources:true,retainOriginalMode:true,retainOriginalTargets:targets,current:live});assert.ok(proof&&hasAdaptiveAuthoredOriginalWitness(proof,true));return proof;};
+  const oldStages=[];assert.equal(await prepareAdaptiveUnderlinedDisplayBoundPageOmission({...args,authoredOriginal:await make(),onStage:s=>oldStages.push(s)}),null);assert.equal(oldStages.at(-1),'native-readback-drift');
+  assert.equal(typeof prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission,'function');
+  const authoredOriginal=await make(),stages=[];
+  const next=await prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission({...args,authoredOriginal,onStage:s=>stages.push(s)});
+  assert.ok(next);assert.ok(stages.includes('numeric-omission-exact-advance'));assert.equal(stages.at(-1),'native-omission-proved');assert.equal(next.binding.exactAdvance,true);assert.equal(next.binding.paintAuthority,false);assert.equal(next.binding.ownedUnderlineCount,0);
+  const graph=await proveNativeOriginalResourcePreservation({source,sourceSha,candidate:next.bytes,selectedPage:1,current:live});assert.equal(graph?.candidateSHA,next.binding.sha);
+  for(const bad of [{authoredOriginal:undefined},{authoredOriginal:{...authoredOriginal}},{authoredOriginal},{authoredOriginal:await make(),marks:[{}]},{authoredOriginal:await make(),sourceSha:'0'.repeat(64)},{authoredOriginal:await make(),targets:[{...targets[0],original:'FOREIGN'}]},{authoredOriginal:await make(),current:()=>false}])assert.equal(await prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission({...args,...bad}),null);
+ }finally{await task.destroy();}
+});
