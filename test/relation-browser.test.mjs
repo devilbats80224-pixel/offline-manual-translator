@@ -49,3 +49,11 @@ test('shared process filter contains only exact pairs present across both real g
  assert.deepEqual(groupRelationRows(rows,{process:'通用'}).map(q=>[q.source,q.target]),[['wafer','晶圓']]);
  assert.equal(groupRelationRows(rows).find(x=>x.source==='wafer').rows.length,2);
 });
+test('exact searched term comes first; shared summary hides repetition but keeps scope detail',()=>{
+ const shared=profileGlossaryRelationRows([['薄膜／電鍍／PM',new Map([['wafer','晶圓'],['a300 wafer','晶圓傳送盒'],['wafer edge','晶圓邊緣']])],['黃光／量測／維修',new Map([['wafer','晶圓'],['a300 wafer','晶圓傳送盒']])]]);
+ const rows=groupRelationRows(shared,{query:'Wafer'});
+ assert.deepEqual(rows.map(r=>r.source),['wafer','wafer edge','a300 wafer']);
+ assert.deepEqual(rows[0].summary,['通用']);
+ assert.deepEqual(rows[0].rows.map(r=>r.context),['薄膜／電鍍／PM','黃光／量測／維修']);
+ assert.equal(groupRelationRows(shared,{query:'晶圓'})[0].source,'wafer');
+});

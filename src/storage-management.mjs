@@ -58,7 +58,7 @@ export function mountStorageManagement({lookup:$,getStorage,origin,groups,action
   if(!shared)return;
   let e=null;try{e=await estimate();}catch{}
   if(refreshing!==request)return;
-  set('storage-shared-estimate',Number.isFinite(e?.usage)?'瀏覽器同網域總容量 '+formatStorageSize(e.usage)+'（含同網域其他工具，非本翻譯工具專用）。':'瀏覽器未提供同網域總容量估算。');
+  const sharedNode=$('storage-shared-estimate');sharedNode.hidden=!Number.isFinite(e?.usage);set('storage-shared-estimate',Number.isFinite(e?.usage)?'同網站總量 '+formatStorageSize(e.usage)+'（含其他工具）':'');
  }
  const schedule=()=>{if(timer!==null)return;timer=setTimeout(()=>{timer=null;void refresh({shared:!panel.hidden&&panel.closest('#utility-panel')?.hidden===false});},200);};
  button.addEventListener('click',async()=>{

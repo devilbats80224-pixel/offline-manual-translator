@@ -475,8 +475,8 @@ async function memoryProtection(){
  let persisted=false,capable=false;
  try{capable=typeof navigator.storage?.persist==='function';persisted=(await navigator.storage?.persisted?.())===true;}catch{}
  $('memory-protect').hidden=fullSopOffline||!capable||persisted;
- $('memory-durability').textContent=fullSopOffline?'':persisted?'已取得瀏覽器持久儲存保護。清除網站資料仍會移除。':
- '保存於這個瀏覽器。清除網站資料、私密瀏覽結束，或瀏覽器回收空間時可能遺失。';
+ $('memory-durability').textContent=fullSopOffline?'':persisted?'已保護本機資料；清除網站資料仍會移除。':
+ '僅存本機；清除資料或瀏覽器回收空間可能遺失。';
 }
 async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOpening=false}={}){
  const epoch=++memoryEpoch;
@@ -765,7 +765,7 @@ async function retrySettledEvidence(){
  }
 }
 const historyOption=storageOption('history-enabled','paperflow.document-history.v1',{defaultEnabled:true});
-const historyStatus=message=>{$('history-status').textContent=message;};
+const historyStatus=message=>{$('history-status').textContent=message;if(message&&!fullSopOffline)$('history-options').hidden=false;};
 let historyStore=null,historyStoredBytes=null;
 const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
  .then(async h=>{
@@ -776,12 +776,13 @@ const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
    if(legacy&&!snap.legacyBlocked)await h.migrateLegacy(legacy,{generation:snap.generation});
   }
   await refreshHistory();
- }).catch(()=>historyStatus('無法讀取本機翻譯紀錄。這次可翻譯，但不能保證關閉後保留。'));
+ }).catch(()=>historyStatus('無法讀取本機翻譯紀錄；關閉後可能不保留。'));
 if(fullSopOffline)$('history-options').hidden=true;
 async function refreshHistory(){
  if(fullSopOffline||!historyStore)return;
  const {generation,documents,corruptCount,storedBytes}=await historyStore.snapshot({usage:true});
  historyStoredBytes=storedBytes;
+ $('history-options').hidden=!documents.length&&!corruptCount&&!$('history-status').textContent;
  $('history-count').textContent='本機有 '+documents.length+' 份翻譯紀錄。'+(corruptCount?' '+corruptCount+' 筆損壞，已排除，不會套用。':'');
  $('history-list').replaceChildren(...documents.map(doc=>{
   const li=document.createElement('li'),b=document.createElement('button'),remove=document.createElement('button');
@@ -3299,6 +3300,9 @@ if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;o
 let storageUI=null;
 const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage'){void storageUI?.refresh({shared:true});refreshLearning();}if(kind==='settings')syncSavedResults();}});
 if(globalThis.MutationObserver&&relationUI){
+ const memoryNotice=$('memory-status');
+ const showNotice=()=>{const text=memoryNotice.textContent.trim();memoryNotice.hidden=!text||text==='已讀回瀏覽器的本機詞句記憶。';};
+ const watchNotice=new MutationObserver(showNotice);watchNotice.observe(memoryNotice,{childList:true,characterData:true,subtree:true});showNotice();
  let lastRelationNotice='';const watchRelation=new MutationObserver(()=>{const next=$('memory-count').textContent+'\n'+$('memory-status').textContent;if(next===lastRelationNotice)return;lastRelationNotice=next;if(utilityUI?.current()==='relations')relationUI.render();});
  for(const id of ['memory-count','memory-status'])watchRelation.observe($(id),{childList:true,characterData:true,subtree:true});
 }

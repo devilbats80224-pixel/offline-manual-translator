@@ -64,12 +64,19 @@ try{
    await shot('entry',['#drop','#relation-open','#settings-open']);
    await openUtility(page,'settings');
    await expect(page.locator('#auto-start')).toBeChecked();await expect(page.locator('#memory-enabled')).toBeChecked();
-   await shot('settings',['#auto-start','#memory-enabled','#online-lookup-mirror']);
+   await shot('settings',['#auto-start','#memory-enabled','#online-lookup-mirror','#profile']);
    await openUtility(page,'storage');
    await shot('storage',['.storage-choices','#storage-clear-selected']);
    await openUtility(page,'relations');
    await page.locator('#relation-search').fill('Wafer');
+   const exactWafer=page.locator('.relation-row').first();
+   await expect(exactWafer.locator('span').nth(0)).toHaveText('wafer');
+   await expect(exactWafer.locator('span').nth(1)).toHaveText('晶圓');
+   await page.locator('#relation-process').selectOption('通用');
+   await expect(exactWafer.locator('span').nth(0)).toHaveText('wafer');
+   await expect(exactWafer).toContainText('通用');
    await shot('relations',['#relation-search','#relation-process','#relation-add']);
+   await page.locator('#relation-process').selectOption('all');
    await page.locator('#relation-search').fill('stylus force');
    const selected=page.locator('.relation-row').first();await expect(selected).toBeVisible();await selected.click();
    await shot('relation-detail',['#relation-detail']);
@@ -115,14 +122,17 @@ try{
    await page.getByRole('button',{name:'編輯',exact:true}).click();
    await expect(page.locator('#relation-edit-source')).not.toBeEditable();
    await page.locator('#relation-edit-target').fill('檢查蓋上的薄膜。');
+   await shot('relation-edit',['#relation-edit-source','#relation-edit-target','#relation-detail button[type=submit]']);
    await page.getByRole('button',{name:'儲存',exact:true}).click();
    localRow=page.locator('.relation-row').filter({hasText:'檢查蓋上的薄膜'});
    await expect(localRow).toHaveCount(1);await localRow.click();
    await expect(page.locator('#relation-detail')).toContainText('AMAT Endura');
+   for(const name of ['保留','編輯','刪除'])await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
+   await shot('relation-local',['#relation-detail .relation-row-actions']);
    page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();
    await expect(localRow).toHaveCount(0);
    // Never allow egress when the real public source is loaded into this capture.
-   await openUtility(page,'settings');await page.locator('#online-lookup-mirror').uncheck();await page.locator('#settings-open').click();
+   await openUtility(page,'settings');await page.locator('#online-lookup-mirror').uncheck();await expect(page.locator('#utility-close')).toBeVisible();await page.locator('#utility-close').click();await expect(page.locator('#utility-panel')).toBeHidden();await expect(page.locator('#drop')).toBeVisible();
    await page.locator('#file').setInputFiles({name:sourceName,mimeType:'application/pdf',buffer:original});
    await expect(page.locator('#count')).toHaveText(/正文 8 \/ 8/u,{timeout:125000});
    await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/\p{Script=Han}/u);
@@ -146,7 +156,7 @@ try{
    assert.equal(await page.locator('#save').count(),1);
    assert.equal(outward,0);assert.deepEqual(errors,[]);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
-   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0});
+   actual.push({mode,wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:mode==='desktop',translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0});
   }finally{await context.close();await browser.close();}
  }
 }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}

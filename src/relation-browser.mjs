@@ -50,19 +50,29 @@ export function groupRelationRows(rows,{query='',kind='all',process='all'}={}){
   const key=JSON.stringify([q.source,q.target]);if(!groups.has(key))groups.set(key,{source:q.source,target:q.target,rows:[]});
   groups.get(key).rows.push(q);
  }
- return [...groups.values()].map(g=>({...g,matchedRows:g.rows.filter(q=>matches(q,words,kind,process)),processes:processes.filter(p=>g.rows.some(q=>relationProcesses(q).includes(p)))})).filter(g=>g.matchedRows.length).sort((a,b)=>a.source.localeCompare(b.source,'en')||a.target.localeCompare(b.target,'zh-Hant'));
+ const whole=fold(query).trim(),rank=g=>!whole?0:fold(g.source)===whole||fold(g.target)===whole?0:fold(g.source).startsWith(whole)||fold(g.target).startsWith(whole)?1:2;
+ return [...groups.values()].map(g=>{
+  const matchedRows=g.rows.filter(q=>matches(q,words,kind,process));
+  const scopes=processes.filter(p=>g.rows.some(q=>relationProcesses(q).includes(p)));
+  const shared=g.rows.filter(q=>q.kind==='glossary'&&relationProcesses(q).includes('通用'));
+  // The exact shared terms are summarized once. Expanded provenance still
+  // shows each original profile and equipment/local scope separately.
+  const summary=[...new Set([...(shared.length?['通用']:[]),...[...matchedRows,...g.rows].filter(q=>!shared.includes(q)).map(q=>q.context)])];
+  return {...g,matchedRows,processes:scopes,summary};
+ }).filter(g=>g.matchedRows.length).sort((a,b)=>rank(a)-rank(b)||a.source.localeCompare(b.source,'en')||a.target.localeCompare(b.target,'zh-Hant'));
 }
 export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
  const panel=$('utility-panel');if(!panel)return null;
- const buttons=Array.from(document.querySelectorAll('[data-open-utility]')),panes=Array.from(panel.querySelectorAll('[data-utility]'));let active=null;
+ const buttons=Array.from(document.querySelectorAll('[data-open-utility]')),panes=Array.from(panel.querySelectorAll('[data-utility]')),close=$('utility-close');let active=null,returnY=0;
  function open(kind){
-  active=active===kind?null:kind;
-  panel.hidden=active===null;
+  const previous=active;if(!previous)returnY=globalThis.scrollY??0;active=active===kind?null:kind;
+  panel.hidden=active===null;if(close)close.hidden=!active;
   for(const p of panes)p.hidden=p.dataset.utility!==active;
   for(const b of buttons)b.setAttribute('aria-expanded',String(b.dataset.openUtility===active));
-  if(active)onOpen(active);
+  if(active)onOpen(active);else if(previous)globalThis.scrollTo?.({top:returnY,behavior:'instant'});
  }
  for(const b of buttons)b.addEventListener('click',()=>open(b.dataset.openUtility));
+ close?.addEventListener('click',()=>{if(active)open(active);});
  return Object.freeze({open,current:()=>active});
 }
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -130,7 +140,7 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
   closeDetail();if(detail.parentElement===list||list.contains(detail))list.after(detail);
   list.replaceChildren(...rows.slice(page*pageSize,(page+1)*pageSize).map(group=>{
    const item=node('div');item.className='relation-item';const button=action('',()=>showGroup(group,item,button));button.className='relation-row';button.setAttribute('aria-expanded','false');
-   const en=node('span',group.source),zh=node('span',group.target),scopes=[...new Set([...group.matchedRows,...group.rows].map(row=>row.context))],ctx=node('span',scopes.slice(0,2).join(' · ')+(scopes.length>2?' +'+(scopes.length-2):''));ctx.className='relation-context';button.append(en,zh,ctx);item.append(button);return item;
+   const en=node('span',group.source),zh=node('span',group.target),scopes=group.summary,ctx=node('span',scopes.slice(0,2).join(' · ')+(scopes.length>2?' +'+(scopes.length-2):''));ctx.className='relation-context';button.append(en,zh,ctx);item.append(button);return item;
   }));
   const count=$('relation-count');count.textContent=(rows.length?`${rows.length} 筆 · ${page+1} / ${pages} 頁`:'找不到符合的詞語。')+(activeMessage?' · '+activeMessage:'');activeMessage='';
   $('relation-prev').disabled=page===0;$('relation-next').disabled=page+1>=pages;

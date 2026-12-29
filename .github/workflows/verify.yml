@@ -170,6 +170,8 @@ jobs:
           path: guide-capture/
           if-no-files-found: error
           retention-days: 7
+      - name: Verify isolated dual-scope corrections and built-in override recovery
+        run: node test/dictionary-scoped-crud-browser.mjs
 
   browser:
     name: Cold browser on ${{ matrix.platform }}

@@ -20,7 +20,9 @@ export const minimalGuideControls=Object.freeze({
  storage:['.storage-choices','#storage-clear-selected'],
  relations:['#relation-search','#relation-process','#relation-add'],
  'relation-detail':['#relation-detail'],
- settings:['#auto-start','#memory-enabled','#online-lookup-mirror']
+ 'relation-edit':['#relation-edit-source','#relation-edit-target','#relation-detail button[type=submit]'],
+ 'relation-local':['#relation-detail .relation-row-actions'],
+ settings:['#auto-start','#memory-enabled','#online-lookup-mirror','#profile']
 });
 const modes=['desktop','mobile'];
 export const currentGuideNames=Object.freeze(Object.keys(currentGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
@@ -34,7 +36,7 @@ export function validateCurrentUtilityManifest(manifest){
   if(H(Buffer.from(JSON.stringify(r,null,2)+'\n'))!==p.receiptSHA)fail('exact receipt bytes');
   if(r?.schema!=='translator-current-utility-guide-actual-v2'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
   for(const [i,x] of r.actual.entries()){
-   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
+   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
   }
   return readCurrentRows(r,minimalGuideControls,fail);
  }
