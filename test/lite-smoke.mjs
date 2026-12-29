@@ -471,7 +471,8 @@ try{
  await learning.waitForFunction(()=>document.getElementById('learning-storage').textContent.includes('已清除'));
  await learning.reload();
  assert.match(await learning.locator('#memory-count').textContent(),/本機 0 筆/u);
- assert.match(await learning.locator('#learning-count').textContent(),/本機 0 筆/u);
+ assert.equal(await learning.locator('#learning-count').textContent(),'待核對 0 筆');
+ assert.equal(await learning.locator('#learning-review').isVisible(),false,'empty review queue is not shown in ordinary UI');
  assert.deepEqual(await learning.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')&&!['paperflow.engine-diagnostic.v1','paperflow.private-repeat-cleared.v1'].includes(k))),[]);
  assert.deepEqual(await learning.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('paperflow.engine-diagnostic.v1'))).sort()),['error','recovery','stage','time']);
  assert.deepEqual(attempted,[]);
