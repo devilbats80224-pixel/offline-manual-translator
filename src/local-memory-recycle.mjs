@@ -12,7 +12,49 @@ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const correctionSlot=x=>JSON.stringify([x.scope,Boolean(x.association),x.association?.page,x.source,x.association?.role==='rotated-raster'?['rotated-raster',x.association.box]:null]);
 const normalizedCorrection=x=>readCorrections(serializeCorrections([x]),{contextual:'trusted-local'})[0];
 const normalizedAutomatic=x=>readAutomaticMemory(serializeAutomaticMemory([x]))[0];
+// Permanent deletion retains only a digest of the existing normalized scoped
+// slot, not its original text or translation. A different equipment/page is
+// a different slot even when the visible text matches.
+export async function correctionSlotDigest(record){
+ const row=normalizedCorrection(record);if(!row)throw invalid('核對譯句格式不符。');
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(correctionSlot(row)));
+ return Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+}
+const slotHash=/^[a-f0-9]{64}$/u;
+export function validateCorrectionTombstones(raw){
+ if(raw===undefined)return [];
+ if(!Array.isArray(raw)||raw.length>10000||!raw.every(x=>typeof x==='string'&&slotHash.test(x))||new Set(raw).size!==raw.length)throw invalid('永久刪除記錄容量或格式不符。');
+ return [...raw];
+}
+export async function filterCorrectionImport(records,state){
+ const purgedKeys=new Set(validateCorrectionTombstones(state?.correctionTombstones)),recycledSlots=new Set(validateLocalMemoryRecycle(state?.recycle).filter(x=>x.kind==='correction').map(x=>correctionSlot(x.value)));
+ if(!purgedKeys.size&&!recycledSlots.size)return {rows:records,purged:0,recycled:0};
+ const rows=[];let purged=0,recycled=0;
+ for(const record of records){
+  const normalized=normalizedCorrection(record);if(!normalized)throw invalid('核對譯句格式不符。');
+  if(purgedKeys.has(await correctionSlotDigest(normalized))){purged++;continue;}
+  if(recycledSlots.has(correctionSlot(normalized))){recycled++;continue;}
+  rows.push(record);
+ }
+ return {rows,purged,recycled};
+}
+
 const unpackCorrections=raw=>raw?readCorrections(raw,{contextual:'trusted-local'}):[];
+// Ordinary whole-array saves may retain an already active, explicitly approved
+// record. A stale array/transport may not revive a deleted or recycled slot;
+// only the exact newly reviewed ordinary sentence from the live editor is an
+// explicit new approval (bound approvals still require their own import path).
+export async function guardCorrectionPatch(raw,state,approvedCorrection){
+ const records=unpackCorrections(raw),active=unpackCorrections(state.data?.corrections);
+ const approved=approvedCorrection?normalizedCorrection(approvedCorrection):null;
+ const kept=await filterCorrectionImport(records,state),allowed=new Set(kept.rows);
+ for(const record of records){
+  if(allowed.has(record)||active.some(x=>same(x,record)))continue;
+  if(approved&&!approved.association&&same(approved,record))continue;
+  throw invalid('永久刪除或回收中的譯句不得由舊資料復活。');
+ }
+}
+
 const unpackAutomatic=raw=>raw?readAutomaticMemory(raw):[];
 function checked(row){
  if(!row||!uid.test(row.id??'')||!Number.isSafeInteger(row.deletedAt)||row.deletedAt<0)throw invalid('回收紀錄格式不符。');
@@ -42,7 +84,7 @@ const defaults={uuid:()=>crypto.randomUUID(),now:Date.now};
 /** Transform in one durable CAS; never mutate inputs or perform storage I/O. */
 export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='auto',uuid=defaults.uuid,now=defaults.now}={}){
  const data={...state.data},recycle=validateLocalMemoryRecycle(state.recycle),clock={uuid,now};
- let next=recycle;
+ let next=recycle,correctionTombstones=validateCorrectionTombstones(state.correctionTombstones);
  if(action.type==='move-custom'){
   const g=glossary(data,{parse,baseline,preset});
   const row=customGlossaryRows(g.terms,baseline(g.preset),parse).find(x=>x.source===action.source&&x.target===action.target);
@@ -60,7 +102,15 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   data.glossary=JSON.stringify({preset,terms:baseline(preset)});data.corrections='';data.automatic=auto.some(x=>x.blocked)?serializeAutomaticMemory(auto.filter(x=>x.blocked)):'';
  }else if(action.type==='restore'||action.type==='purge'){
   const row=selected(recycle,action.id,action.deletedAt);
-  if(action.type==='purge'){if(action.confirmed!==true)throw invalid('尚未確認永久刪除。');}
+  if(action.type==='purge'){
+   if(action.confirmed!==true)throw invalid('尚未確認永久刪除。');
+   if(row.kind==='correction'){
+    // The digest was computed on the exact read-back recycle row before the
+    // synchronous IndexedDB CAS. Recheck the selected full record here.
+    if(!slotHash.test(action.slotDigest??'')||!same(row.value,action.slotRecord))throw invalid('永久刪除譯句身分不符。');
+    correctionTombstones=validateCorrectionTombstones([...new Set([...correctionTombstones,action.slotDigest])]);
+   }
+  }
   else if(row.kind==='custom'){
    const g=glossary(data,{parse,baseline,preset});
    if(g.preset!==preset||g.preset!==row.value.preset)throw invalid('請切回原用語範圍再還原。');
@@ -78,5 +128,5 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   }
   next=recycle.filter(x=>x.id!==row.id);
  }else throw invalid('回收區操作不符。');
- return {data,recycle:next};
+ return {data,recycle:next,correctionTombstones};
 }

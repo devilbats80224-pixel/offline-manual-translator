@@ -1,5 +1,5 @@
 import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
-import {validateLocalMemoryRecycle} from './local-memory-recycle.mjs';
+import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch} from './local-memory-recycle.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
 const store='memory', key='vetted', version=1;
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
@@ -39,9 +39,9 @@ export function createDurableMemory({move,seed,validate}){
  const enqueue=f=>{const p=tail.then(f);tail=p.catch(()=>{});return p;};
  const checked=r=>{
   if(!r||r.version!==version||!Number.isSafeInteger(r.revision)||r.revision<1||typeof r.cleared!=='boolean')throw Error('Invalid memory record');
-  const recycle=validateLocalMemoryRecycle(r.recycle),recycleFences=checkedFences(r.recycleFences);
-  const {recycle:ignored,recycleFences:ignoredFences,...base}=r;
-  return {...base,data:validate(r.data),...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{})};
+  const recycle=validateLocalMemoryRecycle(r.recycle),recycleFences=checkedFences(r.recycleFences),correctionTombstones=validateCorrectionTombstones(r.correctionTombstones);
+  const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=r;
+  return {...base,data:validate(r.data),...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{})};
  };
  const read=async candidate=>{
   const next=checked(await move());
@@ -58,9 +58,12 @@ export function createDurableMemory({move,seed,validate}){
    const existing=await move(r=>r===undefined?{version,revision:1,cleared:false,data:validate(seed())}:undefined);
    return read(checked(existing));
   }),
-  save:(patch,{allowed=()=>true}={})=>enqueue(async()=>{
+  // Read-only backup and recycle listings must not adopt another tab's write CAS.
+  peek:()=>enqueue(async()=>{const record=await move();return record===undefined?null:checked(record);}),
+  save:(patch,{allowed=()=>true,approvedCorrection}={})=>enqueue(async()=>{
    if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
    if(!state)throw Error('Memory not ready');
+   if(patch?.corrections!==undefined&&(state.correctionTombstones?.length||state.recycle?.some(x=>x.kind==='correction')))await guardCorrectionPatch(patch.corrections,state,approvedCorrection);
    try{
     const committed=await move(old=>{
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
@@ -77,32 +80,32 @@ export function createDurableMemory({move,seed,validate}){
     const committed=await move(old=>{
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);if(current.revision!==state.revision)throw Error('Memory changed in another tab');
-     const next=transform(current),recycle=validateLocalMemoryRecycle(next?.recycle),data=validate(next?.data);
+     const next=transform(current),recycle=validateLocalMemoryRecycle(next?.recycle),data=validate(next?.data),correctionTombstones=validateCorrectionTombstones(next?.correctionTombstones??current.correctionTombstones);
      let recycleFences=current.recycleFences??[];
      if(backupFence){if(backupFence.floor!==current.revision)throw Error('Stale recycle backup fence');recycleFences=checkedFences([...recycleFences.filter(x=>x.folderId!==backupFence.folderId),backupFence]);}
-     const {recycle:ignored,recycleFences:ignoredFences,...base}=current;
-     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{})};
+     const {recycle:ignored,recycleFences:ignoredFences,correctionTombstones:ignoredTombstones,...base}=current;
+     return {...base,revision:current.revision+1,cleared:false,data,...(recycle.length?{recycle}:{}),...(recycleFences.length?{recycleFences}:{}),...(correctionTombstones.length?{correctionTombstones}:{})};
     });return await read(checked(committed));
    }catch(e){try{await recover();}catch{}throw e;}
   }),
-  confirmRecycleBackupFence:(folderId,floor)=>enqueue(async()=>{
-   try{const committed=await move(old=>{
-    const current=checked(old);if(current.revision!==state?.revision)throw Error('Memory changed in another tab');
+  confirmRecycleBackupFence:(folderId,floor,{revision=state?.revision,readOnly=false}={})=>enqueue(async()=>{
+   try{const prior=state;const committed=await move(old=>{
+    const current=checked(old);if(current.revision!==revision)throw Error('Memory changed in another tab');
     const previous=current.recycleFences??[];if(!previous.some(x=>x.folderId===folderId&&x.floor===floor))return undefined;
     const recycleFences=previous.filter(x=>x.folderId!==folderId||x.floor!==floor),{recycleFences:ignored,...base}=current;
     return {...base,revision:current.revision+1,...(recycleFences.length?{recycleFences}:{})};
-   });return await read(checked(committed));}catch(e){try{await recover();}catch{}throw e;}
+   });const candidate=checked(committed);if(!readOnly||prior?.revision===revision)return await read(candidate);const next=checked(await move());if(next.revision<candidate.revision)throw Error('Invalid durable memory readback');return next;}catch(e){if(!readOnly)try{await recover();}catch{}throw e;}
   }),
   restoreIfEmpty:(record,{contextualApproval}={})=>enqueue(async()=>{
    if(!consumeContextualFolderRestore(record,contextualApproval))return false;
    const candidate=checked(record);
    // Recycle is a local recovery store, never an external approval channel.
-   if(candidate.cleared||candidate.recycle?.length||candidate.recycleFences?.length)return false;
+   if(candidate.cleared||candidate.recycle?.length||candidate.recycleFences?.length||candidate.correctionTombstones?.length)return false;
    let restored=false;
    const saved=await move(old=>{
     if(old!==undefined){
      const current=checked(old);
-     if(current.cleared||current.recycle?.length||current.recycleFences?.length||Object.values(current.data).some(Boolean))return undefined;
+     if(current.cleared||current.recycle?.length||current.recycleFences?.length||current.correctionTombstones?.length||Object.values(current.data).some(Boolean))return undefined;
      candidate.revision=Math.max(candidate.revision,current.revision+1);
     }
     if(!Number.isSafeInteger(candidate.revision))throw Error('Memory revision outside safe range');

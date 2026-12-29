@@ -105,7 +105,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   get:identity=>using('readonly',async (db,s)=>{
    const r=id(identity?.key)&&id(identity.fileDigest)&&id(identity.recipe)?await db.get('docs',identity.key):null;
    const exact=validRecord(r)&&r.fileDigest===identity.fileDigest&&r.recipe===identity.recipe;
-   return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null};
+   return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null,deleted:r?.state==='deleted'};
   }),
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
   async save(input,{generation}={}){

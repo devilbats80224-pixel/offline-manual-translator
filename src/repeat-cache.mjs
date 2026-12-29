@@ -76,6 +76,37 @@ export function clearRepeatStorage(storage,{locks=availableLocks(),token=repeatT
   }
  });
 }
+// Retire the exact recycled identity (including its alias row) while keeping
+// unrelated receipts. Publish a new epoch even when the selected row was not
+// present: an in-flight old-generation writer must never recreate it.
+export function removeRepeatStorage(storage,keys,{locks=availableLocks(),token=repeatToken}={}){
+ if(!Array.isArray(keys)||!keys.length||!keys.every(validKey))throw Error('Invalid receipt key');
+ return withRepeatLock(locks,()=>{
+  const started=readRepeatStorage(storage),value=token();
+  if(!started||!tokenPattern.test(value)||started.epoch?.startsWith('locked:')&&typeof locks?.request!=='function')throw Error('Repeat storage unavailable');
+  const next=(typeof locks?.request==='function'?'locked:':'isolated:')+value;
+  if(next===started.epoch)throw Error('Repeat removal token must change');
+  const target=payloadKey(next),previous=payloadKey(started.epoch),wanted=new Set(keys);
+  const kept=rows(started.raw).filter(row=>!wanted.has(row.key)&&!aliasesOf(row).some(k=>wanted.has(k)));
+  const raw=JSON.stringify({schema,epoch:next,rows:kept});
+  if(raw.length>maxChars)throw Error('Retained repeat storage exceeds capacity');
+  try{
+   // Write the validated successor before changing the pointer. If quota or
+   // verification fails, the original active generation is not overwritten.
+   if(storage.getItem(target)!==null)throw Error('Repeat removal token collision');
+   storage.setItem(target,raw);
+   if(storage.getItem(target)!==raw||!isRepeatStorageCurrent(storage,started)||readRepeatStorage(storage)?.raw!==started.raw)throw Error('Repeat storage changed');
+   storage.setItem(repeatClearEpochKey,next);
+   const current=readRepeatStorage(storage);if(current?.epoch!==next||current.raw!==raw)throw Error('Repeat removal not verified');
+   if(previous!==target&&payloadKey(epochOf(storage))!==previous)storage.removeItem(previous);
+   return true;
+  }catch(error){
+   // Never erase a successor another browser context has made active.
+   try{if(payloadKey(epochOf(storage))!==target&&storage.getItem(target)===raw)storage.removeItem(target);}catch{}
+   throw error;
+  }
+ });
+}
 export function commitRepeatStorage(storage,started,key,value,{aliases=[],pageProof=null,requireSameRaw=false,locks=availableLocks()}={}){
  if(!started)return Promise.resolve(false);
  return withRepeatLock(locks,()=>{

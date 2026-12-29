@@ -17,7 +17,7 @@ import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows} from
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {mountRecyclePanel} from './recycle-panel.mjs';
-import {changeLocalMemoryRecycle} from './local-memory-recycle.mjs';
+import {changeLocalMemoryRecycle,correctionSlotDigest,filterCorrectionImport} from './local-memory-recycle.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
 import {publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey} from './public-excerpt-research.mjs';
@@ -85,7 +85,7 @@ import {cleaningPhraseGuide} from './cleaning-context.mjs';
 import {boxFromPoints,repairNotes,repairCard,rememberRepair} from './region-repair.mjs';
 import {memoryKey,rememberCorrection,hasScopedCorrections,findScopedCorrection,isReviewedCorrection,detectCorrectionScope,fileCorrectionScope,isLegacyCorrection,readCorrections,serializeCorrections,mergeCorrections,correctionsMarkdown} from './translation-memory.mjs';
 import {makeWorkspace,readWorkspace,readReceipt,workspaceName} from './workspace.mjs';
-import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
+import {repeatKey,repeatKeyCandidates,repeatPageProofs,findRepeatPages,revalidateChangedRepeatBody,hasRepeatAliases,readRepeatCache,readRepeatStorage,clearRepeatStorage,removeRepeatStorage,commitRepeatStorage,isRepeatStorageCurrent,isRepeatReuseCurrent,repeatStoragePayloadKey,packRepeat,inflateRepeat} from './repeat-cache.mjs';
 import {learningKey,addLearningHints,pendingTermHints,readLearningQueue,serializeLearningQueue} from './learning-queue.mjs';
 import {choosePublicResearchExcerpts,preflightPublicMaintenanceQueries} from './public-excerpt-research.mjs';
 import {verifiedPublicSource} from './verified-public-query.mjs';
@@ -574,11 +574,11 @@ function refreshMemory(){
  memoryOption.checkbox.disabled=fullSopOffline||memoryPending||loading||!!running;
  $('memory-clear').disabled=fullSopOffline||memoryPending||loading;
 }
-async function saveCorrections(items){
+async function saveCorrections(items,{approvedCorrection}={}){
  if(fullSopOffline||memoryPending)return false;
  corrections=items;localCache.clear();refreshMemory();
  if(!memoryOption.checkbox.checked)return false;
- try{await vettedMemory.save({corrections:serializeCorrections(corrections)});queueFolderBackup();return true;}catch{return false;}
+ try{await vettedMemory.save({corrections:serializeCorrections(corrections)},{approvedCorrection});queueFolderBackup();return true;}catch(error){if(error?.name==='InvalidStateError'||error?.message==='Memory changed in another tab')await loadVettedMemory();return false;}
 }
 memoryOption.checkbox.onchange=()=>{
  if(fullSopOffline||memoryPending)return;
@@ -619,16 +619,19 @@ $('memory-import').onchange=async e=>{
  try{
   if(f.size>2_000_000)throw Error('修正檔太大。');
   const raw=await f.text(),before=corrections.length;
+  let skippedPurged=0,skippedRecycled=0;
+  const safeIncoming=async rows=>{const result=await filterCorrectionImport(rows,await vettedMemory.peek());skippedPurged+=result.purged;skippedRecycled+=result.recycled;return result.rows;};
+  const skippedNote=()=> (skippedPurged?' 已略過 '+skippedPurged+' 筆已永久刪除的譯句。':'')+(skippedRecycled?' 已略過 '+skippedRecycled+' 筆回收中的譯句。':'');
   if(JSON.parse(raw)?.schema===contextualPackSchema){
    const snapshot=corrections;
    const additions=await admitContextualReviewPack({raw,existing:snapshot,confirm:info=>window.confirm('這份本機審核批次包含 '+info.documents+' 份原檔、'+info.count+' 筆譯文（新增 '+info.newCount+' 筆）。批次指紋 '+info.batchSha.slice(0,12)+'。只在信任並確認整批來源與譯文時匯入；不會上傳，僅能在相同原檔及原位置使用。是否匯入？')});
    if(!additions||corrections!==snapshot){$('memory-status').textContent='批次未匯入：手冊、核對指紋、重複欄位或現有資料有差異，或已取消。';return;}
-   const saved=await saveCorrections(mergeCorrections(snapshot,additions));
-   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆本機已審核原位譯文。請重開相同原檔核對。'+(saved?'':' 未保存到瀏覽器；需要可匯出。');return;
+   const saved=await saveCorrections(mergeCorrections(snapshot,await safeIncoming(additions)));
+   $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆本機已審核原位譯文。請重開相同原檔核對。'+(saved?'':' 未保存到瀏覽器；需要可匯出。')+skippedNote();return;
   }
   // An exported/legacy correction JSON may contain contextual stored rows.
   // Treat it as a transport file, never as prior approval on this origin.
-  const list=readCorrections(raw,{contextual:'transport-only'});
+  const list=await safeIncoming(readCorrections(raw,{contextual:'transport-only'}));
   const contextual=list.filter(x=>x.association?.version===2);
   if(contextual.length){
    const snapshot=corrections,ordinary=list.filter(x=>x.association?.version!==2),merged=mergeCorrections(snapshot,ordinary);
@@ -640,7 +643,7 @@ $('memory-import').onchange=async e=>{
   const slots=list.filter(x=>x.association).length;
   if(slots&&!window.confirm('這個本機檔案含 '+slots+' 筆原文件位置修正。只有在你信任並已核對這份修正檔時才匯入；不會上傳。是否匯入？'))return;
   const saved=await saveCorrections(mergeCorrections(corrections,list));
-  $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆修正；已有的保留。'+(slots?' 原文件位置修正需重新開啟同一原檔核對。':'')+(saved?'':' 未保存到瀏覽器；需要可匯出。');
+  $('memory-status').textContent='已新增 '+(corrections.length-before)+' 筆修正；已有的保留。'+(slots?' 原文件位置修正需重新開啟同一原檔核對。':'')+(saved?'':' 未保存到瀏覽器；需要可匯出。')+skippedNote();
  }catch(err){$('memory-status').textContent=err.message;}
 };
 
@@ -808,7 +811,7 @@ async function refreshHistory(){
   };
   remove.textContent='刪除紀錄';remove.onclick=async()=>{
    if(!confirm('將這份譯稿移到回收區？原檔不受影響。'))return;
-   try{const synced=await changeHistoryRecycle(backupFolderId=>historyStore.moveToRecycle(doc.key,{generation,backupFolderId}));$('history-reading').replaceChildren();await refreshHistory();void recycleUI?.refresh();historyStatus(synced?'已移到回收區。':'已移到本機回收區；備份尚未同步。請重連原資料夾。');}
+   try{const synced=await changeHistoryRecycle(backupFolderId=>historyStore.moveToRecycle(doc.key,{generation,backupFolderId}),{retireRepeat:[doc.key]});$('history-reading').replaceChildren();await refreshHistory();void recycleUI?.refresh();historyStatus(synced?'已移到回收區。':'已移到本機回收區；暫存或備份尚未同步，請重新確認。');}
    catch{historyStatus('未確認移入回收區，請重新讀取紀錄。');}
   };
   li.append(b);return li;
@@ -830,12 +833,23 @@ const clearHistoryRecords=async(confirmed=false)=>{
 };
 $('history-clear').onclick=()=>clearHistoryRecords(false);
 const historyRecipe=()=>document.querySelector('meta[name="paperflow-build"]')?.content;
-async function historyIdentity(j){
- if(!historyStore||!historyOption.checkbox.checked)return null;
+async function historyIdentity(j,{forRepeat=false}={}){
+ if(!historyStore||!forRepeat&&!historyOption.checkbox.checked)return null;
  const recipe=historyRecipe(),fileDigest=j.doc?.fileDigest;
  if(!/^[a-f0-9]{64}$/u.test(recipe??'')||!/^[a-f0-9]{64}$/u.test(fileDigest??''))return null;
  const [key]=await repeatLookupKeys(j,{history:true});
  return key?{key,fileDigest,recipe}:null;
+}
+// A document removed to recycle or permanently purged must not fall back to
+// an older localStorage receipt (even with history saving switched off).
+// This does not prevent the ordinary pipeline translating a selected original.
+async function historyRepeatAllowed(j){
+ if(!historyStore)return true;
+ if(!Number.isSafeInteger(j.historyGeneration))return false;
+ try{const identity=await historyIdentity(j,{forRepeat:true});if(!identity)return false;
+  const state=await historyStore.get(identity);
+  return state.generation===j.historyGeneration&&!state.deleted;
+ }catch{return false;}
 }
 async function saveHistory(j){
  if(fullSopOffline||!historyStore||!historyOption.checkbox.checked||!readyDocument(j)||j.error||j.publicResultRevision||j.catalogMixed||
@@ -896,8 +910,8 @@ function queueFolderBackup(){
     const documents=historyOption.checkbox.checked?await historyStore?.exportForBackup({includeDrafts})??[]:[];
     let terms=null;
     if(memoryOption.checkbox.checked){
-     const v=await vettedMemory.start();
-     if(!v.cleared&&Object.values(v.data).some(Boolean))terms=v;
+     const v=await vettedMemory.peek();
+     if(v&&!v.cleared&&Object.values(v.data).some(Boolean))terms=v;
     }
     if(folderDeleting||backup!==folderBackup||!documents.length&&!terms)return;
     const result=await backup.save({epoch:state.epoch,documents,terms},{includeDrafts});
@@ -910,27 +924,31 @@ function queueFolderBackup(){
 }
 async function flushFolderPending(backup,state){
  state=await flushFolderRecycleChanges(historyStore,backup,state,{includeDrafts:folderDrafts.checkbox.checked});
- let memory;try{memory=await vettedMemory.start();}catch{return {...state,terms:null};}
- const fence=memory.recycleFences?.find(x=>x.folderId===state.folderId);
+ let memory;try{memory=await vettedMemory.peek();}catch{return {...state,terms:null};}
+ const fence=memory?.recycleFences?.find(x=>x.folderId===state.folderId);
  if(fence){
   if((state.terms?.revision??0)>fence.floor||state.terms?.revision===fence.floor&&await backupTermsDigest(state.terms)!==fence.beforeDigest)throw Error('備份詞庫版本不同，請先核對原備份；本機回收紀錄仍保留。');
   if(state.termFloor<fence.floor)await backup.applyDeletion({epoch:state.epoch,termRevision:fence.floor});
   state=await backup.load();if(state.termFloor<fence.floor)throw Error('未確認備份詞庫刪除屏障。');
-  await vettedMemory.confirmRecycleBackupFence(fence.folderId,fence.floor);
+  await vettedMemory.confirmRecycleBackupFence(fence.folderId,fence.floor,{revision:memory.revision,readOnly:true});
  }
  return state;
 }
-async function changeHistoryRecycle(operation){
+async function changeHistoryRecycle(operation,{retireRepeat=[]}={}){
  await folderBootstrap;
- if(!folderBackupId){await operation(undefined);return true;}
+ async function local(folderId){await operation(folderId);if(!retireRepeat.length)return true;
+  try{repeatReuseRevision++;await removeRepeatStorage(localStorage,retireRepeat);return true;}
+  catch{return false;}
+ }
+ if(!folderBackupId)return local(undefined);
  return navigator.locks.request('paperflow-local-backup-coherence-v1',async()=>{
-  await operation(folderBackupId);
+  const repeatSynced=await local(folderBackupId);
   try{
    if(!folderBackup)throw Error('Backup unavailable');const state=await folderBackup.load();if(state.folderId!==folderBackupId)throw Error('Different backup folder');
    await flushFolderRecycleChanges(historyStore,folderBackup,state,{includeDrafts:folderDrafts.checkbox.checked});
    const pending=[...await historyStore.pendingFolderRemovals(),...await historyStore.pendingFolderRecycleRemovals(),...await historyStore.pendingFolderRestores()];
    if(pending.some(x=>x.folderId===folderBackupId))return false;
-   folderStatus('已驗證備份資料夾同步回收操作。');return true;
+   folderStatus('已驗證備份資料夾同步回收操作。');return repeatSynced;
   }catch{folderStatus('已更新本機，備份尚未同步。請重連同一備份資料夾。');return false;}
  });
 }
@@ -944,6 +962,7 @@ async function applyMemoryRecycle(action){
  let committed=false;
  try{
   await folderBootstrap;const prior=await vettedMemory.start();
+  if(action.type==='purge'){const row=prior.recycle?.find(x=>x.id===action.id&&x.deletedAt===action.deletedAt);if(row?.kind==='correction')action={...action,slotDigest:await correctionSlotDigest(row.value),slotRecord:row.value};}
   const deleting=['move-custom','move-correction','move-all'].includes(action.type);
   const backupFence=folderBackupId&&deleting?{folderId:folderBackupId,floor:prior.revision,beforeDigest:await backupTermsDigest(prior)}:null;
   const preset=$('profile').value;
@@ -955,7 +974,7 @@ async function applyMemoryRecycle(action){
    localCache.clear();refreshMemory();
   }
   queueFolderBackup();relationUI?.render();return result;
- }catch(e){if(immediate&&!committed){corrections=immediate.corrections;automaticMemory=immediate.automaticMemory;$('terms').value=immediate.terms;localCache.clear();}throw e;}finally{memoryPending=false;setButtons();}
+ }catch(e){if(immediate&&!committed){corrections=immediate.corrections;automaticMemory=immediate.automaticMemory;$('terms').value=immediate.terms;localCache.clear();}throw e;}finally{memoryPending=false;setButtons();void recycleUI?.refresh();}
 }
 $('folder-backup-drafts').onchange=()=>{folderDrafts.write();if(folderDrafts.checkbox.checked)queueFolderBackup();};
 $('folder-backup-pick').onclick=async e=>{
@@ -967,7 +986,7 @@ $('folder-backup-pick').onclick=async e=>{
   await selected.initialize();
   let info=await selected.load();
   await historyBootstrap;
-  const outstanding=[...await historyStore.pendingFolderRemovals(),...await historyStore.pendingFolderRecycleRemovals(),...await historyStore.pendingFolderRestores(),...(await vettedMemory.start()).recycleFences??[]];
+  const outstanding=[...await historyStore.pendingFolderRemovals(),...await historyStore.pendingFolderRecycleRemovals(),...await historyStore.pendingFolderRestores(),...(await vettedMemory.peek())?.recycleFences??[]];
   if(outstanding.some(x=>x.folderId!==info.folderId)){
    folderStatus('有尚未同步的刪除紀錄，請先重連原備份資料夾。沒有切換備份目的地。');return;
   }
@@ -1132,13 +1151,13 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  if(j.doc.hasEnglish!==false&&j.glossary!==stamp||(j.autoOcr||fromSnapshot&&ocrReady(j))&&j.imageGlossary!==stamp)return;
  try{
   const started=readRepeatStorage(localStorage);
-  if(!started)return false;
+  if(!started||!await historyRepeatAllowed(j))return false;
   const [key]=await repeatLookupKeys(j);
   if(!key||!repeatOption.checkbox.checked)return false;
   const packed=packRepeat(j.sections,j.imageSections??[],j.repairs??[]);
   const aliases=await repeatLookupKeys(j,{visual:true});
   const pageProof=await sameContextPageProofs(j);
-  if(!repeatOption.checkbox.checked)return false;
+  if(!repeatOption.checkbox.checked||!await historyRepeatAllowed(j))return false;
   const saved=await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});if(saved)storageUI?.schedule();return saved;
  }catch{return false;}
 }
@@ -1269,8 +1288,9 @@ function card(s,j=null){
       confirm.addEventListener('click',async()=>{
         if(loading||running){hint.textContent='請等目前文件處理完成。';return;}
         try{
-          const persisted=await saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value}));
-          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'本次分頁有效，未保存到瀏覽器；需要可匯出。';
+          const approvedCorrection={scope:memoryScopeFor(j),source:s.lines[Number(selector.value)],translation:translation.value};
+          const persisted=await saveCorrections(rememberCorrection(corrections,approvedCorrection),{approvedCorrection});
+          hint.textContent=persisted?'已記住。下次讀到相同原文時會直接沿用。':'未保存到瀏覽器；請重新核對。';
         }catch(e){hint.textContent=e.message;}
       });
       details.append(selector,translation,confirm,hint);select();
@@ -1490,8 +1510,9 @@ $('region-remember').onclick=async()=>{
  if(fullSopOffline)return;
  const a=repairDraft;if(!a||regionBusy)return;
  try{
-  const saved=await saveCorrections(rememberCorrection(corrections,{scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value}));
-  $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'本次已記住，未保存到瀏覽器；需要可匯出。';
+  const approvedCorrection={scope:memoryScopeFor(a.j),source:$('region-source').value,translation:$('region-translation').value};
+  const saved=await saveCorrections(rememberCorrection(corrections,approvedCorrection),{approvedCorrection});
+  $('region-status').textContent=saved?'已記住這個原句和修正。相同領域、相同原句才套用。':'未保存到瀏覽器；請重新核對。';
  }catch(e){$('region-status').textContent=e.message;}
 };
 $('region-save').onclick=()=>{
@@ -1778,7 +1799,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
   if(!current){current=j;syncNativeSelection(current);}
   status('讀取 '+file.name+'…');
   try{
-    if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;if(historyOption.checkbox.checked)j.historyGeneration=h.generation;}catch{}
+    if(historyStore)try{const h=await historyStore.snapshot();j.historyLegacyBlocked=h.legacyBlocked;j.historyGeneration=h.generation;}catch{}
     j.doc=await openLayout(file,(p,n)=>status(file.name+'：正在本機檢查 PDF '+p+'/'+n+' 頁'),{
       allowOcr:!__LITE__,identify:true,
       nativeReplacementProducer:nativePdfWorker?bindNativeWorkerPreparation(nativePdfWorkerReplacement,()=>current===j&&!cancelled):null,
@@ -1848,7 +1869,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        }
       }
      }catch{}
-     const keys=approved||partial||j.historyRestored||j.historyLegacyBlocked?[]:await repeatLookupKeys(j,{legacy:true});
+     const keys=approved||partial||j.historyRestored||j.historyLegacyBlocked||!await historyRepeatAllowed(j)?[]:await repeatLookupKeys(j,{legacy:true});
      let visualPackageStall=null;
      if(keys.length)try{
       const started=readRepeatStorage(localStorage),raw=started?.raw;
@@ -1886,9 +1907,9 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
       }
       if(found&&found.k!==keys[0]&&repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started))try{
        const {entry,k}=found,pageProof=await sameContextPageProofs(j);
-       await commitRepeatStorage(localStorage,started,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof,requireSameRaw:true});
+       if(await historyRepeatAllowed(j))await commitRepeatStorage(localStorage,started,keys[0],entry,{aliases:keys.includes(k)?[]:[k],pageProof,requireSameRaw:true});
       }catch{}
-      if(repeatOption.checkbox.checked&&isRepeatStorageCurrent(localStorage,started)){
+      if(repeatOption.checkbox.checked&&await historyRepeatAllowed(j)&&isRepeatStorageCurrent(localStorage,started)){
        if(near&&nearCurrent?.()){
          const matched=new Set(near.match);
          const body=near.value.body.map((r,i)=>matched.has(i)?readReceipt([{...r,lines:j.doc.sections[i].units.map(u=>u.text)}])[0]:null);
@@ -3330,7 +3351,7 @@ let storageUI=null,recycleUI=null;
 async function listRecycleRows(){
  const rows=[];let unavailable=false;
  try{await historyBootstrap;if(!historyStore)throw Error('history unavailable');for(const x of await historyStore.recycleList())rows.push({...x,kind:'document',title:x.name,subtitle:'保留譯稿 · '+(x.status==='approved'?'已通過':'待校對')});}catch{unavailable=true;}
- try{const state=await vettedMemory.start();for(const x of state.recycle??[]){
+ try{const state=await vettedMemory.peek();for(const x of state?.recycle??[]){
   const v=x.value,title=x.kind==='custom'?v.source:x.kind==='automatic'?v.translation:v.source,
    subtitle=x.kind==='custom'?v.target+' · '+({fab:'薄膜／電鍍',litho:'黃光／量測',auto:'自動'}[v.preset]):x.kind==='correction'?v.translation+' · '+relationScopeLabel(v.scope):'本機自動核對譯句';
   rows.push({...x,title,subtitle});
@@ -3339,8 +3360,8 @@ async function listRecycleRows(){
 }
 async function recycleAction(row,type){
  if(row.kind==='document'){
-  const {generation}=await historyStore.snapshot();const synced=await changeHistoryRecycle(backupFolderId=>type==='restore'?historyStore.restoreRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,backupFolderId}):historyStore.purgeRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true,backupFolderId}));
-  await refreshHistory();return (type==='restore'?'已還原譯稿。':'已永久刪除本機回收紀錄。')+(synced?'':' 備份尚未同步。');
+  const {generation}=await historyStore.snapshot();const synced=await changeHistoryRecycle(backupFolderId=>type==='restore'?historyStore.restoreRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,backupFolderId}):historyStore.purgeRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true,backupFolderId}),{retireRepeat:type==='purge'?[row.key]:[]});
+  await refreshHistory();return (type==='restore'?'已還原譯稿。':'已永久刪除本機回收紀錄。')+(synced?'':' 暫存或備份尚未同步。');
  }
  await applyMemoryRecycle({type,id:row.id,deletedAt:row.deletedAt,...(type==='purge'?{confirmed:true}:{})});return type==='restore'?'已還原本機詞句。':'已永久刪除本機回收紀錄。';
 }

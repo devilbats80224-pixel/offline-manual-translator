@@ -260,3 +260,12 @@ test('offline recycle, reconnect, explicit restore, and purge maintain the same-
  const [latest]=await restarted.recycleList();({generation}=await restarted.purgeRecycle(key,{generation,...latest,confirmed:true,backupFolderId:folderId}));
  verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());assert.equal(verified.removed.includes(key),true);assert.equal((verified.recoverable??[]).includes(key),false);assert.deepEqual(await restarted.recycleList(),[]);
 });
+
+
+test('single recycle and purge expose a durable exact tombstone without blocking unrelated active document',async()=>{
+ const h=store().open(),a=doc(1),b=doc(2);await h.save(a,{generation:0});await h.save(b,{generation:0});
+ let state=await h.moveToRecycle(a.key,{generation:0});let hit=await h.get(a);assert.equal(hit.record,null);assert.equal(hit.deleted,true);
+ assert.equal((await h.get(b)).deleted,false);assert.ok((await h.get(b)).record);assert.equal((await h.snapshot()).legacyBlocked,false);
+ const [row]=await h.recycleList();state=await h.purgeRecycle(a.key,{generation:state.generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true});
+ assert.equal((await h.get(a)).deleted,true);assert.equal((await h.get(b)).deleted,false);assert.equal((await h.save(a,{generation:state.generation})).reason,'deleted');
+});
