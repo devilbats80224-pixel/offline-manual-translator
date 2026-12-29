@@ -17,7 +17,7 @@ import {requestMeta,recordReviewedPairEligibility} from './local-model-request-o
 import {readAdaptivePlacementObservation,readAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
 import {localBodyFailureProbe,recordCommittedLocalBodyFailures} from './local-body-failure-observation.mjs';
 import {prepareContextBatchPage,contextBatchDraft,prepareReviewedConflictAssociation,beginReviewedConflictAssociationCommit} from './reviewed-pair-app-bridge.mjs';
-import {readReviewedPublicContextualSeedPage} from './reviewed-public-contextual-seed.mjs';
+import {readReviewedPublicContextualSeedPage,beginReviewedPublicSeedCommit} from './reviewed-public-contextual-seed.mjs';
 import {beginReviewedPairCommit} from './reviewed-pair-index.mjs';
 import {bundledReviewedPairIndex,matchesBundledApprovedCompleteNativeProse} from './reviewed-pair-bundled.mjs';
 import {captureDocumentRenderGeneration,currentDocumentExport,capturePageRenderGeneration,captureReviewedFigureInput,captureDerivedFigure,retainReviewedFigure,bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderFrameCurrent,combineMountedPageRenderGenerations,effectiveFigureInput,stagedFigurePreviewCurrent,retainStagedFigurePreview,clearStagedFigurePreviews,requireCurrentRenderGeneration,StaleRenderGenerationError} from './current-render-generation.mjs';
@@ -4373,7 +4373,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         // Bundled reviewed translations are immutable application data, never
         // browser-local memory. Bind them once on a fresh device, even with
         // local memory disabled; exact owner overrides remain authoritative.
-        const publicSeedReadings=!syntheticPublic&&alternatePageContext?await readReviewedPublicContextualSeedPage({doc:coverageDoc,section:s,scope:exactScope,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked:u=>batchOverridden(u)||batchReadings.has(u)}):new Map();
+        const publicSeedReadings=!syntheticPublic&&alternatePageContext?await readReviewedPublicContextualSeedPage({doc:coverageDoc,section:s,scope:exactScope,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,revision:automaticRevision,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked:u=>batchOverridden(u)||batchReadings.has(u),committedCurrent:pairCommitCurrent}):new Map();
         const freshPublicSeed=async u=>{
          if(syntheticPublic||!alternatePageContext||batchOverridden(u)||batchReadings.has(u))return null;
          const receipt=publicSeedReadings.get(u);
@@ -5106,6 +5106,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           }
           const pairCommit=associationToken&&!syntheticPublic&&reviewedPairReceipt&&reviewedPairReceipt.text===a.text&&!a.untranslated&&!a.issue&&!a.review?
            beginReviewedPairCommit(reviewedPairReceipt,{doc:associationDoc,unit:u,target:a.text,current:()=>evidence.association.pairCommitCurrent(u)}):null;
+          const seedCommit=associationToken&&!syntheticPublic&&priorSeedReceipt?.text===a.text&&!a.untranslated&&!a.issue&&!a.review?
+           beginReviewedPublicSeedCommit(priorSeedReceipt,{doc:associationDoc,unit:u,target:a.text}):null;
           const conflictPairCommit=associationToken&&!syntheticPublic&&a.sourceConflict===true&&a.review===true&&a.verifiedProcedure===true&&a.issue==='source-role-disagreement'&&!a.untranslated&&reviewedConflictAssociation?.receipt.text===a.text?
            beginReviewedConflictAssociationCommit(reviewedConflictAssociation,{doc:associationDoc,unit:u,target:a.text}):null;
           let pairPlaced=false;
@@ -5139,9 +5141,10 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(associationToken&&!syntheticPublic){
            const disposition=a.untranslated?'untranslated':conflictPairCommit?'existing-reviewed-conflict-context':a.issue||a.review?'review-required':a.publicTechnicalToken||a.sourceOnlyCandidate?'source-only':
             reviewedPairReceipt&&reviewedPairReceipt.text===a.text?'existing-reviewed-context':
+            seedCommit?'existing-reviewed-seed-context':
             a.verifiedProcedure===true&&(!a.pageBoundRecovery||lexicalProjected&&reviewedPairReceipt?.text===originalTarget)&&remembered===null&&builtinText===null&&autoHit===null?'verified-current-relation':'not-verified';
-           const committedPair=disposition==='existing-reviewed-context'?pairCommit?.({placed:pairPlaced}):disposition==='existing-reviewed-conflict-context'?conflictPairCommit({placed:pairPlaced}):null;
-           associationRows.push(Object.freeze({unit:u,source:u.text,target:a.text,disposition,...(['existing-reviewed-context','existing-reviewed-conflict-context'].includes(disposition)?{proofCurrent:committedPair?.current??(()=>false)}:{})}));
+           const committedPair=disposition==='existing-reviewed-context'?pairCommit?.({placed:pairPlaced}):disposition==='existing-reviewed-seed-context'?seedCommit?.({placed:pairPlaced}):disposition==='existing-reviewed-conflict-context'?conflictPairCommit({placed:pairPlaced}):null;
+           associationRows.push(Object.freeze({unit:u,source:u.text,target:a.text,disposition,...(['existing-reviewed-context','existing-reviewed-seed-context','existing-reviewed-conflict-context'].includes(disposition)?{proofCurrent:committedPair?.current??(()=>false)}:{})}));
           }
           lines.push(u.text);texts.push(a.text);review||=a.review;caution||=a.caution;
           unresolved.push(Boolean(a.untranslated));if(a.nativeClosedLabelGroup&&!a.untranslated&&!a.issue)nativeLabelReadings.push(lines.length-1);if(a.nativeClosedStepBody&&!a.untranslated&&!a.issue)nativeStepReadings.push(lines.length-1);if(syntheticPublic)semanticOnly.push(Boolean(a.syntheticSemantic));

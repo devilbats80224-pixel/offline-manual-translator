@@ -9,12 +9,14 @@ import {translationIssues} from './translation-quality.mjs';
 import {currentApprovedCompleteAssociationReadings,currentApprovedCommittedParagraphReading,currentCommittedNativeWholeCandidate} from './source-semantic-group.mjs';
 import {currentApprovedNativeReviewedSplitReadings} from './native-reviewed-split-body-projection.mjs';
 import {readCommittedReviewedPairAssociation} from './reviewed-pair-index.mjs';
+import {readCommittedPublicSeedAssociation} from './reviewed-public-contextual-seed.mjs';
 import {reviewedConflictCommitCurrent} from './reviewed-pair-app-bridge.mjs';
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const receipts=new WeakMap(),liveWholeHistoryReads=new WeakMap();
-const stateNames=new Set(['verified-current-relation','existing-reviewed-context','existing-reviewed-conflict-context','target-reproof-held','review-required','source-only','untranslated','not-verified']);
-const reviewedState=s=>s==='existing-reviewed-context'||s==='existing-reviewed-conflict-context';
+const stateNames=new Set(['verified-current-relation','existing-reviewed-context','existing-reviewed-seed-context','existing-reviewed-conflict-context','target-reproof-held','review-required','source-only','untranslated','not-verified']);
+const exactContextState=s=>s==='existing-reviewed-context'||s==='existing-reviewed-seed-context';
+const reviewedState=s=>exactContextState(s)||s==='existing-reviewed-conflict-context';
 const snap=e=>JSON.stringify([e.lines,e.result,e.unresolved]);
 const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d:null;};
 const arrayShell=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype;
@@ -94,7 +96,7 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
   // sibling's proof during evaluation and leave byte-identical row strings.
   const contextClaims=new Map();
   const linesRef=ownData(entry,'lines')?.value,resultRef=ownData(entry,'result')?.value,unitsRef=ownData(section,'units')?.value;
-  for(const [i,r] of rows.entries())if(ownData(r,'disposition')?.value==='existing-reviewed-context'){
+  for(const [i,r] of rows.entries())if(exactContextState(ownData(r,'disposition')?.value)){
    const keys=['unit','source','target','disposition','proofCurrent'],data=keys.map(k=>ownData(r,k));
    if(data.every(Boolean))contextClaims.set(i,{proof:data[4].value,current:()=>ownData(rows,String(i))?.value===r&&keys.every((k,j)=>ownData(r,k)?.value===data[j].value)&&ownData(entry,'lines')?.value===linesRef&&ownData(entry,'result')?.value===resultRef&&ownData(section,'units')?.value===unitsRef&&ownData(linesRef,String(i))?.value===data[1].value&&ownData(resultRef,String(i))?.value===data[2].value&&ownData(unitsRef,String(i))?.value===data[0].value});
   }
@@ -118,13 +120,17 @@ export async function sealTranslationAssociationPage({doc,section,entry,rows,tok
     let proof=false;if(clean){if(!live())return false;try{proof=await verify(r.source,r.target,ordinal)===true;}catch{}if(!live())return false;}
     if(!proof)state='target-reproof-held';
    }else if(reviewedState(state)){
-    if(state==='existing-reviewed-context'&&contextClaims.has(ordinal)&&!contextClaims.get(ordinal).current())return false;
+    if(exactContextState(state)&&contextClaims.has(ordinal)&&!contextClaims.get(ordinal).current())return false;
     if(typeof r.proofCurrent!=='function'||!reviewedRowCurrent(r,state))state='target-reproof-held';
    }
    if(!stateNames.has(state))return false;
    const claim=contextClaims.get(ordinal);
-   if(state==='existing-reviewed-context'&&claim&&!claim.current())return false;
-   const reviewedContext=state==='existing-reviewed-context'&&claim?readCommittedReviewedPairAssociation(claim.proof,{doc,unit:r.unit,source:r.source,target:r.target,entry,page,ordinal,...identities[ordinal]}):null;
+   if(exactContextState(state)&&claim&&!claim.current())return false;
+   const identity={doc,unit:r.unit,source:r.source,target:r.target,entry,page,ordinal,...identities[ordinal]};
+   const reviewedContext=!claim?null:state==='existing-reviewed-context'?readCommittedReviewedPairAssociation(claim.proof,identity):state==='existing-reviewed-seed-context'?readCommittedPublicSeedAssociation(claim.proof,identity):null;
+   // A bundled seed state cannot be fabricated by an arbitrary callback.
+   // Keep historical-proof and current deterministic learning lanes separate.
+   if(state==='existing-reviewed-seed-context'&&!reviewedContext)state='target-reproof-held';
    if(reviewedContext){contextProofs.push(claim);if(!contextDataCurrent())return false;}
    out.push(Object.freeze({ordinal,...identities[ordinal],state,...(reviewedContext?{reviewedContext}:{})}));
   }
@@ -293,7 +299,7 @@ export function historyAssociationEvidence(value,edition,body){
   if(!p||p.edition!==edition||!hex(p.pageSHA)||!Number.isSafeInteger(p.page)||p.page<1||p.page>body.length||seen.has(p.page)||p.automaticStore!==false||p.paintAuthority!==false||!denseOwnDataArray(p.rows)||p.rows.length!==body[p.page-1]?.result?.length||(total+=p.rows.length)>25000)return undefined;
   seen.add(p.page);const rows=[];
   for(const [i,r] of p.rows.entries()){if(!r||r.ordinal!==i||!hex(r.sourceSHA)||!hex(r.targetSHA)||!stateNames.has(r.state))return undefined;const reviewedContext=ownData(r,'reviewedContext')?.value;
-   if('reviewedContext' in r&&(!reviewedContext||r.state!=='existing-reviewed-context'||Object.getPrototypeOf(reviewedContext)!==Object.prototype||Reflect.ownKeys(reviewedContext).length!==2||!hex(ownData(reviewedContext,'contextSHA')?.value)||!hex(ownData(reviewedContext,'reviewEvidenceSHA')?.value)))return undefined;
+   if('reviewedContext' in r&&(!reviewedContext||!exactContextState(r.state)||Object.getPrototypeOf(reviewedContext)!==Object.prototype||Reflect.ownKeys(reviewedContext).length!==2||!hex(ownData(reviewedContext,'contextSHA')?.value)||!hex(ownData(reviewedContext,'reviewEvidenceSHA')?.value)))return undefined;
    rows.push({ordinal:i,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,state:r.state,...(reviewedContext?{reviewedContext:{contextSHA:reviewedContext.contextSHA,reviewEvidenceSHA:reviewedContext.reviewEvidenceSHA}}:{})});}
   const whole=[];
   if(Object.hasOwn(p,'whole')){

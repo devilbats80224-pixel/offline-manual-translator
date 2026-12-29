@@ -19,6 +19,7 @@ const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v);
 const fields=['scope','edition','page','unitSha','targetSha','pageSha','reviewSha','translation'];
 const key=r=>JSON.stringify([r.edition,r.page,r.unitSha]);
 let checked=null;
+const seedReceipts=new WeakMap(),committedSeedAssociations=new WeakMap();
 function compiled(){
  if(checked!==null)return checked;
  const index=new Map(),seen=new Set();if(pack?.schema!=='reviewed-public-contextual-seed-v1'||!Array.isArray(pack.rows)||pack.rows.length>500)return checked=false;
@@ -34,7 +35,7 @@ function priorSeedCanonicalAllows(canonical,target){
  return !['source-context-conflict','inconsistent-procedure-source'].includes(canonical?.issue)&&!(canonical&&typeof canonical.text==='string'&&!canonical.review&&!canonical.untranslated&&canonical.text!==target);
 }
 function capturePriorSeedTargetLeases(units){
- const records=units.map(u=>({u,d:Object.getOwnPropertyDescriptor(u,'tr'),valid:true}));
+ const records=units.map(u=>({u,d:Object.getOwnPropertyDescriptor(u,'tr'),valid:true,used:false}));
  const current=i=>{const r=records[i];if(!r?.valid)return false;try{
   const now=Object.getOwnPropertyDescriptor(r.u,'tr');
   return r.valid=!!r.d&&Object.hasOwn(r.d,'value')&&!!now&&Object.hasOwn(now,'value')&&Object.is(r.d.value,now.value);
@@ -42,13 +43,27 @@ function capturePriorSeedTargetLeases(units){
  let selected=records.map((_,i)=>i);
  const observe=()=>{for(const i of selected)current(i);};
  const select=ordinals=>{observe();selected=ordinals.slice();observe();};
- return Object.freeze({current,observe,select});
+ // Only the synchronous ordinary put may transition this one row from
+ // its captured prior target to the exact independently reviewed target.
+ // Any observed mutation before this handoff sticks as a refusal.
+ const begin=(i,target)=>{
+  const r=records[i];if(!r||r.used||typeof target!=='string'||!current(i))return null;
+  r.used=true;const prior=r.d;let finished=false;
+  return placed=>{if(finished)return false;finished=true;
+   if(!r.valid||typeof placed!=='boolean')return r.valid=false;
+   try{const now=Object.getOwnPropertyDescriptor(r.u,'tr'),expected=placed?target:prior.value;
+    if(!now||!Object.hasOwn(now,'value')||now.value!==expected||['writable','configurable','enumerable'].some(k=>now[k]!==prior[k]))return r.valid=false;
+    r.d=now;return current(i);
+   }catch{return r.valid=false;}
+  };
+ };
+ return Object.freeze({current,observe,select,begin});
 }
 // Bind current native source/target once for the requested page. The public
 // package is immutable code input, never a caller-provided approval pack.
 // Missing/foreign/ambiguous/changed sources or user-term conflicts remain
 // ordinary translation candidates. This returns no paint or Save authority.
-export async function readReviewedPublicContextualSeedPage({doc,section,scope,profile,terms,context,sourceProof,revision,readRevision,current,blocked}={}){
+export async function readReviewedPublicContextualSeedPage({doc,section,scope,profile,terms,context,sourceProof,revision,readRevision,current,blocked,committedCurrent=null}={}){
  const out=new Map();try{
   const edition=doc?.fileDigest,page=section?.p,rows=compiled()?.get?.(edition+':'+page);
   if(!rows?.length||!verifiedPublicSource(edition)||!doc.renderComparison||doc.scannedPages?.includes(page)||scope!==profile+':document-'+edition||typeof current!=='function'||typeof readRevision!=='function'||typeof blocked!=='function')return out;
@@ -89,7 +104,8 @@ export async function readReviewedPublicContextualSeedPage({doc,section,scope,pr
    const lexical=captureReviewedFallbackGlossary(unit.orig,terms,profile)??capturePriorSeedDirectConsumableGlossary(unit.orig,seed.translation,terms,profile)??capturePriorSeedReviewedChemicalGlossary(unit.orig,seed.translation,terms,profile,doc)??capturePriorSeedReviewedScopedGlossary(unit.orig,seed.translation,terms,profile,doc,page);if(!lexical)continue;
    let rowValid=true;
    const rowFixed=()=>targets.current(i)&&selected.current()&&unit.orig===source[i]&&unit.text===source[i]&&lexical()&&targets.current(i);
-   const rowLive=()=>{if(!rowValid)return false;try{
+   let reserved=false;
+   const rowLive=()=>{if(!rowValid||reserved)return false;try{
     if(!rowFixed()||!live()||!rowFixed())return rowValid=false;
     const override=blocked(unit);targets.observe();return rowValid=override===false&&rowFixed()&&live()&&rowFixed();
    }catch{return rowValid=false;}};
@@ -97,8 +113,23 @@ export async function readReviewedPublicContextualSeedPage({doc,section,scope,pr
    const target=seed.translation;if(!admitsDomainSentence(unit.orig,target)||!printedNumericInvariant(unit.orig,target).exact||translationIssues(unit.orig,target,true).length)continue;
    let canonical=null;try{canonical=await renderText(unit.orig,terms,()=>{throw Error('A prior reviewed public seed cannot invoke inference');},{...context,sourceOrdinal:i,allowSentenceRetry:false,allowInstructionRetry:false,verifiedFailedAnchorRetry:null,contextualRetry:null});}catch{}
    if(!rowLive()||!priorSeedCanonicalAllows(canonical,target))continue;
-   out.set(unit,Object.freeze({text:target,current:rowLive,sourceOnly:false,automaticStore:false,paintAuthority:false,
-    observeCommittedDraft:actual=>{if(actual===target)recordPriorReviewedSeedUnit(context,unit,'committed-draft',source[i]);}}));
+   const receipt=Object.freeze({text:target,current:rowLive,sourceOnly:false,automaticStore:false,paintAuthority:false,
+    observeCommittedDraft:actual=>{if(actual===target)recordPriorReviewedSeedUnit(context,unit,'committed-draft',source[i]);}});
+   out.set(unit,receipt);
+   // The semantic association is a separate live proof, not the prior
+   // receipt itself. It carries no automatic memory or paint authority.
+   if(typeof committedCurrent==='function'){
+    let postValid=true;
+    const postCurrent=()=>{if(!postValid)return false;try{
+     if(!fixed()||!rowFixed())return postValid=false;
+     const active=committedCurrent(unit);if(active!==true||!fixed()||!rowFixed())return postValid=false;
+     const override=blocked(unit);if(override!==false||!fixed()||!rowFixed())return postValid=false;
+     const now=readRevision();return postValid=fixed()&&rowFixed()&&Array.isArray(now)&&now.length===expected.length&&expected.every((v,k)=>Object.is(own(now,String(k)),v));
+    }catch{return postValid=false;}};
+    const begin=()=>{if(!rowLive())return null;const finish=targets.begin(i,target);if(!finish)return null;reserved=true;return placed=>finish(placed)&&postCurrent();};
+    const contextSHA=boundedSourceSHA256(JSON.stringify(['reviewed-public-contextual-seed-v1',seed.scope,edition,page,i,seed.unitSha,seed.pageSha,seed.reviewSha]));
+    seedReceipts.set(receipt,{doc,unit,page,ordinal:i,source:unit.orig,target,sourceSHA:seed.unitSha,targetSHA:seed.targetSha,reviewEvidenceSHA:seed.reviewSha,contextSHA,begin,postCurrent});
+   }
   }
   if(!live())return new Map();
   if(reviewedPairEligibilityObservationEnabled()){
@@ -108,4 +139,33 @@ export async function readReviewedPublicContextualSeedPage({doc,section,scope,pr
   }
   return out;
  }catch{return new Map();}
+}
+
+// One-use handoff before the actual ordinary row commit. This cannot mint
+// authority from caller-shaped objects, a historical page or a changed
+// lexical target. Even placed:false is semantic-only; no renderer proof.
+export function beginReviewedPublicSeedCommit(receipt,{doc,unit,target}={}){
+ try{
+  const r=seedReceipts.get(receipt);
+  if(!r||r.doc!==doc||r.unit!==unit||r.target!==target)return null;
+  const finish=r.begin();if(!finish)return null;
+  let used=false;
+  return ({placed}={})=>{
+   if(used)return null;used=true;
+   if(typeof placed!=='boolean'||!finish(placed))return null;
+   const current=()=>r.postCurrent();
+   if(!current())return null;
+   committedSeedAssociations.set(current,{...r,entry:null});
+   return Object.freeze({current,automaticStore:false,paintAuthority:false});
+  };
+ }catch{return null;}
+}
+// Only the genuine live one-use commit can bind the exact page-entry row.
+// History is evidence only; this type is intentionally NOT a learning grant.
+export function readCommittedPublicSeedAssociation(proof,{doc,unit,source,target,entry,page,ordinal,sourceSHA,targetSHA}={}){
+ try{
+  const r=committedSeedAssociations.get(proof);
+  if(!r||r.doc!==doc||r.unit!==unit||r.source!==source||r.target!==target||r.page!==page||r.ordinal!==ordinal||r.sourceSHA!==sourceSHA||r.targetSHA!==targetSHA||!entry||typeof entry!=='object'||r.entry!==null&&r.entry!==entry||proof()!==true||r.entry!==null&&r.entry!==entry)return null;
+  r.entry=entry;return Object.freeze({contextSHA:r.contextSHA,reviewEvidenceSHA:r.reviewEvidenceSHA});
+ }catch{return null;}
 }
