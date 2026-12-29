@@ -7,7 +7,13 @@ permissions:
   actions: read
 jobs:
   stream-gate:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, arch: arm64 }
+          - { runner: macos-26-intel, arch: x86_64 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -28,7 +34,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = "${{ matrix.arch }}"
           test "$(sw_vers -productVersion | cut -d. -f1)" = 26
           test "$(shasum -a 256 'dist/維修手冊_離線翻譯.html' | awk '{print $1}')" = 92af334051b4785692906a73f71fed9f116450cdf6a596ce21abeb1702b46a49
           node scripts/verify-dist.mjs
