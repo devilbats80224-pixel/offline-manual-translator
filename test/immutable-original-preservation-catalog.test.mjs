@@ -20,3 +20,17 @@ test('generic unknown over-bound original still refuses, even forged source cert
  const source=new Uint8Array(await doc.save({useObjectStreams:false})),candidate=new Uint8Array(source),base={source,candidate,selectedPage:1,current:()=>true};
  assert.equal(await proveNativeOriginalResourcePreservation({...base,sourceSha:H(source)}),null);assert.equal(await proveNativeOriginalResourcePreservation({...base,sourceSha:edition}),null);
 });
+
+test('canonical graph identities ignore bundler-renamed class names but preserve every PDF scalar and original object',async()=>{
+ const {PDFNumber,PDFBool,PDFNull,PDFString,PDFHexString}=await import('pdf-lib'),{build}=await import('esbuild');
+ const doc=await PDFDocument.create({updateMetadata:false}),page=doc.addPage([200,140]),font=await doc.embedFont(StandardFonts.Courier);page.drawText('Test',{x:20,y:100,font,size:10});
+ page.node.Resources().set(N('QAExactScalars'),doc.context.obj([N('Exact'),PDFNumber.of(72.5),PDFBool.True,PDFNull,PDFString.of('sibling'),PDFHexString.of('ABCD')]));
+ const source=new Uint8Array(await doc.save({useObjectStreams:false})),sourceSha=H(source),args={source,sourceSha,candidate:source.slice(),selectedPage:1,current:()=>true};
+ const plain=await proveNativeOriginalResourcePreservation(args);assert.ok(plain&&plain.originalObjectsPreserved);
+ const bundled=(await build({stdin:{contents:"export {proveNativeOriginalResourcePreservation} from './src/native-original-resource-preservation.mjs';",resolveDir:new URL('..',import.meta.url).pathname},bundle:true,platform:'node',format:'esm',write:false,minifyIdentifiers:true,logLevel:'silent'})).outputFiles[0].contents;
+ const isolated=await import('data:text/javascript;base64,'+Buffer.from(bundled).toString('base64')),renamed=await isolated.proveNativeOriginalResourcePreservation(args);assert.ok(renamed&&renamed.originalObjectsPreserved);
+ assert.equal(renamed.originalGraphSHA,plain.originalGraphSHA,'same object graph must retain one exact canonical SHA across bundle class renaming');
+ assert.deepEqual(renamed,plain);
+ const bad=await PDFDocument.load(source.slice(),{updateMetadata:false});bad.getPage(0).node.Resources().set(N('QAExactScalars'),bad.context.obj([N('Exact'),PDFNumber.of(72.6),PDFBool.True,PDFNull,PDFString.of('sibling'),PDFHexString.of('ABCD')]));
+ const mutated=new Uint8Array(await bad.save({useObjectStreams:false}));assert.equal(await isolated.proveNativeOriginalResourcePreservation({...args,candidate:mutated}),null);
+});

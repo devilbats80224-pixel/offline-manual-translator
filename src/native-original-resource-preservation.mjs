@@ -37,7 +37,15 @@ function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppe
   }
   if(v instanceof PDFDict)return ['dict',await dictionary(v,depth,false,ignoreContents)];
   if(v instanceof PDFArray){active.add(v);try{const values=[];for(const x of v.asArray())values.push(await visit(x,depth+1));return ['array',values];}finally{active.delete(v);}}
-  if(v===PDFNull||v instanceof PDFName||v instanceof PDFNumber||v instanceof PDFBool||v instanceof PDFString||v instanceof PDFHexString)return [v.constructor.name,key(v)];
+  // Canonical PDF type tags are semantic types, never JavaScript class
+  // names: browser bundling/minification may rename PDF-lib constructors.
+  // These exact labels preserve the already reviewed Node graph certificate.
+  if(v===PDFNull)return ['PDFNull',key(v)];
+  if(v instanceof PDFName)return ['PDFName',key(v)];
+  if(v instanceof PDFNumber)return ['PDFNumber',key(v)];
+  if(v instanceof PDFBool)return ['PDFBool',key(v)];
+  if(v instanceof PDFString)return ['PDFString',key(v)];
+  if(v instanceof PDFHexString)return ['PDFHexString',key(v)];
   throw Error('unknown-object-type');
  }
  async function dictionary(v,depth,stream,ignoreContents){
