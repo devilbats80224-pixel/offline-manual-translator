@@ -75,7 +75,7 @@ test('first current preview avoids optional source carriers until the actual bas
  const source=app.slice(defer>=0?defer:start,end);
  const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false}={})=>{
    let calls=[];const j={},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
-   const bind={background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,
+   const bind={background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
     uiPhase:()=>{},coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
     prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return {rows:[]};},
     prepareReviewedDamagedExportCover:()=>{calls.push('damaged');return {};},

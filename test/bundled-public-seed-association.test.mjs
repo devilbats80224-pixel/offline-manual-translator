@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {makeDocumentHistory} from '../src/document-history.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as seed from '../src/reviewed-public-contextual-seed.mjs';
@@ -37,4 +39,18 @@ test('forged seed context cannot claim association, history or automatic learnin
  assert.equal(translationAssociationContextualCandidateCurrent({doc,entry,page:1,ordinal:0,source,target}),false);
  assert.equal(ev[0].automaticStore,false);assert.equal(ev[0].paintAuthority,false);
  assert.deepEqual(historyAssociationEvidence(ev,doc.fileDigest,[entry]),ev);
+});
+
+test('seed history observation needs its exact context and cannot mint live approval',async()=>{
+ const source='Inspect the component.',target='檢查零組件。',digest=v=>createHash('sha256').update(v).digest('hex');
+ const edition='a'.repeat(64),entry={label:'PDF 第 1 頁',lines:[source],result:[target]},body=[entry];
+ const evidence=[{edition,page:1,pageSHA:'b'.repeat(64),rows:[{ordinal:0,sourceSHA:digest(source),targetSHA:digest(target),state:'existing-reviewed-seed-context'}],automaticStore:false,paintAuthority:false}];
+ assert.equal(historyAssociationEvidence(evidence,edition,body),undefined,'missing private seed context must not survive as reviewed history');
+ const fake=structuredClone(evidence);fake[0].rows[0].reviewedContext={contextSHA:'c'.repeat(64),reviewEvidenceSHA:'d'.repeat(64)};
+ assert.deepEqual(historyAssociationEvidence(fake,edition,body),fake,'well-shaped history is observation only');
+ const h=makeDocumentHistory(async()=>assert.fail('forged historic receipt cannot reach a write'));
+ await assert.rejects(h.save({key:'e'.repeat(64),fileDigest:edition,recipe:'f'.repeat(64),name:'Synthetic.pdf',type:'pdf',completed:true,status:'draft',body,associationEvidence:fake},{generation:0,associationCurrent:()=>true}),TypeError);
+ const wrong=structuredClone(fake);delete wrong[0].rows[0].reviewedContext.reviewEvidenceSHA;assert.equal(historyAssociationEvidence(wrong,edition,body),undefined);
+ const doc={fileDigest:edition,sections:[{p:1,units:[{text:source,orig:source,tr:target}]}]};
+ assert.deepEqual(currentContextualLearningRows(doc,entry,1),[]);assert.equal(translationAssociationContextualCandidateCurrent({doc,entry,page:1,ordinal:0,source,target}),false);
 });

@@ -299,6 +299,7 @@ export function historyAssociationEvidence(value,edition,body){
   if(!p||p.edition!==edition||!hex(p.pageSHA)||!Number.isSafeInteger(p.page)||p.page<1||p.page>body.length||seen.has(p.page)||p.automaticStore!==false||p.paintAuthority!==false||!denseOwnDataArray(p.rows)||p.rows.length!==body[p.page-1]?.result?.length||(total+=p.rows.length)>25000)return undefined;
   seen.add(p.page);const rows=[];
   for(const [i,r] of p.rows.entries()){if(!r||r.ordinal!==i||!hex(r.sourceSHA)||!hex(r.targetSHA)||!stateNames.has(r.state))return undefined;const reviewedContext=ownData(r,'reviewedContext')?.value;
+   if(r.state==='existing-reviewed-seed-context'&&!reviewedContext)return undefined;
    if('reviewedContext' in r&&(!reviewedContext||!exactContextState(r.state)||Object.getPrototypeOf(reviewedContext)!==Object.prototype||Reflect.ownKeys(reviewedContext).length!==2||!hex(ownData(reviewedContext,'contextSHA')?.value)||!hex(ownData(reviewedContext,'reviewEvidenceSHA')?.value)))return undefined;
    rows.push({ordinal:i,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,state:r.state,...(reviewedContext?{reviewedContext:{contextSHA:reviewedContext.contextSHA,reviewEvidenceSHA:reviewedContext.reviewEvidenceSHA}}:{})});}
   const whole=[];
