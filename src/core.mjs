@@ -618,10 +618,14 @@ function modelProseEcho(source,target,models,spans){
  for(const m of models)if(!take(m.value))take(m.old);
  for(const t of spans){
   if(models.some(m=>m.start<t.end&&m.end>t.start))continue;
-  // Only a genuine restored bilingual token with its exact source words
-  // in parentheses can be excluded from ordinary prose comparison.
-  if(/\p{Script=Han}/u.test(t.value)&&
-     (t.value.endsWith('（'+t.old+'）')||t.value.endsWith('('+t.old+')'))&&take(t.value))consumed.push(t);
+  // A genuine restored bilingual token or exact source-linked Chinese-only
+  // glossary atom occupies its original source span. Removing that span
+  // from the comparison cannot allow model-name surroundings to remain
+  // English. The Chinese-only path requires one exact target occurrence;
+  // arbitrary parenthetical text, identifiers and guessed spans stay in.
+  const bilingual=/\p{Script=Han}/u.test(t.value)&&(t.value.endsWith('（'+t.old+'）')||t.value.endsWith('('+t.old+')'));
+  const chineseOnly=/^\p{Script=Han}+(?:[ \t]+\p{Script=Han}+)*$/u.test(t.value)&&source.slice(t.start,t.end)===t.old&&plain.indexOf(t.value)>=0&&plain.indexOf(t.value)===plain.lastIndexOf(t.value);
+  if((bilingual||chineseOnly)&&take(t.value))consumed.push(t);
  }
  const remainder=consumed.sort((a,b)=>b.start-a.start).reduce((text,m)=>text.slice(0,m.start)+' '+text.slice(m.end),source).trim();
  if(printedLiteralPolicy(remainder).approved)return false;
