@@ -134,3 +134,32 @@ test('actual mounted prior base is delivered only to the same current full Previ
   assert.equal(Boolean(prior),mode==='mounted','only the actual prior mounted same-input base may be passed');
  }
 });
+
+test('an actual current ordinary adaptive owner pending after accepted base uses independently verified normal paint, not mixed old carry callbacks',async()=>{
+ const m=await import('../src/native-ordinary-phase-carry.mjs'),check=m.ordinaryCarryNeedsIndependentAdaptivePaint;
+ const row=Object.freeze({ordinal:4,source:'Synthetic ordinary adaptive source',target:'測試譯文',ordinaryDraftOwner:Object.freeze({})}),cover=Object.freeze({page:2,rows:Object.freeze([row]),current:()=>true});
+ const prior={current:()=>true,result:{direct:true,nativeRegion:{page:2,placements:[]}}};
+ assert.equal(typeof check,'function');
+ assert.equal(check({prior,cover,page:2}),true,'optional carry cannot mingle with a still-unplaced adaptive draft owner');
+ const placed={rowId:4,source:row.source,translation:row.target,boxes:[[2,2,4,4]]};
+ prior.result.nativeRegion.placements.push(placed);
+ assert.equal(check({prior,cover,page:2}),false,'already exact placed owner does not disable optional carry');
+ prior.result.nativeRegion.placements[0]={...placed,translation:'其他譯文'};
+ assert.equal(check({prior,cover,page:2}),true,'wrong target is not completed');
+ prior.result.nativeRegion.placements.length=0;
+ assert.equal(check({prior,cover:{...cover,current:()=>false},page:2}),false);
+ assert.equal(check({prior:{...prior,current:()=>false},cover,page:2}),false);
+ assert.equal(check({prior,cover:{...cover,rows:[{...row,ordinaryDraftOwner:null}]},page:2}),false,'reviewed/group/other paths unchanged');
+ assert.equal(check({prior,cover,page:1}),false);
+ assert.equal(check({prior,cover:null,page:2}),false);
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const begin=layout.indexOf('        const priorOrdinary=artworkControl.nativePriorOrdinaryBase;'),end=layout.indexOf("        if(carriedOrdinary?.state==='invalid')",begin);
+ assert.ok(begin>=0&&end>begin);
+ const route=new Function('artworkControl','basePreviewOnly','ordinaryCarryContext','ordinaryCarryNeedsIndependentAdaptivePaint','ordinaryPhaseCarry','s','uiLayoutPhase',layout.slice(begin,end)+'\nreturn carriedOrdinary;');
+ let calls=0;const ordinaryPhaseCarry={carry(){calls++;return {state:'current'};}},run=active=>route({nativePriorOrdinaryBase:prior,nativeOrdinaryAdaptiveCover:active},false,{},check,ordinaryPhaseCarry,{p:2},()=>{});
+ assert.equal(run(cover),null);assert.equal(calls,0,'real layout decision uses ordinary paint instead');
+ prior.result.nativeRegion.placements.push(placed);assert.equal(run(cover).state,'current');assert.equal(calls,1,'exact placed owner retains real carry');
+ assert.equal(run(null).state,'current');assert.equal(calls,2,'unrelated pages preserve carry');
+ assert.match(layout,/const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary&&!independentlyPaintOrdinary\?ordinaryPhaseCarry\.carry/);
+ assert.match(layout,/if\(carriedOrdinary\?\.state!=='current'\)for\(const \[rowId,t\] of s\.units\.entries\(\)\)/);
+});

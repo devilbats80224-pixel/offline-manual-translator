@@ -1,6 +1,19 @@
 // Private same-original ordinary-phase continuation. It does not approve a
 // translation or a native/Save carrier. Only an already accepted base result
 // can supply the exact previous ordinary paint delta to a new current Preview.
+// The optional ordinary-base carry must not transplant its old proof
+// callbacks into a transaction which still has an independently proved
+// ordinary adaptive owner to compose. In that case run the existing normal
+// paint again, not a weaker carrier. Missing or stale evidence grants no
+// paint authority; it merely leaves the ordinary carry's own checks intact.
+export function ordinaryCarryNeedsIndependentAdaptivePaint({prior,cover,page}={}){
+ try{
+  const region=prior?.result?.nativeRegion,placements=region?.placements;
+  if(prior?.result?.direct!==true||region.page!==page||!Array.isArray(placements)||cover?.page!==page||!Array.isArray(cover.rows)||typeof prior.current!=='function'||typeof cover.current!=='function'||prior.current()!==true||cover.current()!==true)return false;
+  const pending=cover.rows.some(row=>row?.ordinaryDraftOwner&&Number.isSafeInteger(row.ordinal)&&row.ordinal>=0&&typeof row.source==='string'&&typeof row.target==='string'&&row.target!==row.source&&placements.filter(p=>p.rowId===row.ordinal&&p.source===row.source&&p.translation===row.target&&Array.isArray(p.boxes)&&p.boxes.length>0).length!==1);
+  return pending&&prior.current()===true&&cover.current()===true;
+ }catch{return false;}
+}
 export function createOrdinaryPhaseCarryKernel(){
  const pending=new WeakMap(),bound=new WeakMap();
  const equal=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);

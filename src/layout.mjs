@@ -82,7 +82,7 @@ import {ocrFlatLabelBackdrop,fitFlatOcrLabel,smallFlatLabelFrame,exactWhiteFlatE
 import {pdfPreviewSections,readCurrentBodyOnlyPreview} from './pdf-preview-scope.mjs';
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
-import {createOrdinaryPhaseCarryKernel} from './native-ordinary-phase-carry.mjs';
+import {createOrdinaryPhaseCarryKernel,ordinaryCarryNeedsIndependentAdaptivePaint} from './native-ordinary-phase-carry.mjs';
 import {createPreviewSourcePlaneCache,previewSourcePlaneRoute} from './native-preview-source-plane-cache.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
@@ -3726,7 +3726,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(basePreviewOnly&&!ordinaryCarryContext)uiLayoutPhase('ui-layout-ordinary-base-context-held');
         const priorOrdinary=artworkControl.nativePriorOrdinaryBase;
         if(!basePreviewOnly&&priorOrdinary&&!ordinaryCarryContext)uiLayoutPhase('ui-layout-ordinary-carry-route-held');
-        const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary?ordinaryPhaseCarry.carry(priorOrdinary.result,ordinaryCarryContext,priorOrdinary.current):null;
+        const independentlyPaintOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary&&ordinaryCarryNeedsIndependentAdaptivePaint({prior:priorOrdinary,cover:artworkControl.nativeOrdinaryAdaptiveCover,page:s.p});
+        if(independentlyPaintOrdinary)uiLayoutPhase('ui-layout-ordinary-carry-adaptive-pending');
+        const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary&&!independentlyPaintOrdinary?ordinaryPhaseCarry.carry(priorOrdinary.result,ordinaryCarryContext,priorOrdinary.current):null;
         if(carriedOrdinary?.state==='invalid')return staleProcedure;
         if(carriedOrdinary)adaptiveNote(carriedOrdinary.state==='current'?'ordinary-phase-carry-current':'ordinary-phase-carry-held');
         if(carriedOrdinary?.state!=='current')for(const [rowId,t] of s.units.entries()) {
