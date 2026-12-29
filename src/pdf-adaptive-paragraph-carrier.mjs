@@ -423,7 +423,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:sourceProof.authoredInkPolicy?recoveredRows:null,ordinaryDraftSourceToken:sourceProof.authoredInkPolicy&&recoveredRows&&(sourceProof.draftOnly===true||sourceProof.previewMeasuredOverlap===true)?sourceToken:null});
   if(!authoredBackground||sourceProof.authoredBackground&&!same(sourceProof.authoredBackground,authoredBackground)||!current())return null;
   let vacancy=prepareAdaptiveParagraphVacancy(vacancyFrames,authoredBackground);if(!vacancy?.current()||!current())return null;
-  let occupancy=null;if(recoveredRows&&cleanClip.discarded===0&&equalReviewedFixedBytes(copyReviewedFixedBytes(cleanClip.frame.pixels,true),copyReviewedFixedBytes(clean.renders[0].pixels,true))){
+  let occupancy=null;if(recoveredRows&&cleanClip.discarded===0&&equalReviewedFixedBytes(cleanClip.frame.pixels,clean.renders[0].pixels,true)){
    const before=original.renders[0],after=clean.renders[0];occupancy=prepareAdaptiveParagraphPixelOccupancy({before,clean:after,beforeGeometry:readReviewedVisiblePreviewFrameGeometry(before),cleanGeometry:readReviewedVisiblePreviewFrameGeometry(after),background:authoredBackground});
    if(occupancy&&(!occupancy.current()||!current()))return null;
   }
@@ -608,10 +608,10 @@ async function matchesIsolatedAdaptivePreview(candidate,source,before,after,scal
   const r=candidates.get(candidate),want=r?.expectedHost.get(scale);if(!want||r.stage!=='preview'||before===after||!before||!after||before.width!==want.w||before.height!==want.h||after.width!==want.w||after.height!==want.h)return held('frame-geometry');
   const read=canvas=>{const ctx=canvas.getContext('2d',{willReadFrequently:true}),attrs=ctx?.getContextAttributes?.();if(attrs?.alpha!==true||attrs.colorSpace!=='srgb')throw Error('host-context');return ctx.getImageData(0,0,want.w,want.h).data;};
   const a=read(before),b=read(after);if(!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||bufferGet.call(a)===bufferGet.call(b)||lengthGet.call(a)!==want.w*want.h*4||lengthGet.call(b)!==lengthGet.call(a))return held('frame-bytes');
-  const aa=copyReviewedFixedBytes(a,true),bb=copyReviewedFixedBytes(b,true);if(currentRecord(candidate,source)!==r||!equalReviewedFixedBytes(copyReviewedFixedBytes(read(before),true),aa)||!equalReviewedFixedBytes(copyReviewedFixedBytes(read(after),true),bb))return held('frame-current');
+  const aa=copyReviewedFixedBytes(a,true),bb=copyReviewedFixedBytes(b,true);if(currentRecord(candidate,source)!==r||!equalReviewedFixedBytes(read(before),aa,true,false)||!equalReviewedFixedBytes(read(after),bb,true,false))return held('frame-current');
   const sa=await hashPrivate(aa),sb=await hashPrivate(bb);if(sa!==want.originalSHA)return held('original-sha');if(sb!==(rawScratch?want.rawCandidateSHA:want.candidateSHA))return held('candidate-sha');if(!currentRecord(candidate,source))return held('frame-current');
   if(await hashPrivate(copyReviewedFixedBytes(read(before),true))!==sa||await hashPrivate(copyReviewedFixedBytes(read(after),true))!==sb||currentRecord(candidate,source)!==r)return held('frame-current');
-  return equalReviewedFixedBytes(copyReviewedFixedBytes(read(before),true),aa)&&equalReviewedFixedBytes(copyReviewedFixedBytes(read(after),true),bb)||held('frame-current');
+  return equalReviewedFixedBytes(read(before),aa,true,false)&&equalReviewedFixedBytes(read(after),bb,true,false)||held('frame-current');
  }catch(e){return held(e?.message==='host-context'?'context':'frame-exception');}
 }
 export async function verifyAdaptiveParagraphHostPreview({candidate,source,before,after,scale=1,surface='normal'}={}){
@@ -722,7 +722,7 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   }
   if(!live()||!equalReviewedFixedBytes(read(before),original)||!equalReviewedFixedBytes(read(after),base))return held('adaptive-host-current-held');
   const clip=clipAdaptivePreviewFrame({original:{w:width,h:height,pixels:new Uint8ClampedArray(original),point},derived:{w:width,h:height,pixels:new Uint8ClampedArray(derivedPixels),point},scopes:[...candidate.binding.sourceScopes,...candidate.binding.targetScopes],protectedScopes:r.sourceProof.protectedScopes});
-  if(!clip||await pixelSHA(clip.frame)!==r.expectedHost.get(scale)?.candidateSHA||retainedProof&&!equalReviewedFixedBytes(copyReviewedFixedBytes(clip.frame.pixels,true),retainedProof.proved)||!live())return held('adaptive-host-clip-held');
+  if(!clip||await pixelSHA(clip.frame)!==r.expectedHost.get(scale)?.candidateSHA||retainedProof&&!equalReviewedFixedBytes(clip.frame.pixels,retainedProof.proved,true,false)||!live())return held('adaptive-host-clip-held');
   const isolated=copyReviewedFixedBytes(clip.frame.pixels,true);let deltaReason=null;
   const delta=mergeReviewedDamagedPreviewPixels(original,base,isolated,width,height,boxes,reason=>{deltaReason=reason;},{allowIdenticalPrior:true});
   if(!delta){return held(deltaReason==='base-delta'?'adaptive-host-prior-base-delta-held':deltaReason==='protected-delta'?'adaptive-host-prior-protected-delta-held':deltaReason==='empty-delta'?'adaptive-host-prior-empty-delta-held':'adaptive-host-prior-delta-held');}

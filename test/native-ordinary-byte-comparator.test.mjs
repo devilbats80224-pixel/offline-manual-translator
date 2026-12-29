@@ -18,3 +18,14 @@ test('RGBA comparator rejects fake typed/backing views and never invokes own acc
  const b=new Uint8ClampedArray([5]);Object.defineProperty(b.buffer,'byteLength',{get(){called++;throw Error('fake backing');}});assert.equal(equalReviewedFixedBytes(originals[0],b,true),false);
  assert.equal(equalReviewedFixedBytes({length:1,every:()=>true},originals[1],true),false);assert.equal(called,0);
 });
+test('actual clamped readback can compare to private sealed byte snapshot without a new copy',()=>{
+ for(let n=0;n<65;n++)for(let ao=0;ao<4;ao++)for(let bo=0;bo<4;bo++){
+  const a=new Uint8ClampedArray(n+4).subarray(ao,ao+n),b=new Uint8Array(n+4).subarray(bo,bo+n);
+  for(let i=0;i<n;i++)a[i]=b[i]=(i*7+22)%256;
+  assert.equal(equalReviewedFixedBytes(a,b,true,false),true);
+  for(let i=0;i<n;i++){const old=b[i];b[i]=old^1;assert.equal(equalReviewedFixedBytes(a,b,true,false),false);b[i]=old;}
+  assert.equal(equalReviewedFixedBytes(a,new Uint8ClampedArray(a),true,false),false);
+  assert.equal(equalReviewedFixedBytes(new Uint8Array(a),b,true,false),false);
+ }
+ const a=new Uint8ClampedArray([1,2,3,4]),b=new Uint8Array([1,2,3,4]);let count=0;Object.defineProperty(b,'length',{get(){count++;throw Error('fake')}});assert.equal(equalReviewedFixedBytes(a,b,true,false),false);assert.equal(count,0);
+});

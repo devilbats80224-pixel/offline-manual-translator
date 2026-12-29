@@ -1,4 +1,4 @@
-import {copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 // Finite observation only: source raster custody is independent of target
 // review/figure readiness. The cache still authenticates both actual host
 // frames and every one-use plane before returning a Canvas.
@@ -41,7 +41,7 @@ export function createPreviewSourcePlaneCache(){
   return c.width===width&&c.height===height?{width,height,digest,bytes:b}:null;
  };
  const same=(a,b)=>!!a&&!!b&&a.width===b.width&&a.height===b.height&&a.digest===b.digest;
- const exact=(c,s)=>{try{if(c.width!==s.width||c.height!==s.height)return false;const b=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,s.width,s.height).data;return equalReviewedFixedBytes(copyReviewedFixedBytes(b,true),copyReviewedFixedBytes(s.bytes,true));}catch{return false;}};
+ const exact=(c,s)=>{try{if(c.width!==s.width||c.height!==s.height)return false;const b=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,s.width,s.height).data;return equalReviewedFixedBytes(b,s.bytes,true);}catch{return false;}};
  const stamp=x=>({width:x.width,height:x.height,digest:x.digest});
  const current=c=>{try{return c.current()===true;}catch{return false;}};
  const input=c=>!!c&&!!c.document&&!!c.pageObject&&!!c.section&&typeof c.edition==='string'&&/^[a-f0-9]{64}$/u.test(c.edition)&&Number.isSafeInteger(c.page)&&c.page>0&&c.section.p===c.page&&c.pageObject.pageNumber===c.page&&dims(c.before)&&geometry(c.viewport)!==null&&current(c);
