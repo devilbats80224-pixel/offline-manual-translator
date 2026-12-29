@@ -10,6 +10,17 @@ const profileProcesses={
  '廠商名稱':['通用'],
  '通用':['通用'],
 };
+// A pair shared by every supplied established glossary profile can be
+// filtered as 通用; divergent target meanings never receive that tag.
+export function profileGlossaryRelationRows(profiles){
+ const all=profiles.map(([context,terms])=>[context,new Map(terms)]);
+ return all.flatMap(([context,terms])=>[...terms].map(([source,target])=>({
+  source,target,kind:'glossary',context,processes:[
+   ...(all.length>1&&all.every(([,other])=>other.get(source)===target)?['通用']:[]),
+   ...(profileProcesses[context]??['未分類'])
+  ]
+ })));
+}
 export function relationProcesses(row){
  const explicit=Array.isArray(row?.processes)?processes.filter(p=>row.processes.includes(p)):[];
  if(explicit.length)return explicit;

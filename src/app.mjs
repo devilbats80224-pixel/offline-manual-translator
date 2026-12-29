@@ -13,7 +13,7 @@ import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWip
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
-import {mountUtilityPanel,mountRelationBrowser} from './relation-browser.mjs';
+import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows} from './relation-browser.mjs';
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
@@ -3243,7 +3243,7 @@ const relationScopeLabel=scope=>{
  return m?'AMAT Endura／'+m[1]:'原始核對的適用範圍';
 };
 const builtinRelationRows=[
- ...['fab','litho'].flatMap(profile=>[...parseGlossary(defaultTerms(profile))].map(([source,target])=>({source,target,kind:'glossary',context:profile==='fab'?'薄膜／電鍍／PM':'黃光／量測／維修'}))),
+ ...profileGlossaryRelationRows([['薄膜／電鍍／PM',parseGlossary(defaultTerms('fab'))],['黃光／量測／維修',parseGlossary(defaultTerms('litho'))]]),
  ...reviewedCorpusRelationRows(),
  ...semiconductorNames.map(row=>({source:row.english,target:row.chinese,kind:'equipment',context:'廠商名稱',url:row.url}))
 ];

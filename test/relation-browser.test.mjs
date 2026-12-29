@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import test from 'node:test';import {readFile} from 'node:fs/promises';import {filterRelationRows,groupRelationRows,relationProcesses} from '../src/relation-browser.mjs';import {reviewedCorpusRelationRows} from '../src/verified-corpus-terms.mjs';
+import assert from 'node:assert/strict';import test from 'node:test';import {readFile} from 'node:fs/promises';import {filterRelationRows,groupRelationRows,relationProcesses,profileGlossaryRelationRows} from '../src/relation-browser.mjs';import {reviewedCorpusRelationRows} from '../src/verified-corpus-terms.mjs';
 test('relation search shows exact paired words and their distinct context only',()=>{
  const rows=[{source:'Wafer',target:'晶圓',kind:'glossary',context:'薄膜'},{source:'Wafer',target:'晶圓',kind:'glossary',context:'黃光'},{source:'Wafer',target:'晶圓',kind:'glossary',context:'薄膜'},{source:'deadbeef',target:'未核對',kind:'draft',context:'其他'},{target:'甲',kind:'local',context:'只保留指紋'},{source:'Cassette',target:'晶圓匣',kind:'equipment',context:'Endura'}];
  assert.equal(filterRelationRows(rows,{query:'Wafer'}).length,2);assert.deepEqual(filterRelationRows(rows,{query:'晶圓 Endura'}).map(x=>x.source),['Cassette']);assert.deepEqual(filterRelationRows(rows,{kind:'local'}),[]);
@@ -43,3 +43,9 @@ test('ordinary entry has no separate pair tool or visible engine check, and prim
  const recovered=make(false);await recovered.start();assert.deepEqual(recovered.calls,['boot','boot','Safety check']);const diagnostic=JSON.parse([...recovered.values.values()][0]);assert.equal(diagnostic.recovery,'recovered');assert.equal(diagnostic.error,'timeout');assert.doesNotMatch(JSON.stringify(diagnostic),/fictional-private-path|Safety check/u);
  const wrong=make(true);await assert.rejects(wrong.start(),/未回傳中文/u);assert.deepEqual(wrong.calls,['boot','Safety check','close']);assert.equal(JSON.parse([...wrong.values.values()][0]).recovery,'manual-retry-needed');
  });
+
+test('shared process filter contains only exact pairs present across both real glossary profiles',()=>{
+ const rows=profileGlossaryRelationRows([['薄膜／電鍍／PM',new Map([['wafer','晶圓'],['other','其他']])],['黃光／量測／維修',new Map([['wafer','晶圓'],['other','另一譯法']])]]);
+ assert.deepEqual(groupRelationRows(rows,{process:'通用'}).map(q=>[q.source,q.target]),[['wafer','晶圓']]);
+ assert.equal(groupRelationRows(rows).find(x=>x.source==='wafer').rows.length,2);
+});
