@@ -127,3 +127,27 @@ test('slot probe first exact field is closed and never exports native source tex
  assert.equal(reason({...a,modes:[[2,3],[4,0]]}),'mode-0');
  assert.equal(reason(a),'other');
 });
+
+test('ordinary adaptive exact decimal retry preserves the literal exact neighboring readback',async()=>{
+ const {prepareDisplayBoundPageOmission,prepareAdaptiveOrdinaryExactAdvanceOmission,captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs');
+ const doc=await PDFDocument.create(),p=doc.addPage([300,180]),other=doc.addPage([300,180]),font=await doc.embedFont(StandardFonts.Courier);
+ for(const pg of [p,other])pg.node.setFontDictionary(N('Courier'),font.ref);
+ p.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 1 0 0 1 20 80 Tm 0.000000123456789 Tc (REPLACE THIS) Tj 0 Tc (KEEP) Tj ET')));
+ other.node.set(N('Contents'),doc.context.register(doc.context.flateStream('BT /Courier 12 Tf 1 0 0 1 20 80 Tm (SIBLING) Tj ET')));
+ const source=new Uint8Array(await doc.save({useObjectStreams:false})),sourceSha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',source)),v=>v.toString(16).padStart(2,'0')).join('');
+ const renderer=(data,extra={})=>getDocument({data:new Uint8Array(data),standardFontDataUrl,isEvalSupported:false,disableFontFace:false,useSystemFonts:false,fontExtraProperties:true,...extra});
+ const targets=[{scope:[19,76,106.5,94],original:'REPLACE THIS'}],args={source,sourceSha,open:renderer,OPS,pageNumber:1,displayRotation:0,targets},oldStages=[],newStages=[];
+ assert.equal(await prepareDisplayBoundPageOmission({...args,onStage:s=>oldStages.push(s)}),null);assert.equal(oldStages.at(-1),'native-readback-drift');
+ assert.equal(typeof prepareAdaptiveOrdinaryExactAdvanceOmission,'function');
+ const fixed=await prepareAdaptiveOrdinaryExactAdvanceOmission({...args,current:()=>true,onStage:s=>newStages.push(s)});
+ assert.ok(fixed);assert.ok(newStages.includes('numeric-omission-exact-advance'));assert.equal(newStages.at(-1),'native-omission-proved');assert.equal(fixed.binding.exactAdvance,true);
+ const original=renderer(source),derivative=renderer(fixed.bytes);
+ try{
+  const a=await original.promise,b=await derivative.promise,ap=await a.getPage(1),bp=await b.getPage(1),rawA=captureBoundedNativeLogicalOmissionTranscript(ap,await ap.getOperatorList(),OPS),rawB=captureBoundedNativeLogicalOmissionTranscript(bp,await bp.getOperatorList(),OPS);
+  const otherRun=x=>x.out.filter(v=>v.text==='KEEP').map(({i,...r})=>r);
+  assert.equal(otherRun(rawA).length,1);assert.deepEqual(otherRun(rawB),otherRun(rawA));
+  const sibling=async pdf=>{const q=await pdf.getPage(2),t=captureBoundedNativeLogicalOmissionTranscript(q,await q.getOperatorList(),OPS);return t.out.map(({i,...r})=>r);};assert.deepEqual(await sibling(a),await sibling(b));
+ }finally{await original.destroy();await derivative.destroy();}
+ for(const bad of [{sourceSha:'0'.repeat(64)},{targets:[{...targets[0],original:'WRONG'}]},{targets:[{...targets[0],scope:[19,76,160,94]}]},{displayRotation:90},{current:()=>false}])assert.equal(await prepareAdaptiveOrdinaryExactAdvanceOmission({...args,current:()=>true,...bad}),null);
+ let live=true;assert.equal(await prepareAdaptiveOrdinaryExactAdvanceOmission({...args,current:()=>live,onStage:s=>{if(s==='numeric-omission')live=false;}}),null);
+});

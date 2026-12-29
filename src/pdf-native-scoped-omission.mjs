@@ -506,6 +506,19 @@ export async function prepareLegacyPrimaryMultilineOmission({current,displayRota
  }catch{return null;}
 }
 
+// Ordinary adaptive preview may retry a bounds-only numeric readback with
+// exact original decimal advances. This is a distinct source-only adapter;
+// the direct/Save entry point and all terminal exact comparisons stay intact.
+export async function prepareAdaptiveOrdinaryExactAdvanceOmission({source,sourceSha,current,displayRotation,targets,...args}={}){
+ try{
+  if(typeof current!=='function'||current()!==true||displayRotation!==0||!reviewedFixedBytes(source)||!Array.isArray(targets)||targets.length<1||targets.length>192)return null;
+  const sealed=copyReviewedFixedBytes(source),fence=exactTargetFence(targets,targets.length);if(!fence)return null;
+  let valid=true;const stable=()=>equalReviewedFixedBytes(source,sealed)&&fence.current();
+  const live=()=>{try{return valid=valid&&stable()&&current()===true&&stable();}catch{return valid=false;}};
+  return live()?await prepareSourceBoundPageOmission({...args,source:sealed,sourceSha,targets:fence.snapshot,displayRotation,[exactLegacyAdvanceMode]:live}):null;
+ }catch{return null;}
+}
+
 // Source-only experimental structural proof. No caller may treat the
 // resulting receipt as paint, layout or Save authority.
 const preservedRasterMode=Symbol('preserved-raster-resource-source-only');
