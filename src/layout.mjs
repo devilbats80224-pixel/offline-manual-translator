@@ -4011,7 +4011,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             nativeLabelItems??=(await originalPage.getTextContent()).items;
             if(!styleCurrent()||!savedCurrent())return staleProcedure;
             const picks=styledRuns(t.boxes[0]).flatMap(run=>{
-              const proof=run&&prepareNativeCountedSkuInkSource({doc:result,section:s,unit:t,box:t.boxes[0],run,rawItems:nativeLabelItems,list:opList,ops:pdfjs.OPS,marks:inlineMarks.filter(m=>m.provenCombined&&m.knockoutPad),edition:exactEdition,current:()=>pendingCurrent()&&!artwork.stopped()&&styleCurrent()});
+              const proof=run&&prepareNativeCountedSkuInkSource({doc:sourceOwnerDocument,section:s,unit:t,box:t.boxes[0],run,rawItems:nativeLabelItems,list:opList,ops:pdfjs.OPS,marks:inlineMarks.filter(m=>m.provenCombined&&m.knockoutPad),edition:exactEdition,current:()=>pendingCurrent()&&!artwork.stopped()&&styleCurrent()});
               return proof?[proof]:[];
             });
             if(picks.length===1){countedSkuProof=picks[0];procedureGuards.push(countedSkuProof.current);}
