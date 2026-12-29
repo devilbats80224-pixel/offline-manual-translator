@@ -34,12 +34,13 @@ test('owner diagnostic exact existing style and underline refusal predicates, no
  assert.equal(resolveRecoveredAdaptiveParagraphStyles({onRefusal:c=>notes.push(c)}),null);assert.deepEqual(notes,['r1']);
 });
 test('terminal scope diagnostic contains only exact finite owner hash; no new source authority and closed cache replay',async()=>{
- const src=await readFile(new URL('../src/native-ordinary-primary-adaptive-source.mjs',import.meta.url),'utf8'),start=src.indexOf('  const scopedHold=(aggregate,code)=>{'),end=src.indexOf("  if(!stage('ordinary-primary-source-style'))",start);
+ const src=await readFile(new URL('../src/native-ordinary-primary-adaptive-source.mjs',import.meta.url),'utf8'),start=src.indexOf('  const scopedHold=(aggregate,code,detail=null)=>{'),end=src.indexOf("  if(!stage('ordinary-primary-source-style'))",start);
  assert.ok(start>0&&end>start);const code=src.slice(start,end);
  const sha=x=>createHash('sha256').update(x).digest('hex'),styleSource='Invented known source owner.',expected='asp-m5o-3-'+sha(styleSource);
  let valid=true,notes=[],hold=x=>{notes.push(x);return null;},stage=x=>{notes.push(x);return true;};
  const create=(ordinal,source=styleSource,groupMembers=null)=>new Function('hold','stage','selectedRows','styleSource','sha','live','groupMembers',code+'\nreturn scopedHold;')(hold,stage,[{ordinal}],source,sha,()=>valid,groupMembers);
  const observed=create(2);assert.equal(observed('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing',expected]);
+ notes=[];assert.equal(observed('ordinary-primary-source-line-show-missing','m7','n10'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing','asp-m7o-3-'+sha(styleSource),'asp-n10o-3-'+sha(styleSource)]);
  notes=[];assert.equal(observed('ordinary-primary-source-line-show-missing','raw private content'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing']);
  notes=[];assert.equal(create(2,styleSource,[2,3])('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing','asp-m5g-3-'+sha(styleSource)]);
  notes=[];valid=false;assert.equal(observed('ordinary-primary-source-line-show-missing','m5'),null);assert.deepEqual(notes,['ordinary-primary-source-line-show-missing']);
@@ -47,8 +48,22 @@ test('terminal scope diagnostic contains only exact finite owner hash; no new so
  const scopeSrc=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8'),a=scopeSrc.indexOf('function createCachedAdaptiveObservation('),b=scopeSrc.indexOf('// A no-figure-paint promotion',a);
  assert.ok(a>=0&&b>a);
  const factory=new Function('adaptiveReplayStages',scopeSrc.slice(a,b)+'\nreturn createCachedAdaptiveObservation;')(new Set(['ordinary-primary-source-line-show-missing']));
- const pass=factory(()=>{});pass.emit('ordinary-primary-source-line-show-missing');pass.emit(expected);pass.emit('asp-m5o-6001-'+sha(styleSource));pass.emit('asp-x5o-3-'+sha(styleSource));pass.emit('raw private content');const replay=[];assert.equal(pass.rebind(x=>replay.push(x),()=>true),true);assert.deepEqual(replay,['ordinary-primary-source-line-show-missing',expected]);
+ const pass=factory(()=>{});pass.emit('ordinary-primary-source-line-show-missing');pass.emit(expected);pass.emit('asp-n10o-3-'+sha(styleSource));pass.emit('asp-n80o-3-'+sha(styleSource));pass.emit('asp-m5o-6001-'+sha(styleSource));pass.emit('asp-x5o-3-'+sha(styleSource));pass.emit('raw private content');const replay=[];assert.equal(pass.rebind(x=>replay.push(x),()=>true),true);assert.deepEqual(replay,['ordinary-primary-source-line-show-missing',expected,'asp-n10o-3-'+sha(styleSource)]);
  assert.match(src,/if\(!identity\)return scopedHold\('ordinary-primary-source-line-show-missing','l1'\)/u);
  assert.match(src,/if\(!semanticRuns\)return scopedHold\('ordinary-primary-source-style-semantic-held','s1'\)/u);
  assert.match(src,/if\(!stylePlan\)return scopedHold\('ordinary-primary-source-style-semantic-held',plainStylePlan\?underlineRefusal/u);
+});
+
+test('closed mismatch causal flags distinguish actual prefix path exits without admitting a mismatch',()=>{
+ const cases=[
+  [[row('ﬁ')],'fi','m6','n01'],
+  [[row('AlphaBeta')],'Alpha','m6','n02'],
+  [[row('Quartz')],'Alpha','m6','n04'],
+  [[row('Alpha'),row('Beta',undefined,false)],'Alpha Beta','m7','n08'],
+  [[row('Alpha'),row('Beta',[25,1,30,5])],'Alpha Beta','m7','n10'],
+  [[row('Alpha'),row('Quartz')],'Alpha Beta','m7','n24'],
+  [[row('Alpha')],'Alpha Beta','m7','n40']
+ ];
+ for(const [rows,source,reason,detail] of cases){const notes=[];assert.deepEqual(matchBoundedNativeLineShows(rows,scope,source,{microIdentity:true,onRefusal:(c,d)=>notes.push([c,d])}),[]);assert.deepEqual(notes,[[reason,detail]]);assert.deepEqual(matchBoundedNativeLineShows(rows,scope,source,{microIdentity:true}),[]);}
+ const notes=[];assert.deepEqual(matchBoundedNativeLineShows([row('Alpha'),row('Beta')],scope,'Alpha Beta',{microIdentity:true,onRefusal:(c,d)=>notes.push([c,d])}),[[0,1]]);assert.deepEqual(notes,[]);
 });

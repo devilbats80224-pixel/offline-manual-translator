@@ -224,9 +224,9 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   // Terminal-only passive observation. Keep the original aggregate hold and
   // attach a single closed subpredicate to the same still-current owner. No
   // source/target strings, paths, run text or paint/Save authority are emitted.
-  const scopedHold=(aggregate,code)=>{
+  const scopedHold=(aggregate,code,detail=null)=>{
    const result=hold(aggregate);
-   try{const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource),ownerKind=selectedRows.length>1||Array.isArray(groupMembers)&&groupMembers.length>1?'g':'o';if(/^(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])$/u.test(code)&&Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live())stage('asp-'+code+ownerKind+'-'+(ownerOrdinal+1)+'-'+ownerSHA);}catch{}
+   try{const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource),ownerKind=selectedRows.length>1||Array.isArray(groupMembers)&&groupMembers.length>1?'g':'o';if(/^(?:l[1-5]|m[1-9]|s1|p[1-8]|r[1-9]|u[1-7])$/u.test(code)&&Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live()){const suffix=ownerKind+'-'+(ownerOrdinal+1)+'-'+ownerSHA;stage('asp-'+code+suffix);if((code==='m6'||code==='m7')&&/^n(?:0[1-9a-f]|[1-7][0-9a-f])$/u.test(detail)&&live())stage('asp-'+detail+suffix);}}catch{}
    return result;
   };
   if(!stage('ordinary-primary-source-style'))return null;
@@ -263,10 +263,10 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   for(const [tile,{b,indices}] of lineRows.entries()){
    const scope=sourceScopes[tile],identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return scopedHold('ordinary-primary-source-line-show-missing','l1');
    const matcher=ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical?matchRecoveredPhysicalLineShows:matchBoundedNativeLineShows;
-   let matchRefusal=null;const matched=matcher(trace.out,scope,b.text,{microIdentity:true,onRefusal:code=>{matchRefusal=code;}});if(!matched)return scopedHold('ordinary-primary-source-line-show-missing',matchRefusal??'l2');
+   let matchRefusal=null,matchDetail=null;const matched=matcher(trace.out,scope,b.text,{microIdentity:true,onRefusal:(code,detail)=>{matchRefusal=code;matchDetail=detail;}});if(!matched)return scopedHold('ordinary-primary-source-line-show-missing',matchRefusal??'l2');
    candidates.push(...matched.map(g=>g.map(i=>trace.out[i])));
    const runs=candidates.length===1?candidates[0]:null,items=indices.map(i=>raw.items[i]);
-   if(!runs)return scopedHold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing',candidates.length?'l4':matchRefusal??'l3');if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return scopedHold('ordinary-primary-source-line-membership-held','l5');
+   if(!runs)return scopedHold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing',candidates.length?'l4':matchRefusal??'l3',matchDetail);if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return scopedHold('ordinary-primary-source-line-membership-held','l5');
    const aliases=new Set(items.map(i=>i.fontName));for(const r of runs)usedShows.add(r.i);
    lineShowGroups.push({runs,aliases,microUnits:identity.differences(runs.map(r=>r.text).join(''))});
   }
