@@ -30,7 +30,7 @@ test('exact canonical 51 editions and 384 pages admit internal source identity, 
 });
 test('only exact prior-reviewed source-context target fingerprints enter the bundled candidate',async()=>{
  const bytes=await readFile(new URL('../src/reviewed-public-contextual-seed.json',import.meta.url));
- assert.equal(H(bytes),'fb1f264888a85e451f5c60e0326d536cd0b78fc1696b9b76dac7c2bfb2afe534');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,360);
+ assert.equal(H(bytes),'3a543c9df3cee6d391685c6e7691797c8bdf8bf220933e1cde62eba4318e6609');assert.equal(seed.schema,'reviewed-public-contextual-seed-v1');assert.equal(seed.rows.length,362);
  const baseline={schema:seed.schema,rows:seed.rows.slice(0,127)};assert.equal(H(JSON.stringify(baseline,null,2)+'\n'),'dcb99a996e85cd45ae5ba01f0bbdcf53b521fb45ff945d91926783461eeebd6e');
  const queryPairs=manifest.rows.filter(r=>verifiedPublicQuerySource(r.sha256)===r.sourceUrl).map(r=>[r.sha256,r.sourceUrl]).sort((a,b)=>a[0].localeCompare(b[0]));
  assert.equal(H(JSON.stringify(queryPairs)),'f98da762327eadf67ea03721713a3c3c1fc0d7e79136b3a9e7c84e10716c4b62');
@@ -39,8 +39,8 @@ test('only exact prior-reviewed source-context target fingerprints enter the bun
  const seen=new Set(),prior=new Set(backfill.rows.map(r=>JSON.stringify([r.edition,r.page,r.sourceSHA]))),targets=new Map();
  for(const r of backfill.rows){const a=targets.get(r.sourceSHA)??new Set();a.add(r.targetSHA);targets.set(r.sourceSHA,a);}
  for(const r of seed.rows){assert.deepEqual(Object.keys(r).sort(),fields);assert.equal(H(r.translation),r.targetSha);assert.ok(verifiedPublicSource(r.edition));assert.equal(verifiedPublicQuerySource(r.edition),priorQueryEditions.has(r.edition)?verifiedPublicSource(r.edition):null);assert.ok([r.edition,r.unitSha,r.targetSha,r.pageSha,r.reviewSha].every(x=>/^[a-f0-9]{64}$/.test(x)));assert.ok(['fab:document-','litho:document-'].some(prefix=>r.scope===prefix+r.edition));const k=JSON.stringify([r.edition,r.page,r.unitSha]);assert.equal(seen.has(k)||prior.has(k),false);seen.add(k);const a=targets.get(r.unitSha)??new Set();a.add(r.targetSha);targets.set(r.unitSha,a);assert.equal(a.size,1);}
- assert.equal(new Set(seed.rows.map(r=>r.edition)).size,41);
- assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,193);
+ assert.equal(new Set(seed.rows.map(r=>r.edition)).size,42);
+ assert.equal(new Set(seed.rows.map(r=>r.edition+':'+r.page)).size,195);
 });
 
 test('nine newly current-source-reproved prior v2 entries append without displacing the original107',()=>{
@@ -172,7 +172,7 @@ test('P5 Fo33 two actual current owner and whole-profile reproof records append 
 
 test('P6 Fo14 exact terminal source/context rows append without displacing seed358',async()=>{
  const prior={schema:seed.schema,rows:seed.rows.slice(0,358)};assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'1a417b570eedf1c26cdc4c479ff3b9eff0b4b97806dd1d7956a3884ce1fe7e8e');
- const added=seed.rows.slice(358);assert.deepEqual(added.map(r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),[["fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7","6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",2,"b853f57aec9a9d54eaf6ab23e779e30996329f04f61747389a8963c5c8ac8263","4e991d96d01429558f89affbcfc765fc26dbf37b869b523aef97ad604be15f44","9956215b76f0d41b59632d09b22b0e865555c0c309f4e1f6a5394f060e40dec3","578d1ae121656a844fd0a44f4ae31b1dbb2e84785f897d4a0288abfb6a943148"],["fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7","6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",8,"8d85129c7b2556d3347ff9687e10882fc43a7f21f16376e5ecbc56b6b68bb542","2ac183ae5e6417a979699781807b85cec09d6cadb6dfc0c7ebea7397d03ed982","5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080","b5b3b5a9acf4fd8b798c86d026dbdc070ee9124a9e12a5d1ab7bf104d19579e1"]]);
+ const added=seed.rows.slice(358,360);assert.deepEqual(added.map(r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),[["fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7","6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",2,"b853f57aec9a9d54eaf6ab23e779e30996329f04f61747389a8963c5c8ac8263","4e991d96d01429558f89affbcfc765fc26dbf37b869b523aef97ad604be15f44","9956215b76f0d41b59632d09b22b0e865555c0c309f4e1f6a5394f060e40dec3","578d1ae121656a844fd0a44f4ae31b1dbb2e84785f897d4a0288abfb6a943148"],["fab:document-6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7","6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",8,"8d85129c7b2556d3347ff9687e10882fc43a7f21f16376e5ecbc56b6b68bb542","2ac183ae5e6417a979699781807b85cec09d6cadb6dfc0c7ebea7397d03ed982","5ac33bd903879470c4be23cc463c0eb62b92da9aada51007c24b282f2ff38080","b5b3b5a9acf4fd8b798c86d026dbdc070ee9124a9e12a5d1ab7bf104d19579e1"]]);
  assert.ok(added.every(r=>H(r.translation)===r.targetSha&&verifiedPublicSource(r.edition)));
  for(const r of added){const doc={fileDigest:r.edition,renderComparison(){}},section={p:r.page,units:[]};assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'litho',scope:r.scope})).size,0,'wrong profile');assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'fab',scope:r.scope})).size,0,'missing current live proof');}
 });
@@ -188,4 +188,22 @@ test('actual existing contextual binding distinguishes a terminal page neighbor 
  assert.equal(await check(cross,null),0,'missing genuine next page stays held');
  assert.equal(await check(end,null),1);
  assert.equal(await check(end,'Continue the procedure.'),0,'false document end stays held');
+});
+
+test('P7 Fo16 exact current-page reviews append two without reviving historical page digests',async()=>{
+ const prior={schema:seed.schema,rows:seed.rows.slice(0,360)};assert.equal(H(JSON.stringify(prior,null,2)+'\n'),'fb1f264888a85e451f5c60e0326d536cd0b78fc1696b9b76dac7c2bfb2afe534');
+ const added=seed.rows.slice(360);assert.deepEqual(added.map(r=>[r.scope,r.edition,r.page,r.unitSha,r.targetSha,r.pageSha,r.reviewSha]),[["fab:document-9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac","9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",1,"2228c3de8235d52fba433b550192a60ff98146242ee5cd3b01a7f5f67290fa18","088e1839f805941b9aad7ef760a9dd0649189a6b0ebf4a044c580aab5bb3283a","07b3d735a02555b4d1439406813cdbef6c3ce7af1f68ee0e0b458ace770004b1","498f5c18d9cbf1f5a61e15282e9bb672c8127c9148b091589684eadc98b360c4"],["fab:document-9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac","9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",2,"f2782fffb6c97d1cdf0364dc9eb7723c98824afad3935a50631e82ea18ca9605","7b32a10a328cee2327f646caa511ab8ba3404974392619b1fc2555f4fe611141","f7603e32f4fd75587917901add3a5818994659d4ed78368efea0723f07193c9e","4dfe49d72e09e7cba3d834c3525ded2c3cbb918524dc5a3130840e43e177c63a"]]);
+ const oldPages=["5bcdf5443dc12238d818e8050998cd9cc161ffb5ac11e9d97440b9b2cb789ebd","e8f4876043f1763201c83f65afe2b3f37e5f7662b0c0ab752046a9d2d56c0237"],oldReviews=["7fdbf52b2ac229e43a38c6fb3a22b20e5cb0a0699bc45395435ae9f1b39a717c","c0e4e2154e58d7610d5d14230b90199a4dc02de63cbf706f5572a3ae3101c6ee"];assert.ok(added.every((r,i)=>r.pageSha!==oldPages[i]&&r.reviewSha!==oldReviews[i]&&H(r.translation)===r.targetSha&&verifiedPublicSource(r.edition)));
+ for(const r of added){const doc={fileDigest:r.edition,renderComparison(){}},section={p:r.page,units:[]};assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'litho',scope:r.scope})).size,0);assert.equal((await readReviewedPublicContextualSeedPage({doc,section,profile:'fab',scope:r.scope})).size,0);}
+});
+test('actual reviewed source binding rejects stale whole page even with exact same target owner and immediate neighbors',async()=>{
+ const {createContextualReviewEntry,contextualPageDigest,verifyReviewedContextualSeedPageBindings}=await import('../src/private-contextual-reviewed-batch.mjs');
+ const edition='8'.repeat(64),scope='fab:document-'+edition,source='Inspect the component.',translation='檢查零組件。';
+ const unit=(text,y)=>({text,orig:text,boxes:[{x:20,y,w:100,h:12,noOverlay:false}]});
+ const make=other=>{const section={p:1,view:{rotation:0},units:[unit(other,90),unit('Previous step.',70),unit(source,50),unit('Continue the procedure.',30)]};return {doc:{fileDigest:edition,sections:[section]},section};};
+ const pin=async other=>{let x=make(other),e=await createContextualReviewEntry({scope,source,translation,association:{edition,page:1,rotation:0,pageSha:await contextualPageDigest(x.section),boxes:[[20,50,100,12]],neighbors:[H('Previous step.'),H('Continue the procedure.')]}});assert.ok(e);let a=e.association;return {scope,edition,page:1,unitSha:a.unitSha,targetSha:a.targetSha,pageSha:a.pageSha,reviewSha:a.reviewSha,translation};};
+ const old=await pin('Earlier heading.'),current=await pin('Updated heading.');
+ assert.notEqual(old.pageSha,current.pageSha);assert.notEqual(old.reviewSha,current.reviewSha);assert.equal(old.unitSha,current.unitSha);assert.equal(old.targetSha,current.targetSha);
+ const check=async(row,other)=>{const d=make(other);return (await verifyReviewedContextualSeedPageBindings([row],{...d,ordinals:[2]})).size;};
+ assert.equal(await check(old,'Earlier heading.'),1);assert.equal(await check(old,'Updated heading.'),0);assert.equal(await check(current,'Updated heading.'),1);assert.equal(await check(current,'Earlier heading.'),0);
 });
