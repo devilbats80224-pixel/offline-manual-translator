@@ -14,7 +14,7 @@ const t='Degas Heater AB-042';
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
- 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>',
+ 'word/document.xml':'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p w:rsidR="AB"><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>'+t+'</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Do not remove the Coil</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>LITHIUS Pro™ Z</w:t></w:r></w:p><w:p><w:r><w:t>metal oxide resist</w:t></w:r></w:p><w:p><w:r><w:t>Wafer alignment, reticle alignment and overlay metrology.</w:t></w:r></w:p><w:p><w:r><w:t>Target</w:t></w:r></w:p><w:p><w:r><w:t>Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 &amp; 2)</w:t></w:r></w:p><w:p><w:r><w:t>6.3.3 Press Man Load button. See Figure 3.</w:t></w:r></w:p><w:p><w:r><w:t>Wipe the panel with Aero-Coat®.</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="17" w:name="fixtureJump"/><w:r><w:t>Wafer</w:t></w:r><w:hyperlink w:anchor="fixtureJump"><w:r><w:t>Chamber</w:t></w:r></w:hyperlink><w:r><w:t>Wafer Cassette</w:t></w:r><w:bookmarkEnd w:id="17"/></w:p><w:sectPr/></w:body></w:document>',
  'word/media/mock.bin':'identity_for_graphic_fixture',
 };
 const xlsxSrc={
@@ -162,6 +162,13 @@ try {
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
    assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
+   // All three distinct owners must stay in original reading order across an
+   // actual linked Word run and the downloaded XML must keep the link target.
+   const linkedParagraph=xml.match(/<w:p><w:bookmarkStart[^>]+w:id="17"[\s\S]*?<\/w:p>/u)?.[0];
+   assert.ok(linkedParagraph,'Word link fixture was not preserved in export');
+   assert.match(linkedParagraph,/<w:t>[^<]*晶圓[^<]*<\/w:t>[\s\S]*?<w:hyperlink w:anchor="fixtureJump">[\s\S]*?<w:t>[^<]*腔室[^<]*<\/w:t>[\s\S]*?<\/w:hyperlink>[\s\S]*?<w:t>[^<]*晶圓(?:匣|盒)[^<]*<\/w:t>/u,
+     'Word text on both sides of an embedded hyperlink must not be moved across that hyperlink');
+
   }else if(name.endsWith('.pptx')){
    assert.match(f.suggestedFilename(),/\.pptx$/u);
    assert.match((await page.locator('#results h3').allTextContents())[0],/^PPT 第 1 張/u);

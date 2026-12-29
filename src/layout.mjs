@@ -65,6 +65,7 @@ import {imageTextCandidates,planImageCrops,planSuspectCrops,projectOcrRows,conti
 import {sourceGraphicInventory,sourceCoverageCensus,graphicSourceBinding,currentGraphicInventory} from './source-graphic-inventory.mjs';
 import {estimatedLines,officeReflowRisk,pdfWrapAtoms,fitPdfRows} from './layout-report.mjs';
 import {pptxPart,orderedPptxSlides} from './pptx-paths.mjs';
+import {orderedWordTextSpans} from './word-text-spans.mjs';
 // Live PDF unit mutation generation, not a persisted memory record.
 const unitRevisions=new WeakMap();
 function noteRenderUnitChange(unit){if(unitRevisions.has(unit))unitRevisions.set(unit,unitRevisions.get(unit)+1);}
@@ -104,22 +105,7 @@ function office(buffer,type){
     const doc=xml(ar[name],name), items=[];
     if(type==='docx'){
       for(const p of all(doc,'p')){
-        // Join adjacent text nodes with identical run styling only.
-        let spans=[],prev=null;
-        for(const r of childs(p,'r')){
-          const props=childs(r,'rPr')[0];
-          const style=props?new XMLSerializer().serializeToString(props):'';
-          let ts=childs(r,'t');
-          for(const t of ts){
-            if(prev===style&&spans.length)spans.at(-1).push(t);
-            else spans.push([t]);
-            prev=style;
-          }
-          if(!ts.length||r.children.length>ts.length+(props?1:0))prev=null;
-        }
-        // Handles text inside hyperlinks, drawing text boxes and tracked insertions.
-        const claimed=new Set(spans.flat());
-        for(const t of all(p,'t'))if(!claimed.has(t)&&t.closest('p')===p&&!t.closest('del'))spans.push([t]);
+        const spans=orderedWordTextSpans(p);
         for(const ts of spans){
           const text=ts.map(t=>t.textContent).join('');
           if(latin(text))items.push({text,put(v){wr(ts[0],v);for(const t of ts.slice(1))wr(t,'');}});
