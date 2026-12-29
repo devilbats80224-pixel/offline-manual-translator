@@ -1,6 +1,7 @@
 import {isNativeLegacyCountedBomBox} from './pdf-legacy-counted-bom.mjs';
 import {renderDiWaterPlacement} from './cleaning-context.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
+import {readCleaningCaption,readComparisonFigureCaption} from './supply-labels.mjs';
 // Distinguish table label/value rows from word spacing, and read wide centered text as a paragraph.
 // A printed timing heading owns a physical row; do not let the preceding
 // tools list or sentence absorb it. It may still wrap onto the next line.
@@ -69,6 +70,24 @@ export function isPdfCaptionContinuation(prior,run){
    &&Math.abs(prior.x-run.x)<=8&&Math.abs(prior.h-run.h)<=2.5&&dy>=prior.h*.7&&dy<=prior.h*1.65
    &&/^[A-Za-z][^\n]{4,170}$/u.test(run.text.trim())
    &&!/^\s*(?:step\b|note\b|fig(?:ure)?\b|warning\b|caution\b|\d|press\b|remove\b|do\s+not\b)/iu.test(run.text);
+}
+
+// Recover a genuinely owned short DI-water continuation using the actual
+// recognized caption grammar, not the identity of a particular product or
+// source edition. The native extractor must prove raw item adjacency and
+// compatible source fonts, in addition to the narrow original geometry.
+export function isPdfBoundedDiCaptionTail(prior,run,{sourceAdjacent=false}={}){
+ const body=prior?.text?.trim()?.match(/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*(.{3,180}\bDI)$/iu)?.[1];
+ if(!sourceAdjacent||!body||!/^water$/iu.test(run?.text?.trim()??'')||
+    ![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;
+ if(prior.h<8||prior.h>14||Math.abs(prior.x-run.x)>.65||Math.abs(prior.h-run.h)>.6||
+    dy<prior.h*1.12||dy>prior.h*1.33||run.w<prior.h*2||run.w>prior.h*3.6||run.w>prior.w*.35)return false;
+ const font=prior.styleRuns?.at(-1)?.fontName;
+ if(typeof font!=='string'||!font||!Array.isArray(run.styleRuns)||!run.styleRuns.length||run.styleRuns.some(s=>s?.fontName!==font))return false;
+ const recognized=t=>readComparisonFigureCaption(t)??readCleaningCaption(t);
+ const joined=recognized(body+' water'),prefix=recognized(body);
+ return typeof joined==='string'&&joined.length>0&&(!prefix||prefix===joined);
 }
 
 // A short centered maintenance heading can wrap over lines much narrower
@@ -275,4 +294,42 @@ export function joinPdfDiWaterPlacement(first,next,tail){
  const joined={...first,text:line,orig:line,w:spanEnd-first.x,h:Math.max(first.h,next.h),
   styleRuns:[...first.styleRuns,...next.styleRuns]};
  return {text,boxes:[joined,tail]};
+}
+
+// A source-owned line wrap is not bounded by a count of physical lines.
+// Additional joins require a continuous authored baseline/column, actual
+// same boundary face, and open English prose, never merely nearby text.
+// A short final line and an unpunctuated final instruction are legitimate.
+export function isPdfAuthoredProseContinuation(paragraph,next){
+ const rows=paragraph?.boxes,last=rows?.at(-1),first=rows?.[0];
+ if(!last||!first||!next||last.noOverlay||next.noOverlay)return false;
+ const a=last.text?.trim(),b=next.text?.trim(),source=paragraph.text?.trim();
+ if(!a||!b||!source||!/[A-Za-z]/u.test(b)||startsPdfIndependentRow(b)||
+    /^(?:[a-z][.)]|\(?\d+(?:[.)]|\.\d+\s)|[-–—•●]|(?:figure|table|appendix|section|chapter|heading)\b)/iu.test(b)||
+    /[.!?。:：;]$/u.test(a)||isPdfContentsRow(source)||isPdfContentsRow(b))return false;
+ const n=[first.x,first.w,first.h,last.x,last.y,last.w,last.h,next.x,next.y,next.w,next.h];
+ if(!n.every(Number.isFinite)||first.h<=0||last.h<=0||next.h<=0||next.w<=0)return false;
+ const h=Math.min(last.h,next.h),dy=last.y-next.y,edge=h*.30;
+ if(Math.abs(last.h-next.h)>h*.20||dy<h*.72||dy>Math.max(last.h,next.h)*1.65)return false;
+ const face=last.styleRuns?.at(-1)?.fontName;
+ if(typeof face!=='string'||!face||next.styleRuns?.[0]?.fontName!==face)return false;
+ // A hanging indent is admitted only from the actual separate printed
+ // list marker and body run; otherwise use the actual preceding column.
+ let left=first.x;
+ const marker=first.styleRuns?.[0],body=first.styleRuns?.[1];
+ if(marker&&body&&/^(?:\(?\d+(?:\.\d+)*[.)]|[a-z][.)]|[•●])$/iu.test(marker.text.trim())&&body.x>marker.x+marker.w)left=body.x;
+ if(Math.abs(next.x-left)>edge||Math.abs(last.x-left)>edge&&last!==first)return false;
+ if(rows.length>1){const prior=rows.at(-2),leading=prior.y-last.y;
+   if(!Number.isFinite(leading)||leading<=0||Math.abs(dy-leading)>h*.25)return false;}
+ // Avoid a row of separate short labels or values, even at matching x/y.
+ // Strong unfinished syntax may admit a genuinely short continuation.
+ const open=/\b(?:the|a|an|of|to|with|from|in|on|by|for|and|or|that|which|before|after|when|while|until|unless|if|without|including|into|onto|than|as)\s*$/iu.test(a);
+ const prose=/\b(?:is|are|was|were|be|been|being|has|have|had|must|shall|should|may|can|cannot|will|would|do|does|did|use|set|place|load|remove|install|check|confirm|ensure|verify|record|select|press|close|open|wait|turn|adjust|apply|keep|allow|clean|wipe|rinse|inspect|hold|start|stop|switch|run|measure|repeat|avoid|prevent|perform)\b/iu.test(source);
+ if(!prose&&!open)return false;
+ if(!open&&!/^[a-z]/u.test(b))return false;
+ // Preserve a genuine column edge. A short tail is allowed, not a
+ // long line reaching into a separate neighboring column.
+ const right=Math.max(...rows.map(r=>r.x+r.w));
+ return next.x+next.w<=right+Math.max(last.h,next.h)&&
+   (open||last.w>=Math.min(first.w,next.w)*.72);
 }

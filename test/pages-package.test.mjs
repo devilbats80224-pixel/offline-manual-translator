@@ -15,6 +15,7 @@ test('Pages publishes only the exact tested full bundle and its release identity
   const sha='1'.repeat(40),out=join(dir,'site'),bytes=Buffer.from(`<!doctype html><html lang="zh-Hant"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; connect-src blob: https://example.test/; worker-src blob:;"></head></html>`);
   await writeFile(bundle,bytes);const module=Buffer.from('export const sopContextualProtocol="session-document-pack-v1";');await writeFile(join(dir,'sop-contextual-session-v1.mjs'),module);
   await writeFile(join(dir,'unrelated-private-fixture.pdf'),'do not publish');
+  await writeFile(join(dir,'ci-no-model-test-fixture.html'),'internal synthetic regression only');
   await stagePages(bundle,out,sha);
   assert.deepEqual((await readdir(out)).sort(),['build.json','index.html','sop-contextual-session-v1.mjs','sop-full.html','sop-pdf.html',...launchFiles].sort());
   const root=await readFile(join(out,'index.html'),'utf8');assert.ok(root.includes(launchHead));assert.equal(stripLaunchHtml(root),bytes.toString());for(const n of launchFiles)assertLaunchBytes(n,await readFile(join(out,n)));assert.deepEqual(await readFile(join(out,'sop-contextual-session-v1.mjs')),module);

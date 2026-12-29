@@ -86,12 +86,19 @@ test('all five known disputed manufacturer rows and adjacent overview continuati
 });
 test('full, restored, partial, OCR, saved OCR and manual region call the source-conflict route; old hard-English shortcut is absent',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- for(const [a,b] of [['const contradicted=sourceConflictFor','else if(restoredRow.unresolved'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
-  const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first);assert.match(app.slice(first,last),/readPrintedConflict\(/u);
+ for(const [a,b] of [['const contradicted=sourceConflictFor','const target=restoredRow.result[k];'],['const conflict=sourceConflictFor(u.text,j.docConsumables,terms);','revisedResults[k]=result'],['async function refreshConflictImageSection','function documentMaintenanceFor'],['const conflict=sourceConflictFor(u.text,catalog,terms);','const cacheKey=JSON.stringify'],['const rawDraft=x.kind','if(!tr.sourceConflict'],['async function renderPatch','async function recognizeRegion']]){
+  const first=app.indexOf(a),last=app.indexOf(b,first);assert.ok(first>=0&&last>first,a+' → '+b);assert.match(app.slice(first,last),/readPrintedConflict\(/u,a+' → '+b);
  }
  assert.doesNotMatch(app,/conflict\?\{text:(?:u|x)\.text,.*untranslated:true/u);
- assert.match(app,/!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&!a\.sourceFilenameFooter&&\$\('learning-collect'\)\.checked/u);
- assert.match(app,/let tr=guardDomainSenseDraft\(x\.text,rawDraft\)/u);
+ const learning=app.match(/if\((!draft\.reviewedMemoryRefresh&&!a\.sourceInstitutionHeader&&!a\.privateReviewedSlot&&!a\.publicTechnicalToken&&!a\.sourceConflict&&!a\.nativeContinuedParagraph&&!a\.nativeSplitClip&&!a\.nativeRawReconstructedBody&&!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&!a\.nativeClosedStepBody&&!a\.nativeOldProcedureCell&&\$\('learning-collect'\)\.checked)\)\{/u);
+ assert.ok(learning,'all existing, context-batch and continued-paragraph exclusions must guard learning');
+ const mayLearn=new Function('draft','a','$','return '+learning[1]);
+ assert.equal(mayLearn({}, {},()=>({checked:true})),true);
+ assert.equal(mayLearn({reviewedMemoryRefresh:true},{},()=>({checked:true})),false);
+ for(const guard of ['sourceInstitutionHeader','privateReviewedSlot','publicTechnicalToken','sourceConflict','nativeContinuedParagraph','nativeSplitClip','nativeRawReconstructedBody','sourceFilenameFooter','reviewedPair','nativeClosedLabelGroup','nativeClosedStepBody','nativeOldProcedureCell'])
+  assert.equal(mayLearn({}, {[guard]:true},()=>({checked:true})),false,guard);
+ assert.equal(mayLearn({}, {},()=>({checked:false})),false);
+ assert.match(app,/let tr=figureNumericDraftCurrent\(x\.text,guardDomainSenseDraft\(x\.text,rawDraft\)\)/u);
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);
 });

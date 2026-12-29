@@ -1,3 +1,4 @@
+import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
@@ -35,15 +36,20 @@ function legacyRecord(row){
   repairs:repairNotes(row.value.repairs??[],Math.max(body.length,images.length)),status:'draft',layout:[],exportMeta:{requiresOriginal:true}};
 }
 function savedRecord(input,at){
- if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx'].includes(input.type)||
+ if(!id(input?.key)||!id(input.fileDigest)||!id(input.recipe)||!['pdf','docx','pptx','xlsx','txt'].includes(input.type)||
     !simple(input.name,512)||!input.name||input.completed!==true||!['approved','draft'].includes(input.status))
   throw TypeError('只儲存已處理完、可識別檔案與翻譯設定的紀錄。');
  const rows=packRepeat(input.body,input.images??[],input.repairs??[]);
  if(!rows.body.length&&!rows.images.length)throw TypeError('沒有可儲存的譯文。');
- const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type);
+ const layout=layoutDTO(input.layout),exportMeta=metadata(input.exportMeta,input.type),associationEvidence=historyAssociationEvidence(input.associationEvidence,input.fileDigest,rows.body);
+ // An explicitly supplied receipt cannot be silently discarded before a
+ // write. Restoring an old record is separate, as is saving without one.
+ if(input.associationEvidence!=null&&(!Array.isArray(input.associationEvidence)||
+   input.associationEvidence.length>0&&associationEvidence?.length!==input.associationEvidence.length))
+  throw TypeError('譯文關聯紀錄格式不符。');
  return {key:input.key,fileDigest:input.fileDigest,recipe:input.recipe,name:input.name,type:input.type,
   createdAt:at,updatedAt:at,state:'saved',status:input.status==='approved'&&!flags(rows)&&!layout.some(r=>!['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'].includes(r.state))&&!exportMeta.warningCount?'approved':'draft',
-  body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta};
+  body:rows.body,images:rows.images,repairs:rows.repairs??[],layout,exportMeta,...(associationEvidence?.length?{associationEvidence}:{})};
 }
 const intDate=n=>Number.isSafeInteger(n)&&n>=0;
 const validRecord=r=>r?.state==='saved'&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.repairs)&&Array.isArray(r.layout)&&r.exportMeta&&[...r.body,...r.images].every(x=>x&&typeof x.label==='string'&&Array.isArray(x.result)&&x.result.every(y=>typeof y==='string'));
@@ -80,10 +86,43 @@ export function inflateHistory(r,identity,sections){
     r.state==='saved'&&(r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe))return null;
  return inflateRepeat(r,sections);
 }
-const rootKey='state',folderOutbox='folder-removals',isFolderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),initial=()=>({generation:0,legacyBlocked:false});
+const rootKey='state',folderOutbox='folder-removals',folderSoftOutbox='folder-recycle-removals',folderRestores='folder-restorations',isFolderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),initial=()=>({generation:0,legacyBlocked:false});
 const check=(s,g)=>{
  if(!Number.isSafeInteger(g)||s.generation!==g)throw new DOMException('文件紀錄已清除或刪除，請重新開始這次儲存。','InvalidStateError');
 };
+const validRecycle=r=>r?.state==='deleted'&&r.recycle?.version===1&&intDate(r.recycle.deletedAt)&&intDate(r.recycle.deletedGeneration)&&validRecord(r.recycle.record)&&r.key===r.recycle.record.key;
+async function changeFolderKeys(db,store,folderId,keys,remove=false){
+ if(folderId===undefined)return;
+ if(!isFolderId(folderId)||!Array.isArray(keys)||!keys.every(id))throw TypeError('備份資料夾身分不符。');
+ const rows=(await db.get('meta',store))??[],previous=rows.find(x=>x.folderId===folderId),wanted=new Set(keys);
+ const changed=remove?(previous?.keys??[]).filter(k=>!wanted.has(k)):[...new Set([...(previous?.keys??[]),...keys])];
+ await db.put('meta',store,[...rows.filter(x=>x.folderId!==folderId),...(changed.length?[{folderId,keys:changed}]:[])]);
+}
+function portableSaved(row){
+ if(!validRecord(row)||!intDate(row.createdAt)||!intDate(row.updatedAt)||row.createdAt>row.updatedAt)throw TypeError('備份文件格式不符。');
+ const checked=savedRecord({...row,body:row.body.map(q=>({...q,lines:q.result.map(()=>'' )})),completed:true},row.updatedAt);
+ checked.createdAt=row.createdAt;return checked;
+}
+export function portableHistoryDTO(raw){
+ if(!raw||!intDate(raw.generation)||typeof raw.legacyBlocked!=='boolean'||!Array.isArray(raw.rows)||raw.rows.length>20000)throw TypeError('備份文件格式不符。');
+ const rows=raw.rows.map(row=>{
+  if(!id(row?.key))throw TypeError('備份文件識別不符。');
+  if(row.state==='saved')return portableSaved(row);
+  if(row.state==='legacy')return legacyRecord({key:row.key,value:row});
+  if(row.state!=='deleted')throw TypeError('備份文件狀態不符。');
+  if(row.recycle===undefined)return {key:row.key,state:'deleted'};
+  if(!validRecycle(row)||row.recycle.deletedGeneration>raw.generation)throw TypeError('備份回收文件格式不符。');
+  return {key:row.key,state:'deleted',recycle:{version:1,deletedAt:row.recycle.deletedAt,deletedGeneration:row.recycle.deletedGeneration,record:portableSaved(row.recycle.record)}};
+ });
+ if(new Set(rows.map(x=>x.key)).size!==rows.length)throw TypeError('備份文件重複。');
+ const pendingFolders={};
+ for(const name of [folderOutbox,folderSoftOutbox,folderRestores]){
+  const list=raw.pendingFolders?.[name]??[];
+  if(!Array.isArray(list)||list.length>30||list.some(x=>!isFolderId(x?.folderId)||!Array.isArray(x.keys)||x.keys.length>20000||!x.keys.every(id)||new Set(x.keys).size!==x.keys.length)||new Set(list.map(x=>x.folderId)).size!==list.length)throw TypeError('備份資料夾同步紀錄不符。');
+  pendingFolders[name]=list.map(x=>({folderId:x.folderId,keys:[...x.keys]}));
+ }
+ return {generation:raw.generation,legacyBlocked:raw.legacyBlocked,rows,pendingFolders};
+}
 export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
  const using=(mode,fn)=>transact(mode,async db=>fn(db,(await db.get('meta',rootKey))??initial()));
  return {
@@ -97,18 +136,46 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   get:identity=>using('readonly',async (db,s)=>{
    const r=id(identity?.key)&&id(identity.fileDigest)&&id(identity.recipe)?await db.get('docs',identity.key):null;
    const exact=validRecord(r)&&r.fileDigest===identity.fileDigest&&r.recipe===identity.recipe;
-   return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null};
+   return {generation:s.generation,record:exact||r?.state==='legacy'&&identity.allowLegacy===true&&!s.legacyBlocked?r:null,deleted:r?.state==='deleted'};
   }),
   read:key=>using('readonly',async db=>id(key)?historyReadingDTO(await db.get('docs',key)):null),
-  async save(input,{generation}={}){
+  async save(input,{generation,associationCurrent}={}){
    const row=savedRecord(input,now());
+   const wholeCurrent=()=>!row.associationEvidence?.some(p=>p.whole?.length||p.rows.some(r=>r.state==='existing-reviewed-conflict-context'||r.reviewedContext))||liveWholeHistoryEvidenceCurrent(input.associationEvidence,row.fileDigest,input.body);
+   if(row.associationEvidence&&(!await historyAssociationTargetsMatch(row.associationEvidence,row.body,input.body)||typeof associationCurrent!=='function'||associationCurrent()!==true||!wholeCurrent()))throw TypeError('譯文關聯指紋與儲存內容不符。');
    return using('readwrite',async (db,s)=>{
     check(s,generation);const old=await db.get('docs',row.key);
+    const verifyAssociation=()=>{if(row.associationEvidence&&(associationCurrent?.()!==true||!wholeCurrent()))throw TypeError('譯文關聯來源已變動。');};
+    if(row.associationEvidence)verifyAssociation();
     if(old?.state==='deleted')return {saved:false,reason:'deleted'};
     if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
-    await db.put('docs',row.key,row);return {saved:true,record:summary(row)};
+    if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>({...page,rows:page.rows.map(({reviewedContext,...r})=>r.state==='existing-reviewed-conflict-context'||reviewedContext?{...r,state:'review-required'}:r)}));
+    await db.put('docs',row.key,row);if(input.associationEvidence?.length)verifyAssociation();return {saved:true,record:summary(row)};
+   });
+  },
+  exportPortable:()=>using('readonly',async(db,s)=>{
+   const pendingFolders={};for(const name of [folderOutbox,folderSoftOutbox,folderRestores])pendingFolders[name]=(await db.get('meta',name))??[];
+   return portableHistoryDTO({...s,rows:await db.all('docs'),pendingFolders});
+  }),
+  importPortable:(raw,{generation}={})=>{
+   const incoming=portableHistoryDTO(raw);
+   return using('readwrite',async(db,s)=>{
+    check(s,generation);let restored=0,skipped=0;const accepted=new Set();
+    for(const row of incoming.rows){
+     // Existing local state wins even when its timestamp is older: no
+     // imported clock can overrule a local edit, explicit restore or tombstone.
+     if(await db.get('docs',row.key)!==undefined||s.legacyBlocked&&row.state!=='deleted'){skipped++;continue;}
+     await db.put('docs',row.key,row);accepted.add(row.key);restored++;
+    }
+    for(const name of [folderOutbox,folderSoftOutbox,folderRestores])for(const row of incoming.pendingFolders[name]){
+     const keys=row.keys.filter(k=>accepted.has(k));if(keys.length)await changeFolderKeys(db,name,row.folderId,keys);
+    }
+    const nextGeneration=Math.max(s.generation,incoming.generation)+1;
+    if(!Number.isSafeInteger(nextGeneration))throw TypeError('備份文件版本超出容量。');
+    s.generation=nextGeneration;s.legacyBlocked||=incoming.legacyBlocked;
+    await db.put('meta',rootKey,s);return {restored,skipped,generation:s.generation};
    });
   },
   exportForBackup:({includeDrafts=false}={})=>using('readonly',async db=>
@@ -134,6 +201,46 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
    if(!validRecord(r)||r.fileDigest!==identity.fileDigest||r.recipe!==identity.recipe||!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>(r.exportMeta.pageCount??r.body.length))return false;
    r.exportMeta={...r.exportMeta,lastPage};await db.put('docs',r.key,r);return true;
   }),
+  // A deleted active document is held in its existing tombstone, never in
+  // the translation-reuse or active-backup index. Each move is atomic with
+  // generation and backup outbox changes; no raw original is introduced.
+  recycleList:()=>using('readonly',async db=>(await db.all('docs')).filter(validRecycle).map(x=>({...summary(x.recycle.record),deletedAt:x.recycle.deletedAt,deletedGeneration:x.recycle.deletedGeneration})).sort((a,b)=>b.deletedAt-a.deletedAt||a.key.localeCompare(b.key))),
+  moveToRecycle:(key,{generation,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!validRecord(row))throw TypeError('不是目前可回收的譯稿。');
+   await changeFolderKeys(db,folderRestores,backupFolderId,[key],true);
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,[key]);
+   const deletedAt=now();await db.put('docs',key,{key,state:'deleted',recycle:{version:1,deletedAt,deletedGeneration:s.generation+1,record:row}});
+   s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation,deletedAt};
+  }),
+  moveAllToRecycle:({generation,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const rows=(await db.all('docs')).filter(validRecord),deletedAt=now(),keys=rows.map(x=>x.key);
+   await changeFolderKeys(db,folderRestores,backupFolderId,keys,true);
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,keys);
+   for(const row of rows)await db.put('docs',row.key,{key:row.key,state:'deleted',recycle:{version:1,deletedAt,deletedGeneration:s.generation+1,record:row}});
+   s.generation++;s.legacyBlocked=true;await db.put('meta',rootKey,s);return {generation:s.generation,moved:rows.length};
+  }),
+  restoreRecycle:(key,{generation,deletedAt,deletedGeneration,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!validRecycle(row)||row.recycle.deletedAt!==deletedAt||row.recycle.deletedGeneration!==deletedGeneration)throw new DOMException('回收紀錄已變更。','InvalidStateError');
+   // The original identity, scope, recipe, render metadata and first-created
+   // timestamp stay exact. The newer timestamp prevents a stale backup copy
+   // from replacing this explicitly restored record.
+   const restored={...row.recycle.record,updatedAt:Math.max(now(),row.recycle.record.updatedAt+1)};
+   await db.put('docs',key,restored);await changeFolderKeys(db,folderRestores,backupFolderId,[key]);
+   s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation,record:summary(restored)};
+  }),
+  purgeRecycle:(key,{generation,deletedAt,deletedGeneration,confirmed=false,backupFolderId}={})=>using('readwrite',async(db,s)=>{
+   check(s,generation);const row=id(key)?await db.get('docs',key):null;
+   if(!confirmed||!validRecycle(row)||row.recycle.deletedAt!==deletedAt||row.recycle.deletedGeneration!==deletedGeneration)throw new DOMException('未確認永久刪除這筆回收紀錄。','InvalidStateError');
+   await changeFolderKeys(db,folderSoftOutbox,backupFolderId,[key],true);await changeFolderKeys(db,folderRestores,backupFolderId,[key],true);
+   await changeFolderKeys(db,folderOutbox,backupFolderId,[key]);
+   await db.put('docs',key,{key,state:'deleted'});s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation};
+  }),
+  pendingFolderRecycleRemovals:()=>using('readonly',async db=>(await db.get('meta',folderSoftOutbox))??[]),
+  confirmFolderRecycleRemovals:(folderId,keys)=>using('readwrite',async db=>changeFolderKeys(db,folderSoftOutbox,folderId,keys,true)),
+  pendingFolderRestores:()=>using('readonly',async db=>(await db.get('meta',folderRestores))??[]),
+  confirmFolderRestores:(folderId,keys)=>using('readwrite',async db=>changeFolderKeys(db,folderRestores,folderId,keys,true)),
   pendingFolderRemovals:()=>using('readonly',async db=>(await db.get('meta',folderOutbox))??[]),
   confirmFolderRemovals:(folderId,keys)=>using('readwrite',async db=>{
    const rows=(await db.get('meta',folderOutbox))??[],discard=new Set(keys);

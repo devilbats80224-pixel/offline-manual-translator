@@ -1,22 +1,22 @@
 {
-  "schema": "translator-current-utility-guide-manifest-v2",
+  "schema": "translator-current-utility-guide-manifest-v3",
   "provenance": {
     "workflow": "verify.yml",
-    "producerCommit": "48de2fef9d12266306e274c3df76ffd80e8c016b",
-    "runId": 52478075764,
-    "artifactId": 18126352655,
-    "bytes": 5282670,
-    "artifactSHA": "3a71215c30e713019a092d5896b74e3e77febaaeb5574693d4fd4e68a3d11dfd",
-    "receiptSHA": "552bfc6bcf03ea9711b7a4ac3e7b2c322c326de73205f1c4b66753514f5309ee",
-    "capturedAt": "2026-12-29T08:10:43Z"
+    "producerCommit": "b231fb26388f4f007c52fa92ee42162748406192",
+    "runId": 52520314823,
+    "artifactId": 18144867101,
+    "bytes": 7521859,
+    "artifactSHA": "63f7c114e0a0d5afc7639fadc51ab5f86fe0fc385b237961b27333e7b07c4430",
+    "receiptSHA": "2eb03cc1e5ca5071a6ee9feea17beb5300636fd137831566a182f0d13d44a9d2",
+    "capturedAt": "2026-12-29T12:41:36Z"
   },
   "capture": {
-    "schema": "translator-current-utility-guide-actual-v2",
-    "sourceCommit": "787037bcf5517a5950717b18b8fe80b17cf17126",
-    "sourceTree": "91b341f515babd1d82b9a8d80a607d63bf2d6a76",
-    "shellSHA": "aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac",
-    "appSHA": "ce75984f89adf07becc8efbb759ebf1fd39f26d55d672dd326b9aec549efe75c",
-    "htmlSHA": "92af334051b4785692906a73f71fed9f116450cdf6a596ce21abeb1702b46a49",
+    "schema": "translator-current-utility-guide-actual-v3",
+    "sourceCommit": "c31e94a5d9938640068972e072ce1ff6d629c7f8",
+    "sourceTree": "b3a23bec21ea9d5a112d05f78515f8bad0f27658",
+    "shellSHA": "a36122f75974184c59b871c7fc15c13bb7b0450642a421638ee8c1309974aafa",
+    "appSHA": "2424d26d581c843ad513c2a7281294d7fe0b106f3030c9bbc4f8bc07bf6b46b3",
+    "htmlSHA": "2cdddac153078c277dbc802488357d0316f0fed85a9cf4b3c23ab655c4bf3e2f",
     "originalSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
     "sourceName": "amat-dps-200mm-chamber.pdf",
     "sourcePages": 8,
@@ -41,7 +41,9 @@
         "downloadVerified": true,
         "downloadNotClaimed": false,
         "outbound": 0,
-        "errors": 0
+        "errors": 0,
+        "localScopedReviewRecycled": true,
+        "localScopedReviewRestored": true
       },
       {
         "mode": "mobile",
@@ -61,7 +63,9 @@
         "downloadVerified": true,
         "downloadNotClaimed": false,
         "outbound": 0,
-        "errors": 0
+        "errors": 0,
+        "localScopedReviewRecycled": true,
+        "localScopedReviewRestored": true
       }
     ],
     "captures": [
@@ -85,23 +89,23 @@
           },
           {
             "id": "#relation-open",
-            "x": 960,
+            "x": 958.875,
             "y": 14.390625,
-            "width": 58,
+            "width": 58.5625,
             "height": 40,
             "actualHit": true
           },
           {
             "id": "#settings-open",
-            "x": 1024,
+            "x": 1023.4375,
             "y": 14.390625,
-            "width": 58,
+            "width": 58.5625,
             "height": 40,
             "actualHit": true
           }
         ],
-        "bytes": 239911,
-        "sha256": "a839f4dcc424d6180e890ac6cb01b2a500faf209ce73cc143521518f273114bb",
+        "bytes": 236441,
+        "sha256": "62bfb6a13ee32e2d6f38dee5573aee2f4c4b56fe78502203ceb9156c8b1cb882",
         "dimensions": [
           2560,
           1920
@@ -150,8 +154,8 @@
             "actualHit": true
           }
         ],
-        "bytes": 283984,
-        "sha256": "be8f0a30cb159cf7ff9a304f26e29afd084fa366d2fe1777c198ea43f3faab25",
+        "bytes": 277648,
+        "sha256": "be016fae1da88715243501a7b57e7415406be0bfa97d08408f9e758f0d9ce9db",
         "dimensions": [
           2560,
           1920
@@ -179,13 +183,13 @@
             "id": "#storage-clear-selected",
             "x": 213,
             "y": 306,
-            "width": 124,
+            "width": 125.921875,
             "height": 46.390625,
             "actualHit": true
           }
         ],
-        "bytes": 302211,
-        "sha256": "5198727eba8facf32f899210d671c0944002277c67f576147a2477fdd2be4261",
+        "bytes": 298925,
+        "sha256": "bd591cbbeb20dc2195640defd9c46d6354cfffee9b0881eb5b488a08c5890ab6",
         "dimensions": [
           2560,
           1920
@@ -205,29 +209,29 @@
             "id": "#relation-search",
             "x": 213,
             "y": 143.796875,
-            "width": 748,
+            "width": 746,
             "height": 42.390625,
             "actualHit": true
           },
           {
             "id": "#relation-process",
-            "x": 967,
-            "y": 149.1875,
-            "width": 100,
-            "height": 37,
+            "x": 965,
+            "y": 150.1875,
+            "width": 102,
+            "height": 36,
             "actualHit": true
           },
           {
             "id": "#relation-add",
-            "x": 964.546875,
+            "x": 963.8125,
             "y": 90.796875,
-            "width": 102.453125,
+            "width": 103.1875,
             "height": 44,
             "actualHit": true
           }
         ],
-        "bytes": 308593,
-        "sha256": "6299f5109ed2c0b7ea99d938f1449acbc866c0d9b40c41cc183a6672203a386a",
+        "bytes": 304167,
+        "sha256": "8d59f014428dc1da88bd2359871579df01b6d45673cf8a8649389c55b362c244",
         "dimensions": [
           2560,
           1920
@@ -252,8 +256,8 @@
             "actualHit": true
           }
         ],
-        "bytes": 263293,
-        "sha256": "629ffc86556bf2c08edf6151320b234a884485be5081fbbc39b0fb5019fdc86f",
+        "bytes": 258014,
+        "sha256": "16863bf379b77ec4bbbf285024ca8b812081f39b17c4e59b4d592a9098a00269",
         "dimensions": [
           2560,
           1920
@@ -289,13 +293,13 @@
             "id": "#relation-detail button[type=submit]",
             "x": 219,
             "y": 389.859375,
-            "width": 54,
+            "width": 54.53125,
             "height": 44,
             "actualHit": true
           }
         ],
-        "bytes": 259045,
-        "sha256": "a875c0a63c6c35dd1578f385ed1b12970b2611ba45e8b7cf425cc9d70578ca6e",
+        "bytes": 255065,
+        "sha256": "6f8ccd1112457928fd49ec06c640df8ac93011619ba2b7c465d43011ec69a28a",
         "dimensions": [
           2560,
           1920
@@ -320,8 +324,34 @@
             "actualHit": true
           }
         ],
-        "bytes": 264573,
-        "sha256": "67ee114f63e018abf3f8235dcd1318cb29506848aa061075847cff4bfb89cb76",
+        "bytes": 260295,
+        "sha256": "d160e4ac3ac3604905b0b4ddf5747c674c2c11b03a01ce636b2b148a8e7f9189",
+        "dimensions": [
+          2560,
+          1920
+        ]
+      },
+      {
+        "name": "current-recycle-desktop.png",
+        "scene": "recycle",
+        "mode": "desktop",
+        "viewport": {
+          "width": 1280,
+          "height": 960
+        },
+        "dpr": 2,
+        "geometry": [
+          {
+            "id": "#recycle-list .recycle-row:first-child .compact-actions",
+            "x": 935.3125,
+            "y": 456.796875,
+            "width": 131.6875,
+            "height": 39.09375,
+            "actualHit": true
+          }
+        ],
+        "bytes": 327346,
+        "sha256": "5e2aa1223331f10a1568b4c6365abd832dc5ec2bd32b6c559b91f3ee0950f75d",
         "dimensions": [
           2560,
           1920
@@ -341,21 +371,21 @@
             "id": "#save",
             "x": 215,
             "y": 411.578125,
-            "width": 92,
+            "width": 93.28125,
             "height": 46.390625,
             "actualHit": true
           },
           {
             "id": "#pdf-compare-open",
-            "x": 347,
+            "x": 348.28125,
             "y": 586.640625,
-            "width": 92,
+            "width": 93.28125,
             "height": 46.390625,
             "actualHit": true
           }
         ],
-        "bytes": 533810,
-        "sha256": "3d4535d99b7b7a0ba79c84ab928e096e90fa9d6db0d7324c91899b1c9f706d4f",
+        "bytes": 524185,
+        "sha256": "b085c970110f27661c75f2aff6e156d4953ccf6bd0a33e06971b177f6d324e42",
         "dimensions": [
           2560,
           1920
@@ -383,13 +413,13 @@
             "id": "#region-mode",
             "x": 224,
             "y": 692.421875,
-            "width": 92,
+            "width": 93.28125,
             "height": 46.390625,
             "actualHit": true
           }
         ],
-        "bytes": 535155,
-        "sha256": "89d927dceef430921e91e0a730b544a23c185b042533f7b083fbacfa06558642",
+        "bytes": 525508,
+        "sha256": "af071f65167020a062088e29aaef652c9049b84c820d2786c8a42b6561498cff",
         "dimensions": [
           2560,
           1920
@@ -415,23 +445,23 @@
           },
           {
             "id": "#relation-open",
-            "x": 272,
+            "x": 272.40625,
             "y": 9,
-            "width": 50,
+            "width": 49.796875,
             "height": 40,
             "actualHit": true
           },
           {
             "id": "#settings-open",
-            "x": 328,
+            "x": 328.203125,
             "y": 9,
-            "width": 50,
+            "width": 49.796875,
             "height": 40,
             "actualHit": true
           }
         ],
-        "bytes": 96820,
-        "sha256": "3e1f36cef97092ae7eb153aea3ae77814755ba4cbeab86d05d398dd6da3ad0a7",
+        "bytes": 722896,
+        "sha256": "a1594170c9acc6726653f2bf362b103da1e02fc2ab122746c8cda4dd57920c92",
         "dimensions": [
           1170,
           2532
@@ -474,14 +504,14 @@
           {
             "id": "#profile",
             "x": 147.40625,
-            "y": 340,
+            "y": 345.5,
             "width": 217.59375,
-            "height": 47,
+            "height": 23,
             "actualHit": true
           }
         ],
-        "bytes": 252493,
-        "sha256": "e296567b4f7e9e854e2792866710d239beec9029729811022d212c1626333659",
+        "bytes": 395343,
+        "sha256": "b528c1dc80a54d93c814828645dcaf539fe185700e3af649fa9e313910fea3db",
         "dimensions": [
           1170,
           2532
@@ -509,13 +539,13 @@
             "id": "#storage-clear-selected",
             "x": 25,
             "y": 291,
-            "width": 124,
+            "width": 123.265625,
             "height": 46,
             "actualHit": true
           }
         ],
-        "bytes": 250808,
-        "sha256": "bbffe857ad054b27edb46f2013353490a107302bce6ca1c5400c9604357f65f1",
+        "bytes": 405898,
+        "sha256": "17126b4eee1a5b600ffbd3fa514feb67d10a674d1e2871cc7cdd9df17f00c1a9",
         "dimensions": [
           1170,
           2532
@@ -534,30 +564,30 @@
           {
             "id": "#relation-search",
             "x": 25,
-            "y": 135.609375,
-            "width": 228,
+            "y": 131,
+            "width": 236,
             "height": 42.390625,
             "actualHit": true
           },
           {
             "id": "#relation-process",
-            "x": 259,
-            "y": 131,
-            "width": 106,
-            "height": 47,
+            "x": 267,
+            "y": 150.390625,
+            "width": 98,
+            "height": 23,
             "actualHit": true
           },
           {
             "id": "#relation-add",
-            "x": 262.546875,
+            "x": 263.75,
             "y": 78,
-            "width": 102.453125,
+            "width": 101.25,
             "height": 44,
             "actualHit": true
           }
         ],
-        "bytes": 273387,
-        "sha256": "5b9db7ced4936bb726e901273d12456f85c832c33e359e783be658b6866fb6ca",
+        "bytes": 415596,
+        "sha256": "8da8fb6130ece29a710f7240cf878e8248f678df4dead1a97bc0a6fc2f879b9d",
         "dimensions": [
           1170,
           2532
@@ -576,14 +606,14 @@
           {
             "id": "#relation-detail",
             "x": 25,
-            "y": 256,
+            "y": 251.390625,
             "width": 340,
             "height": 110,
             "actualHit": true
           }
         ],
-        "bytes": 214529,
-        "sha256": "15859611546c623ce692ba2c5d1d4a06f99af92c3564eb8628db3b2f80e55014",
+        "bytes": 370159,
+        "sha256": "384cbee55a72b3c8461abf583c16f9c626880cc04d32f509b1da1e42ea667f1f",
         "dimensions": [
           1170,
           2532
@@ -602,7 +632,7 @@
           {
             "id": "#relation-edit-source",
             "x": 31,
-            "y": 297,
+            "y": 292.390625,
             "width": 328,
             "height": 35.546875,
             "actualHit": true
@@ -610,7 +640,7 @@
           {
             "id": "#relation-edit-target",
             "x": 31,
-            "y": 355.546875,
+            "y": 350.9375,
             "width": 328,
             "height": 35.546875,
             "actualHit": true
@@ -618,14 +648,14 @@
           {
             "id": "#relation-detail button[type=submit]",
             "x": 31,
-            "y": 397.09375,
-            "width": 54,
+            "y": 392.484375,
+            "width": 53.8125,
             "height": 44,
             "actualHit": true
           }
         ],
-        "bytes": 205308,
-        "sha256": "da2d45d5085c194bee08bd11fb6beb89a307363719a9fa518b1c8474ebcd0031",
+        "bytes": 356555,
+        "sha256": "a3193566be01cf445963ed30858403c5bbd1fbe812b0780daacb49435c733280",
         "dimensions": [
           1170,
           2532
@@ -644,14 +674,40 @@
           {
             "id": "#relation-detail .relation-row-actions",
             "x": 51,
-            "y": 324,
+            "y": 319.390625,
             "width": 308,
             "height": 36,
             "actualHit": true
           }
         ],
-        "bytes": 213960,
-        "sha256": "7fa8a6909d3536203a9bab6b241108bcb70fb89c92f86b3d02c2a29ecca4321e",
+        "bytes": 375990,
+        "sha256": "4e33527587dd401a08a7749223e85cadb95613ca6eeee70fcc6a3ffbbe686bc7",
+        "dimensions": [
+          1170,
+          2532
+        ]
+      },
+      {
+        "name": "current-recycle-mobile.png",
+        "scene": "recycle",
+        "mode": "mobile",
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "dpr": 3,
+        "geometry": [
+          {
+            "id": "#recycle-list .recycle-row:first-child .compact-actions",
+            "x": 25,
+            "y": 491.578125,
+            "width": 340,
+            "height": 39,
+            "actualHit": true
+          }
+        ],
+        "bytes": 430396,
+        "sha256": "b122d822e9aca860cde81c071cc4d567f4cfe0d39c3ef6b56802fb172e94a26e",
         "dimensions": [
           1170,
           2532
@@ -671,21 +727,21 @@
             "id": "#save",
             "x": 25,
             "y": 398,
-            "width": 92,
+            "width": 91.515625,
             "height": 46,
             "actualHit": true
           },
           {
             "id": "#pdf-compare-open",
-            "x": 157,
+            "x": 156.53125,
             "y": 597,
-            "width": 92,
+            "width": 91.515625,
             "height": 46,
             "actualHit": true
           }
         ],
-        "bytes": 310118,
-        "sha256": "2116e73f518e40f85f725f52eea3361d348e388de44950155a1394fc0ff144d5",
+        "bytes": 533028,
+        "sha256": "e9a8d5a0f23113dc7a64bb0f8373962e7ed7f2379b1a383da6ca3109f691dd61",
         "dimensions": [
           1170,
           2532
@@ -713,13 +769,13 @@
             "id": "#region-mode",
             "x": 34,
             "y": 252,
-            "width": 92,
+            "width": 91.515625,
             "height": 46,
             "actualHit": true
           }
         ],
-        "bytes": 843959,
-        "sha256": "3cb012a78b0512947220a72c8a4024481bfcc89731d7297a69315ca478f1c6a8",
+        "bytes": 901629,
+        "sha256": "f090dda111861f69fb5a1f43451913eb60e3e7152508c2b9e364985758d2aac9",
         "dimensions": [
           1170,
           2532

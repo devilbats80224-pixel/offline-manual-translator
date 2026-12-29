@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
-import {dualBomEdition,dualBomCompact,dualBomSourceCells,dualBomCanonicalGroups,prepareDualBomMarkerPlan,exactDualBomScopedRequest,exactDualBomScopes,dualBomProtectedBand,dualBomProtectedPreview} from '../src/public-dual-bom-descriptor.mjs';
+import {dualBomEdition,dualBomCompact,dualBomSourceCells,dualBomCanonicalGroups,prepareDualBomMarkerPlan,prepareVerifiedDualBomCanonicalPlan,dualBomScopedRequestShape,exactDualBomScopedRequest,exactDualBomScopes,dualBomProtectedBand,dualBomProtectedPreview} from '../src/public-dual-bom-descriptor.mjs';
 import {boundedScopedSaveWorkerRequest} from '../src/pdf-native-worker-boundary.mjs';
 import {dualBomPixelProof} from './public-dual-bom-visual.mjs';
 const group=catalog.find(g=>g.edition===dualBomEdition&&g.page===1).primaryGroups;
@@ -25,11 +25,17 @@ test('paired compact descriptor request needs every live canonical primary membe
 test('exact transport pair refuses foreign edition, partial row, scope/target drift and mixed native candidates',()=>{
  const {args}=fixture(),p={pageNumber:1,displayRotation:0,view:[0,0,612,792],rows:prepareDualBomMarkerPlan(args).rows};
  assert.ok(exactDualBomScopedRequest(dualBomEdition,p));
+ const remapped={...p,rows:p.rows.map((r,i)=>({...r,rowIndex:16+i*3}))};
+ assert.ok(dualBomScopedRequestShape(dualBomEdition,remapped));
+ assert.equal(exactDualBomScopedRequest(dualBomEdition,remapped),false);
+ assert.equal(exactDualBomScopedRequest(dualBomEdition,remapped,{current:()=>true,cellOrdinals:[16,19]}),false);
+ assert.equal(prepareVerifiedDualBomCanonicalPlan(Object.freeze({}),{edition:dualBomEdition,section:args.section,sections:[args.section]}),null);
+
  const pdf=new Uint8Array(20);pdf.set([37,80,68,70,45]);
  const version='a'.repeat(64),request={source:pdf,sourceSha:dualBomEdition,scopedPage:p};
  assert.ok(boundedScopedSaveWorkerRequest(request,version));
  for(const m of [{pageNumber:2},{displayRotation:90},{view:[0,0,600,792]},
-  {rows:p.rows.slice(0,1)},{rows:p.rows.toReversed()},
+  {rows:p.rows.slice(0,1)},{rows:p.rows.toReversed()},{rows:[{...p.rows[0],rowIndex:14},p.rows[1]]},
   {rows:[{...p.rows[0],localized:'其他'},p.rows[1]]},
   {rows:[{...p.rows[0],boxes:[{...p.rows[0].boxes[0],x:0}]},p.rows[1]]},
   {rows:[...p.rows,{...p.rows[0],kind:'display'}]}]){

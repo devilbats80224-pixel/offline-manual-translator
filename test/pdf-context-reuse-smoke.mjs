@@ -4,7 +4,7 @@ import {createReadStream} from 'node:fs';
 import {once} from 'node:events';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
 const server=createServer((q,r)=>{
  if(q.method!=='GET'||q.url!=='/')return r.writeHead(404).end();
@@ -21,7 +21,7 @@ try {
  await ctx.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
  const p=await ctx.newPage();
  await p.goto(url,{timeout:60000});
- await (await openAdvanced(p,'repeat-enabled')).check();
+ await setTestWorkflowState(p,'repeat-enabled',true);
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){
   const page=doc.addPage([580,300]);

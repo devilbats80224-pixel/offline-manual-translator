@@ -1,0 +1,166 @@
+import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
+// One exact selected native-page source reader. The opaque session is
+// local to the actual adaptive Preview owner loop. It does not grant
+// semantic/paint/Save authority or retain a browser cache across uploads.
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
+import {extractNativePdfPageText} from './native-page-text.mjs';
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
+const sessions=new WeakMap(),uploadPages=new WeakMap();
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
+// Retain the exact source-native item/annotation/viewport data once. No
+// application getter or toJSON is invoked at later source IR boundaries.
+function ownSourceGraphCurrent(value,{retainFunctions=false}={}){
+ try{
+  const records=[],seen=new Set();let nodes=0;
+  const visit=(x,depth=0)=>{
+   if(retainFunctions&&typeof x==='function')return true;
+   if(x===undefined||x===null||typeof x==='string'||typeof x==='boolean'||typeof x==='number'&&Number.isFinite(x))return true;
+   if(typeof x!=='object'||depth>12||++nodes>65536||seen.has(x))return false;
+   const array=Array.isArray(x),proto=Object.getPrototypeOf(x);if(proto!==(array?Array.prototype:Object.prototype)&&proto!==null)return false;
+   const keys=Reflect.ownKeys(x);if(keys.some(k=>typeof k!=='string')||array&&(keys.length!==own(x,'length')+1||keys.some((k,i)=>k!==(i===own(x,'length')?'length':String(i)))))return false;
+   seen.add(x);const entries=keys.map(k=>{const d=Object.getOwnPropertyDescriptor(x,k);if(!d||!Object.hasOwn(d,'value')||!visit(d.value,depth+1))throw Error('source-data');return [k,d.value];});seen.delete(x);records.push({x,proto,entries});return true;
+  };
+  if(!visit(value))return null;let valid=true;return ()=>{if(!valid)return false;try{return valid=records.every(({x,proto,entries})=>Object.getPrototypeOf(x)===proto&&Reflect.ownKeys(x).length===entries.length&&entries.every(([k,v])=>{const d=Object.getOwnPropertyDescriptor(x,k);return d&&Object.hasOwn(d,'value')&&Object.is(d.value,v);}));}catch{return valid=false;}};
+ }catch{return null;}
+}
+// The actual original upload task supplies a page's native extraction only
+// once. Its public layout units may later acquire translated tr/put values;
+// the original raw/native source and every other own field remain exact.
+function uploadNativeSectionCurrent(section,view,proofRows,page){
+ try{
+  const units=own(section,'units');if(!Array.isArray(units)||own(section,'p')!==page||own(section,'view')!==view||Reflect.ownKeys(units).length!==units.length+1)return null;
+  const rows=[];
+  for(let i=0;i<units.length;i++){
+   const u=own(units,String(i));if(!u)return null;
+   const keys=Reflect.ownKeys(u);if(keys.some(k=>typeof k!=='string'))return null;
+   const mutable=k=>k==='tr'||k==='put';
+   const entries=keys.filter(k=>!mutable(k)).map(k=>{const d=Object.getOwnPropertyDescriptor(u,k);if(!d||!Object.hasOwn(d,'value'))throw Error('upload-native-data');return [k,d.value];});
+   const dynamic=()=>{const tr=Object.getOwnPropertyDescriptor(u,'tr'),put=Object.getOwnPropertyDescriptor(u,'put');return !!tr&&Object.hasOwn(tr,'value')&&(tr.value===null||typeof tr.value==='string')&&!!put&&Object.hasOwn(put,'value')&&typeof put.value==='function';};
+   if(!dynamic())return null;rows.push({u,entries,dynamic});
+  }
+  const source=ownSourceGraphCurrent([rows.map(r=>r.entries),proofRows],{retainFunctions:true});if(!source)return null;
+  let valid=true;return ()=>{if(!valid)return false;try{
+   return valid=own(section,'p')===page&&own(section,'view')===view&&own(section,'units')===units&&Reflect.ownKeys(units).length===rows.length+1&&rows.every(({u,entries,dynamic},i)=>{
+    if(own(units,String(i))!==u||!dynamic())return false;
+    const keys=Reflect.ownKeys(u).filter(k=>k!=='tr'&&k!=='put');
+    return keys.length===entries.length&&entries.every(([k,v],j)=>keys[j]===k&&Object.is(own(u,k),v)&&Object.hasOwn(Object.getOwnPropertyDescriptor(u,k)??{},'value'));
+   })&&source();
+  }catch{return valid=false;}};
+ }catch{return null;}
+}
+// Only the actual live direct-source lease can read the initial upload page.
+// No caller-supplied native text, operator list, section or owner metadata is
+// accepted. The private registry is tied to the original PDF.js document, not
+// a file name/cache; after close the new parser cannot reuse the old artifact.
+// Source parser reuse is not a semantic/corpus approval. Every genuinely
+// uploaded bounded exact PDF identity, including an unseen manual, may use
+// its own actual original loading task. The private lease still hashes the
+// actual bytes; unsupported pages retain ordinary extraction.
+export function canShareAdaptiveUploadSource({identify,edition,byteLength,lite=false,host=false}={}){
+ return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14&&byteLength<=8*1024*1024;
+}
+export async function readAdaptiveUploadSourcePage({directLease,source,edition,page,sections,OPS}={}){
+ try{
+  const pdf=readPdfDirectOriginalLease(directLease,{source,edition});
+  if(!pdf||!Array.isArray(sections)||!OPS||!Number.isSafeInteger(page)||page<1||page>24||pdf.numPages>24)return null;
+  let pages=uploadPages.get(pdf);if(!pages){pages=new Map();uploadPages.set(pdf,pages);}if(pages.has(page))return null;
+  const current=()=>readPdfDirectOriginalLease(directLease,{source,edition})===pdf;
+  const pg=await pdf.getPage(page);if(!current()||pg.pageNumber!==page)return null;
+  const view=pg.getViewport({scale:1}),raw=await pg.getTextContent(),rawCurrent=ownSourceGraphCurrent(raw);
+  if(!current())return null;
+  // Existing native extraction may already need this actual operator list.
+  // Reuse the genuine returned list rather than call getOperatorList twice.
+  const extracted=await extractNativePdfPageText({pg,raw,view,p:page,OPS}),independent=extracted?.section;
+  if(!independent||!current())return null;
+  const list=extracted.operatorList??await pg.getOperatorList();
+  let annotations=null;try{annotations=await pg.getAnnotations({intent:'any'});}catch{/* Unsupported annotation state keeps old selected route. */}
+  if(!current())return null;
+  let retained=false;
+  if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000){
+   const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),rawOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),proofRows=nativeItemOwnershipForPage(independent)?.rows;
+   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
+   if(rawOperatorCurrent&&metadata&&linkProof?.current()&&extractedCurrent&&proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
+    let valid=true;const structural=()=>{if(!valid)return false;try{return valid=pg.pageNumber===page&&pg.rotate===0&&own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&rawCurrent()&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawOperatorCurrent()&&extractedCurrent();}catch{return valid=false;}};
+    if(current()&&structural()){
+     const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal});
+     pages.set(page,Object.freeze({edition,sections,data,structural}));retained=true;
+    }
+   }
+  }
+  return current()?{page:pg,view,raw,list,annotations,extracted,retained}:null;
+ }catch{return null;}
+}
+// The actual direct reader owns the retained page resources until its close.
+// Only the same initial branded PDF doc/page and current source can defer
+// the ordinary per-page cleanup; copied or stale artifacts cannot.
+export function retainedAdaptiveUploadPage({directLease,source,edition,page,section}={}){
+ try{const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);return !!saved&&saved.edition===edition&&saved.data.page===page&&saved.data.independent===section&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return false;}
+}
+export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null}={}){
+ try{
+  if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted)return null;
+  const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||sections.length>24)return null;
+  const sealed=copyReviewedFixedBytes(source),borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null;
+  if(directLease&&(!borrowed||!borrowedPage||borrowedPage.pageNumber!==page))return null;
+  const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null};
+  r.current=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page&&equalReviewedFixedBytes(source,sealed)&&(!borrowed||readPdfDirectOriginalLease(directLease,{source,edition})===borrowed);}catch{return r.valid=false;}};
+  if(!r.current())return null;sessions.set(token,r);return token;
+ }catch{return null;}
+}
+// Only the owning layout method receives the same private source object.
+export function readAdaptivePreviewSessionSource(token,{doc,page,edition}={}){
+ try{const r=sessions.get(token);return r?.doc===doc&&r.page===page&&r.edition===edition&&r.current()?r.source:null;}catch{return null;}
+}
+function matches(r,source,page,edition,doc){return !!r&&r.current()&&r.page===page&&r.edition===edition&&(!doc||r.doc===doc)&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed);}
+export async function acquireAdaptivePreviewSourcePage(token,{source,page,edition,doc}={}){
+ const r=sessions.get(token);
+ try{
+  if(!matches(r,source,page,edition,doc))return null;
+  if(!r.pending)r.pending=(async()=>{
+   if(!r.borrowed&&await hash(r.sealed)!==edition||!r.current())return null;
+   // Source role and actual optical Preview now share this one visible-mode
+   // parser. Other independent clean and target documents remain separate.
+   const task=r.borrowed?null:r.task=r.open(copyReviewedFixedBytes(r.sealed),{disableFontFace:false,fontExtraProperties:true}),pdf=r.borrowed??await task.promise,pg=await pdf.getPage(page);
+   if(r.borrowed&&pg!==r.borrowedPage)return null;
+   if(!r.current()||pdf.numPages!==r.sections.length||pg.pageNumber!==page||pg.rotate!==0)return null;
+   const initial=r.borrowed&&uploadPages.get(pdf)?.get(page);
+   if(initial){
+    // Known but stale upload artifacts cannot fall back to a second parse
+    // under the same original task. A genuinely absent/unsupported page
+    // retains the independent existing source route below.
+    if(initial.edition!==edition||initial.sections!==r.sections||initial.data.page!==pg||initial.data.independent!==r.section||!initial.structural()||!r.current())return null;
+    const artifact=Object.freeze({...initial.data,leaseCurrent:r.current,current:()=>{try{return r.valid=r.valid&&r.current()&&initial.structural();}catch{return r.valid=false;}}});
+    return artifact.current()?artifact:null;
+   }
+   const raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'});
+   const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),rawCurrent=operator&&captureAdjacentOperatorCurrent(list,operator);if(!rawCurrent||!Array.isArray(raw?.items)||!Array.isArray(annotations)||!same(view.viewBox,r.section.view.viewBox)||!r.current())return null;
+   const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([raw,viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox);
+   if(!metadata||!linkProof?.current())return null;
+   const exact=()=>own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawCurrent();
+   const ex=await extractNativePdfPageText({pg,raw,view,p:page,OPS:r.OPS}),independent=ex?.section,proofRows=independent&&nativeItemOwnershipForPage(independent)?.rows;
+   if(!independent||!proofRows||!exact()||!r.current())return null;
+   const units=own(independent,'units'),independentView=own(independent,'view'),sectionMetadata=ownSourceGraphCurrent([units,proofRows],{retainFunctions:true});
+   if(independentView!==view||!sectionMetadata)return null;
+   const extractedCurrent=()=>own(independent,'p')===page&&own(independent,'view')===independentView&&own(independent,'units')===units&&sectionMetadata();
+   const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal,leaseCurrent:r.current,current:()=>{try{return r.valid=r.valid&&r.current()&&exact()&&extractedCurrent();}catch{return r.valid=false;}}});
+   return artifact.current()?artifact:null;
+  })().catch(()=>null);
+  const artifact=await r.pending;
+  if(!matches(r,source,page,edition,doc)||!artifact?.current()){r.valid=false;return null;}
+  r.artifact=artifact;return artifact;
+ }catch{if(r)r.valid=false;return null;}
+}
+// A retained renderer uses the already independently checked actual parser,
+// raw text/operator list and exact source identity, not a second getPage or
+// getTextContent/getOperatorList query. No raw data leaves the product.
+export async function readAdaptivePreviewSourceForRender(token,{source,page,edition}={}){
+ const r=sessions.get(token);if(!r?.artifact||!matches(r,source,page,edition)||!r.artifact.current())return null;return r.artifact;
+}
+export async function closeAdaptivePreviewSourceSession(token){
+ const r=sessions.get(token);if(!r||r.closed)return;r.closed=true;r.valid=false;sessions.delete(token);
+ try{await r.pending;}catch{}finally{const task=r.task;r.task=null;r.artifact=null;await task?.destroy().catch(()=>{});}
+}

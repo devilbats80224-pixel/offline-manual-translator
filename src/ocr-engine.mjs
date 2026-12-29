@@ -8,8 +8,8 @@ async function textAsset(name){
  const stream=new Blob([decode(asset(name))]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).text();
 }
-export async function openOCR(){
- if(!globalThis.Tesseract?.createWorker)throw Error('這一版未附離線圖片辨識');
+let sharedWorkerPackage=null;
+async function buildWorkerPackage(){
  const root='https://paperflow-ocr.invalid/resources', url=root+'/eng.traineddata.gz';
  // Tesseract expects a fetch-shaped asset loader; only the exact in-memory asset is accepted.
  const load=`Object.defineProperty(globalThis,'fetch',{value:async function(raw){
@@ -17,14 +17,28 @@ export async function openOCR(){
    if(key!==${JSON.stringify(url)})throw new Error('外部 OCR 資源已封鎖');
    return new Response(Uint8Array.from(atob(${JSON.stringify(asset('eng.gz'))}),c=>c.charCodeAt(0)),{status:200});
  },writable:false,configurable:false});\n`;
- const blob=URL.createObjectURL(new Blob([load,await textAsset('core.js'),'\n',await textAsset('worker.js')],{type:'application/javascript'}));
+ const [core,worker]=await Promise.all([textAsset('core.js'),textAsset('worker.js')]);
+ return {root,blob:URL.createObjectURL(new Blob([load,core,'\n',worker],{type:'application/javascript'}))};
+}
+async function acquireWorkerPackage(){
+ const slot=sharedWorkerPackage??={users:0,ready:buildWorkerPackage()};
+ slot.users++;let released=false;
+ const release=()=>{
+  if(released)return;released=true;
+  if(--slot.users===0){if(sharedWorkerPackage===slot)sharedWorkerPackage=null;slot.ready.then(x=>URL.revokeObjectURL(x.blob),()=>{});}
+ };
+ try{return {...await slot.ready,release};}catch(error){release();throw error;}
+}
+export async function openOCR(){
+ if(!globalThis.Tesseract?.createWorker)throw Error('這一版未附離線圖片辨識');
+ const {root,blob,release}=await acquireWorkerPackage();
  try{
   const w=await globalThis.Tesseract.createWorker('eng',1,{workerPath:blob,workerBlobURL:false,langPath:root,cacheMethod:'none'});
   return {async recognize(canvas,mode=11){
     await w.setParameters({tessedit_pageseg_mode:mode===7?7:11});
     const {data}=await w.recognize(canvas,undefined,{blocks:true,text:false});
     return (data.blocks??[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
-   },async close(){await w.terminate();URL.revokeObjectURL(blob);}
+   },async close(){try{await w.terminate();}finally{release();}}
   };
- }catch(e){URL.revokeObjectURL(blob);throw e;}
+ }catch(e){release();throw e;}
 }

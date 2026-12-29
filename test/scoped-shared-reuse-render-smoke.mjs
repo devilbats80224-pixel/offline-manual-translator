@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 import {createReadStream,statSync} from 'node:fs';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
@@ -71,7 +73,7 @@ try{
  });
  let page=await c.newPage();
  async function load(input,{nativePageOnly=false}={}){
-  if(nativePageOnly)await (await openAdvanced(page,'page-step')).check();
+  if(nativePageOnly)await setTestWorkflowState(page,'page-step',true);
   await page.locator('#file').setInputFiles(input);
   if(nativePageOnly)await page.locator('#go').click();
   try{
@@ -118,13 +120,20 @@ try{
  const stored=await page.evaluate(readVetted,'automatic');
  const storedRows=JSON.parse(stored).rows;
  assert.equal(storedRows.filter(r=>r.translation===target).length,1,'exact current reusable axis relation stored');
- assert.equal(storedRows.some(r=>r.translation===outcome),false,'context-only Wiper reading does not gain cross-document authority');
+ const sha=value=>createHash('sha256').update(value).digest('hex'),scope='fab:amat-p5000-chamber-a-teos',scopePhraseKey=source=>sha(JSON.stringify(['verified-automatic-phrase-v1',scope,source.trim().replace(/\s+/gu,' ')]));
+ const actualGlossary=await page.locator('#terms').inputValue(),expectedWiper=expectedFixtureContextualKey([[title,'Preventive maintenance procedure',axis,wiper,tolerance]],1,3,scope,actualGlossary);
+ const wiperRows=storedRows.filter(r=>r.translation===outcome);
+ assert.equal(wiperRows.length,1,'one independently verified exact current Wiper context must persist');
+ assert.equal(wiperRows[0].key,expectedWiper,'context-only Wiper relation requires exact source neighbors and terms');
+ assert.equal(storedRows.some(r=>r.key===scopePhraseKey(wiper)),false,'context-only Wiper reading must not gain generic module authority');
+ assert.ok(storedRows.some(r=>r.key===scopePhraseKey(axis)&&r.translation===target));
+
  assert.equal(await page.evaluate(k=>localStorage.getItem(k),legacyKey),null,'vetted rows must not be duplicated into legacy storage');
  assert.ok(stored&&!stored.includes(axis)&&!stored.includes('first-synthetic'));
  await page.close();page=await c.newPage();await page.goto(url,{timeout:55000});
  await load(second);await assertions();
- await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','1');
- assert.equal(await page.evaluate(readVetted,'automatic'),stored,'exact same stored axis is reused without growing/replacing automatic memory');
+ await expect(page.locator('#progress')).toHaveAttribute('data-auto-memory-hits','2');
+ assert.equal((await page.evaluate(readVetted,'automatic'))===stored,true,'exact axis and exact scoped Wiper context are reused without growing/replacing memory');
  await imageReady('pdf-compare-stage',true);
  const preview=await verifyPixels('pdf-compare-before','pdf-compare-after');
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);

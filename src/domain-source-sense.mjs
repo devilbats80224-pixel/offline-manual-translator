@@ -83,6 +83,8 @@ export const unrelatedDomainSenseIssues=(source,candidate)=>{
  const attachedTrackGloss=names.some(({old})=>trackBrand.test(old)&&new RegExp(String.raw`(?:清[潔洁]軌道\s*[（(]\s*${literal(old)}|${literal(old)}\s*[（(]\s*清[潔洁]軌道)`,'iu').test(candidate));
  // An unknown joined variant is opaque for protection only, not an
  // approved source meaning or active reusable correction, even if retained.
+ const catalogNames=catalogModelSpans(source),catalogTargets=catalogModelSpans(candidate);
+ if(catalogNames.length&&(catalogNames.length!==catalogTargets.length||catalogNames.some((m,i)=>m.old!==catalogTargets[i].old)))out.push(literalModelIssue);
  if(matches(source).some(m=>m.opaque)||knownPrintedEquipmentModel(source)&&candidate!==source||
     names.length>0&&(names.length!==retained.length||names.some((m,i)=>m.old!==retained[i][0])||
      names.some(m=>/\blithius\b/iu.test(m.old))&&lithiusWrongSense.test(zh)||
@@ -90,4 +92,40 @@ export const unrelatedDomainSenseIssues=(source,candidate)=>{
 
  return out;
 };
+// The existing reviewed public vendor catalog contains product designations
+// AND descriptive vocabulary. Only explicitly classified product keys can
+// protect a literal model. Generic labels never gain an English suffix.
+const catalogIdentityKeys=[
+ 'Endura PVD','SABRE Electrofill','SABRE NExT','SABRE 3D','Kiyo Product Family','Flex Product Family',
+ 'YieldStar 500','YieldStar 380G','YieldStar 375F','TWINSCAN NXT:2050i','TWINSCAN NXE:3400C','TWINSCAN EXE:5200B',
+ 'Tokyo Electron','TEL Clean Track ACT-8','CLEAN TRACK ACT 8','CLEAN TRACK ACT8','CLEAN TRACK ACT 12','CELLESTA-i MD','CELLESTA™-i MD','CELLESTA - i MD','Tactras','Episode UL','Episode™ UL','Episode 1','Episode 2 DMR','Certas LEAGA','NT333','Trias e+ EX-II TiN','TELINDY PLUS','Synapse wafer bonding','Ulucus G','Prexa MS',
+ 'Tencor P-7','Tencor P-17','Tencor P-170','Tencor HRP-260','Surfscan SP5','Surfscan SP7','Archer Series','SpectraFilm F1',
+ 'Spectra FOUP','Spectra™ FOUP','A300 FOUP','A300 Thick and Warped Wafer FOUP','Planarcore PVA brush','Planarcore® PVA brushes','Wafergard gas filter',
+ 'IPA SE','IPA SE series','TMAH SD series','IC1000 CMP pad','IC1000™ pad','IC1000™ series','VisionPad CMP pad','VisionPad™ Series','Ikonic CMP pad','Suba CMP pad','Optivision™ Series','Politex CMP pad',
+ 'iXH dry pump','iXM dry pump','iXL dry pump','iXH1210','Baratron Capacitance Manometer','Baratron® Capacitance Manometer','DA03B Baratron','G Series Mass Flow Controller',
+ 'Pinnacle III DC Power Supply','Ascent AP Pulsed and DC Power System','Navigator II matching network','NavX matching network','eVerest RF generator','Opti RF Power Rack',
+ 'EmerALD XP','Pulsar ALD module','XP8 JQCM','XP8® JQCM™','SU-3400','SU-3300','SU-3200','SU-2000','FC-3100','SP-2100','SS-80EX','SC-80EX','RF-300EX','RF-200EX','DT-3000','ZI-2000',
+ 'F-REX CMP system','FREX300XA','NSR-S636E','NSR-S333F','NSR-S322F','NSR-2205iL1','Litho Booster','FPA-1200NZ2C','FPA-6300ES6a','FPA-6400ES6a','FPA-3030i6','CG7300','DI2800','DFD6362','DFD6341','DFG8540','DGP8761','DFL7161','DFL7262','DFP8140','TAIKO grinder',
+ 'Nova Metrion','Nova Metrion®','Nova Elipson','Nova Elipson®','Purion H','Purion H6','Purion H200','Purion M','Purion XE','Purion VXE','Purion XEmax',
+ 'OMOG blanks','Datacon 2200 evo','Datacon 2200 evo advanced','Datacon 2200 evo hF','Datacon 2200 evo hS','Datacon 8800 CHAMEO ultra plus AC','V93000','V93000 EXA Scale','T2000 SoC test system','T5503HS2','MPT3000HVM',
+ 'UltraFLEXplus','UltraFLEX test system','J750 test system','Magnum memory test','EVG850 LT','EVG®850 LT','EVG850 DB','EVG620 NT','GEMINI FB XT','GEMINI FB','SmartView NT','XBS300 W2W','XBS300 TB','XBC300 Gen2 SP','XBC300 Gen2 D2W','ACS300 Gen2',
+ 'PlasmaPro 100 Cobra','Atomfab ALD','PTIQ process control','AP3000','AP3000e','UF2000','UF3000EX','FP3000W','RAPID Pro Ball Bonder','RAPID™ Pro Ball Bonder','RAPID Ball Bonder','RAPID MEM','ProCu Loop','Atlas V',
+ 'TSMC 3DFabric®','CoWoS®-R','CoWoS®-L','Precio™ XL','Precio XL','Precio octo™','P-12XL','P-12XLn','P-12XLn+','P-8XLm','P-8XL','N-PAF','WDF™ 12DP+','TPEG™ Vertical MEMS'
+];
+const reviewedCatalogEntries=Object.assign({},...vendorCatalogs.map(x=>x.entries));
+const modelCatalog=new Map(catalogIdentityKeys.map(key=>[key.toLowerCase(),reviewedCatalogEntries[key]]).filter(([,zh])=>typeof zh==='string'&&zh.length));
+const catalogEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const catalogMatcher=new RegExp('(?<![A-Za-z0-9_/+®™-])(?<![A-Za-z0-9]\\.)(?:'+[...modelCatalog.keys()].sort((a,b)=>b.length-a.length).map(catalogEscape).join('|')+')(?![A-Za-z0-9_/+®™-]|\\.[A-Za-z0-9])','giu');
+export function exactCatalogModelDescription(source){
+ if(typeof source!=='string'||source!==source.trim())return null;
+ return modelCatalog.get(source.toLowerCase())??approvedLithiusCatalogDescription(source)??null;
+}
+export function exactCatalogModelLabel(source){
+ const zh=exactCatalogModelDescription(source);return zh?zh+'（'+source+'）':null;
+}
+export function catalogModelSpans(source){
+ if(typeof source!=='string')return [];
+ const urls=[...source.matchAll(/(?:https?:\/\/|www\.)\S+/giu)];
+ return [...source.matchAll(catalogMatcher)].filter(m=>!urls.some(u=>u.index<m.index+m[0].length&&u.index+u[0].length>m.index)).map(m=>({start:m.index,end:m.index+m[0].length,old:m[0],value:exactCatalogModelLabel(m[0])}));
+}
 export const isUnrelatedDomainSenseIssue=x=>x==='unsupported-institution-sense'||x==='unsupported-traction-tool-sense'||x==='mirawipe-material-role'||x===literalModelIssue;

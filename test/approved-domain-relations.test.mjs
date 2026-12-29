@@ -42,7 +42,7 @@ test('approved term selection is positive and local, not a universal cassette or
  const wafer=['Wafer handling and transfer arm','Check cassette seating.'];
  assert.equal(withApprovedDomainTerms('Check cassette seating.',wrong,wafer).get('cassette'),'晶圓盒');
  assert.equal(withApprovedDomainTerms('Inspect the internal cassette in the reticle box.',wrong,wafer).get('cassette'),'光罩匣');
- assert.equal(exactVerifiedEquipmentLabel('Cassette',new Map(),['Reticle box: internal cassette','Cassette']),'光罩匣（Cassette）');
+ assert.equal(exactVerifiedEquipmentLabel('Cassette',new Map(),['Reticle box: internal cassette','Cassette']),'光罩匣');
  assert.equal(withApprovedDomainTerms('Use a video cassette.',wrong,wafer).has('cassette'),false);
  assert.equal(cassetteRelation('Use a cassette tape.',wafer),null);
  assert.equal(withApprovedDomainTerms('MiraWIPE and dry photoresist flakes',wrong).get('mirawipe'),'高纖無塵布');

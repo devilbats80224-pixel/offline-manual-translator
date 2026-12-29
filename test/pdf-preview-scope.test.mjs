@@ -76,22 +76,22 @@ test('committed SOP page invalidates an original-only preview even when image re
  const {staleOriginalPdfPreview}=await import('../src/pdf-preview-scope.mjs');
  const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const actual=raw.slice(raw.indexOf('function refreshPdfPreviewProgress('),raw.indexOf('function offerProgressivePreview('));
- const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset)||','');
+ const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent)||','');
  assert.notEqual(prior,actual);
  const job={doc:{sections:[{p:1},{p:2},{p:3}]},sections:[]};
  const stage={dataset:{ready:'true',page:'3',imagesReady:'true',renderPath:'local-region-original'}};
  const select={value:'3'},note={textContent:''};
  function invoke(source){
   const paints=[];
-  const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','renderComparisonPage','previewPartial','staleOriginalPdfPreview',source+'\nreturn refreshPdfPreviewProgress;')
-   (job,()=>{},id=>({'pdf-compare-page':select,'pdf-compare-stage':stage,'pdf-compare-note':note}[id]),()=>false,x=>paints.push(x),()=>'',staleOriginalPdfPreview);
+  const refresh=new Function('compareJob','syncPdfPreviewOptions','$','previewPageWaitingForImages','renderComparisonPage','previewPartial','staleOriginalPdfPreview','imageOnlyPreviewCurrent','__LITE__','current','pdfPreviewSaveReserved','hasSourceReviewedRaster','activeGlossary','prepareOrdinaryAdaptivePreviewCover','claimChangedPreviewRepair','currentNativeCompletionNoteFor','matchMedia',source+'\nreturn refreshPdfPreviewProgress;')
+   (job,()=>{},id=>({'pdf-compare-page':select,'pdf-compare-stage':stage,'pdf-compare-note':note}[id]),()=>false,x=>paints.push(x),()=>'',staleOriginalPdfPreview,()=>false,false,job,()=>false,()=>false,()=>job.glossary,()=>null,()=>false,()=>'',()=>({matches:false}));
   refresh(job);return paints;
  }
  assert.deepEqual(invoke(actual),[]);
  job.sections[0]={lines:['other completed page']};assert.deepEqual(invoke(actual),[]);
  job.sections[2]={lines:['Notes'],result:['注意事項']};
  assert.deepEqual(invoke(prior),[],'RED: old refresh misses committed source while imagesReady remains true');
- assert.deepEqual(invoke(actual),[{preserveVisible:true}]);
+ assert.deepEqual(invoke(actual),[{preserveVisible:true,background:true}]);
  stage.dataset.updating='true';assert.deepEqual(invoke(actual),[],'do not duplicate an in-flight paint');
  delete stage.dataset.updating;stage.dataset.renderPath='direct';assert.deepEqual(invoke(actual),[]);
 });
@@ -109,6 +109,500 @@ test('deferred original-only view rechecks committed page, current navigation an
  currentTicket=1;currentJob={...job};assert.equal(originalPdfPreviewDisposition(source()),'discard');
  currentJob=job;job.doc={sections:doc.sections};assert.equal(originalPdfPreviewDisposition(source()),'discard');
  const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- assert.match(raw,/!hasCommittedPdfPreviewPage\(j,p\)&&j\.doc\.regionCanvas/);
+ assert.match(raw,/!hasCommittedPdfPreviewPage\(j,p,imageOnlyPreviewCurrent\)&&j\.doc\.regionCanvas/);
  assert.match(raw,/const disposition=originalPdfPreviewDisposition\([^\n]+\);\s*if\(disposition!==['"]original['"]\)\{\s*original\.width=original\.height=0;\s*if\(disposition===['"]rerender['"]\)void renderComparisonPage/);
+});
+
+test('zero-native image-only page switches from original SOP region to current image preview, never on unrelated or stale receipt',async()=>{
+ const {hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition}=await import('../src/pdf-preview-scope.mjs');
+ const doc={hasEnglish:false,sections:[{p:1,units:[]},{p:2,units:[]}]},job={doc,sections:[],imageSections:[{label:'PDF 第 1 頁 · 圖片辨識待校（1 段）'}]};
+ let current=false;const imageCurrent=(j,p)=>j===job&&p===1&&current;
+ const args={job,sourceDoc:doc,page:1,ticket:1,currentTicket:1,currentJob:job,imageCurrent};
+ assert.equal(hasCommittedPdfPreviewPage(job,1,imageCurrent),false);
+ assert.equal(originalPdfPreviewDisposition(args),'original');
+ current=true;
+ assert.equal(hasCommittedPdfPreviewPage(job,1,imageCurrent),true);
+ assert.equal(staleOriginalPdfPreview(job,1,{renderPath:'local-region-original'},imageCurrent),true);
+ assert.equal(originalPdfPreviewDisposition(args),'rerender');
+ assert.equal(hasCommittedPdfPreviewPage(job,2,imageCurrent),false);
+ current=false;
+ assert.equal(originalPdfPreviewDisposition(args),'original');
+ assert.equal(originalPdfPreviewDisposition({...args,currentTicket:2}),'discard');
+});
+
+test('revoked reviewed damaged proof never returns cached native frame or commits its old generation',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ let coverLive=true,physicalLive=true,calls=0,getters=0;
+ const cover=Object.freeze({current:()=>coverLive});
+ const j={doc:{sections:[{p:1}],export:async (_im,_re,p,_cs,options)=>{
+  calls++;return options.nativeReviewedDamagedCover===cover?{direct:true,p,nativeReviewedDamagedCurrent:()=>physicalLive}:{direct:true,p};
+ }},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+ const alloc=()=>[{},{}],opts={nativeScopedPreview:true,nativeReviewedDamagedCover:cover};
+ const first=await getPdfDirectPreview(j,1,alloc,opts);assert.equal(first.pdf.nativeReviewedDamagedCurrent(),true);
+ assert.equal(await getPdfDirectPreview(j,1,alloc,opts),first);assert.equal(calls,1);
+ coverLive=false;assert.equal(first.generation.current(),false);
+ const next=await getPdfDirectPreview(j,1,alloc,opts);assert.notEqual(next,first);assert.equal(next.pdf.nativeReviewedDamagedCurrent,undefined);assert.equal(calls,2);
+ coverLive=true;assert.equal(first.generation.current(),false);
+ const fake={};Object.defineProperty(fake,'current',{get(){getters++;throw Error('getter');}});
+ assert.equal(await getPdfDirectPreview(j,1,alloc,{nativeScopedPreview:true,nativeReviewedDamagedCover:fake}),next);assert.equal(getters,0);
+ physicalLive=false;assert.equal(next.generation.current(),true,'ordinary fallback is not governed by damaged proof');
+});
+
+test('unchanged explicit damaged cover reuses the exact private registration; drift remints only through new proof',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=source.indexOf('const reviewedDamagedBodyViews='),b=source.indexOf('function clearMainBodyProjection(',a);assert.ok(a>=0&&b>a);
+ let views=0,registrations=0,valid=true,registered=null,revoked=false;
+ const body={label:'p1'},section={label:'p1',p:1},paragraphs=new WeakMap(),splits=new WeakMap([[body,[{}]]]);
+ const j={sections:[body],doc:{sections:[section],nativeReviewedDamagedBodyViewCurrent:(b,v)=>{if(!valid)revoked=true;return !revoked&&b===body&&v===registered;},registerNativeReviewedDamagedBodyView:(b,v)=>{assert.equal(b,body);registrations++;registered=v;revoked=false;return true;}}};
+ const main=()=>{views++;return {groups:[],splitGroups:[{members:[{}]}],current:()=>valid};};
+ const coverFor=new Function('mainBodyProjection','nativeParagraphReadings','nativeSplitClipReadings',source.slice(a,b)+'\nreturn prepareReviewedDamagedExportCover;')(main,paragraphs,splits);
+ const one=coverFor(j,1);assert.ok(one?.current());assert.equal(coverFor(j,1),one);assert.equal(views,1);assert.equal(registrations,1);
+ valid=false;assert.equal(one.current(),false);valid=true;assert.equal(one.current(),false);
+ const next=coverFor(j,1);assert.ok(next?.current());assert.notEqual(next,one);assert.equal(views,2);assert.equal(registrations,2);
+ paragraphs.set(body,[{}]);assert.equal(next.current(),false);assert.equal(coverFor(j,1),null);
+});
+
+test('adaptive-only and combined direct preview generation are sticky and bind committed canvases',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
+ for(const combined of [false,true]){
+  let adaptiveLive=true,damagedLive=true,coverLive=true,calls=0;
+  const adaptive=Object.freeze({current:()=>coverLive}),damaged=Object.freeze({current:()=>true});
+  const j={doc:{sections:[{p:1}],export:async(_im,_re,p,_cs,options)=>{calls++;return {direct:true,p,...(options.nativeOrdinaryAdaptiveCover===adaptive?{nativeOrdinaryAdaptiveCurrent:()=>adaptiveLive}:{}),...(combined&&options.nativeReviewedDamagedCover===damaged?{nativeReviewedDamagedCurrent:()=>damagedLive}:{})};}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+  const opts={nativeScopedPreview:true,nativeOrdinaryAdaptiveCover:adaptive,...(combined?{nativeReviewedDamagedCover:damaged}:{})},alloc=()=>[{},{}];
+  const first=await getPdfDirectPreview(j,1,alloc,opts);bindCommittedRenderFrame(first.canvases[1],first.generation);assert.equal(committedRenderFrameCurrent(first.canvases[1]),true);
+  adaptiveLive=false;assert.equal(first.generation.current(),false);adaptiveLive=true;assert.equal(committedRenderFrameCurrent(first.canvases[1]),false);
+  const fresh=await getPdfDirectPreview(j,1,alloc,opts);assert.notEqual(fresh,first);assert.equal(calls,2);
+  const original=fresh.pdf.nativeOrdinaryAdaptiveCurrent;fresh.pdf.nativeOrdinaryAdaptiveCurrent=()=>true;assert.equal(fresh.generation.current(),false);fresh.pdf.nativeOrdinaryAdaptiveCurrent=original;assert.equal(fresh.generation.current(),false);
+  if(combined){const both=await getPdfDirectPreview(j,1,alloc,opts);damagedLive=false;assert.equal(both.generation.current(),false);damagedLive=true;assert.equal(both.generation.current(),false);}
+  coverLive=false;assert.equal(first.generation.current(),false);
+ }
+});
+
+test('normal direct frame is visible before exact optional worker receipt; one current upgrade and no prior owner loss',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ for(const mode of ['ready','refused','loses-prior','held-fallback','held-loses-prior','stale','foreign']){
+  let revision=null,notify,notifications=0,calls=0,settled=false;
+  const owner={rowId:0,source:'prior owner',translation:'原位',boxes:[[1,1,2,2]]};
+  const next={rowId:1,source:'next owner',translation:'新譯文',boxes:[[4,4,5,5]]};
+  const exactToken=Object.freeze({}),originalDoc={sections:[{p:1}],nativeNormalPreviewRevision:()=>revision,nativeNormalPreviewOutcome:(_p,r)=>r===exactToken?(mode.startsWith('held-')?'held':'reviewed'):null,nativeNormalPreviewApplied:(_p,r,pdf)=>r===exactToken&&pdf.applied===true,
+   async export(_im,_rep,p,canvases,control){
+    calls++;assert.equal(p,1);assert.equal(canvases.length,2);assert.equal(typeof control.nativeNormalPreviewReady,'function');
+    const advanced=control.nativeNormalPreviewRevision===exactToken;
+    if(!advanced)notify=control.nativeNormalPreviewReady;
+    return {direct:true,applied:advanced&&mode!=='refused'&&!mode.startsWith('held-'),nativeRegion:{placements:advanced?(['loses-prior','held-loses-prior'].includes(mode)?[next]:[owner,next]):[owner]}};
+   }};
+  const job={doc:originalDoc,sections:[{p:1}],imageSections:[],repairs:[]},allocate=()=>[{},{}],opts={nativeNormalPreviewReady:()=>notifications++};
+  const original=await scope.getPdfDirectPreview(job,1,allocate,opts);settled=true;
+  assert.equal(settled,true);assert.equal(original.pdf.applied,false);for(const c of original.canvases)bindCommittedRenderFrame(c,original.generation);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,original,...original.canvases));
+  assert.equal(scope.nativeNormalPreviewUpgradeNeeded(job,1,...original.canvases),false);
+  assert.equal(await scope.getPdfDirectPreview(job,1,allocate,opts),original);
+  if(mode==='stale'){job.sections[0]={p:1,lines:['changed']};revision=exactToken;notify();assert.equal(notifications,0);continue;}
+  if(mode==='foreign'){job.doc={...originalDoc};revision=exactToken;notify();assert.equal(notifications,0);assert.equal(scope.nativeNormalPreviewUpgradeNeeded(job,1,...original.canvases),false);continue;}
+  revision=exactToken;notify();assert.equal(notifications,1);assert.equal(scope.nativeNormalPreviewUpgradeNeeded(job,1,...original.canvases),true);
+  const upgraded=await scope.getPdfDirectPreview(job,1,allocate,opts);assert.notEqual(upgraded,original);assert.equal(calls,2);
+  const accepted=scope.admitNativeNormalPreviewFrame(job,1,upgraded,...original.canvases);
+  assert.equal(accepted,['ready','held-fallback'].includes(mode));
+  if(accepted){for(const c of upgraded.canvases)bindCommittedRenderFrame(c,upgraded.generation);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,upgraded,...upgraded.canvases));assert.equal(scope.nativeNormalPreviewUpgradeNeeded(job,1,...upgraded.canvases),false);}
+  else {assert.equal(scope.nativeNormalPreviewUpgradeNeeded(job,1,...original.canvases),false,'one refused upgrade cannot repeat or erase old frame');}
+  assert.equal(await scope.getPdfDirectPreview(job,1,allocate,opts),upgraded);assert.equal(calls,2);
+ }
+});
+test('current native body survives figure arrival and same-input refused upgrade; disjoint exact full pixels may follow',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',boxes:[{x:1,y:1,w:1,h:1,text:'Inspect component.'}]};
+ const sections=[{p:1,units:[unit]}],row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]},placement={...row,translation:unit.tr};
+ const makeCanvas=()=>{const data=new Uint8ClampedArray(4*4*4);data.fill(255);return {width:4,height:4,data,getContext(){return {getImageData(x,y,w,h){const out=new Uint8ClampedArray(w*h*4);for(let i=0;i<h;i++)out.set(data.subarray((4*(y+i)+x)*4,(4*(y+i)+x+w)*4),i*w*4);return {data:out};}};}};};
+ const allocate=()=>[makeCanvas(),makeCanvas()],calls=[];let drift=false;
+ const doc={fileDigest:'body-only',hasEnglish:true,sections,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(images,_rep,page,canvases,control){
+  const figure=images[0];calls.push({figure,prior:control.nativePriorBodyPreview});canvases[1].data[(4+1)*4]=drift?12:0;if(figure)canvases[1].data[(12+3)*4]=33;
+  return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[placement]}};
+ }};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'};
+ const opts={nativeNormalPreviewReady:()=>{},uiCurrent:()=>true},body=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:true});
+ for(const canvas of body.canvases)bindCommittedRenderFrame(canvas,body.generation);
+ assert.equal(scope.noteNativeNormalPreviewFrame(job,1,body,...body.canvases),true);
+ assert.equal(scope.noteMountedBodyFigureUpgrade(job,1,...body.canvases,body.generation),true);
+ const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}).saveAuthority,false);
+ assert.equal(scope.readCurrentBodyOnlyPreview({...token},{doc,page:1}),null);assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc:{...doc},page:1}),null);
+ job.imageSections[0]={lines:['FIG'],result:['已核圖']};assert.equal(body.generation.current(),true);assert.ok(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}));
+ assert.equal(scope.claimNativeBodyOnlyFigureUpgrade({...job},1,...body.canvases),false);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,2,...body.canvases),false);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),true);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),false);
+ drift=true;const denied=await scope.getPdfDirectPreview(job,1,allocate,{...opts,priorBodyPreview:token});
+ assert.equal(scope.admitNativeNormalPreviewFrame(job,1,denied,...body.canvases),false);
+ assert.equal(scope.nativeBodyOnlyFigureUpgradeNeeded(job,1,...body.canvases),false);
+ assert.equal(scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases),token);
+ job.imageSections[0]={lines:['FIG'],result:['新圖']};assert.equal(scope.nativeBodyOnlyFigureUpgradeNeeded(job,1,...body.canvases),true);
+ assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),true);assert.equal(scope.claimNativeBodyOnlyFigureUpgrade(job,1,...body.canvases),false);
+ drift=false;const good=await scope.getPdfDirectPreview(job,1,allocate,{...opts,priorBodyPreview:token});
+ assert.equal(scope.admitNativeNormalPreviewFrame(job,1,good,...body.canvases),true);
+ assert.equal(calls.length,3);assert.equal(calls[0].figure,undefined);assert.equal(calls[1].prior,token);assert.equal(calls[2].prior,token);
+ unit.tr='更正內容';assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);unit.tr=placement.translation;assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);
+});
+
+test('actual direct queue cancels only stale selected-page work, coalesces same current input and retains completed body',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const sections=[{p:1,units:[]},{p:2,units:[]}],entered=Promise.withResolvers(),released=Promise.withResolvers(),calls=[];
+ let selection=1,first=true,aborted=false;
+ const doc={hasEnglish:true,sections,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_im,_rep,page,_canvases,control){
+  calls.push(page);if(first){first=false;control.signal.addEventListener('abort',()=>{aborted=true;released.resolve();},{once:true});entered.resolve();await released.promise;}return {direct:true};
+ }};
+ const job={doc,sections:[{lines:[],result:[]},{lines:[],result:[]}],imageSections:[],repairs:[]};
+ const request=(page,live)=>scope.getPdfDirectPreview(job,page,()=>[{},{}],{bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:live});
+ let old=request(1,()=>selection===1);old.catch(()=>{});await entered.promise;
+ const repeated=request(1,()=>selection===1);assert.equal(old,repeated);assert.equal(aborted,false);
+ selection=2;const latest=request(2,()=>selection===2);assert.equal(aborted,true);await assert.rejects(old);
+ const frame=await latest;assert.ok(frame.generation.current());selection=1;assert.ok(frame.generation.current(),'completed source body survives changed UI selection');assert.deepEqual(calls,[1,2]);
+});
+test('mounted body region metadata is sealed at render, not later carry; equal replacement or observed ABA cannot mint authority',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',boxes:[{x:1,y:1,w:1,h:1}]};
+ const sections=[{p:1,units:[unit]}],doc={sections,hasEnglish:true,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_images,_r,page){const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
+ const produce=async()=>await scope.getPdfDirectPreview(job,1,allocate,opts);
+ const mount=f=>{for(const c of f.canvases)bindCommittedRenderFrame(c,f.generation);assert.equal(scope.noteNativeNormalPreviewFrame(job,1,f,...f.canvases),true);};
+ const old=await produce();mount(old);
+ const box=old.pdf.nativeRegion.placements[0].boxes[0];box[0]=0;
+ assert.equal(scope.captureCurrentBodyOnlyPreview(job,1,...old.canvases),null);assert.equal(old.generation.current(),false);
+ box[0]=1;assert.equal(scope.captureCurrentBodyOnlyPreview(job,1,...old.canvases),null);assert.equal(old.generation.current(),false);
+ const fresh=await produce();assert.notEqual(fresh,old);mount(fresh);
+ const prior=fresh.pdf.nativeRegion;fresh.pdf.nativeRegion=structuredClone(prior);
+ assert.equal(scope.captureCurrentBodyOnlyPreview(job,1,...fresh.canvases),null);fresh.pdf.nativeRegion=prior;assert.equal(fresh.generation.current(),false);
+ const genuine=await produce();mount(genuine);const token=scope.captureCurrentBodyOnlyPreview(job,1,...genuine.canvases);assert.ok(token);assert.ok(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}));
+});
+test('latest selected page retires actual active holder hidden behind an intermediate queued same-page repaint',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const sections=[{p:1,units:[]},{p:2,units:[]}],entered=Promise.withResolvers(),released=Promise.withResolvers(),calls=[],phases=[];
+ let ticket=1,revision=null,first=true,aborted=false;
+ const doc={hasEnglish:true,sections,renderComparison(){},nativeNormalPreviewRevision:()=>revision,async export(_im,_rep,page,_cs,control){
+  calls.push(page);if(first){first=false;control.signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;}return {direct:true};
+ }};
+ const job={doc,sections:[{lines:[],result:[]},{lines:[],result:[]}],imageSections:[],repairs:[]};
+ const request=(page,own)=>scope.getPdfDirectPreview(job,page,()=>[{},{}],{bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>ticket===own,uiPhase:phase=>phases.push([own,phase])});
+ const old=request(1,1);old.catch(()=>{});await entered.promise;
+ ticket=2;revision=Object.freeze({});const intermediate=request(1,2);intermediate.catch(()=>{});
+ ticket=3;const selected=request(2,3);selected.catch(()=>{});
+ try{
+  assert.equal(aborted,true,'actual running page1 must yield, not last pending page1');
+  await Promise.resolve();assert.deepEqual(calls,[1],'new source does not start before real old resource release');
+  released.resolve();await assert.rejects(old);assert.equal(await intermediate,null);
+  const frame=await selected;assert.ok(frame.generation.current());assert.deepEqual(calls,[1,2]);
+  assert.ok(phases.some(([,p])=>p==='ui-prior-retired'));assert.ok(phases.some(([t,p])=>t===3&&p==='ui-direct-export-start'));
+ }finally{released.resolve();await old.catch(()=>{});await intermediate.catch(()=>{});await selected.catch(()=>{});}
+});
+
+test('selected direct and actual fallback PDF share one running visible holder; no prior fallback overlap',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const sections=[{p:1,units:[]},{p:2,units:[]}],entered=Promise.withResolvers(),released=Promise.withResolvers(),calls=[],phases=[];
+ let ticket=1,aborted=false;
+ const doc={hasEnglish:true,sections,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_im,_rep,page,cs,control){
+  calls.push([page,!!cs]);if(page===1){control.signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;}return {direct:!!cs};
+ }};
+ const job={doc,sections:[{lines:[],result:[]},{lines:[],result:[]}],imageSections:[],repairs:[]};
+ const fallback=scope.getPdfPreviewOutput(job,1,undefined,{bodyOnly:true,uiCurrent:()=>ticket===1,uiPhase:p=>phases.push([1,p])});fallback.catch(()=>{});await entered.promise;
+ ticket=2;const latest=scope.getPdfDirectPreview(job,2,()=>[{},{}],{bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>ticket===2,uiPhase:p=>phases.push([2,p])});latest.catch(()=>{});
+ try{
+  assert.equal(aborted,true,'selected UI must cancel actual stale fallback');
+  await Promise.resolve();assert.deepEqual(calls,[[1,false]]);
+  released.resolve();await assert.rejects(fallback);const frame=await latest;assert.ok(frame.generation.current());
+  assert.deepEqual(calls,[[1,false],[2,true]]);assert.ok(phases.some(([t,p])=>t===2&&p==='ui-active-drain-start'));assert.ok(phases.some(([t,p])=>t===2&&p==='ui-active-drain-end'));
+ }finally{released.resolve();await fallback.catch(()=>{});await latest.catch(()=>{});}
+});
+
+test('an interactive page leaves a real task boundary before export and at expensive owner checkpoints; stale work never paints',async()=> {
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const sections=[{p:1,units:[]},{p:2,units:[]}];let ticket=1,selected,oldCv;
+ const calls=[],doc={sections,hasEnglish:true,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_im,_r,p,cs,control){
+   calls.push(p);assert.equal(typeof control.uiCheckpoint,'function');
+   if(p===1){oldCv=cs;setTimeout(()=>{ticket=2;selected=request(2);selected.catch(()=>{});},0);await control.uiCheckpoint(true);assert.fail('stale page should not reach further rendering');}
+   return {direct:true};
+ }};
+ const job={doc,sections:[{lines:[],result:[]},{lines:[],result:[]}],imageSections:[],repairs:[]};
+ const request=p=>scope.getPdfDirectPreview(job,p,()=>[{width:20,height:20},{width:20,height:20}],{bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>ticket===p});
+ const old=request(1);old.catch(()=>{});
+ await assert.rejects(old);const result=await selected;assert.ok(result?.generation.current());assert.deepEqual(calls,[1,2]);assert.ok(oldCv.every(c=>c.width===1&&c.height===1));
+});
+test('detached export retains unchanged work path with no UI scheduling capability',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const doc={sections:[{p:1}],async export(_im,_r,_p,_cs,control){assert.equal(Object.hasOwn(control,'uiCheckpoint'),false);return {direct:true};}};
+ const job={doc,sections:[{p:1}],imageSections:[],repairs:[]};
+ assert.ok(await scope.getPdfDirectPreview(job,1,()=>[{},{}]));
+});
+
+test('input already queued by the browser can supersede automatic first-page export before any costly work',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),calls=[];let selected=1,next,selection=Promise.withResolvers();
+ const doc={sections:[{p:1},{p:2}],hasEnglish:true,nativeNormalPreviewRevision:()=>null,async export(_im,_r,p){calls.push(p);return {direct:true};}};
+ const job={doc,sections:[{p:1},{p:2}],imageSections:[],repairs:[]};
+ const request=p=>scope.getPdfDirectPreview(job,p,()=>[{},{}],{uiCurrent:()=>p===selected,background:p===1});
+ setTimeout(()=>{selected=2;next=request(2);next.catch(()=>{});selection.resolve();},0);
+ const first=request(1);first.catch(()=>{});await selection.promise;
+ await first.catch(()=>{});assert.ok(await next);assert.deepEqual(calls,[2]);
+});
+
+test('actual visible export forwards a single passive omission timing batch and preserves ordinary current frame lifecycle',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),rows=Object.freeze([Object.freeze({phase:'ui-layout-damage-omission-input-current',at:10}),Object.freeze({phase:'ui-layout-damage-omission-final-seal-ready',at:30})]),seen=[];
+ const doc={hasEnglish:true,sections:[{p:1,units:[]}],renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_im,_rep,_p,_cs,control){control.uiLayoutPhase('ui-layout-damage-omission-subphases',rows);return {direct:true};}};
+ const job={doc,sections:[{lines:[],result:[]}],imageSections:[],repairs:[]};
+ const frame=await scope.getPdfDirectPreview(job,1,()=>[{},{}],{bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>true,uiPhase:(p,d)=>seen.push([p,d])});
+ assert.ok(frame?.generation.current());assert.deepEqual(seen.filter(([p])=>p==='ui-layout-damage-omission-subphases'),[['ui-layout-damage-omission-subphases',rows]]);
+});
+
+
+test('OCR priority is the actual private current first useful visible export only',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),sections=[{p:1,units:[]},{p:2,units:[]}],events=[],enters=[Promise.withResolvers(),Promise.withResolvers()],releases=[Promise.withResolvers(),Promise.withResolvers()];let ticket=1,n=0;
+ const doc={hasEnglish:true,sections,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(){const i=n++;enters[i].resolve();await releases[i].promise;return {direct:true};}};
+ const job={doc,sections:[{lines:[],result:[]},{lines:[],result:[]}],imageSections:[],repairs:[]},foreign={...job},changes=[];
+ const unsubscribe=scope.subscribePdfPreviewRecognitionPriority(()=>changes.push(scope.currentPdfPreviewRecognitionPage(job)));
+ const req=(p,t,priority)=>scope.getPdfDirectPreview(job,p,()=>[{},{}],{nativeScopedPreview:true,bodyOnly:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>ticket===t,uiPhase:phase=>events.push(phase),prioritizeRecognition:priority});
+ const a=req(1,1,true);a.catch(()=>{});await enters[0].promise;
+ try{
+  assert.equal(scope.currentPdfPreviewRecognitionPage(job),1);assert.equal(scope.currentPdfPreviewRecognitionPage(foreign),null);
+  scope.notePdfPreviewRecognitionDeferred(job);assert.ok(events.includes('ui-ocr-background-deferred'));
+  ticket=2;const same=req(1,2,false);assert.equal(same,a);assert.equal(scope.currentPdfPreviewRecognitionPage(job),null,'same active mounted upgrade relinquishes priority');
+  ticket=3;const again=req(1,3,true);assert.equal(again,a);assert.equal(scope.currentPdfPreviewRecognitionPage(job),1,'same actual pending holder can follow current first useful selection without duplicate work');
+  ticket=4;assert.equal(scope.currentPdfPreviewRecognitionPage(job),null);const b=req(2,4,false);b.catch(()=>{});releases[0].resolve();await assert.rejects(a);await enters[1].promise;
+  assert.equal(scope.currentPdfPreviewRecognitionPage(job),null,'already mounted upgrade does not defer OCR');releases[1].resolve();assert.ok(await b);assert.equal(scope.currentPdfPreviewRecognitionPage(job),null);
+  assert.ok(changes.includes(1));assert.equal(changes.at(-1),null);
+ }finally{unsubscribe();for(const r of releases)r.resolve();}
+});
+
+
+test('mounted stable body carry invokes the exact native reading lease once per synchronous check and rejects observed custody drift',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame,combineMountedPageRenderGenerations}=await import('../src/current-render-generation.mjs');
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',boxes:[{x:1,y:1,w:1,h:1}]};
+ let reads=0,mutate=null;
+ const sections=[{p:1,units:[unit]}],doc={sections,fileDigest:'same-body',hasEnglish:true,renderComparison(){},nativeNormalPreviewRevision:()=>null,captureNativeSingletonRenderState(){return ()=>{reads++;mutate?.();return true;};},
+ async export(_images,_r,page){const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
+ const body=await scope.getPdfDirectPreview(job,1,allocate,opts);
+ const paired=combineMountedPageRenderGenerations(Object.freeze({current:()=>true}),body.generation);
+ for(const c of body.canvases)bindCommittedRenderFrame(c,paired);
+ assert.equal(scope.noteNativeNormalPreviewFrame(job,1,body,...body.canvases),true);
+ reads=0;const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);assert.equal(reads,1);
+ reads=0;assert.ok(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}));assert.equal(reads,1);
+ job.imageSections[0]={lines:['FIG'],result:['圖']};reads=0;assert.ok(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}));assert.equal(reads,1);
+ // A current callback that swaps either private mounted canvas binding is
+ // not authorized merely because the old callback returned true.
+ const replacement=Object.freeze({current:()=>true});mutate=()=>bindCommittedRenderFrame(body.canvases[1],replacement);
+ assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);
+ mutate=null;bindCommittedRenderFrame(body.canvases[1],paired);assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);
+});
+
+
+test('verified no-paint rebinds the actual same body; completed unknown figure uses normal full render and remains unverified',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame,combineMountedPageRenderGenerations}=await import('../src/current-render-generation.mjs');
+ const {captureImageCoverageContext,recordImageCoverage,currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent}=await import('../src/upload-coverage.mjs');
+ const {noConfirmedImageText}=await import('../src/image-review.mjs');
+ const run=async(empty,drift=null)=>{
+  const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',x:1,y:2,w:3,h:4,boxes:[{x:1,y:2,w:3,h:4}]};
+  let exports=0;const calls=[];const native={p:1,units:[unit]},doc={sections:[native],fileDigest:'same-body',hasEnglish:true,renderComparison(){},scanIllustrations(){},nativeNormalPreviewRevision:()=>null,async export(images,_r,page,_canvases,control){exports++;calls.push({images,control});const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
+  const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
+  const body=await scope.getPdfDirectPreview(job,1,allocate,opts);
+  for(const c of body.canvases)bindCommittedRenderFrame(c,body.generation);
+  assert.ok(scope.noteNativeNormalPreviewFrame(job,1,body,...body.canvases));
+  const revision=['terms'],context=captureImageCoverageContext(doc,1,revision),figure={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[noConfirmedImageText],result:[empty==='no-raster'?'本頁無可辨識的點陣圖片。':'可能無英文，或辨識不清。請查看原圖。'],imageReview:{images:empty==='no-raster'?0:1,labels:0,uncertain:0,untranslated:0}};
+  assert.ok(recordImageCoverage(doc,1,figure,[],{context,revision,diagnostics:{empty,uncertainRows:0,sourceHeld:0,untranslated:0}}));
+  job.imageSections[0]=figure;const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);
+  const next={...opts,bodyOnly:false,priorBodyPreview:token,figureRevision:()=>revision};
+  if(drift){
+   const substitute={...figure,imageReview:{...figure.imageReview}};
+   if(drift==='note')next.nativeOrdinaryAdaptiveObserve=phase=>{if(phase==='body-only-figure-source-held')job.imageSections[0]=substitute;};
+   next.uiPhase=phase=>{if(phase==='ui-body-figure-source-held')job.imageSections[0]=drift==='note'?figure:substitute;};
+   await assert.rejects(async()=>scope.getPdfDirectPreview(job,1,allocate,next),{name:'StaleRenderGenerationError'});
+   assert.equal(exports,1,'external observation cannot transfer full-render authority to replacement or restored figure');
+   job.imageSections[0]=figure;return;
+  }
+  const full=await scope.getPdfDirectPreview(job,1,allocate,next);
+  assert.ok(full&&full!==body);assert.equal(full.generation.current(),true);
+  if(empty==='unknown-image'){
+   assert.equal(exports,2,'genuine completed unresolved figure cannot strand the body-only frame or falsely promote it');
+   assert.notEqual(full.canvases,body.canvases);assert.notEqual(full.pdf,body.pdf);assert.equal(calls[1].images[0],figure);
+   assert.equal(calls[1].control.nativeBodyOnlyPreview,false);assert.equal(calls[1].control.nativePriorBodyPreview,token);
+   assert.equal(currentImageNoPaintDisposition(doc,1,figure,revision),'unknown-no-paint');
+   assert.equal(captureImageNoPaintLedgerCurrent(doc,1,figure,revision),null);
+  }else{
+   assert.equal(exports,1,'verified no-paint still reuses the actual current body without a new export');
+   assert.equal(full.canvases,body.canvases);assert.equal(full.pdf,body.pdf);
+  }
+  // This new full generation survives the old mounted canvas binding;
+  // actual source/figure mutation cannot be adopted as a new current frame.
+  const combined=combineMountedPageRenderGenerations(scope.capturePdfPageRenderGeneration(job,1),full.generation);
+  for(const c of full.canvases)bindCommittedRenderFrame(c,combined);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,full,...full.canvases));
+  assert.equal(full.generation.current(),true);figure.imageReview.uncertain=1;assert.equal(full.generation.current(),false);figure.imageReview.uncertain=0;assert.equal(full.generation.current(),false);
+ };
+ await run('no-raster');await run('unknown-image');await run('unknown-image','note');await run('unknown-image','ui');
+});
+
+
+test('source-proved decoration-only full frame survives genuine empty figure ledger without rerender; unknown, overlay and foreign source invalidate',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');
+ const {sourceGraphicInventory}=await import('../src/source-graphic-inventory.mjs'),{captureImageCoverageContext,recordImageCoverage}=await import('../src/upload-coverage.mjs'),{noConfirmedImageText}=await import('../src/image-review.mjs');
+ const ops={beginText:1,endText:2,showText:3,constructPath:4,fill:5,eoFill:6},raw={rotation:0,viewBox:[0,0,200,200],items:[{str:'Inspect component.',dir:'ltr',transform:[12,0,0,12,20,100],width:100,height:12}]};
+ const list={fnArray:[1,3,2,4],argsArray:[[],[[{unicode:'Inspect component.'}]],[],[5,[new Float32Array([0,20,98,1,60,98,1,60,99,1,20,99,4])],new Float32Array([20,98,60,99])]]};
+ const inv=sourceGraphicInventory(list,ops,[],[],0,raw);assert.equal(inv.needsQuickScan,false);let currentInventory=inv;
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',x:20,y:100,w:100,h:12,boxes:[{x:20,y:100,w:100,h:12}]},native={p:1,units:[unit]};let exports=0;
+ const doc={fileDigest:'source-id',sections:[native],hasEnglish:true,renderComparison(){},scanIllustrations(){},graphicInventoryAt:()=>currentInventory,nativeNormalPreviewRevision:()=>null,async export(images,_r,p){exports++;assert.equal(images[p-1],undefined);return {direct:true};}};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},revision=['terms'],opts={nativeNormalPreviewReady:()=>{},figureRevision:()=>revision};
+ const frame=await scope.getPdfDirectPreview(job,1,()=>[{},{}],opts);assert.equal(exports,1);
+ const {noteCurrentPreviewAttempt,claimChangedPreviewRepair}=await import('../src/current-page-completion.mjs');const cover={rows:[{ordinal:0,source:unit.orig,target:unit.tr}]};assert.ok(noteCurrentPreviewAttempt(job,1,cover,()=>revision));
+ const section={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[noConfirmedImageText],result:['本頁無可辨識的點陣圖片。'],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}};
+ const context=captureImageCoverageContext(doc,1,revision);assert.ok(recordImageCoverage(doc,1,section,[],{context,revision,diagnostics:{empty:'no-raster',uncertainRows:0,sourceHeld:0,untranslated:0}}));
+ job.imageSections[0]=section;assert.equal(frame.generation.current(),true);assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true,()=>revision),false,'real no-raster ledger must not request another mounted paint');
+ const again=await scope.getPdfDirectPreview(job,1,()=>[{},{}],opts);assert.equal(again,frame);assert.equal(exports,1);
+ const currentGeneration=()=>scope.capturePdfPageRenderGeneration(job,1,undefined,{figureRevision:()=>revision});
+ for(const invalid of [{...section},{...section,labelBoxes:[{i:0,box:[1,2,3,4]}]},{...section,imageReview:{images:1,labels:0,uncertain:0,untranslated:0}}]){
+  job.imageSections[0]=section;const before=currentGeneration();assert.equal(before.current(),true);job.imageSections[0]=invalid;assert.equal(before.current(),false);job.imageSections[0]=section;assert.equal(before.current(),false);
+ }
+ job.imageSections[0]={...section};assert.equal(claimChangedPreviewRepair(job,1,cover,()=>true,()=>revision),true,'unproved copied ledger remains a distinct retry');job.imageSections[0]=section;
+ const ledgerRevision=currentGeneration();revision[0]='changed';assert.equal(ledgerRevision.current(),false);revision[0]='terms';assert.equal(ledgerRevision.current(),false);
+ const inventoryRevision=currentGeneration();currentInventory=sourceGraphicInventory(list,ops,[],[],0,raw);assert.equal(inventoryRevision.current(),false);currentInventory=inv;assert.equal(inventoryRevision.current(),false);
+ const before=currentGeneration();unit.boxes[0].x=21;assert.equal(before.current(),false);unit.boxes[0].x=20;assert.equal(before.current(),false);
+});
+
+test('same exact pending native cover transfers actual closed phases to new current caller without another export',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ const entered=Promise.withResolvers(),release=Promise.withResolvers(),seen1=[],seen2=[],calls=[];
+ const adaptive=Object.freeze({page:1,surface:'normal',current:()=>true});
+ const j={doc:{sections:[{p:1}],async export(_im,_r,p,_cv,control){calls.push(p);control.nativeOrdinaryAdaptiveObserve('adaptive-owner-loop-enter');control.nativeOrdinaryAdaptiveObserve('synthetic-private-unknown');entered.resolve();await release.promise;control.nativeOrdinaryAdaptiveObserve('adaptive-owner-prepare-held');return {direct:true};}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+ const allocate=()=>[{},{}],opts={nativeOrdinaryAdaptiveCover:adaptive};
+ const first=getPdfDirectPreview(j,1,allocate,{...opts,nativeOrdinaryAdaptiveObserve:p=>seen1.push(p)});await entered.promise;
+ const next=getPdfDirectPreview(j,1,allocate,{...opts,nativeOrdinaryAdaptiveObserve:p=>seen2.push(p)});
+ assert.equal(first,next);assert.ok(seen2.includes('adaptive-owner-loop-enter'));assert.equal(seen2.includes('synthetic-private-unknown'),false);
+ release.resolve();assert.equal(await first,await next);assert.deepEqual(calls,[1]);assert.ok(seen2.includes('adaptive-owner-prepare-held'));assert.equal(seen1.includes('adaptive-owner-prepare-held'),false);
+});
+test('selected held adaptive lease reacquires exact current same page once before source export; no foreign or stale use',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ for(const kind of ['current','foreign','stale']){
+  let oldLive=true,refresh=0,calls=0,received,phases=[];
+  const old=Object.freeze({page:1,surface:'normal',current:()=>oldLive}),fresh=Object.freeze({page:kind==='foreign'?2:1,surface:'normal',current:()=>true});
+  const j={doc:{sections:[{p:1}],async export(_im,_r,p,_cv,control){calls++;received=control.nativeOrdinaryAdaptiveCover;return {direct:true,...(received===fresh?{nativeOrdinaryAdaptiveCurrent:()=>true}:{})};}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+  const allocate=()=>[{},{}],opts={nativeOrdinaryAdaptiveCover:old,nativeOrdinaryAdaptiveObserve:p=>phases.push(p),refreshNativeOrdinaryAdaptiveCover:()=>{refresh++;if(kind==='stale')j.sections[0].result[0]='changed';return fresh;}};
+  const pending=getPdfDirectPreview(j,1,allocate,opts);oldLive=false;
+  if(kind==='stale'){await assert.rejects(pending);assert.equal(calls,0);continue;}
+  const frame=await pending;assert.equal(refresh,1);assert.equal(calls,1);
+  if(kind==='foreign'){assert.equal(received,null);assert.ok(phases.includes('direct-adaptive-cover-current-held'));continue;}
+  assert.equal(received,fresh);assert.ok(frame.pdf.nativeOrdinaryAdaptiveCurrent());assert.ok(phases.includes('direct-adaptive-cover-rebound'));assert.equal(await getPdfDirectPreview(j,1,allocate,{nativeOrdinaryAdaptiveCover:fresh}),frame);assert.equal(calls,1);
+ }
+});
+test('verified no-figure-paint cannot bypass a newly selected native adaptive source owner or retain a revoked selected lease',async()=>{
+ for(const scenario of ['missing','terminal-drift','later-drift']){
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const {captureImageCoverageContext,recordImageCoverage}=await import('../src/upload-coverage.mjs'),{noConfirmedImageText}=await import('../src/image-review.mjs');
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',x:1,y:2,w:3,h:4,boxes:[{x:1,y:2,w:3,h:4}]};
+ let calls=0,selectedLive=true;
+ const native={p:1,units:[unit]},doc={sections:[native],fileDigest:'same-body',hasEnglish:true,renderComparison(){},scanIllustrations(){},nativeNormalPreviewRevision:()=>null,async export(_im,_r,page,_cv,control){calls++;const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]},...(control.nativeOrdinaryAdaptiveCover?{nativeOrdinaryAdaptiveCurrent:()=>true}:{})};}};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}],opts={bodyOnly:true,nativeNormalPreviewReady:()=>{}};
+ const rows=[{ordinal:0,source:unit.orig,target:unit.tr}],oldCover=Object.freeze({page:1,surface:'normal',current:()=>true,rows});
+ const body=await scope.getPdfDirectPreview(job,1,allocate,{...opts,...(scenario==='missing'?{}:{nativeOrdinaryAdaptiveCover:oldCover})});for(const c of body.canvases)bindCommittedRenderFrame(c,body.generation);assert.ok(scope.noteNativeNormalPreviewFrame(job,1,body,...body.canvases));
+ const revision=['terms'],context=captureImageCoverageContext(doc,1,revision),figure={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[noConfirmedImageText],result:['本頁無可辨識的點陣圖片。'],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}};
+ assert.ok(recordImageCoverage(doc,1,figure,[],{context,revision,diagnostics:{empty:'no-raster',uncertainRows:0,sourceHeld:0,untranslated:0}}));job.imageSections[0]=figure;
+ const token=scope.captureCurrentBodyOnlyPreview(job,1,...body.canvases);assert.ok(token);const adaptive=Object.freeze({page:1,surface:'normal',current:()=>selectedLive,rows});
+ const full=await scope.getPdfDirectPreview(job,1,allocate,{...opts,bodyOnly:false,priorBodyPreview:token,figureRevision:()=>revision,nativeOrdinaryAdaptiveCover:adaptive,nativeOrdinaryAdaptiveObserve:p=>{if(scenario==='terminal-drift'&&p==='body-only-verified-no-figure-paint')selectedLive=false;}});
+ if(scenario==='missing'){assert.equal(calls,2);assert.ok(full.pdf.nativeOrdinaryAdaptiveCurrent());assert.notEqual(full.canvases,body.canvases);assert.equal(full.generation.current(),true);}
+ else if(scenario==='terminal-drift'){assert.equal(calls,1);assert.equal(full,null);selectedLive=true;}
+ else{assert.equal(calls,1);assert.equal(full.canvases,body.canvases);assert.equal(full.generation.current(),true);selectedLive=false;assert.equal(full.generation.current(),false);selectedLive=true;assert.equal(full.generation.current(),false);}
+ }
+});
+
+test('failed exact cache replay does not retain the stale observer for subsequent source phases',async()=>{
+ const {getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ const entered=Promise.withResolvers(),release=Promise.withResolvers(),seen=[];
+ const adaptive=Object.freeze({page:1,surface:'normal',current:()=>true});
+ const j={doc:{sections:[{p:1}],async export(_im,_r,_p,_cv,control){control.nativeOrdinaryAdaptiveObserve('adaptive-owner-loop-enter');entered.resolve();await release.promise;control.nativeOrdinaryAdaptiveObserve('adaptive-owner-prepare-held');return {direct:true};}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+ const alloc=()=>[{},{}],first=getPdfDirectPreview(j,1,alloc,{nativeOrdinaryAdaptiveCover:adaptive});first.catch(()=>{});await entered.promise;
+ const next=getPdfDirectPreview(j,1,alloc,{nativeOrdinaryAdaptiveCover:adaptive,nativeOrdinaryAdaptiveObserve:p=>{seen.push(p);j.sections[0].result[0]='changed';}});
+ await assert.rejects(next);release.resolve();await assert.rejects(first);assert.equal(seen.includes('adaptive-owner-prepare-held'),false);
+});
+
+test('actual selected current base mounts before held optional source proof, and advanced cache is independent',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs');const entered=Promise.withResolvers(),release=Promise.withResolvers(),calls=[];
+ const doc={sections:[{p:1}],async export(_im,_r,p,cs,c){calls.push([!!cs,c.nativeBasePreviewOnly===true]);if(!c.nativeBasePreviewOnly){entered.resolve();await release.promise;}return {direct:!!cs,p};}},job={doc,sections:[{p:1}],imageSections:[],repairs:[]},allocate=()=>[{},{}];
+ const first=scope.getPdfDirectPreview(job,1,allocate,{nativeBasePreviewOnly:true});first.catch(()=>{});let base;
+ try{assert.equal(await Promise.race([first.then(v=>{base=v;return 'base';}),entered.promise.then(()=> 'optional')]),'base');assert.ok(base.generation.current());assert.deepEqual(calls,[[true,true]]);const advanced=scope.getPdfDirectPreview(job,1,allocate,{nativeBasePreviewOnly:false});advanced.catch(()=>{});await entered.promise;assert.ok(base.generation.current());assert.deepEqual(calls,[[true,true],[true,false]]);release.resolve();assert.notEqual(await advanced,base);}
+ finally{release.resolve();await first.catch(()=>{});}
+});
+
+test('visual draft selectable rows follow only actual current painted owners, never replaced English',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const width=12,height=10,beforePixels=new Uint8ClampedArray(width*height*4).fill(255),afterPixels=beforePixels.slice();
+ for(const [x,y] of [[1,1],[3,1],[6,1]])afterPixels[(y*width+x)*4]=0;
+ const source=['Wear PPE.','Shield eyes.','Edge','Unchanged label','Changed unknown'];
+ const section={units:source.map(orig=>({orig}))};
+ const region={width,height,rows:source.map((source,rowId)=>({rowId,source,boxes:[[rowId*2,1,rowId*2+2,2]]})),placements:[
+  {rowId:0,source:'Wear PPE. Shield eyes.',translation:'穿戴防護具並護眼。',memberOrdinals:[0,1],boxes:[[0,1,2,2]]},
+  {rowId:0,source:'Wear PPE. Shield eyes.',translation:'穿戴防護具並護眼。',memberOrdinals:[0,1],boxes:[[2,1,4,2]]},
+  {rowId:2,source:'Edge',translation:'邊緣',boxes:[[4,1,6,2]]}
+ ]};
+ // Edge source/target pixels actually changed; the unknown source pixels
+ // were changed independently so it must not be indexed as visible text.
+ afterPixels[(1*width+4)*4]=0;afterPixels[(1*width+8)*4]=0;
+ afterPixels[(1*width+6)*4]=255;
+ const actual=collectVisualDraftSearchRows({region,section,beforePixels,afterPixels,width,height});
+ assert.deepEqual(actual.map(r=>[r.rowId,r.translation]),[[0,'穿戴防護具並護眼。'],[2,'邊緣'],[3,'Unchanged label']]);
+ assert.equal(actual[0].boxes.length,2);
+ assert.equal(collectVisualDraftSearchRows({region:{...region,rows:[{...region.rows[0],source:'foreign'},...region.rows.slice(1)]},section,beforePixels,afterPixels,width,height}),null);
+ assert.equal(collectVisualDraftSearchRows({region:{...region,width:99},section,beforePixels,afterPixels,width,height}),null);
+});
+
+test('visual draft frame admission rejects a forged or undrained Save reservation without dispatch',async()=>{
+ const {capturePdfVisualDraftFrameForSave,reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
+ const j={doc:{sections:[{p:1}]},sections:[{p:1}],imageSections:[],repairs:[]};let called=0;
+ const args={job:j,page:1,allocate:()=>{called++;return [{},{}];},figureRevision:()=>1};
+ assert.equal(await capturePdfVisualDraftFrameForSave({...args,reservation:{ready:()=>true,current:()=>true}}),null);
+ const lease=reservePdfPreviewForSave(j,{current:()=>true},()=>true);
+ assert.ok(lease);
+ try{assert.equal(await capturePdfVisualDraftFrameForSave({...args,reservation:lease}),null);}finally{lease.release();}
+ assert.equal(called,0);
+});
+
+test('visual draft snapshots cached pages before any missing dispatch and orders independent bounded results',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs');
+ const log=[],workers=[],cached={page:2,current:()=>true};let active=0,max=0;
+ const frame=page=>({page,current:()=>true});
+ const out=await collectVisualDraftFramesInOrder({pageCount:5,maximumWorkers:2,current:()=>true,
+   reuse:async p=>{log.push('reuse'+p);return p===2?cached:null;},
+   openWorker:async()=>{const w={exportPage(){},close(){log.push('close'+workers.indexOf(w));}};workers.push(w);return w;},
+   render:async(p,w)=>{assert.ok(workers.includes(w));log.push('render'+p);max=Math.max(max,++active);await new Promise(r=>setTimeout(r,p===1?8:1));active--;return frame(p);}});
+ assert.deepEqual(log.slice(0,5),['reuse1','reuse2','reuse3','reuse4','reuse5']);
+ assert.deepEqual(out.frames.map(f=>f.page),[1,2,3,4,5]);
+ assert.equal(out.frames[1],cached);assert.ok(!log.includes('render2'));
+ assert.equal(max,2);assert.equal(out.workers,2);
+ assert.equal(log.filter(x=>x.startsWith('close')).length,2);
+});
+
+test('visual draft worker failure closes both leases and refuses a partial document',async()=>{
+ const {collectVisualDraftFramesInOrder}=await import('../src/pdf-preview-scope.mjs');
+ let closed=0,attempts=[];
+ const args={pageCount:5,maximumWorkers:2,current:()=>true,reuse:async()=>null,
+  openWorker:async()=>({exportPage(){},close(){closed++;}}),
+  render:async(p,w,live)=>{attempts.push(p);if(p===1)throw Error('held');await new Promise(r=>setTimeout(r,1));return {page:p,current:()=>live()};}};
+ assert.equal(await collectVisualDraftFramesInOrder(args),null);
+ assert.deepEqual(attempts,[1,2]);assert.equal(closed,2);
+});
+
+test('actual previously mounted visual draft survives unrelated lazy graph replacement without reviving its native proof',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const create=()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;};
+ for(const changed of [false,true]){
+  const unit={orig:'Wear PPE',text:'Wear PPE',tr:null,boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},placeholder={p:2,units:[]},sections=[section,placeholder],file={};
+  const doc={fileDigest:'a'.repeat(64),sections,lazyNativeGeometry:true,renderComparison(){},captureNativeSingletonRenderState(){const graph=sections.slice();return ()=>graph.every((v,i)=>sections[i]===v);},
+   async export(_notes,_rep,page,canvases){assert.equal(page,1);const [before,after]=canvases;for(const c of canvases){const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,12,10);}const g=after.getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);
+    return {direct:true,nativeRegion:{page,width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:'戴防護具',boxes:[[0,0,10,4]]}]}};}};
+  const body={lines:[unit.orig],result:['戴防護具']},job={doc,file,lazyDraftPrior:{},bundledDraftRevision:'v',reviewedPackCheck:'draft',sections:[body,{}],imageSections:[undefined,undefined],repairs:[],glossary:'g'},revision=()=>['g',1];
+  const frame=await scope.getPdfDirectPreview(job,1,()=>[create(),create()],{nativeScopedPreview:true,figureRevision:revision});
+  for(const c of frame.canvases)bindCommittedRenderFrame(c,frame.generation);
+  const token=await scope.captureLazyVisualDraftHandoff(job,{figureRevision:revision,writeCurrent:()=>true});assert.ok(token);
+  // Real lazy hydration replaces a different page's source graph; the old
+  // selected page's native authority genuinely becomes invalid.
+  sections[1]={p:2,units:[]};assert.equal(frame.generation.current(),false);
+  if(changed){body.result[0]='使用者新修正';}
+  const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);
+  try{
+   const claim=scope.claimLazyVisualDraftHandoff(token,job,lease);assert.ok(claim);assert.equal(scope.claimLazyVisualDraftHandoff(token,job,lease),null);
+   let dispatched=0;const args={job,page:1,reservation:lease,allocate:()=>{dispatched++;return [create(),create()];},figureRevision:revision,reuseOnly:true,handoff:claim};
+   const draft=await scope.capturePdfVisualDraftFrameForSave(args);
+   if(changed)assert.equal(draft,null);
+   else{assert.ok(draft?.current());assert.equal(draft.saveVerified,false);assert.equal(draft.reusedCurrentPreview,true);assert.equal(draft.rows[0].translation,'戴防護具');assert.equal(frame.generation.current(),false);assert.equal(await scope.capturePdfVisualDraftFrameForSave(args),null);}
+   assert.equal(dispatched,0);
+  }finally{lease.release();}
+ }
 });

@@ -53,15 +53,16 @@ test('same-page mixed caption and independent display-native label are atomicall
  const source=await doc.save({useObjectStreams:false}),before=await read(source),item=before.items.find(x=>x.str==='Slit valve'),phases=[];
  const proof=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:0,targets:[
   {kind:'caption',original:caption,localized,scope:[19,176,297,193],placement:{x:20,y:180,size:10}},
-  {kind:'display',original:item.str,localized:'狹縫閥（Slit valve）',box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas,onStage:x=>phases.push(x)});
+  {kind:'display',original:item.str,localized:'狹縫閥',box:{x:item.transform[4],y:item.transform[5],w:item.width,h:item.height}}],open,OPS,createCanvas,onStage:x=>phases.push(x)});
  assert.ok(proof,'first failed mixed stage '+phases.at(-1));
  const after=await read(proof.bytes);assert.equal(after.items.some(x=>x.str===caption||x.str==='Slit valve'),false);
- assert.ok(after.items.some(x=>x.str===localized));assert.ok(after.items.some(x=>x.str==='狹縫閥（Slit valve）'));
+ assert.ok(after.items.some(x=>x.str===localized));assert.ok(after.items.some(x=>x.str==='狹縫閥'));
  assert.deepEqual(after.items.find(x=>x.str==='UNCHANGED').transform,before.items.find(x=>x.str==='UNCHANGED').transform);
  assert.ok(proof.binding.changes.every(q=>q.removed.length===2&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
 });
 
-const fixtureLabels=[["sputtering","濺鍍（sputtering）"],["target","靶材（target）"],["shield","遮罩（shield）"],["preclean","預清洗（preclean）"],["photoresist","光阻（photoresist）"],["plasma","電漿（plasma）"],["wafer","晶圓（wafer）"],["wafers","晶圓（wafers）"],["chamber","腔室（chamber）"],["loadlock","真空裝載室（loadlock）"],["foreline","前級管路（foreline）"],["pumpdown","抽真空（pumpdown）"],["viewport","觀察窗（viewport）"],["chuck","夾盤（chuck）"],["grounding","接地（grounding）"],["coolant","冷卻液（coolant）"],["chiller","冷卻機（chiller）"],["electroplating","電鍍（electroplating）"],["electrolyte","電解液（electrolyte）"],["anode","陽極（anode）"],["cathode","陰極（cathode）"],["anolyte","陽極電解液（anolyte）"],["catholyte","陰極電解液（catholyte）"],["troubleshooting","故障排查（troubleshooting）"],["sandblasting","噴砂（sandblasting）"],["bakeout","烘烤除氣（bakeout）"],["interlock","安全連鎖（interlock）"],["lockout","能源隔離上鎖（lockout）"],["fastener","緊固件（fastener）"],["cleanroom","無塵室（cleanroom）"],["revision","版次（revision）"],["calibration","校正（calibration）"],["verification","驗證（verification）"]];
+// Current ordinary glossary targets are concise Chinese; historical explanatory English aliases are not canonical.
+const fixtureLabels=[["sputtering","濺鍍"],["target","靶材"],["shield","遮罩"],["preclean","預清洗"],["photoresist","光阻"],["plasma","電漿"],["wafer","晶圓"],["wafers","晶圓"],["chamber","腔室"],["loadlock","真空裝載室"],["foreline","前級管路"],["pumpdown","抽真空"],["viewport","觀察窗"],["chuck","夾盤"],["grounding","接地"],["coolant","冷卻液"],["chiller","冷卻機"],["electroplating","電鍍"],["electrolyte","電解液"],["anode","陽極"],["cathode","陰極"],["anolyte","陽極電解液"],["catholyte","陰極電解液"],["troubleshooting","故障排查"],["sandblasting","噴砂"],["bakeout","烘烤除氣"],["interlock","安全連鎖"],["lockout","能源隔離上鎖"],["fastener","緊固件"],["cleanroom","無塵室"],["revision","版次"],["calibration","校正"],["verification","驗證"]];
 for(const count of [5,9,33])test(`all ${count} distinct display rows cross the four-row work-unit boundary without skipping`,async()=>{
  const labels=fixtureLabels.slice(0,count);
  const doc=await PDFDocument.create(),page=doc.addPage([340,count*42+60]),font=await doc.embedFont(StandardFonts.Courier);
@@ -73,6 +74,8 @@ for(const count of [5,9,33])test(`all ${count} distinct display rows cross the f
  const proof=await prepareDisplayNativePageReplacement({source,sourceSha:sha(source),pageNumber:1,displayRotation:0,targets,open,OPS,createCanvas,onStage:x=>phases.push(x)});
  assert.ok(proof,'first failed multibatch phase '+phases.at(-1));const after=await read(proof.bytes);
  assert.ok(labels.every(([original,localized])=>after.items.some(x=>x.str===localized)&&!after.items.some(x=>x.str===original)));
+ const targetCounts=new Map();for(const [,localized] of labels)targetCounts.set(localized,(targetCounts.get(localized)??0)+1);
+ for(const [localized,count] of targetCounts)assert.equal(after.items.filter(x=>x.str===localized).length,count,'each canonical target occurrence is independently searchable, including identical wafer/wafers translations');
  assert.ok(proof.binding.changes.every(q=>q.removed.length===count&&q.written.every(n=>n>=20)&&q.finalDelta.every(n=>n>=20)));
  const output=await PDFDocument.load(proof.bytes);assert.ok(output.getPage(0).node.get(N('Contents')).asArray().length<=16);
 });

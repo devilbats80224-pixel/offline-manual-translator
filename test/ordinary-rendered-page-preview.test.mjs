@@ -1,0 +1,160 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {PDFDocument,PDFName} from 'pdf-lib';import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';import {createCanvas,ImageData} from '@napi-rs/canvas';
+import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
+import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,readOrdinaryFastPagePlacementObservation} from '../src/ordinary-rendered-page-preview.mjs';
+import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
+import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame} from '../src/native-recovered-display-binding.mjs';
+const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
+const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,colorSpace:'srgb'});if(!g.getContextAttributes)g.getContextAttributes=()=>({alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;};
+const pix=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+const sha=s=>createHash('sha256').update(s).digest('hex');
+async function fixture(labelMode=null){
+ const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
+ const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
+ const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
+ const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),fontScale=n=>Math.round(1000*n/units);
+ const record=Array.from({length:u(cmap+2)},(_,k)=>cmap+4+k*8).find(k=>u(k)===3&&u(k+2)===1&&u(cmap+U(k+4))===4);assert.ok(record&&units&&metrics);
+ const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
+ const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2);if(!x)return (code+i(delta+k*2))&65535;const g=u(range+k*2+x+2*(code-u(start+k*2)));return g?(g+i(delta+k*2))&65535:0;};
+ const widths=Array.from({length:95},(_,k)=>fontScale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
+ const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage(labelMode==='recorded-white'?[1100,1100]:[600,450]),ctx=d.context;
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
+ p.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
+ p.node.set(N('Contents'),ctx.register(ctx.flateStream([
+  'BT /F1 12 Tf 50 400 Td (Verify that the cover is) Tj ET',
+  'BT /F1 12 Tf 50 385 Td (closed before operating the tool.) Tj ET',
+  ...(labelMode?[(labelMode==='nonwhite'?'q 0.8 0.8 0.8 rg 48 245 32 18 re f Q':'q 1 1 1 rg 48 245 32 18 re f Q'),'1 0 0 rg BT /F1 10 Tf 50 250 Td (Edge) Tj ET','0 0 0 rg','q 1 0 0 RG 1 w 81 250 m 98 250 l S Q']:['BT /F1 12 Tf 50 250 Td (Inspect the cover.) Tj ET']),
+  'BT /F1 12 Tf 50 110 Td (Retain this independent English label.) Tj ET',
+  'q 0.1 0.5 0.8 rg 350 120 100 80 re f Q',
+ ].join('\n'))));
+ const source=new Uint8Array(await d.save({useObjectStreams:false})),edition=sha(source),task=open(source),pdf=await task.promise,pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:viewport,p:1,OPS});
+ const sections=[section],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},terms=new Map(),body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig)},rows=[];
+ let active=true;
+ for(const [s,target] of (labelMode?[['Edge','邊緣']]:[['Verify that the cover is closed before operating the tool.','操作設備前，確認外蓋已關閉。'],['Inspect the cover.','檢查外蓋。']])){
+  const u=section.units.find(x=>x.orig===s);assert.ok(u);const ordinal=section.units.indexOf(u),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:viewport,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});
+  u.tr=target;body.result[ordinal]=target;const make=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner;
+  const owner=make({doc,section,body,ordinal,terms,context,current:()=>active});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});
+ }
+ const before=canvas(viewport.width,viewport.height),after=canvas(viewport.width,viewport.height);await pg.render({canvas:before,viewport,background:'white'}).promise;after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,viewport.width,viewport.height),0,0);
+ const sourceSession=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS}),stages=[],input={doc,section,rows,terms,sourceSession,before,after,viewport,protectedBoxes:[],createCanvas:canvas,OPS,current:()=>active,postCommit:()=>active,onStage:s=>stages.push(s)};
+ return {input,stages,body,source,edition,stop:()=>active=false,close:async()=>{await closeAdaptivePreviewSourceSession(sourceSession);await task.destroy();}};
+}
+test('real ordinary two-owner page uses one selected SHOW clean plane and one final target render, preserves other labels/vector, no Save',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();try{
+ const a=pix(f.input.before),r=await renderOrdinaryDisjointOwnerPage(f.input);assert.ok(r,'first actual refusal: '+f.stages.join(','));assert.ok(r.current());assert.equal(r.placements.length,2);assert.equal(r.sourceCount,2);assert.equal(r.saveVerified,false);
+ const evidence={before:f.input.before,after:f.input.after,edition:f.input.doc.fileDigest,page:1},receipt=readOrdinaryFastPagePlacementObservation(evidence);assert.equal(receipt?.rows.length,2);assert.ok(receipt.rows.every(q=>q.beforeRegionSha!==q.afterRegionSha&&q.changedPixels>0&&q.previewOnly&&!q.saveVerified&&q.semanticApproved===false));
+ assert.equal(readOrdinaryFastPagePlacementObservation({...evidence,page:2}),null);assert.equal(readOrdinaryFastPagePlacementObservation({...evidence,after:canvas(600,450)}),null);
+ assert.equal(f.stages.filter(s=>s==='ordinary-fast-source-ready').length,1);assert.equal(f.stages.filter(s=>s==='ordinary-fast-target-ready').length,1);
+ const v=pix(f.input.after);let changed=0;for(let y=0;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;if(y>265||x>330)assert.deepEqual(v.subarray(k,k+4),a.subarray(k,k+4));else if(v[k]!==a[k])changed++;}
+ assert.ok(changed>50);const current=r.current();assert.equal(current,true);f.body.result[r.placements[0].rowId]='不同譯文';assert.equal(r.current(),false);assert.equal(readOrdinaryFastPagePlacementObservation(evidence),null);f.body.result[r.placements[0].rowId]=r.placements[0].translation;assert.equal(r.current(),false);
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+test('forged owner, protected overlap, changed actual host and post-commit refusal are not accepted or silently painted',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;try{
+ for(const kind of ['forged','overlap','host','commit']){const f=await fixture();try{
+  if(kind==='forged')f.input.rows[0]={...f.input.rows[0],ordinaryDraftOwner:{}};
+  if(kind==='overlap')f.input.protectedBoxes=[[49,35,300,70]];
+  if(kind==='host'){const c=f.input.after.getContext('2d');c.fillStyle='red';c.fillRect(50,45,15,15);}
+  if(kind==='commit')f.input.postCommit=()=>false;
+  const base=sha(pix(f.input.after));assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null,kind);assert.equal(sha(pix(f.input.after)),base,kind+' must retain exact pre-existing host');
+  const stage=f.stages.at(-1);if(kind==='forged')assert.equal(stage,'ordinary-fast-owner-held');else if(kind==='overlap')assert.equal(stage,'ordinary-fast-source-pixel-scope-held');else if(kind==='host')assert.equal(stage,'ordinary-fast-host-conflict-held');else assert.equal(stage,'ordinary-fast-host-protection-held');
+ }finally{await f.close();}}
+ }finally{globalThis.ImageData=old;}
+});
+
+
+test('the actual direct recorded original is the same frame: no repeated original render, exact prior pixels and protected remainder',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();
+ const direct=pdfDirectSourceSession({open:()=>open(f.source),sourceBytes:f.source,readEdition:()=>f.edition,openSource:open});
+ try{await direct.withDocument(async(pdf,lease)=>{
+  assert.ok(lease);const pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),before=f.input.before,after=f.input.after;
+  const start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);
+  const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;
+  assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));assert.ok(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport}));
+  assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:canvas(600,450),viewport}),null);assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport:pg.getViewport({scale:1.1})}),null);
+  const sourceImage=before.getContext('2d').getImageData(0,0,600,450);after.getContext('2d').putImageData(sourceImage,0,0);
+  const session=createAdaptivePreviewSourceSession({doc:f.input.doc,source:f.source,page:1,edition:f.edition,open,OPS,directLease:lease,borrowedPage:pg});assert.ok(session);
+  try{const r=await renderOrdinaryDisjointOwnerPage({...f.input,sourceSession:session,viewport});assert.ok(r,f.stages.join(','));assert.ok(f.stages.includes('ordinary-fast-original-frame-current'));assert.equal(r.placements.length,2);assert.ok(r.current());
+   const g=before.getContext('2d');g.fillStyle='red';g.fillRect(0,0,5,5);assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport}),null);g.putImageData(sourceImage,0,0);assert.equal(readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport}),null,'observed mutation stays invalid after restoration');
+  }finally{await closeAdaptivePreviewSourceSession(session);}
+ });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
+});
+
+test('real red singleton native label on white protected vector envelope uses only exact local glyph transaction, with strict hold on nonwhite backing and host conflicts',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{const f=await fixture('white');try{
+  const original=pix(f.input.before),base=sha(pix(f.input.after));
+  assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null,'old ordinary route truly held the colored protected owner');
+  assert.equal(sha(pix(f.input.after)),base);
+  const result=await renderOrdinaryOwnedWhiteLabelPreview(f.input);
+  assert.ok(result,'actual local label refusal: '+f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);
+  const got=pix(f.input.after);let changed=0;
+  for(let y=0;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;if(x<48||x>82||y<185||y>205)assert.deepEqual(got.subarray(k,k+4),original.subarray(k,k+4));else if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i]))changed++;}
+  assert.ok(changed>8);const evidence={before:f.input.before,after:f.input.after,edition:f.edition,page:1};assert.equal(readOrdinaryFastPagePlacementObservation(evidence)?.rows[0].saveVerified,false);
+  f.body.result[result.placements[0].rowId]='不同';assert.equal(result.current(),false);
+ }finally{await f.close();}
+ for(const mode of ['nonwhite','protected','host','commit','forged']){const f=await fixture(mode==='nonwhite'?'nonwhite':'white');try{
+  if(mode==='protected')f.input.protectedBoxes=[[49,188,82,207]];
+  if(mode==='host'){const g=f.input.after.getContext('2d');g.fillStyle='blue';g.fillRect(50,193,2,2);}
+  if(mode==='commit')f.input.postCommit=()=>false;
+  if(mode==='forged')f.input.rows[0]={...f.input.rows[0],ordinaryDraftOwner:{}};
+  const before=sha(pix(f.input.after));assert.equal(await renderOrdinaryOwnedWhiteLabelPreview(f.input),null,mode+' '+f.stages.join(','));assert.equal(sha(pix(f.input.after)),before);
+ }finally{await f.close();}}
+ }finally{globalThis.ImageData=old;}
+});
+
+test('real recorded byte-quantized native show bounds enlarge only its exact bounded local crop',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture('recorded-white'),direct=pdfDirectSourceSession({open:()=>open(f.source),sourceBytes:f.source,readEdition:()=>f.edition,openSource:open});
+ try{await direct.withDocument(async(pdf,lease)=>{
+  const pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),before=f.input.before,after=f.input.after;
+  const start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);
+  const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;
+  assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));const recorded=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport});assert.ok(recorded);
+  after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,before.width,before.height),0,0);
+  const session=createAdaptivePreviewSourceSession({doc:f.input.doc,source:f.source,page:1,edition:f.edition,open,OPS,directLease:lease,borrowedPage:pg});assert.ok(session);
+  try{
+   const result=await renderOrdinaryOwnedWhiteLabelPreview({...f.input,sourceSession:session,viewport});
+   assert.ok(result,'actual byte-quantized recorded owner: '+f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);
+  }finally{await closeAdaptivePreviewSourceSession(session);}
+ });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
+});
+
+test('real path-font renderer conservative full-page BBox cannot hide an independently authenticated short local red glyph',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture('recorded-white');
+ const pathOpen=(data,extra={})=>open(data,{...extra,disableFontFace:true}),direct=pdfDirectSourceSession({open:()=>pathOpen(f.source),sourceBytes:f.source,readEdition:()=>f.edition,openSource:pathOpen});
+ try{await direct.withDocument(async(pdf,lease)=>{
+  const pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),before=f.input.before,after=f.input.after;
+  const start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);
+  const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;
+  assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));const recorded=readAdaptiveRecordedOriginalFrame({page:pg,canvas:before,viewport});assert.ok(recorded);
+  const original=pix(before);after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,before.width,before.height),0,0);
+  const session=createAdaptivePreviewSourceSession({doc:f.input.doc,source:f.source,page:1,edition:f.edition,open:pathOpen,OPS,directLease:lease,borrowedPage:pg});assert.ok(session);
+  try{
+   const result=await renderOrdinaryOwnedWhiteLabelPreview({...f.input,sourceSession:session,viewport});
+   assert.ok(result,'actual embedded font path conservative record: '+f.stages.join(','));assert.ok(result.current());assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);
+   const got=pix(after);let changed=0;for(let k=0;k<original.length;k+=4)if(got.subarray(k,k+4).some((v,i)=>v!==original[k+i])){const x=k/4%before.width,y=Math.floor(k/4/before.width);assert.ok(x>=47&&x<=81&&y>=837&&y<=855,'all deltas local');changed++;}
+   assert.ok(changed>8);
+  }finally{await closeAdaptivePreviewSourceSession(session);}
+ });}finally{await direct.close();await f.close();globalThis.ImageData=old;}
+});
+
+test('mounted local source antialias reconciliation is selected red/white kernel only, never a neighboring arrow or distant crop change',()=>{
+ const w=18,h=12,blank=()=>new Uint8ClampedArray(w*h*4).fill(255),set=(a,x,y,r,g,b)=>a.set([r,g,b,255],(y*w+x)*4),local=blank(),clean=blank(),host=blank();
+ // Exact local glyph source support and the same mounted glyph with its
+ // different AA, including one kernel pixel immediately alongside it.
+ for(let y=4;y<7;y++)for(let x=4;x<8;x++){set(local,x,y,255,70,70);set(host,x,y,255,200,200);}
+ set(host,8,5,255,100,100);
+ // Unselected red arrow remains in both local clean and mounted host.
+ for(const a of [local,clean,host])set(a,13,5,255,0,0);
+ const args={localOriginal:local,localClean:clean,mounted:host,w,h,sourceAllowed:(x,y)=>x>=2&&x<11&&y>=2&&y<10,extraAllowed:(x,y)=>x>=3&&x<=8&&y>=3&&y<=7};
+ assert.equal(reconcileOrdinaryWhiteLabelSourceInk(args),null,'prior strict mode refuses mounted AA');
+ const result=reconcileOrdinaryWhiteLabelSourceInk({...args,allowMismatch:true});assert.ok(result);assert.equal(result.hostCount,13);assert.equal(result.extraCount,1);assert.equal(result.paintAuthority,false);
+ assert.deepEqual(Array.from(result.pixels.subarray((5*w+13)*4,(5*w+13)*4+4)),[255,0,0,255]);
+ for(const kind of ['distant','nonred','foreign','protected']){const l=local.slice(),c=clean.slice(),m=host.slice();let sourceAllowed=args.sourceAllowed;
+  if(kind==='distant')set(m,10,5,255,120,120);
+  if(kind==='nonred')set(m,5,5,0,0,0);
+  if(kind==='foreign'){for(const a of [l,c,m])set(a,9,5,255,0,0);}
+  if(kind==='protected')sourceAllowed=(x,y)=>args.sourceAllowed(x,y)&&x!==8;
+  assert.equal(reconcileOrdinaryWhiteLabelSourceInk({...args,localOriginal:l,localClean:c,mounted:m,sourceAllowed,allowMismatch:true}),null,kind);
+ }
+});

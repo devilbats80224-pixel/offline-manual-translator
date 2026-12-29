@@ -10,7 +10,7 @@ import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument} from '../src/public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {verifyDualBomWorkerRows} from '../src/public-dual-bom-worker-proof.mjs';
-import {dualBomCompact,dualBomSourceCells,prepareDualBomMarkerPlan} from '../src/public-dual-bom-descriptor.mjs';
+import {dualBomCompact,dualBomSourceCells,prepareDualBomMarkerPlan,prepareVerifiedDualBomCanonicalPlan,exactDualBomScopedRequest} from '../src/public-dual-bom-descriptor.mjs';
 import {prepareDisplayBoundPageOmission} from '../src/pdf-native-scoped-omission.mjs';
 
 const filename=process.argv[2];
@@ -69,22 +69,28 @@ for(const mutation of [
 const task=open(source.slice());
 try{
  const doc=await task.promise,page=await doc.getPage(1),items=(await page.getTextContent()).items,list=await page.getOperatorList();
- const targets=dualBomSourceCells().map(c=>({rowIndex:c.rowIndex,kind:'public-bom',original:'ScrubPAD',localized:dualBomCompact,current:dualBomCompact,boxes:[c.box]}));
+ const raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:1,OPS}),sections=[section];
+ const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:1,raw,section,sections});
+ assert.ok(token&&sealPublicReconstructedBodyDocument(token,sections));
+ const proof=readPublicReconstructedBodyReading(token),canonical=prepareVerifiedDualBomCanonicalPlan(proof,{edition:sourceSha,section,sections});
+ assert.ok(canonical?.current());assert.equal(canonical.ordinals.length,6);assert.notDeepEqual(canonical.cellOrdinals,dualBomSourceCells().map(c=>c.rowIndex),'current recovered native ordinals must not regress to stale original positions');
+ const targets=dualBomSourceCells().map((c,i)=>({rowIndex:canonical.cellOrdinals[i],kind:'public-bom',original:'ScrubPAD',localized:dualBomCompact,current:dualBomCompact,boxes:[c.box]}));
  const args={source,sourceSha,page,pageCount:doc.numPages,items,list,OPS,targets};
  const rows=await verifyDualBomWorkerRows(args);
  assert.ok(rows&&rows.length===2&&rows.every(r=>r.ink==='#000000'&&r.localized===dualBomCompact));
  assert.equal(await verifyDualBomWorkerRows({...args,targets:targets.slice(0,1)}),null);
  assert.equal(await verifyDualBomWorkerRows({...args,sourceSha:'0'.repeat(64)}),null);
- const raw=await page.getTextContent(),{section}=await extractNativePdfPageText({pg:page,raw,view:page.getViewport({scale:1}),p:1,OPS}),sections=[section];
- const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:1,raw,section,sections});
- assert.ok(token&&sealPublicReconstructedBodyDocument(token,sections));
- const actualDoc={fileDigest:sourceSha,sections,publicReconstructedBodyReadingAt:()=>readPublicReconstructedBodyReading(token)};
+ const stale=targets.map((r,i)=>({...r,rowIndex:dualBomSourceCells()[i].rowIndex}));
+ assert.equal(exactDualBomScopedRequest(sourceSha,{pageNumber:1,displayRotation:0,view:page.view,rows:stale},canonical),false);
+ assert.equal(await verifyDualBomWorkerRows({...args,targets:stale}),null);
+ const actualDoc={fileDigest:sourceSha,sections,publicReconstructedBodyReadingAt:()=>proof};
  const technical=await preparePublicTechnicalPhrasePage(actualDoc,section);
- const entries=[17,18,19,20,21,22].map(i=>({u:section.units[i],reading:publicTechnicalPhraseReading(technical,section.units[i])}));
+ const entries=canonical.ordinals.map(i=>({u:section.units[i],reading:publicTechnicalPhraseReading(technical,section.units[i])}));
  assert.equal(commitPublicPrimaryBodyReadings(technical,entries),true);
  const plan=prepareDualBomMarkerPlan({edition:sourceSha,section,read:readPublicPrimaryBodyReading});
- assert.ok(plan?.current()&&plan.rows.length===2&&plan.retained.length===4);
- clearPublicPrimaryBodyReading(section.units[18]);assert.equal(plan.current(),false);
+ assert.ok(plan?.current()&&plan.rows.length===2&&plan.retained.length===4);assert.deepEqual(plan.rows.map(r=>r.rowIndex),canonical.cellOrdinals);
+ clearPublicPrimaryBodyReading(section.units[canonical.ordinals[1]]);assert.equal(plan.current(),false);
+
 }finally{await task.destroy();}
 console.log(JSON.stringify({stage:'exact-structural-omission-only',sourceSha,rawAtoms:332,selectedAtoms:2,
  retainedNativeItems:83,exactItems:81,generatedTrailingWhitespaceChanges:2,negativeDenials:10,independentWorkerSourceCells:2,actualCanonicalMarkerCells:2,

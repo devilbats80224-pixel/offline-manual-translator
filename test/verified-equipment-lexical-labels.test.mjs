@@ -9,17 +9,17 @@ test('exact approved terms from different families resolve locally in both profi
   for(const [term,zh] of [['MiraWIPE®','高纖無塵布'],['photo resist','光阻'],['cleaning cotton swab','棉花棒'],
    ['electrostatic chuck','靜電吸盤'],['wafer stage','晶圓載台'],['slit valve','狹縫閥']]){
    const result=await renderText(term,terms,()=>assert.fail(term+' used a model'));
-   assert.equal(result.text,zh+'（'+term+'）');
+   assert.equal(result.text,/^MiraWIPE®$/u.test(term)?zh+'（'+term+'）':zh);
   }
   const cassette=await renderText('wafer cassette',terms,()=>assert.fail('cassette looked up'));
-  assert.match(cassette.text,/^晶圓(?:匣|盒)（wafer cassette）$/u);
+  assert.match(cassette.text,/^晶圓(?:匣|盒)$/u);
  }
  assert.ok(new Set(verifiedLexicalLabels.map(x=>x[2])).size>=6);
 });
 test('bare ambiguous terms need applicable local evidence; actions/settings cannot use label shortcut',()=>{
  const noTerms=new Map();
- assert.equal(exactVerifiedEquipmentLabel('Chambers',noTerms,['vacuum chamber inlet']), '腔室（Chambers）');
- assert.equal(exactVerifiedEquipmentLabel('Cassette',noTerms,['The wafer cassette is next to the transfer arm.','Cassette']), '晶圓匣（Cassette）');
+ assert.equal(exactVerifiedEquipmentLabel('Chambers',noTerms,['vacuum chamber inlet']), '腔室');
+ assert.equal(exactVerifiedEquipmentLabel('Cassette',noTerms,['The wafer cassette is next to the transfer arm.','Cassette']), '晶圓匣');
  for(const s of ['Chamber','Cassette','Target','photoresist 5 nm','Wipe with a cleaning cotton swab','Clean the chamber','medical cotton swab']){
   assert.equal(exactVerifiedEquipmentLabel(s,noTerms,['The tape cassette plays audio.']),null);
  }

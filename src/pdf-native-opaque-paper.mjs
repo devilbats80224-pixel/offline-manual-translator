@@ -1,6 +1,8 @@
 import {PDFDict,PDFDocument,PDFName,drawObject,popGraphicsState,pushGraphicsState,scale,translate} from 'pdf-lib';
 import {buildNativeOwnershipPlanes} from './pdf-native-reopen-bridge.mjs';
 import {projectNativePdfRect,reopenPdfInkPlanes} from './pdf-native-paint-oracle.mjs';
+import {exactTransitiveProof} from './pdf-native-transitive-scale.mjs';
+import {allNativeWordsEqual} from './pdf-native-raster-stripes.mjs';
 import {proveIndependentNativeInkGroup} from './pdf-native-owned-group.mjs';
 
 const N=PDFName.of,scales=[1,1.8,2.7,4,5],proofs=new WeakMap();
@@ -39,14 +41,20 @@ export function prepareOpaqueRasterCandidate({rgba,width,height,scope,samplesPer
 
 export const projectedPaperPatch=({viewport,rect,width,height}={})=>fits(width,height)?projectNativePdfRect(viewport,rect,width,height):null;
 function white(data,w,h){
- return (data instanceof Uint8Array||data instanceof Uint8ClampedArray)&&data.length===4*w*h&&data.every(v=>v===255);
+ if(!(data instanceof Uint8Array||data instanceof Uint8ClampedArray)||data.length!==4*w*h)return false;
+ return data.byteOffset%4===0?allNativeWordsEqual(new Uint32Array(data.buffer,data.byteOffset,data.byteLength/4),0xffffffff):data.every(v=>v===255);
 }
 function exactPaper(layer){
  if(!geom(layer.paperPixels))return false;
  const [x,y,r,b]=layer.paperPixels;
+ // Only a genuine current transitive layer has independently compared
+ // retained and omitted at every pixel and binds both to this exact same
+ // private reader. All other callers retain both independent reads.
+ const sameReader=layer.retained===layer.omitted&&exactTransitiveProof(layer,{mode:'ownership',scale:layer.scale,binding:layer.binding});
+ const readers=sameReader?[layer.retained]:[layer.retained,layer.omitted];
  for(let row=y;row<b;row+=32){
   const h=Math.min(32,b-row);
-  for(const read of [layer.retained,layer.omitted]){
+  for(const read of readers){
    if(!white(read(x,row,r-x,h),r-x,h))return false;
   }
  }

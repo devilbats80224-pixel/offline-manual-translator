@@ -1,0 +1,130 @@
+// Deterministic user-approved lexical projection of a *current* reading.
+// Historical target bytes/receipts are not changed. No source replacement,
+// model inference, authority over identifiers or arbitrary English rewriting.
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
+import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
+
+const normal=s=>s.toLowerCase().replace(/\s+/gu,' ').trim();
+const compounds=new Map([['process chamber','製程腔室'],['source chamber','源腔室'],['vacuum chamber','真空腔室'],['load lock chamber','真空裝載室'],['transfer chamber','傳送腔室'],['degas chamber','除氣腔室'],['buffer chamber','緩衝腔室'],['preclean chamber','預清洗腔室'],['pre-clean chamber','預清洗腔室']]);
+const sourceChamber=/(?<![A-Za-z0-9_./+\-])chambers?(?![A-Za-z0-9_/+\-]|\.[A-Za-z0-9])/giu;
+const targetChamber=/(?<![A-Za-z0-9_./+\-])(?:(?:process|source|vacuum|load lock|transfer|degas|buffer|preclean|pre-clean)\s+)?chambers?(?![A-Za-z0-9_/+\-]|\.[A-Za-z0-9])/giu;
+const isIdentifier=(text,start,end)=>/[®™]/u.test(text[end]??'')||/^[ \t]+(?:[A-Z]?\d+(?:[.-]\d+)*|[A-Z])(?=$|[\s,:;).])/u.test(text.slice(end))||/^[ \t]*#\d+/u.test(text.slice(end))||/^[’']s\b/u.test(text.slice(end));
+const ranges=(text,literal)=>{const out=[];if(typeof literal!=='string'||!literal)return out;for(let i=text.indexOf(literal);i>=0;i=text.indexOf(literal,i+literal.length))out.push([i,i+literal.length]);return out;};
+const overlaps=(start,end,list)=>list.some(([a,b])=>start<b&&end>a);
+
+export function projectRequiredChamberTerminology(source,target,terms=null,{retainHeldReading=false}={}){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||source===target||source.length>16000||target.length>16000||!/\p{Script=Han}/u.test(target)||knownPrintedEquipmentModel(source))return target;
+  // Do not reinterpret a user-authored glossary override. Ordinary exact
+  // displayed translations use the explicit global default Chamber=腔室.
+  if(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\bchambers?\b/iu.test(k)))return target;
+  const printed=readNativeDowntimeObjectiveModel(source),quoted=[...source.matchAll(/["“‘']chambers?["”’']/giu)].map(m=>m[0]),sourceProtected=[...ranges(source,printed),...quoted.flatMap(l=>ranges(source,l))],targetProtected=[...ranges(target,printed),...quoted.flatMap(l=>ranges(target,l))];
+  const sourceHits=[...source.matchAll(sourceChamber)].filter(m=>!isIdentifier(source,m.index,m.index+m[0].length)&&!overlaps(m.index,m.index+m[0].length,sourceProtected));
+  if(!sourceHits.length)return target;
+  const genericSource=normal(source),edits=[];
+  for(const m of target.matchAll(targetChamber)){
+   const start=m.index,end=start+m[0].length,key=normal(m[0]).replace(/chambers$/u,'chamber');
+   if(overlaps(start,end,targetProtected)||isIdentifier(target,start,end))continue;
+   // Longer English compounds require the actual same source expression.
+   // Compact Chinese+English spellings (製程 Chamber) use the generic noun.
+   const compound=compounds.get(key);
+   if(compound&&!genericSource.includes(key)&&!genericSource.includes(key+'s'))continue;
+   if(!compound&&key!=='chamber')continue;
+   // Do not change adjacent English model/brand tokens. Only the
+   // generic noun or the exact source-supported compound is replaced.
+   const before=target.slice(0,start),after=target.slice(end);
+   // Preserve an exact, already bilingual source-supported compound label.
+   // The Chinese counterpart is present, so rewriting its parenthetical
+   // printed English identifier would only duplicate the same Chinese.
+   if(compound&&((before.endsWith(compound+'（')&&after.startsWith('）'))||(before.endsWith(compound+'(')&&after.startsWith(')'))))continue;
+   let a=start,b=end;
+   const left=before.match(/\p{Script=Han}([ \t]+)$/u),right=after.match(/^([ \t]+)\p{Script=Han}/u);
+   if(left)a-=left[1].length;if(right)b+=right[1].length;
+   edits.push({start:a,end:b,text:compound??'腔室'});
+  }
+  if(/\bsource\s+chambers?\b/iu.test(source))for(const m of target.matchAll(/(?<![A-Za-z0-9_./+\-])source\s+腔室/giu)){
+   if(!overlaps(m.index,m.index+m[0].length,targetProtected)){let a=m.index,b=a+m[0].length;const before=target.slice(0,a),after=target.slice(b),left=before.match(/\p{Script=Han}([ \t]+)$/u),right=after.match(/^([ \t]+)\p{Script=Han}/u);if(left)a-=left[1].length;if(right)b+=right[1].length;edits.push({start:a,end:b,text:'源腔室'});}
+  }
+  // A historical plain Chinese synonym is projected only when source
+  // roles are unambiguous. Keep mechanical cavity/body/housing references
+  // and named/quoted target literals unchanged. Count all existing chamber
+  // renderings, not merely proposed edits, against actual source occurrences.
+  const quotedRanges=text=>[...text.matchAll(/"[^"\r\n]{1,120}"|“[^”\r\n]{1,120}”|「[^」\r\n]{1,120}」|『[^』\r\n]{1,120}』/gu)].map(m=>[m.index,m.index+m[0].length]);
+  const synonyms=[...target.matchAll(/腔體/gu)],sourceQuoted=quotedRanges(source),targetQuoted=quotedRanges(target);
+  const chineseChambers=[...target.matchAll(/腔室|腔體/gu)].length;
+  if(synonyms.length&&!/\b(?:cavit(?:y|ies)|bod(?:y|ies)|housings?|enclosures?|shells?)\b/iu.test(source)&&
+     chineseChambers+edits.length<=sourceHits.length&&!sourceHits.some(m=>overlaps(m.index,m.index+m[0].length,sourceQuoted))&&synonyms.every(m=>!overlaps(m.index,m.index+m[0].length,[...targetProtected,...targetQuoted])&&!/[“「『"']/u.test(target[m.index-1]??'')&&!/[”」』"']/u.test(target[m.index+m[0].length]??'')))
+   for(const m of synonyms)edits.push({start:m.index,end:m.index+m[0].length,text:'腔室'});
+  edits.sort((a,b)=>a.start-b.start);
+  if(!edits.length||edits.length>sourceHits.length||edits.some((x,i)=>i&&x.start<edits[i-1].end))return target;
+  let result=target;for(const e of [...edits].reverse())result=result.slice(0,e.start)+e.text+result.slice(e.end);
+  // Exact numerical/measurement invariants and original domain screening
+  // remain mandatory; the edit grants no semantic or physical authority.
+  if(!printedNumericInvariant(source,result).exact||!admitsDomainSentence(source,result)&&(!retainHeldReading||admitsDomainSentence(source,target)))return target;
+  const beforeIssues=new Set(translationIssues(source,target,true));
+  if(translationIssues(source,result,true).some(issue=>!beforeIssues.has(issue)))return target;
+  return result;
+ }catch{return target;}
+}
+
+// Owner-approved prose aliases are distinct from registered marks, published
+// statutory company names, model identifiers and printed wordmarks.
+const approvedCompanyAliases=[
+ {key:'foamtec international',pattern:'Foamtec International',alias:'豐美國際',legacy:'豐美泰克國際',legalSuffix:/^\s+Co\.,?\s*Ltd\.?/iu},
+ {key:'applied materials',pattern:'Applied Materials(?:,?\\s+Inc\\.?)?',alias:'應用材料',literal:'Applied Materials',company:true},
+];
+const quotedCompanyRanges=text=>[...text.matchAll(/"[^"\r\n]{1,120}"|“[^”\r\n]{1,120}”|「[^」\r\n]{1,120}」|『[^』\r\n]{1,120}』|(?:https?:\/\/|www\.)\S+/gu)].map(m=>[m.index,m.index+m[0].length]);
+function companyHits(text,row){
+ const protectedRanges=quotedCompanyRanges(text);
+ if(/\b(?:logo|wordmark)\b/iu.test(text)&&text.length<160)return [];
+ const pattern=new RegExp('(?<![A-Za-z0-9_/\\.\\-])(?:'+row.pattern+')(?![A-Za-z0-9_/\\-]|\\.[A-Za-z0-9])','giu');
+ return [...text.matchAll(pattern)].filter(m=>{
+  const end=m.index+m[0].length,after=text.slice(end);
+  return !overlaps(m.index,end,protectedRanges)&&!/^\s*[®™℠]/u.test(after)&&!row.legalSuffix?.test(after)&&!/^[’']s\b/u.test(after);
+ });
+}
+export function projectRequiredCompanyTerminology(source,target,terms=null){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||source===target||source.length>16000||target.length>16000||!/\p{Script=Han}/u.test(target)||knownPrintedEquipmentModel(source))return target;
+  const edits=[];
+  for(const row of approvedCompanyAliases){
+   if(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&normal(k).includes(row.key)))continue;
+   const sources=companyHits(source,row);
+   if(!sources.length)continue;
+   const protectedRanges=quotedCompanyRanges(target);
+   // The former bilingual company label is one authored company
+   // occurrence, not two independent names. Correct the precise legacy
+   // alias + exact parenthetical printed name; logo/quoted/legal forms
+   // remain excluded by companyHits and the existing protected ranges.
+   const bilingual=row.legacy?[...target.matchAll(new RegExp(row.legacy+'[ \t]*[（(]\\s*'+row.pattern+'\\s*[）)]','giu'))].filter(m=>!overlaps(m.index,m.index+m[0].length,protectedRanges)):[];
+   const bilingualRanges=bilingual.map(m=>[m.index,m.index+m[0].length]);
+   const hits=companyHits(target,row).filter(m=>!overlaps(m.index,m.index+m[0].length,bilingualRanges));
+   const legacy=row.legacy?[...target.matchAll(new RegExp(row.legacy+'(?!有限公司)','gu'))].filter(m=>!overlaps(m.index,m.index+m[0].length,[...protectedRanges,...bilingualRanges])):[];
+   const existing=[...target.matchAll(new RegExp(row.alias,'gu'))].length;
+   if(hits.length+legacy.length+bilingual.length+existing>sources.length)continue;
+   for(const m of bilingual)edits.push({start:m.index,end:m.index+m[0].length,text:row.alias});
+   const legal=sources.filter(m=>/\bInc\.?$/iu.test(m[0])).length;
+   if(row.company&&hits.filter(m=>/\bInc\.?$/iu.test(m[0])).length>legal)continue;
+   for(const m of [...hits,...legacy]){
+    let a=m.index,b=a+m[0].length;
+    if(/\p{Script=Han}[ \t]+$/u.test(target.slice(0,a)))a-=target.slice(0,a).match(/[ \t]+$/u)[0].length;
+    if(/^[ \t]+\p{Script=Han}/u.test(target.slice(b)))b+=target.slice(b).match(/^[ \t]+/u)[0].length;
+    const name=row.company&&/\bInc\.?$/iu.test(m[0])?row.alias+'公司':row.alias;
+    edits.push({start:a,end:b,text:name});
+   }
+  }
+  edits.sort((a,b)=>a.start-b.start);
+  if(!edits.length||edits.some((x,i)=>i&&x.start<edits[i-1].end))return target;
+  let result=target;for(const e of [...edits].reverse())result=result.slice(0,e.start)+e.text+result.slice(e.end);
+  if(!printedNumericInvariant(source,result).exact||!admitsDomainSentence(source,result))return target;
+  const beforeIssues=new Set(translationIssues(source,target,true));return translationIssues(source,result,true).some(issue=>!beforeIssues.has(issue))?target:result;
+ }catch{return target;}
+}
+// All ordinary render paths share the same user-approved display projection;
+// historical review hashes/wordmark literals remain immutable.
+export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ return projectRequiredCompanyTerminology(source,projectRequiredChamberTerminology(source,target,terms,readingOptions),terms);
+}

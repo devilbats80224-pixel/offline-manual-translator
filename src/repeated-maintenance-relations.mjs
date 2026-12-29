@@ -1,3 +1,4 @@
+import {miraWipeComparison,miraWipeComparisonText} from './approved-consumable-brands.mjs';
 // Source-derived repeated document labels, materials and complete operations.
 // Do not translate file names, device identifiers, or broken OCR marks here.
 const hit=(s,re)=>typeof s==='string'&&re.test(s);
@@ -76,6 +77,12 @@ export function readRepeatedMaintenanceRelation(t,ctx){
   return '將所有遮罩及備用零件裝回 Chamber 前，另用異丙醇（IPA）沾濕的 '+m[1]+' '+m[2]+' 高纖無塵布全部擦拭一遍。';
  if((m=t.match(/^THE USE OF (HT\d+[A-Z0-9-]*) (MiraWIPES?[®™]?) DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVING PARTICLES?[.]?$/iu)))
   return '在程序最後一道擦拭中使用 '+m[1]+' '+m[2]+' 高纖無塵布，是有效去除微粒的關鍵步驟。';
+ const wholeComparison=t.match(/^Figure below shows how much more deposition the Foamtec International (MiraWIPE[®™]?) can remove from a critical surface compared to the standard fab wiper, making the (MiraWIPE[®™]?) FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure \(See Fig\.? (\d+[a-z]?) & (\d+[a-z]?)\)$/iu);
+ if(wholeComparison&&ctx?.prev==='NOTE:'&&wholeComparison[3]!==wholeComparison[4]&&ctx.next?.startsWith('Fig '+wholeComparison[3]+':')&&ctx.next2?.startsWith('Fig '+wholeComparison[4]+':')&&/fab wiper/iu.test(ctx.next)&&/MiraWIPES?/iu.test(ctx.next2)){
+  const relation=miraWipeComparison(t.replace(/ \(See Fig\.? \d+[a-z]? & \d+[a-z]?\)$/iu,''));
+  if(relation)return miraWipeComparisonText({...relation,maker:'豐美國際'}).replace(/。$/u,'')+'（見圖 '+wholeComparison[3]+'、'+wholeComparison[4]+'）。';
+ }
+ if((m=t.match(/^THE USE OF THE (HT\d+[A-Z0-9-]* UltraSOLV[®™]?) FOAM WIPER WILL GREATLY REDUCE BACKSIDE PARTICLE PROBLEMS \(SEE FIG (\d+[a-z]?)\)$/iu))&&ctx?.prev==='NOTE:'&&ctx.next?.includes(m[1])&&ctx.next2?.startsWith('Fig '+m[2]+':')&&ctx.next2.includes(m[1]))return '使用 '+m[1]+' 泡棉擦拭布可大幅減少背面微粒問題（見圖 '+m[2]+'）。';
  if((m=t.match(comparison))&&hit(ctx?.next,comparisonEnd))
   return '下圖顯示，與廠內一般擦拭布相比，豐美泰克國際（'+m[1]+'）的 '+m[2]+' 高纖無塵布能從關鍵表面清除更多沉積物，因此使用 '+m[3]+' 高纖無塵布進行最後一道擦拭，是最重要的';
  if((m=t.match(comparisonEnd))&&hit(ctx?.prev,comparison))

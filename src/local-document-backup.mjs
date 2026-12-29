@@ -12,7 +12,7 @@ const check=(predicate,message)=>{if(!predicate)throw new DOMException(message,'
 const boxes=x=>Array.isArray(x)&&x.length===4&&x.every(Number.isFinite);
 const states=['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'];
 export function backupDocumentDTO(r){
- check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name,512)&&['pdf','docx','pptx','xlsx'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout)&&r.layout.length<=100000, '備份只接受已驗證的文件紀錄。');
+ check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name,512)&&['pdf','docx','pptx','xlsx','txt'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout)&&r.layout.length<=100000, '備份只接受已驗證的文件紀錄。');
  const body=readReceipt(r.body.map(q=>({...q,lines:q.result.map(()=>'' )}))).map(({lines,...x})=>x);
  const images=readReceipt(r.images);
  const repairs=repairNotes(r.repairs??[],Math.max(body.length,images.length));
@@ -67,6 +67,7 @@ function stateDTO(x){
 const json=JSON.stringify;
 const textEncoder=new TextEncoder();
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',textEncoder.encode(x))),y=>y.toString(16).padStart(2,'0')).join('');
+export const backupTermsDigest=record=>digest(json(termsDTO(record)));
 const encode=async(type,value)=>{
  const payload=json(value);
  check(textEncoder.encode(payload).length<cap,'備份已超過單份快照容量；保留上次成功資料。');
@@ -93,7 +94,8 @@ async function writeReadBack(d,n,value){
 }
 function barrierDTO(b){
  check(b&&folderId(b.folderId)&&int(b.epoch)&&int(b.termFloor)&&unique(b.removed),'備份刪除記錄無效，已停止還原。');
- return b;
+ const recoverable=b.recoverable??[];check(unique(recoverable)&&recoverable.every(k=>b.removed.includes(k)),'備份回收屏障無效。');
+ return {...b,recoverable};
 }
 // The deletion barrier is separate from both alternating snapshots. If it is
 // lost or corrupt, restoration fails closed, rather than restoring deleted work.
@@ -142,7 +144,7 @@ export function makeLocalBackup({directory,lock}={}){
    if(!list.length&&((await byName(directory,names[0]))||(await byName(directory,names[1]))))throw new DOMException('找不到完整備份版本。','DataError');
    const latest=list[0];
    const s=visible(latest?.state,b);
-   return {...s,folderId:b.folderId,termFloor:b.termFloor,removed:[...b.removed],sequence:latest?.sequence??0,savedAt:latest?.savedAt??null};
+   return {...s,folderId:b.folderId,termFloor:b.termFloor,removed:[...b.removed],...(b.recoverable.length?{recoverable:[...b.recoverable]}:{}),sequence:latest?.sequence??0,savedAt:latest?.savedAt??null};
   }),
   save:(input,{includeDrafts=false}={})=>serialize(async()=>{
    await permission('readwrite');
@@ -173,9 +175,32 @@ export function makeLocalBackup({directory,lock}={}){
    check(epoch===b.epoch&&unique(keys)&&(termRevision===undefined||int(termRevision)),'刪除記錄版本不符。');
    const next={folderId:b.folderId,epoch:b.epoch+(clearDocuments?1:0),termFloor:Math.max(b.termFloor,termRevision??0),
     removed:[...new Set([...b.removed,...keys])]};
+   const recoverable=clearDocuments?[]:b.recoverable.filter(k=>!keys.includes(k));if(recoverable.length)next.recoverable=recoverable;
    check(int(next.epoch),'刪除版本超過上限。');
    await writeReadBack(directory,marker,await encode('barrier',next));
    return next;
+  }),
+  applyRecycleDeletion:({epoch,keys=[]}={})=>serialize(async()=>{
+   await permission('readwrite');const b=await readBarrier();check(epoch===b.epoch&&unique(keys),'回收屏障版本不符。');
+   // A pre-existing hard/legacy deletion is never converted to recoverable.
+   const recoverable=[...new Set([...b.recoverable,...keys.filter(k=>!b.removed.includes(k))])];
+   const next={folderId:b.folderId,epoch:b.epoch,termFloor:b.termFloor,removed:[...new Set([...b.removed,...keys])],...(recoverable.length?{recoverable}:{})};
+   await writeReadBack(directory,marker,await encode('barrier',next));return next;
+  }),
+  applyRecycleRestore:({epoch,documents=[],includeDrafts=false}={})=>serialize(async()=>{
+   await permission('readwrite');const b=await readBarrier();check(epoch===b.epoch&&Array.isArray(documents)&&documents.length>0,'還原屏障版本不符。');
+   const restored=documents.map(backupDocumentDTO),keys=restored.map(x=>x.key);check(unique(keys)&&keys.every(k=>!b.removed.includes(k)||b.recoverable.includes(k)),'舊備份已永久刪除這筆資料，拒絕復活。');
+   check(includeDrafts||restored.every(x=>x.status==='approved'),'尚未同意備份待校對草稿。');
+   const list=await slots(),latest=list[0],prior=visible(latest?.state,b),docs=new Map(prior.documents.map(r=>[r.key,r]));
+   for(const r of restored){const old=docs.get(r.key);check(!old||(old.fileDigest===r.fileDigest&&old.recipe===r.recipe&&old.updatedAt<=r.updatedAt&&(old.updatedAt<r.updatedAt||json(old)===json(r))),'備份已有不同或更新的譯稿，未覆寫。');docs.set(r.key,r);}
+   check(docs.size<=20000,'備份已超過容量。');
+   // Write and verify the exact new snapshot before releasing the soft-deletion
+   // barrier. A crash between writes remains hidden, so no old row resurfaces.
+   const state={epoch:b.epoch,documents:[...docs.values()],terms:prior.terms},sequence=(latest?.sequence??0)+1;
+   check(int(sequence),'備份序號超過上限。');
+   await writeReadBack(directory,names[latest?.i===0?1:0],await encode('snapshot',{sequence,savedAt:Date.now(),state}));
+   const recoverable=b.recoverable.filter(k=>!keys.includes(k));const next={folderId:b.folderId,epoch:b.epoch,termFloor:b.termFloor,removed:b.removed.filter(k=>!keys.includes(k)),...(recoverable.length?{recoverable}:{})};
+   await writeReadBack(directory,marker,await encode('barrier',next));return {sequence,keys};
   }),
  };
 }
@@ -227,15 +252,36 @@ export async function flushFolderRemovals(history,backup,state){
  const selected=pending.filter(x=>x.folderId===state.folderId);
  if(!selected.length)return state;
  const keys=selected.flatMap(x=>x.keys);
- if(keys.some(k=>!state.removed.includes(k)))await backup.applyDeletion({epoch:state.epoch,keys});
+ if(keys.some(k=>!state.removed.includes(k)||(state.recoverable??[]).includes(k)))await backup.applyDeletion({epoch:state.epoch,keys});
  const verified=await backup.load();
- check(verified.folderId===state.folderId&&keys.every(k=>verified.removed.includes(k)),'無法確認備份資料夾已移除紀錄。');
+ check(verified.folderId===state.folderId&&keys.every(k=>verified.removed.includes(k)&&!(verified.recoverable??[]).includes(k)),'無法確認備份資料夾已永久移除紀錄。');
  await history.confirmFolderRemovals(state.folderId,keys);
  return verified;
 }
 
+// Trash data stays in the local browser. The connected backup remembers only
+// which active identity may be explicitly restored, never the trash payload.
+export async function flushFolderRecycleChanges(history,backup,state,{includeDrafts=false}={}){
+ state=await flushFolderRemovals(history,backup,state);
+ const soft=(await history?.pendingFolderRecycleRemovals?.()??[]).filter(x=>x.folderId===state.folderId).flatMap(x=>x.keys);
+ if(soft.length){
+  await backup.applyRecycleDeletion({epoch:state.epoch,keys:soft});const checked=await backup.load();
+  check(checked.folderId===state.folderId&&soft.every(k=>checked.removed.includes(k)),'無法確認備份回收屏障。');
+  await history.confirmFolderRecycleRemovals(state.folderId,soft);state=checked;
+ }
+ const keys=(await history?.pendingFolderRestores?.()??[]).filter(x=>x.folderId===state.folderId).flatMap(x=>x.keys);
+ if(keys.length){
+  const wanted=new Set(keys),docs=(await history.exportForBackup({includeDrafts})).filter(x=>wanted.has(x.key));
+  if(docs.length){const restored=await backup.applyRecycleRestore({epoch:state.epoch,documents:docs,includeDrafts});const checked=await backup.load();
+   check(checked.folderId===state.folderId&&restored.keys.every(k=>checked.documents.some(d=>d.key===k)&&!checked.removed.includes(k)),'無法確認原備份還原結果。');
+   await history.confirmFolderRestores(state.folderId,restored.keys);state=checked;
+  }
+ }
+ return state;
+}
+
 export function selectBackupRestore(inventory,current,{acknowledged,keys=[],includeTerms=false}={}){
- check(acknowledged===true&&unique(keys)&&inventory?.folderId===current?.folderId&&inventory.sequence===current.sequence&&inventory.epoch===current.epoch&&inventory.termFloor===current.termFloor&&json(inventory.removed)===json(current.removed),'請重新核對備份清單再還原。');
+ check(acknowledged===true&&unique(keys)&&inventory?.folderId===current?.folderId&&inventory.sequence===current.sequence&&inventory.epoch===current.epoch&&inventory.termFloor===current.termFloor&&json(inventory.removed)===json(current.removed)&&json(inventory.recoverable??[])===json(current.recoverable??[]),'請重新核對備份清單再還原。');
  const allowed=new Set(inventory.documents.map(d=>d.key));
  check(keys.every(k=>allowed.has(k)),'請只選清單中明確要還原的文件。');
  const want=new Set(keys);

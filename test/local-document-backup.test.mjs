@@ -120,3 +120,19 @@ test('folder snapshot restores exact reviewed slots without downgrading them to 
  await second.applyDeletion({epoch:0,termRevision:9});
  assert.equal((await folderFixture.open().load()).terms,null);
 });
+
+test('recycle barrier may release only explicitly recoverable identities; legacy and permanent deleted documents cannot revive',async()=>{
+ const f=folder(),b=f.open();await b.initialize();const a=row(1),c=row(2);await b.save(snap([a,c]));
+ await b.applyRecycleDeletion({epoch:0,keys:[a.key]});let state=await b.load();assert.deepEqual(state.documents.map(x=>x.key),[c.key]);assert.deepEqual(state.recoverable,[a.key]);
+ await b.applyRecycleRestore({epoch:0,documents:[{...a,updatedAt:a.updatedAt+5}]});state=await b.load();assert.equal(state.documents.length,2);assert.equal(state.removed.includes(a.key),false);
+ await b.applyRecycleDeletion({epoch:0,keys:[a.key]});await b.applyDeletion({epoch:0,keys:[a.key]});
+ await assert.rejects(b.applyRecycleRestore({epoch:0,documents:[{...a,updatedAt:a.updatedAt+10}]}),/永久刪除/u);
+ // A stale soft deletion cannot turn a legacy hard delete back into recoverable.
+ await b.applyRecycleDeletion({epoch:0,keys:[a.key]});state=await b.load();assert.equal((state.recoverable??[]).includes(a.key),false);assert.equal(state.documents.some(x=>x.key===a.key),false);
+});
+test('interrupted explicit folder restoration keeps prior deletion barrier; retry validates the intended new snapshot',async()=>{
+ const f=folder(),b=f.open(),a=row(1);await b.initialize();await b.save(snap([a]));await b.applyRecycleDeletion({epoch:0,keys:[a.key]});
+ f.fail(localBackupFiles.marker);await assert.rejects(b.applyRecycleRestore({epoch:0,documents:[{...a,updatedAt:a.updatedAt+1}]}),{name:'QuotaExceededError'});
+ assert.deepEqual((await f.open().load()).documents,[]);
+ f.fail('');await b.applyRecycleRestore({epoch:0,documents:[{...a,updatedAt:a.updatedAt+1}]});assert.equal((await b.load()).documents[0].key,a.key);
+});

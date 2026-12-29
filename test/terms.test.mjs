@@ -10,7 +10,7 @@ test('profiles and ambiguous target',()=>{
 });
 test('pins term, part number, units, fig. and prohibition',()=>{
   const q=protect('DO NOT remove Degas Heater AB-042 (Fig 1 & 2) below 2.5 N·m.',fab);
-  const expected=['不得（DO NOT）','除氣加熱器（Degas Heater）','AB-042','Fig 1 & 2','2.5 N·m'];
+  const expected=['不得','除氣加熱器','AB-042','Fig 1 & 2','2.5 N·m'];
   assert.deepEqual(q.seq.map(z=>z[1]),expected);
   const m=restore(q.text,q.seq);for(const x of expected)assert.ok(m.includes(x));
   assert.equal(restore(q.text.replace(q.seq[2][0],''),q.seq),null);
@@ -19,7 +19,7 @@ test('pins term, part number, units, fig. and prohibition',()=>{
 test('lost marker cannot delete protected fields',async()=>{
   const a=await renderText('DO NOT tighten AB-042 to 2.5 N·m.',fab,async x=>x.includes('QZXMN')?'lost':'文字');
   assert.equal(a.review,true);assert.equal(a.caution,true);
-  for(const t of ['不得（DO NOT）','AB-042','2.5 N·m'])assert.ok(a.text.includes(t));
+  for(const t of ['不得','AB-042','2.5 N·m'])assert.ok(a.text.includes(t));
 });
 test('never loses even one source character when splitting',()=>{
   for(const s of ['A'.repeat(3000),('a b c.\n').repeat(135), '甲'.repeat(800)])assert.equal(splitLong(s).join(''),s);
@@ -43,7 +43,7 @@ test('empty model text preserves original and reports review instead of making u
   const source='DEFECTS FROM DEGAS CHAMBER';
   await assert.doesNotReject(async()=>{
     const got=await renderText(source,fab,async()=> '');
-    assert.match(got.text,/DEFECTS FROM/u);assert.match(got.text,/除氣腔室（DEGAS CHAMBER）/u);
+    assert.match(got.text,/DEFECTS FROM/u);assert.match(got.text,/除氣腔室/u);
     assert.equal(got.review,true);assert.equal(got.untranslated,true);
   });
 });
@@ -56,7 +56,7 @@ test('numbered instructions and URLs bypass word hallucinations',async()=>{
 });
 test('repeated model garbage cannot silently reach the translated page',async()=>{
   const x=await renderText('Reinstall Degas Heater.',fab,async()=> '裝裝裝裝裝裝裝裝');
-  assert.match(x.text,/除氣加熱器（Degas Heater）/u);assert.equal(x.review,true);
+  assert.match(x.text,/除氣加熱器/u);assert.equal(x.review,true);
   assert.equal(x.untranslated,true);assert.doesNotMatch(x.text,/裝裝裝/u);
 });
 test('cleaning-liquid fragments preserve the exact technical term without calling the model',async()=>{
@@ -104,15 +104,16 @@ test('contextual action pairs protect loading direction without redefining a gen
   assert.match(a.seq.map(x=>x[1]).join(' '),/卸載（Unload）/u);
   assert.match(a.text,/motor load/u);
 });
-test('Taiwanese fab wording keeps English labels and distinguishes focus from focal length',()=>{
-  for(const [pair,want] of [['Preclean Chamber','預清洗腔室（Preclean Chamber）'],['LoadLock','真空裝載室（LoadLock）'],['EFEM','設備前端模組（EFEM）']]){
+test('Taiwanese fab wording uses exact ordinary glossary values, preserves explicit aliases and distinguishes focus from focal length',()=>{
+  for(const [pair,want] of [['Preclean Chamber','預清洗腔室'],['LoadLock','真空裝載室'],['EFEM','設備前端模組']]){
     assert.equal(protect(pair,fab).seq[0][1],want);
   }
-  assert.equal(protect('Focus',litho).seq[0][1],'對焦（Focus）');
-  assert.equal(protect('Photolithography',litho).seq[0][1],'微影（Photolithography）');
-  initKnownSemantic('Chamber','腔室（Chamber）');
-  initKnownSemantic('Wafer','晶圓（Wafer）');
-  initKnownSemantic('Wafers','晶圓（Wafers）');
+  assert.equal(protect('Focus',litho).seq[0][1],'對焦');
+  assert.equal(protect('Photolithography',litho).seq[0][1],'微影');
+  initKnownSemantic('Chamber','腔室');
+  initKnownSemantic('Wafer','晶圓');
+  initKnownSemantic('Wafers','晶圓');
+  assert.equal(protect('Preclean Chamber',parseGlossary('Preclean Chamber = 預清洗腔室（Preclean Chamber）')).seq[0][1],'預清洗腔室（Preclean Chamber）','explicit bilingual glossary value is not removed');
   function initKnownSemantic(source,want){for(const terms of [fab,litho])assert.equal(protect(source,terms).seq[0][1],want);}
 });
 
@@ -127,7 +128,7 @@ test('manufacturer and product caption never turn into gibberish or PVC',async()
 });
 test('preserve legitimate English IDs and reject invented leaked placeholder text',async()=>{
   const seq=protect('Applied Materials met the requirement.',fab);
-  assert.equal(seq.seq[0][1],'應用材料（Applied Materials）');
+  assert.equal(seq.seq[0][1],'應用材料');
   assert.equal(restore('應用材料 QQQ',[]),null);
   assert.equal(restore('已完成 PM-004',[]),'已完成 PM-004');
   assert.equal(restore('請不要 QZX MN',[]),null);
@@ -135,8 +136,8 @@ test('preserve legitimate English IDs and reject invented leaked placeholder tex
 test('component remains context-sensitive across equipment and chemistry',async()=>{
   const a=await renderText('Vacuum Chamber Components:',fab,async()=>{throw Error('heading should not use model');});
   assert.equal(a.text,'真空腔室零組件（Vacuum Chamber Components）：');
-  assert.equal(protect('Chemical Component',fab).seq[0][1],'化學成分（Chemical Component）');
-  assert.equal(protect('Electronic Components',fab).seq[0][1],'電子元件（Electronic Components）');
+  assert.equal(protect('Chemical Component',fab).seq[0][1],'化學成分');
+  assert.equal(protect('Electronic Components',fab).seq[0][1],'電子元件');
   assert.deepEqual(protect('Absent component',fab).seq,[]);
 });
 
@@ -239,7 +240,7 @@ test('translation receives a complete unmasked operation rather than disconnecte
   seen.push(input);
   return input===source?sentence:'無關文字';
  });
- assert.equal(result.text,'進行下一個步驟前，請仔細檢查除氣加熱器（Degas Heater）是否有殘留物。');
+ assert.equal(result.text,'進行下一個步驟前，請仔細檢查除氣加熱器是否有殘留物。');
  assert.deepEqual(seen,[source]);
  assert.equal(result.untranslated,undefined);
 });
@@ -304,11 +305,11 @@ test('workspace retains distinct unresolved blocks across reopen and rejects mis
 test('exact catalog labels and simple figure references need no guessed prose',async()=>{
  const noModel=()=>{throw Error('Exact labels should not invoke machine translation');};
  const a=await renderText('Degas Heater AB-042',fab,noModel);
- assert.equal(a.text,'除氣加熱器（Degas Heater） AB-042');
+ assert.equal(a.text,'除氣加熱器 AB-042');
  const b=await renderText('LITHIUS Pro™ Z',fab,noModel);
  assert.equal(b.text,'塗布顯影設備（LITHIUS Pro™ Z）');
  const c=await renderText('The Degas Heater AB-042 is shown in this figure.',fab,noModel);
- assert.equal(c.text,'圖中顯示除氣加熱器（Degas Heater） AB-042。');
+ assert.equal(c.text,'圖中顯示除氣加熱器 AB-042。');
 });
 test('inline figure caption label does not split into a fake table label and independent verb',()=>{
  const line=(str,x,width)=>({str,width,height:10,transform:[10,0,0,10,x,491]});
@@ -364,11 +365,11 @@ test('figure handling flags unknown clauses and never drops the original referen
 test('supplier fluid names and packaging structures preserve their distinct meanings in both profiles',async()=>{
  for(const terms of [fab,litho]){
   const exact=async en=>(await renderText(en,terms,()=>{throw Error('Verified exact catalog term absent: '+en);})).text;
-  assert.equal(await exact('barrier CMP slurry'),'阻障層化學機械平坦化研磨液（barrier CMP slurry）');
-  assert.equal(await exact('post-CMP cleaner'),'化學機械平坦化後清洗液（post-CMP cleaner）');
-  assert.equal(await exact('RDL interposer'),'重佈線中介層（RDL interposer）');
-  assert.equal(await exact('local silicon interconnect'),'局部矽互連（local silicon interconnect）');
-  assert.equal(await exact('wafer edge trimming'),'晶圓邊緣修整（wafer edge trimming）');
+  assert.equal(await exact('barrier CMP slurry'),'阻障層化學機械平坦化研磨液');
+  assert.equal(await exact('post-CMP cleaner'),'化學機械平坦化後清洗液');
+  assert.equal(await exact('RDL interposer'),'重佈線中介層');
+  assert.equal(await exact('local silicon interconnect'),'局部矽互連');
+  assert.equal(await exact('wafer edge trimming'),'晶圓邊緣修整');
  }
 });
 test('normal maintenance language reads the dampened material as the instrument, not the part',async()=>{
@@ -377,7 +378,7 @@ test('normal maintenance language reads the dampened material as the instrument,
  assert.equal(x.text,'用稍微沾濕的無塵清潔海綿（UltraSOLV® Sponge）擦拭除氣加熱器（Degas Heater）（見圖 7）。');
  assert.equal(x.caution,true);
  const y=await renderText('Using a lightly dampened cleanroom wiper, wipe the chamber lid.',new Map([['cleanroom wiper','無塵擦拭布'],['chamber lid','腔室上蓋']]),noModel);
- assert.equal(y.text,'用稍微沾濕的無塵擦拭布（cleanroom wiper）擦拭腔室上蓋（chamber lid）。');
+ assert.equal(y.text,'用稍微沾濕的無塵擦拭布擦拭腔室上蓋。');
 });
 
 test('table of contents isolates neighboring leader rows and preserves part and page references',async()=>{
@@ -472,15 +473,15 @@ test('one manual can contain optical, PPE, metrology and touchscreen terms indep
  }[s]??'');
  for(const terms of [fab,litho]){
   const a=await renderText('Inspect the mask before exposure.',terms,fake);
-  assert.match(a.text,/光罩（mask）/u);
+  assert.match(a.text,/光罩/u);
   const b=await renderText('Wear a mask in the exposure room.',terms,fake);
-  assert.match(b.text,/口罩（mask）/u);assert.doesNotMatch(b.text,/光罩/u);
+  assert.match(b.text,/口罩/u);assert.doesNotMatch(b.text,/光罩/u);
   const c=await renderText('A mask is required.',terms,fake);
   assert.doesNotMatch(c.text,/光罩|口罩/u);
   const d=await renderText('Use the stylus on the touchscreen.',terms,fake);
-  assert.match(d.text,/觸控筆（stylus）/u);assert.doesNotMatch(d.text,/觸針/u);
+  assert.match(d.text,/觸控筆/u);assert.doesNotMatch(d.text,/觸針/u);
   const e=await renderText('The stylus scans the surface on the profilometer.',terms,fake);
-  assert.match(e.text,/觸針（stylus）/u);
+  assert.match(e.text,/觸針/u);
  }
 });
 
@@ -900,12 +901,27 @@ test('cured coating is a physical state and split photo instructions stay origin
  assert.equal((await renderText(prefix,fab,model)).text,prefix);
 });
 
-test('a merged safety-sensitive exclusion list is retained instead of translating wrong items',async()=>{
- const model=async()=> '電流表和一根電線';
+test('a closed safety list translates exact noun roles without model and retains review-only authority',async()=>{
+ let calls=0;const model=async()=>{calls++;return '電流表和一根電線';};
  const list='* Electrical Connectors * Sliding Joints * Control Cables * Rubber Seals';
  const result=await renderText(list,fab,model);
- assert.equal(result.text,list);
- assert.equal(result.untranslated,true);
+ assert.equal(result.text,'* 電氣連接器 * 滑動接合處 * 控制電纜 * 橡膠密封件');assert.equal(calls,0);
+ assert.equal(result.review,true);assert.equal(result.caution,true);assert.equal(result.verifiedProcedure,false);assert.notEqual(result.untranslated,true);
+ const other=await renderText('Do not use on: • Oxygen Systems • Control Cable • Hydraulic Actuators',fab,model);
+ assert.equal(other.text,'不得使用於： • 氧氣系統 • 控制電纜 • 液壓致動器');assert.equal(calls,0);
+ const partial=await renderText('* Electrical Connectors * Unknown Bracket * Mystery Frame',fab,model);
+ assert.equal(partial.untranslated,true);assert.equal(partial.text,'* 電氣連接器 * Unknown Bracket * Mystery Frame');assert.notEqual(partial.verifiedProcedure,true);assert.equal(calls,2);
+ const malformed=await renderText('* Electrical Connectors * Control Cables * Rubber Seals and',fab,model);
+ assert.equal(malformed.untranslated,true);assert.equal(malformed.text,'* 電氣連接器 * 控制電纜 * Rubber Seals and');assert.equal(calls,2);
+ const custom=new Map(fab);custom.set('rubber seals','橡膠墊');const held=await renderText(list,custom,model);assert.equal(held.untranslated,true);assert.equal(held.text,'* 電氣連接器 * 滑動接合處 * 控制電纜 * 橡膠墊');assert.equal(calls,2);
+ const provisional=await renderText('* Electrical Connectors * Unknown Bracket * Rubber Seals',fab,async()=>{calls++;return '未知支架';});assert.equal(provisional.text,'* 電氣連接器 * 未知支架 * 橡膠密封件');assert.equal(provisional.untranslated,true);assert.equal(provisional.review,true);assert.equal(provisional.verifiedProcedure,false);assert.equal(calls,3);
+ const partialTerms=new Map(fab);partialTerms.set('connector','連接頭');Object.defineProperty(partialTerms,'userKeys',{value:new Set(['connector'])});
+ const partialTerm=await renderText(list,partialTerms,async()=>{calls++;return '電氣連接頭';});
+ assert.equal(partialTerm.untranslated,true);assert.equal(partialTerm.verifiedProcedure,false);assert.ok(!partialTerm.text.includes('電氣連接器'));assert.ok(partialTerm.text.includes('滑動接合處 * 控制電纜 * 橡膠密封件'));
+ assert.ok(partialTerm.text.includes('電氣連接頭'));
+ const conflictTerms=new Map(fab);Object.defineProperty(conflictTerms,'conflicts',{value:new Set(['control cable'])});
+ const conflict=await renderText(list,conflictTerms,async()=>{throw Error('conflicting role must not invoke model');});assert.equal(conflict.untranslated,true);assert.ok(conflict.text.includes('Control Cables'));assert.ok(conflict.text.includes('電氣連接器'));
+ const drift=new Map(fab);const changed=await renderText('* Electrical Connectors * Unknown Bracket * Rubber Seals',drift,async()=>{drift.set('connector','連接頭');return '未知支架';});assert.equal(changed.untranslated,true);assert.equal(changed.text,'* Electrical Connectors * Unknown Bracket * Rubber Seals');
  const simple=await renderText('* Cleaning cloth',fab,model);
  assert.notEqual(simple.issue,'dense-technical-exclusion-list');
 });
@@ -913,13 +929,13 @@ test('a merged safety-sensitive exclusion list is retained instead of translatin
 test('Taiwan vendor names are present in both bundled glossaries, with the correct entity scope',()=>{
  for(const profile of ['fab','litho']){
   const terms=parseGlossary(defaultTerms(profile));
-  assert.equal(terms.get('foamtec international'),'豐美泰克國際');
+  assert.equal(terms.get('foamtec international'),'豐美國際');
   assert.equal(terms.get('foamtec international co., ltd.'),'豐美泰克國際有限公司');
   assert.equal(terms.get('wilshire contamination control division'),'Wilshire 污染管制部');
   assert.equal(terms.has('foamtec'),false);
   const original='Foamtec International Co., Ltd.';
   const {seq}=protect(original,terms);
-  assert.deepEqual(seq.map(z=>z[1]),['豐美泰克國際有限公司（Foamtec International Co., Ltd.）']);
+  assert.deepEqual(seq.map(z=>z[1]),['豐美泰克國際有限公司']);
  }
 });
 
@@ -964,7 +980,7 @@ test('independently checked ITRI metrology labels work offline in both profiles'
   }
   for(const terms of [fab,litho]){
     const pinned=protect('Compare vacuum pressure sensor with vacuum pressure gauge at 2.5 Pa.',terms);
-    assert.deepEqual(pinned.seq.map(x=>x[1]).slice(0,2),['真空壓力感測器（vacuum pressure sensor）','真空壓力計（vacuum pressure gauge）']);
+    assert.deepEqual(pinned.seq.map(x=>x[1]).slice(0,2),['真空壓力感測器','真空壓力計']);
   }
 });
 
@@ -1083,7 +1099,7 @@ test('ITRI packaging material terms use exact full names, not ambiguous acronyms
   const risk=protect('Check EMC limits, PI control, adhesive strength and foil tension under this SOP.',terms);
   assert.ok(!risk.seq.some(([,v])=>/環氧樹脂模封料|聚醯亞胺|非導電接合膠|電解銅箔/u.test(v)));
   const pair=protect('Compare flexible copper clad laminate with copper clad laminate.',terms);
-  assert.deepEqual(pair.seq.map(([,value])=>value),['軟性銅箔基板（flexible copper clad laminate）','銅箔基板（copper clad laminate）']);
+  assert.deepEqual(pair.seq.map(([,value])=>value),['軟性銅箔基板','銅箔基板']);
  }
 });
 
@@ -1101,7 +1117,7 @@ test('verified cross-process terms distinguish plating, glass vias and optical m
    assert.match((await renderText(en,terms,()=>{throw Error('Known process term called the model: '+en);})).text,new RegExp(zh,'u'));
   }
   const pair=protect('Compare through-glass via with through-silicon via.',terms);
-  assert.deepEqual(pair.seq.map(([,value])=>value),['玻璃穿孔（through-glass via）','矽穿孔（through-silicon via）']);
+  assert.deepEqual(pair.seq.map(([,value])=>value),['玻璃穿孔','矽穿孔']);
   assert.equal(terms.get('seed layer'),'種子層');
  }
 });

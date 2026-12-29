@@ -1,5 +1,5 @@
 // This module supplies proof inputs only, never an overlay or an authorization.
-import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame,nativeLineMatrix} from './rotated-native-frame.mjs';
+import {uprightNativeFrame,uprightContextualNativeFrame,rotatedNativeFrame,rotatedNativeAsciiSpaceFrame,nativeLineMatrix} from './rotated-native-frame.mjs';
 import {numberUnitConflict,printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 const exact=(a,b,tolerance=.12)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=tolerance;
 const rgb=x=>typeof x==='string'&&/^#[\da-f]{6}$/iu.test(x);
@@ -25,6 +25,15 @@ export function sourceInkFont(list,indices,ops){
   }
  }
  return found.length===wanted.size&&found.every(v=>v.ink===found[0].ink&&v.font===found[0].font)?found[0]:null;
+}
+// Closed source identity of all normalized-space glyphs: exact native font,
+// same authored black fill/render state. This is not a visual blank test.
+export function rotatedNativeAsciiSpaceSource(source,items,list,ops,viewport,rotation){
+ const frame=rotatedNativeAsciiSpaceFrame(source,items,list,ops,viewport,rotation);
+ if(!frame)return null;
+ const owner=items.filter(x=>x.str?.trim()===source&&x.dir==='ltr');
+ const state=sourceInkFont(list,frame.group??[frame.only],ops);
+ return owner.length===1&&state?.ink==='#000000'&&state.font===owner[0].fontName?frame:null;
 }
 // Source geometry only: PDF.js may merge differently colored raw text
 // shows into a single native item. Recover a terminal printed URL split

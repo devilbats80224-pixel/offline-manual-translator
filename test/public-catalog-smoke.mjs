@@ -1,4 +1,4 @@
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -117,7 +117,7 @@ async function verifyCatalogReuse(pg,seen){
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
   await pg.locator('button.remove').first().click();
-  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').uncheck();await openUtility(pg,'tools');
+  await setTestWorkflowState(pg,'public-auto',false);await openUtility(pg,'tools');
   const beforeTip=seen.length;
   await pg.locator('#file').setInputFiles({name:'typed-tip-offline-fixture.pdf',mimeType:'application/pdf',buffer:await newPdf([
    'Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'])});
@@ -272,12 +272,12 @@ try{
   await pg.goto(pageUrl,{timeout:90000});
   await openUtility(pg,'tools');
   
-  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').uncheck();await openUtility(pg,'tools');
+  await setTestWorkflowState(pg,'public-auto',false);await openUtility(pg,'tools');
   console.log('catalog resume: prepare offline engine');
   await pg.locator('#prep').dispatchEvent('click');
   await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
   console.log('catalog resume: offline engine ready');
-  await (await openAdvanced(pg,'page-step')).check();
+  await setTestWorkflowState(pg,'page-step',true);
   await pg.locator('#file').setInputFiles({name:'resume-private.pdf',mimeType:'application/pdf',buffer:Buffer.from(await resume.save())});
   await pg.locator('#go').click();
   await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
@@ -297,8 +297,8 @@ try{
   assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
   await pg.locator('#public-catalog-clear').dispatchEvent('click');
   await pg.locator('button.remove').first().click();
-  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').check();await openUtility(pg,'tools');
-  await (await openAdvanced(pg,'page-step')).uncheck();
+  await setTestWorkflowState(pg,'public-auto',true);await openUtility(pg,'tools');
+  await setTestWorkflowState(pg,'page-step',false);
   await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});

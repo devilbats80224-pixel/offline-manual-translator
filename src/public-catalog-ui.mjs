@@ -1,26 +1,30 @@
+import {exportPublicLearned,importPublicLearned,markPublicPortableClear} from './public-portable-learning.mjs';
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
+import {currentPublicTechnicalReference} from './public-technical-reference.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
 import {applyCorroboratedPublicTerms,checkedMaintenanceDiscovery,excerptLookupIdentity,loadPublicResearchState,publicAcceptedEvidenceKey,publicCandidateEvidenceKey,publicEvidenceKey,publicQueryKey,researchVerifiedPublicExcerpt,savePublicResearchState} from './public-excerpt-research.mjs';
 import {builtInOemSources,researchOemContext} from './oem-context-source.mjs';
 import {approvedChemicalIds,applyVerifiedChemicalTerms,cleanChemicalIdentities,lookupChemicalIdentity,publicChemicalKey} from './public-chemical-identity.mjs';
 import {activePublicCatalog,applyCatalogFacts,discoverPublicManuals,mergeVerifiedCatalog,publicCatalogKey,publicManualHistoryKey,renderablePublicManualHistory,renderablePublicRows,searchPublicCatalog,suggestPublicQueries,validModel,validSku} from './public-catalog.mjs';
-export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowStorage=true}={}){
+export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowStorage=true,fixedAutomatic=false}={}){
  let rows=[],manualHistory=[],chemicals=[],publicState={history:[],accepted:[]},busy=false,activeExcerpt=null,excerptEpoch=0,currentSections=null;
+ const technicalReferences=new Map();
  const triedExcerpts=new Set(),excerptBudget=new Map(),pendingExcerpts=new Map();
  const servedDocuments=new Map();let excerptTurn=0;
  const discardExcerpts=(predicate=()=>true)=>{
   for(const [id,item] of pendingExcerpts)if(predicate(item.input)){pendingExcerpts.delete(id);item.resolve('cancelled');}
  };
- const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set();
+ const fromDocument=new Map(),attempts=new WeakMap(),queuedDocuments=new Set(),ordinaryTyped=new WeakMap();
  if(allowStorage)try{manualHistory=renderablePublicManualHistory(JSON.parse(localStorage.getItem(publicManualHistoryKey)||'[]'));}catch{}
  const currentLinks=()=>renderablePublicManualHistory(manualHistory);
  if(allowStorage)try{rows=renderablePublicRows(JSON.parse(localStorage.getItem(publicCatalogKey)||'[]'));}catch{}
  if(allowStorage)try{chemicals=cleanChemicalIdentities(JSON.parse(localStorage.getItem(publicChemicalKey)||'[]'));}catch{}
  if(allowStorage)try{publicState=loadPublicResearchState(localStorage);}catch{}
  const status=$('public-lookup-status'),sku=$('public-sku'),model=$('public-model'),auto=$('public-auto'),submit=$('public-lookup'),clear=$('public-catalog-clear');
- $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；不代表其他廠商沒有資料。';
+ $('lookup-source-scope').textContent='本機設備資料：'+builtInOemSources().join('、')+'。即時上網查料號：目前接入 '+activePublicCatalog.name+' 公開型錄，化學品身分查美國 NIH PubChem；本機未譯的通用公開技術名詞可用 Wikimedia 參考，僅送獨立術語，不送原檔或上下文。';
  const pref=publicCatalogKey+'.auto.enabled';
- if(allowStorage)try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
+ if(fixedAutomatic)auto.checked=allowNetwork;
+ else if(allowStorage)try{auto.checked=localStorage.getItem(pref)!=='off';}catch{auto.checked=true;}
  if(!allowNetwork){auto.checked=false;auto.disabled=true;}
  auto.onchange=()=>{if(!allowNetwork)return;if(!auto.checked){queuedDocuments.clear();discardExcerpts();excerptEpoch++;}else drainExcerpts();if(allowStorage)try{localStorage.setItem(pref,auto.checked?'on':'off');}catch{}};
  const link=(url,title)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=title;return a;};
@@ -64,9 +68,10 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    }
    return li;
   }));
+  for(const r of technicalReferences.values()){const li=document.createElement('li');li.append(link(r.url,r.query+'：'+r.target),'（Wikimedia 公開術語參考，待核對；非自動核准）');for(const url of r.taiwanEvidence??[])li.append(' ',link(url,'臺灣技術術語來源'));list.append(li);}
   const items=rows.slice().reverse().map(x=>{const li=document.createElement('li');li.append(x.zh+'（'+x.sku+'） ',link(x.source,'供應商型錄'));return li;});
   for(const {cas,zh,formula,source} of chemicals){const li=document.createElement('li');li.append(zh+'（CAS '+cas+'，'+formula+'） ',link(source,'NIH PubChem'));items.push(li);}
-  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length);
+  $('public-catalog-results').replaceChildren(...items);clear.disabled=busy||(!rows.length&&!manualHistory.length&&!chemicals.length&&!publicState.history.length&&!publicState.accepted.length&&!technicalReferences.size);
  };
  for(const el of [sku,model])el.addEventListener('input',()=>fromDocument.delete(el));
  const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
@@ -127,7 +132,10 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   if(!allowNetwork)return;
   if(busy||!auto.checked||globalThis.navigator?.onLine===false)return;
   for(const sections of queuedDocuments){
-   const fields=suggestPublicQueries(sections,rows.map(x=>x.sku));
+   const fields=suggestPublicQueries(sections,rows.map(x=>x.sku)),typed=ordinaryTyped.get(sections);
+   const existingSkus=new Set(rows.map(x=>x.sku));
+   for(const sku of typed?.skus??[])if(!existingSkus.has(sku)&&!fields.skus.includes(sku))fields.skus.push(sku);
+   for(const model of typed?.models??[])if(!fields.models.includes(model))fields.models.push(model);
    if(!attempts.has(sections))attempts.set(sections,new Set());
    const attempted=attempts.get(sections),knownModels=new Set(currentLinks().map(x=>x.model));
    const skus=fields.skus.filter(x=>!attempted.has(x)).slice(0,2),models=fields.models.filter(x=>!attempted.has(x)&&!knownModels.has(x)).slice(0,1);
@@ -137,7 +145,10 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    return;
   }
  };
- const startFor=sections=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){queuedDocuments.add(sections);drain();}};
+ const startFor=(sections,typed)=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){
+  if(typed)ordinaryTyped.set(sections,{skus:(typed.skus??[]).filter(x=>validSku(x)===x),models:(typed.models??[]).filter(x=>validModel(x)===x)});
+  queuedDocuments.add(sections);drain();
+ }};
  const maxFor=candidate=>candidate?16:2;
  const budgetKey=(input,candidate)=>input.documentDigest+'|'+(candidate?'term':'general');
  const learnedAlready=(input,candidate)=>candidate&&[...publicState.history,...publicState.accepted].some(record=>record.learned?.some(x=>x.en===candidate.en&&x.row===candidate.row&&x.scope===candidate.scope));
@@ -223,20 +234,29 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   drainExcerpts();
   return done;
  };
- clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
+ clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{markPublicPortableClear(localStorage,'all');localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};technicalReferences.clear();discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- const resetQueries=()=>{discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);};
+ const resetQueries=()=>{technicalReferences.clear();discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);};
  const clearOwnedPublic=kind=>{if(!allowNetwork||!allowStorage||busy)return false;try{
   if(kind==='cache'){
+   markPublicPortableClear(localStorage,'cache');
    for(const key of [publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey])localStorage.removeItem(key);
    manualHistory=[];publicState=loadPublicResearchState(localStorage);resetQueries();$('public-excerpt-status').textContent='';showManuals([]);
   }else if(kind==='memory'){
+   markPublicPortableClear(localStorage,'memory');
    for(const key of [publicCatalogKey,publicChemicalKey,publicAcceptedEvidenceKey])localStorage.removeItem(key);
    rows=[];chemicals=[];publicState=loadPublicResearchState(localStorage);resetQueries();
   }else return false;
   paint();return true;
  }catch{return false;}};
- return {clearOwnedPublic,apply:(documentTerms,sections,digest)=>{
+ const exportPortable=()=>allowStorage?exportPublicLearned(localStorage):null;
+ const importPortable=raw=>{
+  if(!allowStorage||busy)throw Error('公開資料目前無法匯入。');
+  const receipt=importPublicLearned(localStorage,raw);
+  rows=receipt.data.catalog;chemicals=receipt.data.chemicals;manualHistory=receipt.data.manuals;publicState=loadPublicResearchState(localStorage);
+  resetQueries();paint();return receipt;
+ };
+ return {clearOwnedPublic,exportPortable,importPortable,noteTechnicalReference:receipt=>{const r=currentPublicTechnicalReference(receipt);if(!r)return false;technicalReferences.set(r.query+'|'+r.role,r);paint();return true;},apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);

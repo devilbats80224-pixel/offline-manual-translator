@@ -1,0 +1,288 @@
+// Common exact operational polarity, direction, conditions and printed brand-order
+// checks for independently scoped whole-source readings. No authority or provider.
+import {approvedBrandTerm} from './approved-consumable-brands.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {exactSequentialBeforeCount,exactNegativeUntilBeforeCount} from './mozilla-operational-equivalence.mjs';
+const conditions=[
+ [/\bbefore\b/giu,/(?:之前|以前|前)/gu],
+ [/\bafter\b/giu,/(?:之後|以後|後)/gu],
+ [/\buntil\b/giu,/(?:直到|直至|為止|待|等到)/gu],
+ [/\bunless\b/giu,/除非/gu],
+ [/\bnot yet\b/giu,/(?:尚未|還未|仍未|還沒|還沒有)/gu],
+ [/\bif\b/giu,/(?:如果|若|假如|倘若)/gu],
+ [/\b(?:when|while)\b/giu,/(?:當|之時|時|期間|同時)/gu],
+ [/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu,/(?:不得|禁止|勿|切勿|不可|不應|不要|必須不)/gu],
+];
+// Explicit operational negation and direction roles: preserve polarity and
+// order without treating ordinary material names (e.g. 不鏽鋼) as negation.
+// A physically constrained object cannot fit into/through its aperture.
+// This is a separate inability role, not an instruction or prohibition.
+const physicalFitInability=/\b(?:stylus|probe|wafer|part|component) will not fit (?:into|in|through|within) (?:the|a|an) (?:feature|opening|aperture|slot|hole|recess|chamber)\b/giu;
+const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
+ /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
+ /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
+const directionRoles=(s,zh)=>{
+ const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|由上往下|由上而下|向上|往上|向下|往下|由後往前|由後向前|從後到前/gu:
+ /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|down)|down)|back[- ](?:to[- ])?front|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
+ return Array.from(s.matchAll(re),m=>{
+ const x=m[0].toLowerCase();
+ if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
+ if(/左|left/u.test(x))return 'left';if(/右|right/u.test(x))return 'right';
+ if(/內|inward/u.test(x))return 'in';if(/外|outward/u.test(x))return 'out';
+ if(/由後|從後|back[- ]/u.test(x))return 'back-front';
+ if(/由上往下|由上而下|top[- ]/u.test(x))return 'down';
+ if(/上|(?:^|\s)up(?:wards?)?$/u.test(x))return 'up';return 'down';
+ });
+};
+// The target lexical inability 找不到 is not a prohibition, nor an
+// interchangeable negative for any other verb. Permit this exact spelling
+// only when its original conditional find role is independently paired at
+// the same whole-sentence boundary, with no competing polarity in that pair.
+// Never use a count alone to repair missing or displaced semantic content.
+function conditionalFindInability(source,target){
+ try{
+  const en=/^if\s+(you|we)\s+(?:cannot|can['’]t)\s+find\b/iu;
+  const zh=/^(?:如果|若|假如|倘若)\s*(?:(?:您|你|我們)\s*)?找不到/u;
+  if(!/\b(?:cannot|can['’]t)\s+find\b/iu.test(source)||!target.includes('找不到')||
+     source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  let count=0,expected=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],prefix=a.match(en),alias=b.match(zh),occurrences=[...b.matchAll(/找不到/gu)].length;
+   if(prefix)expected++;
+   if(!prefix&&!occurrences)continue;
+   if(!prefix||!alias||occurrences!==1||operationalPolarity(a,false)!==1||operationalPolarity(b,true)!==0||
+      /\b(?:not|never|cannot|can['’]t|without|unless|unable|avoid)\b/iu.test(a.slice(prefix[0].length))||
+      /未能|不能|不可能|沒有|沒法|無法/u.test(b.slice(alias[0].length)))return 0;
+   const comma=a.indexOf(','),other=b.search(/[，,]/u);
+   let boundary=comma,next=comma+1;
+   // Some original instructions omit the comma. Only an unambiguous
+   // repeated subject + obligation modal can supply that exact boundary.
+   // It must still be an obligation at the Chinese main-clause start.
+   if(comma<0){
+    const later=[...a.matchAll(/\b(you|we)\s+(?:will\s+need\s+to|must|need\s+to|have\s+to)\b/giu)].filter(m=>m.index>prefix[0].length);
+    if(later.length!==1||later[0][1].toLowerCase()!==prefix[1].toLowerCase()||
+       !/^(?:(?:則|就)\s*)?(?:(?:您|你|我們)\s*)?(?:必須|須|需要|需)/u.test(b.slice(other+1).trim()))return 0;
+    boundary=next=later[0].index;
+   }
+   if(boundary<=prefix[0].length||other<=alias[0].length||!a.slice(next).trim()||!b.slice(other+1).trim()||
+      !printedNumericInvariant(a,b).exact||!printedNumericInvariant(a.slice(0,boundary),b.slice(0,other)).exact||
+      !printedNumericInvariant(a.slice(next),b.slice(other+1)).exact)return 0;
+   count++;
+  }
+  return count===expected?count:0;
+ }catch{return 0;}
+}
+// A conditional preference about variations is not a prohibition. The
+// exact negative desire, zero increment and conditional/action boundary
+// must align in the same sentence; no credit for a displaced/mixed role.
+function conditionalNoVariationPreference(source,target){
+ try{
+  const en=/^if\s+(you|we)\s+do\s+not\s+want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
+  const opposite=/^if\s+(?:you|we)\s+(?:do\s+)?want\s+any\s+variations?\s*,\s*set\s+(?:the\s+)?increment\s+to\s+zero[.]$/iu;
+  const zh=/^(?:如果|若|假如|倘若)\s*(?:(您|你|我們)\s*)?不希望有任何變異[，,]\s*請?(?:將)?增量設定為零。$/u;
+  if(source.length>2400||target.length>4800||!target.includes('不希望')||!/\bif\s+(?:you|we)\s+(?:do\s+not\s+|(?:do\s+)?)want\s+any\s+variations?\b/iu.test(source)||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  const pairedIntent=left.some(a=>en.test(a))&&target.includes('不希望');
+  if(!left.length||left.length!==right.length||left.length>64)return pairedIntent?-1:0;
+  let expected=0,count=0,mismatch=false;
+  for(const [i,a] of left.entries()){
+   const b=right[i],from=a.match(en),to=b.match(zh),desires=[...b.matchAll(/不希望/gu)].length;
+   if(to&&opposite.test(a))return -1;
+   if(from)expected++;
+   if(from||to||pairedIntent&&desires){
+    if(!from||!to||desires!==1||to[1]&&((from[1].toLowerCase()==='we')!==(to[1]==='我們'))||
+       operationalPolarity(a,false)!==1||operationalPolarity(b,true)!==0||!printedNumericInvariant(a,b).exact){mismatch=true;continue;}
+    count++;
+   }
+  }
+  return !mismatch&&count===expected?count:pairedIntent?-1:0;
+ }catch{return 0;}
+}
+// Chinese can express a completed 'when' condition with a first-clause
+// temporal 後. It is not a replacement for arbitrary when/while or a
+// reversed before/after instruction. Keep the completed role, printed
+// condition anchors and sentence order independent of punctuation style.
+function completedWhenAfterCondition(source,target){
+ try{
+  if(!/\bwhen\b/iu.test(source)||!/後[，,]/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const sentences=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean);
+  const left=sentences('en',source),right=sentences('zh-Hant',target);
+  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  const anchorPairs=[
+   [/\bchamber\b/iu,/(?:腔室|腔體)/u],
+   [/\bturbo\s+pump\b/iu,/渦輪(?:分子)?(?:泵|幫浦)/u],
+   [/\broughing\s+up\b/iu,/粗化/u],
+   [/\bcleaning\b/iu,/清潔/u],
+   [/\bscrubbing\b/iu,/刷洗/u],
+   [/\b(?:inspection|inspecting)\b/iu,/檢查/u],
+   [/\bdeposition\b/iu,/沉積物/u],
+   [/\bassembly\b/iu,/(?:組件|組裝件)/u],
+   [/\b(?:entire|throughout)\b/iu,/(?:整個|全部|各處|全)/u],
+   [/\bsufficiently\b/iu,/(?:充分|足夠|足以)/u],
+  ];
+  let count=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],en=a.match(/^when\s+([^,]{3,240}),\s*\S/iu),zh=b.match(/^([^，,。；]{2,180}後)[，,]\s*\S/u);
+   if(!en||!zh||[...a.matchAll(/\b(?:when|while)\b/giu)].length!==1||/(?:當|之時|時|期間|同時)/u.test(b))continue;
+   const condition=en[1],translated=zh[1];
+   const finished=condition.match(/^finished\s+with\s+([^,]+)$/iu);
+   const explicitAction=/\b(?:roughing\s+up|cleaning|scrubbing|inspection|inspecting)\b/iu.test(condition);
+   // A bare finished-with object does not state cleaning, calibration or
+   // another action. Require the matching neutral object-work completion,
+   // unless the actual source itself names the completion action.
+   const neutralFinished=!!finished&&(
+     /^turbo\s+pump\s+chamber$/iu.test(finished[1])&&/^完成\s*渦輪(?:分子)?(?:泵|幫浦)腔室(?:的)?(?:作業|工作)?後$/u.test(translated)||
+     /^(?:[A-Z0-9-]+\s+)?chamber$/u.test(finished[1])&&/^完成\s*(?:[A-Z0-9-]+\s+)?腔室(?:的)?(?:作業|工作)?後$/u.test(translated));
+   const actionComplete=/^[^,]+\s+(?:is|are)\s+(?:complete|completed|finished)$/iu.test(condition)&&explicitAction;
+   const completed=neutralFinished||((!!finished&&explicitAction||actionComplete)&&/^完成[^，,。；]{1,170}後$/u.test(translated));
+   const removed=/^deposition\s+(?:has|have)\s+been\s+sufficiently\s+removed(?:\s+[^,]+)?$/iu.test(condition)&&
+     /^[^，,。；]*(?:已)?(?:充分|足夠|足以)(?:清除|去除|移除)後$/u.test(translated);
+   if((!completed&&!removed)||/\b(?:not|never|before|unless|until|if)\b/iu.test(condition)||/(?:尚未|仍未|還未|沒有|不得|不必|未完成|未清除|未去除|之前|以前|先)/u.test(translated))continue;
+   const anchors=anchorPairs.filter(([src])=>src.test(condition));
+   if(!anchors.length||!anchors.every(([,zh])=>zh.test(translated))||
+      !printedNumericInvariant(condition,translated).exact||!exactBrandOrder(condition,translated)||
+      operationalPolarity(condition,false)!==operationalPolarity(translated,true)||
+      JSON.stringify(directionRoles(condition,false))!==JSON.stringify(directionRoles(translated,true)))continue;
+   // Preserve explicitly printed uppercase model/identifier tokens. This
+   // bounded role is not a claim that all other target words are correct.
+   const models=[...condition.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
+   const literalTokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
+   if(JSON.stringify(models)!==JSON.stringify(literalTokens(translated)))continue;
+   count++;
+  }
+  return count;
+ }catch{return 0;}
+}
+// Explicit cessation of an ability is not a positive or prohibited action.
+// Bind the temporal trigger to its own source clause. The common full-target
+// admission still checks brands, numbers, actual source and semantic review.
+const noLongerAbility=/\b(?:no\s+longer\s+(?:is|are|was|were)\s+able\s+to|(?:is|are|was|were)\s+no\s+longer\s+able\s+to)\b/giu;
+function noLongerAbilityRole(source,target){
+ const sourceHits=[...source.matchAll(noLongerAbility)];if(!sourceHits.length)return 0;
+ const explicit=/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能))/gu;
+ const targetHits=[...target.matchAll(/(?:再也(?:無法|未能|不能)|(?:無法|未能|不能)再|已(?:經)?(?:無法|未能|不能)|無法|未能|不能)/gu)];
+ if(targetHits.length!==sourceHits.length)return -1;
+ for(const [i,hit]of sourceHits.entries()){
+  const t=targetHits[i],sourcePrefix=source.slice(0,hit.index),targetPrefix=target.slice(0,t.index);
+  // A natural "until unable" expresses when the ability ceases; otherwise
+  // the target must explicitly retain the "no longer" temporal qualifier.
+  const beforeUntil=/\buntil\b[^.;!?]*$/iu.test(sourcePrefix),afterUntil=/(?:直到|直至|待|等到)[^。；！？]*$/u.test(targetPrefix);
+  if(beforeUntil!==afterUntil||!beforeUntil&&![...t[0].matchAll(explicit)].length)return -1;
+  const sourceTail=source.slice(hit.index+hit[0].length),targetTail=target.slice(t.index+t[0].length);
+  // Only this independently supported remove action can confer this
+  // new semantic credit. Do not infer another operation from polarity.
+  if(!/^\s*remove\b/iu.test(sourceTail))return -1;
+  const fromChamber=/^\s*remove\b[^.;!?]*\bfrom\s+(?:the\s+)?chamber\b/iu.test(sourceTail);
+  const directRemoval=/^[ \t]*(?:去除|清除|移除|除去)/u;
+  const chamberRemoval=/^[ \t]*(?:從腔室(?:內|中)?[ \t]*(?:去除|清除|移除|除去)|(?:去除|清除|移除|除去)[ \t]*腔室(?:內|中|的))/u;
+  if(fromChamber?!chamberRemoval.test(targetTail):!directRemoval.test(targetTail))return -1;
+ }
+ return sourceHits.length;
+}
+// A measured marker-width adjustment may be contingent on need. Bind
+// the natural Traditional Chinese necessity qualifier to the same action
+// and object, not a generic count of unrelated conditional words.
+function necessaryMarkerWidthCondition(source,target){
+ try{
+  const sourceRole=/(?:^|[，,:;])\s*(?:(?:expand(?:ing)?|increas(?:e|ing)|widen(?:ing)?)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line)\s+if\s+necessary|if\s+necessary\s*,?\s*(?:expand|increase|widen)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line))\b/giu;
+  const targetRole=/(?:^|[，,。；;])\s*(?:必要時|有需要時|視需要)\s*(?:可\s*)?(?:加大|擴大|增加)\s*(?:標記線|量測線|測量線)\s*(?:的\s*)?寬度(?=\s*(?:[。；，,;！？!?]|$))/gu;
+  if(![...source.matchAll(sourceRole)].length||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
+  const en=parts('en',source),zh=parts('zh-Hant',target);if(en.length!==zh.length||en.length>64)return 0;
+  let count=0;
+  for(let i=0;i<en.length;i++){
+   const a=[...en[i].matchAll(sourceRole)],b=[...zh[i].matchAll(targetRole)];
+   if(!a.length&&!b.length)continue;
+   if(a.length!==b.length||!printedNumericInvariant(en[i],zh[i]).exact||!exactBrandOrder(en[i],zh[i]))return 0;
+   count+=a.length;
+  }
+  return count;
+ }catch{return 0;}
+}
+
+// An initial verification question is not an operational if-condition.
+// Credit only a paired affirmative inquiry at the same sentence boundary;
+// every other actual condition remains independently counted and checked.
+function verificationQuestionIfCount(source,target){
+ try{
+  const en=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:check|verify|determine)\s+if\s+([^,;.!?]+)[.!?]?$/iu;
+  const zh=/^\s*(?:\d+(?:\.\d+)*[.)]\s*)?(?:請\s*)?(?:確認|檢查|判斷)\s*([^，；。！？]+?)是否\s*([^，；。！？]+)[。！？]?$/u;
+  if(source.length>2400||target.length>4800||!source.match(/\b(?:check|verify|determine)\s+if\b/iu)||!target.includes('是否')||typeof Intl.Segmenter!=='function'||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return 0;
+  const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
+  const left=parts('en',source),right=parts('zh-Hant',target);if(left.length!==right.length||left.length>64)return 0;
+  let count=0;
+  for(const [i,a] of left.entries()){
+   const b=right[i],m=a.match(en),n=b.match(zh),srcIf=[...a.matchAll(/\bif\b/giu)].length,realIf=[...b.matchAll(/(?:如果|若|假如|倘若)/gu)].length;
+   if(m||n){
+    if(!m||!n||srcIf!==1||realIf||[...b.matchAll(/是否/gu)].length!==1||
+       /\b(?:not|never|cannot|can['’]t|without|unless|avoid)\b/iu.test(m[1])||
+       /(?:不|無|未|沒|禁止|勿)/u.test(n[1]+n[2])||
+       !printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b))return 0;
+    count++;
+   }else if(srcIf){
+    // A genuine condition must have its own marker in its paired sentence.
+    // Keep explicit affirmative/negative condition polarity before the
+    // action boundary as well; an inquiry cannot absorb this other role.
+    if(srcIf!==1||realIf!==1||!/^if\s+/iu.test(a)||!/^(?:如果|若|假如|倘若)/u.test(b))return 0;
+    const i1=a.indexOf(','),i2=b.search(/[，,]/u);
+    if(i1<0||i2<0||!a.slice(i1+1).trim()||!b.slice(i2+1).trim()||
+       /\b(?:not|never|cannot|can['’]t|without)\b/iu.test(a.slice(0,i1))!==/(?:不|無|未|沒)/u.test(b.slice(0,i2))||
+       !printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b))return 0;
+   }
+  }
+  return count;
+ }catch{return 0;}
+}
+
+function completedUiWhenCondition(source,target){
+ try{
+  if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)||!/(?:完成|結束)後/u.test(target)||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const lines=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),r=>r.segment.trim()).filter(Boolean);
+  const en=lines('en',source),zh=lines('zh-Hant',target);if(en.length!==zh.length)return 0;let count=0;
+  const controls=/\b(?:Accept|Exit|Apply|Next|Main Menu)\b/g;
+  for(let i=0;i<en.length;i++){const a=en[i],b=zh[i];
+   if(!/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(a))continue;
+   if((a.match(/\b(?:when|while)\b/giu)??[]).length!==1||/\b(?:before|unless|until|if|never|not)\b/iu.test(a)||/(?:尚未|還未|未完成|之前|以前|不得|不要)/u.test(b))continue;
+   const actions=[...a.matchAll(/\b(?:click|select|press)\b/giu)],labels=[...a.matchAll(controls)].map(m=>m[0]),targets=[...b.matchAll(controls)].map(m=>m[0]);
+   if(!actions.length||!labels.length||JSON.stringify(labels)!==JSON.stringify(targets)||[...b.matchAll(/(?:點選|選擇|按下|按一下|按一次|連續選擇)/gu)].length<actions.length||[...b.matchAll(/(?:完成|結束)後/gu)].length!==1||!printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b)||operationalPolarity(a,false)!==operationalPolarity(b,true))continue;
+   count++;
+  }return count;
+ }catch{return 0;}
+}
+export function conditionScreen(source,target){
+ // A completed-work condition is not interchangeable with an unfinished/before condition.
+ if(/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)&&/(?:尚未完成|還未完成|未完成時|完成前|完成之前|完成以前)/u.test(target))return false;
+ // Explicit inability is not a prohibition. Preserve the established
+ // polarity count and require the corresponding inability wording only
+ // when this exact English role is present; other sources retain old rules.
+ const ceased=noLongerAbilityRole(source,target);if(ceased<0)return false;
+ const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
+ if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
+ if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
+ const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
+ const completedWhen=completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target);
+ const necessaryWidth=necessaryMarkerWidthCondition(source,target);
+ const inquiryIf=verificationQuestionIfCount(source,target);
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf:0))&&
+ !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
+ !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
+ if(!otherExact)return false;
+ if(sourceCount===targetCount)return true; // preserve every old acceptance
+ const exactFind=conditionalFindInability(source,target);
+ return exactFind>0&&sourceCount===targetCount+exactFind;
+}
+export const exactBrandOrder=(source,target)=>{
+ const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>{
+  const printed=m[0],canonical=approvedBrandTerm(printed);
+  // The independently reviewed alias table is the only authority here.
+  // Match ASCII casing alone: marks, separators, unknown spellings, token
+  // counts and occurrence order remain exactly as printed.
+  return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;
+ });
+ return JSON.stringify(tokens(source))===JSON.stringify(tokens(target));
+};

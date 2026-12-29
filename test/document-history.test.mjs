@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {inflateHistory,makeDocumentHistory} from '../src/document-history.mjs';
 import {packRepeat,writeRepeatCache} from '../src/repeat-cache.mjs';
-import {flushFolderRemovals,makeLocalBackup,selectBackupRestore} from '../src/local-document-backup.mjs';
+import {flushFolderRemovals,flushFolderRecycleChanges,makeLocalBackup,selectBackupRestore} from '../src/local-document-backup.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const clone=structuredClone;
 function store(){
@@ -213,3 +213,100 @@ test('quarantine only an adjacent split peroxide reversal without mutating the s
  const storage=store(),h=storage.open(),{generation}=await h.snapshot();await h.save(doc(1),{generation});
  const before=storage.dump(),s=await h.snapshot({usage:true});assert.ok(s.storedBytes>0);assert.deepEqual(storage.dump(),before);assert.equal(Object.hasOwn(await h.snapshot(),'storedBytes'),false);assert.equal(s.documents.length,1);
  });
+
+test('translation-time hash-only association observation persists atomically with exact target, no restore authority',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(91);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('native page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'verified-current-relation'}],automaticStore:false,paintAuthority:false}];
+ assert.equal((await h.save({...x,associationEvidence},{generation,associationCurrent:()=>true})).saved,true);
+ const saved=await h.get(x);assert.deepEqual(saved.record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(x,{generation})).saved,true);assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ const wrong={...x,body:[{...x.body[0],result:['changed']}]};
+ await assert.rejects(h.save({...wrong,associationEvidence},{generation,associationCurrent:()=>true}),/指紋/);
+ assert.deepEqual((await h.get(x)).record.associationEvidence,associationEvidence);
+ assert.equal((await h.save(wrong,{generation})).saved,true);assert.equal((await h.get(x)).record.associationEvidence,undefined);
+});
+
+test('revoked live association cannot be durably bound even if target hash still matches',async()=>{
+ const storage=store(),h=storage.open(),{generation}=await h.snapshot(),x=doc(92);
+ const associationEvidence=[{edition:x.fileDigest,page:1,pageSHA:sha('page'),rows:[{ordinal:0,sourceSHA:sha(x.body[0].lines[0]),targetSHA:sha(x.body[0].result[0]),state:'existing-reviewed-context'}],automaticStore:false,paintAuthority:false}];
+ let calls=0;await assert.rejects(h.save({...x,associationEvidence},{generation,associationCurrent:()=>++calls===1}),/來源已變動/);assert.equal((await h.get(x)).record,null);
+});
+test('recycle atomically removes active saved document from reuse, restores exact data, and rejects stale and unconfirmed purge',async()=>{
+ const db=store(),h=db.open(),x=doc(3);let {generation}=await h.snapshot();
+ await h.save(x,{generation});const before=await h.read(x.key);const oldGeneration=generation;
+ ({generation}=await h.moveToRecycle(x.key,{generation}));
+ assert.equal(await h.read(x.key),null);assert.equal((await h.get(x)).record,null);assert.equal((await h.exportForBackup()).length,0);
+ assert.equal((await h.save(x,{generation})).reason,'deleted');
+ await assert.rejects(h.save(x,{generation:oldGeneration}),{name:'InvalidStateError'});
+ const [trash]=await h.recycleList();assert.equal(trash.key,x.key);assert.equal(trash.fileDigest,x.fileDigest);assert.equal(trash.recipe,x.recipe);
+ await assert.rejects(h.purgeRecycle(x.key,{generation,...trash}),{name:'InvalidStateError'});
+ ({generation}=await h.restoreRecycle(x.key,{generation,...trash}));
+ const restored=await h.read(x.key);assert.deepEqual(restored.sections,before.sections);assert.deepEqual(restored.imageSections,before.imageSections);assert.deepEqual(restored.layout,before.layout);
+ assert.deepEqual(await h.recycleList(),[]);
+ ({generation}=await h.moveToRecycle(x.key,{generation}));const [latest]=await h.recycleList();
+ await assert.rejects(h.purgeRecycle(x.key,{generation,...trash,confirmed:true}),{name:'InvalidStateError'});
+ ({generation}=await h.purgeRecycle(x.key,{generation,...latest,confirmed:true}));
+ assert.deepEqual(await h.recycleList(),[]);assert.equal((await h.save(x,{generation})).reason,'deleted');
+ assert.deepEqual(db.dump().docs.get(x.key),{key:x.key,state:'deleted'});
+});
+test('bulk recycle and restore queue preserve neighboring records and delete-after-restore retires stale backup restore',async()=>{
+ const db=store(),h=db.open(),a=doc(1),b=doc(2,{status:'draft'}),folderId='00000000-0000-0000-0000-000000000001';let {generation}=await h.snapshot();
+ await h.save(a,{generation});await h.save(b,{generation});
+ ({generation}=await h.moveAllToRecycle({generation,backupFolderId:folderId}));
+ assert.deepEqual((await h.snapshot()).documents,[]);assert.equal((await h.recycleList()).length,2);
+ const [removed]=await h.pendingFolderRecycleRemovals();assert.deepEqual(new Set(removed.keys),new Set([a.key,b.key]));
+ const row=(await h.recycleList()).find(x=>x.key===a.key);({generation}=await h.restoreRecycle(a.key,{generation,...row,backupFolderId:folderId}));
+ assert.deepEqual(await h.pendingFolderRestores(),[{folderId,keys:[a.key]}]);assert.equal((await h.read(a.key)).name,a.name);assert.equal(await h.read(b.key),null);
+ ({generation}=await h.moveToRecycle(a.key,{generation,backupFolderId:folderId}));assert.deepEqual(await h.pendingFolderRestores(),[]);assert.equal((await h.recycleList()).length,2);
+});
+test('recycle write failure leaves exact active or recoverable record unchanged',async()=>{
+ const db=store(),h=db.open(),x=doc(1);let {generation}=await h.snapshot();await h.save(x,{generation});db.quota(true);
+ await assert.rejects(h.moveToRecycle(x.key,{generation}),{name:'QuotaExceededError'});assert.equal((await h.read(x.key)).name,x.name);assert.deepEqual(await h.recycleList(),[]);
+ db.quota(false);({generation}=await h.moveToRecycle(x.key,{generation}));const [row]=await h.recycleList();db.quota(true);
+ await assert.rejects(h.restoreRecycle(x.key,{generation,...row}),{name:'QuotaExceededError'});assert.equal(await h.read(x.key),null);assert.deepEqual(await h.recycleList(),[row]);
+});
+test('offline recycle, reconnect, explicit restore, and purge maintain the same-folder barrier without resurrecting old snapshots',async()=>{
+ const {folders,storage,history,backup,folderId,generation:initial}=await previousAB();let generation=initial;const key=doc(2).key;
+ folders.setOnline(false);({generation}=await history.moveToRecycle(key,{generation,backupFolderId:folderId}));
+ assert.equal(await history.read(key),null);assert.deepEqual(await history.pendingFolderRecycleRemovals(),[{folderId,keys:[key]}]);
+ folders.setOnline(true);const restarted=storage.open();let verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());
+ assert.equal(verified.recoverable.includes(key),true);assert.equal(verified.documents.some(x=>x.key===key),false);
+ const [row]=await restarted.recycleList();({generation}=await restarted.restoreRecycle(key,{generation,...row,backupFolderId:folderId}));
+ verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());assert.equal(verified.removed.includes(key),false);assert.equal(verified.documents.some(x=>x.key===key),true);
+ ({generation}=await restarted.moveToRecycle(key,{generation,backupFolderId:folderId}));await flushFolderRecycleChanges(restarted,backup,await backup.load());
+ const [latest]=await restarted.recycleList();({generation}=await restarted.purgeRecycle(key,{generation,...latest,confirmed:true,backupFolderId:folderId}));
+ verified=await flushFolderRecycleChanges(restarted,backup,await backup.load());assert.equal(verified.removed.includes(key),true);assert.equal((verified.recoverable??[]).includes(key),false);assert.deepEqual(await restarted.recycleList(),[]);
+});
+
+
+test('single recycle and purge expose a durable exact tombstone without blocking unrelated active document',async()=>{
+ const h=store().open(),a=doc(1),b=doc(2);await h.save(a,{generation:0});await h.save(b,{generation:0});
+ let state=await h.moveToRecycle(a.key,{generation:0});let hit=await h.get(a);assert.equal(hit.record,null);assert.equal(hit.deleted,true);
+ assert.equal((await h.get(b)).deleted,false);assert.ok((await h.get(b)).record);assert.equal((await h.snapshot()).legacyBlocked,false);
+ const [row]=await h.recycleList();state=await h.purgeRecycle(a.key,{generation:state.generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true});
+ assert.equal((await h.get(a)).deleted,true);assert.equal((await h.get(b)).deleted,false);assert.equal((await h.save(a,{generation:state.generation})).reason,'deleted');
+});
+
+test('portable snapshot keeps active drafts and deleted rows, and local tombstones defeat subsequent older imports',async()=>{
+ const original=store().open(),fresh=store().open();
+ let generation=(await original.snapshot()).generation;
+ for(const n of [1,2,3,4])await original.save(doc(n,{status:n===2?'draft':'approved'}),{generation});
+ const old=await original.exportPortable();
+ await original.moveToRecycle(doc(3).key,{generation});
+ generation=(await original.snapshot()).generation;
+ await original.moveToRecycle(doc(4).key,{generation});
+ generation=(await original.snapshot()).generation;
+ const p=(await original.recycleList()).find(r=>r.key===doc(4).key);
+ await original.purgeRecycle(p.key,{generation,deletedAt:p.deletedAt,deletedGeneration:p.deletedGeneration,confirmed:true});
+ const current=await original.exportPortable();
+ await fresh.importPortable(current,{generation:0});
+ assert.equal((await fresh.read(doc(2).key)).status,'draft');
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).deleted,true);
+ await fresh.importPortable(old,{generation:(await fresh.snapshot()).generation});
+ assert.equal((await fresh.recycleList()).length,1);
+ assert.equal((await fresh.get(doc(4))).record,null);
+ assert.equal(await fresh.read(doc(3).key),null);
+ assert.match(JSON.stringify(await fresh.exportPortable()),/完整繁體中文/u);
+ assert.doesNotMatch(JSON.stringify(await fresh.exportPortable()),/SOURCE BODY|raw-file/u);
+});

@@ -24,9 +24,31 @@ export async function matchReviewedGroups(units,groups) {
   return out;
 }
 
+// Negative catalogue membership is a deterministic miss, not a proof that
+// the source needs no translation. Keep membership and lookup on the same
+// lexical module-owned table; this is not a file-name or normalized alias.
+function reviewedGroupsForPage(fileDigest,page){
+  if(typeof fileDigest!=='string'||!Object.hasOwn(scoped,fileDigest)||
+     (typeof page!=='number'&&typeof page!=='string'))return null;
+  const record=scoped[fileDigest];
+  return Object.hasOwn(record,page)?record[page]:null;
+}
+export function hasReviewedPdfPage(fileDigest,page){
+  const groups=reviewedGroupsForPage(fileDigest,page);
+  return Array.isArray(groups)&&groups.length>0;
+}
+// Expose existing completed group membership for the read-only residual queue.
+// No new entry, store authority, or change to existing runtime lookup.
+export async function reviewedPdfCompleteGroups(fileDigest,page,units){
+ const groups=reviewedGroupsForPage(fileDigest,page)??[],out=[];
+ for(const group of groups){
+  const matches=await matchReviewedGroups(units,[group]);
+  out.push({indices:group.map(([index])=>index),matched:matches.size===group.length?group.map(([index])=>({index,target:matches.get(units[index])})):null});
+ }
+ return out;
+}
 export function lookupReviewedPdfPage(fileDigest,page,units) {
-  const record=Object.hasOwn(scoped,fileDigest)?scoped[fileDigest]:null;
-  return matchReviewedGroups(units,record?.[page]);
+  return matchReviewedGroups(units,reviewedGroupsForPage(fileDigest,page));
 }
 
 const scoped=Object.freeze({

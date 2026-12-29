@@ -12,7 +12,7 @@ test('exact frozen KLA preserve-source failure uses one contextual call without 
     maintenanceContext:true,
     contextualRetry:async x=>{fallback.push(x);return knownRealOutput;},
   });
-  assert.equal(r.text,'7.2.6 如果您想匯出或稍後存取您的掃描資料（scan data），請儲存它。');
+  assert.equal(r.text,'7.2.6 如果您想匯出或稍後存取您的掃描資料，請儲存它。');
   assert.equal(r.untranslated,false);
   assert.equal(r.review,true);
   assert.equal(r.retryKind,'contextual-data-retention');
@@ -39,7 +39,7 @@ test('number, condition, object, both operations, timing and action are all inde
    const r=await renderText(knownSource,terms,async s=>s,{maintenanceContext:true,contextualRetry:async()=>bad});
    assert.equal(r.untranslated,false,bad);
    assert.equal(r.retryKind,'verified-data-retention',bad);
-   assert.match(r.text,/^7\.2\.6 如想匯出或稍後存取掃描資料（scan data），請儲存這份資料。$/u,bad);
+   assert.match(r.text,/^7\.2\.6 如想匯出或稍後存取掃描資料，請儲存這份資料。$/u,bad);
  }
 });
 
@@ -47,7 +47,7 @@ test('reuses another glossary object/verb pair and retains section-prefix order'
  const source='A.2 Save the measurement data if you need to print it or review it later.';
  const r=await renderText(source,terms,s=>s,{maintenanceContext:true,contextualRetry:async()=>'A.2 若您需要列印或稍後查看量測資料，請儲存它。'});
  assert.equal(r.untranslated,false);
- assert.match(r.text,/^A\.2 若您需要列印或稍後查看量測資料（measurement data），請儲存它。$/u);
+ assert.match(r.text,/^A\.2 若您需要列印或稍後查看量測資料，請儲存它。$/u);
 });
 
 test('closed grammar works without runtime; unknown and safety cases do not enter it', async()=>{

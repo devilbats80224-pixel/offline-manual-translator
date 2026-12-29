@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {screenReading,tryTargetRepair,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
+import {screenReading,tryTargetRepair,sourceBoundDraftMemo,readSourceBoundDraft,rememberSourceBoundDraft,revalidateOrdinaryStoredDraft,ordinaryStoredQualityNeedsCheck,pageCoverage,uploadCoverage,recordImageCoverage,imageCoverage,captureImageCoverageContext,captureOutputCoverageContext,outputCoverageCurrent,pageSourceContextCurrent,ownPageSourceContextCurrent,nativeAssociationGraphOwn,captureDocumentSourceContext,captureOcrSourceContext,ocrSourceContextCurrent} from '../src/upload-coverage.mjs';
 test('unchanged screen distinguishes exact literal, prose, missing, partial and quality',()=>{
  assert.equal(screenReading('https://example.test','https://example.test').state,'exact-printed-literal');
  assert.equal(screenReading('40 nm','40 nm').state,'exact-printed-literal');
@@ -33,6 +33,8 @@ test('one targeted draft retry on existing route, rejects stale, wrong unit, inc
  assert.equal(await tryTargetRepair({...args,source:'IPA'}),draft);
  const qualityOnly={text:'使用水',untranslated:false};assert.equal(await tryTargetRepair({...args,source:'Use DI water',draft:qualityOnly}),qualityOnly);
  assert.equal(await tryTargetRepair({...args,draft:{...draft,verifiedProcedure:true}}).then(r=>r.verifiedProcedure),true);
+ const list={text:'* 電氣連接器 * Unknown Bracket * 橡膠密封件',untranslated:true,review:true,caution:true,issue:'structured-safety-list-review'};
+ assert.equal(await tryTargetRepair({...args,source:'* Electrical Connectors * Unknown Bracket * Rubber Seals',draft:list,alternate:async()=>{throw Error('whole list alternate must not replace item proof');}}),list);
  assert.equal(calls,2);
 });
 
@@ -50,10 +52,10 @@ test('fresh OCR occurrence ledger cannot be asserted by a restored or changed ro
  assert.equal(imageCoverage(doc,1,section,revision).length,2);
  assert.equal(imageCoverage(doc,1,{...section},revision),null);
  assert.equal(imageCoverage({...doc},1,section,revision),null);
- assert.equal(uploadCoverage(doc,[],[section],{revision}).imageObserved,2);
+ const audit=uploadCoverage(doc,[],[section],{revision});assert.equal(audit.imageObserved,2);assert.equal(audit.imageOwnerBound,1);assert.deepEqual(audit.imagePlacementCounts,{candidate:1,unplaced:1});assert.deepEqual(audit.imagePlacementReasonCounts,{"special-reading":2});assert.deepEqual(audit.imagePreviewReasonCounts,{"not-attempted":2});assert.deepEqual(audit.imageReasonRows.map(r=>[r.ordinal,r.ownerBound,r.placementReason,r.previewReason]),[[1,true,"special-reading","not-attempted"],[2,false,"special-reading","not-attempted"]]);
  section.result[1]='其他';
  assert.equal(imageCoverage(doc,1,section,revision),null);
- assert.equal(uploadCoverage(doc,[],[section],{revision}).imageSourceUnknown,1);
+ const stale=uploadCoverage(doc,[],[section],{revision});assert.equal(stale.imageSourceUnknown,1);assert.equal(stale.imageOwnerBound,0);assert.deepEqual(stale.imagePlacementCounts,{});assert.deepEqual(stale.imagePlacementReasonCounts,{});assert.deepEqual(stale.imagePreviewReasonCounts,{});assert.equal(stale.imageReasonRows,null);
 });
 test('appended image source/target count and forged diagnostics cannot hide extra row',()=>{
  const {doc,section,observations,revision,options}=fresh();
@@ -196,4 +198,170 @@ test('OCR held physical strip member identities are included in live source cust
  labels[0].graphicMemberIDs[1][0]=16;assert.equal(ocrSourceContextCurrent(t,labels),false);
  labels[0].graphicMemberIDs[1][0]=15;assert.ok(ocrSourceContextCurrent(t,labels));
  labels[0].sourceGroupedObservation=false;assert.equal(ocrSourceContextCurrent(t,labels),false);
+});
+
+test('actual core exact English echo is already explicitly failed and uses existing alternate once',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ const source='The panel is visible with the indicator.',target='面板可見。 '+source;
+ let calls=0,alternates=0;
+ const draft=await renderText(source,new Map(),async()=>{calls++;return target;},{maintenanceContext:true});
+ assert.deepEqual(screenReading(source,target,{maintenance:true}),{state:'quality-screen',issues:['english-clause-left']});
+ assert.equal(calls,1);assert.equal(draft.untranslated,true);assert.equal(draft.text,source);assert.equal(draft.issue,'english-clause-left');
+ const args={source,draft,maintenance:true,eligible:true,current:()=>true,alternate:async()=>{alternates++;return {text:'面板與指示器清楚可見。',issue:'native-sentence-draft'};},accept:()=>true};
+ const fixed=await tryTargetRepair(args);
+ assert.equal(alternates,1);assert.equal(fixed.text,'面板與指示器清楚可見。');assert.equal(fixed.verifiedProcedure,false);
+ const qualityOnly={text:target,review:true,caution:false};
+ assert.equal(await tryTargetRepair({...args,draft:qualityOnly}),qualityOnly);assert.equal(alternates,1,'screen-only observation is not a second provider request');
+});
+
+function boundFixture(source='The panel is visible with the indicator.'){
+ const mk=()=>({text:source,orig:source,boxes:[{x:1,y:2,w:3,h:4}]});
+ const doc={fileDigest:'a'.repeat(64),renderComparison(){},sections:[{p:1,units:[mk(),mk()]},{p:2,units:[mk()]}]};
+ let revision=['terms','correction-1'];const whole=captureDocumentSourceContext(doc);
+ const proof=(page=1,ordinal=0)=>({token:captureImageCoverageContext(doc,page,revision,whole),doc,page,ordinal,revision:()=>revision});
+ return {doc,whole,proof,setRevision:r=>revision=r};
+}
+test('memo stores only final screened exact occurrence after repair, rejects unresolved/quality/revision/foreign context and restore',()=>{
+ const source='The panel is visible with the indicator.',x=boundFixture(source),cache=new Map(),memo=sourceBoundDraftMemo(cache,'terms',x.whole);
+ const args={proof:x.proof(),source,maintenance:true,current:()=>true,accept:()=>true};
+ const clean={text:'面板與指示器清楚可見。',review:true,caution:false,verifiedProcedure:false,untranslated:false};
+ for(const draft of [{...clean,untranslated:true},{...clean,text:'面板可見。 '+source},{...clean,issue:'missing-condition'},{...clean,privateReviewedSlot:true},{...clean,caution:true},{...clean,verifiedProcedure:true},{...clean,verifiedProcedure:true,caution:true},{...clean,issue:'native-quality-repair-draft'},{...clean,issue:'native-sentence-draft'},{...clean,held:true},{...clean,provisional:true}]){
+  assert.equal(rememberSourceBoundDraft(memo,'row',draft,args),false);
+ }
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ const copy=readSourceBoundDraft(memo,'row',args);assert.deepEqual(copy,clean);copy.text='changed';
+ assert.deepEqual(readSourceBoundDraft(memo,'row',args),clean);
+ // same source text, different physical occurrence/context cannot borrow even
+ // a deliberately identical caller key.
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof(2,0)}),null);
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof(1,1)}),null);
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,args),true);
+ x.setRevision(['terms','correction-2']);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof()}),null);
+ x.setRevision(['terms','correction-1']);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:x.proof()}),null,'revoked entry does not resurrect on restored values');
+ assert.equal(rememberSourceBoundDraft(memo,'row',clean,{...args,proof:x.proof()}),true);
+ const restored=boundFixture(source),other=sourceBoundDraftMemo(cache,'terms',restored.whole);
+ assert.notEqual(other,memo);assert.equal(readSourceBoundDraft(other,'row',{...args,proof:restored.proof()}),null);
+ assert.equal(readSourceBoundDraft(memo,'row',{...args,proof:restored.proof()}),null);
+ assert.equal(sourceBoundDraftMemo(cache,'terms',{}),null);
+ assert.equal(rememberSourceBoundDraft(other,'forged',clean,{...args,proof:restored.proof()}),true);
+ other.set('forged',{...other.get('forged')});
+ assert.equal(readSourceBoundDraft(other,'forged',{...args,proof:restored.proof()}),null);
+});
+test('actual fresh app path reads exact source-bound memo and writes only after alternate and whole single-piece screen',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf('async function resolveDraft(u,lane)'),b=app.indexOf('\n      async function computePageDrafts(first,count){',a);
+ assert.ok(a>=0&&b>a,'exact draft-producing scope boundary');
+ const body=app.slice(a,b);
+ assert.match(body,/return \{units:s\.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext\?officeCurrent:null,modelBatchCurrent:\(\)=>batchCurrent\(\)&&nativeSelectionEpoch===batchSelectionEpoch&&!!alternatePageContext&&pageSourceContextCurrent\(alternatePageContext,coverageDoc,s\.p,coverageRevision\(j\)\),association:\{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc\.renderComparison\?alternatePageContext:null,pairCommitCurrent\},reviewedCompleteAssociations\};/);
+ assert.match(body,/readSourceBoundDraft\(cache,cacheKey,memoArgs\)/);
+ assert.doesNotMatch(body,/cache\.set\(cacheKey,a\)/);
+ assert.doesNotMatch(body,/rememberSourceBoundDraft\(/);
+ const c=app.indexOf('for(const {u,a:draft,remembered,builtinText,autoHit,fallbackCurrent',b),d=app.indexOf('if(!focus&&exactPrivateSlotsFor(j))',c);
+ assert.ok(c>b&&d>c,'exact later publication scope boundary');
+ const commit=app.slice(c,d);
+ assert.match(commit,/u.put\(a.text\);[\s\S]*?rememberSourceBoundDraft/);
+ assert.match(commit,/memoCommit&&a===draft&&u.tr===a.text/);
+ assert.match(body,/cacheableFresh=pieces.length===1&&!pieces.some/);
+ assert.match(body,/composeSemanticChunkDraft\(source,parts,pieces,\{maintenance,current:chunkCurrent\}\)/);
+ assert.match(body,/a.issue!=='whole-source-group-unproved'/);
+ assert.match(body,/fallbackCurrent=cachedDraft\?same:chunkCurrent&&!a.untranslated\?chunkCurrent:null/);
+ assert.ok(body.indexOf('const remembered=')<body.indexOf('readSourceBoundDraft'));
+ assert.match(body,/current:\(\)=>same\(\)&&!reviewedMemoryOverride\(j,u\)/);
+});
+
+test('ordinary stored quality candidates are repaired by fresh core or held; verified authority and stale source are not repainted',async()=>{
+ const {renderText}=await import('../src/core.mjs');
+ for(const [source,old,good] of [
+  ['The panel is visible with the indicator.','面板可見。 The panel is visible with the indicator.','面板與指示器清楚可見。'],
+  ['The panel is visible with the indicator.','The panel is visible with the indicator.','面板與指示器清楚可見。'],
+  ['The layer is 30 nm thick.','薄膜厚度為 30 mm。','薄膜厚度為 30 nm。'],
+  ['Wait until the indicator is visible.','指示器可見。','等待直到指示器可見。']
+ ]){
+  const x=boundFixture(source),context={maintenance:true};
+  assert.equal(screenReading(source,old,context).state,source===old?'unchanged-needs-role-review':'quality-screen');
+  // Old ordinary restore only applied the unrelated-domain guard, then put.
+  const {guardDomainSenseDraft}=await import('../src/domain-candidate-admission.mjs');
+  assert.equal(guardDomainSenseDraft(source,{text:old}).text,old,'prior ordinary restore admitted the stale reading');
+  let called=0;const args={source,target:old,context,proof:x.proof(),current:()=>true,accept:()=>true,repair:async text=>{called++;return renderText(text,new Map(),async()=>good,{maintenanceContext:true})}};
+  assert.equal(await revalidateOrdinaryStoredDraft({...args,approved:true}),null);
+  assert.equal(called,0);
+  assert.equal((await revalidateOrdinaryStoredDraft({...args,repair:undefined})).untranslated,true);
+  const result=await revalidateOrdinaryStoredDraft(args);
+  assert.equal(result.untranslated,false,source);assert.equal(result.text,good);assert.equal(called,1);
+  assert.equal((await revalidateOrdinaryStoredDraft(args)).untranslated,true);assert.equal(called,1);
+  const y=boundFixture(source);
+  const stale=await revalidateOrdinaryStoredDraft({...args,proof:y.proof(),repair:async()=>{y.doc.sections[1].units[0].boxes[0].x++;return {text:good}}});
+  assert.equal(stale.untranslated,true);assert.equal(stale.text,source);
+ }
+});
+test('actual restore and partial paths use stored quality revalidation before paint and final source recheck',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const restore=app.slice(app.indexOf('const restoredMaintenance='),app.indexOf('j.sections=receipt;'));
+ assert.ok(restore.indexOf('await recheckStoredOrdinary')>=0);
+ assert.ok(restore.indexOf('await recheckStoredOrdinary')<restore.indexOf('else put(u,restoredRow.result[k])'));
+ assert.match(restore,/if\(storedChecked&&\(!receiptCurrent\(\)\|\|storedToken&&!pageSourceContextCurrent/);
+ const partial=app.slice(app.indexOf('const partialLines='),app.indexOf('let caution=false,review=false;',app.indexOf('const partialLines=')));
+ assert.ok(partial.indexOf('await recheckStoredOrdinary')>=0);
+ assert.match(partial,/storedChecked&&\(JSON.stringify\(cached\)!==cachedStamp\|\|storedToken&&!pageSourceContextCurrent/);
+ assert.match(app,/if\(fullSopOffline\|\|j.storedQualityHeld\|\|!\$\('repeat-enabled'\)/);
+});
+
+test('approved literal stays unchanged while an unproved printed identity is held without inference',async()=>{
+ for(const [source,needs] of [['https://example.test',false],['40 nm',false],['LAM 2400',true]]){
+  const x=boundFixture(source),context={maintenance:true};
+  assert.equal(ordinaryStoredQualityNeedsCheck(source,source,context),needs);
+  let calls=0;
+  const result=await revalidateOrdinaryStoredDraft({source,target:source,context,proof:x.proof(),current:()=>true,accept:()=>true,repair:async()=>{calls++;return {text:'錯誤替代'};}});
+  assert.equal(calls,0);assert.equal(result?.untranslated??false,needs);
+ }
+});
+test('actual final restore and partial commit predicates reject same-ref content mutation after successful recheck',async()=>{
+ const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const restore=app.slice(app.indexOf('const restoredMaintenance='),app.indexOf('j.sections=receipt;'));
+ const partial=app.slice(app.indexOf('const partialLines='),app.indexOf('let caution=false,review=false;',app.indexOf('const partialLines=')));
+ const restoreCondition=restore.match(/if\((storedChecked[^\n]+?)\)throw Error\('原始頁面或用語已變更/)[1];
+ const partialCondition=partial.match(/if\((signal.aborted[^\n]+?)\)throw Error\('原始頁面或用語已變更/)[1];
+ const originalReceipt={result:['原譯']},receipt=[originalReceipt],receiptStamp=JSON.stringify(originalReceipt);
+ const receiptCurrent=()=>receipt[0]===originalReceipt&&JSON.stringify(originalReceipt)===receiptStamp;
+ const restoreHeld=new Function('storedChecked','receiptCurrent','storedToken','pageSourceContextCurrent','j','sourcePage','coverageRevision','return '+restoreCondition);
+ const partialHeld=new Function('signal','partial','reviewedMemory','footerCurrent','storedChecked','cached','cachedStamp','storedToken','pageSourceContextCurrent','j','s','coverageRevision','return '+partialCondition);
+ const cached={result:['原譯']},cachedStamp=JSON.stringify(cached);
+ const p=()=>partialHeld({aborted:false},{current:()=>true},{current:()=>true},[],true,cached,cachedStamp,{},()=>true,{doc:{}},{p:1},()=>[]);
+ const r=()=>restoreHeld(true,receiptCurrent,{},()=>true,{doc:{}},{p:1},()=>[]);
+ assert.equal(r(),false);assert.equal(p(),false);
+ await Promise.resolve();originalReceipt.result[0]='後續同物件異動';cached.result[0]='後續同物件異動';
+ assert.equal(r(),true);assert.equal(p(),true);
+});
+
+test('private complete native source own graph reuse preserves page revision, exact geometry and original unrelated source',()=>{
+ const make=(p)=>({p,label:'page'+p,view:{rotation:0,width:612,height:792,transform:[1,0,0,-1,0,792],viewBox:[0,0,612,792]},units:[{text:'Native source '+p,orig:'Native source '+p,tr:null,boxes:[{text:'Native source '+p,orig:'Native source '+p,x:10,y:20,w:30,h:12,noOverlay:false,styleRuns:[{text:'Native',bold:false,ink:'#2c2e35'}]}]}]});
+ const sections=Array.from({length:7},(_,i)=>make(i+1)),doc={fileDigest:'exact',sections},rev=[1],whole=captureDocumentSourceContext(doc),token=captureImageCoverageContext(doc,2,rev,whole);
+ const current=()=>ownPageSourceContextCurrent(token,doc,2,rev);assert.ok(current());for(let i=0;i<64;i++)assert.ok(current());
+ assert.equal(ownPageSourceContextCurrent(token,{...doc},2,rev),false);assert.equal(ownPageSourceContextCurrent(token,doc,1,rev),false);assert.equal(ownPageSourceContextCurrent(token,doc,2,[2]),false);
+ const u=sections[6].units[0],b=u.boxes[0],style=b.styleRuns[0];
+ u.tr='譯文';assert.ok(current(),'unrelated mutable translation does not change native source');
+ u.text='Foreign';assert.equal(current(),false);u.text=u.orig;assert.ok(current());
+ b.x+=1;assert.equal(current(),false);b.x-=1;assert.ok(current());
+ style.bold=true;assert.equal(current(),false);style.bold=false;assert.ok(current());
+ b.styleRuns=[{...style}];assert.ok(current(),'equivalent source graph replacement is checked by old exact fallback');
+ const old=b.styleRuns;b.styleRuns.length=2;assert.equal(current(),false);old.length=1;assert.ok(current());
+ let getters=0;Object.defineProperty(b,'x',{get(){getters++;return 10;},configurable:true});assert.equal(current(),false);assert.equal(getters,0);
+ Object.defineProperty(b,'x',{value:10,writable:true,enumerable:true,configurable:true});assert.ok(current());
+ const saved=sections[6];sections[6]=make(7);assert.equal(current(),false);sections[6]=saved;assert.ok(current());
+ assert.ok(nativeAssociationGraphOwn(doc)&&pageSourceContextCurrent(token,doc,2,rev));
+});
+
+test('mounted cooperative coverage evaluates same rows, yields only existing checkpoints and holds source mutation',async()=>{
+ const {pageCoverageYielding}=await import('../src/upload-coverage.mjs'),doc={fileDigest:'a'.repeat(64),sections:[{p:1,units:[{text:'Wait four minutes',orig:'Wait four minutes'},{text:'Clean the panel',orig:'Clean the panel'}]}]},section={lines:['Wait four minutes','Clean the panel'],result:['等待四分鐘','清潔面板'],unresolved:[false,false]};
+ const expected=pageCoverage(doc,0,section),seen=[];assert.deepEqual(await pageCoverageYielding(doc,0,section,{current:()=>true,checkpoint:()=>{seen.push('yield');return Promise.resolve(true);}}),expected);assert.equal(seen.length,2);
+ const drift=await pageCoverageYielding(doc,0,section,{current:()=>true,checkpoint:()=>Promise.resolve().then(()=>{section.result[1]='foreign';return true;})});assert.equal(drift,null);
+});
+
+test('uncertain source observation role remains bound in the actual OCR context',()=>{
+ const labels=[{text:'Control label',kind:'label',confidence:35,readingOnly:true,lowConfidenceSourceObservation:true}];
+ const token=captureOcrSourceContext(labels);assert.equal(ocrSourceContextCurrent(token,labels),true);
+ labels[0].lowConfidenceSourceObservation=false;assert.equal(ocrSourceContextCurrent(token,labels),false);
 });

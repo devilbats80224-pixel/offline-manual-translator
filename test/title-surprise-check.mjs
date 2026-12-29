@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {learningKey,addLearningHints,serializeLearningQueue} from '../src/learning-queue.mjs';
 
 export async function verifyTitleSurprise(p){
@@ -66,7 +66,8 @@ export async function verifyFlatToolsOptIn(browser,profile,url){
   const learn=p.locator('#learning-review');
   assert.equal(await learn.isVisible(),true);
   assert.equal(await p.locator('#public-research').isVisible(),false,'No unrelated lookup form on a user setting page');
-  assert.equal(await p.locator('#learning-collect').isChecked(),true);
+  assert.equal(await p.locator('#learning-collect').isChecked(),false,'Legacy opt-in cannot activate optional queue capture by itself');
+  await setTestWorkflowState(p,'learning-collect',true);
   assert.match(await p.locator('#learning-count').textContent(),/待核對 1 筆/u);
   assert.equal(await queue.count(),1);
   assert.match(await queue.first().textContent(),/Synthetic item for optional local review\./);
@@ -76,7 +77,7 @@ export async function verifyFlatToolsOptIn(browser,profile,url){
   assert.equal(await p.locator('.relation-row').count(),0,'review evidence is not a verified pair');
   await openAdvanced(p,'learning-export');
   assert.equal(await queue.count(),1,'reopening the relevant pane retains opt-in records');
-  await openAdvanced(p,'learning-collect');await p.locator('#learning-collect').uncheck();
+  await setTestWorkflowState(p,'learning-collect',false);
   assert.equal(await queue.count(),0);
   assert.equal(await p.locator('#learning-export').isEnabled(),false);
   assert.equal(await p.evaluate(key=>localStorage.getItem(key+'.enabled'),learningKey),'off');

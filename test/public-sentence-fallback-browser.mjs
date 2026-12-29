@@ -25,7 +25,7 @@ const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;
 try{
  browser=await (profile==='ios-webkit'?webkit:chromium).launch(profile==='ios-webkit'?{}:{executablePath:process.env.CHROME_PATH});
- for(const mode of ['valid','changed','no-hit','reversed','opt-out','not-enabled']){
+ for(const mode of ['valid','changed','no-hit','reversed','opt-out','legacy-off']){
   const ctx=await browser.newContext({...profile==='ios-webkit'?devices['iPhone 13']:profile==='android-chromium'?devices['Pixel 7']:{},serviceWorkers:'block'});
   await ctx.addInitScript(({d,profile})=>{
    if(profile!=='desktop')window.Translator={availability(){throw Error('mobile cannot activate native pack');}};
@@ -50,23 +50,16 @@ try{
    if(req.isNavigationRequest()&&req.url()===url)return r.continue();
    if(target.origin!=='https://api.mymemory.translated.net')return r.abort();
    calls++;assert.equal(req.method(),'GET');assert.equal(req.postData(),null);assert.equal(target.searchParams.get('q'),sentence);
-   const value=mode==='valid'?expected:mode==='reversed'?'零件 AB-995 上的薄膜厚度為 30 mm。':'';
+   const value=['valid','legacy-off'].includes(mode)?expected:mode==='reversed'?'零件 AB-995 上的薄膜厚度為 30 mm。':'';
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
   });
+  if(mode==='legacy-off')await ctx.addInitScript(()=>{localStorage.setItem('paperflow.public-sentence-translation.v1.enabled','off');localStorage.setItem('paperflow.verified-public-catalog.v1.auto.enabled','off');});
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
   const backup=p.locator('#public-sentence-enable');
-  await expect(backup).not.toBeChecked();
-  if(mode!=='not-enabled'){
-   await openUtility(p,'settings');
-   
-   const auto=p.locator('#public-auto');
-   const lookupState=await auto.isChecked();
-   await backup.check();
-   assert.equal(await auto.isChecked(),lookupState,'setting the provider must not change automatic lookup');
-   await p.reload({timeout:90000});
-   await expect(backup).toBeChecked();
-   assert.equal(await auto.isChecked(),lookupState,'lookup setting remains independent after reload');
-  }
+  await expect(backup).toBeChecked();
+  await expect(backup).toBeHidden();
+  assert.equal(await p.locator('#public-auto').isChecked(),true,'Automatic lookup is a basic workflow');
+  if(mode==='legacy-off'){await p.reload({timeout:90000});await expect(backup).toBeChecked();assert.equal(await p.locator('#public-auto').isChecked(),true);}
   if(mode==='opt-out')await p.locator('#public-auto').evaluate(x=>x.checked=false);
   if(profile!=='desktop')await expect(p.locator('#native-fallback-options')).toBeHidden();
   await p.locator('#file').setInputFiles({name:'generated-fallback.pdf',mimeType:'application/pdf',buffer:mode==='changed'?altered:original});
@@ -77,10 +70,10 @@ try{
   await p.locator('#save').click();
   const pdf=await PDFDocument.load(await readFile(await (await event).path()));
   const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
-  assert.equal(pixels[0]!==pixels[1],mode==='valid',mode);
-  assert.equal(overlays,mode==='valid'?1:0,mode);
-  assert.equal(calls,['changed','opt-out','not-enabled'].includes(mode)?0:1,mode);
-  if(mode==='valid')await expect(p.locator('#results')).toContainText(expected);
+  assert.equal(pixels[0]!==pixels[1],['valid','legacy-off'].includes(mode),mode);
+  assert.equal(overlays,['valid','legacy-off'].includes(mode)?1:0,mode);
+  assert.equal(calls,['changed','opt-out'].includes(mode)?0:1,mode);
+  if(['valid','legacy-off'].includes(mode))await expect(p.locator('#results')).toContainText(expected);
   await ctx.close();
  }
  console.log('mock public GET is limited to exact eligible sentence; accepted preview/export, refusal stays original');

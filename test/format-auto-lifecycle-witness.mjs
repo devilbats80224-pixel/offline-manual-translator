@@ -4,7 +4,7 @@
 export function installFormatAutoLifecycleWitness(){
  const started=performance.now(), now=()=>Math.max(0,Math.min(600000,Math.floor(performance.now()-started)));
  let active=true;
- const operations=Object.create(null), timeline=[], maxima={workers:0,errors:0,terminated:0,overflow:0};
+ const operations=Object.create(null), timeline=[], maxima={workers:0,errors:0,terminated:0,overflow:0};let firstOcrLoad=null;
  const cap=n=>Math.min(10000,n+1);
  const names=['ocr-load','ocr-language','ocr-init','ocr-parameters','ocr-recognize','translation-prepare','translation-inference','translation-asset','pdf-page','pdf-operators','pdf-text','native-review','native-scoped','native-global-reply','canvas-draw','canvas-read'];
  const bucket=k=>operations[k]??=( {posts:0,replies:0,rejected:0,progress:0,lastPost:null,lastReply:null,lastProgress:null} );
@@ -12,6 +12,7 @@ export function installFormatAutoLifecycleWitness(){
   if(!active||!names.includes(k))return;
   const v=bucket(k),field=kind==='posts'?'lastPost':kind==='progress'?'lastProgress':'lastReply';
   v[kind]=cap(v[kind]);v[field]=now();
+  if(k==='ocr-load'&&kind==='posts'&&!firstOcrLoad)firstOcrLoad={atMs:v[field],queue:[...document.querySelectorAll('#queue .doc-tab')].slice(0,8).map(tab=>tab.dataset.stage==='ready'?'ready':tab.dataset.stage==='pending'?'pending':'other')};
  }
  const ocr={load:'ocr-load',loadLanguage:'ocr-language',initialize:'ocr-init',setParameters:'ocr-parameters',recognize:'ocr-recognize'};
  const pdf={GetPage:'pdf-page',GetOperatorList:'pdf-operators',GetTextContent:'pdf-text'};
@@ -111,6 +112,6 @@ export function installFormatAutoLifecycleWitness(){
  Object.defineProperty(globalThis,'__formatAutoLifecycleWitness',{value(){
   clearInterval(timer);sample();active=false;
   const elapsed=now();
-  return {elapsedMs:elapsed,...maxima,operations:Object.fromEntries(Object.entries(operations).map(([key,v])=>[key,{posts:v.posts,replies:v.replies,rejected:v.rejected,progress:v.progress,lastPostAgeMs:v.lastPost===null?null:elapsed-v.lastPost,lastReplyAgeMs:v.lastReply===null?null:elapsed-v.lastReply,lastProgressAgeMs:v.lastProgress===null?null:elapsed-v.lastProgress}])),timeline};
+  return {elapsedMs:elapsed,...maxima,firstOcrLoad,operations:Object.fromEntries(Object.entries(operations).map(([key,v])=>[key,{posts:v.posts,replies:v.replies,rejected:v.rejected,progress:v.progress,lastPostAgeMs:v.lastPost===null?null:elapsed-v.lastPost,lastReplyAgeMs:v.lastReply===null?null:elapsed-v.lastReply,lastProgressAgeMs:v.lastProgress===null?null:elapsed-v.lastProgress}])),timeline};
  },configurable:true});
 }

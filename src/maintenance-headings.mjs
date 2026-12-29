@@ -74,9 +74,13 @@ export function readMaintenanceHeading(raw){
  if(amat)return amat[1]+' 腔室預防保養流程'+trailer(amat);
  const tel=text.match(fullTelHeading);
  if(tel)return tel[1]+' 腔室板與內壁的清潔保養流程'+trailer(tel);
- if(/^LAM 9600 METAL ETCH$/iu.test(raw.normalize('NFKC').trim().replace(/\s+/gu,' ')))return 'Lam 9600 金屬蝕刻';
+ // The closed title grammar identifies the process, not the printed model's
+ // spelling. Capture that spelling from the original source, before
+ // normalization; never synthesize a vendor case or model token.
+ const lamModel=raw.trim().match(/^(LAM[ \t]+9600)(?=[ \t])/iu)?.[1];
+ if(lamModel&&/^LAM 9600 METAL ETCH$/iu.test(text))return lamModel+' 金屬蝕刻';
  const lam=lam9600MetalHeading(raw);
- if(lam)return 'Lam 9600 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
+ if(lamModel&&lam)return lamModel+' 金屬蝕刻'+(lam[1]?'深度清潔保養流程':'預防保養流程')+(lam[2]?'（續）':'')+(lam[3]?'：':'');
  const scope=scopeOf(raw);
  if(!scope)return null;
  const {item,action,colon}=scope;

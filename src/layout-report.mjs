@@ -28,11 +28,11 @@ export function pdfWrapAtoms(text,styleTargets=[]){
 // The actual layout path uses this fitter for both original rectangles and
 // verified wider rectangles. Preserve the existing readable ratio/floor and
 // never split a protected atom or move the supplied source anchor.
-export function fitPdfRows({boxes,glyphs,scale,measureFor}){
- for(const ratio of [1,.93,.86,.79,.72,.65]){
+export function fitPdfRows({boxes,glyphs,scale,measureFor,absoluteSize=null}){
+ for(const ratio of Number.isFinite(absoluteSize)?[absoluteSize/Math.min(...boxes.map(b=>b.h))]:[1,.93,.86,.79,.72,.65]){
   const draw=[];let at=0;
   for(const box of boxes){
-   const size=box.h*ratio,max=box.w*scale-.6;
+   const size=Number.isFinite(absoluteSize)?absoluteSize:box.h*ratio,max=box.w*scale-.6;
    if(size<4.8||max>6400||box.h*scale>1200)break;
    const measure=measureFor(box,size);let line='';
    while(at<glyphs.length&&measure(line+glyphs[at])<=max)line+=glyphs[at++];
@@ -67,4 +67,27 @@ export function officeReflowRisk(source,translation){
     return {sourceLines:a.length,translatedExplicitLines:b.length,sourceWidthUnits:from,translatedWidthUnits:to};
   }
   return null;
+}
+
+// Same-list typography is a source-geometric concern: only consecutive
+// counted SKU rows of one aligned column share a readable visual point size.
+// Different headings, lists, slopes or unknown identifiers remain independent.
+export function contiguousUniformBomGroups(units){
+ const groups=[],parse=u=>{
+  const m=u?.orig?.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u),v=u?.tr?.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u),b=u?.boxes?.[0];
+  return m&&v&&m[1]===v[1]&&m[2]===v[2]&&/\p{Script=Han}/u.test(v[3])&&u.boxes.length===1&&!b.noOverlay&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.h>=8?{unit:u,box:b}:null;
+ };
+ let group=[];const close=()=>{if(group.length>=3)groups.push(group);group=[];};
+ for(const u of units){const r=parse(u),last=group.at(-1);if(!r){close();continue;}
+  if(last&&(Math.abs(r.box.x-last.box.x)>1.5||last.box.y-r.box.y<Math.min(r.box.h,last.box.h)*.75||last.box.y-r.box.y>Math.max(r.box.h,last.box.h)*1.6||Math.abs(r.box.h-last.box.h)>2))close();group.push(r);
+ }close();return groups;
+}
+export function uniformBomGroupFit(rows,measure){
+ if(!rows?.length||rows.some(r=>!r.boxes?.length||r.boxes.length!==1))return null;
+ const base=Math.min(...rows.map(r=>r.boxes[0].h));
+ for(const ratio of [1,.96,.92,.88,.84]){
+  const size=base*ratio;if(size<8.4)continue;
+  const choices=rows.map(r=>[r.full,r.compact].filter(Boolean).find(t=>measure(t,size,r)<=r.boxes[0].w));
+  if(choices.every(Boolean))return {size,rows:rows.map((r,i)=>({...r,text:choices[i]}))};
+ }return null;
 }

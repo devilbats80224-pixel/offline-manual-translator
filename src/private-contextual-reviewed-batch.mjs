@@ -1,3 +1,4 @@
+import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
@@ -84,6 +85,118 @@ export async function verifyContextualSlot(entry,{scope,doc,section,unit,index,p
  const neighbors=await contextualUnitNeighbors(doc,section,index);
  return !!neighbors&&equal(neighbors,b.neighbors)&&pageSha===b.pageSha&&await digest(entry.source)===b.unitSha&&await digest(entry.translation)===b.targetSha&&
   await digest(JSON.stringify(bindingData(scope,b)))===b.reviewSha&&await digest(JSON.stringify(approvalData(scope,b)))===b.approvalSha;
+}
+
+// A bundled prior-public review seed contains only target Chinese and exact
+// integrity digests. Reconstruct the original reviewer binding from the live
+// native source (including geometry and adjacent context). This predicate
+// grants neither private owner approval, storage, painting nor Save.
+export async function verifyReviewedContextualSeedBinding(row,{doc,section,unit,index,pageSha}={}){
+ try{
+  if(!row||doc?.fileDigest!==row.edition||!['fab:document-','litho:document-'].some(p=>row.scope===p+row.edition)||section?.p!==row.page||section.view?.rotation!==0||doc.sections?.[row.page-1]!==section||section.units?.[index]!==unit||unit.orig!==unit.text||!exactDraft(unit.text,row.translation)||pageSha!==row.pageSha)return false;
+  const g=geometry(unit);if(!g||!g.every(box)||section.units.filter(u=>u.text===unit.text).length!==1)return false;
+  const neighbors=await contextualUnitNeighbors(doc,section,index);
+  if(!neighbors||!neighbors.some(hash))return false;
+  const b={edition:row.edition,page:row.page,rotation:0,unitSha:row.unitSha,targetSha:row.targetSha,pageSha:row.pageSha,boxes:g,neighbors};
+  return await digest(unit.text)===row.unitSha&&await digest(row.translation)===row.targetSha&&await digest(JSON.stringify(bindingData(row.scope,b)))===row.reviewSha;
+ }catch{return false;}
+}
+
+// One source-only artifact for each current parsed document/page. No target
+// or approval is cached. Native owner and policy checks remain at the reader.
+// Capture all literal source/geometry and boundary rows before async digests;
+// an observed mutation is sticky. Unsupported shapes hold, never remint.
+const contextualSeedPages=new WeakMap();
+function captureSeedSourcePage(doc,section){
+ const data=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
+ const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1&&Array.from({length:a.length},(_,i)=>Object.getOwnPropertyDescriptor(a,String(i))).every(d=>d&&own(d,'value'));
+ const page=data(section,'p'),edition=data(doc,'fileDigest'),sections=data(doc,'sections'),units=data(section,'units'),view=data(section,'view');
+ if(!hash(edition)||!Number.isSafeInteger(page)||page<1||!dense(sections)||sections[page-1]!==section||!dense(units)||!units.length||units.length>1500||data(view,'rotation')!==0)return null;
+ const records=[];
+ function row(u){
+  const text=data(u,'text'),orig=data(u,'orig'),boxes=data(u,'boxes');
+  if(typeof text!=='string'||text.length>2000||!dense(boxes)||!boxes.length||boxes.length>8)return null;
+  const b=boxes.map(x=>({ref:x,v:['x','y','w','h','noOverlay'].map(k=>Object.getOwnPropertyDescriptor(x,k))}));
+  if(b.some(x=>x.v.some((d,i)=>i<4?!d||!own(d,'value'):d&&!own(d,'value'))))return null;
+  const rect=b.map(x=>x.v.slice(0,4).map(d=>d.value));if(!rect.every(box))return null;
+  return {u,text,orig,boxes,b,rect,flags:b.map(x=>x.v[4]?.value===true),target:!b.some(x=>x.v[4]?.value)};
+ }
+ for(const u of units){const v=row(u);if(!v)return null;records.push(v);}
+ const boundary=(s,last)=>{if(!s)return null;const us=data(s,'units');if(!dense(us)||!us.length)return null;const u=us[last?us.length-1:0],text=data(u,'text');return typeof text==='string'?{s,us,u,text,last}:null;};
+ const prev=boundary(sections[page-2],true),next=boundary(sections[page],false);
+ if(sections[page-2]&&!prev||sections[page]&&!next)return null;
+ const refs=sections.slice(),fixedBoundary=x=>!x||data(x.s,'units')===x.us&&dense(x.us)&&x.us[x.last?x.us.length-1:0]===x.u&&data(x.u,'text')===x.text;
+ let valid=true;
+ const fixed=()=>{if(!valid)return false;try{
+  return valid=data(doc,'fileDigest')===edition&&data(doc,'sections')===sections&&dense(sections)&&equal(refs,sections)&&data(section,'p')===page&&data(section,'view')===view&&data(view,'rotation')===0&&data(section,'units')===units&&dense(units)&&units.length===records.length&&records.every((r,i)=>units[i]===r.u&&data(r.u,'text')===r.text&&data(r.u,'orig')===r.orig&&data(r.u,'boxes')===r.boxes&&dense(r.boxes)&&r.boxes.length===r.b.length&&r.b.every((b,k)=>r.boxes[k]===b.ref&&b.v.every((d,j)=>{const now=Object.getOwnPropertyDescriptor(b.ref,['x','y','w','h','noOverlay'][j]);return !!now===!!d&&(!d||own(now,'value')&&Object.is(now.value,d.value));})))&&fixedBoundary(prev)&&fixedBoundary(next);
+ }catch{return valid=false;}};
+ if(!fixed())return null;
+ const counts=new Map(),digests=new Map();for(const r of records)counts.set(r.text,(counts.get(r.text)??0)+1);
+ const hashText=t=>{if(!digests.has(t))digests.set(t,digest(t));return digests.get(t);};
+ const pageDigest=digest(JSON.stringify(records.map(r=>[r.text,r.rect.map(quant),r.flags])));
+ return {edition,page,section,records,prev,next,counts,hashText,pageDigest,fixed};
+}
+export async function verifyReviewedContextualSeedPageBindings(rows,{doc,section,ordinals}={}){
+ const out=new Map();try{
+  if(!Array.isArray(rows)||!rows.length||rows.length>500||!doc||typeof doc!=='object')return out;
+  let pages=contextualSeedPages.get(doc);if(!pages){pages=new Map();contextualSeedPages.set(doc,pages);}
+  const key=section?.p;if(!pages.has(key))pages.set(key,captureSeedSourcePage(doc,section));
+  const a=pages.get(key);if(!a||a.section!==section||!a.fixed())return out;
+  const pageSha=await a.pageDigest;if(!a.fixed())return out;
+  const candidates=new Map(),duplicates=new Set();
+  for(const r of rows){if(!r||r.edition!==a.edition||r.page!==a.page||r.pageSha!==pageSha||!['fab:document-','litho:document-'].some(p=>r.scope===p+a.edition))continue;
+   if(candidates.has(r.unitSha))duplicates.add(r.unitSha);else candidates.set(r.unitSha,r);}
+  const selected=ordinals===undefined?a.records.map((_,i)=>i):ordinals;
+  if(!Array.isArray(selected)||selected.length>a.records.length||selected.some(i=>!Number.isSafeInteger(i)||i<0||i>=a.records.length)||new Set(selected).size!==selected.length)return out;
+  for(const i of selected){
+   const u=a.records[i];if(u.orig!==u.text||!u.target||a.counts.get(u.text)!==1)continue;
+   const unitSha=await a.hashText(u.text);if(!a.fixed())return new Map();
+   const supplied=candidates.get(unitSha);if(!supplied||duplicates.has(unitSha))continue;const r={...supplied};if(!exactDraft(u.text,r.translation))continue;
+   const before=a.records[i-1]?.text??a.prev?.text,after=a.records[i+1]?.text??a.next?.text;
+   const neighbors=await Promise.all([before,after].map(t=>typeof t==='string'?a.hashText(t):null));
+   const b={edition:a.edition,page:a.page,rotation:0,unitSha,targetSha:r.targetSha,pageSha,boxes:u.rect,neighbors};
+   if(neighbors.some(hash)&&await digest(r.translation)===r.targetSha&&await digest(JSON.stringify(bindingData(r.scope,b)))===r.reviewSha&&a.fixed()&&Object.keys(r).every(k=>Object.is(r[k],supplied[k])))out.set(u.u,supplied);
+  }
+  // A native grouping correction can change the whole logical page digest
+  // although another owner's actual raw lines, geometry and immediate
+  // context are untouched. Reprove the exact earlier digest and approval
+  // against the private extraction projection, then map only intact owners
+  // and both same-page neighbors using the existing raw-line identity map.
+  // Current-page direct proofs still win; this is no fresh approval or paint.
+  if(rows.some(r=>r?.pageSha!==pageSha)){
+   const map=readNativeSeedLegacyOwnerMap(section);
+   if(map?.current()&&a.fixed()){
+    const legacyDoc={fileDigest:a.edition,sections:doc.sections.map((s,i)=>i===key-1?map.legacy:s)};
+    const old=captureSeedSourcePage(legacyDoc,map.legacy);
+    if(old?.fixed()&&map.current()){
+     const legacySha=await old.pageDigest;
+     if(!old.fixed()||!map.current()||!a.fixed())return new Map();
+     if(legacySha!==pageSha){
+      const oldRows=rows.filter(r=>r?.pageSha===legacySha);
+      const legacyBindings=await verifyReviewedContextualSeedPageBindings(oldRows,{doc:legacyDoc,section:map.legacy});
+      if(!old.fixed()||!map.current()||!a.fixed())return new Map();
+      const wanted=new Set(selected);
+      for(const [i,u] of old.records.entries()){
+       const r=legacyBindings.get(u.u);if(!r)continue;
+       const lo=Math.max(0,i-1),hi=Math.min(i+1,old.records.length-1);
+       const range=Array.from({length:hi-lo+1},(_,n)=>lo+n),mapped=map.map(range);
+       if(!mapped)continue;
+       const n=mapped[i-lo],fresh=a.records[n];
+       if(!wanted.has(n)||!fresh||out.has(fresh.u)||!fresh.target||fresh.orig!==fresh.text||fresh.text!==u.text||a.counts.get(fresh.text)!==1||
+        (i===0)!==(n===0)||(i===old.records.length-1)!==(n===a.records.length-1)||
+        !equal((u.rect??[]).flat(),(fresh.rect??[]).flat())||!equal(u.flags,fresh.flags)||
+        (old.records[i-1]?.text??old.prev?.text)!==(a.records[n-1]?.text??a.prev?.text)||
+        (old.records[i+1]?.text??old.next?.text)!==(a.records[n+1]?.text??a.next?.text))continue;
+       if(!old.fixed()||!map.current()||!a.fixed())return new Map();
+       out.set(fresh.u,r);
+      }
+      if(!old.fixed()||!map.current()||!a.fixed())return new Map();
+     }
+    }
+   }
+  }
+  return a.fixed()?out:new Map();
+ }catch{return new Map();}
 }
 
 // A transport file has no authority to assert owner approval. Reconstruct

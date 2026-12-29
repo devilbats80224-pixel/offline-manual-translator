@@ -24,16 +24,21 @@ export const minimalGuideControls=Object.freeze({
  'relation-local':['#relation-detail .relation-row-actions'],
  settings:['#auto-start','#memory-enabled','#online-lookup-mirror','#profile']
 });
+export const recycleGuideControls=Object.freeze({...minimalGuideControls,recycle:['#recycle-list .recycle-row:first-child .compact-actions']});
+export const automaticGuideControls=Object.freeze({...recycleGuideControls,entry:['#drop','#utility-close','#relation-open','#settings-open'],settings:['#portable-backup-export','#portable-backup-import'],storage:['#storage-title','.storage-choices','#storage-clear-selected']});
 const modes=['desktop','mobile'];
 export const currentGuideNames=Object.freeze(Object.keys(currentGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
 export const minimalGuideNames=Object.freeze(Object.keys(minimalGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
-export const guideNamesForManifest=manifest=>manifest?.schema==='translator-current-utility-guide-manifest-v2'?minimalGuideNames:currentGuideNames;
+export const recycleGuideNames=Object.freeze(Object.keys(recycleGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
+export const automaticGuideNames=Object.freeze(Object.keys(automaticGuideControls).flatMap(scene=>modes.map(mode=>'current-'+scene+'-'+mode+'.png')));
+export const guideNamesForManifest=manifest=>manifest?.schema==='translator-current-utility-guide-manifest-v4'?automaticGuideNames:manifest?.schema==='translator-current-utility-guide-manifest-v3'?recycleGuideNames:manifest?.schema==='translator-current-utility-guide-manifest-v2'?minimalGuideNames:currentGuideNames;
 export const guideHistoricalScenes=Object.freeze(['05-page-original','05-page-translated','03-region-drag','03-region-result'].flatMap(scene=>modes.map(mode=>scene+'-'+mode+'.png')));
 export function validateCurrentUtilityManifest(manifest){
  const p=manifest?.provenance,r=manifest?.capture,fail=reason=>{throw Error('Current utility guide receipt: '+reason)};
- if(manifest?.schema==='translator-current-utility-guide-manifest-v2'){
+ if(['translator-current-utility-guide-manifest-v2','translator-current-utility-guide-manifest-v3','translator-current-utility-guide-manifest-v4'].includes(manifest?.schema)){
   if(p?.workflow!=='verify.yml'||!GIT.test(p.producerCommit??'')||!positive(p.runId)||!positive(p.artifactId)||!positive(p.bytes)||p.bytes>100*1024*1024||!SHA.test(p.artifactSHA??'')||!SHA.test(p.receiptSHA??'')||!Number.isFinite(Date.parse(p.capturedAt??'')))fail('hosted provenance');
   if(H(Buffer.from(JSON.stringify(r,null,2)+'\n'))!==p.receiptSHA)fail('exact receipt bytes');
+  if(manifest.schema.replace('-manifest-','-actual-')!==r?.schema)fail('actual receipt version mismatch');
   return validateMinimalGuideActual(r);
  }
  if(manifest?.schema!=='translator-current-utility-guide-manifest-v1'||p?.workflow!=='translator-utility-source-ui-once.yml'||!GIT.test(p.producerCommit??'')||!positive(p.runId)||!positive(p.artifactId)||!positive(p.bytes)||p.bytes>100*1024*1024||!SHA.test(p.artifactSHA??'')||!SHA.test(p.receiptSHA??'')||!Number.isFinite(Date.parse(p.capturedAt??'')))fail('hosted provenance');
@@ -44,14 +49,15 @@ export function validateCurrentUtilityManifest(manifest){
 }
 export function validateMinimalGuideActual(r){
  const fail=reason=>{throw Error('Current utility guide receipt: '+reason)};
-  if(r?.schema!=='translator-current-utility-guide-actual-v2'||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
+  const automatic=r?.schema==='translator-current-utility-guide-actual-v4',recycle=automatic||r?.schema==='translator-current-utility-guide-actual-v3';
+ if(!['translator-current-utility-guide-actual-v2','translator-current-utility-guide-actual-v3','translator-current-utility-guide-actual-v4'].includes(r?.schema)||!GIT.test(r.sourceCommit??'')||!GIT.test(r.sourceTree??'')||!SHA.test(r.shellSHA??'')||!SHA.test(r.appSHA??'')||!SHA.test(r.htmlSHA??'')||r.originalSHA!=='4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61'||r.sourceName!=='amat-dps-200mm-chamber.pdf'||r.sourcePages!==8||r.publicPublisherSource!==true||r.physicalPhone!==false||!Array.isArray(r.actual)||r.actual.length!==2)fail('actual public source identity');
   for(const [i,x] of r.actual.entries()){
-   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0}))fail('actual application operation');
+   if(!exact(x,{mode:modes[i],wholeBody:'正文 8 / 8',firstBodyChinese:true,sliderMoved:true,sourcePages:8,sourceOnly:false,originalLoaded:true,publicPublisherSource:true,customCrud:true,localScopedCrud:true,exactFirstAndCommonFilter:true,directReturn:true,customRetainedOnReload:i===0,translationClaimed:false,downloadVerified:true,downloadNotClaimed:false,outbound:0,errors:0,...(recycle?{localScopedReviewRecycled:true,localScopedReviewRestored:true}:{}),...(automatic?{automaticDefaultsFixed:true,portableBackupRoundtrip:true,portableCorruptRefused:true,backupExcludesOriginal:true,threeEqualTabs:true}:{})}))fail('actual application operation');
   }
-  return readCurrentRows(r,minimalGuideControls,fail);
+  return readCurrentRows(r,automatic?automaticGuideControls:recycle?recycleGuideControls:minimalGuideControls,fail);
 }
 function readCurrentRows(r,controls,fail){
- const names=controls===minimalGuideControls?minimalGuideNames:currentGuideNames;
+ const names=controls===automaticGuideControls?automaticGuideNames:controls===recycleGuideControls?recycleGuideNames:controls===minimalGuideControls?minimalGuideNames:currentGuideNames;
  if(!Array.isArray(r.captures)||r.captures.length!==names.length)fail('capture count');
  const rows=new Map();
  for(const c of r.captures){

@@ -22,7 +22,7 @@ REPO = "devilbats80224-pixel/offline-manual-translator"
 SHARDS = ("core", "lam9400", "vat")
 NATIVE = "Public publisher Save native ARM"
 # Match verify.yml exactly; successful setup and receipt still attest macOS 26/ARM64.
-NATIVE_RUNNER_LABEL = "macos-latest"
+NATIVE_RUNNER_LABEL = "macos-26"
 SETUP = "Prepare pinned Chromium and independent Poppler renderer on hosted macOS"
 VERIFY = "Verify exact shard proof"
 PIN = "Upload independent shard pin"
@@ -30,7 +30,7 @@ FILES = (
     "test/public-publisher-save-browser.mjs", "test/public-display-native-save-browser.mjs",
     "test/publisher-save-shards.mjs", "test/publisher-source.mjs",
     "test/publisher-poppler-raster.mjs", "test/publisher-stage-witness.mjs",
-    "test/publisher-inference-witness.mjs", "scripts/verify-dist.mjs", "scripts/publisher-proof.py", "package-lock.json",
+    "test/publisher-inference-witness.mjs", "scripts/verify-dist.mjs", "scripts/retained-lite-lane.mjs", "config/retained-lite-source.json", "scripts/publisher-proof.py", "package-lock.json",
 )
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")

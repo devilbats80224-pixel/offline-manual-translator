@@ -1,4 +1,4 @@
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -60,10 +60,10 @@ try{
  assert.equal(nextFocus.onSummary,true,
   'Expected focus to stay on the settings toolbar control after the title dialog close event; actual: '+nextFocus.actual);
  await resultSummary.press('Enter');
- await expect(p.locator('#settings-panel')).toBeVisible();
+ await expect(p.locator('#storage-management')).toBeVisible();
  await expect(resultTools).toBeHidden();
- await resultSummary.press('Enter');
- await expect(p.locator('#settings-panel')).toBeHidden();
+ await p.locator('#utility-close').press('Enter');
+ await expect(p.locator('#storage-management')).toBeHidden();
  await expect(p.locator('#workspace-open')).toHaveCount(1);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The simplified view must fit the mobile viewport');
 
@@ -85,7 +85,7 @@ try{
  }
  const step=await c.newPage();
  await step.goto(url,{timeout:90000});
- await (await openAdvanced(step,'page-step')).check();
+ await setTestWorkflowState(step,'page-step',true);
  await step.locator('#file').setInputFiles({name:'partial-first-preview.pdf',mimeType:'application/pdf',buffer:Buffer.from(await doc.save())});
  await step.locator('#go').click();
  await expect(step.locator('#count')).toHaveText('正文 1 / 3',{timeout:45000});
@@ -146,6 +146,7 @@ try{
  assert.ok(region?.diff>30&&region.blue>20,'translated heading must replace the original in its blue preview region; observed '+JSON.stringify(region));
 
  // No workbook or glossary import: the fresh document identifies its own scope.
+ let scopeCase=0;
  for(const [head,source,expected] of [
   ['AMAT P5000 CVD CHAMBER',['HT4536D-10','HT4536DS-10','HT4540S-10'],[/360 號鑽石研磨墊.*HT4536D-10/u,/360 號開槽式鑽石研磨墊.*HT4536DS-10/u,/400 號開槽式碳化矽研磨墊.*HT4540S-10/u]],
   ['TEL OXS ETCH',['HT5723B-1','HT5291K-5'],[/MiraWIPE® 大型無塵擦拭布.*HT5723B-1/u,/黑色 PolyCHECK® 檢查用擦拭布.*HT5291K-5/u]],
@@ -161,6 +162,10 @@ try{
   const text=await p.locator('#results pre[data-side=translation]').innerText();
   expected.forEach(re=>assert.match(text,re,head));
   if(head.startsWith('TEL'))assert.doesNotMatch(text,/2[24]\s*[×x]\s*44/u,'Never invent or resolve conflicting cloth sizes');
+  const scopeWitness=await p.evaluate(()=>globalThis.__knownReuseWorkerWitness());
+  console.log(JSON.stringify({stage:'fresh-scope-title',case:scopeCase++,translationStarts:scopeWitness.translationStarts-witness.translationStarts,translationMessages:scopeWitness.translationMessages-witness.translationMessages}));
+  assert.equal(scopeWitness.translationStarts,witness.translationStarts,'known scoped title/parts must not start a model');
+  assert.equal(scopeWitness.translationMessages,witness.translationMessages,'known scoped title/parts must not dispatch inference');
  }
 
  // Official model context is read locally on first import, never derived from a private filename.
@@ -220,7 +225,7 @@ try{
  // Prove a byte-different re-save reuses the result and a one-page
  // visual edit cannot reuse the old page. No production manuals in CI.
  await p.locator('.remove').first().click();
- await (await openAdvanced(p,'repeat-enabled')).check();
+ await setTestWorkflowState(p,'repeat-enabled',true);
  const four=await PDFDocument.create(),h=await four.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){
   const pg=four.addPage([960,300]);
@@ -282,7 +287,10 @@ try{
    const pageReuse=await p.locator('#repeat-note').textContent().catch(()=> 'unavailable');
    throw new Error('expected 3 of 4 unchanged pages to reuse; '+pageReuse+'; phase='+phase,{cause:error});
  });
- assert.match(await p.locator('#repeat-note').textContent(),/3 頁可沿用/u);
+ // The edited original is a different edition-local automatic-memory
+ // identity. Three matching visual pages must independently revalidate
+ // their body readings; the progress assertion above still requires all 3.
+ assert.equal(await p.locator('#repeat-note').textContent(),'找到 3 頁原文相符，將重新核對語意；通過才沿用。');
  // The edited vector page is not admitted by the unchanged native body.
  // Current source inventory keeps its generic OCR observation unknown.
  await p.waitForFunction(()=>document.querySelector('#ocr-count').textContent==='圖片頁面 4 / 4',null,{timeout:25000});

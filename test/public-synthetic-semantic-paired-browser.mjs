@@ -1,4 +1,4 @@
-import {openUtility} from './open-advanced.mjs';
+import {openUtility,setTestWorkflowProfile} from './open-advanced.mjs';
 // Actual built public candidate, invented fixture only. No owner DB, real
 // manual, user Chrome, network model, private source, or release artifact.
 import assert from 'node:assert/strict';
@@ -63,12 +63,10 @@ try{
  assert.deepEqual(await child.locator('html').evaluate(()=>window.__fixtureStorage),[]);assert.deepEqual(await p.evaluate(()=>window.__fixtureStorage),[]);models.push(...await child.locator('html').evaluate(()=>window.__fixtureModels),...await p.evaluate(()=>window.__fixtureModels));assert.equal(models.length,0);assert.equal(outside.length,0);assert.ok(await child.locator('#workspace-save').isDisabled());assert.ok(await child.locator('#reading').isDisabled());
  stage='actual-parent-revocation-disclosure';
  const profile=p.locator('#profile');
- // The real profile selector is inside one closed settings pane.
- // Use the actual user controls, never dispatch a synthetic change event.
- assert.equal(await profile.isVisible(),false);await openUtility(p,'settings');
- 
- await profile.waitFor({state:'visible',timeout:5000});assert.ok(await profile.isEnabled());
- stage='actual-parent-revocation-select';await profile.selectOption(config.scope.startsWith('fab:')?'litho':'fab');
+ // Profile selection is internal now; exercise the real change listener to
+ // prove stale permission is still revoked after a programmatic scope change.
+ assert.equal(await profile.isVisible(),false);
+ stage='actual-parent-revocation-select';await setTestWorkflowProfile(p,config.scope.startsWith('fab:')?'litho':'fab');
  stage='actual-parent-revocation-removal';await p.locator('#public-synthetic-frame').waitFor({state:'detached',timeout:5000});assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);
  stage='actual-parent-revocation-denial';assert.equal(await p.locator('#public-synthetic-status').textContent(),'held');
  assert.ok(await p.locator('#save').isDisabled());assert.ok(await p.locator('#pdf-compare-open').isDisabled());

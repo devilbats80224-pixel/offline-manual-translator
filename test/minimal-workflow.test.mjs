@@ -6,7 +6,9 @@ const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
 test('first-time user sees the document chooser and only the dictionary/settings utility entrances',()=>{
  assert.match(shell,/<input id="file" type="file"/u);
  const toolbar=shell.match(/<(?:nav|div) class="utility-toolbar"[^>]*>([\s\S]*?)<\/(?:nav|div)>/u)?.[1]??'';
- assert.deepEqual([...toolbar.matchAll(/data-open-utility="([^"]+)"/gu)].map(m=>m[1]),['relations','settings']);
+ assert.deepEqual([...toolbar.matchAll(/data-open-utility="([^"]+)"/gu)].map(m=>m[1]),['relations','storage']);
+ assert.match(toolbar,/<button id="utility-close"[^>]*>翻譯<\/button>/u);
+ assert.match(toolbar,/<button[^>]*data-open-utility="storage"[^>]*>設定<\/button>/u);
  assert.doesNotMatch(shell,/id="tools-open"|id="advanced-panel"|data-utility="tools"/u,'No general other-tools pane');
  assert.match(shell,/<details[^>]*id="document-actions"[^>]*\bhidden(?:\s|>)/u,'Only a current document has optional actions');
 });

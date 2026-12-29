@@ -66,9 +66,9 @@ export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
  const buttons=Array.from(document.querySelectorAll('[data-open-utility]')),panes=Array.from(panel.querySelectorAll('[data-utility]')),close=$('utility-close');let active=null,returnY=0;
  function open(kind){
   const previous=active;if(!previous)returnY=globalThis.scrollY??0;active=active===kind?null:kind;
-  panel.hidden=active===null;if(close)close.hidden=!active;
+  panel.hidden=active===null;if(close){close.hidden=false;close.setAttribute('aria-pressed',String(active===null));}
   for(const p of panes)p.hidden=p.dataset.utility!==active;
-  for(const b of buttons)b.setAttribute('aria-expanded',String(b.dataset.openUtility===active));
+  for(const b of buttons){const selected=String(b.dataset.openUtility===active);b.setAttribute('aria-expanded',selected);b.setAttribute('aria-pressed',selected);}
   if(active)onOpen(active);else if(previous)globalThis.scrollTo?.({top:returnY,behavior:'instant'});
  }
  for(const b of buttons)b.addEventListener('click',()=>open(b.dataset.openUtility));
@@ -122,7 +122,7 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
     const ops=node('div');ops.className='controls relation-row-actions';
     if(isEditable(row)&&typeof onEdit==='function')ops.append(action('編輯',()=>showEditor(row)));
     if(isEditable(row)&&typeof onRetain==='function')ops.append(action('保留',()=>void rowAction(row,onRetain,'已保留。')));
-    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
+    if(isDeletable(row)&&typeof onDelete==='function')ops.append(action('刪除',()=>{if(globalThis.confirm('刪除此筆本機詞語？已儲存的詞句會移到回收區，內建詞庫不受影響。'))void rowAction(row,onDelete,'已刪除。');}));
     if(ops.childElementCount)li.append(ops);
    }
    provenance.append(li);

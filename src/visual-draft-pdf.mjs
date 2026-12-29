@@ -1,0 +1,69 @@
+// Separate draft-only output from the actual current standard visible page.
+// A new image page never carries a hidden copy of the original English text.
+// Only current exact visible row evidence is added as searchable text. This
+// is not native PDF omission, original object preservation, or Save proof.
+import{PDFDocument,PDFName,PDFDict,degrees}from'pdf-lib';
+const N=PDFName.of,limit=512*1024*1024;
+const H=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',x)),v=>v.toString(16).padStart(2,'0')).join('');
+const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
+const unicode=s=>Array.from({length:s.length},(_,i)=>hex(s.charCodeAt(i),4)).join('');
+const ascii=s=>Uint8Array.from(s,x=>x.charCodeAt(0));
+const exactDigest=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const finite=(x,lo,hi)=>Number.isFinite(x)&&x>=lo&&x<=hi;
+function pngGeometry(bytes,w,h){
+ if(!(bytes instanceof Uint8Array)||bytes.length<33||bytes.length>32*1024*1024||![137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v))return false;
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ return v.getUint32(8)===13&&[73,72,68,82].every((x,i)=>bytes[12+i]===x)&&v.getUint32(16)===w&&v.getUint32(20)===h;
+}
+const matrix=r=>({0:[1,0,0,1],90:[0,1,-1,0],180:[-1,0,0,-1],270:[0,-1,1,0]})[r];
+function point(x,y,w,h,r){return r===90?[w-y,x]:r===180?[w-x,h-y]:r===270?[y,h-x]:[x,y];}
+function attachSearchFont(doc,page,segment,id){
+ const chars=[...new Set(segment)],map=new Map(chars.map((v,i)=>[v,i+1])),names=chars.map((_,i)=>'g'+(i+1)),fontKey=N('VisualDraftSearch'+id);
+ const resources=page.node.Resources();if(!(resources instanceof PDFDict)||!chars.length||chars.length>120)return null;
+ const fonts=resources.lookup(N('Font'))??doc.context.obj({});if(!(fonts instanceof PDFDict)||fonts.has(fontKey))return null;
+ const cMap='/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /VisualDraftSearch def\n/CMapType 2 def\n1 begincodespacerange\n<01> <FF>\nendcodespacerange\n'+chars.length+' beginbfchar\n'+chars.map(c=>'<'+hex(map.get(c),2)+'> <'+unicode(c)+'>').join('\n')+'\nendbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n';
+ const cmap=doc.context.register(doc.context.flateStream(ascii(cMap))),blank=doc.context.register(doc.context.flateStream(ascii('1000 0 0 0 1000 1000 d1')));
+ const ref=doc.context.register(doc.context.obj({Type:'Font',Subtype:'Type3',FontBBox:[0,0,1000,1000],FontMatrix:[.001,0,0,.001,0,0],CharProcs:Object.fromEntries(names.map(n=>[n,blank])),Encoding:{Type:'Encoding',Differences:[1,...names.map(N)]},FirstChar:1,LastChar:names.length,Widths:chars.map(()=>1000),Resources:{},ToUnicode:cmap}));
+ fonts.set(fontKey,ref);resources.set(N('Font'),fonts);return {key:fontKey,encoded:[...segment].map(c=>hex(map.get(c),2)).join('')};
+}
+function sourceRow(row,w,h){
+ if(!row||!(Number.isSafeInteger(row.rowId)||typeof row.rowId==='string'&&row.rowId.length<=80)||typeof row.source!=='string'||typeof row.translation!=='string'||!row.translation.trim()||row.translation.length>8000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/u.test(row.translation)||!Array.isArray(row.boxes)||!row.boxes.length||row.boxes.length>64)return null;
+ const boxes=row.boxes;
+ if(boxes.some(b=>!Array.isArray(b)||b.length!==4||!finite(b[0],0,w)||!finite(b[2],0,w)||!finite(b[1],0,h)||!finite(b[3],0,h)||b[2]<=b[0]||b[3]<=b[1]))return null;
+ return {rowId:row.rowId,text:row.translation.replace(/[\r\n\t]+/gu,' '),box:[Math.min(...boxes.map(b=>b[0])),Math.min(...boxes.map(b=>b[1])),Math.max(...boxes.map(b=>b[2])),Math.max(...boxes.map(b=>b[3]))]};
+}
+export async function composeCurrentVisualDraftPdf({frames,sourceSHA,current}={}){
+ if(!Array.isArray(frames)||!frames.length||frames.length>2048||!exactDigest(sourceSHA)||typeof current!=='function')return null;
+ const snapshot=frames.slice();let active=true;const live=()=>{try{return active=active&&current()===true&&frames.length===snapshot.length&&snapshot.every((f,i)=>frames[i]===f&&typeof f.current==='function'&&f.current()===true);}catch{return active=false;}};
+ if(!live())return null;
+ try{
+  const doc=await PDFDocument.create();doc.setTitle('繁中視覺草稿（未核准的原位匯出）');doc.setSubject('依當前原位預覽組成的草稿；非原生可驗證 PDF 修訂。');
+  let total=0,selectableRows=0;
+  for(const [i,f] of snapshot.entries()){
+   const {page:ordinal,width:w,height:h,rotation:r,canvasWidth:pw,canvasHeight:ph,png,pngSHA}=f;
+   if(!live()||ordinal!==i+1||!finite(w,1,14400)||!finite(h,1,14400)||![0,90,180,270].includes(r)||!Number.isSafeInteger(pw)||!Number.isSafeInteger(ph)||pw<1||ph<1||pw*ph>25e6||!pngGeometry(png,pw,ph)||!exactDigest(pngSHA)||!Array.isArray(f.rows)||f.rows.length>3000)return null;
+   total+=png.length;if(total>limit)return null;const imageBytes=png.slice();if(await H(imageBytes)!==pngSHA||!live())return null;
+   const rows=f.rows.map(row=>sourceRow(row,pw,ph));if(rows.some(x=>!x)||new Set(rows.map(x=>x.rowId)).size!==rows.length)return null;
+   const vw=r%180?h:w,vh=r%180?w:h,page=doc.addPage([w,h]);page.setRotation(degrees(r));
+   const image=await doc.embedPng(imageBytes);if(!live())return null;
+   const [dx,dy]=point(0,0,w,h,r);page.drawImage(image,{x:dx,y:dy,width:vw,height:vh,rotate:degrees(r)});
+   let id=0;const commands=[];
+   for(const row of rows){
+    const [L,T,R,B]=row.box,displayX=L/pw*vw,displayY=(1-B/ph)*vh,displayW=(R-L)/pw*vw,displayH=(B-T)/ph*vh;
+    const size=Math.max(.1,Math.min(14,displayH*.78)),baseline=displayY+Math.max(0,(displayH-size)*.5),units=[...row.text],length=units.length;
+    if(!length||!finite(displayW,0.001,14400)||!finite(displayH,0.001,14400))return null;
+    const step=displayW/length,scale=step/size*100;if(!finite(scale,.000001,100000))return null;
+    for(let start=0;start<length;start+=120){
+     const segment=units.slice(start,start+120).join(''),font=attachSearchFont(doc,page,segment,id++);if(!font)return null;
+     const [x,y]=point(displayX+start*step,baseline,w,h,r);
+     const m=matrix(r);commands.push('q BT '+font.key+' '+size.toFixed(6)+' Tf '+scale.toFixed(8)+' Tz 3 Tr '+m.join(' ')+' '+x.toFixed(6)+' '+y.toFixed(6)+' Tm <'+font.encoded+'> Tj ET Q\n');
+    }
+    selectableRows++;
+   }
+   if(commands.length){const ref=doc.context.register(doc.context.flateStream(ascii(commands.join(''))));page.node.addContentStream(ref);}
+   if(!live()||await H(png)!==pngSHA||!live())return null;
+  }
+  const bytes=await doc.save({useObjectStreams:false});if(!live())return null;
+  return Object.freeze({bytes,visualDraft:true,saveVerified:false,selectableRows,pageCount:snapshot.length,sourceSHA});
+ }catch{return null;}
+}

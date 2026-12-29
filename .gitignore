@@ -14,3 +14,6 @@ model-cache/
 test-results/
 playwright-report/
 browser-summary.log
+
+# Exact independent CI checkout for the retained public Lite release lane
+.retained-lite-source/

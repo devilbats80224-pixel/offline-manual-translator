@@ -310,3 +310,15 @@ test('one-pass without an explicit goal and coded sponge on a chamber keep their
    let n=0;await renderText(mutation,terms,async x=>{n++;return x;},{maintenanceContext:true});assert.ok(n>0,mutation);
  }
 });
+
+
+test('same owned caption DI water tail continues only a recognized contiguous phrase with matching font and geometry',async()=>{
+ const {isPdfBoundedDiCaptionTail:join}=await import('../src/pdf-grouping.mjs');
+ const P={text:'Fig 2: Foamtec International products in small container of DI',x:371.75514,y:117.89148,h:10.02,w:118.044618,styleRuns:[{fontName:'g_f9'}]};
+ const T={text:'water',x:371.75514,y:105.76728,h:10.02,w:28.384656,styleRuns:[{fontName:'g_f9'}]};
+ assert.equal(join(P,T,{sourceAdjacent:true}),true);
+ assert.equal(join({...P,text:'Fig 7: Dampen HT9874 UltraSOLV™ Sponge in DI'},T,{sourceAdjacent:true}),true);
+ assert.equal(join(P,T,{sourceAdjacent:false}),false);
+ for(const t of [{...T,x:T.x+8},{...T,y:T.y-10},{...T,h:T.h+2},{...T,w:68},{...T,text:'water level'},{...T,text:'IPA'},{...T,styleRuns:[{fontName:'g_other'}]}])assert.equal(join(P,t,{sourceAdjacent:true}),false);
+ for(const q of [{...P,text:'Water label'},{...P,text:P.text.replace('DI','alcohol')},{...P,text:'Fig 9: Unrelated identifier DI'},{...P,text:P.text+' water'}])assert.equal(join(q,T,{sourceAdjacent:true}),false);
+});

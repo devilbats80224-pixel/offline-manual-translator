@@ -4,7 +4,7 @@ import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches,verif
 import {reopenVerifiedFractionalOriginal,releaseFractionalHostOriginal} from './pdf-native-fractional-crop.mjs';
 import {produceLocalNativeReplacement} from './pdf-native-local-provider.mjs';
 import {matchesNativeReviewDeadline} from './pdf-native-review-budget.mjs';
-import {boundedNativeWorkerRequest} from './pdf-native-worker-boundary.mjs';
+import {boundedNativeWorkerRequest} from './pdf-native-ordinary-worker-request.mjs';
 
 const attemptedJobs=new WeakSet();
 const maxSource=8*1024*1024,maxArchive=8*1024*1024,minRemaining=300;

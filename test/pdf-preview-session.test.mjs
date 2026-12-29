@@ -125,3 +125,34 @@ test('close skips queued stale paints and waits for the active page; failed load
   await s.close();
   assert.deepEqual(closes,[1,2,3]);
 });
+
+test('actual private uploaded-byte identity hashes once and direct original reuses it without weakening source/task scope',async()=>{
+ const {beginPdfUploadIdentity,pdfDirectSourceSession,readPdfDirectOriginalLease}=await import('../src/pdf-preview-session.mjs');
+ const source=new TextEncoder().encode('%PDF-1.7 exact synthetic bytes'),rawDigest=crypto.subtle.digest.bind(crypto.subtle);let hashes=0,opens=0;
+ const own=Object.getOwnPropertyDescriptor(crypto.subtle,'digest');
+ Object.defineProperty(crypto.subtle,'digest',{configurable:true,value:(algorithm,bytes)=>{hashes++;return rawDigest(algorithm,bytes);}});
+ try{
+  const upload=beginPdfUploadIdentity(source),edition=await upload.digest;assert.match(edition,/^[a-f0-9]{64}$/u);assert.equal(hashes,1);
+  const make=(bytes=source.slice(),identity=upload.token)=>pdfDirectSourceSession({sourceBytes:bytes,readEdition:()=>edition,uploadIdentity:identity,open:()=>assert.fail('foreign/held source used fallback'),openSource:()=>({promise:Promise.resolve({id:++opens}),destroy(){}})});
+  const bytes=source.slice(),session=make(bytes);
+  assert.deepEqual(await session.withDocument((doc,lease)=>{assert.equal(readPdfDirectOriginalLease(lease,{source:bytes,edition}),doc);return doc;}),{id:1});
+  assert.equal(hashes,1);await session.close();
+  const foreign=source.slice();foreign[0]^=1;assert.equal(await make(foreign).withDocument(()=>assert.fail('foreign bytes painted')),null);
+  assert.equal(await make(source.slice(),Object.freeze({})).withDocument(()=>assert.fail('forged token painted')),null);
+  const stale=make(source.slice());source[0]^=1;assert.equal(await stale.withDocument(()=>assert.fail('changed upload painted')),null);source[0]^=1;
+  assert.equal(await stale.withDocument(()=>assert.fail('restored upload painted')),null);assert.equal(hashes,1);
+  // An independent non-upload direct source retains its actual prior hash.
+  const legacy=pdfDirectSourceSession({sourceBytes:source,readEdition:()=>edition,open:()=>assert.fail('qualified prior source used fallback'),openSource:()=>({promise:Promise.resolve({id:++opens}),destroy(){}})});
+  assert.deepEqual(await legacy.withDocument(doc=>doc),{id:2});assert.equal(hashes,2);await legacy.close();
+ }finally{if(own)Object.defineProperty(crypto.subtle,'digest',own);else delete crypto.subtle.digest;}
+});
+test('upload identity observes mutation in in-flight exact hash input or original backing and never grants its restored source',async()=>{
+ const {beginPdfUploadIdentity,pdfDirectSourceSession}=await import('../src/pdf-preview-session.mjs');
+ const source=new TextEncoder().encode('%PDF-1.7 exact held synthetic bytes'),native=crypto.subtle.digest.bind(crypto.subtle),own=Object.getOwnPropertyDescriptor(crypto.subtle,'digest');let unblock,entered,hashInput;
+ const started=new Promise(r=>entered=r),gate=new Promise(r=>unblock=r);
+ Object.defineProperty(crypto.subtle,'digest',{configurable:true,value:async(a,b)=>{hashInput=b;entered();await gate;return native(a,b);}});
+ try{const upload=beginPdfUploadIdentity(source);await started;hashInput[0]^=1;unblock();assert.equal(await upload.digest,null);hashInput[0]^=1;
+  const session=pdfDirectSourceSession({sourceBytes:source,readEdition:()=> 'a'.repeat(64),uploadIdentity:upload.token,open:()=>assert.fail('held digest fallback'),openSource:()=>assert.fail('held digest original')});
+  assert.equal(await session.withDocument(()=>assert.fail('held digest painted')),null);
+ }finally{if(own)Object.defineProperty(crypto.subtle,'digest',own);else delete crypto.subtle.digest;}
+});

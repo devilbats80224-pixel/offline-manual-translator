@@ -1,3 +1,4 @@
+import {currentGraphicContextCropMembers,takeNativeOverlapProjection,currentNativeOverlapProjection} from './ocr-coverage.mjs';
 // This is a source census, not a claim that vector paint is text, or that OCR
 // returning zero/only one label proves visual source completeness.
 const vectorPaintNames=['fill','eoFill','stroke','closeStroke','fillStroke','eoFillStroke','closeFillStroke','closeEOFillStroke','shadingFill','paintSolidColorImageMask'];
@@ -31,7 +32,72 @@ export function currentGraphicInventory(binding,section){
  try{return binding?.section===section&&validNativeSource(section,true)&&section.units.length===binding.units.length&&binding.units.every((u,i)=>section.units[i]===u)&&
   JSON.stringify(nativeSourceGraph(section))===binding.graph?binding.inventory:undefined;}catch{return undefined;}
 }
-export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null){
+// A direct PDF may paint native text underlines as vector fills. Treating
+// every such fill as an independent graphic forces whole-page OCR over
+// already extracted native text. Only an exact simple direct text stream
+// plus uniquely associated horizontal rectangle decorations can avoid that
+// scan. The original vector paint is still present in the source inventory.
+// No source text, geometry, translation or physical-paint grant is emitted.
+function nativeUnderlineOnlyCount(list,ops,nativePage){
+ try{
+  const {items,viewBox,rotation}=nativePage??{};
+  if(rotation!==0||!boxOK(viewBox)||!denseOwnDataArray(items)||!items.length||
+     !denseOwnDataArray(list?.fnArray)||!denseOwnDataArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||
+     list.fnArray.length>100000||items.length>10000||![ops.beginText,ops.endText,ops.showText,ops.constructPath,ops.fill,ops.eoFill].every(Number.isInteger))return 0;
+  const data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+  const simple=new Set(['beginText','endText','showText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
+  const bad=s=>[...s].some(c=>!(/\s/u.test(c))&&/[\uFFFD\p{Co}\p{Cc}\p{Cf}\p{Cs}]/u.test(c)),normalized=s=>s.replace(/\s/gu,'');
+  const native=[],text=[];
+  for(const item of items){
+   const str=data(item,'str');if(typeof str!=='string'||bad(str))return 0;text.push(str);if(!str.trim())continue;
+   const m=data(item,'transform'),w=data(item,'width'),h=data(item,'height');
+   if(data(item,'dir')!=='ltr'||!denseOwnDataArray(m)||m.length!==6||!m.every(Number.isFinite)||m[0]<=0||m[1]!==0||m[2]!==0||m[3]<=0||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return 0;
+   const envelope=[m[4],m[5]-h*.23,m[4]+w,m[5]+h];if(!boxOK(envelope)||envelope[0]<viewBox[0]||envelope[1]<viewBox[1]||envelope[2]>viewBox[2]||envelope[3]>viewBox[3])return 0;
+   native.push({x:m[4],y:m[5],w,h});
+  }
+  const typed=a=>a instanceof Float32Array&&Object.getPrototypeOf(a)===Float32Array.prototype&&a.buffer instanceof ArrayBuffer&&a.buffer.resizable!==true&&!['buffer','byteOffset','byteLength','length','constructor','slice'].some(k=>Object.hasOwn(a,k));
+  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+  const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
+  const stream=[],marks=[];let inText=false,glyphs=0,markedDepth=0;
+  for(const [i,op] of list.fnArray.entries()){
+   if(!simple.has(op))return 0;
+   if(op===ops.beginText){if(inText)return 0;inText=true;continue;}
+   if(op===ops.endText){if(!inText)return 0;inText=false;continue;}
+   if(op===ops.beginMarkedContent||op===ops.beginMarkedContentProps){markedDepth++;continue;}
+   if(op===ops.endMarkedContent){if(markedDepth<1)return 0;markedDepth--;continue;}
+   const args=list.argsArray[i];
+   if(op===ops.showText){
+    if(!inText||!denseOwnDataArray(args)||args.length!==1||!denseOwnDataArray(args[0]))return 0;
+    for(const glyph of args[0]){
+     if(typeof glyph==='number'){if(!Number.isFinite(glyph))return 0;continue;}
+     const unicode=data(glyph,'unicode');if(typeof unicode!=='string'||!unicode||bad(unicode)||++glyphs>100000)return 0;
+     stream.push(unicode);
+    }continue;
+   }
+   if(op!==ops.constructPath)continue;
+   if(inText||!denseOwnDataArray(args)||args.length!==3||![ops.fill,ops.eoFill].includes(args[0])||
+      !denseOwnDataArray(args[1])||args[1].length!==1||!typed(args[1][0])||args[1][0].length!==13||!typed(args[2])||args[2].length!==4)return 0;
+   const path=Array.from(args[1][0]),r=Array.from(args[2]);
+   if(!path.every(Number.isFinite)||path[0]!==0||path[3]!==1||path[6]!==1||path[9]!==1||path[12]!==4||!boxOK(r)||
+      r[0]<viewBox[0]||r[1]<viewBox[1]||r[2]>viewBox[2]||r[3]>viewBox[3])return 0;
+   const points=[[path[1],path[2]],[path[4],path[5]],[path[7],path[8]],[path[10],path[11]]],corners=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];
+   if(!corners.some((_,start)=>[1,-1].some(dir=>points.every((q,k)=>same(q,corners[(start+dir*k+4)%4])))))return 0;
+   const wide=r[2]-r[0],thin=r[3]-r[1];if(wide<10*thin||marks.some(q=>overlap(q,r)))return 0;
+   // The authored rectangle is entirely within the horizontal span of
+   // one real native run, below its baseline, well inside the typography
+   // band. A separate outlined glyph/bar/foreign vector stays on OCR.
+   const hits=native.filter(u=>overlap(r,[u.x,u.y-u.h*.23,u.x+u.w,u.y+u.h]));
+   const own=hits.filter(u=>{const eps=Math.min(.25,u.h*.02);return r[0]>=u.x-eps&&r[2]<=u.x+u.w+eps&&r[3]<=u.y-u.h*.03&&r[1]>=u.y-u.h*.23&&thin<=u.h*.15;});
+   if(hits.length!==1||own.length!==1)return 0;marks.push(r);
+  }
+  if(inText||markedDepth!==0||!marks.length||!native.length||!glyphs)return 0;
+  const source=normalized(stream.join('')),extracted=normalized(text.join(''));
+  return source&&source===extracted?marks.length:0;
+ }catch{return 0;}
+}
+const nativeDecorationInventories=new WeakSet();
+export function isNativeDecorationOnlyInventory(inventory){return nativeDecorationInventories.has(inventory);}
+export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null,nativePage=null){
  if(!Array.isArray(operatorList?.fnArray)||!Array.isArray(raster)||!raster.every(boxOK))throw new RangeError('Source graphic inventory not readable');
  const ids=new Set(vectorPaintNames.map(n=>ops[n]).filter(Number.isInteger));
  const vector=operatorList.fnArray.some((n,i)=>ids.has(n)||n===ops.constructPath&&ids.has(operatorList.argsArray?.[i]?.[0]));
@@ -44,30 +110,62 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
  const unboundRaster=indexes.some(i=>{const p=unique.get(i);return !p||p.malformed!==false||!Number.isInteger(p.expected)||p.expected<1||p.expected!==p.bound;})||
  indexes.length!==unique.size||[...unique.values()].reduce((n,p)=>n+p.bound,0)!==raster.length;
  const tiny=raster.filter(([l,b,r,t])=>r-l<12||t-b<12).length;
- return Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,needsQuickScan:vector||annotation||annotationUnknown||unboundRaster||raster.length>0});
+ const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?nativeUnderlineOnlyCount(operatorList,ops,nativePage):0;
+ const inventory=Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,...(nativeDecorationCount?{nativeDecorationCount}:{}),needsQuickScan:vector&&!nativeDecorationCount||annotation||annotationUnknown||unboundRaster||raster.length>0});
+ if(nativeDecorationCount)nativeDecorationInventories.add(inventory);return inventory;
 }
 // Record the actual scan work and owner binding, not just recognized count.
 // This is page-local metadata; exact named photo/wordmark closure is the
 // existing separately verified reviewedFigurePlan route, never a caller's
 // assertion that an OCR engine happened to return zero.
 const intersects=(a,b)=>Math.min(a.x+a.w,b.x+b.w)>Math.max(a.x,b.x)&&Math.min(a.y+a.h,b.y+b.h)>Math.max(a.y,b.y);
-export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0}){
+const sourceWorkReceipts=new WeakMap();
+export function sourceCoverageCensus(inventory,{regions,plans,completed,quickDone,labels,uncertainRows=0,groupContext=null,ownerContinuation,nativeOverlap=null}){
  if(![regions,plans,labels].every(Array.isArray)||!Number.isInteger(completed)||completed<0||completed>plans.length||typeof quickDone!=='boolean')throw new RangeError('Source scan receipt invalid');
  const made=plans.slice(0,completed);
+ const contextCovered=quickDone?currentGraphicContextCropMembers(made,groupContext,regions,inventory):new Set();
  const contains=(p,r)=>p.x<=r.x&&p.y<=r.y&&p.x+p.w>=r.x+r.w&&p.y+p.h>=r.y+r.h;
  const rows=regions.map((r,index)=>{
-  const planned=plans.filter(p=>intersects(p,r)).length,done=made.filter(p=>intersects(p,r)).length;
+  const touches=p=>p.fragmentGeometry===true?p.members?.some(m=>m.index===index):intersects(p,r);
+  const planned=plans.filter(touches).length,done=made.filter(touches).length,fullyCropped=made.some(p=>p.fragmentGeometry!==true&&p.maskedOwnerGap!==true&&contains(p,r)),groupContextCropCompleted=made.some(p=>p.fragmentGeometry===true&&touches(p)&&contains(p,r));
+  const partial=plans.filter(p=>p.partialOwner===true&&['x','y','w','h'].every(k=>p.ownerBounds?.[k]===r[k]));
+  const residual=partial.length===1?{planned:true,completed:made.includes(partial[0]),unscannedBands:partial[0].unscannedResidualBounds.length,ownerRemainderHeld:true}:null;
   const observed=labels.filter(x=>x.rect&&intersects(x.rect,r)),mapped=observed.filter(x=>Array.isArray(x.box)&&Array.isArray(x.figure)&&Array.isArray(r.ownerFigure)&&x.figure.length===r.ownerFigure.length&&x.figure.every((v,i)=>v===r.ownerFigure[i])).length;
-  return {index,planned,completed:done,fullyCropped:made.some(p=>contains(p,r)),observed:observed.length,mapped,
-   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(made.some(p=>contains(p,r))?'negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
+  const sourceWork=quickDone&&made.some(p=>p.fragmentGeometry!==true&&p.readingOnly!==true&&contains(p,r))?'individual-crop-completed':contextCovered.has(index)?'context-scanned-classification-held':'uncovered-source-crop-pending';
+  return {index,planned,completed:done,fullyCropped,groupContextCropCompleted,sourceWork,...(residual?{partialResidual:residual}:{}),observed:observed.length,mapped,
+   state:!quickDone||done!==planned?'scan-incomplete':!observed.length?(fullyCropped?'negative-unverified':groupContextCropCompleted?'group-context-negative-unverified':'quick-only-unverified'):mapped!==observed.length?'observed-unmapped':'positive-unverified'};
  });
  const unowned=labels.filter(x=>!Array.isArray(x.box)||!Array.isArray(x.figure)).length;
- return {quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,
+ const receipt={quickDone,planned:plans.length,completed,regions:rows,observed:labels.length,unowned,uncertainRows,
   vector:inventory.vector,annotation:inventory.annotation,annotationCount:inventory.annotationCount,annotationUnknown:inventory.annotationUnknown,tiny:inventory.tiny,unboundRaster:inventory.unboundRaster,
   // Every generic positive/negative census needs independent source owner
   // closure. Existing exact reviewed photo/wordmark receipts bypass this
   // generic path only after document-wide proof and geometry match.
   held:inventory.needsQuickScan?1:0};
+ if(ownerContinuation!==undefined){
+  const {candidates,scheduled,completed:done,remaining,reason}=ownerContinuation??{};
+  const extra=plans.filter(p=>p.sourceOwnerContinuation===true),completedExtra=made.filter(p=>p.sourceOwnerContinuation===true),ids=new Set(extra.map(p=>p.sourceOwnerIndex));
+  if([candidates,scheduled,done,remaining].every(x=>Number.isSafeInteger(x)&&x>=0)&&scheduled<=24&&done<=scheduled&&scheduled<=candidates&&candidates<=regions.length&&remaining===candidates-done&&
+    scheduled===extra.length&&done===completedExtra.length&&ids.size===extra.length&&extra.every(p=>Number.isSafeInteger(p.sourceOwnerIndex)&&p.sourceOwnerIndex>=0&&p.sourceOwnerIndex<regions.length&&contains(p,regions[p.sourceOwnerIndex]))&&
+    ['complete','batch-cap','time-cap','stale','ocr-held','observed-owner-held'].includes(reason)&&(reason!=='complete'||remaining===0))receipt.ownerContinuation=Object.freeze({candidates,scheduled,completed:done,remaining,reason});
+ }
+ const observation=takeNativeOverlapProjection(nativeOverlap,inventory,regions);
+ sourceWorkReceipts.set(receipt,{inventory,regions,made,groupContext,observation,overlapSeal:observation?readingObservationSeal(currentNativeOverlapProjection(observation),labels):null,labels,ownerContinuation:receipt.ownerContinuation,graph:JSON.stringify(regions),planGraph:JSON.stringify(made),quickDone,planned:plans.length,completed,regionRows:rows,sourceWork:rows.map(r=>r.sourceWork)});
+ return receipt;
+}
+// Only a current real census may supply the new per-region work count.
+// Legacy or copied receipts can still expose old diagnostic states, not a
+// completed source context.
+export function readGraphicSourceWork(receipt,inventory){
+ try{
+  const r=sourceWorkReceipts.get(receipt);
+  if(!r||r.inventory!==inventory||r.regionRows!==receipt.regions||JSON.stringify(r.regions)!==r.graph||JSON.stringify(r.made)!==r.planGraph||
+    receipt.quickDone!==r.quickDone||receipt.planned!==r.planned||receipt.completed!==r.completed||receipt.ownerContinuation!==r.ownerContinuation||
+    r.sourceWork.length!==receipt.regions.length||r.sourceWork.some((s,i)=>receipt.regions[i].index!==i||receipt.regions[i].sourceWork!==s))return null;
+  const covered=currentGraphicContextCropMembers(r.made,r.groupContext,r.regions,inventory);
+  if(r.sourceWork.some((s,i)=>s==='context-scanned-classification-held'&&!covered.has(i)))return null;
+  return r.sourceWork.slice();
+ }catch{return null;}
 }
 
 // Exact reviewed result packs use the same source scope as a normal upload.
@@ -82,4 +180,48 @@ export function reviewedGraphicScope(doc,full){
   if(inventory?.needsQuickScan===true)figures.add(p);
  }
  return {illustratedPages:[...figures].sort((a,b)=>a-b),sourceUnknownPages};
+}
+
+// The OCR text-layer reject path records only already observed lines. Its
+// private receipt is useful for duplicate-reading classification, not owner
+// completeness, unrecognized text, semantic approval, or visual placement.
+const ownValue=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
+const readingBox=b=>denseOwnDataArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[2]>b[0]&&b[3]>b[1];
+const readingRect=r=>r&&['x','y','w','h'].every(k=>Number.isFinite(ownValue(r,k)))&&r.w>0&&r.h>0;
+function readingObservationSeal(overlap,labels){
+ try{
+  if(!denseOwnDataArray(overlap)||!denseOwnDataArray(labels)||overlap.length>1000||labels.length>1000)return null;
+  const read=(row,strict)=>{const t=ownValue(row,'text'),c=ownValue(row,'confidence'),r=ownValue(row,'rect'),b=ownValue(row,'box');
+   if(typeof t!=='string'||!t.trim()||t.length>4096||!readingRect(r)||strict&&(!Number.isFinite(c)||!readingBox(b)))throw Error('source observation');
+   return [t,c,[r.x,r.y,r.w,r.h],readingBox(b)?b.slice():null,ownValue(row,'nativeMatch')];};
+  return JSON.stringify([overlap.map(r=>read(r,true)),labels.map(r=>read(r,false))]);
+ }catch{return null;}
+}
+export function bindGraphicNativeOverlap(receipt,inventory,doc,page,image,revision){
+ try{
+  const r=sourceWorkReceipts.get(receipt),source=r?.observation?.nativeContext;
+  if(!r?.overlapSeal||r.readingContext||!source||source.edition!==doc?.fileDigest||source.section!==doc?.sections?.[page-1]||source.section?.p!==page||
+    currentGraphicInventory(source.binding,source.section)!==inventory||!denseOwnDataArray(revision)||source.revision.length!==revision.length||source.revision.some((v,i)=>v!==revision[i])||!image)return false;
+  r.readingContext={doc,page,image,revision:revision.slice()};return true;
+ }catch{return false;}
+}
+export function readGraphicNativeOverlap(receipt,inventory,doc,page,image,revision){
+ try{
+  const r=sourceWorkReceipts.get(receipt);
+  const overlap=currentNativeOverlapProjection(r?.observation),source=r?.observation?.nativeContext,binding=r?.readingContext;
+  if(!binding||binding.doc!==doc||binding.page!==page||binding.image!==image||!denseOwnDataArray(revision)||binding.revision.length!==revision.length||binding.revision.some((v,i)=>v!==revision[i])||!r?.overlapSeal||!overlap?.length||r.overlapSeal!==readingObservationSeal(overlap,r.labels)||!readGraphicSourceWork(receipt,inventory)||
+    !source||source.edition!==doc?.fileDigest||source.section!==doc?.sections?.[page-1]||source.section?.p!==page||currentGraphicInventory(source.binding,source.section)!==inventory||
+    inventory.unboundRaster!==false||inventory.annotationUnknown!==false||inventory.rasterCount!==r.regions.length)return null;
+  return r.regions.map((owner,index)=>{
+   if(!readingBox(owner.ownerFigure)||!readingRect(owner))return null;
+   const observations=overlap.filter(x=>intersects(x.rect,owner));
+   // Any competing accepted reading means this owner is not an exclusively
+   // duplicate observed set. Still never infer that its remaining pixels are blank.
+   if(!observations.length||r.labels.some(x=>intersects(x.rect,owner)))return null;
+   const contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3];
+   if(observations.some(x=>x.nativeMatch!==true||x.confidence<82||x.confidence>100||!contains(owner.ownerFigure,x.box)||
+     r.regions.filter(q=>intersects(x.rect,q)).length!==1))return null;
+   return {index,owner:owner.ownerFigure.slice(),lines:observations.map(x=>({source:x.text,box:x.box.slice()}))};
+  });
+ }catch{return null;}
 }

@@ -1,8 +1,10 @@
+import {recordLocalModelRequest,recordRawFigureModelMemo,recordLocalModelBatchDispatch} from './local-model-request-observation.mjs';
+import {prepareRawFigureWorkerCandidate,invalidateRawFigureGeneration} from './raw-figure-model-candidate.mjs';
 import {decodePackedResource,packedResources} from './packed-resource.mjs';
 const decoded=s=>Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function createEngineOwner({auxiliary=false}={}){
 let worker=null,ready=null,serial=0,waiting=new Map(),progressReporter,workerURL=null;
-let pageEpoch=0,bootTimer=null,localFallback=null;
+let pageEpoch=0,bootTimer=null,localFallback=null,rawFigureJob=null;
 const bootIdle=20000;
 const reopenKey='paperflow.webkit-engine-owner.v1';
 function reopenedWebKit(){
@@ -12,6 +14,7 @@ function reopenedWebKit(){
 const silenceCode='EMBEDDED_WASM_NO_PROGRESS', inferenceSilence='EMBEDDED_WASM_TRANSLATE_NO_REPLY';
 function closeWorker(reason,{release=true}={}){
  const previous=worker;worker=null;
+ invalidateRawFigureGeneration(rawFigureJob,previous);rawFigureJob=null;
  if(release)ready=null;
  clearTimeout(bootTimer);bootTimer=null;
  previous?.terminate();
@@ -25,19 +28,21 @@ function shutDown(){
  if(previous)void Promise.resolve(previous.dispose?.()).catch(()=>{});
 }
 addEventListener('pagehide',shutDown);
-function call(type,rest={}){
+function call(type,rest={},provenance){
  const id=++serial;
  return new Promise((resolve,reject)=>{
   const owner=worker;
-  const giveUp=type==='translate'?setTimeout(()=>{
+  const inference=type==='translate'||type==='translate-batch';
+  const inferenceLength=type==='translate-batch'?rest.sources.reduce((n,s)=>n+s.length,0):rest.text?.length??0;
+  const giveUp=inference?setTimeout(()=>{
    if(owner!==worker||!waiting.has(id))return;
    const error=Error('本機翻譯執行緒已啟動，但譯文未回傳，已保留原稿。');
    error.code=inferenceSilence;
    closeWorker(error);
-  },Math.min(26000,12000+rest.text.length*40)):null;
+  },Math.min(26000,12000+inferenceLength*40)):null;
   const settle=fn=>value=>{clearTimeout(giveUp);fn(value);};
   waiting.set(id,{resolve:settle(resolve),reject:settle(reject)});
-  try{owner.postMessage({type,id,...rest});}catch(err){waiting.delete(id);settle(reject)(err);}
+  try{owner.postMessage({type,id,...rest});if(type==='translate')recordLocalModelRequest(rest.text,provenance);else if(type==='translate-batch'){recordLocalModelBatchDispatch(rest.sources.length);for(let i=0;i<rest.sources.length;i++)recordLocalModelRequest(rest.sources[i],provenance[i]);}}catch(err){waiting.delete(id);settle(reject)(err);}
  });
 }
 function startAttempt(progress){
@@ -78,7 +83,7 @@ function startAttempt(progress){
   }
   else if(data.type==='result'){
    const p=waiting.get(data.id);if(!p)return;
-   waiting.delete(data.id);if(data.error)p.reject(Error(data.error));else p.resolve(data.value);
+   waiting.delete(data.id);if(data.error){const e=Error(data.error);if(['MARIAN_INPUT_TOKEN_LIMIT','MARIAN_OUTPUT_TOKEN_LIMIT','MARIAN_TARGET_TOKEN_CONFLICT','MARIAN_MODEL_CONTRACT','MOZILLA_EMPTY_TARGET'].includes(data.errorCode))e.code=data.errorCode;p.reject(e);}else p.resolve(data.value);
   }
  };
  current.onerror=()=>{if(current===worker)closeWorker('本機翻譯執行緒無法啟動。',{release:!initializing});};
@@ -162,13 +167,23 @@ function prepare(progress){
  ready=loading.catch(e=>{if(epoch===pageEpoch)ready=null;throw e;});
  return ready;
 }
-const session={async translate(t,opts){
+const session={async translateBatch(rows,opts){
+ if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');await prepare(progressReporter);
+ const epoch=pageEpoch,owner=worker,sources=rows.map(r=>r.text),provenance=rows.map(r=>r.provenance);
+ if(opts?.signal?.aborted||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');
+ if(localFallback){if(typeof localFallback.translateBatch!=='function')throw Error('本機引擎不支援批次翻譯。');for(let i=0;i<sources.length;i++)recordLocalModelRequest(sources[i],provenance[i],'local-fallback');return localFallback.translateBatch(sources,opts);}
+ const value=await call('translate-batch',{sources},provenance);if(opts?.signal?.aborted||owner!==worker||epoch!==pageEpoch)throw new DOMException('已暫停','AbortError');return value;
+},async translate(t,opts){
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  await prepare(progressReporter);
  const epoch=pageEpoch;
  let result;
- if(localFallback)result=await localFallback.translate(t,opts);
- else try{result=await call('translate',{text:t});}
+ if(localFallback){recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);}
+ else try{
+  const generation=worker,send=()=>call('translate',{text:t},opts?.provenance);
+  const memo=auxiliary?null:prepareRawFigureWorkerCandidate(opts,t,generation,()=>worker===generation&&!localFallback&&epoch===pageEpoch,recordRawFigureModelMemo);
+  if(memo){if(rawFigureJob&&rawFigureJob!==memo.job)invalidateRawFigureGeneration(rawFigureJob,generation);rawFigureJob=memo.job;result=await memo.run(send);}else result=await send();
+ }
  catch(e){
   if(auxiliary||e.code!==inferenceSilence||epoch!==pageEpoch||!usesWebKit()||opts?.signal?.aborted)throw e;
   if(!ready){
@@ -177,7 +192,7 @@ const session={async translate(t,opts){
   }
   await ready;
   if(epoch!==pageEpoch||opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
-  result=await localFallback.translate(t,opts);
+  recordLocalModelRequest(t,opts?.provenance,'local-fallback');result=await localFallback.translate(t,opts);
  }
  if(opts?.signal?.aborted)throw new DOMException('已暫停','AbortError');
  return result;
@@ -191,4 +206,7 @@ const session={async translate(t,opts){
 }
 const mainEngine=createEngineOwner();
 export const openEngine=mainEngine.open;
-export function createAuxiliaryEngine(){return createEngineOwner({auxiliary:true});}
+export function createAuxiliaryEngine(){
+ if(typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__)return {open:mainEngine.open,close(){}};
+ return createEngineOwner({auxiliary:true});
+}

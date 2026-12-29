@@ -44,12 +44,18 @@ export function exactVerifiedEquipmentLabel(source,terms,nativePageLines){
  if(entry[2]==='carrier-context'){
   const relation=cassetteRelation(source,nativePageLines);
   if(!relation||(!carrierPronoun.test(evidence)&&relation!=='光罩匣'))return null;
-  if(relation==='光罩匣')return relation+'（'+raw+'）'+(punct?'：':'');
+  if(relation==='光罩匣')return relation+(punct?'：':'');
  }
  const chosen=terms.get(key);
  const carrier=entry[2].startsWith('carrier');
  const zh=(terms.userKeys?.has(key)&&chosen)||(carrier&&/^(?:晶圓盒|晶圓匣)$/u.test(chosen??'')?chosen:entry[1]);
- return zh+'（'+raw+brand+'）'+(punct?'：':'');
+ // A verified equipment noun is an actual translated label, not a side-by-
+ // side glossary. Preserve the configured label verbatim, and retain the
+ // distinctive printed MiraWIPE brand/mark and exact established native
+ // profiler-control identifier where they belong to this source.
+ const printedBrand=/^mirawipes?$/iu.test(key)||entry[2]==='profiler-control-context'?raw+brand:null;
+ const target=printedBrand&&!zh.toLowerCase().includes(printedBrand.toLowerCase())?zh+'（'+printedBrand+'）':zh;
+ return target+(punct?'：':'');
 }
 
 // Only a closed ordinary noun already rendered to its exact approved

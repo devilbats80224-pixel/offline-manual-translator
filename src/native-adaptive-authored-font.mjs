@@ -1,0 +1,359 @@
+import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
+import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
+import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
+// Source-only authored font proof for adaptive ordinary paragraph layout.
+// Raw font resources and actual rendered show identity are independent
+// evidence; missingFile alone never authorizes a font or a paint operation.
+import {PDFDocument,PDFDict,PDFName,PDFRef,PDFNumber} from 'pdf-lib';
+import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
+import {readNativePageResourceWitness,attestHorizontalFont} from './pdf-native-resource-witness.mjs';
+import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
+import {captureBoundedNativeLogicalOmissionTranscript} from './pdf-native-scoped-omission.mjs';
+import {pdfFontTraits} from './pdf-style.mjs';
+import {sourceInkFont} from './native-artwork-source.mjs';
+import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
+import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
+import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+const N=PDFName.of,s=x=>x?.toString();
+const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const authoredSoleScopes=new WeakMap(),authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new WeakMap(),uniformAuthoredColorRoles=new WeakMap();
+// One private read-only raw parser/resource inventory per genuine current
+// selected source session, not per translated owner. Never expose its PDFDict
+// or mutable byte buffers; independent derivative and optical proofs remain.
+const authoredPageContexts=new WeakMap();
+// Only the already existing strict sole page overprint-mode proof may
+// rescue the authored source-font read. The exact dictionary precheck
+// avoids another parse for unrelated resource refusals; it does NOT attest
+// the content, operators, annotations, or graphics state itself.
+function soleAuthoredOverprintCandidate(document,pageNumber){
+ try{
+  const page=document.getPage(pageNumber-1),resources=page.node.Resources(),table=resources?.lookup(N('ExtGState'));
+  if(!(resources instanceof PDFDict)||!same(resources.keys().map(s).sort(),['/ExtGState','/Font','/ProcSet'])||!(table instanceof PDFDict)||table.keys().length!==1)return false;
+  const [key]=table.keys(),d=table.lookup(key),mode=d?.get(N('OPM'));
+  return table.get(key) instanceof PDFRef&&d instanceof PDFDict&&same(d.keys().map(s).sort(),['/OPM','/Type'])&&s(d.get(N('Type')))==='/ExtGState'&&mode instanceof PDFNumber&&mode.asNumber()===1;
+ }catch{return false;}
+}
+async function readAuthoredResourceMode({document,pageNumber,scopedOriginalSha,adaptiveDecorationResources},current){
+ if(typeof adaptiveDecorationResources!=='boolean'||!current())return null;
+ const primary=await readNativePageResourceWitness({document,pageNumber,ordered:true,scopedOriginalSha,adaptiveDecorationResources});
+ if(!current())return null;
+ if(primary||!soleAuthoredOverprintCandidate(document,pageNumber))return primary;
+ const sourceOnly=await readNativePageResourceWitness({document,pageNumber,ordered:true,scopedOriginalSha,soleOverprintModeResources:true,preservedSymbolicFonts:true});
+ return current()&&sourceOnly?.soleOverprintModeResourceClosure?sourceOnly:null;
+}
+
+async function sharedAuthoredPageContext(token,{source,sealed,sourceSha,pageNumber,page,list}){
+ const artifact=await readAdaptivePreviewSourceForRender(token,{source,page:pageNumber,edition:sourceSha});
+ if(!artifact||artifact.page!==page||artifact.list!==list||!artifact.current())return null;
+ let r=authoredPageContexts.get(token);
+ if(!r){
+  const bytes=copyReviewedFixedBytes(sealed),pending=PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
+  r={artifact,bytes,sourceSha,pageNumber,pending,modes:new Map()};authoredPageContexts.set(token,r);
+ }
+ const fixed=()=>r.artifact===artifact&&r.sourceSha===sourceSha&&r.pageNumber===pageNumber&&equalReviewedFixedBytes(source,r.bytes)&&artifact.current();
+ if(!fixed())return null;
+ const doc=await r.pending;if(!fixed()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+ async function mode(adaptiveDecorationResources){
+  if(typeof adaptiveDecorationResources!=='boolean'||!fixed())return null;
+  if(!r.modes.has(adaptiveDecorationResources))r.modes.set(adaptiveDecorationResources,(async()=>{
+   const witness=await readAuthoredResourceMode({document:doc,pageNumber,scopedOriginalSha:sourceSha,adaptiveDecorationResources},fixed);
+   if(!witness||!fixed())return null;
+   const rawShows=adaptiveRawFontShows(witness.decodedBytes,witness.fonts,{soleBlankNextLine:!!witness.soleOverprintModeResourceClosure});
+   return rawShows?{witness,rawShows}:null;
+  })());
+  const result=await r.modes.get(adaptiveDecorationResources);return fixed()?result:null;
+ }
+ return {doc,mode,fixed,raw:artifact.raw,view:artifact.view};
+}
+// The downstream one-use omission receipt must never share the source cache's
+// mutable arrays or byte data. Reconstitute precisely the ordered stream map.
+function detachAuthoredResourceWitness(witness){
+ const {ownerOf,...plain}=witness,copy=structuredClone(plain),streams=Object.freeze(copy.streams.map(Object.freeze)),at=copy.decodedBytes.length;
+ copy.streams=streams;
+ copy.ownerOf=(offset,length)=>{
+  if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(length)||length<1||offset+length>at)return null;
+  const owner=streams.find(v=>offset>=v.offset&&offset+length<=v.offset+v.length);
+  return owner?{ref:owner.ref,offset:offset-owner.offset,length,decodedSha:owner.decodedSha}:null;
+ };
+ return copy;
+}
+// Only the completed actual authored-font proof can supply a color role.
+// Exact selected native SHOW membership is independently re-established from
+// the same original physical rows, and the current committed targets are fixed.
+export function readAdaptiveRecoveredAuthoredColorRoles(proof,physical,targets){
+ const p=recoveredAuthoredColorRoles.get(proof);
+ if(!p||p.physical!==physical||!Array.isArray(targets)||!same(targets,p.targets))return null;
+ try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
+}
+// Uniform source color may only originate from the completed actual raw/SHOW
+// proof, with the exact selected line membership and sticky underlying lease.
+// It does not establish target semantics or paint authority.
+export function readAdaptiveUniformAuthoredColorRoles(proof){
+ const p=uniformAuthoredColorRoles.get(proof);if(!p)return null;
+ try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
+}
+// The two exact edition-specific omission routes retain their independent
+// original parser and historical selected-resource closure unchanged.
+export function adaptiveAuthoredOriginalWitnessEligible(sourceSha,pageNumber){
+ return typeof sourceSha==='string'&&/^[a-f0-9]{64}$/u.test(sourceSha)&&Number.isSafeInteger(pageNumber)&&pageNumber>=1&&pageNumber<=24&&!(sourceSha===fo13NativeEdition&&[4,5].includes(pageNumber));
+}
+function authoredOriginalTargetsStamp(targets){
+ try{
+  const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(!d||!Object.hasOwn(d,'value'))throw Error('target-data');return d.value;};
+  const dense=a=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&Reflect.ownKeys(a).length===a.length+1;
+  if(!dense(targets)||targets.length<1||targets.length>24)return null;
+  const rows=Array.from({length:targets.length},(_,i)=>{
+   const r=own(targets,String(i));if(!r||Object.getPrototypeOf(r)!==Object.prototype||Reflect.ownKeys(r).length!==2)throw Error('target-row');
+   const text=own(r,'original'),scope=own(r,'scope');if(typeof text!=='string'||!text||text.length>300||!dense(scope)||scope.length!==4)throw Error('target-scope');
+   const q=Array.from({length:4},(_,j)=>own(scope,String(j)));if(!q.every(Number.isFinite)||q[0]>=q[2]||q[1]>=q[3])throw Error('target-box');
+   return [text,q];
+  });
+  return JSON.stringify(rows);
+ }catch{return null;}
+}
+// Only the actual independently proved authored-font receipt can supply
+// this one-use immutable raw resource IR. It never exposes the PDF-lib
+// original document or changes the derivative/native/physical proof.
+export function hasAdaptiveAuthoredOriginalWitness(proof,mode){
+ return typeof mode==='boolean'&&authoredOriginalWitnesses.get(proof)?.mode===mode;
+}
+export function takeAdaptiveAuthoredOriginalWitness(proof,{source,sourceSha,pageNumber,mode,targets,current}={}){
+ try{
+  const r=authoredOriginalWitnesses.get(proof);
+  if(!r||r.mode!==mode||r.sourceSha!==sourceSha||r.pageNumber!==pageNumber||typeof current!=='function'||!reviewedFixedBytes(source))return null;
+  const targetStamp=authoredOriginalTargetsStamp(targets);if(!targetStamp||targetStamp!==r.targetStamp)return null;
+  const exact=()=>equalReviewedFixedBytes(source,r.sealed)&&equalReviewedFixedBytes(r.source,r.sealed)&&authoredOriginalTargetsStamp(targets)===targetStamp&&authoredOriginalTargetsStamp(r.targets)===targetStamp;
+  // Refusal after actual byte/lease drift is terminal, not a reparsing fallback.
+  authoredOriginalWitnesses.delete(proof);
+  if(!exact()||!r.live()||!exact()||current()!==true||!exact()||!r.live()||!exact())return null;
+  return r.witness;
+ }catch{return null;}
+}
+// Private independently established source-only exact sole-OPM scope. A
+// combined owner and its individual source lines may each reopen the same
+// graph, but cannot borrow a different target, page, source or stale lease.
+export function readAdaptiveAuthoredSoleOverprintScope(proof,{source,sourceSha,pageNumber,targets,current}={}){
+ try{
+  const r=authoredSoleScopes.get(proof),stamp=authoredOriginalTargetsStamp(targets);
+  if(!r||!r.valid||!stamp||r.sourceSha!==sourceSha||r.pageNumber!==pageNumber||typeof current!=='function'||!reviewedFixedBytes(source))return null;
+  const originalExact=()=>equalReviewedFixedBytes(r.source,r.sealed)&&authoredOriginalTargetsStamp(r.targets)===r.stamp;
+  const ownerLive=()=>{try{return r.valid=r.valid&&originalExact()&&r.live()&&originalExact();}catch{return r.valid=false;}};
+  if(!ownerLive())return null;
+  const rows=JSON.parse(stamp),full=JSON.parse(r.stamp);
+  if(stamp!==r.stamp&&!(rows.length===1&&full.filter(q=>same(q,rows[0])).length===1))return null;
+  const exact=()=>equalReviewedFixedBytes(source,r.sealed)&&authoredOriginalTargetsStamp(targets)===stamp;
+  if(!exact())return null;
+  let callerOk=false;try{callerOk=current()===true;}catch{}
+  const after=ownerLive();if(!callerOk||!after||!exact())return null;
+  return r.scope;
+ }catch{return null;}
+}
+function protectedForeignSymbolicShows({witness,rawShows,transcript,page,list,OPS,chosen,targets,raw,view,current}){
+ try{
+  const entries=Object.entries(witness.fonts).filter(([,f])=>f.foreignPreservedSymbolic===true);
+  if(!entries.length)return true;
+  if(!witness.soleOverprintModeResourceClosure||!Array.isArray(raw?.items)||!authoredOriginalTargetsStamp(targets)||!current())return false;
+  const vector=atomicSourceProtectedGeometry(raw,new Set(raw.items.map((_,i)=>i)),list,view?.viewBox,OPS,{fillGeometry:true,records:true});
+  if(!vector)return false;
+  const within=(q,p)=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3]&&q[0]>=p[0]&&q[1]>=p[1]&&q[2]<=p[2]&&q[3]<=p[3],cross=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],strip=x=>x.replace(/^[A-Z]{6}\+/u,'');
+  const enclosing=q=>vector.filter(v=>within(q,v.scope)&&targets.every(t=>!cross(v.scope,t.scope)));
+  for(const [alias,f] of entries){
+   const foreign=rawShows.flatMap((r,i)=>r.alias===alias?[transcript.out[i]]:[]);
+   if(!foreign.length||foreign.some(s=>!s?.eligible||chosen.includes(s.i)||typeof s.text!=='string'||[...s.text.trim()].length!==1||!enclosing(s.bounds).length))return false;
+   const states=selectedAdaptiveShowStates(list,OPS,foreign.map(s=>s.i));if(!states)return false;
+   if(foreign.some(s=>{const font=page.commonObjs.get(states.get(s.i)?.font);return !font||typeof font.name!=='string'||strip(font.name)!==strip(f.base)||font.vertical!==false||font.isType3Font!==false;}))return false;
+   const items=raw.items.filter(r=>{if(!r.str?.trim())return false;const font=page.commonObjs.get(r.fontName);return typeof font?.name==='string'&&strip(font.name)===strip(f.base);});
+   if(items.length!==foreign.length)return false;
+   const used=new Set();
+   for(const r of items){
+    if(r.dir!=='ltr'||[...r.str.trim()].length!==1||!Array.isArray(r.transform)||r.transform.length!==6||!r.transform.every(Number.isFinite)||!Number.isFinite(r.width)||!Number.isFinite(r.height)||r.width<=0||r.height<=0)return false;
+    const [a,b,c,d,x,y]=r.transform;if(a<=0||d<=0||Math.abs(b)>1e-6||Math.abs(c)>1e-6)return false;
+    const scope=[x-1,y-r.height,x+r.width+1,y+r.height],containers=enclosing(scope);
+    if(!containers.length)return false;
+    const matched=foreign.filter(q=>!used.has(q)&&q.text.trim()===r.str.trim()&&cross(q.bounds,scope)&&containers.some(v=>within(q.bounds,v.scope)));
+    if(matched.length!==1)return false;used.add(matched[0]);
+   }
+   if(used.size!==foreign.length||!current())return false;
+  }
+  return current()===true;
+ }catch{return false;}
+}
+const neutralInk=x=>typeof x==='string'&&/^#[0-9a-f]{6}$/iu.test(x);
+const freeze=x=>{if(x&&typeof x==='object'&&!ArrayBuffer.isView(x)){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
+
+// Bind each lexical raw show to the active raw Tf resource, preserving q/Q.
+// Full ordered show count must later match the actual renderer transcript.
+// No PDF.js task-local font identifier is treated as a raw resource name.
+export function adaptiveRawFontShows(decodedBytes,fonts,{soleBlankNextLine=false}={}){
+ try{
+  if(!reviewedFixedBytes(decodedBytes)||!decodedBytes.length||!fonts||typeof fonts!=='object')return null;
+  if(typeof soleBlankNextLine!=='boolean')return null;
+  const source=Array.from(decodedBytes,c=>String.fromCharCode(c)).join(''),tokens=tokenize(source);if(!tokens)return null;
+  const slots=quotedShowOps(tokens);if(!slots)return null;
+  for(const [i,t] of tokens.entries())if(t.word==="'"){
+   const operand=tokens[i-1];if(!soleBlankNextLine||operand?.kind!=='literal'||source.slice(operand.from,operand.to)!=='( )')return null;
+   slots.push({from:operand.from,to:t.to,k:'blank-next-line'});
+  }
+  slots.sort((a,b)=>a.from-b.from);const byEnd=new Map(slots.map(q=>[q.to,q]));
+  if(byEnd.size!==slots.length||!slots.length)return null;
+  let alias=null,size=null,text=false;const stack=[],shows=[];
+  for(const [i,t] of tokens.entries()){
+   if(t.word==='q')stack.push({alias,size});
+   else if(t.word==='Q'){if(!stack.length)return null;({alias,size}=stack.pop());}
+   else if(t.word==='BT'){if(text)return null;text=true;}
+   else if(t.word==='ET'){if(!text)return null;text=false;}
+   else if(t.word==='Tf'){
+    const a=tokens[i-2],n=tokens[i-1];
+    if(!text||a?.kind!=='name'||n?.kind!=='number'||!Object.hasOwn(fonts,a.word)||!Number.isFinite(Number(n.word))||Number(n.word)<=0)return null;
+    alias=a.word;size=Number(n.word);
+   }else if(t.word==='Tj'||t.word==='TJ'||t.word==="'"){
+    const slot=byEnd.get(t.to);if(!text||!alias||!slot||t.word==="'"&&slot.k!=='blank-next-line')return null;
+    shows.push({ordinal:shows.length,alias,size,from:slot.from,to:slot.to,kind:slot.k});
+   }else if(t.word==='"')return null;
+  }
+  return !text&&!stack.length&&shows.length===slots.length?freeze(shows):null;
+ }catch{return null;}
+}
+
+// Nonembedded TrueType is accepted ONLY as the exact raw declared face,
+// independently rendered with the existing horizontal matrix attestation.
+// Reject embedded-but-missing font data, ambiguous subset names, wrong
+// descriptor/name/encoding, or a different actual renderer style.
+export function attestAdaptiveAuthoredFont({fonts,resources,alias,rendered}={}){
+ try{
+  const raw=attestHorizontalFont(fonts,alias,rendered);
+  if(!raw||typeof rendered?.missingFile!=='boolean')return null;
+  const traits=pdfFontTraits(rendered);
+  if(rendered.missingFile===false)return freeze({raw,traits,nonembedded:false});
+  if(raw.kind!=='/TrueType'||raw.encoding!=='/WinAnsiEncoding'||typeof raw.base!=='string'||
+     /^[A-Z]{6}\+/u.test(raw.base)||rendered.name!==raw.base||!(resources instanceof PDFDict))return null;
+  const table=resources.lookup(N('Font')),key=N(alias.slice(1)),ref=table?.get(key),font=table?.lookup(key);
+  if(!(table instanceof PDFDict)||!(ref instanceof PDFRef)||s(ref)!==raw.ref||!(font instanceof PDFDict)||
+     s(font.get(N('Type')))!=='/Font'||s(font.get(N('Subtype')))!=='/TrueType'||s(font.get(N('Encoding')))!=='/WinAnsiEncoding'||
+     s(font.get(N('BaseFont')))!=='/'+raw.base||font.has(N('FontMatrix'))||font.has(N('DescendantFonts'))||font.has(N('CharProcs'))||font.has(N('WMode')))return null;
+  const descriptor=font.lookup(N('FontDescriptor'));
+  if(!(descriptor instanceof PDFDict)||s(descriptor.get(N('Type')))!=='/FontDescriptor'||
+     s(descriptor.get(N('FontName')))!=='/'+raw.base||
+     ['FontFile','FontFile2','FontFile3'].some(k=>descriptor.has(N(k))))return null;
+  // Declared exact face and renderer actual style must agree. Font aliases
+  // may reverse between versions; only source resource+face is authoritative.
+  if(!same(traits,pdfFontTraits({name:raw.base})))return null;
+  return freeze({raw,traits,nonembedded:true,descriptorName:raw.base});
+ }catch{return null;}
+}
+
+// A selected upright native show already proved its actual transformed
+// geometry. The fallback below reads its authored color/font state without
+// imposing the unrelated identity-CTM artwork restriction. No form XObject,
+// unsupported fill, invisible/stroked rendering mode, or unknown face may
+// acquire a role from it. Raw font identity is attested independently.
+function selectedAdaptiveShowStates(list,OPS,indices){
+ try{
+  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>6000||
+     !Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length)return null;
+  const wanted=new Set(indices),found=new Map(),stack=[];
+  let state={ink:'#000000',font:null,size:null,mode:0,form:false};
+  const unknown=new Set([OPS.setFillColor,OPS.setFillColorN,OPS.setFillColorSpace,OPS.setFillCMYKColor].filter(Number.isInteger));
+  for(const [i,op] of list.fnArray.entries()){
+   const a=list.argsArray[i];
+   if(op===OPS.save||Number.isInteger(OPS.paintFormXObjectBegin)&&op===OPS.paintFormXObjectBegin){stack.push({...state});if(op===OPS.paintFormXObjectBegin)state.form=true;}
+   else if(op===OPS.restore||Number.isInteger(OPS.paintFormXObjectEnd)&&op===OPS.paintFormXObjectEnd){if(!stack.length)return null;state=stack.pop();}
+   else if(op===OPS.setFillRGBColor||Number.isInteger(OPS.setFillGray)&&op===OPS.setFillGray)state.ink=neutralInk(a?.[0])?a[0].toLowerCase():null;
+   else if(unknown.has(op))state.ink=null;
+   else if(Number.isInteger(OPS.setTextRenderingMode)&&op===OPS.setTextRenderingMode)state.mode=a?.[0];
+   else if(op===OPS.setFont){state.font=typeof a?.[0]==='string'&&a[0]&&Number.isFinite(a?.[1])&&a[1]>0?a[0]:null;state.size=state.font?a[1]:null;}
+   if(wanted.has(i)){
+    if(op!==OPS.showText||state.form||state.mode!==0||!state.font||!state.ink||!Number.isFinite(state.size))return null;
+    const flat=sourceInkFont(list,[i],OPS);
+    if(flat&&(!same(flat,{ink:state.ink,font:state.font})))return null;
+    found.set(i,{font:state.font,ink:state.ink,size:state.size});
+   }
+  }
+  return !stack.length&&found.size===wanted.size?found:null;
+ }catch{return null;}
+}
+
+// The caller owns the actual native source extraction and source/target
+// lease. This independently reopens the same original bytes only for raw
+// dictionary/operand evidence, not a PDF raster or another source selection.
+// Returned roles are source facts, not proof of Chinese visible placement.
+export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumber,page,list,OPS,indices,adaptiveDecorationResources=false,retainOriginalMode,retainOriginalTargets,recoveredOwner=null,sourceSession=null,current=()=>false,onStage}={}){
+ try{
+  if(!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof sourceSha!=='string'||!/^[0-9a-f]{64}$/u.test(sourceSha)||!Number.isSafeInteger(pageNumber)||pageNumber<1||pageNumber>24||
+     !page||page.pageNumber!==pageNumber||page.rotate!==0||!OPS||typeof current!=='function')return null;
+  const recoveredCurrent=()=>!recoveredOwner||recoveredOwner.doc?.fileDigest===sourceSha&&recoveredOwner.doc.sections?.[pageNumber-1]===recoveredOwner.section&&recoveredOwner.physical?.role==='native-run-in-celsius-complete-source'&&recoveredOwner.physical.current()===true&&readNativeRunInCelsiusPhysicalGroup(recoveredOwner.section,recoveredOwner.physical.ordinal)===recoveredOwner.physical;
+  if(!recoveredCurrent()||!Array.isArray(indices)||!indices.length||indices.length>(recoveredOwner?332:192))return null;
+  const chosen=Array.from({length:indices.length},(_,i)=>{const d=Object.getOwnPropertyDescriptor(indices,String(i));return d&&Object.hasOwn(d,'value')?d.value:null;});
+  if(chosen.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(chosen).size!==chosen.length)return null;
+  const retainTargetStamp=typeof retainOriginalMode==='boolean'&&adaptiveAuthoredOriginalWitnessEligible(sourceSha,pageNumber)?authoredOriginalTargetsStamp(retainOriginalTargets):null;
+  const sealed=copyReviewedFixedBytes(source),sameSelection=()=>indices.length===chosen.length&&chosen.every((v,i)=>Object.getOwnPropertyDescriptor(indices,String(i))?.value===v);let valid=true;
+  const live=()=>{try{return valid=valid&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent()&&current()===true&&sameSelection()&&equalReviewedFixedBytes(source,sealed)&&recoveredCurrent();}catch{return valid=false;}};
+  const note=phase=>{if(!live())return false;try{onStage?.(phase);}catch{}return live();};const hold=phase=>{note(phase);return null;};
+  if(!live()||await hash(sealed)!==sourceSha||!live())return null;
+  const snapshot=adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=snapshot&&captureAdjacentOperatorCurrent(list,snapshot);if(!operatorCurrent?.()||!live()||!operatorCurrent())return hold("authored-font-operator-snapshot-held");
+  const transcript=captureBoundedNativeLogicalOmissionTranscript(page,snapshot.list,OPS),states=selectedAdaptiveShowStates(snapshot.list,OPS,chosen);
+  if(!transcript||!states||transcript.modes.length||!live())return hold("authored-font-selected-show-state-held");
+  const shared=sourceSession?await sharedAuthoredPageContext(sourceSession,{source,sealed,sourceSha,pageNumber,page,list}):null;
+  if(sourceSession&&!shared)return hold("authored-font-resource-witness-held");
+  const doc=shared?shared.doc:await PDFDocument.load(sealed,{updateMetadata:false,throwOnInvalidObject:true});if(!live()||doc.getPageCount()>24||pageNumber>doc.getPageCount())return null;
+  const sharedMode=shared?await shared.mode(adaptiveDecorationResources):null;
+  const witness=shared?sharedMode?.witness:await readAuthoredResourceMode({document:doc,pageNumber,scopedOriginalSha:sourceSha,adaptiveDecorationResources},live);if(!witness||!live())return hold("authored-font-resource-witness-held");
+  if(witness.soleOverprintModeResourceClosure&&!note('authored-font-sole-overprint-source-current'))return null;
+  const rawShows=shared?sharedMode.rawShows:adaptiveRawFontShows(witness.decodedBytes,witness.fonts,{soleBlankNextLine:!!witness.soleOverprintModeResourceClosure}),resources=doc.getPage(pageNumber-1).node.Resources();
+  if(!rawShows||rawShows.length!==transcript.out.length||!live()||!operatorCurrent())return hold("authored-font-raw-show-order-held");
+  if(rawShows.some((r,i)=>r.kind==='blank-next-line'&&(transcript.out[i].text!==' '||chosen.includes(transcript.out[i].i))))return hold('authored-font-blank-next-line-held');
+  if(witness.foreignPreservedSymbolicFonts===true){
+   if(!retainTargetStamp||retainOriginalMode!==false||!protectedForeignSymbolicShows({witness,rawShows,transcript,page,list,OPS,chosen,targets:retainOriginalTargets,raw:shared?.raw??await page.getTextContent(),view:shared?.view??page.getViewport({scale:1}),current:live}))return hold('authored-font-foreign-symbolic-protection-held');
+  }
+  const roles=[];
+  for(const index of chosen){
+   const ordinal=transcript.out.findIndex(q=>q.i===index),show=transcript.out[ordinal],raw=rawShows[ordinal],state=states.get(index);
+   if(ordinal<0||!show?.eligible||!raw||!state||Math.abs(state.size-raw.size)>.0001)return hold("authored-font-selected-show-size-held");
+   const font=page.commonObjs.get(state.font);if(typeof font?.name!=="string"||typeof font?.missingFile!=="boolean")return hold("authored-font-renderer-facts-missing");
+   const facts=attestAdaptiveAuthoredFont({fonts:witness.fonts,resources,alias:raw.alias,rendered:font});
+   if(!facts||!live())return hold("authored-font-resource-face-held");
+   roles.push({index,text:show.text,ink:state.ink,...facts.traits,renderedFont:state.font,rawAlias:raw.alias,rawBase:facts.raw.base,nonembedded:facts.nonembedded});
+  }
+  const originalRefs=doc.context.enumerateIndirectObjects().length;
+  // For the exact reviewed complete-group route the omission may require a
+  // stricter decoration closure even when no authored underline is selected.
+  // Derive it from the same actual original parser, never translate that mode
+  // into a weaker witness. Unsupported modes simply retain the old read path.
+  let retained=null;
+  if(retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&originalRefs<=512){
+   retained=retainOriginalMode===adaptiveDecorationResources?witness:shared?(await shared.mode(retainOriginalMode))?.witness:await readNativePageResourceWitness({document:doc,pageNumber,ordered:true,scopedOriginalSha:sourceSha,adaptiveDecorationResources:retainOriginalMode});
+  }
+  if(!live()||shared&&!shared.fixed()||!operatorCurrent()||!note("authored-font-role-current")||!operatorCurrent()||shared&&!shared.fixed())return null;
+  const proof=freeze({roles,sourceSha,pageNumber,originalRefs,sourceOnly:true,paintAuthority:false});
+  if(!recoveredOwner&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&roles.length&&roles[0].ink!=='#000000'&&roles.every(r=>r.ink===roles[0].ink&&r.bold===roles[0].bold&&r.italic===roles[0].italic)){
+   const groups=retainOriginalTargets.map(r=>matchBoundedNativeLineShows(transcript.out,r.scope,r.original,{microIdentity:true}));
+   if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)){
+    const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
+    const fixed=()=>authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&operatorCurrent()&&(!shared||shared.fixed());
+    if(fixed()&&live()&&fixed())uniformAuthoredColorRoles.set(proof,{rows,fixed,live,valid:true});
+   }
+  }
+  if(recoveredOwner){
+   const physical=recoveredOwner.physical,section=recoveredOwner.section,units=physical.members.map(n=>section.units[n]),targets=units.map(u=>u.tr);
+   const groups=physical.rows.map(r=>matchRecoveredPhysicalLineShows(transcript.out,r.scope,r.text,{microIdentity:true}));
+   if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)&&targets.every(t=>typeof t==='string'&&t)){
+    const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
+    const fixed=()=>physical.current()===true&&physical.members.every((n,i)=>section.units[n]===units[i]&&units[i].tr===targets[i])&&operatorCurrent();
+    if(fixed()&&live()&&fixed())recoveredAuthoredColorRoles.set(proof,{physical,targets:Object.freeze(targets.slice()),rows,fixed,live,valid:true});
+   }
+  }
+  if(witness.soleOverprintModeResourceClosure&&retainOriginalMode===false&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){
+   let scopedLive=true;const sourceLive=()=>{try{return scopedLive=scopedLive&&(!shared||shared.fixed())&&operatorCurrent()&&live()&&operatorCurrent()&&(!shared||shared.fixed());}catch{return scopedLive=false;}};
+   if(!sourceLive())return null;
+   const scope=freeze({closure:witness.soleOverprintModeResourceClosure,foreignPreservedSymbolicFonts:witness.foreignPreservedSymbolicFonts===true,sourceOnly:true,paintAuthority:false});
+   authoredSoleScopes.set(proof,{scope,source,sealed,sourceSha,pageNumber,targets:retainOriginalTargets,stamp:retainTargetStamp,live:sourceLive,valid:true});
+  }
+  if(retained&&!retained.soleOverprintModeResourceClosure&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp){
+   let retainedLive=true;const ownerLive=()=>{try{return retainedLive=retainedLive&&(!shared||shared.fixed())&&operatorCurrent()&&live()&&operatorCurrent()&&(!shared||shared.fixed());}catch{return retainedLive=false;}};
+   if(!ownerLive()||authoredOriginalTargetsStamp(retainOriginalTargets)!==retainTargetStamp)return null;
+   authoredOriginalWitnesses.set(proof,{source,sealed,sourceSha,pageNumber,mode:retainOriginalMode,targets:retainOriginalTargets,targetStamp:retainTargetStamp,witness:shared?detachAuthoredResourceWitness(retained):retained,live:ownerLive});
+  }
+  return proof;
+ }catch{return null;}
+}

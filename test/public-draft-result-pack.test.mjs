@@ -1,0 +1,74 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {verifiedCanonicalPublicSourceOrigin} from '../src/verified-public-query.mjs';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {readBundledDraftResult,publishedReviewedResults} from '../src/reviewed-results-pack.mjs';
+test('actual same-edition bundled draft uses previous source/target and graphic readings but never grants reviewed or paint authority',()=>{
+ const p=packs[0],sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))}));
+ const args={source:{id:p.id,key:p.edition},origin:verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),sections,recipe:p.recipe};
+ const value=readBundledDraftResult(args);assert.equal(value.body.length,18);assert.equal(value.images.length,18);assert.equal(value.body[11].result.filter(x=>x.includes('豐美國際')).length,1);assert.equal(value.body.reduce((n,r)=>n+r.lines.length,0),274);assert.equal(value.images.reduce((n,r)=>n+r.lines.length,0),58);
+ assert.equal(value.automaticStore,false);assert.equal(value.paintAuthority,false);assert.equal(value.distribution,'draft');assert.equal(publishedReviewedResults.length,0);
+ for(const bad of [{recipe:'0'.repeat(64)},{origin:{...args.origin,sha256:'0'.repeat(64)}},{origin:{...args.origin,bytes:p.rawBytes+1}},{origin:{...args.origin,pages:17}},{origin:{...args.origin,url:'https://wrong.invalid/'}},{origin:{...args.origin,id:'wrong'}},{source:{...args.source,key:'0'.repeat(64)}},{sections:sections.slice(1)},{packs:[p,p]},{packs:[{...p,automaticStore:true}]},{packs:[{...p,paintAuthority:true}]}])assert.equal(readBundledDraftResult({...args,...bad}),null);
+ sections[5].units[0].orig+=' mutated';assert.equal(readBundledDraftResult(args),null);sections[5].units[0].orig=sections[5].units[0].text;
+ value.body[0].result[0]='not authoritative mutation';assert.notEqual(readBundledDraftResult(args).body[0].result[0],value.body[0].result[0]);
+});
+test('exact raw draft can load before a geometry parser; same recipe and authentic frame are mandatory',async()=>{
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs');const p=packs[0];
+ const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},v=readEarlyBundledDraft(a);
+ assert.equal(v.body.length,18);assert.equal(v.images.length,18);assert.equal(v.frame.paintAuthority,false);assert.equal(v.frame.saveAuthority,false);
+ assert.equal(readEarlyBundledDraft({...a,sha:'0'.repeat(64)}),null);assert.equal(readEarlyBundledDraft({...a,bytes:p.rawBytes+1}),null);assert.equal(readEarlyBundledDraft({...a,recipe:'0'.repeat(64)}),null);assert.equal(readEarlyBundledDraft({...a,frames:[]}),null);
+});
+test('actual other exact-edition draft reading may appear before lazy geometry even without a cached frame, never as a live native/Save frame',async()=>{
+ const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
+ for(const p of packs.filter(p=>p.allowReadingOnly)){
+  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(['mit-lam-rainbow','foamtec-15','asml-cornell-job-programming','foamtec-13'].includes(p.id))assert.equal(early.frame.placementIncomplete,true);else assert.equal(early.frame,null);assert.equal(early.paintAuthority,false);
+  const skeleton=await readBundledNativeSkeleton(early.lazySource,a);assert.equal(skeleton.sections.length,p.pages);
+  assert.equal(await readBundledNativeSkeleton({},a),null);assert.equal(await readBundledNativeSkeleton(early.lazySource,{...a,sha:'0'.repeat(64)}),null);
+  const sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))}));const origin=verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages);
+  assert.ok(readBundledDraftResult({source:null,origin,sections,recipe:p.recipe}));
+  assert.equal(readBundledDraftResult({source:{id:'wrong',key:p.edition},origin,sections,recipe:p.recipe}),null);
+  assert.equal(readEarlyBundledDraft({...a,packs:[{...p,allowReadingOnly:false}],frames:[]}),null);
+  const pending=p.body.flatMap(r=>r.lines.filter((_,i)=>r.unresolved?.[i]));
+  if(p.id==='foamtec-11')assert.deepEqual(pending,['inside of the chamber that is very difficult to remove. This layer is so difficult to remove that many users elect to merely wet wipe the chamber. The film is so tough and time consuming to remove with ScotchBrite™','that would be introduced by ScotchBrite™.','HT4790','HT5790S']);
+  else if(p.id==='foamtec-09')assert.deepEqual(pending,['ER ON ESC AND OXIDE RESIDUES ON CHAMBER WALL','RECOMMEND: PERFORM A ROUND OF 2-3 PM’S ON SAME TOOL TO']);
+  else if(p.id==='foamtec-35')assert.deepEqual(pending,['metal-etch-chamber-pm.doc','ScotchBrite®, 40 grit sand paper, wire mesh, scrapers, IPA and Texwipes']);
+  else if(p.id==='amat-wxp-wxz-correct')assert.equal(pending.length,9);
+  else if(p.sourceOnlyBatchCapture){assert.equal(p.body.filter(r=>!r.unresolved).length,0);assert.equal(p.body.reduce((n,r)=>n+r.lines.filter((x,i)=>r.unresolved[i]&&r.result[i]===x&&/[A-Za-z]{3}\s+[A-Za-z]{3}/u.test(x)).length,0),0);}
+  else assert.deepEqual(pending,[]);
+ }
+});
+test('draft-only distribution never changes empty approved pack admission',async()=>{
+ const {applyReviewedResult}=await import('../src/reviewed-results-pack.mjs');
+ const p=packs.find(x=>x.id==='mit-lam-rainbow');const sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))}));
+ assert.equal(await applyReviewedResult({source:{id:p.id,key:p.edition},sections,packs:[],prove:()=>{throw Error('no approved pack must not prove');}}),null);
+});
+
+test('all 51 canonical public editions have actual prior draft data and current page metadata, not a fabricated native frame',()=>{assert.equal(packs.length,51);assert.equal(packs.reduce((n,p)=>n+p.pages,0),384);assert.equal(packs.filter(p=>p.sourceOnlyBatchCapture).length,40);assert.equal(packs.filter(p=>p.sourceOnlyBatchCapture).reduce((n,p)=>n+p.body.reduce((m,r)=>m+r.lines.length,0),0),5410);assert.ok(packs.every(p=>p.paintAuthority===false&&p.automaticStore===false&&p.nativeSkeleton.length===p.pages));});
+
+test('the actually captured Fo13 current first page is a reusable draft bitmap, not native or Save authority',async()=>{
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{createHash}=await import('node:crypto'),p=packs.find(q=>q.id==='foamtec-13'),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.ok(r?.frame?.placementIncomplete);assert.equal(r.frame.paintAuthority,false);assert.equal(r.frame.saveAuthority,false);assert.equal(r.body.length,6);for(const side of ['before','after'])assert.equal(createHash('sha256').update(Buffer.from(r.frame[side],'base64')).digest('hex'),r.frame[side+'SHA']);
+});
+
+test('device diagram Top beside Bottom and Edge uses the exact positional Chinese relation rather than clothing',async()=>{
+ const {createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex'),{default:historical}=await import('../src/public-historical-draft-catalog.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='foamtec-13'),r=p.body[1],i=r.lines.indexOf('Top');
+ assert.deepEqual(r.lines.slice(i,i+3),['Top','Bottom','Edge']);assert.equal(r.result[i],'頂部');
+ const h=historical.rows.filter(x=>x.edition===p.rawSHA&&x.page===2&&x.ordinal===i&&x.sourceSHA===H('Top'));
+ assert.equal(h.length,1);assert.equal(h[0].target,'頂部');assert.equal(h[0].targetSHA,H('頂部'));
+});
+
+test('exact complete safety instruction retains the same natural target in historical, primary reading and current draft without paint authority',async()=>{
+ const {createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex'),{default:primary}=await import('../src/public-reconstructed-body-catalog.json',{with:{type:'json'}}),{default:history}=await import('../src/public-historical-draft-catalog.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='foamtec-13'),r=p.body[1],i=12,source=r.lines[i],target=r.result[i],catalog=primary.find(x=>x.edition===p.rawSHA&&x.page===2),mark=catalog.primaryGroups[0].rows[0],member=catalog.members[0];
+ assert.match(source,/safety guidelines.*PPE.*safety goggles/u);assert.match(target,/護目鏡/u);assert.equal(mark.sourceSHA,H(source));assert.equal(member.sourceSHA,H(source));assert.equal(mark.target,target);assert.equal(member.target,target);assert.equal(mark.targetSHA,H(target));assert.equal(member.targetSHA,H(target));assert.equal(mark.literal,false);
+ const h=history.rows.find(x=>x.edition===p.rawSHA&&x.page===2&&x.ordinal===i);assert.equal(h.target,target);assert.equal(h.targetSHA,H(target));assert.equal(p.paintAuthority,false);assert.equal(p.automaticStore,false);
+});
+
+test('TEL exact retained safety reading chooses acid-resistant gloves and correct equipment modules, not medical or baking objects',async()=>{
+ const {createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex'),{default:primary}=await import('../src/public-reconstructed-body-catalog.json',{with:{type:'json'}}),{default:history}=await import('../src/public-historical-draft-catalog.json',{with:{type:'json'}});
+ const p=packs.find(x=>x.id==='tel-lithius-pm');
+ for(const [page,ordinal,meaning] of [[3,3,/耐酸手套/u],[9,5,/烘烤爐組/u],[13,7,/搬運機械手臂/u]]){
+  const row=p.body[page-1],source=row.lines[ordinal],target=row.result[ordinal],pin=primary.find(x=>x.edition===p.rawSHA&&x.page===page).primaryGroups.flatMap(g=>g.rows).find(x=>x.index===ordinal),h=history.rows.find(x=>x.edition===p.rawSHA&&x.page===page&&x.sourceSHA===H(source));
+  assert.match(target,meaning);assert.equal(pin.sourceSHA,H(source));assert.equal(pin.target,target);assert.equal(h.target,target);assert.equal(h.targetSHA,H(target));assert.equal(h.sourceOnly,true);assert.ok(!/心電圖手套|烤箱堆/u.test(target));
+ }
+});

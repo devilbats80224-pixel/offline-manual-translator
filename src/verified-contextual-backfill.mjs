@@ -1,0 +1,73 @@
+// Immutable prior independently verified public-manual context pairs. Only
+// exact Chinese and hash provenance. A stored seed never bypasses the fresh
+// current source/context/term/QA reproof in verified-contextual-memory.
+import pack from './verified-contextual-backfill.json' with {type:'json'};
+import {bundledReviewedPairSourcePins} from './reviewed-pair-bundled.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
+const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const keyOf=r=>JSON.stringify([r.edition,r.page,r.ordinal,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA]);
+const allowedState=new Set(['verified-relation','context-verified-relation','approved-complete','page-local-context-verified']);
+const fields=['key','translation','edition','page','ordinal','sourceSHA','targetSHA','contextSHA','reviewEvidenceSHA'];
+let verified=null,verifiedPageRows=null,verifiedKeyTargets=null;const emptyPage=Object.freeze([]);
+function verifiedRows(){
+ if(verified)return verified;
+ if(pack.schema!=='approved-contextual-backfill-v1'||!Array.isArray(pack.rows)||pack.rows.length!==421)return null;
+ const source=new Map(bundledReviewedPairSourcePins().filter(r=>r.role==='complete-native-prose'&&allowedState.has(r.state)).map(r=>[keyOf(r),r]));
+ const keys=new Set(),rows=[],pages=new Map();
+ for(const r of pack.rows){
+  if(Object.keys(r).length!==fields.length||fields.some(k=>!Object.hasOwn(r,k))||![r.key,r.edition,r.sourceSHA,r.targetSHA,r.contextSHA,r.reviewEvidenceSHA].every(hex)||keys.has(r.key)||
+    typeof r.translation!=='string'||r.translation.length>760||!/[\p{Script=Han}]/u.test(r.translation)||boundedSourceSHA256(r.translation)!==r.targetSHA||!source.has(keyOf(r)))return null;
+  const prior=source.get(keyOf(r));if(prior.target!==null&&prior.target!==r.translation)return null;
+  keys.add(r.key);const row=Object.freeze({key:r.key,translation:r.translation});rows.push(row);
+  const k=r.edition+':'+r.page,list=pages.get(k)??[];
+  list.push(Object.freeze({ordinal:r.ordinal,row}));pages.set(k,list);
+ }
+ verifiedPageRows=new Map([...pages].map(([key,list])=>[key,Object.freeze(list.slice())]));
+ return verified=Object.freeze(rows);
+}
+// Immutable application input; this does not initialize, read or write a
+// browser ledger. The consumer must independently reprove every live owner.
+export function readBundledVerifiedContextualBackfillPage(edition,page){
+ if(!hex(edition)||!Number.isSafeInteger(page)||page<1||page>400||!verifiedRows())return emptyPage;
+ return verifiedPageRows.get(edition+':'+page)??emptyPage;
+}
+// Equality of the current ledger to a subset of independently verified
+// immutable seed entries is not evidence of a user-specific override.
+// Changed targets, conflict tombstones and any unknown key stay separate.
+export function hasOnlyBundledVerifiedContextualMemory(rows){
+ if(!Array.isArray(rows))return false;
+ if(!rows.length)return true;
+ const bundled=verifiedRows();if(!bundled)return false;
+ const known=verifiedKeyTargets??=new Map(bundled.map(r=>[r.key,r.translation]));
+ return rows.every(r=>r&&Object.keys(r).length===2&&typeof r.translation==='string'&&known.get(r.key)===r.translation);
+}
+// Existing local precedence, caps and explicit clear remain intact. An
+// existing different/blocked key is held, never overwritten by a seed.
+export function appendVerifiedContextualBackfill(rows){
+ const admitted=verifiedRows();if(!admitted||!Array.isArray(rows)||rows.length>5000)return null;
+ const serialized=serializeAutomaticMemory(rows);if(serialized.length>2000000||JSON.stringify(readAutomaticMemory(serialized))!==JSON.stringify(rows))return null;
+ const seen=new Map(rows.map(r=>[r.key,r])),next=rows.slice();let bytes=serialized.length;
+ const report={schema:'contextual-backfill-v1',eligible:admitted.length,inserted:0,alreadyBound:0,conflictHeld:0,capacityHeld:0,durableReadback:false,changed:false};
+ for(const r of admitted){
+  const old=seen.get(r.key);if(old){if(!old.blocked&&old.translation===r.translation)report.alreadyBound++;else report.conflictHeld++;continue;}
+  const extra=JSON.stringify(r).length+(next.length?1:0);if(next.length>=5000||bytes+extra>2000000){report.capacityHeld++;continue;}
+  next.push(r);seen.set(r.key,r);bytes+=extra;report.inserted++;
+ }
+ return {rows:report.inserted?next:rows,report:Object.freeze(report)};
+}
+export async function installVerifiedContextualBackfill(store,record,{allowed}={}){
+ try{
+  if(record?.cleared!==false||typeof allowed!=='function'||!allowed())return null;
+  const data=record.data,prior=data?.automatic??'',corrections=data?.corrections??'',glossary=data?.glossary??'';
+  if(typeof prior!=='string'||typeof corrections!=='string'||typeof glossary!=='string')return null;
+  const existing=prior?readAutomaticMemory(prior):[];if(prior&&serializeAutomaticMemory(existing)!==prior)return null;
+  const merged=appendVerifiedContextualBackfill(existing);if(!merged||!allowed())return null;
+  if(!merged.report.inserted)return {record,report:Object.freeze({...merged.report,durableReadback:true})};
+  const exact=serializeAutomaticMemory(merged.rows),current=()=>allowed()&&record.cleared===false&&record.data===data&&(data.automatic??'')===prior&&(data.corrections??'')===corrections&&(data.glossary??'')===glossary;
+  if(!current())return null;
+  const next=await store.save({automatic:exact},{allowed:current,expected:{automatic:prior,corrections,glossary}});
+  if(!current()||next?.data?.automatic!==exact||next.data.corrections!==corrections||next.data.glossary!==glossary||next.cleared!==false)return null;
+  return {record:next,report:Object.freeze({...merged.report,durableReadback:true,changed:true})};
+ }catch{return null;}
+}
