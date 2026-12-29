@@ -1,0 +1,45 @@
+name: Exact macOS 26 ARM allocation diagnostic only
+on:
+  push:
+    branches: [diagnostic/macos26-allocation-20261229]
+permissions:
+  contents: read
+jobs:
+  native-allocation:
+    name: macOS 26 ARM pinned WebKit diagnostic (not a product gate)
+    runs-on: macos-26
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Attest exact target before installing browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+          printf 'macOS=%s architecture=%s\n' "$(sw_vers -productVersion)" "$(uname -m)"
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install webkit
+      - name: Launch pinned native WebKit and verify real local mobile interaction
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {webkit,devices} from '@playwright/test';
+          import {readFileSync} from 'node:fs';
+          assert.equal(JSON.parse(readFileSync('node_modules/playwright/package.json')).version,'1.58.2');
+          const browser=await webkit.launch({headless:true});
+          try{
+           const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});const page=await context.newPage();
+           let outward=0;await context.route('**/*',r=>{outward++;return r.abort();});
+           await page.setContent('<button onclick="this.textContent=\'native-ready\'">check</button>');await page.getByRole('button').click();
+           assert.equal(await page.getByRole('button').textContent(),'native-ready');assert.equal(outward,0);
+           console.log(JSON.stringify({diagnosticOnly:true,os:'macOS 26',architecture:process.arch,webkit:browser.version(),playwright:'1.58.2',actualMobileInteraction:true,outward}));
+          }finally{await browser.close();}
+          JS
