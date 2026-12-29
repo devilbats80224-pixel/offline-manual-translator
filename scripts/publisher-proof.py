@@ -21,6 +21,8 @@ import zipfile
 REPO = "devilbats80224-pixel/offline-manual-translator"
 SHARDS = ("core", "lam9400", "vat")
 NATIVE = "Public publisher Save native ARM"
+# Match verify.yml exactly; successful setup and receipt still attest macOS 26/ARM64.
+NATIVE_RUNNER_LABEL = "macos-latest"
 SETUP = "Prepare pinned Chromium and independent Poppler renderer on hosted macOS"
 VERIFY = "Verify exact shard proof"
 PIN = "Upload independent shard pin"
@@ -219,7 +221,7 @@ def choose(ctx, current, shard, jobs, artifacts, *, reuse, diagnostics=None):
             return reject("missing-native-shard-step")
         if actual.get("conclusion") == "skipped" and actual.get("status") == "completed":
             continue  # a carried or not-executed shard is not a fresh success
-        if not valid_job(ctx, attempt, job, "macos-26", {"success", "failure"}):
+        if not valid_job(ctx, attempt, job, NATIVE_RUNNER_LABEL, {"success", "failure"}):
             return reject("native-host-attempt-or-head")
         if not success_step(job, SETUP):
             return reject("native-host-setup-not-success")
@@ -474,7 +476,7 @@ def partial_known_rows(ctx, current, shard, field, rows, job_attempt=None, reuse
                 # never let an observed failed actual step disappear.
                 nonexecuted=(not actual and row.get("runner_id")==0 and row.get("conclusion")=="cancelled" and row.get("steps")==[]) or (
                     actual and actual.get("conclusion")=="skipped" and actual.get("status")=="completed")
-                if not nonexecuted and (not valid_job(ctx,job_attempt,row,"macos-26",{"success","failure"})
+                if not nonexecuted and (not valid_job(ctx,job_attempt,row,NATIVE_RUNNER_LABEL,{"success","failure"})
                         or not success_step(row,SETUP) or not success_step(row,test_step(shard))
                         or not success_step(row,upload_step(shard))):
                     raise MetadataPlanError("metadata-partial-native-result")
