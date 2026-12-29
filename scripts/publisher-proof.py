@@ -22,7 +22,7 @@ REPO = "devilbats80224-pixel/offline-manual-translator"
 SHARDS = ("core", "lam9400", "vat")
 NATIVE = "Public publisher Save native ARM"
 # Match verify.yml exactly; successful setup and receipt still attest macOS 26/ARM64.
-NATIVE_RUNNER_LABEL = "macos-latest"
+NATIVE_RUNNER_LABEL = "macos-26"
 SETUP = "Prepare pinned Chromium and independent Poppler renderer on hosted macOS"
 VERIFY = "Verify exact shard proof"
 PIN = "Upload independent shard pin"

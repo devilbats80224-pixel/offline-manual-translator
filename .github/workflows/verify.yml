@@ -710,8 +710,9 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: macos-latest
-    # Standard hosted ARM allocation alias; hard macOS 26/ARM64/WebKit checks below remain mandatory.
+    runs-on: macos-26
+    # The explicit official ARM label acquired a runner after alias capacity failures;
+    # hard macOS 26/ARM64/pinned WebKit checks below remain mandatory.
     # One hosted allocation, two cold phases. The original 35 +17 minute
     # execution budgets plus bounded independent setup are kept separate.
     timeout-minutes: 55
