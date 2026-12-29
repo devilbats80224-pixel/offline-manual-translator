@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 const profile=process.argv[2]??'android-chromium',real=process.env.PAPERFLOW_PUBLIC_FIXTURE;
 const makeSource=async()=>{
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -44,7 +44,7 @@ try{
  const page=await context.newPage();page.on('worker',x=>workers.push(x.url()));page.on('pageerror',x=>errors.push(x.message));
  await page.goto(url,{timeout:90000});
  await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});
- await (await openAdvanced(page,'page-step')).check();
+ await setTestWorkflowState(page,'page-step',true);
  await page.locator('#file').setInputFiles({name:real?'public-endura.pdf':'synthetic-heading.pdf',mimeType:'application/pdf',buffer:file});
  await page.locator('#go').click();
  await expect(page.locator('#count')).toHaveText(real?'正文 1 / 18':'正文 1 / 1',{timeout:45000});

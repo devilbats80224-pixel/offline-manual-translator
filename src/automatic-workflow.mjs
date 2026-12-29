@@ -1,0 +1,42 @@
+import {defaultTerms} from './glossary.mjs';
+import {parseGlossary} from './core.mjs';
+// Fixed normal workflow; these are not user settings. The isolated SOP
+// receiver remains storage-free and network-denied by the caller.
+export const coreWorkflowDefaults=Object.freeze({
+ 'auto-start':true,'memory-enabled':true,'history-enabled':true,'repeat-enabled':true,
+ 'saved-results-enabled':true,'public-auto':true,'online-lookup-mirror':true,
+ 'public-sentence-enable':true,'page-step':false,'learning-collect':false
+});
+export function fixedWorkflowPreference(id){return Object.hasOwn(coreWorkflowDefaults,id)?coreWorkflowDefaults[id]:undefined;}
+function withCustomDelta(target,prior,raw){
+ const base=parseGlossary(defaultTerms(prior)),incoming=parseGlossary(raw);
+ const delta=[...incoming].filter(([k,v])=>base.get(k)!==v);
+ if(!delta.length)return defaultTerms(target);
+ const selected=new Map(parseGlossary(defaultTerms(target)));
+ for(const [k,v] of delta)selected.set(k,v);
+ return [...selected].map(([k,v])=>k+' = '+v).join('\n');
+}
+export function normalizeAutomaticGlossary(preset,raw){
+ if(preset==='auto')return raw;
+ return withCustomDelta('auto',preset,raw);
+}
+export function automaticGlossaryForProfile(profile,raw){
+ if(raw===defaultTerms('auto'))return defaultTerms(profile);
+ return withCustomDelta(profile,'auto',raw);
+}
+
+// Ask the browser at most once per origin, during a real user action.
+// This is a request, not an override: refusal, unsupported storage, or
+// an origin with no persistence API leaves ordinary saving unchanged.
+export function createAutomaticStorageProtection({getStorage=()=>globalThis.localStorage,getNavigator=()=>globalThis.navigator}={}){
+ const key='paperflow.storage-protection.requested.v1';let attempted=false;
+ return async function protect({trusted=false,offlineOnly=false}={}){
+  if(!trusted||offlineOnly||attempted)return false;
+  attempted=true;
+  let local,api;
+  try{api=getNavigator()?.storage;local=getStorage();if(local?.getItem(key))return false;}catch{}
+  if(typeof api?.persist!=='function')return false;
+  try{local?.setItem(key,'1');}catch{}
+  try{return await api.persist()===true;}catch{return false;}
+ };
+}

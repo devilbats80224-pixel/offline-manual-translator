@@ -1,6 +1,6 @@
 import {documentDisallowsEgress} from './document-egress-scope.mjs';
 import {prepareVerifiedPublicExcerpt} from './verified-public-query.mjs';
-import {preserveInstruction} from './core.mjs';
+import {preserveInstruction,tokens} from './core.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {Converter} from 'opencc-js/cn2t';
 const toTaiwan=Converter({from:'cn',to:'tw'});
@@ -23,15 +23,20 @@ export function approvedBackupDraft(q,raw){
     /\b[a-z]{2,}\s+[a-z]{2,}\s+[a-z]{2,}\b/iu.test(zh)||identifiers(q)!==identifiers(zh)||units(q)!==units(zh)||translationIssues(q,zh,true).length)return null;
  return zh;
 }
-function charge(storage,size){
+function charge(storage,size,limit=5000){
  try{
   const day=new Date().toISOString().slice(0,10);
   const old=JSON.parse(storage.getItem(dailyKey)||'null');
   const used=old?.day===day&&Number.isSafeInteger(old.bytes)&&old.bytes>=0?old.bytes:0;
-  if(used+size>1600)return false;
+  if(old?.day===day&&old.providerBlocked===true||used+size>limit)return false;
   storage.setItem(dailyKey,JSON.stringify({day,bytes:used+size}));return true;
  }catch{return false;}
 }
+function recordProviderQuota(storage){
+ try{const day=new Date().toISOString().slice(0,10),old=JSON.parse(storage.getItem(dailyKey)||'null');
+  storage.setItem(dailyKey,JSON.stringify({day,bytes:old?.day===day&&Number.isSafeInteger(old.bytes)?old.bytes:0,providerBlocked:true}));}catch{}
+}
+const quotaMessage=value=>typeof value==='string'&&/quota|limit|used all available free translations|daily translation/i.test(value);
 async function boundedJson(res){
  const r=res.body?.getReader();if(!r)return null;
  let b=0,t='';const decode=new TextDecoder();
@@ -43,7 +48,7 @@ async function boundedJson(res){
  return JSON.parse(t+decode.decode());
  }finally{r.releaseLock();}
 }
-async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft}){
+async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft,onUnavailable=()=>{}}){
  if(signal?.aborted)return null;
  const abort=new AbortController(),stop=()=>abort.abort();
  const timer=setTimeout(stop,1600);signal?.addEventListener('abort',stop,{once:true});
@@ -51,26 +56,33 @@ async function requestBackup(q,{fetcher,signal,accept=approvedBackupDraft}){
   const u=new URL('https://api.mymemory.translated.net/get');
   u.searchParams.set('q',q);u.searchParams.set('langpair','en|zh-TW');
   const res=await fetcher(u,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal:abort.signal});
-  if(!res.ok||abort.signal.aborted)return null;
+  if(!res.ok||abort.signal.aborted){if(!signal?.aborted)onUnavailable(res.status===429?'quota':'network');return null;}
   const parsed=await boundedJson(res),raw=parsed?.responseData?.translatedText;
-  if(parsed?.responseStatus!==200||abort.signal.aborted)return null;
+  if(parsed?.responseStatus!==200||abort.signal.aborted){if(parsed?.responseStatus===429||parsed?.responseStatus===403&&quotaMessage(parsed?.responseDetails))onUnavailable('quota');return null;}
   return accept(q,raw);
- }catch{return null;}
+ }catch{if(!signal?.aborted)onUnavailable('network');return null;}
  finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
 }
 export function createPublicSentenceFallback({storage,fetcher=globalThis.fetch}={}){
- const docs=new Map();let count=0;
- return async function fallback(input){
-  const {failed,signal}=input??{};
-  if(!failed?.untranslated||failed?.issue?.startsWith('catalog-conflict:')||signal?.aborted||count>=8)return null;
+ const docs=new Map();let tail=Promise.resolve(),last=0;
+ return function fallback(input){
+  const {failed,signal,onUnavailable=()=>{}}=input??{};
+  if(!failed?.untranslated||failed?.issue?.startsWith('catalog-conflict:')||signal?.aborted)return Promise.resolve(null);
   const probe=prepareVerifiedPublicExcerpt(input);
-  if(!probe||!(input.sections[input.page-1]?.units??[]).some(row=>typeof row?.text==='string'&&row.text.normalize('NFC').replace(/\s+/gu,' ').trim()===probe.query))return null;
+  if(!probe||!(input.sections[input.page-1]?.units??[]).some(row=>typeof row?.text==='string'&&row.text.normalize('NFC').replace(/\s+/gu,' ').trim()===probe.query))return Promise.resolve(null);
   const q=probe.query,size=bytes(q);
-  if(!safeBackupSentence(q))return null;
-  const seen=docs.get(input.documentDigest)??new Set();
-  if(seen.size>=4||seen.has(q)||!charge(storage,size))return null;
-  seen.add(q);docs.set(input.documentDigest,seen);count++;
-  return requestBackup(q,{fetcher,signal});
+  if(!safeBackupSentence(q))return Promise.resolve(null);
+  const run=async()=>{
+   if(signal?.aborted)return null;
+   const seen=docs.get(input.documentDigest)??new Set();
+   if(seen.has(q))return null;
+   if(last)await new Promise(resolve=>setTimeout(resolve,Math.max(0,350-(Date.now()-last))));
+   if(signal?.aborted)return null;
+   if(!charge(storage,size)){onUnavailable('quota');return null;}
+   seen.add(q);docs.set(input.documentDigest,seen);last=Date.now();
+   return requestBackup(q,{fetcher,signal,onUnavailable:reason=>{if(reason==='quota')recordProviderQuota(storage);onUnavailable(reason);}});
+  };
+  const pending=tail.then(run,run);tail=pending.catch(()=>{});return pending;
  };
 }
 
@@ -144,3 +156,40 @@ export function createConsentedExcerptFallback({fetcher=globalThis.fetch}={}){
  },async request(job,row){return (await api.requestOutcome(job,row)).draft??null;}};
  return api;
 }
+
+// Existing MyMemory GET only: 5,000 anonymous characters/day per provider
+// documentation. One necessary safe source unit at a time; no upload,
+// contribution, filename, identity, body, credentials, or entire document.
+export function createAutomaticExcerptFallback({storage,fetcher=globalThis.fetch,online=()=>globalThis.navigator?.onLine!==false,delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))}={}){
+ const state=new WeakMap();let tail=Promise.resolve(),last=0;
+ return function automatic({job,section,ordinal,unit,failed,current,terms,signal,onUnavailable=()=>{}}={}){
+  const doc=job?.doc,source=unit?.text;
+  const live=()=>!signal?.aborted&&current?.()&&job?.doc===doc&&doc?.sections?.[section]?.units?.[ordinal]===unit&&unit?.text===source;
+  if(!live()||!failed?.untranslated||failed.verifiedProcedure||failed.sourceConflict||documentDisallowsEgress(job)||typeof source!=='string'||control.test(source))return Promise.resolve(null);
+  const q=normalized(source);
+  if(rejection(q)||q!==source.trim().replace(/ +/gu,' '))return Promise.resolve(null);
+  if(!online()){onUnavailable('network');return Promise.resolve(null);}
+  const all=(doc.sections??[]).flatMap(s=>s.units??[]),total=all.reduce((n,u)=>n+bytes(u.text??''),0);
+  // A one-sentence document or a set of every textual unit is not a fragment.
+  if(all.length<2||bytes(q)>=total)return Promise.resolve(null);
+  const receipt=state.get(job)??{seen:new Set(),sent:0};state.set(job,receipt);
+  const run=async()=>{
+   if(!live()||!online()||documentDisallowsEgress(job)||receipt.seen.has(q)||receipt.sent+bytes(q)>=total)return null;
+   if(last){await delay(Math.max(0,350-(Date.now()-last)));if(!live()||!online()||documentDisallowsEgress(job))return null;}
+   if(!charge(storage,bytes(q),5000)){onUnavailable('quota');return null;}
+   receipt.seen.add(q);receipt.sent+=bytes(q);last=Date.now();
+   const target=await requestBackup(q,{fetcher,signal,accept:approvedConsentedDraft,onUnavailable:reason=>{if(reason==='quota')recordProviderQuota(storage);onUnavailable(reason);}});
+   if(!target||!live())return null;
+   // Never use remote output to override local approved words or printed
+   // literals. Terms are compared against the actual source owner.
+   for(const anchor of tokens(source,terms??new Map())){
+    const canonical=anchor.value.split(/[（(]/u)[0];
+    if(!target.toLowerCase().includes(canonical.toLowerCase()))return null;
+   }
+   return target;
+  };
+  const pending=tail.then(run,run);tail=pending.catch(()=>{});return pending;
+ };
+}
+export const eligibleAutomaticExcerptSource=source=>typeof source==='string'&&!control.test(source)&&!rejection(normalized(source));
+export const checkedAutomaticExcerptDraft=(source,target)=>eligibleAutomaticExcerptSource(source)?approvedConsentedDraft(normalized(source),target):null;

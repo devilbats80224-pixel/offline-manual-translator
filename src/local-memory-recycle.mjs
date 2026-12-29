@@ -84,7 +84,7 @@ const defaults={uuid:()=>crypto.randomUUID(),now:Date.now};
 /** Transform in one durable CAS; never mutate inputs or perform storage I/O. */
 export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='auto',uuid=defaults.uuid,now=defaults.now}={}){
  const data={...state.data},recycle=validateLocalMemoryRecycle(state.recycle),clock={uuid,now};
- let next=recycle,correctionTombstones=validateCorrectionTombstones(state.correctionTombstones);
+ let next=recycle,correctionTombstones=validateCorrectionTombstones(state.correctionTombstones),draftsCleared=state.draftsCleared===true;
  if(action.type==='move-custom'){
   const g=glossary(data,{parse,baseline,preset});
   const row=customGlossaryRows(g.terms,baseline(g.preset),parse).find(x=>x.source===action.source&&x.target===action.target);
@@ -100,6 +100,8 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   const all=[...custom.map(x=>({kind:'custom',value:{preset:g.preset,source:x.source,target:x.target}})),...records.map(value=>({kind:'correction',value})),...auto.filter(x=>!x.blocked).map(value=>({kind:'automatic',value}))];
   next=validateLocalMemoryRecycle([...recycle,...all.map(x=>({...x,id:uuid(),deletedAt:now()}))]);
   data.glossary=JSON.stringify({preset,terms:baseline(preset)});data.corrections='';data.automatic=auto.some(x=>x.blocked)?serializeAutomaticMemory(auto.filter(x=>x.blocked)):'';
+  // Unreviewed online drafts are disposable, not verified corrections.
+  if(Object.hasOwn(data,'drafts'))data.drafts='';draftsCleared=true;
  }else if(action.type==='restore'||action.type==='purge'){
   const row=selected(recycle,action.id,action.deletedAt);
   if(action.type==='purge'){
@@ -128,5 +130,5 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
   }
   next=recycle.filter(x=>x.id!==row.id);
  }else throw invalid('回收區操作不符。');
- return {data,recycle:next,correctionTombstones};
+ return {data,recycle:next,correctionTombstones,...(draftsCleared?{draftsCleared:true}:{})};
 }

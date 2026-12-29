@@ -12,7 +12,7 @@ const check=(predicate,message)=>{if(!predicate)throw new DOMException(message,'
 const boxes=x=>Array.isArray(x)&&x.length===4&&x.every(Number.isFinite);
 const states=['adjusted','decoration-aligned','decoration-tail-trimmed','image-caption','ocr-image-text-replaced','image-text-replaced','not-visible'];
 export function backupDocumentDTO(r){
- check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name,512)&&['pdf','docx','pptx','xlsx'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout)&&r.layout.length<=100000, '備份只接受已驗證的文件紀錄。');
+ check(r?.state==='saved'&&['approved','draft'].includes(r.status)&&id(r.key)&&id(r.fileDigest)&&id(r.recipe)&&string(r.name,512)&&['pdf','docx','pptx','xlsx','txt'].includes(r.type)&&int(r.createdAt)&&int(r.updatedAt)&&Array.isArray(r.body)&&Array.isArray(r.images)&&Array.isArray(r.layout)&&r.layout.length<=100000, '備份只接受已驗證的文件紀錄。');
  const body=readReceipt(r.body.map(q=>({...q,lines:q.result.map(()=>'' )}))).map(({lines,...x})=>x);
  const images=readReceipt(r.images);
  const repairs=repairNotes(r.repairs??[],Math.max(body.length,images.length));

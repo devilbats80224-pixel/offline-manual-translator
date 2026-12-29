@@ -43,7 +43,7 @@ try{
   assert.fail('dictionary pagination did not terminate');
  };
  const records=async()=>JSON.parse(await page.evaluate(readVetted,'corrections')).items.filter(x=>x.source===localSource).map(({scope,translation})=>({scope,translation})).sort((a,b)=>a.scope.localeCompare(b.scope));
- await openUtility(page,'storage');await page.locator('#memory-import').setInputFiles({name:'reviewed-two-scope-qa.json',mimeType:'application/json',buffer:Buffer.from(serializeCorrections(approved))});
+ await openUtility(page,'storage');await page.locator('#portable-backup-import').setInputFiles({name:'reviewed-two-scope-qa.json',mimeType:'application/json',buffer:Buffer.from(serializeCorrections(approved))});
  await expect(page.locator('#memory-status')).toContainText('已新增 2 筆修正');
  assert.deepEqual(await records(),[{scope:scopeA,translation:oldTarget},{scope:scopeB,translation:oldTarget}]);
  await openUtility(page,'relations');await page.locator('#relation-search').fill(localSource);

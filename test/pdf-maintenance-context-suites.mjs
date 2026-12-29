@@ -10,9 +10,13 @@ const suites=[
 ];
 suites.push(['complete residue statements without a final period','typed residue and repeat-scrub clauses retain separate tools, paint the source rows and export',()=>import('./pdf-tel-residue-wipe-smoke.mjs')]);
 suites.push(['bounded public sentence fallback','approved public example paints preview and export; blocked, unavailable or wrong-unit result never replaces source',()=>import('./public-sentence-fallback-browser.mjs')]);
+suites.push(['automatic ordinary short excerpt fallback','actual packaged upload, automatic safe excerpt, privacy and local unavailable drafts',()=>import('./automatic-excerpt-browser.mjs')]);
+suites.push(['automatic ordinary equipment lookup','ordinary source owned generic and catalog lookups with confidentiality guard',()=>import('./automatic-ordinary-lookup-browser.mjs')]);
+suites.push(['complete portable backup and actual draft reuse','new device import, exact contextual reuse, custom terms, tombstones and fixed workflow',()=>import('./automatic-portable-browser.mjs')]);
+suites.push(['offline UTF-8 text document','actual auto preview, byte-exact TXT download, durable reuse and invalid encoding',()=>import('./plain-text-packaged-browser.mjs')]);
 suites.push(['current-file consent for unresolved excerpts','unregistered short list requires consent; restricted lines, file switch, no-learning and no-oversharing stay fail closed',()=>import('./consented-excerpts-browser.mjs')]);
 if(profile==='desktop')suites.push(['optional native Chrome sentence fallback','explicit user gesture only; local private mock paints preview and export, with no providers called',()=>import('./native-sentence-fallback-browser.mjs')]);
-const networkNames=new Set(['bounded public sentence fallback','current-file consent for unresolved excerpts']);
+const networkNames=new Set(['bounded public sentence fallback','automatic ordinary short excerpt fallback','automatic ordinary equipment lookup','complete portable backup and actual draft reuse','current-file consent for unresolved excerpts']);
 const groups={core:suites.filter(([name])=>!networkNames.has(name)),network:suites.filter(([name])=>networkNames.has(name))};
 const group=process.env.PDF_CONTEXT_GROUP??'all';
 assert.ok(group==='all'||Object.hasOwn(groups,group),'Unknown PDF context test group');

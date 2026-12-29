@@ -1,6 +1,6 @@
 import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -114,7 +114,7 @@ const select=async(page,name,input)=>{
  });
  // This fixture owns the legacy three-file optional cache. The exact packed
  // durable-history fixture independently tests the default-on history path.
- await openUtility(page,'settings');await page.locator('#saved-results-enabled').uncheck();await page.locator('#settings-open').click();
+ await setTestWorkflowState(page,'saved-results-enabled',false);
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -219,13 +219,13 @@ const select=async(page,name,input)=>{
  await importCorrection(sessionCorrection);
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
  assert.equal(await page.evaluate(readVetted,'corrections'),'','A different correction can be imported for this tab without durable active rows');
- const sessionExport=page.waitForEvent('download');await (await openAdvanced(page,'memory-export')).click();
+ const sessionExport=page.waitForEvent('download');await page.locator('#memory-export').evaluate(el=>el.click()); // legacy session-only diagnostic
  const sessionDownload=await sessionExport;try{const sessionRows=JSON.parse(await readFile(await sessionDownload.path(),'utf8')).items;assert.deepEqual(sessionRows.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}],'The active tab contains only B, never the recycled A');}finally{await sessionDownload.delete();}
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
  page=await reopen();
- assert.equal(await page.locator('#memory-enabled').isChecked(),false,'Explicit off must beat the new default after browser restart');
+ assert.equal(await page.locator('#memory-enabled').isChecked(),true,'Legacy off must not disable the basic workflow on restart');
  assert.deepEqual(await privateKeys(page),[],'Session-only document data must not survive a real browser restart');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+ assert.equal(await page.locator('#repeat-enabled').isChecked(),true,'Legacy off must not disable fixed same-file reuse on restart');
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  await select(page,'explicit-repeat-opt-in.pdf',input);
  try{
@@ -255,17 +255,19 @@ const select=async(page,name,input)=>{
  await again.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  page=await reopen();
  assert.deepEqual(await privateKeys(page),[],'Cleared samples must not return when the browser restarts');
- assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+ assert.equal(await page.locator('#repeat-enabled').isChecked(),true,'Legacy off must not disable fixed same-file reuse on restart');
 
- // A complete locally imported snapshot should prime repeat only with explicit opt-in.
+ // A deliberately isolated diagnostic no-persistence state still must not save.
+ // Ordinary restart automatically re-enables same-file reuse.
  phase.checkpoint('durable-history-restore');
  const restoreComplete=async p=>{
   await ctx.setOffline(true);
   await p.locator('#workspace-open').setInputFiles({name:'complete.paperflow',mimeType:'application/octet-stream',buffer:completeSnapshot});
   await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('已讀回'),null,{timeout:15000});
  };
+ await setTestWorkflowState(page,'saved-results-enabled',false);
  await restoreComplete(page);
- assert.deepEqual(await privateKeys(page),[],'Opening a complete snapshot without opt-in does not persist it');
+ assert.deepEqual(await privateKeys(page),[],'Opening a complete snapshot in diagnostic no-persistence state does not persist it');
  page=await reopen();
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=true;el.dispatchEvent(new Event('change'));});
  const originalHeaderSize=completeSnapshot.readUInt32BE();
@@ -293,6 +295,7 @@ const select=async(page,name,input)=>{
  await clearRepeat(page);
  await page.locator('#repeat-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  page=await reopen();
+ await setTestWorkflowState(page,'saved-results-enabled',false);
 
  // Reopen a v1 receipt with text rejected before any OCR label was accepted.
  // Its first line is shared with an ordinary empty page, not a review signal.

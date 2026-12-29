@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import {PDFDict,PDFDocument,PDFName,StandardFonts} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,setTestWorkflowState} from './open-advanced.mjs';
 const mode=process.argv[2]??'desktop', isIos=mode==='ios-webkit';
 const axis='4.3.7 Select Home all Robot Axes and confirm. Keep clear of wafer handler as it moves.';
 const staleAxis='4.3.7 選擇「Home all Robot Axes」（所有機器人軸歸原點）並確認。晶圓搬送機構移動時，請保持距離。';
@@ -26,7 +26,7 @@ try {
  await ctx.route(/^https?:/u,r=>r.request().url()===url&&r.request().isNavigationRequest()?r.continue():r.abort());
  const p=await ctx.newPage();
  await p.goto(url,{timeout:60000});
- await (await openAdvanced(p,'repeat-enabled')).check();
+ await setTestWorkflowState(p,'repeat-enabled',true);
  async function fixture({otherPageEdit=false,qualifierEdit=false}={}){
  const doc=await PDFDocument.create(),font=await doc.embedFont(StandardFonts.Helvetica);
  for(let i=0;i<4;i++){

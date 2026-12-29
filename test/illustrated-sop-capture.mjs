@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {chromium,webkit,devices,expect} from '@playwright/test';
-import {openAdvanced,openUtility} from './open-advanced.mjs';
+import {openAdvanced,openUtility,setTestWorkflowState} from './open-advanced.mjs';
 import {join} from 'node:path';
 const html=process.env.PAPERFLOW_TEST_HTML,out=process.env.SOP_CAPTURE_DIR,expected=process.env.PAPERFLOW_TEST_SHA;
 if(!html||!out||!/^[a-f0-9]{64}$/.test(expected??''))throw Error('Require exact current deployed package SHA and hosted capture directory');
@@ -35,7 +35,7 @@ try{for(const mobile of [false,true]){
   const name=file+'-'+mode+'.png',png=await page.screenshot({scale:'css',animations:'disabled'});await page.evaluate(()=>document.getElementById('guide-callout')?.remove());assert.ok(png.length>9000);await writeFile(join(out,name),png,{flag:'wx'});
   captures.push({name,sha256:H(png),bytes:png.length,dimensions:[png.readUInt32BE(16),png.readUInt32BE(20)],mode});
  }
- await shot('01-input',page.locator('#drop'),'① 選擇文件');await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});await (await openAdvanced(page,'page-step')).check();
+ await shot('01-input',page.locator('#drop'),'① 選擇文件');await page.locator('#public-auto').evaluate(x=>{x.checked=false;x.dispatchEvent(new Event('change'));});await setTestWorkflowState(page,'page-step',true);
  await page.locator('#file').setInputFiles({name:'synthetic-guide.pdf',mimeType:'application/pdf',buffer:original});await shot('01-start',page.locator('#go'),'① 開始翻譯');await page.locator('#go').click();await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:45000});
  await expect(page.locator('#results pre[data-side=translation]').first()).toContainText(/第 3 代加熱器/u);await page.locator('#pdf-compare-open').click();const stage=page.locator('#pdf-compare-stage[data-ready="true"][data-page="1"][data-render-path="direct"]');await expect(stage).toBeVisible({timeout:25000});
  await shot('02-preview',page.locator('#pdf-compare-range'),'② 原譯文對照');await shot('03-region',page.locator('#region-mode'),'③ 框選翻譯');await page.locator('#region-mode').click();
