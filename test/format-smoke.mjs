@@ -2,6 +2,9 @@ import {openAdvanced} from './open-advanced.mjs';
 import {installFormatAutoLifecycleWitness} from './format-auto-lifecycle-witness.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
+import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {chromium} from '@playwright/test';
@@ -352,37 +355,58 @@ try {
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  // Migrate a genuine old unresolved Office receipt without touching normal
  // saved rows or invalidating the complete exact-file history identity.
+ // The file:// suite above deliberately permits browsers to disable IndexedDB.
+ // Exercise durable history against an isolated loopback origin, with all other
+ // requests blocked, so the real persistence path is available on every OS.
+ const historyServer=createServer((req,res)=>{
+  if(req.url!=='/'||req.method!=='GET')return res.writeHead(404).end();
+  res.writeHead(200,{'content-type':'text/html;charset=utf-8'});createReadStream(resolve('dist/維修手冊_離線翻譯.html')).pipe(res);
+ });
+ historyServer.listen(0,'127.0.0.1');await once(historyServer,'listening');
+ const historyURL='http://127.0.0.1:'+historyServer.address().port+'/';
+ const historyCtx=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true,viewport:{width:390,height:900}});
+ try{
+ await historyCtx.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===historyURL?r.continue():(attempted.push(r.request().url()),r.abort()));
+ await historyCtx.addInitScript(installFormatAutoLifecycleWitness);
+ await historyCtx.addInitScript(()=>Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true}));
+ const historyPage=await historyCtx.newPage();historyPage.on('pageerror',e=>errors.push(e.message));
+ await historyPage.goto(historyURL,{timeout:60_000});
+ await historyPage.locator('#file').setInputFiles({name:docxName,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(inputs[0][1])});
+ await historyPage.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:60000});
+ await historyPage.waitForFunction(()=>document.querySelector('#history-status').textContent.includes('已自動保存譯文'));
  const oldSource='A translucent calibration token marks the inspection record.';
- const previousRows=await page.evaluate(async ({name,oldSource})=>{
-  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('paperflow-document-history-v1');q.onsuccess=()=>resolve(q.result);q.onerror=reject;});
+ const sourceSections=(await historyPage.locator('#results pre[data-side="source"]').allTextContents()).map(t=>t.split('\n'));
+ const previousRows=await historyPage.evaluate(async ({name,oldSource,sourceSections})=>{
+  const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('paperflow-document-history-v1');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error??Error('Cannot open durable history'));});
   try{return await new Promise((resolve,reject)=>{
    const tx=db.transaction('docs','readwrite'),store=tx.objectStore('docs'),q=store.getAll();
    let rows;
    q.onsuccess=()=>{
     const record=q.result.find(r=>r.name===name);
     if(!record){reject(Error('Expected actual saved Word receipt'));return;}
-    const section=record.body.find(s=>s.lines.includes(oldSource)),i=section?.lines.indexOf(oldSource);
+    if(record.body.length!==sourceSections.length||record.body.some((s,k)=>s.result.length!==sourceSections[k].length)){reject(Error('Saved receipt must align exactly with actual source sections'));return;}
+    const sectionIndex=sourceSections.findIndex(s=>s.includes(oldSource)),section=record.body[sectionIndex],i=sourceSections[sectionIndex]?.indexOf(oldSource);
     if(!section||i<0){reject(Error('Missing old Office source'));return;}
-    rows=record.body.flatMap(s=>s.lines.map((source,i)=>({source,target:s.result[i]})));
+    rows=record.body.flatMap((s,k)=>sourceSections[k].map((source,i)=>({source,target:s.result[i]})));
     section.result[i]='A translucent 校正（calibration） token marks the 檢查（inspection） record.';
-    (section.unresolved??=section.lines.map(()=>false))[i]=true;
+    (section.unresolved??=section.result.map(()=>false))[i]=true;
     section.review=true;record.status='draft';record.exportMeta.warningCount++;
     const knownDrafts=[
       ['The reference ledger contains a violet witness label.','參考分類賬中包含紫外線證人標籤。'],
       ['Photoluminescent microgrid bookmark','光亮微電網書籤'],
     ];
     for(const [source,target] of knownDrafts){
-     const owner=record.body.find(s=>s.lines.includes(source)),k=owner?.lines.indexOf(source);
+     const ownerIndex=sourceSections.findIndex(s=>s.includes(source)),owner=record.body[ownerIndex],k=sourceSections[ownerIndex]?.indexOf(source);
      if(!owner||k<0){reject(Error('Missing context-bound old review draft'));return;}
      owner.result[k]=target;owner.review=true;
     }
     store.put(record,record.key);
    };
-   tx.oncomplete=()=>resolve(rows);tx.onerror=reject;tx.onabort=reject;
+   tx.oncomplete=()=>resolve(rows);tx.onerror=e=>reject(e.target?.error??Error('Durable history write failed'));tx.onabort=()=>reject(tx.error??Error('Durable history write aborted'));
   });}finally{db.close();}
- },{name:docxName,oldSource});
- const recovered=await ctx.newPage();
- await recovered.goto(pathToFileURL(resolve('dist/維修手冊_離線翻譯.html')).href,{timeout:60_000});
+ },{name:docxName,oldSource,sourceSections});
+ const recovered=await historyCtx.newPage();
+ await recovered.goto(historyURL,{timeout:60_000});
  await recovered.locator('#file').setInputFiles({name:docxName,mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:Buffer.from(inputs[0][1])});
  await recovered.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready'&&document.querySelector('#stop').disabled,{},{timeout:30000});
  assert.equal(await recovered.locator('.doc-tab').getAttribute('data-history-restored'),'true');
@@ -394,6 +418,7 @@ try {
  assert.equal(recoveryWitness.operations['translation-inference']?.posts,2,'Only one stale row inference plus engine safety check; no other saved row gets model inference');
  await recovered.waitForFunction(()=>document.querySelector('#history-status').textContent.includes('已自動保存譯文'));
  await recovered.close();
+ }finally{await historyCtx.close();historyServer.closeAllConnections();await new Promise(r=>historyServer.close(r));}
 
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');
