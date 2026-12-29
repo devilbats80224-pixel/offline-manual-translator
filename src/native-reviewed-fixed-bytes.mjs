@@ -18,8 +18,10 @@ export function copyReviewedFixedBytes(value,clamped=false){
  if(!reviewedFixedBytes(value,clamped))throw Error('fixed-native-bytes');
  const fresh=new Uint8Array(lengthGet.call(value));Uint8Array.prototype.set.call(fresh,value);return fresh;
 }
-export function equalReviewedFixedBytes(a,b){
- if(!reviewedFixedBytes(a)||!reviewedFixedBytes(b))return false;
+// The optional clamped lane uses the same intrinsic custody and full byte
+// comparison for real Canvas RGBA readback. No pixel is skipped or cached.
+export function equalReviewedFixedBytes(a,b,clamped=false){
+ if(!reviewedFixedBytes(a,clamped)||!reviewedFixedBytes(b,clamped))return false;
  const n=lengthGet.call(a);if(n!==lengthGet.call(b))return false;
  const ao=offsetGet.call(a),bo=offsetGet.call(b);
  if(ao%4||bo%4)return Uint8Array.prototype.every.call(a,(v,i)=>v===b[i]);

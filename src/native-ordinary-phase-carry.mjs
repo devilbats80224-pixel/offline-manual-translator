@@ -20,9 +20,10 @@ export function ordinaryCarryNeedsIndependentAdaptivePaint({prior,cover,page}={}
   return pending&&prior.current()===true&&cover.current()===true;
  }catch{return false;}
 }
+import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 export function createOrdinaryPhaseCarryKernel(){
  const pending=new WeakMap(),bound=new WeakMap();
- const equal=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
+ const equal=(a,b)=>equalReviewedFixedBytes(a,b,true);
  const json=x=>JSON.stringify(x);
  const snap=x=>structuredClone(x);
  const pixels=c=>{const w=c.width,h=c.height,g=c.getContext('2d',{willReadFrequently:true}),a=g.getImageData(0,0,w,h).data;if(!(a instanceof Uint8ClampedArray)||a.length!==w*h*4||w*h>1440000||w<1||h<1)throw Error('ordinary-frame');return a;};
