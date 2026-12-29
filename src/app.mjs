@@ -589,11 +589,14 @@ memoryOption.checkbox.onchange=()=>{
 };
 $('memory-clear').onclick=async()=>{
  if(fullSopOffline||memoryPending||loading)return;
- try{
-  await applyMemoryRecycle({type:'move-all'});
-  try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
-  $('memory-status').textContent='已移至本機回收區，內建詞庫保留。';
- }catch{$('memory-status').textContent='未能確認移入回收區，原資料保留。';}
+ memoryBootstrap=(async()=>{
+  try{
+   await applyMemoryRecycle({type:'move-all'});
+   try{localStorage.removeItem(memoryKey);localStorage.removeItem(automaticMemoryKey);}catch{}
+   $('memory-status').textContent='已移至本機回收區，內建詞庫保留。';
+  }catch{$('memory-status').textContent='未能確認移入回收區，原資料保留。';}
+ })();
+ await memoryBootstrap;
 };
 $('memory-protect').onclick=async event=>{
  if(!event.isTrusted||fullSopOffline)return;
@@ -968,8 +971,13 @@ async function applyMemoryRecycle(action){
   const preset=$('profile').value;
   const result=await vettedMemory.changeRecycle(state=>changeLocalMemoryRecycle(state,action,{parse:parseGlossary,baseline:defaultTerms,preset}),{backupFence});committed=true;
   if(memoryOption.checkbox.checked||action.type==='move-all'){
-   corrections=result.data.corrections?readCorrections(result.data.corrections,{contextual:'trusted-local'}):[];
-   automaticMemory=memoryOption.checkbox.checked&&result.data.automatic?readAutomaticMemory(result.data.automatic):[];
+   const nextCorrections=result.data.corrections?readCorrections(result.data.corrections,{contextual:'trusted-local'}):[];
+   const nextAutomatic=memoryOption.checkbox.checked&&result.data.automatic?readAutomaticMemory(result.data.automatic):[];
+   // The synchronous revocation already changed the semantic draft revision.
+   // Do not replace its live snapshots with equal deserialized arrays after
+   // durable acknowledgement: a bounded current-page retry may be in flight.
+   if(!immediate||serializeCorrections(corrections)!==serializeCorrections(nextCorrections))corrections=nextCorrections;
+   if(!immediate||serializeAutomaticMemory(automaticMemory)!==serializeAutomaticMemory(nextAutomatic))automaticMemory=nextAutomatic;
    if(result.data.glossary){const g=JSON.parse(result.data.glossary);$('profile').value=lastPreset=g.preset;$('terms').value=g.terms;}else $('terms').value=defaultTerms(preset);
    localCache.clear();refreshMemory();
   }
