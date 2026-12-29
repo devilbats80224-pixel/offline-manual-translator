@@ -36,6 +36,13 @@ try{for(const profile of profiles){
   await page.reload({timeout:90000});await page.waitForFunction(()=>!document.querySelector('#file').disabled,null,{timeout:18000});await openUtility(page,'storage');await expect(row('degas')).toBeVisible();await expect(row(custom)).toBeVisible();
   if(out){await page.locator('#recycle-panel').scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'recycle-'+profile.mode+'.png'),scale:'device',animations:'disabled'});}
   await row('degas').getByRole('button',{name:'還原',exact:true}).click();await expect(row('degas')).toHaveCount(0);assert.deepEqual(await stored(),[scopeA,scopeB]);
+  await search(source);await pair(source,targetText).click();await expect(detail).toHaveCount(2);
+  page.once('dialog',d=>d.accept());await detail.filter({hasText:'degas'}).getByRole('button',{name:'刪除',exact:true}).click();await expect(detail).toHaveCount(0);
+  await openUtility(page,'storage');await expect(row('degas')).toBeVisible();
+  page.once('dialog',d=>d.accept());await row('degas').getByRole('button',{name:'永久刪除',exact:true}).click();await expect(row('degas')).toHaveCount(0);
+  await page.reload({timeout:90000});await page.waitForFunction(()=>!document.querySelector('#file').disabled,null,{timeout:18000});await openUtility(page,'storage');
+  await page.locator('#memory-import').setInputFiles({name:'older-scoped-review.json',mimeType:'application/json',buffer:Buffer.from(serializeCorrections(records))});
+  await expect(page.locator('#memory-import')).toBeEnabled();assert.deepEqual(await stored(),[scopeB],'old manual JSON must not restore permanently deleted scope A');
   await row(custom).getByRole('button',{name:'還原',exact:true}).click();await expect(row(custom)).toHaveCount(0);await search(custom);await expect(pair(custom,customTarget)).toHaveCount(1);await pair(custom,customTarget).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'刪除',exact:true}).click();await openUtility(page,'storage');await expect(row(custom)).toBeVisible();
   page.once('dialog',d=>d.dismiss());await row(custom).getByRole('button',{name:'永久刪除',exact:true}).click();await expect(row(custom)).toBeVisible();page.once('dialog',d=>d.accept());await row(custom).getByRole('button',{name:'永久刪除',exact:true}).click();await expect(row(custom)).toHaveCount(0);
   await page.locator('#utility-close').click();await page.locator('#file').setInputFiles({name:'recycle-synthetic.pdf',mimeType:'application/pdf',buffer:input});await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:90000});await openUtility(page,'storage');
@@ -44,6 +51,6 @@ try{for(const profile of profiles){
   await row('recycle-synthetic.pdf').getByRole('button',{name:'還原',exact:true}).click();await expect(saved).toBeVisible();await saved.click();assert.equal(await reading.locator('pre').first().textContent(),original);
   page.once('dialog',d=>d.accept());await reading.getByRole('button',{name:'刪除紀錄',exact:true}).click();page.once('dialog',d=>d.accept());await row('recycle-synthetic.pdf').getByRole('button',{name:'永久刪除',exact:true}).click();await expect(row('recycle-synthetic.pdf')).toHaveCount(0);await page.reload({timeout:90000});await page.waitForFunction(()=>!document.querySelector('#file').disabled,null,{timeout:18000});await openUtility(page,'storage');await expect(page.locator('#history-count')).toContainText('0 份翻譯紀錄');await expect(saved).toHaveCount(0);assert.equal((await page.evaluate(readVetted,'recycle'))?.some(x=>x.value?.source===custom)??false,false);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.equal(outward,0);assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({mode:profile.mode,scopeArestored:true,scopeBunchanged:true,customReloadRestored:true,permanentConfirmed:true,historyExactRestored:true,historyPurged:true,outward,errors:0}));
+  console.log(JSON.stringify({mode:profile.mode,scopeArestored:true,scopeBunchanged:true,customReloadRestored:true,permanentConfirmed:true,historyExactRestored:true,historyPurged:true,olderScopedJSONBlocked:true,outward,errors:0}));
  }finally{await context.close();await browser.close();}
 }}finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
