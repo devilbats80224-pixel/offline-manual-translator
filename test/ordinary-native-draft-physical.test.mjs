@@ -184,3 +184,54 @@ test('actual uniform authored nonblack owner retains exact ink and traits in cur
   f.body.result[f.ordinal]='替代內容';assert.equal(readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget),null);assert.equal(readAdaptiveParagraphSource(token),null);
  }finally{globalThis.ImageData=oldImageData;await f.task.destroy();}
 });
+
+test('same-scale actual authored source-only RGB and exact isolated row coverage diagnosis',async()=>{
+ const f=await actualOwner(false,false,false,true),stages=[],oldImageData=globalThis.ImageData;globalThis.ImageData=ImageData;
+ let original=null,filter=null;
+ try{
+  const {readRecoveredAuthoredInkPolicy}=await import('../src/pdf-adaptive-paragraph-style.mjs');
+  const {readRetainedAdaptiveAuthoredSourcePageAtScale,readReviewedVisiblePreviewPageAtScale,releaseRetainedAdaptiveAuthoredReadback,prepareAdaptiveAuthoredSourceFilterSession}=await import('../src/pdf-native-display-replacement.mjs');
+  const {deriveRecoveredRecordedSourceScopes,clipAdaptivePreviewFrame,deriveAdaptiveParagraphBackdrop}=await import('../src/pdf-paragraph-reflow.mjs');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource({...f,onStage:s=>stages.push(s)});assert.ok(token);
+  const proof=readAdaptiveParagraphSource(token),policy=readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,f.committedTarget);assert.ok(policy?.styleProjection==='authored-uniform-owner');assert.deepEqual(policy.palette,['#cc3366']);
+  const source=f.source,cleanBytes=proof.cleanPdf,scale=1,opener=b=>open(b,{disableFontFace:false,fontExtraProperties:true}),live=()=>proof.current()===true;
+  original=await readRetainedAdaptiveAuthoredSourcePageAtScale(opener,source,proof.page,canvas,undefined,scale,proof,live,s=>stages.push(s));
+  const clean=await readReviewedVisiblePreviewPageAtScale(opener,cleanBytes,proof.page,canvas,undefined,scale);assert.ok(original&&clean&&live());
+  assert.deepEqual(original.view,clean.view);
+  const selected=new Set(proof.selectedItems.map(r=>r.index));assert.deepEqual(original.items.filter((_,i)=>!selected.has(i)),clean.items);
+  const before=original.renders[0],after=clean.renders[0],sourceEnvelope=Object.freeze(deriveRecoveredRecordedSourceScopes({sourceScopes:proof.sourceScopes,sourcePaintSupport:before.sourcePaintSupport,sourceShowGroups:proof.sourceShowGroups,protectedScopes:[],page:original.view}).map(Object.freeze));
+  filter=await prepareAdaptiveAuthoredSourceFilterSession({open:opener,source,pageNumber:proof.page,createCanvas:canvas,scale,proof,expected:original,expectedClean:after,sourceScopes:sourceEnvelope,current:live});assert.ok(filter);
+  const rows=await proveRecoveredOverlappingSourceRows({original:before,clean:after,sourceScopes:sourceEnvelope,protectedScopes:proof.protectedScopes,read:i=>filter.read(i),current:live,ordinaryDraftSourceToken:token,ordinaryDraftTarget:f.committedTarget});
+  await filter.close();filter=null;assert.ok(rows?.current()&&live());
+  const clip=clipAdaptivePreviewFrame({original:before,derived:after,scopes:rows.scopes,protectedScopes:proof.protectedScopes,expectedExterior:null});assert.ok(clip&&clip.discarded===0);
+  const background=deriveAdaptiveParagraphBackdrop({before,clean:clip.frame,sourceScopes:rows.scopes});assert.deepEqual(background,[255,255,255,255]);
+  // The actual existing production alpha calculation, not a reimplementation.
+  const code=await readFile(new URL('../src/pdf-paragraph-reflow.mjs',import.meta.url),'utf8'),start=code.indexOf('function adaptiveNeutralCoverage('),end=code.indexOf('function exactAdaptiveSourceLineDelta(',start);assert.ok(start>=0&&end>start);
+  const actual=new Function(code.slice(start,end)+'return {adaptiveAuthoredCoverage,authoredDirections}')();
+  const dirs=actual.authoredDirections(policy.palette,background),{w,h,pixels:a}=before,c=clip.frame.pixels;
+  assert.equal(w,300);assert.equal(h,180);assert.equal(dirs.length,1);
+  const project=q=>{const p1=before.point(q[0],q[1]),p2=before.point(q[2],q[3]);return [Math.floor(Math.min(p1[0],p2[0])),Math.floor(Math.min(p1[1],p2[1])),Math.ceil(Math.max(p1[0],p2[0])),Math.ceil(Math.max(p1[1],p2[1]))];};
+  const sourceQ=rows.scopes.map(project),protect=proof.protectedScopes.map(project),inside=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3],marker=new Uint8Array(w*h);
+  const equal=(p,q,k)=>p[k]===q[k]&&p[k+1]===q[k+1]&&p[k+2]===q[k+2]&&p[k+3]===q[k+3],counts=[];
+  for(let row=0;row<sourceQ.length;row++){
+   const isolated=await rows.read(row);assert.ok(isolated&&live());const p=isolated.pixels;let changed=0,actualDark=0,actualZero=0,guaranteedDark=0,possibleDark=0,incompatible=0,under=0,over=0,fullInk=0,maxAlpha=0,alphaSum=0;
+   for(let k=0;k<a.length;k+=4){if(equal(a,p,k))continue;
+    const cell=k/4,x=cell%w,y=Math.floor(cell/w);assert.equal(marker[cell],0);assert.ok(inside(sourceQ[row],x,y)&&!protect.some(q=>inside(q,x,y)));assert.ok(equal(c,p,k));assert.ok(background.every((v,i)=>c[k+i]===v));assert.equal(a[k+3],255);marker[cell]=1;changed++;
+    const value=[a[k],a[k+1],a[k+2]],alpha=actual.adaptiveAuthoredCoverage(a,k,background,dirs);
+    if(!alpha)actualZero++;if(alpha>=.75)actualDark++;maxAlpha=Math.max(maxAlpha,alpha);alphaSum+=alpha;
+    if(value.every((v,i)=>v===background[i]+dirs[0][i]))fullInk++;
+    // Independent interval solution of the same authored RGB equation,
+    // allowing exactly the existing per-channel error <=1, never more.
+    let lo=0,hi=1;
+    for(let i=0;i<3;i++){const d=dirs[0][i],v=value[i]-background[i];if(d===0){if(Math.abs(v)>1){lo=1;hi=0;}}else{const x=(v-1)/d,y=(v+1)/d;lo=Math.max(lo,Math.min(x,y));hi=Math.min(hi,Math.max(x,y));}}
+    if(lo>hi+1e-12){incompatible++;continue;}
+    if(lo>=.75){guaranteedDark++;if(alpha<.75)under++;}
+    if(hi>=.75)possibleDark++;if(alpha>=.75&&hi<.75)over++;
+   }
+   counts.push({row,changed,actualDark,actualZero,guaranteedDark,possibleDark,incompatible,under,over,fullInk,maxAlpha:Math.round(maxAlpha*1000000)/1000000,alphaSum:Math.round(alphaSum*1000000)/1000000});
+  }
+  for(let k=0;k<a.length;k+=4)assert.equal(Boolean(marker[k/4]),!equal(a,c,k),'exact complete source union and exterior');
+  assert.ok(counts.length===2&&counts.every(r=>r.changed>0)&&live());
+  console.log('UNIFORM_SOURCE_RGB_ASSAY '+JSON.stringify({scale,w,h,sourceSHA:proof.sourceSha,ink:policy.palette[0],background,rows:counts,exactSourceUnion:true,protectedExteriorCurrent:true}));
+ }finally{await filter?.close();if(original)await releaseRetainedAdaptiveAuthoredReadback(original);globalThis.ImageData=oldImageData;await f.task.destroy();}
+});
