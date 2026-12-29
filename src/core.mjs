@@ -13,6 +13,7 @@ import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {domainCandidateIndex,guardDomainSenseDraft,approvedMechanicalTerm,withReviewedMechanicalTerms,admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {approvedDomainTerm,withApprovedDomainTerms,readApprovedDomainRelation,canonicalMiraWipeReading} from './approved-domain-relations.mjs';
+import {projectRequiredChamberTerminology} from './required-chamber-terminology.mjs';
 import {readRpsMaintenanceBody} from './rps-maintenance-body.mjs';
 import {readVerifiedMaintenanceLiteral} from './verified-maintenance-literals.mjs';
 import {readVerifiedAbrasivePreparation} from './cleaning-context.mjs';
@@ -1445,7 +1446,10 @@ export async function verifySavedProcedure(source,candidate,terms,options={}){
    return verifyCanonicalScanStepHeight(source,candidate)&&!translationIssues(source,candidate,options.maintenanceContext).length;
  try{
    const result=await renderText(source,terms,()=>{throw Error('Not a verified procedure');},options);
-   return result.verifiedProcedure===true&&result.text===candidate;
+   // The historical exact target remains acceptable for its existing
+   // receipt. A different current target must be the independently
+   // reproducible user-approved lexical projection of that same reading.
+   return result.verifiedProcedure===true&&(result.text===candidate||!result.review&&!result.issue&&!result.untranslated&&projectRequiredChamberTerminology(source,result.text,terms)===candidate);
  }catch{return false;}
 }
 // Reusable automatic memory has a stricter contract than document-local
