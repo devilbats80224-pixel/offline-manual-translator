@@ -32,7 +32,7 @@ async function launch(){
   };
  });
  p=ctx.pages()[0];p.on('pageerror',e=>errors.push(e.message));await p.goto(url,{timeout:80000});
- await openUtility(p,'settings');
+ await openUtility(p,'storage');
 }
 async function payload(name,text){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -68,7 +68,7 @@ try{
  // here OPFS is intentionally retained as the simulated external volume.
  const c=await ctx.newCDPSession(p);
  await c.send('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'indexeddb,local_storage'});
- await p.reload();await openUtility(p,'settings');
+ await p.reload();await openUtility(p,'storage');
  await expect(rows()).toHaveCount(0);
  await expect(p.locator('#folder-backup-restore')).toBeDisabled();
  await p.evaluate(()=>{window.fixtureWrongFolder=true;});
