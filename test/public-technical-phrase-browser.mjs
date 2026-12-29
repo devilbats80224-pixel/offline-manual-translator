@@ -28,7 +28,7 @@ import {once} from 'node:events';
 import path from 'node:path';
 import {chromium} from '@playwright/test';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
 import {localFullSopBundle} from '../scripts/stage-pages.mjs';
 import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import reconstructedPack from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
@@ -108,20 +108,26 @@ async function readingProgress(view){
    }catch{return null;}
   };
   const bulkSourceGroups=(()=>{try{const a=JSON.parse(progress.publicBulkImageDiagnostics??'[]');if(!Array.isArray(a)||a.length>100)return [];return a.filter(q=>q&&Number.isSafeInteger(q.page)&&q.page>0&&typeof q.group==='string'&&/^[a-z0-9-]{1,64}$/u.test(q.group)&&['held-group','held-native','held-override','source-proof'].includes(q.state)&&['expected','native','overrides','canonical','ocrObservations'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0));}catch{return [];}})();
-  return {bodyPages:document.querySelectorAll('#results > section').length,imagePages:document.querySelectorAll('#ocr-results > section').length,bulkSourceGroups,
+  const queue=document.querySelector('#queue .doc-tab')?.dataset??{},status=document.getElementById('status');
+  const checked=(value,allowed)=>value==null?null:allowed.includes(value)?value:'other';
+  const reviewedPackCheck=checked(queue.reviewedPackCheck,['draft-early','draft','text','partial','miss','atlas']);
+  const bundledDraftCheck=checked(queue.bundledDraftCheck,['edition-or-recipe','source-current','special-source','body-override','figure-override','plan-current','image-current','primary-source']);
+  const error=status?.dataset.bad==='true',message=status?.textContent??'';
+  const errorCode=!error?null:message.includes('原始圖字來源已變動')?'bundled-image-source-retired':message.includes('原始圖字辨識範圍或用語已變動')?'ocr-source-scope-retired':message.includes('圖片辨識未按原始頁面完成')?'image-page-sequence-incomplete':message.includes('圖片辨識未完成')?'image-error-other':message.includes('翻譯未完成')?'body-error-other':'application-error-other';
+  return {reviewedPackCheck,bundledDraftCheck,errorCode,bodyPages:document.querySelectorAll('#results > section').length,imagePages:document.querySelectorAll('#ocr-results > section').length,bulkSourceGroups,
    prefetchedImage:n(progress.prefetchedImage),ocrLane0:parsePhase(progress.ocrPhase0,false),ocrLane1:parsePhase(progress.ocrPhase1,false),
-   publicImagePhase:parsePhase(progress.publicImagePhase,true),saveReady:document.getElementById('save')?.disabled===false,error:document.getElementById('status')?.dataset.bad==='true'};
+   publicImagePhase:parsePhase(progress.publicImagePhase,true),saveReady:document.getElementById('save')?.disabled===false,error};
  });
 }
 async function waitForExactReading(view){
- const began=Date.now(),deadline=began+480000;
+ const began=Date.now(),deadline=began+480000;let lastProgress=null;
  for(;;){
   const left=deadline-Date.now();
-  if(left<=0){const e=Error('exact reading stage timeout');e.name='TimeoutError';throw e;}
+  if(left<=0){firstReadingFailure??={case:'reading-stage-timeout',...lastProgress};const e=Error('exact reading stage timeout');e.name='TimeoutError';throw e;}
   let ready=false;
   try{await view.waitForFunction(()=>document.getElementById('save')?.disabled===false,null,{timeout:Math.min(15000,left)});ready=true;}
   catch(e){if(e.name!=='TimeoutError')throw e;}
-  const q=await readingProgress(view);
+  const q=await readingProgress(view);lastProgress={bodyPages:q.bodyPages,imagePages:q.imagePages,reviewedPackCheck:q.reviewedPackCheck,bundledDraftCheck:q.bundledDraftCheck,errorCode:q.errorCode};
   console.log(JSON.stringify({stage:'reading-progress',lane,document:docId,elapsedMs:Date.now()-began,...q}));
   if(ready){
    if(isRaster&&q.imagePages!==row.pages){
@@ -130,6 +136,7 @@ async function waitForExactReading(view){
    }
    return;
   }
+  if(q.error)firstReadingFailure??={case:'reading-stage-error',...lastProgress};
   need(!q.error,'actual application reported reading-stage error');
  }
 }
@@ -139,7 +146,7 @@ async function verifyBody(view){
  let matched=verifyReconstructedPrimaryRows(resolveReconstructedReadingRoles(reconstructedRoles,body),body);
  if(isAtomic){const p=body[7],g=reconstructedPack.find(r=>r.edition===row.sha256&&r.page===7&&r.semanticRole==='reticle-unload-ui-pair-v1');readingNeed(g?.primaryGroups?.[0]?.rows.length===2&&p?.source.length===p?.target.length,{case:'atomic-primary-body-shape',page:7});for(const r of g.primaryGroups[0].rows){readingNeed(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,{case:'atomic-primary-current-body',page:7,index:r.index});matched++;}}
  if(isMit){
-  const p=body[1],i=26;
+  const p=body[1],i=(await mitRegions()).ordinal;
   readingNeed(p?.source.length===p?.target.length&&H(p.source[i]??'')==='b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3'&&H(p.target[i]??'')==='75768c4f203d143c7c6fcfd9632cb01de1156b9a5a3ce7e3bd5bfcc87b9ec2e1',
    {case:'MIT-paired-precondition-current-body',page:1,index:i,actualSourceSHA:H(p?.source?.[i]??''),actualTargetSHA:H(p?.target?.[i]??'')});matched++;
  }
@@ -160,7 +167,7 @@ async function verifyBomBody(view){
  const g=reconstructedPack.find(g=>g.edition===row.sha256&&g.page===1);
  need(p&&p.source.length===p.target.length&&g?.primaryGroups?.length===(isFo17?1:2),'canonical BOM body incomplete');
  let count=0;
- for(const r of g.primaryGroups.flatMap(g=>g.rows)){
+ for(const r of isFo17?g.primaryGroups.flatMap(g=>g.rows):(await bomRegions()).rows){
   readingNeed(H(p.source[r.index]??'')===r.sourceSHA&&H(p.target[r.index]??'')===r.targetSHA,
    {case:'exact-bom-canonical-reading',page:1,index:r.index,expectedSourceSHA:r.sourceSHA,actualSourceSHA:H(p.source[r.index]??''),expectedTargetSHA:r.targetSHA,actualTargetSHA:H(p.target[r.index]??'')});count++;
  }
@@ -283,7 +290,9 @@ async function sourceRegions(page,{preview=false}={}){
   }finally{pg.cleanup();}
  }finally{await task.destroy();}
 }
+let bomGeometry;
 async function bomRegions(){
+ if(bomGeometry)return bomGeometry;
  const task=getDocument({data:new Uint8Array(input),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
  try{
   const d=await task.promise,p=await d.getPage(1),raw=await p.getTextContent(),v=p.getViewport({scale:1});
@@ -299,15 +308,28 @@ async function bomRegions(){
    const preview=p.getViewport({scale:Math.min(1.8,1200/Math.max(v.width,v.height))});
    return {band,masks,view:{width:preview.width,height:preview.height,transform:Array.from(preview.transform)}};
   }
-  const b=group.primaryGroups.flatMap(g=>g.rows.flatMap(r=>{
-   const u=section.units[r.index];need(H(u.text)===r.sourceSHA,'exact protected BOM source changed');
+  // Original exact edition and raw item census still bind both BOM rows.
+  // Grouping changes elsewhere may renumber the protected rows. Reprove the
+  // old complete native shape, then use only its parser-owned raw-line map.
+  const nativeSHA=s=>H(JSON.stringify([s.p,s.view.rotation,s.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));
+  need(raw.items.length===group.rawCount&&H(JSON.stringify(raw.items.map(u=>[u.str,u.dir,u.transform,u.width,u.height,u.hasEOL])))===group.rawSHA,'exact BOM raw source drift');
+  const direct=nativeSHA(section)===group.nativeSHA,prior=direct?null:readNativeSeedLegacyOwnerMap(section);
+  need(direct||prior?.current()&&nativeSHA(prior.legacy)===group.nativeSHA,'exact BOM prior native source drift');
+  const rows=group.primaryGroups.flatMap(g=>{
+   const indices=g.rows.map(r=>r.index),mapped=direct?indices:prior.map(indices);
+   need(mapped?.length===indices.length,'exact BOM raw owner mapping held');
+   return g.rows.map((r,i)=>({...r,index:mapped[i]}));
+  });
+  need(rows.length===6&&new Set(rows.map(r=>r.index)).size===6&&(direct||prior.current()),'exact distinct BOM ownership');
+  const b=rows.flatMap(r=>{
+   const u=section.units[r.index];need(H(u.orig)===r.sourceSHA&&u.orig===u.text,'exact protected BOM source changed');
    return u.boxes.map(q=>[q.x,q.y-q.h*.22,q.x+q.w,q.y+q.h*.88]);
-  })),masks=dualBomCellScopes(),all=[...b,...masks];
+  }),masks=dualBomCellScopes(),all=[...b,...masks];
   const band=[Math.min(...all.map(q=>q[0]))-1,Math.min(...all.map(q=>q[1]))-1,
    Math.max(...all.map(q=>q[2]))+1,Math.max(...all.map(q=>q[3]))+1];
   need(JSON.stringify(band)===JSON.stringify(dualBomProtectedBand()),'independently derived protected BOM band changed');
   const preview=p.getViewport({scale:Math.min(1.8,1200/Math.max(v.width,v.height))});
-  return {band,masks,view:{width:preview.width,height:preview.height,transform:Array.from(preview.transform)}};
+  return bomGeometry={band,masks,rows,view:{width:preview.width,height:preview.height,transform:Array.from(preview.transform)}};
  }finally{await task.destroy();}
 }
 function requireBomPixels(proof,stage){
@@ -322,8 +344,10 @@ async function mitRegions(){
  try{
   const d=await task.promise,p=await d.getPage(1),raw=await p.getTextContent(),v=p.getViewport({scale:1}),list=await p.getOperatorList();
   need(d.numPages===2&&p.rotate===0&&(await p.getAnnotations({intent:'any'})).length===0,'MIT exact original geometry or annotation drift');
-  const {section}=await extractNativePdfPageText({pg:p,raw,view:v,p:1,OPS}),u=section.units[26];
-  need(H(u.orig)==='b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3'&&u.boxes.length===2&&H(JSON.stringify(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])))==='523e28319708e69429611e862c8354cb04a8bcd90c8463fd935473eb724f0b9c','MIT exact native source and two boxes');
+  const {section}=await extractNativePdfPageText({pg:p,raw,view:v,p:1,OPS});
+  const matches=section.units.flatMap((u,i)=>u.orig===u.text&&H(u.orig)==='b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3'&&u.boxes.length===2&&H(JSON.stringify(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])))==='523e28319708e69429611e862c8354cb04a8bcd90c8463fd935473eb724f0b9c'?[i]:[]);
+  need(matches.length===1,'MIT unique exact native source and two boxes');
+  const ordinal=matches[0],u=section.units[ordinal];
   // Independently rederive the existing painter's exact native tile extent
   // from source geometry, including its unchanged 2.5x rounding. No wider
   // white fringe, arbitrary halo, or font floor concession.
@@ -332,7 +356,7 @@ async function mitRegions(){
   const cross=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
   need(!cross(masks[0],masks[1])&&!section.units.some(q=>q!==u&&q.boxes.some(b=>cross(mask(b),band)))&&!rasterBounds(list,OPS).some(b=>cross(b,band))&&!pdfVectorMarks(list,OPS).some(b=>cross(b.box,band)),'MIT protected band foreign source/graphic overlap');
   const vp=scale=>{const q=p.getViewport({scale});return {width:q.width,height:q.height,transform:Array.from(q.transform)};};
-  mitGeometry={tiles,masks,band,preview:vp(Math.min(1.8,1200/Math.max(v.width,v.height))),saved:{144:vp(2),216:vp(3)}};
+  mitGeometry={ordinal,tiles,masks,band,preview:vp(Math.min(1.8,1200/Math.max(v.width,v.height))),saved:{144:vp(2),216:vp(3)}};
   return mitGeometry;
  }finally{await task.destroy();}
 }
@@ -370,7 +394,9 @@ async function verifyMitOutput(output){
  savedRowsChanged+=2;
 }
 // Exact fixture identities are only acceptance locators, not runtime rules.
-const rasterHeadingPins=[[6,14,'c372fee9b4566b85a592ae6e98e571f3929c8e262cf2feff7acba63a65a50f14','0e14d148b46b8c0bcb53c2a69c9cc859763761443121eb2c2dd35bdb814d75b9'],
+// Current exact raw extractor maps the legacy page-6 owner ordinal 14 to 13.
+// All source/target, original raster owner, pixel and reopened Save gates remain.
+const rasterHeadingPins=[[6,13,'c372fee9b4566b85a592ae6e98e571f3929c8e262cf2feff7acba63a65a50f14','0e14d148b46b8c0bcb53c2a69c9cc859763761443121eb2c2dd35bdb814d75b9'],
  [7,8,'e68b36b17cbd990802f57741cb75cf3a73fa66a61999b0cd70e3cf7d26cfb25f','247f068716b3b8a64f7b3218e4387934b14e5de910adb04c8d069381bbf24885']];
 let rasterHeadingGeometry;
 async function rasterHeadingRegions(){

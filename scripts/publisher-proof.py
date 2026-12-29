@@ -204,6 +204,7 @@ def choose(ctx, current, shard, jobs, artifacts, *, reuse, diagnostics=None):
         return None
     if shard not in SHARDS or not valid_id(current) or type(jobs) is not dict or type(artifacts) is not list:
         return reject("invalid-plan-scope")
+    unassigned_cancelled = False
     for attempt in range(current - int(reuse), 0, -1):
         rows = jobs.get(attempt)
         if type(rows) is not list:
@@ -217,6 +218,7 @@ def choose(ctx, current, shard, jobs, artifacts, *, reuse, diagnostics=None):
         actual = one_step(job, test_step(shard))
         if not actual:
             if job.get("runner_id") == 0 and job.get("conclusion") == "cancelled" and job.get("steps") == []:
+                unassigned_cancelled = True
                 continue
             return reject("missing-native-shard-step")
         if actual.get("conclusion") == "skipped" and actual.get("status") == "completed":
@@ -267,7 +269,7 @@ def choose(ctx, current, shard, jobs, artifacts, *, reuse, diagnostics=None):
             # For a failed verifier retry only, full native archive validation
             # below creates the first independent pin; reuse still refuses.
         return selected
-    return reject("no-actual-shard-success")
+    return reject("native-producer-cancelled-before-runner-assignment" if unassigned_cancelled else "no-actual-shard-success")
 
 
 def native_receipt(ctx, attempt, shard):

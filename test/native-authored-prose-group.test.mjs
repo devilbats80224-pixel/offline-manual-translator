@@ -6,6 +6,9 @@ import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap,readNativeAut
 import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from '../src/native-item-ownership.mjs';
 import {isPdfAuthoredProseContinuation} from '../src/pdf-grouping.mjs';
 import {completeAuthoredSourceSentences} from '../src/source-semantic-group.mjs';
+import {rebindLegacyPublicTechnicalGroups} from '../src/public-technical-phrases.mjs';
+import {contextualPageDigest} from '../src/private-contextual-reviewed-batch.mjs';
+import {boundedSourceSHA256 as sha} from '../src/bounded-source-sha.mjs';
 import {sourceLines} from './native-authored-prose-cases.mjs';
 test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated owner, legacy unchanged neighbors remap',async()=>{
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -55,4 +58,30 @@ test('token-capacity fallback preserves complete source sentences and unpunctuat
  assert.ok(source.length>550);assert.equal(parts.join(''),source);assert.equal(parts.at(-1),'Keep the cover closed');
  assert.equal(completeAuthoredSourceSentences('Verify the power before removing the cover'),null);
  assert.equal(completeAuthoredSourceSentences('Verify the power. Keep the valve open until'),null);
+});
+
+test('technical reading remaps only intact raw source members when another owner exceeds contextual geometry cap',async()=>{
+ const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
+ const long=[...sourceLines.slice(0,-1),'protective surface clean and keep the','protective cover closed'];
+ for(const [i,text] of long.entries())page.drawText(text,{x:54,y:720-i*15,font,size:12});
+ page.drawText('Table 1: Settings',{x:54,y:550,font,size:12});
+ page.drawText('Voltage',{x:54,y:520,font,size:12});
+ const bytes=await pdf.save(),task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false});
+ try{
+  const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS});
+  assert.equal(section.units[0].boxes.length,9);
+  assert.equal(await contextualPageDigest(section),null,'old whole-page contextual proof cannot admit the current expanded row');
+  const mapping=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(mapping?.current());
+  const old=mapping.legacy.units.findIndex(u=>u.text==='Table 1: Settings'),now=section.units.findIndex(u=>u.text==='Table 1: Settings');
+  assert.ok(old>now);
+  const doc={fileDigest:sha('synthetic technical edition'),sections:[section]},pageSHA=await contextualPageDigest(mapping.legacy);
+  assert.ok(pageSHA);
+  const target='表 1：設定',group={edition:doc.fileDigest,page:1,pageCount:1,pageSHA,rows:[{index:old,sourceSHA:sha('Table 1: Settings'),targetSHA:sha(target),target}]};
+  assert.deepEqual(await rebindLegacyPublicTechnicalGroups([{...group,pageSHA:'0'.repeat(64)}],doc,section),[]);
+  assert.deepEqual(await rebindLegacyPublicTechnicalGroups([{...group,rows:[{...group.rows[0],index:0,sourceSHA:sha(mapping.legacy.units[0].text)}]}],doc,section),[]);
+  const detached={...section,units:section.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))};
+  assert.deepEqual(await rebindLegacyPublicTechnicalGroups([group],{...doc,sections:[detached]},detached),[]);
+  const rebound=await rebindLegacyPublicTechnicalGroups([group],doc,section);assert.equal(rebound.length,1);assert.equal(rebound[0].group.rows[0].index,now);assert.equal(rebound[0].group.rows[0].target,target);assert.ok(rebound[0].current());
+  const box=section.units[now].boxes[0],x=box.x;box.x++;assert.equal(rebound[0].current(),false);box.x=x;assert.equal(rebound[0].current(),false);
+ }finally{await task.destroy();}
 });

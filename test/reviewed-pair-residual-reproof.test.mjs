@@ -1,3 +1,4 @@
+import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
 import {reproveResidualRelation,reprovePriorityRelation} from '../scripts/reviewed-pair-source-reproof.mjs';
 import {bundledResidualSourcePins,bundledResidualSourceReproofSHA,bundledResidualRoleProof} from '../src/reviewed-pair-bulk-residual-pins.mjs';
@@ -60,9 +61,9 @@ test('the independent no-model CI fixture omits only the two new source record c
  const {readFile}=await import('node:fs/promises'),{resolve}=await import('node:path');
  const build=await readFile(new URL('../build.mjs',import.meta.url),'utf8'),start=build.indexOf('const plugins=lite?'),end=build.indexOf('const syntheticPublic=',start);
  assert.ok(start>=0&&end>start);assert.match(build,/if\(process.argv.includes\('--lite'\)\)\{[^\n]*await buildRetainedLiteLane\(\)/u);assert.match(build,/const lite=process.argv.includes\('--ci-test-fixture'\)/u);
- const make=new Function('lite','path','liteCataloguePlugin',build.slice(start,end)+'return plugins;');
- assert.deepEqual(make(false,{resolve},()=>({})),[]);
- const routes=[],loads=[];make(true,{resolve},()=>({}))[0].setup({onResolve:(k,v)=>routes.push([k,v]),onLoad:(k,v)=>loads.push([k,v])});
+ const make=new Function('lite','path','liteCataloguePlugin','coreDraftCataloguePlugin',build.slice(start,end)+'return plugins;');
+ assert.deepEqual(make(false,{resolve},()=>({}),coreDraftCataloguePlugin).map(p=>p.name),['core-lossless-draft-reading-catalogue']);
+ const routes=[],loads=[];make(true,{resolve},()=>({}),coreDraftCataloguePlugin)[0].setup({onResolve:(k,v)=>routes.push([k,v]),onLoad:(k,v)=>loads.push([k,v])});
  const entry=routes.find(([k])=>k.filter.test('./reviewed-pair-occurrence-source-pins.mjs'));
  assert.ok(entry);assert.equal(entry[1]({resolveDir:resolve('foreign'),path:'./reviewed-pair-occurrence-source-pins.mjs'}),undefined);
  const q=entry[1]({resolveDir:resolve('src'),path:'./reviewed-pair-occurrence-source-pins.mjs'});

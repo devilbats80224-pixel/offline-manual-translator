@@ -1,4 +1,5 @@
 import {renderUnitRevision} from './render-unit-revision.mjs';
+import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
 import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
 import {nativeSourceGraph,isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 import {currentImageNoPaintDisposition,captureImageNoPaintLedgerCurrent} from './upload-coverage.mjs';
@@ -224,6 +225,24 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,body
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap(),normalFrameMeta=new WeakMap(),mountedNormalFrames=new WeakMap();
 const graphicFrameInputs=new WeakMap(),mountedGraphicFrames=new WeakMap();
+// Seal the actual renderer's layout at return, not at Save click. Only an
+// exact tight-mask preview-only label linked to the current private graphic
+// draft reading can select the visual-draft route. Layout metadata alone is
+// never proof of pixel custody or native Save authority.
+function capturePlacedGraphicDraft(pdf,figure,page){
+ try{
+  const d=Object.getOwnPropertyDescriptor(pdf,'layout'),layout=d?.value,lease=readGraphicDraftPreview(figure);
+  if(!d||!Object.hasOwn(d,'value')||!Array.isArray(layout)||!lease?.current())return null;
+  const rows=layout.filter(r=>r?.page===page&&r.state==='ocr-image-text-replaced'&&r.previewDraft===true&&r.tightMask===true&&r.semanticApproved===false&&r.saveVerified===false&&Number.isSafeInteger(r.sourceMaskPixels)&&r.sourceMaskPixels>0&&['tight','varied'].includes(r.sourceMaskMode));
+  if(!rows.length)return null;
+  const exact=r=>lease.rows.filter(q=>r.sourceBox===q.box&&figure.lines[q.i]===r.source&&figure.result[q.i]===r.translation&&figure.unresolved[q.i]===false);
+  const selected=rows.map(r=>exact(r));
+  if(selected.some(q=>q.length!==1)||new Set(selected.map(q=>q[0].i)).size!==selected.length)return null;
+  const seal=captureDerivedFigure(layout);let valid=true;
+  const current=()=>{if(!valid)return false;try{const now=Object.getOwnPropertyDescriptor(pdf,'layout');return valid=!!now&&Object.hasOwn(now,'value')&&now.value===layout&&now.configurable===d.configurable&&now.enumerable===d.enumerable&&now.writable===d.writable&&readGraphicDraftPreview(figure)===lease&&lease.current()&&seal()&&rows.every((r,i)=>exact(r).length===1&&exact(r)[0]===selected[i][0])&&seal()&&lease.current();}catch{return valid=false;}};
+  return current()?Object.freeze({current}):null;
+ }catch{return null;}
+}
 // Private physical display only. No committed generation is reissued, and
 // the old carrier cannot be used for new semantic, native or Save authority.
 export function noteMountedNativeGraphicFrame(job,page,frame,before,after,{epoch,surface,current}={}){
@@ -380,6 +399,23 @@ export function claimNativeBodyOnlyFigureUpgrade(job,page,before,after){
   const input=capturePdfPageRenderGeneration(job,page);
   if(input?.current()!==true||bodyFigureUpgradeMounts.get(before)!==holder||holder.doc!==job.doc||committedRenderFrameGeneration(before)!==mounted||committedRenderFrameGeneration(after)!==mounted)return false;
   bodyFigureUpgradeAttempts.set(before,{job,doc:job.doc,page,after,mounted,input});return true;
+ }catch{return false;}
+}
+// An early SOP page may be selected before its body exists. Its genuine
+// mounted provisional base is not the BODY-only route. Admit one fresh
+// full-input render after images/reading become ready, even if the old
+// page generation retired; never reattempt identical failed input.
+const provisionalFigureUpgradeAttempts=new WeakMap();
+export function claimProvisionalFigureUpgrade(job,page,before,after,figureRevision){
+ try{
+  if(!job?.doc||!Number.isSafeInteger(page)||page<1||!before||!after||before===after||typeof figureRevision!=='function')return false;
+  const mounted=committedRenderFrameGeneration(before);
+  if(!mounted||committedRenderFrameGeneration(after)!==mounted)return false;
+  const previous=provisionalFigureUpgradeAttempts.get(before);
+  if(previous?.job===job&&previous.doc===job.doc&&previous.page===page&&previous.after===after&&previous.mounted===mounted&&previous.input.current()===true)return false;
+  const input=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision});
+  if(input?.current()!==true||committedRenderFrameGeneration(before)!==mounted||committedRenderFrameGeneration(after)!==mounted)return false;
+  provisionalFigureUpgradeAttempts.set(before,{job,doc:job.doc,page,after,mounted,input});return true;
  }catch{return false;}
 }
 const bodyOnlyCarryTokens=new WeakMap(),stableBodyCarryData=new WeakMap();
@@ -617,7 +653,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   }
   value.pending=false;
   const frame={pdf,canvases,generation:value.generation};value.draftRegionSeal=captureNativeBodyRegion(pdf);
-  if(!bodyOnly&&visible&&!localHost)graphicFrameInputs.set(frame,{job,doc:scope[0],page,input:generation});
+  if(!bodyOnly&&visible&&!localHost)graphicFrameInputs.set(frame,{job,doc:scope[0],page,input:generation,state,cacheEntry:value,figure,placedDraft:capturePlacedGraphicDraft(pdf,figure,page),regionSeal:value.draftRegionSeal});
   if(managedNormal)normalFrameMeta.set(frame,{job,doc:scope[0],page,revision:normalRevision,bodyOnly,inputGeneration:generation,regionSeal});
   return frame;
  });
@@ -668,11 +704,11 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
 }
 const visualDraftDigest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const visualDraftBytesEqual=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
-async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview}){
+async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true}){
  try{
   const [before,after]=frame.canvases,canvasWidth=before.width,canvasHeight=before.height,view=section.view,rotation=view.rotation??0;
   if(!live()||!frame.generation.current()||!regionSeal?.current()||before===after||canvasWidth!==after.width||canvasHeight!==after.height||!Number.isSafeInteger(canvasWidth)||!Number.isSafeInteger(canvasHeight)||canvasWidth*canvasHeight>1440000||!canvasWidth||!canvasHeight||![0,90,180,270].includes(rotation))return null;
-  const currentFrame=()=>live()&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
+  const currentFrame=()=>live()&&captureCurrent()===true&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
   if(!currentFrame())return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvasWidth,canvasHeight).data,
     beforePixels=read(before),afterPixels=read(after),rows=collectVisualDraftSearchRows({region:regionSeal.value,section,beforePixels,afterPixels,width:canvasWidth,height:canvasHeight});
@@ -690,6 +726,23 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition
   // supply ongoing draft custody.
   let valid=true;const current=()=>{try{return valid=valid&&live()&&visualDraftBytesEqual(seal,png);}catch{return valid=false;}};
   return current()?Object.freeze({page,width,height,rotation,canvasWidth,canvasHeight,png,pngSHA,rows,current,layout:metadata(frame.pdf.layout),overflow:metadata(frame.pdf.overflow),sourceSHA:edition,sourceOnly:true,saveVerified:false,reusedCurrentPreview}):null;
+ }catch{return null;}
+}
+// The ordinary Save route may use one genuinely mounted original-position
+// graphic draft rather than independently re-running a strict native Save,
+// which can reject the same preview-only paint. This is an immutable visual
+// page snapshot for the existing collector, not a native Save receipt.
+export async function captureMountedGraphicVisualDraftForSave({job,page,before,after,epoch,surface,current,reservation,figureRevision}={}){
+ try{
+  const lease=draftSaveLeases.get(reservation),old=mountedGraphicFrames.get(before),doc=job?.doc;
+  if(!lease||lease.job!==job||lease.doc!==doc||!lease.drained()||savePreviewReservation!==lease.reservation||!lease.current()||activePreviewExports.size||typeof current!=='function'||typeof figureRevision!=='function'||!doc?.renderComparison||job.reviewedAtlas||job.lazyDraftPrior||job.bundledDraftRevision||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(epoch)||!['normal','mobile'].includes(surface)||!old?.placedDraft||!old.proof||old.job!==job||old.doc!==doc||old.page!==page||old.epoch!==epoch||old.surface!==surface||old.after!==after)return null;
+  const frame=old.frame,section=doc.sections?.[page-1],cached=old.cacheEntry,state=old.state,regionSeal=old.regionSeal,edition=doc.fileDigest,figure=old.figure;
+  if(!section||section.p!==page||!section.view?.viewBox||!/^[a-f0-9]{64}$/u.test(edition)||!cached||cached.pending||cached.scope[0]!==doc||cached.scope[5]!==true||cached.scope[11]!==false||!regionSeal?.current()||frame.pdf.direct!==true||frame.pdf.blob!==null||frame.canvases[0]!==before||frame.canvases[1]!==after)return null;
+  const pageGen=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision});
+  let valid=true;const live=()=>{if(!valid)return false;try{return valid=lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&activePreviewExports.size===0&&current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&pageGen?.current()===true&&old.input.current()===true&&figureFor(job,page)===figure&&job.imageSections?.[page-1]===figure&&old.placedDraft.current()&&current()===true&&lease.current();}catch{return valid=false;}};
+  let captureValid=true;const captureCurrent=()=>{if(!captureValid)return false;try{return captureValid=live()&&directFrames.get(job)===state&&mountedGraphicFrames.get(before)===old&&(state.cache.get(page)===cached||old.retained?.displayOnly===true)&&!cached.pending&&cached.generation===frame.generation&&frame.generation.current()===true&&regionSeal.current()&&before.isConnected!==false&&after.isConnected!==false&&committedRenderFrameCurrent(before,old.generation)&&committedRenderFrameCurrent(after,old.generation)&&old.proof.currentPixels()&&live();}catch{return captureValid=false;}};
+  if(!captureCurrent())return null;
+  return await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview:true,captureCurrent});
  }catch{return null;}
 }
 // A source-only visual snapshot may outlive unrelated lazy placeholders

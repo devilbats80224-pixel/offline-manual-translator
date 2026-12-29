@@ -59,7 +59,7 @@ test('retired source during later relation work cannot cross provider or publish
  assert.equal(ran,0);assert.deepEqual([...plans.keys()],[0]);assert.equal(schedule.complete(),false);
 });
 test('ordinary native selected fast path retains exact source, completeness and all fresh provider fences',()=>{
- const body=app.slice(app.indexOf('async function translateJobs('),app.indexOf("$('go').onclick=()=>runBatch(jobs);"));
+ const body=app.slice(app.indexOf('async function translateJobs('),app.indexOf("async function startExplicitFullSopReading("));
  assert.match(body,/if\(beforeFreshBodyProvider\)await beforeFreshBodyProvider\(\);\s*if\(lane===0\)/u);
  for(const name of ['nativeFallback.translate','publicTechnicalReference','explicitPublicSentence']){
   const calls=[...body.matchAll(new RegExp('await '+name.replace('.','\\.')+'\\(','gu'))];

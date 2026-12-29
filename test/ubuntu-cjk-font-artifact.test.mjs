@@ -36,7 +36,7 @@ function assertFontUnitGate(wf){
  }
  assert.match(backup,/id: retained_public_font[\s\S]*id: retained_public_preview/u);
  const aggregate=wf.slice(wf.indexOf('  offline-regression:'),wf.indexOf('\n  pages-deploy:'));
- assert.match(aggregate,/needs: \[.*public-technical-reading, ubuntu-font, ubuntu-units\]/u);
+ assert.match(aggregate,/needs: \[.*public-technical-reading, ubuntu-font, ubuntu-units, current-guide-capture\]/u);
  assert.match(aggregate,/FONT_RESULT: \$\{\{ needs\.ubuntu-font\.result \}\}/u);
  assert.match(aggregate,/test "\$FONT_RESULT" = success && test "\$UNIT_RESULT" = success/u);
  assert.match(aggregate,/UNIT_RESULT: \$\{\{ needs\.ubuntu-units\.result \}\}/u);

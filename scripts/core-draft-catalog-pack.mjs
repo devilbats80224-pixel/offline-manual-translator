@@ -2,16 +2,56 @@
 // source files remain the evidence authority. This does not change public
 // Lite, confirmed targets, or any reading/paint/Save gate.
 import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {readReceipt} from '../src/workspace.mjs';
 import {readFile} from 'node:fs/promises';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
-export function coreDraftCataloguePlugin(){
- const allowed=new Set(coreDraftCatalogues.map(p=>path.resolve(p)));
+const digest=/^[a-f0-9]{64}$/u;
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const resultPath='src/public-draft-result-pack.json',framePath='src/public-draft-first-preview.json';
+function need(v,reason){if(!v)throw Error('Invalid retained reading recipe binding: '+reason);}
+export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
+ need(digest.test(recipe)&&Array.isArray(manifest?.rows)&&Array.isArray(packs)&&Array.isArray(frames),'schema');
+ need(packs.length===manifest.rows.length&&new Set(packs.map(p=>p.id)).size===packs.length&&new Set(packs.map(p=>p.rawSHA)).size===packs.length,'unique canonical coverage');
+ const byEdition=new Map();
+ const boundPacks=packs.map(p=>{
+  const m=manifest.rows.filter(r=>r.id===p.id&&r.sha256===p.rawSHA&&r.bytes===p.rawBytes&&r.pages===p.pages);
+  need(m.length===1&&p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&p.automaticStore===false&&p.paintAuthority===false&&digest.test(p.edition)&&digest.test(p.recipe)&&digest.test(p.captureRecipe)&&digest.test(p.captureSHA)&&(!p.capturePackageSHA||digest.test(p.capturePackageSHA)),'exact edition/reading authority');
+  const body=readReceipt(p.body),images=readReceipt(p.images);
+  need(body.length===p.pages&&images.length===p.pages&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&Array.isArray(p.nativeSkeleton)&&p.nativeSkeleton.length===p.pages&&digest.test(p.nativeSkeletonSHA)&&hash(JSON.stringify(p.nativeSkeleton))===p.nativeSkeletonSHA,'source geometry');
+  need(p.nativeSkeleton.every((s,i)=>s.p===i+1&&s.label===body[i].label&&s.units.length===body[i].lines.length&&s.units.every((u,k)=>u.text===body[i].lines[k]&&u.orig===u.text&&u.tr===null&&Array.isArray(u.boxes)&&u.boxes.every(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&(!Object.hasOwn(b,'tr')||b.tr===null)))),'exact source/target reading shape');
+  need(images.every((s,i)=>s.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（')),'exact figure page');
+  byEdition.set(p.rawSHA,p);
+  // Only the runtime semantic recipe is changed, never capture identity,
+  // source/geometry, translations, unresolved flags or authority.
+  return {...p,recipe};
+ });
+ const boundFrames=frames.map(f=>{
+  const p=byEdition.get(f.edition);
+  need(p&&f.recipe===p.recipe&&f.schema==='public-draft-first-preview-v1'&&f.paintAuthority===false&&f.saveAuthority===false&&digest.test(f.captureRecipe)&&digest.test(f.packageSHA)&&digest.test(f.beforeCaptureSHA)&&digest.test(f.afterCaptureSHA)&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6,'frame edition or authority');
+  for(const kind of ['before','after']){
+   need(typeof f[kind]==='string'&&f[kind].length<5e6&&digest.test(f[kind+'SHA']),'frame format');
+   const bytes=Buffer.from(f[kind],'base64');
+   need(bytes.toString('base64')===f[kind]&&hash(bytes)===f[kind+'SHA']&&bytes.length>=24&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&bytes.readUInt32BE(16)===f.width&&bytes.readUInt32BE(20)===f.height,'frame exact retained PNG');
+  }
+  return {...f,recipe};
+ });
+ need(new Set(boundFrames.map(f=>f.edition)).size===boundFrames.length,'unique frame edition');
+ need(boundPacks.every(p=>p.allowReadingOnly===true||boundFrames.some(f=>f.edition===p.rawSHA)),'early reading coverage');
+ return {packs:boundPacks,frames:boundFrames};
+}
+export function coreDraftCataloguePlugin({recipe}={}){
+ const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
+ let bound;
+ const current=()=>bound??=Promise.all([resultPath,framePath,'src/public-manual-source-manifest.json'].map(f=>readFile(f,'utf8').then(JSON.parse))).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
  return {name:'core-lossless-draft-reading-catalogue',setup(api){
-  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog)\.json$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
+  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog|draft-first-preview)\.json$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
   api.onLoad({filter:/.*/,namespace:'core-draft-catalog'},async args=>{
    if(!allowed.has(args.path))throw Error('Core draft source scope mismatch');
-   const encoded=encodeLiteReadingCatalogue(await readFile(args.path,'utf8'));
+   const isResult=args.path===path.resolve(resultPath),isFrame=args.path===path.resolve(framePath);
+   const raw=recipe&&(isResult||isFrame)?JSON.stringify((await current())[isResult?'packs':'frames']):await readFile(args.path,'utf8');
+   const encoded=encodeLiteReadingCatalogue(raw);
    return {loader:'js',resolveDir:path.resolve('.'),contents:'import {gunzipSync,strFromU8} from "fflate";export default JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob('+JSON.stringify(encoded)+'),c=>c.charCodeAt(0)))));'};
   });
  }};

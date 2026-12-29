@@ -735,3 +735,26 @@ test('lazy page retention refuses mismatching prepared owner and still invalidat
  assert.notEqual(job.repairs,had);
  assert.equal(repaired.generation.current(),false);
 });
+
+test('actual SOP provisional page whose figures finished during its render reconciles after the updating lock releases',async()=>{
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=app.indexOf('  finally{finishPreviewTiming?.();'),end=app.indexOf('\n}',start);assert.ok(start>=0&&end>start);
+ const j={doc:{}},stage={dataset:{ready:'true',page:'2',imagesReady:'false',nativeProofDeferred:'true',updating:'true'}};
+ let reconciliations=0;
+ const env={finishPreviewTiming:null,previewTiming:null,activeNativeUiRenderTicket:7,pendingInitialNativePreview:null,ticket:7,compareTicket:7,stage,compareJob:j,current:j,j,p:2,normalReviewReady:false,previewPageWaitingForImages:()=>false,
+  refreshPdfPreviewProgress:q=>{assert.equal(q,j);assert.notEqual(stage.dataset.updating,'true');reconciliations++;},scheduleNativePlacementVerification:()=>{},uiPhase:()=>{}};
+ new Function(...Object.keys(env),'try{}'+app.slice(start,end))(...Object.values(env));
+ assert.equal(reconciliations,1,'current full inputs cannot leave the selected provisional view stuck when last figure became ready during its render');
+});
+
+test('provisional SOP upgrade claim schedules only one actual current full input and rejects foreign or repeated custody',async()=>{
+ const {claimProvisionalFigureUpgrade}=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const {job}=unseen(),before={},after={},other={},mounted={current:()=>true};
+ bindCommittedRenderFrame(before,mounted);bindCommittedRenderFrame(after,mounted);
+ assert.equal(claimProvisionalFigureUpgrade(job,1,before,other,readRevision),false);
+ assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),true);
+ assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),false);
+ job.imageSections[0]={lines:['GAUGE'],result:['更新圖字']};
+ assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),true);
+ assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),false);
+});

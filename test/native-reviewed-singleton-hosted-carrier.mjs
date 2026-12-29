@@ -15,8 +15,8 @@ import {spawnSync,execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading} from '../src/public-reconstructed-body-reading.mjs';
 import {bindNativeParagraphPhysicalReading,nativeParagraphPhysicalReadingCurrent,prepareReviewedSingletonCarrierInput,reviewedSingletonCarrierInputCurrent,prepareReviewedSingletonJointCarrierInput,reviewedSingletonJointCarrierInputCurrent,prepareReviewedSingletonCarrierWire,createReviewedSingletonPageCollection} from '../src/native-paragraph-physical-runtime.mjs';
 import {prepareReviewedSingletonNativeCarrier,reviewedSingletonNativeCarrierCurrent,readReviewedSingletonNativeCarrier,beginReviewedSingletonHostDispatch,reviewedSingletonReopenDiagnosticStage,reviewedSingletonReopenBoundDiagnostic,reviewedSingletonCompositionDiagnostic} from '../src/native-reviewed-singleton-carrier.mjs';
@@ -29,7 +29,7 @@ import {verifyReviewedCompleteGroupBrowserReceipt} from './native-reviewed-compl
 import {prepareReviewedCompleteGroupTargetFlow,reviewedCompleteGroupTargetFlowCurrent,prepareReviewedCompleteGroupSourceWire} from '../src/native-paragraph-physical-source.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
 const H=x=>createHash('sha256').update(x).digest('hex');
-const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:20,ready:false}];
+const wanted=[{id:'foamtec-15',page:1,ordinal:2,ready:true},{id:'foamtec-15',page:1,ordinal:4,ready:true},{id:'tel-oxs-sop',page:1,ordinal:1,ready:true},{id:'foamtec-15',page:2,ordinal:19,ready:false}];
 const sourceOnly=process.argv.includes('--source-only');
 const mode=process.argv[3]??'both';assert.ok(['ordinary','sop','both'].includes(mode));
 if(!sourceOnly)assert.equal(process.env.NATIVE_SINGLETON_HOSTED_PHYSICAL,'1');
@@ -229,7 +229,7 @@ try{
     const {verifyActualTelSourceFringe}=await import('./native-generic-source-fringe-fixture.mjs');
     const fringe=await verifyActualTelSourceFringe({source,open,canvas:fonts?.canvas});console.log(JSON.stringify({stage:'actual-native-source-fringe',...fringe}));
    }
-   const expected=new Map([[0,'8b0a78579bb67217d3e7eb18b5c62a9653f7365e0e81641ba66ac5310c76a57b'],[15,'a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
+   const expected=new Map([[0,'8b0a78579bb67217d3e7eb18b5c62a9653f7365e0e81641ba66ac5310c76a57b'],[14,'a9ae6d5a8abd68bc35de1a6365049b74f78814386dbfa56342593a30f4de1053']]),terms=parseGlossary(defaultTerms('fab'));
    const fixture=await completeNativeRowTargetFixture({source,sourceSha:edition,ordinals:[...expected.keys()],opener:open,targets:async(unit,ordinal,section)=>{
     let calls=0;const draft=await renderText(unit.orig,terms,()=>{calls++;throw Error('complete native owner source fixture never calls provider');},{nativePageLines:section.units.map(u=>u.orig),maintenanceContext:true,documentMaintenanceContext:true,allowSentenceRetry:false,allowInstructionRetry:false});
     assert.equal(calls,0);assert.ok(!draft.issue&&!draft.review&&!draft.untranslated);assert.equal(H(draft.text),expected.get(ordinal));return draft.text;
@@ -259,7 +259,7 @@ try{
    }
    const ownedDocument={...doc,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition),publicReconstructedBodyReadingAt:p=>proofs.get(p)??null};
    for(const page of pages){
-    const pin=reviewed.pages.find(p=>p.edition===edition&&p.page===page),proof=proofs.get(page);
+    const sec=sections[page-1],nativeSHA=H(JSON.stringify([sec.p,sec.view.rotation,sec.units.map(u=>[u.text,u.orig,u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])])]));const pins=[...reviewed.pages,...(reviewed.sourceShapeVariants??[])].filter(p=>p.edition===edition&&p.page===page&&p.nativeSHA===nativeSHA);assert.equal(pins.length,1,'same exact live source shape');const pin=pins[0],proof=proofs.get(page);
     await verifyReviewedSingletonSource(doc,app,proof,pin,{ownedDocument,onCommitted:async ({doc,body,job,reading,mode:lane,ordinal,page})=>{
      const expected=wanted.find(w=>w.id===id&&w.page===page&&w.ordinal===ordinal);if(!expected||mode!=='both'&&lane!==mode)return;
      const token=bindNativeParagraphPhysicalReading({doc,reading,body,current:()=>job.doc===doc&&job.sections.includes(body)});assert.ok(token);
@@ -298,12 +298,18 @@ try{
       // numeric/hidden proof and actual worker-clean raw group parity must
       // now both succeed; no physical placement claim follows.
       const nonworker=sections[page-1].units.map((u,i)=>({u,i})).filter(({i})=>i!==ordinal),targets=nonworker.flatMap(({u})=>u.boxes.map(b=>({original:u.boxes.length===1?u.orig:b.text,scope:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]}))),sourceArgs={source,sourceSha:edition,pageNumber:page,targets,open:browserSourceOpen,OPS,current:()=>reviewedSingletonCarrierInputCurrent(input,source)};
-      assert.equal(nonworker.length,17);assert.equal(targets.length,24);
+      const regroup=readNativeRecoveredLegacyOwnerMap(raws[page-1],sections[page-1]);assert.ok(regroup?.current());
+      const oldNonworker=regroup.legacy.units.flatMap((u,i)=>i!==1?[{u,i}]:[]);
+      assert.equal(oldNonworker.length,17);assert.equal(oldNonworker.reduce((n,r)=>n+r.u.boxes.length,0),24);
+      assert.equal(nonworker.length,16);assert.equal(targets.length,24);
+      const priorOwners=nativeItemOwnershipForPage(regroup.legacy).rows.filter(r=>r.ordinal!==1),currentOwners=nativeItemOwnershipForPage(sections[page-1]).rows.filter(r=>r.ordinal!==ordinal);
+      assert.deepEqual(currentOwners.flatMap(r=>r.indices),priorOwners.flatMap(r=>r.indices));
+      assert.deepEqual(currentOwners.flatMap(r=>r.lineItemSHAs),priorOwners.flatMap(r=>r.lineItemSHAs));
       const originalProof=await preparePureNativeOwnerVisibility(sourceArgs);
-      assert.ok(originalProof);assert.equal(originalProof.selectedOrdinals.length,17);assert.equal(originalProof.selectedOperatorGroups.length,24);assert.equal(originalProof.selectedOperatorGroups.flat().length,56);
+      assert.ok(originalProof);assert.equal(originalProof.selectedOrdinals.length,16);assert.equal(originalProof.selectedOperatorGroups.length,24);assert.equal(originalProof.selectedOperatorGroups.flat().length,56);
       const clean=input.plan.omitted.bytes,cleanProof=await preparePureNativeOwnerVisibility({...sourceArgs,source:clean,sourceSha:input.plan.omitted.binding.sha});
       assert.ok(cleanProof);assert.deepEqual(cleanProof.selectedRawSHAs,originalProof.selectedRawSHAs);
-      counts.completeGenericSourceRows+=17;counts.completeGenericSourceLineGroups+=24;counts.completeGenericWorkerCleanParity++;
+      counts.completeGenericSourceRows+=16;counts.completeGenericSourceLineGroups+=24;counts.completeGenericWorkerCleanParity++;
       const duplicate=nonworker.find(({i})=>i===11).u,duplicateTarget={original:duplicate.orig,scope:[duplicate.boxes[0].x,duplicate.boxes[0].y-duplicate.boxes[0].h*.22,duplicate.boxes[0].x+duplicate.boxes[0].w,duplicate.boxes[0].y+duplicate.boxes[0].h]};
       assert.ok(await preparePureNativeOwnerVisibility({...sourceArgs,targets:[duplicateTarget]}));
       assert.equal(await preparePureNativeOwnerVisibility({...sourceArgs,targets:[duplicateTarget,{...duplicateTarget,scope:duplicateTarget.scope.slice()}]}),null);
@@ -372,7 +378,7 @@ try{
    }
   }finally{await task.destroy();}
  }
- const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(counts.completeGenericSourceRows,17*lanes);assert.equal(counts.completeGenericSourceLineGroups,24*lanes);assert.equal(counts.completeGenericWorkerCleanParity,lanes);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
+ const lanes=mode==='both'?2:1;assert.equal(counts.completeMultiOwnerSource,2);assert.equal(counts.completeGenericSourceRows,16*lanes);assert.equal(counts.completeGenericSourceLineGroups,24*lanes);assert.equal(counts.completeGenericWorkerCleanParity,lanes);assert.equal(counts.completeMultiOwnerTiles,5);assert.equal(counts.sourceInputs,3*lanes);assert.equal(counts.mixedHeld,lanes);assert.equal(counts.jointSource,lanes);assert.equal(counts.workerSource,lanes);assert.equal(counts.jointWorkerSource,lanes);assert.equal(counts.uiCollectionSingle,lanes);assert.equal(counts.uiCollectionJoint,lanes);assert.equal(counts.uiUnrelatedPreviewKept,lanes);assert.equal(counts.uiWholeSaveInvalidated,lanes);if(!sourceOnly){assert.equal(counts.attempted,3*lanes);assert.equal(counts.jointAttempted,lanes);}
  if(!sourceOnly)for(const lane of missingGenericUiModes(mode,counts.uiGenericModes))counts.held['ui-generic-positive-missing-'+lane]=1;
  console.log(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,physicalCandidateOnly:true,hostSaveAcceptance:'held'}));
  // No held or source-only outcome can satisfy the actual carrier gate.
@@ -388,6 +394,7 @@ try{
   assert.equal(counts.uiSinglePoppler,lanes);assert.equal(counts.uiJointPoppler,lanes);
   assert.deepEqual(missingGenericUiModes(mode,counts.uiGenericModes),[],'actual TEL-OXS/Foamtec-15 packaged generic Preview/Save/Poppler cohort held; legacy carrier cannot substitute');
  }
-}catch{
+}catch(e){
+ console.error(JSON.stringify({firstFailure:e?.name,missingIdentifier:typeof e?.message==="string"&&/^[a-zA-Z_$][\w$]* is not defined$/.test(e.message)?e.message:null,code:e?.code,actualType:typeof e?.actual,expectedType:typeof e?.expected,testLocation:String(e?.stack??'').match(/test\/[a-z0-9-]+\.mjs:\d+:\d+/i)?.[0]??null}));
  console.error(JSON.stringify({stage:'reviewed-singleton-native-carrier',mode,...counts,font:fonts?.font.receipt??null,result:'held',physicalCandidateOnly:true,hostSaveAcceptance:'held'}));process.exitCode=1;
 }finally{try{await splitProbe?.close();}finally{try{fonts?.font.release();}finally{if(temp)await rm(temp,{recursive:true,force:false});}}}

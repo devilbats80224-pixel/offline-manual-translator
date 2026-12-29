@@ -177,7 +177,7 @@ try{
   await page.locator('#file').setInputFiles({name:'synthetic-paper-labels.pdf',mimeType:'application/pdf',buffer:await safetyFixture(isGray,marked)});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   const output=await page.locator('#results pre[data-side=translation]').first().textContent();
-  assert.ok(output.includes('注意（CAUTION）'),'the reading draft must exist before testing placement');
+  assert.ok(output.split('\n').includes('注意'),'the exact current Chinese reading draft must exist before testing placement');
   phase=label+' settled layout';
   await page.locator('#pdf-compare-stage[data-ready=true]').waitFor({timeout:20000});
   const diff=await page.evaluate(({paperRows,cautionY,paperW,paperH})=>{

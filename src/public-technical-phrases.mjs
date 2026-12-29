@@ -8,6 +8,7 @@ import {readSplitClipNativeInput,readSplitClipLogicalIdentity} from './native-sp
 import {reviewedReconstructedSingleTargetCompatible} from './reviewed-reconstructed-reading.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
+import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {translationIssues} from './translation-quality.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -117,7 +118,7 @@ function pageSnapshot(doc,section){
  const units=section.units,rows=units.slice(),boxes=[];
  const snapshot=[];
  for(const u of rows){
-  if(!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||!dense(u.boxes,8)||!u.boxes.length)return null;
+  if(!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||!dense(u.boxes,20)||!u.boxes.length)return null;
   boxes.push(u.boxes);const b=[];
   for(const v of u.boxes){
    if(!v||!['x','y','w','h'].every(k=>own(v,k)&&typeof v[k]==='number'&&Number.isFinite(v[k]))||v.w<=0||v.h<=0||Object.hasOwn(v,'noOverlay')&&(!own(v,'noOverlay')||typeof v.noOverlay!=='boolean'))return null;
@@ -129,6 +130,34 @@ function pageSnapshot(doc,section){
 }
 function live(state){
  try{const now=pageSnapshot(state.doc,state.section);return !!now&&now.edition===state.edition&&now.sections===state.sections&&now.pageCount===state.pageCount&&now.p===state.p&&now.view===state.view&&now.units===state.units&&now.shape===state.shape&&now.rows.every((u,i)=>u===state.rows[i]&&now.boxes[i]===state.boxes[i]&&now.boxRefs[i].every((b,j)=>b===state.boxRefs[i][j]));}catch{return false;}
+}
+// Revalidate the complete earlier technical page against the parser-private
+// legacy projection. An unrelated newly joined prose owner may exceed the
+// old contextual digest's eight-box bound; this does not grant that owner,
+// or a detached/caller-supplied old page, any technical reading.
+export async function rebindLegacyPublicTechnicalGroups(groups,doc,section){
+ try{
+  const state=pageSnapshot(doc,section);if(!state)return [];
+  const mapping=readNativeSeedLegacyOwnerMap(state.section);if(!mapping?.current()||!live(state))return [];
+  const legacyDoc={fileDigest:state.edition,sections:state.sections.map((s,i)=>i===state.p-1?mapping.legacy:s)};
+  const prior=pageSnapshot(legacyDoc,mapping.legacy);if(!prior||!live(prior))return [];
+  const pageSHA=await contextualPageDigest({p:prior.p,view:{rotation:prior.rotation},units:prior.snapshot});
+  if(!pageSHA||!mapping.current()||!live(prior)||!live(state))return [];
+  const out=[];
+  for(const g of groups){
+   if(g.edition!==state.edition||g.page!==state.p||g.pageSHA!==pageSHA||g.pageCount!==prior.pageCount)continue;
+   const indices=g.rows.map(r=>r.index),mapped=mapping.map(indices);
+   if(!mapped||mapped.length!==indices.length)continue;
+   const same=indices.every((k,i)=>{
+    const old=prior.snapshot[k],now=state.snapshot[mapped[i]];
+    return old&&now&&now.boxes.length<=8&&JSON.stringify(old)===JSON.stringify(now)&&boundedSourceSHA256(old.text)===g.rows[i].sourceSHA;
+   });
+   if(!same)continue;
+   let valid=true;const current=()=>{if(!valid)return false;try{return valid=live(state)&&live(prior)&&mapping.current()&&live(state);}catch{return valid=false;}};
+   if(current())out.push({group:{...g,rows:g.rows.map((r,i)=>({...r,index:mapped[i]}))},current});
+  }
+  return live(state)&&mapping.current()?out:[];
+ }catch{return [];}
 }
 const tokens=new WeakMap();
 // No work for unrelated editions/pages. Digest the detached complete native
@@ -143,20 +172,25 @@ export async function preparePublicTechnicalPhrasePage(doc,section,{overridden=(
   const state=pageSnapshot(doc,section);
   if(!state||groups.some(g=>g.pageCount!==state.pageCount))return null;
   const pageSHA=await contextualPageDigest({p:state.p,view:{rotation:state.rotation},units:state.snapshot});
-  if(!pageSHA||groups.some(g=>g.pageSHA!==pageSHA)||!live(state))return null;
+  if(!live(state))return null;
+  const direct=!!pageSHA&&groups.every(g=>g.pageSHA===pageSHA);
+  const admitted=direct?groups.map(group=>({group,current:null})):await rebindLegacyPublicTechnicalGroups(groups,doc,section);
+  if(!direct&&!admitted.length||!live(state))return null;
   const readings=new Map(),groupsByUnit=new Map(),primaryUnits=new Set(),ownerPins=new Map();
-  for(const g of groups){
+  for(const {group:g,current:legacyCurrent} of admitted){
    const members=g.rows.map(r=>state.rows[r.index]);if(members.some(u=>!u||overridden(u)))continue;
-   const ownerGuard=captureOwnerGuard(state,g,members,terms,overridden);if(ownerGuard&&!ownerGuard())continue;
+   const pinned=captureOwnerGuard(state,g,members,terms,overridden);
+   const ownerGuard=legacyCurrent?(otherTerms=terms)=>legacyCurrent()&&(!pinned||pinned(otherTerms))&&legacyCurrent():pinned;
+   if(ownerGuard&&!ownerGuard())continue;
    const collected=[];
    for(const r of g.rows){
     const unit=state.snapshot[r.index];
-    if(!unit||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
+    if(!unit||unit.boxes.length>8||!ownerCurrent(section,r,terms)||unit.boxes.some(b=>b.noOverlay)||await digest(unit.text)!==r.sourceSHA||!live(state)||ownerGuard&&!ownerGuard()||await digest(r.target)!==r.targetSHA||!live(state)||ownerGuard&&!ownerGuard()||translationIssues(unit.text,r.target,true).length||!acceptsApprovedEtchText(unit.text,r.target)||!acceptsApprovedBrandText(unit.text,r.target)||g.completeProcedure===true&&!completePublicProcedureCandidate(unit.text,r.target)){collected.length=0;break;}
     collected.push([state.rows[r.index],Object.freeze({text:r.target,group:g.group,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false})]);
    }
    if(collected.length===g.rows.length&&!members.some(overridden)&&live(state)&&(!ownerGuard||ownerGuard()))for(const [u,r] of collected){readings.set(u,r);groupsByUnit.set(u,members);if(ownerGuard)ownerPins.set(u,ownerGuard);}
   }
-  for(const g of primary??[]){
+  for(const g of direct?primary??[]:[]){
    const members=g.rows.map(r=>state.rows[r.index]);
    if(members.some(u=>!u||readings.has(u)||overridden(u)))continue;
    let legacyGuard=null;

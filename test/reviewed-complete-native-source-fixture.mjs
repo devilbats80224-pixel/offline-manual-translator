@@ -95,8 +95,8 @@ export async function verifyReviewedCompleteNativeSource({doc,args,proof}){
  const neighbor=priorBoundary?doc.sections[priorBoundary.page-1].units.at(-1):s.units[firstIndex-1],old=neighbor.text;neighbor.text=neighbor.orig=old+' drift';
  try{assert.equal(readPublicReconstructedBodyReading(token),null);}finally{neighbor.text=neighbor.orig=old;}
  assert.ok(!readPublicReconstructedBodyReading(token)?.readings.some(r=>r.reviewedCompleteNativeGroup));negatives++;
- const fontToken=await preparePublicReconstructedBodyReading(args),exact=readPublicReconstructedBodyReading(fontToken);
- assert.deepEqual(exact?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
+ const fontToken=await preparePublicReconstructedBodyReading(args),exactFontReading=readPublicReconstructedBodyReading(fontToken);
+ assert.deepEqual(exactFontReading?.readings.filter(r=>r.reviewedCompleteNativeGroup).map(r=>r.targetSHA),pin.groups.map(g=>g.targetSHA));
  // Same canonical font partition is not sufficient for a mutated live
  // source: an exact runtime line witness must still bind the raw font IDs.
  const owned=nativeItemOwnershipForPage(s).rows[pin.groups[0].rows[0].index],first=owned.indices[0],font=args.raw.items[first].fontName,

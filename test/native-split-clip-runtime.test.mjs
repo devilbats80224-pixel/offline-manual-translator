@@ -11,7 +11,7 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.ok(begin>0&&end>begin);
  const actual=app.slice(begin,end),unit={text:'RepeatRepeat',orig:'RepeatRepeat',tr:null},section={p:1,units:[unit]},doc={sections:[section]};
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null;'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
+ const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null,recoveredHistoricalOwners=new Map();'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
  const run=(set,current)=>invoke(unit,set,current,new Map(),splitClipHeldPhysicalDraft,doc,section,()=>{throw Error('unexpected proof');},()=>false,()=>false,()=>null,()=>{throw Error('unexpected logical translation');},new Map(),{},()=>{throw Error('unexpected provider');},0,()=>({}),{},[],null,null,new Map());
  const held=await run(new Set([unit]),()=>true);assert.equal(held.a.text,unit.orig);assert.equal(held.a.untranslated,true);
  assert.equal(held.a.sourceOnlyCandidate,true);assert.equal(held.a.nativeSplitClip,true);
@@ -22,7 +22,7 @@ test('actual fresh candidate dispatch holds original without calling old inferen
  assert.match(app,/if\(cached&&j\.doc\.nativeSplitClipCandidatesAt\?\.\(s\.p\)\?\.length\)cached=null/);
  assert.match(app,/!a\.nativeContinuedParagraph&&!a\.nativeSplitClip/);
  assert.match(app,/if\(a\.nativeContinuedParagraph\|\|a\.nativeSplitClip\|\|a\.nativeRawReconstructedBody\)u\.put\(null\)/);
- assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|recoveredTargets\.has\(u\)\|\|publicSeedReadings\.has\(u\)\|\|bundledBackfillReadings\.has\(u\)\|\|batchOverridden/);
+ assert.match(app,/const paragraphBlocked=\(u,caption=null\)=>splitClipUnits\.has\(u\)\|\|recoveredTargets\.has\(u\)\|\|publicSeedReadings\.has\(u\)\|\|bundledBackfillReadings\.has\(u\)\|\|historicalDraftReadings\.has\(u\)\|\|recoveredHistoricalOwners\.has\(u\)\|\|batchOverridden/);
  assert.match(app,/if\(!splitClipPageCurrent\(\)\)throw Error/);
  assert.match(actual,/await translateSplitClipLogicalInput\(token,coverageDoc,s\.p,u/);
  assert.match(actual,/requestMeta\('body',logicalContext,token,reason\)/);
@@ -64,7 +64,7 @@ test('fresh logical owner slot takes priority with no provider; known hold never
  const begin=app.indexOf('const groupOwner=splitClipOwners.get(u)?.group?'),end=app.indexOf('const grouped=await paragraphDraft(',begin),actual=app.slice(begin,end);
  const u={text:'Original damaged source.',orig:'Original damaged source.',tr:null},s={p:1,units:[u]},doc={sections:[s]},token=Object.freeze({});
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
- const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null;'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
+ const invoke=(...args)=>new AsyncFunction('publicTechnicalPhraseReading','u','splitClipUnits','splitClipCurrent','splitClipByUnit','splitClipHeldPhysicalDraft','coverageDoc','s','readSplitClipNativeInput','batchOverridden','sourceConflictFor','findScopedCorrection','translateSplitClipLogicalInput','terms','renderContext','translateDraft','lane','requestMeta','catalog','correctionSnapshot','scope','exactScope','splitClipOwners','const publicTechnical=null,recoveredHistoricalOwners=new Map();'+actual+'return "ordinary";')(publicTechnicalPhraseReading,...args);
  let calls=0,live=true;
  const physical=()=>({u,a:{text:u.orig,nativeSplitClip:true,untranslated:true},remembered:null,builtinText:null,autoHit:null});
  const run=(owner=null)=>invoke(u,new Set([u]),()=>true,new Map([[u,token]]),physical,doc,s,()=>({source:'Corrected logical source.'}),()=>false,()=>false,()=>null,async()=>{calls++;},new Map(),{},()=>{throw Error('unexpected model');},0,()=>({}),{},[],null,null,owner?new Map([[u,owner]]):new Map());

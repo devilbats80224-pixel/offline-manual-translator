@@ -18,7 +18,7 @@ async function stageFixtureFont(doc,font){
  resource.set(PDFName.of('Widths'),doc.context.obj(Array(95).fill(600)));
 }
 export const markerB='Independent document B';
-export const localizedA='用水沾濕的無塵清潔海綿（UltraSOLV HT2345）擦拭 Chamber 受影響的區域。';
+export const localizedA='用水沾濕的無塵清潔海綿（UltraSOLV HT2345）擦拭腔室受影響的區域。';
 export async function makeNativeWorkerBrowserFixture(which='A',{foreignInk=false,pageNumber=1,scopeOnly=false}={}){
  const doc=await PDFDocument.create();
  if(!Number.isInteger(pageNumber)||pageNumber<1||pageNumber>3)throw Error('fixture page number');

@@ -167,3 +167,21 @@ test('verified downtime purpose differs from uptime and only joins near centered
  const noMerge=await renderText(start,new Map(),async()=>start,{nativePageLines:['Chamber PM','OBJECTIVE:',start,tail,'Chamber:']});
  assert.equal(noMerge.verifiedContextualHeading,undefined);
 });
+
+test('Arizona raster heading browser fixture uses current exact native source groups, not stale legacy row ordinal',async()=>{
+ const {verifiedNativeHeading}=await import('../src/native-contextual-heading.mjs');
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),H=s=>typeof s==='string'?createHash('sha256').update(s).digest('hex'):null;
+ const browser=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8'),match=browser.match(/const rasterHeadingPins=(\[\[[\s\S]*?\]\]);/u);
+ assert.ok(match);
+ // This is source-metadata consistency only. The actual browser fixture
+ // still independently re-extracts the exact original and proves native
+ // raster ownership, geometry, before/after pixels, and reopened Save.
+ const pins=new Function('return '+match[1])(),pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),doc=pack.find(r=>r.id==='kla-arizona-p15');
+ assert.equal(doc.rawSHA,'762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3');
+ for(const [page,ordinal,sourceSHA,targetSHA] of pins){
+  const units=doc.nativeSkeleton[page-1].units,unit=units[ordinal-1],matches=units.filter(u=>H(u.orig)===sourceSHA);
+  assert.equal(matches.length,1);assert.equal(H(unit.orig),sourceSHA);
+  assert.equal(H(verifiedNativeHeading(unit.orig,units.map(u=>u.orig))),targetSHA);assert.equal(unit.boxes.length,1);
+  assert.notEqual(H(units[ordinal]?.orig),sourceSHA);
+ }
+});

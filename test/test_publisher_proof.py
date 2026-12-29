@@ -54,6 +54,25 @@ class PublisherProofTests(unittest.TestCase):
             jobs[1][0]["labels"]=[wrong]
             self.assertIsNone(proof.choose(CTX,1,"core",jobs,arts[:1],reuse=False))
 
+    def test_unassigned_cancelled_native_producer_has_explicit_capacity_diagnostic_and_no_proof(self):
+        for shard in proof.SHARDS:
+            jobs,arts=fixtures(shard)
+            native=jobs[1][0]
+            native.update(runner_id=0,conclusion="cancelled",steps=[])
+            diagnostics=[]
+            self.assertIsNone(proof.choose(CTX,1,shard,jobs,arts[:1],reuse=False,diagnostics=diagnostics))
+            self.assertEqual(diagnostics,["native-producer-cancelled-before-runner-assignment"])
+        # A failed-only retry retains the independent original success,
+        # not the later unassigned placeholder or forged new artifact.
+        jobs,arts=fixtures("core")
+        cancelled=job(proof.NATIVE,attempt=2,result="cancelled")
+        cancelled.update(runner_id=0,steps=[])
+        jobs[2]=[cancelled]
+        selected=proof.choose(CTX,2,"core",jobs,arts,reuse=False)
+        self.assertEqual(selected["attempt"],1)
+        self.assertEqual(selected["producer"]["id"],301)
+        self.assertEqual(selected["pin"]["id"],302)
+
     def test_exact_prior_success_despite_other_shard_failure(self):
         jobs,arts=fixtures()
         found=proof.choose(CTX,2,"core",jobs,arts,reuse=True)

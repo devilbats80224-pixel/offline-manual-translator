@@ -1,3 +1,4 @@
+import {coreDraftCataloguePlugin} from '../scripts/core-draft-catalog-pack.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {fileCorrectionScope} from '../src/translation-memory.mjs';
 import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
@@ -33,7 +34,7 @@ test('footer source and digest dependencies are in both actual native worker ver
  }
  assert.match(packager,/'native-filename-footer','bounded-source-sha','native-filename-footer-lite'/);
  assert.match(packager,/nativeFilenameFooterPack=await readFile\('src\/native-filename-footer-catalog\.json'/);
- assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,exactNaerApproved/);
+ assert.match(packager,/publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,historicalDraftCatalogueSHA,exactNaerApproved/);
 });
 test('fresh, restore and partial actual app branches preserve original footer without paint/hints and recheck live commit',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
@@ -45,15 +46,15 @@ test('fresh, restore and partial actual app branches preserve original footer wi
  assert.match(app,/!a\.sourceFilenameFooter&&!a\.reviewedPair&&!a\.nativeClosedLabelGroup&&!a\.nativeClosedStepBody&&!a\.nativeOldProcedureCell&&\$\('learning-collect'\)/);
  assert.match(app,/if\(draft\.sourceFilenameFooter\)\{[\s\S]*?draft\.sourceFooterCurrent\?\.\(\)[\s\S]*?u\.put\(null\)/);
 });
-test('actual Lite resolver excludes full footer data and retains previous no-role behavior',async()=>{
+test('actual independent no-model CI resolver excludes full footer data and retains previous no-role behavior',async()=>{
  const fs=await import('node:fs/promises'),path=await import('node:path'),{build}=await import('esbuild');
  const packager=await fs.readFile(new URL('../build.mjs',import.meta.url),'utf8'),start=packager.indexOf('const plugins=lite?'),end=packager.indexOf('const syntheticPublic=',start);
  assert.ok(start>=0&&end>start);
- const pluginsFor=new Function('lite','path','liteCataloguePlugin',packager.slice(start,end)+'return plugins;');
+ const pluginsFor=new Function('lite','path','liteCataloguePlugin','coreDraftCataloguePlugin',packager.slice(start,end)+'return plugins;');
  const resolveDir=path.default?.resolve('src')??path.resolve('src');
  const config={stdin:{contents:"import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';globalThis.testFooterRole=verifiedPublicFilenameFooterLiteral;",resolveDir},bundle:true,write:false,minify:true,platform:'browser',format:'iife',metafile:true};
- const full=await build({...config,plugins:pluginsFor(false,path.default??path,liteCataloguePlugin)});
- const lite=await build({...config,plugins:pluginsFor(true,path.default??path,liteCataloguePlugin)});
+ const full=await build({...config,plugins:pluginsFor(false,path.default??path,liteCataloguePlugin,coreDraftCataloguePlugin)});
+ const lite=await build({...config,plugins:pluginsFor(true,path.default??path,liteCataloguePlugin,coreDraftCataloguePlugin)});
  const names=x=>Object.keys(x.metafile.inputs);
  assert.ok(names(full).some(x=>x.endsWith('/native-filename-footer-catalog.json')||x.endsWith('native-filename-footer-catalog.json')));
  assert.ok(names(lite).some(x=>x.endsWith('native-filename-footer-lite.mjs')));

@@ -21,7 +21,8 @@ const fixtureDigest=createHash('sha256').update(published).digest('hex');
 const novelQuery='defect reduction semiconductor wafer plasma etch';
 const additionalTerms=['defect analysis','defect classification','vacuum seal'];
 const novelPublished=await fixture('Plasma etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
-const secondPublished=await fixture('Metal etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.');
+const secondPhrase='Metal etch chamber: defect reduction, defect analysis, defect classification, and vacuum seal.';
+const secondPublished=await fixture(secondPhrase);
 const txz=await PDFDocument.create(),txzFont=await txz.embedFont(StandardFonts.Helvetica);
 for(const text of ['AMAT 5500 TxZ Chamber','view port','edges of chamber seal','final wipe','sealing surfaces'])
  txz.addPage([720,350]).drawText(text,{x:30,y:280,size:12,font:txzFont});
@@ -50,11 +51,20 @@ try{
    return replacement?Uint8Array.from(replacement.match(/.{2}/g),h=>parseInt(h,16)).buffer:res;
   };
  },{fixtureDigest,allowedDigest,novelDigest,secondDigest,secondAllowed,txzDigest,txzAllowed});
- const requests=[],blocked=[];let localOnly=false;
+ const requests=[],blocked=[],supplemental=[];let verifyReuse=false;
  await ctx.route(/^https?:/u,async r=>{
   const req=r.request(),u=new URL(req.url());
   if(req.isNavigationRequest()&&req.url()===origin)return r.continue();
-  if(localOnly){blocked.push(req.method());return r.abort();}
+  if(verifyReuse){
+   // A different, verified public sentence may request one short-sentence
+   // supplement; learned terms must not be researched again. No fixture
+   // text actually leaves the browser context. Require exact query scope.
+   const headers=await req.allHeaders();
+   if(u.origin==='https://api.mymemory.translated.net'&&u.pathname==='/get'&&req.method()==='GET'&&u.searchParams.get('q')===secondPhrase&&u.searchParams.get('langpair')==='en|zh-TW'&&[...u.searchParams.keys()].sort().join(',')==='langpair,q'&&req.postData()===null&&headers.referer===undefined&&headers.cookie===undefined&&headers.authorization===undefined){
+    supplemental.push({query:u.searchParams.get('q'),langpair:u.searchParams.get('langpair'),method:req.method(),body:req.postData()});return r.abort();
+   }
+   blocked.push({method:req.method(),origin:u.origin,path:u.pathname});return r.abort();
+  }
   if(u.origin!=='https://api.crossref.org'||u.pathname!=='/works'){blocked.push(req.url());return r.abort();}
   requests.push({query:u.searchParams.get('query.bibliographic'),method:req.method(),body:req.postData(),referer:(await req.allHeaders()).referer});
   const known=u.searchParams.get('query.bibliographic');
@@ -102,7 +112,7 @@ try{
   const recent=Array.from({length:32},(_,i)=>({...cite,matches:[],learned:[],queryKey:(i+65536).toString(16).padStart(64,'0')}));
   localStorage.setItem(key,JSON.stringify(recent));
  },{key,acceptedKey,legacyKey});
- localOnly=true;
+ verifyReuse=true;
  await page.reload({timeout:90000});
  assert.match(await page.locator('#public-excerpt-results').textContent(),/國家教育研究院/u);
  await choose(secondPublished);
@@ -111,6 +121,8 @@ try{
  for(const term of ['減少缺陷','缺陷分析','缺陷分類','真空密封'])assert.ok(translated.includes(term), '譯文應沿用 '+term+'；實際：'+translated);
  assert.equal(requests.length,afterLearning,'all four should be reused without another request');
  assert.equal(requests.filter(x=>x.query===novelQuery).length,1,'a second verified matching manual must reuse the locally learned term, not requery it');
+ const expectedSupplement=[{query:secondPhrase,langpair:'en|zh-TW',method:'GET',body:null}];
+ assert.deepEqual(supplemental,expectedSupplement,'only one new non-sensitive public sentence supplement may be attempted');
  assert.deepEqual(blocked,[]);
  await page.locator('button.remove').first().click();
  await page.evaluate(()=>{const opt=document.querySelector('#public-auto');opt.checked=false;opt.dispatchEvent(new Event('change'));});
@@ -122,6 +134,8 @@ try{
   assert.match(txzRead[i],new RegExp(expected,'u'),'verified TxZ terminology at page '+(i+1));
  }
  assert.equal(requests.length,afterLearning,'embedded TxZ terms need no online search');
+ assert.deepEqual(supplemental,expectedSupplement,'already embedded TxZ words must not request a fresh supplement');
+ assert.deepEqual(blocked,[],'no other reference, sensitive data or filename may leave the browser');
  console.log('Verified exact 5500 TxZ reviewed edition terminology in the compiled app: '+profile);
  console.log(profile+': compiled public search and 32-history rollover, verified vocabulary retained offline, reused in a second eligible document, private PDF never sent');
 }finally{

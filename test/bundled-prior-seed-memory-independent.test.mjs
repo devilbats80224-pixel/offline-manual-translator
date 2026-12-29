@@ -24,6 +24,7 @@ test('fresh browser with optional memory disabled, bundled prior before cached d
  assert.equal(await f.freshPublicSeed(u),receipt,'memory-off browser must receive the exact approved target');
  assert.equal(reads,1);assert.equal(received.sourceProof,sourceProof);assert.equal(received.current,current);assert.equal(received.committedCurrent,current);
  const resolve=new AsyncFunction('u','freshPublicSeed','readSourceBoundDraft','remembered','bundledBackfillReadings',`
+ const historicalDraftPage=null,coverageDoc={},fullSopOffline=false,syntheticPublic=false,memoryOption={checkbox:{checked:false}},onlineDraftMemory=[];
  const abrasiveBath=null,nativeObjective=null,lexicalLabel=null,builtinText=null,autoHit=null,controlledDraft=null,panelLabel=null,conflict=false,cache=null,cacheKey=null,memoArgs=null,preserveInstruction=()=>false;
  ${draftSeam}
  return {a,cachedDraft};`);

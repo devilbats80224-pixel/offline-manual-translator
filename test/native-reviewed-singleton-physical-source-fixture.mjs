@@ -6,8 +6,8 @@ import {readFile,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {extractNativePdfPageText,readNativeRecoveredLegacyOwnerMap} from '../src/native-page-text.mjs';
+import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from '../src/native-item-ownership.mjs';
 import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,publicReviewedNativeSingletonRows} from '../src/public-reconstructed-body-reading.mjs';
 import {reviewedNativeSingletonGroupsForPage} from '../src/source-semantic-group.mjs';
 import {prepareNativeParagraphPhysicalSource,nativeParagraphPhysicalSourceCurrent,probeNativeParagraphFlow} from '../src/native-paragraph-physical-source.mjs';
@@ -19,8 +19,8 @@ const H=x=>createHash('sha256').update(x).digest('hex');
 const expected=[
  {id:'foamtec-15',page:1,index:2,target:'99dcb1e0',operators:9,rawItems:7,protected:81,old:false},
  {id:'foamtec-15',page:1,index:4,target:'69dfd724',operators:4,rawItems:4,protected:84,old:false},
- {id:'tel-oxs-sop',page:1,index:1,target:'67260e0c',operators:7,rawItems:5,protected:40,old:false},
- {id:'foamtec-15',page:2,index:20,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
+ {id:'tel-oxs-sop',page:1,index:1,target:'0be3f5de',operators:7,rawItems:5,protected:40,old:false},
+ {id:'foamtec-15',page:2,index:19,target:'6ed6e31a',operators:2,rawItems:2,protected:103,old:true},
  // Real vector conflict and raster-bearing page remain held.
  {id:'tel-unity-drm',page:3,index:11,target:'e9db3b48',held:true},
  {id:'foamtec-03',page:2,index:6,target:'52c1b974',held:true},
@@ -37,7 +37,7 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
     // no target/paint authority. Reuse already opened original PDF. Every
     // original rectangle stays in the source/numeric/independent hidden
     // transcript and all selected raw groups are distinct from prior worker.
-    const counts=[39,39,65,13],singleCounts=[14,24,21,6],selectedOps=[1,8,1,1];
+    const counts=[39,39,65,13],singleCounts=[14,20,21,6],selectedOps=[1,8,1,1];
     for(let page=1;page<=4;page++){
      const pg=await pdf.getPage(page),raw=await pg.getTextContent(),list=await pg.getOperatorList(),annotations=await pg.getAnnotations({intent:'any'}),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS}),vector=exactRectVectorSourceWitness({list,OPS,view:pg.view,annotationCount:annotations.length});
      assert.ok(vector);assert.equal(vector.vectorCount,counts[page-1]);
@@ -62,7 +62,22 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
    for(const e of expected.filter(e=>e.id===id)){
     const pg=await pdf.getPage(e.page),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:e.page,OPS}),sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,units:[]}));sections[e.page-1]=section;
     const token=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section,sections}),doc={fileDigest:sourceSha,sections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(token):null};
-    const pin=publicReviewedNativeSingletonRows.find(p=>p.edition===sourceSha&&p.page===e.page&&p.ordinal===e.index);assert.ok(pin);const group=reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===e.index);assert.ok(group);
+    const pin=publicReviewedNativeSingletonRows.find(p=>p.edition===sourceSha&&p.page===e.page&&p.ordinal===e.index);assert.ok(pin);
+    let group=reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===e.index);
+    if(!group&&e.held&&id==='tel-unity-drm'){
+     // The actual primary catalogue remaps the old source owner but does not
+     // grant the historical reviewed group a current physical authority.
+     // Preserve both current refusal and the original exact vector negative.
+     const legacy=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(legacy?.current());
+     const mapped=legacy.map([e.index]);assert.deepEqual(mapped,[10]);assert.equal(section.units[mapped[0]].orig,legacy.legacy.units[e.index].orig);
+     assert.ok(!reviewedNativeSingletonGroupsForPage(doc,e.page-1,{profile:pin.profile,scope:pin.scope}).some(g=>g.members[0].ordinal===mapped[0]));
+     const oldSections=sections.slice();oldSections[e.page-1]=legacy.legacy;
+     const oldToken=await preparePublicReconstructedBodyReading({source,edition:sourceSha,pageCount:pdf.numPages,raw,section:legacy.legacy,sections:oldSections}),oldDoc={fileDigest:sourceSha,sections:oldSections,renderComparison:true,nativeSourceItemAt:bindNativeItemOwnershipDocument(oldSections,sourceSha),publicReconstructedBodyReadingAt:p=>p===e.page?readPublicReconstructedBodyReading(oldToken):null};
+     const oldGroup=reviewedNativeSingletonGroupsForPage(oldDoc,e.page-1,{profile:pin.profile,scope:pin.scope}).find(g=>g.members[0].ordinal===e.index);assert.ok(oldGroup);
+     const oldTarget=readPublicReconstructedBodyReading(oldToken).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===oldGroup.source).target;assert.equal(H(oldTarget).slice(0,8),e.target);
+     assert.equal(await prepareNativeParagraphPhysicalSource({source,sourceSha,doc:oldDoc,group:oldGroup,open,OPS}),null);assert.ok(legacy.current());held++;continue;
+    }
+    assert.ok(group);
     const target=readPublicReconstructedBodyReading(token).readings.find(r=>r.reviewedCompleteNativeGroup&&r.source===group.source).target;assert.equal(H(target).slice(0,8),e.target);
     const args={source,sourceSha,doc,group,open,OPS},plan=await prepareNativeParagraphPhysicalSource(args);
     if(e.held){assert.equal(plan,null);held++;continue;}
@@ -77,21 +92,27 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
      // offset despite an unrelated standard fi presentation glyph.
      // Original and worker-clean proofs must still agree, not just return.
      const box=b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h],overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]),eligible=section.units.flatMap((u,i)=>i!==e.index&&u.boxes.length===1&&!u.boxes[0].noOverlay&&!plan.scopes.some(w=>overlap(w,box(u.boxes[0])))?[{ordinal:i,scope:box(u.boxes[0]),original:u.orig}]:[]);
-     assert.deepEqual(eligible.map(q=>q.ordinal),[2,4,5,6,7,8,9,10,11,12,13,14,16]);
+     assert.deepEqual(eligible.map(q=>q.ordinal),[2,4,5,6,7,8,9,10,11,13,15]);
+     const legacy=readNativeRecoveredLegacyOwnerMap(raw,section);assert.ok(legacy?.current());
+     const priorRows=nativeItemOwnershipForPage(legacy.legacy).rows.filter(r=>r.ordinal!==1),currentRows=nativeItemOwnershipForPage(section).rows.filter(r=>r.ordinal!==e.index);
+     assert.deepEqual(currentRows.flatMap(r=>r.indices),priorRows.flatMap(r=>r.indices));
+     assert.deepEqual(currentRows.flatMap(r=>r.lineItemSHAs),priorRows.flatMap(r=>r.lineItemSHAs));
+     const allCurrent=section.units.flatMap((u,i)=>i!==e.index?u.boxes.map(b=>({ordinal:i,scope:box(b),original:b.text})):[]);
+     assert.equal(allCurrent.length,24);assert.equal(new Set(allCurrent.map(x=>x.ordinal)).size,16);
      const normal=s=>s.normalize('NFC').replace(/\s/gu,''),transcript=captureBoundedNativeLogicalOmissionTranscript(pg,await pg.getOperatorList(),OPS),search=normal(raw.items.filter(x=>typeof x.str==='string').map(x=>x.str).join('')),operators=normal(transcript.out.map(x=>x.text).join(''));
      assert.notEqual(search,operators);assert.equal(operators.replace(/\uFB01/gu,'fi'),search);assert.equal(search.split(normal(section.units[11].orig)).length-1,2);
      const proof=targets=>preparePureNativeOwnerVisibility({source,sourceSha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)}),workerProof=targets=>preparePureNativeOwnerVisibility({source:plan.omitted.bytes,sourceSha:plan.omitted.binding.sha,pageNumber:e.page,targets,open,OPS,current:()=>nativeParagraphPhysicalSourceCurrent(plan)});
      const firstFive=eligible.slice(0,5).map(({scope,original})=>({scope,original})),a=await proof(firstFive),b=await workerProof(firstFive);
      assert.ok(a&&b);assert.deepEqual(a.selectedRawSHAs,b.selectedRawSHAs);assert.equal(a.selectedOperatorGroups.flat().length,19);assert.ok(a.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
-     const all=eligible.map(({scope,original})=>({scope,original})),full=await proof(all),clean=await workerProof(all);
+     const all=allCurrent.map(({scope,original})=>({scope,original})),full=await proof(all),clean=await workerProof(all);
      assert.ok(full&&clean,'exact original and worker-clean source proof required');
      assert.equal(full.sourceSHA,sourceSha);assert.equal(clean.sourceSHA,plan.omitted.binding.sha);
-     assert.deepEqual(full.selectedOrdinals,eligible.map(q=>q.ordinal));assert.equal(clean.selectedOrdinals.length,full.selectedOrdinals.length);
-     assert.deepEqual(full.selectedOperatorGroups,[[60],[140,148],[157,164,168,172,176,180],[189,196,200,204,208,214],[223,230,234,238],[247,254],[263,270,274,278],[287,294,298,302],[313],[324,334,343],[345],[357,367,376],[389]]);
+     assert.deepEqual(full.selectedOrdinals,[...new Set(allCurrent.map(q=>q.ordinal))]);assert.equal(clean.selectedOrdinals.length,full.selectedOrdinals.length);
+     const originalCohort=[[60],[140,148],[157,164,168,172,176,180],[189,196,200,204,208,214],[223,230,234,238],[247,254],[263,270,274,278],[287,294,298,302],[313],[324,334,343],[345],[357,367,376],[389]];assert.equal(full.selectedOperatorGroups.flat().length,56);assert.ok(originalCohort.flat().every(op=>full.selectedOperatorGroups.flat().includes(op)));
      assert.deepEqual(clean.selectedRawSHAs,full.selectedRawSHAs);assert.ok(full.selectedOperatorGroups.flat().every(i=>!plan.omitted.binding.selectedOperatorGroups.flat().includes(i)));
      assert.equal(full.sourceOnly,true);assert.equal(full.paintAuthority,false);assert.equal(full.physicalAcceptance,'held');
-     const duplicate=all[eligible.findIndex(q=>q.ordinal===11)],exact=await proof([duplicate]);assert.ok(exact);
-     assert.deepEqual(exact.selectedOrdinals,[11]);assert.deepEqual(exact.selectedOperatorGroups,[[313]]);assert.deepEqual(exact.selectedRawSHAs,[full.selectedRawSHAs[8]]);
+     const duplicate=allCurrent.find(q=>q.ordinal===11),exact=await proof([duplicate]);assert.ok(exact);
+     assert.deepEqual(exact.selectedOrdinals,[11]);assert.deepEqual(exact.selectedOperatorGroups,[[313]]);assert.deepEqual(exact.selectedRawSHAs,[full.selectedRawSHAs[allCurrent.findIndex(q=>q.ordinal===11)]]);
      assert.equal(await proof([duplicate,{...duplicate,scope:duplicate.scope.slice()}]),null);
      assert.equal(await proof([{...duplicate,scope:duplicate.scope.map((v,i)=>i===0?v+.25:v)}]),null);
      assert.equal(await proof([{...duplicate,original:duplicate.original+'?'}]),null);
@@ -102,7 +123,7 @@ export async function verifyReviewedSingletonPhysicalSourceFixture(root){
     // not signed-font actual renderer or visual placement evidence.
     const flow=probeNativeParagraphFlow(plan,target,(text,size)=>Array.from(text).reduce((n,c)=>n+(c.charCodeAt(0)>255?size:size*.55),0));assert.ok(flow);assert.equal(flow.lines.map(l=>l.text).join(''),target);assert.equal(flow.physicalAcceptance,'held');
     const style=await prepareReviewedSingletonEffectiveStyle({source,plan,open,OPS});
-    if(e.index===20&&id==='foamtec-15'){assert.equal(style,null);styleHeld++;}
+    if(e.index===19&&id==='foamtec-15'){assert.equal(style,null);styleHeld++;}
     else{assert.ok(style&&reviewedSingletonEffectiveStyleCurrent(style),'effective regular subset source style');assert.equal(style.sourceOnly,true);assert.equal(style.paintAuthority,false);assert.equal(style.completeGlyphIdentity,false);assert.equal(style.physicalAcceptance,'held');assert.ok(style.sharedGlyphs>=2&&style.unresolvedSelectedGlyphs>0);assert.ok(style.selectedAbsentSpaceAdvances>0);
       assert.equal(reviewedSingletonEffectiveStyleCurrent({...style}),false);negatives++;
       assert.equal(await prepareReviewedSingletonEffectiveStyle({source,plan:{...plan},open,OPS}),null);negatives++;

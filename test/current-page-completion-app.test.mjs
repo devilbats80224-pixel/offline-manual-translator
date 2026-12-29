@@ -8,8 +8,8 @@ test('actual progressive preview refresh retries one distinct approved cover on 
  const original={rows:[]},newCover={current:()=>valid,rows:[{ordinal:0,source:'Clean the panel',target:'清潔面板。'}]};
  let cover=original;
  const controls={'pdf-compare-page':{get value(){return String(selected)}},'pdf-compare-stage':{dataset:{ready:'true',page:'1',imagesReady:'true'}},'pdf-compare-note':{textContent:''}};
- const bindings={compareJob:j,current:j,$:id=>controls[id],syncPdfPreviewOptions:()=>{},previewPageWaitingForImages:()=>waiting,staleOriginalPdfPreview:()=>false,imageOnlyPreviewCurrent:()=>false,renderComparisonPage:opts=>{assert.deepEqual(opts,{preserveVisible:true,background:true});calls++;},previewPartial:()=>'',pdfPreviewSaveReserved:()=>save,activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:()=>cover,claimChangedPreviewRepair,__LITE__:false,hasSourceReviewedRaster:()=>raster,currentNativeCompletionNoteFor:()=>''};
- const call=new Function('b','const {compareJob,current,$,syncPdfPreviewOptions,previewPageWaitingForImages,staleOriginalPdfPreview,imageOnlyPreviewCurrent,renderComparisonPage,previewPartial,pdfPreviewSaveReserved,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,claimChangedPreviewRepair,__LITE__,hasSourceReviewedRaster,currentNativeCompletionNoteFor}=b;'+app.slice(start,end)+'return refreshPdfPreviewProgress;')(bindings);
+ const bindings={compareJob:j,current:j,$:id=>controls[id],syncPdfPreviewOptions:()=>{},previewPageWaitingForImages:()=>waiting,staleOriginalPdfPreview:()=>false,imageOnlyPreviewCurrent:()=>false,renderComparisonPage:opts=>{assert.deepEqual(opts,{preserveVisible:true,background:true});calls++;},previewPartial:()=>'',pdfPreviewSaveReserved:()=>save,activeGlossary:()=>j.glossary,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:()=>cover,claimChangedPreviewRepair,claimProvisionalFigureUpgrade:()=>true,coverageRevision:()=>[],__LITE__:false,hasSourceReviewedRaster:()=>raster,currentNativeCompletionNoteFor:()=>''};
+ const call=new Function('b','const {compareJob,current,$,syncPdfPreviewOptions,previewPageWaitingForImages,staleOriginalPdfPreview,imageOnlyPreviewCurrent,renderComparisonPage,previewPartial,pdfPreviewSaveReserved,activeGlossary,matchMedia,prepareOrdinaryAdaptivePreviewCover,claimChangedPreviewRepair,claimProvisionalFigureUpgrade,coverageRevision,__LITE__,hasSourceReviewedRaster,currentNativeCompletionNoteFor}=b;'+app.slice(start,end)+'return refreshPdfPreviewProgress;')(bindings);
  noteCurrentPreviewAttempt(j,1,original);call(j);assert.equal(calls,0);
  cover=newCover;save=true;call(j);assert.equal(calls,0);
  save=false;valid=false;call(j);assert.equal(calls,0);
@@ -69,15 +69,16 @@ test('actual automatic document queue skips selected page, missing cover and unc
 test('first current preview avoids optional source carriers until the actual base frame has mounted',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('const adaptiveCover=',app.indexOf('async function renderComparisonPage(')),
-   defer=app.lastIndexOf('const deferNativeProof=',start),end=app.indexOf('const frame=',start);
+   defer=app.lastIndexOf('const ordinaryReadyCover=',start),end=app.indexOf('const frame=',start);
  assert.ok(start>=0&&end>start);
  // Run the actual producer selection seam, not an interchangeable mock of the decision.
- const source=app.slice(defer>=0?defer:start,end);
- const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false}={})=>{
+ const source=app.slice(defer>=0?defer:start,end),predicate=app.slice(app.indexOf('function isCurrentOrdinarySinglePageCover('),app.indexOf('function currentOrdinaryMountedFit('));
+ const isCurrentOrdinarySinglePageCover=new Function(predicate+'return isCurrentOrdinarySinglePageCover;')();
+ const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false,ordinary=false}={})=>{
    let calls=[];const j={},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
-   const bind={background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
+   const bind={isCurrentOrdinarySinglePageCover,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
     uiPhase:()=>{},coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
-    prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return {rows:[]};},
+    prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return ordinary?{page:1,rows:[{ordinaryDraftOwner:{}}],current:()=>true}:{rows:[]};},
     prepareReviewedDamagedExportCover:()=>{calls.push('damaged');return {};},
     matchMedia:()=>({matches:false}),observeAdaptive:()=>{},noteCurrentPreviewAttempt:()=>calls.push('attempt')};
    const result=new Function(...Object.keys(bind),source+'return {adaptiveCover,damagedCover};')(...Object.values(bind));
@@ -85,8 +86,10 @@ test('first current preview avoids optional source carriers until the actual bas
  };
  assert.deepEqual(run(),{calls:[],result:{adaptiveCover:null,damagedCover:null}},'initial incomplete own-figure generation does not start expensive carriers');
  assert.deepEqual(run({retain:true,deferred:true}).calls,[],'same provisional frame cannot repeat carrier work');
- for(const input of [{imagesReady:true},{explicitSelection:true},{background:false},{bodyOnly:true},{retain:true,priorBody:true,imagesReady:true}])
-   assert.deepEqual(run(input).calls,[],'first body/full or current figure upgrade mounts a truthful ordinary base without optional preflight');
+ for(const input of [{explicitSelection:true},{background:false},{bodyOnly:true}])
+   assert.deepEqual(run(input).calls,[],'first incomplete/special body mount avoids optional preflight');
+ for(const input of [{imagesReady:true},{retain:true,priorBody:true,imagesReady:true}])assert.deepEqual(run(input).calls,['adaptive'],'full image ready page classifies current ordinary ownership without starting optional damaged carrier');
+ assert.deepEqual(run({imagesReady:true,ordinary:true}).calls,['adaptive','attempt','damaged'],'current ordinary full-image cover selects final composition without provisional mounting');
  for(const input of [{retain:true,imagesReady:true},{retain:true,explicitSelection:true},{retain:true,background:false}])assert.deepEqual(run(input).calls,['adaptive','attempt','damaged'],'already mounted current base enables exact advanced proof');
 });
 

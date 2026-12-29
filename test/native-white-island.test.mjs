@@ -31,7 +31,9 @@ test('a proved paper island can display the approved native caution label withou
  const whole={source:'CAUTION',reading:'注意（CAUTION）'};
  assert.equal(island.nativePaperSafetyLabel?.(whole),null);
  assert.equal(island.nativePaperSafetyLabel?.({...whole,boundOpaquePaper:true}),'注意');
- for(const [source,reading] of [['WARNING','警告（WARNING）'],['CAUTION:','注意（CAUTION）'],['CAUTION','注意（CAUTION） 高壓'],['CAUTION','警告（CAUTION）'],['CAUTION 15 nm','注意（CAUTION） 15 nm']])
+ assert.equal(island.nativePaperSafetyLabel?.({...whole,reading:'注意'}),null);
+ assert.equal(island.nativePaperSafetyLabel?.({...whole,reading:'注意',boundOpaquePaper:true}),'注意');
+ for(const [source,reading] of [['WARNING','警告（WARNING）'],['CAUTION:','注意（CAUTION）'],['CAUTION','注意（CAUTION） 高壓'],['CAUTION','警告（CAUTION）'],['CAUTION','警告'],['WARNING','注意'],['CAUTION:','注意'],['CAUTION','注意 高壓'],['CAUTION 15 nm','注意（CAUTION） 15 nm']])
   assert.equal(island.nativePaperSafetyLabel?.({source,reading,boundOpaquePaper:true}),null);
 });
 test('only an exact usable native caution row proposes paper-only placement',()=>{
@@ -48,6 +50,9 @@ test('only an exact usable native caution row proposes paper-only placement',()=
  assert.deepEqual(seen,[]);
  assert.equal(place(unit,reading,{nativePdf:true}),true);
  assert.deepEqual(seen,[reading]);
+ assert.equal(place(unit,'注意',{nativePdf:true}),true);
+ assert.equal(place(unit,'注意',{nativePdf:true,rejected:true}),false);
+ assert.deepEqual(seen,[reading,'注意']);
 });
 test('a single safety-only paper proof remains available after five generic label probes',()=>{
  const budget=island.nativeWhiteIslandBudget?.();
@@ -75,6 +80,9 @@ test('only a safety heading can bind a proved single black Artifact show with a 
  const accepts=(v=source,options={reading},i=[caution])=>island.nativeBlackLabelOp(caution.str,b,i,v,ops,options);
  const changeArg=(index,arg)=>({...source,argsArray:a.map((v,i)=>i===index?arg:v)});
  assert.equal(accepts(),7);
+ assert.equal(accepts(source,{reading:'注意'}),7);
+ assert.equal(accepts(changeArg(1,['Span',null]),{reading:'注意'}),null);
+ assert.equal(accepts(changeArg(2,['#222222']),{reading:'注意'}),null);
  assert.equal(accepts(changeArg(1,['Artifact',undefined])),7);
  assert.equal(accepts(source,{}),null);
  assert.equal(accepts(changeArg(1,['Span',null])),null);

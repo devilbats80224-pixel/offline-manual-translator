@@ -168,32 +168,71 @@ const select=async(page,name,input)=>{
  assert.ok(await page.locator('#pdf-compare').isVisible(),'The hosted entry must open the result preview without a click');
  assert.ok(await page.locator('#region-mode').isEnabled(),'The hosted preview must expose crop translation');
  await assertCurrentPdfGuideControls(page);
- const captionInk=await page.evaluate(()=>{
-   const count=id=>{
-     const c=document.getElementById(id),g=c.getContext('2d'),sx=c.width/500,sy=c.height/360;
-     const p=g.getImageData(Math.round(45*sx),Math.round((360-100)*sy),Math.round(410*sx),Math.round(41*sy)).data;
-     let n=0;for(let i=0;i<p.length;i+=4)if(p[i]<65&&p[i+1]>60&&p[i+1]<150&&p[i+2]>65&&p[i+2]<165)n++;
-     return n;
-   };return [count('pdf-compare-before'),count('pdf-compare-after')];
- });
- assert.equal(captionInk[0],0);
- assert.ok(captionInk[1]>12,'Original-layout preview must paint the translated OCR label in adjacent space: '+JSON.stringify(captionInk));
+ // The source fixture has one black raster label on white paper. Bind the
+ // comparison to that exact visible source glyph mask; the old green caption
+ // below the figure is NOT original-position translation.
+ const assertLabelMask=async(before,after)=>{
+   const mask=await page.evaluate(([before,after])=>{
+     const a=document.getElementById(before),b=document.getElementById(after),w=a.width,h=a.height;
+     if(w!==b.width||h!==b.height)return null;
+     const A=a.getContext('2d').getImageData(0,0,w,h).data,B=b.getContext('2d').getImageData(0,0,w,h).data;
+     const sx=w/500,sy=h/360,pixel=(x,y)=>(y*w+x)*4,ink=(v,i)=>Math.max(v[i],v[i+1],v[i+2])<160;
+     const left=Math.round(45*sx),right=Math.round(455*sx),top=Math.round(186*sy),bottom=Math.round(260*sy),adjacent=Math.round(301*sy);
+     let xmin=w,xmax=0,ymin=h,ymax=0,sourceInk=0,targetInk=0,changed=0,exterior=0,green=0;
+     for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)if(ink(A,pixel(x,y))){sourceInk++;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
+     if(!sourceInk)return null;
+     for(let y=top;y<adjacent;y++)for(let x=left;x<right;x++){
+       const i=pixel(x,y),inside=x>=xmin-3&&x<=xmax+3&&y>=ymin-3&&y<=ymax+3;
+       if(inside&&ink(B,i))targetInk++;
+       if(B[i]<65&&B[i+1]>60&&B[i+1]<150&&B[i+2]>65&&B[i+2]<165)green++;
+       if(A[i]!==B[i]||A[i+1]!==B[i+1]||A[i+2]!==B[i+2]||A[i+3]!==B[i+3]){if(inside)changed++;else exterior++;}
+     }
+     return {sourceInk,targetInk,changed,exterior,green};
+   },[before,after]);
+   assert.ok(mask&&mask.sourceInk>300&&mask.targetInk>300&&mask.changed>300,'Actual original glyph region must be replaced: '+JSON.stringify(mask));
+   assert.equal(mask.exterior,0,'Protected image remainder and adjacent space must be pixel exact');
+   assert.equal(mask.green,0,'An old green adjacent caption is not original-position replacement');
+   return mask;
+ };
+ assert.match(await page.locator('#ocr-results').textContent(),/除氣加熱器/u);
+ const previewMask=await assertLabelMask('pdf-compare-before','pdf-compare-after');
+ console.log(JSON.stringify({hostedOriginalOcrPreview:previewMask}));
  phase.checkpoint('first-pdf-save');
  const event=page.waitForEvent('download',{timeout:30000});await page.locator('#save').click();const download=await event;
- const out=await PDFDocument.load(await readFile(await download.path()));
+ const savedBytes=await readFile(await download.path()),out=await PDFDocument.load(savedBytes);
  assert.deepEqual(out.getPages().map(p=>p.getSize()),[{width:500,height:360}]);
  const imageHashes=doc=>doc.context.enumerateIndirectObjects().flatMap(([,x])=>
   x instanceof PDFRawStream&&x.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')?[createHash('sha256').update(x.getContents()).digest('hex')]:[]);
  const originalImages=imageHashes(await PDFDocument.load(input)),savedImages=imageHashes(out);
- assert.ok(originalImages.length>0&&originalImages.every(hash=>savedImages.includes(hash)),'The original photo must survive unchanged');
- assert.ok(savedImages.length>=originalImages.length+2,'Downloaded PDF contains both body translation and placed OCR label');
+ assert.ok(originalImages.length>0&&savedImages.length>0);
+ const visualDraft=download.suggestedFilename().includes('原位視覺草稿');
+ if(visualDraft){
+   assert.match(await page.locator('#status').textContent(),/原位視覺草稿/u);
+   assert.match(out.getTitle()??'',/視覺草稿/u);
+ }else{
+   assert.ok(originalImages.every(hash=>savedImages.includes(hash)),'Native Save must retain the original embedded photo bytes');
+   assert.ok(savedImages.length>=originalImages.length+2,'Native output includes body translation and original-position OCR overlay');
+ }
  const report=page.waitForEvent('download');
  await (await openAdvanced(page,'layout-report')).click();
- const evidence=JSON.parse(await readFile(await (await report).path(),'utf8'));
- const placement=evidence.find(x=>x.state==='ocr-image-caption');
- assert.match(placement?.translation??'',/除氣加熱器/u);
- assert.match(placement?.source??'',/DEGAS HEATER/iu);
- assert.ok(placement.box[3]<placement.anchor[1],'Caption should be outside the original figure');
+ const reported=await report;const evidence=JSON.parse(await readFile(await reported.path(),'utf8'));
+ const placement=evidence.find(x=>x.state==='ocr-image-text-replaced'&&/DEGAS HEATER/iu.test(x.source??''));
+ assert.match(placement?.translation??'',/除氣加熱器/u,'Preview original-position replacement must survive actual Save, not become a neighboring caption');
+ assert.ok(!evidence.some(x=>x.state==='ocr-image-caption'&&/DEGAS HEATER/iu.test(x.source??'')),'No neighboring caption may replace the visible original-position draft');
+ assert.ok(placement?.sourceBox?.length===4&&placement.box?.length===4&&placement.anchor?.length===4);
+ assert.ok(placement.box[0]>=placement.anchor[0]&&placement.box[1]>=placement.anchor[1]&&placement.box[2]<=placement.anchor[2]&&placement.box[3]<=placement.anchor[3]);
+ await reported.delete();
+ // Independently reopen the downloaded PDF via the real original/translated
+ // pair viewer and compare pixels, not just the in-memory preview or report.
+ await page.locator('#compare-existing').click();
+ await page.locator('#pair-source').setInputFiles({name:'synthetic-original.pdf',mimeType:'application/pdf',buffer:Buffer.from(input)});
+ await page.locator('#pair-translation').setInputFiles({name:'synthetic-downloaded.pdf',mimeType:'application/pdf',buffer:savedBytes});
+ await page.locator('#pair-open').click();
+ await page.locator('#pair-stage[data-ready=true]').waitFor({timeout:12000});
+ const savedMask=await assertLabelMask('pair-before','pair-after');
+ console.log(JSON.stringify({hostedOriginalOcrSave:savedMask,visualDraft}));
+ await page.locator('#pair-clear').click();
+ await download.delete();
 
  assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
  phase.checkpoint('vetted-terms-and-reopen');

@@ -4,9 +4,10 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 export async function assertCurrentPdfGuideControls(page){
- const prior=page.viewportSize(),details=page.locator('#preview-more'),wasOpen=await details.evaluate(d=>d.open);
+ const prior=page.viewportSize(),actions=page.locator('#preview-more');
+ assert.equal(await actions.evaluate(d=>d.tagName),'DIV','Current direct preview actions must not require a disclosure');
+ assert.equal(await actions.locator('summary').count(),0);
  try{
-  if(!wasOpen)await details.locator('summary').click();
   for(const viewport of [{width:1280,height:840},{width:390,height:844}]){
    await page.setViewportSize(viewport);
    const hidden=await page.evaluate(()=>['office-compare','office-compare-open'].every(id=>{const n=document.getElementById(id);return n===null||n.hidden&&getComputedStyle(n).display==='none';}));
@@ -21,7 +22,6 @@ export async function assertCurrentPdfGuideControls(page){
   }
  }finally{
   if(prior)await page.setViewportSize(prior);
-  if(!wasOpen&&await details.evaluate(d=>d.open))await details.locator('summary').click();
   await page.locator('#pdf-compare-stage[data-page="1"][data-ready="true"][data-images-ready="true"]').waitFor({timeout:12000});
  }
 }

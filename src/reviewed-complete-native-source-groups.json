@@ -3788,7 +3788,6 @@
       "rawCount": 85,
       "rawSHA": "3eca5f952b89ede0069a818316be94f37e1b7e89f006606cfcc6da70607d00f7",
       "nativeSHA": "e661ef4f5fa7b327daeb84684031066c4e18369cf125a9c46385a0a2ff4664c9",
-      "fontPartitionSHA": "5c1b94a640361326a0070b02715f5a2a607c89a628cdf38fbf10f4ee47dd1ead",
       "groups": [
         {
           "rows": [
@@ -3846,8 +3845,23 @@
           "target": "2. 調整配方中的製程時間。畫面將出現閃爍紅色的提示 「ALTERED」（已變更），提醒你已變更參數。",
           "previousSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
           "nextSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202"
+        },
+        {
+          "sourceSHA": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+          "targetSHA": "a108cdae5dd6d3e94ec8364ed19b4760a6e89938775ba6d2be1d242abf96399b",
+          "target": "必須先決定是否要對晶圓執行乾式鈍化及光阻去除。",
+          "previousSHA": "b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3",
+          "nextSHA": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
+          "rows": [
+            {
+              "index": 22,
+              "sourceSHA": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+              "ownerSHA": "60ec21327eb8de86967c2efc4200ee60ca448b43aeec8d988f3e08be2ca24338"
+            }
+          ]
         }
-      ]
+      ],
+      "fontPartitionSHA": "5c1b94a640361326a0070b02715f5a2a607c89a628cdf38fbf10f4ee47dd1ead"
     },
     {
       "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
@@ -3873,6 +3887,24 @@
           "previousSHA": "cf2befb0f1a62829287ee4fda7df90334ccdc12a1ba046fff131fb81381e3bbd",
           "nextSHA": "79837c0db18964c187d0824b6d9b7c12c541a958f88a851e768e7e3fdc2627b5",
           "singleMemberMainRole": "numbered-complete-v1"
+        },
+        {
+          "sourceSHA": "577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d",
+          "targetSHA": "0be3f5de4a4873808841ffefa8a25e8b36a489f254a96191df113d198fa5a6bd",
+          "target": "本文件旨在提供 Tokyo Electron Limited 氧化層蝕刻系統（TEL OXS）機台的詳細預防性保養（PM）程序，重點為使用 Foamtec 真空腔室清潔產品清潔真空腔室，以提升機台稼動時間、首次復機成功率及微粒表現。",
+          "previousSHA": "053822eb0db01aa9f9399f597d3c8f5569b7e57a772001b037a4d6c9641b3664",
+          "nextSHA": "5f0dd6049de1132ee8ec9dc4224b986ec12408024bfd1cfc017b1588d39670c9",
+          "rows": [
+            {
+              "index": 1,
+              "sourceSHA": "577d94a67555031872a6f513ca57f473c21d03f7cfc9bf464c573c91baf4490d",
+              "ownerSHA": "9531985f9f3414ed395ddb1ea58b649b2bde60c9ee494d5d158817d4330ac4b2"
+            }
+          ],
+          "singletonBeforeProvider": {
+            "profile": "fab",
+            "scope": "fab:edition-local-d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb"
+          }
         }
       ]
     },
@@ -4014,6 +4046,217 @@
           "previousSHA": "762d297e48ec1222b68eb77f8e84d5a1c5e496e2c640961881281c098bb24daf",
           "nextSHA": "4ac0d1b5a6bdb81c71c4a2822460bb81e79c850bb64feeadb4e47ce9b2133789",
           "singleMemberMainRole": "closed-paragraph-v1"
+        }
+      ]
+    },
+    {
+      "edition": "7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451",
+      "page": 2,
+      "pageCount": 9,
+      "rotation": 0,
+      "rawCount": 89,
+      "rawSHA": "78e8a7ceae9708f9a0a99e1404abd77c52f6633724def7a4546cb442b47a0dcd",
+      "nativeSHA": "aaca3a2ddd36912c68df6e172446aef2695b90fb8bbdc5b1529818456e36e5ad",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 7,
+              "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+              "ownerSHA": "f23128d4295265978bf55bdde5ef6e61f63d8b9ef3fd7cc3561dd25d39ed0a05"
+            },
+            {
+              "index": 8,
+              "sourceSHA": "ad9b7c6ef726109122641af9fccb99f5a9624220f114b80534bdeeedbe98b3c7",
+              "ownerSHA": "53f3d77b9090d69f4cc47696bf853ef446e9527b17ae72d6766fe851cf3f838b"
+            }
+          ],
+          "sourceSHA": "11d4f078dfa7805e854ecf0e3df2b59776de30d741d53890be8331a10e7131a1",
+          "targetSHA": "aa76cc4df5346f12027cd99686ff1259cb5fb546ec50f069ea2b13439f0aab59",
+          "target": "注意：如有需要，可用無塵室塑膠布覆蓋 HDP Chamber（見圖 1）。若無 Chamber 蓋可用，則可使用 PM 套件所提供的 HT9423 CushionPAD 緩衝墊覆蓋 HDP 製程 Chamber。",
+          "previousSHA": "6f61d5e5d347779735c86859b30ebac0cfa206907eaa736adbe9fb9959ec6787",
+          "nextSHA": "49951dca1048a9d96eb40c8345620f85a1c4b39380366cc3e5f5de5a2770f331"
+        },
+        {
+          "sourceSHA": "6f61d5e5d347779735c86859b30ebac0cfa206907eaa736adbe9fb9959ec6787",
+          "targetSHA": "52c1b974c531e65487877e5ed9b8b5ce86bbd174cdf6a1ba8d6f151a368a4026",
+          "target": "將 AMAT CENTURA® Chamber 蓋妥善覆蓋在 HDP Chamber 上，防止微粒進入製程 Chamber。",
+          "previousSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+          "nextSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+          "rows": [
+            {
+              "index": 6,
+              "sourceSHA": "6f61d5e5d347779735c86859b30ebac0cfa206907eaa736adbe9fb9959ec6787",
+              "ownerSHA": "b57bb482ed39a58ebe8dc107c839210f3ab02983f30aee56df77c9dbdace4e40"
+            }
+          ],
+          "singletonBeforeProvider": {
+            "profile": "fab",
+            "scope": null,
+            "structure": "closed-standalone"
+          }
+        }
+      ],
+      "fontPartitionSHA": "5493d5362b7f58011398a058805929cb53f227032413c9d3b6b8f162a1f9aecf"
+    },
+    {
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 6,
+      "pageCount": 13,
+      "rotation": 0,
+      "rawCount": 125,
+      "rawSHA": "bb3cde2b9ee989847d5ae15893ab08e9421320c53752dbe03f6b8a0d84bc0e3c",
+      "nativeSHA": "fb454e1f040befd7970be61207d3a6a8bfba4182c7d917cd070bb50ac9a0682d",
+      "groups": [
+        {
+          "rows": [
+            {
+              "index": 4,
+              "sourceSHA": "b1c2c869ee4b69d78d1a438d14677fd138181706f53ae6375a02b165926e13d7",
+              "ownerSHA": "2df1280a3ffea016ae2e954e54d41809ea5c0fb7565ea9a76043336676d595e2"
+            },
+            {
+              "index": 5,
+              "sourceSHA": "378bb4049711d5d1038db23a9f9743ab62b226c5fa4635a4bca8c09b426739e4",
+              "ownerSHA": "5b766ee4971b32784d04debb5b6e0de5d9deafb6727e0dea2c701e564c1d03be"
+            }
+          ],
+          "sourceSHA": "d49dc6c99dd60fe728fb4477e3d086a17ee87d8948bf0ee926defc87ff933e8f",
+          "targetSHA": "181630e0b558baba984cd3bcbc31187828f6fac1d59877ead347f9121336334a",
+          "target": "步驟 17：使用 280 Grit 鑽石 ScrubTIP® 研磨頭，以前述相同技巧完成 VAT 閥剩餘區域的刷洗，深入閥內各處的狹窄區域（見圖 18）。",
+          "previousSHA": "552495d3cfc41413458215ad472e5730de1e4396aa91ed74fafff830841a3142",
+          "nextSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915"
+        }
+      ],
+      "fontPartitionSHA": "156f7efc5a1ded2f6caae6df20f910e9b13aec223bf403b8393def311485b004"
+    },
+    {
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 6,
+      "pageCount": 11,
+      "rotation": 0,
+      "rawCount": 191,
+      "rawSHA": "41d08cbc9b7c257caab08c74d8f5049862e99f071b219b7d1efce82e12fd15ca",
+      "nativeSHA": "37e855abe271e6a00561ff24c59aa0b58cdf210580295a32dada73b60b1402b2",
+      "groups": [
+        {
+          "sourceSHA": "d5c5375f8352f2874affc1008da25d876e3084187ea0e79799382de43086dd53",
+          "targetSHA": "14f5f326b4eaee98607b633f77c748f129cda1b8327e857afa977cbd2211acfb",
+          "singleMemberMainRole": "numbered-batch-field-v1",
+          "target": "6.4.2 Batch ID（批次識別碼）是您用來辨識晶圓的名稱。",
+          "previousSHA": "7a6b35ddfaf38f91159b65d97a36373f522698e6e0105bcf3eb9679bb33143a6",
+          "nextSHA": "37fd875f11834d3240da29169ee11c55b59b3dd431c2b1bfd20fc653f82c633c",
+          "rows": [
+            {
+              "index": 13,
+              "sourceSHA": "d5c5375f8352f2874affc1008da25d876e3084187ea0e79799382de43086dd53",
+              "ownerSHA": "6d6c91f695a6a1a4fda526c3a2ed0f9b731d09dd77575680ad960502aa75944d"
+            }
+          ]
+        }
+      ],
+      "fontPartitionSHA": "cc2536a61c8ef2d0d04266c0aa4b4bd04e7e73468a010793909517f36b003bcb"
+    },
+    {
+      "edition": "817bba0448a2bbb7a20093f96de575a743fc02c0f862f9fad0420417475dbbbc",
+      "page": 1,
+      "pageCount": 4,
+      "rotation": 0,
+      "rawCount": 34,
+      "rawSHA": "0d774c395abbe62e3de5f312a05707170801362637fa06528d7c3f90188376c3",
+      "nativeSHA": "94a34e04ae2d67e393b7f6eb19e5735be4fe84b76a10e066ad4fe0ee88a960e6",
+      "groups": [
+        {
+          "sourceSHA": "af4de1bbdc0aa48a9127fa254a211008559769746f8252d665141a369d407c50",
+          "targetSHA": "a5c85060639fe33192aadc53b0f63ad8c1a0e47b479ac6c67d765859ec823946",
+          "target": "本指南提供給已受訓的使用者作為速查資料。未接受適當訓練，不得嘗試操作機台。本指南不提供 a-Si 沉積的操作說明，僅適用於 SiO2、Si2N3 與 SiNO。",
+          "previousSHA": "16302554ff03260855ac97b15e2f5c540dc3e07ea2508f6a8dc62f806337f0ca",
+          "nextSHA": "1e290ac94e92bc2fda1938d716af8f17d23590936d90a9ef91a074cda5970e52",
+          "rows": [
+            {
+              "index": 1,
+              "sourceSHA": "af4de1bbdc0aa48a9127fa254a211008559769746f8252d665141a369d407c50",
+              "ownerSHA": "49fcacb0564064580ccf040695a2544b138336a8cafc4e5a3503d3362cb0a4e9"
+            }
+          ]
+        },
+        {
+          "sourceSHA": "1978118d7596ba20d8279bc8f7be76abd7ee1f4d73ce0278fddbd1d589cbdff3",
+          "targetSHA": "be4e6f91ebc85a88812a03b3243235bdb98e884a519777cdb99b4563c7e86fd4",
+          "singleMemberMainRole": "numbered-colon-v1",
+          "target": "5: 在畫面上點選您已載入晶圓旁邊的那一片晶圓，並選擇 Start delete range（開始刪除範圍）；點選托盤內最後一片晶圓，再選擇 End delete range（結束刪除範圍）。",
+          "previousSHA": "94c3c5a34d2b432e5f10f776dc55f20ce93d5197ee1561427a4b0788f85e1d72",
+          "nextSHA": "a7b71a29550f6ea62565230b53dc9daf4d1a1bc5e8d3a566315e68ac7fee1dc2",
+          "rows": [
+            {
+              "index": 7,
+              "sourceSHA": "1978118d7596ba20d8279bc8f7be76abd7ee1f4d73ce0278fddbd1d589cbdff3",
+              "ownerSHA": "bb5a28539f084d4f904be53f0d2fc00446fbad39c572dcf49a70c6bce826ead3"
+            }
+          ]
+        }
+      ],
+      "fontPartitionSHA": "7fd5cae44e8ce9cba049c0fc62315a85a671e32999c8315f9af02fe528566357"
+    },
+    {
+      "edition": "80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+      "page": 2,
+      "pageCount": 4,
+      "rotation": 0,
+      "rawCount": 107,
+      "rawSHA": "75c38eea46ceb0cb22e398700897305b38f944b6f9e72e4a154ed04d3439448a",
+      "nativeSHA": "6806e2791fb51d09f676cb062817ac1167ea86b76c50e410c4bf8844253f3ddc",
+      "fontPartitionSHA": "117166bc048ec4c973909830ad9e3e4ba444d169f6f60b35e301ea22220da48a",
+      "groups": [
+        {
+          "sourceSHA": "86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960",
+          "targetSHA": "6ed6e31a93a1f88573d5c94b8e4f4bcbde0ba9e81168d8eba9b10ba8f81dcabf",
+          "target": "o 清潔並維護 ScrubPAD® 的表面。",
+          "previousSHA": "420b442b261018ecc955741ccf3f456a359d0cc6721b323bf5418707f35abf98",
+          "nextSHA": "f2d7f9084fd3648723bc19f04d51f8150bab6de8c32ca170fba0e352f899daad",
+          "rows": [
+            {
+              "index": 19,
+              "sourceSHA": "86cfb2ded980afc5e8791a43de2703612706935d0741980b02b7ef4842578960",
+              "ownerSHA": "2716d6d7968380f0e8808beb9e4640d3d14a043477c9cebfefcbe9e341c9f916"
+            }
+          ],
+          "singletonBeforeProvider": {
+            "profile": "fab",
+            "scope": "fab:edition-local-80a9dbd7c3b4c7e74c3508572c1fb9231078e355896fdf477b501792a64c307e",
+            "structure": "closed-standalone"
+          }
+        }
+      ]
+    },
+    {
+      "edition": "b77de5a6d48c50b209f2e2e325d121d181bf1f6c906e74eb5fbce2162891e7a3",
+      "page": 8,
+      "pageCount": 8,
+      "rotation": 0,
+      "rawCount": 82,
+      "rawSHA": "39bf26cfe16c248e78f378e941bb3c2240f1affc7e46f774177063287a139bf7",
+      "nativeSHA": "839d514aa1a1f66eb137e3f351b9c42addc992aae6467e29f82acb105a540b88",
+      "fontPartitionSHA": "20855fa8b8bc1e210c946d257b12ecd191d3309146e9b510dc54ed9420400315",
+      "groups": [
+        {
+          "sourceSHA": "daeb6bf4d1434dc286ce1e6c12ce885da25b67224b3785f71d5f29b67988db2a",
+          "targetSHA": "5a9ebd786d2f23ee2cb2d26135daad5c7119e54ba4f6b87896c0eb3554bc350a",
+          "target": "依 LAM 核准的程序將熱板和電極裝回 LAM 氧化物蝕刻 Chamber，並使機台恢復生產。",
+          "previousSHA": "b1c2c869ee4b69d78d1a438d14677fd138181706f53ae6375a02b165926e13d7",
+          "nextSHA": "2c6ce65ed8f6bfd17a1d71f079fa7bd74ab5b211a3823c27a3cbff60c388a67d",
+          "rows": [
+            {
+              "index": 13,
+              "sourceSHA": "daeb6bf4d1434dc286ce1e6c12ce885da25b67224b3785f71d5f29b67988db2a",
+              "ownerSHA": "600b86c52769d5d4515fdc09d67b81b8990630ba07b2ba00019fad988226b4b1"
+            }
+          ],
+          "singletonBeforeProvider": {
+            "profile": "fab",
+            "scope": "fab:lam-2300-exelan-flex-hotplate-oxide",
+            "structure": "closed-standalone"
+          }
         }
       ]
     }

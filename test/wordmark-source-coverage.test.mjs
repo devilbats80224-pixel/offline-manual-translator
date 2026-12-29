@@ -33,9 +33,9 @@ test('actual app scan dispatch keeps the exact logo but scans all other page own
  assert.doesNotMatch(app,/if\(data\.wordmark&&\/wilshire\|cleaning critical surfaces/);
  const begin=app.indexOf('async function scanImageRange('),end=app.indexOf('function appendImageSection(',begin);
  assert.ok(begin>=0&&end>begin);
- const scan=Function('deps','const {activeGlossary,catalogStamp,current,$,reviewedNativeOcrPage,isPublicTechnicalImagePage,bulkClaimAt,graphicSourceUnknownAt,reviewedWordmarkPageMaySkipScan,vendorWordmarkCaption,coverageRevision}=deps;return ('+app.slice(begin,end).trim()+')')({
-  activeGlossary:()=>'-',catalogStamp:()=>'-',current:null,$:()=>{throw Error('unneeded DOM');},reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:()=>[],graphicSourceUnknownAt:()=>0,
-  reviewedWordmarkPageMaySkipScan,vendorWordmarkCaption:{source:'exact logo',translation:'標記'},coverageRevision:()=>0
+ const scan=Function('deps','const {activeGlossary,catalogStamp,current,$,reviewedNativeOcrPage,isPublicTechnicalImagePage,bulkClaimAt,graphicSourceUnknownAt,reviewedWordmarkPageMaySkipScan,vendorWordmarkCaption,coverageRevision,fullSopOffline,syntheticPublic,memoryScopeFor,cancelled}=deps;return ('+app.slice(begin,end).trim()+')')({
+  activeGlossary:()=>'-',catalogStamp:()=>'-',current:null,$:id=>{assert.equal(id,'profile');return {value:'fab'};},reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:()=>[],graphicSourceUnknownAt:()=>0,
+  reviewedWordmarkPageMaySkipScan,vendorWordmarkCaption:{source:'exact logo',translation:'標記'},coverageRevision:()=>[0],fullSopOffline:false,syntheticPublic:true,memoryScopeFor:()=>null,cancelled:false
  });
  const go=async(inventory,imageCount)=>{
   const calls=[],consumed=[],job={doc:{fileDigest:'x',graphicInventoryAt:()=>inventory,scanIllustrations:async(_recognize,lo,hi)=>calls.push([lo,hi])},

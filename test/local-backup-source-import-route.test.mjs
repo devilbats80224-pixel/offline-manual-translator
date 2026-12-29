@@ -7,17 +7,21 @@ import {fileURLToPath} from 'node:url';
 
 // Exercise the same request handler used by the physical full-origin-clear
 // fixture without starting a browser or opening any user profile/data.
-test('full-origin-clear fixture serves only the seven exact public JSON imports',async()=>{
+test('full-origin-clear fixture serves only the eight exact public JSON imports',async()=>{
  const source=fileURLToPath(new URL('../src/',import.meta.url));
  const script=await readFile(new URL('./local-backup-full-origin-clear-browser.mjs',import.meta.url),'utf8');
+ const assetStart=script.indexOf('const assets='),assetEnd=script.indexOf('\nconst names=',assetStart);
+ assert.ok(assetStart>=0&&assetEnd>assetStart);
+ const assets=new Function(script.slice(assetStart,assetEnd)+'return assets;')();
  const from=script.indexOf('const server=createServer('),to=script.indexOf("server.listen(0,'127.0.0.1')",from);
  assert.ok(from>=0&&to>from);
- const actual=new Function('createServer','readFile','join','source','token','names',script.slice(from,to)+'return server;');
- const server=actual(createServer,readFile,join,source,'synthetic-unreachable-token',new Set());
+ const actual=new Function('createServer','readFile','join','source','token','names','assets',script.slice(from,to)+'return server;');
+ const server=actual(createServer,readFile,join,source,'synthetic-unreachable-token',new Set(),assets);
  try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+server.address().port;
-  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json'];
+  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json'];
+  assert.deepEqual([...assets].sort(),[...permitted].sort());
   // Read the actual static graph of the four browser entry modules. New
   // transitive JSON dependencies must be explicitly and narrowly reviewed.
   const seen=new Set(),jsonImports=new Set();

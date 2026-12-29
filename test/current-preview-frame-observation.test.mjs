@@ -5,7 +5,7 @@ import {bindCommittedRenderFrame,committedRenderFrameGeneration,committedRenderF
 const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
 const a=app.indexOf("$('pdf-compare-stage').addEventListener('paperflow-preview-frame-observe',"),b=app.indexOf('function showCanonicalRegion(',a);
 assert.ok(a>=0&&b>a);
-const compile=Function('$','committedRenderFrameGeneration','committedRenderFrameCurrent','readAdaptivePlacementObservation','readAdaptiveGroupPlacementObservation','readReviewedDamagedPlacementObservation','job','let compareJob=job,current=job,compareTicket=1;'+app.slice(a,b)+'return {select:j=>{current=j;},ticket:()=>{compareTicket++;}};');
+const compile=Function('$','committedRenderFrameGeneration','committedRenderFrameCurrent','readOrdinaryPagePlacementObservation','readAdaptiveGroupPlacementObservation','readReviewedDamagedPlacementObservation','job','let compareJob=job,current=job,compareTicket=1;'+app.slice(a,b)+'return {select:j=>{current=j;},ticket:()=>{compareTicket++;}};');
 test('actual passive Preview event requires exact same committed private generation, selected page and visible current frame',()=>{
  let observer,active=true,mutate=null,groupObserver=null;
  const edition='a'.repeat(64),job={doc:{fileDigest:edition}},stage={isConnected:true,dataset:{page:'2',ready:'true',imagesReady:'true'},addEventListener(name,f){assert.equal(name,'paperflow-preview-frame-observe');observer=f;}},canvas=()=>({isConnected:true,width:4,height:6}),before=canvas(),after=canvas(),elements={'pdf-compare-stage':stage,'pdf-compare-before':before,'pdf-compare-after':after,'pdf-compare-page':{value:'2'},'pdf-compare':{hidden:false}};
@@ -37,6 +37,6 @@ test('actual passive Preview event requires exact same committed private generat
  active=false;assert.equal(read(),null);assert.equal(snapshot(),null);active=true;
  stage.dataset.updating='true';assert.equal(read(),null);assert.equal(snapshot(),null);delete stage.dataset.updating;
  mutate=()=>{stage.dataset.imagesReady='true';};assert.equal(read(),null);assert.equal(snapshot(),null);mutate=null;
- assert.equal(read(),null);assert.equal(snapshot(),null,'contradictory marker cannot promote a final witness');
+ assert.equal(read(),null);assert.equal(snapshot(),null,'contradictory marker cannot promote a final witness');assert.deepEqual(JSON.parse(stage.dataset.basePreviewFrameObservation??'null'),{schema:'current-base-preview-frame-v1',edition,page:2,width:4,height:6,current:true,imagesReady:true,nativeProofDeferred:true,saveVerified:false});
  delete stage.dataset.nativeProofDeferred;groupObserver=null;assert.deepEqual(read(),accepted);assert.equal(snapshot(),null);
 });

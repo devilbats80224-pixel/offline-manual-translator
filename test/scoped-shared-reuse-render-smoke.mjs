@@ -77,7 +77,12 @@ try{
   await page.locator('#file').setInputFiles(input);
   if(nativePageOnly)await page.locator('#go').click();
   try{
-   await page.waitForFunction(()=>document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'),null,{timeout:55000});
+   await page.waitForFunction(nativeOnly=>{
+    if(document.querySelector('.doc-tab[data-stage=ready],#status[data-bad=true]'))return true;
+    // Internal page-only fixture deliberately defers OCR; the whole-document
+    // queue must remain pending. Require actual committed body and idle.
+    return nativeOnly&&document.querySelector('.doc-tab[data-stage=pending]')?.textContent.includes('等待辨識圖片')&&document.querySelector('#count')?.textContent==='正文 1 / 1'&&document.querySelector('#stop')?.disabled&&!!document.querySelector('#results pre[data-side=translation]')
+   },nativePageOnly,{timeout:55000});
    assert.notEqual(await page.locator('#status').getAttribute('data-bad'),'true');
    await expect(page.locator('#count')).toHaveText('正文 1 / 1',{timeout:15000});
   }catch(cause){
@@ -201,6 +206,15 @@ try{
   },ids);
   const check=x=>assert.ok(x&&(occupied?x.changedLabel===0:x.changedLabel>25)&&x.changedArt===0&&x.changedLiteral===0,JSON.stringify({occupied,x}));
   const preview=await read(['pdf-compare-before','pdf-compare-after']);check(preview);
+  // The native-only preview is a diagnostic stage, not a completed job.
+  // Resume actual image work and require whole-document readiness before Save.
+  if(await page.locator('.doc-tab').getAttribute('data-stage')!=='ready'){
+   await expect(page.locator('#save')).toBeDisabled();
+   await setTestWorkflowState(page,'page-step',false);
+   await page.locator('#go').click();
+   await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:55000});
+   await expect(page.locator('#save')).toBeEnabled({timeout:15000});
+  }
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
   const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
   assert.equal(await page.locator('#finished-pair').isVisible(),false,'two-file comparison stays closed until requested');await page.locator('#compare-existing').click();assert.equal(await page.locator('#finished-pair').isVisible(),true,'two-file comparison is reachable through the actual chooser action');

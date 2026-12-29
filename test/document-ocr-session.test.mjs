@@ -136,7 +136,7 @@ test('actual illustrated render prewarms same bounded lazy lane; recognition fol
   return owner.recognize(0,'unchanged-source-image',11);
  })();
  await flush();assert.deepEqual(events,[['render-start'],['open',0]]);
- assert.equal(opened,1);assert.equal(owner.prepare(2),false);
+ assert.equal(opened,1);assert.equal(owner.prepare(4),false);
  boot.resolve({recognize:async(c,mode)=>{events.push(['recognize',c,mode]);return [{text:'same'}];},close:()=>closed++});
  await flush();assert.equal(events.length,2);assert.deepEqual(boots,['start',true]);
  render.resolve();assert.deepEqual(await work,[{text:'same'}]);

@@ -65,3 +65,55 @@ test('actual prior protected graphic stays visible when optional direct upgrade 
   for(const mount of [{mountedEpoch:1},{mountedSurface:'mobile'}]){const f=await fixture(mount);assert.equal(f.invoke(),'fallback','new attempt current on its own but different from original mount');}
  }finally{if(previous===undefined)delete globalThis.ImageData;else globalThis.ImageData=previous;}
 });
+test('ordinary visual draft Save snapshots the genuine mounted preview-only graphic, no native re-export or mutable alias',async()=>{
+ const prior=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const {prepareGraphicDraftPreview,bindGraphicDraftPreview,readGraphicDraftPreview}=await import('../src/graphic-draft-preview.mjs');
+  async function fixture({fake=false,noReading=false,noLayout=false,base=true}={}){
+   let exportCalls=0,active=true;
+   const entry={kind:'label',confidence:95,text:'TEST LABEL',rect:{x:55,y:55,w:180,h:38},box:[55,H-93,235,H-55],figure:[30,H-110,260,H-40]},notes={lines:[entry.text],result:['清潔標籤'],unresolved:[false],labelBoxes:[]};
+   const label=prepareGraphicDraftPreview({entry,draft:{text:notes.result[0]},labels:[entry],ordinal:0,maintenance:true,current:()=>active});assert.ok(label);
+   if(!noReading)assert.ok(bindGraphicDraftPreview(notes,[label]));
+   const section={p:1,units:[],view:{rotation:0,viewBox:[0,0,W,H]}},doc={fileDigest:'a'.repeat(64),sections:[section],renderComparison(){},async export(images,_rep,p,canvases){
+    exportCalls++;assert.equal(p,1);assert.equal(images[0],notes);
+    const [before,after]=canvases;before.getContext('2d').drawImage(create(),0,0);after.getContext('2d').drawImage(before,0,0);
+    const mask=proveOwnedTightGraphicMask({pixels:crop(before),width:regionWidth,height:regionHeight,frame:[0,0,regionWidth,regionHeight],source:[25,15,205,53],words:[[25,15,205,53]]});assert.ok(mask);
+    const composed=composeOwnedTightGraphicTarget({host:mask,translation:notes.result[0],createCanvas,current:()=>active});assert.ok(composed);
+    const tx=commit(after,composed.pixels,()=>active),owner=vectors.captureNativeVectorPriorOwner({before,after,region:rect,composition:composed,transaction:tx,current:()=>active});assert.ok(owner);
+    const reading=readGraphicDraftPreview(notes)?.rows[0],result={direct:true,blob:null,layout:[{page:1,state:'ocr-image-text-replaced',source:notes.lines[0],translation:notes.result[0],sourceBox:reading?.box??label.box,anchor:reading?.figure??label.figure,previewDraft:!noLayout,tightMask:true,sourceMaskPixels:mask.count,sourceMaskMode:'tight',semanticApproved:false,saveVerified:false}],overflow:[],nativeRegion:{width:W,height:H,rows:[],placements:[]}};
+    assert.equal(vectors.bindNativeGraphicDisplayFrame(result,{before,after,owners:[fake?{}:owner]}),!fake);return result;
+   }};
+   const j={doc,sections:[{lines:[],result:[],unresolved:[]}],imageSections:[notes],repairs:[],glossary:'known'};
+   const createPair=()=>Array.from({length:2},()=>{const c=createCanvas(W,H);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+   const first=await scope.getPdfDirectPreview(j,1,createPair,{nativeScopedPreview:true,nativeBasePreviewOnly:base,uiCurrent:()=>true});
+   const [before,after]=first.canvases;for(const c of first.canvases)bindCommittedRenderFrame(c,first.generation);
+   assert.equal(scope.noteMountedNativeGraphicFrame(j,1,first,before,after,{epoch:2,surface:'normal',current:()=>true}),!fake);
+   let selected=true;const args={job:j,page:1,before,after,epoch:2,surface:'normal',current:()=>selected,figureRevision:()=>['known']};
+   return {j,args,first,notes,before,after,exportCalls:()=>exportCalls,stop:()=>{selected=false;},stale:()=>{active=false;}};
+  }
+  // The existing native Save is not dispatched at all. The image comes
+  // from the actual protected mounted preview; even its base-only route
+  // is sufficient for a visual (not native) draft.
+  for(const base of [true,false]){
+   const f=await fixture({base}),lease=scope.reservePdfPreviewForSave(f.j,{current:()=>true},()=>true);assert.ok(lease);
+   try{
+    assert.equal(await scope.captureMountedGraphicVisualDraftForSave({...f.args,reservation:lease}),null,'undrained lease cannot read frame');
+    assert.ok(await lease.ready());const captured=await scope.captureMountedGraphicVisualDraftForSave({...f.args,reservation:lease});
+    assert.ok(captured?.current());assert.equal(captured.reusedCurrentPreview,true);assert.equal(captured.saveVerified,false);assert.equal(captured.sourceOnly,true);assert.equal(captured.rows.length,0);
+    assert.equal(captured.layout[0].translation,'清潔標籤');assert.equal(captured.layout[0].previewOnly,undefined);
+    const actual=f.after.toBuffer('image/png');assert.deepEqual(Buffer.from(captured.png),actual);assert.equal(f.exportCalls(),1);
+    f.before.width=f.before.height=f.after.width=f.after.height=1;assert.equal(captured.current(),true,'later canvas disposal cannot alter the sealed current visual draft');
+    f.notes.result[0]='新譯文';assert.equal(captured.current(),false);f.notes.result[0]='清潔標籤';assert.equal(captured.current(),false);
+   }finally{lease.release();}
+  }
+  for(const [opts,mutate] of [
+   [{fake:true},()=>({})],[{noReading:true},()=>({})],[{noLayout:true},()=>({})],[{},()=>({epoch:3})],
+   [{},()=>({surface:'mobile'})],[{},f=>({after:clone(f.after)})],[{},f=>{f.first.pdf.layout[0].translation='其他';return {};}],
+   [{},f=>{f.notes.result[0]='新譯文';return {};}],[{},f=>{f.after.getContext('2d').fillRect(0,0,1,1);return {};}],
+   [{},f=>{f.stop();return {};}],[{},f=>{f.stale();return {}; }]
+  ]){
+   const f=await fixture(opts),lease=scope.reservePdfPreviewForSave(f.j,{current:()=>true},()=>true);assert.ok(lease);assert.ok(await lease.ready());
+   try{assert.equal(await scope.captureMountedGraphicVisualDraftForSave({...f.args,...mutate(f),reservation:lease}),null);assert.equal(f.exportCalls(),1);}finally{lease.release();}
+  }
+ }finally{if(prior===undefined)delete globalThis.ImageData;else globalThis.ImageData=prior;}
+});

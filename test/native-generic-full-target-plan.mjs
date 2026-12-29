@@ -25,7 +25,9 @@ export async function verifyGenericFullTargetPlan(unit,target){
  // A second explicitly controlled width proves there is no forced
  // compact choice when the exact complete target fits the original box.
  const full=inspect(Object.freeze({}),{narrow:true});assert.equal(full.rejections,0);assert.equal(full.result.compact,false);assert.equal(full.result.found,true);assert.equal(full.result.draw[0].s,target);assert.equal(full.result.draw[0].box,unit.boxes[0]);
- const priorFull=inspect(null,{narrow:true});assert.equal(priorFull.result.compact,true);assert.notEqual(priorFull.result.draw[0].s,target);
+ const priorFull=inspect(null,{narrow:true});assert.equal(priorFull.result.compact,true);
+ const material=verifiedConsumableMaterialList(unit.orig),priorTarget=material?.full===target?material.compact:compactPdfHeading(unit.orig,target);
+ assert.ok(priorTarget);assert.equal(priorFull.result.draw[0].s,priorTarget,'native ordinary compact role uses its exact current approved wording, which may already equal the full target');
  const noFit=inspect(Object.freeze({}),{wide:true});assert.deepEqual(noFit,{result:'rejected',rejections:1});
  const stale=inspect(Object.freeze({}),{wide:true,live:false});assert.deepEqual(stale,{result:'stale',rejections:1});
  const absent=inspect(null,{wide:true});assert.equal(absent.result.compact,true);assert.equal(absent.result.found,false);assert.equal(absent.rejections,0);

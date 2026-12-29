@@ -26,3 +26,27 @@ test('actual repeated Yale labels bind each exact occurrence and unknown graphic
  assert.ok(bindBundledEmbeddedImagePreview(req));const on=readGraphicDraftPreview(section).rows.filter(r=>section.lines[r.i]==='ON');assert.deepEqual(on.map(r=>r.i),[1,6,11]);assert.equal(new Set(on.map(r=>JSON.stringify(r.box))).size,3);assert.equal(new Set(on.map(r=>JSON.stringify(r.figure))).size,2);assert.equal(section.labelBoxes,undefined);
  const changed=structuredClone(p.section);changed.result[6]='另一個無關翻譯';assert.ok(bindBundledEmbeddedImagePreview({...req,section:changed}));assert.deepEqual(readGraphicDraftPreview(changed).rows.filter(r=>changed.lines[r.i]==='ON').map(r=>r.i),[1,11]);
 });
+
+test('actual scanImageRange buffered known image reading survives normal producer OCR close, but not selected source or term drift',async()=>{
+ const {readFile}=await import('node:fs/promises'),{prefetchImagePages}=await import('../src/image-prefetch.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const from=app.indexOf('async function scanImageRange('),to=app.indexOf('function appendImageSection(',from);assert.ok(from>=0&&to>from);
+ const p=catalogue.pages.find(p=>p.id==='foamtec-25'&&p.page===3&&p.unmatched===0),m=manifest.rows.find(m=>m.sha256===p.edition);
+ const doc={fileDigest:p.edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1,view:{rotation:p.rotation}})),rasterAt:()=>p.sourceOwners.map(x=>x.box),scanIllustrations(){assert.fail('known source must not run OCR');}};
+ const job={doc,file:{size:m.bytes},docConsumables:{},reviewedPhotoOnly:new Map(),reviewedWordmarks:new Map()};let glossary='default',cancelled=false,termEpoch=0,actualToken;
+ const correctionSet=[],controller=new AbortController(),producerClosed=Promise.withResolvers();let producerError;
+ const env={readBundledEmbeddedImageDraftPage,activeGlossary:()=>glossary,catalogStamp:()=>'',current:job,fullSopOffline:false,syntheticPublic:false,corrections:correctionSet,
+  $:id=>({value:id==='profile'?'auto':glossary,dataset:{}}),defaultTerms:()=> 'default',hasScopedCorrections:()=>false,memoryScopeFor:()=> 'scope',scopeFor:()=> 'scope',exactPrivateSlotsFor:()=>false,
+  coverageRevision:()=>[glossary,termEpoch,correctionSet],reviewedNativeOcrPage:()=>false,isPublicTechnicalImagePage:()=>false,bulkClaimAt:()=>[],graphicSourceUnknownAt:()=>0,reviewedWordmarkPageMaySkipScan:()=>false,
+  getCancelled:()=>cancelled,serializeCorrections:JSON.stringify};
+ Object.defineProperty(env,'cancelled',{get:()=>cancelled,enumerable:true});
+ const scan=new Function(...Object.keys(env),app.slice(from,to)+'return scanImageRange;')(...Object.values(env));
+ const prefetch=prefetchImagePages(async emit=>{try{await scan(job,p.page,p.page,(page,data)=>{actualToken=data.bundledSourceReading;emit(page,data);},()=>false,{signal:controller.signal});}catch(e){producerError=e;}finally{controller.abort();producerClosed.resolve();}},{owner:job});
+ try{
+ await producerClosed.promise;if(producerError)throw producerError;const data=await prefetch.take(p.page);assert.ok(data?.savedSection);assert.equal(data.bundledSourceReading,actualToken);
+ assert.equal(controller.signal.aborted,true,'normal producer released its OCR worker');
+ assert.equal(data.bundledSourceReading.current(),true,'independently authenticated retained source reading is not a worker receipt');
+ assert.equal(data.bundledSourceReading.paintAuthority,false);
+ termEpoch++;
+ assert.equal(data.bundledSourceReading.current(),false,'real selected lexical revision must invalidate');
+ }finally{await prefetch.close();}
+});
