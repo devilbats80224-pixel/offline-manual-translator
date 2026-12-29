@@ -196,10 +196,10 @@ const select=async(page,name,input)=>{
  assert.deepEqual(await privateKeys(page),[],'The optional legacy storage remains off; no raw source payload is introduced into localStorage');
  phase.checkpoint('vetted-terms-and-reopen');
  const correction={scope:'fab',source:'The transparent cover stays in its original position.',translation:'透明外蓋保持原位。'};
- const importCorrection=async()=>{
+ const importCorrection=async(row=correction,receipt='已新增 1 筆')=>{
    await page.locator('#memory-import').setInputFiles({name:'room-only.json',mimeType:'application/json',
-    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[correction]}))});
-   await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已新增 1 筆'),null,{timeout:8000});
+    buffer:Buffer.from(JSON.stringify({schema:'paperflow-corrections-v1',items:[row]}))});
+   await page.waitForFunction(expected=>document.getElementById('memory-status').textContent.includes(expected),receipt,{timeout:8000});
  };
  await importCorrection();
  assert.deepEqual(await privateKeys(page),[],'No new legacy/private storage key is written');
@@ -210,10 +210,17 @@ const select=async(page,name,input)=>{
  assert.equal(await page.evaluate(readVetted,'corrections'),JSON.stringify(stored,null,2),'Verified pairs survive real browser restart on this device');
  await page.locator('#memory-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
  await page.locator('#memory-clear').evaluate(el=>el.click());
- await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已清除本機'));
- assert.equal((await page.evaluate(readVetted)).cleared,true);
- await importCorrection();
+ await page.waitForFunction(()=>document.getElementById('memory-status').textContent.includes('已移至本機回收區'));
+ assert.ok((await page.evaluate(readVetted)).recycle?.length>0);assert.equal(await page.evaluate(readVetted,'corrections'),'');
+ await importCorrection(correction,'已略過 1 筆回收中的譯句');
+ assert.match(await page.locator('#memory-status').textContent(),/已新增 0 筆/u,'Disabling memory must not revive a recycled row even for this tab');
+ assert.equal(await page.evaluate(readVetted,'corrections'),'');
+ const sessionCorrection={scope:'fab',source:'Check the film on the cover.',translation:'確認外蓋上的薄膜。'};
+ await importCorrection(sessionCorrection);
  assert.match(await page.locator('#memory-status').textContent(),/已新增 1 筆.*未保存到瀏覽器/u);
+ assert.equal(await page.evaluate(readVetted,'corrections'),'','A different correction can be imported for this tab without durable active rows');
+ const sessionExport=page.waitForEvent('download');await (await openAdvanced(page,'memory-export')).click();
+ const sessionDownload=await sessionExport;try{const sessionRows=JSON.parse(await readFile(await sessionDownload.path(),'utf8')).items;assert.deepEqual(sessionRows.map(({source,translation})=>({source,translation})),[{source:sessionCorrection.source,translation:sessionCorrection.translation}],'The active tab contains only B, never the recycled A');}finally{await sessionDownload.delete();}
  assert.deepEqual(await privateKeys(page),[],'A manual import with memory disabled must remain session-only');
  page=await reopen();
  assert.equal(await page.locator('#memory-enabled').isChecked(),false,'Explicit off must beat the new default after browser restart');

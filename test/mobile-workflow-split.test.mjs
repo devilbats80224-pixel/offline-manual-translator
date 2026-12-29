@@ -29,7 +29,7 @@ test('one native iPhone runner executes both independent browser suites within a
   ['Android Chromium','ubuntu-24.04','chromium','android-chromium','all'],
  ],'actual configured pinned platform lanes, original check names and division');
  assert.match(mobile,/needs: bundle[\s\S]*fail-fast: false[\s\S]*timeout-minutes: 12/u);
- assert.match(native,/runs-on: macos-latest[\s\S]*timeout-minutes: 55/u);
+ assert.match(native,/runs-on: macos-26[\s\S]*timeout-minutes: 55/u);
  assert.match(iphone,/artifact-ids: \$\{\{ needs\.bundle\.outputs\.publisher-bundle-id \}\}\s+digest-mismatch: error\s+path: iphone-cold\/dist[\s\S]*node scripts\/verify-dist\.mjs[\s\S]*npx playwright install "\$ENGINE"/u);
  for(const [id,[lane,script]] of Object.entries(tests)){
   const matches=steps.filter(s=>s.includes('\n        id: '+id+'\n'));
@@ -202,8 +202,8 @@ test('ARM is admitted before any competing Intel desktop job and no required res
  assert.match(desktop,/^    needs: \[bundle, public-publisher-native\]$/mu);
  assert.ok(desktop.includes("    if: ${{ !cancelled() && needs.bundle.result == 'success' }}"));
  assert.match(arm,/^    needs: bundle$/mu);
- assert.match(arm,/^    runs-on: macos-latest$/mu);
+ assert.match(arm,/^    runs-on: macos-26$/mu);
  assert.equal([...workflow.matchAll(/runner: macos-26-intel/gu)].length,5);
- assert.equal([...workflow.matchAll(/^    runs-on: macos-latest$/gmu)].length,1);
+ assert.equal([...workflow.matchAll(/^    runs-on: macos-26$/gmu)].length,1);
  assert.match(workflow,/offline-regression:[\s\S]*test "\$BROWSER_RESULT" = success[\s\S]*test "\$NATIVE_RESULT" = success/u);
 });

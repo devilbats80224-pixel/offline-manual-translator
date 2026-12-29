@@ -87,8 +87,8 @@ try{
     assert.deepEqual(await p.evaluate(()=>window.revisionProbe),{count:'正文 1 / 8'},'page three draft starts before page two publishes');
     assert.doesNotMatch(drafts[2],/已經撤銷的舊修正/u);
     assert.match(drafts[2],/中文說明/u);
-    await expect(p.locator('#memory-status')).toContainText('已清除本機');
-    assert.equal((await p.evaluate(readVetted)).cleared,true,'Revocation is also durably tombstoned');
+    await expect(p.locator('#memory-status')).toContainText('已移至本機回收區');
+    assert.ok((await p.evaluate(readVetted)).recycle?.length>0,'Revocation is durably stored outside active lookup');assert.equal(await p.evaluate(readVetted,'corrections'),'');
    }
    await p.locator('#pdf-compare-page').selectOption('3');
    await p.locator('#pdf-compare-stage[data-ready="true"][data-page="3"]').waitFor({timeout:10000});

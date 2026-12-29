@@ -12,17 +12,29 @@ export function encodeLiteReadingCatalogue(raw){
  const minified=JSON.stringify(JSON.parse(raw));
  return gzipSync(Buffer.from(minified),{level:9}).toString('base64');
 }
+// Keep the source module and freeze/composited semantics untouched. Only its
+// generated JSON array literal uses the same existing Lite data transport.
+const imageReadingCatalogue='src/public-technical-image-reading-catalog.mjs';
+export function packLiteImageReadingCatalogue(raw){
+ const literal=/^export const publicImageReadingCatalog=freeze\(\[\.\.\.(\[.*\]),\.\.\.publicCompositedSourceClaims\]\);$/gmu;
+ const matches=[...raw.matchAll(literal)];if(matches.length!==1)throw Error('Lite image reading catalogue literal shape changed');
+ const packed=encodeLiteReadingCatalogue(matches[0][1]);
+ const decode='JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob('+JSON.stringify(packed)+'),c=>c.charCodeAt(0)))))';
+ return 'import {gunzipSync,strFromU8} from "fflate";\n'+raw.replace(literal,()=> 'export const publicImageReadingCatalog=freeze([...'+decode+',...publicCompositedSourceClaims]);');
+}
 export function liteCataloguePlugin(){
- const allowed=new Set(liteReadingCatalogues.map(p=>path.resolve(p)));
+ const image=path.resolve(imageReadingCatalogue),allowed=new Set([...liteReadingCatalogues.map(p=>path.resolve(p)),image]);
  return {name:'lite-lossless-reading-catalogue',setup(api){
-  api.onResolve({filter:/^\.\/public-(?:reconstructed-body-catalog|technical-phrase-pack)\.json$/},args=>{
+  api.onResolve({filter:/^\.\/public-(?:(?:reconstructed-body-catalog|technical-phrase-pack)\.json|technical-image-reading-catalog\.mjs)$/},args=>{
    const target=path.resolve(args.resolveDir,args.path);
    if(!allowed.has(target))return;
    return {path:target,namespace:'lite-reading-catalogue'};
   });
   api.onLoad({filter:/.*/,namespace:'lite-reading-catalogue'},async args=>{
    if(!allowed.has(args.path))throw Error('Lite reading catalogue scope mismatch');
-   const packed=encodeLiteReadingCatalogue(await readFile(args.path,'utf8'));
+   const raw=await readFile(args.path,'utf8');
+   if(args.path===image)return {loader:'js',resolveDir:path.dirname(args.path),contents:packLiteImageReadingCatalogue(raw)};
+   const packed=encodeLiteReadingCatalogue(raw);
    return {loader:'js',resolveDir:path.resolve('.'),contents:'import {gunzipSync,strFromU8} from "fflate";export default JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob('+JSON.stringify(packed)+'),c=>c.charCodeAt(0)))));'};
   });
  }};

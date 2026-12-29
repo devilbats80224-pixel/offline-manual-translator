@@ -102,3 +102,31 @@ test('only a potentially applicable verified scope can block prepared previews',
  assert.equal(hasScopedCorrections(memory,'fab:amat-endura-degas'),true);
  assert.equal(hasScopedCorrections(memory,'fab:amat-endura-preclean'),false);
 });
+
+test('actual explicit correction editors distinguish retained session-only approval from a rejected durable or busy save',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const functions=source.slice(source.indexOf('async function saveCorrections('),source.indexOf('memoryOption.checkbox.onchange='));
+ const region=source.slice(source.indexOf("$('region-remember').onclick="),source.indexOf("$('region-save').onclick="));
+ const entry={scope:'fab:document-'+'a'.repeat(64),source:en,translation:zh};
+ const simulate=({checked,pending=false,reject=false})=>{
+  const memoryOption={checkbox:{checked}},nodes={'region-source':{value:en},'region-translation':{value:zh},'region-status':{},'region-remember':{}};
+  const env={memoryOption,rememberCorrection,serializeCorrections,fullSopOffline:false,memoryPending:pending,localCache:new Map(),refreshMemory(){},queueFolderBackup(){},loadVettedMemory:async()=>{},vettedMemory:{async save(){if(reject)throw new DOMException('Rejected','InvalidStateError');}},repairDraft:{j:{}},regionBusy:false,memoryScopeFor:()=>entry.scope,$:id=>nodes[id]};
+  return new Function(...Object.keys(env),`
+   let corrections=[];
+   ${functions}
+   ${region}
+   return {save:async()=>{await $('region-remember').onclick();return $('region-status').textContent;},active:()=>corrections};
+  `)(...Object.values(env));
+ };
+ const off=simulate({checked:false});
+ assert.match(await off.save(),/本次已記住.*未保存到瀏覽器/u);
+ assert.deepEqual(off.active(),[entry]);
+ const busy=simulate({checked:false,pending:true});
+ assert.match(await busy.save(),/請重新核對/u);
+ assert.deepEqual(busy.active(),[]);
+ const denied=simulate({checked:true,reject:true});assert.match(await denied.save(),/請重新核對/u);
+ const durable=simulate({checked:true});assert.match(await durable.save(),/已記住這個原句和修正/u);
+ assert.match(source,/hint\.textContent=await explicitCorrectionMessage\(/u);
+ assert.match(source,/\$\('region-status'\)\.textContent=await explicitCorrectionMessage\(/u);
+});
