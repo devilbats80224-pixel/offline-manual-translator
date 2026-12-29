@@ -139,7 +139,7 @@ export async function prepareReviewedOmissionGraphSession({source,sourceSha,sele
   }});
  }catch{return null;}
 }
-export async function proveNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false,privateOmissionSession}={}){
+// Private propagation of a fully reverified clean omission graph. Public\n// proof fields never identify a token; only the actual proof object does.\nconst nativeCertifiedCleanGraphs=new WeakMap();\nexport function readNativeCertifiedCleanGraphWitness(proof){try{const r=nativeCertifiedCleanGraphs.get(proof);return r?.certified===true&&r.current()?proof:null;}catch{return null;}}\nexport async function proveNativeOriginalResourcePreservation({source,sourceSha,candidate,selectedPage,current=()=>false,privateOmissionSession}={}){
  try{
   if(!plainBytes(source)||!plainBytes(candidate)||source===candidate||source.buffer===candidate.buffer||source.length<1||source.length>limit||candidate.length<1||candidate.length>source.length+8*contentBytes||
     typeof sourceSha!=='string'||!/^[a-f0-9]{64}$/u.test(sourceSha)||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
@@ -202,9 +202,18 @@ export async function proveNativeOriginalResourcePreservation({source,sourceSha,
   }
   const originalGraphSHA=session?.originalGraphSHA??await textHash(JSON.stringify([...old.signatures].sort(([a],[b])=>order(a,b)))),candidateSHA=await hash(b);
   if(!live())return null;
-  return Object.freeze({sourceSha,candidateSHA,selectedPage,originalGraphSHA,originalRefs:old.refs,candidateRefs:now.refs,originalStreamBytes:old.bytes,nonselectedPages:old.pageRefs.length-1,
+  const result=Object.freeze({sourceSha,candidateSHA,selectedPage,originalGraphSHA,originalRefs:old.refs,candidateRefs:now.refs,originalStreamBytes:old.bytes,nonselectedPages:old.pageRefs.length-1,
    originalObjectsPreserved:true,originalResourcesPreserved:true,nonselectedPagesPreserved:true,metadataPreserved:true,selectedContentReferencesChanged:fresh.length,
    sourceOnly:true,paintAuthority:false,selectedContentAcceptance:'unknown',physicalAcceptance:'held'});
+  // The actual direct omission proof owns the complete clean canonical
+  // graph. Retain hashes/measurements and the existing raw custody lease,
+  // not enlarged generic limits or a caller-provided clean graph.
+  if(!session&&fresh.length){
+   const cleanGraphSHA=await textHash(JSON.stringify([...now.signatures].sort(([a],[b])=>order(a,b))));
+   if(!live())return null;
+   nativeCertifiedCleanGraphs.set(result,{certified:!!certificate,cleanSHA:candidateSHA,selectedPage,cleanBytes:b.length,graphSHA:cleanGraphSHA,trailerSHA:now.trailerSHA,nodes:now.nodes,refs:now.refs,rawBytes:now.bytes,maxObjectNodes:now.maxObjectNodes,current:live});
+  }
+  return result;
  }catch{return null;}
 }
 
@@ -669,7 +678,7 @@ const opticalGraphImageBindings=new WeakMap(),opticalImageCopiesBindings=new Wea
 // matching raw stream may share its original digest only after literal
 // byte equality. No original/candidate reference, resource or trailer is
 // granted authority by this private comparison.
-function pairedOpticalCanonicalVisitors(old,now,sourceLimit,withinBudget){
+function pairedOpticalCanonicalVisitors(old,now,sourceLimit,withinBudget,certifiedBudget=null){
  let paired=null,streamAt=0,batch=[],markers=new Map(),markerCount=0;
  const flush=async()=>{
   if(!batch.length)return;if(!withinBudget())throw Error('preservation-bound');
@@ -685,8 +694,8 @@ function pairedOpticalCanonicalVisitors(old,now,sourceLimit,withinBudget){
  const candidateDigest=async bytes=>{
   if(!paired)return hash(bytes);const v=paired[streamAt++];if(!v||!equalReviewedFixedBytes(v.bytes,bytes))throw Error('stream-content-changed');return v.marker;
  };
- const av=objectSignatureVisitor(old.objects,new Set([old.selectedRef]),sourceLimit,true,withinBudget,originalDigest),
-  bv=objectSignatureVisitor(now.objects,new Set([now.selectedRef]),sourceLimit+8*contentBytes,true,withinBudget,candidateDigest);
+ const av=objectSignatureVisitor(old.objects,new Set([old.selectedRef]),sourceLimit,true,withinBudget,originalDigest,certifiedBudget?.old??null),
+  bv=objectSignatureVisitor(now.objects,new Set([now.selectedRef]),sourceLimit+8*contentBytes,true,withinBudget,candidateDigest,certifiedBudget?.now??null);
  const compare=async keys=>{
   if(!keys.length||keys.length>32||!withinBudget())return null;
   const pending=[];markers=new Map();markerCount=0;
@@ -704,14 +713,16 @@ function pairedOpticalCanonicalVisitors(old,now,sourceLimit,withinBudget){
  };
  return {av,bv,compare};
 }
-async function proveChunkedRoleCarrier({clean,cleanSha,candidate,selectedPage,current=()=>false,captureImageCopies=false,cleanRefCount=null,onRefusal}={},opticalRows=0){
+async function proveChunkedRoleCarrier({clean,cleanSha,candidate,selectedPage,current=()=>false,captureImageCopies=false,cleanRefCount=null,cleanGraphWitness=null,onRefusal}={},opticalRows=0){
  let phase='input',deadline=0,complete=false;
  try{
   if(!plainBytes(clean)||!plainBytes(candidate)||clean===candidate||clean.buffer===candidate.buffer||clean.length<1||clean.length>limit||candidate.length<1||candidate.length>clean.length+8*contentBytes||!Number.isSafeInteger(selectedPage)||typeof current!=='function')return null;
   if(captureImageCopies!==false&&(!opticalRows||captureImageCopies!==true||!reviewedFixedBytes(clean)||!reviewedFixedBytes(candidate)))return null;
   if(opticalRows&&cleanRefCount!==null&&(!Number.isSafeInteger(cleanRefCount)||cleanRefCount<1||cleanRefCount>maxRefs*chunkBatches))return null;
+  const certified=cleanGraphWitness===null?null:nativeCertifiedCleanGraphs.get(cleanGraphWitness);
+  if(cleanGraphWitness!==null&&(!opticalRows||!certified||certified.selectedPage!==selectedPage||certified.cleanSHA!==cleanSha||certified.cleanBytes!==clean.length||certified.refs!==cleanRefCount||!certified.current()))return null;
   deadline=performance.now()+chunkDeadlineMs;const a=clean.slice(),b=candidate.slice();let valid=true;
-  const withinBudget=()=>valid&&performance.now()<deadline,live=()=>{try{return valid=withinBudget()&&current()===true&&unchanged(clean,a)&&unchanged(candidate,b)&&(!opticalRows||withinBudget());}catch{return valid=false;}};
+  const withinBudget=()=>valid&&performance.now()<deadline,live=()=>{try{return valid=withinBudget()&&current()===true&&(!certified||certified.current()===true)&&unchanged(clean,a)&&unchanged(candidate,b)&&(!opticalRows||withinBudget());}catch{return valid=false;}};
   phase='source-digest';if(!live()||await hash(a)!==cleanSha||!live())return null;
   phase='document-load';const scheduler=opticalRows&&cleanRefCount!==null?{parseSpeed:maxRefs*chunkBatches}:{};
   const ad=await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true,...scheduler}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true,...scheduler});if(!live())return null;
@@ -767,8 +778,30 @@ async function proveChunkedRoleCarrier({clean,cleanSha,candidate,selectedPage,cu
    if(exactFresh.size!==freshSet.size||[...exactFresh].some(k=>!freshSet.has(k)))return null;
   }
   if(reachable.size!==fresh.length||!live())return null;
-  phase='original-objects';const paired=opticalRows&&reviewedFixedBytes(a)&&reviewedFixedBytes(b)?pairedOpticalCanonicalVisitors(old,now,a.length,withinBudget):null,
-   av=paired?.av??objectSignatureVisitor(old.objects,new Set([old.selectedRef]),a.length,true,withinBudget),bv=paired?.bv??objectSignatureVisitor(now.objects,new Set([now.selectedRef]),a.length+8*contentBytes,true,withinBudget),chunks=[];
+  phase='original-objects';let certifiedBudget=null;
+  if(certified){
+   // Independently re-read the full clean graph with the private omission
+   // witness's exact measured bound. This includes selected /Resources.
+   const checked=await objectInventory(ad,selectedPage,a.length,false,maxRefs,withinBudget,null,null,{nodes:certified.nodes,maxObjectNodes:certified.maxObjectNodes});
+   if(!checked||checked.refs!==certified.refs||checked.nodes!==certified.nodes||checked.bytes!==certified.rawBytes||checked.maxObjectNodes!==certified.maxObjectNodes||checked.trailerSHA!==certified.trailerSHA||await textHash(JSON.stringify([...checked.signatures].sort(([a],[b])=>order(a,b))))!==certified.graphSHA||!live())return null;
+   // The existing append canonicalization removes exactly the selected
+   // page's /Resources in addition to /Contents; measure that projection
+   // on the same parsed selected object, within original generic bounds.
+   const selected=new Set([old.selectedRef]),pageObject=old.objects.get(old.selectedRef);
+   const full=objectSignatureVisitor(old.objects,selected,a.length,false,withinBudget),projected=objectSignatureVisitor(old.objects,selected,a.length,true,withinBudget);
+   await full.signature(old.selectedRef,pageObject);await projected.signature(old.selectedRef,pageObject);
+   const removedNodes=full.nodes()-projected.nodes(),removedBytes=full.bytes()-projected.bytes();
+   if(removedNodes<0||removedBytes<0||removedNodes>=certified.nodes||removedBytes>certified.rawBytes||!live())return null;
+   const projectedNodes=certified.nodes-removedNodes,projectedBytes=certified.rawBytes-removedBytes;
+   // Only the already independently validated fresh image/SMask/wrapper
+   // set receives an exact measured node delta, not a guessed allowance.
+   const freshVisitor=objectSignatureVisitor(now.objects,new Set([now.selectedRef]),a.length+8*contentBytes,true,withinBudget);
+   for(const key of fresh)await freshVisitor.signature(key,now.objects.get(key));
+   if(!freshVisitor.nodes()||!live())return null;
+   certifiedBudget={old:{nodes:projectedNodes,maxObjectNodes:certified.maxObjectNodes},now:{nodes:projectedNodes+freshVisitor.nodes(),maxObjectNodes:Math.max(certified.maxObjectNodes,freshVisitor.maxObjectNodes())},oldBytes:projectedBytes,newBytes:projectedBytes+freshVisitor.bytes()};
+  }
+  const paired=opticalRows&&reviewedFixedBytes(a)&&reviewedFixedBytes(b)?pairedOpticalCanonicalVisitors(old,now,a.length,withinBudget,certifiedBudget):null,
+   av=paired?.av??objectSignatureVisitor(old.objects,new Set([old.selectedRef]),a.length,true,withinBudget,hash,certifiedBudget?.old??null),bv=paired?.bv??objectSignatureVisitor(now.objects,new Set([now.selectedRef]),a.length+8*contentBytes,true,withinBudget,hash,certifiedBudget?.now??null),chunks=[];
   let compared=0,verified=0;
   for(let start=0;start<old.keys.length;start+=maxRefs){
    const keys=old.keys.slice(start,start+maxRefs),pairs=[];if(chunks.length>=chunkBatches||!keys.length||start!==compared||!live())return null;
@@ -779,6 +812,7 @@ async function proveChunkedRoleCarrier({clean,cleanSha,candidate,selectedPage,cu
   if(compared!==old.keys.length||chunks.reduce((n,c)=>n+c.count,0)!==compared||!live())return null;
   phase='fresh-objects';const freshSignatures=[];for(const k of fresh){if(!withinBudget())return null;freshSignatures.push([k,await bv.signature(k,now.objects.get(k))]);verified++;}
   phase='trailer';const trailer=await av.trailer(ad);if(trailer!==await bv.trailer(bd)||verified!==now.keys.length||!live())return null;
+  if(certifiedBudget&&(av.nodes()!==certifiedBudget.old.nodes||bv.nodes()!==certifiedBudget.now.nodes||av.bytes()!==certifiedBudget.oldBytes||bv.bytes()!==certifiedBudget.newBytes))return null;
   phase='final-manifest';const originalGraphSHA=await textHash(JSON.stringify(['native-chunked-carrier-v1',chunks,trailer])),freshSHA=await textHash(JSON.stringify(freshSignatures)),candidateSHA=await hash(b);if(!live())return null;
   const proof=Object.freeze({candidateSHA,originalGraphSHA,freshSHA,originalRefs:compared,candidateRefs:verified,chunks:Object.freeze(chunks),freshRefs:fresh.length,nonselectedPages:old.pageRefs.length-1,originalObjectsPreserved:true,nonselectedPagesPreserved:true,oldResourcesPreserved:true,sourceOnly:true,paintAuthority:false,physicalAcceptance:'held'});
   // A private one-use continuation of this independent exact parse.

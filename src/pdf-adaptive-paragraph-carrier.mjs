@@ -206,7 +206,7 @@ export function matchesAdaptiveTargetReadback(additions,lines,target){
 export function bindAdaptiveCarrierSourceCurrent({source,sourceLease,sourceProof,originalBytes,cleanBytes,signal}={}){
  try{
   if(!Object.isFrozen(sourceProof)||!bytes(source)||!bytes(originalBytes)||!bytes(cleanBytes)||typeof sourceLease?.current!=='function')return null;
-  const ownerCurrent=ownData(sourceProof,'current'),cleanPdf=ownData(sourceProof,'cleanPdf');
+  const ownerCurrent=ownData(sourceProof,'current'),cleanPdf=ownData(sourceProof,'cleanPdf'),cleanGraphWitness=ownData(sourceProof,'cleanGraphWitness');
   if(typeof ownerCurrent!=='function'||!bytes(cleanPdf))return null;
   const keys=['sourceSha','sourceRowSha','sourceOrdinal','sourceAnchorSha','draftOnly','semanticApproved','previewMeasuredOverlap','recoveredSourceRole','recoveredGroupAnchorSha','ownerRole','sourceGroupSha','members','cleanSha','cleanRefCount','targetSha','target','page','sourceScopes','protectedScopes','selectedItems','sourceShowGroups','sourceShowHashes','sourceOperatorCount','sourceShowOpCode','sourceMicroUnitRows','sourceUnderlineGroups','sourceUnderlineHashes','sourceUnderlineOpCode','sourceRasterCount','sourceRasterOps','sourceDisplayDependencyOpCode','baseStyle','styles','area','nominalSize','authoredBackground'];
   // The actual private source view recursively freezes its metadata.
@@ -228,7 +228,7 @@ export function bindAdaptiveCarrierSourceCurrent({source,sourceLease,sourceProof
   };
   const immutable=keys.every(k=>{const d=Object.getOwnPropertyDescriptor(sourceProof,k);return !d||Object.hasOwn(d,'value')&&frozenMetadata(d.value);});
   const shape=()=>JSON.stringify(keys.map(k=>ownData(sourceProof,k))),stamp=immutable?null:shape();
-  const fixed=()=>sourceLease.current()===true&&equalReviewedFixedBytes(source,originalBytes)&&ownData(sourceProof,'cleanPdf')===cleanPdf&&equalReviewedFixedBytes(cleanPdf,cleanBytes)&&ownData(sourceProof,'current')===ownerCurrent&&(immutable||shape()===stamp);
+  const fixed=()=>sourceLease.current()===true&&equalReviewedFixedBytes(source,originalBytes)&&ownData(sourceProof,'cleanPdf')===cleanPdf&&ownData(sourceProof,'cleanGraphWitness')===cleanGraphWitness&&equalReviewedFixedBytes(cleanPdf,cleanBytes)&&ownData(sourceProof,'current')===ownerCurrent&&(immutable||shape()===stamp);
   let valid=true;return ()=>{try{return valid=valid&&!signal?.aborted&&fixed()&&ownerCurrent()===true&&!signal?.aborted&&fixed();}catch{return valid=false;}};
  }catch{return null;}
 }
@@ -446,7 +446,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!stage('adaptive-target-visible'))return null;
   const visible=await paint(rows);if(!visible||!current()||visible.rows.length!==rows.length||visible.rows.some((r,i)=>!same(r.placement,rows[i].placement)||r.localized!==rows[i].localized||!same(r.box,rows[i].box)))return null;
   if(!stage('adaptive-preview-optical-graph'))return null;
-  const candidateSha=await digest(visible.visiblePdf),graph=await proveAdaptiveOpticalCarrierPreservation({clean:cleanBytes,cleanSha:sourceProof.cleanSha,candidate:visible.visiblePdf,selectedPage:sourceProof.page,opticalRows:rows.length,cleanRefCount:sourceProof.cleanRefCount??null,current,captureImageCopies:true,onRefusal:r=>{const phases=['input','source-digest','document-load','inventory','content-closure','resource-closure','optical-closure','original-objects','fresh-objects','trailer','final-manifest'];if(phases.includes(r.phase)&&['held','deadline'].includes(r.reason))stage('adaptive-preview-optical-graph-'+r.phase+'-'+r.reason);}});
+  const candidateSha=await digest(visible.visiblePdf),graph=await proveAdaptiveOpticalCarrierPreservation({clean:cleanBytes,cleanSha:sourceProof.cleanSha,candidate:visible.visiblePdf,selectedPage:sourceProof.page,opticalRows:rows.length,cleanRefCount:sourceProof.cleanRefCount??null,cleanGraphWitness:sourceProof.cleanGraphWitness??null,current,captureImageCopies:true,onRefusal:r=>{const phases=['input','source-digest','document-load','inventory','content-closure','resource-closure','optical-closure','original-objects','fresh-objects','trailer','final-manifest'];if(phases.includes(r.phase)&&['held','deadline'].includes(r.reason))stage('adaptive-preview-optical-graph-'+r.phase+'-'+r.reason);}});
   if(!graph||graph.candidateSHA!==candidateSha||!current()||!stage('adaptive-preview-optical-graph-current'))return null;
   // Immediately extract exact isolated optical image resources from
   // the independently parsed graph while it is current, then release
