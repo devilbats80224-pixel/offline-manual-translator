@@ -8,6 +8,7 @@ import {readStableBodyCarryData} from './pdf-preview-scope.mjs';
 // until the normal worker/host Preview and Save receipt checks admit it.
 import {planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy,prepareAdaptiveParagraphPixelOccupancy,proveAdaptiveParagraphFramesStreaming,deriveAdaptiveParagraphBackdrop,clipAdaptivePreviewFrame,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes,deriveRecoveredRecordedSourceScopes} from './pdf-paragraph-reflow.mjs';
 import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,appendNativeLogicalRoleImageOperators,scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
+import {encodeNativeUniformPalettePng} from './native-uniform-palette-png.mjs';
 import {captureOrdinaryAdaptiveSourceBytes,readAdaptiveParagraphSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {PDFDocument} from 'pdf-lib';
 import {readReviewedSingletonPageAtScale,readReviewedSingletonHostPageAtScale,readReviewedVisiblePreviewPageAtScale,readReviewedVisiblePreviewFrameGeometry,readAdaptiveAuthoredSourcePageAtScale,readRetainedAdaptiveAuthoredSourcePageAtScale,releaseRetainedAdaptiveAuthoredReadback,prepareAdaptiveAuthoredSourceFilterSession,prepareAdaptiveOpticalTargetImageSession,prepareAdaptiveDirectGlyphLayerRenderSession,prepareReviewedSingletonHostRasterContext} from './pdf-native-display-replacement.mjs';
@@ -102,7 +103,12 @@ export async function rasterizeAdaptiveStyledRows({rows,createCanvas,current,enc
     for(let i=3;i<pixels.length;i+=4)if(pixels[i]){const xx=(i-3)/4%w,yy=Math.floor((i-3)/4/w);if(xx<2||xx>=w-2||yy<2||yy>=h-2)return null;count++;}
     if(policy?count<1:count<12||count>w*h*.55)return null;
     if(captureAlpha){const alpha=new Uint8Array(w*h);for(let k=0;k<alpha.length;k++){const p=k*4,a=pixels[p+3];if(a&&(pixels[p]!==0||pixels[p+1]!==0||pixels[p+2]!==0))return null;alpha[k]=a;}actualTiles.push(Object.freeze({x:l,y:b,drawWidth:w/4,drawHeight:h/4,width:w,height:h,ink:'#000000',alpha}));}
-    if(encodePNG){if(typeof canvas.toBlob!=='function')return null;const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;const encoded=new Uint8Array(await png.arrayBuffer());if(!reviewedFixedBytes(encoded)||!encoded.length||encoded.length!==png.size||!current())return null;pngs.push(encoded);}
+    if(encodePNG){
+     if(policy?.styleProjection==='authored-uniform-owner'&&policy.palette.length===1){
+      const encoded=encodeNativeUniformPalettePng({pixels,width:w,height:h,ink:policy.palette[0],current});
+      if(!encoded||!reviewedFixedBytes(encoded)||!current())return null;pngs.push(encoded);
+     }else{if(typeof canvas.toBlob!=='function')return null;const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!png||png.size>4*1024*1024||!current())return null;const encoded=new Uint8Array(await png.arrayBuffer());if(!reviewedFixedBytes(encoded)||!encoded.length||encoded.length!==png.size||!current())return null;pngs.push(encoded);}
+    }
     opticalTiles.push({box:[l,b,l+w/4,b+h/4],width:w,height:h});
     const lineRow={box:row.box,localized:row.localized,placement:row.placement,measure:ch=>combined.get(ch)};
     out.push(lineRow);

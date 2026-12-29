@@ -283,3 +283,25 @@ test('ordinary uniform physical proof binds same private policy and source token
   f.body.result[f.ordinal]='替代內容';assert.equal(await proveAdaptiveParagraphFramesStreaming(args),null);f.body.result[f.ordinal]=target;assert.equal(await proveAdaptiveParagraphFramesStreaming(args),null,'stale ABA held');
  }finally{await f.task.destroy();}
 });
+
+// Real product uniform rasterization uses the actual private authored role;
+// the alpha comes from the independent actual canvas and remains unchanged
+// in the embedded PDF image mask. Neutral encoding keeps the old route.
+test('actual uniform authored rendered PNG preserves exact palette and canvas alpha without changing neutral encoding',async()=>{
+ const f=await actualOwner(false,false,false,true),prior=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{
+  const {rasterizeAdaptiveStyledRows}=await import('../src/pdf-adaptive-paragraph-carrier.mjs'),{PDFRawStream,decodePDFRawStream}=await import('pdf-lib');
+  const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource(f),proof=readAdaptiveParagraphSource(token);assert.ok(proof?.authoredInkPolicy&&proof.current());
+  const target=f.committedTarget,fontFamily='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif',size=12,scope=Object.freeze([20,50,280,90]),x=25,y=65,w=1040,h=160,measure=canvas(8,8).getContext('2d');measure.font=(size*4)+'px '+fontFamily;
+  const width=Math.max(measure.measureText(target).width/4,Array.from(target).reduce((n,ch)=>n+Math.round(measure.measureText(ch).width/(size*4)*1000),0)*size/1000);
+  const mk=ink=>Object.freeze([Object.freeze({text:target,start:0,end:target.length,ink,bold:false,italic:false,advance:0,width})]);
+  const run=mk('#cc3366'),line=Object.freeze({scope,text:target,x,y,size,runs:run}),plan=Object.freeze({complete:true,lines:Object.freeze([line])}),placement={x,y,size};
+  const snapshots=[];let oldEncodeCalls=0;const watched=(a,b)=>{const c=canvas(a,b);if(a===w&&b===h){const g=c.getContext('2d'),read=g.getImageData.bind(g);g.getImageData=(...xs)=>{const r=read(...xs);snapshots.push(new Uint8Array(r.data));return r;};if(typeof c.toBlob==='function'){const old=c.toBlob.bind(c);c.toBlob=(...args)=>{oldEncodeCalls++;return old(...args);};}}return c;};
+  const actual=await rasterizeAdaptiveStyledRows({rows:[{box:scope,localized:target,placement,runs:run}],createCanvas:watched,current:()=>proof.current(),authoredInkPolicy:proof.authoredInkPolicy,authoredTargetPlan:plan});assert.ok(actual&&actual.pngs.length===1&&snapshots.length>=1);
+  const doc=await PDFDocument.create({updateMetadata:false}),page=doc.addPage([300,180]),image=await doc.embedPng(actual.pngs[0]);page.drawImage(image,{x:0,y:0,width:50,height:30});await doc.save({useObjectStreams:false});const im=doc.context.lookup(image.ref),mask=im?.dict.lookup(PDFName.of('SMask'));assert.ok(im instanceof PDFRawStream&&mask instanceof PDFRawStream);
+  const rgb=decodePDFRawStream(im).decode(),alpha=decodePDFRawStream(mask).decode(),original=snapshots.at(-1);assert.equal(alpha.length,original.length/4);let partial=0,positive=0,wrong=0;
+  for(let i=0;i<alpha.length;i++){assert.equal(alpha[i],original[i*4+3],'actual canvas alpha must be unchanged');if(alpha[i]>0){positive++;if(alpha[i]<255)partial++;if(rgb[i*3]!==204||rgb[i*3+1]!==51||rgb[i*3+2]!==102)wrong++;}}
+  assert.ok(positive>0&&partial>0);assert.equal(wrong,0,'actual authored encoded straight RGB palette must be exact');assert.equal(oldEncodeCalls,0,'uniform route never requantizes on canvas encode');
+  const neutral=await rasterizeAdaptiveStyledRows({rows:[{box:scope,localized:target,placement,runs:mk('#000000')}],createCanvas:watched,current:()=>true});assert.ok(neutral&&oldEncodeCalls===1,'neutral uses unchanged existing canvas PNG encoder');
+ }finally{globalThis.ImageData=prior;await f.task.destroy();}
+});
