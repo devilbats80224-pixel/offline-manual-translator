@@ -24,7 +24,7 @@ export function validateLiveManifest(project,live){
  if(project==='translator'&&Object.hasOwn(live,'illustrated_sop')){
   const m=live.illustrated_sop;
   if(!m||typeof m!=='object'||Array.isArray(m)||!Object.hasOwn(m,'sop/index.html')||!Object.hasOwn(m,'sop/style.css')||Object.keys(m).length>200||
-  Object.entries(m).some(([p,h])=>!/^sop\/(?:index\.html|style\.css|images\/[a-z0-9]+(?:-[a-z0-9]+)*\.png)$/u.test(p)||!DIGEST.test(h)))return false;
+  Object.entries(m).some(([p,h])=>!/^sop\/(?:index\.html|history\.html|style\.css|images\/[a-z0-9]+(?:-[a-z0-9]+)*\.png)$/u.test(p)||!DIGEST.test(h)))return false;
   expected.push('illustrated_sop');
  }
  return JSON.stringify(keys)===JSON.stringify(expected.sort())&&SHA.test(live.commit??'')&&config.fields.every(k=>DIGEST.test(live[k]??''));

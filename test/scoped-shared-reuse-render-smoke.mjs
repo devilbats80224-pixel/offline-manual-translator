@@ -129,7 +129,7 @@ try{
  const preview=await verifyPixels('pdf-compare-before','pdf-compare-after');
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
  const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
- await page.locator('#finished-pair summary').click();
+ assert.equal(await page.locator('#finished-pair').isVisible(),false,'legacy two-file comparison is not available in ordinary UI');await page.locator('#finished-pair').evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});await page.locator('#finished-pair summary').click();
  await page.locator('#pair-source').setInputFiles(second);
  await page.locator('#pair-translation').setInputFiles({name:'independent-output.pdf',mimeType:'application/pdf',buffer:bytes});
  await page.locator('#pair-open').click();await imageReady('pair-stage',false);
@@ -194,7 +194,7 @@ try{
   const preview=await read(['pdf-compare-before','pdf-compare-after']);check(preview);
   const [download]=await Promise.all([page.waitForEvent('download',{timeout:35000}),page.locator('#save').click()]);
   const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
-  await page.locator('#finished-pair summary').click();
+  assert.equal(await page.locator('#finished-pair').isVisible(),false,'legacy two-file comparison is not available in ordinary UI');await page.locator('#finished-pair').evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});await page.locator('#finished-pair summary').click();
   await page.locator('#pair-source').setInputFiles(input);
   await page.locator('#pair-translation').setInputFiles({name:'independent-synthetic-paper.pdf',mimeType:'application/pdf',buffer:bytes});
   await page.locator('#pair-open').click();

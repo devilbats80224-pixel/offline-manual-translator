@@ -88,9 +88,11 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
  const using=(mode,fn)=>transact(mode,async db=>fn(db,(await db.get('meta',rootKey))??initial()));
  return {
   close,
-  snapshot:()=>using('readonly',async (db,s)=>{
+  snapshot:({usage=false}={})=>using('readonly',async (db,s)=>{
    const all=await db.all('docs');
-   return {generation:s.generation,legacyBlocked:s.legacyBlocked,corruptCount:all.filter(r=>r.state==='saved'&&!validRecord(r)).length,documents:all.filter(validRecord).map(summary).sort((a,b)=>b.updatedAt-a.updatedAt||a.key.localeCompare(b.key))};
+   // Estimate the already-loaded owned payload; no extra DB scan.
+   let storedBytes=null;if(usage)try{storedBytes=new TextEncoder().encode(JSON.stringify([s,all])).byteLength;}catch{}
+   return {generation:s.generation,legacyBlocked:s.legacyBlocked,corruptCount:all.filter(r=>r.state==='saved'&&!validRecord(r)).length,documents:all.filter(validRecord).map(summary).sort((a,b)=>b.updatedAt-a.updatedAt||a.key.localeCompare(b.key)),...(usage?{storedBytes}:{})};
   }),
   get:identity=>using('readonly',async (db,s)=>{
    const r=id(identity?.key)&&id(identity.fileDigest)&&id(identity.recipe)?await db.get('docs',identity.key):null;

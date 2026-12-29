@@ -13,6 +13,7 @@ import {readApprovedDomainRelation,refreshApprovedDomainReading,canonicalMiraWip
 import {resolveReviewedSourcePage,markReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
+import {mountUtilityPanel,mountRelationBrowser} from './relation-browser.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {publicCatalogKey,publicManualHistoryKey} from './public-catalog.mjs';
 import {publicChemicalKey} from './public-chemical-identity.mjs';
@@ -41,7 +42,7 @@ import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {clearPdfDirectPreview,getPdfDirectPreview,getPdfPreviewOutput,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
-import {reviewedCorpusTerms,verifiedCorpusTermCount} from './verified-corpus-terms.mjs';
+import {reviewedCorpusTerms,verifiedCorpusTermCount,reviewedCorpusRelationRows} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
 import {revalidateReviewedPdfPage,captureReviewedMemorySource,reviewedMemoryOverridePresent,reviewedMemoryShouldRefresh} from './reviewed-memory-revalidation.mjs';
@@ -495,7 +496,8 @@ const learningLabels={
 function refreshLearning(){
  $('learning-count').textContent='本機 '+learning.length+' 筆待確認，不會自動套用。';
  $('learning-export').disabled=!learning.length;
- if(!$('learning-review').open)return;
+ // The optional review is now a section in the flat tools pane, not a details disclosure.
+ if($('learning-review').closest('[hidden]'))return;
  const rows=learning.slice(-25).reverse().map(x=>{
    const li=document.createElement('li');
    const label=learningLabels[x.reason]??'原文條件或譯文待核對';
@@ -518,7 +520,6 @@ function persistLearning(){
  }
  refreshLearning();
 }
-$('learning-review').addEventListener('toggle',refreshLearning);
 learningOption.checkbox.onchange=()=>{
  if(fullSopOffline)return;
  learningOption.write();learningDirty=false;
@@ -737,7 +738,7 @@ async function retrySettledEvidence(){
 }
 const historyOption=storageOption('history-enabled','paperflow.document-history.v1',{defaultEnabled:true});
 const historyStatus=message=>{$('history-status').textContent=message;};
-let historyStore=null;
+let historyStore=null,historyStoredBytes=null;
 const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
  .then(async h=>{
   historyStore=h;
@@ -751,7 +752,8 @@ const historyBootstrap=fullSopOffline?Promise.resolve():openDocumentHistory()
 if(fullSopOffline)$('history-options').hidden=true;
 async function refreshHistory(){
  if(fullSopOffline||!historyStore)return;
- const {generation,documents,corruptCount}=await historyStore.snapshot();
+ const {generation,documents,corruptCount,storedBytes}=await historyStore.snapshot({usage:true});
+ historyStoredBytes=storedBytes;
  $('history-count').textContent='本機有 '+documents.length+' 份翻譯紀錄。'+(corruptCount?' '+corruptCount+' 筆損壞，已排除，不會套用。':'');
  $('history-list').replaceChildren(...documents.map(doc=>{
   const li=document.createElement('li'),b=document.createElement('button'),remove=document.createElement('button');
@@ -762,7 +764,7 @@ async function refreshHistory(){
     const reading=await historyStore.read(doc.key);
     if(!reading){historyStatus('找不到有效的紀錄，沒有顯示或套用損壞資料。');return;}
     const wrap=$('history-reading');wrap.replaceChildren();
-    const title=document.createElement('h3');title.textContent=reading.name;wrap.append(title);
+    const title=document.createElement('h3');title.textContent=reading.name;wrap.append(title,remove);
     if(reading.reviewRequired){
      const explanation=document.createElement('p');explanation.textContent='這份舊譯文可能把「不再使用」翻成「使用」。原紀錄保留，請重新選取同一份原檔，讓新版翻譯後再閱讀或匯出。';
      const reselect=document.createElement('button');reselect.type='button';reselect.textContent='重新選取原檔';reselect.onclick=()=>$('file').click();
@@ -787,15 +789,15 @@ async function refreshHistory(){
    try{const synced=await removeHistoryThenSyncFolder(doc.key,generation);$('history-reading').replaceChildren();await refreshHistory();historyStatus(synced?'已移除；不會從舊暫存還原。':'已從瀏覽器移除；備份資料夾尚未同步。請先重連原資料夾再清除網站資料。');}
    catch{historyStatus('未確認移除，請重新讀取紀錄。');}
   };
-  li.append(b,remove);return li;
+  li.append(b);return li;
  }));
 }
 historyOption.checkbox.onchange=()=>{
  historyOption.write();
  historyStatus(historyOption.checkbox.checked?'已開啟同一瀏覽器的自動翻譯紀錄。':'停止自動保存與自動套用；既有紀錄仍可查看或清除。');
 };
-$('history-clear').onclick=async()=>{
- if(!historyStore||!confirm('清掉所有翻譯紀錄和同檔快取？有連上備份時，已刪紀錄不會從備份還原。原檔和詞庫還在。'))return;
+const clearHistoryRecords=async(confirmed=false)=>{
+ if(!historyStore||!confirmed&&!confirm('清掉所有翻譯紀錄和同檔快取？有連上備份時，已刪紀錄不會從備份還原。原檔和詞庫還在。'))return;
  try{
   const snap=await historyStore.snapshot();
   await protectFolderDeletion({clearDocuments:true},()=>historyStore.clear({generation:snap.generation}));
@@ -804,6 +806,7 @@ $('history-clear').onclick=async()=>{
   $('history-reading').replaceChildren();await refreshHistory();historyStatus('已清除文件紀錄；既有工作不會自動恢復已清除的檔案。');
  }catch{historyStatus('無法確認清除文件紀錄。');}
 };
+$('history-clear').onclick=()=>clearHistoryRecords(false);
 const historyRecipe=()=>document.querySelector('meta[name="paperflow-build"]')?.content;
 async function historyIdentity(j){
  if(!historyStore||!historyOption.checkbox.checked)return null;
@@ -998,7 +1001,7 @@ $('folder-backup-restore').onclick=async()=>{
   };
  }catch(e){folderError(e);}
 };
-const repeatOption=storageOption('repeat-enabled',repeatKey);
+const repeatOption=storageOption('repeat-enabled',repeatKey,{defaultEnabled:historyOption.checkbox.checked});
 let repeatReuseRevision=0;const repeatRevision=()=>repeatReuseRevision;
 window.addEventListener('storage',event=>{if(event.key===repeatKey+'.enabled'||event.key===null)repeatReuseRevision++;});
 if(fullSopOffline){repeatOption.checkbox.checked=false;repeatOption.checkbox.disabled=true;}
@@ -1011,6 +1014,14 @@ repeatOption.checkbox.onchange=async()=>{
  for(const j of jobs)if(await saveRepeat(j,{fromSnapshot:true}))added++;
  if(added&&repeatOption.checkbox.checked)$('repeat-note').textContent='已把目前完成的 '+added+' 份結果存到這個瀏覽器。';
 };
+const savedResults=$('saved-results-enabled');
+function syncSavedResults(){
+ if(!savedResults)return;const h=historyOption.checkbox.checked,r=repeatOption.checkbox.checked;
+ savedResults.checked=h||r;savedResults.indeterminate=h!==r;savedResults.disabled=fullSopOffline||loading||!!running;
+ $('saved-results-note').textContent=h!==r?'保留原有儲存偏好；切換此設定會同步兩項本機保存，不會刪除既有資料。':'不保存原始檔或圖片；不同裝置仍使用隨網站更新的共用詞庫。';
+}
+if(savedResults)savedResults.onchange=async()=>{if(fullSopOffline||loading||running)return;const enabled=savedResults.checked;historyOption.checkbox.checked=repeatOption.checkbox.checked=enabled;historyOption.checkbox.onchange?.();await repeatOption.checkbox.onchange?.();syncSavedResults();};
+syncSavedResults();
 $('repeat-clear').onclick=async()=>{
  if(fullSopOffline)return;
  repeatReuseRevision++;
@@ -1091,7 +1102,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
   const aliases=await repeatLookupKeys(j,{visual:true});
   const pageProof=await sameContextPageProofs(j);
   if(!repeatOption.checkbox.checked)return false;
-  return await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});
+  const saved=await commitRepeatStorage(localStorage,started,key,packed,{aliases,pageProof});if(saved)storageUI?.schedule();return saved;
  }catch{return false;}
 }
 function setButtons(){
@@ -1115,6 +1126,7 @@ function setButtons(){
   $('ocr-save').disabled=loading||!!running;
   $('workspace-save').disabled=syntheticPublic||loading||!!running||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running;
   refreshMemory();
+  syncSavedResults();
   refreshLearning();
   refreshConsentedExcerpts();
   refreshOrdinaryEquipment();
@@ -1648,6 +1660,20 @@ $('profile').addEventListener('change',()=>{
   lastPreset=$('profile').value;$('terms').value=defaultTerms(lastPreset);void saveManualGlossary();
 });
 let engineBoot=null;
+let engineDiagnostic=null;
+const engineDiagnosticKey='paperflow.engine-diagnostic.v1';
+const liteCapabilityMessage=e=>{
+ if(!__LITE__)return '';
+ const message=e?.message;
+ return ["這個桌面瀏覽器或目前網頁不提供本機翻譯。未改用雲端。","Chrome 未回報這頁可以直接使用英翻繁中。此版本不會觸發下載；請改用內嵌完整版，或請 IT 確認 Chrome 的語言包與政策。","此瀏覽器或公司政策不提供英翻繁中。"].includes(message)?message:'';
+};
+const engineErrorKind=e=>e?.name==='TimeoutError'?'timeout':e?.name==='NetworkError'?'transport':e?.name==='InvalidStateError'?'runtime-state':e?.name==='NotSupportedError'||liteCapabilityMessage(e)?'unsupported':e?.name==='AbortError'?'cancelled':'engine-error';
+function recordEngineDiagnostic(stage,error,recovery){
+ engineDiagnostic=Object.freeze({time:new Date().toISOString(),stage,error:engineErrorKind(error),recovery});
+ if(!fullSopOffline&&!contextualSopReceiver)try{localStorage.setItem(engineDiagnosticKey,JSON.stringify(engineDiagnostic));}catch{}
+ const box=$('engine-recovery');box.hidden=recovery==='recovered'||recovery==='automatic-retry'||engineDiagnostic.error==='cancelled';
+ $('engine-error-detail').textContent=recovery==='recovered'?'本機引擎已恢復。':engineDiagnostic.error==='unsupported'?(liteCapabilityMessage(error)||'此瀏覽器無法啟用本機翻譯引擎，請以支援的 Chrome 或 Safari 重新開啟。'):'本機翻譯引擎啟用未完成。原檔與已翻譯結果仍保留，可重試未完成部分。';
+}
 async function ensureEngine(){
   if(session)return session;
   if(engineBoot)return engineBoot;
@@ -1657,12 +1683,25 @@ async function ensureEngine(){
       if(phase==='waiting-for-package')status('正在等本檔案內嵌的翻譯資源讀取完整…');
       else if(name)status('正在讀本檔案內嵌的翻譯資源… '+name);
     };
-    const candidate=await (__LITE__?openEngine(report):openPackagedEngine(openEngine,report));
-    const test=await candidate.translate('Safety check');
-    if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
-    session=candidate;
-    status('本機翻譯已啟用。檔案只在這台電腦處理。');
-    return session;
+    for(let attempt=0;attempt<2;attempt++){
+     let candidate=null,stage='boot';
+     try{
+      candidate=await (__LITE__?openEngine(report):openPackagedEngine(openEngine,report));
+      stage='health';const test=await candidate.translate('Safety check');
+      if(!/[\u3400-\u9fff]/u.test(test))throw Error('本機引擎試譯未回傳中文。');
+      session=candidate;
+      if(engineDiagnostic)recordEngineDiagnostic(engineDiagnostic.stage,{name:engineDiagnostic.error==='timeout'?'TimeoutError':engineDiagnostic.error==='transport'?'NetworkError':engineDiagnostic.error==='runtime-state'?'InvalidStateError':engineDiagnostic.error==='unsupported'?'NotSupportedError':'Error'},'recovered');
+      status('本機翻譯已啟用。檔案只在這台電腦處理。');
+      return session;
+     }catch(error){
+      try{candidate?.close?.();}catch{}
+      // Only a typed boot timeout with no initialized worker may be retried
+      // once. Never repeat an actual source translation or wrong test output.
+      const retry=attempt===0&&stage==='boot'&&!candidate&&error?.name==='TimeoutError';
+      recordEngineDiagnostic(stage,error,retry?'automatic-retry':'manual-retry-needed');
+      if(!retry)throw error;
+     }
+    }
   })();
   engineBoot=start;
   try{return await start;}finally{if(engineBoot===start)engineBoot=null;}
@@ -1671,17 +1710,24 @@ async function translateOnDemand(text,signal){
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
   const engine=await ensureEngine();
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
-  return engine.translate(text,{signal});
+  try{return await engine.translate(text,{signal});}
+  catch(error){
+   if(!signal?.aborted&&['transport','runtime-state','timeout'].includes(engineErrorKind(error))&&session===engine){try{engine.close?.();}catch{}session=null;recordEngineDiagnostic('inference',error,'manual-retry-needed');}
+   throw error;
+  }
 }
 async function prepareEngine(){
   if(loading||running||session)return Boolean(session);
   loading=true;setButtons();
   try{await ensureEngine();}
-  catch(e){status('本機翻譯無法啟用：'+e.message,true);}
+  catch(e){status(liteCapabilityMessage(e)||'本機翻譯無法啟用；請重試或複製診斷資訊。',true);}
   finally{loading=false;setButtons();}
   return Boolean(session);
 }
-$('prep').onclick=prepareEngine;
+$('prep').onclick=async()=>{
+ if(await prepareEngine()&&!fullSopOffline&&!regionBusy&&jobs.some(j=>j.doc&&(!finished(j)||awaitingImages(j))))await runBatch(jobs);
+};
+$('engine-copy').onclick=async()=>{if(!engineDiagnostic)return;try{await navigator.clipboard.writeText(JSON.stringify(engineDiagnostic));$('engine-error-detail').textContent='已複製不含文件內容的診斷資訊。';}catch{$('engine-error-detail').textContent=JSON.stringify(engineDiagnostic);}};
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0,nativeHostPreview=null){
   if(!fullSopOffline)await historyBootstrap;
   const j={id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};jobs.push(j);
@@ -1957,7 +2003,7 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
   if(eligible.every(readyDocument)){
-    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy)await saveHistory(job);}
+    for(const job of eligible){publicCatalog.startFor(job.doc.sections);queuePublicMaintenance(job);if(job.historyLegacy||job.resumed&&!job.historyRestored)await saveHistory(job);}
     status(eligible.some(j=>j.sourceConflictReconciled)?'已沿用核對過的頁面；品名依原文翻譯，料號與數值照錄，請查看需要核對的段落。':eligible.every(j=>j.publicResultRevision)?(eligible.some(j=>j.incomplete)?'已套用網站已校對內容；有些段落仍需完成中文核對，請查看提示。':'已直接顯示網站內建的已校對譯文，未重新翻譯或辨識。'):'已沿用這份原檔上次的本機翻譯結果，未重新翻譯或辨識。仍有未確認的內容時，請核對原文。');
     if(eligible.includes(current)&&readyDocument(current))current?.doc?.prepareReadyNativeSave?.();
     openPdfPreview(current,{automatic:true});return;
@@ -3155,27 +3201,53 @@ $('workspace-open').onchange=async e=>{if(syntheticPublic)return;
   finally{loading=false;redraw();if($('status').dataset.bad!=='true')openPdfPreview(current,{automatic:true});}
 };
 if(memoryPending)memoryBootstrap=loadVettedMemory({retryOpening:true});
+const relationScopeLabel=scope=>{
+ if(/^(?:fab|litho):document-[a-f0-9]{64}$/u.test(scope))return '僅同一份原檔';
+ const titles={'fab:amat-p5000-pecvd':'AMAT P5000／PE-CVD','fab:amat-p5000-chamber-a-teos':'AMAT P5000／腔室 A TEOS','fab:lam-2300-exelan-flex-hotplate-oxide':'Lam 2300 Exelan Flex／氧化物蝕刻熱板'};
+ if(titles[scope])return titles[scope];
+ const m=scope.match(/^fab:amat-endura-(degas|preclean|transfer|buffer)$/u);
+ return m?'AMAT Endura／'+m[1]:'原始核對的適用範圍';
+};
+const builtinRelationRows=[
+ ...['fab','litho'].flatMap(profile=>[...parseGlossary(defaultTerms(profile))].map(([source,target])=>({source,target,kind:'glossary',context:profile==='fab'?'薄膜／電鍍／PM':'黃光／量測／維修'}))),
+ ...reviewedCorpusRelationRows(),
+ ...semiconductorNames.map(row=>({source:row.english,target:row.chinese,kind:'equipment',context:'廠商名稱',url:row.url}))
+];
+const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
+ ...builtinRelationRows,
+ ...corrections.filter(row=>!isLegacyCorrection(row.scope)&&!regionIssues(row.source,row.translation).length).map(row=>({source:row.source,target:row.translation,kind:'local',context:relationScopeLabel(row.scope),pages:Number.isSafeInteger(row.association?.page)?[row.association.page]:[]}))
+],readHeld:()=>automaticMemory.length+corrections.filter(row=>isLegacyCorrection(row.scope)||regionIssues(row.source,row.translation).length).length});
+const onlineMirror=$('online-lookup-mirror');
+if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;onlineMirror.disabled=auto.disabled;onlineMirror.onchange=()=>{if(auto.disabled)return;auto.checked=onlineMirror.checked;auto.onchange?.();};auto.addEventListener('change',()=>onlineMirror.checked=auto.checked);}
+let storageUI=null;
+const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage')void storageUI?.refresh({shared:true});if(kind==='settings')syncSavedResults();if(kind==='tools')refreshLearning();}});
+if(globalThis.MutationObserver&&relationUI){
+ let lastRelationNotice='';const watchRelation=new MutationObserver(()=>{const next=$('memory-count').textContent+'\n'+$('memory-status').textContent;if(next===lastRelationNotice)return;lastRelationNotice=next;if(utilityUI?.current()==='relations')relationUI.render();});
+ for(const id of ['memory-count','memory-status'])watchRelation.observe($(id),{childList:true,characterData:true,subtree:true});
+}
 if(!fullSopOffline){
  void memoryProtection();
- $('storage-management').hidden=false;
- mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,
+ storageUI=mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,
   estimate:()=>navigator.storage?.estimate?.(),
-  folderName:async()=>{await folderBootstrap;return (await folderPref?.remembered())?.name??'';},
-  confirmAction:message=>confirm(message),busy:()=>loading||!!running,
-  groups:{'storage-repeat-size':()=>[repeatStoragePayloadKey(localStorage)],'storage-learning-size':[learningKey],'storage-catalog-size':[publicCatalogKey,publicManualHistoryKey,publicChemicalKey,publicEvidenceKey,publicAcceptedEvidenceKey,publicCandidateEvidenceKey]},
+  usage:()=>({historyBytes:historyStoredBytes,memoryBytes:vettedMemory?.usage()??null}),
+  workingBytes:()=>jobs.length?jobs.reduce((n,j)=>n+(Number.isFinite(j.file?.size)?j.file.size:0),0):null,
+  confirmAction:message=>confirm(message),busy:category=>loading||category==='memory'&&memoryPending||category!=='memory'&&!!running,
+  groups:{
+   cache:()=>[...new Set([repeatKey,repeatStoragePayloadKey(localStorage),learningKey,publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey].filter(k=>typeof k==='string'))],
+   memory:[memoryKey,automaticMemoryKey,publicCatalogKey,publicChemicalKey,publicAcceptedEvidenceKey],
+   settings:[repeatKey+'.enabled',learningKey+'.enabled',memoryKey+'.enabled','paperflow.document-history.v1.enabled','paperflow.public-sentence-translation.v1.enabled',publicCatalogKey+'.auto.enabled','paperflow.folder-backup-drafts.enabled','paperflow.private-repeat-cleared.v1','paperflow.public-sentence-budget.v1',engineDiagnosticKey]
+  },
   actions:{
-   cache:{target:'repeat-clear',status:'repeat-note'},
-   learning:{target:'learning-clear',status:'learning-storage',warning:'清除這個瀏覽器的待確認片段？已核准詞庫及翻譯歷史不受影響。'},
-   catalog:{target:'public-catalog-clear',status:'public-lookup-status',warning:'清除現有查證型錄及來源紀錄？網站內建的詞庫、你的核准詞句及翻譯歷史不受影響。'},
-   history:{target:'history-clear',status:'history-status'},
-   memory:{target:'memory-clear',status:'memory-status',warning:'清掉自訂詞、自動補庫和已存修正？有連上備份時也會同步。已存譯文和內建詞庫還在。'},
-   historySettings:{target:'history-enabled',navigate:true},
-   memorySettings:{target:'memory-enabled',navigate:true},
-   folder:{target:'folder-backup-pick',navigate:true}
+   cache:{warning:'清除暫存快取、待確認片段和可重新查詢的公開來源線索？已存譯文、核准詞庫及原始檔不受影響。',run:async()=>{
+    $('repeat-note').textContent='';$('learning-storage').textContent='';await $('repeat-clear').onclick();await $('learning-clear').onclick();const queries=publicCatalog.clearOwnedPublic('cache');
+    return [$('repeat-note').textContent,$('learning-storage').textContent,queries?'已清除可重查的公開來源暫存。':'未確認清除公開查詢暫存。'].join(' ');
+   }},
+   history:{warning:'清除所有翻譯紀錄與同檔快取？已連接備份時也會同步刪除。原始檔和詞庫不變。',run:async()=>{if(!historyStore)return '翻譯紀錄尚未就緒。';$('history-status').textContent='';await clearHistoryRecords(true);return $('history-status').textContent;}},
+   memory:{warning:'清除本機自訂術語、核准詞句、關聯與已保存型錄？已連接備份時也會同步。內建共用詞庫、原始檔及已存譯文不變。',run:async()=>{if(memoryPending)return '詞庫尚未就緒。';$('memory-status').textContent='';await $('memory-clear').onclick();const known=publicCatalog.clearOwnedPublic('memory');relationUI?.render();return [$('memory-status').textContent,known?'已清除本機查證型錄資料。':'未確認清除本機查證型錄資料。'].join(' ');}}
   }
  });
-}
-status(__LITE__?'只用公司 Chrome 已備妥的英翻繁中。按「啟動翻譯」檢查。':'本檔已內嵌語言模型；不用連網下載。按「啟動翻譯」。');redraw();
+}else $('storage-open').hidden=true;
+status(__LITE__?'選擇文件後將使用裝置端翻譯。':'選擇文件後自動開始；本檔已內嵌語言模型，不用連網下載。');redraw();
 
 const surprise=$('title-surprise'),surpriseTrigger=$('title-surprise-trigger'),surpriseImage=$('title-surprise-image');
 surpriseTrigger.onclick=()=>{

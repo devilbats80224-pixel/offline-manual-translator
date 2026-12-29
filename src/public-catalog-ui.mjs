@@ -225,7 +225,18 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  };
  clear.onclick=()=>{if(!allowNetwork||!allowStorage||busy)return;try{localStorage.removeItem(publicCatalogKey);localStorage.removeItem(publicManualHistoryKey);localStorage.removeItem(publicChemicalKey);localStorage.removeItem(publicEvidenceKey);localStorage.removeItem(publicAcceptedEvidenceKey);localStorage.removeItem(publicCandidateEvidenceKey);rows=[];manualHistory=[];chemicals=[];publicState={history:[],accepted:[]};discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;$('public-excerpt-status').textContent='';queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);showManuals([]);paint();status.textContent='已清除本機查證型錄與公開來源紀錄。';}catch{status.textContent='瀏覽器未允許清除；未變更紀錄。';}};
  paint();
- return {apply:(documentTerms,sections,digest)=>{
+ const resetQueries=()=>{discardExcerpts();excerptEpoch++;triedExcerpts.clear();excerptBudget.clear();servedDocuments.clear();excerptTurn=0;queuedDocuments.clear();if(currentSections)attempts.delete(currentSections);};
+ const clearOwnedPublic=kind=>{if(!allowNetwork||!allowStorage||busy)return false;try{
+  if(kind==='cache'){
+   for(const key of [publicManualHistoryKey,publicEvidenceKey,publicCandidateEvidenceKey])localStorage.removeItem(key);
+   manualHistory=[];publicState=loadPublicResearchState(localStorage);resetQueries();$('public-excerpt-status').textContent='';showManuals([]);
+  }else if(kind==='memory'){
+   for(const key of [publicCatalogKey,publicChemicalKey,publicAcceptedEvidenceKey])localStorage.removeItem(key);
+   rows=[];chemicals=[];publicState=loadPublicResearchState(localStorage);resetQueries();
+  }else return false;
+  paint();return true;
+ }catch{return false;}};
+ return {clearOwnedPublic,apply:(documentTerms,sections,digest)=>{
   const out=applyCatalogFacts(documentTerms,sections,rows);
   for(const [key,value] of applyVerifiedChemicalTerms(sections,chemicals))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);
   for(const [key,value] of applyCorroboratedPublicTerms(digest,sections,publicState.history,publicState.accepted))if(!out.has(key)&&!out.conflicts.has(key))out.set(key,value);

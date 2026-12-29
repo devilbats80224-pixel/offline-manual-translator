@@ -1,5 +1,7 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';
-import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';import {createHash} from 'node:crypto';
+import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,currentUtilityGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
+import {currentGuideNames,validateCurrentUtilityManifest,verifyGuideScreenshot} from '../scripts/current-utility-guide-manifest.mjs';
+const H=b=>createHash('sha256').update(b).digest('hex');
 const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
 const isRetina=receipt.schema==='translator-retina-guide-manifest-v2';
 if(!isRetina)test('verified guide only stages exact real public manual and unchanged settings assets and independent live readback',async()=>{
@@ -12,7 +14,7 @@ if(!isRetina)test('verified guide only stages exact real public manual and uncha
   assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),guideFiles.length);
   const change=async url=>new URL(url).pathname.endsWith('01-input-mobile.png')?new Response(Buffer.from('changed')):serve(url);
   await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:change}),/deployed bytes mismatch/);
-  await assert.rejects(stageIllustratedGuide(dir,{shell:join(dir,'build.json')}),/UI source changed/);
+  await assert.rejects(stageIllustratedGuide(dir),/Guide manifest already exists/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 
@@ -36,11 +38,37 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
    await link(join(process.env.SOP_RUNTIME_STAGE,'index.html'),join(dir,'index.html'));
   }
   const compatible=await guideRuntimeForOutput(dir);const files=await guideContents(undefined,{expectedRuntime:compatible});assert.equal(files.size,40);
-  const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,40);assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
+  const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,currentUtilityGuideFiles.length);assert.equal(currentUtilityGuideFiles.length,53);
+  const historical=await readFile(join(dir,'sop/history.html'),'utf8');assert.match(historical,/歷史畫面：保留既有公開手冊實際操作/);assert.equal(historical.replace('<p class="warn">歷史畫面：保留既有公開手冊實際操作與來源版本；本頁不是現行介面。</p>','').replace('以下保留當時工具的操作','以下說明現行工具的操作'),html,'exact original guide retained except explicit historical label');assert.equal(await readFile(join(dir,'sop/index.html'),'utf8'),await readFile(new URL('../illustrated-sop/current-ui.html',import.meta.url),'utf8'));assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
   const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
-  assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),retinaGuideFiles.length);
+  assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),currentUtilityGuideFiles.length);
   const change=async url=>new URL(url).pathname.endsWith('03-region-result-mobile.png')?new Response(Buffer.from('changed')):serve(url);
   await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:change}),/deployed bytes mismatch/);
-  await assert.rejects(stageIllustratedGuide(dir,{shell:join(dir,'build.json')}),/UI source changed/);
+  await assert.rejects(stageIllustratedGuide(dir),/Guide manifest already exists/);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+if(isRetina)test('historical guide does not block an independently verified newer product, and current UI source-only screenshots are exact',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../illustrated-sop/current-ui-capture.json',import.meta.url),'utf8')),rows=validateCurrentUtilityManifest(manifest);assert.equal(rows.size,12);
+ for(const name of currentGuideNames){
+  const raw=await readFile(new URL('../illustrated-sop/images/'+name,import.meta.url));assert.equal(verifyGuideScreenshot(name,raw,rows.get(name)),raw);
+  const broken=Buffer.from(raw);broken[broken.length-1]^=1;assert.throws(()=>verifyGuideScreenshot(name,broken,rows.get(name)),/screenshot mismatch/);
+ }
+ for(const mutate of [v=>v.capture.actual[0].translationClaimed=true,v=>v.capture.actual[1].modelLoaded=true,v=>v.capture.captures[0].geometry[0].actualHit=false,v=>v.capture.captures.pop()]){
+  const bad=structuredClone(manifest);mutate(bad);bad.provenance.receiptSHA=H(JSON.stringify(bad.capture,null,2)+'\n');assert.throws(()=>validateCurrentUtilityManifest(bad),/Current utility guide receipt/);
+ }
+ const dir=await mkdtemp(join(process.cwd(),'.paperflow-illustrated-guide-'));try{
+  const independent=Buffer.from('<!doctype html><title>Independent candidate runtime test only</title>'),mark={commit:'a'.repeat(40),index_sha256:H(independent)};
+  await writeFile(join(dir,'build.json'),JSON.stringify(mark));await writeFile(join(dir,'index.html'),independent);
+  assert.equal((await guideRuntimeForOutput(dir)).index_sha256,receipt.capture.htmlSHA);
+  await writeFile(join(dir,'index.html'),'tampered');await assert.rejects(guideRuntimeForOutput(dir),/independent runtime bytes mismatch/);
+  await writeFile(join(dir,'index.html'),independent);const staged=await stageIllustratedGuide(dir);
+  assert.equal(staged['sop/history.html'],H(await readFile(join(dir,'sop/history.html'))));assert.equal(H(await readFile(new URL('../illustrated-sop/index.html',import.meta.url))),'e3c9f5064e91c2a3623849d24ec85a1bdd6fc7e5d0fb47b307f630a2e76a1484');assert.deepEqual(await readFile(join(dir,'index.html')),independent);
+  assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
+  const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
+  const oldTamper=async url=>new URL(url).pathname.endsWith('03-region-result-mobile.png')?new Response(Buffer.from('tampered old screenshot')):serve(url);
+  const newTamper=async url=>new URL(url).pathname.endsWith('current-storage-mobile.png')?new Response(Buffer.from('tampered current screenshot')):serve(url);
+  await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:oldTamper}),/deployed bytes mismatch/);
+  await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:newTamper}),/deployed bytes mismatch/);
  }finally{await rm(dir,{recursive:true,force:true});}
 });

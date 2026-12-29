@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import tempfile
 import unittest
 import urllib.error
@@ -22,8 +23,8 @@ CTX={"repo":"devilbats80224-pixel/offline-manual-translator","repo_id":42,"run":
 def step(name,result="success"):
     return {"name":name,"status":"completed","conclusion":result,
             "started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:00:05Z"}
-def job(name,attempt=1,runner="macos-26",steps=(),result="success"):
-    return {"id":100+attempt if runner=="macos-26" else 200+attempt,
+def job(name,attempt=1,runner="macos-latest",steps=(),result="success"):
+    return {"id":100+attempt if runner=="macos-latest" else 200+attempt,
             "name":name,"run_id":90,"run_attempt":attempt,"head_sha":"a"*40,
             "runner_id":42,"labels":[runner],"status":"completed","conclusion":result,
             "started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:00:10Z",
@@ -39,6 +40,20 @@ def fixtures(shard="core"):
     return {1:[j,v]},artifacts
 
 class PublisherProofTests(unittest.TestCase):
+    def test_workflow_native_runner_label_matches_proof_verifier(self):
+        # Reproduce real GitHub job metadata from the hosted native lane.
+        # Every existing run/head/attempt and immutable artifact check remains.
+        workflow=(P.parents[1]/".github/workflows/verify.yml").read_text()
+        lane=workflow.split("  public-publisher-native:\n",1)[1]
+        label=re.search(r"^    runs-on: ([a-z0-9-]+)/?$",lane,re.MULTILINE).group(1)
+        jobs,arts=fixtures()
+        jobs[1][0]["labels"]=[label]
+        self.assertIsNotNone(proof.choose(CTX,1,"core",jobs,arts[:1],reuse=False))
+        self.assertIsNotNone(proof.choose(CTX,2,"core",jobs,arts,reuse=True))
+        for wrong in ("macos-26-intel","ubuntu-24.04","macos-26"):
+            jobs[1][0]["labels"]=[wrong]
+            self.assertIsNone(proof.choose(CTX,1,"core",jobs,arts[:1],reuse=False))
+
     def test_exact_prior_success_despite_other_shard_failure(self):
         jobs,arts=fixtures()
         found=proof.choose(CTX,2,"core",jobs,arts,reuse=True)

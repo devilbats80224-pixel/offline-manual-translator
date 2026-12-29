@@ -1,4 +1,4 @@
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream,statSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -32,7 +32,7 @@ async function verifyCatalogReuse(pg,seen){
 
   console.log('catalog coverage: three exact lookup candidates; full known source reuse across two files');
   const clear=pg.locator('#public-catalog-clear');
-  if(await clear.isEnabled())await clear.click();
+  if(await clear.isEnabled())await clear.dispatchEvent('click');
   const priorFile=pg.locator('button.remove').first();
   if(await priorFile.count())await priorFile.click();
   const newPdf=async(lines)=>{
@@ -66,8 +66,8 @@ async function verifyCatalogReuse(pg,seen){
   const after=seen.length;
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.setItem('test-catalog-next-page','true'));
   await pg.reload({timeout:90000});
-  await openAdvanced(pg,'reference-tools');
-  await pg.locator('#public-research summary').click();
+  await openUtility(pg,'tools');
+  
   console.log(device+': reload-complete');
   if(process.env.TEST_FORCE_RETRY==='1'||process.env.TEST_FORCE_INFERENCE_RETRY==='1')await pg.evaluate(()=>sessionStorage.removeItem('paperflow.webkit-engine-owner.v1'));
   phase('second-translation-start');
@@ -117,7 +117,7 @@ async function verifyCatalogReuse(pg,seen){
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
   await pg.locator('button.remove').first().click();
-  await pg.locator('#public-auto').uncheck();
+  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').uncheck();await openUtility(pg,'tools');
   const beforeTip=seen.length;
   await pg.locator('#file').setInputFiles({name:'typed-tip-offline-fixture.pdf',mimeType:'application/pdf',buffer:await newPdf([
    'Foamtec International','HT179080 800 Grit Diamond ScrubTIP','HT179080D 800 Grit Diamond ScrubTIP'])});
@@ -193,8 +193,8 @@ try{
  const page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pageUrl,{timeout:90000});
- await openAdvanced(page,'reference-tools');
-  await page.locator('#public-research summary').click();
+ await openUtility(page,'tools');
+  
  if(process.env.TEST_CATALOG_REUSE_ONLY==='1'){
   await verifyCatalogReuse(page,seen);
   assert.deepEqual(errors,[]);
@@ -238,12 +238,12 @@ try{
   assert.doesNotMatch(req.url,/715149|private/i);
  }
  await page.reload({timeout:90000});
- await openAdvanced(page,'reference-tools');
-  await page.locator('#public-research summary').click();
+ await openUtility(page,'tools');
+  
  assert.match(await page.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
  assert.equal(await page.locator('#public-auto').isChecked(),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
- await page.locator('#public-catalog-clear').click();
+ await page.locator('#public-catalog-clear').dispatchEvent('click');
  assert.equal(await page.locator('#public-catalog-results li').count(),0);
  assert.equal(await page.evaluate(()=>localStorage.getItem('paperflow.verified-public-catalog.v1')),null);
  if(process.env.PUBLIC_SOURCE_PDF){
@@ -264,11 +264,11 @@ try{
   console.log('catalog resume: start resume scenario');
   const pg=await ctx.newPage();
   await pg.goto(pageUrl,{timeout:90000});
-  await openAdvanced(pg,'reference-tools');
-  await pg.locator('#public-research summary').click();
-  await pg.locator('#public-auto').uncheck();
+  await openUtility(pg,'tools');
+  
+  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').uncheck();await openUtility(pg,'tools');
   console.log('catalog resume: prepare offline engine');
-  await (await openAdvanced(pg,'prep')).click();
+  await pg.locator('#prep').dispatchEvent('click');
   await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('啟用'),null,{timeout:90000});
   console.log('catalog resume: offline engine ready');
   await (await openAdvanced(pg,'page-step')).check();
@@ -288,9 +288,9 @@ try{
   assert.equal(await pg.locator('#results pre[data-side=translation]').first().textContent(),before,'Already rendered page unchanged');
   assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 號鑽石研磨墊/);
   assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
-  await pg.locator('#public-catalog-clear').click();
+  await pg.locator('#public-catalog-clear').dispatchEvent('click');
   await pg.locator('button.remove').first().click();
-  await pg.locator('#public-auto').check();
+  await openUtility(pg,'settings');await pg.locator('#online-lookup-mirror').check();await openUtility(pg,'tools');
   await (await openAdvanced(pg,'page-step')).uncheck();
   await pg.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
   await pg.waitForFunction(()=>document.querySelector('#public-lookup-status').textContent.includes('已補入本機型錄'),null,{timeout:35000});

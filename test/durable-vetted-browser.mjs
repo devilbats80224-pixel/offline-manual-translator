@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
@@ -62,15 +63,14 @@ try{
  let p=await open(true);
  assert.equal(JSON.parse(await p.evaluate(readVetted,'corrections')).items[0].translation,zh);
  assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),legacy,'Original remains untouched after verified migration');
- await p.locator('#reference-tools > summary').click();
- await p.getByText('進階：指定現場術語',{exact:true}).click();
+ await openUtility(p,'settings');
  const field=p.locator('#terms');
  await field.fill('vacuum chamber = 真空腔室');
  await field.press('Tab');
  await expect(p.locator('#memory-status')).toContainText('自訂術語已在本機保存');
  const g=await p.evaluate(readVetted,'glossary');
  const history=p.locator('#history-options');
- await history.locator(':scope > summary').click();
+ await openUtility(p,'storage');
  await expect(p.locator('#history-enabled')).toBeChecked();
  await p.locator('#file').setInputFiles(inputs);
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(5,{timeout:25000});
@@ -83,7 +83,7 @@ try{
  assert.equal(await p.locator('#terms').inputValue(),'vacuum chamber = 真空腔室');
  assert.equal(await p.evaluate(readVetted,'glossary'),g);
  assert.equal(JSON.parse(await p.evaluate(readVetted,'corrections')).items[0].translation,zh);
- await p.locator('#history-options > summary').click();
+ await openUtility(p,'storage');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(5);
  for(const [name,_english,translation] of docs){
   await p.locator('#history-list').getByRole('button',{name:new RegExp('^'+name)}).click();
@@ -97,13 +97,18 @@ try{
  await expect(p.locator('#pdf-compare-stage')).toHaveAttribute('data-page','2');
  assert.equal(await p.evaluate(()=>window.testInferencePosts),noWorker,'exact source reopen must not start OCR or model workers for these native PDFs');
  await p.locator('.remove').click();
- await p.locator('#file').setInputFiles(await payload(docs[4],'changed bytes',true));
+ const changedInput=await payload(docs[4],'changed bytes',true);
+ assert.notEqual(sha(changedInput.buffer),sha(inputs[4].buffer));
+ await p.locator('#file').setInputFiles(changedInput);
  await expect(p.locator('.doc-tab[data-stage=ready]')).toHaveCount(1);
  await expect(p.locator('.doc-tab[data-history-restored=true]')).toHaveCount(0);
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(6);
+ const distinct=await p.locator('#history-list button[data-history-key]').evaluateAll(nodes=>nodes.map(n=>n.dataset.historyKey));
+ const stored=await Promise.all(distinct.map(id=>p.evaluate(syntheticHistory,[id,null])));
+ assert.equal(stored.filter(row=>row?.fileDigest===sha(changedInput.buffer)).length,1,'Current exact source gets its own durable history even after content-equivalent cache reuse');
+ assert.equal(stored.filter(row=>row?.fileDigest===sha(inputs[4].buffer)).length,1,'Prior source history remains independently stored');
  await p.locator('.remove').click();
- await p.locator('#reference-tools > summary').click();
- await p.getByText('進階：指定現場術語',{exact:true}).click();
+ await openUtility(p,'settings');
  await p.locator('#terms').fill('vacuum chamber = 真空工作腔');
  await p.locator('#terms').press('Tab');await expect(p.locator('#memory-status')).toContainText('自訂術語已在本機保存');
  await p.locator('#file').setInputFiles(inputs[4]);
@@ -112,7 +117,7 @@ try{
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(7);
  const corrupt=await p.locator('#history-list button[data-history-key]').last().getAttribute('data-history-key');await p.evaluate(storeUpdate,[corrupt,'corrupt']);
  await p.reload({timeout:80000});
- await p.locator('#history-options > summary').click();
+ await openUtility(p,'storage');
  await expect(p.locator('#history-count')).toContainText('1 筆損壞');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(6);
  const example=await PDFDocument.create(),sheet=example.addPage([700,320]),font=await example.embedFont(StandardFonts.Helvetica);
@@ -130,7 +135,7 @@ try{
   exportMeta:{type:'pdf',requiresOriginal:true,pageCount:1,lastPage:1}};
  await p.evaluate(syntheticHistory,[heldKey,old]);
  await p.reload({timeout:80000});
- await p.locator('#history-options > summary').click();
+ await openUtility(p,'storage');
  const held=p.locator('[data-history-key="'+heldKey+'"]');
  await expect(held).toContainText('需重新翻譯');
  await held.click();
@@ -158,10 +163,10 @@ try{
  await p.locator('#history-list').getByRole('button',{name:/^routine-two\.pdf/u}).click();
  await expect(reading).toContainText('真空腔室製程殘留物');
  assert.deepEqual(await p.evaluate(syntheticHistory,[heldKey,null]),old);
- p.on('dialog',d=>d.accept());await p.locator('#history-clear').click();
+ p.on('dialog',d=>d.accept());await p.locator('input[name="storage-category"][value="history"]').check();await p.locator('#storage-clear-selected').click();
  await expect(p.locator('#history-status')).toContainText('已清除文件紀錄');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(0);
- await p.locator('#memory-clear').evaluate(el=>el.click());await expect(p.locator('#memory-status')).toContainText('已清除本機');
+ await p.locator('input[name="storage-category"][value="memory"]').check();await p.locator('#storage-clear-selected').click();await expect(p.locator('#memory-status')).toContainText('已清除本機');
  assert.equal((await p.evaluate(readVetted)).cleared,true);
  assert.equal(await p.evaluate(()=>localStorage.getItem('paperflow-unrelated-test-key')),'keep');
  await p.evaluate(({key,legacy})=>localStorage.setItem(key,legacy),{key,legacy});
@@ -169,7 +174,7 @@ try{
  assert.equal((await p.evaluate(readVetted)).cleared,true);
  assert.equal(await p.evaluate(readVetted,'corrections'),'');
  assert.equal(await p.evaluate(readVetted,'glossary'),'');
- await p.locator('#history-options > summary').click();
+ await openUtility(p,'storage');
  await expect(p.locator('#history-list button[data-history-key]')).toHaveCount(0);
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({browserRestart:true,migratedOriginalPreserved:true,durableGlossary:true,tombstoneNoResurrection:true,unrelatedKeyPreserved:true,distinctHistory:5,exactReuseNoWorkers:true,changedFileAndRecipeDoNotReuse:true,clearAcrossRestart:true,outsideRequests:0}));

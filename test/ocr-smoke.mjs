@@ -1,4 +1,4 @@
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
 import {chromium} from '@playwright/test';
 import {PDFDocument, PDFName, PDFRawStream, StandardFonts, rgb, pushGraphicsState, concatTransformationMatrix, drawObject, popGraphicsState} from 'pdf-lib';
 import {readFile} from 'node:fs/promises';
@@ -35,17 +35,15 @@ try{
  const assets=d=>d.context.enumerateIndirectObjects().map(x=>x[1]).filter(p=>p instanceof PDFRawStream&&p.dict.get(PDFName.of('Subtype'))===PDFName.of('Image')).map(p=>createHash('sha256').update(p.getContents()).digest('hex'));
  const originalAssets=assets(await PDFDocument.load(await pdf.save()));
  assert.equal(originalAssets.length,2);
- await pg.locator('#auto-start').evaluate(el=>el.checked=false);
+ await (await openAdvanced(pg,'auto-start')).uncheck();
  await pg.locator('#file').setInputFiles({name:'image-manual.pdf',mimeType:'application/pdf',buffer:Buffer.from(await pdf.save())});
  await pg.waitForFunction(()=>document.querySelector('#status').textContent.includes('讀到'));
- await pg.locator('#prep').dispatchEvent('click');
+ assert.equal(await pg.locator('#prep').isVisible(),false,'Separate engine check is absent from normal use');
  const until=(s)=>pg.waitForFunction(expected=>document.querySelector('#status').textContent.includes(expected)||document.querySelector('#status').dataset.bad==='true',s,{timeout:120000});
  const state=()=>pg.locator('#status').textContent();
- await until('已啟用');
- assert.match(await state(),/已啟用/u);
  assert.ok(await pg.locator('#ocr').isEnabled(),'PDF image OCR control should be available');
  await (await openAdvanced(pg,'page-step')).check();
- await pg.locator('#ocr').dispatchEvent('click');
+ await (await openAdvanced(pg,'ocr')).click();
  await until('已辨識 1 / 2');
  assert.match(await state(),/已辨識 1 \/ 2/u,await state());
  assert.match(await pg.locator('#ocr-count').textContent({timeout:2500}),/圖片頁面 1 \/ 2/u);
@@ -56,8 +54,8 @@ try{
  await pg.locator('#workspace-open').setInputFiles({name:'ocr.paperflow',mimeType:'application/octet-stream',buffer:snapshot});
  await until('已讀回');
  assert.equal(await pg.locator('#ocr-results section').count(),1);
- await pg.locator('#prep').dispatchEvent('click');await until('已啟用');
- await pg.locator('#ocr').dispatchEvent('click');
+ assert.equal(await pg.locator('#prep').isVisible(),false,'Reopened workspace also initializes through the actual OCR action');
+ await (await openAdvanced(pg,'ocr')).click();
  await until('已辨識 2 / 2');
  assert.match(await state(),/已辨識 2 \/ 2/u,await state());
  const panels=pg.locator('#ocr-results section');
@@ -118,7 +116,7 @@ try{
  await pg.locator('#region-remember').click();
  assert.match(await pg.locator('#region-status').textContent(),/本次已記住.*未保存到瀏覽器/u);
  assert.equal(await pg.evaluate(()=>localStorage.getItem('paperflow.private-corrections.v1')),null,'Region correction is session-only after explicitly disabling memory');
- await openAdvanced(pg,'memory-options');
+ await openUtility(pg,'settings');
  const exp=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-export')).click();
  const memory=await readFile(await (await exp).path());
  const md=pg.waitForEvent('download');await (await openAdvanced(pg,'memory-md')).click();

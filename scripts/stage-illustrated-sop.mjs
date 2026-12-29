@@ -1,4 +1,4 @@
-import {launchCompatibleCaptureRuntime} from './pages-launch-icons.mjs';
+import {currentGuideNames,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
@@ -17,6 +17,7 @@ const expectedShell='be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac76
 const expectedCapture='ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554';
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...CURRENT_NAMES.map(n=>'sop/images/'+n)]);
 export const retinaGuideFiles=Object.freeze(['sop/index.html','sop/style.css',...retinaNames.map(n=>'sop/images/'+n)]);
+export const currentUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...currentGuideNames.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex'),root=fileURLToPath(new URL('../',import.meta.url));
 export function validateUnobscuredPresentation(r){
  const q=r?.presentation;if(q?.schema!=='translator-actual-unobscured-guide-v1'||q.commit!=='949b50c49af4207673165b1eef4190b4f2f95fc6'||q.htmlSHA!==expectedCapture||q.syntheticOnly!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.visibilityDiagnosticSHA!=='5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037'||q.verifiedTranslation!==true||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||!/^[0-9a-f]{64}$/.test(q.artifactSHA??'')||!/^[0-9a-f]{64}$/.test(q.originalSHA??'')||q.captures?.length!==ALL_NAMES.length)throw Error('Actual unobscured guide receipt missing');
@@ -48,13 +49,16 @@ export function validateCurrentPublicManual(r){
  if(rows.size!==22)throw Error('Actual public manual coverage mismatch');return rows;
 }
 
-export async function guideContents(source=join(root,'illustrated-sop'),{expectedRuntime=verifiedPriorCaptureRuntime}={}){
+export async function guideContents(source=join(root,'illustrated-sop'),{expectedRuntime=verifiedPriorCaptureRuntime,includeCurrent=false}={}){
  const info=await lstat(source);if(info.isSymbolicLink()||!info.isDirectory())throw Error('Invalid guide source');
  async function walk(rel=''){const result=[];for(const n of await readdir(join(source,rel))){const p=rel+n,st=await lstat(join(source,p));if(st.isSymbolicLink())throw Error('Guide symlink denied');if(st.isDirectory())result.push(...await walk(p+'/'));else if(st.isFile())result.push(p);else throw Error('Guide file denied');}return result;}
  const names=(await walk()).sort(),r=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
  if(r.schema==='translator-retina-guide-manifest-v2'){
   const expected=['index.html','style.css','capture.json',...retinaNames.map(n=>'images/'+n)].sort();
-  if(JSON.stringify(names)!==JSON.stringify(expected))throw Error('Exact retina guide assets missing');
+  const currentExpected=[...expected,'current-ui.html','current-ui-capture.json',...currentGuideNames.map(n=>'images/'+n)].sort();
+  const hasCurrent=JSON.stringify(names)===JSON.stringify(currentExpected);
+  if(!hasCurrent&&JSON.stringify(names)!==JSON.stringify(expected))throw Error('Exact retina guide assets missing');
+  if(includeCurrent&&!hasCurrent)throw Error('Current utility guide assets missing');
   const rows=validateRetinaGuideManifest(r,{expectedShell,expectedRuntime}),files=new Map();
   for(const name of retinaGuideFiles){
    const b=await readFile(join(source,name.slice(4)));if(name.endsWith('.png')){
@@ -63,11 +67,27 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
    }files.set(name,b);
   }
   const html=files.get('sop/index.html').toString('utf8');
+  if(hasCurrent&&H(files.get('sop/index.html'))!=='e3c9f5064e91c2a3623849d24ec85a1bdd6fc7e5d0fb47b307f630a2e76a1484')throw Error('Historical guide HTML changed');
   assertStaticSop(html,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/');
   if(!html.includes('data-guide-state="verified-actual-public-manual"')||JSON.stringify([...html.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort())!==JSON.stringify([...retinaNames].sort()))throw Error('Retina guide HTML image refs mismatch');
   if((html.match(/class="operation-context/g)||[]).length!==retinaNames.length||(html.match(/<figcaption>手機操作：/g)||[]).length!==retinaNames.length/2||html.includes('iPhone 操作')||/<a[^>]+href="images\//u.test(html)||html.includes('class="focus ')||(html.match(/data-mark=/g)||[]).length!==0||(html.match(/class="context-zoom" type="checkbox"/g)||[]).length!==retinaNames.length/2+5)throw Error('Retina guide inline operation context required');
   const ordered=['01-input','03-start','04-preview','05-region','06-check','07-export','02-setup','08-memory','09-public','10-workspace','11-history'].map(id=>html.indexOf('id="'+id+'"'));
   if(ordered.some((x,i)=>x<0||(i>0&&x<=ordered[i-1]))||!(html.indexOf('data-guide-section="workflow"')>=0&&html.indexOf('data-guide-section="workflow"')<ordered[0]&&ordered[5]<html.indexOf('data-guide-section="appendix"')&&html.indexOf('data-guide-section="appendix"')<ordered[6]))throw Error('Complete retina workflow must precede control details');
+  if(includeCurrent){
+   const manifest=JSON.parse(await readFile(join(source,'current-ui-capture.json'),'utf8'));
+   const current=validateCurrentUtilityManifest(manifest),newHtml=await readFile(join(source,'current-ui.html'));
+   const text=newHtml.toString('utf8');
+   assertStaticSop(text,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/',{historicalGuide:true});
+   const refs=[...text.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort();
+   if(!text.includes('data-guide-state="current-controls-historical-preview"')||!text.includes(manifest.capture.sourceCommit.slice(0,20)+'<br>'+manifest.capture.sourceCommit.slice(20))||!text.includes('沒有執行翻譯引擎')||!text.includes('歷史公開手冊')||!text.includes('href="history.html"')||JSON.stringify(refs)!==JSON.stringify([...currentGuideNames,...guideHistoricalScenes].sort()))throw Error('Current guide disposition or screenshot reference mismatch');
+   // Leave the exact historical source in Git and verify its original hash above.
+   // The published historical view carries an explicit label so a direct URL cannot masquerade as current UI.
+   const historical=html.replace('<header class="hero">','<header class="hero"><p class="warn">歷史畫面：保留既有公開手冊實際操作與來源版本；本頁不是現行介面。</p>').replace('以下說明現行工具的操作','以下保留當時工具的操作');
+   if(historical===html||historical.includes('以下說明現行工具的操作'))throw Error('Historical guide label missing');
+   assertStaticSop(historical,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/');
+   files.set('sop/history.html',Buffer.from(historical));files.set('sop/index.html',newHtml);
+   for(const name of currentGuideNames)files.set('sop/images/'+name,verifyGuideScreenshot(name,await readFile(join(source,'images',name)),current.get(name)));
+  }
   return files;
  }
  const expected=['index.html','style.css','capture.json',...CURRENT_NAMES.map(n=>'images/'+n)].sort();
@@ -85,20 +105,27 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
  return files;
 }
 // Resolve the same exact staged root for both package acceptance and production CD.
+// A guide is a historical capture, not a prerequisite for a different product HTML hash.
+// The current package retains its own exact build identity, separately from the guide runtime.
 export async function guideRuntimeForOutput(output,source=join(root,'illustrated-sop')){
- return await compatibleGuideRuntime(output,source,JSON.parse(await readFile(join(output,'build.json'),'utf8')));
+ return await guideCaptureRuntime(output,source,JSON.parse(await readFile(join(output,'build.json'),'utf8')));
 }
-async function compatibleGuideRuntime(output,source,old){
+async function guideCaptureRuntime(output,source,old){
  const runtime={commit:old.commit,index_sha256:old.index_sha256},receipt=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
- if(receipt.schema==='translator-retina-guide-manifest-v2'&&old.index_sha256!==verifiedPriorCaptureRuntime.index_sha256)
-  return launchCompatibleCaptureRuntime(runtime,await readFile(join(output,'index.html')),verifiedPriorCaptureRuntime);
- return runtime;
+ if(!/^[0-9a-f]{40}$/u.test(runtime.commit??'')||!/^[0-9a-f]{64}$/u.test(runtime.index_sha256??''))throw Error('Current independent runtime identity missing');
+ if(receipt.schema!=='translator-retina-guide-manifest-v2')return runtime;
+ // Unit staging at the exact previously independently verified runtime has no extra copy.
+ // Any other package must verify its own complete current HTML; this is independent of the old capture.
+ let currentHTML=null;
+ try{currentHTML=await readFile(join(output,'index.html'));}catch(error){if(error?.code!=='ENOENT'||runtime.index_sha256!==verifiedPriorCaptureRuntime.index_sha256)throw error;}
+ if(currentHTML&&H(currentHTML)!==runtime.index_sha256)throw Error('Current independent runtime bytes mismatch');
+ return verifiedPriorCaptureRuntime;
 }
-export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop'),shell=join(root,'src/shell.html')}={}){
- if(H(await readFile(shell))!==expectedShell)throw Error('Guide UI source changed; capture updated guide before deployment');
+export async function stageIllustratedGuide(output,{source=join(root,'illustrated-sop')}={}){
  const old=JSON.parse(await readFile(join(output,'build.json'),'utf8'));if(old.illustrated_sop)throw Error('Guide manifest already exists');
- const expectedRuntime=await compatibleGuideRuntime(output,source,old);
- const files=await guideContents(source,{expectedRuntime});
+ const expectedRuntime=await guideCaptureRuntime(output,source,old);
+ const receipt=JSON.parse(await readFile(join(source,'capture.json'),'utf8'));
+ const files=await guideContents(source,{expectedRuntime,includeCurrent:receipt.schema==='translator-retina-guide-manifest-v2'});
  const target=join(output,'sop');await mkdir(target);await mkdir(join(target,'images'));
  for(const [name,b] of files){await writeFile(join(output,name),b,{flag:'wx'});if(!(await readFile(join(output,name))).equals(b))throw Error('Guide package readback mismatch');}
  const next={...old,illustrated_sop:Object.fromEntries([...files].map(([name,data])=>[name,H(data)]))};
@@ -109,7 +136,7 @@ export async function verifyIllustratedGuideReadback(output,base,{fetcher=fetch}
  const expected=JSON.parse(await readFile(join(output,'build.json'),'utf8'));
  const get=async name=>{const r=await fetcher(base.replace(/\/$/,'')+'/'+name+'?v='+expected.commit,{redirect:'error'});if(!r.ok)throw Error('Guide HTTP '+r.status+' '+name);return Buffer.from(await r.arrayBuffer());};
  const live=JSON.parse((await get('build.json')).toString()),m=expected.illustrated_sop;
- const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
+ const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles,currentUtilityGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
  if(live.commit!==expected.commit||!m||!matched||JSON.stringify(live.illustrated_sop)!==JSON.stringify(m))throw Error('Guide live release manifest mismatch');
  for(const name of matched){const local=await readFile(join(output,name)),shown=await get(name);if(H(local)!==m[name]||!shown.equals(local))throw Error('Guide deployed bytes mismatch: '+name);}
  return matched.length;

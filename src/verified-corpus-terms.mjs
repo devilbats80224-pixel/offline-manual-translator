@@ -940,6 +940,13 @@ function exactAmatEtchersWiper(sections,digest){
   u?.text==='\u0083 (4) HT4790-5 UltraSOLV® Wipers'&&u.orig===u.text&&u.boxes.length===1&&
   box?.noOverlay!==true&&[box?.x,box?.y,box?.w,box?.h].every((n,i)=>typeof n==='number'&&Number.isFinite(n)&&Math.round(n*1000)===[72000,260520,194376,13500][i]);
 }
+// Read-only display of the existing reviewed source/target pairs. Source
+// hashes are intentionally omitted; applicability remains in runtime proofs.
+export function reviewedCorpusRelationRows(){
+ const rows=groups.flatMap(([id,_heading,url,terms,evidence])=>Object.entries(terms).map(([source,target])=>({source,target,kind:'equipment',context:id.replaceAll('-',' '),url,pages:evidence?.pages?.[source]??[]})));
+ for(const [source,[target,pages]] of Object.entries(amatTxzDeepCleanTerms))rows.push({source,target,kind:'equipment',context:'AMAT 5500 TxZ 深度清潔',pages});
+ return rows;
+}
 export const verifiedCorpusTermCount=groups.reduce((n,row)=>n+Object.keys(row[3]).length,0)+Object.keys(amatTxzDeepCleanTerms).length+1;
 export function reviewedCorpusTerms(sections,documentDigest){
  const headings=(sections??[]).slice(0,3).flatMap(s=>(s.units??[]).slice(0,28)).map(x=>String(x.text??'').replace(/[®™*]/gu,'').normalize('NFKC').replace(/\s+/gu,' ').trim());

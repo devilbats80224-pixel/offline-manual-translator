@@ -45,6 +45,9 @@ export function createDurableMemory({move,seed,validate}){
  };
  const recover=async()=>{state=checked(await move());return state;};
  return {
+  // Size of the last independently read-back durable record. An unopened
+  // or unavailable store is unknown, not an empty data set.
+  usage(){try{return state?new TextEncoder().encode(JSON.stringify(state)).byteLength:null;}catch{return null;}},
   start:()=>enqueue(async()=>{
    const existing=await move(r=>r===undefined?{version,revision:1,cleared:false,data:validate(seed())}:undefined);
    return read(checked(existing));

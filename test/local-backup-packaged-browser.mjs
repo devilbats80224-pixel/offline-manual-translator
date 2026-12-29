@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -31,7 +32,7 @@ async function launch(){
   };
  });
  p=ctx.pages()[0];p.on('pageerror',e=>errors.push(e.message));await p.goto(url,{timeout:80000});
- await p.locator('#history-options > summary').click();
+ await openUtility(p,'settings');
 }
 async function payload(name,text){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -67,7 +68,7 @@ try{
  // here OPFS is intentionally retained as the simulated external volume.
  const c=await ctx.newCDPSession(p);
  await c.send('Storage.clearDataForOrigin',{origin:new URL(url).origin,storageTypes:'indexeddb,local_storage'});
- await p.reload();await p.locator('#history-options > summary').click();
+ await p.reload();await openUtility(p,'settings');
  await expect(rows()).toHaveCount(0);
  await expect(p.locator('#folder-backup-restore')).toBeDisabled();
  await p.evaluate(()=>{window.fixtureWrongFolder=true;});
@@ -98,7 +99,7 @@ try{
  await inv.getByRole('button',{name:'確認還原已勾選資料'}).click();
  await expect(status()).toContainText('已還原 1 份');
  await expect(rows()).toHaveCount(1);
- await rows().first().click();
+ await openUtility(p,'storage');await rows().first().click();
  await expect(p.locator('#history-reading')).toContainText('真空腔室保養方法');
  assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({packagedUI:true,picker:'synthetic OPFS handle',userOsChooser:false,fullSiteClear:false,automaticSaved:2,rememberedAfterRestart:true,selectiveRecovery:1,wrongFolderRestored:0,automaticResurrection:false,originalSourceStored:false,externalRequests:0}));

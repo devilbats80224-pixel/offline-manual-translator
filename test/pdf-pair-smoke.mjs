@@ -33,8 +33,9 @@ try{
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url,{timeout:90000});
  const root=page.locator('#finished-pair');
- assert.equal(await root.count(),1,'the hosted bundle must expose the finished PDF-pair reader');
+ assert.equal(await root.count(),1,'legacy PDF-pair reader retained for compatibility only');assert.equal(await root.isVisible(),false);
  assert.equal(await root.evaluate(x=>!x.open&&Boolean(document.querySelector('#file').compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING)),true,'automatic upload must come first, and the existing-file comparison stays collapsed');
+ await root.evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});
  await expect(root.locator('summary')).toContainText('不翻譯');
  await root.locator('summary').click();
  const src=await fixture('原文.pdf',[[1,0,0],[0,1,0]]),zh=await fixture('譯文.pdf',[[0,0,1],[1,1,0]]);

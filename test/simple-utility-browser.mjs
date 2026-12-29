@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {build} from 'esbuild';
+import {chromium,webkit} from '@playwright/test';
+import {verifyCurrentUtilityGuideViewport} from './current-utility-guide-viewport.mjs';
+const fixture=String.raw`
+import {mountUtilityPanel,mountRelationBrowser} from './src/relation-browser.mjs';
+import {mountStorageManagement} from './src/storage-management.mjs';
+const $=id=>document.getElementById(id);
+localStorage.setItem('paperflow.ui.fixture.cache','暫存');
+localStorage.setItem('paperflow.ui.fixture.memory','已核對');
+localStorage.setItem('sop.other-fixture','keep');
+let clears=[];
+const relations=mountRelationBrowser({lookup:$,readRows:()=>[{source:'Wafer',target:'晶圓',kind:'glossary',context:'薄膜'},{source:'Wafer',target:'晶圓',kind:'equipment',context:'Endura'},{source:'Chamber',target:'腔室',kind:'local',context:'僅同一份原檔'}],readHeld:()=>2});
+let storage;
+mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relations.render();if(kind==='storage')void storage.refresh({shared:true});}});
+storage=mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,groups:{cache:['paperflow.ui.fixture.cache'],memory:['paperflow.ui.fixture.memory'],settings:[]},
+usage:()=>({historyBytes:100,memoryBytes:20}),estimate:async()=>({usage:1_000_000}),workingBytes:()=>205640,confirmAction:message=>confirm(message),actions:Object.fromEntries(['cache','history','memory'].map(key=>[key,{warning:key,run:async()=>{clears.push(key);localStorage.removeItem('paperflow.ui.fixture.'+key);return '已清除 '+key;}}]))});
+globalThis.readUIFixture=()=>({clears:clears.slice(),other:localStorage.getItem('sop.other-fixture'),memory:localStorage.getItem('paperflow.ui.fixture.memory')});
+$('pdf-compare').hidden=false;$('region-mode').hidden=false;$('region-mode').disabled=false;$('pdf-compare-stage').dataset.ready='true';
+$('region-mode').onclick=()=>{$('region-mode').setAttribute('aria-pressed','true');$('pdf-compare-stage').dataset.region='true';}
+`;
+const bundle=(await build({stdin:{contents:fixture,resolveDir:process.cwd()},bundle:true,write:false,format:'iife',platform:'browser'})).outputFiles[0].text;
+const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
+const html=shell.replace('@@APP@@',()=>bundle).replaceAll('@@ASSETS@@','').replaceAll('@@TITLE_SURPRISE@@','');
+const server=createServer((_req,res)=>{res.writeHead(200,{'content-type':'text/html; charset=utf-8'});res.end(html);});
+await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+const origin='http://127.0.0.1:'+server.address().port;
+const profiles=[['desktop-chromium',chromium,{width:1280,height:800}],['mobile-webkit',webkit,{width:390,height:844}],['mobile-chromium',chromium,{width:390,height:844}]];
+const selected=process.argv[2]?profiles.filter(p=>p[0]===process.argv[2]):profiles.slice(0,2);assert.ok(selected.length,'unknown actual UI test profile');
+try{
+ for(const [name,engine,viewport] of selected){
+  const browser=await engine.launch({headless:true}),page=await browser.newPage({viewport});let outbound=0;
+  try{
+   await page.route('**/*',route=>{if(new URL(route.request().url()).origin===origin)return route.continue();outbound++;return route.abort();});
+   await page.goto(origin);await page.waitForFunction(()=>typeof globalThis.readUIFixture==='function');
+   for(const selector of ['#utility-panel','#finished-pair','#engine-recovery','#history-enabled','#repeat-enabled'])assert.equal(await page.locator(selector).isVisible(),false,selector);
+   assert.equal(await page.locator('#storage-open').count(),1);
+   assert.equal(await page.locator('#pdf-compare-range').isVisible(),true);assert.equal(await page.locator('#region-mode').isVisible(),true);
+   await page.locator('#region-mode').click();assert.equal(await page.locator('#region-mode').getAttribute('aria-pressed'),'true');
+   await page.locator('#storage-open').click();assert.equal(await page.locator('#storage-management').isVisible(),true);
+   assert.equal(await page.locator('input[name="storage-category"]').count(),3);assert.equal(await page.locator('input[value="cache"]').isChecked(),true);
+   await page.waitForFunction(()=>document.querySelector('#storage-compact').textContent.includes('估算'));
+   assert.match(await page.locator('#storage-working').textContent(),/不是記憶體用量/u);
+   await page.locator('input[value="memory"]').check();page.once('dialog',d=>d.dismiss());await page.locator('#storage-clear-selected').click();
+   assert.deepEqual(await page.evaluate(()=>readUIFixture().clears),[]);
+   await page.locator('input[value="cache"]').check();page.once('dialog',d=>d.accept());await page.locator('#storage-clear-selected').click();
+   await page.waitForFunction(()=>document.querySelector('#storage-result').textContent.includes('已清除'));
+   assert.deepEqual(await page.evaluate(()=>readUIFixture()),{clears:['cache'],other:'keep',memory:'已核對'});
+   await page.locator('#relation-open').click();assert.equal(await page.locator('#storage-management').isVisible(),false);
+   await page.locator('#relation-search').fill('Wafer');assert.equal(await page.locator('.relation-row').count(),2);
+   await page.locator('.relation-row').filter({hasText:'Endura'}).click();assert.match(await page.locator('#relation-detail').textContent(),/Wafer.*晶圓.*Endura/u);
+   assert.match(await page.locator('#relation-held').textContent(),/2 筆/u);
+   const relationOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(relationOverflow,false);
+   await page.locator('#settings-open').click();assert.equal(await page.locator('#saved-results-enabled').isVisible(),true);assert.equal(await page.locator('#repeat-enabled').isVisible(),false);assert.equal(await page.locator('#history-enabled').isVisible(),false);
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);assert.equal(overflow,false);assert.equal(outbound,0);
+   const guidePage=await browser.newPage({viewport});let guide;try{guide=await verifyCurrentUtilityGuideViewport(guidePage,viewport.width);}finally{await guidePage.close();}
+   console.log(JSON.stringify({name,width:viewport.width,storageChoices:3,relationRows:2,directControls:true,overflow:false,otherOriginDataPreserved:true,outbound,guide}));
+  }finally{await browser.close();}
+ }
+}finally{await new Promise(resolve=>server.close(resolve));}

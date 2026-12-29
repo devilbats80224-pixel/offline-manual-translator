@@ -25,16 +25,16 @@ test('prelaunch failure diagnostics are fixed enums, not raw child log content',
 });
 
 
-test('actual synthetic scope revocation uses the real nested disclosures and verifies stale output denial',async()=>{
+test('actual synthetic scope revocation uses the real flat settings control and verifies stale output denial',async()=>{
  const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
  const source=await readFile(new URL('./public-synthetic-semantic-paired-browser.mjs',import.meta.url),'utf8');
- // Both real details have no open attribute. A direct selectOption on the
+ // The real settings pane starts hidden. A direct selectOption on the
  // initially hidden profile is not a genuine visible user operation.
- assert.match(shell,/<details id="reference-tools"[^>]*><summary>術語、機型與自訂設定<\/summary>/u);
- assert.match(shell,/<details><summary>進階：指定現場術語<\/summary><label for="profile">[^<]+<\/label><select id="profile">/u);
- assert.doesNotMatch(shell,/<details id="reference-tools"[^>]+\bopen(?:=|\s|>)/u);
+ assert.match(shell,/<button id="settings-open"[^>]*>設定<\/button>/u);
+ assert.match(shell,/<section><h3>自訂術語<\/h3><label for="profile">[^<]+<\/label><select id="profile">/u);
+ assert.doesNotMatch(shell,/<section data-utility="settings" id="settings-panel"(?! hidden)/u);
  const section=source.slice(source.indexOf("stage='actual-parent-revocation-disclosure'"),source.indexOf("console.log(JSON.stringify({stage:'actual-public-invented-semantic-pair'"));
- assert.match(section,/profile\.isVisible\(\),false[\s\S]*reference\.locator\(':scope > summary'\)\.click\(\)[\s\S]*filter\(\{hasText:'進階：指定現場術語'\}\)\.click\(\)[\s\S]*profile\.waitFor\(\{state:'visible'[\s\S]*profile\.isEnabled\(\)[\s\S]*profile\.selectOption/u);
+ assert.match(section,/profile\.isVisible\(\),false[\s\S]*openUtility\(p,'settings'\)[\s\S]*profile\.waitFor\(\{state:'visible'[\s\S]*profile\.isEnabled\(\)[\s\S]*profile\.selectOption/u);
  assert.match(section,/public-synthetic-frame[^\n]*state:'detached'/u);
  assert.match(section,/public-synthetic-bitmap'\)\.count\(\),0/u);
  assert.match(section,/#save'\)\.isDisabled\(\)[\s\S]*#pdf-compare-open'\)\.isDisabled\(\)/u);

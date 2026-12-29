@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -61,9 +62,9 @@ try{
  // Read the actual ordinary-Save report through the existing advanced UI.
  // Keep only bounded non-content stage codes and numeric per-page counts.
  try{
-  const more=page.locator('#result-more'),feature=page.locator('#layout-download-option');
+  const feature=page.locator('#layout-download-option');
   if(await feature.getAttribute('hidden')===null){
-   if(await more.getAttribute('open')===null)await more.locator('summary').click({timeout:4000});
+   await openUtility(page,'tools');
    const [file]=await Promise.all([page.waitForEvent('download',{timeout:4000}),page.locator('#layout-report').click({timeout:4000})]);
    try{const raw=await readFile(await file.path()),report=raw.length<=2*1024*1024?JSON.parse(raw):null;
     const rows=Array.isArray(report)?report:Array.isArray(report?.layout)?report.layout:[],trace=rows.find(x=>x.kind==='native-display-boundary');

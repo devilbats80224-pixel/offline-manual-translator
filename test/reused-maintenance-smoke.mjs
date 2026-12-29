@@ -5,7 +5,7 @@ import {createReadStream} from 'node:fs';
 import {stat} from 'node:fs/promises';
 import {chromium,webkit,devices,expect} from '@playwright/test';
 import {PDFDocument,StandardFonts,rgb,degrees} from 'pdf-lib';
-import {verifyTitleSurprise} from './title-surprise-check.mjs';
+import {verifyTitleSurprise,verifyFlatToolsOptIn} from './title-surprise-check.mjs';
 import {installKnownReuseWorkerWitness} from './reused-maintenance-worker-witness.mjs';
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
@@ -34,17 +34,18 @@ try{
  p.on('worker',()=>workerStarts++);
  await p.goto(url,{timeout:90000});
  await verifyTitleSurprise(p);
+ await verifyFlatToolsOptIn(browser,profile,url);
  await expect(p.locator('#file')).toBeVisible();
  await expect(p.locator('#save')).toBeVisible();
  for(const id of ['go','stop','page-step','reading','workspace-open','workspace-save','repeat-enabled'])
    await expect(p.locator('#'+id),id+' should not crowd the primary interface').toBeHidden({timeout:1500});
  const resultTools=p.locator('#result-more');
- const resultSummary=resultTools.locator(':scope > summary');
+ const resultSummary=p.locator('#tools-open');
  // Closing a native dialog queues its close event. Put focus on the next
  // control before that event runs, as a fast keyboard user can do.
  const nextFocus=await p.evaluate(async()=>{
   const dialog=document.getElementById('title-surprise');
-  const summary=document.querySelector('#result-more > summary');
+  const summary=document.getElementById('tools-open');
   document.getElementById('title-surprise-trigger').click();
   if(!dialog.open)throw new Error('Title dialog did not open before the focus check');
   const afterClose=new Promise(resolve=>dialog.addEventListener('close',()=>resolve({
@@ -53,16 +54,16 @@ try{
   }),{once:true}));
   dialog.close();
   summary.focus();
-  if(document.activeElement!==summary)throw new Error('Could not focus the result disclosure after closing the dialog');
+  if(document.activeElement!==summary)throw new Error('Could not focus the other-tools toolbar control after closing the dialog');
   return afterClose;
  });
  assert.equal(nextFocus.onSummary,true,
-  'Expected focus to stay on the result disclosure after the title dialog close event; actual: '+nextFocus.actual);
+  'Expected focus to stay on the other-tools toolbar control after the title dialog close event; actual: '+nextFocus.actual);
  await resultSummary.press('Enter');
- await expect(resultTools).toHaveJSProperty('open',true);
+ await expect(resultTools).toBeVisible();
  await expect(p.locator('#workspace-open')).toBeVisible();
  await resultSummary.press('Enter');
- await expect(resultTools).toHaveJSProperty('open',false);
+ await expect(resultTools).toBeHidden();
  await expect(p.locator('#workspace-open')).toBeHidden();
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'The simplified view must fit the mobile viewport');
 
@@ -94,8 +95,6 @@ try{
  assert.equal(await step.locator('#pdf-compare-stage').getAttribute('data-layout-pages'),'1');
  await expect(step.locator('#pdf-compare-page')).toBeVisible();
  await expect(step.locator('#pdf-compare-range')).toBeVisible();
- await expect(step.locator('#region-mode')).toBeHidden();
- await step.locator('#preview-more > summary').click();
  await expect(step.locator('#region-mode')).toBeVisible();
  await expect(step.locator('#pdf-compare-page option[value="2"]')).toBeDisabled();
  await expect(step.locator('#save')).toBeDisabled();

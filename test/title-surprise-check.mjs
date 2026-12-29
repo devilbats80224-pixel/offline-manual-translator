@@ -1,15 +1,32 @@
 import assert from 'node:assert/strict';
+import {learningKey,addLearningHints,serializeLearningQueue} from '../src/learning-queue.mjs';
 
 export async function verifyTitleSurprise(p){
  const start=p.locator('main header h1 #title-surprise-trigger'), dialog=p.locator('#title-surprise'),picture=dialog.locator('img'), frame=dialog.locator('#title-surprise-frame');
  assert.match(await p.title(),/^翻譯翻譯/u);
- const research=p.locator('#public-research');
- const learning=p.locator('#learning-review');
- assert.equal(await learning.locator('summary').textContent(),'翻譯疑難紀錄（選用）');
+ const research=p.locator('#public-research'),learning=p.locator('#learning-review'),tools=p.locator('#tools-open');
+ // Optional operations share one visible flat toolbar entry, never two nested main-page summaries.
+ assert.equal(await tools.count(),1);
+ assert.equal(await tools.isVisible(),true);
+ assert.equal(await tools.getAttribute('aria-expanded'),'false');
+ assert.equal(await learning.isVisible(),false);
+ assert.equal(await research.isVisible(),false);
+ await tools.click();
+ assert.equal(await tools.getAttribute('aria-expanded'),'true');
+ assert.equal(await learning.isVisible(),true);
+ assert.equal(await research.isVisible(),true);
+ for(const id of ['ordinary-network-option','short-network-option'])assert.equal(await p.locator('#'+id).isVisible(),false,'manual network consent remains hidden for a fresh document-free session: '+id);
+ assert.equal(await learning.evaluate(e=>e.parentElement.id),'advanced-panel');
+ assert.equal(await research.evaluate(e=>e.parentElement.id),'advanced-panel');
+ assert.equal(await learning.locator(':scope > h3').first().textContent(),'待核對片段');
  assert.match(await learning.locator('p').first().textContent(),/不需要自己翻譯/);
  assert.equal(await learning.locator('#learning-collect').isChecked(),false);
- assert.equal(await research.locator('summary').textContent(),'查公開料號與設備資料');
+ assert.equal(await research.locator(':scope > h3').first().textContent(),'公開資料查證');
  assert.match(await research.locator('#lookup-source-scope').textContent(),/AMAT、ASML、LAM、KLA、TEL。即時上網查料號：目前接入 Foamtec 公開型錄，化學品身分查美國 NIH PubChem/u,'describe current provider scope inside the tools, not as the tool name');
+ await tools.click();
+ assert.equal(await tools.getAttribute('aria-expanded'),'false');
+ assert.equal(await learning.isVisible(),false);
+ assert.equal(await research.isVisible(),false);
  assert.equal(await start.innerText(),'離線翻譯整份設備文件');
  assert.equal(await start.getAttribute('title'),null,'pointer users must not see a hint');
  assert.equal(await start.evaluate(e=>getComputedStyle(e).cursor),await start.evaluate(e=>getComputedStyle(e.parentElement).cursor));
@@ -47,4 +64,39 @@ export async function verifyTitleSurprise(p){
  await p.keyboard.press('Escape');
  await dialog.waitFor({state:'hidden'});
  assert.equal(await p.evaluate(()=>document.activeElement.id),'title-surprise-trigger');
+}
+
+// Real product app in a private fresh browser context. Review evidence is not a verified relation.
+export async function verifyFlatToolsOptIn(browser,profile,url){
+ const c=await browser.newContext({...profile,serviceWorkers:'block'});
+ const source='Synthetic item for optional local review.',blob=serializeLearningQueue(addLearningHints([], [{scope:'fab',kind:'translation',reason:'draft-no-target-script',source}],{file:'local-review-fixture.pdf',page:1}));
+ const outbound=[],errors=[];
+ try{
+  await c.addInitScript(({key,blob})=>{localStorage.setItem(key+'.enabled','on');localStorage.setItem(key,blob);},{key:learningKey,blob});
+  await c.route(/^https?:/u,r=>{if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();outbound.push(r.request().method());return r.abort();});
+  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.name));await p.goto(url,{timeout:90000});
+  const tools=p.locator('#tools-open'),queue=p.locator('#learning-list li');
+  assert.equal(await queue.count(),0,'no pending source list mounted while its optional pane is closed');
+  await tools.click();
+  assert.equal(await p.locator('#learning-review').isVisible(),true);
+  assert.equal(await p.locator('#public-research').isVisible(),true);
+  assert.equal(await p.locator('#learning-collect').isChecked(),true);
+  assert.match(await p.locator('#learning-count').textContent(),/本機 1 筆待確認/u);
+  assert.equal(await queue.count(),1);
+  assert.match(await queue.first().textContent(),/Synthetic item for optional local review\./);
+  assert.equal(await p.locator('#learning-export').isEnabled(),true);
+  await tools.click();
+  assert.equal(await p.locator('#learning-review').isVisible(),false);
+  await p.locator('#relation-open').click();
+  await p.locator('#relation-search').fill(source);
+  assert.equal(await p.locator('.relation-row').count(),0,'review evidence is not a verified pair');
+  await tools.click();
+  assert.equal(await queue.count(),1,'reopening the same flat pane refreshes retained opt-in records');
+  await p.locator('#learning-collect').uncheck();
+  assert.equal(await queue.count(),0);
+  assert.equal(await p.locator('#learning-export').isEnabled(),false);
+  assert.equal(await p.evaluate(key=>localStorage.getItem(key+'.enabled'),learningKey),'off');
+  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
+  console.log('Verified actual flat optional review visibility, opted-in queue refresh, no unverified relation or network request');
+ }finally{await c.close();}
 }

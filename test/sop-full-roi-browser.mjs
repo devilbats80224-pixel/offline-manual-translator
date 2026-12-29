@@ -66,6 +66,8 @@ try{
  assert.equal(await frame.locator('html').evaluate(()=>priorMemoryWasOn),true);
  assert.equal(await frame.locator('#memory-enabled').isChecked(),false);
  assert.equal(await frame.locator('#region-remember').isVisible(),false);
+ assert.equal(await frame.locator('#results pre[data-side="translation"]').count(),0,'SOP handoff starts with no full-document translation');
+ assert.equal(await frame.locator('#ocr-results section').count(),0,'SOP handoff starts with no full-document OCR');
  const dims=await area.boundingBox();await page.mouse.move(dims.x+dims.width*.067,dims.y+dims.height*.505);await page.mouse.down();
  await page.mouse.move(dims.x+dims.width*.55,dims.y+dims.height*.617,{steps:6});await page.mouse.up();
  const deadline=Date.now()+70000;
@@ -83,6 +85,8 @@ try{
  assert.doesNotMatch(source,/PAGE ONE|Chamber Status/iu);
  assert.match(zh,/除氣加熱器/u,await frame.locator('#region-status').textContent());
  assert.equal(await area.getAttribute('data-page'),'2');
+ assert.equal(await frame.locator('#results pre[data-side="translation"]').count(),0,'Preparing the ROI engine must not translate the whole document');
+ assert.equal(await frame.locator('#ocr-results section').count(),0,'Preparing the ROI engine must not scan unselected pages');
  assert.equal(await frame.locator('html').evaluate(()=>regionStorageWrites),0);
  assert.equal(await frame.locator('html').evaluate(()=>sopIndexedDbOpens),0,'The offline SOP helper must not open standalone app storage');
  assert.deepEqual(network,[]);assert.deepEqual(errors,[]);

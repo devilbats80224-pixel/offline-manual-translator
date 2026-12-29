@@ -7,3 +7,11 @@ test('inert policy is mandatory in actual served source, not an injected test he
  for(const broken of [html.replace(meta,''),html.replace('<main>','<main><script src="app.mjs"></script>'),html.replace('<main>','<main onload="alert(1)">'),html.replace('images/01-mobile.png','https://foreign.invalid/image.png'),html.replace('href="#step"','href="javascript:alert(1)"'),html.replace('href="#step"','href="&#x2f;api/shared/state"'),html.replace('<main>','<main><meta http-equiv="refresh" content="0;url=https://foreign.invalid">'),html.replace('<main>','<main><form action="/api/shared/state"></form>')])assert.throws(()=>assertStaticSop(broken,'main{color:#222}',site),/SOP inert policy/);
  for(const css of ['@import "https://foreign.invalid/a.css";','main{background:url(/api/shared/state)}','main{background:u\\rl(/api/shared/state)}','main{background:image-set("https://foreign.invalid/x" 1x)}','main{background:image(src(/api/shared/state))}','main{background:future-resource-function(/api/shared/state)}'])assert.throws(()=>assertStaticSop(html,css,site),/SOP inert policy/);
 });
+
+test('only the translator current guide explicitly links its immutable local historical page',()=>{
+ const tool='https://devilbats80224-pixel.github.io/offline-manual-translator/',good=html.replace(site,tool).replace('href="#step"','href="history.html"');
+ assert.throws(()=>assertStaticSop(good,'main{color:#222}',tool),/unapproved link/);
+ assert.equal(assertStaticSop(good,'main{color:#222}',tool,{historicalGuide:true}),true);
+ assert.throws(()=>assertStaticSop(good.replace('history.html','../history.html'),'main{color:#222}',tool,{historicalGuide:true}),/unapproved link/);
+ assert.throws(()=>assertStaticSop(good.replace(tool,site),'main{color:#222}',site,{historicalGuide:true}),/unapproved link/);
+});

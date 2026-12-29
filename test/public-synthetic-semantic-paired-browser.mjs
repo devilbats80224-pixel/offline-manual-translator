@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 // Actual built public candidate, invented fixture only. No owner DB, real
 // manual, user Chrome, network model, private source, or release artifact.
 import assert from 'node:assert/strict';
@@ -23,7 +24,7 @@ const scopes=draft.entries.flatMap(e=>e.association.boxes.map(([x,y,w,h])=>[x-1,
 const open=data=>getDocument({data:new Uint8Array(data),standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,isEvalSupported:false,useSystemFonts:true});
 async function native(data){const task=open(data);try{const pdf=await task.promise,p=await pdf.getPage(1);return {view:p.view,count:pdf.numPages,items:(await p.getTextContent()).items.map(x=>x.str).filter(x=>typeof x==='string')};}finally{await task.destroy();}}
 async function proveOriginal(output){const a=await native(bytes),b=await native(output);assert.deepEqual(a.view,b.view);assert.equal(a.count,b.count);const text=b.items.join('').replace(/\s+/gu,'');for(const [s,t] of examples){assert(text.includes(s.replace(/\s+/gu,'')));assert(!text.includes(t.replace(/\s+/gu,'')));}assert.equal(await verifyDisplayNativeAfterPaint({candidate:bytes,output,pageNumber:1,scopes,open,createCanvas}),true);}
-async function closeCompareIfOpen(view){if(!await view.locator('#pdf-compare').isVisible())return;const button=view.locator('#pdf-compare-close');if(!await button.isVisible())await view.locator('#preview-more summary').click();await button.click();await view.locator('#pdf-compare').waitFor({state:'hidden'});}
+async function closeCompareIfOpen(view){if(!await view.locator('#pdf-compare').isVisible())return;const button=view.locator('#pdf-compare-close');assert.equal(await button.isVisible(),true,'direct preview close');await button.click();await view.locator('#pdf-compare').waitFor({state:'hidden'});}
 async function inspectCompare(locator){const before=locator.locator('#pdf-compare-before'),after=locator.locator('#pdf-compare-after');await locator.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({state:'visible',timeout:30000});await after.waitFor({state:'visible',timeout:30000});await locator.locator('#pdf-compare-note').filter({hasText:'原位待核對'}).waitFor({timeout:30000});return before.evaluate((a,{scopes,w,h})=>{const b=document.getElementById('pdf-compare-after');if(!a.width||!a.height||a.width!==b.width||a.height!==b.height)return false;for(const [l,bot,r,top] of scopes){const x=Math.floor(l*a.width/w),y=Math.floor((h-top)*a.height/h),R=Math.ceil(r*a.width/w),B=Math.ceil((h-bot)*a.height/h);const aa=a.getContext('2d').getImageData(x,y,R-x,B-y).data,bb=b.getContext('2d').getImageData(x,y,R-x,B-y).data;if(aa.some((v,i)=>v!==bb[i]))return false;}return true;},{scopes,w:900,h:540});}
 try{
  ctx=await chromium.launchPersistentContext(scratch,{headless:true,acceptDownloads:true,downloadsPath:scratch,serviceWorkers:'block',args:['--disable-background-networking','--disable-component-update','--disable-sync']});
@@ -61,11 +62,11 @@ try{
  stage='actual-child-save';const save=child.locator('#save');assert.ok(await save.isEnabled());const [download]=await Promise.all([p.waitForEvent('download',{timeout:30000}),save.click()]);try{await proveOriginal(await readFile(await download.path()));}finally{await download.delete();}
  assert.deepEqual(await child.locator('html').evaluate(()=>window.__fixtureStorage),[]);assert.deepEqual(await p.evaluate(()=>window.__fixtureStorage),[]);models.push(...await child.locator('html').evaluate(()=>window.__fixtureModels),...await p.evaluate(()=>window.__fixtureModels));assert.equal(models.length,0);assert.equal(outside.length,0);assert.ok(await child.locator('#workspace-save').isDisabled());assert.ok(await child.locator('#reading').isDisabled());
  stage='actual-parent-revocation-disclosure';
- const profile=p.locator('#profile'),reference=p.locator('#reference-tools');
- // The real profile selector is inside two closed disclosure elements.
+ const profile=p.locator('#profile');
+ // The real profile selector is inside one closed settings pane.
  // Use the actual user controls, never dispatch a synthetic change event.
- assert.equal(await profile.isVisible(),false);await reference.locator(':scope > summary').click();
- await reference.locator('summary').filter({hasText:'進階：指定現場術語'}).click();
+ assert.equal(await profile.isVisible(),false);await openUtility(p,'settings');
+ 
  await profile.waitFor({state:'visible',timeout:5000});assert.ok(await profile.isEnabled());
  stage='actual-parent-revocation-select';await profile.selectOption(config.scope.startsWith('fab:')?'litho':'fab');
  stage='actual-parent-revocation-removal';await p.locator('#public-synthetic-frame').waitFor({state:'detached',timeout:5000});assert.equal(await p.locator('#public-synthetic-bitmap').count(),0);

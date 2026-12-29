@@ -1,6 +1,6 @@
 import {makeHostedPhases} from './hosted-phase-observation.mjs';
 import {readVetted} from './read-vetted-browser.mjs';
-import {openAdvanced} from './open-advanced.mjs';
+import {openAdvanced,openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createReadStream} from 'node:fs';
 import {stat,readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -85,9 +85,9 @@ const select=async(page,name,input)=>{
     open.onsuccess=()=>{open.result.close();resolve();};open.onerror=()=>reject(open.error);
    });
   });
-  await page.locator('#storage-management > summary').click();
-  await page.waitForFunction(()=>/13 B/u.test(document.getElementById('storage-repeat-size').textContent));
-  await page.locator('[data-storage-action="cache"]').click();
+  await openUtility(page,'storage');
+  await page.waitForFunction(()=>/13 B/u.test(document.getElementById('storage-cache-size').textContent));
+  page.once('dialog',d=>d.accept());await page.locator('#storage-clear-selected').click();
   await page.waitForFunction(()=>/已清除/u.test(document.getElementById('storage-result').textContent));
   assert.equal(await page.evaluate(async()=>{
    const epoch=localStorage.getItem('paperflow.private-repeat-cleared.v1');
@@ -105,14 +105,14 @@ const select=async(page,name,input)=>{
    });
   }),true,'clearing translator cache must not touch same-origin SOP records');
   page.once('dialog',dialog=>dialog.dismiss());
-  await page.locator('[data-storage-action="memory"]').click();
-  await page.locator('#storage-management > summary').click();
+  await page.locator('input[name="storage-category"][value="memory"]').check();await page.locator('#storage-clear-selected').click();
+  await page.locator('#storage-open').click();
   await page.evaluate(()=>localStorage.removeItem('sop-recent'));
   await page.setViewportSize({width:1280,height:720});
  });
  // This fixture owns the legacy three-file optional cache. The exact packed
  // durable-history fixture independently tests the default-on history path.
- await page.locator('#history-enabled').evaluate(el=>{el.checked=false;el.dispatchEvent(new Event('change'));});
+ await openUtility(page,'settings');await page.locator('#saved-results-enabled').uncheck();await page.locator('#settings-open').click();
  assert.match(await page.locator('#reference-count').textContent(),/目前內嵌：.*完整料號.*組清潔句型/u);
  assert.match(await page.locator('#reference-parts').textContent(),/HT4536DW-1.*鑽石研磨帶/u);
  assert.match(await page.locator('#reference-parts').textContent(),/FTPEN-1.*筆身.*裝研磨帶/u);
@@ -126,7 +126,7 @@ const select=async(page,name,input)=>{
  assert.match(await page.locator('#reference-procedures').textContent(),/清潔研磨墊或研磨帶.*不帶入別份手冊的料號或號數/u);
  assert.equal(await page.locator('#memory-enabled').isChecked(),true,'已校對的原句與譯文：全新瀏覽器預設應勾選，實際未勾選');
  for(const id of ['repeat-enabled','learning-collect']){
-   assert.equal(await page.locator('#'+id).isChecked(),false,'Fresh hosted use must not save document text by default: '+id);
+   assert.equal(await page.locator('#'+id).isChecked(),false,'Explicitly disabled local saving must not retain document text: '+id);
  }
  const bmp=await page.evaluate(()=>{
    const c=document.createElement('canvas');c.width=1000;c.height=180;

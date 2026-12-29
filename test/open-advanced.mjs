@@ -1,13 +1,16 @@
-// Open the same native disclosures a person uses, from outer to inner.
+// Open the actual flat utility pane (or a remaining native content disclosure).
+export async function openUtility(page,kind){
+ const button=page.locator('[data-open-utility="'+kind+'"]');
+ if(await button.getAttribute('aria-expanded')!=='true')await button.click();
+}
 export async function openAdvanced(page,id){
- const locator=page.locator('#'+id);
+ const locator=page.locator('#'+(id==='repeat-enabled'?'saved-results-enabled':id==='public-auto'?'online-lookup-mirror':id));
+ const pane=await locator.evaluate(el=>el.closest('[data-utility]')?.dataset.utility??null);
+ if(pane)await openUtility(page,pane);
  const ancestors=await locator.evaluate(el=>{
   const ids=[];
   for(let group=el.closest('details');group;group=group.parentElement?.closest('details')){
-   if(!group.open){
-    if(!group.id)throw new Error('A testable disclosure needs an ID for '+el.id);
-    ids.unshift(group.id);
-   }
+   if(!group.open){if(!group.id)throw new Error('A testable disclosure needs an ID for '+el.id);ids.unshift(group.id);}
   }
   return ids;
  });

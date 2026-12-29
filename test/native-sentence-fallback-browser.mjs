@@ -1,3 +1,4 @@
+import {openUtility} from './open-advanced.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
@@ -56,9 +57,9 @@ try{
    return r.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({responseStatus:200,responseData:{translatedText:value}})});
   });
   const p=await ctx.newPage();await p.goto(url,{timeout:90000});
-  await p.locator('#reference-tools > summary').click();
+  await openUtility(p,'tools');
   if(mode==='unbranded')await expect(p.locator('#native-fallback-options')).toBeHidden();
-  else await p.locator('#native-fallback-options > summary').click();
+  else await expect(p.locator('#native-fallback-options')).toBeVisible();
   assert.equal(await p.evaluate(()=>window.nativePrepares),0,'opening page or panel never downloads a language pack');
   if(!['disabled','unbranded'].includes(mode)){
    await p.locator('#native-fallback-enable').click();

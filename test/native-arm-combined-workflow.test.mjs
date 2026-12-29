@@ -8,8 +8,8 @@ import {spawnSync} from 'node:child_process';
 const workflow=readFileSync(new URL('../.github/workflows/verify.yml',import.meta.url),'utf8');
 const job=(name)=>workflow.split(new RegExp('^  '+name+':\\s*$','mu'))[1]?.split(/^  [a-z][a-z0-9-]*:\s*$/mu)[0]??'';
 test('exact single acquired native ARM runner and independently gated cold iPhone',()=>{
- assert.equal([...workflow.matchAll(/^    runs-on: macos-26$/gmu)].length,1);
- assert.doesNotMatch(job('mobile'),/runner: macos-26[,}]/);
+ assert.equal([...workflow.matchAll(/^    runs-on: macos-latest$/gmu)].length,1);
+ assert.doesNotMatch(job('mobile'),/runner: (?:macos-26|macos-latest)[,}]/);
  const native=job('public-publisher-native');
  assert.match(native,/path: iphone-cold/);
  assert.match(native,/id: mobile_webkit_host[\s\S]*?\[\[ "\$version" == 26\.\* \]\][\s\S]*?webkit-2248/);
