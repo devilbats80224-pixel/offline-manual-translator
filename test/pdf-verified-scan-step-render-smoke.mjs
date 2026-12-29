@@ -68,7 +68,7 @@ try{
  assert.equal((await PDFDocument.load(bytes)).getPageCount(),2);
  // The pair reader independently reopens original and export bytes; direct
  // preview caches or reading text cannot discharge this assertion.
- assert.equal(await page.locator('#finished-pair').isVisible(),false,'legacy two-file comparison is not available in ordinary UI');await page.locator('#finished-pair').evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});await page.locator('#finished-pair summary').click();
+ assert.equal(await page.locator('#finished-pair').isVisible(),false,'two-file comparison stays closed until requested');await page.locator('#compare-existing').click();assert.equal(await page.locator('#finished-pair').isVisible(),true,'two-file comparison is reachable through the actual chooser action');
  await page.locator('#pair-source').setInputFiles(original);
  await page.locator('#pair-translation').setInputFiles({name:'candidate-output.pdf',mimeType:'application/pdf',buffer:bytes});
  await page.locator('#pair-open').click();

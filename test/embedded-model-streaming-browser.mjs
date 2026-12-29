@@ -63,6 +63,12 @@ try{
  assert.equal(await frame.evaluate(()=>globalThis.offlineOwners),1,'one real local worker must infer the recovered translation');
  assert.deepEqual(blocked,[]);
  if(!direct){
+  // Both cases are cold page loads, not a two-live-document stress test. The
+  // positive real preview/session is fully asserted above. Release its model
+  // worker and PDF resources before exercising the truncated stream, while
+  // retaining the same browser context and its persisted origin history.
+  await host.close();
+  assert.equal(c.pages().length,0,'positive page must release resources before the cold negative case');
   const n=await c.newPage();
   await n.goto(base+'/model',{waitUntil:'commit'});
   await n.locator('#status').waitFor({state:'attached',timeout:18000});
