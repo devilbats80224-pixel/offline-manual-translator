@@ -10,7 +10,13 @@ export function ordinaryCarryNeedsIndependentAdaptivePaint({prior,cover,page}={}
  try{
   const region=prior?.result?.nativeRegion,placements=region?.placements;
   if(prior?.result?.direct!==true||region.page!==page||!Array.isArray(placements)||cover?.page!==page||!Array.isArray(cover.rows)||typeof prior.current!=='function'||typeof cover.current!=='function'||prior.current()!==true||cover.current()!==true)return false;
-  const pending=cover.rows.some(row=>row?.ordinaryDraftOwner&&Number.isSafeInteger(row.ordinal)&&row.ordinal>=0&&typeof row.source==='string'&&typeof row.target==='string'&&row.target!==row.source&&placements.filter(p=>p.rowId===row.ordinal&&p.source===row.source&&p.translation===row.target&&Array.isArray(p.boxes)&&p.boxes.length>0).length!==1);
+  const pending=cover.rows.some(row=>{
+   // Use exactly the reviewed-group loop's competing-placement rule. The
+   // approved group token and cover remain independently validated later;
+   // opting out of a carry itself never authorizes a source or paint.
+   if(row?.group&&row.token&&Array.isArray(row.group.ordinals)&&row.group.ordinals.length>=2&&row.group.ordinals.every(i=>Number.isSafeInteger(i)&&i>=0))return !placements.some(p=>row.group.ordinals.includes(p.rowId));
+   return row?.ordinaryDraftOwner&&Number.isSafeInteger(row.ordinal)&&row.ordinal>=0&&typeof row.source==='string'&&typeof row.target==='string'&&row.target!==row.source&&placements.filter(p=>p.rowId===row.ordinal&&p.source===row.source&&p.translation===row.target&&Array.isArray(p.boxes)&&p.boxes.length>0).length!==1;
+  });
   return pending&&prior.current()===true&&cover.current()===true;
  }catch{return false;}
 }

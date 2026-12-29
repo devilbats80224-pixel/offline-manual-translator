@@ -160,6 +160,14 @@ test('an actual current ordinary adaptive owner pending after accepted base uses
  assert.equal(run(cover),null);assert.equal(calls,0,'real layout decision uses ordinary paint instead');
  prior.result.nativeRegion.placements.push(placed);assert.equal(run(cover).state,'current');assert.equal(calls,1,'exact placed owner retains real carry');
  assert.equal(run(null).state,'current');assert.equal(calls,2,'unrelated pages preserve carry');
+ const group=Object.freeze({ordinals:Object.freeze([6,7]),current:()=>true}),reviewed=Object.freeze({ordinal:6,source:'Synthetic reviewed group',target:'測試完整譯文',token:Object.freeze({}),group}),groupCover=Object.freeze({...cover,rows:Object.freeze([reviewed])});
+ assert.equal(run(groupCover),null,'an actual pending reviewed group must not use the incompatible optional carry');
+ assert.equal(calls,2);
+ prior.result.nativeRegion.placements.push({rowId:7,source:'One existing group member',translation:'已經放置',boxes:[[3,3,4,4]]});
+ assert.equal(run(groupCover).state,'current','existing adaptive loop skips group having any placed member; ordinary carry stays unchanged');assert.equal(calls,3);
+ assert.equal(run({...groupCover,rows:[{...reviewed,token:null}]}).state,'current','unbound group is not an independent paint lane');
+ assert.equal(calls,4);
+
  assert.match(layout,/const carriedOrdinary=!basePreviewOnly&&ordinaryCarryContext&&priorOrdinary&&!independentlyPaintOrdinary\?ordinaryPhaseCarry\.carry/);
  assert.match(layout,/if\(carriedOrdinary\?\.state!=='current'\)for\(const \[rowId,t\] of s\.units\.entries\(\)\)/);
 });
