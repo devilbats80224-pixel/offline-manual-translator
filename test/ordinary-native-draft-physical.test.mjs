@@ -259,3 +259,27 @@ test('ordinary uniform authored backdrop requires exact authentic source token a
   f.body.result[f.ordinal]=f.committedTarget;assert.equal(deriveAdaptiveParagraphBackdrop({...args,ordinaryDraftSourceToken:token}),null,'stale ABA must remain refused');
  }finally{await f.task.destroy();}
 });
+
+// Actual ordinary source owner and private authored policy, synthetic exact
+// pixels. Source and target use original >=20 changed / >=8 high-alpha
+// threshold; a thin authored row cannot inherit the relaxed group rule.
+test('ordinary uniform physical proof binds same private policy and source token with strict two sided ink thresholds',async()=>{
+ const f=await actualOwner(false,false,false,true);
+ try{
+  const {proveAdaptiveParagraphFramesStreaming}=await import('../src/pdf-paragraph-reflow.mjs'),t=await prepareOrdinaryDraftNativeParagraphAdaptiveSource(f),other=await prepareOrdinaryDraftNativeParagraphAdaptiveSource(f);assert.ok(t&&other&&t!==other);
+  const p=readAdaptiveParagraphSource(t),otherP=readAdaptiveParagraphSource(other);assert.ok(p?.authoredInkPolicy&&otherP?.authoredInkPolicy&&p.authoredInkPolicy!==otherP.authoredInkPolicy);
+  const frame=pixels=>({w:20,h:20,pixels,point,viewportTransform:[1,0,0,-1,0,20]}),point=(x,y)=>[x,20-y],scopes=Object.freeze([[2,12,10,19],[2,3,10,10]].map(Object.freeze)),protect=Object.freeze([[14,3,18,18]].map(Object.freeze)),target=f.committedTarget,ink='#cc3366';
+  const set=(a,x,y,color)=>a.set([...color,255],(y*20+x)*4),strong=[204,51,102],thin=[235,173,194],make=async ({weakSource=false,weakTarget=false,foreign=false}={})=>{
+   const c=new Uint8ClampedArray(20*20*4).fill(255);set(c,15,6,[0,0,0]);
+   const a=c.slice(),one=c.slice(),two=c.slice(),v=c.slice();for(let y=2;y<7;y++)for(let x=3;x<8;x++){set(a,x,y,weakSource?thin:strong);set(two,x,y,weakSource?thin:strong);set(v,x,y,weakTarget?thin:strong);}for(let y=11;y<16;y++)for(let x=3;x<8;x++){set(a,x,y,strong);set(one,x,y,strong);}
+   if(foreign)set(v,15,6,[255,255,255]);
+   const original=frame(a),clean=frame(c),visible=frame(v),receipt=await proveRecoveredOverlappingSourceRows({original,clean,sourceScopes:scopes,protectedScopes:protect,read:async i=>frame((i?two:one).slice()),current,ordinaryDraftSourceToken:t,ordinaryDraftTarget:target});assert.ok(receipt);
+   const run={text:target,start:0,end:target.length,ink,bold:false,italic:false},plan={complete:true,paintAuthority:false,sourceScopes:receipt.scopes,targetScopes:[receipt.scopes[0]],lines:[{text:target,runs:[run]}]},readIsolatedVisible=async()=>frame(v.slice());
+   return {plan,original,clean,visible,protectedScopes:protect,readIsolatedClean:async i=>receipt.read(i),readIsolatedVisible,previewOnly:true,current,authoredInkPolicy:p.authoredInkPolicy,recoveredSourceRows:receipt,ordinaryDraftSourceToken:t};
+  };
+  const args=await make(),actual=await proveAdaptiveParagraphFramesStreaming(args);assert.ok(actual,'exact same authored uniform ordinary physical proof must pass');assert.equal(actual.saveVerified,false);assert.deepEqual(actual.source,[{changed:25,dark:25},{changed:25,dark:25}]);assert.deepEqual(actual.target,[{changed:25,dark:25}]);
+  for(const change of [{ordinaryDraftSourceToken:other},{ordinaryDraftSourceToken:{...t}},{ordinaryDraftSourceToken:null},{authoredInkPolicy:otherP.authoredInkPolicy},{authoredInkPolicy:{...p.authoredInkPolicy}},{previewOnly:false,readFinal:async()=>args.visible}])assert.equal(await proveAdaptiveParagraphFramesStreaming({...args,...change}),null);
+  for(const change of [{weakSource:true},{weakTarget:true},{foreign:true}])assert.equal(await proveAdaptiveParagraphFramesStreaming(await make(change)),null);
+  f.body.result[f.ordinal]='替代內容';assert.equal(await proveAdaptiveParagraphFramesStreaming(args),null);f.body.result[f.ordinal]=target;assert.equal(await proveAdaptiveParagraphFramesStreaming(args),null,'stale ABA held');
+ }finally{await f.task.destroy();}
+});

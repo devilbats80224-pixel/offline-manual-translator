@@ -6,7 +6,7 @@ import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {recoveredOpticalSourceRowsCurrent} from './native-recovered-overlap-optical.mjs';
-import {adaptivePreviewMeasuredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
+import {adaptivePreviewMeasuredSourceMatches,ordinaryUniformAuthoredSourceMatches} from './native-ordinary-primary-adaptive-source.mjs';
 const typed=Object.getPrototypeOf(Uint8Array.prototype),get=k=>Object.getOwnPropertyDescriptor(typed,k).get;
 const bufferGet=get('buffer'),lengthGet=get('length'),offsetGet=get('byteOffset'),byteLengthGet=get('byteLength');
 const ownData=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
@@ -366,8 +366,8 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   // Real independently attributed native SHOW deltas establish source ink
   // even at a scale where a thin glyph has no high-opacity pixel core.
   // Ordinary drafts retain neutral source/clean background checks.
-  const exactOrdinary=!!ordinaryDraftSourceToken;
-  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&!policy&&adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length);
+  const exactOrdinary=!!ordinaryDraftSourceToken,uniformOrdinary=exactOrdinary&&policy?.styleProjection==='authored-uniform-owner';
+  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&(!policy?adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length):uniformOrdinary&&ordinaryUniformAuthoredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length,authoredInkPolicy));
   const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes,ordinaryDraftSourceToken});
   if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
   const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;
@@ -418,9 +418,9 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
     if(!live())return refuse(phase,'before-isolate-current',i);
     let f=capture(await read(i));if(!f)return refuse(phase,'isolated-capture',i);if(!live())return refuse(phase,'after-isolate-current',i);
     const p=f.pixels;
-    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
+    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
     const row=exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,srcQ,background,marker,policy?[...new Set(plan.lines[i].runs.map(r=>r.ink))]:null,(why,n)=>refuse(phase,why,i,n));
-    if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);counts.push({changed:row.changed,dark:row.dark});f=null;
+    if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;
    }
    const bw=privatePixelWords(base),cw=privatePixelWords(combined);for(let cell=0;cell<bw.length;cell++)if(Boolean(marker[cell])!==(bw[cell]!==cw[cell]))return refuse(phase,'full-union-coverage',-1,counts.reduce((n,r)=>n+r.changed,0));
    return counts;
