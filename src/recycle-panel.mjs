@@ -1,5 +1,7 @@
 // A single list in the existing data-management page. No settings tab,
 // arbitrary storage access, or automatic purge.
+const unavailableNotice='部分本機紀錄尚未讀取，未當成空白資料。',failureNotice='無法讀取本機回收區。';
+export function refreshRecycleNotice(previous,unavailable){return unavailable?unavailableNotice:[unavailableNotice,failureNotice].includes(previous)?'':previous;}
 export function mountRecyclePanel({lookup:$,list,restore,purge,busy=()=>false,confirmAction=message=>globalThis.confirm(message)}){
  const panel=$('recycle-panel'),items=$('recycle-list'),count=$('recycle-count'),message=$('recycle-status'),prev=$('recycle-prev'),next=$('recycle-next'),pageInfo=$('recycle-page');
  if(!panel||!items)return null;
@@ -23,7 +25,7 @@ export function mountRecyclePanel({lookup:$,list,restore,purge,busy=()=>false,co
   count.textContent=rows.length+' 筆';prev.hidden=next.hidden=pageInfo.hidden=rows.length<=limit;
   prev.disabled=acting||page===0;next.disabled=acting||((page+1)*limit>=rows.length);pageInfo.textContent=(page+1)+' / '+Math.max(1,Math.ceil(rows.length/limit));
  }
- async function refresh(){const id=++request;try{const result=await list();if(id!==request)return;rows=result.rows.sort((a,b)=>b.deletedAt-a.deletedAt);draw();if(result.unavailable)message.textContent='部分本機紀錄尚未讀取，未當成空白資料。';else if(!rows.length&&!message.textContent)message.textContent='沒有已刪除紀錄。';}catch{if(id===request)message.textContent='無法讀取本機回收區。';}}
+ async function refresh(){const id=++request;try{const result=await list();if(id!==request)return;rows=result.rows.sort((a,b)=>b.deletedAt-a.deletedAt);draw();message.textContent=refreshRecycleNotice(message.textContent,result.unavailable);}catch{if(id===request)message.textContent=failureNotice;}}
  prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};
  return Object.freeze({refresh,draw});
 }

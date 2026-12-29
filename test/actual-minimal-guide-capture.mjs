@@ -144,6 +144,8 @@ try{
    const trashed=page.locator('#recycle-list .recycle-row').filter({hasText:localSource});
    await expect(trashed).toBeVisible();await expect(trashed).toContainText('AMAT Endura');
    await expect(page.locator('#recycle-list .recycle-row').first()).toContainText(localSource);
+   await expect(page.locator('#recycle-count')).toHaveText('2 筆');
+   await expect(page.locator('#recycle-status')).not.toContainText('沒有已刪除紀錄');
    await shot('recycle',['#recycle-list .recycle-row:first-child .compact-actions']);
    await trashed.getByRole('button',{name:'還原',exact:true}).click();await expect(trashed).toHaveCount(0);
    await openUtility(page,'relations');await page.locator('#relation-search').fill(localSource);
