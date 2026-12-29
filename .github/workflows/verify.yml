@@ -160,7 +160,8 @@ jobs:
       - name: Fail closed when native guide evidence is absent
         env:
           GUIDE_ARTIFACT_ID: ${{ needs.public-publisher-native.outputs.guide_artifact_id }}
-        run: [[ "$GUIDE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+        run: |
+          [[ "$GUIDE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
       - name: Require same-run actual guide and scoped CRUD evidence from native publisher runner
         uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
         with:
