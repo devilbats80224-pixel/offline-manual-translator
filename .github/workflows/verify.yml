@@ -137,6 +137,39 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+  current-guide-capture:
+    name: Capture current minimal desktop/mobile public-document guide
+    needs: [bundle, public-publisher-native]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.bundle.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.publisher-bundle-id }}
+          digest-mismatch: error
+          path: dist/
+      - name: Fail closed when native guide evidence is absent
+        env:
+          GUIDE_ARTIFACT_ID: ${{ needs.public-publisher-native.outputs.guide_artifact_id }}
+        run: |
+          [[ "$GUIDE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+      - name: Require same-run actual guide and scoped CRUD evidence from native publisher runner
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.public-publisher-native.outputs.guide_artifact_id }}
+          digest-mismatch: error
+          path: guide-capture/
+      - run: node test/verify-current-guide-run.mjs
+
   browser:
     name: Cold browser on ${{ matrix.platform }}
     # Give the scarce required native ARM job first admission to the shared
@@ -685,6 +718,7 @@ jobs:
     outputs:
       publisher_result: ${{ steps.publisher_phase.outputs.result }}
       iphone_result: ${{ steps.iphone_phase.outputs.result }}
+      guide_artifact_id: ${{ steps.guide_upload.outputs.artifact-id }}
     env:
       PUBLISHER_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
       PUBLISHER_BUNDLE_ID: ${{ needs.bundle.outputs.publisher-bundle-id }}
@@ -828,6 +862,7 @@ jobs:
         shell: bash
         env:
           PUBLIC_PUBLISHER_SHARD: core
+          SOP_CAPTURE_SOURCE_FILE: ${{ github.event_name == 'pull_request' && format('{0}/current-guide-public-source.pdf', runner.temp) || '' }}
         run: |
           set -euo pipefail
           node scripts/verify-dist.mjs
@@ -845,6 +880,35 @@ jobs:
           if-no-files-found: error
           overwrite: false
           retention-days: 1
+      - name: Capture exact guide using the already authenticated native public source
+        id: actual_guide
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.publisher-setup.outcome == 'success' && (steps.actual-core.outcome == 'success' || steps.reuse-core.outputs.reuse == 'true') }}
+        env:
+          SOP_CAPTURE_SOURCE_FILE: ${{ runner.temp }}/current-guide-public-source.pdf
+          SOP_CAPTURE_CORE_REUSED: ${{ steps.reuse-core.outputs.reuse }}
+          SOP_CAPTURE_DIR: guide-capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rm -f -- "$SOP_CAPTURE_SOURCE_FILE"' EXIT
+          npx playwright install webkit
+          node test/actual-minimal-guide-capture.mjs
+          node test/dictionary-scoped-crud-browser.mjs > guide-capture/scoped-crud.json
+          cat guide-capture/scoped-crud.json
+          node test/verify-current-guide-run.mjs
+      - name: Remove private runner-local public source scratch
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/current-guide-public-source.pdf"
+      - name: Upload exact actual guide evidence, never a source document
+        id: guide_upload
+        if: ${{ !cancelled() && steps.actual_guide.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: minimal-current-guide-capture-${{ github.run_attempt }}
+          path: guide-capture/
+          if-no-files-found: error
+          retention-days: 7
       - name: Discover verified earlier shard lam9400
         if: ${{ !cancelled() && steps.publisher-setup.outcome == 'success' }}
         id: plan-lam9400

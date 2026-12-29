@@ -106,7 +106,9 @@ const select=async(page,name,input)=>{
   }),true,'clearing translator cache must not touch same-origin SOP records');
   page.once('dialog',dialog=>dialog.dismiss());
   await page.locator('input[name="storage-category"][value="memory"]').check();await page.locator('#storage-clear-selected').click();
-  await page.locator('#storage-open').click();
+  await page.locator('#utility-close').click();
+  assert.equal(await page.locator('#storage-management').isVisible(),false,'storage returns to normal translation view');
+  assert.equal(await page.locator('#drop').isVisible(),true);
   await page.evaluate(()=>localStorage.removeItem('sop-recent'));
   await page.setViewportSize({width:1280,height:720});
  });
@@ -343,7 +345,9 @@ const select=async(page,name,input)=>{
   p.drawText(title,{x:40,y:250,font,size:14});
   p.drawText(english,{x:40,y:180,font,size:11});
   await select(page,name,await item.save());
-  assert.match(await page.locator('#chamber-context').innerText(),role,name);
+  const chamberContext=await openAdvanced(page,'chamber-context');
+  assert.equal(await chamberContext.isVisible(),true,'document-specific chamber context is reachable');
+  assert.match(await chamberContext.innerText(),role,name);
   assert.match(await page.locator('#results').innerText(),expected,name);
  }
  assert.deepEqual(paths.filter(p=>!launchPaths.has(p.path)),Array.from({length:9},()=>({method:'GET',path:'/offline-manual-translator/'})));

@@ -142,7 +142,7 @@ test('the app’s normal save and alias-promotion call sites both honor an inter
  const saveStart=source.indexOf('async function saveRepeat(j,');
  const saveEnd=source.indexOf('\nfunction setButtons()',saveStart);
  const aliasStart=source.indexOf('      const started=readRepeatStorage(localStorage),raw=started?.raw;');
- const aliasEnd=source.indexOf('     }catch{}\n    }\n    for(let i=0;i<receipt.length;i++)',aliasStart);
+ const aliasEnd=source.indexOf('     }catch{}\n     if(visualPackageStall)throw visualPackageStall;',aliasStart);
  assert.ok(saveStart>=0&&saveEnd>saveStart&&aliasStart>=0&&aliasEnd>aliasStart);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  for(const mode of ['save','alias']){

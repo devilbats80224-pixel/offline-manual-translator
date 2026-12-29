@@ -31,7 +31,8 @@ test('actual synthetic scope revocation uses the real flat settings control and 
  // The real settings pane starts hidden. A direct selectOption on the
  // initially hidden profile is not a genuine visible user operation.
  assert.match(shell,/<button id="settings-open"[^>]*>設定<\/button>/u);
- assert.match(shell,/<section><h3>自訂術語<\/h3><label for="profile">[^<]+<\/label><select id="profile">/u);
+ const settings=shell.slice(shell.indexOf('<section data-utility="settings" id="settings-panel" hidden'),shell.indexOf('</article><article class="intake">'));
+ assert.match(settings,/<label for="profile">[^<]+<select id="profile">/u);
  assert.doesNotMatch(shell,/<section data-utility="settings" id="settings-panel"(?! hidden)/u);
  const section=source.slice(source.indexOf("stage='actual-parent-revocation-disclosure'"),source.indexOf("console.log(JSON.stringify({stage:'actual-public-invented-semantic-pair'"));
  assert.match(section,/profile\.isVisible\(\),false[\s\S]*openUtility\(p,'settings'\)[\s\S]*profile\.waitFor\(\{state:'visible'[\s\S]*profile\.isEnabled\(\)[\s\S]*profile\.selectOption/u);

@@ -18,8 +18,9 @@ test('one flat storage panel has exactly three choices and one ordinary cleanup 
  const pane=html.slice(html.indexOf('<section id="storage-management"'),html.indexOf('<section data-utility="relations"'));
  assert.deepEqual([...pane.matchAll(/name="storage-category" value="([^"]+)"/gu)].map(m=>m[1]),['cache','history','memory']);
  assert.match(pane,/value="cache" checked/u);assert.equal((pane.match(/id="storage-clear-selected"/gu)??[]).length,1);
- for(const k of ['cache','history','memory'])assert.match(pane,new RegExp('id="storage-impact-'+k+'"[^>]*>[^<]+</small>','u'));
- assert.match(pane,/原始文件/u);assert.match(html,/id="storage-shared-estimate"/u);
+ for(const k of ['cache','history','memory'])assert.match(pane,new RegExp('id="storage-impact-'+k+'"[^>]*>[^<]*</small>','u'));
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(app,/cache:\{warning:'[^']*原始檔[^']*不受影響/u);assert.match(app,/history:\{warning:'[^']*原始檔和詞庫不變/u);assert.match(app,/memory:\{warning:'[^']*內建共用詞庫、原始檔及已存譯文不變/u);assert.match(html,/id="storage-shared-estimate"/u);
  assert.equal((html.match(/id="storage-open"/gu)??[]).length,1);
 });
 test('one intentional category cleanup has one confirmation and never affects other categories',async()=>{

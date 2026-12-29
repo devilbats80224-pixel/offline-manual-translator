@@ -3,7 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
-import {readFile,stat} from 'node:fs/promises';
+import {readFile,stat,writeFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {chromium} from '@playwright/test';
 import {getDocument} from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -99,6 +99,9 @@ try{
   let stage='publisher';
   try{
    const input=await publisherSourcePdf(path,digest);
+   // The PR guide reuses the exact already-validated public DPS source only on
+   // this native runner; no original file is uploaded to artifacts.
+   if(id==='dps'&&process.env.SOP_CAPTURE_SOURCE_FILE)await writeFile(process.env.SOP_CAPTURE_SOURCE_FILE,input,{flag:'wx',mode:0o600});
    stage='source geometry';
    const baseline=await reopen(input,p);
    boundary(baseline.count===count,'source page count differs');

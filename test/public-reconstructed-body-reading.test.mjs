@@ -60,10 +60,10 @@ test('actual reconstructed reading download opens the existing collapsed disclos
  const {readFile}=await import('node:fs/promises');
  const browser=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
  const shell=await readFile(new URL('../src/shell.html',import.meta.url),'utf8');
- assert.match(shell,/<section id="result-more" class="secondary-tools">/u);
+ assert.match(shell,/<details[^>]*id="document-actions"/u);
  const a=browser.indexOf('async function verifyReconstructedDownload('),b=browser.indexOf('async function openWorkspaceTools(',a);assert.ok(a>0&&b>a);
  let open=false,disclosures=0,downloads=0;
- const more={getAttribute:async name=>{assert.equal(name,'aria-expanded');return String(open);},click:async()=>{open=true;disclosures++;}};
+ const more={getAttribute:async name=>{assert.equal(name,'open');return open?'':null;},locator:selector=>{assert.equal(selector,':scope > summary');return {click:async()=>{open=true;disclosures++;}};}};
  const {createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex');
  const {reconstructedReadingRoles,collectReconstructedExportSections,verifyReconstructedPrimaryRows,verifyReconstructedSupplementalRows}=await import('./public-reconstructed-reading-roles.mjs');
  const primary={index:0,sourceSHA:H('Primary source'),targetSHA:H('主要譯文')},supplemental={sourceSHA:H('Supplemental source'),targetSHA:H('補充譯文')};
@@ -71,7 +71,7 @@ test('actual reconstructed reading download opens the existing collapsed disclos
  const sections=[{label:'PDF 第 1 頁',source:'Primary source',target:'主要譯文'},{label:'PDF 第 1 頁 · 核對來源閱讀（原圖未覆蓋）',source:'Supplemental source',target:'補充譯文'}];
  const renderMarkup=rows=>rows.map(r=>'<section><h2>'+r.label+'</h2><pre>'+r.target+'</pre><details><pre>'+r.source+'</pre></details></section>').join('');
  let exported=sections;
- const view={locator:selector=>selector==='#tools-open'?more:selector==='#reading'?{isVisible:async()=>open,isEnabled:async()=>true}:assert.fail(selector),
+ const view={locator:selector=>selector==='#document-actions'?more:selector==='#reading'?{isVisible:async()=>open,isEnabled:async()=>true}:assert.fail(selector),
   evaluate:async(fn,markup)=>{
    // Synthetic parser fixture for the actual extracted browser callback,
    // not a claim about live rendering. Preserve every role and row.

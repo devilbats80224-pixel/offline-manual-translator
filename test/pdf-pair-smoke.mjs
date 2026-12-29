@@ -35,9 +35,9 @@ try{
  const root=page.locator('#finished-pair');
  assert.equal(await root.count(),1,'legacy PDF-pair reader retained for compatibility only');assert.equal(await root.isVisible(),false);
  assert.equal(await root.evaluate(x=>!x.open&&Boolean(document.querySelector('#file').compareDocumentPosition(x)&Node.DOCUMENT_POSITION_FOLLOWING)),true,'automatic upload must come first, and the existing-file comparison stays collapsed');
- await root.evaluate(el=>{el.hidden=false;el.removeAttribute('aria-hidden');});
+ await page.locator('#compare-existing').click();assert.equal(await root.isVisible(),true);
  await expect(root.locator('summary')).toContainText('不翻譯');
- await root.locator('summary').click();
+ if(!await root.evaluate(e=>e.open))await root.locator('summary').click();
  const src=await fixture('原文.pdf',[[1,0,0],[0,1,0]]),zh=await fixture('譯文.pdf',[[0,0,1],[1,1,0]]);
  await ctx.setOffline(true);
  await page.locator('#pair-source').setInputFiles(src);
@@ -81,7 +81,8 @@ try{
  await page.locator('#pair-translation').setInputFiles(zh);
  await page.locator('#pair-open').click();
  await expect(stage).toHaveAttribute('data-ready','true');
- await root.locator('summary').click();
+ await page.locator('#compare-existing').click();
+ await expect(root).toBeHidden();
  await expect(stage).toHaveAttribute('data-ready','false');
  assert.equal(await page.locator('#pair-source').evaluate(e=>e.files.length),0);
  assert.equal(await page.locator('#pair-translation').evaluate(e=>e.files.length),0);

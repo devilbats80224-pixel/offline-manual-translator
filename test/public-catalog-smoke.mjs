@@ -209,6 +209,7 @@ try{
  await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
  await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled&&document.querySelector('#status').textContent.includes('讀到 1 份'),null,{timeout:30000});
  assert.equal(seen.length,0,'Selecting a private PDF with real-looking SKU must be offline');
+ await openAdvanced(page,'public-sku');
  assert.deepEqual(await page.locator('#public-suggestions button').allTextContents(),['HT4580D','LAM 4520']);
  await page.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
  await page.locator('#public-suggestions button',{hasText:'LAM 4520'}).click();
@@ -220,6 +221,11 @@ try{
  await page.locator('button.remove').first().click();
  assert.equal(await page.locator('#public-sku').inputValue(),'');
  assert.equal(seen.length,0);
+ assert.equal(await page.locator('#document-actions').isVisible(),false,'Removing last source removes its optional actions');
+ await page.locator('#file').setInputFiles({name:'private-715149.pdf',mimeType:'application/pdf',buffer:Buffer.from(await file.save())});
+ await page.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='pending'&&!document.querySelector('#file').disabled,null,{timeout:30000});
+ await openAdvanced(page,'public-sku');
+ assert.equal(seen.length,0,'Reopening the source still makes no request');
  await page.locator('#public-sku').fill('HT4580D');
  await page.locator('#public-model').fill('LAM 4520');
  await page.locator('#public-lookup').click();
@@ -278,6 +284,7 @@ try{
   console.log('catalog resume: page one translated');
   const before=await pg.locator('#results pre[data-side=translation]').first().textContent();
   assert.doesNotMatch(before,/800 號/);
+  await openAdvanced(pg,'public-sku');
   await pg.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
   console.log('catalog resume: local candidate selected');
   await pg.locator('#public-lookup').click();

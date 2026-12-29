@@ -177,7 +177,7 @@ async function verifyReconstructed(view){
 }
 async function verifyReconstructedDownload(page,view){
  if(!isReconstructed)return;
- const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
+ const actions=view.locator('#document-actions');if(await actions.getAttribute('open')===null)await actions.locator(':scope > summary').click({timeout:15000});
  const reading=view.locator('#reading');
  need(await reading.isVisible()&&await reading.isEnabled(),'reading download control not visible/enabled after actual disclosure');
  const html=(await downloaded(page,view,'#reading')).toString('utf8');
@@ -194,9 +194,14 @@ async function verifyReconstructedDownload(page,view){
  const primary=verifyReconstructedPrimaryRows(reconstructedRoles,exported.body),supplemental=verifyReconstructedSupplementalRows(reconstructedRoles,exported.cards);
  need(primary+supplemental===reconstructedRoles.members,'reading download exact role coverage');
 }
-async function openWorkspaceTools(view){
- const tools=view.locator('#tools-open');if(await tools.getAttribute('aria-expanded')!=='true')await tools.click({timeout:15000});
- need(await view.locator('#workspace-save').isVisible()&&await view.locator('#workspace-open').isVisible(),'workspace controls not visible after actual disclosure');
+async function openWorkspaceTools(view,{saving=false}={}){
+ // A fresh page opens an existing workspace from the file chooser itself.
+ // Saving current progress requires the visible document-specific action.
+ need(await view.locator('#workspace-open').isVisible(),'open saved progress remains directly reachable from the chooser');
+ if(!saving)return;
+ const actions=view.locator('#document-actions');need(await actions.isVisible(),'current document actions are visible');
+ if(await actions.getAttribute('open')===null)await actions.locator(':scope > summary').click({timeout:15000});
+ need(await view.locator('#workspace-save').isVisible(),'save current progress remains directly reachable');
 }
 const normalizedBox=([l,b,r,t])=>[l/612,(792-t)/792,r/612,(792-b)/792];
 const ownerPixelBox=(c,[l,t,r,b])=>{
@@ -603,7 +608,7 @@ try{
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
   if(!isSop){
-   stage='actual-workspace-save';await openWorkspaceTools(view);const snapshot=await downloaded(p,view,'#workspace-save');
+   stage='actual-workspace-save';await openWorkspaceTools(view,{saving:true});const snapshot=await downloaded(p,view,'#workspace-save');
    const bulk=imageClaims.filter(c=>c.sourceGeometrySHA);
    if(bulk.length){
     const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact workspace source');
