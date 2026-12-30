@@ -1,5 +1,4 @@
-import {currentGuideNames,minimalGuideNames,recycleGuideNames,guideNamesForManifest,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
-import {launchHtml,stripLaunchHtml,launchHead} from './pages-launch-icons.mjs';
+import {currentGuideNames,minimalGuideNames,nativePickerGuideNames,guideNamesForManifest,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
@@ -15,55 +14,13 @@ const PUBLIC_NAMES=Object.freeze(['01-input','01-start','03-region','03-region-r
 const ADD_NAMES=Object.freeze(['01-chooser','03-region-drag'].flatMap(s=>['desktop','mobile'].map(m=>s+'-'+m+'.png')));
 const CURRENT_NAMES=Object.freeze([...ALL_NAMES,...ADD_NAMES]);
 const expectedShell='be57debf5a0a2c41e965fad49fd8282dd1fed731fcaee5fb06fb5f9ac7688ea5';
-// Exact deployed compact PDF shell (PR240) plus its isolated core reference route.
-const currentPdfShellPins=new Set([expectedShell,'a36122f75974184c59b871c7fc15c13bb7b0450642a421638ee8c1309974aafa','3064f4e651c0ceb4b2c5eebc049b4424aad5f4c1b7f41207e9f0ec9e09162b27','aae8f9d7c5420d098020b0b35a7fb2f2209bd061141bb126bbd3eff20f5804ac','bc13fc8fa43caa9899e588d9fad3f2e4a40809dafa5bcab0c878d658740e7ac2']);
 const expectedCapture='ba19c9dd01085b9e20101f9a156c09f75d9f502ff303bc5e9bfb042d7c31a554';
 export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...CURRENT_NAMES.map(n=>'sop/images/'+n)]);
 export const retinaGuideFiles=Object.freeze(['sop/index.html','sop/style.css',...retinaNames.map(n=>'sop/images/'+n)]);
 export const currentUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...currentGuideNames.map(n=>'sop/images/'+n)]);
 export const minimalUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...minimalGuideNames.map(n=>'sop/images/'+n)]);
-export const recycleUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...recycleGuideNames.map(n=>'sop/images/'+n)]);
+export const minimalNativePickerGuideFiles=Object.freeze([...minimalUtilityGuideFiles,...nativePickerGuideNames.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex'),root=fileURLToPath(new URL('../',import.meta.url));
-
-// The illustrated guide covers the PDF workflow. Office-only additions are
-// not a new PDF guide revision: these exact reviewed hidden controls and
-// scoped CSS can be projected away, with EVERY original PDF byte retained.
-// Any visible/current PDF UI change still requires an actual new guide.
-export function pdfGuideShellCompatible(bytes){
- try{
-  if(!Buffer.isBuffer(bytes))return false;
-  if(currentPdfShellPins.has(H(bytes)))return true;
-  const text=bytes.toString('utf8');if(!Buffer.from(text).equals(bytes))return false;
-  const remove=(input,start,end,sha)=>{
-   const a=input.indexOf(start),z=input.indexOf(end,a+start.length);
-   if(a<0||a!==input.lastIndexOf(start)||z<a)return null;
-   const at=z+end.length,value=input.slice(a,at);return H(Buffer.from(value))===sha?input.slice(0,a)+input.slice(at):null;
-  };
-  let projected=remove(text,'\n/* Local Office preview','\n\n','cff73108ec6598a49bab0283e2ad58b7bda2e31815f1e334a48bd0b3f11f2b84');
-  if(projected===null)return false;
-  projected=remove(projected,'<button id="office-compare-open" hidden disabled>','</button>','cb68f66a0b19520e00612f9b194268a0c4dfc71b8971e22c8fe9d8500903e593');if(projected===null)return false;
-  projected=remove(projected,'<section id="office-compare" hidden ','</section>\n','fd46a85252794a5fdd734619c0f2f572784a4bbfafa9e7439f8e5f8c3e2eedd0');
-  return projected!==null&&currentPdfShellPins.has(H(Buffer.from(projected)));
- }catch{return false;}
-}
-// Authenticate the current actual staged package separately from the historical
-// guide capture. Only the authored static PDF shell is compared; a new engine
-// or asset digest is not misrepresented as a newly captured screenshot.
-export function currentPdfGuideRuntimeCompatible(runtime,bytes){
- try{
-  if(!/^[a-f0-9]{40}$/u.test(runtime?.commit??'')||!Buffer.isBuffer(bytes)||H(bytes)!==runtime.index_sha256)return false;
-  let html=bytes.toString('utf8');if(!Buffer.from(html).equals(bytes))return false;
-  if(html.slice(0,2000).includes(launchHead)){const original=stripLaunchHtml(html);if(launchHtml(original)!==html)return false;html=original;}
-  const marker='<template id="title-surprise-data">',end=html.indexOf(marker);if(end<0)return false;
-  let prefix=html.slice(0,end+marker.length);
-  for(const [name,placeholder] of [['paperflow-build','@@REPEAT_BUILD@@'],['paperflow-legacy-recipe','@@REPEAT_LEGACY@@']]){
-   const pattern=new RegExp('<meta name="'+name+'" content="([a-f0-9]{64})">','gu'),matches=[...prefix.matchAll(pattern)];
-   if(matches.length!==1)return false;prefix=prefix.replace(matches[0][0],'<meta name="'+name+'" content="'+placeholder+'">');
-  }
-  return pdfGuideShellCompatible(Buffer.from(prefix+'@@TITLE_SURPRISE@@</template>\n<script>@@APP@@</script>@@ASSETS@@</html>\n'));
- }catch{return false;}
-}
-
 export function validateUnobscuredPresentation(r){
  const q=r?.presentation;if(q?.schema!=='translator-actual-unobscured-guide-v1'||q.commit!=='949b50c49af4207673165b1eef4190b4f2f95fc6'||q.htmlSHA!==expectedCapture||q.syntheticOnly!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.visibilityDiagnosticSHA!=='5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037'||q.verifiedTranslation!==true||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||!/^[0-9a-f]{64}$/.test(q.artifactSHA??'')||!/^[0-9a-f]{64}$/.test(q.originalSHA??'')||q.captures?.length!==ALL_NAMES.length)throw Error('Actual unobscured guide receipt missing');
  const expected={'01-input':[['#drop',null]],'01-start':[['#go',null]],'03-region':[['#region-mode',null]],'03-region-result':[['#region-undo',null]],'04-export':[['#save',null]],'04-history':[['#history-enabled',null]],'05-auto-start':[['#auto-start',null]],'05-completion':[['#count',null]],'05-page':[['#pdf-compare-page',1],['#pdf-compare-range',2]],'05-page-step':[['#page-step',null]],'06-memory':[['#memory-enabled',null]],'06-public':[['#public-auto',null]],'06-reading':[['#reading',1],['#workspace-save',2],['#workspace-open',3]]};
@@ -125,7 +82,7 @@ export async function guideContents(source=join(root,'illustrated-sop'),{expecte
    const text=newHtml.toString('utf8');
    assertStaticSop(text,files.get('sop/style.css').toString('utf8'),'https://devilbats80224-pixel.github.io/offline-manual-translator/',{historicalGuide:true});
    const refs=[...text.matchAll(/<img[^>]+src="images\/([^"]+)"/g)].map(m=>m[1]).sort();
-   const actualV2=['translator-current-utility-guide-manifest-v2','translator-current-utility-guide-manifest-v3','translator-current-utility-guide-manifest-v4'].includes(manifest.schema);
+   const actualV2=manifest.schema==='translator-current-utility-guide-manifest-v2';
    const disposition=actualV2?text.includes('data-guide-state="current-minimal-public-preview"')&&text.includes('新版公開手冊預覽')&&text.includes('不代表全部譯文已核對')&&text.includes('歷史框選示範'):text.includes('data-guide-state="current-controls-historical-preview"')&&text.includes('沒有執行翻譯引擎')&&text.includes('歷史公開手冊');
    if(!disposition||!text.includes(manifest.capture.sourceCommit.slice(0,20)+'<br>'+manifest.capture.sourceCommit.slice(20))||!text.includes('href="history.html"')||JSON.stringify(refs)!==JSON.stringify([...currentNames,...guideHistoricalScenes].sort()))throw Error('Current guide disposition or screenshot reference mismatch');
    // Leave the exact historical source in Git and verify its original hash above.
@@ -184,7 +141,7 @@ export async function verifyIllustratedGuideReadback(output,base,{fetcher=fetch}
  const expected=JSON.parse(await readFile(join(output,'build.json'),'utf8'));
  const get=async name=>{const r=await fetcher(base.replace(/\/$/,'')+'/'+name+'?v='+expected.commit,{redirect:'error'});if(!r.ok)throw Error('Guide HTTP '+r.status+' '+name);return Buffer.from(await r.arrayBuffer());};
  const live=JSON.parse((await get('build.json')).toString()),m=expected.illustrated_sop;
- const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,recycleUtilityGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
+ const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,minimalNativePickerGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
  if(live.commit!==expected.commit||!m||!matched||JSON.stringify(live.illustrated_sop)!==JSON.stringify(m))throw Error('Guide live release manifest mismatch');
  for(const name of matched){const local=await readFile(join(output,name)),shown=await get(name);if(H(local)!==m[name]||!shown.equals(local))throw Error('Guide deployed bytes mismatch: '+name);}
  return matched.length;

@@ -1,4 +1,4 @@
-import {SOP_CSP} from '../scripts/static-sop-policy.mjs';import {inspectSopOnlyPackage} from './sop-only-package.mjs';
+import {SOP_CSP} from '../scripts/static-sop-policy.mjs';import {verifyGuideLocalActions} from './current-utility-guide-viewport.mjs';import {inspectSopOnlyPackage} from './sop-only-package.mjs';
 // Actual package-only view, both engines, all viewports; no external page requests.
 import assert from 'node:assert/strict';import {chromium,webkit} from '@playwright/test';
 import {createServer} from 'node:http';import {readFile,readdir,lstat} from 'node:fs/promises';import {resolve,join} from 'node:path';
@@ -16,6 +16,7 @@ try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){const 
  const images=await page.locator('img').evaluateAll(xs=>xs.map(i=>({complete:i.complete,width:i.naturalWidth,height:i.naturalHeight,rendered:i.getBoundingClientRect().width})));
  assert.ok(images.every(x=>x.complete&&x.width>0&&x.height>0&&x.rendered>100));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+ if(project==='translator'&&guide==='index.html'&&await page.locator('.guide-figure').count())await verifyGuideLocalActions(page,JSON.parse(await readFile('illustrated-sop/current-ui-capture.json','utf8')),JSON.parse(await readFile('illustrated-sop/capture.json','utf8')));
  assert.ok(await page.locator('figcaption').filter({hasText:'手機操作：'}).count()>0);
  const links=await page.locator('a[href]').evaluateAll(xs=>xs.map(x=>({raw:x.getAttribute('href'),target:x.getAttribute('target'),exists:x.hash?!!document.getElementById(x.hash.slice(1)):false})));
  assert.ok(links.some(x=>x.raw===expected));assert.ok(links.every(x=>x.raw===expected||(x.raw.startsWith('#')&&x.exists)||(proof.history&&guide==='index.html'&&x.raw==='history.html')));

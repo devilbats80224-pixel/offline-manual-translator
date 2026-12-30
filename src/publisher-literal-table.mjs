@@ -22,6 +22,13 @@ export function readPublisherLiteralTable(source,lines){
  const quantity=t.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u),headers=rows.flatMap((v,i)=>v==='Required Supplies:'?[i]:[]),positions=rows.flatMap((v,i)=>v===t?[i]:[]);
  if(quantity&&(!quantity[2]||Number(quantity[1])<=Number(quantity[2]))&&headers.length===1&&positions.length&&positions.every(i=>i>headers[0]&&i<=headers[0]+40&&
   /^HT[0-9][A-Z0-9-]*(?: and HT[0-9][A-Z0-9-]*)?$/u.test(rows[i+1]??'')&&productAt(i)))return source;
+ // Complete printed consumable SKU cell, not a generic uppercase
+ // exception. Both the preceding quantity and following authored product
+ // label must establish the actual table role, uniquely under the header.
+ if(/^HT[0-9][A-Z0-9-]*(?: and HT[0-9][A-Z0-9-]*)?$/u.test(t)&&headers.length===1&&positions.length===1){
+  const i=positions[0],count=rows[i-1]?.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u);
+  if(i>headers[0]+1&&i<=headers[0]+40&&count&&(!count[2]||Number(count[1])<=Number(count[2]))&&productAt(i-1))return source;
+ }
  if(positions.length!==1)return null;
  if(literalEquipment.has(t)&&findBlock(rows,equipmentTable).length===1&&rows.includes('CNF Steppers'))return source;
  const h=findBlock(rows,matrixHeader),m=findBlock(rows,matrixRows);

@@ -57,11 +57,11 @@ export function printedLiteralPolicy(source,{maintenanceContext=false,nativePage
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  if(!role&&pureNumber.test(t))role='printed-number';
+ if(!role&&Array.isArray(nativePageLines)&&readPublisherLiteralTable(source,nativePageLines)===source)role='verified-table-role';
  if(!role&&isStandalonePrintedNotation(source)){
   if(/^HT\d{3,}[A-Z0-9]*(?:-[A-Z0-9]+){0,3}$/iu.test(t)){role='part-number-form';approved=false;}
   else role='package-printed-notation';
  }
- if(!role&&Array.isArray(nativePageLines)&&readPublisherLiteralTable(source,nativePageLines)===source)role='verified-table-role';
  return Object.freeze({role,preserve:!!role,approved:!!role&&approved});
 }
 // The order screen is intentionally separate from lexical translation. The

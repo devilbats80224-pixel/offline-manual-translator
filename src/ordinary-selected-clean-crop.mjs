@@ -1,3 +1,4 @@
+import {currentSelectedLabelTarget} from './ordinary-selected-label-targets.mjs';
 // Exact ordinary draft-only source crop. Keep advance and unrelated paint;
 // no native output or target-paint authority is established by this receipt.
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -17,14 +18,15 @@ const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const freezes=a=>Object.freeze(a.slice());
 const compact=s=>s.normalize('NFC').replace(/\s/gu,'');
 const proofs=new WeakMap();
-export async function prepareOrdinarySelectedCleanCrop({doc,section,source,edition,sourceSession,OPS,ordinals,viewport,before,createCanvas,current,onStage}={}){
+export async function prepareOrdinarySelectedCleanCrop({doc,section,source,edition,sourceSession,OPS,ordinals,readings,viewport,before,createCanvas,current,onStage}={}){
  try{
   const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;};
   if(typeof current!=='function'||current()!==true||doc?.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||typeof createCanvas!=='function'||!Array.isArray(ordinals)||!ordinals.length||ordinals.length>24||new Set(ordinals).size!==ordinals.length||ordinals.some((o,i)=>!Number.isSafeInteger(o)||o<0||i&&o<=ordinals[i-1]))return null;
-  ordinals=freezes(ordinals);
+  if(readings!==undefined&&(!Array.isArray(readings)||readings.length!==ordinals.length))return null;
+  ordinals=freezes(ordinals);const selectedReadings=readings?.slice();
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});
   if(!currentOrdinaryVisualOperatorScene(a,{page:a?.page,list:a?.list})||viewport.rotation!==0||!same(a.page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return null;
-  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a),units=ordinals.map(n=>section.units[n]),targets=units.map(u=>u?.tr);
+  const trace=captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a),units=ordinals.map(n=>section.units[n]),targets=units.map((u,i)=>currentSelectedLabelTarget(u,ordinals[i],selectedReadings?.[i]));
   if(!trace||trace.modes.length||targets.some(t=>typeof t!=='string'||!t.trim()))return null;
   const rows=[],selected=[];
   for(const [i,n] of ordinals.entries()){
@@ -47,7 +49,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
   const foreign=native.filter(r=>r.kind!=='vector').map(r=>project(r.scope)),protectedPixels=[...foreign,...rasters.map(project),...links.scopes.map(project)];
   const read=()=>before.getContext('2d').getImageData(L,T,w,h).data,old=new Uint8ClampedArray(read()),clean=createCanvas(w,h),g=clean?.getContext('2d',{willReadFrequently:true});
   if(!g||clean===before||clean.width!==w||clean.height!==h)return hold('canvas');
-  let valid=true;const live=()=>{try{return valid=Boolean(valid&&current()===true&&a.current()&&links.current()&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[ordinals[i]]===u&&u.tr===targets[i])&&eq(read(),old));}catch{return valid=false;}};
+  let valid=true;const live=()=>{try{return valid=Boolean(valid&&current()===true&&a.current()&&links.current()&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[ordinals[i]]===u&&currentSelectedLabelTarget(u,ordinals[i],selectedReadings?.[i])===targets[i])&&eq(read(),old));}catch{return valid=false;}};
   let binding=null,alpha=null,display=null,failed=false;const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;note(!binding?'display-binding-held':'alpha-binding-held');return false;}return alpha.filter(i,list);};
   if(!live())return null;note('source-ready');
   const localViewport=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;try{task=a.page.render({canvas:clean,viewport:localViewport,background:'white',operationsFilter:filter});note('local-render-start');task.onContinue=continueRender=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){continueRender();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;note('local-render-end');}finally{alpha?.restore();}
@@ -57,7 +59,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
    if(!supports.some(q=>contains(q,x,y))||protectedPixels.some(q=>contains(q,x,y))||next[i+3]!==255)return hold('foreign-pixel');changed++;
   }
   if(!changed)return hold('empty');
-  const stamp=new Uint8ClampedArray(next),token=Object.freeze({}),check=()=>{try{return valid=valid&&live()&&binding.current()&&a.terminal()&&eq(g.getImageData(0,0,w,h).data,stamp);}catch{return valid=false;}};
+  const stamp=new Uint8ClampedArray(next),token=Object.freeze({}),check=()=>{try{return valid=valid&&live()&&binding.current()&&eq(g.getImageData(0,0,w,h).data,stamp);}catch{return valid=false;}};
   const data=Object.freeze({token,rect:freezes(crop),rows:freezes(rows),selectedRawIndices:freezes(selected),selectedShows:freezes(flat),clean,changed,current:check,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   if(!check())return null;proofs.set(token,data);return data;
  }catch{return null;}

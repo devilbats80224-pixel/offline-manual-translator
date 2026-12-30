@@ -30,9 +30,9 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
  const src=await text('src/layout.mjs');
  const a=src.indexOf('    const pendingCurrent='),b=src.indexOf('    if(!pendingCurrent()){observeGeneric(',a);
  assert.ok(a>0&&b>a,'exact pending-current gate must exist');
- const constructGate=new Function('pending','singletonPending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent',src.slice(a,b)+'return pendingCurrent;');
- const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,null,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent);
- assert.equal(constructGate(null,null,()=>true,()=>false,()=>true,()=>true,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
+ const constructGate=new Function('pending','singletonPending','publicBomStartCurrent','telStartCurrent','urlCurrent','klaBoldStartCurrent','fo13Current','fitCurrent','atomicCurrent','visualAdmissionCurrent',src.slice(a,b)+'return pendingCurrent;');
+ const gate=(pending,publicBomStartCurrent,urlCurrent=()=>true,klaBoldStartCurrent=()=>true,fo13Current=()=>true,fitCurrent=()=>true,atomicCurrent=()=>true)=>constructGate(pending,null,publicBomStartCurrent,()=>true,urlCurrent,klaBoldStartCurrent,fo13Current,fitCurrent,atomicCurrent,()=>true);
+ assert.equal(constructGate(null,null,()=>true,()=>false,()=>true,()=>true,()=>true,()=>true,()=>true,()=>true)(),false,'TEL stale guard stays independent');
  let live=true;const pending={displayPages:[{rows:[{kind:'public-bom',current:()=>live}]}]};
  assert.equal(gate(pending,()=>true)(),true);live=false;assert.equal(gate(pending,()=>true)(),false);
  assert.equal(gate(null,()=>false)(),false,'worker refusal cannot erase initial marker supersession');
@@ -72,7 +72,7 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  const atomicA=src.indexOf('  let atomicPrimaryRevision=0;'),atomicB=src.indexOf('  let disjointFitRevision=0;',atomicA);
  assert.ok(atomicA>=0&&atomicB>atomicA);
  const phaseStart=src.indexOf('const uiLayoutPhase='),phaseEnd=src.indexOf('if(uiCheckpoint)await uiCheckpoint();',phaseStart);assert.ok(phaseStart>=0&&phaseEnd>phaseStart);const phaseLine=src.slice(phaseStart,phaseEnd);
- const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\nconst uiCheckpoint=null,visualLane=null;'+phaseLine+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
+ const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\nconst uiCheckpoint=null,visualLane=null,backgroundOrdinaryVisual=false;'+phaseLine+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
   mockImports:['prepareDualBomMarkerPlan','prepareFo17CompactMarkerPlan'],prelude:`const {digest,sections,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave}=ctx;
   const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},reconstructedBodyProofs=new Map(),nativeReplacementProducer=null,klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;}).call({sections});'});

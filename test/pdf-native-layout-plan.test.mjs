@@ -77,7 +77,7 @@ test('actual normal direct layout selection does not await the private worker, w
  const {s,u}=input(),doc={},proof=Object.freeze({unit:u}),wait=Promise.withResolvers();let nativeOnce=null,starts=0,notified=0,scopedCalls=0;
  const checkedNativeReview=()=>nativeOnce??=(starts++,wait.promise);
  const q=create({capture:page=>capture(s,page),prepare:checkedNativeReview,admit:value=>value===proof?value:null});
- const active={uiCheckpoint:null,visualLane:null,result:doc,allowHost:false,nativeReplacementProducer:()=>{},documentBuffer:new Uint8Array(100),atomicStart:null,urlStart:null,publicBomStart:[],fo17Start:[],reviewedReplacement:null,nativePageReviewFor:()=>null,inventoryEdition:'a'.repeat(64),sections:s,previewPage:1,normalPreviewContinuation:q,captureNormalNativePreviewScope:capture,checkedNativeReview,scopedPreview:true,checkedScopedSave:()=>{scopedCalls++;return null;},scopedDiagnostic:null};
+ const active={backgroundOrdinaryVisual:false,uiCheckpoint:null,visualLane:null,result:doc,allowHost:false,nativeReplacementProducer:()=>{},documentBuffer:new Uint8Array(100),atomicStart:null,urlStart:null,publicBomStart:[],fo17Start:[],reviewedReplacement:null,nativePageReviewFor:()=>null,inventoryEdition:'a'.repeat(64),sections:s,previewPage:1,normalPreviewContinuation:q,captureNormalNativePreviewScope:capture,checkedNativeReview,scopedPreview:true,checkedScopedSave:()=>{scopedCalls++;return null;},scopedDiagnostic:null};
  const run=({direct,explicitSave,revision=null})=>{
   const bind={...active,direct,explicitSave,artworkControl:{nativeNormalPreviewRevision:revision,nativeNormalPreviewReady:()=>notified++}};
   return new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bind),body+scoped+'return {legacy,normalPreviewPending,scopedPending};').call(doc,...Object.values(bind));
@@ -89,7 +89,7 @@ test('actual normal direct layout selection does not await the private worker, w
  wait.resolve(proof);const result=await saving;assert.equal(result.legacy,proof);assert.equal(starts,1);assert.equal(notified,1);assert.equal(scopedCalls,0);
  const revision=q.revision(1);assert.ok(revision);const upgraded=await run({direct:true,explicitSave:false,revision});assert.equal(upgraded.legacy,proof);assert.equal(upgraded.normalPreviewPending,false);assert.equal(starts,1);
  assert.match(layout,/const incumbent=normalPreviewContinuation\.drain\(\);if\(incumbent\)await incumbent;/u);
- assert.match(layout,/const telEligible=!basePreviewOnly&&!normalPreviewPending&&!scopedPending/u);assert.match(layout,/const singletonPending=!normalPreviewPending&&singletonIntent/u);
+ assert.match(layout,/const telEligible=!backgroundOrdinaryVisual&&!basePreviewOnly&&!normalPreviewPending&&!scopedPending/u);assert.match(layout,/const singletonPending=!normalPreviewPending&&singletonIntent/u);
  // If the optional normal worker refuses, independently valid existing
  // fallback lanes must be retried once; no native result/paint authority.
  const refusal=Promise.withResolvers(),fallback=Object.freeze({independentOwner:true});let attempts=0,notices=0,fallbackCalls=0;

@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';import {createHash} from 'node:crypto';
-import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,recycleUtilityGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual,pdfGuideShellCompatible,currentPdfGuideRuntimeCompatible} from '../scripts/stage-illustrated-sop.mjs';
+import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,minimalNativePickerGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
 import {currentGuideNames,guideNamesForManifest,validateCurrentUtilityManifest,verifyGuideScreenshot} from '../scripts/current-utility-guide-manifest.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
@@ -38,7 +38,7 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
    await link(join(process.env.SOP_RUNTIME_STAGE,'index.html'),join(dir,'index.html'));
   }
   const compatible=await guideRuntimeForOutput(dir);const files=await guideContents(undefined,{expectedRuntime:compatible});assert.equal(files.size,40);
-  const current=JSON.parse(await readFile(new URL('../illustrated-sop/current-ui-capture.json',import.meta.url),'utf8')),currentFiles=['translator-current-utility-guide-manifest-v3','translator-current-utility-guide-manifest-v4'].includes(current.schema)?recycleUtilityGuideFiles:current.schema==='translator-current-utility-guide-manifest-v2'?minimalUtilityGuideFiles:currentUtilityGuideFiles;const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,currentFiles.length);assert.equal(currentUtilityGuideFiles.length,53);assert.equal(minimalUtilityGuideFiles.length,59);
+  const current=JSON.parse(await readFile(new URL('../illustrated-sop/current-ui-capture.json',import.meta.url),'utf8')),currentFiles=current.schema==='translator-current-utility-guide-manifest-v2'?(current.nativePicker?minimalNativePickerGuideFiles:minimalUtilityGuideFiles):currentUtilityGuideFiles;const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,currentFiles.length);assert.equal(currentUtilityGuideFiles.length,53);assert.equal(minimalUtilityGuideFiles.length,59);
   const historical=await readFile(join(dir,'sop/history.html'),'utf8');assert.match(historical,/歷史畫面：保留既有公開手冊實際操作/);assert.equal(historical.replace('<p class="warn">歷史畫面：保留既有公開手冊實際操作與來源版本；本頁不是現行介面。</p>','').replace('以下保留當時工具的操作','以下說明現行工具的操作'),html,'exact original guide retained except explicit historical label');assert.equal(await readFile(join(dir,'sop/index.html'),'utf8'),await readFile(new URL('../illustrated-sop/current-ui.html',import.meta.url),'utf8'));assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
   const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
   assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),currentFiles.length);
@@ -53,6 +53,13 @@ if(isRetina)test('historical guide does not block an independently verified newe
  for(const name of names){
   const raw=await readFile(new URL('../illustrated-sop/images/'+name,import.meta.url));assert.equal(verifyGuideScreenshot(name,raw,rows.get(name)),raw);
   const broken=Buffer.from(raw);broken[broken.length-1]^=1;assert.throws(()=>verifyGuideScreenshot(name,broken,rows.get(name)),/screenshot mismatch/);
+ }
+ if(manifest.manualCurrentAnnotations)for(const mutate of [v=>v.rows[0].screenshotSHA='f'.repeat(64),v=>v.rows[0].regions[1].box[0]=0,v=>v.rows[1].regions[0].role='delete']){const bad=structuredClone(manifest);mutate(bad.manualCurrentAnnotations);assert.throws(()=>validateCurrentUtilityManifest(bad),/subcontrol annotations/);}
+ if(manifest.nativePicker){
+  assert.equal(minimalNativePickerGuideFiles.length,61);
+  for(const mutate of [v=>v.capture.realNativeChooser=false,v=>v.capture.actualSelected=false,v=>v.capture.selected.picked[0].size++,v=>v.capture.pageErrors=1,v=>v.capture.physicalPhone=true,v=>v.capture.captures[0].windowTitle='web picker',v=>v.capture.captures[0].dimensions=[1440,999],v=>v.capture.sourceSHA='f'.repeat(64),v=>v.annotations.rows[0].regions[0].box[0]=-1]){
+   const bad=structuredClone(manifest);mutate(bad.nativePicker);bad.nativePicker.provenance.receiptSHA=H(JSON.stringify(bad.nativePicker.capture,null,2)+'\n');assert.throws(()=>validateCurrentUtilityManifest(bad),/native picker receipt/);
+  }
  }
  for(const mutate of [v=>v.capture.actual[0].translationClaimed=true,v=>v.capture.actual[1].modelLoaded=true,v=>v.capture.captures[0].geometry[0].actualHit=false,v=>v.capture.captures.pop()]){
   const bad=structuredClone(manifest);mutate(bad);bad.provenance.receiptSHA=H(JSON.stringify(bad.capture,null,2)+'\n');assert.throws(()=>validateCurrentUtilityManifest(bad),/Current utility guide receipt/);
@@ -71,18 +78,4 @@ if(isRetina)test('historical guide does not block an independently verified newe
   await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:oldTamper}),/deployed bytes mismatch/);
   await assert.rejects(verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:newTamper}),/deployed bytes mismatch/);
  }finally{await rm(dir,{recursive:true,force:true});}
-});
-
-test('new visible automatic PDF shell cannot inherit a historical capture identity; current runtime bytes remain independently authenticated',async()=>{
- const shell=await readFile(new URL('../src/shell.html',import.meta.url));
- // The actual v4 automatic defaults, direct storage and TXT workflow
- // changed visible controls. Never add their hash to the historical pins.
- assert.equal(pdfGuideShellCompatible(shell),false);
- const text=shell.toString('utf8');
- assert.match(text,/id="portable-backup-export"/u);assert.match(text,/id="utility-close"[^>]*>翻譯<\/button>/u);
- for(const bad of [text.replace('預覽對照','不同操作'),text.replace('id="office-compare-open" hidden','id="office-compare-open"'),text.replace('.office-preview-notes','main'),text.replace('id="region-mode"','id="region-other"')])assert.equal(pdfGuideShellCompatible(Buffer.from(bad)),false);
- const prefix=text.slice(0,text.indexOf('@@TITLE_SURPRISE@@')).replace('@@REPEAT_BUILD@@','a'.repeat(64)).replace('@@REPEAT_LEGACY@@','b'.repeat(64));
- const pack=Buffer.from(prefix+'synthetic-data</template><script>/* arbitrary engine */</script></html>'),root={commit:'a'.repeat(40),index_sha256:H(pack)};
- assert.equal(currentPdfGuideRuntimeCompatible(root,pack),false,'a valid root hash cannot turn a changed UI into an old capture');
- assert.equal(currentPdfGuideRuntimeCompatible(root,Buffer.from(pack.toString().replace('arbitrary engine','changed engine'))),false,'current staged root hash is independently mandatory');
 });

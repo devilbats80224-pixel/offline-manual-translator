@@ -12,7 +12,7 @@ test('stale queued review admission never reaches a raster lane',async()=>{
 
 test('actual direct layout worker borrows the exact hydrated source parser and keeps separate page caches/admission',async()=>{
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
- const start=s.indexOf('openVisualDraftPageWorker({current}'),stop=s.indexOf('nativeNormalPreviewRevision(',start);assert.ok(start>0&&stop>start);
+ const start=s.indexOf('openVisualDraftPageWorker({current,page=null}'),stop=s.indexOf('nativeNormalPreviewRevision(',start);assert.ok(start>0&&stop>start);
  const route=s.slice(start,stop);
  assert.match(route,/visualDraftLanes\.size>=2/u);assert.match(route,/const session=uploadDirect/u);assert.doesNotMatch(route,/pdfDirectSourceSession\(/u);assert.match(route,/other!==lane&&other.page===page/u);
  assert.match(route,/sourcePlanes=createPreviewSourcePlaneCache\(\),graphicOwners=createNativeGraphicOwnerReuse\(\)/u);
@@ -22,7 +22,7 @@ test('actual direct layout worker borrows the exact hydrated source parser and k
  assert.match(s,/nativeVisualDraftObserve\?\.\(Object\.freeze\(\{phase:'compose-start',page:previewPage,active:visualDraftActivePaints,ordinary:visualLane\.parallel\}\)\)/u);
 });
 
-test('new ordinary worker requires the exact fully direct-extracted original section references, not a skeleton or replacement geometry',async()=>{
+test('ordinary worker accepts only its exact directly extracted page; legacy all-page callers still require every current original section',async()=>{
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=s.indexOf('const allDirectGeometryCurrent=');assert.ok(start>0);const expr=s.slice(start+'const allDirectGeometryCurrent='.length,s.indexOf(';',start));
  const page1={p:1},page2={p:2},sections=[page1,page2],direct=new Map([[1,page1],[2,page2]]),hydrated=new Set([1,2]);
@@ -30,8 +30,9 @@ test('new ordinary worker requires the exact fully direct-extracted original sec
  assert.equal(bind(null)(),true);assert.equal(bind({})(),true);hydrated.delete(2);assert.equal(bind({})(),false);assert.equal(bind(null)(),true);
  sections[1]={p:2};assert.equal(bind(null)(),false);sections[1]=page2;direct.delete(2);assert.equal(bind(null)(),false);
  assert.match(s,/if\(initial&&uploadLease\)directExtractedNativePages\.set\(p,section\)/u);
- const route=s.slice(s.indexOf('openVisualDraftPageWorker({current}'),s.indexOf('nativeNormalPreviewRevision('));
- assert.match(route,/!uploadBytes\|\|!uploadDirect\|\|uploadHost\|\|uploadLite\|\|this\.fileDigest!==uploadedEdition\|\|uploadedEdition!==inventoryEdition\|\|!allDirectGeometryCurrent\(\)/u);
+ const route=s.slice(s.indexOf('openVisualDraftPageWorker({current,page=null}'),s.indexOf('nativeNormalPreviewRevision('));
+ assert.match(route,/!uploadBytes\|\|!uploadDirect\|\|uploadHost\|\|uploadLite\|\|this\.fileDigest!==uploadedEdition\|\|uploadedEdition!==inventoryEdition\|\|!\(page===null\?allDirectGeometryCurrent\(\):directVisualPageCurrent\(page\)\)/u);
+ const match=s.match(/const directVisualPageCurrent=([^;]+);/);assert.ok(match);const selected=new Function('sections','directExtractedNativePages','lazySkeleton','hydratedNativePages','return '+match[1])(sections,direct,{},hydrated);assert.equal(selected(1),true);assert.equal(selected(2),false);sections[0]={p:1};assert.equal(selected(1),false);sections[0]=page1;assert.match(route,/!directVisualPageCurrent\(page\)/u);
  assert.match(route,/control\.nativeExplicitSave===true\|\|control\.nativeOrdinaryVisualDraftOverlay!==true/u);
 });
 
@@ -47,4 +48,25 @@ test('real layout admission defers native worker for a private ordinary visual l
  await run('legacy',false);await run('scopedPending',false);assert.deepEqual(calls,['normal','scoped']);
  calls=[];await run('scopedPending',false,{...values,explicitSave:true,scopedPreview:false});assert.deepEqual(calls,['scoped']);
  assert.match(source,/const singletonEnabled=!backgroundOrdinaryVisual/u);assert.match(source,/fitRouteEnabled=!backgroundOrdinaryVisual/u);assert.match(source,/const telEligible=!backgroundOrdinaryVisual/u);assert.match(source,/const existingPending=telPending\?\?\(!backgroundOrdinaryVisual/u);
+});
+
+test('ordinary background does not establish unused strict intents while exact current ordinary source cover stays required',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const part=source.slice(source.indexOf("uiLayoutPhase('ui-layout-host-admitted')"),source.indexOf('const pending=singletonPending??existingPending;'));
+ const expr=name=>{const m=part.match(new RegExp('const '+name+'=([^;]+);'));assert.ok(m,name);return m[1];};
+ const sections=[{p:1},{p:2}];let nativeReads=0;const select=()=>{nativeReads++;return [sections[1]];};
+ const choose=new Function('backgroundOrdinaryVisual','sections','previewPage','pdfPreviewSections','return '+expr('strictAdmissionSections'));
+ assert.deepEqual(choose(true,sections,2,select),[]);assert.equal(nativeReads,0);assert.deepEqual(choose(false,sections,2,select),[sections[1]]);assert.equal(nativeReads,1);
+ for(const name of ['atomicCandidates','legacySingleCandidates','legacyMultiCandidates','publicBomStart','fo17Start'])assert.match(expr(name),/^strictAdmissionSections\.map/);
+ for(const name of ['rasterHeadingPreview','contextualPreview','telSection'])assert.match(expr(name),/^!backgroundOrdinaryVisual/);
+ let coverCurrent=true,sourceCurrent=true;const guard=new Function('backgroundOrdinaryVisual','artworkControl','visualAdmissionCover','visualAdmissionOperation','return '+expr('visualAdmissionCurrent'));
+ const current=guard(true,{nativeReviewedCurrent:()=>sourceCurrent},{current:()=>coverCurrent},null);assert.ok(current());coverCurrent=false;assert.equal(current(),false);coverCurrent=true;sourceCurrent=false;assert.equal(current(),false);assert.equal(guard(false,{},null,null)(),true);
+ assert.match(source,/if\(!visualAdmissionCurrent\(\)\)return false/u);
+});
+
+test('ordinary background finalizes bounded natural draw without entering native carrier fallback, strict path still invokes it',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const step=source.match(/if\(backgroundOrdinaryVisual\)\{adaptiveNote\('ordinary-native-carrier-deferred'\);continue;\}/u)?.[0];assert.ok(step,'real ordinary decline must precede native carrier');
+ const boundary=source.indexOf(step),natural=source.lastIndexOf('renderOrdinaryOwnedWhiteLabelPreview',boundary),strict=source.indexOf('prepareOrdinaryAdaptiveParagraphPreview',boundary);assert.ok(natural>=0&&natural<boundary&&strict>boundary);
+ const run=new Function('backgroundOrdinaryVisual','adaptiveNote','native',`for(const row of [1,2]){${step} native(row);}`);const called=[],events=[];run(true,x=>events.push(x),x=>called.push(x));assert.deepEqual(called,[]);assert.equal(events.length,2);run(false,x=>events.push(x),x=>called.push(x));assert.deepEqual(called,[1,2]);
 });

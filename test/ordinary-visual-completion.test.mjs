@@ -62,3 +62,13 @@ test('ordinary visual synchronous glyph checks share one exact boundary, but ter
  body='changed';assert.equal(op.terminal(),false);assert.equal(checks,3);body='actual';assert.equal(op.current(),false);
  const stop=createOrdinaryVisualBoundaryCheck({cheap:()=>structural,exact:()=>true});assert.ok(stop.current());structural=false;assert.equal(stop.current(),false);structural=true;assert.equal(stop.terminal(),false);
 });
+
+test('actual ordinary source preparation is selected-page incremental, dedupes same page and keeps per-document restore ordering',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=src.indexOf('async function ensureOrdinaryVisualSource('),b=src.indexOf('async function prepareSharedOrdinaryVisualJob(',a);assert.ok(a>=0&&b>a);
+ const gate=Promise.withResolvers(),aDoc={sections:[{},{}]},bDoc={sections:[{},{}]},aJob={doc:aDoc,lazyDraftPrior:{},lazyPreparedPages:new Set()},bJob={doc:bDoc,lazyDraftPrior:{},lazyPreparedPages:new Set()},calls=[];
+ const prep=async(j,p,opts)=>{calls.push([j,p,opts.all]);if(j===aJob&&p===1)await gate.promise;j.lazyPreparedPages.add(p);return true;};
+ const run=new Function('ordinaryVisualSourcePreparations','ordinaryVisualPreparationActive','sharedOrdinaryVisualRun','prepareLazyDraftPage','$',src.slice(a,b)+'return ensureOrdinaryVisualSource;')(new WeakMap(),new Set(),null,prep,()=>({querySelectorAll:()=>[]}));
+ const a1=run(aJob,aDoc,1),duplicate=run(aJob,aDoc,1),a2=run(aJob,aDoc,2),b1=run(bJob,bDoc,1);await b1;assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false]]);gate.resolve();assert.equal(await a1,true);assert.equal(await duplicate,true);assert.equal(await a2,true);assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false],[aJob,2,false]]);assert.equal(await run(aJob,aDoc,1),true);assert.equal(calls.length,3);
+ assert.match(src,/const old=await history\?\.read\(page\);if\(old\?\.current\(\)&&workCurrent\(\)\)return old;\s*if\(!await ensureOrdinaryVisualSource\(j,doc,page\)/u);
+});

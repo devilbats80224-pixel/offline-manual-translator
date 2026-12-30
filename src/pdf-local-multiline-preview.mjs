@@ -102,6 +102,9 @@ export function deferredOrdinaryLocalOwner({ordinaryVisual,section,reading,layou
 // Current BODY reading only, not a source/paint/Save proof. This captures
 // the exact row even if carry/primary bookkeeping left unit.tr unset.
 const currentLocalReadingReceipts=new WeakSet();
+export function readCurrentLocalMultilineReadingReceipt(reading){
+ try{return currentLocalReadingReceipts.has(reading)&&reading.current()===true?reading:null;}catch{return null;}
+}
 export function captureCurrentLocalMultilineReadings({section,body,current,blocked=()=>false,readPrimary=()=>null,approvedReadings=[]}={}){
  if(!section?.units||!Array.isArray(body?.lines)||!Array.isArray(body?.result)||typeof current!=='function'||!current())return [];
  const units=section.units,lines=body.lines,results=body.result,unresolved=body.unresolved,rows=[];

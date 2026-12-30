@@ -140,6 +140,7 @@ export function validateInstalledImageReadingCorrections(pack){
 // The record is pinned to installed public source and capture bytes. It is
 // never an image mask, native proof, approved translation, or Save token.
 const visualSourceReviewPins=Object.freeze({
+ '055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39':'0f3c0a1d46756d8081564ad6392892811464678b24afb90b0065ca277abf994a',
  '9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac':'1d424fc62234b3ffa50ca3f128661d85688a87449ebd2eba11eb9d408a6cc40f',
  'bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67':'af2de5dcb72b35901cb001dac5b5698cd651446f7053d3264d131ddfe4314465'
 });

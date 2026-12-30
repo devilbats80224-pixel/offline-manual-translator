@@ -13,6 +13,8 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {currentSelectedLabelTarget,readOrdinarySelectedLabelTargets} from './ordinary-selected-label-targets.mjs';
+export {readOrdinarySelectedLabelTargets} from './ordinary-selected-label-targets.mjs';
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const white=(p,k)=>p[k]===255&&p[k+1]===255&&p[k+2]===255&&p[k+3]===255;
@@ -21,20 +23,20 @@ const within=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
 // Source geometry proposes only adjacent complete short label lanes.
 // No edition, brand or fixed row ordinal is used to select a cohort.
 export function ordinaryAdjacentSelectedLabelCohorts(readings){
- const rows=(readings??[]).filter(r=>r?.current?.()===true&&r.unit?.tr===r.target&&r.source.length<=110&&r.unit.boxes?.length===1&&!r.unit.boxes[0].noOverlay).sort((a,b)=>b.unit.boxes[0].y-a.unit.boxes[0].y),groups=[];
+ const rows=(readings??[]).filter(r=>r?.current?.()===true&&currentSelectedLabelTarget(r.unit,r.ordinal,r)===r.target&&typeof r.source==='string'&&r.source.length<=110&&r.unit.boxes?.length===1&&!r.unit.boxes[0].noOverlay).sort((a,b)=>b.unit.boxes[0].y-a.unit.boxes[0].y),groups=[];
  for(const r of rows){const b=r.unit.boxes[0],group=groups.find(g=>{const p=g.at(-1).unit.boxes[0];return g.length<12&&Math.abs(p.x-b.x)<=Math.min(p.h,b.h)*.1&&p.y>b.y&&p.y-b.y>=Math.min(p.h,b.h)*.75&&p.y-b.y<=Math.max(p.h,b.h)*1.12;});if(group)group.push(r);else groups.push([r]);}
  return groups.filter(g=>g.length>=2).map(g=>g.sort((a,b)=>a.ordinal-b.ordinal));
 }
 const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,source,edition,sourceSession,OPS,ordinals,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={}){
+export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,source,edition,sourceSession,OPS,ordinals,readings,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={}){
  const made=[],note=x=>{try{onStage?.('selected-label-group-'+x);}catch{}},hold=x=>{note(x+'-held');return null;};
  try{
   if(!Array.isArray(ordinals)||ordinals.length<2||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!host?.canvas||host.canvas===before||host.canvas.width!==before.width||host.canvas.height!==before.height||typeof current!=='function'||current()!==true)return null;
-  ordinals=ordinals.slice();const units=ordinals.map(n=>section.units[n]),targets=units.map(u=>u?.tr),sources=units.map(u=>u?.orig),protect=protectedBoxes.map(q=>q.slice());
+  ordinals=ordinals.slice();const reading=readOrdinarySelectedLabelTargets({section,ordinals,readings});if(!reading?.current())return hold('reading');const {units,targets,sources}=reading,protect=protectedBoxes.map(q=>q.slice());
   if(targets.some((t,i)=>typeof t!=='string'||! /\p{Script=Han}/u.test(t)||t===sources[i]||!printedNumericInvariant(sources[i],t).exact||translationIssues(sources[i],t,true).length||!admitsDomainSentence(sources[i],t,{maintenanceContext:true})||!conditionScreen(sources[i],t)||!exactBrandOrder(sources[i],t)||!acceptsApprovedEtchText(sources[i],t)||!acceptsApprovedBrandText(sources[i],t,{maintenanceContext:true})))return hold('reading');
-  let valid=true;const live=()=>{try{return valid=Boolean(valid&&current()===true&&same(protect,protectedBoxes)&&section===doc.sections[section.p-1]&&units.every((u,i)=>section.units[ordinals[i]]===u&&u.orig===sources[i]&&u.tr===targets[i]));}catch{return valid=false;}};
+  let valid=true;const live=()=>{try{return valid=Boolean(valid&&current()===true&&same(protect,protectedBoxes)&&section===doc.sections[section.p-1]&&reading.current());}catch{return valid=false;}};
   if(!live()||!scopedCjkGlyphCoverage(createCanvas))return hold('glyph');
-  const proof=await prepareOrdinarySelectedCleanCrop({doc,section,source,edition,sourceSession,OPS,ordinals,viewport,before,createCanvas,current:live,onStage});
+  const proof=await prepareOrdinarySelectedCleanCrop({doc,section,source,edition,sourceSession,OPS,ordinals,readings,viewport,before,createCanvas,current:live,onStage});
   if(!proof?.current()||readOrdinarySelectedCleanCrop(proof.token)!==proof)return hold('source');
   made.push(proof.clean);
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition});
@@ -89,7 +91,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   const readbackCurrent=()=>{try{return live()&&proof.current()&&authored.current()&&links.current()&&eq(host.getImageData(L,T,w,h).data,outputStamp);}catch{return false;}};
   const delta=[];for(let k=0;k<outputStamp.length;k+=4)if(chosen.mask[k+3]||!eq(oldStamp.subarray(k,k+4),outputStamp.subarray(k,k+4)))delta.push([k,outputStamp[k],outputStamp[k+1],outputStamp[k+2],outputStamp[k+3]]);
   let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
-   const originalStamp=new Uint8ClampedArray(original.data);let mounted=true;const currentMounted=()=>{try{if(!mounted||current()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[ordinals[i]]===u&&u.orig===sources[i]&&u.tr===targets[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,originalStamp))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=delta.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
+   const originalStamp=new Uint8ClampedArray(original.data);let mounted=true;const currentMounted=()=>{try{if(!mounted||current()!==true||section!==doc.sections[section.p-1]||!reading.current()||!eq(before.getContext('2d').getImageData(L,T,w,h).data,originalStamp))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=delta.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return currentMounted()?Object.freeze({current:currentMounted,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
   };
   // Source receipt remains live until commit. Retain its clean canvas;

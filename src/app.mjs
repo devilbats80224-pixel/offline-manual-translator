@@ -1,3 +1,4 @@
+import {captureOrdinarySupplementVisualBody,currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
 import {captureNativeOwnedOrdinaryLineMemberships} from './native-item-ownership.mjs';
 import {captureOrdinaryArchiveBody,captureOrdinaryVisualReadingBody} from './ordinary-archive-body.mjs';
 import {projectRetainedDraftAlignment,projectRetainedDraftAlignmentPage,readRetainedReadingCoverage,restoreRetainedDraftAlignmentPage,carryCurrentRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
@@ -33,7 +34,7 @@ import {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration,pub
 import {publicTrailingUrlDiagnostic} from './public-trailing-url-host-intent.mjs';
 import {fo13NativeEdition,publicFo13Diagnostic} from './public-fo13-native-binding.mjs';
 import {hasReviewedNativeOcrPage,readOriginalNativeOcrReading,replaceFreshNativeOcrSection} from './reviewed-native-ocr-reading.mjs';
-import {verifiedInstitutionHeaderLiteral,printedNumericInvariant} from './printed-literal-policy.mjs';
+import {verifiedInstitutionHeaderLiteral,printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {figureNumericDraftCurrent,figureNumericRetryEligible} from './figure-numeric-draft-policy.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 import {publicSyntheticEnabled,createPublicSyntheticBinding,publicSyntheticCurrent,publicSyntheticRows,retirePublicSynthetic,openPublicSyntheticParent,openPublicSyntheticChild} from './public-synthetic-semantic-session.mjs';
@@ -855,13 +856,20 @@ function scheduleOrdinaryVisualCompletion(j){
  if(ordinaryVisualScheduled||activeNativeUiRenderTicket!==null||pdfPreviewSaveReserved()||!jobs.some(ordinaryVisualCompletionEligible))return;
  ordinaryVisualScheduled=true;setTimeout(()=>{ordinaryVisualScheduled=false;void drainSharedOrdinaryVisualCompletion();},0);
 }
-async function ensureOrdinaryVisualSource(j,doc){
- if(!j.lazyDraftPrior||j.lazyPreparedPages?.size===doc.sections.length)return true;
- const prior=j.lazyDraftPrior,old=ordinaryVisualSourcePreparations.get(j);if(old?.doc===doc&&old.prior===prior)return old.promise;
- const started=performance.now(),rec={doc,prior,promise:null};ordinaryVisualSourcePreparations.set(j,rec);ordinaryVisualPreparationActive.add(rec);
- const report=state=>{j.ordinaryVisualPrepare={doc,state,elapsed:Math.round(performance.now()-started)};const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab){tab.dataset.visualPrepare=state;tab.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}};report('source-preparing');
- rec.promise=prepareLazyDraftPage(j,j===current?Math.max(1,Number($('pdf-compare-page').value)||1):1,{all:true,maxWidth:1}).then(ok=>{report(ok?'source-ready':'source-held');return ok;},e=>{report('source-held');throw e;}).finally(()=>{ordinaryVisualPreparationActive.delete(rec);if(ordinaryVisualSourcePreparations.get(j)===rec)ordinaryVisualSourcePreparations.delete(j);sharedOrdinaryVisualRun?.notify?.();});
- return rec.promise;
+async function ensureOrdinaryVisualSource(j,doc,page=1){
+ if(!j.lazyDraftPrior||j.lazyPreparedPages?.has(page))return true;
+ const prior=j.lazyDraftPrior;let rec=ordinaryVisualSourcePreparations.get(j);
+ if(!rec||rec.doc!==doc||rec.prior!==prior){rec={doc,prior,tail:Promise.resolve(),pages:new Map()};ordinaryVisualSourcePreparations.set(j,rec);}
+ if(rec.pages.has(page))return rec.pages.get(page);
+ const started=performance.now(),task={doc,prior,page};
+ const report=state=>{j.ordinaryVisualPrepare={doc,state,elapsed:Math.round(performance.now()-started)};const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab){tab.dataset.visualPrepare=state;tab.dataset.visualPrepareMs=String(j.ordinaryVisualPrepare.elapsed);}};
+ const promise=rec.tail.then(async()=>{
+  if(j.doc!==doc||j.lazyDraftPrior!==prior)return false;
+  if(j.lazyPreparedPages?.has(page))return true;
+  ordinaryVisualPreparationActive.add(task);report('source-preparing');
+  try{const ok=await prepareLazyDraftPage(j,page,{all:false,maxWidth:1});report(ok?'source-ready':'source-held');return ok;}catch(error){report('source-held');throw error;}finally{ordinaryVisualPreparationActive.delete(task);sharedOrdinaryVisualRun?.notify?.();}
+ }).finally(()=>{rec.pages.delete(page);if(!rec.pages.size&&ordinaryVisualSourcePreparations.get(j)===rec)ordinaryVisualSourcePreparations.delete(j);sharedOrdinaryVisualRun?.notify?.();});
+ rec.pages.set(page,promise);rec.tail=promise.catch(()=>false);return promise;
 }
 async function prepareSharedOrdinaryVisualJob(j,run){
  if(!ordinaryVisualCompletionEligible(j))return null;
@@ -872,7 +880,7 @@ async function prepareSharedOrdinaryVisualJob(j,run){
  if(q.generation?.current())publishOrdinaryVisualCompletion(j,q,{validate:true});
  if(q.attempted.size===doc.sections.length)return null;
  const owner=()=>ordinaryVisualCompletionStates.get(j)===q&&j.doc===doc&&jobs.includes(j),operation=()=>owner()&&!run.controller.signal.aborted&&ordinaryVisualCompletionEligible(j);
- if(!await ensureOrdinaryVisualSource(j,doc))return null;
+ if(!await ensureOrdinaryVisualSource(j,doc,j===current?Math.max(1,Number($('pdf-compare-page').value)||1):1))return null;
  if(!operation())return null;
  q.generation??=captureOrdinaryVisualQueueGeneration(j,coverageRevision);if(!q.generation?.current())return null;
  const stable=()=>owner()&&q.generation.current()===true,live=()=>operation()&&stable();
@@ -916,19 +924,20 @@ async function drainSharedOrdinaryVisualCompletion(){
      if(f?.current()&&workCurrent()&&Array.isArray(f.rows))return Object.freeze({page,png:f.after,originalPNG:f.before,pngSHA:f.afterSHA,originalPNGSHA:f.beforeSHA,canvasWidth:f.width,canvasHeight:f.height,rows:f.rows,layout:f.layout,overflow:f.overflow,current:f.current,reusedArchive:true,saveVerified:false,sourceOnly:true});
     }
     const old=await history?.read(page);if(old?.current()&&workCurrent())return old;
+    if(!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent())return null;
     const pageStart=performance.now(),stages=[];stageEvidence.set(page,stages);let lastPublished=-Infinity;
     const observe=entry=>{if(!entry)return;if(stages.length>=48)stages.splice(32,1);stages.push(entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
     observe({stage:'owner-cover-start',elapsedMs:0});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     const damagedCover=prepareReviewedDamagedExportCover(j,page);observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
-    return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||!frame?.current()||frame.partial!==true||q.frames.has(page))return;
-      const rawBody=j.sections[page-1],projected=captureOrdinaryVisualReadingBody({doc,page,body:rawBody,readings:nativeParagraphReadings.get(rawBody)??[],current:stable}),body=projected?.current()?projected.effective:rawBody,image=j.imageSections[page-1]??(!j.autoOcr&&!doc.illustratedPages?.length?{lines:[],result:[]}:null);
+    return captureBackgroundPdfVisualPage({job:j,page,allocate:()=>[document.createElement('canvas'),document.createElement('canvas')],figureRevision:()=>coverageRevision(j),cover,damagedCover,current:()=>live()&&workCurrent(),pageCurrent:stable,signal:controller.signal,batchToken,onProgress:async frame=>{if(!live()||!frame?.current()||frame.partial!==true)return;const old=q.frames.get(page);if(old&&(!old.partial||old.rows.length>=frame.rows.length))return;
+      const rawBody=j.sections[page-1],nativeProjection=captureOrdinaryVisualReadingBody({doc,page,body:rawBody,readings:nativeParagraphReadings.get(rawBody)??[],current:stable}),supplement=captureOrdinarySupplementVisualBody({doc,section:doc.sections[page-1],body:rawBody,terms:termsFor(j),rows:frame?.rows??[],current:stable}),projected=supplement??nativeProjection,body=projected?.current()?projected.effective:rawBody,image=j.imageSections[page-1]??(!j.autoOcr&&!doc.illustratedPages?.length?{lines:[],result:[]}:null);
       q.frames.set(page,frame);q.firstMs??=Math.round(performance.now()-q.started);q.pageEvidence.set(page,ordinaryVisualPageEvidence(page,frame,body,image,performance.now()-pageStart,stages));publishOrdinaryVisualCompletion(j,q);
      },workerObserve:event=>{if(live())observe(ordinaryVisualStageEvidence(event,performance.now()-pageStart));}});
 
    },onPage:async(item,frame,{peak,elapsedMs})=>{
     const {j,doc,q,stable,live,history,stageEvidence}=item.entry,page=item.page;
     if(!live())return;q.peak=Math.max(q.peak,peak);q.attempted.add(page);
-    const rawBody=j.sections[page-1],projected=captureOrdinaryVisualReadingBody({doc,page,body:rawBody,readings:nativeParagraphReadings.get(rawBody)??[],current:stable}),body=projected?.current()?projected.effective:rawBody,image=j.imageSections[page-1]??(!j.autoOcr&&!doc.illustratedPages?.length?{lines:[],result:[]}:null);
+    const rawBody=j.sections[page-1],nativeProjection=captureOrdinaryVisualReadingBody({doc,page,body:rawBody,readings:nativeParagraphReadings.get(rawBody)??[],current:stable}),supplement=captureOrdinarySupplementVisualBody({doc,section:doc.sections[page-1],body:rawBody,terms:termsFor(j),rows:frame?.rows??[],current:stable}),projected=supplement??nativeProjection,body=projected?.current()?projected.effective:rawBody,image=j.imageSections[page-1]??(!j.autoOcr&&!doc.illustratedPages?.length?{lines:[],result:[]}:null);
     q.pageEvidence.set(page,ordinaryVisualPageEvidence(page,frame??q.frames.get(page),body,image,elapsedMs,stageEvidence.get(page)));
     if(frame?.current()){const rawFrame=frame;const visible=projected?.current()?Object.freeze({...frame,current:()=>rawFrame.current()&&projected.current()}):frame;q.frames.set(page,visible);if(ordinaryVisualPageComplete(visible,body,image))q.complete.add(page);
      q.firstMs??=Math.round(performance.now()-q.started);
@@ -2174,7 +2183,8 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   }
   const ordinarySingleReadings=!fullSopOffline&&surface!=='sop'?(groupRefs??[]).map(reading=>currentApprovedCommittedParagraphReading(reading,doc,page)).filter(r=>r?.ordinals.length===1&&r.current()):[];
   const localMultilineRows=captureCurrentLocalMultilineReadings({section,body,current:draftCurrent,blocked:draftBlocked,readPrimary:readPublicPrimaryBodyReading,approvedReadings:ordinarySingleReadings});
-  if(!rows.length&&!localMultilineRows.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
+  const supplementalGroups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:draftCurrent,blocked:draftBlocked});
+  if(!rows.length&&!localMultilineRows.length&&!supplementalGroups.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
   const fingerprint=m=>JSON.stringify([Array.from(Map.prototype.entries.call(m)),Array.from(Set.prototype.values.call(Object.getOwnPropertyDescriptor(m,'userKeys')?.value??new Set()))]);
   const termsStamp=fingerprint(terms),glossary=j.glossary,bodyLines=body.lines,bodyResults=body.result,all=j.sections;
   const sameResolved=()=>{const m=termsFor(j),seal=captureScopedLexicalResultCurrent(m);return !!seal&&seal()&&fingerprint(m)===termsStamp&&seal();};
@@ -2184,7 +2194,7 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
   let valid=true;const structureCurrent=()=>{try{return valid=valid&&j.doc===doc&&j.sections===all&&j.glossary===glossary&&all[page-1]===body&&doc.sections[page-1]===section&&body.lines===bodyLines&&body.result===bodyResults&&groupRecordsCurrent()&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
   const rowCurrent=r=>r.recoveredRunIn?recoveredCurrent(r):r.group?r.group.current()===true&&nativeParagraphReadings.get(body)===groupRecords&&r.group.ordinals.every(i=>section.units[i]?.tr===null&&!readPublicPrimaryBodyReading(section.units[i])&&body.lines[i]===section.units[i].text&&body.result[i]===body.lines[i]&&body.unresolved?.[i]===true):r.reviewedCompletePair?pairCurrent(r):r.ordinaryDraftOwner?!!readOrdinaryDraftNativeOwner(r.ordinaryDraftOwner,{doc,section,ordinal:r.ordinal,target:r.target,terms,context:r.context}):section.units[r.ordinal]?.orig===r.source&&section.units[r.ordinal].tr===null&&readPublicPrimaryBodyReading(section.units[r.ordinal])===r.mark&&body.lines[r.ordinal]===r.source&&body.result[r.ordinal]===r.bodyTarget;
   const current=()=>{try{return valid=valid&&structureCurrent()&&rows.every(rowCurrent)&&termsCurrent()&&groupRecordsCurrent();}catch{return valid=false;}};
-  if(!current())return held('adaptive-cover-terminal-current-held');const cover=Object.freeze({page,surface,rows,localMultilineRows,terms,current});
+  if(!current())return held('adaptive-cover-terminal-current-held');const cover=Object.freeze({page,surface,rows,localMultilineRows,supplementalGroups,terms,body,current});
   bindOrdinaryAdaptiveCoverOperation(cover,{structureCurrent,rowCurrent});map.set(key,cover);while(map.size>4)map.delete(map.keys().next().value);return cover;
  }catch{return held('adaptive-cover-exception-held');}
 }
@@ -4005,6 +4015,10 @@ async function restoreBundledDraftReading(j,prior){
    const recorded=currentReviewed??recoveredDraft?.text??projectRequiredTerminology(u.text,result[k],termMap,{retainHeldReading:true});
    if(recorded!==result[k])result[k]=recorded;
    if(currentReviewed!==null||recoveredDraft&&!recoveredDraft.caution)unresolved[k]=false;
+   // A current actual printed supply SKU is preserved, not untranslated.
+   // Only the independently verified quantity/part/consumable table role
+   // can clear an old source flag; no generic bare ID is promoted.
+   if(unresolved[k]&&recorded===u.text){const literal=printedLiteralPolicy(u.text,{...context,sourceOrdinal:k});if(literal.role==='verified-table-role'&&literal.approved)unresolved[k]=false;}
    if(special?.primaryOnly){primary.push({u,reading:special});kept++;continue;}
    if(unresolved[k]){kept++;continue;}
    if(currentFilenameFooter(j,u,context,k,termMap,correctionSet)||verifiedInstitutionHeaderLiteral(u.text,{...context,sourceOrdinal:k})||recorded===u.text)continue;

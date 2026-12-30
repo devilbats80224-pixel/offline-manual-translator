@@ -1,0 +1,96 @@
+// Visual draft only. Exact recovered run-in source membership plus one
+// actual local selected-SHOW clean plane and natural complete target.
+import {prepareOrdinaryRecoveredGroupSource,readOrdinaryRecoveredGroupSource} from './ordinary-recovered-group-source.mjs';
+import {prepareOrdinaryCompleteSupplementSource,readOrdinaryCompleteSupplementSource} from './ordinary-complete-supplement-source.mjs';
+import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
+import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
+import {bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
+import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
+import {rasterBounds} from './pdf-image-bounds.mjs';
+import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
+import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
+import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+const eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+const contains=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
+const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+const union=a=>[Math.min(...a.map(q=>q[0])),Math.min(...a.map(q=>q[1])),Math.max(...a.map(q=>q[2])),Math.max(...a.map(q=>q[3]))];
+const white=(a,k)=>a[k]===255&&a[k+1]===255&&a[k+2]===255&&a[k+3]===255;
+const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+export async function prepareOrdinaryRecoveredGroupPreview(args={}){return prepareMeasuredWholeGroup(args,false);}
+export async function prepareOrdinaryCompleteSupplementPreview(args={}){return prepareMeasuredWholeGroup(args,true);}
+async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,target,terms,source,edition,sourceSession,OPS,viewport,before,host,protectedBoxes=[],createCanvas,current,onStage}={},supplement=false){
+ const made=[],note=x=>{try{onStage?.((supplement?'complete-supplement-':'recovered-group-')+x);}catch{}},hold=x=>{note(x+'-held');return null;};
+ try{
+  if(typeof current!=='function'||current()!==true||!host?.canvas||host.canvas===before||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(protectedBoxes)||protectedBoxes.some(q=>!rect(q))||!scopedCjkGlyphCoverage(createCanvas))return null;
+  const protect=protectedBoxes.map(q=>q.slice()),proof=supplement?await prepareOrdinaryCompleteSupplementSource({doc,section,body,ordinals,target,terms,source,edition,sourceSession,OPS,current}):await prepareOrdinaryRecoveredGroupSource({doc,section,ordinal,source,edition,sourceSession,OPS,current});
+  if(!proof?.current()||(supplement?readOrdinaryCompleteSupplementSource(proof.token):readOrdinaryRecoveredGroupSource(proof.token))!==proof)return hold('source');
+  const units=proof.members.map(n=>section.units[n]),targets=supplement?[proof.target]:proof.memberTargets,sources=units.map(u=>u.orig),readingSources=supplement?[proof.source]:sources,originalTranslations=units.map(u=>u.tr);
+  if(targets.some((t,i)=>! /\p{Script=Han}/u.test(t)||!printedNumericInvariant(readingSources[i],t).exact||translationIssues(readingSources[i],t,true).length||!admitsDomainSentence(readingSources[i],t,{maintenanceContext:true})||!conditionScreen(readingSources[i],t)||!exactBrandOrder(readingSources[i],t)||!acceptsApprovedEtchText(readingSources[i],t)||!acceptsApprovedBrandText(readingSources[i],t,{maintenanceContext:true})))return hold('reading');
+  const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition}),trace=a&&captureOrdinaryVisualLogicalSourceTranscript(a.page,a.list,OPS,a);
+  if(!a?.current()||!trace||!proof.current()||viewport.rotation!==0||!same(a.page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('scene');
+  let valid=true;const cheap=()=>valid&&current()===true&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&same(protect,protectedBoxes),live=()=>{try{return valid=Boolean(cheap()&&proof.current()&&a.current());}catch{return valid=false;}};
+  const scopes=proof.rows.map(r=>r.scope),groups=proof.rows.map(r=>r.shows),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);
+  const shows=proof.selectedShows.map(id=>trace.out.find(r=>r.i===id));if(!hashes||shows.some(r=>!r?.eligible||!rect(r.bounds))||!live())return hold('show');
+  const native=atomicSourceProtectedGeometry(a.raw,new Set(proof.selectedRawIndices),a.list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),rasters=rasterBounds(a.list,OPS),links=capturePassivePreviewLinkScopes(a.annotations,viewport.viewBox);
+  if(!native||!links?.current())return hold('inventory');
+  const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];},toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
+  const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports]),crop=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1],[L,T,R,B]=crop,w=R-L,h=B-T;
+  if(L<0||T<0||R>before.width||B>before.height||w*h>180000||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
+  const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
+  const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
+  const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
+  const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false;
+  const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g);}if(!binding?.sameList(list)||!alpha){failed=true;return false;}return alpha.filter(i,list);};
+  const lv=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;
+  try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
+  if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live())return hold('renderer');
+  const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
+  for(let k=0;k<cleaned.length;k+=4){if(eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;const x=L+k/4%w,y=T+Math.floor(k/4/w);if(!supports.some(q=>contains(q,x,y))||blocked(x,y)||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255)return hold('foreign-source-pixel');base.set(cleaned.subarray(k,k+4),k);removed++;}
+  if(!removed)return hold('empty');note('selected-clean-current');
+  const layer=make(),ctx=layer.getContext('2d',{willReadFrequently:true}),measure=(text,size,s)=>{ctx.font=(s.bold?'bold ':'')+(s.italic?'italic ':'')+(size*viewport.scale)+'px '+font;const m=ctx.measureText(text);return {width:m.width/viewport.scale,left:m.actualBoundingBoxLeft/viewport.scale,right:m.actualBoundingBoxRight/viewport.scale,ascent:m.actualBoundingBoxAscent/viewport.scale,descent:m.actualBoundingBoxDescent/viewport.scale};};
+  const isVacant=q=>{const [l,t,r,b]=project(q);if(l<L||t<T||r>R||b>B)return false;for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=((y-T)*w+x-L)*4;if(!white(base,k)||blocked(x,y))return false;}return true;};
+  const cut=(q,p)=>{const i=[Math.max(q[0],p[0]),Math.max(q[1],p[1]),Math.min(q[2],p[2]),Math.min(q[3],p[3])];return !rect(i)?[q]:[[q[0],q[1],i[0],q[3]],[i[2],q[1],q[2],q[3]],[i[0],q[1],i[2],i[1]],[i[0],i[3],i[2],q[3]]].filter(rect);};
+  // Physical source deletion already proved against true selected SHOWs.
+  // For *placement* only, remove conservative foreign envelopes from the
+  // available candidate geometry. Do not remove their actual pixels.
+  const available=protectedScopes.reduce((rows,p)=>rows.flatMap(q=>cut(q,p)),scopes);
+  const fit=(ss,area)=>planAdaptivePdfParagraph({target:proof.target,sourceScopes:ss,page:viewport.viewBox,area,protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),minSize:8,maxCharsPerLine:proof.target.length,measure,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,authoredInkPolicy:proof.authoredInkPolicy,isVacant,verifyVacancy:isVacant,current:cheap,memoizedMeasurement:true});
+  let plan=fit(available,toPDF(crop));
+  if(!plan&&supplement){
+   const area=toPDF(crop),foreign=protectedScopes.filter(q=>overlap(q,area));
+   const choices=foreign.flatMap(q=>[[Math.max(area[0],q[2]+.75),area[1],area[2],area[3]],[area[0],area[1],area[2],Math.min(area[3],q[1]-.75)]]).filter(rect);
+   for(const cand of choices){const ss=available.map(q=>[Math.max(q[0],cand[0]),Math.max(q[1],cand[1]),Math.min(q[2],cand[2]),Math.min(q[3],cand[3])]).filter(rect);if(ss.length&&ss.length<=24){plan=fit(ss,cand);if(plan?.complete)break;}}
+  }
+  if(!plan?.complete||plan.lines.map(r=>r.text).join('')!==proof.target||!live())return hold('natural-fit');
+  const members=supplement?[[]]:[[],[]],boundary=targets[0].length,offsets=[0,boundary+1];ctx.textBaseline='alphabetic';
+  for(const line of plan.lines)for(const run of line.runs){
+   const split=[run.start,...(supplement?[]:[boundary,boundary+1].filter(n=>n>run.start&&n<run.end)),run.end];let advance=run.advance;
+   for(let i=0;i+1<split.length;i++){
+    const start=split[i],end=split[i+1],text=proof.target.slice(start,end),[X,Y]=viewport.convertToViewportPoint(line.x+advance,line.y),m=measure(text,line.size,run);ctx.fillStyle=run.ink;ctx.fillText(text,X-L,Y-T);
+    if(text.trim()){const q=[Math.floor(X-m.left*viewport.scale),Math.floor(Y-m.ascent*viewport.scale),Math.ceil(X+m.right*viewport.scale),Math.ceil(Y+m.descent*viewport.scale)];if(!rect(q))return hold('target-geometry');members[!supplement&&start>=offsets[1]?1:0].push(q);}
+    advance+=m.width;
+   }
+  }
+  if(members.some(q=>!q.length))return hold('target-member');
+  const mask=ctx.getImageData(0,0,w,h).data,counts=members.map(()=>0),output=host.createImageData(w,h);output.data.set(base);
+  for(let k=0;k<mask.length;k+=4){const alpha=mask[k+3];if(!alpha)continue;const x=L+k/4%w,y=T+Math.floor(k/4/w),m=members.flatMap((qs,i)=>qs.some(q=>contains(q,x,y))?[i]:[]);if(m.length!==1||blocked(x,y)||!white(base,k))return hold('foreign-target-pixel');counts[m[0]]++;for(let c=0;c<3;c++)output.data[k+c]=Math.round((mask[k+c]*alpha+255*(255-alpha))/255);}
+  if(counts.some(n=>n<30)||!live()||!eq(host.getImageData(L,T,w,h).data,prior.data))return hold('current');
+  const stamp=output.data.slice(),priorStamp=prior.data.slice(),readbackCurrent=()=>{try{return live()&&links.current()&&eq(host.getImageData(L,T,w,h).data,stamp);}catch{return false;}};
+  const preparedCurrent=()=>{try{return live()&&links.current()&&eq(output.data,stamp)&&eq(host.getImageData(L,T,w,h).data,priorStamp);}catch{return false;}};
+  const placements=supplement?[Object.freeze({ordinal:proof.members[0],ordinals:proof.members,source:proof.source,target:proof.target,boxes:Object.freeze(members[0].map(q=>Object.freeze(q.slice()))),size:plan.size})]:proof.members.map((o,i)=>Object.freeze({ordinal:o,source:sources[i],target:targets[i],boxes:Object.freeze(members[i].map(q=>Object.freeze(q.slice()))),size:plan.size}));
+  const owned=[];for(let k=0;k<stamp.length;k+=4)if(mask[k+3]||!eq(priorStamp.subarray(k,k+4),stamp.subarray(k,k+4)))owned.push([k,stamp[k],stamp[k+1],stamp[k+2],stamp[k+3]]);
+  let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
+   const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
+   return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
+  };
+  note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,plan});
+ }catch{return hold('exception');}finally{for(const c of made)c.width=c.height=1;}
+}

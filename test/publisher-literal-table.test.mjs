@@ -27,3 +27,13 @@ test('only closed required-supplies count cells preserve printed ea unit, includ
  const footer=['Required Supplies:','5 ea.','HT5790S','www.foamtecintlwcc.com','This Document For Reference Only','MiraWIPE® Wiper'];assert.equal(readApprovedDomainRelation('5 ea.',footer),'5 ea.');assert.equal(readApprovedDomainRelation('5 ea.',footer.map(v=>v==='This Document For Reference Only'?'unrelated note':v)),null);
  const reversed=rows.map(v=>v===source?'10-5 ea.':v);assert.equal(readApprovedDomainRelation('10-5 ea.',reversed),null);assert.equal(readApprovedDomainRelation('5-10 ea. approximately',rows),null);
 });
+
+test('actual Fo11 standalone SKU cells are verified literals only in the complete original supply row context',async()=>{
+ const {readFile}=await import('node:fs/promises'),{printedLiteralPolicy}=await import('../src/printed-literal-policy.mjs');const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')).find(r=>r.rawSHA==='055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39'),rows=pack.body[0].lines;
+ for(const [i,source] of [[21,'HT4790'],[24,'HT5790S']]){
+  assert.equal(rows[i],source);assert.equal(pack.body[0].unresolved[i],true,'immutable historical flag is not edited');
+  assert.deepEqual(printedLiteralPolicy(source,{nativePageLines:rows}),{role:'verified-table-role',preserve:true,approved:true});
+  const out=await renderText(source,new Map(),no,{nativePageLines:rows});assert.equal(out.text,source);assert.equal(out.untranslated??false,false);
+  for(const bad of [[source],rows.filter(r=>r!=='Required Supplies:'),rows.map((r,k)=>k===i-1?'Approximate count':r),[...rows,source]])assert.equal(printedLiteralPolicy(source,{nativePageLines:bad}).approved,false);
+ }
+});

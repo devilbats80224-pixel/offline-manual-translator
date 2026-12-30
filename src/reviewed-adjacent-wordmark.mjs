@@ -11,7 +11,10 @@ const wordmarkRows=Object.freeze([
 ]);
 const records=Object.freeze([
  Object.freeze({width:517,height:253,rawSHA:'06af07d25553da98b33f5a28df06840afad8091e5aafa1377beef2c844d14ca8',rows:wordmarkRows}),
- Object.freeze({width:354,height:172,rawSHA:'a14598c18af2cadfe47913281f42ce2aaa637991b7ef6787c142f090dc212eb5',rows:wordmarkRows})
+ Object.freeze({width:354,height:172,rawSHA:'a14598c18af2cadfe47913281f42ce2aaa637991b7ef6787c142f090dc212eb5',rows:wordmarkRows}),
+ // Actual decoded logo is documented in the exact source-image inspection.
+ // Match compressed raw JPEG bytes, not decoder-dependent RGB rounding.
+ Object.freeze({width:352,height:174,rawSHA:'1309344ae67069b3f4460d89c864e4bcf3be04474d2d488fdbec4ac6a751262a',rows:wordmarkRows})
 ]);
 const docs=new WeakMap();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -37,11 +40,24 @@ export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImag
 export function planAdjacentWordmarkCaption({proof,occupied,pageBounds,measure}={}){
  try{
   if(!proof?.current()||!Array.isArray(occupied)||!occupied.every(boxOK)||!boxOK(pageBounds)||typeof measure!=='function')return null;
-  const box=findCaptionSpace(proof.anchor,occupied,pageBounds,45);if(!box)return null;
-  const w=box[2]-box[0],h=box[3]-box[1],lineHeight=h/proof.rows.length;
-  for(const size of [12,11,10,9]){
-   if(size>lineHeight-2)continue;
-   if(proof.rows.every(r=>{const m=measure(r.translation,size);return Number.isFinite(m?.width)&&m.width<=w-6&&Number.isFinite(m?.actualBoundingBoxAscent)&&Number.isFinite(m?.actualBoundingBoxDescent)&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lineHeight-2;}))return {box,size,rows:proof.rows};
+  const preferred=findCaptionSpace(proof.anchor,occupied,pageBounds,45),[l,b,r,t]=proof.anchor;
+  // Prefer the ordinary below-caption. A logo near a native title or rule
+  // can instead use a same-height neighboring strip, without covering
+  // original artwork or borrowing arbitrary full-page whitespace.
+  const candidates=preferred?[preferred]:[],w=r-l,h=45,minX=pageBounds[0]+8,maxX=pageBounds[2]-8,midY=(b+t)/2;
+  if(!preferred&&boxOK(proof.anchor)&&w>=95&&t-b>=h&&l>=pageBounds[0]&&r<=pageBounds[2]&&b>=pageBounds[1]&&t<=pageBounds[3]&&occupied.some(q=>same(q,proof.anchor))){
+   for(const gap of [4,8,12,16,20])for(const side of [1,-1]){
+    const right=side===1?Math.min(maxX,r+gap+w):l-gap,left=side===1?r+gap:Math.max(minX,l-gap-w),box=[left,midY-h/2,right,midY+h/2];
+    if(right-left<95||left<minX||right>maxX||box[1]<pageBounds[1]+8||box[3]>pageBounds[3]-8||occupied.some(q=>Math.min(box[2],q[2])>Math.max(box[0],q[0])&&Math.min(box[3],q[3])>Math.max(box[1],q[1])))continue;
+    candidates.push(box);
+   }
+  }
+  for(const box of candidates){
+   const w=box[2]-box[0],h=box[3]-box[1],lineHeight=h/proof.rows.length;
+   for(const size of [12,11,10,9]){
+    if(size>lineHeight-2)continue;
+    if(proof.rows.every(r=>{const m=measure(r.translation,size);return Number.isFinite(m?.width)&&m.width<=w-6&&Number.isFinite(m?.actualBoundingBoxAscent)&&Number.isFinite(m?.actualBoundingBoxDescent)&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lineHeight-2;}))return {box,size,rows:proof.rows};
+   }
   }
   return null;
  }catch{return null;}

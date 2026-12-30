@@ -119,3 +119,19 @@ test('Fo08 two actual inspected graphic pages retire only old source contaminati
  assert.equal(readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).frame,null);
  for(const change of [q=>q.images[0].result[3]='猜測',q=>q.images[10].imageReview.graphicSourceUnknown=0,q=>q.sourceVisualReviewAmendment.pages[1].page=12,q=>q.sourceVisualReviewAmendment.pages[0].sourceVisualReadings[0].pixelBox[0]=0,q=>q.sourceVisualReviewAmendment.paintAuthority=true]){const q=structuredClone(p);change(q);assert.equal(validateInstalledVisualSourceReview(q),false);}
 });
+
+test('Fo11 real single logo XObject preserves three visible source bands and retires five independent native OCR duplicates',async()=>{
+ const {validateInstalledVisualSourceReview,readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),p=packs.find(r=>r.id==='foamtec-11'),a=p.sourceVisualReviewAmendment;
+ assert.ok(a&&validateInstalledVisualSourceReview(p),'source-only exact installed logo correction');
+ const {createHash}=await import('node:crypto'),{default:evidence}=await import('./fixtures/fo11-image-source-inspection.json',{with:{type:'json'}});
+ assert.equal(createHash('sha256').update(JSON.stringify(evidence)).digest('hex'),a.sourceEvidenceSHA);assert.equal(evidence.edition,p.rawSHA);assert.equal(evidence.pageRenders,0);assert.equal(evidence.ocrCalls,0);
+ const page=a.pages[0];assert.deepEqual(page.sourceVisualReadings.map(r=>r.pixelBox),evidence.bands.map(r=>r.pixelBox));assert.equal(page.sourceXObjects.length,1);assert.deepEqual(page.sourceXObjects[0].size,[352,174]);assert.equal(page.sourceXObjects[0].xref,186);
+ assert.equal(page.sourceXObjects[0].rgbaSHA,'87a1408fc460f7fd54aa78bce3b9c30c82d17ca921d293a856861917ea5dc708');
+ assert.deepEqual(p.images[0].lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.deepEqual(p.images[0].result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+ assert.equal(page.rows.length,12);assert.deepEqual(page.rows.filter(r=>r.state==='native-reference-ocr-retired').map(r=>r.native.map(n=>n.ordinal)),[[20,21,22],[23,24,27],[28,29,30],[25,26],[31]]);
+ assert.equal(p.images[0].imageReview.nativeDuplicate,5);assert.equal(p.images[0].imageReview.unplaced,3);assert.equal(p.images[0].imageReview.untranslated,0);
+ assert.ok(page.sourceVisualReadings.every(x=>x.placement==='reading-only'));assert.equal(a.paintAuthority,false);assert.equal(a.saveAuthority,false);
+ assert.equal(readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).frame,null);
+ for(const change of [q=>q.images[0].result[0]='其他品牌',q=>q.images[0].imageReview.unplaced=0,q=>q.sourceVisualReviewAmendment.pages[0].sourceVisualReadings[0].pixelBox[0]++,q=>q.sourceVisualReviewAmendment.pages[0].rows[7].native[0].ordinal=24,q=>q.sourceVisualReviewAmendment.paintAuthority=true]){const q=structuredClone(p);change(q);assert.equal(validateInstalledVisualSourceReview(q),false);}
+});
