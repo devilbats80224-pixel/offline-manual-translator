@@ -641,15 +641,24 @@ test('actual mounted BODY and full direct completion audit do not block first br
  // post-paint upgrade. Nondeferred fallback retains synchronous audit.
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
  const start=render.indexOf('    const compactControls='),end=render.indexOf('    setButtons();',start);assert.ok(start>=0&&end>start);
- let immediate=0,deferred=0,upgrades=0,paintCallback=null;
- const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,immediateOrdinaryFit:false,p:2,bodyOnly:true,deferNativeProof:false,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:(...args)=>{deferred++;paintCallback=args[9];return true;},refreshPdfPreviewProgress:()=>upgrades++,ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
+ let immediate=0,deferred=0,upgrades=0,paintCallback=null,auditFlag=null;
+ const tailBindings={pdf:{layout:[],direct:true},frame:{},imagesReady:true,immediateOrdinaryFit:false,immediateAtomicFit:false,p:2,bodyOnly:true,deferNativeProof:false,j:job,adaptiveCover:null,stage,$: $,previewPartial:()=>'',currentNativeCompletionNoteFor:()=>'',publishCurrentNativePageCompletion:()=>immediate++,deferMountedNativeBodyCompletion:(...args)=>{deferred++;paintCallback=args[9];auditFlag=args[11];return true;},refreshPdfPreviewProgress:()=>upgrades++,ticket:7,generation,cs:[before,after],uiPhase:()=>{}};
  new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));
  assert.equal(immediate,0);assert.equal(deferred,1);
- tailBindings.bodyOnly=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,0);assert.equal(deferred,2);
- tailBindings.frame=null;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,1);assert.equal(deferred,2);
- tailBindings.frame={};tailBindings.imagesReady=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,2);
+ tailBindings.bodyOnly=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,0);assert.equal(deferred,2);assert.equal(auditFlag,true,'ordinary current frame still audits');
+ // Exact atomic host-mounted current proof suppresses only its redundant
+ // post-mount audit; the real first-paint scheduling remains in use.
+ const {redundantMountedAtomicAudit}=await import('../src/current-page-completion.mjs');
+ const atomicFrame={direct:true,nativeRegion:{page:2,placements:[{rowId:16,source:'source A',translation:'甲',boxes:[[1,2,3,4]]},{rowId:17,source:'source B',translation:'乙',boxes:[[5,6,7,8],[9,10,11,12]]}]},layout:[{page:2,kind:'native-searchable-atomic-primary',state:'adjusted',source:'source A',translation:'甲',physicalMasks:1},{page:2,kind:'native-searchable-atomic-primary',state:'adjusted',source:'source B',translation:'乙',physicalMasks:2},{page:2,kind:'native-atomic-primary-boundary',state:'diagnostic',stage:'atomic-primary-host-proved',workerStage:'mixed-pixel-proof',hostStage:'host-proved',members:2,scopes:3,fallback:false,rasterEvidence:[1,1.5].map(scale=>({scale,defaultOmission:{state:'pass',outside:0,shared:0,owned:[50,51]},defaultCandidate:{state:'pass',outside:0,shared:0,owned:[80,81]}}))}]};
+ tailBindings.immediateAtomicFit=redundantMountedAtomicAudit({pdf:atomicFrame,page:2,current:generation.current});
+ assert.equal(tailBindings.immediateAtomicFit,true);
+ new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));
+ assert.equal(immediate,0);assert.equal(deferred,3);assert.equal(auditFlag,false,'verified atomic mount omits redundant audit');
+ tailBindings.immediateAtomicFit=false;
+ tailBindings.frame=null;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,1);assert.equal(deferred,3);
+ tailBindings.frame={};tailBindings.imagesReady=false;new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,3);
  tailBindings.frame=null;tailBindings.pdf.direct=false;tailBindings.imagesReady=true;tailBindings.deferNativeProof=true;
- new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,3);assert.equal(typeof paintCallback,'function');assert.equal(upgrades,0);
+ new Function(...Object.keys(tailBindings),render.slice(start,end))(...Object.values(tailBindings));assert.equal(immediate,2);assert.equal(deferred,4);assert.equal(typeof paintCallback,'function');assert.equal(upgrades,0);
  // Use the real mounted generation/RAF path, not just an acknowledged callback.
  assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false,paintCallback),true);callbacks.shift()();assert.equal(upgrades,0);callbacks.shift()();assert.equal(upgrades,0);await new Promise(resolve=>setTimeout(resolve,5));assert.equal(upgrades,1);
  assert.equal(defer(job,2,null,7,generation,before,after,p=>phases.push(p),false,paintCallback),true);callbacks.shift()();current=false;callbacks.shift()();await new Promise(resolve=>setTimeout(resolve,5));assert.equal(upgrades,1,'stale non-direct generation cannot start advanced proof');current=true;

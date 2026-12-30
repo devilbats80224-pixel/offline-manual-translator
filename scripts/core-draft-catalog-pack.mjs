@@ -8,6 +8,7 @@ import {validateCompletedVisualFrameRecord,validateInstalledImageReadingCorrecti
 import {readFile} from 'node:fs/promises';
 import {readSourcePreviewShards} from './source-preview-shards.mjs';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
+import {coreFrameModuleContents} from './core-frame-html-transport.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
 const digest=/^[a-f0-9]{64}$/u;
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -55,7 +56,8 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  need(boundPacks.every(p=>p.allowReadingOnly===true||boundFrames.some(f=>f.edition===p.rawSHA&&(f.schema==='public-draft-first-preview-v1'||f.page===1))),'early reading coverage');
  return {packs:boundPacks,frames:boundFrames,archiveBinding:{recipe,origins:archiveOrigins}};
 }
-export function coreDraftCataloguePlugin({recipe}={}){
+export function coreDraftCataloguePlugin({recipe,htmlFrameTransport}={}){
+ if(htmlFrameTransport&&!recipe)throw Error('Exact recipe required for inert core frame transport');
  const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
  let bound;
  const current=()=>bound??=Promise.all([readFile(resultPath,'utf8').then(JSON.parse),readSourcePreviewShards(),readFile('src/public-manual-source-manifest.json','utf8').then(JSON.parse)]).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
@@ -73,11 +75,8 @@ export function coreDraftCataloguePlugin({recipe}={}){
    // raw edition. Diagnostic enumeration preserves exact original order
    // without a second encoded copy; product readers always supply edition.
    if(isFrame){
-    const frames=(await current()).frames,byEdition=new Map(),order=[];
-    for(const f of frames){let rows=byEdition.get(f.edition);if(!rows){rows=[];byEdition.set(f.edition,rows);}order.push([f.edition,rows.length]);rows.push(f);}
-    const encoded=Object.fromEntries([...byEdition].map(([edition,rows])=>[edition,encodeLiteReadingCatalogue(JSON.stringify(rows))]));
-    const code='const encoded=Object.freeze('+JSON.stringify(encoded)+'),order='+JSON.stringify(order)+',memo=new Map(),empty=Object.freeze([]);let all;export default function readInstalledFrames(edition){if(edition===undefined)return all??=order.map(([e,i])=>readInstalledFrames(e)[i]);if(typeof edition!=="string"||!Object.hasOwn(encoded,edition))return empty;if(!memo.has(edition))memo.set(edition,JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes(encoded[edition])))));return memo.get(edition);}';
-    return {loader:'js',resolveDir:path.resolve('.'),contents:imports+code};
+    const frames=(await current()).frames;
+    return {loader:'js',resolveDir:path.resolve('.'),contents:coreFrameModuleContents(frames,htmlFrameTransport)};
    }
    const raw=recipe&&isResult?JSON.stringify((await current()).packs):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);

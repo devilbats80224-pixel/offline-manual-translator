@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.mjs';
+import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive,validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
+const p=packs.find(x=>x.id==='foamtec-07'),H=x=>createHash('sha256').update(x).digest('hex');
+test('six independently measured actual Fo07 pages restore full body reading and preserve photo camera literals without new search labels',async()=>{
+ const pages=[4,10,11,12,16,17],r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(r);assert.ok(pages.every(n=>r.completedFramePages.includes(n)));let groups=0,ink=0,photos=0,literals=0;
+ for(const n of pages){const q=readRetainedSearchablePage(p,n),f=frames.find(x=>x.edition===p.rawSHA&&x.page===n&&x.retainedSearchableProofSHA===q?.proofSHA);assert.ok(q&&f&&validateCompletedVisualFrameRecord(f,p));const v=await readBundledCompletedVisualFrame(r,n,{current:()=>true});assert.ok(v?.current());assert.ok(readVerifiedInstalledVisualArchive(v,{page:n,body:r.body[n-1],image:r.images[n-1]}));assert.equal(v.paintAuthority,false);assert.equal(v.saveAuthority,false);assert.equal(v.saveVerified,false);assert.equal(H(v.before),q.record.beforeSHA);assert.equal(H(v.after),q.record.afterSHA);assert.equal(v.graphicRows.length,0);assert.equal(r.images[n-1].imageReview.labels,q.record.cameraLiteralOriginal.length);assert.ok(q.record.photos.every(x=>x.changedPixels===0&&x.sourceCropRGBASHA===x.afterCropRGBASHA));const ids=v.bodyRows.flatMap(x=>x.memberOrdinals);assert.deepEqual([...ids].sort((a,b)=>a-b),p.body[n-1].lines.map((_,i)=>i));assert.equal(v.bodyRows.find(x=>x.rowId===2).translation,'應用材料（AMAT）Endura®* 除氣腔室預防保養程序（續）：');assert.deepEqual(v.bodyRows.map(x=>[x.source,x.translation,x.boxes]),q.rows.map(x=>[x.source,x.translation,x.boxes]));groups+=v.bodyRows.length;ink+=v.bodyRows.reduce((a,x)=>a+x.boxes.length,0);photos+=q.record.photos.length;literals+=q.record.cameraLiteralOriginal.length;}
+ assert.deepEqual([groups,ink,photos,literals],[71,90,18,15]);
+});

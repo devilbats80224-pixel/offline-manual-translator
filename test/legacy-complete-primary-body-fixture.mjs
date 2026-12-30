@@ -20,6 +20,7 @@ import {verifiedPublicSource} from '../src/verified-public-query.mjs';
 import {guardDomainSenseDraft} from '../src/domain-candidate-admission.mjs';
 import {canonicalMiraWipeReading} from '../src/approved-domain-relations.mjs';
 import {conditionScreen,exactBrandOrder} from '../src/whole-source-operational-screen.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {reviewedMemoryOverridePresent} from '../src/reviewed-memory-revalidation.mjs';
 import {maintenanceContext} from '../src/translation-quality.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex');
@@ -32,7 +33,7 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
  const freshStart=app.indexOf('const publicPageDrafts=drafts.filter('),freshEnd=app.indexOf('        if(!focus&&exactPrivateSlotsFor(j))',freshStart);
  assert.ok(freshStart>=0&&freshEnd>freshStart);
  const bindings={guardDomainSenseDraft,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,preserveInstruction:()=>false,proposeNativePaperSafetyLabel:()=>{throw Error('unexpected paint');},associationToken:null,focus:false,liveReader:()=>{}};
- const fresh=new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bindings),'drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
+ const fresh=new (Object.getPrototypeOf(async function(){}).constructor)(...Object.keys(bindings),'evidence','drafts','j','$','canonicalMiraWipeReading','clearReviewedContextualNative','lines','texts','unresolved','hints','terms','i','let keptOriginal=0,review=false,caution=false,automaticPage=false,syntheticPublic=false,speculative=false;'+app.slice(freshStart,freshEnd));
  let complete=0,providerBoundary=0,oldMissing=0,negatives=0;
  const selectedCases=onlyDocuments===null?cases:cases.filter(([id])=>onlyDocuments.includes(id));
  assert.ok(selectedCases.length);const expected=selectedCases.reduce((n,[_id,rows])=>n+rows.length,0);if(onlyDocuments===null)assert.equal(expected,23);
@@ -70,14 +71,21 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
     }
     const technical=await preparePage(job,section,terms),drafts=[],readings=[];
     for(const [,index,,targetSHA] of selected){
-     const unit=section.units[index],reading=publicTechnicalPhraseReading(technical,unit);assert.ok(reading?.primaryOnly&&reading.nativeOnly);assert.equal(reading.targetSHA,targetSHA);
+     const unit=section.units[index],reading=publicTechnicalPhraseReading(technical,unit);assert.ok(reading?.primaryOnly&&reading.nativeOnly,id+" page "+p+" ordinal "+index+" current exact primary reading");assert.equal(reading.targetSHA,targetSHA);
      readings.push({unit,reading});
      drafts.push(resolve(publicTechnicalPhraseReading,technical,unit,()=>false,()=>{throw Error('must skip provider');}));
     }
-    const texts=[],unresolved=[];await fresh(...Object.values(bindings),drafts,{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,unresolved,[],terms,p-1);
+    // A PDF source plan has no Office context: the real plan emits
+    // officeCurrent:null. The extracted actual commit fragment still
+    // retains its Office current guard, rather than omitting that line.
+    const evidence=Object.freeze({officeCurrent:null});
+    const texts=[],unresolved=[];await fresh(...Object.values(bindings),evidence,drafts,{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],texts,unresolved,[],terms,p-1);
     assert.deepEqual(texts.map(H),selected.map(r=>r[3]));assert.deepEqual(unresolved,selected.map(()=>false));
     for(const {unit,reading} of readings){assert.ok(!unit.tr);assert.equal(readPublicPrimaryBodyReading(unit),reading);assert.equal(reading.paintAuthority,false);complete++;}
     const unit=readings[0].unit;
+    const heldTexts=[],heldFlags=[];let officeChecks=0;
+    await assert.rejects(fresh(...Object.values(bindings),{officeCurrent:u=>{assert.equal(u,unit);officeChecks++;return false;}},drafts,{},()=>({checked:false,dataset:{}}),canonicalMiraWipeReading,()=>{},[],heldTexts,heldFlags,[],terms,p-1),/Office 原始文字或用語已變更/u);
+    assert.equal(officeChecks,1);assert.deepEqual(heldTexts,[]);assert.deepEqual(heldFlags,[]);negatives++;
     // Actual ordinary/SOP shared helper: an active raw exact conflicting
     // private slot holds this primary route even without a usable target.
     assert.equal(publicTechnicalPhraseReading(await preparePublicTechnicalPhrasePage(doc,section),unit),null);negatives++;
@@ -88,6 +96,18 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
     // Explicit same-value relevant glossary override must hold and revoke.
     const normalized=' '+unit.text.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim()+' ',key=[...terms.keys()].find(k=>normalized.includes(' '+k.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim()+' '));
     if(key){terms.userKeys.add(key);assert.equal(publicTechnicalPhraseReading(renewed,unit),null);terms.userKeys.delete(key);assert.equal(publicTechnicalPhraseReading(renewed,unit),null);negatives+=2;}
+    // This exact approved procedure already has the current IPA reading;
+    // only the former default glossary spelling changed. Never generalize
+    // this rebind to other source/target pairs or user overrides.
+    if(id==='foamtec-33'&&p===13){
+     const approved=readings.find(x=>section.units[5]===x.unit),oldIPA=terms.get('ipa');
+     assert.ok(approved&&H(approved.unit.orig)==='3d35c0bc88f9efe4cf7a91bb51b1aa6172608764edf95909612f9307aa8833a1');
+     assert.equal(H(approved.reading.text),'2c10efb3f056f6d55ebeb746db3788461cbb4da4f47d45456673fc9833c2d172');
+     assert.match(approved.reading.text,/異丙醇（IPA）潤濕/);assert.equal(printedNumericInvariant(approved.unit.orig,approved.reading.text).exact,true);
+     assert.equal(oldIPA,'異丙醇（IPA）');const currentIPA=await preparePage(job,section,terms);assert.ok(publicTechnicalPhraseReading(currentIPA,approved.unit));
+     terms.set('ipa','異丙醇');assert.equal(publicTechnicalPhraseReading(currentIPA,approved.unit),null);assert.equal(publicTechnicalPhraseReading(await preparePage(job,section,terms),approved.unit),null);
+     terms.set('ipa',oldIPA);assert.equal(publicTechnicalPhraseReading(currentIPA,approved.unit),null);negatives+=3;
+    }
     const freshToken=await preparePage(job,section,terms);assert.ok(publicTechnicalPhraseReading(freshToken,unit));
     const prior=unit.boxes[0].x;unit.boxes[0].x+=.1;assert.equal(publicTechnicalPhraseReading(freshToken,unit),null);unit.boxes[0].x=prior;assert.equal(publicTechnicalPhraseReading(freshToken,unit),null);negatives+=2;
    }

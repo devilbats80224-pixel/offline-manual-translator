@@ -111,15 +111,22 @@ test('actual display selection never queues a new worker after initial compact c
  const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:src.slice(a,b),
   mockImports:['pdfjs','prepareFo17CompactMarkerPlan','prepareDualBomMarkerPlan','planScopedSavePages','nativeDisplayCandidate'],prelude:`const {documentBuffer,digest,sections,nativeReplacementProducer}=ctx;
   const pipePDF=()=>({}),imageGeometry=new Map();`,suffix:'return checkedDisplaySave;'});
- for(const lane of ['public-bom','fo17-compact'])for(const phase of ['document-open','worker-null','worker-refused']){
-  let live=true,calls=0,disposed=0;
-  const unit={},section={p:1,units:[unit],view:{rotation:0,viewBox:[0,0,612,792]}},plan=()=>({current:()=>true,rows:[{}],entries:[{unit}]}),none=()=>null;
-  const ctx={planScopedSavePages:()=>[],nativeDisplayCandidate:()=>null,documentBuffer:new ArrayBuffer(1),digest:Promise.resolve('a'.repeat(64)),sections:[section],
-   pdfjs:{getDocument:()=>({promise:Promise.resolve().then(()=>{if(phase==='document-open')live=false;return {}; }),destroy:async()=>{disposed++;}})},
+ for(const lane of ['public-bom','fo17-compact'])for(const phase of ['document-open','worker-null','worker-refused','already-stale']){
+  let live=phase!=='already-stale',calls=0,opens=0,disposed=0;
+  const view={rotation:0,viewBox:[0,0,612,792]},unit={},compact={p:phase==='document-open'?2:1,units:[unit],view},competingUnit={orig:'foreign display source',tr:'外部顯示',boxes:[{x:100,y:100,w:30,h:10}]},competing={p:1,units:[competingUnit],view};
+  // The current selected-only compact producer does not need an extra
+  // parser. To genuinely revoke during document-open, supply a preceding
+  // independent display candidate that must enter the original-source path
+  // before the compact page. Never simulate a parser event that cannot occur.
+  const sections=phase==='document-open'?[competing,compact]:[compact];
+  const plan=({section})=>section===compact?{current:()=>live,rows:[{}],entries:[{unit}]}:null,none=()=>null;
+  const ctx={planScopedSavePages:()=>[],nativeDisplayCandidate:({unit})=>unit===competingUnit?{rowIndex:0,kind:'display',original:unit.orig,localized:unit.tr,boxes:unit.boxes}:null,documentBuffer:new ArrayBuffer(1),digest:Promise.resolve('a'.repeat(64)),sections,
+   pdfjs:{getDocument:()=>{opens++;return {promise:Promise.resolve().then(()=>{assert.equal(phase,'document-open');live=false;return {getPage:()=>{throw Error('stale source reached page read');}};}),destroy:async()=>{disposed++;}};}},
    prepareFo17CompactMarkerPlan:lane==='fo17-compact'?plan:none,prepareDualBomMarkerPlan:lane==='public-bom'?plan:none,
    nativeReplacementProducer:async()=>{calls++;live=false;return phase==='worker-refused'?{refused:true}:null;}};
   assert.equal(await run(ctx)(undefined,undefined,null,null,()=>live),null);
-  assert.equal(calls,phase==='document-open'?0:1,lane+' '+phase);
-  assert.equal(disposed,1);
+  assert.equal(calls,phase==='worker-null'||phase==='worker-refused'?1:0,lane+' '+phase);
+  assert.equal(opens,phase==='document-open'?1:0,lane+' '+phase+' actual source parser');
+  assert.equal(disposed,opens,lane+' '+phase+' exact parser disposal');
  }
 });

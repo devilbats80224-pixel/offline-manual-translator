@@ -26,3 +26,16 @@ test('a live preview phase reaches the external observer before a blocked frame 
   assert.doesNotMatch(JSON.stringify(outside),/private/);
  }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
 });
+
+test('all closed atomic intent, worker, and host stages reach the independent witness',async()=>{
+ const {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases}=await import('./preview-scheduling-witness.mjs');
+ const exact=['ui-layout-atomic-background-deferred','ui-layout-atomic-intent-current','ui-layout-atomic-intent-held','ui-layout-atomic-worker-start','ui-layout-atomic-worker-end','ui-layout-atomic-worker-held','ui-layout-atomic-host-start','ui-layout-atomic-host-proved','ui-layout-atomic-host-held','ui-layout-atomic-incompatible'];
+ const oldWindow=globalThis.window,oldDocument=globalThis.document,oldConsole=console.debug;const messages=[],outside=[];let receive;
+ globalThis.window={};globalThis.document={addEventListener(type,cb){assert.equal(type,'paperflow-preview-ui-phase');receive=cb;}};console.debug=text=>messages.push(text);
+ try{installPreviewSchedulingTrace(previewSchedulingPhases);
+  for(const phase of exact)receive({target:{id:'pdf-compare-stage'},detail:{page:7,ticket:4,phase,at:0}});
+  assert.equal(messages.length,exact.length,'every fixed atomic phase must survive the in-page observer');for(const m of messages)assert.equal(recordPreviewSchedulingConsole(outside,m),true);
+  assert.deepEqual(outside.map(r=>r.phase),exact);assert.deepEqual(window.__qaPreviewSchedulingPhases().map(r=>r.phase),exact);
+  const foreign={page:7,ticket:4,phase:'ui-layout-atomic-private-raw-text',at:0};receive({target:{id:'pdf-compare-stage'},detail:foreign});assert.equal(messages.length,exact.length);assert.equal(recordPreviewSchedulingConsole(outside,'paperflow-qa-preview-phase:'+JSON.stringify(foreign)),false);
+ }finally{globalThis.window=oldWindow;globalThis.document=oldDocument;console.debug=oldConsole;}
+});

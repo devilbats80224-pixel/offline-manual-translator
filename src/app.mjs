@@ -8,6 +8,7 @@ import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from '.
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
 import {runSharedOrdinaryVisualCompletion,ordinaryVisualPageComplete,ordinaryVisualPageEvidence,ordinaryVisualStageEvidence} from './ordinary-visual-completion.mjs';
+import {resolveOrdinaryArchiveMountRoute} from './ordinary-archive-mount-route.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
@@ -979,9 +980,13 @@ async function drainSharedOrdinaryVisualCompletion(){
 async function mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection=false}={}){
  const q=ordinaryVisualCompletionStates.get(j);if(!q?.generation?.current())return false;
  const f=q.frames.get(p);if(f&&!f.current()){q.frames.delete(p);q.complete.delete(p);q.attempted.delete(p);q.pageEvidence.delete(p);q.strictPreviewPages.delete(p);publishOrdinaryVisualCompletion(j,q);return false;}if(!f||!uiCurrent())return false;
- // Exact native intent stays on the previously verified genuine selected
- // source route. A cached ordinary draft never inherits native proof.
- if(explicitSelection&&typeof j.doc.hasCurrentStrictNativeSaveRoute==='function'){
+ // Ordinary page/tab selection does not request native Save. A current
+ // privately issued exact source-derived frame must mount its actual
+ // target pixels rather than fall into the unrelated native preview route.
+ // Existing non-archive explicit selection keeps its strict proof route.
+ const route=resolveOrdinaryArchiveMountRoute({frame:f,page:p,body:j.sections[p-1],image:j.imageSections[p-1],explicitSelection});
+ if(route==='stale')return false;
+ if(route==='strict-native-probe'&&typeof j.doc.hasCurrentStrictNativeSaveRoute==='function'){
   if(!q.strictPreviewPages.has(p)){const strict=await j.doc.hasCurrentStrictNativeSaveRoute({page:p,current:()=>uiCurrent()&&f.current()&&q.generation.current(),damagedCover:prepareReviewedDamagedExportCover(j,p)});if(!uiCurrent()||!f.current()||strict===null)return false;q.strictPreviewPages.set(p,strict===true);}
   if(q.strictPreviewPages.get(p))return false;
  }

@@ -60,9 +60,11 @@ function searchPage(q,body){
   return {rows,digest:h(p)};
  }catch{return null;}
 }
-export function retainedOxsCombinedFrameMatches(frame,pack){
+export function readRetainedOxsCombinedFrameProof(frame,pack){
  try{
   const q=readRetainedOxsCombinedPage(pack,frame?.page);
-  return !!q&&frame.retainedCombinedProofSHA===q.proofSHA&&frame.captureRecipe===q.proofSHA&&frame.packageSHA===q.basePackageSHA&&frame.beforeSHA===q.record.beforeSHA&&frame.beforeCaptureSHA===q.record.beforeSHA&&frame.afterSHA===q.record.combinedSHA&&frame.afterCaptureSHA===q.record.combinedSHA&&frame.localCapture!==true&&(frame.retainedSearchProofSHA===undefined?frame.rows===undefined:q.searchProofSHA!==undefined&&frame.retainedSearchProofSHA===q.searchProofSHA&&same(frame.rows,q.searchRows));
- }catch{return false;}
+  return !!q&&frame.retainedCombinedProofSHA===q.proofSHA&&frame.captureRecipe===q.proofSHA&&frame.packageSHA===q.basePackageSHA&&frame.beforeSHA===q.record.beforeSHA&&frame.beforeCaptureSHA===q.record.beforeSHA&&frame.afterSHA===q.record.combinedSHA&&frame.afterCaptureSHA===q.record.combinedSHA&&frame.localCapture!==true&&(frame.retainedSearchProofSHA===undefined?frame.rows===undefined:q.searchProofSHA!==undefined&&frame.retainedSearchProofSHA===q.searchProofSHA&&same(frame.rows,q.searchRows))?q:null;
+ }catch{return null;}
 }
+
+export function retainedOxsCombinedFrameMatches(frame,pack){return !!readRetainedOxsCombinedFrameProof(frame,pack);}

@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {splitPackedBytes} from './src/packed-resource.mjs';
 import {liteCataloguePlugin} from './scripts/lite-catalog-pack.mjs';
 import {coreDraftCataloguePlugin} from './scripts/core-draft-catalog-pack.mjs';
+import {createCoreFrameHtmlTransport,writeCoreHtmlAppPrefix} from './scripts/core-frame-html-transport.mjs';
 import nativeSerif from './src/native-reviewed-serif-fonts.json' with {type:'json'};
 import {resolveReviewedSerifScope} from './src/native-reviewed-serif-scope.mjs';
 if(process.argv.includes('--lite')){if(process.argv.slice(2).length!==1)throw Error('The public Lite lane cannot be combined with a core/CI build option');const {buildRetainedLiteLane}=await import('./scripts/retained-lite-lane.mjs');await buildRetainedLiteLane();process.exit(0);}
@@ -177,7 +178,8 @@ const recipe=createHash('sha256').update(JSON.stringify(['paperflow-cache-policy
  lock,ocrAssets,nativeSerif,semanticFiles,canonicalFragmentDecoderSHA,portions,publicTechnicalPack,publicReconstructedBodyPack,reviewedCompleteNativePack,contextualBackfillPack,nativeFilenameFooterPack,historicalDraftCatalogueSHA,exactNaerApproved,layout.slice(officeStart,officePreview),layout.slice(presentationStart,presentationPreview),layout.slice(nativeStart,b),layout.slice(entryStart,entryEnd),JSON.parse(await readFile('package-lock.json','utf8')).packages['node_modules/pdfjs-dist'].version])).digest('hex');
 const auditedLegacyRecipe=mozilla?createHash('sha256').update('mozilla-candidate-no-legacy-migration').digest('hex'):'65de91de3839b62286b6d6a82ed22a72fbd465e458588b619cfc15ed3914d4f5'; // Freezes the specifically audited full v2 migration scope.
 shell=shell.replace('@@REPEAT_BUILD@@',recipe).replace('@@REPEAT_LEGACY@@',auditedLegacyRecipe);
-if(!lite&&!syntheticPublic)plugins[0]=coreDraftCataloguePlugin({recipe});
+const htmlFrameTransport=!lite&&!syntheticPublic?createCoreFrameHtmlTransport():null;
+if(htmlFrameTransport)plugins[0]=coreDraftCataloguePlugin({recipe,htmlFrameTransport});
 const out=await build({entryPoints:['src/app.mjs'],bundle:true,write:false,minify:true,format:'iife',platform:'browser',loader:{'.wasm':'binary'},plugins,define:{__MOZILLA_ENGINE__:JSON.stringify(mozilla),__LITE__:JSON.stringify(lite),__NATIVE_PDF_WORKER_VERSION__:JSON.stringify(nativeWorkerVersion),__NATIVE_PDF_OPAQUE_REVIEW__:JSON.stringify(nativeOpaqueReview),__ANCHOR_ENGINE__:JSON.stringify(anchorStamp),'import.meta.url':'location.href'},target:'chrome138',legalComments:'inline'});
 await mkdir(outDir,{recursive:true});
 if(!lite){
@@ -187,8 +189,8 @@ if(!lite){
 }
 const t=await open(outDir+(lite?'/ci-no-model-test-fixture.html':'/維修手冊_離線翻譯.html'),'w');
 try{
- const [prefix,suffix]=shell.replace('@@APP@@',()=>guard(out.outputFiles[0].text)).split('@@ASSETS@@');
- await t.writeFile(prefix);
+ const [prefix,suffix]=shell.split('@@ASSETS@@');
+ await writeCoreHtmlAppPrefix({prefix,app:guard(out.outputFiles[0].text),transport:htmlFrameTransport,write:text=>t.writeFile(text)});
  if(nativePdfWorker)await t.writeFile('<script type="application/octet-stream" data-native-pdf-worker="'+nativeWorkerVersion+'">'+guard(nativePdfWorker.outputFiles[0].text)+'</script>\n');
  if(translationWorker)await t.writeFile('<script type="application/octet-stream" data-translation-worker>'+guard(translationWorker.outputFiles[0].text)+'</script>\n');
  for(const [name,file] of Object.entries(lite?{}:entries)){

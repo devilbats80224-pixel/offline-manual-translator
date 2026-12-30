@@ -3446,6 +3446,53 @@
           "positionEvidenceSHA": "b4164bad51babd9ff582cf05e8960c9c23bbc2447db5cdfd340e5db2cef0a039"
         }
       ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 2,
+      "sourceCaptureSHA": "12a6cdf15102e554bba49677f53a6a770a2f09068ebee74f1c2e271402251219",
+      "beforeSHA": "cbf92b117e1e68949b2475d45584171ce92f41f0a9bf12df19beedd26eff0cf7",
+      "afterSHA": "f3b329a472fd6a8d827985168244b46153dbe157cf5475d38e2e08ed4536280a",
+      "captureRecipe": "bc8e4139cc84df9cffba31bd4a824133ef76c2ba84fef5d2f16fbca61e9e51f3",
+      "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+      "imageSHA": "c7b9ccbfe946fe6c998b69ac6d72c9ad96394f56b44010f9c7dad11f1abae99e",
+      "sourceProofSHA": "bc8e4139cc84df9cffba31bd4a824133ef76c2ba84fef5d2f16fbca61e9e51f3",
+      "priorWhite": true,
+      "regions": [
+        [
+          580,
+          366,
+          850,
+          391
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "Foamtec International MiraWIPE® Wipes",
+          "target": "豐美國際｜MiraWIPE® 高纖無塵布",
+          "region": [
+            580,
+            366,
+            850,
+            391
+          ],
+          "boxes": [
+            [
+              584,
+              371,
+              793,
+              385
+            ]
+          ],
+          "changedInkPixels": [
+            1011
+          ],
+          "afterCropRGBASHA": [
+            "51836731cd1ab169f669a7630712a2beb0bfcc85e73cace63f10bb5b71caeb4a"
+          ]
+        }
+      ]
     }
   ]
 }

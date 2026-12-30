@@ -1044,7 +1044,7 @@ try{
   if(isFo13){await verifyFo13Page4Output(output);await verifyFo13Output(output);}
   if(isMit){await verifyMitOutput(output);mitSavedStyle=await mitStyleRead(view,await mitRegions(),'MIT-save-exact-repeated-bold-trace','save',mitSaveEvents);}
   actualTimes.nativeOutputCheckedMs=Math.round(performance.now()-wallStart);
-  if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
+  if(isTelComposite&&!oxsArchive)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
   if(!isSop){

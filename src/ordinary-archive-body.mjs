@@ -22,6 +22,11 @@ const groupSourceMatches=(g,source)=>{
 export function readOrdinaryArchiveProjectedGroups(body){
  try{const r=projectedGroups.get(body);return r?.current()?r.groups:null;}catch{return null;}
 }
+// Copy a genuine already-sealed group projection into an independent editable
+// reading instance. A caller clone or stale projection never gains the marker.
+export function cloneCurrentOrdinaryArchiveProjection(body){
+ try{const groups=readOrdinaryArchiveProjectedGroups(body),copy=structuredClone(body);if(groups){const current=captureDerivedFigure(copy);projectedGroups.set(copy,{groups,current});}return copy;}catch{return null;}
+}
 export function ordinaryArchiveFrameRowMatches(body,row){
  try{
   const ids=row.memberOrdinals,groups=readOrdinaryArchiveProjectedGroups(body)??[],overlapping=groups.filter(g=>g.ordinals.some(i=>ids.includes(i)));

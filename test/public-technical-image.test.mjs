@@ -147,13 +147,14 @@ test('compact export uses the existing lowercase hex edition, never reinterpreti
  // Exercise the actual updated export preamble, with the unrelated exact
  // source-role collaborators present and no fabricated admission.
  const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:raw,body:actual,async:true,
-  prelude:"const backgroundOrdinaryVisual=false,{digest}=ctx,sections=[],previewPage=null,documentBuffer={byteLength:0},artworkControl={signal:null},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();"});
- const c=publicTechnicalImageClaims.find(x=>x.compactPaint);
+  prelude:"const backgroundOrdinaryVisual=false,{digest}=ctx,uiLayoutPhase=phase=>{assertPhase(phase);},assertPhase=ctx.assertPhase,sections=[],previewPage=null,documentBuffer={byteLength:0},artworkControl={signal:null},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();"});
+ const c=publicTechnicalImageClaims.find(x=>x.compactPaint);const phases=[],invoke=value=>run({digest:Promise.resolve(value),assertPhase:phase=>{assert.equal(phase,'ui-layout-atomic-intent-held');phases.push(phase);}});
  // Same old conversion defect as the ordinary image owner gate: a hex
  // identity is not the original SHA buffer and may never be converted again.
  assert.notEqual(Array.from(new Uint8Array(c.edition),v=>v.toString(16).padStart(2,'0')).join(''),c.edition);
- assert.equal(await run({digest:Promise.resolve(c.edition)}),c.edition);
- assert.equal(exactPublicTechnicalImageClaim(await run({digest:Promise.resolve(c.edition)}),c.page,c.rotation),c);
+ assert.equal(await invoke(c.edition),c.edition);
+ assert.equal(exactPublicTechnicalImageClaim(await invoke(c.edition),c.page,c.rotation),c);
  for(const wrong of [null,undefined,{},new Uint8Array(32),c.edition.toUpperCase(),c.edition.slice(1)])
-  assert.equal(await run({digest:Promise.resolve(wrong)}),null);
+  assert.equal(await invoke(wrong),null);
+ assert.equal(phases.length,8,'the closed atomic intent observer sees every valid and malformed edition case');
 });
