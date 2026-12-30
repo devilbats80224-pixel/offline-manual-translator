@@ -64,7 +64,7 @@ import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {mayHaveSplitClipNativeRows,captureSplitClipNativePage,bindSplitClipNativePage,splitClipCandidateUnits,prepareSplitClipNativeInputs} from './native-split-clip-runtime.mjs';
-import {publicReviewedCrossPageSourcePages,prepareReviewedCrossPageSourcePage,readReviewedCrossPageSourceGroup,publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
+import {publicReviewedCrossPageSourcePages,prepareReviewedCrossPageSourcePage,readReviewedCrossPageSourceGroup,readReviewedCrossPageOrdinarySuffixSourceGroup,publicReconstructedBodyPages,preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from './public-reconstructed-body-reading.mjs';
 import {nativeContextualDisplayFrame,nativeDisplayCandidate,nativeDisplayFrame,rotatedNativeAsciiSpaceSource,uprightTrailingUrlSourcePlan} from './native-artwork-source.mjs';
 import {planNeutralNativeInk,recoverNeutralNativeInk} from './pdf-native-neutral-ink.mjs';
 import {nativeRasterHeadingReproof} from './native-raster-heading-reproof.mjs';
@@ -77,6 +77,7 @@ import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {defaultTerms} from './glossary.mjs';
 import {planParticleCaptionNativeSku} from './pdf-particle-caption.mjs';
 import {recordNativeUnnumberedRecovery} from './native-unnumbered-recovery.mjs';
+import {hasExactAuthoredTailVariant,verifyCurrentAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
 import {copyAndPaintFractionalNativeRegion,fractionalRegionOriginalMatches} from './pdf-native-fractional-region.mjs';
 import {verifiedConsumableMaterialList} from './approved-consumable-brands.mjs';
 import {startNativeReviewJob} from './pdf-native-review-budget.mjs';
@@ -386,6 +387,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
   let uploadDirect=uploadBytes?pdfDirectSourceSession({open:()=>pdfjs.getDocument({...pipePDF(),data:new Uint8Array(documentBuffer.slice(0))}),sourceBytes:uploadBytes,readEdition:()=>uploadedEdition,uploadIdentity,openSource:data=>pdfjs.getDocument({...pipePDF(),data,disableFontFace:false,fontExtraProperties:true})}):null;
   const hydratedNativePages=new Set(),directExtractedNativePages=new Map(),missing=[],sections=lazySkeleton?lazySkeleton.sections.map(s=>({...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b,put(v){this.tr=v;}})),tr:null,put(v){this.tr=v;}}))})):[],illustratedPages=lazySkeleton?.illustrated.slice()??[],publicFigurePages=lazySkeleton?.illustrated.slice()??[],sourcePages=[],imageGeometry=new Map(),graphicInventory=new Map();
   const splitClipSourcePages=new Map();
+  const ordinaryCrossReadPages=new Set();let ordinaryCrossReadPending=null;
   const reviewedCrossPageProofs=new Map(),reconstructedBodyProofs=new Map(),klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap(),contextualStyleRevisions=new WeakMap();
   // A retained skeleton is not the original source graph. Sealing a primary
   // token against the archived page references would permanently retire it
@@ -404,7 +406,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     const parseScheduler=createAdaptivePageWorkController({pages:onlyPage?1:pd.numPages,bytes:documentBuffer.byteLength,cores:globalThis.navigator?.hardwareConcurrency,memory:globalThis.navigator?.deviceMemory,maxWidth:maxPagePreparationWidth});
     const prepare=async p=>{
       const useUpload=Boolean(uploadLease);
-      const initial=useUpload?await readAdaptiveUploadSourcePage({directLease:uploadLease,source:uploadBytes,edition:uploadedEdition,page:p,sections,OPS:pdfjs.OPS}):null;
+      const initial=useUpload?await readAdaptiveUploadSourcePage({directLease:uploadLease,source:uploadBytes,edition:uploadedEdition,page:p,sections,OPS:pdfjs.OPS,reuseCurrent:ordinaryCrossReadPages.has(p)}):null;
       if(useUpload&&!initial)throw Error('upload-source-page-held');
       const pg=initial?.page??await pd.getPage(p),view=initial?.view??pg.getViewport({scale:1}),raw=initial?.raw??await pg.getTextContent();
       const extracted=initial?.extracted??await extractNativePdfPageText({pg,raw,view,p,OPS:pdfjs.OPS});
@@ -446,6 +448,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(recognizePublic&&!publicFigurePages.includes(p)&&raster.some(([l,b,r,t])=>r>l&&t>b))publicFigurePages.push(p);
       }
       await recordNativeUnnumberedRecovery({p:pg,raw,section,digest,OPS:pdfjs.OPS,operatorList});
+      if(digest){const edition=await digest;if(hasExactAuthoredTailVariant(edition,p)&&!verifyCurrentAuthoredTailVariant({edition,page:p,raw,section}))throw Error('exact-authored-tail-source-held');}
       if((typeof __LITE__==='undefined'||!__LITE__)&&mayHaveSplitClipNativeRows(section)){
         try{const token=captureSplitClipNativePage({section,items:raw.items,list:operatorList??=await pg.getOperatorList(),OPS:pdfjs.OPS});if(token)splitClipSourcePages.set(p,token);}catch{/* Original source remains held by its existing path. */}
       }
@@ -1846,6 +1849,18 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     },nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,inventoryEdition),publicReconstructedBodyReadingAt(p){const x=reconstructedBodyProofs.get(p);return x&&this.fileDigest===x.edition&&this.sections===sections&&sections[p-1]===x.section?readPublicReconstructedBodyReading(x.token):null;},publicCrossPageReviewedReadingAt(p){
       const left=reviewedCrossPageProofs.get(p),right=reviewedCrossPageProofs.get(p+1);
       return left&&right&&this.fileDigest===left.edition&&right.edition===left.edition&&this.sections===sections&&sections[p-1]===left.section&&sections[p]===right.section?readReviewedCrossPageSourceGroup(left.token,right.token,this):null;
+    },publicOrdinaryCrossPageSuffixSourceAt(p){
+      if(p!==13||this!==result)return null;const l=reviewedCrossPageProofs.get(p),r=reviewedCrossPageProofs.get(p+1);return l&&r?readReviewedCrossPageOrdinarySuffixSourceGroup(l.token,r.token,this):null;
+    },async prepareOrdinaryCrossPageSuffixSource({current}={}){
+      if(this!==result||this.fileDigest!=='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'||!lazySkeleton||!uploadDirect||!hydratedNativePages.has(14)||typeof current!=='function'||!current()||!reviewedCrossPageProofs.has(14))return false;
+      if(reviewedCrossPageProofs.has(13))return !!this.publicOrdinaryCrossPageSuffixSourceAt(13);
+      if(!ordinaryCrossReadPending){ordinaryCrossReadPending=uploadDirect.withDocument(async(pd,lease)=>{
+        if(!lease||!current())return false;const initial=await readAdaptiveUploadSourcePage({directLease:lease,source:uploadBytes,edition:uploadedEdition,page:13,sections,OPS:pdfjs.OPS,reuseCurrent:ordinaryCrossReadPages.has(13)});
+        if(initial?.retained)ordinaryCrossReadPages.add(13);if(!initial||!current())return false;const section=initial.extracted.section;
+        const token=await prepareReviewedCrossPageSourcePage({source:new Uint8Array(documentBuffer),edition:uploadedEdition,pageCount:pd.numPages,raw:initial.raw,section,sections});
+        if(!token||!current())return false;reviewedCrossPageProofs.set(13,{edition:uploadedEdition,section,token});return true;
+      }).catch(()=>false).finally(()=>{ordinaryCrossReadPending=null;});}
+      return !!(await ordinaryCrossReadPending)&&current()&&!!this.publicOrdinaryCrossPageSuffixSourceAt(13);
     },graphicInventoryAt(p){return (this.fileDigest??null)===inventoryEdition&&this.sections===sections?currentGraphicInventory(graphicInventory.get(p),sections[p-1]):undefined;},rasterAt:p=>imageGeometry.get(p)?.raster,namedRasterOwnersAt:p=>imageGeometry.get(p)?.uprightNamed,orthogonalRasterOwnersAt:p=>imageGeometry.get(p)?.orthogonalNamed,prepareReviewedRotatedRasterSlot,preparePublicTechnicalImageSource,scanIllustrations,openIllustrationSession,renderComparison,closeComparison,cancelNativeWorkerReview,prepareSelectedNativeSave,prepareActiveBodyNativeSave,prepareReadyNativeSave,regionCanvas,snapshotPageContent,hasEnglish,graphicOcrSource,illustratedPages,scannedPages:missing,notes:(missing.length?'有 '+missing.length+' 頁沒有文字層，會辨識可讀的圖中文字並另列繁中對照。 ':'')+'保留原 PDF 頁面、圖片與圖號，在原文字位置覆蓋中文。圖字只在確認能安全原位回填時覆蓋中文；未能驗證的位置、非水平文字或無法在合理字級放入的行會保留原圖，另列待校清單。',async export(ocrNotes=[],repairs=[],previewPage=null,directCanvases=null,artworkControl={}){
     if(lazySkeleton&&(previewPage===null?hydratedNativePages.size!==sections.length:!hydratedNativePages.has(previewPage)))throw Error('請先讀取真原稿位置。');
     const visualLane=artworkControl.nativeVisualDraftLane?visualDraftLaneTokens.get(artworkControl.nativeVisualDraftLane):null;
@@ -4757,6 +4772,23 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   const compact=short?fit(short,allowed):null;
                   if(compact&&(best===undefined||compact-best>=.19))chosen=[short,compact];
                   else if(best)chosen=[part.description,best];
+                  // A shortened legacy tail must not occupy the same exact
+                  // ordinary mixed-SKU owner before its full source-bound
+                  // painter. Strict/native Save and all nonverified owners
+                  // keep the previous route; no foreign host pixels change.
+                  if(chosen&&chosen[0]!==part.description&&backgroundOrdinaryVisual&&direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&!displayRows.length&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&exactEdition&&earlyLabelCover?.current()){
+                    const reading=(earlyLabelCover.localMultilineRows??[]).find(r=>r.ordinal===rowId&&r.unit===t&&r.source===t.orig&&r.target===t.tr&&r.current());
+                    if(reading){
+                      const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0));
+                      const operation=readOrdinaryAdaptiveCoverOperation(earlyLabelCover),live=()=>pendingCurrent()&&!artwork.stopped()&&(operation?operation.current():earlyLabelCover.current())&&reading.current()&&!nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId));
+                      ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+                      const role=ordinarySharedAdaptiveSource&&await prepareNativeLocalMultilinePreview({unit:t,committedTarget:reading.target,sourceRoleOnly:true,ordinaryVisual:true,source:sourceBytes,sourceSession:ordinarySharedAdaptiveSource,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before:directCanvases[0],target,viewport:canvasViewport,current:live});
+                      if(role?.current()&&live()){
+                        const record={page:s.p,state:'unsupported-layout',kind:'native-complete-mixed-sku-pending',source:t.orig,translation:t.tr,reason:'保留原字供同一原位完整譯文處理，不以縮寫佔用原字區。'};
+                        layout.push(record);overflow.push(record);continue;
+                      }
+                    }
+                  }
                   if(chosen){
                     c.width=cw;c.height=ch;
                     const g=c.getContext('2d');

@@ -33,11 +33,11 @@ export function fitNativeLocalLines(text,widths,measure){
  if(typeof text!=='string'||!text||!Array.isArray(widths)||!widths.length||widths.some(w=>!Number.isFinite(w)||w<=0)||typeof measure!=='function')return null;
  // Keep Latin/number/brand runs indivisible; allow natural CJK character
  // wrapping without introducing/removing an original space or punctuation.
- const tokens=text.match(/[A-Za-z0-9][A-Za-z0-9®™+._/-]*|[\s\S]/gu)??[],rows=[];let row='',i=0;
+ const tokens=text.match(/[A-Za-z0-9][A-Za-z0-9®™+._/-]*|[\s\S]/gu)??[],rows=[];let row='',i=0,offset=0;
  for(const token of tokens){
-  if(measure(row+token)<=widths[i]){row+=token;continue;}
-  if(!row||++i>=widths.length||measure(token)>widths[i])return null;
-  rows.push(row);row=token;
+  if(measure(row+token,offset)<=widths[i]){row+=token;continue;}
+  if(!row||++i>=widths.length||measure(token,offset+row.length)>widths[i])return null;
+  rows.push(row);offset+=row.length;row=token;
  }
  if(row)rows.push(row);return rows.join('')===text?rows:null;
 }
@@ -230,7 +230,7 @@ function ordinarySharedCleanCrop(token,{scene,page,list,viewport,L,T,R,B}={}){
   return out;
  }catch{return null;}
 }
-export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null}={}){
+export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true},ordinaryVisual=false,ordinaryCleanToken=null,sourceRoleOnly=false}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig,translated=committedTarget,boxes=unit?.boxes;
@@ -292,6 +292,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    const rawAliases=new Set(rawLines[i].map(n=>items[n].fontName)),showAliases=new Set(g.map(n=>authored.roles.find(r=>r.index===n)?.renderedFont));
    if(rawAliases.size!==showAliases.size||[...rawAliases].some(f=>!showAliases.has(f)))return hold('authored-alias');
   }
+  // Before a competing ordinary carrier can shorten this same owner, allow
+  // the exact source/target and authored mixed role to be checked without
+  // creating a canvas, rendering, or granting any placement authority.
+  if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&mixed?.current()&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
   if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>90000||h>160||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
   const pixelRegions=regions=>regions.filter(q=>overlap(q,area)).map(q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0])-L,Math.floor(a[1])-T,Math.ceil(b[0])-L,Math.ceil(b[1])-T];});
@@ -366,19 +370,19 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   if(!merged||merged.changed<30)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
-  const c=make(),g=c.getContext('2d');const font=size=>(role.italic?'italic ':'')+(role.bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
+  const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   let size=0,lines=null,glyphs=null,mixedTarget=null;
   const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>=30;};
   // Like the ordinary local owner lane, keep one font size and permit
   // only a tiny baseline move inside the same bounded source crop.
   for(const q of [1,.95,.9,.85,.8]){
-   size=Math.min(...boxes.map(b=>b.h))*viewport.scale*q;g.font=font(size);lines=fitNativeLocalLines(translated,boxes.map(b=>b.w*viewport.scale-2),x=>g.measureText(x).width);if(!lines)continue;
+   size=Math.min(...boxes.map(b=>b.h))*viewport.scale*q;g.font=font(size);lines=fitNativeLocalLines(translated,boxes.map(b=>b.w*viewport.scale-2),(x,start)=>{if(!mixed)return g.measureText(x).width;const end=start+x.length,edges=[...new Set([start,end,...mixed.spans.flatMap(s=>[s.start,s.end]).filter(n=>n>start&&n<end)])].sort((a,b)=>a-b);let width=0;for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],style=mixed.spans.find(s=>s.start<=a&&s.end>=b);g.font=font(size,style?.bold??false);width+=g.measureText(translated.slice(a,b)).width;}return width;});if(!lines)continue;
    for(const dy of vectorPixels.length||overlappingBacking?[0,-1,-2,1,2]:[0]){
     g.clearRect(0,0,w,h);g.font=font(size);g.fillStyle=role.ink;g.textAlign='left';g.textBaseline='alphabetic';
     let at=0,targetRoles=[];
     for(const [i,line] of lines.entries()){const [x,y]=viewport.convertToViewportPoint(boxes[i].x,boxes[i].y);if(!mixed)g.fillText(line,x-L,y-T+dy);else{
       const end=at+line.length,edges=[...new Set([at,end,...mixed.spans.flatMap(s=>[s.start,s.end]).filter(n=>n>at&&n<end)])].sort((a,b)=>a-b);let advance=0;
-      for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],text=translated.slice(a,b),ink=mixed.spans.find(s=>s.start<=a&&s.end>=b)?.ink??role.ink,m=g.measureText(text),tx=x-L+advance,ty=y-T+dy;g.fillStyle=ink;g.fillText(text,tx,ty);advance+=m.width;
+      for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],text=translated.slice(a,b),style=mixed.spans.find(s=>s.start<=a&&s.end>=b),ink=style?.ink??role.ink;g.font=font(size,style?.bold??false);const m=g.measureText(text),tx=x-L+advance,ty=y-T+dy;g.fillStyle=ink;g.fillText(text,tx,ty);advance+=m.width;
        if(text.trim())targetRoles.push({box:[Math.floor(tx-m.actualBoundingBoxLeft)-1,Math.floor(ty-m.actualBoundingBoxAscent)-1,Math.ceil(tx+m.actualBoundingBoxRight)+1,Math.ceil(ty+m.actualBoundingBoxDescent)+1],ink:ink.slice(1).match(/../g).map(v=>parseInt(v,16))});
       }
     }at+=line.length;}

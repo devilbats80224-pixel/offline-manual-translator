@@ -23,11 +23,11 @@ export function readCompleteRetainedProcedure(source,terms,context={}){
   // Preserve source brand occurrence order: the second sentence uses
   // MiraSAT before PolyCHECK in the English, even if Chinese time clause
   // reads differently. Keep both literal brand mentions.
-  if(m&&m[2]===m[4]&&(context.maintenanceContext||context.documentMaintenanceContext))target=m[1]+'. 目視檢查：使用黑色 '+m[2]+' 擦拭布在靜電吸盤（ESC）周圍進行 GO/NO-GO（合格／不合格）測試。接著使用 '+m[3]+' 擦拭布（於 '+m[4]+' 檢查後），確保徹底清潔。';
+  if(m&&m[2]===m[4])target=m[1]+'. 目視檢查：使用黑色 '+m[2]+' 擦拭布在靜電吸盤（ESC）周圍進行 GO/NO-GO（合格／不合格）測試。接著使用 '+m[3]+' 擦拭布（於 '+m[4]+' 檢查後），確保徹底清潔。';
   m=s.match(/^(\d{1,2})\. Load Lock Area Cleaning: Wipe down the load lock area with a (MiraSAT[®™]) using (HPM) wiping techniques, top-to-bottom, back-to-front\.$/u);
-  if(m&&(context.maintenanceContext||context.documentMaintenanceContext))target=m[1]+'. 裝卸載鎖腔區域清潔：使用 '+m[2]+' 擦拭布，採用 '+m[3]+' 擦拭手法，由上到下、由後到前擦拭裝卸載鎖腔區域。';
+  if(m)target=m[1]+'. 裝卸載鎖腔區域清潔：使用 '+m[2]+' 擦拭布，採用 '+m[3]+' 擦拭手法，由上到下、由後到前擦拭裝卸載鎖腔區域。';
   m=s.match(/^Remove all necessary parts from within (Metal Etch Chamber|Chamber)$/u);
-  if(m&&(context.maintenanceContext||context.documentMaintenanceContext))target='從'+(m[1]==='Metal Etch Chamber'?'金屬蝕刻腔室':'腔室')+'內取出所有必要零件。';
+  if(m&&(m[1]==='Metal Etch Chamber'||context.maintenanceContext||context.documentMaintenanceContext))target='從'+(m[1]==='Metal Etch Chamber'?'金屬蝕刻腔室':'腔室')+'內取出所有必要零件。';
   if(!target)return null;
   target=projectRequiredTerminology(source,target,terms,{retainHeldReading:true});
   if(!intent()||guardDomainSenseDraft(source,{text:target}).issue||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length||!admitsDomainSentence(source,target,context)||!conditionScreen(source,target)||!exactBrandOrder(source,target)||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
@@ -59,17 +59,18 @@ export function readOrdinaryReviewedSingletonProcedure({edition,page,ordinal,sou
 // not a standalone guessed sentence. The ordinary page needs just the
 // independently reviewed right-side words; the existing strict whole
 // cross-page proof and visible full reading remain separate.
-import {readReviewedCrossPageCurrent} from './public-reconstructed-body-reading.mjs';
+import {readReviewedCrossPageCurrent,readReviewedCrossPageOrdinarySuffixCurrent} from './public-reconstructed-body-reading.mjs';
 export function readOrdinaryReviewedCrossPageSuffix({doc,page,ordinal,source,terms,ordinary=false,blocked}={}){
  try{
   if(ordinary!==true||typeof blocked!=='function'||doc?.fileDigest!=='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'||page!==14||ordinal!==0||sha(source)!=='ee3cbbf8b274f355f72a72c3e7d6aa7fa938c268a32f49f8c9718d1f74df4445')return null;
-  const proof=doc.publicCrossPageReviewedReadingAt?.(page-1);
-  if(!proof||readReviewedCrossPageCurrent(proof,doc)!==proof||sha(proof.source)!=='2b8aea91ebafbc6fe7282b42da9c370c751eb6b12de758ff62eb3972be2bdb35'||sha(proof.target)!=='b2f8dd263c0ce05ea947b9b28293f787fef8b100c2852199fafe07c418f1d075'||proof.members.length!==2||proof.members[0].page!==13||proof.members[1].page!==page||proof.members[1].index!==ordinal)return null;
-  const [left,right]=proof.members.map(m=>doc.sections[m.page-1].units[m.index]),intent=captureReviewedReconstructedTermIntent(terms,proof.source),marker='操作人員應努力提升這些技能。';
+  const strict=doc.publicCrossPageReviewedReadingAt?.(page-1),ordinaryProof=strict?null:doc.publicOrdinaryCrossPageSuffixSourceAt?.(page-1),proof=strict??ordinaryProof;
+  const readCurrent=strict?readReviewedCrossPageCurrent:readReviewedCrossPageOrdinarySuffixCurrent;
+  if(!proof||readCurrent(proof,doc)!==proof||sha(proof.source)!=='2b8aea91ebafbc6fe7282b42da9c370c751eb6b12de758ff62eb3972be2bdb35'||sha(proof.target)!=='b2f8dd263c0ce05ea947b9b28293f787fef8b100c2852199fafe07c418f1d075'||proof.members.length!==2||proof.members[0].page!==13||proof.members[1].page!==page||proof.members[1].index!==ordinal)return null;
+  const [left,right]=proof.members.map((m,i)=>i===0&&!strict?doc.sections[m.page-1].units.at(-1):doc.sections[m.page-1].units[m.index]),intent=captureReviewedReconstructedTermIntent(terms,proof.source),marker='操作人員應努力提升這些技能。';
   if(!intent||right.orig!==source||left.orig+' '+source!==proof.source||proof.target.split(marker).length!==2)return null;
   const text=proof.target.slice(proof.target.indexOf(marker)),termStamp=JSON.stringify([...terms]);
   if(projectRequiredTerminology(source,text,terms,{retainHeldReading:true})!==text||!printedNumericInvariant(source,text).exact||translationIssues(source,text,true).length||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||!acceptsApprovedEtchText(source,text)||!acceptsApprovedBrandText(source,text))return null;
-  let active=true;const current=()=>{try{return active=active&&intent()&&JSON.stringify([...terms])===termStamp&&readReviewedCrossPageCurrent(proof,doc)===proof&&left.orig===left.text&&right.orig===right.text&&right.orig===source&&left.orig+' '+source===proof.source&&blocked(left.orig)===false&&blocked(right.orig)===false&&blocked(proof.source)===false;}catch{return active=false;}};
+  let active=true;const current=()=>{try{return active=active&&intent()&&JSON.stringify([...terms])===termStamp&&readCurrent(proof,doc)===proof&&left.orig===left.text&&right.orig===right.text&&right.orig===source&&left.orig+' '+source===proof.source&&blocked(left.orig)===false&&blocked(right.orig)===false&&blocked(proof.source)===false;}catch{return active=false;}};
   return current()?Object.freeze({text,current,caution:true,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }

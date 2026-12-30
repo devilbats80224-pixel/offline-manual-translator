@@ -82,6 +82,41 @@ export function matchOwnedShiftedNativeLineShows(rows,scope,b,raw,indices){
  return {scope:expanded,matches};
  }catch{return null;}
 }
+// An intact, single actual raw item sometimes merges differently sized
+// authored SHOW runs aligned to the same top edge. Its reported raw height
+// belongs to the first run. The complete exact ordered raw text, exact
+// horizontal owner endpoints and authored top anchor determine the actual
+// lower extent; no blanket vertical tolerance, foreign raw item, or loose
+// text matching can enlarge the scope. Ordinary source only.
+export function matchOwnedAlignedMixedRunShows(rows,scope,b,raw,indices){
+ try{
+  const items=selectedRawItems(raw,indices,b?.text);
+  if(!items||items.length!==1||!rect(scope)||!Array.isArray(rows)||rows.length>6000)return null;
+  const owner=rawRect(items[0]),identity=compileNativeMicroUnitIdentity(b.text);
+  if(!owner||!identity||!inside(owner,scope)||!inside(scope,owner))return null;
+  const matches=[];
+  for(const [start,first] of rows.entries()){
+   if(!first?.eligible||!rect(first.bounds)||typeof first.text!=='string'||!normal(first.text)||Math.abs(first.bounds[0]-owner[0])>.025||!inside(first.bounds,scope))continue;
+   const selected=[];let text='',prior=null,expanded=scope.slice();
+   for(let i=start;i<rows.length;i++){
+    const r=rows[i];if(typeof r?.text!=='string')break;if(!normal(r.text))continue;
+    const q=r.bounds;if(!r.eligible||!rect(q)||q[0]<owner[0]-.025||q[2]>owner[2]+.025||Math.abs(q[3]-owner[3])>.025||prior&&q[0]<prior[2]-.025)break;
+    selected.push(i);text+=r.text;expanded[1]=Math.min(expanded[1],q[1]);prior=q;
+    if(identity.exact(text)){
+     if(selected.length>1&&expanded[1]<scope[1]&&Math.abs(q[2]-owner[2])<=.025)matches.push({scope:expanded,matches:[selected]});
+     break;
+    }
+    if(!identity.prefix(normal(text)))break;
+   }
+  }
+  if(matches.length!==1)return null;const candidate=matches[0],extension=[scope[0],candidate.scope[1],scope[2],scope[1]];
+  // The extension is an actual measured SHOW region, and must be clear of
+  // every independently present foreign printed raw item.
+  if(raw.some((r,i)=>i!==indices[0]&&typeof r?.str==='string'&&normal(r.str)&&(!rawRect(r)||intersect(rawRect(r),extension))))return null;
+  const exact=matchBoundedNativeLineShows(rows,candidate.scope,b.text,{microIdentity:true});
+  return exact?.length===1&&JSON.stringify(exact)===JSON.stringify(candidate.matches)?candidate:null;
+ }catch{return null;}
+}
 // Counted-list anchor from actual glyph advance positions, not proportional
 // font measurements of a style run that may include both quantity and SKU.
 export function readOwnedCountedSkuGlyphAnchor(rows,scope,b,raw,indices,source,target){

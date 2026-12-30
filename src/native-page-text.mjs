@@ -3,7 +3,7 @@ import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs'
 import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups,nativeRunInCelsiusSourceGroups} from './native-run-in-celsius-source.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfLeadingFigureTail,isPdfAuthoredLeadingFigureTail,isPdfAuthoredUnloadingCaptionTail,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
 const legacyProjection=new WeakMap(),authoredProseOwners=new WeakMap();
 const latin=t=>/[A-Za-z]/u.test(t);
 export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
@@ -39,7 +39,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       function flush(){
         if(!line.length)return;
         const physical=nativeLineSourceProjection(line),t=physical.text,start=line[0];
-        if((latin(t)||isPdfFigureTail(t))&&t.length&&start.dir!=='rtl') {
+        if((latin(t)||isPdfFigureTail(t)||isPdfLeadingFigureTail(t))&&t.length&&start.dir!=='rtl') {
           const noOverlay=line.some(unsupportedRun);
           const unit={...physical,noOverlay,styleRuns:line.filter(k=>/[\p{L}\d]/u.test(k.str)).map(k=>({text:k.str,fontName:k.fontName,x:k.transform[4],y:k.transform[5],w:k.width})),tr:null,put(s){this.tr=s;}};
           units.push(unit);lineBindings.set(unit,line.map(k=>rawIndices.get(k)));
@@ -93,7 +93,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         const exactAdjacent=()=>{const a=lineBindings.get(old),b=lineBindings.get(line);
           return a?.every(Number.isSafeInteger)&&b?.every(Number.isSafeInteger)&&a.length>0&&b.length>0&&a.at(-1)<b[0]&&
             raw.items.slice(a.at(-1)+1,b[0]).every(r=>typeof r.str!=='string'||!r.str.trim());};
-        const expanded=authored&&eligible&&!priorCan&&exactAdjacent()&&(isPdfAuthoredProseContinuation(last,line)||last.boxes.length<6&&isPdfBoundedDiCaptionTail({...old,text:last.text},line,{sourceAdjacent:true}));
+        const expanded=authored&&eligible&&!priorCan&&exactAdjacent()&&(isPdfAuthoredProseContinuation(last,line)||last.boxes.length<6&&(isPdfBoundedDiCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredLeadingFigureTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredUnloadingCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})));
         if(expanded){authoredExpanded=true;expandedOwners.add(last);}
         if(priorCan||expanded){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
         else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});

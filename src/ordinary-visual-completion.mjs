@@ -1,3 +1,4 @@
+import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
 import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
@@ -46,12 +47,13 @@ export function ordinaryVisualBodyCoverage(rows,body){
 function ordinaryVisualBlockStatus(frame,body,image,nativeSection){
  const coverage=ordinaryVisualBodyCoverage(frame?.rows,body),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[];
  const maintenance=Array.isArray(body?.lines)&&maintenanceContext(body.lines);
- const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i,...(nativeSection&&Number.isSafeInteger(frame?.page)&&nativeSection.p===frame.page?{nativePageUnits:nativeSection.units,nativePageRotation:nativeSection.view?.rotation,nativePageView:nativeSection.view}:{})});
+ const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i,...(nativeSection&&Number.isSafeInteger(frame?.page)&&nativeSection.p===frame.page?{nativePageUnits:nativeSection.units,nativePageRotation:nativeSection.view?.rotation,nativePageView:nativeSection.view,nativeSectionRef:nativeSection}:{})});
  // An unchanged English instruction is not a translation. Only the existing
  // exact printed role policy (or a reviewed standalone brand) may retain it.
  // An independently readable image cannot borrow a native table row's role.
  const readingHeld=(source,target,role={})=>{
   if(typeof source!=='string'||typeof target!=='string'||!visualNorm(target))return true;
+  if(role.nativeSectionRef&&currentNativeRaisedCelsiusLiteral(source,role.nativeSectionRef,role.sourceOrdinal,role.nativePageLines)===target)return false;
   if(visualNorm(source)===visualNorm(target)){
    if(!/[A-Za-z]/u.test(source))return false;
    if(source.trim()!==target.trim())return true;

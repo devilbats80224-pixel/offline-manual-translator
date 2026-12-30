@@ -32,7 +32,7 @@ const exactRetrospective=new Map([
  ["Approved by:",["經以下文件核准:","核准者：",/\b(?:approved)\b/iu]],
  ["General Description - The P5000 is a load locked system with 4 process chambers.",["設備概述：P5000 採用 Load Lock，配有 4 個製程腔室。","設備概述：P5000 採用真空裝載室（Load Lock），配有 4 個製程腔室。",/\b(?:load lock|chamber)\b/iu]],
  ["SAFETY PRECAUTIONS",["安全調查","安全注意事項",/\b(?:safety precautions|safety)\b/iu]],
- ['Ensure to wipe down all spare parts placed back into the LAM 9600 Metal ETCH chamber using additional IPA dampened HT5790S MiraWIPES®',['務必擦拭所有要裝回 LAM 9600 金屬蝕刻腔室的備用零件；另使用以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布。','務必將所有要裝回 LAM 9600 金屬蝕刻腔室的備用零件，用額外以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭乾淨。',/\b(?:wipe|spare parts|IPA|chamber|LAM 9600|HT5790S|MiraWIPES)\b/iu]],
+ ['Ensure to wipe down all spare parts placed back into the LAM 9600 Metal ETCH chamber using additional IPA dampened HT5790S MiraWIPES®',[['務必擦拭所有要裝回 LAM 9600 金屬蝕刻腔室的備用零件；另使用以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布。','務必使用額外的 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布，擦拭所有放回 LAM 9600 金屬蝕刻 Chamber 內的備用零件。'],'務必將所有要裝回 LAM 9600 金屬蝕刻腔室的備用零件，用額外以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭乾淨。',/\b(?:wipe|spare parts|IPA|chamber|LAM 9600|HT5790S|MiraWIPES)\b/iu]],
 
  ["Take a second MiraWIPE® and saturate with IPA and repeat step 21 using the IPA saturated MiraWIPE®",["取用第二張 MiraWIPE® 高纖無塵布並以 IPA 浸透，使用浸透 IPA 的 MiraWIPE® 高纖無塵布重複步驟 21。","取用第二張 MiraWIPE® 高纖無塵布並以異丙醇（IPA）浸透，使用浸透 IPA 的 MiraWIPE® 高纖無塵布重複步驟 21。",/\b(?:ipa)\b/iu]],
  ["Saturate the HT5790S MiraWIPE® with IPA and proceed to wipe out all areas of the DPS® Chamber",["以 IPA 浸透 HT5790S MiraWIPE® 高纖無塵布，接著擦拭 DPS® 腔室的所有區域。","以異丙醇（IPA）浸透 HT5790S MiraWIPE® 高纖無塵布，接著擦拭 DPS® 腔室的所有區域。",/\b(?:ipa)\b/iu]],
@@ -79,7 +79,7 @@ export function projectCurrentExactRetainedOperationalCorrection(source,target,t
  let next=target;const chamber=source.match(repeatedChamber),belt=source.match(repeatedBelt),retrospective=exactRetrospective.get(source);
  // Safety-critical closed negative temporal heading, not a recollection of
  // whether cleaning happened. Only replace the exact erroneous old reading.
- if(retrospective&&target===retrospective[0]&&!custom(terms,retrospective[2]))next=retrospective[1];
+ if(retrospective&&(Array.isArray(retrospective[0])?retrospective[0].includes(target):target===retrospective[0])&&!custom(terms,retrospective[2]))next=retrospective[1];
  else if(recovery.test(source)&&target==='過去未曾清潔。機台復機：'&&!custom(terms,/\b(?:clean|recovery|tool recovery)\b/iu))next='機台復機前切勿清潔：';
  else if(chamber&&!custom(terms,/\b(?:chamber|DPS|MiraWIPE)\b/iu)){
   const [_,model,a,b]=chamber,old='包含其頂部與底部（見圖 '+a+'、'+b+'）。';

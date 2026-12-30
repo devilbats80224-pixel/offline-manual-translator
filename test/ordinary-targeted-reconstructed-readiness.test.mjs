@@ -16,3 +16,30 @@ test('exact Fo18 p5 targeted resume must not preflight unrelated p1 or release f
  assert.deepEqual([...select({...j,retainedPreviewPlan:resume([1,5])})],[1]);
  assert.deepEqual([...select({ordinaryReconstructedReadingPending:pending})],[1]);
 });
+test('when one selected required primary stays held, another selected page is independently prepared, Save pending unchanged',()=>{
+ const pending=new Set([1]),j={ordinaryReconstructedReadingPending:pending,retainedPreviewPlan:{pages:[1,5]}};
+ assert.equal(source.firstOrdinarySelectedSourcePage(j,1),5);
+ assert.equal(source.ordinarySelectedPrimaryHeld(j,1),true);
+ assert.equal(source.ordinarySelectedPrimaryHeld(j,5),false);
+ assert.equal(source.firstOrdinarySelectedSourcePage({...j,retainedPreviewPlan:{pages:[1]}},1),null);
+ assert.equal(source.ordinarySelectedPrimaryHeld({ordinaryReconstructedReadingPending:pending},1),false);
+ assert.deepEqual([...pending],[1]);
+});
+
+test('actual original Fo18 current primary target exact user terminology is ordinary readiness, not strict native proof',{skip:!process.env.FO16_RESOURCE_FIXTURE},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument}=await import('../src/public-reconstructed-body-reading.mjs'),{preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings}=await import('../src/public-technical-phrases.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const pack=packs.find(x=>x.id==='foamtec-18'),bytes=new Uint8Array(await readFile(join(dirname(process.env.FO16_RESOURCE_FIXTURE),'foamtec-18.pdf')));assert.equal(createHash('sha256').update(bytes).digest('hex'),pack.rawSHA);
+ const task=getDocument({data:bytes.slice(),disableFontFace:true,verbosity:VerbosityLevel.ERRORS});
+ try{const pdf=await task.promise,sections=Array.from({length:pdf.numPages},()=>null);let token;
+  for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS});sections[p-1]=section;if(p===1)token=await preparePublicReconstructedBodyReading({source:bytes,edition:pack.rawSHA,pageCount:pdf.numPages,raw,section,sections,OPS});}
+  assert.ok(token&&sealPublicReconstructedBodyDocument(token,sections));
+  const doc={fileDigest:pack.rawSHA,sections,lazyNativeGeometry:true,renderComparison(){throw Error('source only');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,pack.rawSHA),publicReconstructedBodyReadingAt:p=>p===1?readPublicReconstructedBodyReading(token):null};
+  const prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe}),body=structuredClone(prior.body),terms=parseGlossary(defaultTerms('auto')),s=sections[0],u=s.units[6],pages=new Set([1]);
+  const tech=await preparePublicTechnicalPhrasePage(doc,s,{terms,overridden:()=>false,legacyBlocked:()=>false,legacyEstablished:()=>false}),r=publicTechnicalPhraseReading(tech,u);assert.ok(r?.primaryOnly&&r.paintAuthority===false&&commitPublicPrimaryBodyReadings(tech,[{u,reading:r}]));
+  body[0].result[6]=projectRequiredTerminology(u.orig,r.text,terms,{retainHeldReading:true});assert.notEqual(body[0].result[6],r.text);assert.match(body[0].result[6],/TXZ® 腔室/u);
+  assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}),false,'strict original pinned target unchanged');
+  assert.ok(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms:terms}),'exact user-approved projection of actual private source reading');
+  body[0].result[6]=body[0].result[6].replace('腔室','其他');assert.equal(source.ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms:terms}),false);
+ }finally{await task.destroy();}
+});

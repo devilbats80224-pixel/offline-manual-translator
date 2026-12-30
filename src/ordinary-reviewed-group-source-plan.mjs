@@ -25,6 +25,11 @@ import catalogue from './public-reconstructed-body-catalog.json' with {type:'jso
 import {retainedInstalledBodySource} from './reviewed-results-pack.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {readPublicReconstructedPrimaryGroups,currentPublicReconstructedSupplementalReading} from './public-reconstructed-body-reading.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {captureReviewedReconstructedTermIntent} from './reconstructed-history-reading.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {translationIssues} from './translation-quality.mjs';
 const primaryByEdition=new Map();
 for(const g of catalogue){
  const rows=[...(g.primaryGroups??[]).flatMap(x=>x.rows??[]),...(g.legacyCompletePrimary??[]).flatMap(x=>{const member=g.members?.[x.member];return member?.sourceSHA===x.sourceSHA&&member.targetSHA===x.targetSHA?[{...member,conditional:true}]:[];})];
@@ -44,7 +49,7 @@ export function pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurre
 // existing one-open hydration. An older alternate cannot release Save.
 // A conditional role may remain source-only only when the body retains its
 // original text and the independently proven supplemental reading exists.
-export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}={}){
+export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages,ordinaryTerms=null}={}){
  try{
   if(!doc||!Array.isArray(body)||!(pages instanceof Set)||!pages.size)return false;
   const records=primaryByEdition.get(doc.fileDigest)??[];
@@ -57,6 +62,14 @@ export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}=
     if(!retainedInstalledBodySource(prior,doc.fileDigest,page,r.index,source)||b.lines?.[r.index]!==source||sha(source)!==r.sourceSHA)return false;
     const admitted=primary?.some(q=>q.rows.some(x=>x.index===r.index&&x.sourceSHA===r.sourceSHA&&x.targetSHA===r.targetSHA));
     if(admitted&&sha(target)===r.targetSHA)continue;
+    // Ordinary current reading may differ only by the independently
+    // required terminology projection of the exact private source target.
+    // The old primary source token and native paint/Save gate stay strict.
+    if(admitted&&ordinaryTerms instanceof Map&&typeof r.target==='string'&&sha(r.target)===r.targetSHA){
+     const intent=captureReviewedReconstructedTermIntent(ordinaryTerms,source);
+     const projected=intent&&projectRequiredTerminology(source,r.target,ordinaryTerms,{retainHeldReading:true});
+     if(intent?.()&&typeof projected==='string'&&target===projected&&printedNumericInvariant(source,projected).exact&&conditionScreen(source,projected)&&exactBrandOrder(source,projected)&&!translationIssues(source,projected,true).length)continue;
+    }
     if(!r.conditional||target!==source||!currentPublicReconstructedSupplementalReading(proof,{edition:doc.fileDigest,section:s,sections:doc.sections,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))return false;
    }
   }
@@ -73,4 +86,13 @@ export function selectedOrdinaryReconstructedPending(job){
  const plan=job.retainedPreviewPlan;
  if(!plan)return new Set(pending);
  return new Set([...pending].filter(p=>plan.pages.includes(p)));
+}
+
+
+// Keep independent selected pages usable if another real source-primary
+// preflight remains held. No pending page is silently counted/rendered.
+export const ordinarySelectedPrimaryHeld=(job,page)=>Boolean(job?.retainedPreviewPlan&&job.ordinaryReconstructedReadingPending?.has(page));
+export function firstOrdinarySelectedSourcePage(job,fallback=1){
+ if(!job?.retainedPreviewPlan)return fallback;
+ return job.retainedPreviewPlan.pages.find(p=>!ordinarySelectedPrimaryHeld(job,p))??null;
 }

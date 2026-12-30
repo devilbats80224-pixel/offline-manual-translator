@@ -333,17 +333,30 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
      typeof source!=='string'||typeof target!=='string'||source.length<1||target.length>3000||
      !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact)return null;
   const roles=roleProof.roles;
-  if(!Array.isArray(roles)||!roles.length||roles.some(r=>r.bold||r.italic||typeof r.text!=='string'||!/^#[0-9a-f]{6}$/u.test(r.ink)))return null;
+  if(!Array.isArray(roles)||!roles.length||roles.some(r=>r.italic||typeof r.text!=='string'||!/^#[0-9a-f]{6}$/u.test(r.ink)))return null;
   // PDF SHOWs may omit spaces that the independently resolved raw text
   // owner supplies through actual glyph positions. Align *every* nonspace
   // code unit in order; never derive the SKU boundary from a concatenation
   // of adjacent SHOWs, nor otherwise normalize or replace any literal.
-  const joined=roles.map(r=>r.text).join(''),inkByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.ink)),sourceColors=[],covered=new Set(),spans=[];
+  const joined=roles.map(r=>r.text).join(''),inkByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.ink)),sourceColors=[],sourceBold=[],boldByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.bold)),covered=new Set(),boldCovered=new Set(),spans=[];
   if(joined.length>3000)return null;
   let at=0;
-  for(let i=0;i<source.length;i++){if(/\s/u.test(source[i])){sourceColors.push(null);continue;}while(at<joined.length&&/\s/u.test(joined[at]))at++;if(joined[at]!==source[i])return null;sourceColors.push(inkByShow[at++]);}
+  for(let i=0;i<source.length;i++){if(/\s/u.test(source[i])){sourceColors.push(null);sourceBold.push(false);continue;}while(at<joined.length&&/\s/u.test(joined[at]))at++;if(joined[at]!==source[i])return null;sourceColors.push(inkByShow[at]);sourceBold.push(boldByShow[at++]);}
   while(at<joined.length&&/\s/u.test(joined[at]))at++;
   if(at!==joined.length)return null;
+  // Actual figure identifier/caption and source-authored procedure emphasis
+  // can coexist with a colored SKU. Only these complete semantic roles
+  // map to their exact current target span; all other bold chars refuse.
+  const claimBold=(start,end,targetStart,targetEnd)=>{if([...Array(end-start)].some((_,j)=>!(/\s/u.test(source[start+j]))&&(!sourceBold[start+j]||sourceColors[start+j]!=='#000000'))||targetStart<0||targetEnd<=targetStart)return false;for(let i=start;i<end;i++)if(sourceBold[i])boldCovered.add(i);spans.push(Object.freeze({start:targetStart,end:targetEnd,bold:true,italic:false,ink:'#000000'}));return true;};
+  const fig=source.match(/^Fig\s+(\d+[a-z]?):/iu),tf=target.match(/^圖\s*(\d+[a-z]?)[：:]/u);
+  if(fig&&sourceBold.slice(0,fig[0].length).some(Boolean)){
+   if(!tf||fig[1]!==tf[1])return null;
+   const colonBold=sourceBold[fig[0].length-1]===true;
+   if(!claimBold(0,fig[0].length-(colonBold?0:1),0,tf[0].length-(colonBold?0:1)))return null;
+  }
+  const emphasis=[...source.matchAll(/\bLIGHTLY DAMPENED\b/gu)];
+  for(const e of emphasis){if(!sourceBold.slice(e.index,e.index+e[0].length).some(Boolean))continue;const targets=[...target.matchAll(/(?:稍微|略微|輕微|輕輕)沾濕|微濕/gu)];if(targets.length!==1||!claimBold(e.index,e.index+e[0].length,targets[0].index,targets[0].index+targets[0][0].length))return null;}
+  if(sourceBold.some((b,i)=>b&&!boldCovered.has(i)))return null;
   const tokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,31}(?![A-Za-z0-9-])/gu)].filter(m=>/\d/u.test(m[0]));
   const from=tokens(source),to=tokens(target),values=rows=>rows.map(m=>m[0]);
   if(!same(values(from),values(to))||new Set(values(from)).size!==from.length)return null;
@@ -356,7 +369,8 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
    for(let j=start;j<start+length;j++)covered.add(j);
    spans.push(Object.freeze({start:to[i].index,end:to[i].index+length,bold:false,italic:false,ink}));
   }
-  if(!spans.length||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
+  if(!covered.size||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
+  spans.sort((a,b)=>a.start-b.start);if(spans.some((s,i)=>i&&s.start<spans[i-1].end))return null;
   return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}
 }

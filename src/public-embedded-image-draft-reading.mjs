@@ -76,11 +76,32 @@ function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,curr
  }catch{return false;}
 }
 const adjacentProjectionOrdinals=new WeakMap();
+// A separately visually reviewed, exact original wordmark variant may
+// repair a prior misspelled, split, missing or otherwise incomplete reading.
+// It never clears unknown source owners or grants physical placement.
+function projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster}){
+ try{
+  const e=r.additionalWordmarkSource,b=r.section,v=section.imageReview,old=b.imageReview;
+  if(!e||e.schema!=='exact-current-original-wordmark-source-v1'||e.edition!==doc.fileDigest||e.page!==page||e.sourceBytes!==bytes||e.pageCount!==doc.sections.length||e.sourceOnly!==true||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||!isSHA(e.rawSHA)||!isSHA(e.originalRGBSHA)||!Number.isSafeInteger(e.operatorIndex)||!Number.isSafeInteger(e.width)||!Number.isSafeInteger(e.height)||!e.key?.startsWith('rgba:'+e.width+'x'+e.height+':')||!isSHA(e.key.split(':').at(-1)))return null;
+  if(raster.filter(q=>sameBox(q,e.box)).length!==1||named.filter(q=>q.operatorIndex===e.operatorIndex&&q.width===e.width&&q.height===e.height&&sameBox(q.anchor,e.box)).length!==1)return null;
+  if(!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster||!v||!old||!['images','labels','uncertain','untranslated','unplaced','graphicSourceUnknown'].every(k=>v[k]===old[k])||old.graphicSourceUnknown!==1||old.uncertain!==0||old.untranslated!==0||old.unplaced!==0)return null;
+  if(![section.lines,section.result,section.unresolved].every(x=>Array.isArray(x))||!['lines','result','unresolved'].every(k=>section[k].length===b[k].length&&section[k].every((x,i)=>x===b[k][i]))||section.unresolved.some(Boolean))return null;
+  const at=e.priorStart,count=e.priorCount;
+  if(!Number.isSafeInteger(at)||at<0||!Number.isSafeInteger(count)||count<1||at+count>b.lines.length||e.emptyPrior!==(old.labels===0)||e.emptyPrior&&(at!==0||count!==1||b.lines.length!==1))return null;
+  const replace=(a,n)=>[...a.slice(0,at),...n,...a.slice(at+count)],lines=replace(section.lines,adjacentWordmarkRows.map(x=>x.source)),result=replace(section.result,adjacentWordmarkRows.map(x=>x.translation)),unresolved=replace(section.unresolved,[false,false,false]);
+  if(!prior.current()||!current())return null;
+  const projected={...section,lines,result,unresolved,imageReview:{...v,labels:lines.length,unplaced:3}};
+  adjacentProjectionOrdinals.set(projected,{doc,page,source:doc.sections[page-1],at,lines:lines.slice(),current:prior.current});
+  return projected;
+ }catch{return null;}
+}
+
 export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,current}={}){
  try{
   if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
   const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
   if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||r.rotation!==0)return section;
+  if(r.additionalWordmarkSource)return projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
   const logos=r.sourceOwners.filter(o=>knownLogoOwners.has(o.key));
   if(logos.length!==1)return section;
   const owner=logos[0],size=owner.key.match(/^rgba:(\d+)x(\d+):/u);

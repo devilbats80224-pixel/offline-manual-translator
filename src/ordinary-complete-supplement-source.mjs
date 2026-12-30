@@ -5,7 +5,7 @@ import {readCommittedExactSupplementalWhole} from './native-main-body-projection
 import {nativeOwnedPrimaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,captureNativeOwnedOrdinaryLineMemberships,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
+import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedAlignedMixedRunShows} from './native-recovered-line-matching.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
@@ -185,7 +185,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const actualRows=local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return null;
   for(const {b,indices,joined} of actualRows){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
-    if(!joined&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
+    if(!joined&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
     if(matched?.length!==1){return null;}
     rows.push(Object.freeze({scope:freeze(scope),original:b.text,indices:freeze(indices),shows:freeze(matched[0].map(k=>trace.out[k].i)),h:b.h,y:b.y}));
   }

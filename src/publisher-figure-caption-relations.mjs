@@ -4,6 +4,7 @@
 const fig=/^Fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,)\s*\d+[a-z]?)*)\s*:\s*(.+)$/iu;
 const num=s=>s.replace(/\s*(?:,\s*(?:&|and)|&|and|,)\s*/giu,'、');
 const full=new Map([
+ ['Unloading the UltraSOLV® Sponge with DI water','用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。'],
  ['Placing UltraSOLV® Sponge and Diamond Grit ScrubPAD in fresh DI water','將 UltraSOLV® 無塵清潔海綿及 Diamond Grit ScrubPAD 鑽石研磨墊放入新鮮去離子水。'],
  ['FT1301 filled with 12oz. of DI water and products staged next to HDP dome','FT1301 裝有 12oz. 去離子水，用品備置在 HDP 圓頂旁。'],
  ['What MiraSWAB® was able to remove from hard to reach areas throughout HDP process chamber','MiraSWAB® 超細纖維無塵清潔棉棒從 HDP 製程 Chamber 各處難以觸及位置所清除的物質。'],

@@ -10,6 +10,15 @@ export const adjacentWordmarkRows=Object.freeze([
  Object.freeze({source:'cleaning critical surfaces',translation:'清潔關鍵表面',ink:'#005e94'})
 ]);
 const records=Object.freeze([
+ // Actual independently read three-band public wordmark variants.
+ Object.freeze({width:355,height:172,rawSHA:'d794ee9dbf255a248c1db65e1a8d1616f45664e24c469242174a5dba131a576e',rows:adjacentWordmarkRows}),
+ Object.freeze({width:353,height:173,rawSHA:'74d83799f3f584f89afd76c2c07c7be579246c4026e433d2060fd6dbea5e5606',opaqueFlate:true,rows:adjacentWordmarkRows}),
+ Object.freeze({width:495,height:243,rawSHA:'328a7a344d06530a244447aaf1c163ace5e6bbcac090a914ff479e0f8396421a',rows:adjacentWordmarkRows}),
+ Object.freeze({width:447,height:220,rawSHA:'0b6931d2744ef55a4e2fe16d0f15993cb55fd06d9204a2fe8dad4da3e7b4a6db',rows:adjacentWordmarkRows}),
+ Object.freeze({width:333,height:162,rawSHA:'7ec59a8a75a21cc3816b5348b99239b8bec482f885e4bf3d7a7f3edbebcf8cff',rows:adjacentWordmarkRows}),
+ Object.freeze({width:746,height:519,rawSHA:'2e3839e943b6967bfe9f8f806d87b6dd53fd00df52e34fb18d25825ca54390b6',hardMaskSHA:'022dd7549a0063fee249198a37780c0c2e618959fca8c8911988b085892477c1',rows:adjacentWordmarkRows}),
+ Object.freeze({width:588,height:286,rawSHA:'56d0e121ca20350329a5c21d64b42db3c80230fea3eeaad721fd2858a46664ef',rows:adjacentWordmarkRows}),
+
  // Exact separately reviewed Fo09 compressed source, same three printed bands.
  Object.freeze({width:517,height:254,rawSHA:'19de7b1d13ba503f467db41c8f2a260e84f7c0fd33960e3443f72dc9f653c24b',rows:adjacentWordmarkRows}),
  // Same visual three-band wordmark, independently read from actual compressed
@@ -74,13 +83,20 @@ export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImag
   const x=doc.getPage(page-1).node.Resources()?.lookup(N('XObject'));
   if(!(x instanceof PDFDict)||x.keys().filter(k=>String(x.get(k))===String(ref)).length!==1)return null;
   const image=doc.context.lookup(ref),num=k=>Number(String(image?.dict.get(N(k))));
-  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('Mask')))return null;
+  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8)return null;
   const sha=await hash(image.getContents()),record=records.find(r=>r.rawSHA===sha&&r.width===placement.width&&r.height===placement.height);
   if(!record||!current())return null;
+  if(record.hardMaskSHA){
+   const ref=image.dict.get(N('Mask')),mask=ref instanceof PDFRef?doc.context.lookup(ref):null,mnum=k=>Number(String(mask?.dict?.get(N(k))));
+   if(String(image.dict.get(N('Filter')))!=='/DCTDecode'||image.dict.has(N('SMask'))||!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('Filter')))!=='/FlateDecode'||String(mask.dict.get(N('ImageMask')))!=='true'||mnum('Width')!==record.width||mnum('Height')!==record.height||mnum('BitsPerComponent')!==1||mask.dict.has(N('Decode'))||mask.dict.has(N('Mask'))||mask.dict.has(N('SMask'))||await hash(mask.getContents())!==record.hardMaskSHA||!current())return null;
+  }else if(image.dict.has(N('Mask')))return null;
   if(record.maskSHA){
    const mask=image.dict.lookup(N('SMask')),palette=image.dict.lookup(N('ColorSpace')),numMask=k=>Number(String(mask?.dict?.get(N(k))));
    if(String(image.dict.get(N('Filter')))!=='/FlateDecode'||!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('Filter')))!=='/FlateDecode'||String(mask.dict.get(N('ColorSpace')))!=='/DeviceGray'||numMask('Width')!==record.width||numMask('Height')!==record.height||numMask('BitsPerComponent')!==8||mask.dict.has(N('SMask'))||mask.dict.has(N('Mask'))||!(palette instanceof PDFArray)||palette.size()!==4||String(palette.get(0))!=='/Indexed'||String(palette.get(1))!=='/DeviceRGB'||Number(String(palette.get(2)))!==9)return null;
    const colors=palette.lookup(3);if(!(colors instanceof PDFRawStream)||colors.getContents().length!==30||await hash(mask.getContents())!==record.maskSHA||await hash(colors.getContents())!==record.paletteSHA||!current())return null;
+  }else if(record.opaqueFlate===true){
+   const params=image.dict.lookup(N('DecodeParms'));
+   if(String(image.dict.get(N('Filter')))!=='/FlateDecode'||String(image.dict.get(N('ColorSpace')))!=='/DeviceRGB'||image.dict.has(N('SMask'))||image.dict.has(N('Decode'))||!(params instanceof PDFDict)||Number(String(params.get(N('Columns'))))!==record.width||Number(String(params.get(N('Colors'))))!==3||Number(String(params.get(N('BitsPerComponent'))))!==8||Number(String(params.get(N('Predictor'))))!==15)return null;
   }else if(String(image.dict.get(N('Filter')))!=='/DCTDecode'||image.dict.has(N('SMask')))return null;
   return Object.freeze({anchor:Object.freeze([...placement.anchor]),rows:record.rows,current:()=>current()===true,sourceOnly:true});
  }catch{return null;}

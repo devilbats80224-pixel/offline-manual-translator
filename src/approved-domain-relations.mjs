@@ -1,3 +1,6 @@
+import {readRetainedIncompletePrintedSource} from './retained-incomplete-printed-source.mjs';
+import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
+import {renderRetainedEnduraMaintenanceTitle} from './maintenance-title-roles.mjs';
 import {readProtectedOperationalRelation} from './protected-operational-relations.mjs';
 import {renderRobotAxisHomeClearance,renderUnscopedRobotAxisHomeDraft} from './operation-bindings.mjs';
 import {readInterleavedSupplyRole} from './pdf-interleaved-supply-rows.mjs';
@@ -109,6 +112,8 @@ export function withApprovedDomainTerms(source,terms,lines){
 }
 export function readApprovedDomainRelation(source,lines,context={}){
  if(typeof source!=='string')return null;
+ const incomplete=readRetainedIncompletePrintedSource(source,lines,context);if(incomplete!==null)return incomplete;
+ const heading=renderRetainedEnduraMaintenanceTitle(source,lines);if(heading!==null)return heading;
  const home=renderRobotAxisHomeClearance(source);
  if(home)return context.documentScope==='fab:amat-p5000-chamber-a-teos'?home:null;
  const crossPage=readPublisherCrossPage(source,lines,context);if(crossPage!==null)return crossPage;
@@ -116,6 +121,11 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ const raisedSection=context.nativeSectionRef;
+ if(raisedSection&&Array.isArray(lines)&&(source==='o'||/^C[.,;:]?$/u.test(source))){
+  const i=Number.isSafeInteger(context.sourceOrdinal)?context.sourceOrdinal:lines.filter(x=>x===source).length===1?lines.indexOf(source):-1;
+  const unit=currentNativeRaisedCelsiusLiteral(source,raisedSection,i,lines);if(unit!==null)return unit;
+ }
  const protectedOperation=readProtectedOperationalRelation(source,lines,context);if(protectedOperation!==null)return protectedOperation;
  // This printed maintenance temperature grammar has an independently
  // confirmed raised 'o' between the numeric value and C, not an item label.

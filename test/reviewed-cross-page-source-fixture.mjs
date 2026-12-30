@@ -7,7 +7,7 @@ import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {makeWorkspace,readWorkspace} from '../src/workspace.mjs';
 import reviewed from '../src/reviewed-complete-native-source-groups.json' with {type:'json'};
-import {prepareReviewedCrossPageSourcePage,readReviewedCrossPageSourceGroup,readReviewedCrossPageCurrent,publicReviewedCrossPageSourcePages} from '../src/public-reconstructed-body-reading.mjs';
+import {prepareReviewedCrossPageSourcePage,readReviewedCrossPageSourceGroup,readReviewedCrossPageCurrent,readReviewedCrossPageOrdinarySuffixSourceGroup,readReviewedCrossPageOrdinarySuffixCurrent,publicReviewedCrossPageSourcePages} from '../src/public-reconstructed-body-reading.mjs';
 import {compatibleReviewedParagraphTerms} from '../src/source-semantic-group.mjs';
 import {parseGlossary} from '../src/core.mjs';
 import {defaultTerms} from '../src/glossary.mjs';
@@ -55,10 +55,21 @@ export async function verifyReviewedCrossPageSource({source,doc,rawPages,appSour
   assert.equal(readReviewedCrossPageCurrent(proof,doc),proof);assert.equal(readReviewedCrossPageCurrent({...proof},doc),null);assert.equal(readReviewedCrossPageCurrent(proof,{...doc}),null);negatives+=2;
   assert.equal(method.call(doc,g.right.page),null);
   if(g.right.page===14){
-   const source=sections[g.right.page-1].units[g.right.index].orig,args={doc,page:g.right.page,ordinal:g.right.index,source,terms:resolved.terms,ordinary:true,blocked:()=>false};
+   const sourceBytes=source;const readingSource=sections[g.right.page-1].units[g.right.index].orig,args={doc,page:g.right.page,ordinal:g.right.index,source:readingSource,terms:resolved.terms,ordinary:true,blocked:()=>false};
    const suffix=readOrdinaryReviewedCrossPageSuffix(args);assert.ok(suffix?.current());assert.equal(suffix.text,proof.target.slice(proof.target.indexOf('操作人員應努力提升這些技能。')));assert.equal(suffix.paintAuthority,false);assert.equal(suffix.saveAuthority,false);
    assert.equal(readOrdinaryReviewedCrossPageSuffix({...args,ordinary:false}),null);assert.equal(readOrdinaryReviewedCrossPageSuffix({...args,blocked:()=>true}),null);
    const old=doc.publicCrossPageReviewedReadingAt;doc.publicCrossPageReviewedReadingAt=()=>({...proof});assert.equal(readOrdinaryReviewedCrossPageSuffix(args),null);doc.publicCrossPageReviewedReadingAt=old;negatives+=3;
+   // The ordinary lazy archive retains its existing left page; only the
+   // exact real original source parser provides the slightly different row grouping.
+   const ordinarySections=sections.slice(),actualLeft=sections[g.left.page-1],storedLeft={...actualLeft,units:[{orig:'Earlier independent heading.',text:'Earlier independent heading.'},...actualLeft.units]};ordinarySections[g.left.page-1]=storedLeft;
+   const ordinaryDoc={fileDigest:doc.fileDigest,sections:ordinarySections};
+   const tokens=await Promise.all([g.left,g.right].map(side=>prepareReviewedCrossPageSourcePage({source:sourceBytes,edition:g.edition,pageCount:g.pageCount,raw:rawPages.get(side.page),section:sections[side.page-1],sections:ordinarySections})));
+   assert.ok(tokens.every(Boolean));assert.equal(readReviewedCrossPageSourceGroup(...tokens,ordinaryDoc),null);
+   ordinaryDoc.publicOrdinaryCrossPageSuffixSourceAt=()=>readReviewedCrossPageOrdinarySuffixSourceGroup(...tokens,ordinaryDoc);
+   const ordinaryProof=ordinaryDoc.publicOrdinaryCrossPageSuffixSourceAt();assert.ok(ordinaryProof?.current());assert.equal(readReviewedCrossPageCurrent(ordinaryProof,ordinaryDoc),null);assert.equal(readReviewedCrossPageOrdinarySuffixCurrent(ordinaryProof,ordinaryDoc),ordinaryProof);
+   const ordinarySuffix=readOrdinaryReviewedCrossPageSuffix({...args,doc:ordinaryDoc});assert.equal(ordinarySuffix?.text,suffix.text);
+   const terminal=storedLeft.units.at(-1);storedLeft.units[storedLeft.units.length-1]={...terminal,orig:'Foreign source',text:'Foreign source'};assert.equal(ordinarySuffix.current(),false);assert.equal(ordinaryProof.current(),false);negatives+=3;
+
   }
 
   for(const fullSopOffline of [false,true]){

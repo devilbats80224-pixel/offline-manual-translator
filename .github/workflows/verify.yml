@@ -1867,7 +1867,8 @@ jobs:
         if: matrix.lane == 'ordinary'
         env:
           FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
-        run: node --test test/native-owned-shifted-source.test.mjs
+          FO03_MIXED_SOURCE: fixed-public-fixtures/fixtures/foamtec-03.pdf
+        run: node --test test/native-owned-shifted-source.test.mjs test/public-adjacent-wordmark-source-projection.test.mjs test/current-zero-raster-vector-reading.test.mjs test/ordinary-independent-counted-bom.test.mjs test/ordinary-targeted-reconstructed-readiness.test.mjs test/ordinary-retained-incomplete-print.test.mjs test/ordinary-mixed-sku-existing-source.test.mjs
       - name: All selected exact native source groups and canonical image-owner proof
         env:
           NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL: '1'

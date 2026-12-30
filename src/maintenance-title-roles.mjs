@@ -8,7 +8,7 @@ const types=new Map([
  ['poly etch','多晶矽蝕刻'],['cvd poly','CVD 多晶矽'],['degas','除氣'],['preclean','預清洗'],
 ]);
 const header=/^(.*?)\b(?:(PROCESS|(?:METAL|OXIDE|POLY)\s+ETCH|CVD\s+POLY|DEGAS|PRECLEAN)\s+)?CHAMBER\s+(?:(SCRUB)\s+)?(?:PM|PREVENTIVE\s+MAINTENANCE)(?:\s+(PROCEDURE|KIT))?(?:\s*(\(\s*CONT(?:INUED|[’']?D|\.)?\s*\)))?\s*([:：])?$/iu;
-const knownIdentity = /^(?:(?:\d+(?:\.\d+)?\s*mm)\s+)?(?:(?:AMAT|APPLIED MATERIALS[®™*]*)\s+(?:HDP|DPS[®™*]*|QUANTUM[®™*]*(?:\s+|[\-–])X[®™*]*|5500\s+TXZ[®™*]*|XGEN\s+300)|LAM\s+(?:2300|4520|490|9400)|(?:TEL|TOKYO ELECTRON[®™*]*)\s+UNITY\s+2\s+DRM)(?:\s+\d+(?:\.\d+)?\s*mm)?$/iu;
+const knownIdentity = /^(?:(?:\d+(?:\.\d+)?\s*mm)\s+)?(?:(?:AMAT|APPLIED MATERIALS[®™*]*)\s+(?:HDP|ENDURA[®™*]*|DPS[®™*]*|QUANTUM[®™*]*(?:\s+|[\-–])X[®™*]*|5500\s+TXZ[®™*]*|XGEN\s+300)|LAM\s+(?:2300|4520|490|9400)|(?:TEL|TOKYO ELECTRON[®™*]*)\s+UNITY\s+2\s+DRM)(?:\s+\d+(?:\.\d+)?\s*mm)?$/iu;
 const unwanted=/\b(?:do|not|never|before|after|when|unless|use|perform|refer|review|follow|using|please|prepare|requires?|during|and|or|on|for|in|is|of|a|the)\b/iu;
 export function renderScopedChamberTitle(source,scoped){
  if(!scoped)return null;
@@ -82,4 +82,17 @@ export function renderScopedCorpusEquipmentTitle(source,terms,context){
 export function verifiedScopedCorpusEquipmentLiteral(source,context){
  const proof=exactScopedCorpusTitle(source,context);
  return !!proof?.rule.literal&&proof.text===source;
+}
+
+
+// Complete original AMAT ENDURA maintenance title, not a detached generic
+// brand. Preserve the actual model token (case and trademark), and require
+// the independently printed page identity as context for retained recovery.
+// This is a source reading only; a proved historical archive stays prior.
+export function renderRetainedEnduraMaintenanceTitle(source,lines){
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.filter(t=>t===source).length!==1)return null;
+ const i=lines.indexOf(source),s=source.trim();
+ if(i>4||!lines.slice(0,i).some(t=>typeof t==='string'&&/^www\.foamtecintlwcc\.com$/iu.test(t.trim()))||!lines.slice(0,i).some(t=>typeof t==='string'&&/^This Document (?:Is )?For Reference Only$/iu.test(t.trim())))return null;
+ if(!/^AMAT\s+ENDURA[®™*]*\s+(?:DEGAS|PRECLEAN)\s+CHAMBER\s+PM\s+PROCEDURE(?:\s*\(CONT[’']?D\))?\s*:\s*$/iu.test(s))return null;
+ return renderScopedChamberTitle(s,true);
 }

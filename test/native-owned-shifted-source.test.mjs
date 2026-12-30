@@ -214,3 +214,16 @@ test('actual retained markerless and known native legacy counted parts use exact
   }finally{await task.destroy();}
  }
 });
+
+test('exact actual MIT raw single item owns two top-aligned unequal rendered SHOW heights; no borrowed source or foreign edge',async()=>{
+ const {matchOwnedAlignedMixedRunShows,matchBoundedNativeLineShows}=await import('../src/native-recovered-line-matching.mjs');
+ const text='Safety:Keep hands away from all moving parts. Do not push the system beyond its limits. If you encounter',b={text,x:65.4,y:588.12,w:510.1248000000006,h:10.98},scope=[65.4,585.7044,575.5248000000006,597.7824],raw=[{str:text,transform:[10.98,0,0,10.98,65.4,588.12],width:b.w,height:b.h},{str:'problems with this system, report them immediately.',transform:[12,0,0,12,96.6,573.42],width:253.3272000000002,height:12}],rows=[
+ {i:92,text:'Safety: ',bounds:[65.4000015258789,585.7043952178955,96.61284622459412,597.7823947143555],eligible:true},
+ {i:95,text:'Keep hands away from all moving parts. Do not push the system beyond its limits. If you encounter ',bounds:[96.5999984741211,584.579970703125,575.5247984741213,597.779970703125],eligible:true}
+ ];assert.deepEqual(matchBoundedNativeLineShows(rows,scope,text,{microIdentity:true}),[]);
+ const r=matchOwnedAlignedMixedRunShows(rows,scope,b,raw,[0]);assert.ok(r);assert.deepEqual(r.matches,[[0,1]]);assert.equal(r.scope[1],584.579970703125);
+ assert.equal(matchOwnedAlignedMixedRunShows(rows,scope,b,raw,[1]),null);assert.equal(matchOwnedAlignedMixedRunShows(rows,scope,b,raw,[0,1]),null);
+ const foreign=raw.concat([{...raw[1],transform:[12,0,0,12,120,580],width:40,str:'foreign'}]);assert.equal(matchOwnedAlignedMixedRunShows(rows,scope,b,foreign,[0]),null);
+ const shifted=structuredClone(rows);shifted[1].bounds[3]-=1;assert.equal(matchOwnedAlignedMixedRunShows(shifted,scope,b,raw,[0]),null);
+ assert.equal(matchOwnedAlignedMixedRunShows([...rows,...structuredClone(rows)],scope,b,raw,[0]),null);
+});

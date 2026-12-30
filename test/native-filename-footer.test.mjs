@@ -15,7 +15,7 @@ test('bounded synchronous shared source digest equals independent SHA256, no ove
  assert.equal(boundedSourceSHA256('x'.repeat(65537)),null);
 });
 test('exact footer catalogue only admits source plus complete context and real native geometry, not filename shape',()=>{
- assert.equal(catalog.length,102);assert.equal(new Set(catalog.map(r=>r.edition+':'+r.page+':'+r.index)).size,102);
+ assert.equal(catalog.length,109);assert.equal(new Set(catalog.map(r=>r.edition+':'+r.page+':'+r.index)).size,109);
  const metalFooter=catalog.filter(r=>r.document==='foamtec-35');assert.deepEqual(metalFooter.map(r=>[r.page,r.index]),[[1,2],[2,2],[3,2],[4,2]]);assert.equal(new Set(metalFooter.map(r=>r.sourceSHA)).size,1);assert.equal(new Set(metalFooter.map(r=>r.sourceAnchorSHA)).size,1);assert.equal(new Set(metalFooter.map(r=>r.sourceNativeSHA)).size,4);assert.equal(new Set(metalFooter.map(r=>r.nativeGraphSHA)).size,4);
  for(const r of catalog){
   for(const key of ['edition','sourceSHA','pageLinesSHA','prevSHA','nextSHA','boxSHA','sourceNativeSHA','sourceGeometrySHA','sourceAnchorSHA','nativeGraphSHA'])assert.match(r[key],/^[a-f0-9]{64}$/u);

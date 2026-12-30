@@ -58,3 +58,19 @@ test('current raw/source membership and geometry are required; no restored, copi
  const rows={lines:section.units.map(u=>u.text),result:['a','o','C.','foreign']};
  assert.equal(pageCoverage(doc,0,rows).nativeGroupReview,0);
 });
+test('ordinary reading accepts only the physically proved raised Celsius target symbol and unit suffix, not arbitrary letter',async()=>{
+ const raw=input(),section=await extract(raw),lines=section.units.map(u=>u.text);
+ const {currentNativeRaisedCelsiusLiteral}=await import('../src/native-raised-degree-groups.mjs'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{ordinaryVisualPageComplete}=await import('../src/ordinary-visual-completion.mjs');
+ assert.equal(currentNativeRaisedCelsiusLiteral('o',section,1,lines),'°');
+ assert.equal(readApprovedDomainRelation('o',lines,{nativeSectionRef:section,sourceOrdinal:1}),'°');
+ assert.equal(currentNativeRaisedCelsiusLiteral('C.',section,2,lines),'C.');
+ const result=['維持浴槽溫度 65','°','C.'],body={lines,result,unresolved:[false,false,false]},image={lines:[],result:[]};
+ function frame(b){return {page:1,rows:b.lines.map((source,rowId)=>({rowId,source,translation:b.result[rowId],boxes:[[10,rowId*15+1,100,rowId*15+12]]})),layout:[],overflow:[],current:()=>true};}
+ assert.equal(ordinaryVisualPageComplete(frame(body),body,image,section),true,'all exact source members have actual-shaped current rows and approved printed role');
+ const changed={...body,result:[result[0],'o','C.']};assert.equal(ordinaryVisualPageComplete(frame(changed),changed,image,section),false);
+ const wrong={...body,result:[result[0],'°','F.']};assert.equal(ordinaryVisualPageComplete(frame(wrong),wrong,image,section),false);
+ assert.equal(ordinaryVisualPageComplete(frame(body),body,image,{...section}),false);
+ raw.items[1].transform[5]=80;
+ assert.equal(currentNativeRaisedCelsiusLiteral('o',section,1,lines),null);
+ assert.equal(ordinaryVisualPageComplete(frame(body),body,image,section),false);
+});

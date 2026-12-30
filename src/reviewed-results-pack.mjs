@@ -1,3 +1,4 @@
+import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
 import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
 import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './retained-searchable-archive.mjs';
 import {readRetainedOxsCombinedPage,readRetainedOxsCombinedFrameProof} from './retained-oxs-combined-archive.mjs';
@@ -260,21 +261,36 @@ function privateInstalledPack(pack,packs){
 }
 // readReceipt intentionally preserves several input arrays; editable priors
 // must never share even a frozen canonical metadata/flag array.
-const editableInstalledReceipt=(pack,kind)=>{const rows=readReceipt(pack[kind]);return privateInstalledPacks.has(pack)?structuredClone(rows):rows;};
+const installedAuthoredTailVariants=new WeakMap();
+function installedTailVariant(pack){
+ if(!privateInstalledPacks.has(pack)||!hasExactAuthoredTailVariant(pack.rawSHA))return null;
+ if(!installedAuthoredTailVariants.has(pack)){
+  const variant=readExactAuthoredTailVariant(pack);if(!variant)throw Error('exact-authored-tail-source-held');
+  installedAuthoredTailVariants.set(pack,frozenTree(variant));
+ }
+ return installedAuthoredTailVariants.get(pack);
+}
+const editableInstalledReceipt=(pack,kind)=>{
+ const rows=readReceipt(pack[kind]),variant=kind==='body'?installedTailVariant(pack):null;
+ if(variant)rows[variant.page-1]=readReceipt([variant.body])[0];
+ return privateInstalledPacks.has(pack)?structuredClone(rows):rows;
+};
 
 function installedReadingResult(value,pack,packs,frames){
  if(packs===installedDraftPacks){
   const captureImageRows=()=>value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}));
   const historicalImageRows=captureImageRows();
-  retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines])),targets:pack.body.map(row=>Object.freeze([...row.result])),flags:pack.body.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
+  const variant=installedTailVariant(pack),effectiveBody=pack.body.map((r,i)=>variant?.page===i+1?variant.body:r);
+  retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:effectiveBody.map(row=>Object.freeze([...row.lines])),targets:effectiveBody.map(row=>Object.freeze([...row.result])),flags:effectiveBody.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
   const installed=readInstalledDraftFrames(pack.rawSHA);
   if(frames===undefined||frames===installed){
    for(const f of installed){
     if(f.edition!==pack.rawSHA||(f.retainedCombinedProofSHA===undefined&&f.retainedSearchableProofSHA===undefined)||!completedFrameHeader(f,pack))continue;
-    const q=readSourceDerivedPage(pack,f.page,f);if(!q)continue;
+    const q=readSourceDerivedPage(pack,f.page,f);if(!q||f.page===variant?.page&&!q.effectiveSourceVariant)continue;
     const body=cloneCurrentOrdinaryArchiveProjection(q.body);if(!body)continue;value.body[f.page-1]=body;value.images[f.page-1]=structuredClone(q.images);
+    if(f.page===variant?.page){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
    }
-   registerCompletedVisualFrames(value,pack,installed);
+   registerCompletedVisualFrames(value,pack,variant?installed.filter(f=>f.page!==variant.page||completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
   }
   // Source-derived installed graphic readings can intentionally refine the
   // old OCR target. Bind the exact active immutable projection for future
@@ -410,6 +426,7 @@ function completedFrameHeader(f,p,{allowLocalCapture=false}={}){
  if(searchable){proof=readRetainedSearchableFrameProof(f,p);if(!proof)return false;}
  if(f?.retainedSearchProofSHA!==undefined&&!combined)return false;
  if(combined){proof=readRetainedOxsCombinedFrameProof(f,p);if(!proof)return false;}
+ if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||proof.record?.effectiveTailArchive?.kind!=='exact-current-authored-tail-local-archive-v1'))return false;
  const valid=!!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6;
  if(installed)privateFrameChecks.set(f,{pack:p,valid,proof:valid?immutableSourceDerivedProof(proof):null});
  return valid;
@@ -465,13 +482,14 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
   const caption=p.sourceWordmarkCaptionReview;
   if(caption?.page===f.page&&f.localCapture!==true&&(!validateInstalledWordmarkCaptionReview(p)||f.beforeSHA!==caption.beforeSHA||f.afterSHA!==caption.afterSHA||f.afterCaptureSHA!==caption.afterSHA||f.packageSHA!==caption.basePackageSHA||f.captureRecipe!==caption.baseCaptureRecipe))return null;
 
-  const sourceGeometry=completedVisualFrameGeometry(p.nativeSkeleton?.[f.page-1]?.view),storedGeometry=completedVisualFrameGeometry(f.geometry),currentGeometry=completedVisualFrameGeometry(geometry??sourceGeometry);
+  const retained=readSourceDerivedPage(p,f.page,f),sourceSection=retained?.effectiveSourceVariant??p.nativeSkeleton?.[f.page-1];
+  const sourceGeometry=completedVisualFrameGeometry(sourceSection?.view),storedGeometry=completedVisualFrameGeometry(f.geometry),currentGeometry=completedVisualFrameGeometry(geometry??sourceGeometry);
   if(!sourceGeometry||!storedGeometry||!currentGeometry||!exactArray(sourceGeometry.viewBox,storedGeometry.viewBox)||sourceGeometry.rotation!==storedGeometry.rotation||sourceGeometry.userUnit!==storedGeometry.userUnit||!exactArray(currentGeometry.viewBox,storedGeometry.viewBox)||currentGeometry.rotation!==storedGeometry.rotation||currentGeometry.userUnit!==storedGeometry.userUnit)return null;
   const [x,y,r,t]=sourceGeometry.viewBox,rotated=sourceGeometry.rotation%180!==0,w=rotated?t-y:r-x,h=rotated?r-x:t-y;
   if(Math.abs(f.height-f.width*h/w)>1.5&&Math.abs(f.width-f.height*w/h)>1.5)return null;
-  const retained=readSourceDerivedPage(p,f.page,f),savedBody=body??retained?.body??projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.body)})[f.page-1],savedImage=image??retained?.images??readReceipt(p.images)[f.page-1];
+  const savedBody=body??retained?.body??projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.body)})[f.page-1],savedImage=image??retained?.images??readReceipt(p.images)[f.page-1];
   if(readOrdinaryArchiveProjectedGroups(savedBody)&&f.localCapture!==true&&!(f.retainedSearchableProofSHA!==undefined&&retained))return null;
-  if(p.nativeSkeleton?.[f.page-1]?.units?.length!==savedBody?.lines?.length||p.nativeSkeleton[f.page-1].units.some((u,i)=>u.orig!==savedBody.lines[i]||u.text!==savedBody.lines[i]))return null;
+  if(sourceSection?.units?.length!==savedBody?.lines?.length||sourceSection.units.some((u,i)=>u.orig!==savedBody.lines[i]||u.text!==savedBody.lines[i]))return null;
   const bodyStamp=completedVisualFrameReadingStamp(savedBody),imageStamp=completedVisualFrameReadingStamp(savedImage,{image:true});
   if(!bodyStamp||!imageStamp||retained&&(completedVisualFrameReadingStamp(retained.body)!==bodyStamp||completedVisualFrameReadingStamp(retained.images,{image:true})!==imageStamp))return null;
   const before=decodeCompletedPng(f.before,f.width,f.height),after=decodeCompletedPng(f.after,f.width,f.height),rows=completedFrameRows(f,savedBody,retained?.concealedOrdinals),metadata=completedFrameMetadata(f);
@@ -532,14 +550,14 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
  try{
   const issued=completedVisualFrames.get(prior),page=section?.p,f=issued?.records.get(page),pack=issued?.pack;
   if(!f||!current?.()||typeof blocked!=='function'||issued.edition!==documentSHA||prior.revision!==issued.recipe||f.retainedSearchableProofSHA===undefined&&f.retainedCombinedProofSHA===undefined)return null;
-  const body=prior.body[page-1],image=prior.images[page-1],source=pack.nativeSkeleton[page-1],geometry=completedVisualFrameGeometry(section.view);
+  const retained=readSourceDerivedPage(pack,page,f),body=prior.body[page-1],image=prior.images[page-1],source=retained?.effectiveSourceVariant??pack.nativeSkeleton[page-1],geometry=completedVisualFrameGeometry(section.view);
+  const variantGeometryCurrent=()=>!retained?.effectiveSourceVariant||section.units.length===source.units.length&&section.units.every((u,i)=>Array.isArray(u.boxes)&&u.boxes.length===source.units[i].boxes.length&&u.boxes.every((b,j)=>{const a=source.units[i].boxes[j];return ['x','y','w','h'].every(k=>finiteNumber(b[k])&&Math.abs(b[k]-a[k])<1e-7)&&b.text===a.text&&b.orig===a.orig&&!!b.noOverlay===!!a.noOverlay;}));
   if(!body||!image||!geometry||JSON.stringify(geometry)!==JSON.stringify(completedVisualFrameGeometry(f.geometry))||!source||!Array.isArray(section.units)||section.units.length!==source.units.length||body.lines.length!==source.units.length||section.units.some((u,i)=>u.orig!==source.units[i].orig||u.text!==source.units[i].text||body.lines[i]!==u.orig)||!Array.isArray(bodyOverrides)||bodyOverrides.length!==body.lines.length||bodyOverrides.some(Boolean)||!Array.isArray(imageOverrides)||imageOverrides.length!==image.lines.length||imageOverrides.some(Boolean)||[...body.lines,...image.lines].some(blocked))return null;
-  const retained=readSourceDerivedPage(pack,page,f);
-  if(!retained||!retained.searchRows&&!retained.rows)return null;
+  if(!retained||!retained.searchRows&&!retained.rows||!variantGeometryCurrent())return null;
   const bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
   if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(retained.body)||imageStamp!==completedVisualFrameReadingStamp(retained.images,{image:true})||boundedSourceSHA256(bodyStamp)!==f.bodySHA||boundedSourceSHA256(imageStamp)!==f.imageSHA)return null;
   const groups=readOrdinaryArchiveProjectedGroups(body)??[];if(groups.some(g=>blocked(g.ordinals.map(i=>body.lines[i]).join(' '))))return null;
-  const live=()=>{try{return current()===true&&completedVisualFrames.get(prior)===issued&&prior.body[page-1]===body&&prior.images[page-1]===image&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(section.view))===JSON.stringify(geometry)&&section.units.every((u,i)=>u.orig===source.units[i].orig&&u.text===source.units[i].text);}catch{return false;}};
+  const live=()=>{try{return current()===true&&completedVisualFrames.get(prior)===issued&&prior.body[page-1]===body&&prior.images[page-1]===image&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(section.view))===JSON.stringify(geometry)&&section.units.every((u,i)=>u.orig===source.units[i].orig&&u.text===source.units[i].text)&&variantGeometryCurrent();}catch{return false;}};
   return live()?Object.freeze({body,image,current:live}):null;
  }catch{return null;}
 }
@@ -678,6 +696,7 @@ export async function readBundledNativeSkeleton(token,{sha,bytes,recipe}={}){
  if(!p||p.rawSHA!==sha||p.rawBytes!==bytes||p.recipe!==recipe||p.nativeSkeletonRole!=='source-metadata-only-no-native-ownership'||!Array.isArray(p.nativeSkeleton)||p.nativeSkeleton.length!==p.pages||!digest.test(p.nativeSkeletonSHA))return null;
  try{const installed=privateInstalledPacks.has(p),json=installed?null:JSON.stringify(p.nativeSkeleton),hash=installed?await nativeSkeletonDigest(p):await hashBytes(asBytes(json));if(hash!==p.nativeSkeletonSHA)return null;
   const sections=installed?structuredClone(p.nativeSkeleton):JSON.parse(json);if(sections.some((s,i)=>s.p!==i+1||s.label!==p.body[i].label||s.units.length!==p.body[i].lines.length||s.units.some((u,k)=>u.text!==p.body[i].lines[k]||u.orig!==u.text||!Array.isArray(u.boxes))))return null;
+  const variant=installedTailVariant(p);if(variant)sections[variant.page-1]=structuredClone(variant.section);
   return {sections,source:{id:p.id,key:p.edition},illustrated:p.images.flatMap((r,i)=>r.imageReview?.images>0?[i+1]:[]),sha};
  }catch{return null;}
 }

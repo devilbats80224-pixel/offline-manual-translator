@@ -38,6 +38,22 @@ export function isPdfRaisedTrademark(prior,run){
   &&gap>=-2&&gap<=Math.max(4,prior.height*.36)&&run.height<=prior.height*.85;
 }
 export const isPdfFigureTail=text=>/^\d+[a-z]?(?:\s*(?:,|&|and|[-–])\s*\d+[a-z]?)*\s*\)\s*\.?$/iu.test(text.trim());
+// A wrapped source list may start its last physical line with a separator.
+// It is never a standalone reading: admission must own its actual adjacent
+// source item and the previous still-open printed figure reference.
+export const isPdfLeadingFigureTail=text=>typeof text==='string'&&/^&\s*\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*\s*\)\.?$/iu.test(text.trim());
+const sameAuthoredTailFont=(prior,run)=>typeof prior?.styleRuns?.at(-1)?.fontName==='string'&&prior.styleRuns.at(-1).fontName&&Array.isArray(run?.styleRuns)&&run.styleRuns.length>0&&run.styleRuns.every(r=>r.fontName===prior.styleRuns.at(-1).fontName);
+export function isPdfAuthoredLeadingFigureTail(prior,run,{sourceAdjacent=false}={}){
+ if(!sourceAdjacent||!isPdfLeadingFigureTail(run?.text)||!/\(\s*(?:see|refer\s+to)\s+fig(?:ure)?s?\.?\s+\d+[a-z]?(?:\s*(?:,|&|and)\s*\d+[a-z]?)*\s*$/iu.test(prior?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;return prior.h>=8&&prior.h<=18&&Math.abs(prior.x-run.x)<=.8&&Math.abs(prior.h-run.h)<=.5&&dy>=prior.h*.9&&dy<=prior.h*1.35&&run.w>0&&run.w<=Math.min(prior.w*.35,prior.h*10);
+}
+// This exact caption grammar has a printed raised ® in the prior line;
+// its line envelope is taller than the same-font baseline continuation.
+// Own that real last word only, not independent water headings/photos.
+export function isPdfAuthoredUnloadingCaptionTail(prior,run,{sourceAdjacent=false}={}){
+ if(!sourceAdjacent||!/^Fig(?:ure)?\.?\s+\d{1,3}[a-z]?:\s*Unloading the UltraSOLV® Sponge with DI$/iu.test(prior?.text??'')||!/^water$/iu.test(run?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;return run.h>=8&&run.h<=14&&prior.h>=run.h&&prior.h-run.h<=run.h*.11&&Math.abs(prior.x-run.x)<=.65&&dy>=run.h*1.12&&dy<=run.h*1.33&&run.w>=run.h*2&&run.w<=Math.min(run.h*3.6,prior.w*.35);
+}
 export function isPdfWrappedReference(prior,run){
  const d=prior.y-run.y;
  return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75

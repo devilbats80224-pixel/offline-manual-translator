@@ -354,6 +354,15 @@ function operationalChoiceIfCount(source,target){
  const zh=/^(?:您|你)?必須先決定是否要?[^，。！？]+。$/u;
  return en.test(source)&&zh.test(target)&&[...source.matchAll(/\bif\b/giu)].length===1&&[...target.matchAll(/是否/gu)].length===1&&!/[不無未沒]/u.test(target)&&!/(?:如果|若|假如|倘若)/u.test(target)&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
 }
+// The exact automatic wafer orientation role removes an optional manual
+// prerequisite, not a safety prohibition. The following authored machine
+// action must remain present. Other do-not conditions still count normally.
+function automaticOrientationOptionalRole(source,target){
+ const from=/\bthe wafers do not have to be oriented prior to loading, the system will orient them automatically\./iu;
+ if(!from.test(source))return {count:0,alias:0};
+ const m=target.match(/(?:載入|裝載)前[，,]?\s*(不必|無須|無需|不需要)(?:先)?(?:對)?晶圓進行定向[，,；]\s*系統(?:會|將)?自動(?:完成|進行)?(?:晶圓)?定向。/u);
+ if(!m)return {count:-1,alias:0};return {count:1,alias:m[1]==='不需要'?1:0};
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -368,8 +377,8 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
- const natural=naturalMaintenanceConditions(source,target);if(natural.invalid)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity,targetCount=operationalPolarity(target,true)+aliases;
+ const natural=naturalMaintenanceConditions(source,target),orientation=automaticOrientationOptionalRole(source,target);if(natural.invalid||orientation.count<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -379,7 +388,7 @@ export function conditionScreen(source,target){
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?Math.max(completedWhen,natural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count:0)-(i===6?Math.max(completedWhen,natural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

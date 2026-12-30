@@ -26,3 +26,29 @@ test('actual restore projects known logo only after current image override recon
  const start=app.indexOf('const images=await Promise.all(prior.images.map'),end=app.indexOf('publishLazyPreparedDraftRows(j,plans,images,priorPrepared)',start),part=app.slice(start,end);
  assert.ok(start>=0&&end>start);const hooks=part.match(/projectKnownAdjacentWordmarkReading\(/gu)??[];assert.equal(hooks.length,1);assert.ok(part.indexOf('const fresh=await resolveChanged(line,change')<part.indexOf('projectKnownAdjacentWordmarkReading('));assert.ok(part.indexOf('if(!valid())return null;')<part.indexOf('projectKnownAdjacentWordmarkReading('));assert.ok(app.indexOf('bindBundledEmbeddedImagePreview({doc,page:i+1',end)>end);
 });
+
+const retainedVariants=process.env.FO16_RESOURCE_FIXTURE;
+test('seven actual original wordmark variants share one canonical reading; five exact prior structures repaired, all others held',{skip:!retainedVariants},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{namedUprightRasterPlacements,rasterBounds}=await import('../src/pdf-image-bounds.mjs');
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
+ const specs=[['foamtec-25',811,355,172,140],['foamtec-30',278,353,173,2628],['foamtec-31',57,495,243,585],['foamtec-32',56,447,220,517],['foamtec-35',60,333,162,588],['tel-lithius-pm',54,746,519,985],['tel-unity-drm',46,588,286,601]];
+ let projections=0;
+ for(const [id,ref,width,height,operatorIndex] of specs){
+  const raw=await readFile(join(dirname(retainedVariants),id+'.pdf')),edition=createHash('sha256').update(raw).digest('hex'),pack=packs.find(r=>r.id===id);assert.equal(edition,pack.rawSHA);
+  const source=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),task=getDocument({data:new Uint8Array(source.slice(0)),disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pdf=await task.promise,page=await pdf.getPage(1),list=await page.getOperatorList(),named=namedUprightRasterPlacements(list,OPS),raster=rasterBounds(list,OPS),placement=named.find(q=>q.operatorIndex===operatorIndex&&q.width===width&&q.height===height);assert.ok(placement,id+' actual original operator');
+   let live=true;const args={source,page:1,placement,rawImage:{ref:ref+'R',width,height},raster,occupied:raster,current:()=>live},proof=await art.bindAdjacentWordmarkArtwork(args);
+   assert.ok(proof?.current(),id+' original compressed wordmark');assert.deepEqual(proof.rows.map(r=>r.translation),['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+   assert.equal(await art.bindAdjacentWordmarkArtwork({...args,rawImage:{...args.rawImage,ref:(ref+1)+'R'}}),null);
+   const sections=Array.from({length:pdf.numPages},(_,i)=>({p:i+1,view:{rotation:0}})),doc={fileDigest:edition,sections,namedRasterOwnersAt:()=>named,rasterAt:()=>raster},section=pack.images[0],request={doc,page:1,bytes:raw.length,section,current:()=>live},result=reading.projectKnownAdjacentWordmarkReading(request);
+   if(['foamtec-31','foamtec-35'].includes(id)){assert.equal(result,section,'complex old OCR retained');continue;}
+   assert.notEqual(result,section,id+' actual source correction');const at=result.lines.indexOf('Foamtec International');assert.ok(at>=0);assert.deepEqual(result.lines.slice(at,at+3),proof.rows.map(r=>r.source));assert.deepEqual(result.result.slice(at,at+3),proof.rows.map(r=>r.translation));assert.equal(result.imageReview.graphicSourceUnknown,1);assert.equal(result.imageReview.unplaced,3);projections++;
+   if(id==='foamtec-32')assert.deepEqual(result.lines.slice(0,2),section.lines.slice(0,2));
+   const wrong=structuredClone(section);wrong.result[0]='無關內容';assert.equal(reading.projectKnownAdjacentWordmarkReading({...request,section:wrong}),wrong);
+   assert.equal(reading.projectKnownAdjacentWordmarkReading({...request,doc:{...doc,namedRasterOwnersAt:()=>named.filter(q=>q!==placement)}}),section);
+   live=false;assert.equal(proof.current(),false);assert.equal(reading.projectKnownAdjacentWordmarkReading(request),section);
+  }finally{await task.destroy();}
+ }
+ assert.equal(projections,5);
+});

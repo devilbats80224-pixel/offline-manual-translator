@@ -1247,7 +1247,7 @@ export function readReviewedCompleteNativeSingleton(proof,{doc,page,ordinal,unit
 // original pages. No terminal fragment, caller data, or ordinary TM may
 // provide the missing source or target. No pin is present until reviewed.
 const crossReviewed=reviewedComplete.crossPageGroups??[];
-const crossSourceTokens=new WeakMap(),crossSourceReads=new WeakMap();
+const crossSourceTokens=new WeakMap(),crossSourceReads=new WeakMap(),ordinaryCrossSuffixReads=new WeakMap();
 export const publicReviewedCrossPageSourcePages=Object.freeze(crossReviewed.flatMap(g=>[g.left,g.right].map(q=>Object.freeze({edition:g.edition,page:q.page,pageCount:g.pageCount,rotation:q.rotation,rawCount:q.rawCount}))));
 // Shared original-byte custody for both legacy page-derived (including the
 // new singleton opt-in) and cross-page reviewed readings. No caller iterator,
@@ -1333,17 +1333,23 @@ function crossFrame(left,right){
  // boundary only excludes closed/independent page rows, never infers text.
  return !/[.!?]$/u.test(l[0])&&/^[a-z][a-zA-Z]/u.test(r[0])&&/[.!?]$/u.test(r[0]);
 }
-export function readReviewedCrossPageSourceGroup(leftToken,rightToken,doc){
+function readCrossPageGroup(leftToken,rightToken,doc,ordinarySuffix=false){
  try{const l=crossSourceTokens.get(leftToken),r=crossSourceTokens.get(rightToken);
-  if(!l||!r||l===r||!doc||!own(doc,'fileDigest')||!own(doc,'sections')||l.edition!==doc.fileDigest||r.edition!==l.edition||l.sections!==doc.sections||r.sections!==doc.sections||!plainCrossArray(doc.sections,400)||doc.sections.length!==l.pageCount||r.pageCount!==l.pageCount||l.section!==doc.sections[l.s.p-1]||r.section!==doc.sections[r.s.p-1]||r.s.p!==l.s.p+1)return null;
+  if(!l||!r||l===r||!doc||!own(doc,'fileDigest')||!own(doc,'sections')||l.edition!==doc.fileDigest||r.edition!==l.edition||l.sections!==doc.sections||r.sections!==doc.sections||!plainCrossArray(doc.sections,400)||doc.sections.length!==l.pageCount||r.pageCount!==l.pageCount||(!ordinarySuffix&&l.section!==doc.sections[l.s.p-1])||r.section!==doc.sections[r.s.p-1]||r.s.p!==l.s.p+1)return null;
   const matching=l.exact.filter(q=>q.side==='left'&&r.exact.some(z=>z.side==='right'&&z.g===q.g));if(matching.length!==1||!l.current()||!r.current()||!crossFrame(l,r))return null;
-  const {g}=matching[0];if(!validReviewedSingletonRole({profile:g.profile,scope:g.scope},g.edition))return null;const source=l.s.nativeRows[g.left.index][0]+' '+r.s.nativeRows[g.right.index][0];
+  const {g}=matching[0];
+  // Only the reviewed Cornell continuation is allowed against the existing
+  // stored left page: the exact independent source token proves the real
+  // left geometry while both terminal source rows still match the live view.
+  const storedLeft=doc.sections[l.s.p-1],sameStoredLeft=()=>{const rows=storedLeft?.units;if(!Array.isArray(rows)||doc.sections[l.s.p-1]!==storedLeft||rows.length<2)return false;const end=rows.at(-1),neighbor=rows.at(-2);return end?.orig===end?.text&&neighbor?.orig===neighbor?.text&&boundedSourceSHA256(end.orig)===g.left.sourceSHA&&boundedSourceSHA256(neighbor.orig)===g.left.neighborSHA;};
+  if(ordinarySuffix&&(g.edition!=='00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042'||g.left.page!==13||g.right.page!==14||!sameStoredLeft()))return null;
+  if(!validReviewedSingletonRole({profile:g.profile,scope:g.scope},g.edition))return null;const source=l.s.nativeRows[g.left.index][0]+' '+r.s.nativeRows[g.right.index][0];
   if(source.length>2400||g.sourceSHA!==boundedSourceSHA256(source)||typeof g.target!=='string'||!/[\p{Script=Han}]/u.test(g.target)||g.targetSHA!==boundedSourceSHA256(g.target)||!printedNumericInvariant(source,g.target).exact||translationIssues(source,g.target,true).length||!admitsDomainSentence(source,g.target)||!acceptsApprovedBrandText(source,g.target)||!acceptsApprovedEtchText(source,g.target)||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target))return null;
-  const refs=doc.sections.slice();let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'fileDigest')&&own(doc,'sections')&&doc.fileDigest===l.edition&&doc.sections===l.sections&&plainCrossArray(doc.sections,400)&&equalRefs(refs,doc.sections)&&l.current()&&r.current()&&crossFrame(l,r);}catch{valid=false;}return valid;};
+  const refs=doc.sections.slice();let valid=true;const current=()=>{if(!valid)return false;try{valid=own(doc,'fileDigest')&&own(doc,'sections')&&doc.fileDigest===l.edition&&doc.sections===l.sections&&plainCrossArray(doc.sections,400)&&equalRefs(refs,doc.sections)&&(!ordinarySuffix||sameStoredLeft())&&l.current()&&r.current()&&crossFrame(l,r);}catch{valid=false;}return valid;};
   const members=Object.freeze([Object.freeze({page:g.left.page,index:g.left.index}),Object.freeze({page:g.right.page,index:g.right.index})]);
   if(!current())return null;
   const proof=Object.freeze({source,target:g.target,members,profile:g.profile,scope:g.scope,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,automaticStore:false,current});
-  crossSourceReads.set(proof,{doc,current});return proof;
+  (ordinarySuffix?ordinaryCrossSuffixReads:crossSourceReads).set(proof,{doc,current});return proof;
  }catch{return null;}
 }
 
@@ -1353,3 +1359,7 @@ export function readReviewedCrossPageSourceGroup(leftToken,rightToken,doc){
 export function readReviewedCrossPageCurrent(proof,doc){
  try{const r=crossSourceReads.get(proof);return r?.doc===doc&&r.current()?proof:null;}catch{return null;}
 }
+
+export function readReviewedCrossPageSourceGroup(leftToken,rightToken,doc){return readCrossPageGroup(leftToken,rightToken,doc);}
+export function readReviewedCrossPageOrdinarySuffixSourceGroup(leftToken,rightToken,doc){return readCrossPageGroup(leftToken,rightToken,doc,true);}
+export function readReviewedCrossPageOrdinarySuffixCurrent(proof,doc){try{const r=ordinaryCrossSuffixReads.get(proof);return r?.doc===doc&&r.current()?proof:null;}catch{return null;}}

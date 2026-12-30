@@ -41420,5 +41420,3351 @@
         ]
       }
     ]
+  },
+  {
+    "schema": "exact-retained-source-derived-searchable-archive-v1",
+    "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+    "rawBytes": 487760,
+    "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+    "sourceCaptureSHA": "a5a74026dcf54cfbc6c710469b5d6640166fbcfbba4f753a9d65eb9db3feff48",
+    "nativeSkeletonSHA": "d17bed25ea4f21dbd8dd129d5ca98e8769ecd3bb4970132c9b726b3ecf28ffbd",
+    "documentPageCount": 7,
+    "basePackageSHA": "34b34b6769d9c7b3e10526336144ba14f0c68bfe17b4b6c0eec76ab304e93693",
+    "sourceOnly": true,
+    "automaticStore": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pages": [
+      {
+        "page": 6,
+        "basePackageSHA": "34b34b6769d9c7b3e10526336144ba14f0c68bfe17b4b6c0eec76ab304e93693",
+        "beforeSHA": "0affae7b719a54b2459056ad5a357848b46e428bdb0a7011147aa02e5dbbad7e",
+        "afterSHA": "68d049496023f15f1b83a505e2f224d3c287604006e0a7d0da67a852392ca322",
+        "width": 928,
+        "height": 1200,
+        "sourceMemberCount": 20,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "b7147a00c202475e3f4cdd4571d594c2dfc740c4bf5153dc5a84aea088e4447e",
+          "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+          "e7d5a1320974987ab885452b3918f810b845f511ff1c5fd4b480556f4c00dc1f",
+          "d04b64d9acaa5a6716a463c549584ecbbaf6fb22a5f1917f7e401ed3639fa928"
+        ],
+        "photoOnly": true,
+        "photoSource": {
+          "id": "foamtec-26",
+          "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+          "sourceBytes": 487760,
+          "pageCount": 7,
+          "page": 6,
+          "rotation": 0,
+          "sourceOnly": true,
+          "semanticApproved": false,
+          "automaticStore": false,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "inventory": {
+            "vector": true,
+            "annotation": false,
+            "annotationCount": 0,
+            "annotationUnknown": false,
+            "rasterCount": 2,
+            "tiny": 0,
+            "unboundRaster": false,
+            "needsQuickScan": true
+          },
+          "objects": [
+            {
+              "xref": 28,
+              "operatorIndex": 112,
+              "width": 640,
+              "height": 480,
+              "box": [
+                312.18,
+                501.72,
+                527.52,
+                674.52
+              ],
+              "rgbaSHA": "8c99391ecd1338393c0c93ce1c2e695b58db717ead7a5b03f05bd226c6aec364",
+              "originalRGBSHA": "f288a36adc071f6e93e13be7015acfc7c30eae5fc58508f51425fd4ebce331a1",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-distant-unreadable-background-preserve"
+            },
+            {
+              "xref": 29,
+              "operatorIndex": 125,
+              "width": 531,
+              "height": 300,
+              "box": [
+                177.78,
+                111.36,
+                432.613,
+                255.36
+              ],
+              "rgbaSHA": "9e42a436b8b21ef1328307ac5e8a2d97aa803a791d681954c7f5437ddddffe31",
+              "originalRGBSHA": "9c6773c9ac7a407d72d0fe38dec14fbf2cd5abaee4a67f59f6ffb218e639455b",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            }
+          ],
+          "vectorReview": {
+            "disposition": "native-callout-outline-arrow-underline-only",
+            "count": 32,
+            "sourcePathSHA": "0ab0527a5b7590d37cb65b5b19efd541cbc5fffc0df1d905d936967985ddc393"
+          },
+          "sourceReviewEvidence": {
+            "vectorOutlineSHA": "1443440bdc1633cab67670efaab43412f87aa22f56188e15ac844a2c779c4a80",
+            "originalImagePNGSHA": [
+              "47e6f3a5c4bca9d61d835b64e24f23feae77e11e162ff95114707a20f7c10616",
+              "df96627c2ed9730758774f54adc3cabd927d7165b922d3fcdc894e591f2504d1"
+            ]
+          }
+        },
+        "photos": [
+          {
+            "xref": 28,
+            "assetSHA": "8c99391ecd1338393c0c93ce1c2e695b58db717ead7a5b03f05bd226c6aec364",
+            "rect": [
+              473,
+              179,
+              799,
+              439
+            ],
+            "interiorPixelBox": [
+              473,
+              179,
+              799,
+              439
+            ],
+            "sourceCropRGBASHA": "764d2030ea14398f9010b30aee3f03199065350ce6edc5e31ddfcc56af32998b",
+            "afterCropRGBASHA": "764d2030ea14398f9010b30aee3f03199065350ce6edc5e31ddfcc56af32998b",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 29,
+            "assetSHA": "9e42a436b8b21ef1328307ac5e8a2d97aa803a791d681954c7f5437ddddffe31",
+            "rect": [
+              270,
+              814,
+              655,
+              1031
+            ],
+            "interiorPixelBox": [
+              270,
+              814,
+              655,
+              1031
+            ],
+            "sourceCropRGBASHA": "45b8152fd664a9de37b765fd285e5a5f0cc72d833e2e84e65ed1b350a5732d2d",
+            "afterCropRGBASHA": "45b8152fd664a9de37b765fd285e5a5f0cc72d833e2e84e65ed1b350a5732d2d",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                61,
+                53,
+                254,
+                76
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "32e01e646feb448c569f75310cccbfc42f1bc0b235d51f3bc1fd8a7bc7956a60",
+                "afterCropRGBASHA": "32e01e646feb448c569f75310cccbfc42f1bc0b235d51f3bc1fd8a7bc7956a60",
+                "changedPixels": 0,
+                "inkPixels": 1277
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                598,
+                72,
+                863,
+                76
+              ],
+              [
+                600,
+                54,
+                863,
+                76
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "286b15a0f1623f5ff447d3aeb331e88a4a21a298415151d986e4d02a4f901402",
+                "afterCropRGBASHA": "172953af55fdd2b2cf4d68e012689c41d378640bb3d23f2183edd3c95c5a4424",
+                "changedPixels": 583,
+                "inkPixels": 304
+              },
+              {
+                "originalCropRGBASHA": "8be55911bf6aeddd1716a2f7436beb040367b418502cbb264b8cf2c79efb0d2a",
+                "afterCropRGBASHA": "c81fa77a7dc9af5fb7eb25cff20f8c5ce3e7aae8e3ccf2cef4d1e9d6811005f7",
+                "changedPixels": 2704,
+                "inkPixels": 1353
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "LAM 2300 METAL ETCH CHAMBER PM PROCEDURE (CONT’D):",
+            "sourceSHA": "1b8b593ba2a0bc748073b204bbaf1544c1456e1820ce6030770645a0674fffb5",
+            "logicalSource": "LAM 2300 METAL ETCH CHAMBER PM PROCEDURE (CONT’D):",
+            "logicalSourceSHA": "1b8b593ba2a0bc748073b204bbaf1544c1456e1820ce6030770645a0674fffb5",
+            "target": "LAM 2300 金屬蝕刻腔室預防保養流程（續）：",
+            "targetSHA": "2c5c8b5d5426116fd2e2239e247f9a4989632b7422ca64b12b3ce47d59678c09",
+            "boxes": [
+              [
+                53,
+                115,
+                540,
+                120
+              ],
+              [
+                54,
+                98,
+                547,
+                120
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "83e5d47859b387db42bb7257fd08385e82eb5378bfb4f1e0d53c52ffe7aa3379",
+                "afterCropRGBASHA": "3dd18e2fa9631a09efc7fb33c3eca9a21035bbddb3bba16f01495f1414bc8f6f",
+                "changedPixels": 1475,
+                "inkPixels": 1362
+              },
+              {
+                "originalCropRGBASHA": "198e7ba8270a342d95cf2c888e5d3be80e6ea01aa78ba572c0b1daeb27e03580",
+                "afterCropRGBASHA": "ee62f41c1174d97391d9f902b2a8c3b2d30b074dc89b69d9fef0262a30c089df",
+                "changedPixels": 6287,
+                "inkPixels": 4766
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "1b8b593ba2a0bc748073b204bbaf1544c1456e1820ce6030770645a0674fffb5",
+                "sourceLength": 50,
+                "resultSHA": "2c5c8b5d5426116fd2e2239e247f9a4989632b7422ca64b12b3ce47d59678c09",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "LAM 2300 Metal ETCH Procedure Hvy Dep PM 102910.doc",
+            "sourceSHA": "4fd567ecc3f4b3c5346bfe807f13a3764540776255aa36b0a9e343dd794be973",
+            "logicalSource": "LAM 2300 Metal ETCH Procedure Hvy Dep PM 102910.doc",
+            "logicalSourceSHA": "4fd567ecc3f4b3c5346bfe807f13a3764540776255aa36b0a9e343dd794be973",
+            "target": "LAM 2300 Metal ETCH Procedure Hvy Dep PM 102910.doc",
+            "targetSHA": "4fd567ecc3f4b3c5346bfe807f13a3764540776255aa36b0a9e343dd794be973",
+            "boxes": [
+              [
+                81,
+                1130,
+                404,
+                1146
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "29123196131bb2de185f13081c8638196babc4d9ba6cb9d7410a032775773c33",
+                "afterCropRGBASHA": "29123196131bb2de185f13081c8638196babc4d9ba6cb9d7410a032775773c33",
+                "changedPixels": 0,
+                "inkPixels": 1382
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "4fd567ecc3f4b3c5346bfe807f13a3764540776255aa36b0a9e343dd794be973",
+                "sourceLength": 51,
+                "resultSHA": "4fd567ecc3f4b3c5346bfe807f13a3764540776255aa36b0a9e343dd794be973",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "NOTE:",
+            "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "logicalSource": "NOTE:",
+            "logicalSourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "target": "備註：",
+            "targetSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+            "boxes": [
+              [
+                81,
+                157,
+                133,
+                161
+              ],
+              [
+                81,
+                140,
+                140,
+                161
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "2e1de0c361098ace7b7403f4d4d097fa3cd7ddb7793f8b99b4ba45b85dacbbe6",
+                "afterCropRGBASHA": "fd17339ba2559f2a5828dfe2f595eac4f9b826bd72f0884e31de70c88d97dac0",
+                "changedPixels": 186,
+                "inkPixels": 186
+              },
+              {
+                "originalCropRGBASHA": "548fa49993a3203c572b8b0aa22a7a869e131e716d9db89ad2071aa2e0eb83b1",
+                "afterCropRGBASHA": "9a962c988a6451f7e22541cf012215a062bc5dcf4e77eb56224e3bd5ee345c0d",
+                "changedPixels": 764,
+                "inkPixels": 631
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+                "sourceLength": 5,
+                "resultSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "May remove deposition buildup on e-chuck ceramic ring if desired (See Fig 13)",
+            "sourceSHA": "77d4fe169092cd27d7968a22a82f8d1d89fb867b402aa3d6c555109e95d8706e",
+            "logicalSource": "May remove deposition buildup on e-chuck ceramic ring if desired (See Fig 13)",
+            "logicalSourceSHA": "77d4fe169092cd27d7968a22a82f8d1d89fb867b402aa3d6c555109e95d8706e",
+            "target": "如有需要，可清除靜電吸盤（e-chuck）陶瓷環上堆積的沉積物（見圖 13）。",
+            "targetSHA": "23a7255286ba432e0ed0d50789721d7978065191f982c24ab0da6b86d1db1f37",
+            "boxes": [
+              [
+                154,
+                140,
+                787,
+                161
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "68b0e60a99c0f2f4d4ac06b8b23b665fd6ebce5489e319801ac90b2b54f7194c",
+                "afterCropRGBASHA": "c41fc19404f1c914109954af8c4cf904e65a90707089b5f6ecfbaddd93d8e4d5",
+                "changedPixels": 7237,
+                "inkPixels": 4920
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "77d4fe169092cd27d7968a22a82f8d1d89fb867b402aa3d6c555109e95d8706e",
+                "sourceLength": 77,
+                "resultSHA": "23a7255286ba432e0ed0d50789721d7978065191f982c24ab0da6b86d1db1f37",
+                "unresolved": true
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 12:",
+            "sourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+            "logicalSource": "Step 12:",
+            "logicalSourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+            "target": "步驟 12：",
+            "targetSHA": "75c5819e42be33fde88e2ae546bb558b9e3d0b770f31db7d780254864212f06f",
+            "boxes": [
+              [
+                81,
+                454,
+                159,
+                475
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "ef6696ae3a5e2746ef2d7311cad3c47676d06f1747626b3bc95ef04a073fd8f8",
+                "afterCropRGBASHA": "bb4060e818d77a02b754a625d922b7904e7330ef75cabf5d12adf53d78384ae7",
+                "changedPixels": 795,
+                "inkPixels": 554
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+                "sourceLength": 8,
+                "resultSHA": "75c5819e42be33fde88e2ae546bb558b9e3d0b770f31db7d780254864212f06f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Rinse out UltraSOLV® Sponge in fresh DI water. Prepare Metal ETCH Chamber for FINAL WIPE PROCEDURE by wiping all areas of chamber completely with dampened UltraSOLV® Sponge",
+            "sourceSHA": "1ef42fd96f6e0c61f8ac56b9535800334f27b21449960bc737ed4ec9732695be",
+            "logicalSource": "Rinse out UltraSOLV® Sponge in fresh DI water. Prepare Metal ETCH Chamber for FINAL WIPE PROCEDURE by wiping all areas of chamber completely with dampened UltraSOLV® Sponge",
+            "logicalSourceSHA": "1ef42fd96f6e0c61f8ac56b9535800334f27b21449960bc737ed4ec9732695be",
+            "target": "在新鮮去離子水內沖洗 UltraSOLV® Sponge 無塵清潔海綿，並用沾濕的 UltraSOLV® Sponge 無塵清潔海綿徹底擦拭金屬蝕刻腔室所有區域，準備進行最終擦拭程序。",
+            "targetSHA": "c186bdb11df6dacffc5c9cee59be9e2dc310872ff0e63c85d82c60b7127a0286",
+            "boxes": [
+              [
+                177,
+                452,
+                833,
+                476
+              ],
+              [
+                177,
+                473,
+                834,
+                495
+              ],
+              [
+                177,
+                491,
+                427,
+                515
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d7168e2662927f9a098354b74e863f3234aa62fabc54983e55d9857074a82e05",
+                "afterCropRGBASHA": "8312619b5e5fb7a34066f983119e8ae6340bb37660e73177e992e17a50a47734",
+                "changedPixels": 8113,
+                "inkPixels": 5719
+              },
+              {
+                "originalCropRGBASHA": "bed4d4d12ecc01f7d8b36aa55b7f98afa3cdfd096661a2e98a94d4a2603e9442",
+                "afterCropRGBASHA": "93bf19f099beaa22701ccd8c0d4d18e750b5cd3fc6dc90ec2aa474659bc7aa1e",
+                "changedPixels": 7959,
+                "inkPixels": 5649
+              },
+              {
+                "originalCropRGBASHA": "6454f2e070174ab6fcd1a2181a70fdc7d7bbec6e0dea6948ae8270afb137804e",
+                "afterCropRGBASHA": "270faee7ccab78f29a42563181a7619406199992581096960f01602a75aedf9c",
+                "changedPixels": 2548,
+                "inkPixels": 1192
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "1ef42fd96f6e0c61f8ac56b9535800334f27b21449960bc737ed4ec9732695be",
+                "sourceLength": 172,
+                "resultSHA": "c186bdb11df6dacffc5c9cee59be9e2dc310872ff0e63c85d82c60b7127a0286",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "FINAL WIPE PROCEDURE:",
+            "sourceSHA": "a40a0877b6c9c677ac366926e4284fe104b24cc31ce5b57dbf03696f98ef5f6f",
+            "logicalSource": "FINAL WIPE PROCEDURE:",
+            "logicalSourceSHA": "a40a0877b6c9c677ac366926e4284fe104b24cc31ce5b57dbf03696f98ef5f6f",
+            "target": "最終擦拭程序：",
+            "targetSHA": "4c0e4d99ad48c8e042ef05d2162a38556e0a8361bab7e6c7ae01b2cd3721fb75",
+            "boxes": [
+              [
+                61,
+                570,
+                338,
+                573
+              ],
+              [
+                61,
+                549,
+                347,
+                574
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "0d4fe79de5ac8bd076bb78704a51dd088ad09b54d97b2eb165d949c117d26fd0",
+                "afterCropRGBASHA": "9baa9bd38a86639c84732a737c6499d54ddfc077e88c3d558b5a0b5f306f1291",
+                "changedPixels": 684,
+                "inkPixels": 574
+              },
+              {
+                "originalCropRGBASHA": "6f9306f46d3d663a904e4af66410805b76f558273833ac6a9aaa32401dbd6ba7",
+                "afterCropRGBASHA": "c49954540aecfb7181be4bc31c39a193fdbb5139a2df1e421ae0727bd9f677ec",
+                "changedPixels": 3957,
+                "inkPixels": 2354
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "a40a0877b6c9c677ac366926e4284fe104b24cc31ce5b57dbf03696f98ef5f6f",
+                "sourceLength": 21,
+                "resultSHA": "4c0e4d99ad48c8e042ef05d2162a38556e0a8361bab7e6c7ae01b2cd3721fb75",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "IMPORTANT NOTE",
+            "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "logicalSource": "IMPORTANT NOTE",
+            "logicalSourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "target": "重要提示",
+            "targetSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+            "boxes": [
+              [
+                357,
+                609,
+                555,
+                613
+              ],
+              [
+                357,
+                588,
+                555,
+                613
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6743c3356025924b8b30e57da530d2717e7e3d290146c2f9658621785000bafc",
+                "afterCropRGBASHA": "e7e0cf687b97ba3f06ff752ce9b7f4a481ecccb777ea3074eb485e79e50c4640",
+                "changedPixels": 717,
+                "inkPixels": 368
+              },
+              {
+                "originalCropRGBASHA": "2c92e1502a8252a729ace14fb3d87d1532d1392c9c4f2bcf000dd4eac135570d",
+                "afterCropRGBASHA": "c49c43f9193021ca737e5016d2d34fc2924211fee45329bf4c3a40b3f4ec0e92",
+                "changedPixels": 2858,
+                "inkPixels": 1464
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+                "sourceLength": 14,
+                "resultSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10,
+              11,
+              12,
+              13
+            ],
+            "source": "THE USE OF HT5790S MiraWIPES DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM 2300 METAL ETCH CHAMBER",
+            "sourceSHA": "cda59736097606ad642292c437419cd8cd76f8f96c3855847044167b414e23c6",
+            "logicalSource": "THE USE OF HT5790S MiraWIPES® DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM 2300 METAL ETCH CHAMBER",
+            "logicalSourceSHA": "f197014c112c486be47d3a217ead030964775743e13662c3955f29323389689f",
+            "target": "使用 HT5790S MiraWIPES® 高纖無塵布進行最終擦拭程序，是有效去除 LAM 2300 金屬蝕刻腔室粒子缺陷的關鍵步驟。",
+            "targetSHA": "ce1197728f1e9fa8d77b606144e4755b2f7fc1401b6dac011fc56481625e68b5",
+            "boxes": [
+              [
+                211,
+                635,
+                710,
+                682
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "e7d5a1320974987ab885452b3918f810b845f511ff1c5fd4b480556f4c00dc1f",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "da1693d1267c872e54eb470a29b2f32282a42ced5a910c81e978daeaf5d6362e",
+                "afterCropRGBASHA": "a0df28e8a98c1e0edc6fe2c77d0e1c17cd65e750ab59cce5196c27a4e21b2081",
+                "changedPixels": 14975,
+                "inkPixels": 10797
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "8135ba4e548075604fdf5354279313b4b146d981f54bc057f9eede648cf3d56f",
+                "sourceLength": 28,
+                "resultSHA": "84f82b79cc1eb23ab9173703097d1d0c12bb396002d2886b1590f6b5405992f8",
+                "unresolved": false
+              },
+              {
+                "ordinal": 11,
+                "sourceSHA": "71b82c23e2bba6dce4a0671e3ac278270c26ef15216b4da7b43912681cf4758d",
+                "sourceLength": 38,
+                "resultSHA": "ba5db2469b4e56f24cff163ec1b27b8b8f7f539d5abe7108379bf9c3351315fa",
+                "unresolved": false
+              },
+              {
+                "ordinal": 12,
+                "sourceSHA": "bb18f3956bf1308b8ac71669591d4137f701820653ec40588db370d628ce90b2",
+                "sourceLength": 70,
+                "resultSHA": "be6e5ff106687335e1b519554d5cb6280e60ce68a904c0fa68eb44bb3d993229",
+                "unresolved": false
+              },
+              {
+                "ordinal": 13,
+                "sourceSHA": "9a70ea578052675db2017f420abd536aead72631e0bf8e930023998c6ba179c1",
+                "sourceLength": 23,
+                "resultSHA": "518e0dc2a679ebdc6a0515b90a60de7b1ba69e334d0b72fcbbe294638e76851e",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              14
+            ],
+            "source": "NOTE:",
+            "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "logicalSource": "NOTE:",
+            "logicalSourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "target": "備註：",
+            "targetSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+            "boxes": [
+              [
+                81,
+                734,
+                133,
+                737
+              ],
+              [
+                81,
+                716,
+                140,
+                738
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "1f05d1c396ac2b518b821e8dff47e4a28a5cdadfe2039e4c26b65cdd2b87424b",
+                "afterCropRGBASHA": "fbe7e0f9334b6c16cf76e7a9e5bc3944aa175d6a197ce8ca4de86f564d09486a",
+                "changedPixels": 117,
+                "inkPixels": 155
+              },
+              {
+                "originalCropRGBASHA": "b9989fd773f2131bf56bd568c220081262fc18ada79209061c784ebec67dd7d5",
+                "afterCropRGBASHA": "d9c856d077deb75844f25655ed30c0e99fb7bb722f953a2e37fbfc2439b9d79e",
+                "changedPixels": 718,
+                "inkPixels": 644
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 14,
+                "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+                "sourceLength": 5,
+                "resultSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              15
+            ],
+            "source": "Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure (See Fig 14a & 14b)",
+            "sourceSHA": "e5d0ac1d477f99fd58e35ac29e5d7a332090be9eafe192f9e794159e1cec8a99",
+            "logicalSource": "Figure below shows how much more deposition the Foamtec International MiraWIPE® can remove from a critical surface compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure (See Fig 14a & 14b)",
+            "logicalSourceSHA": "e5d0ac1d477f99fd58e35ac29e5d7a332090be9eafe192f9e794159e1cec8a99",
+            "target": "下圖顯示，相較於廠內標準擦拭布，豐美國際 MiraWIPE® 高纖無塵布能從關鍵表面去除更多沉積物。因此，使用 MiraWIPE® 高纖無塵布 進行最終擦拭，是保養中最關鍵的步驟（見圖 14a、14b）。",
+            "targetSHA": "02ed81eeb1ee50a40a87502d8031e3d068d751a4d54546c1d5f471d835678125",
+            "boxes": [
+              [
+                177,
+                716,
+                847,
+                738
+              ],
+              [
+                177,
+                736,
+                847,
+                760
+              ],
+              [
+                177,
+                758,
+                847,
+                782
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "9e087f12f2e01eec898bde2b2b825087d76b4cafe3c06d94bdc12c88e2df0fab",
+                "afterCropRGBASHA": "489c655724bd715d791ff555f8178984e6c72f996aa5549416c60c2359dc94fb",
+                "changedPixels": 8260,
+                "inkPixels": 6081
+              },
+              {
+                "originalCropRGBASHA": "e4a1adbe08ec1a55697dae4685f9a591eba0aa5e324667c77fa929c271f69099",
+                "afterCropRGBASHA": "0675a99239cc682ddd978e379b327bda4c3279fb5966740d2425e056da52bf75",
+                "changedPixels": 8490,
+                "inkPixels": 6102
+              },
+              {
+                "originalCropRGBASHA": "5f924eabc041496c015bd65a1cb0347a62d4d676036a96ba24b29a5b447ff10a",
+                "afterCropRGBASHA": "78fb91c17ce237ddb438bff90055aec7753c49477f7a5cf844f015554a083d94",
+                "changedPixels": 6365,
+                "inkPixels": 3232
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 15,
+                "sourceSHA": "e5d0ac1d477f99fd58e35ac29e5d7a332090be9eafe192f9e794159e1cec8a99",
+                "sourceLength": 255,
+                "resultSHA": "02ed81eeb1ee50a40a87502d8031e3d068d751a4d54546c1d5f471d835678125",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              16
+            ],
+            "source": "Fig 13: Clean ceramic ring",
+            "sourceSHA": "a794b8b8666319ab977ca5d9430d0f9d8c4b41ff24b55e9bb4f44bfc38886fd4",
+            "logicalSource": "Fig 13: Clean ceramic ring",
+            "logicalSourceSHA": "a794b8b8666319ab977ca5d9430d0f9d8c4b41ff24b55e9bb4f44bfc38886fd4",
+            "target": "圖 13：清潔的陶瓷環。",
+            "targetSHA": "1012442f5c36f2e6b55fc7242dfcf75f8bcbaf26a68644b439de2d875de92b2e",
+            "boxes": [
+              [
+                181,
+                354,
+                389,
+                373
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "b4d08c221982ce9ad30b0b83f5fe532a7a84b655dc20f9a332c196fc6a5e09df",
+                "afterCropRGBASHA": "4d9547c9a7277840ac5bcd8a7aeb5f56d481916839436415577ebf6fc571415b",
+                "changedPixels": 2031,
+                "inkPixels": 1378
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 16,
+                "sourceSHA": "a794b8b8666319ab977ca5d9430d0f9d8c4b41ff24b55e9bb4f44bfc38886fd4",
+                "sourceLength": 26,
+                "resultSHA": "1012442f5c36f2e6b55fc7242dfcf75f8bcbaf26a68644b439de2d875de92b2e",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              17
+            ],
+            "source": "Fig 14b: The last standard fab wiper used to wipe out a chamber",
+            "sourceSHA": "5794019bf00aeb209acd8bcae2c3bf151d1733e46280bf43877d48a2b85cb909",
+            "logicalSource": "Fig 14b: The last standard fab wiper used to wipe out a chamber",
+            "logicalSourceSHA": "5794019bf00aeb209acd8bcae2c3bf151d1733e46280bf43877d48a2b85cb909",
+            "target": "圖 14b：擦拭腔室內部時，最後使用的廠內標準擦拭布。",
+            "targetSHA": "daeb084033d39e6995c7e731714886f3476e8ae7a16317a03287158aec6ac398",
+            "boxes": [
+              [
+                699,
+                892,
+                836,
+                911
+              ],
+              [
+                699,
+                911,
+                844,
+                929
+              ],
+              [
+                699,
+                929,
+                843,
+                947
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "8d04a85d0bf2bce9d4494842c613488608934c6f00919ea04d7292a6ebbdeffb",
+                "afterCropRGBASHA": "bbb69a7a84ee16f29625cab34102891db32b6b81b19dedb4e7d2aada36005601",
+                "changedPixels": 1488,
+                "inkPixels": 1092
+              },
+              {
+                "originalCropRGBASHA": "228a1fdae8f554fee1b3f9329e38975520f2f8097b5354ac585f4121de801f04",
+                "afterCropRGBASHA": "a3900f880b71041cc31fcac01e2127653509c18e76865ab2093635381ce8bd71",
+                "changedPixels": 1493,
+                "inkPixels": 1056
+              },
+              {
+                "originalCropRGBASHA": "2a289bea216b10b33d6b0947b77480c337a087f3958f16df2f54ce7e250d43e2",
+                "afterCropRGBASHA": "09ab13064b0005357c1086de2a337079c2d2f1e1d198b9d3986fd7df439aa769",
+                "changedPixels": 1343,
+                "inkPixels": 948
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 17,
+                "sourceSHA": "5794019bf00aeb209acd8bcae2c3bf151d1733e46280bf43877d48a2b85cb909",
+                "sourceLength": 63,
+                "resultSHA": "daeb084033d39e6995c7e731714886f3476e8ae7a16317a03287158aec6ac398",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              18
+            ],
+            "source": "Fig 14a: What the MiraWIPE® was able to remove, AFTER the standard fab wiper",
+            "sourceSHA": "3e00ed2b17a9e380dbbda08044588d3079f12b1325aa07879101bfcd81194d64",
+            "logicalSource": "Fig 14a: What the MiraWIPE® was able to remove, AFTER the standard fab wiper",
+            "logicalSourceSHA": "3e00ed2b17a9e380dbbda08044588d3079f12b1325aa07879101bfcd81194d64",
+            "target": "圖 14a：先用現場標準擦拭布擦過後，再用高纖無塵布（MiraWIPE®）去除的殘留物。",
+            "targetSHA": "c0c4a6fee790167ccee84a97b63266cd8a88c1347fcf7a5119feb7064337c314",
+            "boxes": [
+              [
+                58,
+                892,
+                205,
+                911
+              ],
+              [
+                58,
+                910,
+                235,
+                929
+              ],
+              [
+                58,
+                929,
+                207,
+                947
+              ],
+              [
+                58,
+                947,
+                203,
+                966
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "07a8d594eb80efa023f0682e6f634a2bba80a5d6c5ae1694bab0f1ef4e2222c4",
+                "afterCropRGBASHA": "583b551e4b2ab4990781d7d710bb2cb811074ee4f8ef1b8fb19b706ce98972a5",
+                "changedPixels": 1583,
+                "inkPixels": 1241
+              },
+              {
+                "originalCropRGBASHA": "c5cc8641a3c72ddd47574e053397415acc2947a7e12753b8370d7b9aca943854",
+                "afterCropRGBASHA": "5e991fab66f7b68a8d3e54b6424f0accbeb07b9f778ac6adb1e1d810cdfa7fb2",
+                "changedPixels": 1951,
+                "inkPixels": 1411
+              },
+              {
+                "originalCropRGBASHA": "1e2294a06c8365422ddd59e93d97c31272978d60e05e4f40c75bb1aca7cbbd93",
+                "afterCropRGBASHA": "30e307d6318a5549eac536ecbdcafbe164ccc7a73dd2016f7dff648cde507494",
+                "changedPixels": 1252,
+                "inkPixels": 862
+              },
+              {
+                "originalCropRGBASHA": "0cd6aa306b2563b5f676c26d76fa57c835aed79774c67305fe0f86cbac38e187",
+                "afterCropRGBASHA": "d5d908f3465822528b2183dd082779487a55a8789bcd2aec2da42117025dd9ab",
+                "changedPixels": 1189,
+                "inkPixels": 704
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 18,
+                "sourceSHA": "3e00ed2b17a9e380dbbda08044588d3079f12b1325aa07879101bfcd81194d64",
+                "sourceLength": 76,
+                "resultSHA": "c0c4a6fee790167ccee84a97b63266cd8a88c1347fcf7a5119feb7064337c314",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              19
+            ],
+            "source": "MiraWIPES® are the KEY STEP for DEFECT REDUCTION and IMPROVED TOOL RECOVERY",
+            "sourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+            "logicalSource": "MiraWIPES® are the KEY STEP for DEFECT REDUCTION and IMPROVED TOOL RECOVERY",
+            "logicalSourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+            "target": "使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。",
+            "targetSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+            "boxes": [
+              [
+                257,
+                1057,
+                674,
+                1082
+              ],
+              [
+                239,
+                1082,
+                693,
+                1106
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "fe6f9e58bb989dd01c2a378874ca58877449bebc2eceeba866d0af5ca6bccd02",
+                "afterCropRGBASHA": "40065fd79f8002eab7193c21979e8d11075233808f4460a5c60b8acfed394e39",
+                "changedPixels": 6443,
+                "inkPixels": 10425
+              },
+              {
+                "originalCropRGBASHA": "6c0a430546459336a97aeb1d779a40584b3c4f881a6e3a42c3d76f9e95c3c16b",
+                "afterCropRGBASHA": "d1f3591ee0248b177cbba649764398511f18d66383b23a05e6a61d7fdf7c2aaa",
+                "changedPixels": 6720,
+                "inkPixels": 10896
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 19,
+                "sourceSHA": "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4",
+                "sourceLength": 75,
+                "resultSHA": "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "provisionalLocalGroup": {
+          "kind": "exact-retained-prior-nonaccepted-raised-mark-local-group-v1",
+          "priorAccepted": false,
+          "priorComplete": false,
+          "productMountedAfterCorrection": false,
+          "oldCaptureSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+          "oldAfterSHA": "4ac44864e3414db44802f48098a366f4ed69b14c62a7dbd1301af679812b043c",
+          "proofSHA": "e7d5a1320974987ab885452b3918f810b845f511ff1c5fd4b480556f4c00dc1f",
+          "proof": {
+            "schema": "retained-local-body-correction-v1",
+            "sourceId": "foamtec-26",
+            "page": 6,
+            "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+            "oldCaptureSHA": "98bfe0eed20cadc1e46b6d8b7c3799ad3a0e7663a83a14ead52d89719dd49f75",
+            "priorBeforeSHA": "0affae7b719a54b2459056ad5a357848b46e428bdb0a7011147aa02e5dbbad7e",
+            "priorAfterSHA": "4ac44864e3414db44802f48098a366f4ed69b14c62a7dbd1301af679812b043c",
+            "afterSHA": "68d049496023f15f1b83a505e2f224d3c287604006e0a7d0da67a852392ca322",
+            "sourceOnly": true,
+            "localCapture": true,
+            "paintAuthority": false,
+            "saveAuthority": false,
+            "automaticStore": false,
+            "accepted": false,
+            "complete": false,
+            "exteriorChanged": 0,
+            "totalChanged": 17762,
+            "rows": [
+              {
+                "ordinals": [
+                  10,
+                  11,
+                  12,
+                  13
+                ],
+                "sources": [
+                  "THE USE OF HT5790S MiraWIPES",
+                  "DURING FINAL WIPE PORTION OF PROCEDURE",
+                  "IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM",
+                  "2300 METAL ETCH CHAMBER"
+                ],
+                "oldTargets": [
+                  "使用 HT5790S MiraWIPES 高纖無塵布，",
+                  "進行最終擦拭程序，",
+                  "是有效去除 LAM",
+                  "2300 金屬蝕刻腔室的粒子缺陷的關鍵步驟。"
+                ],
+                "sourceGroupSHA": "cda59736097606ad642292c437419cd8cd76f8f96c3855847044167b414e23c6",
+                "newSource": "THE USE OF HT5790S MiraWIPES® DURING FINAL WIPE PORTION OF PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE LAM 2300 METAL ETCH CHAMBER",
+                "newSourceSHA": "f197014c112c486be47d3a217ead030964775743e13662c3955f29323389689f",
+                "newTarget": "使用 HT5790S MiraWIPES® 高纖無塵布進行最終擦拭程序，是有效去除 LAM 2300 金屬蝕刻腔室粒子缺陷的關鍵步驟。",
+                "newTargetSHA": "ce1197728f1e9fa8d77b606144e4755b2f7fc1401b6dac011fc56481625e68b5",
+                "localRect": [
+                  84,
+                  623,
+                  844,
+                  694
+                ],
+                "oldBoxes": [
+                  [
+                    86,
+                    633,
+                    391,
+                    654
+                  ],
+                  [
+                    404,
+                    633,
+                    842,
+                    654
+                  ],
+                  [
+                    87,
+                    652,
+                    842,
+                    674
+                  ],
+                  [
+                    331,
+                    672,
+                    597,
+                    693
+                  ]
+                ],
+                "actualTargetBox": [
+                  211,
+                  635,
+                  710,
+                  682
+                ],
+                "actualFont": [
+                  "Noto Sans CJK TC",
+                  "Bold"
+                ],
+                "fontSize": 19,
+                "styleRoles": {
+                  "ink": [
+                    0,
+                    112,
+                    192
+                  ],
+                  "bold": true,
+                  "underline": [
+                    "HT5790S",
+                    "粒子缺陷"
+                  ],
+                  "registeredMark": {
+                    "rawOrdinal": 31,
+                    "text": "®",
+                    "transform": [
+                      7.98,
+                      0,
+                      0,
+                      7.98,
+                      257.28,
+                      372.6
+                    ],
+                    "width": 7.41342,
+                    "height": 7.98,
+                    "role": "raised-registered-mark-of-immediately-preceding-MiraWIPES",
+                    "sourceOwnerRawOrdinals": [
+                      28,
+                      30,
+                      31,
+                      32,
+                      33,
+                      34
+                    ],
+                    "oldPixelScope": [
+                      388,
+                      622,
+                      403,
+                      641
+                    ],
+                    "beforeInkSHA": "0d97c84430d56ab03d0d44313fd766eb5e8b8608b62906ea4412e70ea873baf0",
+                    "oldInkSHA": "24065da85280a2c1e3a12189e239a0b9b712be1a3421866de99bbcd04c0bae75"
+                  }
+                },
+                "targetLines": [
+                  "使用 HT5790S MiraWIPES® 高纖無塵布進行最終擦拭程序，",
+                  "是有效去除 LAM 2300 金屬蝕刻腔室粒子缺陷的關鍵步驟。"
+                ],
+                "oldInk": 9525,
+                "targetInk": 11426,
+                "changed": 17762,
+                "outsideOwnerInk": 0,
+                "sourceMembershipChanged": true
+              }
+            ]
+          },
+          "sourceRole": "independent-raw-registered-mark-owner",
+          "sourceOnly": true,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "automaticStore": false
+        },
+        "oldBodySHA": "dd4f6ac91917e0a4ba5099612ab084c8df74762057f259dd622d410033ce8972",
+        "oldImageSHA": "76abf34b808a9195ea9f671790707a544498a9f9edbd6f8e38f3d20d39f62760",
+        "retrospectiveProofSHA": "3a3a4cb03e736b2fc2d9f91963c3352af4af248a73ea2cab342e643abfe660a3"
+      }
+    ]
+  },
+  {
+    "schema": "exact-retained-source-derived-searchable-archive-v1",
+    "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+    "rawBytes": 1433086,
+    "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+    "sourceCaptureSHA": "2f7ac2857829bdcc1e62758133a0d36921e6be41b3663979ee3575ed064e3664",
+    "nativeSkeletonSHA": "2e60e165b8ae4c97ecb3207568001c0f2965614e82032548b196f9c2b96bf214",
+    "documentPageCount": 9,
+    "basePackageSHA": "055d4aa51123986c8250d4822c9ee25749ad8fa3398b56770124c85a0d3d57c8",
+    "sourceOnly": true,
+    "automaticStore": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pages": [
+      {
+        "page": 5,
+        "basePackageSHA": "055d4aa51123986c8250d4822c9ee25749ad8fa3398b56770124c85a0d3d57c8",
+        "beforeSHA": "5eda43d2427a18278e9a267c0e3b60128b543f032e5aeb3ffcbc9a5b6b1fa312",
+        "afterSHA": "37dc155e5a420ecb5b736eea8fca04cbcd148e655c93ec1aaa9f3b3980965e47",
+        "width": 928,
+        "height": 1200,
+        "sourceMemberCount": 13,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "2d2bb155ae67ea8aca61252bdd7a208e7d270e5129aff4d6d8a1ea813e2c381c",
+          "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+          "3b7e2b6a8a2b87630dbf449db3f3dfa992ad951b5fbbe6bc7b67e0e59b5207c0"
+        ],
+        "photoOnly": true,
+        "photoSource": {
+          "id": "foamtec-23",
+          "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+          "sourceBytes": 1433086,
+          "pageCount": 9,
+          "page": 5,
+          "rotation": 0,
+          "sourceOnly": true,
+          "semanticApproved": false,
+          "automaticStore": false,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "inventory": {
+            "vector": true,
+            "annotation": false,
+            "annotationCount": 0,
+            "annotationUnknown": false,
+            "rasterCount": 4,
+            "tiny": 0,
+            "unboundRaster": false,
+            "needsQuickScan": true
+          },
+          "objects": [
+            {
+              "xref": 26,
+              "operatorIndex": 113,
+              "width": 482,
+              "height": 418,
+              "box": [
+                38.58,
+                500.88,
+                196.44,
+                637.6800000000001
+              ],
+              "rgbaSHA": "dd6486541dadd6d8aa62c8e06745d250fe5667f4889c90fc2e5e35bbaa3bb67a",
+              "originalRGBSHA": "1642532e6a4345b7b7bf5adc2b2f77a548ee736093fe806e36a8721b35f0d415",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            },
+            {
+              "xref": 27,
+              "operatorIndex": 120,
+              "width": 482,
+              "height": 418,
+              "box": [
+                218.58,
+                500.88,
+                376.44000000000005,
+                637.6800000000001
+              ],
+              "rgbaSHA": "2feab683f2e16d88e3d1041584d0956d371e9e60daa9fd48b40f9314483b6ba7",
+              "originalRGBSHA": "e08aa64d9c476e90a6085863735502be74917589ce0686fb4f9408b78219b887",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            },
+            {
+              "xref": 28,
+              "operatorIndex": 126,
+              "width": 482,
+              "height": 418,
+              "box": [
+                400.08,
+                500.88,
+                557.94,
+                637.6800000000001
+              ],
+              "rgbaSHA": "8d2f1e49c021a519e04c976a78cd83504ef12f9234941b0b34d3e44365455b45",
+              "originalRGBSHA": "e766c477322481ecb1203812d21cceb6c2f2614ba93be912077d22574e0f3396",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            },
+            {
+              "xref": 29,
+              "operatorIndex": 132,
+              "width": 566,
+              "height": 440,
+              "box": [
+                337.08,
+                237,
+                522.24,
+                381
+              ],
+              "rgbaSHA": "b463b6e373d7fbe8aff5c1b806f20572e51c2ba31bd948815a7d2ad116483221",
+              "originalRGBSHA": "7e8c04a2bfda38058b6756decf18849ba57f10cd743a3df76fbb92c1aff8dc11",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            }
+          ],
+          "vectorReview": {
+            "disposition": "native-callout-outline-arrow-underline-only",
+            "count": 22,
+            "sourcePathSHA": "84f4191ce3d7e36663dde22fa986b30129cf741bd30a2702168d02cba6d1b5f3"
+          },
+          "sourceReviewEvidence": {
+            "assetIndexSHA": "6d961dce36fba3d20da6b19e373daa5825eafdaa8782b268dd37b5c39418c90b",
+            "vectorRoleCandidatesSHA": "e0ddb699325e36239c09c3cf6eeab01f191752d451c5870452782649e38701fa",
+            "actualPhotoRoleCount": 4
+          }
+        },
+        "photos": [
+          {
+            "xref": 26,
+            "assetSHA": "dd6486541dadd6d8aa62c8e06745d250fe5667f4889c90fc2e5e35bbaa3bb67a",
+            "rect": [
+              59,
+              234,
+              297,
+              441
+            ],
+            "interiorPixelBox": [
+              59,
+              234,
+              297,
+              441
+            ],
+            "sourceCropRGBASHA": "708df845382f62de87617ac8495ada5b3c4096f205ff612d0e5c04d4ba562f23",
+            "afterCropRGBASHA": "708df845382f62de87617ac8495ada5b3c4096f205ff612d0e5c04d4ba562f23",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 27,
+            "assetSHA": "2feab683f2e16d88e3d1041584d0956d371e9e60daa9fd48b40f9314483b6ba7",
+            "rect": [
+              332,
+              234,
+              570,
+              441
+            ],
+            "interiorPixelBox": [
+              332,
+              234,
+              570,
+              441
+            ],
+            "sourceCropRGBASHA": "22ce7dfe5bea98e8db494a1d88a4b81748822bf175847b3d42bdfec70610d9b6",
+            "afterCropRGBASHA": "22ce7dfe5bea98e8db494a1d88a4b81748822bf175847b3d42bdfec70610d9b6",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 28,
+            "assetSHA": "8d2f1e49c021a519e04c976a78cd83504ef12f9234941b0b34d3e44365455b45",
+            "rect": [
+              607,
+              234,
+              845,
+              441
+            ],
+            "interiorPixelBox": [
+              607,
+              234,
+              845,
+              441
+            ],
+            "sourceCropRGBASHA": "21ec3a6f41aef84e17ac38f10db3aac88e782ba5095409785905df12dc733027",
+            "afterCropRGBASHA": "21ec3a6f41aef84e17ac38f10db3aac88e782ba5095409785905df12dc733027",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 29,
+            "assetSHA": "b463b6e373d7fbe8aff5c1b806f20572e51c2ba31bd948815a7d2ad116483221",
+            "rect": [
+              511,
+              623,
+              791,
+              840
+            ],
+            "interiorPixelBox": [
+              511,
+              623,
+              791,
+              840
+            ],
+            "sourceCropRGBASHA": "a612827172f68f7ab05ad8d9346eaf2dd297fe83a7f54db44ce91b31ca3de84f",
+            "afterCropRGBASHA": "a612827172f68f7ab05ad8d9346eaf2dd297fe83a7f54db44ce91b31ca3de84f",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                54,
+                59,
+                247,
+                75
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "ce3b8ba883c5a78c43415c45420d187e209f46195e384641716ae5aa11b34fb3",
+                "afterCropRGBASHA": "ce3b8ba883c5a78c43415c45420d187e209f46195e384641716ae5aa11b34fb3",
+                "changedPixels": 0,
+                "inkPixels": 1277
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                611,
+                55,
+                873,
+                75
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "7abbcb7197d34b32e9a4e50cb4f89df5e43846eab48defe06a64cbd2e36b7088",
+                "afterCropRGBASHA": "30259552678694262455251dbff5fd78508e7de081bc32d435c27b45e5232f86",
+                "changedPixels": 2713,
+                "inkPixels": 1648
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "LAM 2300 EXELAN FLEX OXIDE ETCH PM PROCEDURE (CONT’D):",
+            "sourceSHA": "eb5e627ec4aa5b70b31d1484ef79c34445368aff00b63e0ca23b4dbaf20c8fc2",
+            "logicalSource": "LAM 2300 EXELAN FLEX OXIDE ETCH PM PROCEDURE (CONT’D):",
+            "logicalSourceSHA": "eb5e627ec4aa5b70b31d1484ef79c34445368aff00b63e0ca23b4dbaf20c8fc2",
+            "target": "LAM 2300 EXELAN FLEX 氧化物蝕刻設備預防保養流程（續）：",
+            "targetSHA": "593572e6eceb7375940a65e67587b9786161361249f221001a273c41023b821c",
+            "boxes": [
+              [
+                55,
+                116,
+                565,
+                120
+              ],
+              [
+                55,
+                100,
+                565,
+                120
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "368685b3092447050fca3e43aab8d47d02a15f148c297e18b6b6183bf143c72f",
+                "afterCropRGBASHA": "5cfbee8f5727cebbffc41ec5bad6db3933bd3b989ab8c741d0967d8b0a55d63f",
+                "changedPixels": 1749,
+                "inkPixels": 1725
+              },
+              {
+                "originalCropRGBASHA": "a9a42764a8bf52e0b806682a5ff43df42aec01b4dd030c7ddf5726dc9f273076",
+                "afterCropRGBASHA": "a69975943ad4673e54786f4b66c66c7b028bb7ed571bcbda5dd1d4b0e20c8325",
+                "changedPixels": 7525,
+                "inkPixels": 6404
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "eb5e627ec4aa5b70b31d1484ef79c34445368aff00b63e0ca23b4dbaf20c8fc2",
+                "sourceLength": 54,
+                "resultSHA": "593572e6eceb7375940a65e67587b9786161361249f221001a273c41023b821c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "LAM 2300 Exelan Flex OXIDE ETCH PM Procedure 030111.docx",
+            "sourceSHA": "461b4fafc9e35d7ee5372795d0263c80966e6fe85875cd6c1372679f12ec30d2",
+            "logicalSource": "LAM 2300 Exelan Flex OXIDE ETCH PM Procedure 030111.docx",
+            "logicalSourceSHA": "461b4fafc9e35d7ee5372795d0263c80966e6fe85875cd6c1372679f12ec30d2",
+            "target": "LAM 2300 Exelan Flex OXIDE ETCH PM Procedure 030111.docx",
+            "targetSHA": "461b4fafc9e35d7ee5372795d0263c80966e6fe85875cd6c1372679f12ec30d2",
+            "boxes": [
+              [
+                56,
+                1134,
+                407,
+                1143
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "86ede3cb41e3b0e68ae44023fe427271938417cde769724f5b179aaecd4f0ed3",
+                "afterCropRGBASHA": "86ede3cb41e3b0e68ae44023fe427271938417cde769724f5b179aaecd4f0ed3",
+                "changedPixels": 0,
+                "inkPixels": 1491
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "461b4fafc9e35d7ee5372795d0263c80966e6fe85875cd6c1372679f12ec30d2",
+                "sourceLength": 56,
+                "resultSHA": "461b4fafc9e35d7ee5372795d0263c80966e6fe85875cd6c1372679f12ec30d2",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "Step 8:",
+            "sourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+            "logicalSource": "Step 8:",
+            "logicalSourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+            "target": "步驟 8：",
+            "targetSHA": "c9eb2e55fe86b0d128ffe746f15b51eccdc62f1040c13f4bda0927f7cbee3ac9",
+            "boxes": [
+              [
+                89,
+                143,
+                142,
+                159
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "7860ddc03add24597650aa64743bff64421d14598afef6cf5a84f2c93aae39f7",
+                "afterCropRGBASHA": "0b97613adb79353b09041a5cb7ba545e6dd69b2e31de80f839d6b678b4c2977c",
+                "changedPixels": 607,
+                "inkPixels": 436
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+                "sourceLength": 7,
+                "resultSHA": "c9eb2e55fe86b0d128ffe746f15b51eccdc62f1040c13f4bda0927f7cbee3ac9",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "Continue to repeat this SCRUB – WIPE – RINSE procedure outlined in steps 4 thru 7 for the remainder of the LAM 2300 Oxide ETCH parts (See Fig 14, 15 & 16)",
+            "sourceSHA": "bf963d4bc1f8dd4ae5c17ac7c67ece2e3d236b2a821d7a0f9f0c2475004fd0f6",
+            "logicalSource": "Continue to repeat this SCRUB – WIPE – RINSE procedure outlined in steps 4 thru 7 for the remainder of the LAM 2300 Oxide ETCH parts (See Fig 14, 15 & 16)",
+            "logicalSourceSHA": "bf963d4bc1f8dd4ae5c17ac7c67ece2e3d236b2a821d7a0f9f0c2475004fd0f6",
+            "target": "持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件其餘區域（見圖 14、15、16）。",
+            "targetSHA": "ea7351b8eddc3f200251691da3be33946410e1b534e4c283ae073972cdf9b7b4",
+            "boxes": [
+              [
+                190,
+                141,
+                816,
+                181
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "3b7e2b6a8a2b87630dbf449db3f3dfa992ad951b5fbbe6bc7b67e0e59b5207c0",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "dfd204237ac4efee1478585c6ad7c23b6fcae6151287abbf07546015d2a90078",
+                "afterCropRGBASHA": "44e94f0f6da10bb5830d7e7b2d41409c74c62e1a96061cf99dc09a7ac466d9fe",
+                "changedPixels": 11923,
+                "inkPixels": 7101
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "bf963d4bc1f8dd4ae5c17ac7c67ece2e3d236b2a821d7a0f9f0c2475004fd0f6",
+                "sourceLength": 154,
+                "resultSHA": "ea7351b8eddc3f200251691da3be33946410e1b534e4c283ae073972cdf9b7b4",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 9:",
+            "sourceSHA": "1cc979d854eed069bfe33f43d3ad626670811268c9ff8d25fd179d322f9f88ef",
+            "logicalSource": "Step 9:",
+            "logicalSourceSHA": "1cc979d854eed069bfe33f43d3ad626670811268c9ff8d25fd179d322f9f88ef",
+            "target": "步驟 9：",
+            "targetSHA": "441f76cded1b5f4f4d1e14722ebfbb53bea1abe3e5a396d7f1e28edd8fe99a36",
+            "boxes": [
+              [
+                89,
+                575,
+                142,
+                591
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "778015bb3d4e80fd67eb267df272d56da21252db1229577cd96a17d69a7c74dd",
+                "afterCropRGBASHA": "c0a88b938055139f9cbff78573ed9a9095206d5b0eb3d1c3aa84ea742bc02eae",
+                "changedPixels": 615,
+                "inkPixels": 456
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "1cc979d854eed069bfe33f43d3ad626670811268c9ff8d25fd179d322f9f88ef",
+                "sourceLength": 7,
+                "resultSHA": "441f76cded1b5f4f4d1e14722ebfbb53bea1abe3e5a396d7f1e28edd8fe99a36",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Using same technique described above, take 800 Grit Diamond ScrubPAD and gently remove dark build-up on heater coils (See Fig 17)",
+            "sourceSHA": "e09d193f16c201ccd347356ca7ee9fc8d5d738b3068ca2278262d6370e7141e6",
+            "logicalSource": "Using same technique described above, take 800 Grit Diamond ScrubPAD and gently remove dark build-up on heater coils (See Fig 17)",
+            "logicalSourceSHA": "e09d193f16c201ccd347356ca7ee9fc8d5d738b3068ca2278262d6370e7141e6",
+            "target": "使用上述相同技術，取 800 Grit Diamond ScrubPAD 鑽石研磨墊，輕柔去除加熱線圈上的深色累積物（見圖 17）。",
+            "targetSHA": "7ae8ec55ee709b80c2d276f3838c2647d499c4dd739eaacd1fe7f2381de9a82b",
+            "boxes": [
+              [
+                191,
+                573,
+                852,
+                594
+              ],
+              [
+                192,
+                593,
+                437,
+                611
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "a112ea1a2a6ad6c376d1d9b24aee1e60b756a0b36f7daaf994f87f5f8b44be39",
+                "afterCropRGBASHA": "797bda5564e2b866c2ff2b247922d090db873308322abcbb27934d73f0276324",
+                "changedPixels": 7299,
+                "inkPixels": 5133
+              },
+              {
+                "originalCropRGBASHA": "bcfc3c345036999ce721d06adc46d4e395c21dda765a2a08d6f0cebd1f914427",
+                "afterCropRGBASHA": "c9b5f31e858fa357af93a8b5ab7753a87a1421f0a9691242b909445c91af2b04",
+                "changedPixels": 2801,
+                "inkPixels": 1925
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "e09d193f16c201ccd347356ca7ee9fc8d5d738b3068ca2278262d6370e7141e6",
+                "sourceLength": 129,
+                "resultSHA": "7ae8ec55ee709b80c2d276f3838c2647d499c4dd739eaacd1fe7f2381de9a82b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "IMPORTANT NOTE",
+            "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "logicalSource": "IMPORTANT NOTE",
+            "logicalSourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "target": "重要提示",
+            "targetSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+            "boxes": [
+              [
+                371,
+                903,
+                445,
+                907
+              ],
+              [
+                371,
+                887,
+                445,
+                907
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "574af5f9d96f45b69d8a3f8d33f6acbb376926e47f603f054ea0257ef9b1cf34",
+                "afterCropRGBASHA": "fe160abca47cee4069e07758afbccba4fc22ff73b738aa3690869de35154d25c",
+                "changedPixels": 209,
+                "inkPixels": 277
+              },
+              {
+                "originalCropRGBASHA": "647b3baf5680311791f8b98f9c25c1ffca8df0a0d96170e13b6a3e1ca90e85c2",
+                "afterCropRGBASHA": "0abf6bc45796002ff01aee6339e4d313018835841f1612899a6beaa66c350eed",
+                "changedPixels": 1145,
+                "inkPixels": 1095
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+                "sourceLength": 14,
+                "resultSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY, FOAMTEC INTERNATIONAL WIPE DOWN PROCEDURE MUST BE FOLLOWED WITH ALL HT5790S MiraWIPES® AND HT1511FC MiraSWABS®. THE MICRO-FIBER CHARACTERISTICS OF THESE PRODUCTS HELP REMOVE MORE DEPOSITION FROM",
+            "sourceSHA": "4e4d1f59b65cc702bc4ddb11a0d7107101499f31402e6bf8729a783de728794d",
+            "logicalSource": "IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY, FOAMTEC INTERNATIONAL WIPE DOWN PROCEDURE MUST BE FOLLOWED WITH ALL HT5790S MiraWIPES® AND HT1511FC MiraSWABS®. THE MICRO-FIBER CHARACTERISTICS OF THESE PRODUCTS HELP REMOVE MORE DEPOSITION FROM",
+            "logicalSourceSHA": "4e4d1f59b65cc702bc4ddb11a0d7107101499f31402e6bf8729a783de728794d",
+            "target": "為有助於機台有效復機，務必使用 HT5790S MiraWIPES® 高纖無塵布與 HT1511FC MiraSWABS® 超細纖維無塵清潔棉棒，遵循豐美國際擦拭程序。這些產品的超細纖維特性有助於自",
+            "targetSHA": "cd6316efdc1351acf1d3ba416e55734f016213007b1a02cc4841efef3c5f04cf",
+            "boxes": [
+              [
+                145,
+                968,
+                772,
+                988
+              ],
+              [
+                117,
+                986,
+                797,
+                1008
+              ],
+              [
+                130,
+                1023,
+                214,
+                1027
+              ],
+              [
+                130,
+                1004,
+                478,
+                1027
+              ],
+              [
+                130,
+                1026,
+                478,
+                1027
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "8e06a29ef385078813a33954c43396b22b7735b96e7b71b0e51d9520247ce1bb",
+                "afterCropRGBASHA": "1c6f6b7e696e85ac7c8c3dab5732dbb7d614cea26a51b44b8afc1dafeb8eb9d1",
+                "changedPixels": 8002,
+                "inkPixels": 6305
+              },
+              {
+                "originalCropRGBASHA": "3ca22f8c4fe22c50282243f3dca31921b47f87626cc7f90f39108e91d72f0406",
+                "afterCropRGBASHA": "78cf66b3cf54486e9faa6cf8186da887e3e13d81d07dea9357ee33047836cfec",
+                "changedPixels": 9040,
+                "inkPixels": 7512
+              },
+              {
+                "originalCropRGBASHA": "4ea36e580a69afef408456ea99f3e28f75dfd98385e21704b8b62032dfcf631b",
+                "afterCropRGBASHA": "b2073c4140f853ec93905c211faffd36d19f59416300af9ee5f092cdf68f2bc5",
+                "changedPixels": 322,
+                "inkPixels": 194
+              },
+              {
+                "originalCropRGBASHA": "88a73c0f66d1fe6b65cc960f4c3819901eb720ba036ca06f96e6ea17ff589b7b",
+                "afterCropRGBASHA": "0ce2668143c127b07c464e64d590aa5773f395657b9e052d22eb39dc1864a579",
+                "changedPixels": 4725,
+                "inkPixels": 3438
+              },
+              {
+                "originalCropRGBASHA": "630c29e4148046fb58988b85baad8454483dcbfda531c88d1a3209f8da9e114b",
+                "afterCropRGBASHA": "4c8e64c09f9d078348ed22f5be648bec05c2c45362ca95e37ff5770743124327",
+                "changedPixels": 180,
+                "inkPixels": 179
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "4e4d1f59b65cc702bc4ddb11a0d7107101499f31402e6bf8729a783de728794d",
+                "sourceLength": 244,
+                "resultSHA": "cd6316efdc1351acf1d3ba416e55734f016213007b1a02cc4841efef3c5f04cf",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "THE PARTS THAN ANY OTHER STANDARD FAB WIPER",
+            "sourceSHA": "d782a48c05ab22a57d9bd177b74ce813685e9146c7d6a4a5a1f017dcbfe6f577",
+            "logicalSource": "THE PARTS THAN ANY OTHER STANDARD FAB WIPER",
+            "logicalSourceSHA": "d782a48c05ab22a57d9bd177b74ce813685e9146c7d6a4a5a1f017dcbfe6f577",
+            "target": "零件上去除比任何一般廠內擦拭布更多的沉積物。",
+            "targetSHA": "89a06f407f1d34e42fac02ceaebd0023e8329763967abe5ec336e6a46aae36fb",
+            "boxes": [
+              [
+                215,
+                1046,
+                609,
+                1065
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "0baa5a87228d9ffdef6f178584adf9c7d8a009e81a7f36fbd64796d1db5dbf02",
+                "afterCropRGBASHA": "2ed8e4cc2fdc64af77d80a155db1ad0d1567b286037b51590a16f8d75b9d1c59",
+                "changedPixels": 5028,
+                "inkPixels": 4253
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "d782a48c05ab22a57d9bd177b74ce813685e9146c7d6a4a5a1f017dcbfe6f577",
+                "sourceLength": 43,
+                "resultSHA": "89a06f407f1d34e42fac02ceaebd0023e8329763967abe5ec336e6a46aae36fb",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Fig 14, 15 & 16: Continuing SCRUB – WIPE – RINSE procedure on remaining Oxide ETCH Chamber parts",
+            "sourceSHA": "87c9234e32bfd29b526a513142bfa9f60d7521726c32f25849b4254034d850a4",
+            "logicalSource": "Fig 14, 15 & 16: Continuing SCRUB – WIPE – RINSE procedure on remaining Oxide ETCH Chamber parts",
+            "logicalSourceSHA": "87c9234e32bfd29b526a513142bfa9f60d7521726c32f25849b4254034d850a4",
+            "target": "圖 14、15、16：繼續對氧化物蝕刻腔室的其餘零件依序刷洗、擦拭、沖洗。",
+            "targetSHA": "e5d569a62d6510265aea9c958f8cb15d11abc0ecb5fcb7285793d2c65958d305",
+            "boxes": [
+              [
+                317,
+                474,
+                617,
+                491
+              ],
+              [
+                318,
+                493,
+                525,
+                509
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "64db905c6ecd882225400ca237cdcfec6363e23aa9a909d99ae4832e04ab1a09",
+                "afterCropRGBASHA": "15469bdc3eabb5fa1bc4edbaa364c4bf3deac3654131e53715d4e76a67804505",
+                "changedPixels": 3243,
+                "inkPixels": 2481
+              },
+              {
+                "originalCropRGBASHA": "e58a2a7618aa293fb9b07f33949ca193a5cf2ead0208cc63cda1280b5d705b66",
+                "afterCropRGBASHA": "6c55cd250532b0d325d82aa1b14aeaa646dc811a19eb572d3f833d1f093154ac",
+                "changedPixels": 2078,
+                "inkPixels": 1438
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "87c9234e32bfd29b526a513142bfa9f60d7521726c32f25849b4254034d850a4",
+                "sourceLength": 96,
+                "resultSHA": "e5d569a62d6510265aea9c958f8cb15d11abc0ecb5fcb7285793d2c65958d305",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "Fig 17: 800 Grit Diamond ScrubPAD removing build-up on heater coils",
+            "sourceSHA": "b00ee2c0d1f4c989f4dd45230f3b83058902182160408e5279948d6f6d1d7efd",
+            "logicalSource": "Fig 17: 800 Grit Diamond ScrubPAD removing build-up on heater coils",
+            "logicalSourceSHA": "b00ee2c0d1f4c989f4dd45230f3b83058902182160408e5279948d6f6d1d7efd",
+            "target": "圖 17：用 800 Grit 鑽石研磨墊（Diamond ScrubPAD）清除加熱線圈上堆積的沉積物。",
+            "targetSHA": "20596790f1274cf6f86633f010d44b1edb826d8c4f92a801ae673537279532ce",
+            "boxes": [
+              [
+                181,
+                754,
+                370,
+                769
+              ],
+              [
+                182,
+                772,
+                391,
+                786
+              ],
+              [
+                182,
+                791,
+                282,
+                804
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d1679538b8ae9ffd966b65341f6cb0f2073ec4c4fad08bf7792728ea5f24cade",
+                "afterCropRGBASHA": "031327b907bd03ff1621df6deacedb7bc72c78c6098c1797d4a3301353780867",
+                "changedPixels": 1826,
+                "inkPixels": 1359
+              },
+              {
+                "originalCropRGBASHA": "3ac9f02f091e2651e38ea6a4e24963f3c90df713309042a0d51fc0ffd5da2611",
+                "afterCropRGBASHA": "859e795a09875ad06663383c829733fee45922b91c08c4de0f04843074376b62",
+                "changedPixels": 1838,
+                "inkPixels": 1332
+              },
+              {
+                "originalCropRGBASHA": "bbbfb1db717cef72d090d73b364286f5b06ecbf83dad63ef3c6ef9ebf99c53cb",
+                "afterCropRGBASHA": "5c04a143b3edda28e6ed6e515d3bf3fabea8c4131a40aaf461a9e4de000f805e",
+                "changedPixels": 973,
+                "inkPixels": 728
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "b00ee2c0d1f4c989f4dd45230f3b83058902182160408e5279948d6f6d1d7efd",
+                "sourceLength": 67,
+                "resultSHA": "20596790f1274cf6f86633f010d44b1edb826d8c4f92a801ae673537279532ce",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "effectiveTailArchive": {
+          "kind": "exact-current-authored-tail-local-archive-v1",
+          "priorAccepted": false,
+          "priorComplete": false,
+          "productMountedAfterCorrection": false,
+          "oldCaptureSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+          "oldAfterSHA": "ef1965024403449dcbc1f95900db5bc38f075e0536f5b0a50019a27b682be64e",
+          "proofSHA": "3b7e2b6a8a2b87630dbf449db3f3dfa992ad951b5fbbe6bc7b67e0e59b5207c0",
+          "proof": {
+            "schema": "retained-local-body-correction-v1",
+            "sourceId": "foamtec-23",
+            "page": 5,
+            "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+            "oldCaptureSHA": "750652509125502c8272aa1d8b45d223a30912b594918222ab30fc925d22e99e",
+            "priorBeforeSHA": "5eda43d2427a18278e9a267c0e3b60128b543f032e5aeb3ffcbc9a5b6b1fa312",
+            "priorAfterSHA": "ef1965024403449dcbc1f95900db5bc38f075e0536f5b0a50019a27b682be64e",
+            "afterSHA": "37dc155e5a420ecb5b736eea8fca04cbcd148e655c93ec1aaa9f3b3980965e47",
+            "sourceOnly": true,
+            "localCapture": true,
+            "paintAuthority": false,
+            "saveAuthority": false,
+            "automaticStore": false,
+            "accepted": false,
+            "complete": false,
+            "graphicHold": "independent original graphic review unresolved",
+            "exteriorChanged": 0,
+            "totalChanged": 11453,
+            "rows": [
+              {
+                "ordinals": [
+                  5
+                ],
+                "sources": [
+                  "Continue to repeat this SCRUB – WIPE – RINSE procedure outlined in steps 4 thru 7 for the remainder of the LAM 2300 Oxide ETCH parts (See Fig 14, 15"
+                ],
+                "oldTargets": [
+                  "持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件 其餘區域（見圖 14、15）。"
+                ],
+                "newSource": "Continue to repeat this SCRUB – WIPE – RINSE procedure outlined in steps 4 thru 7 for the remainder of the LAM 2300 Oxide ETCH parts (See Fig 14, 15 & 16)",
+                "newSourceSHA": "bf963d4bc1f8dd4ae5c17ac7c67ece2e3d236b2a821d7a0f9f0c2475004fd0f6",
+                "newTarget": "持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件其餘區域（見圖 14、15、16）。",
+                "newTargetSHA": "ea7351b8eddc3f200251691da3be33946410e1b534e4c283ae073972cdf9b7b4",
+                "localRect": [
+                  190,
+                  140,
+                  833,
+                  202
+                ],
+                "oldBoxes": [
+                  [
+                    190,
+                    140,
+                    833,
+                    162
+                  ],
+                  [
+                    190,
+                    160,
+                    833,
+                    182
+                  ]
+                ],
+                "actualTargetBox": [
+                  190,
+                  141,
+                  816,
+                  181
+                ],
+                "actualFont": [
+                  "Noto Sans CJK TC",
+                  "Regular"
+                ],
+                "fontSize": 18,
+                "styleRoles": [
+                  [
+                    "刷洗、擦拭、沖洗",
+                    [
+                      0,
+                      0,
+                      0
+                    ],
+                    true,
+                    false
+                  ]
+                ],
+                "targetLines": [
+                  "持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻",
+                  "零件其餘區域（見圖 14、15、16）。"
+                ],
+                "oldInk": 8414,
+                "targetInk": 7715,
+                "changed": 11453,
+                "outsideOwnerInk": 0,
+                "sourceMembershipChanged": true
+              }
+            ]
+          },
+          "excludedSupport": [
+            {
+              "ordinal": 9,
+              "oldBox": [
+                80,
+                1026,
+                838,
+                1047
+              ],
+              "actualOwnerOrdinal": 10,
+              "blankBand": [
+                80,
+                1038,
+                838,
+                1046
+              ],
+              "nextActualInkY": 1046,
+              "connectedDownwardComponents": 10,
+              "cropSHA": "1cb8a3b22bde94242559a037bad535ceb4a741a8091834db72a2eb61ffc944ff",
+              "disposition": "blank-old-support-tail-next-owner-ink"
+            }
+          ],
+          "sourceOnly": true,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "automaticStore": false,
+          "effectiveBodySHA": "d6fcfe8b0e6e58a5c75985b7ee35e9f4da4b02c7dcc72661ec9261cda463ab0a",
+          "effectiveNativeSHA": "ec8a06e47e87c97736f2c368f6c291f78eb4bfa7e9537c8221be28b34b0508e4",
+          "historicalNativeSHA": "d967cc8ac8baa06f1f428cbdb1e265300f09e51f92bbc18af3b50428a7224e3e"
+        },
+        "oldBodySHA": "3a6e203f158e04815c93777885c0634ec356bbd0c698b16f3d0b8330bb705c1a",
+        "oldImageSHA": "ebf46a026b3d6bd5b4f125058f6ec38ff74bf3689c78f33aae32318f982bac9f",
+        "retrospectiveProofSHA": "67fbed885ddfcd7c79537f5538f975b687b8ad3a0e2b3444e116625b3963d294"
+      }
+    ]
+  },
+  {
+    "schema": "exact-retained-source-derived-searchable-archive-v1",
+    "edition": "cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178",
+    "rawBytes": 1315898,
+    "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+    "sourceCaptureSHA": "093bde800a6ec04f732dc48be1c9f1bff6c04e97d65269fee0eeef146ce7b1d9",
+    "nativeSkeletonSHA": "99e844c479b9e2e270676d864de8f60f82a2b3863c4330594150f54b59a3df46",
+    "documentPageCount": 10,
+    "basePackageSHA": "34b34b6769d9c7b3e10526336144ba14f0c68bfe17b4b6c0eec76ab304e93693",
+    "sourceOnly": true,
+    "automaticStore": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pages": [
+      {
+        "page": 4,
+        "basePackageSHA": "34b34b6769d9c7b3e10526336144ba14f0c68bfe17b4b6c0eec76ab304e93693",
+        "beforeSHA": "80befbee3366a131c36cb436869b33a73eea8a00f27b10ed3abc6288131faffb",
+        "afterSHA": "7a43006c817bbb36fc6e5469181721dcc39cdb6f4da5080ff0499ecfbda1024f",
+        "width": 928,
+        "height": 1200,
+        "sourceMemberCount": 18,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "b7147a00c202475e3f4cdd4571d594c2dfc740c4bf5153dc5a84aea088e4447e",
+          "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+          "6486c66c8a58dbe9cfee6c10c59c58b687c553cee80bd7aed5667085843569dd"
+        ],
+        "photoOnly": true,
+        "photoSource": {
+          "id": "foamtec-34",
+          "edition": "cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178",
+          "sourceBytes": 1315898,
+          "pageCount": 10,
+          "page": 4,
+          "rotation": 0,
+          "sourceOnly": true,
+          "semanticApproved": false,
+          "automaticStore": false,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "inventory": {
+            "vector": true,
+            "annotation": false,
+            "annotationCount": 0,
+            "annotationUnknown": false,
+            "rasterCount": 4,
+            "tiny": 0,
+            "unboundRaster": false,
+            "needsQuickScan": true
+          },
+          "objects": [
+            {
+              "xref": 16,
+              "operatorIndex": 99,
+              "width": 587,
+              "height": 440,
+              "box": [
+                284.76,
+                260.1,
+                476.76,
+                404.1
+              ],
+              "rgbaSHA": "496aa8f4ac25bc0b9066b07077499205d6d97b831acc23a9d4d4e10a28e1e33c",
+              "originalRGBSHA": "3c258aa436a41347ce4081a35a518f03b7af2cda588d5c45a57821a61665bfaf",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-no-independent-readable-text"
+            },
+            {
+              "xref": 17,
+              "operatorIndex": 107,
+              "width": 317,
+              "height": 274,
+              "box": [
+                52.5,
+                526.08,
+                204.501,
+                657.72
+              ],
+              "rgbaSHA": "d3564bebbff0bf4d29ebef681967f6020b590e56b6dec034a213e0f1c0b5303b",
+              "originalRGBSHA": "06eb0e9bafc7cdddb473eff49da9a58bd8bf6d8daaa485edf1cce8d1ae268b26",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-distant-unreadable-background-preserve"
+            },
+            {
+              "xref": 14,
+              "operatorIndex": 113,
+              "width": 317,
+              "height": 274,
+              "box": [
+                227.28,
+                526.08,
+                379.281,
+                657.72
+              ],
+              "rgbaSHA": "e542f3a513e407c831201d13614cf1d3ca4235102298d89139c11e73012e21ea",
+              "originalRGBSHA": "4776b4be1ff4e4a421d2817ae597d1bd254e15ab684fabed14c7045a69e8b884",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-distant-unreadable-background-preserve"
+            },
+            {
+              "xref": 15,
+              "operatorIndex": 119,
+              "width": 317,
+              "height": 274,
+              "box": [
+                404.28,
+                526.08,
+                556.281,
+                657.72
+              ],
+              "rgbaSHA": "6919c36478ea1fecd94cb36d7428b776c807a4bf97389b370cbd223ba628ba32",
+              "originalRGBSHA": "f87af11f248bc8110ba11b7dd1de9ada6856b0ec25c3086a0b349c3e43f776ca",
+              "opaque": true,
+              "nonOpaquePixels": 0,
+              "disposition": "equipment-photo-distant-unreadable-background-preserve"
+            }
+          ],
+          "vectorReview": {
+            "disposition": "native-callout-outline-arrow-underline-only",
+            "count": 23,
+            "sourcePathSHA": "5a04f5f5269a47dea61130f372b6d49aae4066ff40aa71397cd597b68b3d4785"
+          },
+          "sourceReviewEvidence": {
+            "assetIndexSHA": "6d961dce36fba3d20da6b19e373daa5825eafdaa8782b268dd37b5c39418c90b",
+            "vectorRoleCandidatesSHA": "e0ddb699325e36239c09c3cf6eeab01f191752d451c5870452782649e38701fa",
+            "actualPhotoRoleCount": 4
+          }
+        },
+        "photos": [
+          {
+            "xref": 16,
+            "assetSHA": "496aa8f4ac25bc0b9066b07077499205d6d97b831acc23a9d4d4e10a28e1e33c",
+            "rect": [
+              432,
+              588,
+              722,
+              805
+            ],
+            "interiorPixelBox": [
+              432,
+              588,
+              722,
+              805
+            ],
+            "sourceCropRGBASHA": "7bcd3c765b9aa2edc748e4387d37a8bcf762dbc51f2ac6dd5056f769ef045eea",
+            "afterCropRGBASHA": "7bcd3c765b9aa2edc748e4387d37a8bcf762dbc51f2ac6dd5056f769ef045eea",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 17,
+            "assetSHA": "d3564bebbff0bf4d29ebef681967f6020b590e56b6dec034a213e0f1c0b5303b",
+            "rect": [
+              80,
+              204,
+              309,
+              402
+            ],
+            "interiorPixelBox": [
+              80,
+              204,
+              309,
+              402
+            ],
+            "sourceCropRGBASHA": "cfc9184be604933530ca213f66651cc14aef872599d58868da58e345ebeeb68f",
+            "afterCropRGBASHA": "cfc9184be604933530ca213f66651cc14aef872599d58868da58e345ebeeb68f",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 14,
+            "assetSHA": "e542f3a513e407c831201d13614cf1d3ca4235102298d89139c11e73012e21ea",
+            "rect": [
+              345,
+              204,
+              574,
+              402
+            ],
+            "interiorPixelBox": [
+              345,
+              204,
+              574,
+              402
+            ],
+            "sourceCropRGBASHA": "4add48dd9a6461335e75d7de635024bd89880595a209d4d8ebf5dc490f3e2840",
+            "afterCropRGBASHA": "4add48dd9a6461335e75d7de635024bd89880595a209d4d8ebf5dc490f3e2840",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "xref": 15,
+            "assetSHA": "6919c36478ea1fecd94cb36d7428b776c807a4bf97389b370cbd223ba628ba32",
+            "rect": [
+              613,
+              204,
+              842,
+              402
+            ],
+            "interiorPixelBox": [
+              613,
+              204,
+              842,
+              402
+            ],
+            "sourceCropRGBASHA": "be63da10497f21eb7b965551d49a2373c3e1fa44e30064b373bbcab034d1b81b",
+            "afterCropRGBASHA": "be63da10497f21eb7b965551d49a2373c3e1fa44e30064b373bbcab034d1b81b",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                54,
+                59,
+                247,
+                75
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "481c0b42a147cd85aeabeb1739fc7a729f7a72f7feb9a6962c0a60928be7dc34",
+                "afterCropRGBASHA": "481c0b42a147cd85aeabeb1739fc7a729f7a72f7feb9a6962c0a60928be7dc34",
+                "changedPixels": 0,
+                "inkPixels": 1277
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                605,
+                72,
+                733,
+                75
+              ],
+              [
+                605,
+                55,
+                733,
+                75
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "bb20b7d34384c0734991d7db9653bd1efa799b55c02a728e1aa1e26fa7500ccc",
+                "afterCropRGBASHA": "6042fac3880d4bb725457e60a9465899097d48ddb441972e1dc39a4dcb29e6eb",
+                "changedPixels": 311,
+                "inkPixels": 301
+              },
+              {
+                "originalCropRGBASHA": "a4f9382fedfa033099c0fba43d991416a0236e05c5d9bf30e08ed32ce37520ea",
+                "afterCropRGBASHA": "725954d48839a0f008c0be37d3959785c41c12dd38385a75a34434179cf626c9",
+                "changedPixels": 1739,
+                "inkPixels": 1357
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "LAM 9600 METAL ETCH WET-STRIP PM PROCEDURE (CONT’D):",
+            "sourceSHA": "77530a101178fa55241d352033d8bdb6724524c9eed5c608f14db271945ed879",
+            "logicalSource": "LAM 9600 METAL ETCH WET-STRIP PM PROCEDURE (CONT’D):",
+            "logicalSourceSHA": "77530a101178fa55241d352033d8bdb6724524c9eed5c608f14db271945ed879",
+            "target": "LAM 9600 金屬蝕刻濕式去除保養程序（續）：",
+            "targetSHA": "e92337b3e0bd8c0d5ffd5cd30497443eb0197ce1c0aa21285c377b4fb1c0bd5e",
+            "boxes": [
+              [
+                55,
+                114,
+                426,
+                118
+              ],
+              [
+                55,
+                98,
+                426,
+                118
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d172afd1bcd87692dafc6e39b822df2e58fe98786c582a03aa319c6452ffeed0",
+                "afterCropRGBASHA": "9aaf141c9b1404d7155597633182126fdd03785d736e969ffd275d41a1fe6b9e",
+                "changedPixels": 1046,
+                "inkPixels": 1349
+              },
+              {
+                "originalCropRGBASHA": "05d999e0b5dfe9dc706c4d0e77e9f114f277da2e695e0430718d3811e932974e",
+                "afterCropRGBASHA": "1436a04f3f16d992b76eb34c07b73fb1e9918e579dcfac738ca0dd65372a74a7",
+                "changedPixels": 5224,
+                "inkPixels": 4725
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "77530a101178fa55241d352033d8bdb6724524c9eed5c608f14db271945ed879",
+                "sourceLength": 52,
+                "resultSHA": "e92337b3e0bd8c0d5ffd5cd30497443eb0197ce1c0aa21285c377b4fb1c0bd5e",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "LAM 9600 Metal Etch Wet Strip PM 102610.docx",
+            "sourceSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+            "logicalSource": "LAM 9600 Metal Etch Wet Strip PM 102610.docx",
+            "logicalSourceSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+            "target": "LAM 9600 Metal Etch Wet Strip PM 102610.docx",
+            "targetSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+            "boxes": [
+              [
+                83,
+                1134,
+                345,
+                1145
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "b010e51933c65aa905c1c46faba6b712d6f931a1bb597342c1c8901f512580ba",
+                "afterCropRGBASHA": "b010e51933c65aa905c1c46faba6b712d6f931a1bb597342c1c8901f512580ba",
+                "changedPixels": 0,
+                "inkPixels": 1169
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+                "sourceLength": 44,
+                "resultSHA": "7567e7bc4e9fdc75506e4b64349c8c71522bc3edc2578e4daf6a96ebc383f56e",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "Step 12:",
+            "sourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+            "logicalSource": "Step 12:",
+            "logicalSourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+            "target": "步驟 12：",
+            "targetSHA": "75c5819e42be33fde88e2ae546bb558b9e3d0b770f31db7d780254864212f06f",
+            "boxes": [
+              [
+                82,
+                140,
+                150,
+                158
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "380f8ee211f22b2d6eb06595b7d7821ee8e9c32f1ffb57c40aab812dba61fa9f",
+                "afterCropRGBASHA": "51a1b34eb8ff1a6304fdfdb9fc3998da0711ce21b6c48a1278055f5c50a9d231",
+                "changedPixels": 763,
+                "inkPixels": 560
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "6d861ee0204b8897d2b74a074541932c898c33b6674cdc97fb4e790aaa686397",
+                "sourceLength": 8,
+                "resultSHA": "75c5819e42be33fde88e2ae546bb558b9e3d0b770f31db7d780254864212f06f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "As UltraSOLV® ScrubPAD begins to load-up with deposition; it can be cleaned off by dragging across UltraSOLV® Sponge in one direction (See Fig 5, 6 & 7)",
+            "sourceSHA": "7673fdefdb35b9bb7590df0f642103587f185cddd999abddad3a9720e3184893",
+            "logicalSource": "As UltraSOLV® ScrubPAD begins to load-up with deposition; it can be cleaned off by dragging across UltraSOLV® Sponge in one direction (See Fig 5, 6 & 7)",
+            "logicalSourceSHA": "7673fdefdb35b9bb7590df0f642103587f185cddd999abddad3a9720e3184893",
+            "target": "UltraSOLV® ScrubPAD 研磨墊開始累積沉積物時，可沿同一方向把研磨墊拉過 UltraSOLV® 無塵清潔海綿，去除沉積物（見圖 5、6、7）。",
+            "targetSHA": "2cb1c76ec1aee2a2737122b3808baec784e6e956ea1c18248feb80b4c0ad3810",
+            "boxes": [
+              [
+                179,
+                137,
+                837,
+                161
+              ],
+              [
+                178,
+                157,
+                744,
+                178
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "049d43d00c88b0b227a522ab55050136a353702ad3d1d5afa52a174787ad6015",
+                "afterCropRGBASHA": "cf203f6cd193a256b5dd3f4a334443a451779dc567eed06532f6f9f64f1a6284",
+                "changedPixels": 8657,
+                "inkPixels": 6344
+              },
+              {
+                "originalCropRGBASHA": "0ee37e890db1e774de32dd5d7e847ac8167c9654838d97d82aae716ded27642e",
+                "afterCropRGBASHA": "21f0400a60e1b848f073113db21cd2eff3c5e816f50233ce9d352503db16e980",
+                "changedPixels": 6707,
+                "inkPixels": 4501
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "7673fdefdb35b9bb7590df0f642103587f185cddd999abddad3a9720e3184893",
+                "sourceLength": 152,
+                "resultSHA": "2cb1c76ec1aee2a2737122b3808baec784e6e956ea1c18248feb80b4c0ad3810",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 13:",
+            "sourceSHA": "1c5a75492ab7d1428285e8b9c6358db276fd64392d1e275531b256cb372760f3",
+            "logicalSource": "Step 13:",
+            "logicalSourceSHA": "1c5a75492ab7d1428285e8b9c6358db276fd64392d1e275531b256cb372760f3",
+            "target": "步驟 13：",
+            "targetSHA": "52a63609a2966de868e755577ac239db49f7fc77fd8ac79cc70edfa179199a30",
+            "boxes": [
+              [
+                82,
+                535,
+                150,
+                552
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "ff32f3ba08a501c4828b74ac8575168cad7478abdb2412f185b27eacfa0e89b1",
+                "afterCropRGBASHA": "fb9c1838391d60401756fed462302e95afcde806e60059b8be8f4fdebcc26df9",
+                "changedPixels": 762,
+                "inkPixels": 567
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "1c5a75492ab7d1428285e8b9c6358db276fd64392d1e275531b256cb372760f3",
+                "sourceLength": 8,
+                "resultSHA": "52a63609a2966de868e755577ac239db49f7fc77fd8ac79cc70edfa179199a30",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "As UltraSOLV® Sponge begins to load-up with deposition; it can be rinsed off and rung-out in container of DI water (See Fig 8)",
+            "sourceSHA": "951d00ac631d3b8ec9041cb5a0bc817d5fc8cb7e666a3cd0309cf2cdd9518a63",
+            "logicalSource": "As UltraSOLV® Sponge begins to load-up with deposition; it can be rinsed off and rung-out in container of DI water (See Fig 8)",
+            "logicalSourceSHA": "951d00ac631d3b8ec9041cb5a0bc817d5fc8cb7e666a3cd0309cf2cdd9518a63",
+            "target": "UltraSOLV® 無塵清潔海綿開始累積沉積物時，可放進盛有去離子水的容器中沖洗，再擰掉水分（見圖 8）。",
+            "targetSHA": "1495ebed893d6f654fc3eb0394ed12c29c9a84784d4cb4260b50b07702780fab",
+            "boxes": [
+              [
+                179,
+                532,
+                840,
+                556
+              ],
+              [
+                179,
+                554,
+                431,
+                573
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "db0eb1064212690c13c8c528cc42e71f19f5261f45c433a55c06ed80e38dff6f",
+                "afterCropRGBASHA": "b86791abfed55211291b54fb417c9f8cd1ff590c71dc3605aabac2804f9d52c3",
+                "changedPixels": 8858,
+                "inkPixels": 6363
+              },
+              {
+                "originalCropRGBASHA": "658b1238cdfde232e330b2680386b0fedb6edffbeb0f48fb93b53e3594c32529",
+                "afterCropRGBASHA": "7db2c050d1ffb8e08d2fcaf30f6f66fa78b8315b4e82929125640eab9bd2569d",
+                "changedPixels": 2752,
+                "inkPixels": 1833
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "951d00ac631d3b8ec9041cb5a0bc817d5fc8cb7e666a3cd0309cf2cdd9518a63",
+                "sourceLength": 126,
+                "resultSHA": "1495ebed893d6f654fc3eb0394ed12c29c9a84784d4cb4260b50b07702780fab",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "Step 14:",
+            "sourceSHA": "362a1bdcbc640197ad605a2cd94cebe1fdd0eb8d1da718fe5c9f9f0361996069",
+            "logicalSource": "Step 14:",
+            "logicalSourceSHA": "362a1bdcbc640197ad605a2cd94cebe1fdd0eb8d1da718fe5c9f9f0361996069",
+            "target": "步驟 14：",
+            "targetSHA": "05789d4c7603ab94a62fd8ef7e503f5f6345aad931d4823ae81c4b02665b99e8",
+            "boxes": [
+              [
+                82,
+                829,
+                150,
+                847
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "f42dcd03c898beca494927aaf385b0d4a550eb07d0188c41e7595731d61cd3b1",
+                "afterCropRGBASHA": "9b5706540c0efb14989a3d9093df030592640f29583288073748aeb708465949",
+                "changedPixels": 771,
+                "inkPixels": 566
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "362a1bdcbc640197ad605a2cd94cebe1fdd0eb8d1da718fe5c9f9f0361996069",
+                "sourceLength": 8,
+                "resultSHA": "05789d4c7603ab94a62fd8ef7e503f5f6345aad931d4823ae81c4b02665b99e8",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "As water becomes filled with deposition, recommend disposing dirty DI water in appropriate hazardous waste collection tank and replacing with fresh DI water",
+            "sourceSHA": "95064ebed4fcd48295f9e56050ca34f9b764aa52f23cf9e210a3a158e61400fc",
+            "logicalSource": "As water becomes filled with deposition, recommend disposing dirty DI water in appropriate hazardous waste collection tank and replacing with fresh DI water",
+            "logicalSourceSHA": "95064ebed4fcd48295f9e56050ca34f9b764aa52f23cf9e210a3a158e61400fc",
+            "target": "水中累積沉積物時，建議將受污染的去離子水倒入適當的有害廢液收集槽，再換上新的去離子水。",
+            "targetSHA": "837fe25554a416d5352c0a1dfa8f515f00ca23e16c6a8a0176a50a4e9cf3290b",
+            "boxes": [
+              [
+                178,
+                829,
+                831,
+                849
+              ],
+              [
+                178,
+                848,
+                299,
+                867
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "faf47bf0c6664c5c392db90c97f2134d92c9271d7517232f278d0b1ec5bd3d74",
+                "afterCropRGBASHA": "494c66b0e421428a33235b5c878f7ab19ff4ad5bf7151d15618288d370a50789",
+                "changedPixels": 8072,
+                "inkPixels": 5856
+              },
+              {
+                "originalCropRGBASHA": "211eb761f799f9aaf5308c3eea6afffdc7be2b4b765f531476c41845da9432f2",
+                "afterCropRGBASHA": "5e458a683f119725dc263d4f0fa1382a97fc1fbdb1f47058bc4943e2566e52c7",
+                "changedPixels": 1470,
+                "inkPixels": 999
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "95064ebed4fcd48295f9e56050ca34f9b764aa52f23cf9e210a3a158e61400fc",
+                "sourceLength": 156,
+                "resultSHA": "837fe25554a416d5352c0a1dfa8f515f00ca23e16c6a8a0176a50a4e9cf3290b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "Step 15:",
+            "sourceSHA": "abb8793978529df0550f5cdc08e54bbbd8c9cea1793ee5e77ea343819f0ab8ba",
+            "logicalSource": "Step 15:",
+            "logicalSourceSHA": "abb8793978529df0550f5cdc08e54bbbd8c9cea1793ee5e77ea343819f0ab8ba",
+            "target": "步驟 15：",
+            "targetSHA": "1bc15b69ee24772d91e4f69d2c3287d2fc28ba023c80f085fc0bd8d7a7a80255",
+            "boxes": [
+              [
+                82,
+                908,
+                150,
+                925
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "9a597c25babc4701365a93cad5e529786acdc7a219ce3e9465d9b8459ce7add0",
+                "afterCropRGBASHA": "e20b62b40c12cdd6c5e5fa8055917441a4b5383913ac267114ba3d1273f49d8d",
+                "changedPixels": 792,
+                "inkPixels": 561
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "abb8793978529df0550f5cdc08e54bbbd8c9cea1793ee5e77ea343819f0ab8ba",
+                "sourceLength": 8,
+                "resultSHA": "1bc15b69ee24772d91e4f69d2c3287d2fc28ba023c80f085fc0bd8d7a7a80255",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "After all areas within entire chamber have been effectively cleaned, take UltraSOLV® 800 Grit Diamond ScrubPAD, and using the same technique, proceed to lightly scrub all areas scrubbed previously",
+            "sourceSHA": "d527193c68bb3d6e6e639a3177a53d206a5ea4b31fa057c0ff38ff40ba5f14bc",
+            "logicalSource": "After all areas within entire chamber have been effectively cleaned, take UltraSOLV® 800 Grit Diamond ScrubPAD, and using the same technique, proceed to lightly scrub all areas scrubbed previously",
+            "logicalSourceSHA": "d527193c68bb3d6e6e639a3177a53d206a5ea4b31fa057c0ff38ff40ba5f14bc",
+            "target": "整個腔室所有區域都有效清潔後，取 UltraSOLV® 800 Grit Diamond ScrubPAD 鑽石研磨墊，使用相同技術繼續輕刷先前所有刷洗過的區域。",
+            "targetSHA": "b23d3aaf51a7420c536aa1cf88a00641c6a7f8831364be73e724d679c946a58d",
+            "boxes": [
+              [
+                178,
+                907,
+                828,
+                928
+              ],
+              [
+                178,
+                924,
+                828,
+                945
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "20c7fb3c6b54b03d0725f0c829689f78b654cd6ccff5f72323fe5ddf6bdaa635",
+                "afterCropRGBASHA": "78d807623fe7d6e9f0e10832ee770ab3d7f29a0bbdfdbe3c424b9968cefda6d4",
+                "changedPixels": 7694,
+                "inkPixels": 5559
+              },
+              {
+                "originalCropRGBASHA": "ac09f402e3563d658c46d6147af5f8b7ed2994ec40d9e7c694f97a43f301a735",
+                "afterCropRGBASHA": "7c864cdc56ed70870c95c2af37eda806abbd0974be95c3151a9a2469c9f60219",
+                "changedPixels": 7971,
+                "inkPixels": 5514
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "d527193c68bb3d6e6e639a3177a53d206a5ea4b31fa057c0ff38ff40ba5f14bc",
+                "sourceLength": 196,
+                "resultSHA": "b23d3aaf51a7420c536aa1cf88a00641c6a7f8831364be73e724d679c946a58d",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "NOTE:",
+            "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "logicalSource": "NOTE:",
+            "logicalSourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "target": "備註：",
+            "targetSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+            "boxes": [
+              [
+                81,
+                1022,
+                133,
+                1025
+              ],
+              [
+                81,
+                1005,
+                137,
+                1025
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "92189f66c5693948e602303e2f7ead0fe391cc3dbc8861a8cc52283e0fc3a9a9",
+                "afterCropRGBASHA": "e33b40578ca24b561dcd899a0dba17889bf11e8564369aad9e6032f47a9c45c8",
+                "changedPixels": 117,
+                "inkPixels": 155
+              },
+              {
+                "originalCropRGBASHA": "feecd74a4ef96eaba11e51cd8ce9869d2d1427b83ba8a32a1bdddb88f26d2095",
+                "afterCropRGBASHA": "62da561a800c3a609ac9e71b12a036afdaf7bb90461ce3303292776fe9175edc",
+                "changedPixels": 711,
+                "inkPixels": 647
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+                "sourceLength": 5,
+                "resultSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              13
+            ],
+            "source": "Ensure to wipe chamber with a freshly rinsed out UltraSOLV® Sponge to prep the chamber for FINAL IPA WIPE-DOWN",
+            "sourceSHA": "5a02d8c9d7e307f1581dc0bc471c9efeee8d7eaed485e0fe54272b547fd6839e",
+            "logicalSource": "Ensure to wipe chamber with a freshly rinsed out UltraSOLV® Sponge to prep the chamber for FINAL IPA WIPE-DOWN",
+            "logicalSourceSHA": "5a02d8c9d7e307f1581dc0bc471c9efeee8d7eaed485e0fe54272b547fd6839e",
+            "target": "務必使用剛沖洗乾淨的 UltraSOLV® Sponge 無塵清潔海綿擦拭腔室，準備進行最終異丙醇（IPA）擦拭。",
+            "targetSHA": "f177b2d81db1e5d6ebd16f093e6bde5fe8264ec5ac429dbb5339d33221b1091d",
+            "boxes": [
+              [
+                177,
+                1004,
+                697,
+                1045
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "6486c66c8a58dbe9cfee6c10c59c58b687c553cee80bd7aed5667085843569dd",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "9cce530093764b4afe15d79d0deaf0665dff596ab8d629e5b4c23ed1c13d6c87",
+                "afterCropRGBASHA": "4e9ddd9e720ff87e6157a7ad82d2f0e02f1568efab1e3718d9786f7167601c28",
+                "changedPixels": 10580,
+                "inkPixels": 7493
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 13,
+                "sourceSHA": "5a02d8c9d7e307f1581dc0bc471c9efeee8d7eaed485e0fe54272b547fd6839e",
+                "sourceLength": 110,
+                "resultSHA": "1100a4ff47c2d57ef27ba532cb462d8955b60deff13af301e9cba27b02e84f6b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              14
+            ],
+            "source": "Fig 8: Unloading the UltraSOLV® Sponge with DI water",
+            "sourceSHA": "5afb279e8d5f984a1eafacd022410e97036656fb95247c82c4594786a97a3476",
+            "logicalSource": "Fig 8: Unloading the UltraSOLV® Sponge with DI water",
+            "logicalSourceSHA": "5afb279e8d5f984a1eafacd022410e97036656fb95247c82c4594786a97a3476",
+            "target": "圖 8：用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。",
+            "targetSHA": "933b98af43a037e7d3363eca342c061d638911a3315f1ea935002f8790408fab",
+            "boxes": [
+              [
+                127,
+                649,
+                355,
+                680
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "6486c66c8a58dbe9cfee6c10c59c58b687c553cee80bd7aed5667085843569dd",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "4ac8db361b4a40c91caa6cc15a9ccc957d7035828980455f7da19be1cddfa99d",
+                "afterCropRGBASHA": "496cae7200838f85f8a65ddb05010932d437adbe670006f0c766fc7a4998f09c",
+                "changedPixels": 3472,
+                "inkPixels": 2230
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 14,
+                "sourceSHA": "5afb279e8d5f984a1eafacd022410e97036656fb95247c82c4594786a97a3476",
+                "sourceLength": 52,
+                "resultSHA": "933b98af43a037e7d3363eca342c061d638911a3315f1ea935002f8790408fab",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              15
+            ],
+            "source": "Fig 5: ScrubPAD loaded with deposition",
+            "sourceSHA": "4c39c322ff9158c1515908e4ca3d57bef387e089bdf08ed0cdbb7745e08cb7b4",
+            "logicalSource": "Fig 5: ScrubPAD loaded with deposition",
+            "logicalSourceSHA": "4c39c322ff9158c1515908e4ca3d57bef387e089bdf08ed0cdbb7745e08cb7b4",
+            "target": "圖 5：沾有沉積物的清潔研磨墊（ScrubPAD）",
+            "targetSHA": "1808ad828bf2a2e407deb8ebb4450340766094b249d033091da43c94f4841686",
+            "boxes": [
+              [
+                96,
+                441,
+                221,
+                456
+              ],
+              [
+                97,
+                459,
+                251,
+                473
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "66b7adace8274c9a1147563d455e1472ab77952e66525db66dc47c135633e57e",
+                "afterCropRGBASHA": "0132b8ac634e1c0ab4e53024448a57ccea23981efc5148697d340ace4cb75d1e",
+                "changedPixels": 1304,
+                "inkPixels": 990
+              },
+              {
+                "originalCropRGBASHA": "6880678d1b10b11557b1767715f07801859a3d86c0740131da3af08aca443d36",
+                "afterCropRGBASHA": "8b24052a6bcd18a6bf025633eb46adf0ce03c586f7212809c9e63e1e3ae046d3",
+                "changedPixels": 1530,
+                "inkPixels": 1052
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 15,
+                "sourceSHA": "4c39c322ff9158c1515908e4ca3d57bef387e089bdf08ed0cdbb7745e08cb7b4",
+                "sourceLength": 38,
+                "resultSHA": "1808ad828bf2a2e407deb8ebb4450340766094b249d033091da43c94f4841686",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              16
+            ],
+            "source": "Fig 6: Pull ScrubPAD across UltraSOLV® Sponge",
+            "sourceSHA": "3871ead7117b28eae18794cf9cc1a46b191564aa21a9b713f6bba3fb3e39d454",
+            "logicalSource": "Fig 6: Pull ScrubPAD across UltraSOLV® Sponge",
+            "logicalSourceSHA": "3871ead7117b28eae18794cf9cc1a46b191564aa21a9b713f6bba3fb3e39d454",
+            "target": "圖 6：把清潔研磨墊（ScrubPAD）沿著 UltraSOLV® 無塵清潔海綿的表面拉過。",
+            "targetSHA": "690b236e0e2e1842ad65e82c6db0797fd6eec7bbc89cb7a64a4a9516a131f85f",
+            "boxes": [
+              [
+                365,
+                434,
+                542,
+                448
+              ],
+              [
+                365,
+                447,
+                544,
+                464
+              ],
+              [
+                366,
+                470,
+                434,
+                482
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "2f8dc62d130e355f916d0bf3a5f9b893db5dd9249b47d52d9c9add83d0026002",
+                "afterCropRGBASHA": "a8b518561722f4faa5126a4942aee75f3725d615a87d478606c13807cf329730",
+                "changedPixels": 1620,
+                "inkPixels": 1169
+              },
+              {
+                "originalCropRGBASHA": "2492b13155c78fda250da135c8f43ae0cb251b7453c6525dbd0453b6a46e355d",
+                "afterCropRGBASHA": "b4f465e6cb4a2eeb644d47f408d9eaac4b4043542eb23035b1cc060dc11420b5",
+                "changedPixels": 1782,
+                "inkPixels": 1282
+              },
+              {
+                "originalCropRGBASHA": "fabce3bce3b26d493284cd718b61dfca425c1a02593958b8ea34b90d0305f8b6",
+                "afterCropRGBASHA": "26923eb69249325a94e9d4f6618da4de78ec1b769e6106eb43935a650189eed3",
+                "changedPixels": 609,
+                "inkPixels": 492
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 16,
+                "sourceSHA": "3871ead7117b28eae18794cf9cc1a46b191564aa21a9b713f6bba3fb3e39d454",
+                "sourceLength": 45,
+                "resultSHA": "690b236e0e2e1842ad65e82c6db0797fd6eec7bbc89cb7a64a4a9516a131f85f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              17
+            ],
+            "source": "Fig 7: Unloaded ScrubPAD",
+            "sourceSHA": "d8cccb3d0a218dbb7702728e6c55049cf1d5278178776036abac088cbfd62d2d",
+            "logicalSource": "Fig 7: Unloaded ScrubPAD",
+            "logicalSourceSHA": "d8cccb3d0a218dbb7702728e6c55049cf1d5278178776036abac088cbfd62d2d",
+            "target": "圖 7：已清除沉積物的清潔研磨墊（ScrubPAD）",
+            "targetSHA": "97d3859d0f98ad4d958a3815b15d997c03d0c7614b03756c4fec44dea8d36e2d",
+            "boxes": [
+              [
+                642,
+                432,
+                823,
+                448
+              ],
+              [
+                643,
+                451,
+                733,
+                464
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d706c286be593bfeea876847fea882f5d2b218275d423ef51db1e6f45cfc155a",
+                "afterCropRGBASHA": "992de9452b7b428ab78996410ec33dc4fdae9a640367d6bcabdacc082b8fc475",
+                "changedPixels": 1947,
+                "inkPixels": 1527
+              },
+              {
+                "originalCropRGBASHA": "e64d26ffb017cf3a2d5d81cec6b663c0063ef60106ecdb5743e1ec49d4ab9a59",
+                "afterCropRGBASHA": "da9593eb3d9bf9239a1c8542ba8c88762adb7ce2d57fd24f7740b0e1e0678c2b",
+                "changedPixels": 750,
+                "inkPixels": 504
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 17,
+                "sourceSHA": "d8cccb3d0a218dbb7702728e6c55049cf1d5278178776036abac088cbfd62d2d",
+                "sourceLength": 24,
+                "resultSHA": "97d3859d0f98ad4d958a3815b15d997c03d0c7614b03756c4fec44dea8d36e2d",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "effectiveTailArchive": {
+          "kind": "exact-current-authored-tail-local-archive-v1",
+          "priorAccepted": false,
+          "priorComplete": false,
+          "productMountedAfterCorrection": false,
+          "oldCaptureSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+          "oldAfterSHA": "c9129b93e4a81b62bbb885add7c1618c4d14b40cf14ae4196bc4c834eb2e5b8d",
+          "proofSHA": "6486c66c8a58dbe9cfee6c10c59c58b687c553cee80bd7aed5667085843569dd",
+          "proof": {
+            "schema": "retained-local-body-correction-v1",
+            "sourceId": "foamtec-34",
+            "page": 4,
+            "edition": "cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178",
+            "oldCaptureSHA": "1c29abc53039d4fc29d35afa41e9040a2e8ed10c5b21b597490382cba6055cab",
+            "priorBeforeSHA": "80befbee3366a131c36cb436869b33a73eea8a00f27b10ed3abc6288131faffb",
+            "priorAfterSHA": "c9129b93e4a81b62bbb885add7c1618c4d14b40cf14ae4196bc4c834eb2e5b8d",
+            "afterSHA": "7a43006c817bbb36fc6e5469181721dcc39cdb6f4da5080ff0499ecfbda1024f",
+            "sourceOnly": true,
+            "localCapture": true,
+            "paintAuthority": false,
+            "saveAuthority": false,
+            "automaticStore": false,
+            "accepted": false,
+            "complete": false,
+            "graphicHold": "independent original graphic review unresolved",
+            "exteriorChanged": 0,
+            "totalChanged": 16652,
+            "rows": [
+              {
+                "ordinals": [
+                  13
+                ],
+                "sources": [
+                  "Ensure to wipe chamber with a freshly rinsed out UltraSOLV® Sponge to prep the chamber for FINAL IPA WIPE-DOWN"
+                ],
+                "oldTargets": [
+                  "務必使用剛沖洗乾淨的 UltraSOLV® Sponge 無塵清潔海綿擦拭腔室，準備進行最終 IPA 擦拭。"
+                ],
+                "newSource": "Ensure to wipe chamber with a freshly rinsed out UltraSOLV® Sponge to prep the chamber for FINAL IPA WIPE-DOWN",
+                "newSourceSHA": "5a02d8c9d7e307f1581dc0bc471c9efeee8d7eaed485e0fe54272b547fd6839e",
+                "newTarget": "務必使用剛沖洗乾淨的 UltraSOLV® Sponge 無塵清潔海綿擦拭腔室，準備進行最終異丙醇（IPA）擦拭。",
+                "newTargetSHA": "f177b2d81db1e5d6ebd16f093e6bde5fe8264ec5ac429dbb5339d33221b1091d",
+                "localRect": [
+                  177,
+                  1003,
+                  847,
+                  1046
+                ],
+                "oldBoxes": [
+                  [
+                    177,
+                    1003,
+                    847,
+                    1027
+                  ],
+                  [
+                    177,
+                    1024,
+                    596,
+                    1046
+                  ]
+                ],
+                "actualTargetBox": [
+                  177,
+                  1004,
+                  697,
+                  1045
+                ],
+                "actualFont": [
+                  "Noto Sans CJK TC",
+                  "Bold"
+                ],
+                "fontSize": 17,
+                "styleRoles": [],
+                "targetLines": [
+                  "務必使用剛沖洗乾淨的 UltraSOLV® Sponge 無塵清潔海綿擦拭腔室，",
+                  "準備進行最終異丙醇（IPA）擦拭。"
+                ],
+                "oldInk": 10110,
+                "targetInk": 8035,
+                "changed": 12616,
+                "outsideOwnerInk": 0,
+                "sourceMembershipChanged": false
+              },
+              {
+                "ordinals": [
+                  14,
+                  15
+                ],
+                "sources": [
+                  "Fig 8: Unloading the UltraSOLV® Sponge with DI",
+                  "water"
+                ],
+                "oldTargets": [
+                  "圖 8：用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。",
+                  "水"
+                ],
+                "newSource": "Fig 8: Unloading the UltraSOLV® Sponge with DI water",
+                "newSourceSHA": "5afb279e8d5f984a1eafacd022410e97036656fb95247c82c4594786a97a3476",
+                "newTarget": "圖 8：用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。",
+                "newTargetSHA": "933b98af43a037e7d3363eca342c061d638911a3315f1ea935002f8790408fab",
+                "localRect": [
+                  127,
+                  648,
+                  369,
+                  707
+                ],
+                "oldBoxes": [
+                  [
+                    127,
+                    648,
+                    293,
+                    667
+                  ],
+                  [
+                    127,
+                    667,
+                    339,
+                    686
+                  ],
+                  [
+                    127,
+                    687,
+                    171,
+                    706
+                  ]
+                ],
+                "actualTargetBox": [
+                  127,
+                  649,
+                  355,
+                  680
+                ],
+                "actualFont": [
+                  "Noto Sans CJK TC",
+                  "Regular"
+                ],
+                "fontSize": 13,
+                "styleRoles": [
+                  [
+                    "圖 8：",
+                    [
+                      0,
+                      0,
+                      0
+                    ],
+                    true,
+                    true
+                  ]
+                ],
+                "targetLines": [
+                  "圖 8：用去離子水清除 UltraSOLV® 無塵",
+                  "清潔海綿上的沉積物。"
+                ],
+                "oldInk": 2539,
+                "targetInk": 2465,
+                "changed": 4036,
+                "outsideOwnerInk": 0,
+                "sourceMembershipChanged": true
+              }
+            ]
+          },
+          "excludedSupport": [],
+          "sourceOnly": true,
+          "paintAuthority": false,
+          "saveAuthority": false,
+          "automaticStore": false,
+          "effectiveBodySHA": "487292d3b4cb56929a9aaa0f6fd4de71b85486988f0a3a1efefc29872ab88d30",
+          "effectiveNativeSHA": "6ac4c1484825666fb63a21fc51d7c7bad1d972b5775a131d8919abd2562d5aab",
+          "historicalNativeSHA": "e406b2d2fdb0d9b2cccae5f59079b41703e251ebbe3d7b61ac52722cee69c49b"
+        },
+        "oldBodySHA": "7030c8a9a448ac2de6894ab7750980754d4ad9ff2e20f475e4575430542580d7",
+        "oldImageSHA": "5650d81f5b1e00899d7769b2b120109096ce51609a687ac8957fe0a9612b0668",
+        "retrospectiveProofSHA": "cdca78be248c57c825af6190b4403c1bc109a9597393062c9a185b2526c4afc1"
+      }
+    ]
   }
 ]

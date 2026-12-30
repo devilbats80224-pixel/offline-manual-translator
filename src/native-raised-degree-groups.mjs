@@ -99,3 +99,20 @@ export function nativeRaisedDegreeGroupsForDocument(doc,pageIndex){
  if(!b||own(doc,'fileDigest')!==b.edition||own(doc,'sections')!==b.sections||!exact(b.sections,b.refs)||!Number.isSafeInteger(pageIndex)||pageIndex<0||pageIndex>=b.refs.length)return [];
  return nativeRaisedDegreeGroups(b.refs[pageIndex]);
 }
+
+// A translated degree symbol or retained unit suffix is a source-owned
+// physical reading, not arbitrary English letter exemption. The adjacent
+// numeric and procedure members still need their own ordinary quality and
+// placement checks. Never grant complete native group or Save authority.
+export function currentNativeRaisedCelsiusLiteral(source,section,ordinal,lines){
+ try{
+  if(typeof source!=='string'||source!=='o'&&!/^C[.,;:]?$/u.test(source)||!Number.isSafeInteger(ordinal)||!Array.isArray(lines)||section?.units?.length!==lines.length||section.units.some((u,i)=>u.orig!==lines[i]||u.text!==lines[i])||lines[ordinal]!==source)return null;
+  const groups=nativeRaisedDegreeGroups(section);
+  for(const g of groups){
+   if(g.role!=='raised-celsius-unit')continue;
+   if(g.raisedOrdinal===ordinal&&source==='o')return '°';
+   if(g.memberOrdinals.at(-1)===ordinal&&/^C[.,;:]?$/u.test(source))return source;
+  }
+  return null;
+ }catch{return null;}
+}

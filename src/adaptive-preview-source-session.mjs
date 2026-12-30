@@ -87,11 +87,11 @@ export function currentOrdinaryVisualOperatorScene(artifact,{page,list}={}){
 export function canShareAdaptiveUploadSource({identify,edition,byteLength,lite=false,host=false}={}){
  return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14&&(byteLength<=8*1024*1024||!!verifiedCanonicalLargeOrdinarySource(edition,byteLength));
 }
-export async function readAdaptiveUploadSourcePage({directLease,source,edition,page,sections,OPS}={}){
+export async function readAdaptiveUploadSourcePage({directLease,source,edition,page,sections,OPS,reuseCurrent=false}={}){
  try{
   const pdf=readPdfDirectOriginalLease(directLease,{source,edition});
   if(!pdf||!Array.isArray(sections)||!OPS||!Number.isSafeInteger(page)||page<1||page>24||pdf.numPages>24)return null;
-  let pages=uploadPages.get(pdf);if(!pages){pages=new Map();uploadPages.set(pdf,pages);}if(pages.has(page))return null;
+  let pages=uploadPages.get(pdf);if(!pages){pages=new Map();uploadPages.set(pdf,pages);}if(pages.has(page)){const saved=pages.get(page);if(reuseCurrent!==true||saved.edition!==edition||saved.sections!==sections||!saved.structural()||readPdfDirectOriginalLease(directLease,{source,edition})!==pdf)return null;const d=saved.data;return {page:d.page,view:d.view,raw:d.raw,list:d.list,annotations:d.annotations,extracted:{section:d.independent,operatorList:d.list},retained:true};}
   const current=()=>readPdfDirectOriginalLease(directLease,{source,edition})===pdf;
   const pg=await pdf.getPage(page);if(!current()||pg.pageNumber!==page)return null;
   const view=pg.getViewport({scale:1}),raw=await pg.getTextContent(),rawCurrent=ownSourceGraphCurrent(raw);
