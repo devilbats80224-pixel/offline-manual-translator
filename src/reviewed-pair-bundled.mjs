@@ -2,6 +2,7 @@
 // against the original native groups. Deterministic records carry only source/context/target hashes
 // are bundled; separately approved complete targets contain reviewed Chinese only; no English original, paths, owner approvals or corpus
 // receipt content. Runtime independently reproves in the current context.
+import {proveCurrentReviewedLexicalTarget} from './reviewed-current-lexical-target.mjs';
 import {verifiedPriorTargetOccurrence} from './reviewed-pair-reviewed-target-fallback.mjs';
 import {bundledApprovedCompletePins,approvedCompletePageSHA,approvedCompleteMultilineProof} from './reviewed-pair-approved-complete-pins.mjs';
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
@@ -1211,7 +1212,7 @@ let index;
 export function bundledReviewedPairIndex(){
  // This exact bundled registry is the only authority; not local storage,
  // imported JSON, a typed QA row, or an external result.
- return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence,verifyApprovedFallback:verifiedPriorTargetOccurrence}));
+ return index??=(buildReviewedPairIndex(allReviewed,{verifyReview:r=>pins.get(JSON.stringify(r))??null,verifyApprovedOccurrence:approvedCompleteOccurrence,verifyApprovedFallback:verifiedPriorTargetOccurrence,verifyCurrentLexicalTarget:proveCurrentReviewedLexicalTarget}));
 }
 // Only this immutable trusted bundled index may authorize the current
 // exact reviewed occurrence for the separate physical source candidate.

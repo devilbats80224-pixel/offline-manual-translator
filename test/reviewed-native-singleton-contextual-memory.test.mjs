@@ -101,7 +101,7 @@ test('independently current approved native singleton learns the existing portab
     if(!leaseCurrent()||actual.result[1]!==target||actual.unresolved.some(Boolean)||geometry.viewBox[2]!==w)return null;
     return {page,edition,rawBytes:original.length,recipe:identity.recipe,sourceOnly:true,paintAuthority:false,saveAuthority:false,geometry,width:w,height,after:png,afterSHA:H(png),before:originalPNG,beforeSHA:H(originalPNG),rows:frame.rows,layout:[],overflow:[],current:leaseCurrent};
    };
-   const use=new Function('draftSaveLeases','savePreviewReservation','activePreviewExports','capturePdfPageRenderGeneration','readBundledCompletedVisualFrame','readOrdinaryArchiveBody',sourceCode.slice(start,end).replace(/^export /u,'')+'return captureBundledVisualDraftFrameForSave;')(leases,guard,new Set(),capturePdfPageRenderGeneration,readArchive,readOrdinaryArchiveBody);
+   const use=new Function('draftSaveLeases','savePreviewReservation','activePreviewExports','capturePdfPageRenderGeneration','readBundledCompletedVisualFrame','readOrdinaryArchiveBody','sealCapturedVisualDraftFrame',sourceCode.slice(start,end).replace(/^export /u,'')+'return captureBundledVisualDraftFrameForSave;')(leases,guard,new Set(),capturePdfPageRenderGeneration,readArchive,readOrdinaryArchiveBody,Object.freeze);
    const options={job,page:1,reservation,figureRevision:()=>['current'],workCurrent:current,protectedSourcePages:[]};
    assert.equal(await use(options),null,'raw unresolved body cannot by itself borrow an archive');
    assert.equal(await use({...options,readBodyForPage:()=>({...token})}),null,'copied token cannot project an approved reading');

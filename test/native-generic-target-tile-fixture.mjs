@@ -10,7 +10,7 @@ import {sourceGraphicInventory} from '../src/source-graphic-inventory.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {pdfInk,pdfFontTraits} from '../src/pdf-style.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages} from '../src/native-generic-stamped-page-verification.mjs';
-import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,reviewedGenericNativeTileBounds,prepareReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
+import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,reviewedGenericNativeTileBounds,prepareReviewedGenericNativeTargetTile,paintCanonicalReviewedGenericTarget} from '../src/native-generic-target-tile.mjs';
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 export async function makeInventedGenericTargetTileFixture({label='SAMPLE LABEL',ordinals=[0],vector=false}={}){
  const pdf=await PDFDocument.create({updateMetadata:false}),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -33,10 +33,10 @@ export async function makeInventedGenericTargetTileFixture({label='SAMPLE LABEL'
    const unit=sections[page-1].units[ordinal],box=unit.boxes[0],target=ordinal===0?'測試':'工件',scale=2.5;unit.put(target);
    const geometry=reviewedGenericNativeTileBounds(box),[left,top]=viewport.convertToViewportPoint(geometry.bounds[0],geometry.bounds[3]),[right,bottom]=viewport.convertToViewportPoint(geometry.bounds[2],geometry.bounds[1]),x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y;
    const traits=pdfFontTraits(originalPage.commonObjs.get(box.styleRuns[0].fontName)),ink=pdfInk(before.getContext('2d').getImageData(x,y,rw,rh).data,clean.getContext('2d').getImageData(x,y,rw,rh).data);assert.ok(ink);
-   const style={left,top,width:right-left,height:bottom-top,background:clean,ink,...traits},draw={box,s:target,size:box.h*.72},canvas=createCanvas(geometry.width,geometry.height),g=canvas.getContext('2d');canvases.push(canvas);
+   const style={left,top,width:right-left,height:bottom-top,background:clean,ink,...traits},draw={box,s:target,size:box.h*.72},canvas=createCanvas(geometry.width,geometry.height),sourceBacking=createCanvas(canvas.width,canvas.height),g=sourceBacking.getContext('2d');canvases.push(canvas,sourceBacking);
    g.drawImage(clean,left,top,style.width,style.height,0,0,canvas.width,canvas.height);
-   const type=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+(draw.size*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif',baseline=canvas.height*.79;g.font=type;g.fillStyle=ink;g.textBaseline='alphabetic';g.fillText(target,.2,baseline);
-   const run={v:target,type,at:.2,width:g.measureText(target).width,ink},args={doc,page,ordinal,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current};
+   const type=(traits.italic?'italic ':'')+(traits.bold?'bold ':'')+(draw.size*scale)+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif',baseline=canvas.height*.79;g.font=type;
+   const run={v:target,type,at:.2,width:g.measureText(target).width,ink};assert.ok(paintCanonicalReviewedGenericTarget({canvas,backing:g.getImageData(0,0,canvas.width,canvas.height).data,run,baseline,maxWidth:box.w*scale}));const args={doc,page,ordinal,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current};
    const tileToken=await prepareReviewedGenericNativeTargetTile(args);assert.ok(tileToken,'actual target tile');
    tiles.push({tileToken,unit,args});}
    const pageToken=vector?vectorTokens.get(page):captureReviewedGenericNativePage({doc,page,current});if(vector)assert.equal(captureReviewedGenericNativePage({doc,page,current}),null);assert.ok(pageToken);pages.push({page,pageToken,...tiles[0],tiles,before,clean});

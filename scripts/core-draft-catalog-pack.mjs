@@ -63,7 +63,11 @@ export function coreDraftCataloguePlugin({recipe}={}){
    const isResult=args.path===path.resolve(resultPath),isFrame=args.path===path.resolve(framePath);
    const raw=recipe&&(isResult||isFrame)?JSON.stringify((await current())[isResult?'packs':'frames']):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);
-   return {loader:'js',resolveDir:path.resolve('.'),contents:'import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";export default JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes('+JSON.stringify(encoded)+'))));'};
+   const decode='JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes('+JSON.stringify(encoded)+'))))';
+   const imports='import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";';
+   // The actual 10MB preview PNG catalogue is not needed by an unknown
+   // document, or by a cold selected-page SOP that never reads it.
+   return {loader:'js',resolveDir:path.resolve('.'),contents:imports+(isFrame?'let rows;export default function readInstalledFrames(){return rows??=( '+decode+' );}':'export default '+decode+';')};
   });
  }};
 }

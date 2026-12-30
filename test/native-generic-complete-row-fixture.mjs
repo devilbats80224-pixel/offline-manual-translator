@@ -10,7 +10,7 @@ import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {pdfFontTraits,pdfInk} from '../src/pdf-style.mjs';
 import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
 import {pdfWrapAtoms,fitPdfRows} from '../src/layout-report.mjs';
-import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,reviewedGenericNativeTileBounds,bindReviewedGenericNativeTargetGroup,prepareReviewedGenericNativeTargetTile} from '../src/native-generic-target-tile.mjs';
+import {bindReviewedGenericOriginalDocument,reviewedGenericTextFreeFilter,captureReviewedGenericNativeSourceRaster,reviewedGenericNativeTileBounds,bindReviewedGenericNativeTargetGroup,prepareReviewedGenericNativeTargetTile,paintCanonicalReviewedGenericTarget} from '../src/native-generic-target-tile.mjs';
 import {captureReviewedGenericNativePage,prepareReviewedRectVectorNativePages,captureReviewedGenericNativeTransactionOwner} from '../src/native-generic-stamped-page-verification.mjs';
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
 const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFonts:false,fontExtraProperties:true,isEvalSupported:false,standardFontDataUrl:fontDir,verbosity:VerbosityLevel.ERRORS,...extra});
@@ -38,9 +38,10 @@ export async function completeNativeRowTargetFixture({source,sourceSha=H(source)
    const tiles=[];
    for(const [tile,draw] of fit.draw.entries()){
     const b=draw.box,g=reviewedGenericNativeTileBounds(b),[left,top]=viewport.convertToViewportPoint(g.bounds[0],g.bounds[3]),[right,bottom]=viewport.convertToViewportPoint(g.bounds[2],g.bounds[1]),x=Math.floor(left),y=Math.floor(top),rw=Math.ceil(right)-x,rh=Math.ceil(bottom)-y,ink=pdfInk(before.getContext('2d').getImageData(x,y,rw,rh).data,clean.getContext('2d').getImageData(x,y,rw,rh).data);
-    assert.ok(ink);const style={left,top,width:right-left,height:bottom-top,background:clean,ink,...traits(b)},canvas=createCanvas(g.width,g.height),ctx=canvas.getContext('2d'),baseline=g.height*.79;scratch.push(canvas);
+    assert.ok(ink);const style={left,top,width:right-left,height:bottom-top,background:clean,ink,...traits(b)},canvas=createCanvas(g.width,g.height),sourceBacking=createCanvas(g.width,g.height),ctx=sourceBacking.getContext('2d'),baseline=g.height*.79;scratch.push(canvas,sourceBacking);
     ctx.drawImage(clean,left,top,style.width,style.height,0,0,g.width,g.height);let run=null;
-    if(draw.s){const font=type(b,draw.size);ctx.font=font;ctx.fillStyle=ink;ctx.textBaseline='alphabetic';ctx.fillText(draw.s,.2,baseline);run={v:draw.s,type:font,at:.2,width:ctx.measureText(draw.s).width,ink};}
+    if(draw.s){const font=type(b,draw.size);ctx.font=font;run={v:draw.s,type:font,at:.2,width:ctx.measureText(draw.s).width,ink};}
+    assert.ok(paintCanonicalReviewedGenericTarget({canvas,backing:ctx.getImageData(0,0,g.width,g.height).data,run,baseline,maxWidth:b.w*2.5}));
     const args={doc,page:1,ordinal,tile,groupToken,originalPage,sourceRaster,draw,style,run,baseline,scale:2.5,canvas,createCanvas,current},tileToken=await prepareReviewedGenericNativeTargetTile(args);
     assert.ok(tileToken,'actual independently replayed tile');tiles.push({tileToken,args});
    }

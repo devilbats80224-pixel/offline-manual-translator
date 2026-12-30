@@ -3121,6 +3121,8 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
     const visualEligible=visualCandidate&&!strictRoute;
     if(visualEligible&&(knownVisualDraft||mountedDraft?.current())){
       observe('visual-draft-frame-collection-entered');
+      const assemblyStarted=performance.now();let historyWriteMs=0;
+      const allocationTiming=()=>{try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(performance.now()-assemblyStarted),historyWriteMs:Math.round(historyWriteMs)});}catch{}};
       const allocate=()=>[document.createElement('canvas'),document.createElement('canvas')];
       const surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal';
       const maximumWorkers=surface==='normal'&&navigator.hardwareConcurrency>=4&&(navigator.deviceMemory??4)>=4?2:1;
@@ -3134,15 +3136,20 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
           const archive=await captureBundledVisualDraftFrameForSave({job:j,page,reservation,figureRevision:()=>coverageRevision(j),workCurrent,protectedSourcePages,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc,page,body,readings:nativeParagraphReadings.get(body)??[],current:workCurrent})});
           if(archive)observePageTiming({page,phase:'archive-reused'});return archive;
         },
-        onFrame:f=>visualHistory?.write(f),
+        onFrame:async f=>{if(!visualHistory)return;const start=performance.now();try{return await visualHistory.write(f);}finally{historyWriteMs+=performance.now()-start;}},
         render:(page,worker,workCurrent)=>capture(page,{worker,workCurrent,workerObserve,cover:prepareOrdinaryAdaptivePreviewCover(j,page,surface),damagedCover:prepareReviewedDamagedExportCover(j,page)}),
         openWorker:typeof doc.openVisualDraftPageWorker==='function'?workCurrent=>doc.openVisualDraftPageWorker({current:workCurrent}):undefined});
+      allocationTiming();
       if(collected){
+        observe('visual-draft-frame-collection-completed');
         const {frames}=collected;
         try{$('save').dataset.visualDraftFrameReuse=JSON.stringify({reused:frames.filter(f=>f.reusedCurrentPreview===true).map(f=>f.page),fresh:frames.filter(f=>f.reusedCurrentPreview!==true).map(f=>f.page),workers:collected.workers,maxActive,independentOrdinary:[...independentOrdinary].sort((a,b)=>a-b),cacheHeld});}catch{}
         const {composeCurrentVisualDraftPdf}=await import('./visual-draft-pdf.mjs');
+        const composeStarted=performance.now();observe('visual-draft-pdf-compose-entered');
         const draft=await composeCurrentVisualDraftPdf({frames,sourceSHA:doc.fileDigest,current:()=>current()&&reservation.current()});
-        if(draft?.visualDraft===true&&draft.saveVerified===false&&current()&&reservation.current()&&frames.every(f=>f.current())){
+        const finalizeStarted=performance.now(),ready=draft?.visualDraft===true&&draft.saveVerified===false&&current()&&reservation.current()&&frames.every(f=>f.current());
+        try{$('save').dataset.visualDraftAssemblyTiming=JSON.stringify({collection:Math.round(composeStarted-assemblyStarted),historyWriteMs:Math.round(historyWriteMs),compose:Math.round(finalizeStarted-composeStarted),finalCheck:Math.round(performance.now()-finalizeStarted)});}catch{}
+        if(ready){
           observe('visual-draft-current');
           return {blob:new Blob([draft.bytes],{type:'application/pdf'}),...mixedVisualDraftReport({layout:[],overflow:[]},frames),visualDraft:true,saveVerified:false,selectableRows:draft.selectableRows};
         }
@@ -6928,7 +6935,7 @@ $('save').onclick=async()=>{
     if(stage==='native-export-fallback-composition-held'){
       if($('save')===control&&!control.dataset.exportComposition)control.dataset.exportComposition=JSON.stringify(detail);
     }else control.dataset.exportStage=stage;
-  }catch{}};delete control.dataset.exportFailure;delete control.dataset.visualDraftFrameReuse;delete control.dataset.visualDraftPageTiming;delete control.dataset.mixedDraftPlan;delete control.dataset.ordinaryNativePagePlan;delete control.dataset.visualPageHistory;
+  }catch{}};delete control.dataset.exportFailure;delete control.dataset.visualDraftFrameReuse;delete control.dataset.visualDraftPageTiming;delete control.dataset.visualDraftAssemblyTiming;delete control.dataset.mixedDraftPlan;delete control.dataset.ordinaryNativePagePlan;delete control.dataset.visualPageHistory;
   const intent=await reserveDocumentExport(observe);if(!intent)return;
   delete control.dataset.exportComposition;
   const {job:j,epoch:saveSelectionEpoch,generation,context:coverageContext}=intent;

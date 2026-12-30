@@ -136,3 +136,17 @@ test('actual native Save audit admits the exact paired reservation source owner,
  }
  const b=make(),held=bindPairedReservationNativeIntent(b);assert.ok(held);b.unit.boxes[0].x++;assert.equal(held.current(),false);
 });
+
+// Exact Fo27 p5:8 source from native items19–27; only a current approved
+// terminology projection of the complete verified relation supplies style.
+test('Fo27 current complete metal etch chamber reading keeps the exact source emphasis and rejects foreign target',async()=>{
+ const {createHash}=await import('node:crypto'),{readApprovedDomainRelation}=await import('../src/approved-domain-relations.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const H=s=>createHash('sha256').update(s).digest('hex'),pack=(await import('../src/public-draft-result-pack.json',{with:{type:'json'}})).default.find(p=>p.id==='foamtec-27'),page=pack.body[4],source=page.lines[7],context={edition:pack.rawSHA,page:5,nativePageLines:page.lines,nativeAdjacentPageLines:pack.body.slice(3,6).flatMap(p=>p.lines)};
+ assert.equal(H(source),'2db3a001b138725f7f8217d0962b9478ffd6909392ce79dd7f1ef2d0302fd5c0');
+ const raw=readApprovedDomainRelation(source,page.lines,{documentDigest:context.edition,sourcePage:5,nativeAdjacentPageLines:context.nativeAdjacentPageLines}),target=projectRequiredTerminology(source,raw);
+ assert.equal(H(raw),'6a307cc1860d6d7756b554bb2f0b03ef9adc4f27adc8a47bd63f52cf193a55d9');
+ assert.equal(H(target),'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f');assert.equal(target,page.result[7]);
+ assert.equal(contextualEmphasisMapper(source,target,context)('SCRUB – WIPE – RINSE'),'刷洗、擦拭、沖洗');
+ assert.equal(contextualEmphasisMapper(source,target.replace('不得','可以'),context)('SCRUB – WIPE – RINSE'),null);
+ assert.equal(contextualEmphasisMapper(source,target,{...context,nativePageLines:[]})('SCRUB – WIPE – RINSE'),null);
+});

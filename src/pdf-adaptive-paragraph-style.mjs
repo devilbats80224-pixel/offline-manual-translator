@@ -152,7 +152,7 @@ export function resolveUniformAdaptiveParagraphStyles({source,target,authoredPro
 // Exact source literal tokens can retain different authored roles inside
 // the same token (e.g. SKU prefix or raised trademark). No color is inferred
 // for unmatched translated prose, and every minority source glyph must map.
-export function projectExactAuthoredLiteralStyles({source,target,runs}={}){
+function projectExactAuthoredLiteralTokenStyles({source,target,runs}={}){
  try{
   if(typeof source!=='string'||typeof target!=='string'||!source||!target||!Array.isArray(runs)||!runs.length||runs.some(r=>!valid(r))||normal(runs.map(r=>r.text).join(''))!==normal(source))return null;
   const chars=runs.flatMap(r=>Array.from({length:normal(r.text).length},()=>role(r))),totals=new Map();
@@ -174,6 +174,36 @@ export function projectExactAuthoredLiteralStyles({source,target,runs}={}){
   styles.sort((a,b)=>a.start-b.start);if(styles.some((r,i)=>i&&r.start<styles[i-1].end))return null;
   return freeze({baseStyle,styles});
  }catch{return null;}
+}
+// A complete contiguous role can be independently retained even when it
+// contains more glyphs than the prose (e.g. a printed multi-part SKU).
+// Likewise a whole numeric hour label has an exact value/unit correspondence.
+// No arbitrary translated emphasis, mixed-role interior or guessed token is
+// admitted; the existing raw/source/target/physical gates remain independent.
+function projectCompleteAuthoredRoleStyles({source,target,runs}={}){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||!Array.isArray(runs)||!runs.length||runs.some(r=>!valid(r))||normal(runs.map(r=>r.text).join(''))!==normal(source))return null;
+  const blocks=[];for(const r of runs){const last=blocks.at(-1);if(last&&same(last,r))last.text+=r.text;else blocks.push({...role(r),text:r.text});}
+  if(blocks.length!==2||blocks.some(r=>!r.text.trim())||blocks.every(r=>r.ink==='#000000'))return null;
+  const candidates=[];
+  for(let i=0;i<2;i++){
+   const block=blocks[i],part=block.text.trim();let focus=null;
+   // A complete retained product designation must include an actual
+   // alphanumeric identifier; arbitrary all-English translated prose
+   // is not a valid reason to map a different role as base.
+   if(/^[A-Za-z0-9][A-Za-z0-9®™ /–-]*[A-Za-z0-9®™]$/u.test(part)&&/[A-Za-z]+[0-9]+/u.test(part)&&exactOnce(source,part)>=0)focus=part;
+   const hours=part.match(/^([0-9]+(?:\.[0-9]+)?)\s*hours?$/iu);
+   if(hours&&exactOnce(normal(source),normal(part))>=0)focus=hours[1]+' 小時';
+   if(!focus)continue;
+   const at=exactOnce(target,focus);if(at<0||/[A-Za-z0-9_.-]/u.test(target[at-1]??'')||/[A-Za-z0-9_.-]/u.test(target[at+focus.length]??''))continue;
+   if(!/\p{Script=Han}/u.test(target.slice(0,at)+target.slice(at+focus.length)))continue;
+   candidates.push({baseStyle:role(blocks[1-i]),styles:[{start:at,end:at+focus.length,...role(block)}]});
+  }
+  return candidates.length===1?freeze(candidates[0]):null;
+ }catch{return null;}
+}
+export function projectExactAuthoredLiteralStyles(input={}){
+ return projectExactAuthoredLiteralTokenStyles(input)??projectCompleteAuthoredRoleStyles(input);
 }
 export function resolveExactAuthoredLiteralStyles({source,target,authoredProof,current}={}){
  try{const rows=readAdaptiveExactAuthoredColorRoles(authoredProof);if(!rows?.length||typeof current!=='function'||current()!==true)return null;

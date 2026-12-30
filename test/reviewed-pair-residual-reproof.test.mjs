@@ -161,3 +161,13 @@ test('independently cross-reviewed context label cohort preserves all1927 earlie
   assert.equal(bundledReviewedPairRoleProof({...r,contextSHA:H('foreign')}),null);assert.equal(bundledReviewedPairRoleProof({...r,targetSHA:H('different')}),null);
  }
 });
+
+// Current lexical supersession is finite and preserves the old source review
+// hashes. It cannot turn a copied text/target or fabricated document into a
+// reviewed relation. The actual original native occurrence is exercised by
+// the public-source aggregate and its exact sourceNative/geometry/anchor pins.
+test('finite current lexical successors keep immutable historical target and require actual native custody',async()=>{
+ const {currentReviewedLexicalTargetSHA,proveCurrentReviewedLexicalTarget}=await import('../src/reviewed-current-lexical-target.mjs'),{bundledEquipmentNounSourcePins:pins}=await import('../src/reviewed-pair-equipment-noun-source-pins.mjs');
+ for(const pin of pins){const target=pin.role==='vacuum-chamber-noun'?'真空腔室：':'晶圓';assert.equal(currentReviewedLexicalTargetSHA(pin),H(target));assert.notEqual(pin.targetSHA,H(target));assert.equal(currentReviewedLexicalTargetSHA({...pin,targetSHA:H(target)}),null);assert.equal(currentReviewedLexicalTargetSHA({...pin,edition:'a'.repeat(64)}),null);const source=pin.role==='vacuum-chamber-noun'?'Vacuum Chamber:':'Wafer',unit={orig:source,text:source},section={p:pin.page,units:Array.from({length:pin.ordinal},(_,i)=>i===pin.ordinal-1?unit:{}),view:{clone(){return {scale:2}},viewBox:[0,0,612,792],rotation:0}},doc={fileDigest:pin.edition,sections:Array.from({length:pin.page},(_,i)=>i===pin.page-1?section:{p:i+1,units:[]})};assert.equal(await proveCurrentReviewedLexicalTarget(pin,doc,unit,target,new Map()),null);}
+ const fo27=bundledReviewedPairSourcePins().find(p=>p.edition.startsWith('9c0cd91')&&p.page===5&&p.ordinal===8);assert.equal(fo27.targetSHA,'651c02fc94906643f77815d95b4e20380424a3e7ee293ce38cfd9f2f0fec591f');assert.equal(currentReviewedLexicalTargetSHA(fo27),'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f');assert.equal(currentReviewedLexicalTargetSHA({...fo27,ordinal:9}),null);
+});

@@ -257,3 +257,12 @@ test('exact authored literal refuses incompatible transparent source replay and 
   });
  }finally{await direct.close();await f.close();globalThis.ImageData=old;}
 });
+
+
+test('ordinary page original/clean occupancy is measured once and exact for every candidate rectangle',async()=>{
+ const {ordinaryPreviewVacancyIndex}=await import('../src/ordinary-rendered-page-preview.mjs');
+ const w=29,h=37,a=new Uint8ClampedArray(w*h*4).fill(255),b=a.slice();for(const [x,y,plane,ch,value] of [[12,11,a,0,0],[21,18,b,2,230],[0,0,b,3,0],[28,36,a,1,254]])plane[(y*w+x)*4+ch]=value;
+ const indexed=ordinaryPreviewVacancyIndex(a,b,w,h);assert.ok(indexed);const exact=([l,t,r,z])=>{for(let y=t;y<z;y++)for(let x=l;x<r;x++){let k=(y*w+x)*4;for(let c=0;c<4;c++)if(a[k+c]!==255||b[k+c]!==255)return false;}return true;};
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(const [r,z] of [[x+1,y+1],[w,h],[Math.min(w,x+5),Math.min(h,y+8)]])assert.equal(indexed([x,y,r,z]),exact([x,y,r,z]));
+ assert.equal(indexed([-1,0,2,2]),false);assert.equal(indexed([0,0,w+1,1]),false);assert.equal(indexed([0,0,.1,2]),false);assert.equal(ordinaryPreviewVacancyIndex(a,b,w+1,h),null);
+});

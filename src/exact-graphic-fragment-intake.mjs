@@ -7,6 +7,11 @@ import {boundedSourceSHA256 as shaText} from './bounded-source-sha.mjs';
 import {namedUprightRasterPlacements,sameUprightRasterPlacement} from './pdf-image-bounds.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {decodeCanonicalFragmentJpeg} from './canonical-fragment-jpeg.mjs';
+import {publicCompositedSourceGroups} from './public-composited-source-claims.mjs';
+import {exactAlphaCompositedRegion} from './public-composited-source-reader.mjs';
+import {bulkImageClaimsAt,verifiedBulkSavedMarkers} from './public-technical-image-bulk.mjs';
+import {publicGraphicHeldRegions,publicImageProtectedContexts} from './public-technical-image-reading-catalog.mjs';
+import {exactPublicTechnicalImageClaim} from './public-technical-image-claim.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 const catalogue=freeze(installed);
 const exactFragmentRows=new WeakMap();
@@ -77,7 +82,60 @@ export function exactFragmentPixelCellFrame(frame,source,view){
 export function readExactGraphicFragmentHostFrame(fragment,frame,source,view){
  try{const live=exactFragmentRows.get(fragment);return live?.()===true&&fragment.frame===frame&&fragment.box===source?exactFragmentPixelCellFrame(frame,source,view):null;}catch{return null;}
 }
-export function hasExactGraphicFragmentPage(edition,page){return (typeof __LITE__==='undefined'||!__LITE__)&&catalogue.some(c=>c.edition===edition&&c.page===page);}
+// Independently inspected original crop, never new OCR or a paint pin.
+// Keep the exact printed UltraSOLV® brand and the untouched lower row.
+// Only these intersecting cells of the actual opaque alpha subregion may
+// enter the existing dual-plane mask / fitted target / exterior transaction.
+const compositeFragmentPins=freeze([{group:'oxs-package-composited',claimIndex:0,source:'ScrubPAD',target:'清潔研磨墊（ScrubPAD）',framePixels:[105,91,173,106],sourcePixels:[108,93,170,105],wordPixels:[[108,93,170,105]],protectedPixels:[[16,87,104,111],[16,108,186,111]]}]);
+const compositePinned=(edition,page)=>compositeFragmentPins.flatMap(pin=>publicCompositedSourceGroups.filter(g=>g.id===pin.group&&g.edition===edition&&g.page===page).map(g=>({pin,g,c:g.claims[pin.claimIndex]})));
+export function hasExactGraphicFragmentPage(edition,page){return (typeof __LITE__==='undefined'||!__LITE__)&&(catalogue.some(c=>c.edition===edition&&c.page===page)||compositePinned(edition,page).length>0);}
+const compositedFragments=new WeakMap();
+function compositeFragmentDefinition({pin,g,c}){
+ try{
+  const o=g.owners[0],region=o.regions[pin.claimIndex],w=c.width,h=c.height;
+  if(!c||g.kind!=='alpha-inclusive'||g.owners.length!==1||region.subRegionOpaque!==true||!exactAlphaCompositedRegion(c,g,pin.claimIndex,c.sourceReadingBox)||
+    !rect(pin.framePixels,w,h)||!contains(region.rawPixelBox,pin.framePixels)||!rect(pin.sourcePixels,w,h)||!contains(pin.framePixels,pin.sourcePixels)||
+    !pin.wordPixels.length||pin.wordPixels.some(q=>!rect(q,w,h)||!contains(pin.sourcePixels,q))||pin.protectedPixels.some(q=>!rect(q,w,h)||overlap(q,pin.framePixels)))return null;
+  const sourceAt=c.source.indexOf(pin.source),targetAt=c.target.indexOf(pin.target);
+  if(sourceAt<0||targetAt<0||c.source.lastIndexOf(pin.source)!==sourceAt||c.target.lastIndexOf(pin.target)!==targetAt||c.source.slice(0,sourceAt)!==c.target.slice(0,targetAt)||c.source.slice(sourceAt+pin.source.length)!==c.target.slice(targetAt+pin.target.length)||!printedNumericInvariant(pin.source,pin.target).exact)return null;
+  return {pin,g,c};
+ }catch{return null;}
+}
+export function prepareCompositedGraphicFragmentLease({edition,page,originalPage,operatorList,OPS,section,sourceToken,current}={}){
+ try{
+  if(typeof __LITE__!=='undefined'&&__LITE__||originalPage?.pageNumber!==page||typeof current!=='function'||current()!==true||!section?.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  const choices=compositePinned(edition,page).map(compositeFragmentDefinition).filter(Boolean);
+  if(choices.length!==1)return null;const {pin,g,c}=choices[0];
+  if(originalPage.rotate!==c.rotation||shaText(JSON.stringify([originalPage.view,originalPage.rotate]))!==c.sourceGeometrySHA)return null;
+  const owner=uniqueFragmentOwner(operatorList,OPS,c);if(!owner)return null;
+  const originalArgs=operatorList.argsArray[c.operatorIndex],originalOp=operatorList.fnArray[c.operatorIndex],markers=section.publicImageSourceReadings,lines=section.lines,result=section.result,flags=section.unresolved,labels=section.labelBoxes,observations=section.publicImageOcrObservations;
+  const stamp=()=>JSON.stringify([section.lines,section.result,section.unresolved,section.labelBoxes,section.publicImageSourceReadings,section.publicImageOcrObservations]);
+  const snapshot=stamp(),verified=()=>verifiedBulkSavedMarkers(sourceToken,section,edition,page,c.rotation,()=>false);
+  // The private fresh-worker receipt must verify every current source-only
+  // marker of this composited group. A JSON assertion/caller token is not proof.
+  const pair=verified(),memberFor=claim=>pair.filter(m=>m.owner===claim.rgbaSHA&&equal(m.box,claim.sourceReadingBox)&&lines[m.i]===claim.source&&result[m.i]===claim.target&&flags[m.i]===false);
+  if(g.claims.some(claim=>memberFor(claim).length!==1))return null;
+  const member=memberFor(c)[0],owned=markers.find(m=>m===member);
+  if(!owned)return null;
+  const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
+  const frame=project(pin.framePixels),box=project(pin.sourcePixels);
+  // Other exact/held/protected original boxes are independent blockers.
+  // The sole current composited claim remains excluded only from this
+  // exact subframe; bulk source-reading paint guards otherwise stay intact.
+  const foreign=[...bulkImageClaimsAt(edition,page,c.rotation).filter(x=>x!==c).map(x=>x.sourceReadingBox),...[...publicGraphicHeldRegions,...publicImageProtectedContexts].filter(([e,p])=>e===edition&&p===page).map(([, ,b])=>b)];
+  const legacy=exactPublicTechnicalImageClaim(edition,page,c.rotation);if(legacy?.regionPixels)foreign.push(legacy.sourceReadingBox);
+  if(foreign.some(b=>overlap(b,frame)))return null;
+  let valid=true;const live=()=>{try{
+   return valid=valid&&current()===true&&section.lines===lines&&section.result===result&&section.unresolved===flags&&section.labelBoxes===labels&&section.publicImageSourceReadings===markers&&section.publicImageOcrObservations===observations&&!section.imageAnchor&&stamp()===snapshot&&operatorList.argsArray[c.operatorIndex]===originalArgs&&operatorList.fnArray[c.operatorIndex]===originalOp&&verified().includes(owned);
+  }catch{return valid=false;}};
+  const fragment=Object.freeze({ordinal:owned.i,fragmentIndex:0,source:pin.source,target:pin.target,box,frame,figure:Object.freeze(owner.anchor.slice()),words:Object.freeze(pin.wordPixels.map(project)),neighbors:Object.freeze([...pin.protectedPixels.map(project),...foreign.map(b=>Object.freeze(b.slice()))]),paperWordFit:true});
+  if(!live())return null;exactFragmentRows.set(fragment,live);compositedFragments.set(fragment,{c,live});
+  return Object.freeze({rows:Object.freeze([fragment]),current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
+export function readCurrentCompositedGraphicFragment(fragment,edition,page,rotation){
+ const v=compositedFragments.get(fragment);return v?.c.edition===edition&&v.c.page===page&&v.c.rotation===rotation&&v.live()?v.c:null;
+}
 // A real browser JPEG ImageBitmap can differ by one channel from the pinned
 // software-decoded original RGB. Never accept approximate bytes: only a
 // current independent original decoder may recover the exact pinned asset.
