@@ -88,6 +88,62 @@ export function mergeExactNativeMultilineBacking({mounted,localOriginal,clean,ho
  const joined=exact&&mergeOrdinaryLocalOwnerHost({original:mounted,rendered:exact.pixels,host});
  return joined?{pixels:joined.pixels,changed:joined.changedPixels,box:exact.bounds}:null;
 }
+// Ordinary mixed SKU is an exact selected-SHOW transaction. Every actual
+// removed pixel must have the independently authored color in its own SHOW
+// support and an opaque measured backing. The host can differ elsewhere;
+// no foreign/prior painting may be overwritten. Renderer AA is permitted
+// only under the measured source role, not a color-distance threshold.
+const localSkuRect=(q,w,h)=>Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=w&&q[3]<=h&&q[0]<q[2]&&q[1]<q[3];
+const localSkuContains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
+const localSkuInk=v=>Array.isArray(v)&&v.length===3&&v.every(n=>Number.isInteger(n)&&n>=0&&n<=255)&&v.some(n=>n<255);
+const localSkuSame=(a,b,k)=>eq(a.subarray(k,k+4),b.subarray(k,k+4));
+function localSkuSourceBlend(p,back,k,ink){
+ if(p[k+3]!==255||back[k+3]!==255)return false;let low=0,high=1;
+ for(let c=0;c<3;c++){const b=back[k+c],d=ink[c]-b,x=p[k+c]-b;if(!d){if(x!==0)return false;continue;}const a=(x-.51)/d,z=(x+.51)/d;low=Math.max(low,Math.min(a,z));high=Math.min(high,Math.max(a,z));if(high<low)return false;}
+ return high>=Math.max(low,0)&&high>0;
+}
+export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,host,width:w,height:h,supports,roles,minInk=12,blocked=()=>false}={}){
+ try{
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||!Array.isArray(roles)||roles.length<2||roles.some(r=>!localSkuRect(r.box,w,h)||!localSkuInk(r.ink))||typeof blocked!=='function')return null;
+  const roleAt=(x,y,p,k)=>roles.filter(r=>localSkuContains(r.box,x,y)&&localSkuSourceBlend(p,clean,k,r.ink)),counts=supports.map(()=>({local:0,mounted:0})),palette=new Set(roles.map(r=>r.ink.join(','))),seen=new Set(),mask=new Uint8Array(w*h),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
+  if(palette.size<2)return null;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const k=(y*w+x)*4;if(localSkuSame(localOriginal,clean,k))continue;
+   const owners=supports.flatMap((q,i)=>localSkuContains(q,x,y)?[i]:[]),matches=roleAt(x,y,localOriginal,k);if(owners.length!==1||!matches.length)return null;
+   counts[owners[0]].local++;mask[k/4]=1;matches.forEach(r=>seen.add(r.ink.join(',')));
+  }
+  if(seen.size!==palette.size)return null;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const k=(y*w+x)*4,owners=supports.flatMap((q,i)=>localSkuContains(q,x,y)?[i]:[]),selected=mask[k/4]===1;
+   if(localSkuSame(mounted,clean,k))continue;
+   if(selected){if(!localSkuSame(mounted,localOriginal,k)&&(blocked(x,y)||!white(clean,k)||!roleAt(x,y,mounted,k).length))return null;}
+   else{
+    if(owners.length!==1||!roles.some(r=>localSkuContains(r.box,x,y))||!white(clean,k)||!white(localOriginal,k))continue;
+    if(blocked(x,y)||!roleAt(x,y,mounted,k).length)return null;
+    // One actual AA edge may differ within the same authored SHOW support.
+    // It must touch a measured selected omission and no other backing.
+    let adjacent=false;for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++)if(mask[yy*w+xx])adjacent=true;
+    if(!adjacent)return null;
+   }
+   if(owners.length!==1||!localSkuSame(mounted,host,k)||!roleAt(x,y,mounted,k).length)return null;
+   counts[owners[0]].mounted++;pixels.set(clean.subarray(k,k+4),k);changed++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
+  }
+  return counts.every(c=>c.local>=minInk&&c.mounted>=minInk)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
+ }catch{return null;}
+}
+export function composeOrdinaryLocalSkuGlyphs({glyphs,clean,merged,width:w,height:h,roles,blocked=()=>false}={}){
+ try{
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![glyphs,clean,merged].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(roles)||!roles.length||roles.some(r=>!localSkuRect(r.box,w,h)||!localSkuInk(r.ink))||typeof blocked!=='function')return null;
+  const pixels=merged.slice(),seen=new Set(),seenColoredRoles=new Set(),palette=new Set(roles.map(r=>r.ink.join(',')));let count=0,x0=w,y0=h,x1=0,y1=0;
+  for(let k=0;k<glyphs.length;k+=4){const a=glyphs[k+3];if(!a)continue;const x=k/4%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged,k))return null;
+   // Compare exact premultiplied channel quantization for the actual glyph
+   // alpha, not the unstable unpremultiplied low-alpha RGB.
+   const found=roles.filter(r=>localSkuContains(r.box,x,y)&&r.ink.every((v,i)=>Math.round(v*a/255)===Math.round(glyphs[k+i]*a/255))),colors=[...new Set(found.map(r=>r.ink.join(',')))];if(colors.length!==1)return null;
+   const c=found[0].ink;if(a>=128){seen.add(colors[0]);if(c.some(v=>v!==0))found.forEach(r=>seenColoredRoles.add(r));}for(let i=0;i<3;i++)pixels[k+i]=Math.round((c[i]*a+255*(255-a))/255);count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
+  }
+  return seen.size===palette.size&&roles.filter(r=>r.ink.some(v=>v!==0)).every(r=>seenColoredRoles.has(r))&&count?{pixels,count,box:[x0,y0,x1,y1]}:null;
+ }catch{return null;}
+}
 // A current independently reviewed special native owner was purposely
 // left out of the normal ordinary phase. In an explicitly visual draft
 // only, defer its one independent local transaction until adjacent
@@ -222,9 +278,15 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const vectors=(native??[]).filter(q=>q.kind==='vector').map(q=>q.scope);
   if(!native||!links?.current()||!links.disjoint([area])||!current())return hold("foreign-geometry");
   const overlappingBacking=foreign.some(q=>scopes.some(s=>overlap(q,s)));
-  const authored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
-  const role=authored?.roles?.[0];
-  if(!role||!['#000000','#ff0000','#0000ff'].includes(role.ink)||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic)||!current())return hold('authored-roles');
+  // The independently current ordinary source scene already owns every
+  // raw member and selected SHOW. Preserve its complete exact SKU token's
+  // authored colored prefix without imposing the strict uniform role gate.
+  const roleCurrent=current,ordinaryRoleProof=ordinaryScene&&membership?.current()&&marks.length===0?await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,sourceSession,current:roleCurrent,ordinaryAuthoredInk:true}):null;
+  const mixed=ordinaryRoleProof&&readOrdinaryExactSkuInkSpans({source:orig,target:translated,roleProof:ordinaryRoleProof});
+  const authored=mixed?ordinaryRoleProof:await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page.pageNumber,page,list,OPS,indices:ids,adaptiveDecorationResources:raster.length>0,sourceSession:retainedSource?sourceSession:null,current});
+  const role=mixed?mixed.baseStyle:authored?.roles?.[0];
+  if(!role||!authored||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||!mixed&&(r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic))||!mixed&&!['#000000','#ff0000','#0000ff'].includes(role.ink)||!current())return hold('authored-roles');
+  if(mixed){current=()=>roleCurrent()&&mixed.current();note('mixed-sku-current');if(!current())return hold('source-current');}
   const rgb=role.ink.slice(1).match(/../g).map(v=>parseInt(v,16));
   for(const [i,g] of groups.entries()){
    const rawAliases=new Set(rawLines[i].map(n=>items[n].fontName)),showAliases=new Set(g.map(n=>authored.roles.find(r=>r.index===n)?.renderedFont));
@@ -249,9 +311,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // If one-pixel quantization halos touch between adjacent lines, split only
   // the shared blank gap at its midpoint. Both original rows remain owned.
   for(let i=1;i<supports.length;i++)if(supports[i-1][3]>supports[i][1]){const y=Math.floor((supports[i-1][3]+supports[i][1])/2);supports[i-1][3]=supports[i][1]=y;}
+  const mixedSourceRoles=mixed?allShows.map((show,i)=>{const b=show.bounds,[x,y]=viewport.convertToViewportPoint(b[0],b[3]),[X,Y]=viewport.convertToViewportPoint(b[2],b[1]);return {box:[Math.max(1,Math.floor(x)-L-1),Math.max(1,Math.floor(y)-T-1),Math.min(w-1,Math.ceil(X)-L+1),Math.min(h-1,Math.ceil(Y)-T+1)],ink:authored.roles[i].ink.slice(1).match(/../g).map(v=>parseInt(v,16))};}):null;
   const host=read(target);let old,clean,merged;
   const sharedClean=ordinaryScene&&ordinarySharedCleanCrop(ordinaryCleanToken,{scene:ordinaryScene,page,list,viewport,L,T,R,B});
-  if(sharedClean&&current()){
+  if(!mixed&&sharedClean&&current()){
    // The strict merge rejects any delta outside the selected source supports
    // (including a neighbouring glyph). Shared clean never uses the weaker
    // fallback paths; those require a real independently selected local plane.
@@ -261,7 +324,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
-   merged=mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
+   merged=mixed?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the
   // existing exact selected-SHOW local backing reconciler (not white
@@ -269,7 +332,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // original recording with the exact selected SHOW binding, never a
   // caller-chosen tolerance. Only the independently measured source delta
   // is applied to the host; unrelated prior owners remain byte-identical.
-  if(!merged&&scopes.length===1&&vectorPixels.length){
+  if(!mixed&&!merged&&scopes.length===1&&vectorPixels.length){
    let recordedCurrent=()=>false,recordedEnvelope=[];
    if(!eq(old,snapshot.data)){
     const recorded=readAdaptiveRecordedOriginalFrame({page,canvas:before,viewport});
@@ -297,14 +360,14 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // neighboring glyph edge. This is removal only: new target ink remains
   // forbidden anywhere in the foreign protected boxes below. No drift
   // tolerance and no changes to any non-selected original pixel.
-  if(!merged&&overlappingBacking){
+  if(!mixed&&!merged&&overlappingBacking){
    merged=mergeExactNativeMultilineBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,palette:[role.ink]});
    if(merged)note('selected-source-backing-current');
   }
   if(!merged||merged.changed<30)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
   const c=make(),g=c.getContext('2d');const font=size=>(role.italic?'italic ':'')+(role.bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
-  let size=0,lines=null,glyphs=null;
+  let size=0,lines=null,glyphs=null,mixedTarget=null;
   const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>=30;};
   // Like the ordinary local owner lane, keep one font size and permit
   // only a tiny baseline move inside the same bounded source crop.
@@ -312,14 +375,20 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
    size=Math.min(...boxes.map(b=>b.h))*viewport.scale*q;g.font=font(size);lines=fitNativeLocalLines(translated,boxes.map(b=>b.w*viewport.scale-2),x=>g.measureText(x).width);if(!lines)continue;
    for(const dy of vectorPixels.length||overlappingBacking?[0,-1,-2,1,2]:[0]){
     g.clearRect(0,0,w,h);g.font=font(size);g.fillStyle=role.ink;g.textAlign='left';g.textBaseline='alphabetic';
-    for(const [i,line] of lines.entries()){const [x,y]=viewport.convertToViewportPoint(boxes[i].x,boxes[i].y);g.fillText(line,x-L,y-T+dy);}
-    const trial=g.getImageData(0,0,w,h).data;if(fits(trial)){glyphs=trial;break;}
+    let at=0,targetRoles=[];
+    for(const [i,line] of lines.entries()){const [x,y]=viewport.convertToViewportPoint(boxes[i].x,boxes[i].y);if(!mixed)g.fillText(line,x-L,y-T+dy);else{
+      const end=at+line.length,edges=[...new Set([at,end,...mixed.spans.flatMap(s=>[s.start,s.end]).filter(n=>n>at&&n<end)])].sort((a,b)=>a-b);let advance=0;
+      for(let j=1;j<edges.length;j++){const a=edges[j-1],b=edges[j],text=translated.slice(a,b),ink=mixed.spans.find(s=>s.start<=a&&s.end>=b)?.ink??role.ink,m=g.measureText(text),tx=x-L+advance,ty=y-T+dy;g.fillStyle=ink;g.fillText(text,tx,ty);advance+=m.width;
+       if(text.trim())targetRoles.push({box:[Math.floor(tx-m.actualBoundingBoxLeft)-1,Math.floor(ty-m.actualBoundingBoxAscent)-1,Math.ceil(tx+m.actualBoundingBoxRight)+1,Math.ceil(ty+m.actualBoundingBoxDescent)+1],ink:ink.slice(1).match(/../g).map(v=>parseInt(v,16))});
+      }
+    }at+=line.length;}
+    const trial=g.getImageData(0,0,w,h).data;if(mixed){const candidate=composeOrdinaryLocalSkuGlyphs({glyphs:trial,clean,merged:merged.pixels,width:w,height:h,roles:targetRoles,blocked});if(candidate?.count>=30){mixedTarget=candidate;glyphs=trial;break;}}else if(fits(trial)){glyphs=trial;break;}
    }
    if(glyphs)break;
   }
   if(!glyphs||!lines)return hold('target-fit');if(!current())return hold('target-current');
-  const rendered=merged.pixels.slice();let ink=0,x0=w,y0=h,x1=0,y1=0;
-  for(let k=0;k<rendered.length;k+=4){const a=glyphs[k+3];if(!a)continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||rgb.some((v,i)=>glyphs[k+i]!==v)||!white(clean,k)||!white(merged.pixels,k))return hold('target-backing');for(let i=0;i<3;i++)rendered[k+i]=Math.round((rgb[i]*a+255*(255-a))/255);ink++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}
+  const rendered=mixedTarget?.pixels??merged.pixels.slice();let ink=mixedTarget?.count??0,[x0,y0,x1,y1]=mixedTarget?.box??[w,h,0,0];
+  for(let k=0;!mixedTarget&&k<rendered.length;k+=4){const a=glyphs[k+3];if(!a)continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||rgb.some((v,i)=>glyphs[k+i]!==v)||!white(clean,k)||!white(merged.pixels,k))return hold('target-backing');for(let i=0;i<3;i++)rendered[k+i]=Math.round((rgb[i]*a+255*(255-a))/255);ink++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);}
   if(ink<30||!current()||!eq(read(target).data,host.data))return hold('host-current');
   const imageData=target.createImageData(w,h);imageData.data.set(rendered);
   const boxesOut=[merged.box,[x0,y0,x1,y1]].map(q=>[L+q[0],T+q[1],L+q[2],T+q[3]]),bounds=boxesOut.map(q=>{const [x,y]=viewport.convertToPdfPoint(q[0],q[3]),[X,Y]=viewport.convertToPdfPoint(q[2],q[1]);return [x,y,X,Y];});

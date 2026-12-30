@@ -113,3 +113,66 @@ export function planCountedBomProtectedTop({left,right,top,bottom,baseline}={},b
 export function countedBomTrimmedBandUnchanged(a,b){
  try{return ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)&&a.length===b.length&&a.length>0&&a.length%4===0&&a.every((v,i)=>v===b[i]);}catch{return false;}
 }
+
+// A counted list is a typography cohort, not an atomic source owner. A
+// foreign protected scope at one row must not strand independently safe
+// siblings. Keep original row order and the full source neighbour geometry;
+// the caller must prove every retained row's own ink, backing and host.
+export async function collectIndependentCountedBomRows(group,planRow,current=()=>true,trimOverlap){
+ if(!Array.isArray(group)||!group.length||group.length>200||typeof planRow!=='function')return [];
+ const rows=[];
+ for(const [i,row] of group.entries()){
+  if(!current())return [];
+  const plan=await planRow(row,i,group);
+  if(plan)rows.push(plan);
+ }
+ if(!current())return [];
+ // A target tile shared by two owners has no independent commit authority.
+ const valid=rows.filter(r=>[r.X,r.Y,r.W,r.H].every(Number.isSafeInteger)&&r.X>=0&&r.Y>=0&&r.W>0&&r.H>0);
+ const overlaps=(a,b)=>a.X<b.X+b.W&&b.X<a.X+a.W&&a.Y<b.Y+b.H&&b.Y<a.Y+a.H;
+ if(typeof trimOverlap==='function'){
+  // Only shrink a vertical margin proven empty from the same actual source
+  // and background. Exact source/target fit gets rechecked after trimming.
+  for(const [i,upper] of valid.entries())for(const lower of valid.slice(i+1)){
+   if(!overlaps(upper,lower)||upper.Y>=lower.Y)continue;
+   const excess=upper.Y+upper.H-lower.Y;
+   if(excess>0&&excess<Math.min(upper.H,lower.H))trimOverlap(upper,lower,excess);
+  }
+ }
+ return valid.filter((r,i)=>!valid.some((q,j)=>i!==j&&overlaps(r,q)));
+}
+
+// Select a uniform point size for the greatest genuinely fitting subset.
+// An unfit row remains held rather than suppressing all verified siblings.
+export function fitIndependentCountedBomRows(rows,measure){
+ if(!Array.isArray(rows)||!rows.length||typeof measure!=='function'||rows.some(r=>!Number.isFinite(r.b?.h)||!Array.isArray(r.texts)))return null;
+ let best=null;
+ for(let size=Math.min(...rows.map(r=>r.b.h));size>=8.4;size-=.2){
+  const selected=[];
+  for(const r of rows){const text=r.texts.find(t=>typeof t==='string'&&t.length>0&&measure(t,size,r));if(text)selected.push({row:r,text});}
+  if(selected.length&&(best===null||selected.length>best.selected.length))best={size,selected};
+  if(selected.length===rows.length)break;
+ }
+ return best;
+}
+
+// Use current raw ownership to protect every held sibling. Do not substitute
+// a guessed baseline or ignore raised literal glyphs.
+export function countedBomRawOwnerScope(raw,indices,source){
+ try{const items=selectedRawItems(raw,indices,source);if(!items)return null;
+ const shapes=items.filter(x=>normal(x.str)).map(rawRect);if(!shapes.length||shapes.some(x=>!x))return null;
+ return [Math.min(...shapes.map(x=>x[0])),Math.min(...shapes.map(x=>x[1])),Math.max(...shapes.map(x=>x[2])),Math.max(...shapes.map(x=>x[3]))];
+ }catch{return null;}
+}
+export function retainIndependentCountedBomOwners(plans,group,scopeFor,targetScopeFor,emptyOverlap){
+ if(!Array.isArray(plans)||!Array.isArray(group))return [];
+ let kept=plans.slice();
+ for(let step=0;step<=group.length;step++){
+  const owners=new Set(kept.map(p=>p.r.unit)),held=group.filter(row=>!owners.has(row.unit)).map(scopeFor);
+  if(held.some(q=>!rect(q)))return [];
+  const next=kept.filter(p=>{const q=targetScopeFor(p);return rect(q)&&!held.some(b=>intersect(q,b)&&!(typeof emptyOverlap==='function'&&emptyOverlap([Math.max(q[0],b[0]),Math.max(q[1],b[1]),Math.min(q[2],b[2]),Math.min(q[3],b[3])])===true));});
+  if(next.length===kept.length)return next;
+  kept=next;
+ }
+ return [];
+}

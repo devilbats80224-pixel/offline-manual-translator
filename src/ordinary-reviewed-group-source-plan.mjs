@@ -63,3 +63,14 @@ export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}=
   return true;
  }catch{return false;}
 }
+
+// A retained targeted visual request must not hydrate or fail unrelated
+// reconstructed native pages. Keep those pages pending for whole-document
+// Save; this only restricts the initial selected preview source preflight.
+export function selectedOrdinaryReconstructedPending(job){
+ const pending=job?.ordinaryReconstructedReadingPending;
+ if(!(pending instanceof Set)||!pending.size)return new Set();
+ const plan=job.retainedPreviewPlan;
+ if(!plan)return new Set(pending);
+ return new Set([...pending].filter(p=>plan.pages.includes(p)));
+}

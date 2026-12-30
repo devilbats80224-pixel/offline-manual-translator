@@ -8,8 +8,8 @@ test('all 18 independently reviewed actual callback pages preserve exact immutab
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
-  assert.deepEqual(d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure).map(x=>x.page),wanted[p.id]??[]);
-  for(const a of d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
+  assert.deepEqual(d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure&&!x.fifthRetainedClosure).map(x=>x.page),wanted[p.id]??[]);
+  for(const a of d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure&&!x.fifthRetainedClosure)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
    assert.ok(prior.completedFramePages.includes(a.page),p.id+':'+a.page);const body=prior.body[i],image=prior.images[i];let live=true;
    const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});
    assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
@@ -38,7 +38,46 @@ test('six independently corrected actual retained body candidates preserve old c
 });
 
 test('prior five provisional captures close only independently reviewed photograph-source uncertainty and are still never new product mounts',async()=>{
- let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.provisionalClosure)){
+ let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.provisionalClosure&&!q.localCorrection&&!q.provisionalClosure.soleSourceClosure)){
   const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);const c=q.record.provisionalClosure;assert.equal(c.priorAccepted,false);assert.equal(c.priorComplete,false);assert.equal(c.productMountedAfterClosure,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);pages++;members+=f.bodyRows.length;
  }}assert.deepEqual([pages,members],[5,90]);
+});
+
+test('three prior provisional localized corrections retain both exact old nonaccepted custody and current physical target search',async()=>{
+ const expected={'foamtec-06':4,'foamtec-27':6,'amat-p5000-rit-teos':1};let pages=0,members=0,rows=0;
+ for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.localCorrection?.kind==='local-corrected-provisional-body'&&!q.fifthRetainedClosure)){
+  assert.equal(a.page,expected[p.id]);const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);assert.equal(q.record.provisionalClosure.priorAccepted,false);assert.equal(q.record.provisionalClosure.priorComplete,false);assert.equal(q.record.provisionalClosure.productMountedAfterClosure,false);assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),i=a.page-1,body=prior.body[i],image=prior.images[i];let current=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>current});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,a.afterSHA);assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.beforeSHA,a.localCorrection.proof.priorBeforeSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+  for(const r of a.localCorrection.changedRows){const actual=f.bodyRows.find(x=>x.rowId===r.ordinal);assert.equal(actual.translation,r.target);assert.deepEqual(actual.boxes,r.boxes);members++;}
+  if(p.id==='amat-p5000-rit-teos'){const disposition=a.provisionalClosure.priorLayoutDisposition;assert.equal(disposition.old.state,'overflow');assert.equal(disposition.old.source,'n/a');assert.equal(f.bodyRows.find(r=>r.rowId===disposition.ordinal).translation,'不適用');assert.equal(f.overflow.length,0);assert.equal(f.layout[disposition.index].state,'preview-only');assert.equal(f.layout[disposition.index].saveVerified,false);}
+  const bad=structuredClone(p);bad.body[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);bad.body[i].result[0]=p.body[i].result[0];bad.images[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);current=false;assert.equal(f.current(),false);pages++;rows+=f.bodyRows.length;
+ }}assert.deepEqual([pages,members,rows],[3,11,61]);
+});
+
+test('seven actual prior sole-source closure candidates preserve all original PNGs and exact reviewed literal rows',async()=>{
+ const wanted={'foamtec-05':[3],'foamtec-20':[7],'foamtec-23':[7],'foamtec-30':[4],'foamtec-24':[4,5],'tel-unity-drm':[4]};let pages=0,rows=0,photos=0;
+ for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.provisionalClosure?.soleSourceClosure)){
+ assert.ok(wanted[p.id]?.includes(a.page));const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);assert.equal(a.provisionalClosure.priorAccepted,false);assert.equal(a.provisionalClosure.priorComplete,false);assert.equal(a.provisionalClosure.productMountedAfterClosure,false);assert.equal(a.localCorrection,undefined);
+ const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
+ if(p.id==='foamtec-05')assert.deepEqual(image.lines,['01.12.2006 16:00']);
+ if(p.id==='foamtec-24'&&a.page===4)assert.deepEqual(image.lines,['21.08.2007 14','21.08.2007 14:10']);
+ if(p.id==='foamtec-24'&&a.page===5)assert.deepEqual(image.lines,['21.08.2007 14:17']);
+ if(p.id==='foamtec-30')assert.ok(body.result[6].includes('360 Grit'));
+ if(p.id==='tel-unity-drm'){assert.equal(a.provisionalClosure.priorImageReviewHeld,false);assert.equal(a.provisionalClosure.priorExactFilenameFooterReadingHeld.ordinal,3);assert.equal(f.bodyRows[3].translation,'TEL Unity 2 DRM Chamber PM 110310.docx');}
+ const bad=structuredClone(p);bad.images[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);bad.images[i].result[0]=p.images[i].result[0];bad.body[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);live=false;assert.equal(f.current(),false);pages++;rows+=f.bodyRows.length;photos+=a.photos.length;
+ }}assert.deepEqual([pages,rows,photos],[7,75,18]);
+});
+
+test('actual Arizona accepted and four exact prior local corrected source closure frames retain original custody without native authority',async()=>{
+ const wanted={'kla-arizona-p15':2,'foamtec-03':9,'foamtec-19':7,'foamtec-24':2,'foamtec-26':7};let pages=0,rows=0,local=0,members=0,photos=0;
+ for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.fifthRetainedClosure)){
+ assert.equal(wanted[p.id],a.page);const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
+ if(p.id==='kla-arizona-p15'){assert.equal(a.provisionalClosure,undefined);assert.equal(a.localCorrection,undefined);assert.equal(a.sourceLinkReview.linkCount,2);assert.equal(f.afterSHA,'e0dca2b0f024685170e041b5db6299d4fd206b089a110cce9ce426879451d5c5');}
+ else{assert.equal(a.provisionalClosure.priorAccepted,false);assert.equal(a.provisionalClosure.priorComplete,false);assert.equal(a.provisionalClosure.productMountedAfterClosure,false);assert.equal(a.localCorrection.productMountedAfterCorrection,false);assert.notEqual(a.localCorrection.proof.priorAfterSHA,f.afterSHA);for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}local++;}
+ if(p.id==='foamtec-19')assert.equal(a.sourceLinkReview.linkCount,2);
+ if(p.id==='foamtec-03')assert.ok(body.result[2].includes('豐美國際'));
+ if(p.id==='foamtec-24')assert.deepEqual(image.lines,['21.08.2007 13:53','21.08.2007 13:54','21.08.2007 13:54']);
+ if(p.id==='foamtec-26')assert.equal(body.result[5],'務必在最終擦拭程序之前，先脫下手套，並更換一雙新手套。');
+ const bad=structuredClone(p);bad.body[i].lines[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);live=false;assert.equal(f.current(),false);pages++;rows+=f.bodyRows.length;photos+=a.photos.length;
+ }}assert.deepEqual([pages,rows,local,members,photos],[5,48,4,6,4]);
 });

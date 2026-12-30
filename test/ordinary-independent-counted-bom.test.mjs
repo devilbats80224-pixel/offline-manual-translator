@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as bom from '../src/native-recovered-line-matching.mjs';
+
+test('one real protected counted row does not strand safe independent siblings',async()=>{
+ const collect=bom.collectIndependentCountedBomRows??(()=>[]);
+ const fit=bom.fitIndependentCountedBomRows??(()=>null);
+ const closed=bom.retainIndependentCountedBomOwners??(()=>[]);
+ const group=Array.from({length:4},(_,i)=>({unit:{i},box:{x:10,y:100-i*20,w:100,h:12}}));
+ const plan=({unit,box:b},i)=>i===3?false:{unit,b,texts:['long','short'],X:10,Y:i*20,W:90,H:12};
+ const rows=await collect(group,plan);
+ assert.deepEqual(rows.map(r=>r.unit.i),[0,1,2]);
+ const fitted=fit(rows,(t,size,r)=>r.unit.i!==1&&t==='short');
+ assert.equal(fitted.size,12);assert.deepEqual(fitted.selected.map(v=>v.row.unit.i),[0,2]);
+ const toTile=x=>({r:x.row,box:[10,100-x.row.unit.i*20,100,112-x.row.unit.i*20]});
+ const scopes=({box:b})=>[10,b.y,110,b.y+12];
+ assert.deepEqual(closed(fitted.selected.map(toTile),group,scopes,x=>x.box).map(x=>x.r.unit.i),[0,2]);
+ const conflict=fitted.selected.map(toTile);conflict[1].box=[10,47,100,65]; // intersects held row 3
+ assert.deepEqual(closed(conflict,group,scopes,x=>x.box).map(x=>x.r.unit.i),[0]);
+ assert.deepEqual(closed(fitted.selected.map(toTile),group,()=>null,x=>x.box),[]);
+ assert.deepEqual(closed(conflict,group,scopes,x=>x.box,()=>false).map(x=>x.r.unit.i),[0]);
+ assert.deepEqual(closed(conflict,group,scopes,x=>x.box,q=>q[3]-q[1]===5).map(x=>x.r.unit.i),[0,2]);
+ assert.deepEqual(await collect(group,plan,()=>false),[]);
+ assert.deepEqual((await collect(group,(r,i)=>({...plan(r,0),unit:r.unit,Y:i===1?0:i*20}))).map(r=>r.unit.i),[2,3]);
+ const adjacent=group.slice(0,2),overlapping=(r,i)=>({...plan(r,0),unit:r.unit,Y:i*10});
+ assert.deepEqual(await collect(adjacent,overlapping,()=>true,()=>{}),[]);
+ assert.equal((await collect(adjacent,overlapping,()=>true,(a,b,excess)=>{a.H-=excess;})).length,2);
+});
+
+test('actual Fo03 and Fo09 source last counted row has foreign below-list blocker; unrelated safe rows survive exact raw owner guard',{skip:!process.env.FO16_RESOURCE_FIXTURE},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs'),{contiguousUniformBomGroups}=await import('../src/layout-report.mjs'),{pdfVectorMarks}=await import('../src/pdf-style.mjs'),{rasterBounds}=await import('../src/pdf-image-bounds.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url)));
+ for(const [id,first,last,foreign] of [['foamtec-03',25,32,33],['foamtec-09',17,22,23]]){
+  const bytes=new Uint8Array(await readFile(join(dirname(process.env.FO16_RESOURCE_FIXTURE),id+'.pdf'))),edition=createHash('sha256').update(bytes).digest('hex'),body=pack.find(x=>x.rawSHA===edition).body[0],task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section:s}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS}),owner=nativeItemOwnershipForPage(s),trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS,{glyphGeometry:true});
+   for(const [i,u] of s.units.entries())if(body.lines[i]===u.orig)u.put(body.result[i]);
+   const group=contiguousUniformBomGroups(s.units).find(g=>s.units.indexOf(g[0].unit)===first);assert.equal(s.units.indexOf(group.at(-1).unit),last);
+   const selected=new Set(group.map(r=>r.unit)),outside=s.units.filter(u=>!selected.has(u)).flatMap(u=>u.boxes.map(b=>({unit:u,box:[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]})));
+   const hard=[...rasterBounds(list,OPS),...(await pg.getAnnotations()).map(a=>a.rect),...pdfVectorMarks(list,OPS).map(m=>m.box),...outside.map(q=>q.box)],blocked=[];
+   const plans=await bom.collectIndependentCountedBomRows(group,({unit,box:b},i)=>{
+    const ord=s.units.indexOf(unit),part=bom.readOwnedCountedSkuGlyphAnchor(trace.out,[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],b,raw.items,owner.rows[ord].indices,unit.orig,unit.tr);assert.ok(part,id+' '+ord);
+    const prev=group[i-1]?.box,next=group[i+1]?.box,originalTop=prev?(prev.y+b.y)/2+b.h*.45:b.y+b.h-.8,bottom=next?(next.y+b.y)/2+b.h*.45:b.y-b.h*.24;
+    const top=bom.planCountedBomProtectedTop({left:part.skuRight,right:b.x+b.w,top:originalTop,bottom,baseline:b.y},hard)??originalTop;
+    if(hard.some(([l,lo,r,hi])=>l<part.expected&&r>part.expected&&lo<top&&hi>bottom)){
+     blocked.push(ord);assert.ok(outside.some(({unit,box:[l,lo,r,hi]})=>s.units.indexOf(unit)===foreign&&l<part.expected&&r>part.expected&&lo<top&&hi>bottom));return false;
+    }
+    // Test source geometry alone: no canvas, no claimed physical target fit.
+    return {unit,b,X:Math.ceil(part.expected*10),Y:Math.ceil((792-top)*10),W:Math.floor((b.x+b.w-part.expected)*10),H:Math.floor((top-bottom)*10),scope:[part.expected,bottom,b.x+b.w,top]};
+   });assert.deepEqual(blocked,[last]);
+   const approved=bom.retainIndependentCountedBomOwners(plans.map(r=>({r})),group,({unit})=>bom.countedBomRawOwnerScope(raw.items,owner.rows[s.units.indexOf(unit)].indices,unit.orig),({r})=>r.scope);
+   assert.ok(approved.some(x=>s.units.indexOf(x.r.unit)===first));assert.ok(approved.length>=(id==='foamtec-09'?4:1));assert.ok(!approved.some(x=>s.units.indexOf(x.r.unit)===last));
+   assert.equal(pg.recordedBBoxes,null,'source only; no original page render');
+  }finally{await task.destroy();}
+ }
+});

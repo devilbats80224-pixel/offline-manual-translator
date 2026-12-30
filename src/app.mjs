@@ -14,7 +14,7 @@ import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisu
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
-import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent} from './ordinary-reviewed-group-source-plan.mjs';
+import {planOrdinaryReviewedGroupSource,pendingOrdinaryReconstructedPrimaryPages,ordinaryReconstructedPrimaryPagesCurrent,selectedOrdinaryReconstructedPending} from './ordinary-reviewed-group-source-plan.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
@@ -4455,15 +4455,17 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
        sections:j.doc.sections,recipe:document.querySelector('meta[name="paperflow-build"]')?.content});
       if(prior&&j.earlyDraft?.current())j.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness({edition:j.doc.fileDigest,prior,current:j.earlyDraft.current});
       if(prior&&await restoreEarlyArchiveOnCurrentParser({job:j,prior,entry:resume?.exactArchive,restore:restoreBundledDraftReading})){
-       const pending=j.ordinaryReconstructedReadingPending;
-       if(pending?.size){
-        // Still opening this exact document: one genuine source hydration
-        // on its existing upload parser, not a native Save and not another
-        // translation/paint. Revisit only deferred actual grouped pages.
-        if(!await prepareLazyDraftPage(j,[...pending][0],{all:true,ordinaryGroupRefresh:true,maxWidth:workOptions.maxPagePreparationWidth})||
-           !ordinaryReconstructedPrimaryPagesCurrent({doc:j.doc,prior,body:j.sections,pages:pending}))throw Error('原稿關聯閱讀尚未核對。');
-        if(j.ordinaryReconstructedReadingPending!==pending)throw Error('原稿關聯閱讀來源已變更。');
-        j.ordinaryReconstructedReadingPending=null;
+       const pending=j.ordinaryReconstructedReadingPending,selectedPending=selectedOrdinaryReconstructedPending(j);
+       if(selectedPending.size){
+        // Scope a targeted visual resume to its real requested pages. Keep
+        // all unselected reconstructed pages pending for whole-document Save.
+        // If a selected page actually requires the genuine native graph,
+        // use the existing single parser hydration and exact target check.
+        if(!await prepareLazyDraftPage(j,[...selectedPending][0],{all:true,ordinaryGroupRefresh:true,maxWidth:workOptions.maxPagePreparationWidth})||
+           !ordinaryReconstructedPrimaryPagesCurrent({doc:j.doc,prior,body:j.sections,pages:selectedPending})){j.bundledDraftCheck='primary-source';throw Error('原稿關聯閱讀尚未核對。');}
+        if(j.ordinaryReconstructedReadingPending!==pending){j.bundledDraftCheck='source-revision-changed';throw Error('原稿關聯閱讀來源已變更。');}
+        const stillPending=new Set([...pending].filter(p=>!selectedPending.has(p)));
+        j.ordinaryReconstructedReadingPending=stillPending.size?stillPending:null;
        }
        return j;
       }

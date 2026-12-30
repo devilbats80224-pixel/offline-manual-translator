@@ -253,3 +253,19 @@ test('monochrome figure callout preserves its exact genuine heading underline an
  const spans=readOrdinaryTypedFigureStyles(args);assert.ok(spans);assert.deepEqual(spans.map(r=>[target.slice(r.start,r.end),r.ink,r.bold,!!r.underlineThickness]),[['圖 2','#000000',true,true],['：','#000000',true,false]]);
  for(const bad of [{marks:[]},{marks:[{...marks[0],show:261}]},{marks:[...marks,{...marks[0],show:267}]},{target:target.replace('圖 2','圖 3')},{roles:roles.map(r=>r.index===267?{...r,ink:'#ff0000'}:r)},{roles:roles.map(r=>r.index===267?{...r,bold:true}:r)},{roles:roles.map(r=>r.index===289?{...r,text:'other'}:r)}])assert.equal(readOrdinaryTypedFigureStyles({...args,...bad}),null);
 });
+
+test('ordinary actual mixed authored SKU glyphs use exact source-role delta and preserve foreign backing',async()=>{
+ const {mergeOrdinaryMixedLocalSkuBacking,composeOrdinaryLocalSkuGlyphs}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=16,h=8,blank=new Uint8ClampedArray(w*h*4).fill(255),source=blank.slice(),clean=blank.slice(),host=blank.slice(),pos=(x,y)=>(y*w+x)*4;
+ const blue=[0,112,192],black=[0,0,0],roles=[{box:[1,1,6,5],ink:black},{box:[6,1,11,5],ink:blue}],supports=[[1,1,11,5]];
+ for(let y=2;y<4;y++)for(let x=2;x<10;x++){const ink=x<6?black:blue;source.set([...ink,255],pos(x,y));host.set([...ink,255],pos(x,y));}
+ host.set([33,55,77,255],pos(14,6));const args={mounted:source,localOriginal:source,clean,host,width:w,height:h,supports,roles,minInk:4};
+ const proof=mergeOrdinaryMixedLocalSkuBacking(args);assert.ok(proof);assert.deepEqual([...proof.pixels.subarray(pos(14,6),pos(14,6)+4)],[33,55,77,255]);assert.equal(proof.changed,16);
+ const wrong=source.slice();wrong.set([...blue,255],pos(3,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,mounted:wrong,localOriginal:wrong,host:wrong}),null);
+ const genuine=source.slice();genuine.set([230,230,230,255],pos(2,1));const genuineHost=host.slice();genuineHost.set([230,230,230,255],pos(2,1));assert.ok(mergeOrdinaryMixedLocalSkuBacking({...args,mounted:genuine,host:genuineHost}));
+ const stray=source.slice();stray.set([255,0,0,255],pos(2,1));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,mounted:stray,host:stray}),null);
+ const moved=host.slice();moved.set([10,10,10,255],pos(3,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,host:moved}),null);
+ const alpha=new Uint8ClampedArray(w*h*4);alpha.set([...black,255],pos(3,2));alpha.set([...blue,255],pos(7,2));alpha.set([...blue,128],pos(8,2));
+ const out=composeOrdinaryLocalSkuGlyphs({glyphs:alpha,clean,merged:proof.pixels,width:w,height:h,roles,blocked:()=>false});assert.ok(out);assert.deepEqual([...out.pixels.subarray(pos(7,2),pos(7,2)+4)],[...blue,255]);assert.deepEqual([...out.pixels.subarray(pos(14,6),pos(14,6)+4)],[33,55,77,255]);
+ alpha.set([...blue,255],pos(4,2));assert.equal(composeOrdinaryLocalSkuGlyphs({glyphs:alpha,clean,merged:proof.pixels,width:w,height:h,roles,blocked:()=>false}),null);
+});
