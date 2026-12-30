@@ -149,9 +149,9 @@ test('ordinary local owner loop uses one exact page source session and closes af
  const a=layout.indexOf('let lateLocalCommitted=false'),b=layout.indexOf('if(lateLocalCommitted)',a),loop=layout.slice(a,b);
  assert.match(loop,/localSourceSession=directOriginalLease\?acquireOrdinaryAdaptiveSession/);
  assert.match(loop,/await paintLocalReading\(reading,localSourceBytes,localSourceSession\)/);
- assert.match(loop,/finally\{await releaseOrdinaryAdaptiveSession\(localSourceSession\);\}/);
- assert.match(layout,/if\(!backgroundOrdinaryVisual\)return createAdaptivePreviewSourceSession\(args\)/);
- assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:true\}\)/);
+ assert.match(loop,/finally\{await releaseOrdinaryAdaptiveSession\(localSourceSession\);adaptiveNote\('local-multiline-end'\);\}/);
+ assert.match(layout,/if\(!backgroundOrdinaryVisual&&\(explicitSave\|\|exactOwnerLedger\|\|!args.directLease\)\)return createAdaptivePreviewSourceSession\(args\)/);
+ assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:backgroundOrdinaryVisual===true\}\)/);
  assert.match(layout,/sourceTerminal=ordinarySharedAdaptiveSource\?await closeAdaptivePreviewSourceSession\(ordinarySharedAdaptiveSource\):true/);
  assert.match(helper,/acquireAdaptivePreviewSourcePage\(sourceSession,/);
  assert.match(helper,/sourceSession:retainedSource\?sourceSession:null/);

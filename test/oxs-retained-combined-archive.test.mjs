@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import frames from '../src/public-draft-first-preview.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.mjs';
 import {createHash} from 'node:crypto';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,validateCompletedVisualFrameRecord,completedVisualFrameReadingStamp} from '../src/reviewed-results-pack.mjs';
 import {readRetainedOxsCombinedPage,retainedOxsCombinedFrameMatches} from '../src/retained-oxs-combined-archive.mjs';

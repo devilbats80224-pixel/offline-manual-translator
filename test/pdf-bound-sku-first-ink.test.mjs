@@ -32,7 +32,7 @@ test('counted SKU layout invokes exact original document without the later recei
  assert.ok(start>=0&&end>start&&finish>end&&finishEnd>finish);
  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
  const branch=new AsyncFunction('sourceOwnerDocument','s','t','inlineMarks','originalPage','styledRuns','prepareNativeCountedSkuInkSource','opList','pdfjs','exactEdition','pendingCurrent','artwork','styleCurrent','savedCurrent','staleProcedure','procedureGuards','directRequested','overflow','layout','nativeRegion','previewPage','sections','retainedDamagedFinalCurrent','adaptivePreviewGuards',
-  'let nativeLabelItems; const klaBoldBinding=null,contextualActive=false,ordinaryVisualOverlay=null;\n'+code.slice(start,end)+code.slice(finish,finishEnd)+'\nreturn {countedSkuProof,result};');
+  'let nativeLabelItems;const readOriginalRaw=()=>originalPage.getTextContent(); const klaBoldBinding=null,contextualActive=false,ordinaryVisualOverlay=null;\n'+code.slice(start,end)+code.slice(finish,finishEnd)+'\nreturn {countedSkuProof,result};');
  const box={text:run.text},unit={text:run.text,orig:run.text,tr:'核對候選',boxes:[box]},section={p:1,units:[unit]},sections=[section],edition='a'.repeat(64);
  const original={fileDigest:edition,sections},rawItems=[],list={fnArray:[],argsArray:[]},ops={},guards=[];
  let calls=0;const checked=args=>{calls++;assert.equal(args.doc,original,'real layout owner must be the original document, never the later export receipt');assert.equal(args.section,section);assert.equal(args.unit,unit);assert.equal(args.rawItems,rawItems);assert.equal(args.list,list);return prepareNativeCountedSkuInkSource(args);};

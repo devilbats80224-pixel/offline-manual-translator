@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
-import frames from '../src/public-draft-first-preview.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.mjs';
 import {readRetainedGraphicSearchRows} from '../src/retained-graphic-search.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame} from '../src/reviewed-results-pack.mjs';
 import {composeCurrentVisualDraftPdf} from '../src/visual-draft-pdf.mjs';
@@ -36,4 +36,10 @@ test('OXS seven newly authenticated archive pages include each actual separate g
   body+=f.bodyRows.length;graphic+=f.graphicRows.length;
  }
  assert.equal(body,73);assert.equal(graphic,19);
+});
+
+test('exact OXS retained warning now indexes energy-isolated lockout without changing prior body rows',async()=>{
+ const p=packs.find(p=>p.id==='tel-oxs-appnote'),value=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),f=await readBundledCompletedVisualFrame(value,3,{current:()=>true});assert.ok(f?.current());
+ const row=f.graphicRows.find(r=>r.source==='EQUIPMENT LOCKED OUT'),next=f.graphicRows.find(r=>r.source==='See Other Side');assert.equal(row.translation,'原標籤：設備已能源隔離上鎖');assert.deepEqual(row.boxes,[[581,365,661,378],[581,379,650,392]]);assert.equal(next.translation,'請看另一側');assert.deepEqual(next.boxes,[[581,393,651,408]]);assert.equal(f.bodyRows.length,9);assert.equal(f.rows.length,14);assert.equal(f.saveAuthority,false);assert.equal(f.paintAuthority,false);
+ assert.ok(!f.rows.some(r=>r.translation==='原標籤：設備已上鎖'));
 });

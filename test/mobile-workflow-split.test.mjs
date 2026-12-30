@@ -12,6 +12,7 @@ const steps=iphone.split(/^      - name: /mu).slice(1);
 
 const tests={
  mobile_catalog:['retrieval','test/public-catalog-smoke.mjs'],
+ mobile_known_base:['retrieval','test/reused-maintenance-smoke.mjs'],
  mobile_known:['retrieval','test/reused-maintenance-smoke.mjs'],
  mobile_automatic_memory:['preview','test/automatic-translation-memory-browser.mjs'],
  mobile_context:['preview','test/pdf-maintenance-context-suites.mjs'],
@@ -291,4 +292,8 @@ test('ARM is admitted before any competing Intel desktop job and no required res
  assert.equal([...workflow.matchAll(/runner: macos-26-intel/gu)].length,9,'original five and four independently required canonical Intel lanes');
  assert.equal([...workflow.matchAll(/^    runs-on: macos-26$/gmu)].length,1);
  assert.match(workflow,/offline-regression:[\s\S]*test "\$BROWSER_RESULT" = success[\s\S]*test "\$NATIVE_RESULT" = success/u);
+});
+
+test('both mobile known source stages remain mandatory without increasing their deadlines',()=>{
+ for(const suite of [mobile,iphone]){const steps=suite.split(/^      - name: /mu);for(const [id,mode] of [['mobile_known_base','base'],['mobile_known','reviewed']]){const s=steps.find(x=>x.includes('id: '+id+'\n'));assert.ok(s?.includes('node test/reused-maintenance-smoke.mjs "$PROFILE" '+mode));assert.match(s,/timeout-minutes: 3/u);}assert.ok(suite.includes("steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome"));}
 });

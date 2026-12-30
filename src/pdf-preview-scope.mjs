@@ -1162,7 +1162,7 @@ export async function captureBundledVisualDraftFrameForSave({job,page,reservatio
   const v=f?.geometry?.viewBox;
   if(!f?.current()||!live()||f.edition!==edition||f.rawBytes!==bytes||f.recipe!==prior.revision||f.sourceOnly!==true||f.paintAuthority!==false||f.saveAuthority!==false||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1)return null;
   const current=()=>valid=valid&&live()&&f.current()===true;
-  return current()?sealCapturedVisualDraftFrame({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,rows:f.rows,current,layout:f.layout,overflow:f.overflow,sourceSHA:edition,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false,reusedCurrentPreview:true,reusedArchive:true}):null;
+  return current()?sealCapturedVisualDraftFrame({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,rows:f.rows,current,layout:f.layout,overflow:f.overflow,sourceSHA:edition,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false,reusedCurrentPreview:true,reusedArchive:true,archiveReceipt:f}):null;
  }catch{return null;}
 }
 export async function capturePdfVisualDraftFrameForSave({job,page,reservation,allocate,figureRevision,cover=null,expectedCover=cover,damagedCover=null,reuseOnly=false,worker=null,workCurrent=()=>true,workerObserve=null,handoff=null,nativeOrdinaryVisualDraftOverlay}={}){

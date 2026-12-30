@@ -10,6 +10,9 @@ import {installKnownReuseWorkerWitness} from './reused-maintenance-worker-witnes
 
 const selected=process.argv[2]??'desktop',ios=selected==='ios-webkit';
 assert.ok(['desktop','ios-webkit','android-chromium'].includes(selected),'Expected an explicit supported profile, received '+JSON.stringify(selected));
+const knownStage=process.argv[3]??'all';
+assert.ok(['all','base','reviewed'].includes(knownStage)&&!(selected==='desktop'&&knownStage!=='all'),'exact mobile known test split only');
+if(knownStage!=='reviewed'){
 const file=process.env.PAPERFLOW_TEST_HTML??'dist/維修手冊_離線翻譯.html',size=(await stat(file)).size;
 const endpoint='/offline-manual-translator/';
 const server=createServer((req,res)=>{
@@ -327,6 +330,8 @@ try{
 // Both existing required mobile jobs also exercise the packaged private exact-file path.
 // Run it after closing the known-text browser so the two never overlap on mobile CI.
 if(selected!=='desktop')await import('./mobile-snapshot-reuse.mjs');
+}
+if(knownStage!=='base'){
 
 // Extend the existing required cross-device Actions worker. These fixtures are
 // ours, and are never copied into a shipping build or matched on public files.
@@ -364,4 +369,6 @@ if(selected==='desktop'){
  await import('./automatic-translation-memory-browser.mjs');
  await import('./parallel-inference-smoke.mjs');
  await import('./pdf-maintenance-context-suites.mjs');
+}
+
 }

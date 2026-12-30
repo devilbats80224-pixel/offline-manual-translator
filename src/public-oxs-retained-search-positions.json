@@ -531,9 +531,9 @@
     },
     {
       "page": 3,
-      "visualProofSHA": "24ad3394e076f3a967b711b2f241111a1d2eca5b2c7ca941314320f2e4b788dc",
+      "visualProofSHA": "26a08db235c0b16b2d7df31e372a43253f15daabb7b30f6e7e5083e00a7ed318",
       "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
-      "afterSHA": "e964e9ce2ee0df661670671a22df26daeac4b62be57c13456da46a351b1552c2",
+      "afterSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
       "actualPlacements": [
         {
           "ordinal": 0,

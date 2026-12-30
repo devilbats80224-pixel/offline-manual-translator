@@ -652,7 +652,16 @@ jobs:
           set -euo pipefail
           case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
           (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
-      - name: Verify known text bypasses the mobile translation model
+      - name: Verify known text reuse and independent mobile snapshots
+        id: mobile_known_base
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
+        timeout-minutes: 3
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" base 2>&1 | tee known-mobile.log
+      - name: Verify remaining reviewed mobile source cases without the model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' && (matrix.engine == 'webkit' || success()) }}
         timeout-minutes: 3
@@ -660,7 +669,7 @@ jobs:
           PROFILE: ${{ matrix.profile }}
         run: |
           set -euo pipefail
-          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          node test/reused-maintenance-smoke.mjs "$PROFILE" reviewed 2>&1 | tee -a known-mobile.log
           if [[ "${{ matrix.engine }}" == webkit ]]; then
             node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
           fi
@@ -748,7 +757,7 @@ jobs:
           ENGINE: ${{ matrix.engine }}
           WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
@@ -800,7 +809,7 @@ jobs:
           CHECKSUM: ${{ steps.mobile_integrity.outcome }}
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
@@ -1405,7 +1414,20 @@ jobs:
           set -euo pipefail
           case "$PROFILE" in *webkit*) UI_PROFILE=mobile-webkit ;; *) UI_PROFILE=mobile-chromium ;; esac
           (node test/simple-utility-browser.mjs "$UI_PROFILE" && TEST_CATALOG_REUSE_ONLY=1 node test/public-catalog-smoke.mjs "$PROFILE" fixture) 2>&1 | tee catalog-mobile.log
-      - name: Verify known text bypasses the mobile translation model
+      - name: Verify known text reuse and independent mobile snapshots
+        id: mobile_known_base
+        if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
+        timeout-minutes: 3
+        env:
+          TMPDIR: ${{ runner.temp }}/iphone-cold-tmp
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/iphone-cold-webkit
+          PROFILE: ios-webkit
+        shell: bash
+        working-directory: iphone-cold
+        run: |
+          set -euo pipefail
+          node test/reused-maintenance-smoke.mjs "$PROFILE" base 2>&1 | tee known-mobile.log
+      - name: Verify remaining reviewed mobile source cases without the model
         id: mobile_known
         if: ${{ !cancelled() && steps.mobile_browser.outcome == 'success' }}
         timeout-minutes: 3
@@ -1417,7 +1439,7 @@ jobs:
         working-directory: iphone-cold
         run: |
           set -euo pipefail
-          node test/reused-maintenance-smoke.mjs "$PROFILE" 2>&1 | tee known-mobile.log
+          node test/reused-maintenance-smoke.mjs "$PROFILE" reviewed 2>&1 | tee -a known-mobile.log
           if [[ "webkit" == webkit ]]; then
             node test/rotated-reviewed-packaged-browser.mjs webkit 2>&1 | tee -a known-mobile.log
           fi
@@ -1552,7 +1574,7 @@ jobs:
           NATIVE_SOURCE_TRACE: ${{ steps.mobile_native_source_trace.outcome }}
           WEBKIT_HOST: ${{ steps.mobile_webkit_host.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}
@@ -1618,7 +1640,7 @@ jobs:
           CHECKSUM: ${{ steps.mobile_integrity.outcome }}
           BROWSER: ${{ steps.mobile_browser.outcome }}
           CATALOG: ${{ steps.mobile_catalog.outcome }}
-          KNOWN: ${{ steps.mobile_known.outcome }}
+          KNOWN: ${{ steps.mobile_known_base.outcome == 'success' && steps.mobile_known.outcome || steps.mobile_known_base.outcome }}
           AUTOMATIC: ${{ steps.mobile_automatic_memory.outcome }}
           AUTOMATIC_DEFAULT: ${{ steps.mobile_automatic_default.outcome }}
           CONTEXT: ${{ steps.mobile_context.outcome }}

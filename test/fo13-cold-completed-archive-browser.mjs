@@ -64,7 +64,7 @@ try{
  need(pin.length===1&&H(html)===pin[0][1],'candidate HTML manifest SHA',{actualSHA:H(html)});
  receipt.packageSHA=H(html);
  const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),pack=packs.find(p=>p.rawSHA===edition);
- const captures=JSON.parse(await readFile(new URL('../src/public-draft-first-preview.json',import.meta.url),'utf8')).filter(f=>f.edition===edition&&f.schema==='public-draft-page-frame-v1').sort((a,b)=>a.page-b.page);
+ const captures=(await import('../src/public-draft-first-preview.mjs')).default.filter(f=>f.edition===edition&&f.schema==='public-draft-page-frame-v1').sort((a,b)=>a.page-b.page);
  need(captures.map(f=>f.page).join(',')==='1,2,3,4,5,6','six installed exact archive captures');
  need(captures.reduce((n,f)=>n+f.rows.length,0)===112&&captures.reduce((n,f)=>n+f.rows.filter(r=>r.source===r.translation).length,0)===9,'exact archive search and literal totals');
  for(const f of captures){const v=validateCompletedVisualFrameRecord(f,pack);need(v&&v.rows?.length===f.rows.length&&[H(v.bodyStamp),H(v.imageStamp),H(v.before),H(v.after)].every((x,i)=>x===[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA][i]),'exact source-target archive record and PNG custody',{page:f.page});}

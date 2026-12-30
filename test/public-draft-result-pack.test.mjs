@@ -12,7 +12,7 @@ test('actual same-edition bundled draft uses previous source/target and graphic 
  value.body[0].result[0]='not authoritative mutation';assert.notEqual(readBundledDraftResult(args).body[0].result[0],value.body[0].result[0]);
 });
 test('exact raw draft reads current terminology before geometry, holding the older first-page bitmap without discarding it',async()=>{
- const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{default:frames}=await import('../src/public-draft-first-preview.json',{with:{type:'json'}});const p=packs[0];assert.equal(p.id,'foamtec-08');
+ const {readEarlyBundledDraft}=await import('../src/reviewed-results-pack.mjs'),{default:frames}=await import('../src/public-draft-first-preview.mjs');const p=packs[0];assert.equal(p.id,'foamtec-08');
  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},v=readEarlyBundledDraft(a);
  assert.equal(v.body.length,18);assert.equal(v.images.length,18);assert.equal(v.frame,null);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);
  assert.equal(v.body[0].result[14],'真空腔室零組件：');assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.schema==='public-draft-first-preview-v1'&&f.saveAuthority===false&&f.paintAuthority===false),'prior actual frame remains stored, not relabelled current');
@@ -21,7 +21,7 @@ test('exact raw draft reads current terminology before geometry, holding the old
 test('actual other exact-edition draft reading may appear before lazy geometry even without a cached frame, never as a live native/Save frame',async()=>{
  const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
  for(const p of packs.filter(p=>p.allowReadingOnly)){
-  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(['mit-lam-rainbow','foamtec-15'].includes(p.id))assert.equal(early.frame.placementIncomplete,true);else {assert.equal(early.frame,null);if(p.id==='foamtec-13')assert.deepEqual(early.completedFramePages,[1,2,3,4,5,6]);}assert.equal(early.paintAuthority,false);if(p.id==='asml-cornell-job-programming'){const {default:frames}=await import('../src/public-draft-first-preview.json',{with:{type:'json'}});assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.paintAuthority===false),'prior actual image preserved but not relabelled after reading correction');}
+  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(['mit-lam-rainbow','foamtec-15'].includes(p.id))assert.equal(early.frame.placementIncomplete,true);else {assert.equal(early.frame,null);if(p.id==='foamtec-13')assert.deepEqual(early.completedFramePages,[1,2,3,4,5,6]);}assert.equal(early.paintAuthority,false);if(p.id==='asml-cornell-job-programming'){const {default:frames}=await import('../src/public-draft-first-preview.mjs');assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.paintAuthority===false),'prior actual image preserved but not relabelled after reading correction');}
   const skeleton=await readBundledNativeSkeleton(early.lazySource,a);assert.equal(skeleton.sections.length,p.pages);
   assert.equal(await readBundledNativeSkeleton({},a),null);assert.equal(await readBundledNativeSkeleton(early.lazySource,{...a,sha:'0'.repeat(64)}),null);
   const sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))}));const origin=verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages);
@@ -46,7 +46,7 @@ test('draft-only distribution never changes empty approved pack admission',async
 test('all 51 canonical public editions have actual prior draft data and current page metadata, not a fabricated native frame',()=>{assert.equal(packs.length,51);assert.equal(packs.reduce((n,p)=>n+p.pages,0),384);assert.equal(packs.filter(p=>p.sourceOnlyBatchCapture).length,40);assert.equal(packs.filter(p=>p.sourceOnlyBatchCapture).reduce((n,p)=>n+p.body.reduce((m,r)=>m+r.lines.length,0),0),5410);assert.ok(packs.every(p=>p.paintAuthority===false&&p.automaticStore===false&&p.nativeSkeleton.length===p.pages));});
 
 test('the actually captured Fo13 current first page is a reusable draft bitmap, not native or Save authority',async()=>{
- const {readEarlyBundledDraft,validateCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs'),{default:frames}=await import('../src/public-draft-first-preview.json',{with:{type:'json'}}),{createHash}=await import('node:crypto'),p=packs.find(q=>q.id==='foamtec-13'),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ const {readEarlyBundledDraft,validateCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs'),{default:frames}=await import('../src/public-draft-first-preview.mjs'),{createHash}=await import('node:crypto'),p=packs.find(q=>q.id==='foamtec-13'),r=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
  const f=frames.find(x=>x.edition===p.rawSHA&&x.page===1&&x.schema==='public-draft-page-frame-v1');assert.ok(validateCompletedVisualFrameRecord(f,p));assert.equal(r.frame,null);assert.deepEqual(r.completedFramePages,[1,2,3,4,5,6]);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(r.body.length,6);for(const side of ['before','after'])assert.equal(createHash('sha256').update(Buffer.from(f[side],'base64')).digest('hex'),f[side+'SHA']);
 });
 

@@ -24,7 +24,7 @@ import {captureImageCoverageContext} from '../src/upload-coverage.mjs';
 import {sealTranslationAssociationPage,readTranslationAssociationEvidence,liveWholeHistoryEvidenceCurrent,translationAssociationProposalCurrent} from '../src/translation-time-association.mjs';
 import {makeDocumentHistory} from '../src/document-history.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));
-async function verifyUnityApprovedMultilineCompleteFixture(root,{appSource}={}){
+export async function verifyUnityApprovedMultilineCompleteFixture(root,{appSource}={}){
  const manifest=await readFile(path.join(root,'manifest.json'));assert.equal(H(manifest),'18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5');
  const all=bundledApprovedCompletePins.filter(approvedCompleteMultilineProof);assert.equal(all.length,4);const pin=all.find(r=>r.sourceSHA==='2962b7334a56a5208c7ca2ee5142319537fff3fa1018d5dfb670e0da78911781'),proof=approvedCompleteMultilineProof(pin);assert.ok(pin&&proof);
  const meta=JSON.parse(manifest).rows.find(x=>x.sha256===pin.edition),file=path.join(root,'fixtures',meta.id+'.pdf');assert.equal(await realpath(file),file);
@@ -34,14 +34,14 @@ async function verifyUnityApprovedMultilineCompleteFixture(root,{appSource}={}){
   const pdf=await task.promise,sections=[],raws=[];let original=null,geometry=null;
   for(let p=1;p<=pdf.numPages;p++){const pg=await pdf.getPage(p),raw=await pg.getTextContent();raws.push(raw);sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);if(p===pin.page){original=nativeItems(raw,pg.getViewport({scale:2}));geometry=J([pg.view,pg.rotate]);}}
   const doc={fileDigest:pin.edition,sections,scannedPages:[],renderComparison(){throw Error('no paint');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,pin.edition)},p=pin.page,section=sections[p-1],u=section.units[pin.ordinal-1],raw=raws[p-1];
-  assert.equal(H(u.orig),pin.sourceSHA);assert.equal(J(original),pin.sourceNativeSHA);assert.equal(geometry,pin.sourceGeometrySHA);assert.equal(exactSourceAnchor(original,u.orig),null);
+  assert.equal(section.units.length,21);assert.equal(pin.ordinal,21);assert.equal(H(u.orig),pin.sourceSHA);assert.equal(J(original),pin.sourceNativeSHA);assert.equal(geometry,pin.sourceGeometrySHA);assert.equal(exactSourceAnchor(original,u.orig),null);
   assert.equal(nativeOwnedMultilineAnchorForDocument(doc,p,pin.ordinal-1),proof.anchorSHA);assert.equal(u.boxes.length,4);
   const lineArgs={doc,page:p,ordinal:pin.ordinal-1},lineProof=()=>nativeOwnedMultilineLineIndicesForDocument(doc,p,pin.ordinal-1);
   const first=lineProof();assert.ok(first?.current());assert.equal(first.anchorSHA,proof.anchorSHA);assert.deepEqual(first.lines,[
-   {indices:[152,153,154],stableLineSHA:'ff8212ddd1c024fe48bb1de8b7f54700aa4d0180eedab5ecda33d285b2e85658'},
-   {indices:[155,156,157],stableLineSHA:'2be64736982174355c52793ef311d89423eb65da31fc72ddebee4ddafd08bc1a'},
-   {indices:[158],stableLineSHA:'ab950fdeba16b239e3768a20567fc9904b020fdaded4fe299670709e38031ca8'},
-   {indices:[159,160,161],stableLineSHA:'74748aba853b7b40213f5ad221cc6721446a59480af7942c122e7cff0f712aec'}
+   {indices:[152,153,154],stableLineSHA:'33cdf4f7d56d4f1bcc3211c8a0b61dd5d596468a24295d4d20617c79a8bee1d5'},
+   {indices:[155,156,157],stableLineSHA:'29ee77c1f9ef06ee0e015c547ac0a68421fe59eaceda4d2fe96cc9a34c2e53eb'},
+   {indices:[158],stableLineSHA:'d1d00e6de99601564b76486458eab28c2da49022812afcaa1acb8829b4c0a0d4'},
+   {indices:[159,160,161],stableLineSHA:'bfa25d0585dbdbab2e533d6625cc851fa3374f31bad9c426892515cb8914f9e5'}
   ]);assert.ok(Object.isFrozen(first)&&Object.isFrozen(first.lines)&&first.lines.every(l=>Object.isFrozen(l)&&Object.isFrozen(l.indices)));
   assert.equal(readNativeOwnedMultilineLineIndices(first,lineArgs),first);assert.equal(readNativeOwnedMultilineLineIndices({...first},lineArgs),null);
   for(const bad of [{...lineArgs,doc:{...doc}},{...lineArgs,page:p-1},{...lineArgs,ordinal:pin.ordinal}])assert.equal(readNativeOwnedMultilineLineIndices(first,bad),null);
@@ -68,7 +68,7 @@ async function verifyUnityApprovedMultilineCompleteFixture(root,{appSource}={}){
   const hit=(await prepare()).get(u);assert.ok(hit?.current());const entries=sections.map(s=>({label:s.label,lines:s.units.map(v=>v.orig),result:s.units.map(v=>v.orig)})),entry=entries[p-1];entry.result[pin.ordinal-1]=hit.text;
   const revision=['whole verified terms'],token=captureImageCoverageContext(doc,p,revision),associationRows=[];
   const a=app.indexOf('          const pairCommit=associationToken'),b=app.indexOf('          if(draft.sourceFilenameFooter)',a),c=app.indexOf('           const committedPair=disposition==='),d=app.indexOf('\n          }',c);assert.ok(a>0&&b>a&&c>b&&d>c);
-  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
+  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
   let policy=true;
   commitPair(token,false,hit,doc,u,contextBatchDraft(hit,u).a,{association:{pairCommitCurrent:()=>policy}},beginReviewedPairCommit,false,associationRows,'existing-reviewed-context');
   assert.ok(associationRows[0]?.proofCurrent());assert.ok(!u.tr);
@@ -118,7 +118,7 @@ async function verifyAmatApprovedMultilineCompleteFixture(root,{appSource}={}){
   const fresh=await prepare();assert.equal(fresh.size,3);
   const entries=sections.map(s=>({label:s.label,lines:s.units.map(u=>u.orig),result:s.units.map(u=>u.orig)})),entry=entries[p-1],revision=['AMAT three exact approved units'],token=captureImageCoverageContext(doc,p,revision),associationRows=[];
   const a=app.indexOf('          const pairCommit=associationToken'),b=app.indexOf('          if(draft.sourceFilenameFooter)',a),c=app.indexOf('           const committedPair=disposition==='),d=app.indexOf('\n          }',c);assert.ok(a>0&&b>a&&c>b&&d>c);
-  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit',app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
+  const commitPair=new Function('associationToken','syntheticPublic','reviewedPairReceipt','associationDoc','u','a','evidence','beginReviewedPairCommit','placed','associationRows','disposition','reviewedConflictAssociation','beginReviewedConflictAssociationCommit','const priorSeedReceipt=null;'+app.slice(a,b)+'if(placed){u.put(a.text);pairPlaced=true;}'+app.slice(c,d));
   let policy=true;
   for(const [i,pin] of pins.entries()){const u=units[i],hit=fresh.get(u);assert.ok(hit?.current());entry.result[pin.ordinal-1]=hit.text;commitPair(token,false,hit,doc,u,contextBatchDraft(hit,u).a,{association:{pairCommitCurrent:()=>policy}},beginReviewedPairCommit,false,associationRows,'existing-reviewed-context');assert.ok(associationRows.at(-1).proofCurrent());assert.equal(u.tr,null);}
   const rows=section.units.map(u=>associationRows.find(r=>r.unit===u)??Object.freeze({unit:u,source:u.orig,target:u.orig,disposition:'untranslated'}));

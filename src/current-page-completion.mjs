@@ -3,6 +3,7 @@ import {readNativeRunInCelsiusPhysicalRows,readNativeRunInCelsiusPhysicalGroup} 
 // Output is diagnostic state only, never translation, placement or storage authority.
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {previewRepairVisualFigure} from './pdf-preview-scope.mjs';
+import {atomicPrimaryHostRasterEvidence} from './pdf-native-atomic-primary-wire.mjs';
 const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const han=/\p{Script=Han}/u;
@@ -88,6 +89,27 @@ export async function observeCurrentNativePageYielding(args={},checkpoint){
  }catch{return null;}
 }
 
+// A real strict atomic carrier already passed independent source, target and
+// mounted region proof. The legacy passive adaptive audit cannot read that
+// carrier and must not repeat it during the next user action. This merely
+// omits duplicate informational work; it grants neither complete-page nor
+// Save quality or source/paint authority to any other visible owner.
+export function redundantMountedAtomicAudit({pdf,page,current}={}){
+ try{
+  if(pdf?.direct!==true||pdf.nativeRegion?.page!==page||typeof current!=='function'||current()!==true||!Array.isArray(pdf.layout)||!Array.isArray(pdf.nativeRegion.placements))return false;
+  const diag=pdf.layout.filter(r=>r.page===page&&r.kind==='native-atomic-primary-boundary'),rows=pdf.layout.filter(r=>r.page===page&&r.kind==='native-searchable-atomic-primary'&&r.state==='adjusted');
+  if(diag.length!==1||rows.length<2||rows.length>4)return false;
+  const d=diag[0],raster=atomicPrimaryHostRasterEvidence(d.rasterEvidence);
+  if(d.stage!=='atomic-primary-host-proved'||d.hostStage!=='host-proved'||d.workerStage!=='mixed-pixel-proof'||d.fallback===true||d.members!==rows.length||!raster||raster.length!==2||!raster.every((r,i)=>r.defaultCandidate.shared===0&&(r.defaultCandidate.state==='pass'&&r.defaultCandidate.outside===0||r.sourceRemoval?.unexplainedExterior===0&&r.defaultCandidate.outside===r.sourceRemoval.fringe.reduce((a,b)=>a+b,0)&&(i===0||r.defaultCandidate.outside===0))))return false;
+  const matched=new Set();let scopes=0;
+  for(const r of rows){
+   if(r.previewOnly===true||!Number.isSafeInteger(r.physicalMasks)||r.physicalMasks<1||r.physicalMasks>3)return false;
+   const owners=pdf.nativeRegion.placements.filter(p=>p.source===r.source&&p.translation===r.translation&&p.previewOnly!==true&&p.saveVerified!==false&&Array.isArray(p.boxes)&&p.boxes.length===r.physicalMasks&&Number.isSafeInteger(p.rowId));
+   if(owners.length!==1||matched.has(owners[0].rowId))return false;matched.add(owners[0].rowId);scopes+=r.physicalMasks;
+  }
+  return scopes===d.scopes&&current()===true;
+ }catch{return false;}
+}
 // A changed source/target/figure/cover is a distinct retry input. Merely
 // reopening the same held frame, cloning a cover or rerendering the same
 // candidate never authorizes another automatic request.

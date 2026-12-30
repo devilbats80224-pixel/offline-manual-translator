@@ -66,6 +66,26 @@ function projectArchiveBody(raw,projection,groupLimit){
 // group, target, source image and search box; this helper grants no authority.
 export function projectOrdinaryArchiveBody(raw,projection){return projectArchiveBody(raw,projection,6);}
 export function projectExactRetainedArchiveBody(raw,projection){return projectArchiveBody(raw,projection,64);}
+// Installed, independently source-derived *completed visual* receipt only.
+// Historical text may already have been translated but never placed, and an
+// actual complete group can supersede those fragments. Do not change the
+// live-capture projection or turn a caller's body into native approval.
+export function projectExactRetainedSourceDerivedBody(raw,rows){
+ try{
+  if(!Array.isArray(raw?.lines)||!Array.isArray(raw.result)||!Array.isArray(raw.unresolved)||raw.lines.length!==raw.result.length||raw.lines.length!==raw.unresolved.length||!Array.isArray(rows)||!rows.length||rows.length>3000||raw.nativeLabelReadings?.length||raw.nativeStepReadings?.length)return null;
+  const result=raw.result.slice(),unresolved=raw.unresolved.slice(),seen=new Set(),groups=[];
+  for(const r of rows){
+   if(!exactKeys(r,['ordinals','sourceSHA','targetSHA','target','members'])||!Array.isArray(r.ordinals)||!r.ordinals.length||r.ordinals.length>64||!Array.isArray(r.members)||r.members.length!==r.ordinals.length||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||!r.target.trim()||r.target.length>8000||sha(r.target)!==r.targetSHA)return null;
+   const ids=r.ordinals;if(ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=result.length||seen.has(n)||i&&n!==ids[i-1]+1))return null;
+   for(const [i,m]of r.members.entries()){const n=ids[i];if(!exactKeys(m,['ordinal','sourceSHA','sourceLength','resultSHA','unresolved'])||m.ordinal!==n||typeof raw.lines[n]!=='string'||raw.lines[n].length!==m.sourceLength||sha(raw.lines[n])!==m.sourceSHA||typeof raw.result[n]!=='string'||sha(raw.result[n])!==m.resultSHA||m.unresolved!==raw.unresolved[n])return null;}
+   const source=ids.map(n=>raw.lines[n]).join(' ');if(sha(source)!==r.sourceSHA||!groupSourceMatches(r,source)||(!/\p{Script=Han}/u.test(r.target)&&!(ids.length===1&&r.target===source&&raw.result[ids[0]]===source)))return null;
+   if(ids.length>1)groups.push(Object.freeze({kind:groupKind,...r,ordinals:Object.freeze(ids.slice()),members:Object.freeze(r.members.map(m=>Object.freeze({...m})))}));
+   ids.forEach((n,k)=>{seen.add(n);result[n]=k?'':r.target;unresolved[n]=false;});
+  }
+  if(seen.size!==raw.lines.length||unresolved.some(Boolean))return null;
+  const effective={...raw,result,unresolved};if(groups.length){const current=captureDerivedFigure(effective);projectedGroups.set(effective,{groups:Object.freeze(groups),current});}return effective;
+ }catch{return null;}
+}
 export function captureOrdinaryArchiveBody({doc,page,body,readings,terms=null,blocked,current}={}){
  try{
   const section=doc?.sections?.[page-1],edition=doc?.fileDigest;

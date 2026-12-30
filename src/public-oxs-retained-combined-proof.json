@@ -108,7 +108,7 @@
           "sourceBox": [
             383.5199890136719,
             593.280029296875,
-            576.0,
+            576,
             706.0800170898438
           ],
           "interiorPixelBox": [
@@ -490,7 +490,7 @@
           "xref": 877,
           "decodedSHA": "0fb1b712c83ae2224173859b7700413e1b532c746f730727afb503247c00f3f1",
           "sourceBox": [
-            252.0,
+            252,
             514.0799560546875,
             380.6400146484375,
             684.9599609375
@@ -706,8 +706,8 @@
       "previousVisualSHA": "c1a21ee6202c727203db0ff9bf26c513cf07970e927fad12a679c68683ae41a3",
       "bodyHostSHA": "e79d25757d1ea70b301b9d503958d29a26aee015208e145357b7488ab7ffcca6",
       "graphicHostSHA": "7ddfd975c4627feccc87ffd6143c7df054d68333fe19d02dedce6db4fa9769af",
-      "combinedSHA": "e964e9ce2ee0df661670671a22df26daeac4b62be57c13456da46a351b1552c2",
-      "graphicChangedPixels": 3996,
+      "combinedSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+      "graphicChangedPixels": 4095,
       "outsideChanged": 0,
       "photoChanged": 0,
       "graphicRects": [
@@ -833,7 +833,7 @@
           "sourceBox": [
             458.8800048828125,
             391.67999267578125,
-            540.0,
+            540,
             500.15997314453125
           ],
           "interiorPixelBox": [
@@ -1009,7 +1009,7 @@
         },
         {
           "source": "EQUIPMENT LOCKED OUT",
-          "target": "原標籤：設備已上鎖",
+          "target": "原標籤：設備已能源隔離上鎖",
           "owner": "oxs:p3:lockout-807",
           "assetSHA": "b7c4b7e0de9c18ee2d25f8bdd395841647885567ed749fd464561ecc847a10de",
           "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
@@ -1035,7 +1035,73 @@
             410
           ]
         }
-      ]
+      ],
+      "localSafetyCaptionRevision": {
+        "schema": "exact-local-safety-caption-revision-v1",
+        "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+        "page": 3,
+        "source": "EQUIPMENT LOCKED OUT",
+        "oldTarget": "原標籤：設備已上鎖",
+        "newTarget": "原標籤：設備已能源隔離上鎖",
+        "owner": "oxs:p3:lockout-807",
+        "oldProofSHA": "24ad3394e076f3a967b711b2f241111a1d2eca5b2c7ca941314320f2e4b788dc",
+        "beforeSHA": "1495c1c7c244a766e12d588760efb56101919cb77fc3a2efc18f9c379db95eda",
+        "priorAfterSHA": "e964e9ce2ee0df661670671a22df26daeac4b62be57c13456da46a351b1552c2",
+        "afterSHA": "95a9ff4f7e263dbd6e9bae4333b18ebb7b6d685c557287344f082bfc4f72566d",
+        "localRect": [
+          577,
+          364,
+          711,
+          410
+        ],
+        "boxes": [
+          [
+            581,
+            365,
+            661,
+            378
+          ],
+          [
+            581,
+            379,
+            650,
+            392
+          ]
+        ],
+        "inkCounts": [
+          536,
+          523
+        ],
+        "afterCropRGBASHA": [
+          "2cdc1d15a9f3c440500a0f94e8add1748db785efae2fd8951933778790587ae0",
+          "70d817281310b23dc9896df0acedf975b551f63fe5584101c2625684fc4c94f4"
+        ],
+        "secondSource": "See Other Side",
+        "secondTarget": "請看另一側",
+        "secondPriorBox": [
+          581,
+          389,
+          651,
+          404
+        ],
+        "secondMovedBox": [
+          581,
+          393,
+          651,
+          408
+        ],
+        "secondCropSHA": "bff109e54fc7282f5e28de072f81258e3f6f04e0afde3a10652516434f237722",
+        "changed": 2343,
+        "graphicChangedPixels": 4095,
+        "outside": 0,
+        "photoChanged": 0,
+        "sourceRenders": 0,
+        "fontSize": 11.5,
+        "unclipped": true,
+        "semanticApproved": false,
+        "paintAuthority": false,
+        "saveAuthority": false
+      }
     },
     {
       "page": 4,
@@ -1154,7 +1220,7 @@
           "sourceBox": [
             108.4800033569336,
             416.6400146484375,
-            204.0,
+            204,
             543.8400268554688
           ],
           "interiorPixelBox": [
@@ -1200,9 +1266,9 @@
           "xref": 755,
           "decodedSHA": "9f2e3a68ae8636971dbf62f9538efadeaa4569766f64a2f9fd6304c0c0bdd3c8",
           "sourceBox": [
-            408.0,
+            408,
             416.6400146484375,
-            504.0,
+            504,
             543.8400268554688
           ],
           "interiorPixelBox": [
@@ -1962,7 +2028,7 @@
             108.4800033569336,
             448.79998779296875,
             213.1199951171875,
-            588.0
+            588
           ],
           "interiorPixelBox": [
             165,
@@ -1978,7 +2044,7 @@
             217.44000244140625,
             448.79998779296875,
             322.08001708984375,
-            588.0
+            588
           ],
           "interiorPixelBox": [
             330,
@@ -2042,7 +2108,7 @@
             326.3999938964844,
             448.79998779296875,
             431.03997802734375,
-            588.0
+            588
           ],
           "interiorPixelBox": [
             495,

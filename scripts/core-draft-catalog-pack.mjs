@@ -6,11 +6,12 @@ import {createHash} from 'node:crypto';
 import {readReceipt} from '../src/workspace.mjs';
 import {validateCompletedVisualFrameRecord,validateInstalledImageReadingCorrections} from '../src/reviewed-results-pack.mjs';
 import {readFile} from 'node:fs/promises';
+import {readSourcePreviewShards} from './source-preview-shards.mjs';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
 const digest=/^[a-f0-9]{64}$/u;
 const hash=x=>createHash('sha256').update(x).digest('hex');
-const resultPath='src/public-draft-result-pack.json',framePath='src/public-draft-first-preview.json';
+const resultPath='src/public-draft-result-pack.json',framePath='src/public-draft-first-preview.mjs';
 function need(v,reason){if(!v)throw Error('Invalid retained reading recipe binding: '+reason);}
 export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  need(digest.test(recipe)&&Array.isArray(manifest?.rows)&&Array.isArray(packs)&&Array.isArray(frames),'schema');
@@ -57,21 +58,31 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
 export function coreDraftCataloguePlugin({recipe}={}){
  const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
  let bound;
- const current=()=>bound??=Promise.all([resultPath,framePath,'src/public-manual-source-manifest.json'].map(f=>readFile(f,'utf8').then(JSON.parse))).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
+ const current=()=>bound??=Promise.all([readFile(resultPath,'utf8').then(JSON.parse),readSourcePreviewShards(),readFile('src/public-manual-source-manifest.json','utf8').then(JSON.parse)]).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
  return {name:'core-lossless-draft-reading-catalogue',setup(api){
   api.onResolve({filter:/^\.\/retained-archive-build-binding\.mjs$/},args=>recipe&&path.resolve(args.resolveDir,args.path)===path.resolve('src/retained-archive-build-binding.mjs')?{path:'retained-archive-build-binding',namespace:'retained-archive-build-binding'}:undefined);
   api.onLoad({filter:/.*/,namespace:'retained-archive-build-binding'},async()=>{const binding=(await current()).archiveBinding;return {loader:'js',contents:'export default Object.freeze({recipe:'+JSON.stringify(binding.recipe)+',origins:Object.freeze('+JSON.stringify(binding.origins)+')});'};});
-  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog|draft-first-preview)\.json$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
+  api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog)\.json$|^\.\/public-draft-first-preview\.mjs$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
   api.onLoad({filter:/.*/,namespace:'core-draft-catalog'},async args=>{
    if(!allowed.has(args.path))throw Error('Core draft source scope mismatch');
    const isResult=args.path===path.resolve(resultPath),isFrame=args.path===path.resolve(framePath);
-   const raw=recipe&&(isResult||isFrame)?JSON.stringify((await current())[isResult?'packs':'frames']):await readFile(args.path,'utf8');
+   const imports='import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";';
+   // A known edition must never inflate all other manuals' original and
+   // translated frames. The original evidence stays exact ordered source
+   // shards, the shipped lossless transport groups only by authenticated
+   // raw edition. Diagnostic enumeration preserves exact original order
+   // without a second encoded copy; product readers always supply edition.
+   if(isFrame){
+    const frames=(await current()).frames,byEdition=new Map(),order=[];
+    for(const f of frames){let rows=byEdition.get(f.edition);if(!rows){rows=[];byEdition.set(f.edition,rows);}order.push([f.edition,rows.length]);rows.push(f);}
+    const encoded=Object.fromEntries([...byEdition].map(([edition,rows])=>[edition,encodeLiteReadingCatalogue(JSON.stringify(rows))]));
+    const code='const encoded=Object.freeze('+JSON.stringify(encoded)+'),order='+JSON.stringify(order)+',memo=new Map(),empty=Object.freeze([]);let all;export default function readInstalledFrames(edition){if(edition===undefined)return all??=order.map(([e,i])=>readInstalledFrames(e)[i]);if(typeof edition!=="string"||!Object.hasOwn(encoded,edition))return empty;if(!memo.has(edition))memo.set(edition,JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes(encoded[edition])))));return memo.get(edition);}';
+    return {loader:'js',resolveDir:path.resolve('.'),contents:imports+code};
+   }
+   const raw=recipe&&isResult?JSON.stringify((await current()).packs):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);
    const decode='JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes('+JSON.stringify(encoded)+'))))';
-   const imports='import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";';
-   // The actual 10MB preview PNG catalogue is not needed by an unknown
-   // document, or by a cold selected-page SOP that never reads it.
-   return {loader:'js',resolveDir:path.resolve('.'),contents:imports+(isFrame?'let rows;export default function readInstalledFrames(){return rows??=( '+decode+' );}':'export default '+decode+';')};
+   return {loader:'js',resolveDir:path.resolve('.'),contents:imports+'export default '+decode+';'};
   });
  }};
 }

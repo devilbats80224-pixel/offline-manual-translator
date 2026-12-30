@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {readReceipt} from '../src/workspace.mjs';
-import frames from '../src/public-draft-first-preview.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.mjs';
 import {completedVisualFrameReadingStamp,validateInstalledWordmarkCaptionReview,validateCompletedVisualFrameRecord,readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
 test('Fo13 exact original bitmap review separates translated diagram, preserved manufacturer marks and explicitly unreadable original fragments',()=>{
  const p=packs.find(x=>x.id==='foamtec-13');assert.equal(p.rawSHA,'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899');assert.equal(p.figureReadingReview.paintAuthority,false);assert.equal(p.figureReadingReview.approved,false);

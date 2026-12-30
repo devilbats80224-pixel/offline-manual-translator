@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import frames from '../src/public-draft-first-preview.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.mjs';
 import {validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import data from '../src/public-retained-reading-alignment.json' with {type:'json'};

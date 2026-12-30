@@ -66,3 +66,12 @@ test('cooperative selected audit is exact synchronous observation, holds at ever
  for(let held=1;held<=5;held++){const f=fixture();let n=0;assert.equal(await observeCurrentNativePageYielding(f.args,async()=>{if(++n===held)f.stop();return true;}),null);}
  const drift=fixture();let n=0;assert.equal(await observeCurrentNativePageYielding(drift.args,async()=>{if(++n===2)drift.entry.result[0]='foreign';return true;}),null);
 });
+
+test('strict host-proved atomic mounted carrier skips only duplicate passive adaptive audit, never claims other owners or Save',async()=>{
+ const {redundantMountedAtomicAudit}=await import('../src/current-page-completion.mjs');
+ const frame={direct:true,nativeRegion:{page:7,placements:[{rowId:16,source:'source A',translation:'甲',boxes:[[1,2,3,4]]},{rowId:17,source:'source B',translation:'乙',boxes:[[5,6,7,8],[9,10,11,12]]}]},layout:[{page:7,kind:'native-searchable-atomic-primary',state:'adjusted',source:'source A',translation:'甲',physicalMasks:1},{page:7,kind:'native-searchable-atomic-primary',state:'adjusted',source:'source B',translation:'乙',physicalMasks:2},{page:7,kind:'native-atomic-primary-boundary',stage:'atomic-primary-host-proved',workerStage:'mixed-pixel-proof',hostStage:'host-proved',members:2,scopes:3,fallback:false,rasterEvidence:[1,1.5].map(scale=>({scale,defaultOmission:{state:'pass',outside:0,shared:0,owned:[50,51]},defaultCandidate:{state:'pass',outside:0,shared:0,owned:[80,81]}}))}],overflow:[{page:7,state:'unsupported-layout',source:'other owner'}]};
+ const check=(pdf=frame,current=()=>true)=>redundantMountedAtomicAudit({pdf,page:7,current});
+ assert.equal(check(),true);assert.equal(frame.overflow.length,1);assert.equal(frame.saveVerified,undefined);
+ for(const change of [p=>p.layout[2].hostStage='host-source-held',p=>p.layout[2].scopes=2,p=>p.layout[2].fallback=true,p=>p.layout[2].rasterEvidence[0].defaultCandidate.outside=1,p=>p.nativeRegion.placements[1].boxes.pop(),p=>p.nativeRegion.placements[1].previewOnly=true,p=>p.nativeRegion.placements[1].translation='其他']){const bad=structuredClone(frame);change(bad);assert.equal(check(bad),false);}
+ let calls=0;assert.equal(check(frame,()=>++calls===1),false);
+});

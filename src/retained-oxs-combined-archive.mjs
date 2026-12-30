@@ -7,7 +7,7 @@ import search from './public-oxs-retained-search-positions.json' with {type:'jso
 import reconstructed from './public-reconstructed-body-catalog.json' with {type:'json'};
 import known from './known-recovered-retained-reading-catalog.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
-const pin='08195160c3cb0c20b6bf0a2f33fe86df10fa58f1e904f01789d3e3b12dcd9546',h=v=>sha(JSON.stringify(v)),hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),edition='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03';
+const pin='ba1ce5695484b54fb6a2d751bcd11c85526848cd5be9069bb9b9b4e5ac217b12',h=v=>sha(JSON.stringify(v)),hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),edition='74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03';
 const knownRows=new Map(known.records.filter(r=>r[0]===edition).map(r=>[r[1]+':'+r[2],r]));
 const ready=proof.schema==='exact-retained-combined-visual-archive-v1'&&proof.edition===edition&&h(proof)===pin&&proof.sourceOnly===true&&proof.automaticStore===false&&proof.paintAuthority===false&&proof.saveAuthority===false&&proof.pages.map(p=>p.page).join()==='1,2,3,4,5,6,7';
 function pageRecord(pack,page){
@@ -45,7 +45,7 @@ export function readRetainedOxsCombinedPage(pack,page){
  const old=pack.body[page-1],oi=pack.images[page-1],body={...old,lines:old.lines.slice(),result:q.bodyRows.map(r=>r.target),unresolved:old.lines.map(()=>false)},images={...oi,label:'PDF 第 '+page+' 頁 · 圖片辨識待校（'+q.imageRows.length+' 段）',lines:q.imageRows.map(r=>r.source),result:q.imageRows.map(r=>r.target),unresolved:q.imageRows.map(()=>false),imageReview:{...oi.imageReview,labels:q.imageRows.length,untranslated:0,unplaced:0,uncertain:0,graphicSourceUnknown:0}};
  const positions=searchPage(q,body);return {body,images,proofSHA:h(q),record:q,basePackageSHA:q.basePackageSHA??proof.basePackageSHA,...(positions?{searchRows:positions.rows,searchProofSHA:positions.digest}:{})};
 }
-const searchPin='17a4a609890c44f84e314afaea49c721dc043489e779ccd3a75076a37703a4d2',searchReady=search.schema==='exact-retained-current-body-search-positions-v1'&&search.edition===edition&&search.sourceOnly===true&&search.searchPositionAuthority===true&&search.nativeSaveAuthority===false&&search.automaticStore===false&&h(search)===searchPin;
+const searchPin='8ff8859cc2d5314a8240f0fd61211577480565feb39995e4044e33063ad1e094',searchReady=search.schema==='exact-retained-current-body-search-positions-v1'&&search.edition===edition&&search.sourceOnly===true&&search.searchPositionAuthority===true&&search.nativeSaveAuthority===false&&search.automaticStore===false&&h(search)===searchPin;
 const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],positionBox=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isInteger)&&q[0]>=0&&q[1]>=0&&q[2]<=928&&q[3]<=1200&&q[0]<q[2]&&q[1]<q[3];
 function searchPage(q,body){
  try{

@@ -38,7 +38,7 @@ test('actual layout route chooses exact disjoint and single same-page set; mixed
 test('actual extracted layout stamp queues exact genuine target at owner begin; old path embeds before commit',async()=>{
  const f=await makeInventedGenericTargetTileFixture();try{
   const [p1,p2]=f.pages,doc=await PDFDocument.load(f.source.slice(),{updateMetadata:false}),collector=createReviewedGenericCommitCollector({doc,sourceSha:f.sourceSha,candidate:f.source,candidateSha:f.sourceSha,current:()=>true});
-  const stampCode=piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)', '        const opList=await originalPage.getOperatorList()'),beginCode=piece('const beginSavedOwner=(ordinal)=>','        const rollbackOwner=');
+  const stampCode=piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)', '        const reusableOrdinaryScene='),beginCode=piece('const beginSavedOwner=(ordinal)=>','        const rollbackOwner=');
   const run=new Function('p','s','out','genericCollector','beginProtectedOwnerPdf','readReviewedGenericNativeTargetTile','readReviewedGenericNativeVectorScopes','legacy',`
     return (async()=>{const direct=false,genericPageToken=legacy?null:p.pageToken,originalPage=p.args.originalPage,savedScopes=[[140,85,150,95]],savedCurrent=()=>true,scoped=[],reflowTarget=null,stampedRegions=[],stampOwners=new Map();
     const saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
@@ -72,7 +72,7 @@ test('actual generic layout refuses an untyped stamp or clip before any PNG embe
   const run=new Function('composition','observeGeneric','genericCollector','genericPageToken','savedOwner','canvas','rect','clipRect','reviewedTile','out','guard',`
      const direct=false,stampedRegions=[],saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
      ${piece('const noteGeneric=', '\n    const fo13Attempt=')}
-     ${piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)','        const opList=await originalPage.getOperatorList()')}
+     ${piece('async function stamp(canvas,rect,painted,owner,guard,clipRect,reviewedTile)','        const reusableOrdinaryScene=')}
      return stamp(canvas,rect,[],null,guard,clipRect,reviewedTile);`);
   const q=t.bounds,rect={x:q[0],y:q[1],width:q[2]-q[0],height:q[3]-q[1]};
   for(const kind of ['clip','untyped','foreign','stale']){

@@ -1,3 +1,4 @@
+import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
@@ -79,6 +80,7 @@ function ordinaryVisualBlockStatus(frame,body,image){
 export function ordinaryVisualPageComplete(frame,body,image){
  try{
   if(!frame||frame.partial===true||frame.current()!==true||!Array.isArray(frame.rows)||!Array.isArray(frame.overflow))return false;
+  if(frame.archiveReceipt&&readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page:frame.page,body,image})?.current())return true;
   const b=ordinaryVisualBlockStatus(frame,body,image);
   return b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
  }catch{return false;}
