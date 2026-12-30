@@ -1861,6 +1861,11 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           command -v pdftoppm >/dev/null || sudo apt-get install -y poppler-utils
+      - name: Actual current authored literal local Preview and protected exterior
+        if: matrix.lane == 'ordinary'
+        env:
+          FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
+        run: node test/native-authored-literal-local-browser.mjs
       - name: Actual reviewed singleton carrier with five-scale and independent Poppler proof
         if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
         env:

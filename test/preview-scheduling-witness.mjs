@@ -1,0 +1,24 @@
+// Passive bounded preview trace. The test collector runs outside the page,
+// so a blocked renderer cannot erase its last confirmed phase by refusing
+// the later evaluate. No document content or arbitrary strings pass.
+export const previewSchedulingPhases=Object.freeze(['ui-selected','ui-figure-start','ui-figure-end','ui-generation-start','ui-generation-end','ui-adaptive-cover-start','ui-adaptive-cover-end','ui-damaged-cover-start','ui-damaged-cover-end','ui-direct-request','ui-direct-queued','ui-direct-enter','ui-prior-retired','ui-background-drain-start','ui-background-drain-end','ui-active-drain-start','ui-active-drain-end','ui-direct-export-start','ui-direct-export-end','ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-direct-return','ui-fallback-queued','ui-fallback-export-start','ui-fallback-export-end','ui-frame-mount-start','ui-frame-mounted','ui-first-paint','ui-completion-audit-start','ui-completion-audit-end','ui-stale','ui-error','ui-finished','ui-ordinary-prior-input-held','ui-ordinary-prior-current','ui-ordinary-prior-mount-held','ui-layout-ordinary-base-context-held','ui-layout-source-plane-route-current','ui-layout-source-plane-cache-current','ui-layout-source-plane-cache-held','ui-layout-adaptive-owner-loop-enter','ui-layout-ordinary-fast-begin','ui-layout-ordinary-fast-source-ready','ui-layout-ordinary-fast-target-ready','ui-layout-ordinary-fast-committed','ui-layout-adaptive-owner-body-carry-current','ui-layout-adaptive-owner-body-carry-prior-token-held','ui-layout-adaptive-owner-prepare-current','ui-layout-adaptive-owner-prepare-held','ui-layout-adaptive-owner-compose-current','ui-layout-adaptive-owner-compose-held']);
+export function installPreviewSchedulingTrace(allowedPhases){
+ const allowed=new Set(allowedPhases),rows=[];
+ Object.defineProperty(window,'__qaPreviewSchedulingPhases',{value:()=>rows.slice()});
+ document.addEventListener('paperflow-preview-ui-phase',e=>{
+  const {page,ticket,phase,at}=e.detail??{};
+  if(e.target?.id!=='pdf-compare-stage'||!allowed.has(phase)||!Number.isSafeInteger(page)||page<1||page>400||!Number.isSafeInteger(ticket)||ticket<1||!Number.isSafeInteger(at)||at<0||at>Math.floor(performance.now()))return;
+  const row={page,ticket,phase,at};rows.push(row);if(rows.length>24)rows.shift();
+  try{console.debug('paperflow-qa-preview-phase:'+JSON.stringify(row));}catch{}
+ },true);
+}
+const allowed=new Set(previewSchedulingPhases);
+export function recordPreviewSchedulingConsole(rows,text){
+ const prefix='paperflow-qa-preview-phase:';
+ try{
+  if(!Array.isArray(rows)||typeof text!=='string'||text.length>200||!text.startsWith(prefix))return false;
+  const q=JSON.parse(text.slice(prefix.length));
+  if(!q||Object.keys(q).length!==4||!allowed.has(q.phase)||!Number.isSafeInteger(q.page)||q.page<1||q.page>400||!Number.isSafeInteger(q.ticket)||q.ticket<1||!Number.isSafeInteger(q.at)||q.at<0||q.at>3600000)return false;
+  rows.push({page:q.page,ticket:q.ticket,phase:q.phase,at:q.at});if(rows.length>24)rows.shift();return true;
+ }catch{return false;}
+}

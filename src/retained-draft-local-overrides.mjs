@@ -1,3 +1,5 @@
+import {retainedInstalledBodyDraft} from './reviewed-results-pack.mjs';
+import {currentNativeDamagedClipCandidate} from './native-split-clip-runtime.mjs';
 import {findScopedCorrection} from './translation-memory.mjs';
 import {readBundledVerifiedContextualBackfillPage,hasOnlyBundledVerifiedContextualMemory} from './verified-contextual-backfill.mjs';
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/gu,'\\$&');
@@ -31,4 +33,30 @@ export function retainedDraftOverridePlan({edition,body,images,terms,corrections
  if([...b,...f].some(rows=>rows.some(x=>x?.conflict)))return null;
  if([...changed.keys()].some(k=>{const [p,i]=k.split(':').map(Number);return !b[p]?.[i]?.association;}))return null;
  return {body:b,images:f,changed:b.flat().filter(Boolean).length+f.flat().filter(Boolean).length};
+}
+
+// A genuine malformed native source must keep its structural/recovery path,
+// but a current exact installed draft may still be read. Protect only these
+// exact rows, never stage them for native placement or semantic learning.
+export function captureRetainedDamagedSourceDraftPlan({doc,prior,overrides,blocked,current}={}){
+ try{if(!doc||!Array.isArray(doc.sections)||!Array.isArray(prior?.body)||prior.body.length!==doc.sections.length||typeof blocked!=='function'||typeof current!=='function'||!current())return null;
+  if(prior.body.some(r=>r.nativeLabelReadings?.length||r.nativeStepReadings?.length))return null;
+  const sections=doc.sections,edition=doc.fileDigest,pages=new Map(),sources=new Set();
+  for(const [i,s] of sections.entries()){
+   const units=doc.nativeSplitClipCandidatesAt?.(s.p)??[];if(!Array.isArray(units)||new Set(units).size!==units.length)return null;
+   const rows=new Map();for(const u of units){const ordinal=s.units.indexOf(u),source=u?.orig;
+    if(ordinal<0||s.view?.rotation!==0||u.text!==source||!source.includes('\ufffd')||u.tr!=null||!currentNativeDamagedClipCandidate(doc,s,u)||overrides?.body?.[i]?.[ordinal]||blocked(source))return null;
+    const reading=retainedInstalledBodyDraft(prior,edition,s.p,ordinal,source);
+    if(!reading||reading.target===source||!/\p{Script=Han}/u.test(reading.target))return null;
+    rows.set(ordinal,{u,reading});sources.add(source);
+   }pages.set(s.p,{section:s,units:units.slice(),rows});
+  }
+  let valid=true;const live=()=>{if(!valid)return false;try{if(!current()||doc.sections!==sections||doc.fileDigest!==edition)return valid=false;
+   for(const [p,q] of pages){const now=doc.nativeSplitClipCandidatesAt?.(p)??[];if(doc.sections[p-1]!==q.section||now.length!==q.units.length||now.some((u,i)=>u!==q.units[i]))return valid=false;
+    for(const [ordinal,{u,reading}] of q.rows){const source=u.orig,r=retainedInstalledBodyDraft(prior,edition,p,ordinal,reading.source);if(q.section.units[ordinal]!==u||u.text!==source||u.tr!=null||!currentNativeDamagedClipCandidate(doc,q.section,u)||!r||r.source!==reading.source||r.target!==reading.target||r.unresolved!==reading.unresolved||overrides?.body?.[p-1]?.[ordinal]||blocked(source))return valid=false;}
+   }return true;
+  }catch{return valid=false;}};
+  if(!live())return null;
+  return Object.freeze({current:live,has:(page,ordinal)=>pages.get(page)?.rows.has(ordinal)===true,sourceBlocked:source=>sources.has(source),read:(page,ordinal)=>{const r=pages.get(page)?.rows.get(ordinal);return r&&live()?r.reading:null;}});
+ }catch{return null;}
 }

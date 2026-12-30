@@ -6,6 +6,7 @@ import installed from './public-graphic-fragment-catalog.json' with {type:'json'
 import {boundedSourceSHA256 as shaText} from './bounded-source-sha.mjs';
 import {namedUprightRasterPlacements,sameUprightRasterPlacement} from './pdf-image-bounds.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {decodeCanonicalFragmentJpeg} from './canonical-fragment-jpeg.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(freeze);Object.freeze(x);}return x;};
 const catalogue=freeze(installed);
 const exactFragmentRows=new WeakMap();
@@ -117,20 +118,7 @@ function uniqueFragmentOwner(list,OPS,claim){
  const positions=namedUprightRasterPlacements(list,OPS),hits=positions.filter(p=>sameUprightRasterPlacement(p,claim));
  return hits.length===1&&positions.filter(p=>equal(p.anchor,hits[0].anchor)).length===1?hits[0]:null;
 }
-async function readCanonicalFragmentImage({openCanonical,claim,displayOwner,OPS,artwork,current,page}){
- let task;try{
-  if(typeof openCanonical!=='function'||!current())return null;
-  task=openCanonical();if(!task?.promise||!current())return null;
-  const doc=await task.promise;if(!current()||doc.numPages<page)return null;
-  const original=await doc.getPage(page);if(!current()||original.pageNumber!==page||original.rotate!==claim.rotation)return null;
-  const list=await original.getOperatorList({intent:'display'});if(!current())return null;
-  const owner=uniqueFragmentOwner(list,OPS,claim);if(!owner||!sameUprightRasterPlacement(owner,displayOwner))return null;
-  const image=await artwork.read(owner.name.startsWith('g_')?original.commonObjs:original.objs,owner.name);
-  if(!current()||!image||image.bitmap||!image.data||image.width!==claim.width||image.height!==claim.height)return null;
-  return {width:image.width,height:image.height,data:new Uint8Array(image.data)};
- }catch{return null;}finally{try{await task?.destroy();}catch{}}
-}
-export async function prepareExactGraphicFragmentLease({edition,page,originalPage,operatorList,OPS,artwork,section,current,createCanvas,openCanonical,onStage}={}){
+export async function prepareExactGraphicFragmentLease({edition,page,originalPage,operatorList,OPS,artwork,section,current,createCanvas,readCanonicalSource,onStage}={}){
  const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
   if(typeof __LITE__!=='undefined'&&__LITE__||typeof current!=='function'||current()!==true||section?.labelBoxes?.length||section?.imageAnchor||section?.publicImageSourceReadings?.length)return null;
@@ -144,7 +132,7 @@ export async function prepareExactGraphicFragmentLease({edition,page,originalPag
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===labelBoxes&&!section.imageAnchor&&section.publicImageSourceReadings===markers&&equal(lines,lineValues)&&equal(result,targetValues)&&equal(unresolved,flagValues)&&operatorList.argsArray[c.operatorIndex]===reference&&operatorList.fnArray[c.operatorIndex]===op;}catch{return valid=false;}};
   const image=await artwork.read(owner.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,owner.name);
   if(!image||!live()){note('graphic-fragment-image-held');return null;}
-  const pixels=await decodeExactGraphicFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof openCanonical==='function'?()=>{note('graphic-fragment-canonical-decode');return readCanonicalFragmentImage({openCanonical,claim:c,displayOwner:owner,OPS,artwork,current:live,page});}:undefined});
+  const pixels=await decodeExactGraphicFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof readCanonicalSource==='function'?()=>{note('graphic-fragment-canonical-decode');return decodeCanonicalFragmentJpeg({source:readCanonicalSource(),edition,page,claim:c,current:live});}:undefined});
   if(!pixels||!live()){note('graphic-fragment-asset-held');return null;}note('graphic-fragment-asset-current');
   const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
   const rows=c.groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())})));

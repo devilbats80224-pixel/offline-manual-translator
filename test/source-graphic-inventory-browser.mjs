@@ -9,7 +9,7 @@ import {WorkerMessageHandler} from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {planImageCrops,originalImageSourceCropFrame} from './src/ocr-coverage.mjs';
 globalThis.pdfjsWorker={WorkerMessageHandler};
-window.proveOriginalCrop=async()=>{
+window.proveOriginalCrop=async(direct=false)=>{
  const doc=await PDFDocument.create(),source=document.createElement('canvas');
  source.width=1200;source.height=600;const sc=source.getContext('2d');
  sc.fillStyle='#fff';sc.fillRect(0,0,1200,600);sc.fillStyle='#000';
@@ -17,12 +17,25 @@ window.proveOriginalCrop=async()=>{
  // in a downsampled page observation but retained by direct source rendering.
  for(let i=0;i<1200;i+=5)sc.fillRect(i,40,2,520);
  const p=doc.addPage([420,420]);p.drawImage(await doc.embedPng(source.toDataURL()),{x:80,y:140,width:120,height:60});
+ // Separate the original crop fallback from the exact opaque bitmap fast lane.
+ // This visible vector is far outside the source crop and makes the page mixed paint.
+ if(!direct)p.drawRectangle({x:10,y:10,width:24,height:12,color:rgb(1,0,0)});
  const bytes=await doc.save(),layout=await openLayout(new File([bytes],'synthetic-original-crop.pdf'),()=>{},{allowOcr:true,identify:true});
  if(!/^[a-f0-9]{64}$/.test(layout.fileDigest??''))throw Error('Synthetic ordinary source edition missing');
- const task=pdfjs.getDocument({...pipePDF(),data:bytes.slice()}),d=await task.promise;
- let directMatches=false,resampledMatches=false,calls=0,labels=[];
  const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
  const rgba=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+ if(direct){
+  const expected=rgba(source),stages=[];let calls=0,match=false,labels=[],directSource=false;
+  try{
+   await layout.scanIllustrations(async(c)=>{
+    calls++;match=c.width===source.width&&c.height===source.height&&equal(rgba(c),expected);
+    return match?[{text:'EXHAUST VALVE',confidence:18,bbox:{x0:40,y0:45,x1:160,y1:70}}]:[];
+   },1,1,(_p,result)=>{directSource=result.directEmbeddedSource===true;labels=result.labels.map(q=>({readingOnly:q.readingOnly===true,uncertain:q.lowConfidenceSourceObservation===true,bound:!!q.box||!!q.figure}));},()=>false,{observe:s=>stages.push(s)});
+   return {calls,match,labels,directSource,stages};
+  }finally{await layout.closeComparison?.();}
+ }
+ const task=pdfjs.getDocument({...pipePDF(),data:bytes.slice()}),d=await task.promise;
+ let directMatches=false,resampledMatches=false,calls=0,labels=[];
  try{
   const page=await d.getPage(1),view=page.getViewport({scale:2.5});
   const [plan]=planImageCrops([{x:200,y:550,w:300,h:150}],[],Math.ceil(view.width),Math.ceil(view.height));
@@ -83,6 +96,10 @@ try{
  const crop=await page.evaluate(()=>window.proveOriginalCrop());
  assert.equal(crop.calls,2);assert.equal(crop.resampledMatches,false,'old interpolation cannot establish original source pixels');assert.equal(crop.directMatches,true,'actual source crop must equal separately rendered original pixels');
  assert.deepEqual(crop.labels,[{readingOnly:true,uncertain:true,bound:false}]);
+ const direct=await page.evaluate(()=>window.proveOriginalCrop(true));
+ assert.equal(direct.calls,1);assert.equal(direct.match,true,'opaque direct source must equal every original authored bitmap pixel, not the downsampled page');
+ assert.equal(direct.directSource,true);assert.ok(direct.stages.includes('direct-embedded-image'));assert.ok(!direct.stages.includes('whole-image'));
+ assert.deepEqual(direct.labels,[{readingOnly:true,uncertain:true,bound:false}]);
  const actual=await page.evaluate(()=>window.prove());console.log(JSON.stringify(actual));
  assert.deepEqual(actual.illustrated,[2,3,4,5]);
  assert.ok(actual.calls>=3);

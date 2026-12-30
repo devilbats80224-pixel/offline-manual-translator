@@ -472,4 +472,13 @@ test('bounded genuine tile mismatch counters retain exact native composition ide
   assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,pixelDiagnostic:bad}}),null);
  assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,reason:'font-role'}}),null);
  const legacy={...tile};delete legacy.pixelDiagnostic;assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:legacy}),{...expected,tile:legacy});
+ // First state category is retained only for exact backing plus a real glyph
+ // pixel mismatch, with closed enum and no arbitrary details/accessors.
+ const state={...pixelDiagnostic,backingPixels:0,first:'target-glyph-or-state',drawState:'metrics'},stateTile={...tile,pixelDiagnostic:state};
+ for(const drawState of ['unobserved','draw-origin','font-selection','font-loading','text-layout','metrics','ink-style','compositing','transform','captured-state-equal']){
+  const value={...state,drawState},payload={...expected,tile:{...stateTile,pixelDiagnostic:value}};
+  assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',JSON.parse(JSON.stringify(payload))),payload);
+ }
+ for(const bad of [{...state,drawState:'raw font value'}, {...state,drawState:{width:25}}, {...pixelDiagnostic,drawState:'metrics'}, {...state,get drawState(){throw Error('accessor')}}])assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...stateTile,pixelDiagnostic:bad}}),null);
+
 });

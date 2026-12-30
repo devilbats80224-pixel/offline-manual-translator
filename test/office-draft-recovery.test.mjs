@@ -72,3 +72,17 @@ test('Office exact title follows configured plain glossary, not a bilingual suff
   assert.equal(select([title+'\n'+title],[first.text+'\n'+first.text],title),null);
  }
 });
+
+// A real expanded verified label must remain in the XLSX fixture so the
+// synchronous download notice test never depends on an unrelated old gloss.
+test('XLSX layout-warning fixture contains a current verified widening row',async()=>{
+ const {readFile}=await import('node:fs/promises'),{parseGlossary,renderText}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs'),{officeReflowRisk}=await import('../src/layout-report.mjs');
+ const source='LITHIUS Pro™ Z',target=(await renderText(source,parseGlossary(defaultTerms('fab')),()=>{throw Error('verified fixture cannot call provider');},{bodyPrintedRole:true,maintenanceContext:true})).text;
+ assert.equal(target,'塗布顯影設備（LITHIUS Pro™ Z）');
+ assert.deepEqual(officeReflowRisk(source,target),{sourceLines:1,translatedExplicitLines:1,sourceWidthUnits:15,translatedWidthUnits:31});
+ assert.equal(officeReflowRisk('Degas Heater AB-042','除氣加熱器 AB-042'),null);
+ assert.equal(officeReflowRisk('Target','靶材'),null);
+ const file=await readFile(new URL('./format-smoke.mjs',import.meta.url),'utf8');
+ const xlsx=file.slice(file.indexOf('const xlsxSrc='),file.indexOf('const imageOne='));
+ assert.ok(xlsx.includes('<c r="F1" t="inlineStr"><is><t>'+source+'</t></is></c>'),'XLSX has no guaranteed current widening row');
+});

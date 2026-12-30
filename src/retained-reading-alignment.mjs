@@ -12,7 +12,7 @@ import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const norm=x=>typeof x==='string'?x.replace(/\s+/gu,' ').trim():'';
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map();
+const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),currentRetainedMarkers=new WeakSet();
 const push=(map,r)=>{const k=r.edition+':'+r.page,a=map.get(k)??[];a.push(r);map.set(k,a);};
 const needsReview=(source,target,prior=false,conditionEvidence=null)=>{
  const conditionMatched=conditionEvidence?.reviewOnly===true&&conditionEvidence.sourceSHA===sha(source)&&conditionEvidence.targetSHA===sha(target)&&typeof conditionEvidence.source==='string'&&typeof conditionEvidence.target==='string'&&source.includes(conditionEvidence.source)&&target.includes(conditionEvidence.target);
@@ -79,8 +79,24 @@ export function projectRetainedDraftAlignmentPage({edition,page,row,blocked=()=>
  // Keep physical unresolved/Save gating intact; expose reading completion
  // separately. It is exact re-usable material, never semantic approval.
  const retainedReadingAlignment=Object.freeze({schema:'retained-source-only-reading-coverage-v1',edition,page,groups:Object.freeze(allowed.map(g=>Object.freeze({indices:g.indices,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview})))});
+ currentRetainedMarkers.add(retainedReadingAlignment);
  return {...row,result,unresolved,review:true,retainedReadingAlignment};
 }
+// A live independently reviewed native group or a newer exact lexical
+// decision may replace a preliminary retained reading. Revoke only that
+// obsolete transient coverage marker; never rewrite the new source/target,
+// unresolved flags or rebind from untrusted/serialized marker data.
+export function carryCurrentRetainedDraftAlignmentPage({edition,page,row,blocked=()=>false}={}){
+ const meta=row?.retainedReadingAlignment;
+ if(!meta||typeof blocked!=='function'||!currentRetainedMarkers.has(meta)||meta.edition!==edition||meta.page!==page)return row;
+ const current=groupsForRow(edition,page,row).filter(g=>g.indices.every(i=>!blocked(page,i))&&sha(row.result[Math.min(...g.indices)])===g.targetSHA&&g.indices.every(i=>i===Math.min(...g.indices)||row.result[i]===''));
+ const groups=meta.groups.filter(m=>current.some(g=>sameRetainedGroup(m,g)));
+ if(groups.length===meta.groups.length)return row;
+ if(!groups.length){const {retainedReadingAlignment,...plain}=row;return plain;}
+ const retainedReadingAlignment=Object.freeze({...meta,groups:Object.freeze(groups)});currentRetainedMarkers.add(retainedReadingAlignment);
+ return {...row,retainedReadingAlignment};
+}
+function sameRetainedGroup(m,g){return m.sourceSHA===g.sourceSHA&&m.targetSHA===g.targetSHA&&JSON.stringify(m.indices)===JSON.stringify(g.indices)&&m.kind===g.kind&&m.needsReview===g.needsReview;}
 // A workspace stores only the actual source/target and unresolved flags.
 // Re-derive the reading-only marker from the exact installed source group,
 // never from a serialized marker and never across a current changed owner.
@@ -109,7 +125,7 @@ export function readRetainedReadingCoverage({edition,body}={}){
   const meta=row.retainedReadingAlignment;
   if(meta?.schema!=='retained-source-only-reading-coverage-v1'||meta.edition!==edition||meta.page!==i+1||!Array.isArray(meta.groups))continue;
   for(const g of groupsForRow(edition,i+1,row)){
-   const anchor=Math.min(...g.indices),m=meta.groups.find(x=>x.sourceSHA===g.sourceSHA&&x.targetSHA===g.targetSHA&&JSON.stringify(x.indices)===JSON.stringify(g.indices)&&x.kind===g.kind&&x.needsReview===g.needsReview);
+   const anchor=Math.min(...g.indices),m=meta.groups.find(x=>sameRetainedGroup(x,g));
    if(!m||sha(row.result[anchor])!==g.targetSHA||g.indices.some(k=>k!==anchor&&row.result[k]!==''))continue;
    state.groups++;state.members+=g.indices.length;const literal=g.kind==='literal'||g.kind==='literal-group';
    if(literal)state.literal+=g.indices.length;else if(g.needsReview)state.readingNeedsReview+=g.indices.length;else state.readingComplete+=g.indices.length;

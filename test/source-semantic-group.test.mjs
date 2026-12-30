@@ -314,7 +314,7 @@ test('actual app shared grouped reader schedules complete source once, never pub
  actualPhysical.nativeParagraphReadings.set(body,Object.freeze([reading]));actualPhysical.registerNativeParagraphPhysicalReadings(bindings.j,body);
  const [physical]=actualPhysical.nativeParagraphPhysicalReadingsFor(bindings.j,body);assert.equal(nativeParagraphPhysicalReadingCurrent(physical),true);assert.equal(physical.paintAuthority,false);
  body.result[0]='foreign';assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);body.result[0]=body.lines[0];assert.equal(nativeParagraphPhysicalReadingCurrent(physical),false);
- assert.match(app,/j.sections.push\(entry\);\s*registerNativeParagraphPhysicalReadings\(j,entry\)/u);
+ assert.match(app,/j.sections.push\(entry\);\s*if\(associationToken&&drafts.some\(d=>d.localObservedFresh===true\)\)await collectLocalObservedBodyDrafts\(j,associationDoc,s,entry,drafts,associationToken\);\s*registerNativeParagraphPhysicalReadings\(j,entry\)/u);
  assert.ok(view.nativeParagraphSection(bindings.j,body)?.current());
  view.nativeParagraphAttempts.set(body,Object.freeze([{group,reading,current:values[0].paragraphReadCurrent}]));
  assert.deepEqual(view.nativeParagraphObservation(bindings.j,body),[{members:[{page:1,ordinal:1},{page:1,ordinal:2}],status:'whole-reading-screened',source:group.source,target}]);

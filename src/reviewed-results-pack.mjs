@@ -141,7 +141,7 @@ const retainedImageEvidence=new WeakMap(),retainedBodyEvidence=new WeakMap();
 function installedReadingResult(value,pack,packs,frames=installedDraftFrames){
  if(packs===installedDraftPacks){
   retainedImageEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,rows:value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}))});
-  retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines]))});
+  retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines])),targets:pack.body.map(row=>Object.freeze([...row.result])),flags:pack.body.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
   if(frames===installedDraftFrames)registerCompletedVisualFrames(value,pack,frames);
  }
  return value;
@@ -163,6 +163,15 @@ export function readBundledFigureReadingDisposition(doc,page,{bytes,inventory=do
 export function retainedInstalledBodySource(prior,edition,page,ordinal,source){
  const proof=retainedBodyEvidence.get(prior);
  return !!proof&&proof.edition===edition&&prior.revision===proof.recipe&&Number.isSafeInteger(page)&&page>=1&&Number.isSafeInteger(ordinal)&&ordinal>=0&&proof.lines[page-1]?.[ordinal]===source&&prior.body[page-1]?.lines[ordinal]===source;
+}
+// Exact installed target and unresolved disposition are a reading-only
+// witness. No caller-provided pack, edited draft, or target change can mint it.
+export function retainedInstalledBodyDraft(prior,edition,page,ordinal,source){
+ try{const proof=retainedBodyEvidence.get(prior),row=prior?.body?.[page-1];if(!retainedInstalledBodySource(prior,edition,page,ordinal,source))return null;
+  const target=proof.targets[page-1]?.[ordinal],flag=proof.flags[page-1]?.[ordinal];
+  if(typeof target!=='string'||!target||typeof flag!=='boolean'||row.result?.[ordinal]!==target||(row.unresolved===undefined?false:row.unresolved?.[ordinal])!==flag)return null;
+  return Object.freeze({source,target,unresolved:flag,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
 }
 export function retainedInstalledImageReading(prior,edition,page){
  const proof=retainedImageEvidence.get(prior),row=proof?.rows[page-1];

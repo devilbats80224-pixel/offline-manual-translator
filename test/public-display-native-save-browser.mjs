@@ -12,8 +12,8 @@ import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-rep
 const digest='d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c';
 const hash=b=>createHash('sha256').update(b).digest('hex'),norm=s=>s.normalize('NFC').replace(/\s/gu,'');
 const sourcePath='2022/10/amat-centura-5200-etch-chamber-slides.pdf';
-const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥（Slit valve）'},
- {p:8,source:'Slit valve',target:'狹縫閥（Slit valve）'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
+const cases=[{p:5,source:'diamond grit',target:'鑽石磨料'},{p:5,source:'ScrubPAD®',target:'清潔研磨墊（ScrubPAD®）'},{p:7,source:'Slit valve',target:'狹縫閥'},
+ {p:8,source:'Slit valve',target:'狹縫閥'},{p:11,source:'MiraWIPE®',target:'高纖無塵布（MiraWIPE®）'}];
 const open=data=>getDocument({data,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),disableFontFace:true,useSystemFonts:true,isEvalSupported:false});
 function createCanvas(w,h){const c=canvas(w,h);c.toBlob=f=>void c.encode('png').then(b=>f(new Blob([b],{type:'image/png'})));return c;}
 const require=(v,message)=>{if(!v)throw Error(message);};

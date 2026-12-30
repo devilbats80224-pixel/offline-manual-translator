@@ -122,14 +122,37 @@ function pageSnapshot(doc,section){
   boxes.push(u.boxes);const b=[];
   for(const v of u.boxes){
    if(!v||!['x','y','w','h'].every(k=>own(v,k)&&typeof v[k]==='number'&&Number.isFinite(v[k]))||v.w<=0||v.h<=0||Object.hasOwn(v,'noOverlay')&&(!own(v,'noOverlay')||typeof v.noOverlay!=='boolean'))return null;
-   b.push({x:v.x,y:v.y,w:v.w,h:v.h,noOverlay:v.noOverlay===true});
+   b.push(Object.freeze({x:v.x,y:v.y,w:v.w,h:v.h,noOverlay:v.noOverlay===true}));
   }
-  snapshot.push({text:u.text,orig:u.orig,boxes:b});
+  snapshot.push(Object.freeze({text:u.text,orig:u.orig,boxes:Object.freeze(b)}));
  }
- return {doc,section,edition:doc.fileDigest,sections:doc.sections,pageCount:doc.sections.length,p:section.p,rotation:section.view.rotation,view:section.view,units,rows,boxes,boxRefs:boxes.map(b=>b.slice()),snapshot,shape:JSON.stringify(snapshot)};
+ return {doc,section,edition:doc.fileDigest,sections:doc.sections,pageCount:doc.sections.length,p:section.p,rotation:section.view.rotation,view:section.view,units,rows,boxes,boxRefs:boxes.map(b=>b.slice()),snapshot:Object.freeze(snapshot),shape:JSON.stringify(snapshot)};
 }
 function live(state){
- try{const now=pageSnapshot(state.doc,state.section);return !!now&&now.edition===state.edition&&now.sections===state.sections&&now.pageCount===state.pageCount&&now.p===state.p&&now.view===state.view&&now.units===state.units&&now.shape===state.shape&&now.rows.every((u,i)=>u===state.rows[i]&&now.boxes[i]===state.boxes[i]&&now.boxRefs[i].every((b,j)=>b===state.boxRefs[i][j]));}catch{return false;}
+ // Same exact source checks as pageSnapshot; compare against the private
+ // captured values and references in place. Every read rechecks the whole
+ // page, but no duplicate source arrays, detached boxes or JSON strings
+ // are allocated for each current technical owner.
+ try{
+  const {doc,section}=state;
+  if(!doc||!own(doc,'fileDigest')||!own(doc,'sections')||!hex(doc.fileDigest)||doc.fileDigest!==state.edition||
+    doc.sections!==state.sections||!dense(doc.sections,400)||doc.sections.length!==state.pageCount||
+    !section||!own(section,'p')||!own(section,'view')||!own(section,'units')||!Number.isSafeInteger(section.p)||section.p!==state.p||
+    !section.view||!own(section.view,'rotation')||section.view.rotation!==0||section.view!==state.view||doc.sections[section.p-1]!==section||
+    section.units!==state.units||!dense(section.units,1500)||!section.units.length||section.units.length!==state.rows.length)return false;
+  for(let i=0;i<section.units.length;i++){
+   const u=section.units[i],prior=state.snapshot[i];
+   if(u!==state.rows[i]||!u||!['text','orig','boxes'].every(k=>own(u,k))||typeof u.text!=='string'||u.orig!==u.text||
+     u.text!==prior.text||u.orig!==prior.orig||u.boxes!==state.boxes[i]||!dense(u.boxes,20)||!u.boxes.length||u.boxes.length!==prior.boxes.length)return false;
+   for(let j=0;j<u.boxes.length;j++){
+    const v=u.boxes[j],b=prior.boxes[j];
+    if(v!==state.boxRefs[i][j]||!v||!['x','y','w','h'].every(k=>own(v,k)&&typeof v[k]==='number'&&Number.isFinite(v[k]))||
+      v.w<=0||v.h<=0||Object.hasOwn(v,'noOverlay')&&(!own(v,'noOverlay')||typeof v.noOverlay!=='boolean')||
+      v.x!==b.x||v.y!==b.y||v.w!==b.w||v.h!==b.h||(v.noOverlay===true)!==b.noOverlay)return false;
+   }
+  }
+  return true;
+ }catch{return false;}
 }
 // Revalidate the complete earlier technical page against the parser-private
 // legacy projection. An unrelated newly joined prose owner may exceed the

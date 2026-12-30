@@ -225,6 +225,26 @@ export function prepareAdaptiveParagraphPixelOccupancy({before,clean,beforeGeome
   }catch{return false;}}});
  }catch{return null;}
 }
+// A clipped source-clean frame keeps original pixels outside precisely
+// proved source scopes. Its viewport is still the independently recorded
+// original/clean viewport. Consume an opt-in private clip once to index
+// those exact current pixels; the final exact vacancy proof stays separate.
+const clippedVacancyWitnesses=new WeakMap();
+export function prepareAdaptiveClippedPixelOccupancy({clip,beforeGeometry,cleanGeometry,background=[255,255,255,255]}={}){
+ try{
+  const r=clippedVacancyWitnesses.get(clip);if(!r)return null;
+  clippedVacancyWitnesses.delete(clip);
+  const {original,derived,frame,a,b,out,aa,bb,sealed,pointA,pointB,w,h}=r;
+  let valid=true;
+  const fixed=()=>{try{return valid=valid&&clip.frame===frame&&frame.w===w&&frame.h===h&&original.w===w&&original.h===h&&derived.w===w&&derived.h===h&&
+   ownData(original,'pixels')===a&&ownData(derived,'pixels')===b&&ownData(frame,'pixels')===out&&ownData(original,'point')===pointA&&ownData(derived,'point')===pointB&&ownData(frame,'point')===pointA&&
+   equalClamped(a,aa)&&equalClamped(b,bb)&&equalClamped(out,sealed);}catch{return valid=false;}};
+  if(!fixed()||beforeGeometry?.current?.()!==true||cleanGeometry?.current?.()!==true)return null;
+  const plane=prepareAdaptiveParagraphPixelOccupancy({before:original,clean:frame,beforeGeometry,cleanGeometry,background});
+  const current=()=>{try{return valid=valid&&fixed()&&plane?.current()===true&&fixed();}catch{return valid=false;}};
+  return current()?Object.freeze({current,isVacant(q,sourceScopes=[]){return valid&&plane.isVacant(q,sourceScopes);}}):null;
+ }catch{return null;}
+}
 export function exactAdaptiveParagraphVacancy(frames,q,authoredBackground=[255,255,255,255]){
  return prepareAdaptiveParagraphVacancy(frames,authoredBackground)?.isVacant(q)===true;
 }
@@ -481,7 +501,7 @@ export function deriveAdaptiveParagraphBackdrop({before,clean,sourceScopes,recov
 // Preview-only raster clipping: never claim the raw PDF has exterior
 // equality. Independently proven native source scopes and exact target
 // scopes are the only regions copied from the derivative renderer.
-export function clipAdaptivePreviewFrame({original,derived,scopes,protectedScopes=[],expectedExterior=null}={}){
+export function clipAdaptivePreviewFrame({original,derived,scopes,protectedScopes=[],expectedExterior=null,retainVacancy=false}={}){
  try{
   const w=ownData(original,'w'),h=ownData(original,'h'),a=ownData(original,'pixels'),b=ownData(derived,'pixels'),pa=ownData(original,'point'),pb=ownData(derived,'point');
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||w!==ownData(derived,'w')||h!==ownData(derived,'h')||!reviewedFixedBytes(a,true)||!reviewedFixedBytes(b,true)||lengthGet.call(a)!==w*h*4||lengthGet.call(b)!==w*h*4||bufferGet.call(a)===bufferGet.call(b)||typeof pa!=='function'||typeof pb!=='function'||!Array.isArray(scopes)||!scopes.length||!Array.isArray(protectedScopes)||[...scopes,...protectedScopes].some(q=>!rect(q)))return null;
@@ -502,7 +522,9 @@ export function clipAdaptivePreviewFrame({original,derived,scopes,protectedScope
    if(blocked.some(q=>has(q,x,y)))return null;ow[cell]=bw[cell];
   }
   if(!equalClamped(a,aa)||!equalClamped(b,bb)||ownData(original,'pixels')!==a||ownData(derived,'pixels')!==b||expectedExterior&&(ownData(expectedExterior,'pixels')!==control||!equalClamped(control,cc)))return null;
-  return {frame:{w,h,pixels:out,point:pa},discarded,previewOnly:true};
+  const frame={w,h,pixels:out,point:pa},result={frame,discarded,previewOnly:true};
+  if(retainVacancy===true&&expectedExterior===null)clippedVacancyWitnesses.set(result,{original,derived,frame,a,b,out,aa,bb,sealed:clampedCopy(out),pointA:pa,pointB:pb,w,h});
+  return result;
  }catch{return null;}
 }
 // The actual original renderer supplies conservative selected-show bounds,

@@ -1,4 +1,4 @@
-import {reviewedGenericTileRefusalReason} from './native-generic-target-tile.mjs';
+import {reviewedGenericTileRefusalReason,reviewedGenericTileDrawStateCategory} from './native-generic-target-tile.mjs';
 // Candidate only. Exact reviewed committed reading, source omission and
 // effective source style are prerequisites, not native placement permission.
 // Existing strict uniform role and normal blue-SKU routes remain separate.
@@ -195,13 +195,15 @@ const singletonCompositionStages=new Set(['composition-entered','generic-plan-en
 // text/geometry or arbitrary callback values enter the transport.
 function reviewedGenericTilePixelDiagnosticValue(value){
  try{
-  const names=['backingPixels','targetPixels','alphaPixels','outsideExpectedInk','maxChannelDelta','first'];
-  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length)return null;
+  const names=['backingPixels','targetPixels','alphaPixels','outsideExpectedInk','maxChannelDelta','first'],drawState=!!value&&Object.hasOwn(value,'drawState');
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length+(drawState?1:0))return null;
   const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(value,k)?.value]));
   const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=65536;
   if(!(d.backingPixels===null||count(d.backingPixels))||!count(d.targetPixels)||d.targetPixels===0||!count(d.alphaPixels)||d.alphaPixels>d.targetPixels||!count(d.outsideExpectedInk)||d.outsideExpectedInk>d.targetPixels||!Number.isSafeInteger(d.maxChannelDelta)||d.maxChannelDelta<1||d.maxChannelDelta>255)return null;
   const first=d.backingPixels===null?'backing-unobserved':d.backingPixels?'backing':'target-glyph-or-state';
-  return d.first===first?Object.freeze(d):null;
+  if(d.first!==first)return null;
+  if(drawState){const state=reviewedGenericTileDrawStateCategory(Object.getOwnPropertyDescriptor(value,'drawState')?.value);if(!state||first!=='target-glyph-or-state')return null;d.drawState=state;}
+  return Object.freeze(d);
  }catch{return null;}
 }
 function reviewedGenericTileDiagnostic(detail){

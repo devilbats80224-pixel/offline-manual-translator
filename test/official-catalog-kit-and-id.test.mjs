@@ -127,3 +127,19 @@ test('known restored supplier identity translates printed Part Number field with
  const altered=new Map(terms);altered.set('part number','不同欄名');
  const held=await renderText(source,altered,()=>assert.fail('must honor changed field requirement'),{bodyPrintedRole:true});assert.equal(held.untranslated,true);
 });
+
+test('actual conflict route keeps contradictory official family independently held but translates the exact printed part-number heading',async()=>{
+ const hit=await searchPublicCatalog({sku,approved:true},fetcher());
+ const wrong=sku+' ScrubPAD Maintenance Kit',literal='Part Number: '+sku;
+ const {catalogue,terms}=scoped(['Foamtec International',wrong,literal],[hit]);
+ const {catalogConflict}=await import('../src/document-consumables.mjs'),{resolveSourceConflictDraft}=await import('../src/source-conflict-reading.mjs');
+ assert.equal(catalogConflict(wrong,catalogue),sku);assert.equal(catalogConflict(literal,catalogue),sku);
+ const draft=await resolveSourceConflictDraft(literal,terms,catalogue.conflicts,()=>assert.fail('pure printed ID requires no provider'));
+ assert.equal(draft.text,'料號：'+sku);assert.equal(draft.untranslated,false);assert.equal(draft.sourceConflict,true);assert.equal(draft.review,true);assert.notEqual(draft.verifiedProcedure,true);
+ assert.equal(catalogConflict(wrong,catalogue),sku,'do not erase independently real family contradiction');
+ const privateTerms=new Map(terms);Object.defineProperty(privateTerms,'userKeys',{value:new Set([sku.toLowerCase()])});privateTerms.set(sku.toLowerCase(),'私人不同料號');
+ const privateDraft=await resolveSourceConflictDraft(literal,privateTerms,catalogue.conflicts,()=>assert.fail('private override must not fall through'));
+ assert.equal(privateDraft.untranslated,true);assert.equal(privateDraft.text,literal);
+ const manual=await resolveSourceConflictDraft(literal,terms,catalogue.conflicts,()=>assert.fail('private row must not fall through'),{partNumberOverride:true});
+ assert.equal(manual.untranslated,true);assert.equal(manual.text,literal);
+});

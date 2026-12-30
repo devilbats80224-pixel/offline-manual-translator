@@ -28,7 +28,7 @@ const xlsxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>',
  'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Main" sheetId="1" r:id="rId1"/></sheets></workbook>',
  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
- 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c><c r="E1" t="inlineStr"><is><t>Target</t></is></c></row></sheetData></worksheet>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="39"/></cols><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" s="7"><f>SUM(C1:C5)</f><v>42</v></c><c r="C1"><v>2.5</v></c><c r="D1" t="inlineStr"><is><t>Inspect the Shaft</t></is></c><c r="E1" t="inlineStr"><is><t>Target</t></is></c><c r="F1" t="inlineStr"><is><t>LITHIUS Pro™ Z</t></is></c></row></sheetData></worksheet>',
  'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><r><t>Degas </t></r><r><t>Heater AB-042</t></r></si></sst>',
  'xl/styles.xml':'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font/></fonts></styleSheet>',
 };
@@ -162,7 +162,7 @@ try {
    if(name.endsWith('.docx')){
     assert.equal(exactOfficeRow(beforeRows,afterRows,'metal oxide resist'),'金屬氧化物光阻');
     assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'標靶');
-   }else if(name.endsWith('.xlsx'))assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'靶材');
+   }else if(name.endsWith('.xlsx')){assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'靶材');assert.equal(exactOfficeRow(beforeRows,afterRows,'LITHIUS Pro™ Z'),'塗布顯影設備（LITHIUS Pro™ Z）');}
    if(name.endsWith('.xlsx')){
     for(const side of ['before','after'])assert.equal(await page.locator('#office-compare-'+side+' [data-office-formula="cached-only"]').textContent(),'42');
     assert.equal(await page.locator('#office-compare-after [data-office-cell="0:2"]').textContent(),'2.5');
@@ -215,7 +215,7 @@ try {
   }else if(name.endsWith('xlsx')){
    assert.equal(exactOfficeRow(original,translated,'Target'),'靶材');
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
-   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/<r><t[^>]*>除氣加熱器 AB-042<\/t><\/r><r><t(?:\s[^>]*)?\s*\/><\/r>/u);assert.match(sheet,/<t[^>]*>靶材<\/t>/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
+   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/<r><t[^>]*>除氣加熱器 AB-042<\/t><\/r><r><t(?:\s[^>]*)?\s*\/><\/r>/u);assert.match(sheet,/<t[^>]*>靶材<\/t>/u);assert.match(sheet,/<t[^>]*>塗布顯影設備（LITHIUS Pro™ Z）<\/t>/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);

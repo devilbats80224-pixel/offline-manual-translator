@@ -11,6 +11,9 @@ import {readReviewedGenericNativeVectorScopes} from '../src/native-generic-stamp
 import {createReviewedGenericCommitCollector,readReviewedGenericCommittedFullOwnerPages} from '../src/native-generic-commit-collector.mjs';
 import {createReviewedSingletonCompositionTrace} from '../src/native-reviewed-singleton-carrier.mjs';
 import {beginProtectedOwnerPdf} from '../src/pdf-native-scoped-layout.mjs';
+import {hasCurrentExactGraphicFragmentReading} from '../src/exact-graphic-fragment-intake.mjs';
+import graphicClaims from '../src/public-graphic-fragment-catalog.json' with {type:'json'};
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
 const piece=(a,b)=>{const i=layout.indexOf(a),j=layout.indexOf(b,i);assert.ok(i>=0&&j>i);return layout.slice(i,j);};
 const fontDir=fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url));
@@ -19,8 +22,8 @@ const open=(data,extra={})=>getDocument({data,disableFontFace:true,useSystemFont
 test('actual layout route chooses exact disjoint and single same-page set; mixed exact full ledger and foreign artwork not admitted',()=>{
  const code=piece('const workPages=[],paintable=', '        if(eligible&&genericMode){');
  const hasDraftGraphic=layout.split('\n').find(l=>l.includes('const hasDraftGraphic=p=>'));assert.ok(hasDraftGraphic);
- const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage','composition','draftGraphicLease', 'let genericMode=null;'+hasDraftGraphic+code+'return {eligible,workPages,genericMode};');
- const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null,createReviewedSingletonCompositionTrace().begin(),null];
+ const plan=new Function('sections','genericWorker','ocrNotes','repairs','imageGeometry','readPublicPrimaryBodyReading','exactPublicTechnicalImageClaim','bulkImageClaimsAt','exactEdition', 'pdfPreviewSections','previewPage','composition','draftGraphicLease','hasCurrentExactGraphicFragmentReading', 'let genericMode=null;'+hasDraftGraphic+code+'return {eligible,workPages,genericMode};');
+ const args=(targetPages,workerPages,artwork=[])=>[Array.from({length:3},(_,i)=>({p:i+1,view:{rotation:0},units:[{orig:'LABEL',tr:targetPages.includes(i+1)?'標籤':null}]})),{pages:workerPages},[],artwork,new Map(),()=>null,()=>null,()=>[],null,(sections,page)=>page===null?sections:sections.filter(s=>s.p===page),null,createReviewedSingletonCompositionTrace().begin(),null,hasCurrentExactGraphicFragmentReading];
  assert.deepEqual(plan(...args([2,3],[1])),{eligible:true,workPages:[2,3],genericMode:'disjoint'});
  assert.deepEqual(plan(...args([1],[1])),{eligible:true,workPages:[1],genericMode:'same-page'});
  assert.deepEqual(plan(...args([1,2],[1])),{eligible:true,workPages:[1,2],genericMode:'mixed'});
@@ -28,6 +31,9 @@ test('actual layout route chooses exact disjoint and single same-page set; mixed
  assert.equal(plan(...args([2],[1],[{page:3}])).eligible,false);
  assert.equal(plan(...args([],[1])).genericMode,null);
  const draft=args([1],[1]);draft[10]=1;draft[12]={current:()=>true};assert.equal(plan(...draft).eligible,false);
+ // Real current fragment has no ordinary artwork boxes but still blocks generic body-only composition.
+ const claim=graphicClaims[0],image=packs.find(p=>p.rawSHA===claim.edition).images[claim.page-1];assert.ok(hasCurrentExactGraphicFragmentReading(claim.edition,claim.page,image));
+ const actual=args([1],[1]);actual[0]=[{...actual[0][0],p:claim.page}];actual[1]={pages:[claim.page]};actual[2][claim.page-1]=image;actual[8]=claim.edition;assert.equal(plan(...actual).eligible,false);
 });
 test('actual extracted layout stamp queues exact genuine target at owner begin; old path embeds before commit',async()=>{
  const f=await makeInventedGenericTargetTileFixture();try{

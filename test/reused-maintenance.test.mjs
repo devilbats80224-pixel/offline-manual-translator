@@ -31,7 +31,7 @@ test('translation starts from verified wording; does not boot the model until ne
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const importBlock=app.split('async function addFiles')[1].split('async function runBatch')[0];
  assert.doesNotMatch(importBlock,/await prepareEngine\(/);
- assert.match(app,/const partDraft=await renderText\(part,terms,async\(x,reason\)=>\{const raw=await translateDraft\(x,lane,requestMeta\('body',renderContext,u,reason\)\);if\(j.doc.renderComparison\|\|x!==part\)return raw;/);
+ assert.match(app,/const partDraft=await renderText\(part,terms,async\(x,reason\)=>\{const raw=await translateDraft\(x,lane,requestMeta\('body',renderContext,u,reason\)\);localModelObserved=true;if\(j.doc.renderComparison\|\|x!==part\)return raw;/);
  assert.match(app,/for\(const part of parts\)pieces\.push\(await renderPart\(part\)\)/);
  assert.match(app,/if\(lane===0\)\{if\(ownerModelBatch&&\[\x27body\x27,\x27body-conflict\x27\]\.includes\(provenance\?\.area\)&&provenance.source&&typeof provenance.source===\x27object\x27&&provenance.context&&typeof provenance.context===\x27object\x27\)return ownerModelBatch.request\(text,provenance\);return translateOnDemand\(text,signal,provenance\);\}/);
  assert.match(app,/const work=\(\{index,u\},lane\)=>\{const plan=plans\[index\],draft=plan\.resolveDraft\(u,lane\);return plan\.prepareOfficeStyle\?draft\.then\(value=>plan\.prepareOfficeStyle\(value,lane\)\):draft;\};[\s\S]*?runOrderedMozillaOwners\(input,work,\{signal,width:ownerWindow\}\)[\s\S]*?else result=await runOrderedInference\(input,work,\{parallel:canPair\(first\),signal\}\)/);

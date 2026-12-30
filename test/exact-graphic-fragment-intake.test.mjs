@@ -79,6 +79,23 @@ test('current installed fragment reading is genuine artwork work even without or
  const changed=structuredClone(section);changed.result[c.groups[0].ordinal]+='!';assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,changed),false);
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layout,/hasCurrentExactGraphicFragmentReading\(exactEdition,s\.p,notes\)/u);
- assert.match(layout,/isImageDecoderSupported:false,isOffscreenCanvasSupported:false/u);
- assert.match(layout,/sourcePlaneInputCurrent\(\).*openCanonical|openCanonical[^\n]*sourcePlaneInputCurrent\(\)/u);
+ assert.match(layout,/readCanonicalSource[^\n]*sourcePlaneInputCurrent\(\)/u);
+ const build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8');assert.match(build,/node_modules\/pdfjs-dist\/image_decoders\/pdf\.image_decoders\.mjs/u);
+});
+
+import {decodeCanonicalFragmentJpeg} from '../src/canonical-fragment-jpeg.mjs';
+import {PDFDocument,PDFName} from 'pdf-lib';
+const whiteJpeg=new Uint8Array(Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9/KKKKAP/2Q==','base64'));
+async function jpegPdf(change=null){const doc=await PDFDocument.create(),page=doc.addPage([30,30]),image=await doc.embedJpg(whiteJpeg);page.drawImage(image,{x:1,y:1,width:2,height:2});await doc.flush();if(change)await change(doc,page,image);return new Uint8Array(await doc.save({useObjectStreams:false}));}
+test('independent raw DCT decoding has no browser worker dependency; rejects foreign, mutated, ambiguous and unsupported images',async()=>{
+ const source=await jpegPdf(),claim={width:2,height:2,rawImageSHA:h(new Uint8Array(16).fill(255))};
+ const run=(bytes=source,edition=h(bytes),extra={})=>decodeCanonicalFragmentJpeg({source:bytes,edition,page:1,claim,current:()=>true,...extra});
+ const out=await run();assert.ok(out);assert.deepEqual([...out.data],Array(12).fill(255));
+ assert.equal(await run(source,'0'.repeat(64)),null);
+ const changed=source.slice();changed[10]^=1;assert.equal(await run(changed,h(source)),null);
+ assert.equal(await run(source,h(source),{page:2}),null);
+ assert.equal(await run(source,h(source),{claim:{...claim,rawImageSHA:'0'.repeat(64)}}),null);
+ assert.equal(await run(source,h(source),{current:()=>false}),null);
+ const ambiguous=await jpegPdf(async(doc,page)=>{const other=await doc.embedJpg(whiteJpeg);page.drawImage(other,{x:5,y:5,width:2,height:2});});assert.equal(await run(ambiguous),null);
+ const unsupported=await jpegPdf(async(doc,page,image)=>{doc.context.lookup(image.ref).dict.set(PDFName.of('Decode'),doc.context.obj([1,0,1,0,1,0]));});assert.equal(await run(unsupported),null);
 });

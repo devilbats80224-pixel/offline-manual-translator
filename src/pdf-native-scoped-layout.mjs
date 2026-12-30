@@ -1,3 +1,4 @@
+import {reviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {captureCurrentScopedNativeRaw} from './native-item-ownership.mjs';
 import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
 const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
@@ -296,7 +297,7 @@ export function scopedDirectCanvasWitness(before,after,scopes,viewport,onReason,
    const final=read(after);
    if(protectedRanges.length){
     const originalNow=read(before);
-    if(originalNow.length!==source.length||final.length!==candidate.length||source.some((n,i)=>n!==originalNow[i]))return false;
+    if(originalNow.length!==source.length||final.length!==candidate.length||!equalReviewedFixedBytes(source,originalNow,true))return false;
     for(const [l,t,r,b] of protectedRanges)for(let y=t;y<b;y++)for(let x=l;x<r;x++)if(different(candidate,final,(y*w+x)*4))return false;
    }
    for(const [l,t,r,b] of ranges)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
@@ -351,7 +352,7 @@ export function scopedOwnedOmissionCanvasWitness(before,clean,after,scopes,viewp
   return {ranges:base.ranges,protectedRemoval:proof.protectedRemoval,check(){
    if(!base.check()||before.width!==w||before.height!==h||after.width!==w||after.height!==h)return false;
    const a=read(before),b=read(after);
-   if(a.length!==original.length||b.length!==final.length||original.some((n,i)=>n!==a[i]))return false;
+   if(a.length!==original.length||b.length!==final.length||!equalReviewedFixedBytes(original,a,true))return false;
    for(const [l,t,r,z] of rasters)for(let y=t;y<z;y++)for(let x=l;x<r;x++)for(let c=0;c<4;c++)if(b[(y*w+x)*4+c]!==omitted[(y*w+x)*4+c])return false;
    return true;
   }};
@@ -368,13 +369,13 @@ export function readCommittedProtectedOwnerCrop(transaction){
  return {canvas:r.canvas,region:r.region.slice(),source:r.source.slice(),target:r.target.slice()};
 }
 export function beginProtectedOwnerCanvas({target,createCanvas,footprints,current,verify}={}){
- const equal=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
+ const equal=(a,b)=>equalReviewedFixedBytes(a,b,true);
  let scratch;
  try{
   const canvas=target.canvas,w=canvas.width,h=canvas.height;
   const valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!Array.isArray(footprints)||!footprints.length||!footprints.every(valid)||!current()||!verify())return null;
-  const read=ctx=>ctx.getImageData(0,0,w,h),baseline=read(target);
+  const read=ctx=>ctx.getImageData(0,0,w,h),baseline=read(target);if(!reviewedFixedBytes(baseline.data,true))return null;
   const attrs=target.getContextAttributes?.(),transform=target.getTransform?.();
   if(!attrs||!transform||target.globalAlpha!==1||target.globalCompositeOperation!=='source-over'||transform.a!==1||transform.b||transform.c||transform.d!==1||transform.e||transform.f)return null;
   scratch=createCanvas(w,h);if(!scratch||scratch===canvas||scratch.width!==w||scratch.height!==h)return null;
@@ -393,9 +394,9 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
     if(cancel||!current())return 'stale';
     if(canvas.width!==w||canvas.height!==h||!equal(read(target).data,baseline.data)||!verify())return 'invalid';
     if(conflictingStamp)return 'held';
-    const next=read(ctx);
+    const next=read(ctx);if(!reviewedFixedBytes(next.data,true))return 'invalid';
     for(const [l,t,r,b] of footprints)for(let y=t;y<b;y++)for(let x=l;x<r;x++){
-     const i=(y*w+x)*4;if([0,1,2,3].some(j=>next.data[i+j]!==baseline.data[i+j]))return 'held';
+     const i=(y*w+x)*4;if(next.data[i]!==baseline.data[i]||next.data[i+1]!==baseline.data[i+1]||next.data[i+2]!==baseline.data[i+2]||next.data[i+3]!==baseline.data[i+3])return 'held';
     }
     if(!current())return 'stale';
     // Optional graphic commit custody: seal the actual complete before/next
@@ -406,7 +407,7 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
     let captureLocal=!!capture;
     if(capture)for(let y=0;y<h&&captureLocal;y++)for(let x=0;x<w;x++){
      if(x>=capture[0]&&x<capture[2]&&y>=capture[1]&&y<capture[3])continue;
-     const i=(y*w+x)*4;if([0,1,2,3].some(k=>cropBefore[i+k]!==cropNext[i+k])){captureLocal=false;break;}
+     const i=(y*w+x)*4;if(cropBefore[i]!==cropNext[i]||cropBefore[i+1]!==cropNext[i+1]||cropBefore[i+2]!==cropNext[i+2]||cropBefore[i+3]!==cropNext[i+3]){captureLocal=false;break;}
     }
     target.putImageData(next,0,0);
     if(!verify()||onCommit&&(!equal(read(target).data,next.data)||!onCommit(baseline.data,next.data))){
@@ -436,17 +437,18 @@ export function beginProtectedOwnerCanvas({target,createCanvas,footprints,curren
 export async function attemptProtectedOwnerPaint({context,arrays,paint,catchFailure=true}={}){
  if(!context){if(catchFailure)return paint().catch(()=>false);return paint();}
  const w=context.canvas.width,h=context.canvas.height,read=()=>context.getImageData(0,0,w,h),before=read(),lengths=arrays.map(a=>a.length);
+ if(!reviewedFixedBytes(before.data,true))throw Error('owner attempt frame custody held');
  let result,failed=false,error;
  try{result=await paint();}catch(e){failed=true;error=e;}
  if(failed||!result){
   if(context.canvas.width!==w||context.canvas.height!==h)throw Error('owner attempt frame changed');
   const after=read().data;
-  const changed=after.length!==before.data.length||before.data.some((n,i)=>n!==after[i]);
+  const changed=!equalReviewedFixedBytes(before.data,after,true);
   const metadata=arrays.slice(2).some((a,i)=>a.length!==lengths[i+2])||
     arrays[0].slice(lengths[0]).some(r=>['adjusted','image-text-replaced','ocr-image-text-replaced','image-caption'].includes(r?.state));
   if(changed||metadata){
    context.putImageData(before,0,0);
-   const restored=read().data;if(restored.length!==before.data.length||before.data.some((n,i)=>n!==restored[i]))throw Error('owner attempt rollback failed');
+   const restored=read().data;if(!equalReviewedFixedBytes(before.data,restored,true))throw Error('owner attempt rollback failed');
    arrays.forEach((a,i)=>{a.length=lengths[i];});
   }
   if(failed&&!catchFailure)throw error;
@@ -525,16 +527,16 @@ export function beginCommittedOwnerDeltaLedger({target,sourceScopes,protectedSco
  try{
   const w=target.canvas.width,h=target.canvas.height,read=()=>target.getImageData(0,0,w,h).data,valid=r=>Array.isArray(r)&&r.length===4&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[0]<r[2]&&r[1]<r[3];
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>2_000_000||!sourceScopes?.length||!protectedScopes?.length||![...sourceScopes,...protectedScopes].every(valid)||!current())return null;
-  const initial=read();let expected=initial.slice(),owners=0;
-  const same=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>[0,1,2,3].some(j=>a[k+j]!==b[k+j]);
+  const initial=read();if(!reviewedFixedBytes(initial,true))return null;let expected=new Uint8ClampedArray(initial),owners=0;
+  const same=(a,b)=>equalReviewedFixedBytes(a,b,true),inside=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3],changed=(a,b,k)=>a[k]!==b[k]||a[k+1]!==b[k+1]||a[k+2]!==b[k+2]||a[k+3]!==b[k+3];
   return {
    accept(before,after,boxes){
-    if(!current()||!same(before,expected)||after.length!==expected.length||!Array.isArray(boxes)||boxes.length>512||!boxes.every(valid))return false;
+    if(!current()||!same(before,expected)||!reviewedFixedBytes(after,true)||after.length!==expected.length||!Array.isArray(boxes)||boxes.length>512||!boxes.every(valid))return false;
     let changes=0;
     for(let i=0;i<w*h;i++){const k=i*4;if(!changed(before,after,k))continue;const x=i%w,y=Math.floor(i/w);
      if(!boxes.some(q=>inside(q,x,y))||[...sourceScopes,...protectedScopes].some(q=>inside(q,x,y)))return false;changes++;
     }
-    if(changes){if(owners>=300)return false;owners++;expected=after.slice();}
+    if(changes){if(owners>=300)return false;owners++;expected=new Uint8ClampedArray(after);}
     return true;
    },
    async seal(){

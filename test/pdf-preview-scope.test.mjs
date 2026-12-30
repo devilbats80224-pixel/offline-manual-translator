@@ -782,3 +782,28 @@ test('ordinary visual overlay cannot be reused as strict default or vice versa w
  const visual=await scope.getPdfDirectPreview(job,1,allocate,{...opts,nativeOrdinaryVisualDraftOverlay:true});assert.notEqual(visual,strict);assert.ok(scope.currentSettledFullPreviewInputs(job,1,{...opts,nativeOrdinaryVisualDraftOverlay:true}));assert.equal(scope.currentSettledFullPreviewInputs(job,1,opts),null);
  assert.deepEqual(calls,[false,true]);
 });
+
+test('real mounted body capability is read using captured export owner inside unbound compose, not dynamic this',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('async function compose(sourceDoc,directOriginalLease=null)'),end=layout.indexOf('if(singletonTrace)layout.push',start);
+ assert.ok(start>=0&&end>start);
+ const uses=[...layout.slice(start,end).matchAll(/readCurrentBodyOnlyPreview\(artworkControl\.nativePriorBodyPreview,\{doc:[^,]+,page:s\.p\}\)/gu)].map(r=>r[0]);
+ assert.equal(uses.length,2,'both actual damaged and ordinary adaptive consumers');
+ const unit={orig:'Inspect component.',text:'Inspect component.',tr:'檢查元件。',boxes:[{x:1,y:1,w:1,h:1}]};
+ const doc={fileDigest:'same-body',sections:[{p:1,units:[unit]}],hasEnglish:true,renderComparison(){},nativeNormalPreviewRevision:()=>null,async export(_images,_rep,page){const row={rowId:0,source:unit.orig,boxes:[[1,1,2,2]]};return {direct:true,nativeRegion:{page,width:4,height:4,rows:[row],placements:[{...row,translation:unit.tr}]}};}};
+ const job={doc,sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'current'},allocate=()=>[{width:4,height:4},{width:4,height:4}];
+ const frame=await scope.getPdfDirectPreview(job,1,allocate,{bodyOnly:true,nativeNormalPreviewReady:()=>{}});
+ for(const c of frame.canvases)bindCommittedRenderFrame(c,frame.generation);
+ assert.ok(scope.noteNativeNormalPreviewFrame(job,1,frame,...frame.canvases));
+ job.imageSections[0]={lines:['FIG'],result:['圖']};
+ const token=scope.captureCurrentBodyOnlyPreview(job,1,...frame.canvases),expected=scope.readCurrentBodyOnlyPreview(token,{doc,page:1});assert.ok(expected);
+ for(const expression of uses){
+   // The actual export source captures its document, then passes compose
+   // as a plain function to withDocument OR calls it without a receiver.
+   const invoke=new Function('readCurrentBodyOnlyPreview','artworkControl','sourceOwnerDocument','s','"use strict";return (function compose(){return '+expression+';})();');
+   assert.equal(invoke(scope.readCurrentBodyOnlyPreview,{nativePriorBodyPreview:token},doc,{p:1}),expected,'the genuine same owner must survive normal unbound composition');
+   assert.equal(invoke(scope.readCurrentBodyOnlyPreview,{nativePriorBodyPreview:token},{...doc},{p:1}),null,'foreign owner cannot borrow the capability');
+ }
+ unit.tr='更正內容';assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);unit.tr='檢查元件。';assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null,'observed drift remains sticky');
+});

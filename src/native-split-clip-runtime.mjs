@@ -22,7 +22,7 @@ import technicalPhrases from './public-technical-phrase-pack.json' with {type:'j
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {captureScopedLexicalResultCurrent} from './scoped-lexical-resolution.mjs';
 import {comparisonCaptionPair,createComparisonCaptionCurrent} from './native-comparison-caption-source.mjs';
-const candidates=new WeakMap(),draftInputs=new WeakMap();
+const candidates=new WeakMap(),draftInputs=new WeakMap(),boundDamagedPages=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const canonicalGraph=s=>{
@@ -96,10 +96,21 @@ export function captureSplitClipNativePage({section,items,list,OPS}={}){
 export function bindSplitClipNativePage(token,doc,edition){
  const r=candidates.get(token);
  if(!r||r.doc||!/^[a-f0-9]{64}$/u.test(edition??'')||doc?.sections?.[r.section.p-1]!==r.section)return false;
- r.doc=doc;r.edition=edition;return true;
+ r.doc=doc;r.edition=edition;
+ if(r.selected.some(x=>x.kind==='damaged-ligature')){let pages=boundDamagedPages.get(doc);if(!pages){pages=new Map();boundDamagedPages.set(doc,pages);}pages.set(r.section.p,{token,valid:true});}
+ return true;
 }
 export function splitClipCandidateUnits(token,doc,section){
  try{const r=candidates.get(token);return r&&r.doc===doc&&r.edition===doc.fileDigest&&r.section===section&&same(r.units,section.units)&&r.graph===graph(section)?r.selected.map(x=>x.unit):[];}catch{return [];}
+}
+// Structural current damaged owner only; no glyph recovery, translation,
+// layout, approval or native Save authority. Observed drift is terminal.
+export function currentNativeDamagedClipCandidate(doc,section,unit){
+ const binding=boundDamagedPages.get(doc)?.get(section?.p),r=binding&&candidates.get(binding.token);
+ if(!r||!binding.valid)return false;
+ try{binding.valid=r.doc===doc&&r.section===section&&doc.sections?.[section.p-1]===section&&r.edition===doc.fileDigest&&same(r.units,section.units)&&r.graph===graph(section);
+  return binding.valid&&r.selected.some(q=>q.kind==='damaged-ligature'&&q.unit===unit&&section.units[q.ordinal]===unit);
+ }catch{return binding.valid=false;}
 }
 // No authority from a copied candidate, source bytes, font callback or JSON
 // token alone. The actual method owning immutable bytes supplies the loader.

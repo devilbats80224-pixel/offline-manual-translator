@@ -1,3 +1,4 @@
+import {installPreviewSchedulingTrace,recordPreviewSchedulingConsole,previewSchedulingPhases as fixedPreviewPhases} from './preview-scheduling-witness.mjs';
 import {atomicPrimaryHostStage,atomicPrimaryHostRasterEvidence} from '../src/pdf-native-atomic-primary-wire.mjs';
 import {prepareAtomicPrimaryNativeSource} from '../src/pdf-native-primary-group-source.mjs';
 import {readFo13PreviewFrames,independentFo13CleanPreviewProof,independentlyCompareFo13Frames} from './fo13-clean-preview-proof.mjs';
@@ -84,18 +85,10 @@ let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 let previewSchedulingPhases=[];
-const fixedPreviewPhases=['ui-selected','ui-figure-start','ui-figure-end','ui-generation-start','ui-generation-end','ui-adaptive-cover-start','ui-adaptive-cover-end','ui-damaged-cover-start','ui-damaged-cover-end','ui-direct-request','ui-direct-queued','ui-direct-enter','ui-prior-retired','ui-background-drain-start','ui-background-drain-end','ui-active-drain-start','ui-active-drain-end','ui-direct-export-start','ui-direct-export-end','ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-direct-return','ui-fallback-queued','ui-fallback-export-start','ui-fallback-export-end','ui-frame-mount-start','ui-frame-mounted','ui-first-paint','ui-completion-audit-start','ui-completion-audit-end','ui-stale','ui-error','ui-finished'];
-function installPreviewSchedulingTrace(allowedPhases){
- const allowed=new Set(allowedPhases),rows=[];
- Object.defineProperty(window,'__qaPreviewSchedulingPhases',{value:()=>rows.slice()});
- document.addEventListener('paperflow-preview-ui-phase',e=>{
-  const {page,ticket,phase,at}=e.detail??{};
-  if(e.target?.id!=='pdf-compare-stage'||!allowed.has(phase)||!Number.isSafeInteger(page)||page<1||page>400||!Number.isSafeInteger(ticket)||ticket<1||!Number.isSafeInteger(at)||at<0||at>Math.floor(performance.now()))return;
-  rows.push({page,ticket,phase,at});if(rows.length>24)rows.shift();
- },true);
-}
+const previewSchedulingOutside=new WeakMap();
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
+ const outside=[];previewSchedulingOutside.set(c,outside);c.on('console',message=>recordPreviewSchedulingConsole(outside,message.text()));
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
  await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});await c.addInitScript(installPreviewSchedulingTrace,fixedPreviewPhases);if(isMit)await c.addInitScript(installMitStyleTrace);return c;
 }
@@ -1065,7 +1058,8 @@ try{
  }catch(e){
   // Retain only the bounded existing phase enum/timing before closing the
   // failed frame. This never alters its state or extends the preview timeout.
-  if(view)try{previewSchedulingPhases=await Promise.race([view.evaluate(()=>window.__qaPreviewSchedulingPhases?.()??[]),new Promise(resolve=>setTimeout(()=>resolve([]),1000))]);}catch{}
+  previewSchedulingPhases=previewSchedulingOutside.get(c)?.slice()??[];
+  if(!previewSchedulingPhases.length&&view)try{previewSchedulingPhases=await Promise.race([view.evaluate(()=>window.__qaPreviewSchedulingPhases?.()??[]),new Promise(resolve=>setTimeout(()=>resolve([]),1000))]);}catch{}
   throw e;
  }finally{await c.close();}
  console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));

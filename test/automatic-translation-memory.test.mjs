@@ -330,7 +330,8 @@ test('actual batch overlaps validated body association learning with ready figur
   }
   if(!bodyFailed){await started.promise;await learningStarted.promise;try{assert.deepEqual(new Set(calls.slice(0,3)),new Set(['body','learning','figures']));}finally{wait.resolve();}}
   await work;await duplicate;
-  assert.deepEqual(bodyFailed?calls:calls.slice(3),bodyFailed?['body','learning']:['online-drafts','history']);
+  assert.deepEqual(bodyFailed?calls:calls.slice(3),bodyFailed?['body','learning','online-drafts']:['online-drafts','history']);
+  if(bodyFailed){assert.ok(!calls.includes('history'),'partial live draft persistence must not certify complete history');assert.equal(job.associationBatchTerminal,null);}
   if(!bodyFailed)assert.equal(calls.filter(x=>x==='learning').length,1);
   if(scenario==='stale-body'){assert.equal(job.associationBatchTerminal.state,'held');assert.equal(job.associationBatchTerminal.batch,null);}
   else if(!bodyFailed)assert.equal(job.associationBatchTerminal.batch.durableReadback,true);

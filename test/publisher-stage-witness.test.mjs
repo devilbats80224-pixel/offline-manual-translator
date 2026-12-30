@@ -85,3 +85,17 @@ test('damp pad requires the printed whole grade and brand, not the untranslated 
  }
  assert.equal(publisherBoxTextEvidence(source,target+' '+source,rule).withoutEnglish,false);
 });
+
+test('publisher Save refusal reports the exact closed stage and bounded page work without private text',async()=>{
+ const {publisherSaveStageWitness}=await import('./publisher-stage-witness.mjs');
+ const previous=globalThis.document;
+ const save={disabled:true,dataset:{exportStage:'native-export-entered',exportFailure:'stale',
+  visualDraftPageTiming:JSON.stringify([{page:4,phase:'compose-start',elapsed:1000,source:'private text'},{page:5,phase:'layout-stage',stage:'ui-layout-compose-start',elapsed:1200},{page:6,phase:'adaptive-stage',stage:'ordinary-fast-source-ready',elapsed:1300},{page:7,phase:'private raw stage',elapsed:1400},{page:401,phase:'compose-end',elapsed:1500}])}};
+ globalThis.document={getElementById:()=>save};
+ try{
+  assert.deepEqual(publisherSaveStageWitness(),{available:true,disabled:true,stage:'native-export-entered',failure:'stale',timing:[{page:4,phase:'compose-start',elapsed:1000},{page:5,phase:'layout-stage',stage:'ui-layout-compose-start',elapsed:1200},{page:6,phase:'adaptive-stage',stage:'ordinary-fast-source-ready',elapsed:1300}]});
+  save.dataset.exportStage='private raw stage';save.dataset.exportFailure='private raw failure';
+  assert.equal(publisherSaveStageWitness().stage,null);assert.equal(publisherSaveStageWitness().failure,null);
+  assert.doesNotMatch(JSON.stringify(publisherSaveStageWitness()),/private/);
+ }finally{globalThis.document=previous;}
+});

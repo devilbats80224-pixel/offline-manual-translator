@@ -7,7 +7,7 @@ import {readStableBodyCarryData} from './pdf-preview-scope.mjs';
 // A distinct adaptive ordinary-primary physical candidate. Source-only
 // receipt must come from the exact owner adapter; the result remains held
 // until the normal worker/host Preview and Save receipt checks admit it.
-import {planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy,prepareAdaptiveParagraphPixelOccupancy,proveAdaptiveParagraphFramesStreaming,deriveAdaptiveParagraphBackdrop,clipAdaptivePreviewFrame,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes,deriveRecoveredRecordedSourceScopes} from './pdf-paragraph-reflow.mjs';
+import {planAdaptivePdfParagraph,prepareAdaptiveParagraphVacancy,prepareAdaptiveParagraphPixelOccupancy,prepareAdaptiveClippedPixelOccupancy,proveAdaptiveParagraphFramesStreaming,deriveAdaptiveParagraphBackdrop,clipAdaptivePreviewFrame,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes,deriveRecoveredRecordedSourceScopes} from './pdf-paragraph-reflow.mjs';
 import {paintDisplayNativeCjkCandidate,appendDisplayScopedPageCarriers,appendNativeLogicalRoleImageOperators,scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {encodeNativeUniformPalettePng} from './native-uniform-palette-png.mjs';
 import {captureOrdinaryAdaptiveSourceBytes,readAdaptiveParagraphSource} from './native-ordinary-primary-adaptive-source.mjs';
@@ -417,14 +417,19 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!sourceScopes){stage('adaptive-preview-source-paint-support-held');return null;}
   if(!stage('adaptive-preview-source-paint-support-current')||measured&&!measured.current())return null;measured=null;
   const clipSource=(base,derived,scopes,expectedExterior)=>clipAdaptivePreviewFrame({original:base,derived,scopes,protectedScopes:sourceProof.protectedScopes,expectedExterior});
-  const cleanClip=clipSource(original.renders[0],clean.renders[0],sourceScopes,null);
+  const cleanClip=clipAdaptivePreviewFrame({original:original.renders[0],derived:clean.renders[0],scopes:sourceScopes,protectedScopes:sourceProof.protectedScopes,retainVacancy:!!recoveredRows});
   if(!cleanClip||!stage('adaptive-preview-source-clip-current'))return null;
   const vacancyFrames=[{before:original.renders[0],clean:cleanClip.frame}];
   const authoredBackground=deriveAdaptiveParagraphBackdrop({before:vacancyFrames[0].before,clean:vacancyFrames[0].clean,sourceScopes,recoveredSourceRows:sourceProof.authoredInkPolicy?recoveredRows:null,ordinaryDraftSourceToken:sourceProof.authoredInkPolicy&&recoveredRows&&(sourceProof.draftOnly===true||sourceProof.previewMeasuredOverlap===true)?sourceToken:null});
   if(!authoredBackground||sourceProof.authoredBackground&&!same(sourceProof.authoredBackground,authoredBackground)||!current())return null;
   let vacancy=prepareAdaptiveParagraphVacancy(vacancyFrames,authoredBackground);if(!vacancy?.current()||!current())return null;
-  let occupancy=null;if(recoveredRows&&cleanClip.discarded===0&&equalReviewedFixedBytes(cleanClip.frame.pixels,clean.renders[0].pixels,true)){
-   const before=original.renders[0],after=clean.renders[0];occupancy=prepareAdaptiveParagraphPixelOccupancy({before,clean:after,beforeGeometry:readReviewedVisiblePreviewFrameGeometry(before),cleanGeometry:readReviewedVisiblePreviewFrameGeometry(after),background:authoredBackground});
+  let occupancy=null;if(recoveredRows){
+   const before=original.renders[0],after=clean.renders[0],beforeGeometry=readReviewedVisiblePreviewFrameGeometry(before),cleanGeometry=readReviewedVisiblePreviewFrameGeometry(after);
+   // The clipped clean pixels retain original exterior. A genuine private
+   // clip permits one bounded indexed plane on those exact pixels while
+   // the final independent exact vacancy check remains mandatory.
+   occupancy=prepareAdaptiveClippedPixelOccupancy({clip:cleanClip,beforeGeometry,cleanGeometry,background:authoredBackground});
+   if(!occupancy&&cleanClip.discarded===0&&equalReviewedFixedBytes(cleanClip.frame.pixels,after.pixels,true))occupancy=prepareAdaptiveParagraphPixelOccupancy({before,clean:after,beforeGeometry,cleanGeometry,background:authoredBackground});
    if(occupancy&&(!occupancy.current()||!current()))return null;
   }
   measuring=createCanvas(8,8);const context=measuring.getContext('2d');
@@ -436,7 +441,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!stage('adaptive-target-fit'))return null;
   const plan=planAdaptivePdfParagraph({target:sourceProof.target,sourceScopes,page:original.view,protectedScopes:sourceProof.protectedScopes,
    area:sourceProof.area,nominalSize:sourceProof.nominalSize,measure,baseStyle:sourceProof.baseStyle,styles:sourceProof.styles??[],
-   isVacant:q=>(occupancy??vacancy).isVacant(q),verifyVacancy:occupancy?q=>vacancy.isVacant(q):null,current,authoredInkPolicy:sourceProof.authoredInkPolicy??null});
+   isVacant:q=>(occupancy??vacancy).isVacant(q),verifyVacancy:occupancy?q=>vacancy.isVacant(q):null,current,memoizedMeasurement:true,authoredInkPolicy:sourceProof.authoredInkPolicy??null});
   if(!plan||occupancy&&!occupancy.current()||!vacancy.current()||!current()){stage('adaptive-target-fit-held');return null;}vacancy=null;occupancy=null;
   if(!stage('adaptive-target-fit-current'))return null;
   // First Preview is an optical target proof. Selectable text admission

@@ -109,3 +109,24 @@ test('complete procedure invariant rejects invented grit, duplicate magnitudes, 
  assert.equal(completePublicProcedureCandidate('Apply only light pressure.','施以重壓。'),false);
  assert.equal(pack.filter(g=>g.completeProcedure).reduce((sum,g)=>sum+g.rows.length,0),15);
 });
+
+test('live technical source proof rechecks exact references and fields without rebuilding the complete page snapshot',async()=>{
+ const fs=await import('node:fs/promises'),src=await fs.readFile(new URL('../src/public-technical-phrases.mjs',import.meta.url),'utf8');
+ const pre=src.slice(src.indexOf('const hex='),src.indexOf('// Only the independently'));
+ const start=src.indexOf('function pageSnapshot('),end=src.indexOf('// Revalidate the complete earlier',start);
+ const probe=new Function(pre+src.slice(start,end).replace('function pageSnapshot(doc,section){','function pageSnapshot(doc,section){calls++;')+'let calls=0;return {pageSnapshot,live,count:()=>calls};')();
+ const box={x:23,y:42,w:90,h:11},u={text:'Measured source',orig:'Measured source',boxes:[box]},section={p:1,view:{rotation:0},units:[u]},doc={fileDigest:'a'.repeat(64),sections:[section]};
+ const state=probe.pageSnapshot(doc,section);assert.ok(state);assert.ok(Object.isFrozen(state.snapshot)&&Object.isFrozen(state.snapshot[0])&&Object.isFrozen(state.snapshot[0].boxes)&&Object.isFrozen(state.snapshot[0].boxes[0]));
+ assert.equal(probe.live(state),true);assert.equal(probe.live(state),true);
+ assert.equal(probe.count(),1,'repeat source proof must not reconstruct complete detached page');
+ for(const [apply,restore] of [
+  [()=>{box.x+=1},()=>{box.x-=1}],
+  [()=>{box.noOverlay=true},()=>{delete box.noOverlay}],
+  [()=>{u.boxes[0]={...box}},()=>{u.boxes[0]=box}],
+  [()=>{section.units[0]={...u}},()=>{section.units[0]=u}],
+  [()=>{doc.sections=[section]},()=>{doc.sections=state.sections}],
+  [()=>{section.view={rotation:0}},()=>{section.view=state.view}],
+  [()=>{Object.defineProperty(box,'x',{get:()=>23,configurable:true})},()=>{Object.defineProperty(box,'x',{value:23,writable:true,enumerable:true,configurable:true})}],
+  [()=>{u.orig='Foreign source'},()=>{u.orig=u.text}]
+ ]){apply();assert.equal(probe.live(state),false);restore();assert.equal(probe.live(state),true);}
+});

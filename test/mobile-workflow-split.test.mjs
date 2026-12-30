@@ -134,9 +134,9 @@ test('actual desktop lane audit rejects any required missing, skipped, failed or
  const audit=desktop.split('      - name: Require every check assigned to this desktop lane\n')[1].split('      - name: Browser failure details\n')[0];
  const script=audit.split('        run: |\n')[1].trimEnd().split('\n').map(line=>line.slice(10)).join('\n');
  const canonical=['CANONICAL_REUSE','CANONICAL_PREFIX','CANONICAL_SKU','CANONICAL_WIPE'];
- const keys=['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED',...canonical];
+ const keys=['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','LOCAL_OBSERVED_DRAFT_PACKAGE','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART','NATIVE_PDF_WORKER_NORMAL','NATIVE_PDF_WORKER_DELAYED',...canonical];
  const lanes=[
-  ['all','Linux',['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
+  ['all','Linux',['HOSTED','AUTOMATIC_DEFAULT_DESKTOP','LOCAL_OBSERVED_DRAFT_PACKAGE','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
   ['all','Windows',['HOSTED','CATALOG','FORMATS','BROWSER','SCAN_LIMIT','HISTORY_RESTART']],
   ['hosted','macOS',['HOSTED']],
   ['formats','macOS',['FORMATS']],

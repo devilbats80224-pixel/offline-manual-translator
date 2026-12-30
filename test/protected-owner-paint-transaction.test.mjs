@@ -173,3 +173,13 @@ test('native display and contextual owner isolation uses the actual proved frame
   owner=tx();put(owner.context,62,62,0);assert.equal(owner.finish(),'committed');assert.equal(witness.check(),true);
  }
 });
+
+test('actual protected owner transaction does not dispatch overrideable per-byte methods; tampered RGBA custody is held',async()=>{
+ const original=canvas(12,12),target=original.getContext('2d'),nativeRead=target.getImageData;
+ target.getImageData=()=>{const data=nativeRead().data;Object.defineProperty(data,'every',{value:()=>true});return {data};};
+ assert.equal(beginProtectedOwnerCanvas({target,createCanvas:canvas,footprints:[[3,3,6,6]],current:()=>true,verify:()=>true}),null);
+ const honest=canvas(12,12).getContext('2d'),owner=beginProtectedOwnerCanvas({target:honest,createCanvas:canvas,footprints:[[3,3,6,6]],current:()=>true,verify:()=>true});assert.ok(owner);
+ const read=owner.context.getImageData;let first=true;
+ owner.context.getImageData=()=>{const data=read().data;if(first){first=false;Object.defineProperty(data,'some',{value:()=>false});}return {data};};
+ await assert.rejects(()=>attemptProtectedOwnerPaint({context:owner.context,arrays:[[],[],[]],paint:async()=>false}),/owner attempt frame custody held/);
+});

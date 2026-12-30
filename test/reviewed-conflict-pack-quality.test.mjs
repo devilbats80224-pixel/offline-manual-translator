@@ -25,3 +25,30 @@ test('conflict pack disjoint recovery time stays unit-correct after original pac
  let providerCalls=0;const draft=await renderText(source,parseGlossary(defaultTerms('fab')),()=>{providerCalls++;throw Error('deterministic ordinary field must not invoke provider');},sourceContext);assert.equal(providerCalls,0);
  assert.equal(draft.text,ordinary);assert.notEqual(draft.text,target);assert.equal(screenReading(source,draft.text,context).state,'reading-screen-clear');
 });
+
+test('actual automatic typed SKU queue with both printed grit grades must never send an ambiguous source product',async(t)=>{
+ const {initPublicCatalog}=await import('../src/public-catalog-ui.mjs'),{ordinaryEquipmentPlan}=await import('../src/ordinary-equipment-lookup.mjs'),{deriveConsumableTerms}=await import('../src/document-consumables.mjs');
+ const elements=new Map(),requests=[];
+ const el=()=>({checked:false,textContent:'',addEventListener(){},replaceChildren(){},append(){}});
+ const $=id=>elements.get(id)??(elements.set(id,el()),elements.get(id));
+ const globals=['document','localStorage','fetch'],descriptors=new Map(globals.map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+ t.after(()=>{for(const [k,d] of descriptors){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}});
+ Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:el,createTextNode:()=>({})}});
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>null,setItem(){},removeItem(){}}});
+ Object.defineProperty(globalThis,'fetch',{configurable:true,value:async url=>{requests.push(String(url));return new Response('[]',{headers:{'content-type':'application/json'}});}});
+ const catalog=initPublicCatalog($,{fixedAutomatic:true});
+ const sections=[{units:['HT99123 360 Grit Diamond ScrubPAD','HT99123 800 Grit Diamond ScrubPAD'].map(text=>({text}))},{units:[{text:'Recovery Time: 135 hours.'}]}];
+ assert.deepEqual([...deriveConsumableTerms(sections).conflicts],['ht99123']);
+ const typed=ordinaryEquipmentPlan({file:{name:"fixture.pdf"},doc:{sections}}).filter(x=>x.kind==='catalog-part').map(x=>x.query);
+ assert.deepEqual(typed,['HT99123']);
+ catalog.startFor(sections,{skus:typed,models:[],documentDigest:'a'.repeat(64)});
+ await new Promise(r=>setTimeout(r,20));
+ assert.deepEqual(requests,[],'conflicting explicit printed grades cannot automatically dispatch that SKU');
+ // A separate actual ordinary generic product must still query exactly once.
+ const distinct=[{units:[{text:'HT4500-DM2 Maintenance Kit'}]}];
+ catalog.startFor(distinct,{skus:ordinaryEquipmentPlan({file:{name:"fixture.pdf"},doc:{sections:distinct}}).filter(x=>x.kind==='catalog-part').map(x=>x.query),models:[],documentDigest:'b'.repeat(64)});
+ for(let i=0;i<50&&!requests.length;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal(requests.length,1);assert.equal(new URL(requests[0]).searchParams.get('search'),'HT4500-DM2');
+ for(let i=0;i<100&&$('public-lookup').disabled;i++)await new Promise(r=>setTimeout(r,5));
+ assert.equal($('public-lookup').disabled,false,'real lookup queue must fully settle before teardown');
+});

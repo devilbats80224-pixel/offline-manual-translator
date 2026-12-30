@@ -224,12 +224,34 @@ try{
  console.log(JSON.stringify({stage:'actual-mixed-contextual-no-generic-promotion',exactContextualRows:delta.length,currentSourceRelations:mixedRelations.length,genericFreshCredit:false}));
 
  const phrase='Inspection procedure for the lid:', zh='上蓋的檢查步驟：';
- for(const [index,title] of ['TFT-LCD G5 TEL RIE-PC CHAMBER','KLA Tencor P15 Step Profilometer'].entries()){
-  await translate(await make(title,'new family '+index,{phrase}),zh);
+ for(const [index,{title,scope,headingTarget}] of [
+  {title:'TFT-LCD G5 TEL RIE-PC CHAMBER',scope:'fab:tel-g5-rie-pc',headingTarget:'TFT-LCD G5 TEL RIE-PC 腔室'},
+  {title:'KLA Tencor P15 Step Profilometer',scope:'litho:kla-tencor-p15',headingTarget:'KLA Tencor P15 階差輪廓儀'},
+ ].entries()){
+  const fresh=await make(title,'new family '+index,{phrase}),edition=sha(fresh);
+  const prior=await page.evaluate(readAssociationStorage,edition);
+  await translate(fresh,zh);
   assert.equal(await page.locator('#progress').getAttribute('data-auto-memory-hits'),'0','another model must not borrow the exact same phrase');
-  await countRows(page,contextualSeedCount+index+5);
-  await translate(await make(title,'different PDF with verified heading '+index,{phrase}),zh);
+  // The heading is excluded from generic memory but independently re-proved
+  // with its exact printed neighbor and scope. Require both real keys, never
+  // merely permit an increased count or a generic heading promotion.
+  await countRows(page,prior.rows.length+2);
+  const done=await waitTerminal(page,edition),stored=await page.evaluate(readAssociationStorage,edition);
+  const glossary=await page.locator('#terms').inputValue();
+  const contextualKey=expectedFixtureContextualKey([[title,phrase]],1,0,scope,glossary);
+  const genericKey=sha(JSON.stringify(['verified-automatic-phrase-v1',scope,phrase]));
+  const forbiddenTitleKey=sha(JSON.stringify(['verified-automatic-phrase-v1',scope,title]));
+  const delta=stored.rows.filter(r=>!prior.rows.some(p=>p.key===r.key));
+  assert.equal(delta.length,2);
+  assert.ok(delta.some(r=>r.key===contextualKey&&r.targetSHA===sha(headingTarget))&&delta.some(r=>r.key===genericKey&&r.targetSHA===sha(zh)),'exact contextual heading and independent generic phrase must be the only additions');
+  assert.ok(!stored.rows.some(r=>r.key===forbiddenTitleKey),'classification heading must not gain generic reusable authority');
+  assert.ok(prior.rows.every(r=>stored.rows.some(x=>x.key===r.key&&x.targetSHA===r.targetSHA)),'earlier scopes remain unchanged');
+  assert.ok(done.historySaved&&stored.records===1&&[title,phrase].every((source,i)=>stored.receipts.some(r=>r.page===1&&r.ordinal===i&&r.sourceSHA===sha(source)&&r.targetSHA===sha(i?zh:headingTarget)&&r.storedTargetSHA===r.targetSHA)),'actual saved source/target receipts for each exact row');
+  const reopened=await make(title,'different PDF with verified heading '+index,{phrase}),reopenedEdition=sha(reopened);
+  await translate(reopened,zh);
   await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
+  await waitTerminal(page,reopenedEdition);
+  assert.deepEqual((await page.evaluate(readAssociationStorage,reopenedEdition)).rows,stored.rows,'repeat exact scoped context and phrase cannot create new durable rows');
  }
  // Reopen a full bank at the current existing backup envelope. The old 240
  // row subset must no longer report full.

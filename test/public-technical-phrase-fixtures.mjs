@@ -50,6 +50,7 @@ import {verifyAdjacentLogicalSourceFixture} from './native-logical-adjacent-sour
 import {verifyNativeLogicalRoleSourceFixture} from './native-logical-role-source-fixture.mjs';
 import {verifyExpandedDamagedGlyphFixture} from './native-damaged-ligature-expanded-fixture.mjs';
 import {verifyNativeDamagedLigatureSourceFixture,verifyNativeDamagedLigatureRuntimeFixture} from './native-damaged-ligature-source-fixture.mjs';
+import {verifyRetainedDamagedDraftSourceFixture} from './retained-damaged-draft-source-fixture.mjs';
 import {verifyNativeReviewedDamagedPhysicalSourceFixture} from './native-reviewed-damaged-physical-source-fixture.mjs';
 import {verifyNativeReviewedReconstructedRestoreFixture} from './native-reviewed-reconstructed-restore-fixture.mjs';
 import {verifyClosedNativeFragmentSourceFixture} from './native-closed-fragment-source-fixture.mjs';
@@ -140,6 +141,7 @@ const logicalRoles=process.env.NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL==='1'
 console.log(JSON.stringify({reviewedLogicalRoles:logicalRoles}));
 const {verifyChunkedNativeResourcePreservationFixture,verifyFo17ChunkedResourceFixture}=await import('./native-chunked-resource-preservation-fixture.mjs');
 console.log(JSON.stringify({chunkedNativeResource:await verifyChunkedNativeResourcePreservationFixture(root),fo17ChunkedNativeResource:await verifyFo17ChunkedResourceFixture(root)}));
+console.log(JSON.stringify({retainedDamagedDraftSource:await verifyRetainedDamagedDraftSourceFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureSource:await verifyNativeDamagedLigatureSourceFixture(root)}));
 console.log(JSON.stringify({nativeSplitClipRuntime:await verifyNativeSplitClipRuntimeFixture(root)}));
 console.log(JSON.stringify({nativeDamagedLigatureRuntime:await verifyNativeDamagedLigatureRuntimeFixture(root)}));

@@ -127,3 +127,25 @@ test('ordinary selected owner loops reuse only the current exact borrowed source
  assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
  assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
 });
+
+// Exercise the actual layout cleanup statement with its real opaque source
+// token. An ordinary overlay may be held or produced after the independent
+// strict carrier succeeded; neither result may throw during token cleanup.
+test('Fo13 detached ordinary label cleanup closes opaque source token without discarding strict carrier',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=layout.indexOf('try{overlay=sourceSession&&await composeDetachedOrdinaryNativeLabels('),end=layout.indexOf('if(overlay?.current())',start);
+ assert.ok(start>=0&&end>start);const block=layout.slice(start,end),i=block.indexOf('finally{');assert.ok(i>=0);
+ const cleanup=block.slice(i).trim();
+ const run=new Function('sourceSession','closeAdaptivePreviewSourceSession','work','return (async()=>{try{return await work();}'+cleanup+'})()');
+ const source=new TextEncoder().encode('%PDF-1.7\ncontrolled exact source data'),edition=H(source),section={p:1,view:{rotation:0}},doc={fileDigest:edition,sections:[section]};
+ const issue=()=>createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:()=>assert.fail('cleanup cannot reopen source'),OPS:{}});
+ for(const result of [null,Object.freeze({current:()=>true,previewOnly:true,saveVerified:false})]){
+  const token=issue();assert.ok(token);assert.equal(Object.isFrozen(token),true);assert.equal(Object.hasOwn(token,'close'),false);assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);
+  assert.equal(await run(token,closeAdaptivePreviewSourceSession,async()=>result),result);
+  assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null,'closed private source token revoked');
+ }
+ assert.equal(await run(null,closeAdaptivePreviewSourceSession,async()=>null),null);
+ const token=issue(),failure=Error('independent overlay held by exception');assert.ok(token);
+ await assert.rejects(run(token,closeAdaptivePreviewSourceSession,async()=>{throw failure;}),e=>e===failure);
+ assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null);
+});

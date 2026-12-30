@@ -8,7 +8,9 @@ const canvas=(w,h)=>{const c=createCanvas(w,h),g=c.getContext('2d',{alpha:true,c
 const pix=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data;
 const sha=s=>createHash('sha256').update(s).digest('hex');
 async function fixture(labelMode=null){
- const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf',import.meta.url)),N=PDFName.of;
+ const N=PDFName.of;
+ const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage(labelMode==='recorded-white'?[1100,1100]:[600,450]),ctx=d.context;
+ const makeFont=async(style)=>{const fontBytes=await readFile(new URL('../node_modules/pdfjs-dist/standard_fonts/LiberationSans-'+style+'.ttf',import.meta.url));
  const u=o=>fontBytes.readUInt16BE(o),i=o=>fontBytes.readInt16BE(o),U=o=>fontBytes.readUInt32BE(o);
  const tables=Object.fromEntries(Array.from({length:u(4)},(_,k)=>[fontBytes.toString('ascii',12+k*16,16+k*16),U(20+k*16)]));
  const head=tables.head,hhea=tables.hhea,hmtx=tables.hmtx,cmap=tables.cmap,units=u(head+18),metrics=u(hhea+34),fontScale=n=>Math.round(1000*n/units);
@@ -16,21 +18,22 @@ async function fixture(labelMode=null){
  const map=cmap+U(record+4),segments=u(map+6)/2,end=map+14,start=end+segments*2+2,delta=start+segments*2,range=delta+segments*2;
  const glyph=code=>{let k=0;while(k<segments&&code>u(end+k*2))k++;assert.ok(k<segments&&code>=u(start+k*2));const x=u(range+k*2);if(!x)return (code+i(delta+k*2))&65535;const g=u(range+k*2+x+2*(code-u(start+k*2)));return g?(g+i(delta+k*2))&65535:0;};
  const widths=Array.from({length:95},(_,k)=>fontScale(u(hmtx+4*Math.min(glyph(k+32),metrics-1))));
- const d=await PDFDocument.create({updateMetadata:false}),p=d.addPage(labelMode==='recorded-white'?[1100,1100]:[600,450]),ctx=d.context;
- const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:'LiberationSans',Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
- const font=ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:'LiberationSans',FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));
- p.node.set(N('Resources'),ctx.obj({Font:{F1:font}}));
+ const name=style==='Bold'?'LiberationSans-Bold':'LiberationSans';
+ const descriptor=ctx.register(ctx.obj({Type:'FontDescriptor',FontName:name,Flags:32,FontBBox:[36,38,40,42].map(k=>fontScale(i(head+k))),ItalicAngle:0,Ascent:fontScale(i(hhea+4)),Descent:fontScale(i(hhea+6)),CapHeight:fontScale(i(hhea+4)),StemV:style==='Bold'?120:80,FontFile2:ctx.register(ctx.flateStream(fontBytes,{Length1:fontBytes.length}))}));
+ return ctx.register(ctx.obj({Type:'Font',Subtype:'TrueType',BaseFont:name,FirstChar:32,LastChar:126,Widths:widths,Encoding:'WinAnsiEncoding',FontDescriptor:descriptor}));};
+ const font=await makeFont('Regular'),literal=labelMode==='authored-literal',bold=literal?await makeFont('Bold'):null;
+ p.node.set(N('Resources'),ctx.obj({Font:{F1:font,...(bold?{F2:bold}:{})}}));
  p.node.set(N('Contents'),ctx.register(ctx.flateStream([
   'BT /F1 12 Tf 50 400 Td (Verify that the cover is) Tj ET',
   'BT /F1 12 Tf 50 385 Td (closed before operating the tool.) Tj ET',
-  ...(labelMode?[(labelMode==='nonwhite'?'q 0.8 0.8 0.8 rg 48 245 32 18 re f Q':'q 1 1 1 rg 48 245 32 18 re f Q'),'1 0 0 rg BT /F1 10 Tf 50 250 Td (Edge) Tj ET','0 0 0 rg','q 1 0 0 RG 1 w 81 250 m 98 250 l S Q']:['BT /F1 12 Tf 50 250 Td (Inspect the cover.) Tj ET']),
+  ...(literal?['0 0.4392156863 0.7529411765 rg BT /F1 12 Tf 100 250 Td (Inspect ABC) Tj /F2 12 Tf (123) Tj /F1 12 Tf (.) Tj ET','0 0 0 rg']:labelMode?[(labelMode==='nonwhite'?'q 0.8 0.8 0.8 rg 48 245 32 18 re f Q':'q 1 1 1 rg 48 245 32 18 re f Q'),'1 0 0 rg BT /F1 10 Tf 50 250 Td (Edge) Tj ET','0 0 0 rg','q 1 0 0 RG 1 w 81 250 m 98 250 l S Q']:['BT /F1 12 Tf 50 250 Td (Inspect the cover.) Tj ET']),
   'BT /F1 12 Tf 50 110 Td (Retain this independent English label.) Tj ET',
   'q 0.1 0.5 0.8 rg 350 120 100 80 re f Q',
  ].join('\n'))));
  const source=new Uint8Array(await d.save({useObjectStreams:false})),edition=sha(source),task=open(source),pdf=await task.promise,pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:viewport,p:1,OPS});
  const sections=[section],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},terms=new Map(),body={lines:section.units.map(u=>u.orig),result:section.units.map(u=>u.orig)},rows=[];
  let active=true;
- for(const [s,target] of (labelMode?[['Edge','邊緣']]:[['Verify that the cover is closed before operating the tool.','操作設備前，確認外蓋已關閉。'],['Inspect the cover.','檢查外蓋。']])){
+ for(const [s,target] of (literal?[['Inspect ABC123.','檢查 ABC123。']]:labelMode?[['Edge','邊緣']]:[['Verify that the cover is closed before operating the tool.','操作設備前，確認外蓋已關閉。'],['Inspect the cover.','檢查外蓋。']])){
   const u=section.units.find(x=>x.orig===s);assert.ok(u);const ordinal=section.units.indexOf(u),context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:viewport,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});
   u.tr=target;body.result[ordinal]=target;const make=u.boxes.length===1?captureOrdinarySingleLineDraftNativeOwner:captureOrdinaryDraftNativeOwner;
   const owner=make({doc,section,body,ordinal,terms,context,current:()=>active});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});
@@ -236,4 +239,21 @@ test('detached visual proof refuses foreign pixels, protected selected ink, forg
   const input={...f.input,strictAfter:f.input.after,strictCurrent:()=>mode!=='stale'};if(mode==='protected')input.protectedBoxes=[[49,188,82,207]];if(mode==='forged')input.rows=[{...input.rows[0],ordinaryDraftOwner:{}}];
   const base=sha(pix(input.strictAfter));assert.equal(await composeDetachedOrdinaryNativeLabels(input),null,mode);assert.equal(sha(pix(input.strictAfter)),base);
  }finally{await f.close();}}}finally{globalThis.ImageData=old;}
+});
+
+// Actual embedded regular/bold source fonts. A source renderer whose
+// transparent alpha does not exactly reconstruct its white original is held,
+// even though the lexical literal and authored style are privately valid.
+test('exact authored literal refuses incompatible transparent source replay and forged or changed owners',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture('authored-literal'),direct=pdfDirectSourceSession({open:()=>open(f.source),sourceBytes:f.source,readEdition:()=>f.edition,openSource:open});
+ try{await direct.withDocument(async(pdf,lease)=>{const pg=await pdf.getPage(1),viewport=pg.getViewport({scale:1}),before=f.input.before,after=f.input.after,start=beginAdaptiveRecordedRender({page:pg,canvas:before,viewport});assert.ok(start);const render=pg.render({canvas:before,viewport,background:'white',recordOperations:true});await render.promise;assert.ok(finishAdaptiveRecordedOriginalFrame(start,render));
+   const original=pix(before);after.getContext('2d').putImageData(before.getContext('2d').getImageData(0,0,before.width,before.height),0,0);const session=createAdaptivePreviewSourceSession({doc:f.input.doc,source:f.source,page:1,edition:f.edition,open,OPS,directLease:lease,borrowedPage:pg});assert.ok(session);
+   try{const input={...f.input,sourceSession:session,viewport,allowExactAuthoredLiteral:true},row=input.rows[0];
+    assert.equal(await renderOrdinaryOwnedWhiteLabelPreview({...input,rows:[{...row,ordinaryDraftOwner:{}}]}),null);assert.equal(sha(pix(after)),sha(original));
+    assert.equal(await renderOrdinaryOwnedWhiteLabelPreview({...input,protectedBoxes:[[80,170,240,220]]}),null);assert.equal(sha(pix(after)),sha(original));
+    assert.equal(await renderOrdinaryOwnedWhiteLabelPreview(input),null,f.stages.join(','));assert.ok(f.stages.includes('ordinary-white-label-source-literal-alpha-replay-held'),f.stages.join(','));assert.equal(sha(pix(after)),sha(original));
+    f.body.result[row.ordinal]='其他';assert.equal(await renderOrdinaryOwnedWhiteLabelPreview(input),null);f.body.result[row.ordinal]=row.target;assert.equal(await renderOrdinaryOwnedWhiteLabelPreview(input),null);assert.equal(sha(pix(after)),sha(original));
+   }finally{await closeAdaptivePreviewSourceSession(session);}
+  });
+ }finally{await direct.close();await f.close();globalThis.ImageData=old;}
 });

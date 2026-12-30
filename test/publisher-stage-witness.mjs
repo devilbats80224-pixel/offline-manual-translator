@@ -58,6 +58,29 @@ export async function publisherDomWitness({pageNumber, targets}){
   previewUpdating:stage?.updating==='true',paired:source.length===translation.length,rows:out,
  };
 }
+// Passive Save witness on a genuine download refusal/timeout. Do not log
+// source text, filenames, arbitrary DOM fields or raw diagnostic strings.
+export function publisherSaveStageWitness(){
+ const control=document.getElementById('save');if(!control)return {available:false};
+ const dataset=control.dataset??{},stages=new Set([
+  'preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-current-held','preview-drained',
+  'native-export-entered','native-export-returned','native-export-invalid-held','native-export-rejected-held','native-export-null-held',
+  'visual-draft-frame-collection-entered','visual-draft-compose-held','visual-draft-current','visual-draft-frame-held',
+  'native-export-result-ready','native-output-receipt-entered','native-output-coverage-entered','native-output-layout-entered','native-download-entered','download-issued',
+  'generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held',
+  'generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held',
+ ]);
+ const layouts=new Set(['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end']);
+ const adaptives=new Set(['local-multiline-begin','local-multiline-owner-skipped','local-multiline-foreign-geometry-held','local-multiline-mounted-source-held','local-multiline-selected-source-backing-current','local-multiline-source-exact','local-multiline-prepared','local-multiline-target-fit-held','local-multiline-prior-overlap-held','local-multiline-host-protection-held','local-multiline-committed','ordinary-white-label-source-ready','ordinary-white-label-target-ready','ordinary-white-label-committed','ordinary-fast-begin','ordinary-fast-source-ready','ordinary-fast-target-ready','ordinary-fast-committed','ordinary-fast-layout-current','adaptive-owner-prepare-held','adaptive-owner-prepare-current','adaptive-owner-compose-held','adaptive-owner-compose-current','adaptive-owner-body-carry-prior-token-held','adaptive-owner-body-carry-current']);
+ const phases=new Set(['capture-start','capture-end','compose-start','compose-end','archive-reused','history-reused','preview-reused']);
+ let timing=[];try{
+  const raw=dataset.visualDraftPageTiming;if(typeof raw==='string'&&raw.length<=32768){
+   const rows=JSON.parse(raw);
+   if(Array.isArray(rows)&&rows.length<=100)timing=rows.filter(r=>r&&Number.isSafeInteger(r.page)&&r.page>=1&&r.page<=400&&Number.isSafeInteger(r.elapsed)&&r.elapsed>=0&&r.elapsed<=600000&&(phases.has(r.phase)||r.phase==='layout-stage'&&layouts.has(r.stage)||r.phase==='adaptive-stage'&&adaptives.has(r.stage))).slice(-24).map(r=>({page:r.page,phase:r.phase,elapsed:r.elapsed,...(r.phase==='layout-stage'||r.phase==='adaptive-stage'?{stage:r.stage}:{})}));
+  }
+ }catch{}
+ return {available:true,disabled:control.disabled===true,stage:stages.has(dataset.exportStage)?dataset.exportStage:null,failure:['stale','exception'].includes(dataset.exportFailure)?dataset.exportFailure:null,timing};
+}
 const reported=new Set(['image-overlap','overflow','style-unresolved','unsupported-layout','adjusted','decoration-aligned',
  'not-visible','native-paper-safety-unplaced','verified-native-figure-caption','verified-native-paper-island','ocr-image-text-replaced']);
 export function publisherLayoutWitness(records,page,targets){

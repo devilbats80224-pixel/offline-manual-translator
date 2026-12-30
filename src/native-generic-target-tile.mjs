@@ -97,8 +97,31 @@ export function captureReviewedGenericNativeSourceRaster({originalToken,page,ori
 }
 const genericTileRefusalReasons=new Set(['source-binding','owner-group','owner-geometry','target-source','draw-fit','canvas-style','run-baseline','raster-geometry','crop-bounds','crop-current','ink-style','font-source-current','font-role','font-target','render-replay','target-metrics','render-current','pixel-shape','target-pixels','source-alpha','clean-ink','target-alpha','source-exterior','target-exterior','source-ink','target-ink','unused-target-ink','png-blob','png-bytes','group-line-current','exception']);
 export const reviewedGenericTileRefusalReason=value=>genericTileRefusalReasons.has(value)?value:null;
+// Capture observed pre-fill state once at each of the two actual draws.
+// Tokens are private and passive: this does not choose a font, remeasure a
+// target, change raster state, or authorize any pixel mismatch.
+const drawStates=new WeakMap(),drawCategories=new Set(['unobserved','draw-origin','font-selection','font-loading','text-layout','metrics','ink-style','compositing','transform','captured-state-equal']);
+export const reviewedGenericTileDrawStateCategory=value=>drawCategories.has(value)?value:null;
+export function captureReviewedGenericDrawState(context,metrics,x,y){
+ try{
+  if(!context||!metrics||!Number.isFinite(x)||!Number.isFinite(y))return null;
+  const scalar=v=>v===undefined||typeof v==='string'&&v.length<=1024||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v);
+  const values=(obj,fields)=>{const list=fields.map(k=>obj[k]);if(!list.every(scalar))throw Error('unobserved draw state');return Object.freeze(list);};
+  const font=values(context,['font']),fontLoading=context.canvas?.ownerDocument?.fonts?.status,textLayout=values(context,['textAlign','textBaseline','direction','fontKerning','fontStretch','fontVariantCaps','textRendering','letterSpacing','wordSpacing']);
+  const measured=values(metrics,['width','actualBoundingBoxLeft','actualBoundingBoxRight','actualBoundingBoxAscent','actualBoundingBoxDescent','fontBoundingBoxAscent','fontBoundingBoxDescent','emHeightAscent','emHeightDescent','hangingBaseline','alphabeticBaseline','ideographicBaseline']);
+  const inkStyle=values(context,['fillStyle']),compositing=values(context,['globalAlpha','globalCompositeOperation','shadowBlur','shadowColor','shadowOffsetX','shadowOffsetY','filter']);
+  const transform=values(context.getTransform(),['a','b','c','d','e','f']);
+  if(typeof font[0]!=='string'||typeof inkStyle[0]!=='string'||!Number.isFinite(measured[0])||!transform.every(Number.isFinite)||fontLoading!==undefined&&fontLoading!=='loading'&&fontLoading!=='loaded')return null;
+  const token=Object.freeze({});drawStates.set(token,Object.freeze([['draw-origin',[x,y]],['font-selection',font],['font-loading',[fontLoading]],['text-layout',textLayout],['metrics',measured],['ink-style',inkStyle],['compositing',compositing],['transform',transform]]));return token;
+ }catch{return null;}
+}
+export function reviewedGenericTileDrawStateDiagnostic(actual,replayed){
+ const a=drawStates.get(actual),b=drawStates.get(replayed);if(!a||!b)return 'unobserved';
+ for(let i=0;i<a.length;i++)if(!a[i][1].every((v,j)=>Object.is(v,b[i][1][j])))return a[i][0];
+ return 'captured-state-equal';
+}
 // Bounded aggregate counters only; never publish raw pixels or text.
-export function reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,width,height}={}){
+export function reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,width,height,actualDrawState,replayedDrawState}={}){
  const length=width*height*4;
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>65536||![clean,target,actual].every(p=>rgba(p)&&p.length===length))return null;
  const observed=rgba(backing)&&backing.length===length;
@@ -109,7 +132,7 @@ export function reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,
   if(backgroundChanged)backingPixels++;
   if(changed){targetPixels++;if(target[i+3]!==actual[i+3])alphaPixels++;if(!expectedInk)outsideExpectedInk++;}
  }
- return {backingPixels:observed?backingPixels:null,targetPixels,alphaPixels,outsideExpectedInk,maxChannelDelta,first:!observed?'backing-unobserved':backingPixels?'backing':targetPixels?'target-glyph-or-state':'none'};
+ return {backingPixels:observed?backingPixels:null,targetPixels,alphaPixels,outsideExpectedInk,maxChannelDelta,first:!observed?'backing-unobserved':backingPixels?'backing':targetPixels?'target-glyph-or-state':'none',...(observed&&!backingPixels&&targetPixels&&actualDrawState!==undefined?{drawState:reviewedGenericTileDrawStateDiagnostic(actualDrawState,replayedDrawState)}:{})};
 }
 function localPixels(source,clean,target,actual,w,h,box,geometry,used=true,hold=()=>false,fringe=null){
  if(![source,clean,target,actual].every(p=>rgba(p)&&p.length===w*h*4)||new Set([source,clean,target,actual].map(p=>p.buffer)).size!==4)return hold('pixel-shape');
@@ -123,7 +146,7 @@ function localPixels(source,clean,target,actual,w,h,box,geometry,used=true,hold=
 // Exact full single-line target only. Source ink/style and background are
 // derived from the actual completed source render. Replay a fresh independent
 // tile, not the caller's mutable bitmap, and retain one PNG after proof.
-export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,tile=0,groupToken=null,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current=()=>false,onRefusal,actualBacking=null,fullOwnerFringe=false}={}){
+export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,tile=0,groupToken=null,originalPage,sourceRaster,draw,style,run,baseline,scale,canvas,createCanvas,current=()=>false,onRefusal,actualBacking=null,actualDrawState,fullOwnerFringe=false}={}){
  let refused=false,phase='exception';const hold=(reason,detail)=>{if(!refused){refused=true;try{onRefusal?.(reviewedGenericTileRefusalReason(reason),detail);}catch{}}return null;};
  const scratch=[];try{
   const r=rasters.get(sourceRaster),section=doc?.sections?.[page-1],unit=section?.units?.[ordinal],box=unit?.boxes?.[tile],group=groups.get(groupToken),wholeTarget=unit?.tr,target=group?group.lines[tile]:wholeTarget,used=typeof target==='string'&&target.length>0,source=unit?.orig,geometry=reviewedGenericNativeTileBounds(box),owners=nativeItemOwnershipForDocument(doc,page);
@@ -150,11 +173,12 @@ export async function prepareReviewedGenericNativeTargetTile({doc,page,ordinal,t
   const replayPlane=plane=>{const c=createCanvas(sealedCrop.rw,sealedCrop.rh);if(!c||c===canvas||c===r.before||c===r.clean||scratch.includes(c)||c.width!==sealedCrop.rw||c.height!==sealedCrop.rh)throw Error('sealed-source-context');scratch.push(c);const g=c.getContext('2d',{alpha:false}),data=g.createImageData(c.width,c.height);data.data.set(plane);g.putImageData(data,0,0);if(!sameRGBA(g.getImageData(0,0,c.width,c.height).data,plane))throw Error('sealed-source-pixels');return c;};
   phase='render-replay';const sourcePlane=replayPlane(sealedCrop.first),cleanPlane=replayPlane(sealedCrop.second);
   const original=make(sourcePlane),expected=make(cleanPlane),cleanPixels=expected.g.getImageData(0,0,geometry.width,geometry.height).data;
-  if(used){expected.g.font=type;const metrics=expected.g.measureText(target);if(metrics.width!==run.width||metrics.width>box.w*scale-.6||.2-metrics.actualBoundingBoxLeft<0||.2+metrics.actualBoundingBoxRight>box.w*scale||baseline-metrics.actualBoundingBoxAscent<0||baseline+metrics.actualBoundingBoxDescent>geometry.height)return hold('target-metrics');expected.g.fillStyle=style.ink;expected.g.textBaseline='alphabetic';expected.g.fillText(target,.2,baseline);}
+  let replayedDrawState;
+  if(used){expected.g.font=type;const metrics=expected.g.measureText(target);if(metrics.width!==run.width||metrics.width>box.w*scale-.6||.2-metrics.actualBoundingBoxLeft<0||.2+metrics.actualBoundingBoxRight>box.w*scale||baseline-metrics.actualBoundingBoxAscent<0||baseline+metrics.actualBoundingBoxDescent>geometry.height)return hold('target-metrics');expected.g.fillStyle=style.ink;expected.g.textBaseline='alphabetic';if(actualDrawState!==undefined)replayedDrawState=captureReviewedGenericDrawState(expected.g,metrics,.2,baseline);expected.g.fillText(target,.2,baseline);}
   phase='exception';const originalPixels=original.g.getImageData(0,0,geometry.width,geometry.height).data,expectedPixels=expected.g.getImageData(0,0,geometry.width,geometry.height).data,actual=canvas.getContext('2d').getImageData(0,0,geometry.width,geometry.height).data;
   if(!live()||!r.live()||!r.cropCurrent(ordinal,tile)||!r.vectorCurrent()||!original.current()||!expected.current())return hold('render-current');
   const fringe=fullOwnerFringe===true&&!r.vector&&!group&&unit.boxes.length===1&&tile===0?{count:0}:null;
-  if(!localPixels(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry,used,reason=>hold(reason,reason==='target-pixels'?reviewedGenericTilePixelDiagnostic({backing:actualBacking,clean:cleanPixels,target:expectedPixels,actual,width:geometry.width,height:geometry.height}):undefined),fringe))return null;
+  if(!localPixels(originalPixels,cleanPixels,expectedPixels,actual,geometry.width,geometry.height,box,geometry,used,reason=>hold(reason,reason==='target-pixels'?reviewedGenericTilePixelDiagnostic({backing:actualBacking,clean:cleanPixels,target:expectedPixels,actual,width:geometry.width,height:geometry.height,actualDrawState,replayedDrawState}):undefined),fringe))return null;
   let sourceFringe=null;
   if(fringe?.count){
    const owner=owners.rows[ordinal],indices=owner.indices;

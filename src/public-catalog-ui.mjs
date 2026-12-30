@@ -1,3 +1,4 @@
+import {deriveConsumableTerms} from './document-consumables.mjs';
 import {exportPublicLearned,importPublicLearned,markPublicPortableClear} from './public-portable-learning.mjs';
 import {naerEvidenceSource,publicMaintenanceTitleProof} from './public-maintenance-evidence.mjs';
 import {currentPublicTechnicalReference} from './public-technical-reference.mjs';
@@ -141,7 +142,13 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
    for(const model of typed?.models??[])if(!fields.models.includes(model))fields.models.push(model);
    if(!attempts.has(sections))attempts.set(sections,new Set());
    const attempted=attempts.get(sections),knownModels=new Set(currentLinks().map(x=>x.model));
-   const skus=fields.skus.filter(x=>!attempted.has(x)).slice(0,2),models=fields.models.filter(x=>!attempted.has(x)&&!knownModels.has(x)).slice(0,1);
+   // A source that explicitly prints contradictory specifications for one
+   // identifier is not an unknown product. Keep the source conflict held;
+   // neither inferred nor typed automatic lookup may select one version.
+   // Compute only when a product query is actually queued, from the live
+   // sections at dispatch. Manual evidence lookup remains independent.
+   const conflicts=fields.skus.length?deriveConsumableTerms(sections).conflicts:new Set();
+   const skus=fields.skus.filter(x=>!attempted.has(x)&&!conflicts.has(x.toLowerCase())).slice(0,2),models=fields.models.filter(x=>!attempted.has(x)&&!knownModels.has(x)).slice(0,1);
    const casIds=approvedChemicalIds(sections,chemicals.map(x=>x.cas)).filter(x=>!attempted.has(x)).slice(0,1);
    if(!skus.length&&!models.length&&!casIds.length){queuedDocuments.delete(sections);continue;}
    void begin({skus,models,casIds,automatic:true,sections});

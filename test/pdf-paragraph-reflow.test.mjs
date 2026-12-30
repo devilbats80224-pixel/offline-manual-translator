@@ -278,3 +278,20 @@ test('memoized exact styled font measurements preserve layout and search actual 
  const c=plan({...long,measure,memoizedMeasurement:true,fullVacantOwnerArea:true});assert.ok(c);assert.equal(c.lines.map(x=>x.text).join(''),long.target);assert.ok(c.targetScopes.every(q=>q[2]<60));
  assert.equal(plan({...long,measure,fullVacantOwnerArea:true,isVacant:()=>false}),null);
 });
+
+test('authentic clipped clean frame gets one exact occupancy plane, not repeated page scans; foreign/stale clip held',async()=>{
+ const {clipAdaptivePreviewFrame:clip,prepareAdaptiveParagraphVacancy:old,prepareAdaptiveClippedPixelOccupancy:fast}=await import('../src/pdf-paragraph-reflow.mjs');
+ assert.equal(typeof fast,'function');
+ const w=928,h=1200,transform=Object.freeze([1.515,0,0,-1.515,0,1200]),point=(x,y)=>[x*1.515,1200-y*1.515],frame=()=>({w,h,pixels:new Uint8ClampedArray(w*h*4).fill(255),point}),before=frame(),raw=frame();
+ const source=[[234,296.7084,378.56478,312.5064]],put=(f,x,y,v)=>f.pixels.set([v,v,v,255],(y*w+x)*4),geometry={transform,current:()=>true};
+ put(before,370,740,0);put(before,700,400,0);put(raw,700,400,32); // unrelated raw-render change must remain ORIGINAL in clip
+ const prepared=clip({original:before,derived:raw,scopes:source,retainVacancy:true});
+ assert.equal(prepared.discarded,1);assert.equal(prepared.frame.pixels[(400*w+700)*4],0);
+ const prior=old([{before,clean:prepared.frame}]),plane=fast({clip:prepared,beforeGeometry:geometry,cleanGeometry:geometry});assert.ok(plane?.current());
+ for(const q of [[234,297,378,312],[198.606,301.6564,234,312.5064],[460,525,470,535],...Array.from({length:48},(_,i)=>[198+i*3,301.6,200+i*3,312.5])])assert.equal(plane.isVacant(q,source),prior.isVacant(q,source));
+ assert.equal(fast({clip:{...prepared},beforeGeometry:geometry,cleanGeometry:geometry}),null,'copied clip cannot claim custody');
+ assert.equal(fast({clip:prepared,beforeGeometry:geometry,cleanGeometry:geometry}),null,'one consumed plane per clip');
+ raw.pixels[0]=254;assert.equal(plane.current(),false);raw.pixels[0]=255;assert.equal(plane.current(),false,'stale paint cannot revive');
+ const altered=clip({original:before,derived:raw,scopes:source,retainVacancy:true});altered.frame.pixels[0]=254;assert.equal(fast({clip:altered,beforeGeometry:geometry,cleanGeometry:geometry}),null,'changed clipped bytes held');
+ const plain=clip({original:before,derived:raw,scopes:source});assert.equal(fast({clip:plain,beforeGeometry:geometry,cleanGeometry:geometry}),null,'not an opted-in source clip');
+});

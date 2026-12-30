@@ -13,7 +13,7 @@ import {publisherDocumentsForShard} from './publisher-save-shards.mjs';
 import {installPublisherInferenceWitness,installPublisherSelectedBodyWitness,publisherNeedsInferenceWitness} from './publisher-inference-witness.mjs';
 import {publisherSourcePdf,publicAcquisitionFailure} from './publisher-source.mjs';
 import {independentPublisherRaster as raster,publicPopplerFailure} from './publisher-poppler-raster.mjs';
-import {publisherDomWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
+import {publisherDomWitness,publisherSaveStageWitness,publisherLayoutWitness,matchPublisherLiteral,publisherBoxTextEvidence,publisherScopedPDFText as scopedText} from './publisher-stage-witness.mjs';
 
 // Official public catalog URLs and independent source-digest pins. The
 // declarative scopes contain geometry and approved output keys, not excerpts.
@@ -159,7 +159,13 @@ try{
    let output=null;
    if(saveReady){
     output=await check('ordinary Save download',async()=>{
-     const [download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);
+     let download;
+     try{[download]=await Promise.all([page.waitForEvent('download',{timeout:50000}),page.locator('#save').click({timeout:10000})]);}
+     catch(error){
+      const witness=await page.evaluate(publisherSaveStageWitness).catch(()=>({available:false}));
+      console.log(JSON.stringify({id,stage:'ordinary Save first action refusal',...witness}));
+      throw error;
+     }
      try{
       const data=await readFile(await download.path());
       boundary(data.length<=maxOutput&&data.subarray(0,5).toString()==='%PDF-'&&hash(data)!==digest,'output not a distinct PDF');

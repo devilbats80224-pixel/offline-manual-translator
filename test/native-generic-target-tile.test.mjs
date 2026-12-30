@@ -55,3 +55,24 @@ test('bounded pixel diagnostic distinguishes backing and target state or glyph w
  assert.equal(reviewedGenericTilePixelDiagnostic({...args,backing:null}).first,'backing-unobserved');
  assert.equal(reviewedGenericTilePixelDiagnostic({...args,width:100000}),null);
 });
+
+// Only the first closed passive draw-state category crosses the existing
+// strict refusal boundary; no text, font values, metrics or raw pixels.
+test('generic tile observed actual and replay pre-fill states classify exact differences without permission to paint',async()=>{
+ const {captureReviewedGenericDrawState,reviewedGenericTileDrawStateDiagnostic,reviewedGenericTilePixelDiagnostic}=await import('../src/native-generic-target-tile.mjs');
+ const context={font:'30px serif',textAlign:'start',textBaseline:'alphabetic',direction:'inherit',fontKerning:'auto',fontStretch:'normal',fontVariantCaps:'normal',textRendering:'auto',letterSpacing:'0px',wordSpacing:'0px',fillStyle:'#000000',globalAlpha:1,globalCompositeOperation:'source-over',shadowBlur:0,shadowColor:'rgba(0, 0, 0, 0)',shadowOffsetX:0,shadowOffsetY:0,filter:'none',getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),canvas:{ownerDocument:{fonts:{status:'loaded'}}}};
+ const metrics={width:25,actualBoundingBoxLeft:0,actualBoundingBoxRight:25,actualBoundingBoxAscent:20,actualBoundingBoxDescent:4,fontBoundingBoxAscent:22,fontBoundingBoxDescent:6};
+ const capture=(ctx=context,m=metrics,x=.2,y=20)=>captureReviewedGenericDrawState(ctx,m,x,y);
+ const original=capture();assert.ok(original);assert.deepEqual(Reflect.ownKeys(original),[]);
+ for(const [other,kind] of [[capture(),'captured-state-equal'],[capture({...context,font:'30px sans-serif'}),'font-selection'],[capture({...context,canvas:{ownerDocument:{fonts:{status:'loading'}}}}),'font-loading'],[capture({...context,fontKerning:'none'}),'text-layout'],[capture(context,{...metrics,actualBoundingBoxRight:26}),'metrics'],[capture({...context,fillStyle:'#010101'}),'ink-style'],[capture({...context,globalAlpha:.9}),'compositing'],[capture({...context,getTransform:()=>({a:1,b:0,c:0,d:1,e:.1,f:0})}),'transform'],[capture(context,metrics,.3,20),'draw-origin'],[{},'unobserved']])assert.equal(reviewedGenericTileDrawStateDiagnostic(original,other),kind);
+ const mutable={...context},before=capture(mutable);mutable.font='30px sans-serif';assert.equal(reviewedGenericTileDrawStateDiagnostic(before,capture(mutable)),'font-selection');
+ const clean=new Uint8ClampedArray(16).fill(255),target=clean.slice(),actual=clean.slice();target[0]=32;actual[0]=33;
+ const base={backing:clean,clean,target,actual,width:2,height:2};
+ const detail=reviewedGenericTilePixelDiagnostic({...base,actualDrawState:original,replayedDrawState:capture(context,{...metrics,actualBoundingBoxRight:26})});
+ assert.equal(detail.first,'target-glyph-or-state');assert.equal(detail.drawState,'metrics');assert.equal(detail.targetPixels,1);
+ assert.equal(reviewedGenericTilePixelDiagnostic({...base,actual:target,actualDrawState:original,replayedDrawState:capture()}).drawState,undefined);
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),tile=await readFile(new URL('../src/native-generic-target-tile.mjs',import.meta.url),'utf8');
+ assert.match(layout,/genericActualDrawState=captureReviewedGenericDrawState\(g,genericMeasuredMetrics,run\.at\+shift,inkBaseline\);\s*g\.fillText\(run\.v,run\.at\+shift,inkBaseline\);/u);
+ assert.match(tile,/replayedDrawState=captureReviewedGenericDrawState\(expected\.g,metrics,\.2,baseline\);expected\.g\.fillText\(target,\.2,baseline\);/u);
+ assert.match(tile,/if\(!sameRGBA\(target,actual\)\)return hold\('target-pixels'\);/u);
+});

@@ -63,7 +63,7 @@ export function coreDraftCataloguePlugin({recipe}={}){
    const isResult=args.path===path.resolve(resultPath),isFrame=args.path===path.resolve(framePath);
    const raw=recipe&&(isResult||isFrame)?JSON.stringify((await current())[isResult?'packs':'frames']):await readFile(args.path,'utf8');
    const encoded=encodeLiteReadingCatalogue(raw);
-   return {loader:'js',resolveDir:path.resolve('.'),contents:'import {gunzipSync,strFromU8} from "fflate";export default JSON.parse(strFromU8(gunzipSync(Uint8Array.from(atob('+JSON.stringify(encoded)+'),c=>c.charCodeAt(0)))));'};
+   return {loader:'js',resolveDir:path.resolve('.'),contents:'import {gunzipSync,strFromU8} from "fflate";import {decodeCoreCatalogueBytes} from "./src/core-catalogue-decode.mjs";export default JSON.parse(strFromU8(gunzipSync(decodeCoreCatalogueBytes('+JSON.stringify(encoded)+'))));'};
   });
  }};
 }
