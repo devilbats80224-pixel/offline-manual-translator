@@ -31,7 +31,7 @@ export function publicFilenameFooterSource(source,context={}){
   if(r.count>1500||!dense(nativePageLines,r.count))return null;
   const lines=Array.from({length:r.count},(_,i)=>own(nativePageLines,String(i)));
   if(lines.some(v=>typeof v!=='string'||v.length>20000)||lines.reduce((n,v)=>n+v.length,0)>60000||lines[sourceOrdinal]!==source||lines.filter(v=>v===source).length!==1||
-     sha(lines[sourceOrdinal-1])!==r.prevSHA||sha(lines[sourceOrdinal+1])!==r.nextSHA||sha(JSON.stringify(lines))!==r.pageLinesSHA)return null;
+     sha(lines[sourceOrdinal-1])!==r.prevSHA||(r.nextBoundary==='end-of-native-source-graph'?sourceOrdinal!==r.count-1||r.nextSHA!==sha(''):sha(lines[sourceOrdinal+1])!==r.nextSHA)||sha(JSON.stringify(lines))!==r.pageLinesSHA)return null;
   return r;
  }catch{return null;}
 }

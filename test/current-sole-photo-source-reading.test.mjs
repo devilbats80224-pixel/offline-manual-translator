@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import photo from '../src/current-photo-source-reading-sole.json' with {type:'json'};
+import corrections from '../src/current-camera-source-corrections.json' with {type:'json'};
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading} from '../src/retrospective-photo-reading.mjs';
+import {createHash} from 'node:crypto';
+const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const source=(r)=>{const inventory={...r.inventory},raster=r.objects.map(o=>o.box.slice()),named=r.objects.filter(o=>!o.orthogonalMatrix).map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,anchor:o.box.slice()})),rotated=r.objects.filter(o=>o.orthogonalMatrix).map(o=>({operatorIndex:o.operatorIndex,width:o.width,height:o.height,matrix:o.orthogonalMatrix.slice()}));const doc={fileDigest:r.edition,graphicInventoryAt:()=>inventory,rasterAt:()=>raster,namedRasterOwnersAt:()=>named,orthogonalRasterOwnersAt:()=>rotated};return {doc,inventory,raster,named,rotated};};
+test('exact six current source photo dispositions including right-angle-only owner, source/geometry change holds',()=>{
+ assert.equal(photo.entries.length,6);
+ for(const r of photo.entries){const p=packs.find(p=>p.id===r.id);assert.equal(p.rawSHA,r.edition);assert.equal(p.rawBytes,r.sourceBytes);const {doc,raster,rotated}=source(r);const proof=readRetrospectiveReviewedPhotoDisposition(doc,r.page,{bytes:r.sourceBytes});assert.ok(proof?.current(),r.id+':'+r.page);assert.equal(proof.ambiguousOriginal,0);for(const k of ['semanticApproved','automaticStore','paintAuthority','saveAuthority'])assert.equal(proof[k],false);
+ assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,r.page,{bytes:r.sourceBytes+1}),null);
+ if(rotated.length){rotated[0].matrix[0]=.5;assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,r.page,{bytes:r.sourceBytes}),null);assert.equal(proof.current(),false);rotated[0].matrix[0]=0;assert.equal(proof.current(),false);const q=source(r);q.rotated[0].matrix[1]*=-1;assert.equal(readRetrospectiveReviewedPhotoDisposition(q.doc,r.page,{bytes:r.sourceBytes}),null);}
+ raster[0][0]++;assert.equal(readRetrospectiveReviewedPhotoDisposition(doc,r.page,{bytes:r.sourceBytes}),null);
+ }
+});
+test('three exact old OCR stamps corrected to true source; duplicate and source-cropped hour retained, not fabricated',()=>{
+ assert.equal(corrections.entries.length,3);
+ for(const a of corrections.entries){const r=a.sourceRecord,p=packs.find(p=>p.id===r.id),old=p.images[r.page-1];assert.equal(sha(old),a.oldImageSHA);const {doc,named}=source(r);const proof=readRetrospectiveReviewedPhotoDisposition(doc,r.page,{bytes:r.sourceBytes});assert.ok(proof?.current(),r.id+':'+r.page);const out=correctReviewedCameraLiteralReading(old,proof);assert.ok(out);assert.deepEqual(out.lines,a.currentExactSourceLiterals);assert.deepEqual(out.result,a.currentExactTargetLiterals);assert.equal(out.imageReview.graphicSourceUnknown,0);assert.equal(out.imageReview.labels,out.lines.length);assert.deepEqual(old.lines,a.oldLines);assert.deepEqual(old.result,a.oldResult);if(r.id==='foamtec-24'&&r.page===2)assert.deepEqual(out.lines,['21.08.2007 13:53','21.08.2007 13:54','21.08.2007 13:54']);if(r.id==='foamtec-24'&&r.page===4)assert.deepEqual(out.lines,['21.08.2007 14','21.08.2007 14:10']);
+ for(const mutate of [s=>s.lines[0]+='x',s=>s.result[0]+='x',s=>s.unresolved[0]=true,s=>s.labelBoxes=[{box:[0,0,1,1]}],s=>s.imageReview.labels++,s=>s.imageReview.uncertain=1]){const x=structuredClone(old);mutate(x);assert.equal(correctReviewedCameraLiteralReading(x,proof),null);}
+ assert.equal(correctReviewedCameraLiteralReading(old,{...proof}),null);named[0].anchor[0]++;assert.equal(correctReviewedCameraLiteralReading(old,proof),null);
+ }
+});
+test('actual ordinary source restore calls private exact camera correction before general OCR/figure route',async()=>{
+ const {readFileSync}=await import('node:fs');const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),from=app.indexOf('async function revalidatePublicImageSaved('),to=app.indexOf('async function scanImageRange(',from);
+ const bindings={clearNativeDecorationOnlyImageReview:()=>null,readReviewedZeroRasterVectorDisposition:()=>null,readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,bulkClaimAt:()=>assert.fail('must reuse actual exact current source'),isPublicTechnicalImagePage:()=>false};
+ const actual=new Function(...Object.keys(bindings),app.slice(from,to)+'return revalidatePublicImageSaved;')(...Object.values(bindings));
+ for(const a of corrections.entries){const r=a.sourceRecord,p=packs.find(p=>p.id===r.id),old=p.images[r.page-1],{doc}=source(r);const out=await actual({doc,file:{size:r.sourceBytes}},r.page,old,new Map());assert.deepEqual(out.lines,a.currentExactSourceLiterals);assert.equal(out.imageReview.graphicSourceUnknown,0);}
+});

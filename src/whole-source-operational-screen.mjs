@@ -23,7 +23,7 @@ const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /(?:不得|禁止|切勿|勿|不可|不應|不要|不必|無需|無須|無法|不(?:清潔|擦拭|檢查|移動|轉動|安裝|拆除|使用|沖洗|乾燥))/gu:
  /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
- const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|由上往下|由上而下|向上|往上|向下|往下|由後往前|由後向前|從後到前/gu:
+ const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|由上往下|由上而下|由上到下|向上|往上|向下|往下|由後往前|由後向前|由後到前|從後到前/gu:
  /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
  return Array.from(s.matchAll(re),m=>{
  const x=m[0].toLowerCase();
@@ -31,7 +31,7 @@ const directionRoles=(s,zh)=>{
  if(/左|left/u.test(x))return 'left';if(/右|right/u.test(x))return 'right';
  if(/內|inward/u.test(x))return 'in';if(/外|outward/u.test(x))return 'out';
  if(/由後|從後|back[- ]/u.test(x))return 'back-front';
- if(/由上往下|由上而下|top[- ]/u.test(x))return 'down';
+ if(/由上往下|由上而下|由上到下|top[- ]/u.test(x))return 'down';
  if(/上|(?:^|\s)up(?:wards?)?$/u.test(x))return 'up';return 'down';
  });
 };
@@ -346,6 +346,14 @@ function naturalMaintenanceConditions(source,target){
  if(/\bdo not let the wet deposition dry onto the chamber wall\b/iu.test(source)&&/(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾/u.test(target))result.polarity--;
  return result;
 }
+// A standalone affirmative decision to perform an operation is whether,
+// not an if-trigger. No competing or trailing conditional clause can use
+// this alias to omit its actual condition.
+function operationalChoiceIfCount(source,target){
+ const en=/^You must first decide if you want to perform ([^,.!?]+)\.$/iu;
+ const zh=/^(?:您|你)?必須先決定是否要?[^，。！？]+。$/u;
+ return en.test(source)&&zh.test(target)&&[...source.matchAll(/\bif\b/giu)].length===1&&[...target.matchAll(/是否/gu)].length===1&&!/[不無未沒]/u.test(target)&&!/(?:如果|若|假如|倘若)/u.test(target)&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -370,7 +378,7 @@ export function conditionScreen(source,target){
  const markerWidthPresent=/\b(?:width\s+of\s+(?:the\s+)?(?:bar|marker|line)\b[^.;!?]{0,100}\bif\s+necessary\b|if\s+necessary\b[^.;!?]{0,100}\bwidth\s+of\s+(?:the\s+)?(?:bar|marker|line)\b)/iu.test(source);
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
- const inquiryIf=verificationQuestionIfCount(source,target);
+ const inquiryIf=verificationQuestionIfCount(source,target)+operationalChoiceIfCount(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?Math.max(completedWhen,natural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));

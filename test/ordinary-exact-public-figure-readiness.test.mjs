@@ -23,7 +23,7 @@ test('ordinary early source path does not publish stale exact reading as Save-re
  assert.match(src,/const section=await revalidatePublicImageSaved\(j,i\+1/u);
  assert.match(src,/if\(archive\?\.current\(\)&&!exactFigureReadiness\?\.has\(s\.p\)\)/u);
  assert.match(src,/createOrdinaryExactPublicFigureReadiness\(\{edition:raw\.sha,prior,current\}\)/u);
- assert.match(src,/if\(prior&&j\.earlyDraft\?\.current\(\)\)j\.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness\(\{edition:j\.doc\.fileDigest,prior,current:j\.earlyDraft\.current\}\);\s*if\(prior&&await restoreBundledDraftReading\(j,prior\)\)/u);
+ assert.match(src,/if\(prior&&j\.earlyDraft\?\.current\(\)\)j\.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness\(\{edition:j\.doc\.fileDigest,prior,current:j\.earlyDraft\.current\}\);\s*if\(prior&&await restoreEarlyArchiveOnCurrentParser\(\{job:j,prior,entry:resume\?\.exactArchive,restore:restoreBundledDraftReading\}\)\)/u);
 });
 
 test('current source worker independently opens exact original owner once, not native body hydration',async()=>{

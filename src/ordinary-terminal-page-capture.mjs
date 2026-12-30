@@ -13,6 +13,25 @@ export function ordinaryVisualTerminalSummary(job,q){
   const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;const k=q.checkpointPublisher?.get(p);if(publisherStages.has(k))checkpointPublisher[p]=k;}
  return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{})};
 }
+// Exact early reading may survive an unsuccessful source materialization.
+// Surface the selected work as held (not as rendered or complete), and
+// recheck at most once on the same still-open parser only after an actual
+// source revision fence changed. No fallback source parse or image replay.
+const earlySourceHolds=new Set(['source-current','source-revision-changed','special-source','body-override','figure-override','plan-current','image-current','primary-source','reviewed-group-current','edition-or-recipe','source-open-held']);
+export const earlyArchiveSourceHoldReason=reason=>earlySourceHolds.has(reason)?reason:'source-open-held';
+export function ordinaryEarlyMaterializationHold(job){
+ try{const entry=job?.earlyDraft,plan=job?.retainedPreviewPlan;if(job?.doc||!entry?.backgroundHeld||entry.current()!==true||!earlySourceHolds.has(entry.materializationHold)||!Array.isArray(plan?.pages)||!plan.pages.length||plan.documentPages!==entry.prior.body.length)return null;
+  const pages=plan.pages.slice();return {complete:[],held:pages,pending:[],persistence:Object.fromEntries(pages.map(p=>[p,'not-written'])),publisher:{},checkpointPublisher:{}};
+ }catch{return null;}
+}
+export async function restoreEarlyArchiveOnCurrentParser({job,prior,entry,restore}={}){
+ if(!prior||typeof restore!=='function')return false;
+ const doc=job?.doc,eligible=()=>{try{return !!entry&&job.earlyDraft===entry&&job.doc===doc&&entry.current()===true;}catch{return false;}};
+ if(eligible())job.bundledDraftCheck=null;
+ if(await restore(job,prior))return true;
+ if(!eligible()||job.bundledDraftCheck!=='source-revision-changed')return false;
+ job.bundledDraftCheck=null;return !!await restore(job,prior);
+}
 export function createCanonicalPublisherCapture({verifyOrigin,eligible}={}){
  const registered=new WeakMap(),scheduled=new WeakMap(),checkpointRegistered=new WeakMap(),checkpointScheduled=new WeakMap();
  const canonical=plan=>!!plan&&hex(plan.sha)&&Number.isSafeInteger(plan.bytes)&&plan.bytes>0&&Number.isSafeInteger(plan.documentPages)&&plan.documentPages>0&&Array.isArray(plan.pages)&&typeof verifyOrigin==='function'&&!!verifyOrigin(plan.sha,plan.bytes,plan.documentPages);

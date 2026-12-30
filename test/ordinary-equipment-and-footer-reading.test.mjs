@@ -25,3 +25,15 @@ test('actual Fo23/Fo27 prior exact native graph and current retained source vari
   const p=byId(id);for(const page of pages){const b=p.body[page-1],i=b.lines.findIndex(s=>s.endsWith('.docx')),s=b.lines[i],c=context(p,page,i);assert.ok(verifiedPublicFilenameFooterLiteral(s,c),id+':'+page);assert.ok(!inspect(p,page).evidence.bodyReadingHeld.includes(i),id+':'+page);assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,documentDigest:'f'.repeat(64)}),false);const units=structuredClone(c.nativePageUnits);units[i].boxes[0].x+=1;assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageUnits:units}),false);const lines=c.nativePageLines.slice();lines[lines.length-1]+=' altered';assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageLines:lines}),false);}
  }
 });
+
+test('actual recurring Fo32/Fo33 original filename pages and regrouped Fo34 footer retain exact current source printing only',()=>{
+ for(const [id,pages] of [['foamtec-32',[1,2,3,4,5]],['foamtec-33',[2,5,6,8,12]],['foamtec-34',[6]]]){
+  const p=byId(id);for(const page of pages){const b=p.body[page-1],i=b.lines.findIndex(s=>/\.docx$/iu.test(s)),s=b.lines[i],c=context(p,page,i);assert.ok(verifiedPublicFilenameFooterLiteral(s,c),id+':'+page);assert.ok(!inspect(p,page).evidence.bodyReadingHeld.includes(i),id+':'+page);assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,documentDigest:'f'.repeat(64)}),false);const units=structuredClone(c.nativePageUnits);units[i].boxes[0].x+=1;assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageUnits:units}),false);const lines=c.nativePageLines.slice();lines[lines.length-1]+=' altered';assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageLines:lines}),false);}
+ }
+});
+
+test('nine additional actual fourth-batch native printed filename rows require exact source and current graph',()=>{
+ for(const [id,pages] of [['foamtec-33',[1,7,11,13]],['tel-unity-drm',[2,3,4]],['foamtec-32',[6]],['foamtec-34',[5]]]){
+  const p=byId(id);for(const page of pages){const b=p.body[page-1],i=b.lines.findIndex(s=>/\.docx$/iu.test(s)),s=b.lines[i],c=context(p,page,i);assert.ok(verifiedPublicFilenameFooterLiteral(s,c),id+':'+page);assert.ok(!inspect(p,page).evidence.bodyReadingHeld.includes(i),id+':'+page);assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,documentDigest:'f'.repeat(64)}),false);const units=structuredClone(c.nativePageUnits);units[i].boxes[0].x+=1;assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageUnits:units}),false);const lines=c.nativePageLines.slice();lines[lines.length-1]+=' altered';assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageLines:lines}),false);}
+ }
+});

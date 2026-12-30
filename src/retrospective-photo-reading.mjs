@@ -11,6 +11,10 @@ import fo21 from './retrospective-photo-reading-fo21.json' with {type:'json'};
 import sourceOnlyPhotoReview from './current-photo-source-reading-a1.json' with {type:'json'};
 import additionalSourcePhotoReview from './current-photo-source-reading-a1-second.json' with {type:'json'};
 import batchSourcePhotoReview from './current-photo-source-reading-a1-third.json' with {type:'json'};
+import soleReviewed from './current-photo-source-reading-sole.json' with {type:'json'};
+import cameraCorrections from './current-camera-source-corrections.json' with {type:'json'};
+const sourcePhotoReceipts=new WeakMap();
+const cameraRows=cameraCorrections.entries.map(x=>x.sourceRecord);
 const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
@@ -24,22 +28,31 @@ const valid=e=>e.sourceOnly===true&&e.semanticApproved===false&&e.paintAuthority
 // raster bytes; current page inventory and every named owner must match.
 const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve','printed-camera-timestamp-preserve']);
 function currentPhotoSourceDisposition(doc,page,bytes,inventory){
- const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
+ const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries,...soleReviewed.entries,...cameraRows].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
- if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
+ if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||soleReviewed.schema!=='exact-current-photo-source-reading-only-v1'||cameraCorrections.schema!=='exact-source-current-camera-literal-reading-correction-proposal-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
  if(!matchesCanonicalPublicRawOrigin({id:e.id,rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,e.pageCount),e.pageCount)||!inventory||doc.graphicInventoryAt?.(page)!==inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==e.objects.length)return null;
- const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
- if(!closed(raster,e.objects.length)||!closed(named,e.objects.length))return null;
+ const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),rotatedCount=e.objects.filter(o=>o.orthogonalMatrix!==undefined).length,rotated=rotatedCount?doc.orthogonalRasterOwnersAt?.(page):[];
+ if(!closed(raster,e.objects.length)||!closed(named,e.objects.length-rotatedCount)||!closed(rotated,rotatedCount))return null;
+ const usedRotated=new Set(),eqMatrix=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===6&&b.length===6&&a.every((x,i)=>Number.isFinite(x)&&Math.abs(x-b[i])<=.0001);
+ const rightAngle=m=>Array.isArray(m)&&m.length===6&&m.every(Number.isFinite)&&Math.abs(m[0])<1e-7&&Math.abs(m[3])<1e-7&&-m[1]*m[2]>1e-7;
  const usedRaster=new Set(),usedNamed=new Set();
  for(const o of e.objects){
   if(!sourcePhotoRoles.has(o.disposition)||!sha(o.rgbaSHA)||!sha(o.originalRGBSHA)||!Number.isSafeInteger(o.xref)||o.xref<1||o.opaque!==true||o.nonOpaquePixels!==0||!Number.isSafeInteger(o.operatorIndex)||!Number.isSafeInteger(o.width)||!Number.isSafeInteger(o.height)||o.width<1||o.height<1)return null;
   const ri=raster.findIndex((q,i)=>!usedRaster.has(i)&&near(q,o.box));
   const ni=named.findIndex((q,i)=>!usedNamed.has(i)&&q.operatorIndex===o.operatorIndex&&q.width===o.width&&q.height===o.height&&near(q.anchor,o.box));
-  if(ri<0||ni<0)return null;usedRaster.add(ri);usedNamed.add(ni);
+  if(ri<0)return null;
+  if(o.orthogonalMatrix!==undefined){if(!rightAngle(o.orthogonalMatrix))return null;const oi=rotated.findIndex((q,i)=>!usedRotated.has(i)&&q.operatorIndex===o.operatorIndex&&q.width===o.width&&q.height===o.height&&rightAngle(q.matrix)&&eqMatrix(q.matrix,o.orthogonalMatrix));if(oi<0)return null;usedRotated.add(oi);}
+  else{if(ni<0)return null;usedNamed.add(ni);}usedRaster.add(ri);
  }
- const literal=e.printedLiteralRows;
- if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>typeof s!=='string'||!/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$|^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/u.test(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
- return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});
+ const literal=e.printedLiteralRows,amendment=cameraCorrections.entries.find(q=>q.sourceRecord===e);
+ const completeLiteral=s=>typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$|^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/u.test(s);
+ const partialLiteral=s=>!!amendment&&typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}$/u.test(s)&&amendment.currentExactSourceLiterals.includes(s);
+ if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>!completeLiteral(s)&&!partialLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
+ const ownerStamp=JSON.stringify([raster,named,rotated]);let valid=true;const current=()=>{try{return valid=valid&&JSON.stringify([raster,named,rotated])===ownerStamp&&doc.fileDigest===edition&&doc.graphicInventoryAt?.(page)===inventory&&doc.rasterAt?.(page)===raster&&doc.namedRasterOwnersAt?.(page)===named&&(!rotatedCount||doc.orthogonalRasterOwnersAt?.(page)===rotated);}catch{return valid=false;}};
+ if(!current())return null;
+ const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});
+ if(amendment)sourcePhotoReceipts.set(proof,amendment);return proof;
 }
 export function readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes,inventory=doc?.graphicInventoryAt?.(page)}={}){
  try{
@@ -55,5 +68,18 @@ export function readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes,invent
    if(ri<0||ni<0)return null;usedRaster.add(ri);usedNamed.add(ni);
   }
   return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,reviewedCount:e.objects.length,ambiguousOriginal:0,retrospectiveBodySemanticHold:Object.freeze([...e.semanticHeldBodyOrdinals]),retrospectiveComplete:e.semanticHeldBodyOrdinals.length===0});
+ }catch{return null;}
+}
+
+// The prior OCR text remains immutable in the installed archive. A currently
+// genuine exact source-photo receipt can supersede only its explicitly
+// reviewed literal OCR rows in the ordinary reading state. No pixels or
+// translation authority, and no inference of missing timestamp digits.
+export function correctReviewedCameraLiteralReading(section,proof){
+ try{
+  const a=sourcePhotoReceipts.get(proof),r=section?.imageReview;
+  const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
+  if(!a||!proof.current()||a.sourceCorrectionOnly!==true||a.semanticApproved!==false||a.paintAuthority!==false||a.saveAuthority!==false||!same(a.currentExactSourceLiterals,proof.printedLiteralRows)||!same(a.currentExactTargetLiterals,proof.printedLiteralRows)||Number(section?.label?.match(/^PDF 第 (\d+) 頁/u)?.[1])!==proof.page||!r||r.labels!==a.oldLines.length||r.images!==proof.reviewedCount||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!same(section.lines,a.oldLines)||!same(section.result,a.oldResult)||!Array.isArray(section.unresolved)||section.unresolved.length!==a.oldLines.length||section.unresolved.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  return {...section,lines:proof.printedLiteralRows.slice(),result:proof.printedLiteralRows.slice(),unresolved:proof.printedLiteralRows.map(()=>false),imageReview:{...r,labels:proof.printedLiteralRows.length,graphicSourceUnknown:0}};
  }catch{return null;}
 }

@@ -7,10 +7,11 @@ import fixture from './current-zero-raster-vector-source-fixture.json' with {typ
 import {boundedSourceSHA256 as hash} from '../src/bounded-source-sha.mjs';
 import {sourceGraphicInventory,readZeroRasterVectorFingerprint} from '../src/source-graphic-inventory.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from '../src/current-zero-raster-vector-reading.mjs';
-test('21 actual decoration-only source records bind current installed native rows; no annotation, complex graphic, old OCR text or approval',()=>{
- assert.equal(records.entries.length,21);
+test('22 unannotated and four exact navigation-only decoration source records bind current native rows; no complex graphics, old OCR text or approval',()=>{
+ assert.equal(records.entries.filter(r=>!r.annotationLinks).length,22);
+ assert.equal(records.entries.filter(r=>r.annotationLinks).length,4);
  for(const row of records.entries){const p=packs.find(p=>p.id===row.id);assert.equal(p.rawSHA,row.edition);assert.equal(p.rawBytes,row.sourceBytes);assert.equal(hash(JSON.stringify(p.body[row.page-1].lines)),row.nativeSourceRowsSHA);assert.equal(p.images[row.page-1].imageReview.labels,0);assert.equal(row.sourceOnly,true);for(const k of ['paintAuthority','saveAuthority','semanticApproved','automaticStore'])assert.equal(row[k],false);}
- for(const [id,page] of [['foamtec-19',7],['kla-arizona-p15',3],['rit-asml',2],['asml-cornell-stepper-training',13],['amat-wxp-wxz-correct',7]])assert.equal(records.entries.some(q=>q.id===id&&q.page===page),false);
+ for(const [id,page] of [['rit-asml',2],['asml-cornell-stepper-training',13],['amat-wxp-wxz-correct',7]])assert.equal(records.entries.some(q=>q.id===id&&q.page===page),false);
 });
 test('exact MIT actual source-only path clears historical empty source scope, never altered or observed OCR',()=>{
  const p=packs.find(p=>p.id==='mit-lam-rainbow'),row=records.entries.find(q=>q.id===p.id&&q.page===2),section=structuredClone(p.nativeSkeleton[1]),old=structuredClone(p.images[1]);
@@ -38,4 +39,27 @@ test('ordinary actual restore route consumes the exact current zero-raster sourc
  const actual=new Function(...Object.keys(bindings),app.slice(from,to)+'return revalidatePublicImageSaved;')(...Object.values(bindings));
  const after=await actual(job,2,old,new Map());assert.equal(after.imageReview.graphicSourceUnknown,0);assert.equal(after.imageReview.uncertain,0);assert.deepEqual(after.lines,[noConfirmedImageText]);assert.notEqual(after,old);
  const changed=structuredClone(old);changed.imageReview.labels=1;assert.equal(await actual(job,2,changed,new Map()),changed);
+});
+
+const retained=process.env.FO16_RESOURCE_FIXTURE;
+test('four actual reviewed link-only vector pages retain exact 15 navigation source owners, never strict passive authority',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{capturePassivePreviewLinkScopes,captureOrdinaryUnpaintedLinkSource}=await import('../src/passive-preview-link-scope.mjs');
+ const entries=records.entries.filter(e=>e.annotationLinks);let links=0;
+ for(const e of entries){const bytes=new Uint8Array(await readFile(join(dirname(retained),e.id+'.pdf')));assert.equal(createHash('sha256').update(bytes).digest('hex'),e.edition);
+  const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{const pdf=await task.promise,pg=await pdf.getPage(e.page),annotations=await pg.getAnnotations({intent:'any'}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:e.page,OPS});
+   assert.equal(capturePassivePreviewLinkScopes(annotations,view.viewBox),null,'strict passive policy stays unchanged');
+   const proof=captureOrdinaryUnpaintedLinkSource(annotations,view.viewBox,raw.items);assert.equal(proof.linkSHA,e.annotationLinks.linkSHA);assert.equal(proof.linkCount,e.annotationLinks.linkCount);links+=proof.linkCount;
+   for(const a of annotations)if(a.dest){const i=await pdf.getPageIndex(a.dest[0]);assert.ok(i>=0&&i<pdf.numPages);}
+   const inv=sourceGraphicInventory(list,OPS,[],[],annotations.length,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});assert.equal(inv.annotation,true);assert.equal(inv.annotationCount,annotations.length);
+   let inventory=inv;const sections=Array.from({length:pdf.numPages},()=>({}));sections[e.page-1]=section;const doc={fileDigest:e.edition,sections,graphicInventoryAt:()=>inventory};
+   const review=readReviewedZeroRasterVectorDisposition(doc,e.page,{bytes:e.sourceBytes});assert.ok(review?.current(),e.id+':'+e.page);assert.equal(review.paintAuthority,false);assert.equal(review.saveAuthority,false);
+   const old=structuredClone(packs.find(p=>p.id===e.id).images[e.page-1]),cleared=clearReviewedZeroRasterVectorImageReview(old,review);assert.equal(cleared.imageReview.graphicSourceUnknown,0);
+   const original=annotations[0].rect[0];annotations[0].rect[0]+=.01;assert.equal(proof.current(),false);assert.equal(review.current(),false);annotations[0].rect[0]=original;assert.equal(review.current(),false);
+   const fake=structuredClone(annotations);fake[0].hasAppearance=true;assert.equal(captureOrdinaryUnpaintedLinkSource(fake,view.viewBox,raw.items),null);
+   fake[0].hasAppearance=false;fake[0].url='javascript:alert(1)';fake[0].unsafeUrl=fake[0].url;delete fake[0].dest;assert.equal(captureOrdinaryUnpaintedLinkSource(fake,view.viewBox,raw.items),null);
+   inventory={...inv};assert.equal(readReviewedZeroRasterVectorDisposition(doc,e.page,{bytes:e.sourceBytes}),null);
+  }finally{await task.destroy();}
+ }
+ assert.equal(links,15);
 });

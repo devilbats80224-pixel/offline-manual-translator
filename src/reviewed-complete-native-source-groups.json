@@ -3771,6 +3771,41 @@
       "targetSHA": "f62ead09a6b93edbf7fb51259aba2830c94b7c27435e731249047c8773bd7398",
       "profile": "litho",
       "scope": null
+    },
+    {
+      "edition": "00f31ba740ad48291f44630b04535e649f3be106ac801ed7151176736abeb042",
+      "pageCount": 14,
+      "left": {
+        "page": 13,
+        "index": 6,
+        "rotation": 0,
+        "rawCount": 74,
+        "rawSHA": "eee8a13aec40c298d6a526d3020b34b57d60ceade09236b02cdf670341360abb",
+        "nativeSHA": "0c8d71d5938eb6c10d8635189e0147e2066b2cba2e9e5f3383ac52ef8e8fc02d",
+        "fontPartitionSHA": "0857e9c7131be05352a1ea0d03ffea585c0c0aa72f7fc9f8c7ed650b75961d10",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "sourceSHA": "860f30615a45c9bd30cf095b105aeddf938261279729c6963c4c923327a45322",
+        "ownerSHA": "28101c16eac264a96aef6e44a094c4fb73bf8bb683267b590fa0e58ea04f9dba",
+        "neighborSHA": "5bef22599c8081a5e7102d99b6498da87b1ff92aec5e139a56bde8b4b7ce32e1"
+      },
+      "right": {
+        "page": 14,
+        "index": 0,
+        "rotation": 0,
+        "rawCount": 4,
+        "rawSHA": "dddcb3365cd58dee8e4c05863ceef7b9914b7462ed6141cbab623a2d4126919f",
+        "nativeSHA": "b1282f9713d8d288f8617c3b5a03430fb5f1ee9bf83fcec71be5d01fe37c1d09",
+        "fontPartitionSHA": "1c10b03518fff8fc374a20bbf5107c66496656bec0662d6c6db123d4a898f121",
+        "viewSHA": "873e61e15c9467a6ec3fbe612e3ac7a0b968d2197a290ffc117a39abe5d2104c",
+        "sourceSHA": "ee3cbbf8b274f355f72a72c3e7d6aa7fa938c268a32f49f8c9718d1f74df4445",
+        "ownerSHA": "a227869054dfab7499169d4d29091f168eff75ac08e104618368d545b9013d6f",
+        "neighborSHA": null
+      },
+      "sourceSHA": "2b8aea91ebafbc6fe7282b42da9c370c751eb6b12de758ff62eb3972be2bdb35",
+      "target": "正確運用量測技術非常重要，其中包括使用光學顯微鏡；而在進行 DUV 製程時，則必須進行 SEM 檢查。這些技能十分重要，操作人員應努力提升這些技能。務必強調，適當的特性量測與分析對於可重複取得成功結果至關重要。取巧的做法並不會帶來長期成功，且在許多情況下會浪費時間與精力。工作人員隨時可提供相關諮詢，並常能為操作人員節省時間與精力。",
+      "targetSHA": "b2f8dd263c0ce05ea947b9b28293f787fef8b100c2852199fafe07c418f1d075",
+      "profile": "litho",
+      "scope": null
     }
   ],
   "singletonGlossaryReviewReceiptSHA": "8c0c16e1048c6329a35926323552b4265e8f2abfc86c83a8d33408f2b6c06cd2",

@@ -75,3 +75,13 @@ test('a semantically accepted historical Han draft cannot cause provider work, b
   assert.ok(await resolveRetainedMissingBodyDraft(args));assert.ok(await resolveRetainedMissingBodyDraft(args));assert.equal(f.calls(),1);
  }finally{await f.close();}
 });
+
+test('six previously rejected complete real source texts run through current owner recovery without inference or new authority',async()=>{
+ for(const [id,page,ordinal] of [['asml-cornell-stepper-training',4,3],['asml-cornell-stepper-training',5,2],['asml-cornell-stepper-training',6,4],['tel-oxs-sop',2,15],['tel-oxs-sop',2,17],['foamtec-35',2,6]]){
+  const p=installedPack.find(x=>x.id===id),row=p.body[page-1],source=row.lines[ordinal],f=await fixture(source);
+  try{const args={...f.args,terms:parseGlossary(glossarySeed),context:{...f.args.context,maintenanceContext:!id.includes('cornell'),nativePageLines:row.lines},recorded:row.result[ordinal]};
+   const result=await resolveRetainedKnownBodyReading(args);assert.ok(result,id+' p'+page);assert.equal(f.calls(),0);assert.equal(result.sourceOnly,true);assert.equal(result.paintAuthority,false);assert.equal(result.automaticStore,false);assert.equal(await resolveRetainedKnownBodyReading({...args,excluded:true}),null);
+   f.revoke();assert.equal(await resolveRetainedKnownBodyReading(args),null);
+  }finally{await f.close();}
+ }
+});

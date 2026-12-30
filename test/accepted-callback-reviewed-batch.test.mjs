@@ -8,8 +8,8 @@ test('all 18 independently reviewed actual callback pages preserve exact immutab
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
-  assert.deepEqual(d.pages.filter(x=>!x.localCorrection).map(x=>x.page),wanted[p.id]??[]);
-  for(const a of d.pages.filter(x=>!x.localCorrection)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
+  assert.deepEqual(d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure).map(x=>x.page),wanted[p.id]??[]);
+  for(const a of d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
    assert.ok(prior.completedFramePages.includes(a.page),p.id+':'+a.page);const body=prior.body[i],image=prior.images[i];let live=true;
    const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});
    assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
@@ -35,4 +35,10 @@ test('six independently corrected actual retained body candidates preserve old c
   const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);assert.equal(a.localCorrection.productMountedAfterCorrection,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
   for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}pages++;
  }}assert.deepEqual([pages,members],[6,14]);
+});
+
+test('prior five provisional captures close only independently reviewed photograph-source uncertainty and are still never new product mounts',async()=>{
+ let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.provisionalClosure)){
+  const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);const c=q.record.provisionalClosure;assert.equal(c.priorAccepted,false);assert.equal(c.priorComplete,false);assert.equal(c.productMountedAfterClosure,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);pages++;members+=f.bodyRows.length;
+ }}assert.deepEqual([pages,members],[5,90]);
 });

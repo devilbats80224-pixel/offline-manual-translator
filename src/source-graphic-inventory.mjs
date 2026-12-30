@@ -1,4 +1,5 @@
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {captureOrdinaryUnpaintedLinkSource} from './passive-preview-link-scope.mjs';
 import {currentGraphicContextCropMembers,takeNativeOverlapProjection,currentNativeOverlapProjection} from './ocr-coverage.mjs';
 // This is a source census, not a claim that vector paint is text, or that OCR
 // returning zero/only one label proves visual source completeness.
@@ -167,18 +168,25 @@ function nativeRectilinearTableCount(list,ops,nativePage){
 // Compact actual operator/source fingerprint only for zero-raster source
 // candidates. A copied inventory cannot supply this independent provenance.
 const zeroRasterVectorFingerprints=new WeakMap();
-export function readZeroRasterVectorFingerprint(inventory){return zeroRasterVectorFingerprints.get(inventory)??null;}
+export function readZeroRasterVectorFingerprint(inventory){const p=zeroRasterVectorFingerprints.get(inventory);return p&&(!p.links||p.links.current())?p:null;}
 function bindZeroRasterVectorFingerprint(inventory,list,ops,nativePage){
  try{
-  if(inventory.rasterCount!==0||inventory.annotation||inventory.annotationUnknown||inventory.unboundRaster||nativePage?.rotation!==0||!Array.isArray(nativePage.items)||!Array.isArray(list.argsArray)||list.fnArray.length!==list.argsArray.length)return;
+  if(inventory.rasterCount!==0||inventory.annotationUnknown||inventory.unboundRaster||nativePage?.rotation!==0||!Array.isArray(nativePage.items)||!Array.isArray(list.argsArray)||list.fnArray.length!==list.argsArray.length)return;
+  const links=inventory.annotation&&!list.fnArray.includes(ops.beginAnnotation)&&nativePage.annotations?.length===inventory.annotationCount?captureOrdinaryUnpaintedLinkSource(nativePage.annotations,nativePage.viewBox,nativePage.items):null;
+  if(inventory.annotation&&!links)return;
   const externalPaint=new Set(vectorPaintNames.map(n=>ops[n]).filter(Number.isInteger));
   if(list.fnArray.some(n=>externalPaint.has(n)))return;
   const paths=list.fnArray.flatMap((op,i)=>op===ops.constructPath?[{paint:list.argsArray[i]?.[0]??null,coords:Array.from(list.argsArray[i]?.[1]??[],x=>Array.from(x??[])),bounds:Array.from(list.argsArray[i]?.[2]??[])}]:[]);
   if(!paths.length||paths.some(p=>!Number.isSafeInteger(p.paint)||p.bounds.length!==4||!p.bounds.every(Number.isFinite)||!p.coords.length||p.coords.some(c=>!c.length||!c.every(Number.isFinite))))return;
   const raw=nativePage.items.filter(r=>typeof r.str==='string'&&r.str.trim()).map(r=>({text:r.str,transform:r.transform,width:r.width,height:r.height}));
   if(!raw.length||raw.some(r=>!Array.isArray(r.transform)||r.transform.length!==6||!r.transform.every(Number.isFinite)||!Number.isFinite(r.width)||!Number.isFinite(r.height)))return;
-  const pathSHA=boundedSourceSHA256(JSON.stringify(paths)),rawSourceSHA=boundedSourceSHA256(JSON.stringify(raw));
-  if(pathSHA&&rawSourceSHA)zeroRasterVectorFingerprints.set(inventory,Object.freeze({pathSHA,pathCount:paths.length,rawSourceSHA}));
+  const pathText=JSON.stringify(paths),pathSHA=boundedSourceSHA256(pathText),rawSourceSHA=boundedSourceSHA256(JSON.stringify(raw));
+  // The existing bounded synchronous hash remains unchanged. Large exact
+  // clip/path graphs can use an ordered, length-bound digest of chunks,
+  // only alongside an independently reviewed catalogue entry for that graph.
+  let pathChunkSHA=null;
+  if(!pathSHA&&pathText.length<=32*65536){const chunks=[];for(let i=0;i<pathText.length;i+=65536){const chunk=pathText.slice(i,i+65536),sha=boundedSourceSHA256(chunk);if(!sha)return;chunks.push([chunk.length,sha]);}pathChunkSHA=boundedSourceSHA256(JSON.stringify(['ordered-vector-path-chunks-v1',pathText.length,chunks]));}
+  if((pathSHA||pathChunkSHA)&&rawSourceSHA)zeroRasterVectorFingerprints.set(inventory,Object.freeze({pathSHA,...(pathChunkSHA?{pathChunkSHA}:{}),pathCount:paths.length,rawSourceSHA,...(links?{links}: {})}));
  }catch{/* Exact proof unavailable: retain original graphic review. */}
 }
 const nativeDecorationInventories=new WeakSet();

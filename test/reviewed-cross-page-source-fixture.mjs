@@ -1,3 +1,4 @@
+import {readOrdinaryReviewedCrossPageSuffix} from '../src/complete-retained-procedure.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
@@ -53,6 +54,13 @@ export async function verifyReviewedCrossPageSource({source,doc,rawPages,appSour
   const proof=method.call(doc,g.left.page);assert.ok(proof?.current());assert.equal(H(proof.source),g.sourceSHA);assert.equal(H(proof.target),g.targetSHA);assert.deepEqual(proof.members,[{page:g.left.page,index:g.left.index},{page:g.right.page,index:g.right.index}]);
   assert.equal(readReviewedCrossPageCurrent(proof,doc),proof);assert.equal(readReviewedCrossPageCurrent({...proof},doc),null);assert.equal(readReviewedCrossPageCurrent(proof,{...doc}),null);negatives+=2;
   assert.equal(method.call(doc,g.right.page),null);
+  if(g.right.page===14){
+   const source=sections[g.right.page-1].units[g.right.index].orig,args={doc,page:g.right.page,ordinal:g.right.index,source,terms:resolved.terms,ordinary:true,blocked:()=>false};
+   const suffix=readOrdinaryReviewedCrossPageSuffix(args);assert.ok(suffix?.current());assert.equal(suffix.text,proof.target.slice(proof.target.indexOf('操作人員應努力提升這些技能。')));assert.equal(suffix.paintAuthority,false);assert.equal(suffix.saveAuthority,false);
+   assert.equal(readOrdinaryReviewedCrossPageSuffix({...args,ordinary:false}),null);assert.equal(readOrdinaryReviewedCrossPageSuffix({...args,blocked:()=>true}),null);
+   const old=doc.publicCrossPageReviewedReadingAt;doc.publicCrossPageReviewedReadingAt=()=>({...proof});assert.equal(readOrdinaryReviewedCrossPageSuffix(args),null);doc.publicCrossPageReviewedReadingAt=old;negatives+=3;
+  }
+
   for(const fullSopOffline of [false,true]){
    // Real original rows and sealed native proof, controlled committed
    // untranslated results; ordinary/SOP differ only in current owner source.

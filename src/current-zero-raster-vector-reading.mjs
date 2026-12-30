@@ -18,7 +18,9 @@ export function readReviewedZeroRasterVectorDisposition(doc,page,{bytes,inventor
   const sections=doc.sections,section=sections?.[page-1],units=section?.units;
   if(sections?.length!==e.pageCount||section?.p!==page||section.view?.rotation!==0||!same(section.view.viewBox,e.view)||!Array.isArray(units)||units.length!==e.nativeRowsCount)return null;
   const stamp=readZeroRasterVectorFingerprint(inventory);
-  if(!stamp||inventory?.rasterCount!==0||inventory.annotation!==false||inventory.annotationCount!==0||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||stamp.pathSHA!==e.pathSHA||stamp.pathCount!==e.pathCount||stamp.rawSourceSHA!==e.rawSourceSHA)return null;
+  if(!stamp||inventory?.rasterCount!==0||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||(stamp.pathSHA?stamp.pathSHA!==e.pathSHA:!sha(e.pathChunkSHA)||stamp.pathChunkSHA!==e.pathChunkSHA)||stamp.pathCount!==e.pathCount||stamp.rawSourceSHA!==e.rawSourceSHA)return null;
+  if(e.annotationLinks){if(!sha(e.annotationLinks.linkSHA)||!Number.isSafeInteger(e.annotationLinks.linkCount)||e.annotationLinks.linkCount<1||inventory.annotation!==true||inventory.annotationCount!==e.annotationLinks.linkCount||stamp.links?.linkCount!==e.annotationLinks.linkCount||stamp.links.linkSHA!==e.annotationLinks.linkSHA||!stamp.links.current())return null;}
+  else if(inventory.annotation!==false||inventory.annotationCount!==0||stamp.links)return null;
   const refs=units.slice(),sourceRows=()=>units.every((u,i)=>u===refs[i]&&typeof u.orig==='string'&&u.orig===u.text)&&boundedSourceSHA256(JSON.stringify(units.map(u=>u.orig)))===e.nativeSourceRowsSHA;
   let valid=true;const current=()=>{try{return valid=valid&&doc.fileDigest===e.edition&&doc.sections===sections&&sections.length===e.pageCount&&sections[page-1]===section&&section.p===page&&section.units===units&&section.view.rotation===0&&same(section.view.viewBox,e.view)&&doc.graphicInventoryAt?.(page)===inventory&&readZeroRasterVectorFingerprint(inventory)===stamp&&sourceRows();}catch{return valid=false;}};
   if(!current())return null;

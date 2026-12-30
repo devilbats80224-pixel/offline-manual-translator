@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readOrdinaryReviewedRetainedGroupClaims} from '../src/ordinary-reviewed-retained-group.mjs';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {parseGlossary,glossarySeed} from '../src/core.mjs';
+const cases=[['mit-lam-rainbow',1,[[10,11],[25,26]]],['uic-kla-p7',4,[[3,4]]]];
+test('whole exact adjacent source review yields only real group, never isolated fragment or competing installed claim',()=>{
+ for(const [id,page,ordinals] of cases){
+  const p=packs.find(x=>x.id===id),raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},sections=Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1}),doc={fileDigest:p.rawSHA,sections},body={...raw,result:raw.result.slice(),unresolved:raw.unresolved.slice()},terms=parseGlossary(glossarySeed);for(const a of ordinals)body.unresolved[a[0]]=true;
+  const args={doc,section,body,terms,current:()=>true};
+  const groups=readOrdinaryReviewedRetainedGroupClaims(args);assert.deepEqual(groups.map(g=>g.ordinals),ordinals);assert.ok(groups.every(g=>g.current()&&g.sourceOnly===true&&g.paintAuthority===false));
+  assert.equal(readOrdinaryReviewedRetainedGroupClaims({...args,installedGroups:[{ordinals:ordinals[0]}]}).some(q=>q.ordinals[0]===ordinals[0][0]),false);
+  const previous=section.units[ordinals[0][0]-1];previous.orig=previous.text='unrelated previous';assert.equal(groups[0].current(),false);assert.equal(readOrdinaryReviewedRetainedGroupClaims(args).some(q=>q.ordinals[0]===ordinals[0][0]),false);
+ }
+});
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+test('actual LAM 9600 final spare parts wipe retains the one material-action relation and printed model/SKU order',()=>{
+ const row=packs.find(x=>x.id==='foamtec-32').body[5],source=row.lines[5],old=row.result[5],terms=parseGlossary(glossarySeed),target=projectRequiredTerminology(source,old,terms,{retainHeldReading:true});
+ assert.notEqual(target,old);assert.match(target,/LAM 9600 金屬蝕刻腔室的備用零件，用額外以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭乾淨/u);assert.equal(printedNumericInvariant(source,target).exact,true);
+ assert.equal(projectRequiredTerminology(source+' while dry',old,terms),old);
+});

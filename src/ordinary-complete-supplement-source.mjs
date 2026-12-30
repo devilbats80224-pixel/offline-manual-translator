@@ -12,13 +12,14 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
 import {readExactLocalNativeGroup} from './local-native-group-reading.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupClaim} from './ordinary-reviewed-retained-group.mjs';
 const termSnapshot=terms=>terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
 const sourceHasUserKey=(source,terms)=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
 const localAuthority=new WeakMap();
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved))return [];
-  const candidates=localCatalogue.groups.filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!installedGroups.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))));
+  const candidates=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!installedGroups.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))));
   const ordinals=[...new Set(candidates.flatMap(g=>g.ordinals))];
   if(!ordinals.length)return [];
   const census=nativeItemOwnershipForDocument(doc,section.p),memberships=captureNativeOwnedOrdinaryLineMemberships(doc,section.p,ordinals);if(!census||!memberships)return [];
@@ -26,9 +27,10 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
   for(const g of candidates){
    if(candidates.some(h=>h!==g&&h.ordinals.some(n=>g.ordinals.includes(n))))continue;
    const ids=freeze(g.ordinals),units=ids.map(n=>section.units[n]),sources=units.map(u=>u?.orig),whole=sources.join(' ');
-   const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current});
+   const reviewed=g.id?.startsWith('reviewed-retained-ordinary-')===true;if(reviewed&&!isOrdinaryReviewedRetainedGroupClaim(g))continue;
+   const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
-   const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][0]===sources[i]&&values[i][2]===null:values[i][0]===values[i][2]&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)));
+   const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms))):values[i][0]===values[i][2]&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)));
    if(!ids.every(allowed))continue;
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;

@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
+import {readOrdinaryCurrentUrlArchive,acceptCurrentUrlPair,verifyOrdinaryUrlMountedFrame} from './public-url-current-archive-proof.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const cases=['91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4','288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3'];
+for(const edition of cases)test('exact current archive admits only genuine ordinary source-bound URL '+edition.slice(0,8),async()=>{
+ const pack=packs.find(p=>p.rawSHA===edition),args={sha:edition,bytes:pack.rawBytes,pages:pack.pages,ordinary:true},archive=await readOrdinaryCurrentUrlArchive(args);
+ assert.ok(archive);const r=publicTrailingUrlRows(edition)[0],{f}=archive,source=archive.body.lines[r.rowIndex],target=archive.body.result[r.rowIndex];
+ assert.equal(H(source),r.sourceSHA);assert.notEqual(H(target),r.targetSHA,'old canonical target check rejects actual source-bound natural reading');
+ const pair={archive,edition,row:r,source,target,ordinary:true};
+ assert.equal(acceptCurrentUrlPair(pair),true);
+ for(const altered of [{ordinary:false},{archive:{...archive}},{edition:cases.find(x=>x!==edition)},{source:source+'x'},{target:target.replace('/flash/','/wrong/')},{target:target.slice(target.indexOf('http'))},{target:target+'文字'}])assert.equal(acceptCurrentUrlPair({...pair,...altered}),false);
+ assert.equal(acceptCurrentUrlPair({...pair,ordinary:false,target:'Foamtec '+target}),true);
+ assert.equal(await readOrdinaryCurrentUrlArchive({...args,ordinary:false}),null);
+ assert.equal(await readOrdinaryCurrentUrlArchive({...args,bytes:args.bytes+1}),null);
+ const proof=await verifyOrdinaryUrlMountedFrame(archive,{before:Buffer.from(f.before).toString('base64'),after:Buffer.from(f.after).toString('base64')});
+ assert.equal(proof.rows,f.rows.length);assert.ok(proof.protectedRows>0);
+});

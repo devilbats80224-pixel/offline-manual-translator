@@ -213,8 +213,14 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  // Accept only closed categories; do not copy adaptive diagnostic payloads.
  const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:native-carrier-deferred|progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
  const group=/^(?:selected-label-group|recovered-group|complete-supplement)-(?:source-ready|source-held|local-render-start|local-render-end|natural-fit-held|prepared|reading-held|crop-held|roles-held|uniform-role-held|source-host-held|lanes-held|current-held|target-held|exception-held|committed)$/u;
- const ownerAttempt=/^ordinary-owner-[0-9]{1,4}-(?:attempted|no-path|local-attempted)$/u;
- const category=known.test(stage)||local.test(stage)||group.test(stage)||ownerAttempt.test(stage)||stage==='local-multiline-source-lines-current'?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
+ const ownerAttempt=/^ordinary-owner-[0-9]{1,4}-(?:attempted|no-path|local-attempted|bom-attempted)$/u;
+ // Exact existing refusal stages are necessary to distinguish real source
+ // ownership, authored ink, fit and host protection. No diagnostic payload
+ // or arbitrary stage text is copied into page evidence.
+ const bom=/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u;
+ const multiline=/^local-multiline-(?:source-lines-current|(?:semantic|viewport|trace|source-height|raw-line|show-match|show-identity|source-current|marks|foreign-geometry|authored-roles|authored-alias|crop-geometry|local-original|local-clean|recorded-source-current|mounted-source|target-fit|target-current|target-backing|host-current|prior-overlap|host-protection|exception)-held|committed)$/u;
+ const fast=/^ordinary-fast-(?:(?:input|owner|owner-current|source-page|source-compatible-cohort|source-trace|source-owner|source-line|source-show|source-order|source-link-overlap|source-marks|source-graphics|source-protection|source-roles|source-ink|target-fit)-held|source-ready|target-ready|committed)$/u;
+ const category=known.test(stage)||local.test(stage)||group.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;
 }
 

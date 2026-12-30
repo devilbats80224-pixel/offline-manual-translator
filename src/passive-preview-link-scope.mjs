@@ -1,3 +1,4 @@
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 // Preserve actual native passive link annotations as read-only protected
 // geometry in the ordinary draft Preview lane. No annotation is removed,
 // followed, translated, or granted source/paint/Save authority.
@@ -28,5 +29,34 @@ export function capturePassivePreviewLinkScopes(annotations,page){
   let valid=true;const current=()=>{try{return valid=valid&&page.length===4&&originalPage.every((x,i)=>page[i]===x)&&records.every(f=>f());}catch{return valid=false;}};
   const disjoint=ownerScopes=>current()&&Array.isArray(ownerScopes)&&ownerScopes.every(x=>rectangle(x)&&!scopes.some(a=>overlaps(a,x)))&&current();
   return current()?Object.freeze({scopes,current,disjoint}):null;
+ }catch{return null;}
+}
+
+// Ordinary graphic SOURCE census only: flags=4 links with no independent
+// appearance can be accounted for as protected navigation over real native
+// text. This never grants placement or changes the strict passive-link
+// proof above. The catalogue must independently match the exact page and
+// link graph; unrelated links/unknown actions are held.
+export function captureOrdinaryUnpaintedLinkSource(annotations,page,rawItems){
+ try{
+  if(!Array.isArray(annotations)||!annotations.length||annotations.length>32||!rectangle(page)||!Array.isArray(rawItems))return null;
+  const allowed=new Set(['annotationType','annotationFlags','borderStyle','color','backgroundColor','borderColor','rotation','contentsObj','hasAppearance','id','modificationDate','rect','subtype','hasOwnCanvas','noRotate','noHTML','isEditable','structParent','url','unsafeUrl','overlaidText','dest','oc']);
+  const normalized=s=>s.normalize('NFC').replace(/\s+/gu,'');
+  const project=()=>{
+   const seen=new Set(),rows=[];
+   for(const a of annotations){const rect=own(a,'rect'),border=own(a,'borderStyle'),id=own(a,'id'),uri=own(a,'url'),dest=own(a,'dest'),text=own(a,'overlaidText');
+    if(!a||Reflect.ownKeys(a).some(k=>typeof k!=='string'||!allowed.has(k)||!Object.hasOwn(Object.getOwnPropertyDescriptor(a,k),'value'))||own(a,'annotationType')!==2||own(a,'subtype')!=='Link'||own(a,'annotationFlags')!==4||own(a,'hasAppearance')!==false||own(a,'hasOwnCanvas')!==false||own(a,'rotation')!==0||own(a,'isEditable')!==false||own(a,'oc')!==undefined||own(a,'noHTML')!==false||own(a,'noRotate')!==false||own(a,'contentsObj')?.str!==''||own(border,'width')!==0||typeof id!=='string'||!id||seen.has(id)||!rectangle(rect)||rect[0]<page[0]||rect[1]<page[1]||rect[2]>page[2]||rect[3]>page[3]||typeof text!=='string'||!normalized(text)||text.length>2000)return null;
+    let target;if(typeof uri==='string'&&dest===undefined&&own(a,'unsafeUrl')===uri){const u=new URL(uri);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||!u.hostname||u.search||u.hash)return null;target=['uri',uri];}
+    else if(uri===undefined&&own(a,'unsafeUrl')===undefined&&Array.isArray(dest)&&dest.length===5&&Number.isSafeInteger(dest[0]?.num)&&dest[0].num>0&&Number.isSafeInteger(dest[0]?.gen)&&dest[0].gen>=0&&dest[1]?.name==='XYZ'&&Reflect.ownKeys(dest[0]).length===2&&Reflect.ownKeys(dest[1]).length===1&&dest.slice(2).every(Number.isFinite))target=['internal-xyz',dest[0].num,dest[0].gen,...dest.slice(2)];
+    else return null;
+    const [l,b,r,t]=rect,indices=rawItems.flatMap((x,i)=>typeof x?.str==='string'&&x.str.trim()&&Array.isArray(x.transform)&&x.transform.length===6&&x.transform.every(Number.isFinite)&&Number.isFinite(x.width)&&Number.isFinite(x.height)&&x.transform[4]+x.width/2>=l&&x.transform[4]+x.width/2<=r&&x.transform[5]+x.height/2>=b&&x.transform[5]+x.height/2<=t?[i]:[]);
+    if(!indices.length||normalized(indices.map(i=>rawItems[i].str).join(''))!==normalized(text))return null;
+    seen.add(id);rows.push([id,rect.slice(),target,own(a,'structParent'),boundedSourceSHA256(text),indices,indices.map(i=>{const x=rawItems[i];return [boundedSourceSHA256(x.str),x.transform.slice(),x.width,x.height];})]);
+   }
+   return rows;
+  };
+  const pageStamp=JSON.stringify(page),rows=project(),stamp=rows&&JSON.stringify(rows),linkSHA=stamp&&boundedSourceSHA256(stamp);if(!linkSHA)return null;
+  let valid=true;const current=()=>{try{return valid=valid&&JSON.stringify(page)===pageStamp&&JSON.stringify(project())===stamp;}catch{return valid=false;}};
+  return current()?Object.freeze({linkSHA,linkCount:rows.length,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
