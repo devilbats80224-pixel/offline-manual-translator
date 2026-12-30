@@ -34,7 +34,12 @@ test('actual synthetic native source has one complete colored SKU and a large au
  const indices=trace.out.filter(q=>q.bounds?.[1]<170&&q.bounds?.[3]>140).map(q=>q.i);const roleProof=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:1,page,list:a.list,OPS,indices,sourceSession:session,current:()=>true,ordinaryAuthoredInk:true});assert.ok(roleProof?.current());
  const target='使用後清潔 HT1700。',r=readOrdinaryExactSkuInkSpans({source:row.orig,target,roleProof});assert.ok(r,'complete single colored SKU must not require a second SKU');assert.deepEqual(r.spans.map(s=>target.slice(s.start,s.end)),['HT1700']);
  assert.equal(readOrdinaryExactSkuInkSpans({source:row.orig,target:target.replace('HT1700','HT1701'),roleProof}),null);assert.equal(readOrdinaryExactSkuInkSpans({source:row.orig,target,roleProof:{...roleProof}}),null);
- const {ordinaryLocalSourceLineHeightAllowed}=await import('../src/pdf-local-multiline-preview.mjs');assert.equal(ordinaryLocalSourceLineHeightAllowed(hd.boxes[0],scene),true);assert.equal(ordinaryLocalSourceLineHeightAllowed(hd.boxes[0],null),false);assert.equal(ordinaryLocalSourceLineHeightAllowed({...hd.boxes[0],h:1.02},scene),false);
+ const {prepareNativeLocalMultilinePreview,ordinaryLocalSourceLineHeightAllowed}=await import('../src/pdf-local-multiline-preview.mjs');
+ const inspectLate=async ordinaryVisual=>{const stages=[],before={width:480,height:300},target={canvas:{width:480,height:300}};let live=true;
+ await prepareNativeLocalMultilinePreview({unit:hd,committedTarget:'AMAT CMP（化學機械研磨）',ordinaryVisual,source,sourceSession:session,sourceDocument:doc,sourceSection:section,sourceOrdinal:section.units.indexOf(hd),edition,page,list:a.list,OPS,before,target,viewport:page.getViewport({scale:1}),current:()=>live,createCanvas:()=>assert.fail('source-only regression must not render'),onStage:stage=>{stages.push(stage);if(stage==='local-multiline-source-lines-current')live=false;}});
+ return stages;};
+ assert.ok((await inspectLate(true)).includes('local-multiline-source-lines-current'),'actual ordinary late owner must reach exact source SHOW binding before any rendering');
+ assert.ok((await inspectLate(false)).includes('local-multiline-semantic-held'),'strict native still rejects height');assert.equal(ordinaryLocalSourceLineHeightAllowed(hd.boxes[0],scene),true);assert.equal(ordinaryLocalSourceLineHeightAllowed(hd.boxes[0],null),false);assert.equal(ordinaryLocalSourceLineHeightAllowed({...hd.boxes[0],h:1.02},scene),false);
  }finally{await closeAdaptivePreviewSourceSession(session);}});
  }finally{await direct.close();}
 });

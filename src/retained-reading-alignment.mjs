@@ -94,6 +94,12 @@ function groupsForRow(edition,page,row){
 export function retainedMissingReadingExclusions({edition,page,row}={}){
  return new Set(groupsForRow(edition,page,row).flatMap(g=>g.indices));
 }
+// Only a complete deterministic source reading can replace its own
+// historical singleton. Multi-row and literal source roles stay excluded
+// from this route; the existing model fallback excludes every old group.
+export function retainedDeterministicReadingExclusions({edition,page,row}={}){
+ return new Set(groupsForRow(edition,page,row).filter(g=>g.indices.length!==1||g.kind==='literal').flatMap(g=>g.indices));
+}
 export function projectRetainedDraftAlignmentPage({edition,page,row,blocked=()=>false}={}){
  if(typeof blocked!=='function')return row;
  const allowed=groupsForRow(edition,page,row).filter(g=>g.indices.every(k=>!blocked(page,k)));

@@ -7,7 +7,7 @@ test('verified final wiping retains the amount, consumable ID, liquid, object an
  const s='Finally, wipe down the process chamber with 3–7 ZX82 UltraSOLV® Foam Wipers and DI Water.';
  const r=await renderText(s,new Map(),noModel,context);
  assert.equal(r.verifiedProcedure,true);
- assert.equal(r.text,'最後，用 3～7 片 ZX82 無塵泡棉擦拭片（UltraSOLV® Foam Wipers）搭配去離子水（DI Water），擦拭製程腔室（process chamber）。');
+ assert.equal(r.text,'最後，用 3–7 片 ZX82 無塵泡棉擦拭片（UltraSOLV® Foam Wipers）搭配去離子水（DI Water），擦拭製程腔室（process chamber）。');
  assert.equal(await verifySavedProcedure(s,r.text,new Map(),context),true);
  const wrapped=s.replace('and DI Water','and DI\nWater');
  assert.equal((await renderText(wrapped,new Map(),noModel,context)).text,r.text);

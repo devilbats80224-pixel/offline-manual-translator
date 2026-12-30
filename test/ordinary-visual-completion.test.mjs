@@ -13,7 +13,7 @@ test('actual page evidence records held source row identities without copying do
  const proof=ordinaryVisualPageEvidence(2,{rows:[{rowId:0,source:'private line',translation:'私密內容',boxes:[[0,0,1,1]]},{rowId:1,source:'second',translation:'second',boxes:[[0,0,1,1]]}],overflow:[{state:'unsupported-layout',source:'private line',translation:'私密內容'}]},body,image,20,[ordinaryVisualStageEvidence({stage:'ui-layout-ordinary-start'},5)]);
  assert.deepEqual(proof.bodyPlaced,[0]);assert.deepEqual(proof.bodySearchCovered,[0,1]);assert.deepEqual(proof.bodyUnresolved,[1]);assert.deepEqual(proof.imageUnresolved,[0]);assert.deepEqual(proof.holds,[{state:'unsupported-layout',body:[0],image:[]}]);assert.equal(JSON.stringify(proof).includes('private line'),false);
  assert.equal(ordinaryVisualStageEvidence({stage:'unrecognized private content'},5),null);assert.equal(proof.stages[0].elapsedMs,5);
- for(const stage of ['ordinary-owner-21-attempted','ordinary-owner-1-no-path','ordinary-owner-26-local-attempted'])assert.deepEqual(ordinaryVisualStageEvidence({stage,source:'private text'},5),{stage,elapsedMs:5});
+ for(const stage of ['ordinary-owner-21-attempted','ordinary-owner-1-no-path','ordinary-owner-26-local-attempted','local-multiline-source-lines-current'])assert.deepEqual(ordinaryVisualStageEvidence({stage,source:'private text'},5),{stage,elapsedMs:5});
  assert.equal(ordinaryVisualStageEvidence({stage:'ordinary-owner-1-no-path private text'},5),null);
 });
 test('shared visual work admits a newly ready unselected document without waiting for slow selected page; one global resource window',async()=>{

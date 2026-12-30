@@ -70,12 +70,12 @@ export function renderCleaningProcedure(input){
  // Final wiping with a count and a named cleaning medium explicitly keeps
  // the two consumables separate. No wetting, concentration or material may
  // be inferred, and a warning/exception is not dropped by a partial match.
- const finalRange=input.match(/^finally,?\s+wipe down (?:the )?([A-Za-z ]{2,48}?) with ([1-9]\d{0,2})\s*[-–—]\s*([1-9]\d{0,2})\s+([A-Z]{2,6}\d[A-Z0-9-]*\s+[A-Za-z][A-Za-z®™ ]{2,42}\s+wipers?) and (IPA|isopropyl alcohol|DI water|UPW)$/iu);
- if(finalRange&&+finalRange[2]<=+finalRange[3]){
-   const [,object,low,high,material,medium]=finalRange;
+ const finalRange=input.match(/^finally,?\s+wipe down (?:the )?([A-Za-z ]{2,48}?) with ([1-9]\d{0,2})(\s*[-–—]\s*)([1-9]\d{0,2})\s+([A-Z]{2,6}\d[A-Z0-9-]*\s+[A-Za-z][A-Za-z®™ ]{2,42}\s+wipers?) and (IPA|isopropyl alcohol|DI water|UPW)$/iu);
+ if(finalRange&&+finalRange[2]<=+finalRange[4]){
+   const [,object,low,separator,high,material,medium]=finalRange;
    const component=cleaningPart(object),tool=cleaningTool(material);
    const liquid=cleaningLiquid(/^isopropyl alcohol$/iu.test(medium)?'IPA':medium);
-   if(component&&tool&&liquid)return '最後，用 '+low+'～'+high+' 片 '+tool+'搭配'+liquid+'，擦拭'+component+'。';
+   if(component&&tool&&liquid)return '最後，用 '+low+separator+high+' 片 '+tool+'搭配'+liquid+'，擦拭'+component+'。';
  }
 
  // Keep inch marks paired with both exact dimensions; a mismatched unit,

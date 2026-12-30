@@ -8,39 +8,40 @@ const readingFields=['label','lines','result','review','caution','imageAnchor','
 const readingCopy=value=>structuredClone(Object.fromEntries(readingFields.filter(k=>Object.hasOwn(value,k)).map(k=>[k,value[k]])));
 const ids=(job,q)=>job?.retainedPreviewPlan?.pages??Array.from({length:q?.doc?.sections?.length??0},(_,i)=>i+1);
 export function ordinaryVisualTerminalSummary(job,q){
- const pages=ids(job,q),complete=[],held=[],pending=[],persistence={},publisher={};
+ const pages=ids(job,q),complete=[],held=[],pending=[],persistence={},publisher={},checkpointPublisher={};
  for(const p of pages){if(q.complete.has(p)&&q.frames.has(p)&&q.frames.get(p).partial!==true)complete.push(p);else if(q.attempted.has(p))held.push(p);else pending.push(p);
-  const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;}
- return {complete,held,pending,persistence,publisher};
+  const s=q.persistence?.get(p),c=q.publisher?.get(p);if(persistStages.has(s))persistence[p]=s;if(publisherStages.has(c))publisher[p]=c;const k=q.checkpointPublisher?.get(p);if(publisherStages.has(k))checkpointPublisher[p]=k;}
+ return {complete,held,pending,persistence,publisher,...(q.checkpointPublisher?{checkpointPublisher}:{})};
 }
 export function createCanonicalPublisherCapture({verifyOrigin,eligible}={}){
- const registered=new WeakMap(),scheduled=new WeakMap();
+ const registered=new WeakMap(),scheduled=new WeakMap(),checkpointRegistered=new WeakMap(),checkpointScheduled=new WeakMap();
  const canonical=plan=>!!plan&&hex(plan.sha)&&Number.isSafeInteger(plan.bytes)&&plan.bytes>0&&Number.isSafeInteger(plan.documentPages)&&plan.documentPages>0&&Array.isArray(plan.pages)&&typeof verifyOrigin==='function'&&!!verifyOrigin(plan.sha,plan.bytes,plan.documentPages);
  function register(plan,callback){try{if(!canonical(plan)||typeof callback!=='function'||registered.has(plan))return false;registered.set(plan,callback);return true;}catch{return false;}}
- function schedule({job,queue,page,frame,body,image,rawBody,proof,recipe,installed=false,queueCurrent,notify}={}){
+ function registerCheckpoint(plan,callback){try{if(!canonical(plan)||typeof callback!=='function'||checkpointRegistered.has(plan))return false;checkpointRegistered.set(plan,callback);return true;}catch{return false;}}
+ function schedule({job,queue,page,frame,body,image,rawBody,proof,recipe,installed=false,queueCurrent,notify}={},checkpoint=false){
   try{
-   const plan=job?.retainedPreviewPlan,callback=registered.get(plan),doc=job?.doc,section=doc?.sections?.[page-1],file=job?.file,view=section?.view;
+   const plan=job?.retainedPreviewPlan,callback=(checkpoint?checkpointRegistered:registered).get(plan),doc=job?.doc,section=doc?.sections?.[page-1],file=job?.file,view=section?.view;
    if(!callback||!canonical(plan)||!Number.isSafeInteger(page)||!plan.pages.includes(page)||!hex(recipe)||!section||!view||!Array.isArray(view.viewBox)||view.viewBox.length!==4||!view.viewBox.every(Number.isFinite)||view.viewBox[0]>=view.viewBox[2]||view.viewBox[1]>=view.viewBox[3]||![0,90,180,270].includes(view.rotation??0)||!Number.isFinite(view.userUnit??1)||(view.userUnit??1)<=0||!body||!image||!Array.isArray(section.units)||!Array.isArray(body.lines)||section.units.length!==body.lines.length||section.units.some((u,i)=>u.orig!==body.lines[i]||u.text!==body.lines[i]))return false;
-   if(typeof queueCurrent!=='function'||queueCurrent()!==true||!queue?.generation?.current()||queue.doc!==doc||doc.fileDigest!==plan.sha||doc.sections.length!==plan.documentPages||file.size!==plan.bytes||queue.frames.get(page)!==frame||!queue.complete.has(page)||!queue.attempted.has(page)||frame?.page!==page||frame.partial===true||frame.sourceOnly!==true||frame.saveVerified!==false||(frame.sourceSHA??frame.archiveReceipt?.edition)!==plan.sha||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!(frame.png instanceof Uint8Array)||!(frame.originalPNG instanceof Uint8Array)||!frame.png.length||!frame.originalPNG.length||!Array.isArray(frame.rows)||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow)||typeof proof?.current!=='function'||(installed?proof.evidence?.archiveCurrent!==true||proof.edition!==plan.sha:proof.complete!==true)||proof.evidence?.page!==page||proof.evidence.partial!==false||proof.evidence.pngSHA!==frame.pngSHA||proof.evidence.originalPNGSHA!==frame.originalPNGSHA)return false;
+   if(typeof queueCurrent!=='function'||queueCurrent()!==true||!queue?.generation?.current()||queue.doc!==doc||doc.fileDigest!==plan.sha||doc.sections.length!==plan.documentPages||file.size!==plan.bytes||queue.frames.get(page)!==frame||queue.complete.has(page)===checkpoint||!queue.attempted.has(page)||frame?.page!==page||frame.partial===true||frame.sourceOnly!==true||frame.saveVerified!==false||(frame.sourceSHA??frame.archiveReceipt?.edition)!==plan.sha||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!(frame.png instanceof Uint8Array)||!(frame.originalPNG instanceof Uint8Array)||!frame.png.length||!frame.originalPNG.length||!Array.isArray(frame.rows)||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow)||typeof proof?.current!=='function'||(checkpoint?installed||proof.complete!==false||proof.evidence!==queue.pageEvidence.get(page)||proof.evidence?.rendered!==true||frame.current?.()!==true||frame.png.length>4500000||frame.originalPNG.length>4500000:installed?proof.evidence?.archiveCurrent!==true||proof.edition!==plan.sha:proof.complete!==true)||proof.evidence?.page!==page||proof.evidence.partial!==false||proof.evidence.pngSHA!==frame.pngSHA||proof.evidence.originalPNGSHA!==frame.originalPNGSHA)return false;
    const geometry={viewBox:view.viewBox.slice(),rotation:view.rotation??0,userUnit:view.userUnit??1},evidence=queue.pageEvidence.get(page);
    if(!evidence||evidence.partial!==false||evidence.pngSHA!==frame.pngSHA||evidence.originalPNGSHA!==frame.originalPNGSHA)return false;
-   let live=true;const current=()=>{try{return live=live&&eligible?.(job,page)===true&&job.retainedPreviewPlan===plan&&job.doc===doc&&job.file===file&&doc.fileDigest===plan.sha&&doc.sections[page-1]===section&&job.sections[page-1]===rawBody&&job.imageSections[page-1]===image&&queueCurrent()===true&&queue.generation.current()===true&&queue.frames.get(page)===frame&&queue.complete.has(page)&&queue.pageEvidence.get(page)===evidence&&proof.current()===true;}catch{return live=false;}};
+   let live=true;const current=()=>{try{return live=live&&eligible?.(job,page)===true&&job.retainedPreviewPlan===plan&&job.doc===doc&&job.file===file&&doc.fileDigest===plan.sha&&doc.sections[page-1]===section&&job.sections[page-1]===rawBody&&job.imageSections[page-1]===image&&queueCurrent()===true&&queue.generation.current()===true&&queue.frames.get(page)===frame&&queue.complete.has(page)!==checkpoint&&(!checkpoint||frame.current?.()===true)&&queue.pageEvidence.get(page)===evidence&&proof.current()===true;}catch{return live=false;}};
    if(!current())return false;
-   let slots=scheduled.get(queue);if(!slots){slots=new Map();scheduled.set(queue,slots);}
-   if(slots.get(page)?.frame===frame)return false;
+   const scheduleMap=checkpoint?checkpointScheduled:scheduled;let slots=scheduleMap.get(queue);if(!slots){slots=new Map();scheduleMap.set(queue,slots);}
+   if(checkpoint?slots.has(page):slots.get(page)?.frame===frame)return false;
    const slot={frame};slots.set(page,slot);
-   const status=s=>{if(slots.get(page)!==slot)return;queue.publisher??=new Map();queue.publisher.set(page,s);try{notify?.();}catch{}};
+   const status=s=>{if(slots.get(page)!==slot)return;const field=checkpoint?'checkpointPublisher':'publisher';queue[field]??=new Map();queue[field].set(page,s);try{notify?.();}catch{}};
    status('pending');
    let read=false;const lease=Object.freeze({current,read:()=>{
     if(read||!current())return null;read=true;
     // One necessary independent copy for the explicitly supplied local
     // consumer; it cannot mutate the product's current frame or readings.
     // No PNG encoding, hashing, source scan or page assessment is repeated.
-    return {schema:'canonical-local-visual-page-capture-v1',edition:plan.sha,rawBytes:plan.bytes,documentPages:plan.documentPages,page,recipe,sourceOnly:true,localCapture:true,automaticStore:false,paintAuthority:false,saveAuthority:false,captureKind:installed?'installed-archive':'current-ordinary-visual',geometry:structuredClone(geometry),sourceUnits:section.units.map(u=>({orig:u.orig,text:u.text})),body:readingCopy(body),image:readingCopy(image),beforeSHA:frame.originalPNGSHA,afterSHA:frame.pngSHA,width:frame.canvasWidth,height:frame.canvasHeight,beforePNG:frame.originalPNG.slice(),afterPNG:frame.png.slice(),rows:structuredClone(frame.rows),layout:structuredClone(frame.layout),overflow:structuredClone(frame.overflow),evidence:structuredClone(evidence)};
+    return {schema:checkpoint?'canonical-local-provisional-visual-checkpoint-v1':'canonical-local-visual-page-capture-v1',...(checkpoint?{accepted:false,complete:false}:{}),edition:plan.sha,rawBytes:plan.bytes,documentPages:plan.documentPages,page,recipe,sourceOnly:true,localCapture:true,automaticStore:false,paintAuthority:false,saveAuthority:false,captureKind:checkpoint?'current-ordinary-provisional-visual':installed?'installed-archive':'current-ordinary-visual',geometry:structuredClone(geometry),sourceUnits:section.units.map(u=>({orig:u.orig,text:u.text})),body:readingCopy(body),image:readingCopy(image),beforeSHA:frame.originalPNGSHA,afterSHA:frame.pngSHA,width:frame.canvasWidth,height:frame.canvasHeight,beforePNG:frame.originalPNG.slice(),afterPNG:frame.png.slice(),rows:structuredClone(frame.rows),layout:structuredClone(frame.layout),overflow:structuredClone(frame.overflow),evidence:structuredClone(evidence)};
    }});
    queue.publisherWrites=(queue.publisherWrites??Promise.resolve()).then(async()=>{try{if(!current()){status('held');return;}const saved=await callback(lease);status(read&&saved===true&&current()?'persisted':'held');}catch{status('held');}});
    return true;
   }catch{return false;}
  }
- return Object.freeze({register,schedule,requested:plan=>registered.has(plan)});
+ return Object.freeze({register,schedule:input=>schedule(input,false),requested:plan=>registered.has(plan),registerCheckpoint,scheduleCheckpoint:input=>schedule(input,true),checkpointRequested:plan=>checkpointRegistered.has(plan)});
 }

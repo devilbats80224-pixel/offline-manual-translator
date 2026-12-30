@@ -61,7 +61,7 @@ function dampBufferLidProcedure(input){
  if(m)return '視需要再次浸泡並沾濕 '+sponge(m[1])+'。';
  m=input.match(/^with a dampened (UltraSOLV[®™]?) sponge,? wipe a ([1-9][0-9]?(?:”|″|")) to ([1-9][0-9]?(?:”|″|")) scrubbing area on the buffer lid$/iu);
  if(m&&m[2].slice(-1)===m[3].slice(-1)&&parseInt(m[2],10)<=parseInt(m[3],10))
-   return '用沾濕的 '+m[1].replace(/®$/u,'')+' 無塵海綿擦拭'+lid+' '+m[2]+' 到 '+m[3]+' 刷洗區。';
+   return '用沾濕的 '+m[1]+' 無塵清潔海綿擦拭'+lid+' '+m[2]+' 到 '+m[3]+' 刷洗區。';
  m=input.match(/^using (?:the|a) dampened ([1-9][0-9]{1,3} Grit) (Diamond ScrubPAD[®™]?), scrub deposition from (?:the )?moistened area on (?:the )?buffer lid [(]See Fig[.]? ([1-9][0-9]{0,2}[a-z]?)[)]$/iu);
  if(m)return '用沾濕的 '+m[1]+' 鑽石研磨墊（'+m[2]+'）刷除'+lid+'已沾濕區域的沉積物（見圖 '+m[3]+'）。';
  return null;

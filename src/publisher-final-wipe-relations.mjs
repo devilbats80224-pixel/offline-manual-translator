@@ -15,6 +15,9 @@ function dependentFinalWipePair(rows){
   const finalPair=new RegExp(['^ DURING (?:THE )?FINAL WIPE ','(?:PROCEDURE|PORTION OF (?:THE )?PROCEDURE)',' IS A CRITICAL STEP TO EFFECTIVELY REMOV(?:E|ING) PARTICLE$'].join(''),'u');
   const equipment=rows[1].match(/^DEFECTS FROM ((?:AMAT|LAM|TEL) [A-Z0-9][A-Z0-9-]{1,11}|DEGAS) CHAMBER[.]?$/u);
   if(finalPair.test(tail)&&equipment)return ['在程序最後一道擦拭階段使用 '+mat+'，是有效去除',(equipment[1]==='DEGAS'?'Degas':equipment[1])+' 腔室內粒子缺陷的關鍵步驟。'];
+  // The printed ETCH CHAMER form is independently meaningful only here,
+  // in the complete, adjacent important-note particle-defect role.
+  if(finalPair.test(tail)&&m[2]&&/^DEFECTS FROM ETCH CHAM(?:B)?ER[.]?$/u.test(rows[1]))return ['在程序最後一道擦拭階段使用 '+mat+'，是有效去除','蝕刻腔室內微粒缺陷的關鍵步驟。'];
  return null;
 }
 function group(rows){

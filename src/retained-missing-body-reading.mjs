@@ -7,6 +7,8 @@ import {guardDomainSenseDraft,admitsDomainSentence} from './domain-candidate-adm
 import {translationIssues} from './translation-quality.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
+import {renderText} from './core.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import reconstructed from './public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewed from './reviewed-complete-native-source-groups.json' with {type:'json'};
@@ -27,7 +29,7 @@ for(const g of reviewed.crossPageGroups??[])for(const r of [g.left,g.right])if(r
 export function retainedSpecialRowExcluded(edition,page,ordinal,source){
  return exclusions.get(edition+':'+page+':'+ordinal)?.has(sha(source))===true;
 }
-export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,unit,owner,context,revisionKey,unresolved,excluded,recorded,installedSourceCurrent,current,resolve}={}){
+export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,unit,owner,context,revisionKey,unresolved,excluded,recorded,qualityRejected=false,installedSourceCurrent,current,resolve}={}){
  try{
   if(!job||typeof job!=='object'||job.doc!==doc||!unit||!owner||typeof revisionKey!=='string'||typeof current!=='function'||typeof installedSourceCurrent!=='function'||typeof resolve!=='function'||unresolved!==true||excluded!==false)return null;
   const source=unit.orig,edition=doc.fileDigest,page=section.p,units=section.units,sourceSHA=sha(source);
@@ -35,7 +37,11 @@ export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,u
   // A current retained reading containing substantive translated prose
   // is not a blank. Leave its existing group/quality review intact rather
   // than blindly replacing a historical Chinese draft via inference.
-  if(typeof recorded!=='string'||recorded!==source&&recorded.trim()!==''&&/\p{Script=Han}/u.test(recorded))return null;
+  if(typeof recorded!=='string')return null;
+  if(recorded!==source&&recorded.trim()!==''&&/\p{Script=Han}/u.test(recorded)){
+   const w=printedNumericInvariant(source,recorded),concrete=guardDomainSenseDraft(source,{text:recorded}).issue||!w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.measurementsMatch||!w.unitPairsMatch||translationIssues(source,recorded,context.maintenanceContext).length||!admitsDomainSentence(source,recorded,context)||!exactBrandOrder(source,recorded);
+   if(!qualityRejected||!concrete)return null;
+  }
   let revoked=false;const live=()=>{if(revoked)return false;try{const okay=current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr==null&&section.view?.rotation===0&&owner.owner?.role==='native-extraction-source-items-only'&&owner.owner.sourceSHA===sourceSHA&&owner.current()===true&&installedSourceCurrent()===true;if(!okay)revoked=true;return okay;}catch{revoked=true;return false;}};
   if(!live())return null;
   let memo=attempts.get(job);if(!memo)attempts.set(job,memo=new WeakMap());
@@ -54,5 +60,33 @@ export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,u
   }
   const result=await prior.promise;
   return memo.get(unit)===prior&&live()?result:null;
+ }catch{return null;}
+}
+
+// Previously held or rejected source-owned normal rows may already have a
+// complete deterministic current reading. Reuse it before any provider;
+// unlike old approximate/partial target text, it is independently rendered
+// from the actual current source and checked without an inference call.
+const knownAttempts=new WeakMap();
+export async function resolveRetainedKnownBodyReading({job,doc,section,ordinal,unit,owner,terms,context,revisionKey,excluded,installedSourceCurrent,current}={}){
+ try{
+  if(!job||job.doc!==doc||!unit||!owner||!(terms instanceof Map)||typeof revisionKey!=='string'||typeof current!=='function'||typeof installedSourceCurrent!=='function'||excluded!==false)return null;
+  const source=unit.orig,edition=doc.fileDigest,page=section.p,units=section.units,sourceSHA=sha(source);
+  if(typeof source!=='string'||source!==unit.text||!/[A-Za-z]{2}/u.test(source)||/[\ufffd\u0000-\u0008]/u.test(source)||!sourceSHA||unit.tr!=null||section.view?.rotation!==0||!unit.boxes?.length||unit.boxes.some(b=>b.noOverlay===true)||printedLiteralPolicy(source,context).preserve||retainedSpecialRowExcluded(edition,page,ordinal,source))return null;
+  let revoked=false;const live=()=>{if(revoked)return false;try{const ok=current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr==null&&section.view?.rotation===0&&owner.owner?.role==='native-extraction-source-items-only'&&owner.owner.sourceSHA===sourceSHA&&owner.current()===true&&installedSourceCurrent()===true;if(!ok)revoked=true;return ok;}catch{revoked=true;return false;}};
+  if(!live())return null;
+  let memo=knownAttempts.get(job);if(!memo)knownAttempts.set(job,memo=new WeakMap());
+  const key=JSON.stringify([edition,page,ordinal,sourceSHA,owner.owner.geometrySHA]);let prior=memo.get(unit);
+  if(!prior||prior.key!==key||prior.revisionKey!==revisionKey){
+   const promise=(async()=>{
+    if(!live())return null;let invoked=false,draft;
+    try{draft=await renderText(source,terms,()=>{invoked=true;throw Error('deterministic source only');},{...context,allowSentenceRetry:false,allowInstructionRetry:false});}catch{return null;}
+    if(invoked||!live()||!draft||draft.review||draft.issue||draft.untranslated)return null;
+    const text=projectRequiredTerminology(source,draft.text,terms,{retainHeldReading:true});
+    if(typeof text!=='string'||text===source||!/\p{Script=Han}/u.test(text)||guardDomainSenseDraft(source,{text}).issue||!printedNumericInvariant(source,text).exact||translationIssues(source,text,context.maintenanceContext).length||!admitsDomainSentence(source,text,context)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||!acceptsApprovedEtchText(source,text)||!acceptsApprovedBrandText(source,text)||!live())return null;
+    return Object.freeze({text,caution:Boolean(draft.caution),review:true,sourceSHA,targetSHA:sha(text),sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false});
+   })();prior={key,revisionKey,promise};memo.set(unit,prior);
+  }
+  const result=await prior.promise;return memo.get(unit)===prior&&live()?result:null;
  }catch{return null;}
 }

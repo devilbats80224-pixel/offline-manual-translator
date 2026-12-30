@@ -305,6 +305,16 @@ function exactNoRecoveryConditioning(source,target){
  if(a.length!==1||[...target.matchAll(/(?:無須|無需|不必)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/gu)].length!==1||/(?:必須|需要|須先)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/u.test(target.replace(/(?:無須|無需|不必)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/gu,'')))return -1;
  return 1;
 }
+// A tool benefit can remove the need for a material, without prohibiting
+// its use. Bind the material alternatives and the claimed removal action;
+// count only the equivalent no-need role, not a generic negation alias.
+function exactEliminatedMaterialUse(source,target){
+ const en=source.match(/^(?:[•●]\s*)?([A-Za-z][A-Za-z0-9 ®™-]{1,80})\s*[–—-]\s*eliminates? the use of (Scotch[-‑– ]?Brite[®™]?) and\/or ceramic scrap(?:p)?ers? to remove slurry build[ -]?up from ([A-Z][A-Z0-9-]*) equipment[.]?$/iu);
+ if(!en)return 0;
+ const zh=target.match(/^(?:[•●]\s*)?(.+?)\s*[：:–—-]\s*(無須(?:再)?使用|無需(?:再)?使用|不必(?:再)?使用|省去(?:再)?使用)\s*(Scotch[-‑– ]?Brite[®™]?)\s*(?:菜瓜布|研磨布|研磨百潔布)?\s*(?:及|和|與)[／/](?:或)\s*陶瓷刮刀[，,]\s*(?:即可|便可|就能)(?:去除|清除|移除)\s*([A-Z][A-Z0-9-]*)\s*設備(?:上|中)(?:累積的|堆積的)(?:研磨液|研漿)(?:殘留物|殘留)[。.]?$/u);
+ if(!zh||!zh[1].startsWith(en[1])||approvedBrandTerm(en[2])!==approvedBrandTerm(zh[3])||zh[4]!==en[3]||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return -1;
+ return zh[2].startsWith('省去')?0:1;
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -318,7 +328,8 @@ export function conditionScreen(source,target){
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning,targetCount=operationalPolarity(target,true)+aliases;
+ const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic

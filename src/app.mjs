@@ -1,10 +1,10 @@
 import {createOrdinaryExactPublicFigureReadiness} from './ordinary-exact-public-figure-readiness.mjs';
 import {readRetrospectiveReviewedPhotoDisposition} from './retrospective-photo-reading.mjs';
 import {captureOrdinarySupplementVisualBody,currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
-import {resolveRetainedMissingBodyDraft} from './retained-missing-body-reading.mjs';
+import {resolveRetainedMissingBodyDraft,resolveRetainedKnownBodyReading} from './retained-missing-body-reading.mjs';
 import {captureNativeItemOwnershipRowsForDocument,captureNativeOwnedOrdinaryLineMemberships} from './native-item-ownership.mjs';
 import {captureOrdinaryArchiveBody,captureOrdinaryVisualReadingBody} from './ordinary-archive-body.mjs';
-import {retainedMissingReadingExclusions,projectRetainedDraftAlignment,projectRetainedDraftAlignmentPage,readRetainedReadingCoverage,readCurrentRetainedOrdinaryGroups,restoreRetainedDraftAlignmentPage,carryCurrentRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
+import {retainedMissingReadingExclusions,retainedDeterministicReadingExclusions,projectRetainedDraftAlignment,projectRetainedDraftAlignmentPage,readRetainedReadingCoverage,readCurrentRetainedOrdinaryGroups,restoreRetainedDraftAlignmentPage,carryCurrentRetainedDraftAlignmentPage} from './retained-reading-alignment.mjs';
 import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-preview.mjs';
 import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from './retained-draft-local-overrides.mjs';
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
@@ -1004,6 +1004,8 @@ async function drainSharedOrdinaryVisualCompletion(){
     q.pageEvidence.set(page,verifiedArchive?{...verifiedArchive.evidence,elapsedMs:Math.round(elapsedMs)}:inspection.evidence);
     if(visible?.current()){q.frames.set(page,visible);if(verifiedArchive?.current()||!j.publicTechnicalImagePending?.has(page)&&inspection?.complete&&inspection.current()){
       q.complete.add(page);scheduleCanonicalPageCapture(j,q,page,visible,rawBody,body,image,verifiedArchive??inspection,!!verifiedArchive);
+     }else if(inspection?.complete===false&&inspection.current()&&publisherPageCapture.checkpointRequested(j.retainedPreviewPlan)){
+      publisherPageCapture.scheduleCheckpoint({job:j,queue:q,page,frame:visible,rawBody,body,image,proof:inspection,recipe:historyRecipe(),queueCurrent:()=>ordinaryVisualCompletionStates.get(j)===q,notify:()=>{if(ordinaryVisualCompletionStates.get(j)===q)publishOrdinaryVisualCompletion(j,q);}});
      }
      q.firstMs??=Math.round(performance.now()-q.started);
      // User-controlled local history is independent of the complete page
@@ -4093,6 +4095,16 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
   const stage=[],primary=[];let kept=0,caution=row.caution;
   const result=[...row.result],unresolved=row.unresolved?[...row.unresolved]:row.lines.map(()=>false);
   const missingExcluded=retainedMissingReadingExclusions({edition:doc.fileDigest,page:s.p,row:prior.body[i]}),missingOrdinals=unresolved.flatMap((flag,k)=>flag&&!missingExcluded.has(k)?[k]:[]),missingOwners=missingOrdinals.length?captureNativeItemOwnershipRowsForDocument(doc,s.p,missingOrdinals):null;
+  const deterministicExcluded=retainedDeterministicReadingExclusions({edition:doc.fileDigest,page:s.p,row:prior.body[i]});
+  let deterministicOwners;
+  const recoveryExcluded=(k,u)=>grouped.has(k)||!!overrides.body[i][k]||!!publicTechnicalPhraseReading(technical,u)||blocked(u.text)||specialPlan.has(s.p,k)||specialPlan.rotated(s.p,k)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,u.text);
+  const getDeterministicOwner=(k)=>{
+   const priorOwner=missingOwners?.get(k);if(priorOwner)return priorOwner;
+   if(deterministicOwners===undefined){const indices=s.units.flatMap((u,n)=>!deterministicExcluded.has(n)&&(unresolved[n]||preserveInstruction(u.text)||guardDomainSenseDraft(u.text,{text:result[n]}).issue)?[n]:[]);deterministicOwners=indices.length?captureNativeItemOwnershipRowsForDocument(doc,s.p,indices):null;}
+   return deterministicOwners?.get(k);
+  };
+  const knownRecovery=(k,u)=>resolveRetainedKnownBodyReading({job:j,doc,section:s,ordinal:k,unit:u,owner:getDeterministicOwner(k),terms:termMap,context:{...context,sourceOrdinal:k},revisionKey:missingRevision,excluded:deterministicExcluded.has(k)||recoveryExcluded(k,u),installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid});
+
   for(const [k,u] of s.units.entries()){
    if(specialPlan.has(s.p,k)){
     // Preserve the exact installed reading, never reinterpret malformed
@@ -4138,15 +4150,31 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
    if(unresolved[k]&&recorded===u.text){const literal=printedLiteralPolicy(u.text,{...context,sourceOrdinal:k});if(literal.role==='verified-table-role'&&literal.approved)unresolved[k]=false;}
    if(special?.primaryOnly){primary.push({u,reading:special});kept++;continue;}
    if(unresolved[k]){
-    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:missingOwners?.get(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:unresolved[k],excluded:missingExcluded.has(k)||grouped.has(k)||!!special||!!change||blocked(u.text)||specialPlan.has(s.p,k)||specialPlan.rotated(s.p,k)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,u.text),recorded,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>resolveChanged(u.text,{manual:null},{...context,sourceOrdinal:k},u,'body-retained-missing')});
+    const known=await knownRecovery(k,u);
+    if(!valid())return null;
+    if(known){result[k]=known.text;unresolved[k]=false;caution=caution||known.caution;stage.push({u,text:known.text});continue;}
+   }
+   if(unresolved[k]){
+    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:missingOwners?.get(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:unresolved[k],excluded:missingExcluded.has(k)||grouped.has(k)||!!special||!!change||blocked(u.text)||specialPlan.has(s.p,k)||specialPlan.rotated(s.p,k)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,u.text),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>resolveChanged(u.text,{manual:null},{...context,sourceOrdinal:k},u,'body')});
     if(!valid())return null;
     if(fresh){result[k]=fresh.text;unresolved[k]=false;caution=caution||fresh.caution;stage.push({u,text:fresh.text});continue;}
     kept++;continue;
    }
    if(currentFilenameFooter(j,u,context,k,termMap,correctionSet)||verifiedInstitutionHeaderLiteral(u.text,{...context,sourceOrdinal:k})||recorded===u.text)continue;
    const checked=guardDomainSenseDraft(u.text,{text:recorded});
-   if(checked.issue||checked.untranslated){kept++;unresolved[k]=true;continue;}
-   if(preserveInstruction(u.text)&&!special&&currentReviewed!==recorded&&!await verifySavedProcedure(u.text,recorded,termMap,context)){kept++;caution=true;unresolved[k]=true;continue;}
+   const procedureHeld=preserveInstruction(u.text)&&!special&&currentReviewed!==recorded&&!await verifySavedProcedure(u.text,recorded,termMap,context);
+   if(checked.issue||checked.untranslated||procedureHeld){
+    const known=await knownRecovery(k,u);
+    if(!valid())return null;
+    if(known){result[k]=known.text;unresolved[k]=false;caution=caution||known.caution;stage.push({u,text:known.text});continue;}
+    // Only a concrete current quality failure can admit a previously Han
+    // draft to the existing one-attempt provider; mere wording difference
+    // alone is not a model reason. Source group exclusions remain intact.
+    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:getDeterministicOwner(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:true,excluded:missingExcluded.has(k)||recoveryExcluded(k,u),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>resolveChanged(u.text,{manual:null},{...context,sourceOrdinal:k},u,'body')});
+    if(!valid())return null;
+    if(fresh){result[k]=fresh.text;unresolved[k]=false;caution=caution||fresh.caution;stage.push({u,text:fresh.text});continue;}
+    kept++;caution=caution||procedureHeld;unresolved[k]=true;continue;
+   }
    stage.push({u,text:recorded});
   }
   return valid()?{row:carryCurrentRetainedDraftAlignmentPage({edition:doc.fileDigest,page:i+1,row:{...row,result,review:true,caution,unresolved},blocked:(_page,k)=>specialPlan.has(s.p,k)||grouped.has(k)}),stage,primary,technical,kept,nativeGroups}:null;
@@ -4818,14 +4846,15 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null,previewPlans
 // installed originals supplied by the caller, through normal upload/restore.
 // No new source or arbitrary external URL is accepted; omitted pages never
 // count as rendered/complete. Normal file selection remains unchanged.
-if(!__LITE__&&!fullSopOffline&&!syntheticPublic)Object.defineProperty(window,'requestRetainedPreviewPages',{configurable:false,value:async (entries,{capturePage}={})=>{
- if(!Array.isArray(entries)||!entries.length||entries.length>LIMIT||loading||running||activeBatch||!$('auto-start').checked||$('page-step').checked||capturePage!==undefined&&typeof capturePage!=='function')return false;
+if(!__LITE__&&!fullSopOffline&&!syntheticPublic)Object.defineProperty(window,'requestRetainedPreviewPages',{configurable:false,value:async (entries,{capturePage,checkpointPage}={})=>{
+ if(!Array.isArray(entries)||!entries.length||entries.length>LIMIT||loading||running||activeBatch||!$('auto-start').checked||$('page-step').checked||capturePage!==undefined&&typeof capturePage!=='function'||checkpointPage!==undefined&&typeof checkpointPage!=='function')return false;
  const plans=new Map();
  for(const e of entries){const file=e?.file;if(!(file instanceof File)||plans.has(file))return false;
   const plan=retainedPreviewPagePlan({sha:e.sha,bytes:file.size,documentPages:e.documentPages,pages:e.pages,verifyOrigin:verifiedCanonicalPublicSourceOrigin});
   if(!plan)return false;plans.set(file,plan);
  }
  if(capturePage)for(const plan of plans.values())if(!publisherPageCapture.register(plan,capturePage))return false;
+ if(checkpointPage)for(const plan of plans.values())if(!publisherPageCapture.registerCheckpoint(plan,checkpointPage))return false;
  await addFiles([...plans.keys()],{previewPlans:plans});return true;
 }});
 function queuePublicMaintenance(job){

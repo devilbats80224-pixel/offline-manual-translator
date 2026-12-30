@@ -37,3 +37,19 @@ test('actual application wires explicit plan registration, terminal persistence 
  const a=s.indexOf('onProgress:async frame=>'),b=s.indexOf('},workerObserve:',a);assert.doesNotMatch(s.slice(a,b),/scheduleCanonicalPageCapture/);
  assert.match(s.slice(b),/inspection\?\.complete[\s\S]{0,1000}scheduleCanonicalPageCapture/);
 });
+test('passive explicitly requested provisional frame checkpoint cannot become an accepted capture',async()=>{
+ const x=fixture(),records=[],p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});
+ x.queue.complete.clear();x.proof.complete=false;x.frame.overflow=[{source:'Source',state:'held'}];
+ p.register(x.plan,()=>assert.fail('held reached complete callback'));
+ assert.equal(p.registerCheckpoint(x.plan,lease=>{const r=lease.read();assert.equal(lease.read(),null);records.push(r);r.beforePNG[0]=9;return true}),true);
+ assert.equal(p.schedule(x),false);assert.equal(p.scheduleCheckpoint(x),true);assert.equal(p.scheduleCheckpoint(x),false);await x.queue.publisherWrites;
+ assert.equal(records.length,1);assert.equal(records[0].schema,'canonical-local-provisional-visual-checkpoint-v1');assert.equal(records[0].accepted,false);assert.equal(records[0].complete,false);assert.equal(records[0].paintAuthority,false);assert.equal(records[0].saveAuthority,false);assert.equal(records[0].automaticStore,false);assert.equal(x.frame.originalPNG[0],1);
+ const e=api.ordinaryVisualTerminalSummary(x.job,x.queue);assert.deepEqual(e.complete,[]);assert.deepEqual(e.held,[1,3]);assert.equal(e.checkpointPublisher[1],'persisted');assert.deepEqual(e.publisher,{});
+});
+test('provisional checkpoints hold fabricated, unselected, stale, partial, complete or foreign input; no callback without explicit opt-in',async()=>{
+ for(const mutate of [x=>x.queue.complete.add(1),x=>x.proof.complete=true,x=>x.proof.evidence={...x.proof.evidence},x=>x.frame.current=()=>false,x=>x.proof.current=()=>false,x=>x.frame.partial=true,x=>x.page=2,x=>x.job.file.size++,x=>x.queue.generation.current=()=>false,x=>x.job.sections[0]={...x.rawBody},x=>x.eligible=false]){
+  const x=fixture();x.queue.complete.clear();x.proof.complete=false;let seen=0;const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>x.eligible!==false});p.registerCheckpoint(x.plan,()=>{seen++;return true});mutate(x);assert.equal(p.scheduleCheckpoint(x),false);assert.equal(seen,0);
+ }
+ const x=fixture();x.queue.complete.clear();x.proof.complete=false;const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});assert.equal(p.scheduleCheckpoint(x),false);
+ let received;p.registerCheckpoint(x.plan,lease=>{x.frame.current=()=>false;received=lease.read();return true});assert.equal(p.scheduleCheckpoint(x),true);await x.queue.publisherWrites;assert.equal(received,null);assert.equal(x.queue.checkpointPublisher.get(1),'held');
+});

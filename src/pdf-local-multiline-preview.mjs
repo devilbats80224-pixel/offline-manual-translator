@@ -178,7 +178,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig,translated=committedTarget,boxes=unit?.boxes;
-  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>6||boxes.some(b=>b.noOverlay||!b.text||b.h<6||b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
+  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>6||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
   if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||viewport.scale>1.8||viewport.rotation!==0)return hold("viewport");
@@ -189,15 +189,27 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!trace||trace.modes.length||!current())return hold("trace");
   const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
   if(membership){const callerCurrent=current;current=()=>callerCurrent()&&membership.current();}
+  // A larger ordinary heading is admissible only from the genuine current
+  // source scene and exact raw owner; the same strict native height limit
+  // remains in every other route. No source or graphic protection is relaxed.
+  if(boxes.some(b=>!ordinaryLocalSourceLineHeightAllowed(b,membership?.current()&&ordinaryScene?ordinaryScene:null)))return hold("source-height");
   const scopes=boxes.map(scope),groups=[],selectedRaw=[],rawLines=[],allShows=[];
   for(const [i,b] of boxes.entries()){
    const found=membership?.lines[i]??items.flatMap((v,n)=>v.str?.trim()===b.text.trim()&&v.transform?.length===6&&Math.abs(v.transform[4]-b.x)<.05&&Math.abs(v.transform[5]-b.y)<.05&&Math.abs(v.width-b.w)<.05&&Math.abs(v.height-b.h)<.05?[n]:[]);
    if(!found.length||!membership&&found.length!==1||found.some(n=>selectedRaw.includes(n)))return hold("raw-line");
-   const match=matchBoundedNativeLineShows(trace.out,scopes[i],b.text,{microIdentity:true});if(match?.length!==1)return hold("show-match");
+   let refusal,detail,match=matchBoundedNativeLineShows(trace.out,scopes[i],b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
+   // Only the independently owned raised/lowered literal can extend the
+   // nominal line scope. The shared exact matcher rejects foreign glyphs.
+   if(ordinaryScene&&membership?.current()&&match?.length===0&&refusal==='m7'&&detail==='n10'){
+    const shifted=matchOwnedShiftedNativeLineShows(trace.out,scopes[i],b,items,found);
+    if(shifted){scopes[i]=shifted.scope;match=shifted.matches;}
+   }
+   if(match?.length!==1)return hold("show-match");
    const shows=match[0].map(n=>trace.out[n]),identity=compileNativeMicroUnitIdentity(b.text);if(shows.some(s=>!s.eligible)||identity?.differences(shows.map(s=>s.text).join(''))!==0)return hold("show-identity");
    groups.push(shows.map(s=>s.i));allShows.push(...shows);rawLines.push(found);selectedRaw.push(...found);
   }
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1]))return null;
+  if(ordinaryScene&&membership?.current()){note("source-lines-current");if(!current())return hold("source-current");}
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks)return hold("marks");
   const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
   const native=ordinaryScene?geometry?.native:atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=ordinaryScene?geometry?.raster:rasterBounds(list,OPS);

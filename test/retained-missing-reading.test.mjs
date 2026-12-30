@@ -10,11 +10,11 @@ import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
 import {bindNativeItemOwnershipDocument,captureNativeItemOwnershipRowsForDocument} from '../src/native-item-ownership.mjs';
 import {createHash} from 'node:crypto';
-import {resolveRetainedMissingBodyDraft} from '../src/retained-missing-body-reading.mjs';
+import {resolveRetainedMissingBodyDraft,resolveRetainedKnownBodyReading} from '../src/retained-missing-body-reading.mjs';
 const en='Keep the chamber dry for 5 minutes.',zh='使腔室保持乾燥 5 分鐘。';
 async function fixture(source=en){
  const pdf=await PDFDocument.create({updateMetadata:false}),font=await pdf.embedFont(StandardFonts.Helvetica);
- pdf.addPage([400,200]).drawText(source,{x:30,y:100,font,size:12});
+ pdf.addPage([Math.max(400,source.length*8),200]).drawText(source,{x:30,y:100,font,size:12});
  const bytes=await pdf.save(),edition=createHash('sha256').update(bytes).digest('hex'),task=getDocument({data:bytes.slice(),verbosity:VerbosityLevel.ERRORS}),pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS});
  const sections=[section],doc={fileDigest:edition,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},unit=section.units[0],owner=captureNativeItemOwnershipRowsForDocument(doc,1,[0])?.get(0);assert.equal(unit.orig,source);assert.ok(owner?.current());
  let active=true,calls=0;const job={doc};
@@ -53,4 +53,25 @@ test('literal and damaged or rotated source never dispatch an ordinary model',as
  const u=f.args.unit,original=u.orig;u.orig=u.text=original+'\ufffd';assert.equal(await resolveRetainedMissingBodyDraft({...f.args,recorded:u.orig}),null);assert.equal(f.calls(),0);
  }finally{await f.close();}
  const r=await fixture();try{r.args.section.view.rotation=90;assert.equal(await resolveRetainedMissingBodyDraft(r.args),null);assert.equal(r.calls(),0);}finally{await r.close();}
+});
+
+import installedPack from '../src/public-draft-result-pack.json' with {type:'json'};
+import {parseGlossary,glossarySeed} from '../src/core.mjs';
+test('four actual retained body source rows obtain deterministic current readings from actual native owner without new provider requests',async()=>{
+ for(const [id,page,ordinal] of [['foamtec-09',3,14],['foamtec-19',2,13],['foamtec-20',2,15],['foamtec-20',5,9]]){
+  const p=installedPack.find(x=>x.id===id),row=p.body[page-1],source=row.lines[ordinal],f=await fixture(source);
+  try{
+   const args={...f.args,terms:parseGlossary(glossarySeed),context:{...f.args.context,nativePageLines:row.lines,sourceOrdinal:ordinal},recorded:row.result[ordinal]};
+   const result=await resolveRetainedKnownBodyReading(args);assert.ok(result,id+' p'+page);assert.equal(f.calls(),0);assert.equal(result.sourceOnly,true);assert.equal(result.paintAuthority,false);assert.equal(await resolveRetainedKnownBodyReading(args),result);
+   if(id==='foamtec-20'&&page===2){assert.ok(result.text.includes('豐美國際'));assert.ok(!/。\s*水$/u.test(result.text));}
+   f.revoke();assert.equal(await resolveRetainedKnownBodyReading(args),null);
+  }finally{await f.close();}
+ }
+});
+test('a semantically accepted historical Han draft cannot cause provider work, but a concretely changed printed value may make exactly one current attempt',async()=>{
+ const f=await fixture();try{
+  assert.equal(await resolveRetainedMissingBodyDraft({...f.args,recorded:zh,qualityRejected:true}),null);assert.equal(f.calls(),0);
+  const args={...f.args,recorded:'使腔室保持乾燥 6 分鐘。',qualityRejected:true};
+  assert.ok(await resolveRetainedMissingBodyDraft(args));assert.ok(await resolveRetainedMissingBodyDraft(args));assert.equal(f.calls(),1);
+ }finally{await f.close();}
 });
