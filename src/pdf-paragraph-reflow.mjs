@@ -63,7 +63,7 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null}={}){
+  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.length>3000||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
@@ -139,7 +139,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
      // bounds within the available line. No repeated canvas paint occurs.
      for(const dy of targetInkVacant?[0,-.5,-1,-1.5,-2,.5,1,1.5,2]:[0]){
       const b=baseline+dy,q=[x+best.left-.75,b-desc-.75,x+best.right+.75,b+asc+.75],ink=[x+best.left,b-best.descent,x+best.right,b+best.ascent];
-      if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||targetInkVacant&&(!rect(ink)||targetInkVacant(ink)!==true)||unowned(q,sourceScopes).some(q=>isVacant(q)!==true))continue;
+      if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||targetInkVacant&&(!rect(ink)||targetInkVacant(ink)!==true)||(!ordinaryActualInkVacancy||!targetInkVacant)&&unowned(q,sourceScopes).some(q=>isVacant(q)!==true))continue;
       y=b;scope=q;break;
      }
      if(!scope)break;

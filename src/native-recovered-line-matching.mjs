@@ -58,11 +58,15 @@ export function matchOwnedShiftedNativeLineShows(rows,scope,b,raw,indices){
  try{
  const items=selectedRawItems(raw,indices,b?.text);if(!items||!rect(scope)||!Number.isFinite(b.y)||!Number.isFinite(b.h)||b.h<=0)return null;
  const voiced=items.filter(r=>normal(r.str)),rects=voiced.map(rawRect);if(rects.some(q=>!q))return null;
- if(!voiced.some(r=>r.transform[5]===b.y&&r.height>=b.h*.8))return null;
+ // Grouped line height can include the actual raised trademark itself.
+ // Derive the base from the independently owned baseline raw items, not
+ // the inflated aggregate height. A genuine same-row base is mandatory.
+ const baseRuns=voiced.filter(r=>Math.abs(r.transform[5]-b.y)<=.025),baseHeight=Math.max(0,...baseRuns.map(r=>r.height));
+ if(!baseHeight)return null;
  const expanded=scope.slice(),extended=[];
  for(const [j,q] of rects.entries()){
   if(inside(q,scope))continue;
-  const r=voiced[j];if(q[0]<scope[0]-.25||q[2]>scope[2]+.25||r.height>=b.h*.8||r.transform[5]===b.y||Math.abs(r.transform[5]-b.y)>b.h*.65||! /^(?:[0-9]+|[®™°*†‡])$/u.test(normal(r.str)))return null;
+  const r=voiced[j];if(q[0]<scope[0]-.25||q[2]>scope[2]+.25||r.height>=baseHeight*.8||Math.abs(r.transform[5]-b.y)<=.025||Math.abs(r.transform[5]-b.y)>baseHeight*.65||! /^(?:[0-9]+|[®™°*†‡])$/u.test(normal(r.str)))return null;
   expanded[1]=Math.min(expanded[1],q[1]);expanded[3]=Math.max(expanded[3],q[3]);extended.push({r,q});
  }
  if(!extended.length)return null;

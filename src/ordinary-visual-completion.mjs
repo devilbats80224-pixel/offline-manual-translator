@@ -34,15 +34,15 @@ export async function runOrdinaryVisualCompletion({pages,controller,costAt,captu
 const visualNorm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
 const physicalBoxes=boxes=>Array.isArray(boxes)&&boxes.length>0&&boxes.every(b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3]);
 export function ordinaryVisualBodyCoverage(rows,body){
- const matched=new Map(),search=new Set(),valid=i=>Number.isSafeInteger(i)&&i>=0&&i<(body?.lines?.length??0);
+ const matched=new Map(),sourceSearch=new Set(),valid=i=>Number.isSafeInteger(i)&&i>=0&&i<(body?.lines?.length??0);
  for(const row of rows??[]){
   const members=row?.memberOrdinals??[row?.rowId];
   if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length||!members.includes(row.rowId)||!members.every(valid)||!physicalBoxes(row.boxes)||typeof row.source!=='string'||typeof row.translation!=='string'||visualNorm(row.source)!==visualNorm(members.map(i=>body.lines[i]).join(' ')))continue;
-  members.forEach(i=>search.add(i));
+  members.forEach(i=>sourceSearch.add(i));
   if(visualNorm(row.translation)!==visualNorm(members.map(i=>body.result?.[i]).join(' ')))continue;
   for(const i of members)matched.set(i,matched.has(i)?null:row);
  }
- return {matched,search};
+ return {matched,sourceSearch,search:new Set([...matched].filter(([,row])=>row).map(([i])=>i))};
 }
 function ordinaryVisualBlockStatus(frame,body,image,nativeSection){
  const coverage=ordinaryVisualBodyCoverage(frame?.rows,body),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[];
@@ -134,7 +134,7 @@ function visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retaine
  const retained=Array.isArray(retainedReading)?retainedReading.filter(g=>g?.current?.()===true&&g.page===page&&Array.isArray(g.indices)&&g.indices.every(i=>bodyUnknown.includes(i))):[],known=new Set(),review=new Set(),literal=new Set(),placement=new Set();
  for(const g of retained){const set=g.disposition==='reading-complete'?known:g.disposition==='reading-needs-review'?review:g.disposition==='literal'?literal:null;if(!set)continue;for(const i of g.indices){set.add(i);if(!blocks.coverage.matched.get(i))placement.add(i);}}
  const translationMissing=bodyUnknown.filter(i=>!known.has(i)&&!review.has(i)&&!literal.has(i));
- return {bodyTranslationMissing:translationMissing.slice(0,256),retainedReadingComplete:[...known],retainedReadingNeedsReview:[...review],retainedPrintedLiteral:[...literal],retainedPlacementPending:[...placement],page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:!!frame,partial:frame?.partial===true,...(frame&&/^[a-f0-9]{64}$/u.test(frame.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(frame.originalPNGSHA??'')?{pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:frame.canvasWidth,height:frame.canvasHeight}:{}),bodyUnresolved:bodyUnknown.slice(0,256),imageUnresolved:imageUnknown.slice(0,256),bodyPlaced:placed.slice(0,256),bodySearchCovered:covered.slice(0,256),bodyPlacementMissing:blocks.bodyMissing.slice(0,256),bodyReadingHeld:blocks.bodyReadingHeld.slice(0,256),imageReadingHeld:blocks.imageReadingHeld.slice(0,256),imagePlacementMissing:blocks.imageMissing.slice(0,256),imageReviewHeld:blocks.reviewHeld,counts:{bodyUnresolved:bodyUnknown.length,imageUnresolved:imageUnknown.length,bodyPlaced:placed.length,bodySearchCovered:covered.length,holds:holdCount},holds,stages:stages.slice(0,48)};
+ return {bodyTranslationMissing:translationMissing.slice(0,256),retainedReadingComplete:[...known],retainedReadingNeedsReview:[...review],retainedPrintedLiteral:[...literal],retainedPlacementPending:[...placement],page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:!!frame,partial:frame?.partial===true,...(frame&&/^[a-f0-9]{64}$/u.test(frame.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(frame.originalPNGSHA??'')?{pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:frame.canvasWidth,height:frame.canvasHeight}:{}),bodyUnresolved:bodyUnknown.slice(0,256),imageUnresolved:imageUnknown.slice(0,256),bodyPlaced:placed.slice(0,256),bodySearchCovered:covered.slice(0,256),bodySourceSearchCovered:[...blocks.coverage.sourceSearch].sort((a,b)=>a-b).slice(0,256),bodyPlacementMissing:blocks.bodyMissing.slice(0,256),bodyReadingHeld:blocks.bodyReadingHeld.slice(0,256),imageReadingHeld:blocks.imageReadingHeld.slice(0,256),imagePlacementMissing:blocks.imageMissing.slice(0,256),imageReviewHeld:blocks.reviewHeld,counts:{bodyUnresolved:bodyUnknown.length,imageUnresolved:imageUnknown.length,bodyPlaced:placed.length,bodySearchCovered:covered.length,holds:holdCount},holds,stages:stages.slice(0,48)};
 }
 // Partial progress is an already captured current visual snapshot, not a
 // semantic/placement assessment. Do not project the source or classify the

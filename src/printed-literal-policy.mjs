@@ -1,3 +1,4 @@
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 // Whole source roles, not a general English/no-English classifier. Only a
@@ -49,13 +50,33 @@ export function verifiedInstitutionHeaderLiteral(source,{documentDigest=null,sou
  return lines[0]==='RIT'&&lines[1]===title&&lines[sourcePage===1?8:5]===institution&&
   ['RIT',title,institution].every(x=>lines.filter(line=>line===x).length===1);
 }
+// A printed chamber letter on its own physical line is not a general
+// alphabet label. Bind actual adjacent original owner, the same authored
+// face and numbered hanging row, plus an independent same-page full name.
+export function verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageView,nativePageRotation,nativeSectionRef}={}){
+ try{
+  if(!/^[A-Z][.]$/u.test(source)||!Number.isSafeInteger(sourceOrdinal)||sourceOrdinal<1||nativePageRotation!==0||nativeSectionRef?.p!==sourcePage||
+    nativeSectionRef.units!==nativePageUnits||nativeSectionRef.view!==nativePageView||nativePageView?.rotation!==0||!Array.isArray(nativePageUnits)||!Array.isArray(nativePageLines)||
+    nativePageUnits.length!==nativePageLines.length||nativePageUnits.some((u,n)=>u.orig!==u.text||u.orig!==nativePageLines[n])||nativePageLines[sourceOrdinal]!==source)return false;
+  const prev=nativePageUnits[sourceOrdinal-1],now=nativePageUnits[sourceOrdinal],a=prev.boxes?.at(-1),b=now.boxes?.[0];
+  if(!/^\d+(?:\.\d+)+\s+[^.!?]{8,220}\bfor Chamber$/u.test(prev.orig)||now.boxes?.length!==1||a?.noOverlay===true||b?.noOverlay===true||
+   ![a?.x,a?.y,a?.w,a?.h,b?.x,b?.y,b?.w,b?.h].every(Number.isFinite)||typeof a.styleRuns?.at(-1)?.fontName!=='string'||!b.styleRuns?.length||!b.styleRuns.every(r=>r.fontName===a.styleRuns.at(-1).fontName))return false;
+  const h=b.h,gap=a.y-b.y,indent=b.x-a.x;
+  if(h<8||h>18||Math.abs(a.h-h)>.6||gap<h*1.08||gap>h*1.35||indent<h*1.5||indent>h*4.2||b.w<h*.4||b.w>h*1.6)return false;
+  const full='Chamber '+source[0],near=nativePageLines.slice(Math.max(0,sourceOrdinal-4),sourceOrdinal+5);
+  if(!near.some(t=>t.includes(full)&&!/[A-Za-z0-9]/u.test(t[t.indexOf(full)+full.length]??'')))return false;
+  const proof=nativeItemOwnershipForPage(nativeSectionRef),left=proof?.rows[sourceOrdinal-1],right=proof?.rows[sourceOrdinal];
+  return left?.role==='native-extraction-source-items-only'&&right?.role==='native-extraction-source-items-only'&&left.indices.length>0&&right.indices.length>0&&right.indices[0]>left.indices.at(-1)&&right.indices[0]-left.indices.at(-1)<=3;
+ }catch{return false;}
+}
 export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null,nativeDocumentRef=null,nativeSectionRef=null}={}){
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
- if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView}))role='verified-public-filename-footer';
+ if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-public-filename-footer';
+ if(!role&&verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-chamber-letter-suffix';
  if(!role&&unscopedPrintedSymbol(source)){role='unscoped-symbol';approved=false;}
  if(!role&&pureNumber.test(t))role='printed-number';
  if(!role&&Array.isArray(nativePageLines)&&readPublisherLiteralTable(source,nativePageLines)===source)role='verified-table-role';

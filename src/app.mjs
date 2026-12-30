@@ -232,7 +232,7 @@ function currentFilenameFooter(job,unit,context,index,terms,correctionSet=correc
   if(!doc||!data(doc,'renderComparison')||doc!==data(context,'nativeDocumentRef')||section!==data(context,'nativeSectionRef')||data(doc,'fileDigest')!==data(context,'documentDigest')||data(section,'p')!==page||view!==data(context,'nativePageView')||data(view,'rotation')!==data(context,'nativePageRotation')||corrections!==correctionSet||data(units,String(index))!==unit||units!==data(context,'nativePageUnits')||typeof source!=='string')return false;
   // The explicit ordinal is supplied by the caller; do not spread an
   // arbitrary context object or invoke an accessor while verifying it.
-  const proofContext={documentDigest:data(context,'documentDigest'),sourcePage:page,sourceOrdinal:index,nativePageLines:data(context,'nativePageLines'),nativePageUnits:units,nativePageRotation:data(view,'rotation'),nativePageView:view};
+  const proofContext={documentDigest:data(context,'documentDigest'),sourcePage:page,sourceOrdinal:index,nativePageLines:data(context,'nativePageLines'),nativePageUnits:units,nativePageRotation:data(view,'rotation'),nativePageView:view,nativeSectionRef:section};
   return verifiedPublicFilenameFooterLiteral(source,proofContext)&&!reviewedMemoryOverridePresent(correctionSet,memoryScopeFor(job),fileCorrectionScope(scopeFor(job),doc.fileDigest),source)&&!sourceConflictFor(source,job.docConsumables,terms)&&
    findScopedCorrection(correctionSet,memoryScopeFor(job),source)===null&&findScopedCorrection(correctionSet,fileCorrectionScope(scopeFor(job),doc.fileDigest),source)===null;
  }catch{return false;}

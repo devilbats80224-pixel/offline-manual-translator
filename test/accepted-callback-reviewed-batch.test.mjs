@@ -11,8 +11,8 @@ function exactCurrentAfter(p,a){
  const q=readRetainedSearchablePage(p,a.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(c.productMountedAfterCorrection,false);
  return c.afterSHA;
 }
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
-test('all 26 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5,7],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
+test('all 27 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -28,7 +28,7 @@ test('all 26 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[26,336,1,16]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[27,353,1,18]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
@@ -169,4 +169,11 @@ test('eleventh Fo07p9 exact original camera literals and printed 360 Grit stay c
  assert.deepEqual(q.images.lines,['2007/05/28 16:42','2007/05/28 16:43']);assert.deepEqual(q.images.lines,q.images.result);assert.equal(q.images.imageReview.graphicSourceUnknown,0);assert.ok(q.body.result[6].includes('HT4536D 360 Grit'));
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[8],image=prior.images[8];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[8].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'03f6a8ced3856e9c28b30bdf62b495aef36c4692df43dd71b798ab547d64abfc');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,10);
  const wrong=structuredClone(p);wrong.images[8].lines[0]+='0';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
+});
+
+test('twelfth Fo34p7 actual original images, 1350 and 280 Grit, first IPA and possible-unreachable source qualifier stay exact',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-34'),page=7,q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,17);assert.equal(q.record.photos.length,3);assert.ok(q.record.photos.every(x=>x.changedPixels===0));
+ assert.match(q.body.result[6],/可能無法觸及/);assert.match(q.body.result[12],/異丙醇（IPA）/);assert.ok(q.body.result.some(x=>x.includes('1350 Grit'))&&q.body.result.some(x=>x.includes('280 Grit')));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[6],image=prior.images[6];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[6].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'1e769e991541bfb51bb9baa534f9f9442efbdaab9da9567add290715856c2cd3');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,17);
+ const wrong=structuredClone(p);wrong.body[6].lines[6]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
 });

@@ -9,7 +9,7 @@ import {readScopedVerifiedCatalogueLabel} from './scoped-lexical-resolution.mjs'
 import {readClosedOcrWholeMeaning} from './ocr-closed-context.mjs';
 import {nativeItemOwnershipForDocument,nativeTypedRoleOwnershipForDocument} from './native-item-ownership.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
-import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral} from './printed-literal-policy.mjs';
+import {renderPrintedPageLabel,printedSafeLabelRole,printedLiteralPolicy,printedNumericInvariant,unscopedPrintedSymbol,verifiedInstitutionHeaderLiteral,verifiedNativeChamberSuffixLiteral} from './printed-literal-policy.mjs';
 import {equipmentModelSpans,catalogModelSpans,exactCatalogModelLabel} from './domain-source-sense.mjs';
 import {publicTechnicalPhraseForSource} from './public-technical-phrases.mjs';
 import {defaultTerms} from './glossary.mjs';
@@ -39,7 +39,7 @@ import {renderControlSettings,renderMeasurementField} from './control-settings.m
 import {contextualTerms} from './contextual-terms.mjs';
 import {translationIssues,maintenancePM} from './translation-quality.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
-import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,renderCleaningGrammar} from './supply-labels.mjs';
+import {readSupplyLabel,readCleaningCaption,readComparisonFigureCaption,readBoundDepositionRemovalFigure,readBoundMaintenanceFigureCaption,renderCleaningGrammar} from './supply-labels.mjs';
 import {readReviewedContextualLabel} from './reviewed-contextual-labels.mjs';
 import {readVerifiedRinseOutcome} from './rinse-outcome.mjs';
 import {readMaintenanceMethodContinuation} from './maintenance-method-continuation.mjs';
@@ -731,7 +731,7 @@ export async function renderText(source,terms,call,options={}){
  options={...options,[compactRetryBudgetKey]:options[compactRetryBudgetKey]??{used:false}};
  // Exact printed equipment identity is not a translated sentence or an
  // automatically reusable relation, even if a historical draft says otherwise.
- if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options))return {text:source,caution:false,review:false};
+ if(printedSafeLabelRole(source)==='known-equipment-model'||verifiedInstitutionHeaderLiteral(source,options)||verifiedPublicFilenameFooterLiteral(source,options)||verifiedNativeChamberSuffixLiteral(source,options))return {text:source,caution:false,review:false};
  const reviewed=publicTechnicalPhraseForSource(options.publicTechnicalToken,source,options,terms);
  if(reviewed)return guardDomainSenseDraft(source,{text:reviewed.text,caution:preserveInstruction(source),review:true,verifiedProcedure:false,sourceOnlyCandidate:true});
  const catalogueLabel=readScopedVerifiedCatalogueLabel(source,terms);
@@ -1201,7 +1201,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     // inference. Never allow generated text to replace a qualified draft or
     // add permission. The neighboring restriction is translated separately.
     if(deposition?.conflict)return {text:'圖 '+formatFigures(caption[1])+'：'+deposition.draft,caution:true,review:true,untranslated:false,issue:'source-context-conflict'};
-    const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
+    const known=typeof rps==='string'?rps:rps?.conflict?null:deposition??readBoundMaintenanceFigureCaption(source,caption[1],caption[2],nativePageLines,terms)??readComparisonFigureCaption(caption[2])??readCleaningCaption(caption[2]);
     if(known)return {text:'圖 '+formatFigures(caption[1])+'：'+known,caution,review:false};
     let body;
     try{body=await renderText(caption[2],terms,call,{maintenanceContext:fromPage,documentMaintenanceContext,allowSentenceRetry,allowInstructionRetry,chamberScope,verifiedFailedAnchorRetry,modelFailureProbe:childLocalBodyFailureProbe(modelFailureProbe,'caption-body'),[compactRetryBudgetKey]:compactBudget});}

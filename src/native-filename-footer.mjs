@@ -2,6 +2,7 @@
 // A syntactically similar filename or a bare digest is not literal authority.
 import catalog from './native-filename-footer-catalog.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {readNativeSeedLegacyOwnerMap} from './native-page-text.mjs';
 const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const dense=(a,n)=>Array.isArray(a)&&Object.getPrototypeOf(a)===Array.prototype&&own(a,'length')===n&&Reflect.ownKeys(a).length===n+1&&Array.from({length:n},(_,i)=>own(a,String(i))!==undefined).every(Boolean);
 const finite=v=>typeof v==='number'&&Number.isFinite(v);
@@ -63,9 +64,24 @@ function nativeGraph(context,r){
 // Live product native group: full viewport/ordered source+geometry, exact
 // selected bottom-band box and no other intersecting source. No paint or
 // learning authority; every caller rechecks before its own commit.
+function exactFooterGraph(source,context){
+ const r=publicFilenameFooterSource(source,context);if(!r)return false;
+ const graph=nativeGraph(context,r);return !!graph&&sha(JSON.stringify(graph.selected))===r.boxSHA&&sha(JSON.stringify(graph.projection))===r.nativeGraphSHA;
+}
 export function verifiedPublicFilenameFooterLiteral(source,context={}){
  try{
-  const r=publicFilenameFooterSource(source,context);if(!r)return false;
-  const graph=nativeGraph(context,r);return !!graph&&sha(JSON.stringify(graph.selected))===r.boxSHA&&sha(JSON.stringify(graph.projection))===r.nativeGraphSHA;
+  if(exactFooterGraph(source,context))return true;
+  // An independently recovered native paragraph may have changed the page
+  // graph while the original footer owner is byte-for-byte unchanged.
+  // Use only the parser's private raw-member remap, not caller skeletons,
+  // filename shape, old ordinal or historical text alone.
+  const section=own(context,'nativeSectionRef'),page=own(context,'sourcePage'),i=own(context,'sourceOrdinal'),units=own(context,'nativePageUnits'),lines=own(context,'nativePageLines'),view=own(context,'nativePageView');
+  if(!section||own(section,'p')!==page||own(section,'units')!==units||own(section,'view')!==view||own(context,'nativePageRotation')!==0||
+   !Number.isSafeInteger(i)||!dense(units,units?.length)||!dense(lines,units.length)||lines[i]!==source||lines.filter(x=>x===source).length!==1||units.some((u,n)=>own(u,'orig')!==lines[n]||own(u,'text')!==lines[n]))return false;
+  const proof=readNativeSeedLegacyOwnerMap(section);if(!proof?.current())return false;
+  const legacy=proof.legacy,priorLines=legacy.units.map(u=>u.orig),old=priorLines.flatMap((v,n)=>v===source?[n]:[]);
+  if(old.length!==1||proof.map(old)?.[0]!==i||!proof.current())return false;
+  const prior={documentDigest:own(context,'documentDigest'),sourcePage:page,sourceOrdinal:old[0],nativePageLines:priorLines,nativePageUnits:legacy.units,nativePageRotation:legacy.view.rotation,nativePageView:legacy.view};
+  return exactFooterGraph(source,prior)&&proof.current()&&proof.map(old)?.[0]===i&&proof.current();
  }catch{return false;}
 }

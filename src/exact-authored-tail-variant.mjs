@@ -2,12 +2,14 @@
 // owners. The captured original pack and whole-document skeleton/archives
 // remain immutable. This is not native source, paint, learning or Save authority.
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import clockPin from './exact-authored-clock-source-pin.json' with {type:'json'};
+import {isPdfAuthoredAdjacentClock} from './pdf-grouping.mjs';
 import supplierPins from './exact-authored-supplier-source-pins.json' with {type:'json'};
 import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
 import temperaturePins from './exact-authored-temperature-range-pins.json' with {type:'json'};
 import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
 import {nativeLineSourceProjection,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from './native-item-ownership.mjs';
-import {readNativeRecoveredLegacyOwnerMap,readNativePreSopHeadingOwnerMap} from './native-page-text.mjs';
+import {readNativeRecoveredLegacyOwnerMap,readNativePreSopHeadingOwnerMap,readNativePreClockOwnerMap} from './native-page-text.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const pins=[
  {edition:'e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3',identity:'0864348a288f0ec17afa224e7e00eb60b0a8893b84d012264f9d1dfeef291394',bytes:1433086,page:5,count:9,oldPage:'d967cc8ac8baa06f1f428cbdb1e265300f09e51f92bbc18af3b50428a7224e3e',oldSkeleton:'2e60e165b8ae4c97ecb3207568001c0f2965614e82032548b196f9c2b96bf214',oldSource:'87191298c54f1424b167000914e60ff55787f1276b6cfcd615ccfae1f3ed6350',currentSource:'fed6d3a3367f3fdc6fa1a215d83bd4c9e0aea18f90d9cc492ff386d7a67b6b2e',ordinal:5,oldCount:13,rawCount:48,rawGraph:'72eee8422f6ba42ae8d84f76b6023e7f35b51bcabfab6f5af68cd4c27ee4dac1',oldOwners:[[12,14,16,17]],owner:[12,14,16,17,18],tail:{str:'& 16)',transform:[12,0,0,12,126,662.2199999999999],width:29.559600000000035,height:12},oldTargets:['持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件 其餘區域（見圖 14、15）。'],target:'持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件其餘區域（見圖 14、15、16）。'},
@@ -17,7 +19,7 @@ const pins=[
  {"edition":"fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f","identity":"eeef45b1c54e55e1d2bdc76078497122e48cb0b0cce0c656fff8b44c4eb90de3","bytes":342075,"page":3,"count":4,"oldPage":"79b0c1cf725a2eda756a03be4fa2637212a96904a2307f644490f421c32ecf06","oldSkeleton":"78e7ba36a39a76614fadd2ae148af63abf71917776ef660cea72e2eb60b52504","oldSource":"20108e1e1a624631a94d045338ce4cc46c048eb2e986b6dae43a51b54aa706cf","currentSource":"728f9be1b461c84c2928584e6ccd230c06fa319024f9af01a8a2e1257ad5c045","ordinal":10,"oldCount":20,"rawCount":102,"rawGraph":"049713248445fa26469608549c4392a4513546c6078940507517a01a3d013102","oldOwners":[[31,32,33,34],[35]],"owner":[31,32,33,34,35],"tail":{"str":"DEFECTS","transform":[11.2898,0,0,11.2898,280.08073254,447.83919768000004],"width":50.5037913199999,"height":11.2898},"tailBoxWidth":50.50379131999989,"oldTargets":["在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒的關鍵步驟。","防禦"],"target":"在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒缺陷的關鍵步驟。"}
 ];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),digest=a=>sha(JSON.stringify(a));
-const allPins=[...pins,...temperaturePins,...supplierPins];
+const allPins=[...pins,...temperaturePins,...supplierPins,clockPin];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
 export const exactAuthoredTailPages=edition=>allPins.filter(p=>p.edition===edition).map(p=>p.page);
 export function hasExactAuthoredTailVariant(edition,page){return !!selected(edition,page);}
@@ -40,6 +42,14 @@ export function readExactAuthoredTailVariant(pack,page){
    return Object.freeze({page:p.page,section,body:next,sourceOnly:true,semanticApproved:false,paintAuthority:false,automaticStore:false,saveAuthority:false});
   }
   if(!last||!last.styleRuns?.length)return null;
+  if(p.inlineClock){
+   const c=p.inlineClock,font=last.styleRuns.at(-1).fontName,prior={...c.prior,fontName:font},clock={...c.clock,fontName:font},between=c.between.map(r=>({...r,fontName:font})),style=last.styleRuns.at(-1);
+   if(d!==1||c.lineOwner.at(-1)!==p.owner.at(-1)||!same(p.oldOwners[0],p.owner.slice(0,-1))||style.text!==prior.str||style.x!==prior.transform[4]||style.y!==prior.transform[5]||style.w!==prior.width||!last.text.endsWith(prior.str)||last.orig!==last.text||!isPdfAuthoredAdjacentClock(prior,clock,{between})||!same(clock.transform,p.tail.transform)||clock.str!==p.tail.str)return null;
+   const text=last.text+' '+clock.str;u.boxes[u.boxes.length-1]={...last,text,orig:text,w:clock.transform[4]+clock.width-last.x,styleRuns:[...last.styleRuns,{text:clock.str,fontName:font,x:clock.transform[4],y:clock.transform[5],w:clock.width}]};
+   u.orig=u.text=u.orig+' '+clock.str;next.lines[n]=u.orig;next.result[n]=p.target;next.unresolved[n]=false;
+   if(digest(next.lines)!==p.currentSource||!same(section.units.map(x=>x.orig),next.lines)||!printedNumericInvariant(u.orig,p.target).exact)return null;
+   return Object.freeze({page:p.page,section,body:next,sourceOnly:true,semanticApproved:false,paintAuthority:false,automaticStore:false,saveAuthority:false});
+  }
   if(p.rawRuns){
    if(d!==5||p.rawRuns.length!==5||p.owner.length!==5||p.oldOwners.some((v,i)=>!same(v,[p.owner[i]])))return null;
    const pieces=section.units.slice(n,n+d),font=pieces[0]?.boxes?.[0]?.styleRuns?.[0]?.fontName;
@@ -69,7 +79,7 @@ export function readExactAuthoredTailVariant(pack,page){
 export function verifyCurrentAuthoredTailVariant({edition,page,raw,section}={}){
  try{
   const p=selected(edition,page);if(!p||p.page!==page||section?.p!==page||raw?.items?.length!==p.rawCount||digest(raw.items.map(x=>[x.str,x.transform,x.width,x.height,x.dir,x.hasEOL]))!==p.rawGraph||digest(section.units.map(u=>u.orig))!==p.currentSource||section.units.some(u=>u.orig!==u.text))return false;
-  const legacy=(p.split?readNativePreSopHeadingOwnerMap:readNativeRecoveredLegacyOwnerMap)(raw,section),actual=nativeItemOwnershipForPage(section),previous=legacy&&nativeItemOwnershipForPage(legacy.legacy),n=p.ordinal,d=p.oldOwners.length;
+  const legacy=(p.inlineClock?readNativePreClockOwnerMap:p.split?readNativePreSopHeadingOwnerMap:readNativeRecoveredLegacyOwnerMap)(raw,section),actual=nativeItemOwnershipForPage(section),previous=legacy&&nativeItemOwnershipForPage(legacy.legacy),n=p.ordinal,d=p.oldOwners.length;
   if(p.split){
    const q=p.split,heading=raw.items[q.owners[1][0]],first=raw.items[q.owners[0][0]];
    return !!legacy?.current()&&!!actual&&!!previous&&digest(legacy.legacy.units.map(u=>u.orig))===p.oldSource&&same(previous.rows[n]?.indices,p.oldOwners[0])&&q.owners.every((a,i)=>same(actual.rows[n+i]?.indices,a)&&same(nativeOwnedLineIndicesForPage(section,n+i,raw)?.flat(),a))&&legacy.map([n])===null&&heading?.str===q.heading.str&&same(heading.transform,q.heading.transform)&&heading.width===q.heading.width&&heading.height===q.heading.height&&heading.fontName===first?.fontName&&actual.rows.every((r,i)=>i===n||i===n+1||!r?.indices.some(k=>q.owners.flat().includes(k)))&&legacy.legacy.units.every((u,i)=>i===n||same(legacy.map([i]),[i>n?i+1:i]));
@@ -79,6 +89,11 @@ export function verifyCurrentAuthoredTailVariant({edition,page,raw,section}={}){
    const runs=p.owner.map(i=>raw.items[i]),withoutFont=({fontName,...r})=>r;
    if(nativeTemperatureRangeSource(runs)?.source!==p.source||!same(runs.map(withoutFont),p.rawRuns)||actual.rows.some((r,i)=>i!==n&&r?.indices.some(k=>p.owner.includes(k))))return false;
    return legacy.legacy.units.every((u,i)=>i>=n&&i<n+d||same(legacy.map([i]),[i>=n+d?i-d+1:i]));
+  }
+  if(p.inlineClock){
+   const c=p.inlineClock,a=p.owner.at(-2),b=p.owner.at(-1),before=raw.items[a],clock=raw.items[b],between=raw.items.slice(a+1,b),withoutFont=({fontName,...r})=>r;
+   if(!same(withoutFont(before),c.prior)||!same(withoutFont(clock),c.clock)||!same(between.map(withoutFont),c.between)||!isPdfAuthoredAdjacentClock(before,clock,{between})||!same(nativeOwnedLineIndicesForPage(section,n,raw)?.at(-1),c.lineOwner)||actual.rows.some((r,i)=>i!==n&&r?.indices.some(k=>p.owner.includes(k))))return false;
+   return legacy.legacy.units.every((u,i)=>i===n||same(legacy.map([i]),[i]));
   }
   const t=raw.items[p.owner.at(-1)],before=raw.items[p.owner.at(-2)];
   if(!t||t.str!==p.tail.str||!same(t.transform,p.tail.transform)||t.height!==p.tail.height||t.width!==p.tail.width||t.fontName!==before?.fontName||actual.rows.some((r,i)=>i!==n&&r?.indices.some(k=>p.owner.includes(k))))return false;

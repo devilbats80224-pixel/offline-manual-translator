@@ -20,3 +20,14 @@ test('contiguous ordinary vacancy does not cross actual picture, previous ink or
  const before=createCanvas(120,100),ctx=before.getContext('2d'),host=createCanvas(120,100).getContext('2d');for(const g of [ctx,host]){g.fillStyle='white';g.fillRect(0,0,120,100);}ctx.fillStyle='black';ctx.fillRect(85,0,2,100);host.fillStyle='black';host.fillRect(0,77,120,2);const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,100-y],convertToPdfPoint:(x,y)=>[x,100-y]};
  const got=ordinaryLocalVacantArea({area:[10,50,65,80],sourceScopes:[[12,52,63,78]],viewport,before,host,foreign:[[0,0,120,22]],nominalSize:10});assert.ok(got[2]>65&&got[2]<=85);assert.ok(got[1]<50&&got[1]>=23);assert.equal(got[0],10);assert.equal(got[3],80);
 });
+test('ordinary exact selected label may use its authentic highlight or photo backing, with no foreign target ink',()=>{
+ const w=94,h=35,supports=[[5,5,88,30]],target='清潔前',clean=blank(w,h),sourceOriginal=clean.slice();
+ for(let y=5;y<30;y++)for(let x=5;x<88;x++){const k=(y*w+x)*4;clean.set([100+(x%7),110,80,255],k);sourceOriginal.set([100+(x%7),110,80,255],k);}
+ const args={target,supports,width:w,height:h,sourceOriginal,clean,clearedHost:clean.slice(),baseStyle:{...style,ink:'#ff0000'},nominalSize:17,blocked:()=>false,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ assert.equal(reflowOrdinaryLocalTarget(args),null);
+ const p=reflowOrdinaryLocalTarget({...args,selectedAuthoredBacking:true});assert.ok(p);assert.equal(p.lines.join(''),target);assert.ok(p.size>=16);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(x<5||x>=88||y<5||y>=30){const k=(y*w+x)*4;assert.deepEqual(p.pixels.slice(k,k+4),clean.slice(k,k+4));}
+ assert.equal(reflowOrdinaryLocalTarget({...args,selectedAuthoredBacking:true,blocked:()=>true}),null);
+ const conflict=clean.slice();for(let y=5;y<30;y++)for(let x=5;x<88;x++)conflict.set([1,2,3,255],(y*w+x)*4);
+ assert.equal(reflowOrdinaryLocalTarget({...args,selectedAuthoredBacking:true,clearedHost:conflict}),null);
+});

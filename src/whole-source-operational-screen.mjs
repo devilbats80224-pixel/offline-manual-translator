@@ -398,7 +398,7 @@ function exactNaturalOperationalRoles(source,target){
  // A complete operation followed by a named wipe, then a genuinely
  // optional bake. The source's bare completion is not an extra action.
  paired(/^When complete,? wipe (?:the )?(?:quartz piece|quartz plate|quartz part) with [^.;!?]+, then bake if possible[.]?$/iu,
- /^(?:完成後|完畢後)[，,][^。；;]*擦拭[^。；;]*(?:石英零件|石英片|石英部件)[^。；;]*[；;，,]\s*(?:若可行|如果可行|如有可能|若可以)[，,]\s*(?:再|接著)(?:進行)?(?:烘烤|烘焙)/u,'temporal');
+ /^(?:完成後|完畢後)[，,][^。；;]*擦拭[^。；;]*(?:石英零件|石英片|石英部件|石英件)[^。；;]*[；;，,]\s*(?:若可行|如果可行|如有可能|若可以)(?:[，,]\s*(?:再|接著)|則|便|就)(?:進行)?(?:烘烤|烘焙)/u,'temporal');
  // Waiting for a named initialization is a prerequisite to selecting
  // a menu option, not selecting first and subsequently waiting.
  paired(/^(?:\d+\.\s*)?Wait for the (?:system|controller|software) to initialize before selecting a menu option[.]?$/iu,
@@ -411,8 +411,8 @@ function exactNaturalOperationalRoles(source,target){
   result.polarity+=operationalPolarity(noTilt[0][0],true);
  }
  // Finished-work condition on actual storage, not pre-operation storage.
- paired(/\b(?:reticle box|mask box|cassette|protective cover) should be stored on (?:the )?(?:stepper|tool|equipment) when finished[.!]?$/iu,
- /(?:完成後|作業完畢後)(?:應|要|宜|須)(?:將)?(?:光罩盒|光罩匣|晶圓匣|防護蓋|保護蓋)(?:存放|放置|放回)在(?:步進式曝光機|設備|機台)上/u,'temporal');
+ paired(/(?:\b(?:reticle box|mask box|cassette|protective cover) should be stored on (?:the )?(?:stepper|tool|equipment) when finished|\bwhen finished, (?:the )?(?:reticle box|mask box|cassette|protective cover) should be stored on (?:the )?(?:stepper|tool|equipment))[.!]?$/iu,
+ /(?:完成後|作業完畢後)[，,]?\s*(?:應|要|宜|須)(?:將)?(?:光罩盒|光罩匣|晶圓匣|防護蓋|保護蓋)(?:存放|放置|放回)在(?:步進式曝光機|設備|機台)上/u,'temporal');
  // A visibility-gated UI choice requires exclusive selection only when
  // the printed alignment marks are actually visible in the specified area.
  paired(/\bonly if [^.!?]{0,160}marks will be visible within (?:the )?dark gray areas shown in (?:the )?alignment definition diagram/iu,

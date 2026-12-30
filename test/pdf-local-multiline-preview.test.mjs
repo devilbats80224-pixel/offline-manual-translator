@@ -314,3 +314,13 @@ test('ordinary current source delta preserves a prior neighbor at an unselected 
  const q=mergeCurrentOrdinarySelectedSource(args);assert.ok(q);assert.deepEqual(Array.from(q.pixels.slice(k(3,3),k(3,3)+4)),[12,12,12,255]);assert.deepEqual(Array.from(q.pixels.slice(k(6,4),k(6,4)+4)),[133,133,133,255]);assert.deepEqual(Array.from(q.pixels.slice(k(2,2),k(2,2)+4)),[255,255,255,255]);
  const conflict=host.slice();set(conflict,2,2,[8,8,8]);assert.equal(mergeCurrentOrdinarySelectedSource({...args,host:conflict}),null);assert.equal(mergeCurrentOrdinarySelectedSource({...args,blocked:(x,y)=>x===2&&y===2}),null);
 });
+test('ordinary authentic nonwhite selected source restores independently omitted backing without modifying foreign source',async()=>{
+ const {mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs'),w=9,h=7,k=(x,y)=>(y*w+x)*4;
+ const clean=new Uint8ClampedArray(w*h*4),original=new Uint8ClampedArray(w*h*4);for(let i=0;i<clean.length;i+=4){clean.set([100,110,80,255],i);original.set([100,110,80,255],i);}
+ const mounted=original.slice(),localOriginal=original.slice();localOriginal.set([230,20,20,255],k(3,3));mounted.set([220,30,30,255],k(3,3));mounted.set([190,40,40,255],k(4,3));mounted.set([20,20,20,255],k(6,3));
+ const args={mounted,localOriginal,clean,host:mounted.slice(),width:w,height:h,supports:[[2,2,7,5]],blocked:()=>true,retainedVector:()=>true};
+ assert.equal(mergeCurrentOrdinarySelectedSource(args),null);
+ const got=mergeCurrentOrdinarySelectedSource({...args,authoredBacking:true,foreignTextBlocked:(x,y)=>x===6&&y===3});assert.ok(got);assert.deepEqual(got.pixels.slice(k(3,3),k(3,3)+4),clean.slice(k(3,3),k(3,3)+4));assert.deepEqual(got.pixels.slice(k(4,3),k(4,3)+4),clean.slice(k(4,3),k(4,3)+4));assert.deepEqual(got.pixels.slice(k(6,3),k(6,3)+4),mounted.slice(k(6,3),k(6,3)+4));
+ const host=mounted.slice();host.set([1,2,3,255],k(3,3));assert.equal(mergeCurrentOrdinarySelectedSource({...args,host,authoredBacking:true,foreignTextBlocked:()=>false}),null);
+ assert.equal(mergeCurrentOrdinarySelectedSource({...args,authoredBacking:true,foreignTextBlocked:()=>true}),null);
+});

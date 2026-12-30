@@ -48,7 +48,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<8||h<8||w*h>180000||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -57,9 +57,14 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   const page=[0,0,w,h],up=q=>[q[0],h-q[3],q[2],h-q[1]],down=q=>[Math.floor(q[0]),Math.floor(h-q[3]),Math.ceil(q[2]),Math.ceil(h-q[1])];
   // One occupancy pass for all plan probes; no rescanning source or host
   // for each candidate line. Buffers are the caller's sealed local copies.
+  // An independently omitted authored SHOW may have painted on a highlight
+  // or a photograph. Reuse that exact clean backing inside its own support;
+  // any new extension outside the source still requires actual white vacancy.
+  const owned=(x,y)=>supports.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
+  const targetWritable=(x,y,k)=>!blocked(x,y)&&(white(clean,k)&&white(clearedHost,k)||selectedAuthoredBacking&&owned(x,y)&&clean[k+3]===255&&clearedHost[k+3]===255&&([0,1,2,3].every(i=>clean[k+i]===clearedHost[k+i])||[0,1,2,3].every(i=>sourceOriginal[k+i]===clearedHost[k+i])));
   const stride=w+1,free=new Uint32Array(stride*(h+1)),originalFree=new Uint32Array(free.length);
   for(let y=0;y<h;y++){let row=0,originalRow=0;for(let x=0;x<w;x++){
-   const k=(y*w+x)*4,occupied=blocked(x,y)||!white(clean,k)||!white(clearedHost,k),at=(y+1)*stride+x+1;
+   const k=(y*w+x)*4,occupied=!targetWritable(x,y,k),at=(y+1)*stride+x+1;
    row+=Number(occupied);originalRow+=Number(occupied||!white(sourceOriginal,k));free[at]=free[at-stride]+row;originalFree[at]=originalFree[at-stride]+originalRow;
   }}
   const actualVacant=(q,original=false)=>{
@@ -70,7 +75,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!g||maskCanvas.width!==w||maskCanvas.height!==h)return null;
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
-  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true});
+  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking});
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length)return null;
@@ -90,7 +95,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
     if(!inked)return null;
    }
    for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
-    if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(clearedHost,k))return null;
+    if(x<1||y<1||x>=w-1||y>=h-1||!targetWritable(x,y,k))return null;
     for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);
     count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }

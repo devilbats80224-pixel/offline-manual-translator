@@ -23,6 +23,18 @@ export function isPdfRaisedUnitExponent(prior,run){
   run.height>=prior.height*.45&&run.height<=prior.height*.8&&run.width<=prior.height*.7;
 }
 export const pdfRaisedUnitExponentText=(prior,run)=>isPdfRaisedUnitExponent(prior,run)?(run.str.trim()==='2'?'²':'³'):null;
+// A printed clock after this exact authored note heading belongs to
+// its physical source line, not a standalone number or photo timestamp.
+export function isPdfAuthoredAdjacentClock(prior,run,{between=[]}={}){
+ if(prior?.str!=='Note time:'||typeof run?.str!=='string'||! /^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(run.str)||prior.hasEOL||prior.dir!=='ltr'||run.dir!=='ltr'||prior.fontName!==run.fontName||!prior.fontName||!Array.isArray(between)||between.length>2)return false;
+ const a=prior.transform,b=run.transform;
+ if(!Array.isArray(a)||!Array.isArray(b)||a.length!==6||b.length!==6||![...a,...b,prior.width,prior.height,run.width,run.height].every(Number.isFinite)||a[1]!==0||a[2]!==0||b[1]!==0||b[2]!==0||a[0]<=0||a[3]<=0||prior.height<=0||run.width<=0||Math.abs(a[0]-b[0])>.16||Math.abs(a[3]-b[3])>.16||Math.abs(a[5]-b[5])>.16||Math.abs(prior.height-run.height)>.16)return false;
+ const gap=b[4]-a[4]-prior.width;
+ if(gap<-.16||gap>prior.height*.85)return false;
+ let end=a[4]+prior.width;
+ for(const blank of between){const m=blank?.transform;if(typeof blank?.str!=='string'||!/^\s+$/u.test(blank.str)||blank.hasEOL||blank.dir!=='ltr'||blank.fontName!==prior.fontName||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||m[1]!==0||m[2]!==0||Math.abs(m[0]-a[0])>.16||Math.abs(m[3]-a[3])>.16||Math.abs(m[5]-a[5])>.16||Math.abs(m[4]-end)>.16||!Number.isFinite(blank.width)||blank.width<=0)return false;end=m[4]+blank.width;}
+ return end<=b[4]+.16;
+}
 export function hasPdfColumnBreak(prior,run,lineText=prior.str){
  const gap=run.transform[4]-prior.transform[4]-prior.width;
  if(/^fig(?:ure)?s?\.?\s+\d[^:：]{0,28}[:：]\s*$/iu.test(lineText.trim())&&gap<=Math.max(10,prior.height*1.15))return false;

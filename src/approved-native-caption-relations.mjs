@@ -72,7 +72,9 @@ export function readApprovedNativeCaptionRelation(t,ctx){
 
  const scrubComplete=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Chamber Scrub Complete$/iu;
  const scrubPrep=/^After (?![^,]{0,100}\b(?:not|never|without|avoid)\b)(?=[^,]{1,100}\bchamber\b)[^,]{1,100}\bcleaned,\s*(?:take|use) (?:freshly )?rinsed(?: out)? UltraSOLV[®™]? Sponge and (?:thoroughly )?wipe(?: out)? and prep(?:are)? (?:the )?chamber for FINAL IPA WIPE(?: PROCEDURE)? \(See Fig\.?\s+\d+[a-z]?\)$/iu;
- const scrubTools=/^Diamond ScrubPAD[®™]? (?:&|and) UltraSOLV[®™]? Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time:$/iu;
+ const scrubTools=/^Diamond ScrubPAD[®™]? (?:&|and) UltraSOLV[®™]? Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time:(?: (?:[01]?\d|2[0-3]):[0-5]\d)?$/iu;
+ const measuredScrub=t.match(/^Diamond (ScrubPAD[®™]?) (?:&|and) (UltraSOLV[®™]?) Sponge (?:are )?ONLY (?:the )?products (?:used for|for) (?:the )?scrub portion of PM\. Note time: ((?:[01]?\d|2[0-3]):[0-5]\d)$/iu);
+ if(measuredScrub)return 'PM 刷洗階段僅使用鑽石研磨墊（Diamond '+measuredScrub[1]+'）與 '+measuredScrub[2]+' 無塵清潔海綿。請注意所需時間：'+measuredScrub[3];
  const unloaded=/^Fig(?:ure)?\.?\s+\d+[a-z]?\s*:\s*Clean, unloaded Diamond ScrubPAD[®™]?$/iu;
  const followingScrubComplete=hit(ctx?.next,scrubComplete)&&hit(ctx?.next2,scrubTools)&&hit(ctx?.prev2,unloaded)&&hit(ctx?.prev3,scrubPrep);
  const wholeScrubComplete=hit(ctx?.next2,scrubComplete)&&hit(ctx?.next3,scrubTools)&&hit(ctx?.prev,unloaded)&&hit(ctx?.prev2,scrubPrep);

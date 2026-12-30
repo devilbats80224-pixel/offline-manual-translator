@@ -152,7 +152,7 @@ export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,h
 // source edges may differ from the local renderer; both actually retained
 // original planes own the same glyphs. Foreign text, raster and retained
 // vector backing are never inferred by RGB and never cleared by this rule.
-export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,onHold}={}){
+export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,authoredBacking=false,foreignTextBlocked=blocked,onHold}={}){
  const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||typeof blocked!=='function'||typeof retainedVector!=='function')return null;
@@ -163,7 +163,12 @@ export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,
    if(!mountedDelta)continue;
    if(owners.length!==1){if(localDelta)return fail('local-outside');continue;}
    const exactLocal=localDelta&&localSkuSame(mounted,localOriginal,k),safeWhite=!blocked(x,y)&&!retainedVector(x,y)&&white(clean,k)&&mounted[k+3]===255&&(localDelta||white(localOriginal,k));
-   if(!exactLocal&&!safeWhite){if(localDelta)return fail('protected-backing');continue;}
+   // For an authentic nonwhite authored overlay, independently render the
+   // original underlay with ONLY its selected SHOW removed. Reuse that
+   // underlay inside the exact current source support, including different
+   // renderer antialias edges. Never restore elsewhere or over prior ink.
+   const exactAuthored=authoredBacking&&!foreignTextBlocked(x,y)&&mounted[k+3]===255&&clean[k+3]===255&&(localDelta||!white(clean,k)&&localSkuSame(mounted,host,k));
+   if(!exactLocal&&!safeWhite&&!exactAuthored){if(localDelta)return fail('protected-backing');continue;}
    // A mounted-only edge with no independently omitted SHOW delta may
    // belong to a previously committed neighboring translation; keep it.
    // Real selected source changes remain an uncompromised live host gate.
@@ -382,7 +387,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
   if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>(naturalOrdinary?180000:90000)||h>(naturalOrdinary?360:160)||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
   const pixelRegions=regions=>regions.filter(q=>overlap(q,area)).map(q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0])-L,Math.floor(a[1])-T,Math.ceil(b[0])-L,Math.ceil(b[1])-T];});
-  const protectedPixels=pixelRegions(foreign),vectorPixels=pixelRegions(vectors);
+  const protectedPixels=pixelRegions(foreign),vectorPixels=pixelRegions(vectors),foreignTextPixels=pixelRegions([...(native??[]).filter(q=>q.kind!=='vector').map(q=>q.scope),...(trailingUrl?[trailingUrl.url.bounds]:[]),...(links.scopes??[])]);
   const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
   const blocked=(x,y)=>protectedPixels.some(q=>contains(q,x,y)),retainedVector=(x,y)=>vectorPixels.some(q=>contains(q,x,y));
   const make=()=>{const c=createCanvas(w,h);if(!c||c===before||c===target.canvas||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
@@ -421,7 +426,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
-   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
+   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the
@@ -466,7 +471,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
   let size=0,lines=null,glyphs=null,mixedTarget=null;
   if(naturalOrdinary){
-   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
+   // Native text/links remain hard obstacles. A genuine selected authored
+   // label may overlay its own original photograph, not any neighboring art.
+   const targetBlocked=(x,y)=>foreignTextPixels.some(q=>contains(q,x,y))||blocked(x,y)&&!supports.some(q=>contains(q,x,y));
+   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked:targetBlocked,selectedAuthoredBacking:true,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
    if(!natural)return hold('target-fit');
    mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
   }else{

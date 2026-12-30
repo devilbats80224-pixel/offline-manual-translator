@@ -215,6 +215,10 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ // Exact printed letter punctuation is preserved without making the
+ // isolated letter itself a valid translated role.
+ if(typeof source==='string'&&/^[A-Z][.]$/u.test(source)&&target===source[0]+'。'&&!(terms?.userKeys instanceof Set&&terms.userKeys.has(source.toLowerCase())))return source;
+ if(typeof source==='string'&&/^WASTE ACCUMULATED$/iu.test(source.trim())&&target==='廢棄物已濫用'&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:waste|accumulated)\b/iu.test(k))))return '累積的廢棄物';
  const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);
  let fixed=corrected;const grade=repairPrintedAbrasiveGrades(source,corrected);
  if(grade!==corrected){const before=printedNumericInvariant(source,corrected),after=printedNumericInvariant(source,grade);if(after.abrasiveGradesMatch&&['identifiersMatch','valuesMatch','operatorsMatch','measurementsMatch','unitPairsMatch'].every(k=>!before[k]||after[k])&&!translationIssues(source,grade,true).some(x=>!translationIssues(source,corrected,true).includes(x)))fixed=grade;}

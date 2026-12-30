@@ -227,3 +227,13 @@ test('exact actual MIT raw single item owns two top-aligned unequal rendered SHO
  const shifted=structuredClone(rows);shifted[1].bounds[3]-=1;assert.equal(matchOwnedAlignedMixedRunShows(shifted,scope,b,raw,[0]),null);
  assert.equal(matchOwnedAlignedMixedRunShows([...rows,...structuredClone(rows)],scope,b,raw,[0]),null);
 });
+
+// Actual Fo32 p4 source owner has mixed heights; the raw aggregate box
+// already includes the raised glyph. Use the original measured baseline.
+test('actual raised trademark source uses base raw height even when aggregated box is taller',()=>{
+ const b={text:'onto UltraSOLV® Sponge',x:228.36015,y:428.219976,w:126.5341139999999,h:13.5},q=[228.36015,425.24997071999996,354.8942639999999,440.09999712];
+ const raw=[{str:'onto UltraSOLV',transform:[10.02,0,0,10.02,228.36015,428.219976],width:77.33984999999998,height:10.02},{str:'® ',transform:[7.98,0,0,7.98,305.7,433.74],width:11.524074000000024,height:7.98},{str:'Sponge',transform:[10.02,0,0,10.02,317.22407400000003,428.22],width:37.670189999999884,height:10.02}];
+ const rows=[{i:392,text:'onto UltraSOLV',bounds:[228.36014508247376,426.01558502349855,305.74561061782833,437.0375855270386],eligible:true},{i:396,text:'®',bounds:[305.70001220703125,431.98439023017886,313.68001222610474,440.7623902511597],eligible:true},{i:400,text:' Sponge ',bounds:[317.22406683769225,426.0156011199951,354.89425855865477,437.0376011199951],eligible:true}];
+ assert.equal(matching.matchBoundedNativeLineShows(rows,q,b.text,{microIdentity:true}).length,0);const result=matching.matchOwnedShiftedNativeLineShows(rows,q,b,raw,[0,1,2]);assert.ok(result);assert.deepEqual(result.matches,[[0,1,2]]);
+ assert.equal(matching.matchOwnedShiftedNativeLineShows(rows,q,b,raw,[0,2]),null);assert.equal(matching.matchOwnedShiftedNativeLineShows(rows,q,b,[...raw,{...raw[1],str:'®'}],[0,1,2]),null);
+});

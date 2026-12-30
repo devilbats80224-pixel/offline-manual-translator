@@ -455,6 +455,42 @@ export function readBoundDepositionRemovalFigure(source,figure,body,lines){
  return conflict?{conflict:true,draft}:draft;
 }
 
+// Actual figure caption roles can be read without inference only when a
+// distinct same-page instruction explicitly names the pictured tool/object
+// and the identical printed figure reference. The caption remains a
+// description: do not import additional SKU, solvent or operational steps.
+export function readBoundMaintenanceFigureCaption(source,figure,body,lines,terms){
+ const norm=x=>x.trim().replace(/\s+/gu,' '),sameText=(a,b)=>norm(a)===norm(b);
+ if(typeof source!=='string'||typeof body!=='string'||typeof figure!=='string'||!/^\d{1,3}[a-z]?$/iu.test(figure)||!Array.isArray(lines)||lines.length>1200||
+  !(terms instanceof Map)||[terms.userKeys,terms.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase()))))return null;
+ const original=norm(source).match(/^Fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\s*:\s*(.+)$/iu);if(!original||original[1].toLowerCase()!==figure.toLowerCase()||!sameText(original[2],body))return null;
+ const captions=lines.flatMap((x,i)=>typeof x==='string'&&sameText(x,source)?[i]:[]);
+ if(captions.length!==1)return null;const ordinal=captions[0],caption=norm(body);
+ const ref=text=>{const matches=[...text.matchAll(/\(See Fig(?:ure)?\.?\s+(\d{1,3}[a-z]?)\)/giu)];return matches.length===1&&matches[0][1].toLowerCase()===figure.toLowerCase();};
+ const refs=lines.flatMap((line,index)=>typeof line==='string'&&ref(norm(line))?[{text:norm(line),index}]:[]),near=x=>x.index<ordinal&&ordinal-x.index<=12;
+ if(/^Using swabs? to remove residue in (?:the )?plug holes[.]?$/iu.test(caption)){
+  const anchors=refs.filter(({text})=>{
+   const m=text.match(/\b(?:use|using) ([A-Z]{2,6}\d[A-Z0-9-]*) to remove (?:any )?process residue in (?:the )?plug holes\s*\(See Fig(?:ure)?\.?\s+\d{1,3}[a-z]?\)[.]?$/iu);
+   if(!m)return false;
+   const swabs=[...text.matchAll(/\b([A-Z]{2,6}\d[A-Z0-9-]*)\s+swabs?\b/giu)];
+   return swabs.some(q=>q[1]===m[1]);
+  });
+  if(anchors.length!==1||!near(anchors[0])||lines.some(x=>typeof x==='string'&&/\b(?:do not|never|must not|avoid)\b[^.;!?]{0,80}\b(?:swabs?|plug holes)\b/iu.test(x)&&/\bplug holes\b/iu.test(x)))return null;
+  return '使用棉棒去除塞孔中的殘留物。';
+ }
+ const motor=caption.match(/^(pendulum valve|isolation valve|VAT valve) stepper motor remains in place[.]?$/iu);
+ if(motor){
+  const name=motor[1].toLowerCase(),names=new Map([['pendulum valve','鐘擺閥'],['isolation valve','隔離閥'],['vat valve','VAT 閥']]);
+  const anchors=refs.filter(({text})=>{
+   const m=text.match(/^Ensure to leave (?:the )?(pendulum valve|isolation valve|VAT valve) stepper motor attached to (?:the )?valve body for the initial portion of PM procedure \(See Fig(?:ure)?\.?\s+\d{1,3}[a-z]?\)[.]?$/iu);
+   return m?.[1].toLowerCase()===name;
+  });
+  if(anchors.length!==1||!near(anchors[0])||lines.some(x=>typeof x==='string'&&/\b(?:do not leave|remove|detach)\s+(?:the )?(?:pendulum valve|isolation valve|VAT valve) stepper motor\b/iu.test(x)))return null;
+  return names.get(name)+'步進馬達仍保留原位。';
+ }
+ return null;
+}
+
 // Exact closed damp-pad caption shared by reading and native Save.
 function readDampGradedPadCaption(t){
  const match=t.match(/^(lightly )?dampened (\d{1,4} grit) (diamond ScrubPAD[®™]?)$/iu);
