@@ -163,7 +163,7 @@ async function runPdfPreviewExport(job,generation,stopped,mayYield,work,external
    if(cancellation.signal.aborted||visible.current()!==true||!current())throw new StaleRenderGenerationError();
   }
  }:null;
- try{if(uiCheckpoint)await uiCheckpoint(true);const result=await work(cancellation.signal,uiCheckpoint);if(cancellation.signal.aborted)throw new StaleRenderGenerationError();return result;}catch(e){if(cancellation.signal.aborted)throw new StaleRenderGenerationError();throw e;}finally{externalSignal?.removeEventListener('abort',abort);activePreviewExports.delete(active);finish();notifyRecognitionPriority();}
+ try{if(uiCheckpoint)await uiCheckpoint(true);const result=await work(cancellation.signal,uiCheckpoint);if(cancellation.signal.aborted)throw new StaleRenderGenerationError();return result;}catch(e){if(cancellation.signal.aborted){visible?.observe('ui-preview-export-cancelled');throw new StaleRenderGenerationError();}throw e;}finally{externalSignal?.removeEventListener('abort',abort);activePreviewExports.delete(active);finish();notifyRecognitionPriority();}
 }
 // The accepted click owns at most one wait, bounded by the existing native
 // worker's 9s limit. This does not extend either worker's deadline. If
@@ -720,6 +720,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
+   visible?.observe('ui-direct-generation-held');
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
    requireCurrentRenderGeneration(generation);
   }
@@ -733,27 +734,38 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const proofFields=[['nativeOrdinaryAdaptiveCurrent',deliveredAdaptive],['nativeReviewedDamagedCurrent',cover]];
   const proofs=proofFields.map(([key,lease])=>({key,lease,descriptor:Object.getOwnPropertyDescriptor(pdf,key)}));
   if(proofs.some(p=>p.descriptor)){
-   let valid=true;
+   let valid=true,initial=true;
    const sameProof=({key,descriptor:d})=>{const now=Object.getOwnPropertyDescriptor(pdf,key);return d===undefined?now===undefined:!!now&&Object.hasOwn(d,'value')&&Object.hasOwn(now,'value')&&typeof d.value==='function'&&now.value===d.value&&now.configurable===d.configurable&&now.enumerable===d.enumerable&&now.writable===d.writable;};
    const structural=()=>proofs.every(sameProof);
+   const held=phase=>{if(initial)visible?.observe(phase);return valid=false;};
    const current=()=>{if(!valid)return false;try{
-    if(!structural()||generation.current()!==true||!structural())return valid=false;
+    if(!structural())return held('ui-direct-proof-descriptor-held');
+    if(generation.current()!==true)return held('ui-direct-generation-held');
+    if(!structural())return held('ui-direct-proof-descriptor-held');
     for(const p of proofs){if(!p.descriptor)continue;
-     if(!structural()||!currentDamagedPreviewCover(p.lease)||!structural())return valid=false;
-     if(p.descriptor.value()!==true||!structural()||!currentDamagedPreviewCover(p.lease)||!structural())return valid=false;
+     const adaptiveProof=p.key==='nativeOrdinaryAdaptiveCurrent',coverPhase=adaptiveProof?'ui-direct-proof-adaptive-cover-held':'ui-direct-proof-damaged-cover-held',proofPhase=adaptiveProof?'ui-direct-proof-adaptive-current-held':'ui-direct-proof-damaged-current-held';
+     if(!structural())return held('ui-direct-proof-descriptor-held');
+     if(!currentDamagedPreviewCover(p.lease))return held(coverPhase);
+     if(!structural())return held('ui-direct-proof-descriptor-held');
+     if(p.descriptor.value()!==true)return held(proofPhase);
+     if(!structural())return held('ui-direct-proof-descriptor-held');
+     if(!currentDamagedPreviewCover(p.lease))return held(coverPhase);
+     if(!structural())return held('ui-direct-proof-descriptor-held');
     }
-    return valid=generation.current()===true&&structural();
-   }catch{return valid=false;}};
+    if(generation.current()!==true)return held('ui-direct-generation-held');
+    if(!structural())return held('ui-direct-proof-descriptor-held');
+    return true;
+   }catch{return held('ui-direct-proof-exception-held');}};
    if(!current()){for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
-   value.generation=Object.freeze({current});
+   initial=false;value.generation=Object.freeze({current});
   }
   if(visible&&stopped()){for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;return null;}
   const regionSeal=managedNormal&&(bodyOnly||priorBodyPreview)?captureNativeBodyRegion(pdf):null;
   if(managedNormal&&(bodyOnly||priorBodyPreview)){
-   if(!regionSeal?.current()){for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
+   if(!regionSeal?.current()){visible?.observe('ui-direct-region-held');for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
    const earlier=value.generation;let live=true;
    value.generation=Object.freeze({current:()=>{try{return live=live&&regionSeal.current()===true&&earlier.current()===true&&regionSeal.current()===true;}catch{return live=false;}}});
-   if(!value.generation.current()){for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
+   if(!value.generation.current()){visible?.observe('ui-direct-region-held');for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
   }
   value.pending=false;
   const frame={pdf,canvases,generation:value.generation};value.draftRegionSeal=captureNativeBodyRegion(pdf);

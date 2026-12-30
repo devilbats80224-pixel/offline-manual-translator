@@ -27,7 +27,11 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  assert.ok(script.indexOf('const recipe=')<script.indexOf('const out=await build({entryPoints:'));
  const bundled=await build({stdin:{contents:"import p from './public-draft-result-pack.json' with {type:'json'};import f from './public-draft-first-preview.mjs';import {readEarlyBundledDraft as read} from './reviewed-results-pack.mjs';globalThis.exact={p,f,read};",resolveDir:path.resolve('src')},plugins:[coreDraftCataloguePlugin({recipe:buildRecipe})],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
  const lengths=[];
- const context={atob:s=>{lengths.push(s.length);return atob(s);},TextDecoder,TextEncoder,URL,structuredClone};runInNewContext('Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+bundled.outputFiles[0].text,context);
+ const context={atob:s=>{lengths.push(s.length);return atob(s);},TextDecoder,TextEncoder,URL,hostStructuredClone:structuredClone};
+ // Native browser structuredClone returns objects in the calling realm.
+ // The VM uses a host function, so re-home these JSON catalogue values in
+ // its realm rather than weakening the product's own-data prototype gate.
+ runInNewContext('globalThis.structuredClone=value=>JSON.parse(JSON.stringify(hostStructuredClone(value)));Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+bundled.outputFiles[0].text,context);
  const initial=lengths.slice();
  const {p,f,read}=context.exact;assert.equal(typeof f,'function');
  const boundFrames=frames.map(r=>({...r,recipe:buildRecipe})),shards=new Map();for(const f of boundFrames){const rows=shards.get(f.edition)??[];rows.push(f);shards.set(f.edition,rows);}

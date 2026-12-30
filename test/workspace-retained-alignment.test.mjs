@@ -63,7 +63,7 @@ async function checkActualNativeWorkspaceCases(cases){
 }
 test('actual Yale and Arizona PECVD native group ownership supersedes stale retained reading before workspace export',async()=>{
  await checkActualNativeWorkspaceCases([['yale-kla-p7',4,[16,17],16],['amat-p5000-arizona-pecvd',3,[2],2]]);
- const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');const at=app.indexOf('const nativeGroups=installedGroupEdition?');const block=app.slice(at,app.indexOf('if(!valid()||plans.some(x=>!x))',at));assert.match(block,/projectRetainedDraftAlignmentPage\(\{edition:doc\.fileDigest,page:i\+1,row:prior\.body\[i\],blocked:[\s\S]+?grouped\.has\(k\)/u);assert.match(block,/carryCurrentRetainedDraftAlignmentPage\(\{edition:doc\.fileDigest,page:i\+1,row:/u);
+ const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');const at=app.indexOf('const nativeGroups=installedGroupEdition&&reviewedGroupPlan.canPrepareNativeGroup(s.p)?'),end=app.indexOf('if(!valid()||!specialPlan.current()||plans.some(x=>!x))',at);assert.ok(at>=0&&end>at);const block=app.slice(at,end);assert.match(block,/projectRetainedDraftAlignmentPage\(\{edition:doc\.fileDigest,page:i\+1,row:prior\.body\[i\],blocked:[\s\S]+?grouped\.has\(k\)/u);assert.match(block,/carryCurrentRetainedDraftAlignmentPage\(\{edition:doc\.fileDigest,page:i\+1,row:/u);
 });
 test('actual Foamtec-34 two separate native group owners do not retain superseded markers in workspace',async()=>{
  await checkActualNativeWorkspaceCases([['foamtec-34',6,[8,9],9],['foamtec-34',5,[14],14]]);

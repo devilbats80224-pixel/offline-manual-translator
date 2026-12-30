@@ -110,7 +110,7 @@ import {pdfPreviewSections,readCurrentBodyOnlyPreview,bindVisualHiddenSourceReco
 import {normalizeSourcePage,identifyReviewedPdf,canIdentifyReviewedPdf,publicReviewedPdf} from './public-reviewed-identification.mjs';
 import {pdfDirectSourceSession,pdfPreviewSession,beginPdfUploadIdentity,beginCanonicalLargeOrdinaryPdfUploadIdentity,readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
 import {createOrdinaryPhaseCarryKernel,ordinaryCarryNeedsIndependentAdaptivePaint} from './native-ordinary-phase-carry.mjs';
-import {createPreviewSourcePlaneCache,previewSourcePlaneRoute} from './native-preview-source-plane-cache.mjs';
+import {createPreviewSourcePlaneCache,previewSourcePlaneRoute,createCurrentOriginalPageMetadataReaders} from './native-preview-source-plane-cache.mjs';
 import {indexPdfPageFonts} from './pdf-preview-fonts.mjs';
 import {pdfInk,yaleInkDiagnosticScope,pdfFontTraits,pdfEmphasisPlan,reviewedKlaBoldPlan,bindReviewedKlaBoldRow,pdfTabInkPair,pdfFeedControlInkPair,pdfTrailingLinkPlan,pdfCurrentTrailingLinkDraftPlacement,pdfKitSkuPlan,attachedVectorMarks,pdfClearHighlightTail,pdfVectorMarks,pdfNativeNamedSupplyTail,pdfNativeLegacyTipTail,pdfNativeLegacyAlternatePad,pdfNativeLegacyDescriptiveTail,hasNativeLegacySkuInk,pdfNativeSupplyPaperProof,pdfSupplyAnchor,pdfInlineSkuMarks,pdfNativeBoundSkuInkSplit,prepareNativeCountedSkuInkSource,nativeCountedSkuInkRuns,pdfCaptionSkuDialect,pdfPartialSkuDecoration,pdfRepeatedSkuDecoration,pdfSkuMarkOverlapsAnnotation,pdfNativePathKnockoutFilter,pdfNativePathKnockoutProof,pdfProvedNativeMarkInTile} from './pdf-style.mjs';
 import {EmbeddedPdfBinaryData} from './pdf-local-codecs.mjs';
@@ -2169,7 +2169,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         let sourcePlaneReuse=null,graphicOwnerReuse=null,graphicOwnerReuseAttempted=false,disposeOrdinarySourcePlanes=null,ordinaryHostClean=null,ordinaryHostCleanProof=null,ordinarySharedAdaptiveSource=null,ordinaryRetainedSceneCurrent=null;
         try {
         let canvasViewport,target,scopedDirect,telProtectedPixels,adaptiveHostContextHeld=false;const urlProtectedPixels=[],directProtectedHalos=[];
-        const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap(),ordinaryAttempted=new Set();
+        const stampedRegions=[],stampOwners=new Map(),directStampReceipts=new WeakMap(),ordinaryAttempted=new Set();let ordinaryCoverPainted=false;
         const ordinaryAttempt=ordinals=>{if(backgroundOrdinaryVisual)for(const ordinal of ordinals)if(Number.isSafeInteger(ordinal)&&ordinal>=0)ordinaryAttempted.add(ordinal);};
         let savedOwner=null,genericRaster=null;const genericPageToken=genericCollector&&genericPageTokens.get(s.p);
         const saveBounds=r=>[r.x,r.y,r.x+r.width,r.y+r.height];
@@ -2514,9 +2514,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         const reusableOrdinaryScene=direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!genericPageToken&&!scoped.length&&!displayRows.length&&sourcePlaneInputCurrent();
         const retainedPageScene=reusableOrdinaryScene?readRetainedAdaptiveUploadPageScene({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,page:originalPage,section:s}):null;
         ordinaryRetainedSceneCurrent=retainedPageScene?.current??null;
-        let ordinaryRawRead=null,ordinaryAnnotationRead=null;
-        const readOriginalRaw=()=>retainedPageScene?Promise.resolve(retainedPageScene.raw):reusableOrdinaryScene?(ordinaryRawRead??=originalPage.getTextContent()):originalPage.getTextContent();
-        const readOriginalAnnotations=()=>retainedPageScene?Promise.resolve(retainedPageScene.annotations):reusableOrdinaryScene?(ordinaryAnnotationRead??=originalPage.getAnnotations({intent:'any'})):originalPage.getAnnotations({intent:'any'});
+        // This cache owns only immutable original page metadata in this
+        // private compose call. The strict displayRows route is safe to
+        // share the same raw source but never borrows an ordinary scene or
+        // any target proof. A leased parser must still match the exact
+        // uploaded source; an exclusive unleased compose is local only.
+        const sourceMetadataCurrent=()=>pendingCurrent()&&!artwork.stopped()&&!artworkControl.signal?.aborted&&sections[s.p-1]===s&&originalPage.pageNumber===s.p&&sourceDoc.annotationStorage?.size===0&&(!directOriginalLease||sourcePlaneInputCurrent());
+        const metadataReader=createCurrentOriginalPageMetadataReaders({page:originalPage,enabled:direct&&!explicitSave&&!genericPageToken&&sourceMetadataCurrent(),current:sourceMetadataCurrent});
+        const readOriginalRaw=()=>retainedPageScene?Promise.resolve(retainedPageScene.raw):metadataReader.raw();
+        const readOriginalAnnotations=()=>retainedPageScene?Promise.resolve(retainedPageScene.annotations):metadataReader.anyAnnotations();
+        const readOriginalDisplayAnnotations=()=>metadataReader.displayAnnotations();
         const opList=retainedPageScene?.list??await originalPage.getOperatorList();
         const geometry=imageGeometry.get(s.p);
         const photoRegions=geometry?.raster??rasterBounds(opList,pdfjs.OPS),vectorMarks=pdfVectorMarks(opList,pdfjs.OPS);
@@ -3386,7 +3393,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(group||embedded)figure=reviewed.figure;
           const snap=await getPageProof(!!embedded);if(!snap)return reject('rotated-open-proof');
           const {pv,context}=snap;
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           const frame=rotatedRasterOcrFrame({rotation,viewport:pv,box,figure,inwardPad:reviewed?.inwardPad,
             protectedBoxes:[...annotationBoxes,...committedCaptions,...stampedRegions,...(group||embedded?[]:photoRegions.filter(q=>q!==figure))],reviewedWordmark:!!wordmark});
           if(!frame)return reject('rotated-crop-geometry');
@@ -3679,8 +3686,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const snapshot=await getPageProof();
             if(!snapshot)return boxes;
             const {context,pv,proof}=snapshot;
-            const rawAnnotations=sourceFence?await originalPage.getAnnotations():null;
-            if(!sourceFence)annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const rawAnnotations=sourceFence?await readOriginalDisplayAnnotations():null;
+            if(!sourceFence)annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const nativeNeighbors=s.units.filter(t=>t!==unit).flatMap(t=>t.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]));
             const protectedBoxes=[...photoRegions,...committedCaptions,...(annotationBoxes??[]),...nativeNeighbors];
             return boxes.map(b=>{
@@ -3733,7 +3740,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
           const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
           const region=[left,bottom,right,top];
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           if([...annotationBoxes,...committedCaptions,...stampedRegions].some(([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom))return false;
           const c=document.createElement('canvas');c.width=w;c.height=h;
           const after=document.createElement('canvas');after.width=proof.width;after.height=proof.height;
@@ -3859,7 +3866,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(x<0||y<0||w<12||h<12||x+w>proof.width||y+h>proof.height||w*h>18000)return false;
           const [left,top]=pv.convertToPdfPoint(x,y),[right,bottom]=pv.convertToPdfPoint(x+w,y+h);
           const region=[left,bottom,right,top];
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           // A neighbor’s font metric can overlap despite no painted content;
           // remove only our bound glyph below and require all other ink absent.
           const near=[...annotationBoxes,...committedCaptions,...stampedRegions];
@@ -3959,7 +3966,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           stage('protected-region');
           const [L,T,R,B]=frame.rect;
           if(rotatedRegions.some(([l,t,r,b])=>r>L&&l<R&&b>T&&t<B))return false;
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           if([...photoRegions,...annotationBoxes].some(([x,y,r,b])=>{
             const p=pv.convertToViewportPoint(x,y),q=pv.convertToViewportPoint(r,b);
             return Math.max(p[0],q[0])>L&&Math.min(p[0],q[0])<R&&Math.max(p[1],q[1])>T&&Math.min(p[1],q[1])<B;
@@ -4070,7 +4077,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const plan=planRecoveredBomPaint(box,t.orig,t.tr,recoveredRaw);
           if(!plan)return false;
           const parts=plan.cap?[plan.body,plan.cap]:[plan.body];
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
           const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(m=>m.box),...stampedRegions];
           if(parts.some(a=>blocked.some(b=>Math.min(a[2]+.4,b[2])>Math.max(a[0]-.4,b[0])&&Math.min(a[3]+.4,b[3])>Math.max(a[1]-.4,b[1]))))return false;
           const p=await getTextFreeProof();if(!p)return false;
@@ -4128,7 +4135,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             pdfNativeNamedSupplyTail(opList,pdfjs.OPS,vectorMarks,nativeNamedSupplyItems,box,t.orig,t.tr,font);
           if(!plan)return false;
           const parts=plan.tiles??[plan],{baseline,code}=plan;
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
           const blocked=[...photoRegions,...annotationBoxes,...vectorMarks.map(x=>x.box),...stampedRegions];
           if(parts.some(({rect})=>blocked.some(b=>
              Math.min(rect[2]+.2,b[2])>Math.max(rect[0]-.2,b[0])&&Math.min(rect[3]+.2,b[3])>Math.max(rect[1]-.2,b[1]))))return false;
@@ -4213,7 +4220,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const plan=planParticleCaptionNativeSku(opList,pdfjs.OPS,vectorMarks,t.boxes,t.orig,t.tr);
           if(!plan)return false;
           const proof=await getTextFreeProof();if(!proof)return false;
-          annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
+          annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>a?.length===4);
           const nearby=s.units.filter(u=>u!==t).flatMap(u=>u.boxes.map(b=>[b.x-.2,b.y-b.h*.22,b.x+b.w+.2,b.y+b.h*.86]));
           const blocked=[...annotationBoxes,...nearby,...vectorMarks.filter(m=>m.ink!=='#ffffff').map(m=>m.box),...stampedRegions];
           const overlap=(a,b)=>Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]);
@@ -4328,7 +4335,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!mounted?.current()||!stable()){host.putImageData(backup,group.x,group.y);continue;}
               for(const p of mounted.placements){const row={rowId:p.ordinal,memberOrdinals:p.ordinals,wholeNativeGroup:true,source:p.source,translation:p.target,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(row);for(const i of p.ordinals)uniformBomPainted.add(s.units[i]);layout.push({page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,state:'preview-only',kind:'native-ordinary-supplement-group-preview'});}
               for(const q of group.boxes){const a=canvasViewport.convertToPdfPoint(q[0],q[1]),b=canvasViewport.convertToPdfPoint(q[2],q[3]);stampedRegions.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);}
-              adaptivePreviewGuards.push(mounted.current);adaptiveNote('supplement-group-committed');
+              ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);adaptiveNote('supplement-group-committed');
             }
             for(const recovered of ordinarySharedAdaptiveSource?recoveredGroups:[]){
               if(!stable()||!recovered.current())continue;
@@ -4340,7 +4347,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!mounted?.current()||!stable()){host.putImageData(backup,group.x,group.y);continue;}
               for(const p of mounted.placements){const row={rowId:p.ordinal,source:p.source,translation:p.target,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(row);uniformBomPainted.add(s.units[p.ordinal]);layout.push({page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,state:'preview-only',kind:'native-ordinary-recovered-group-preview'});}
               for(const q of group.boxes){const a=canvasViewport.convertToPdfPoint(q[0],q[1]),b=canvasViewport.convertToPdfPoint(q[2],q[3]);stampedRegions.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);}
-              adaptivePreviewGuards.push(mounted.current);adaptiveNote('recovered-group-committed');
+              ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);adaptiveNote('recovered-group-committed');
             }
             for(const cohort of ordinarySharedAdaptiveSource?cohorts:[]){
               if(!stable())break;
@@ -4356,7 +4363,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 // Actual selected-source and target footprints protect the
                 // rest of the independent ordinary owner compositor.
                 for(const q of group.boxes){const a=canvasViewport.convertToPdfPoint(q[0],q[1]),b=canvasViewport.convertToPdfPoint(q[2],q[3]);stampedRegions.push([Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])]);}
-                adaptivePreviewGuards.push(mounted.current);adaptiveNote('selected-label-group-committed');
+                ordinaryCoverPainted=true;adaptivePreviewGuards.push(mounted.current);adaptiveNote('selected-label-group-committed');
               }finally{group.dispose();}
             }
           }
@@ -4372,7 +4379,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const batch=await prepareOrdinaryExactRecoveredVisual({doc:sourceOwnerDocument,section:s,page:originalPage,raw:await readOriginalRaw(),list:opList,OPS:pdfjs.OPS,byUnit:new Map(),terms:earlyLabelCover.terms,body:artworkControl.nativeRetainedOrdinaryBody??[...Array(s.p-1).fill(null),earlyLabelCover.body],selectedOrdinals:rows.map(r=>r.ordinal),viewport:canvasViewport,before:directCanvases[0],host:target,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),annotations:await readOriginalAnnotations(),blocked:u=>!byOrdinal.get(s.units.indexOf(u))?.current(),current:stable,onStage:adaptiveNote});
             if(batch?.current()&&batch.commit()&&batch.current()){
               for(const p of batch.placements){const memberOrdinals=p.ordinals??[p.ordinal],record={rowId:p.ordinal,source:memberOrdinals.map(i=>s.units[i].orig).join(' '),translation:p.target,memberOrdinals,boxes:p.boxes,previewOnly:true,saveVerified:false};nativeRegion.placements.push(record);memberOrdinals.forEach(i=>uniformBomPainted.add(s.units[i]));layout.push({page:s.p,state:'preview-only',kind:'ordinary-shared-selected-source-preview',source:record.source,translation:record.translation,previewOnly:true,saveVerified:false});}
-              adaptivePreviewGuards.push(batch.current);adaptiveNote('ordinary-fast-layout-current');
+              ordinaryCoverPainted=true;adaptivePreviewGuards.push(batch.current);adaptiveNote('ordinary-fast-layout-current');
             }
           }
         }
@@ -4382,7 +4389,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const paintGroup=async group=>{
             const proof=await getTextFreeProof();if(!proof)return groupHeld('source');await loadRenderedFontNames();
             const {pv,context,clean}=proof,px=pv.scale,selected=new Set(group.map(r=>r.unit)),rows=[];
-            const annotations=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const annotations=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const hard=[...photoRegions,...committedCaptions,...stampedRegions,...annotations,...vectorMarks.map(m=>m.box).filter(b=>Array.isArray(b)&&b.length===4)];
             const outside=s.units.filter(u=>!selected.has(u)).flatMap(u=>u.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]));
             const m=document.createElement('canvas').getContext('2d');
@@ -4608,7 +4615,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const {pv,context,clean,proof:canvas}=proof;
               const [a,z]=pv.convertToViewportPoint(left,top),[d,f]=pv.convertToViewportPoint(right,bottom);
               const x=Math.floor(a),y=Math.floor(z),width=Math.ceil(d)-x,height=Math.ceil(f)-y;
-              annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+              annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
               if(width>6&&height>6&&x>=0&&y>=0&&x+width<=canvas.width&&y+height<=canvas.height
                  &&!annotationBoxes.some(([l,b,r,t])=>l<right&&r>left&&b<top&&t>bottom)
                  &&p15CursorPatchSafe(context.getImageData(x,y,width,height).data,clean.context.getImageData(x,y,width,height).data)){
@@ -4790,7 +4797,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           const inlineCandidates=t.boxes.flatMap(b=>pdfInlineSkuMarks(vectorMarks,styledRuns(b),b,t.tr));
           let inlineMarks=[];
           if(inlineCandidates.length){
-            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const height=Math.max(...t.boxes.map(b=>b.h));
             const overlaps=item=>annotationBoxes.some(q=>pdfSkuMarkOverlapsAnnotation(item,q,height));
             const verified=inlineCandidates.filter(m=>m.provenCombined);
@@ -4947,7 +4954,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             ?repeating.concat(partialMarks):null;
           if(repeatedMarks===null||repeatedMarks.length){
             const cleanProof=await getTextFreeProof();
-            annotationBoxes??=(await originalPage.getAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const h=Math.max(...t.boxes.map(b=>b.h));
             if(repeatedMarks?.length)for(const m of repeatedMarks){
               if(!annotationBoxes.some(q=>pdfSkuMarkOverlapsAnnotation(m,q,h))&&confirmedMarkBackdrop([m.mark],cleanProof))
@@ -5362,7 +5369,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             for(let i=overflow.length-1;i>=0;i--)if(overflow[i]===priorPending||overflow[i].page===s.p&&overflow[i].source===source&&(!overflow[i].translation||overflow[i].translation===translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
             if(priorPending){const i=layout.indexOf(priorPending);if(i>=0)layout.splice(i,1);}
             const record={page:s.p,kind:'native-local-multiline-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:'完整譯文已在原位顯示；PDF 原位匯出尚未驗證。'};
-            layout.push(record);overflow.push({...record,state:'unsupported-layout'});adaptiveNote('local-multiline-committed');
+            layout.push(record);overflow.push({...record,state:'unsupported-layout'});ordinaryCoverPainted=true;adaptiveNote('local-multiline-committed');
             return true;
         };
         if(direct&&!explicitSave&&!basePreviewOnly&&exactEdition&&nativeRegion&&canvasViewport?.rotation===0&&(!exactOwnerLedger||lateLocalLedger)&&!adaptiveHostContextHeld&&localCover?.page===s.p&&localCover.current()&&localCover.localMultilineRows?.some(reading=>!nativeRegion.placements.some(p=>p.rowId===reading.ordinal))){
@@ -5400,7 +5407,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               adopted=overlay.canvas;directCanvases[1]=adopted;
               if(!overlay.current())return rejected;
               ordinaryVisualOverlay={page:s.p,carrier:strict,canvas:adopted,current:overlay.current};
-              adaptivePreviewGuards.push(overlay.current);
+              ordinaryCoverPainted=true;adaptivePreviewGuards.push(overlay.current);
               for(const p of nativeRegion.placements){p.previewOnly=true;p.saveVerified=false;}
               for(const r of layout)if(r.page===s.p&&r.state==='adjusted'&&r.kind?.startsWith('native-searchable-')){r.state='preview-only';r.previewOnly=true;r.saveVerified=false;}
               for(const p of overlay.placements){
@@ -5496,7 +5503,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                 // Do not recursively capture the array of guards in its
                 // own current callback. The private crop stays current across
                 // all later disjoint ordinary adaptive owners.
-                ordinaryGuards.push(prepared.readbackCurrent);adaptiveNote('white-paragraph-committed');
+                ordinaryCoverPainted=true;ordinaryGuards.push(prepared.readbackCurrent);adaptiveNote('white-paragraph-committed');
               }
               adaptivePreviewGuards.push(...ordinaryGuards);
             }finally{await releaseOrdinaryAdaptiveSession(sourceSession);adaptiveNote('white-paragraph-end');}
@@ -5511,7 +5518,6 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         }
         const adaptiveCover=basePreviewOnly?null:artworkControl.nativeOrdinaryAdaptiveCover;
         const ordinaryAdaptiveOperation=artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!explicitSave&&!exactOwnerLedger&&adaptiveCover?readOrdinaryAdaptiveCoverOperation(adaptiveCover):null;
-        if(ordinaryAdaptiveOperation)adaptivePreviewGuards.push(ordinaryAdaptiveOperation.terminal);
         if(adaptiveCover)adaptiveNote('direct-owner-composition-boundary');
         if(direct&&!adaptiveHostContextHeld&&!exactOwnerLedger&&!retainedDamagedFinalCurrent&&nativeRegion&&canvasViewport&&originalPage.rotate===0&&adaptiveCover?.page===s.p&&adaptiveCover.current()===true&&pendingCurrent()&&!artwork.stopped()){
           adaptiveNote('adaptive-owner-loop-enter');
@@ -5528,7 +5534,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
            // independently reviewed special work keeps its existing gates.
            const fastRows=adaptiveCover.rows.filter(r=>r.ordinaryDraftOwner&&!separatedFooterRows.has(r.ordinal)&&!r.group&&!r.recoveredRunIn&&!r.reviewedCompletePair&&!alreadyPlaced(r));
            const ordinaryArgs=rows=>({doc:sourceOwnerDocument,section:s,rows,terms:adaptiveCover.terms,sourceSession,before:directCanvases[0],after:directCanvases[1],viewport:canvasViewport,protectedBoxes:retainedPreviewHardBoxes(),allowExactAuthoredLiteral:artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!explicitSave,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),OPS:pdfjs.OPS,current:()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryAdaptiveOperation?ordinaryAdaptiveOperation.current():adaptiveCover.current()===true),postCommit:retainedPreviewProtectedCurrent,signal:artworkControl.signal,onStage:adaptiveNote});
-           const acceptOrdinary=(fast,kind)=>{if(!fast?.current())return false;for(const row of fast.placements){nativeRegion.placements.push({...row});const record={page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};layout.push({...record,state:'preview-only',kind});overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});}adaptivePreviewGuards.push(fast.current);adaptiveNote('ordinary-fast-layout-current');return true;};
+           const acceptOrdinary=(fast,kind)=>{if(!fast?.current())return false;for(const row of fast.placements){nativeRegion.placements.push({...row});const record={page:s.p,source:row.source,translation:row.translation,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};layout.push({...record,state:'preview-only',kind});overflow.push({...record,state:'unsupported-layout',kind:'native-ordinary-fast-save-pending'});}ordinaryCoverPainted=true;adaptivePreviewGuards.push(fast.current);adaptiveNote('ordinary-fast-layout-current');return true;};
            let batchPlaced=false;
            if(sourceSession&&fastRows.length){
              // Each ordinary cohort retains its own exact local ownership and
@@ -5586,7 +5592,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(!ordinaryAdaptiveOperation&&acceptedAdaptive.some(x=>!x.current()||!x.receipt.current()||!x.proof.scopeCurrent()))return staleProcedure;
             const record={page:s.p,source:row.source,translation:receipt.target,sourceLines:receipt.binding.sourceLineCount,targetLines:receipt.binding.targetLineCount,previewOnly:true,saveVerified:false,reason:'預覽已在原位顯示中文；PDF 原位匯出尚未驗證。'};layout.push({...record,state:'preview-only',kind:row.group?'native-reviewed-paragraph-adaptive-preview-only':'native-ordinary-adaptive-preview-only'});overflow.push({...record,state:'unsupported-layout',kind:row.group?'native-reviewed-paragraph-adaptive-save-pending':'native-ordinary-adaptive-save-pending'});
           }}finally{await releaseOrdinaryAdaptiveSession(sourceSession);}
-          if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=acceptedAdaptive.at(-1);adaptivePlacementProofs.push(...acceptedAdaptive.filter(x=>!x.group).map(x=>x.proof));adaptiveGroupPlacementProofs.push(...acceptedAdaptive.filter(x=>x.group).map(x=>x.proof));adaptiveGroupTerminalProof=terminal.proof;adaptivePreviewGuards.push(()=>terminal.proof.current()&&acceptedAdaptive.every(x=>x.current()&&x.receipt.current()&&x.proof.scopeCurrent())&&terminal.proof.current());}
+          if(acceptedAdaptive.length){adaptiveNote('adaptive-owner-accepted');const terminal=acceptedAdaptive.at(-1);ordinaryCoverPainted=true;adaptivePlacementProofs.push(...acceptedAdaptive.filter(x=>!x.group).map(x=>x.proof));adaptiveGroupPlacementProofs.push(...acceptedAdaptive.filter(x=>x.group).map(x=>x.proof));adaptiveGroupTerminalProof=terminal.proof;adaptivePreviewGuards.push(()=>terminal.proof.current()&&acceptedAdaptive.every(x=>x.current()&&x.receipt.current()&&x.proof.scopeCurrent())&&terminal.proof.current());}
         }else if(adaptiveCover?.page===s.p)adaptiveNote(adaptiveHostContextHeld?'adaptive-owner-host-context-held':'adaptive-owner-competing-or-nondirect-held');
         // One actual final transaction for the independently held special
         // owner. Its source has not been painted earlier, and all actual
@@ -5599,6 +5605,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             await paintLocalReading(reading,sourceBytes,sourceSession,pending);
           }}finally{await releaseOrdinaryAdaptiveSession(sourceSession);}
         }
+        // A failed or unavailable optional cover never authored the base
+        // visual frame. Bind its terminal only after a genuine cover paint;
+        // local/group/fast/late accepted paths all retain their actual guards.
+        if(ordinaryAdaptiveOperation&&ordinaryCoverPainted)adaptivePreviewGuards.push(ordinaryAdaptiveOperation.terminal);
         if(backgroundOrdinaryVisual&&direct&&!explicitSave&&nativeRegion&&canvasViewport.rotation===0&&sourcePlaneInputCurrent()&&artworkControl.nativeRetainedOrdinaryTerms instanceof Map&&artworkControl.nativeRetainedOrdinarySplitReadings?.length&&pendingCurrent()&&!artwork.stopped()){
           const byUnit=new Map(artworkControl.nativeRetainedOrdinarySplitReadings.filter(r=>r.token&&s.units[r.ordinal]).map(r=>[s.units[r.ordinal],r.token])),ordinals=s.units.flatMap((u,i)=>!nativeRegion.placements.some(p=>p.rowId===i||p.memberOrdinals?.includes(i))?[i]:[]);
           if(byUnit.size&&ordinals.length){

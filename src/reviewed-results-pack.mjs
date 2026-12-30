@@ -104,7 +104,7 @@ export async function applyPartialReviewedResult({sections,packs=publishedReview
 // source/paint/Save token. Only a matching current exact raw edition and
 // the same semantic recipe can avoid repeating generation/OCR.
 import installedDraftPacks from './public-draft-result-pack.json' with {type:'json'};
-import {readReceipt,exportImageReceipt} from './workspace.mjs';
+import {readReceipt,exportBodyReceipt,exportImageReceipt} from './workspace.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
 // Exact installed visual source-reading correction dataset pins. These are
 // immutable evidence digests, not page-specific rendering rules or authority.
@@ -539,6 +539,24 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   const groups=readOrdinaryArchiveProjectedGroups(body)??[];if(groups.some(g=>blocked(g.ordinals.map(i=>body.lines[i]).join(' '))))return null;
   const live=()=>{try{return current()===true&&completedVisualFrames.get(prior)===issued&&prior.body[page-1]===body&&prior.images[page-1]===image&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(section.view))===JSON.stringify(geometry)&&section.units.every((u,i)=>u.orig===source.units[i].orig&&u.text===source.units[i].text);}catch{return false;}};
   return live()?Object.freeze({body,image,current:live}):null;
+ }catch{return null;}
+}
+// A portable workspace cannot serialize private archive projection markers.
+ // Reissue the current exact installed reading only when every stored page
+ // matches its independently authenticated current source-derived archive.
+ // Any custom edit, missing row, changed scope or partial archive takes the
+ // ordinary workspace validation path. Never trust the incoming receipt as
+ // paint, approval or native Save authority.
+export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sections,storedBody,storedImages,overrides,blocked,current}={}){
+ try{
+  if(!current?.()||!Array.isArray(sections)||!sections.length||sections.length!==prior?.body?.length||sections.length!==storedBody?.length||sections.length!==storedImages?.length||prior.completedFramePages?.length!==sections.length||typeof blocked!=='function')return null;
+  const pages=sections.map((section,i)=>readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides:overrides?.body?.[i],imageOverrides:overrides?.images?.[i],blocked,current}));
+  if(pages.some(p=>!p?.current()))return null;
+  const portable=(row,image)=>{const q=(image?exportImageReceipt:exportBodyReceipt)([row])[0];const {review,caution,...rest}=q;return JSON.stringify({...rest,unresolved:rest.unresolved??rest.lines.map(()=>false)});};
+  const body=pages.map(p=>p.body),images=pages.map(p=>p.image),bodyStamps=body.map(r=>portable(r,false)),imageStamps=images.map(r=>portable(r,true));
+  if(storedBody.some((r,i)=>portable(r,false)!==bodyStamps[i])||storedImages.some((r,i)=>portable(r,true)!==imageStamps[i]))return null;
+  let live=true;const valid=()=>{try{return live=live&&current()===true&&pages.every((p,i)=>p.current()&&sections[i]?.p===i+1&&portable(storedBody[i],false)===bodyStamps[i]&&portable(storedImages[i],true)===imageStamps[i]);}catch{return live=false;}};
+  return valid()?Object.freeze({body,images,current:valid,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
 // Verify the immutable installed f/pack once, independently of any current

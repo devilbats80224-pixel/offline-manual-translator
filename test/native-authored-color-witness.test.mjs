@@ -84,7 +84,7 @@ test('private exact source graph session compares each fresh independently parse
  const old=await prepareNativeAuthoredColorWitness(opts),next=await prepareNativeAuthoredColorWitness({...opts,reuseSourceGraph:true});assert.ok(old&&next);
  assert.equal(next.expectedSha,old.expectedSha);assert.equal(next.maskSha,old.maskSha);assert.equal(next.actualSha,old.actualSha);assert.ok(next.current());
  const variants=[opts.actualVisible,next.expected,next.mask],priors=[];calls=0;
- for(const candidate of variants)priors.push(await proveBoundedNativeRoleCarrierPreservation({...common,candidate}));const oldCalls=calls;assert.equal(oldCalls,12);
+ for(const candidate of variants)priors.push(await proveBoundedNativeRoleCarrierPreservation({...common,candidate}));const oldCalls=calls;assert.equal(oldCalls,15,'one current check after each independent source inventory as well as the four existing candidate boundaries');
  calls=0;const session=await prepareReviewedAuthoredRoleGraphSession(common);assert.ok(session?.originalRefs>0);
  for(const [i,candidate] of variants.entries())assert.deepEqual(await session.prove(candidate),priors[i]);
  assert.equal(calls,oldCalls,'same callback count across all three independently reopened exact candidates');

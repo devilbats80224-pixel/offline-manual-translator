@@ -11,6 +11,23 @@ export function previewSourcePlaneRoute({direct,selected,save,generic,sourceLeas
  if(!viewport)return 'viewport-held';
  try{return sourceCurrent?.()===true?'route-current':'source-held';}catch{return 'source-held';}
 }
+// One actual original PDF page in the current compose operation. Text
+// extraction and annotation *intent* are independent source reads; target
+// display witnesses do not affect them. Never share across a page/parser,
+// and never let a stale lease return a cached source. Save/generic callers
+// retain their original uncached route. No pixels or placement authority.
+export function createCurrentOriginalPageMetadataReaders({page,enabled,current}={}){
+ const reads=new Map(),memo=enabled===true&&typeof current==='function';let live=true;
+ const valid=()=>{try{return live=live&&current()===true;}catch{return live=false;}};
+ function read(key,load){
+  if(!memo)return load();
+  if(!valid())return Promise.reject(Error('original page metadata source changed'));
+  let pending=reads.get(key);
+  if(!pending){pending=Promise.resolve().then(()=>{if(!valid())throw Error('original page metadata source changed');return load();});reads.set(key,pending);pending.catch(()=>{if(reads.get(key)===pending)reads.delete(key);});}
+  return pending.then(value=>{if(!valid())throw Error('original page metadata source changed');return value;});
+ }
+ return Object.freeze({raw:()=>read('raw',()=>page.getTextContent()),anyAnnotations:()=>read('annotations-any',()=>page.getAnnotations({intent:'any'})),displayAnnotations:()=>read('annotations-default',()=>page.getAnnotations())});
+}
 // Source-only renderer reuse for one exact current ordinary Preview page.
 // Never retains target pixels, translations, a paint/Save proof, or a
 // PDF.js render task. The actual source canvases remain private to the

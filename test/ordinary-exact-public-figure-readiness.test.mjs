@@ -1,0 +1,32 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import {readEarlyBundledDraft} from '../src/reviewed-results-pack.mjs';
+import pack from '../src/public-draft-result-pack.json' with {type:'json'};
+import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';import {publicImageReadingCatalog} from '../src/public-technical-image-reading-catalog.mjs';
+const fixtures=[['yale-kla-p7',5,'FOCUS','對焦（FOCUS）'],['kla-tencor-utah',5,'Help','說明（Help）'],['amat-p5000-rit-teos',4,'Hot Box Reset Button','熱箱重設按鈕（Hot Box Reset Button）'],['foamtec-33',6,'Reset','重設（Reset）']];
+const claims=(edition,page)=>[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===edition&&c.page===page);
+const fixture=([id,page,source,target])=>{const p=pack.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(prior);return {p,prior,page,source,target};};
+const markerOutput=(prior,edition,page)=>{const image=structuredClone(prior.images[page-1]);image.publicImageSourceReadings=[];for(const c of claims(edition,page)){let i=image.lines.indexOf(c.source);if(i<0){i=image.lines.length;image.lines.push(c.source);image.result.push(c.target);image.unresolved.push(false);}else{image.result[i]=c.target;image.unresolved[i]=false;}image.publicImageSourceReadings.push({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()});}return image;};
+test('real exact early installed UI claim rows are stale until actual source-bound current reading is published',async()=>{
+ const {createOrdinaryExactPublicFigureReadiness}=await import('../src/ordinary-exact-public-figure-readiness.mjs');
+ for(const row of fixtures){const {p,prior,page,source,target}=fixture(row),old=prior.images[page-1];assert.equal(old.lines.filter((s,i)=>s===source&&old.result[i]===target).length,0);
+  let live=true;const state=createOrdinaryExactPublicFigureReadiness({edition:p.rawSHA,prior,current:()=>live});assert.ok(state.needs(page));assert.ok(state.blocked(prior.images));assert.equal(state.active({...prior}),false,'materialized prior needs its independently bound new state');
+  assert.equal(state.remember(page,old),false);const restored=markerOutput(prior,p.rawSHA,page),noMarker={...restored,publicImageSourceReadings:[]};assert.equal(state.remember(page,noMarker),false,'exact reading is not source owner proof');assert.ok(state.needs(page));
+  const rows=prior.images.slice();rows[page-1]=restored;assert.equal(state.remember(page,restored),true);assert.equal(state.needs(page),false);assert.equal(state.retained(page,rows[page-1]),restored);assert.equal(state.retained(page,structuredClone(restored)),null);
+  // Never reuse a mutated source/target after proof, or an obsolete lexical/file revision.
+  restored.result[restored.lines.indexOf(source)]='另一譯文';assert.equal(state.retained(page,restored),null);assert.equal(state.needs(page),true);live=false;assert.equal(state.active(prior),false);assert.equal(state.retained(page,restored),null);
+ }
+});
+test('ordinary early source path does not publish stale exact reading as Save-ready or force body hydration',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(src,/ordinaryExactFigureReadiness\?\.blocked\(current\.imageSections\)/u);
+ assert.match(src,/if\(plans\[i\]\.unhydrated&&!exactFigureNeedsWork\)return \{\.\.\.x,review:true\}/u);
+ assert.match(src,/const section=await revalidatePublicImageSaved\(j,i\+1/u);
+ assert.match(src,/if\(archive\?\.current\(\)&&!exactFigureReadiness\?\.has\(s\.p\)\)/u);
+ assert.match(src,/createOrdinaryExactPublicFigureReadiness\(\{edition:raw\.sha,prior,current\}\)/u);
+ assert.match(src,/if\(prior&&j\.earlyDraft\?\.current\(\)\)j\.ordinaryExactFigureReadiness=createOrdinaryExactPublicFigureReadiness\(\{edition:j\.doc\.fileDigest,prior,current:j\.earlyDraft\.current\}\);\s*if\(prior&&await restoreBundledDraftReading\(j,prior\)\)/u);
+});
+
+test('current source worker independently opens exact original owner once, not native body hydration',async()=>{
+ const layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),start=layout.indexOf('async function preparePublicTechnicalImageSource('),end=layout.indexOf('// One actual visible-mode original parser',start);assert.ok(start>=0&&end>start);
+ const source=layout.slice(start,end);assert.match(source,/publicTechnicalImageProof\?\?=readPublicTechnicalImageOwnerInFreshWorker\(new Uint8Array\(documentBuffer\),edition,page,rotation/u);assert.ok(!/hydrateNativePage|nativePageHydrated/u.test(source));
+});

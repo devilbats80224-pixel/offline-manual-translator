@@ -346,10 +346,10 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const addFiles=app.slice(app.indexOf('async function addFiles('));
- const begin=addFiles.indexOf('  finally{loading=false;redraw();}');
+ const begin=addFiles.indexOf('  finally{ordinaryMultiFileAdmission=false;loading=false;redraw();}');
  const end=addFiles.indexOf('  if(added.some(j=>j.error))',begin);
  assert.ok(begin>=0&&end>begin);
- const afterLoad=addFiles.slice(begin,end).replace('  finally{loading=false;redraw();}','  loading=false;redraw();');
+ const afterLoad=addFiles.slice(begin,end).replace('  finally{ordinaryMultiFileAdmission=false;loading=false;redraw();}','  ordinaryMultiFileAdmission=false;loading=false;redraw();');
  const method=layout.match(/  const prepareSelectedNativeSave=\(\)=>[^;]+;/u)?.[0];
  for(const scenario of ['auto','manual','failed','changed','canceled','no-source','first']){
   const previous={},next={},other={};let births=0,kills=0,posts=0,current=scenario==='first'?next:previous,canceled=false;
@@ -369,7 +369,7 @@ test('automatically selected second loaded native PDF starts a byte-free warm af
    // Real selection callback receives the current exact job after assignment;
    // the old job's prepared worker must terminate before new preparation.
    const run=Function('added','current','$','automatic','sync','capture',
-    'let loading=true;const redraw=()=>{capture(current);sync(current);};'+afterLoad+'return current;');
+    'let loading=true,ordinaryMultiFileAdmission=true;const redraw=()=>{capture(current);sync(current);};'+afterLoad+'return current;');
    const capture=j=>{current=j;if(scenario==='changed'&&j===next)current=other;if(scenario==='canceled'&&j===next)canceled=true;};
    run(added,current,id=>({checked:id==='auto-start'&&auto}),auto,transition,capture);
    // Test actual selected job's own wrapper checks stale selection rather than

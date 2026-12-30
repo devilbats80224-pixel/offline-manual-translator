@@ -85,14 +85,18 @@ test('TEL exact retained safety reading chooses acid-resistant gloves and correc
 });
 
 test('Fo16 independently inspected exact image sources retire legacy OCR noise, preserve old audit and show only unplaced real image readings',async()=>{
- const {readEarlyBundledDraft,validateInstalledVisualSourceReview}=await import('../src/reviewed-results-pack.mjs'),{createHash}=await import('node:crypto'),H=v=>createHash('sha256').update(v).digest('hex'),p=packs.find(x=>x.id==='foamtec-16'),r=p.sourceVisualReviewAmendment,a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};
+ const {readEarlyBundledDraft,validateInstalledVisualSourceReview}=await import('../src/reviewed-results-pack.mjs'),{readRetainedSearchablePage}=await import('../src/retained-searchable-archive.mjs'),{createHash}=await import('node:crypto'),H=v=>createHash('sha256').update(v).digest('hex'),p=packs.find(x=>x.id==='foamtec-16'),r=p.sourceVisualReviewAmendment,a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};
  assert.ok(validateInstalledVisualSourceReview(p));
  const early=readEarlyBundledDraft(a),sections=p.body.map(b=>({label:b.label,units:b.lines.map(s=>({text:s,orig:s}))})),hydrated=readBundledDraftResult({source:{id:p.id,key:p.edition},origin:verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),sections,recipe:p.recipe});
  for(const v of [early,hydrated]){
   assert.ok(v);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);
   assert.deepEqual(v.images[0].lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
   assert.deepEqual(v.images[0].result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
-  assert.deepEqual(v.images.map(x=>x.imageReview.unplaced),[3,0,0,0,0,0,0]);assert.deepEqual(v.images.map(x=>x.imageReview.graphicSourceUnknown),[0,1,0,2,0,0,1]);
+  assert.deepEqual(v.images.map(x=>x.imageReview.unplaced),[3,0,0,0,0,0,0]);
+  assert.deepEqual(p.images.map(x=>x.imageReview.graphicSourceUnknown),[0,1,0,2,0,0,1],'original reviewed-source audit remains intact');
+  assert.deepEqual(v.completedFramePages,[2,4,5,6,7]);
+  for(const [page,unknown] of [[2,1],[4,2],[7,1]]){const proof=readRetainedSearchablePage(p,page);assert.ok(proof?.record.photoOnly);assert.equal(proof.unreadableFinePrint.length,unknown);assert.match(v.images[page-1].label,/原圖極小字無法可靠辨讀，保留原標示/u);assert.deepEqual(v.images[page-1],proof.images);}
+  assert.deepEqual(v.images.map(x=>x.imageReview.graphicSourceUnknown),[0,0,0,0,0,0,0],'only installed exact photo dispositions supersede the historical unknown count');
   assert.ok(v.images.every(x=>!x.labelBoxes&&!x.publicImageSourceReadings&&!x.publicImageOcrObservations));
   assert.equal(v.body[0].result[16],'2.5 小時，使用豐美國際保養套件搭配去離子水。');assert.deepEqual(v.body[1].result.slice(13,15),['圖 2：豐美國際產品置於盛有去離子水的小容器內。','圖 1：使用防護罩覆蓋靜電吸盤（ESC）。']);assert.equal(v.body[6].result[3],'累積的有害廢棄物總量');
  }

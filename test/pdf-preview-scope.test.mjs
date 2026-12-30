@@ -900,3 +900,18 @@ test('actual visible draft cannot count erased or blank paper as a translated or
  const rowsActual=collectVisualDraftSearchRows({region,section:{units},beforePixels,afterPixels,width,height});
  assert.deepEqual(rowsActual.map(r=>[r.rowId,r.translation]),[[2,'Printed SKU'],[3,'實際中文']]);
 });
+
+test('an actual normal direct frame is independent of an unpainted optional cover; a painted cover still revokes',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),{getPdfDirectPreview}=await import('../src/pdf-preview-scope.mjs');
+ const selection=layout.match(/if\(ordinaryAdaptiveOperation(?:&&ordinaryCoverPainted)?\)adaptivePreviewGuards\.push\(ordinaryAdaptiveOperation\.terminal\);/u)?.[0];assert.ok(selection);
+ // Actual layout terminal selection, same returned proof field and real
+ // direct queue/generation. No fabricated physical/native approval.
+ const build=new Function('ordinaryAdaptiveOperation','ordinaryCoverPainted','adaptivePreviewGuards',selection+';return {direct:true,...(adaptivePreviewGuards.length?{nativeOrdinaryAdaptiveCurrent:()=>adaptivePreviewGuards.every(check=>check())}:{})};');
+ for(const painted of [false,true]){
+  let live=true;const phases=[],cover=Object.freeze({page:1,rows:[],localMultilineRows:[],current:()=>live});
+  const j={doc:{sections:[{p:1}],export:async(_im,_r,_p,_cs,control)=>{assert.equal(control.nativeOrdinaryAdaptiveCover,cover);const result=build({terminal:()=>live},painted,[]);live=false;return result;}},sections:[{p:1,lines:['same'],result:['same']}],imageSections:[],repairs:[]};
+  const args={nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,uiCurrent:()=>true,uiPhase:p=>phases.push(p)};
+  if(painted){await assert.rejects(getPdfDirectPreview(j,1,()=>[{},{}],args));assert.ok(phases.includes('ui-direct-proof-adaptive-cover-held'));}
+  else{const frame=await getPdfDirectPreview(j,1,()=>[{},{}],args);assert.ok(frame?.generation.current());assert.equal(frame.pdf.nativeOrdinaryAdaptiveCurrent,undefined);}
+ }
+});

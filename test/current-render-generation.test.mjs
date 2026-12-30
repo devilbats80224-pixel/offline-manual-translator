@@ -1,3 +1,4 @@
+import {canMountCompletedArchiveBeforeNativeHydration} from '../src/ordinary-archive-mount-route.mjs';
 import {readRetainedReadingCoverage} from '../src/retained-reading-alignment.mjs';
 import {compileLayoutUnitPutHook} from './source-extraction-closure.mjs';
 import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
@@ -14,7 +15,7 @@ import {noteCurrentPreviewAttempt} from '../src/current-page-completion.mjs';
 // native owners, placement queue or mounted completion. Normal source and
 // generation checks below still execute, with these optional boundaries held.
 const noReviewedCover=()=>null;
-const currentPreviewHarness=()=>({stopOrdinaryVisualCompletion:async()=>{},mountOrdinaryVisualCompletionFrame:async()=>false,scheduleOrdinaryVisualCompletion:()=>{},noteMountedBodyFigureUpgrade:()=>true,noteMountedNativeGraphicFrame,currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,isCurrentOrdinarySinglePageCover:cover=>{assert.equal(cover,null);return false;},prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
+const currentPreviewHarness=()=>({ordinaryVisualCompletionStates:new WeakMap(),canMountCompletedArchiveBeforeNativeHydration,stopOrdinaryVisualCompletion:async()=>{},mountOrdinaryVisualCompletionFrame:async()=>false,scheduleOrdinaryVisualCompletion:()=>{},noteMountedBodyFigureUpgrade:()=>true,noteMountedNativeGraphicFrame,currentNativeCompletionNotes:new WeakMap(),activeNativeUiRenderTicket:null,pendingInitialNativePreview:null,coverageRevision:readRevision,matchMedia:()=>({matches:false}),prepareOrdinaryAdaptivePreviewCover:noReviewedCover,isCurrentOrdinarySinglePageCover:cover=>{assert.equal(cover,null);return false;},prepareReviewedDamagedExportCover:noReviewedCover,noteCurrentPreviewAttempt,appendAdaptivePreviewTrace:()=>false,combineMountedPageRenderGenerations,graphicDraftBindingObservation,graphicDraftPhysicalObservation,deferMountedNativeBodyCompletion:()=>false,publishCurrentNativePageCompletion:()=>null,currentNativeCompletionNoteFor:()=>'',scheduleNativePlacementVerification:()=>{}});
 
 function unseen(){
  const unit=(text,tr)=>({text,orig:text,tr,boxes:[{text,orig:text,x:25,y:45,w:180,h:12}]});

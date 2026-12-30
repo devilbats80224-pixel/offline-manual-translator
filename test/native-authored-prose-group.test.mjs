@@ -1,3 +1,4 @@
+import {selectReviewedPairFixtureOwnerGraph} from './reviewed-pair-app-public-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
@@ -35,6 +36,13 @@ test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated 
   const old=map.legacy.units.findIndex(u=>u.text==='Table 1: Settings'),now=section.units.findIndex(u=>u.text==='Table 1: Settings');
   assert.ok(old>1&&now>0);assert.deepEqual(map.map([old]),[now]);
   assert.equal(map.map([0]),null,'changed partial member must not replay');
+  // New current owner graph must win, even with an authentic old map.
+  const noPins=selectReviewedPairFixtureOwnerGraph(section,[]);assert.equal(noPins.section,section);assert.equal(noPins.legacy,null);
+  const currentPin={ordinal:now+1,sourceSHA:sha(section.units[now].orig)};
+  const unchanged=selectReviewedPairFixtureOwnerGraph(section,[currentPin]);assert.equal(unchanged.section,section);assert.equal(unchanged.legacy,null);
+  const historicalPin={ordinal:old+1,sourceSHA:sha(map.legacy.units[old].orig)};
+  const historic=selectReviewedPairFixtureOwnerGraph(section,[historicalPin]);assert.equal(historic.section,map.legacy);assert.deepEqual(historic.legacy.map([old]),[now]);
+
   assert.ok(section.units.some(u=>u.text==='Separate column label'));
   const original=section.units[now].boxes[0].x;section.units[now].boxes[0].x++;
   assert.equal(map.current(),false);section.units[now].boxes[0].x=original;assert.equal(map.current(),false);
