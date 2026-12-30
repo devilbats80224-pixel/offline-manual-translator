@@ -32,7 +32,7 @@ function description(t,sku){
  for(const [re,zh] of variants){
    const m=t.match(re);if(!m)continue;
    const spec=m[1];const name=t.replace(/^\d+\s+grit\s+/iu,'').replace(/\s+\d+\s*["”″].*$/u,'');
-   return (/^[0-9]+$/u.test(spec??'')?spec+' 號':'')+zh+'（'+name+'）'+(spec&&!/^\d+$/u.test(spec)?' '+spec.replace(/\s*[x×]\s*/iu,' × '):'');
+   return (/^[0-9]+$/u.test(spec??'')?spec+' Grit ':'')+zh+'（'+name+'）'+(spec&&!/^\d+$/u.test(spec)?' '+spec.replace(/\s*[x×]\s*/iu,' × '):'');
  }
  if(/^ultrasolv[®™]?$/iu.test(t)){
    const type={'HT4754':'無塵清潔海綿','HT1732-5':'無塵泡棉清潔棉棒','HT4790-5':'無塵泡棉擦拭片'}[sku];
@@ -179,7 +179,7 @@ export function readSupplyLabel(input,exactTerms){
  const tip=diamondScrubTipSupply(t);
  if(tip)return tip.full;
  const grit=t.match(/^(\d{2,4})\s+Diamond\s+Grit$/iu);
- if(grit)return grit[1]+' 號鑽石';
+ if(grit)return grit[1]+' Grit 鑽石磨粒';
  const residue=residueLabel(t);
  if(residue)return residue;
  const wet=t.match(/^lightly\s+dampen(?:\s+the)?\s+(.+?)\s+with\s+(DI water|IPA|UPW)(?:\s*\(see fig(?:ure)?s?\.?\s+(\d+[a-z]?(?:\s*(?:&|and|,)\s*\d+[a-z]?){0,5})\))?[.]?$/iu);
@@ -692,7 +692,7 @@ export function readCleaningCaption(raw){
  const bathCaption=t.match(/^(?:(\d{1,4}) grit )?diamond (ScrubPAD[®™]?) (?:&|and) (?:(UltraSOLV[®™]?) )?sponge in (\d{1,4}(?:\.\d{1,3})?)\s*(?:-\s*)?liters? DI water$/iu);
  if(bathCaption){
   const [,grit,pad,brand,volume]=bathCaption;
-  return volume+' 公升去離子水中的'+(grit?' '+grit+' 號':'')+'鑽石研磨墊（'+pad+'）和'+(brand?'無塵清潔海綿（'+brand+'）':'海綿')+'。';
+  return volume+' 公升去離子水中的'+(grit?' '+grit+' Grit ':'')+'鑽石研磨墊（'+pad+'）和'+(brand?'無塵清潔海綿（'+brand+'）':'海綿')+'。';
  }
  const dampPad=readDampGradedPadCaption(t);
  if(dampPad)return dampPad;
@@ -810,7 +810,7 @@ export function preferredVerifiedDiamondRow(source,translated){
  const zh=grit+' 鑽石'+name;
  const full=readSupplyLabel(source);
  const canonical=prefix+sku+' Diamond '+role+mark+' '+grit.split(/\s+/u)[0]+' 號鑽石'+name;
- if(translated!==full&&translated!==canonical)return null;
+ if(translated!==full&&translated!==canonical&&translated!==canonical.replace(/ 號/u,' Grit '))return null;
  const brand=role.toLowerCase()==='scrubpad'?'ScrubPAD':'ScrubBELT';
  return prefix+sku+' '+zh+(mark?'（'+brand+mark+'）':'');
 }
@@ -1013,7 +1013,7 @@ export function renderCleaningGrammar(input){
   const [,start,end,surface,sponge,,grit,pad]=repeatScrub;
   if(+start>0&&+start<=+end&&+grit>0){
    const area=/wall/iu.test(surface)?(/plate/iu.test(surface)?'腔室板與內壁總成':'腔室內壁總成'):'腔室板總成';
-   return '重做步驟 '+start+'～'+end+'，刷洗'+area+'其餘區域。視需要沖洗 '+sponge.replace(/ Sponge$/iu,' 無塵清潔海綿')+'，並清除 '+grit+' 號鑽石研磨墊（'+pad+'）上的沉積物。';
+   return '重做步驟 '+start+'～'+end+'，刷洗'+area+'其餘區域。視需要沖洗 '+sponge.replace(/ Sponge$/iu,' 無塵清潔海綿')+'，並清除 '+grit+' Grit 鑽石研磨墊（'+pad+'）上的沉積物。';
   }
  }
  const normalized=x=>x.toLowerCase().replace(/\s+/gu,' ').trim();
@@ -1055,7 +1055,7 @@ export function renderCleaningGrammar(input){
  const film=t.match(/^View [“"]How to[”"] instructional videos on (https?:\/\/(?:www\.)?foamtecintlwcc\.com\/[A-Za-z\d/._-]+)$/iu);
  if(film)return 'Foamtec 操作教學影片：'+film[1];
  const moisten=t.match(/^take (\d{1,4}) grit diamond scrubpad®?\s+and moisten with (DI water|UPW)$/iu);
- if(moisten)return '取 '+moisten[1]+' 號鑽石研磨墊，用'+fluid(moisten[2])+'沾濕。';
+ if(moisten)return '取 '+moisten[1]+' Grit 鑽石研磨墊，用'+fluid(moisten[2])+'沾濕。';
  const ultrasound=t.match(/^place the (outer electrode|inner electrode|electrode) in ultrasonic sink to help rinse the part effectively$/iu);
  if(ultrasound)return '把'+partNames[normalized(ultrasound[1])]+'放進超音波清洗槽，有助把零件沖洗乾淨。';
  const scrubbed=t.match(/^a completely scrubbed (outer electrode|inner electrode|electrode)$/iu);
@@ -1085,7 +1085,7 @@ export function renderCleaningGrammar(input){
   // Follow the printed order: original grade, step range, next grade.
   // Preserve both printed product identities; never turn Grit into a
   // different unit or omit the registered tool name from the reading.
-  const displayGrade=printed=>{const grade=printed.match(/^(\d{1,4}) grit (diamond scrubpad[®™]?)$/iu);return grade&&Number(grade[1])>0?grade[1]+' 號鑽石研磨墊（'+grade[2]+'）':null;};
+  const displayGrade=printed=>{const grade=printed.match(/^(\d{1,4}) grit (diamond scrubpad[®™]?)$/iu);return grade&&Number(grade[1])>0?grade[1]+' Grit 鑽石研磨墊（'+grade[2]+'）':null;};
   const first=displayGrade(repeat[3]),last=displayGrade(repeat[7]);
   if(what&&first&&last)return '使用 '+first+'將'+what+'整個正面'+(repeat[1]?'完全':'')+'刷洗後，依上述相同技法重複步驟 '+repeat[4]+repeat[5]+repeat[6]+'，此時改用 '+last+'。';
  }
@@ -1107,12 +1107,12 @@ export function renderCleaningGrammar(input){
  const surface=t.match(/^(continue to scrub (?:the )?entire front side of (?:the )?)?(.+?) with (?:the )?(\d{1,4}) grit diamond scrubpad[®™]?$/iu);
  if(surface?.[1]){
   const what=partNames[normalized(surface[2])];
-  if(what)return '繼續用 '+surface[3]+' 號鑽石研磨墊刷洗整個'+what+'正面。';
+  if(what)return '繼續用 '+surface[3]+' Grit 鑽石研磨墊刷洗整個'+what+'正面。';
  }
  const top=t.match(/^(\d{1,4}) grit diamond scrubpad[®™]? cleaning off top of (?:the )?(.+)$/iu);
  if(top){
   const what=partNames[normalized(top[2])];
-  if(what)return '用 '+top[1]+' 號鑽石研磨墊清潔'+what+'上表面。';
+  if(what)return '用 '+top[1]+' Grit 鑽石研磨墊清潔'+what+'上表面。';
  }
  const bake=t.match(/^place (?:the )?(.+?) in (?:the )?oven and bake out moisture to help reduce outgassing$/iu);
  if(bake){

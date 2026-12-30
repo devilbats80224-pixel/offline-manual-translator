@@ -1,3 +1,4 @@
+import {repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {projectMaintenanceRoleTerms} from './maintenance-role-terms.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {currentExactRetainedOperationalSource,projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
@@ -174,8 +175,47 @@ export function projectRequiredCompanyTerminology(source,target,terms=null){
 // English field as part of the SKU or inferring a family use.
 const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit PM Kit P\/N: ([A-Z0-9][A-Z0-9-]{2,30} [–—-] [A-Z0-9][A-Z0-9-]{1,24} PM KIT)$/iu)?.[1]??null:null;
 export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0||currentExactRetainedOperationalSource(source));
+// Source-qualified solvent abbreviation and isolated equipment quality labels.
+// Preserve exact printed IPA in parentheses, but not as untranslated prose.
+// Never change a model (IPA SE), quoted UI identifier, or user override.
+export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
+ if(typeof source!=='string'||typeof target!=='string'||source===target||!/\p{Script=Han}/u.test(target))return target;
+ const override=rx=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&rx.test(k));
+ let out=target;
+ if(!override(/\bIPA\b|isopropyl alcohol/iu)&&/\bIPA\b/u.test(source)&&!/\bIPA\s+(?:SE|series)\b/iu.test(source)&&
+   /\b(?:wip(?:e|es|er|ers|ing|ed)|dampen(?:ed|ing)?|moisten(?:ed|ing)?|saturat(?:e|ed|ing)|scrub(?:bing)?|solvent|rinse|clean(?:ing|ed)?|alcohol|DI water)\b|\b100\s*%\s*IPA\b/iu.test(source)&&!/(?:異丙醇|異丙基醇|2-丙醇)/u.test(out)){
+  const hit=[...out.matchAll(/(?<![A-Za-z0-9_./-])IPA(?![A-Za-z0-9_./-])/gu)].find(m=>!/^[ \t]*SE\b/u.test(out.slice(m.index+m[0].length)));
+  if(hit)out=out.slice(0,hit.index)+'異丙醇（IPA）'+out.slice(hit.index+hit[0].length);
+ }
+ if(!override(/\bdefects?\b/iu)&&/^defects?[.!]?$/iu.test(source.trim())&&/^防(?:禦|御)[。.]?$/u.test(out.trim()))out='缺陷'+(/[.!]$/u.test(source.trim())?'。':'');
+ const done=source.match(/^Fig(?:ure)?\s+(\d+[a-z]?):\s*Cleaned (cathode|anode|chamber|electrode) area[.]?$/iu),names={cathode:'陰極',anode:'陽極',chamber:'腔室',electrode:'電極'};
+ if(done&&!override(/\b(?:cleaned|cathode|anode|chamber|electrode)\b/iu)){const name=names[done[2].toLowerCase()];if(out===`圖 ${done[1]}：${name}清潔區域`)out=`圖 ${done[1]}：已清潔的${name}區域`;}
+ // The source has an explicit viewing action, not an extra manufacturer
+ // attribution. The complete printed URL is retained verbatim. Existing
+ // current visual reading without the extraneous name is not rewritten.
+ const video=source.match(/^View [“"]How to[”"] instructional videos on (https?:\/\/www\.foamtecintlwcc\.com\/flash\/)$/u);
+ if(video&&!override(/\b(?:how to|instructional videos|Foamtec)\b/iu)&&out==='Foamtec 操作教學影片：'+video[1])out='觀看操作教學影片：'+video[1];
+ const cover=source.match(/^Fig(?:ure)?\s+(\d+): Protective cover over ESC for protection[.]?$/iu);
+ if(cover&&!override(/\b(?:protective cover|ESC|protection)\b/iu)&&out===`圖 ${cover[1]}：保護蓋蓋於靜電吸盤以保護`)out=`圖 ${cover[1]}：在靜電吸盤上加蓋保護蓋，以保護靜電吸盤。`;
+ // A counted, SKU-bound material line does not need duplicate English
+ // generic nouns when the original trademark and complete Chinese product
+ // role are visible. This is source-semantic normalization, not truncation.
+ if(/^[•●\u0083]\s*\(\d+\)\s+[A-Z]{1,8}\d/iu.test(source)&&!override(/\b(?:UltraSOLV|ScrubTIP|Swabs?|Wipers?)\b/iu)){
+  const replaceOnce=(rx,make)=>{const hits=[...out.matchAll(rx)];if(hits.length===1){const m=hits[0];out=out.slice(0,m.index)+make(m)+out.slice(m.index+m[0].length);}};
+  const w=source.match(/\b(UltraSOLV[®™]?)\s+(?:Foam )?Wipers?\b/iu);if(w)replaceOnce(new RegExp('無塵泡棉擦拭片（('+w[1]+' (?:Foam )?Wipers?)）','gu'),()=>w[1]+' 無塵泡棉擦拭片');
+  const tip=source.match(/\bDiamond\s+(ScrubTIP[®™]?)(?![A-Za-z0-9®™])/iu);if(tip)replaceOnce(/鑽石研磨頭（Diamond (ScrubTIP[®™]?)）/gu,m=>m[1]===tip[1]?m[1]+' 鑽石研磨頭':m[0]);
+  if(/\bUltraSOLV[®™]?\s+Swabs?\b/iu.test(source))replaceOnce(/(UltraSOLV[®™]? 無塵泡棉清潔棉棒)（Swabs?）/gu,m=>m[1]);
+ }
+ return out;
+}
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
- const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);if(corrected!==target)return corrected;
+ const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);
+ let fixed=corrected;const grade=repairPrintedAbrasiveGrades(source,corrected);
+ if(grade!==corrected){const before=printedNumericInvariant(source,corrected),after=printedNumericInvariant(source,grade);if(after.abrasiveGradesMatch&&['identifiersMatch','valuesMatch','operatorsMatch','measurementsMatch','unitPairsMatch'].every(k=>!before[k]||after[k])&&!translationIssues(source,grade,true).some(x=>!translationIssues(source,corrected,true).includes(x)))fixed=grade;}
+ const nouns=projectRequiredOrdinarySourceNouns(source,fixed,terms);
+ if(nouns!==fixed&&printedNumericInvariant(source,nouns).exact&&!translationIssues(source,nouns,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=nouns;
+ if(corrected!==target)return fixed;
+ target=fixed;
  const role=projectMaintenanceRoleTerms(source,target,terms,readingOptions);if(role!==target&&printedNumericInvariant(source,role).exact&&exactBrandOrder(source,role)&&conditionScreen(source,role)&&admitsDomainSentence(source,role)&&!translationIssues(source,role,true).some(x=>!translationIssues(source,target,true).includes(x)))return role;
  const kit=currentPmKitField(source);
  if(kit&&target==='PM 套件 PM 套件 P/N: '+kit&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:PM\s+Kit|P\/N|part\s+number)\b/iu.test(k)))){

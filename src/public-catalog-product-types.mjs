@@ -14,7 +14,7 @@ export function readTypedCatalogueProduct(description){
  const lines=h.replace(/<br\s*\/?\s*>|<\/p\s*>/giu,'\n').replace(/<p\s*>/giu,'').split('\n').map(x=>x.trim().replace(/\s+/gu,' ')).filter(Boolean);
  if(lines.length===1){
   const disc=lines[0].match(/^(\d{2,4}) (Diamond|Silicon Carbide|Aluminum Oxide) Grit ScrubDISK[®™]?$/iu);
-  if(disc){const grit=Number(disc[1]),m=disc[2].toLowerCase();if(grit<10||grit>9999)return null;return {kind:'DISK',scope:'abrasive-disc',grit,material:m,zh:grit+' 號'+material[m]+'研磨盤',sourceSHA,sourceEvidence:raw};}
+  if(disc){const grit=Number(disc[1]),m=disc[2].toLowerCase();if(grit<10||grit>9999)return null;return {kind:'DISK',scope:'abrasive-disc',grit,material:m,zh:grit+' Grit '+material[m]+'研磨盤',sourceSHA,sourceEvidence:raw};}
  }
  const kit=lines[0]?.match(/^Scrub(DISK|PAD)[®™]? Maintenance Kit$/iu);
  if(!kit||lines.length<3||lines.length>24)return null;
@@ -34,6 +34,6 @@ export function readTypedCatalogueProduct(description){
 export function typedCatalogueProductCurrent(record){
  if(!record||!['KIT','DISK'].includes(record.kind)||!Number.isSafeInteger(record.productId)||record.productId<1||record.sourceRecordSHA!==boundedSourceSHA256(JSON.stringify([record.sku,record.source,record.productId,record.sourceSHA])))return null;
  const parsed=readTypedCatalogueProduct(record.sourceEvidence);
- if(!parsed||Object.keys(parsed).some(k=>parsed[k]!==record[k])||record.kind==='KIT'&&(record.grit!==undefined||record.material!==undefined))return null;
+ if(!parsed||Object.keys(parsed).some(k=>parsed[k]!==record[k]&&!(k==='zh'&&parsed.kind==='DISK'&&record.zh===parsed.grit+' 號'+material[parsed.material]+'研磨盤'))||record.kind==='KIT'&&(record.grit!==undefined||record.material!==undefined))return null;
  return {...parsed,productId:record.productId,sourceRecordSHA:record.sourceRecordSHA};
 }

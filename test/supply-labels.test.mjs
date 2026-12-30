@@ -9,7 +9,7 @@ import {compactPdfHeading,detectVendorWordmark,readSupplyLabel} from '../src/sup
 const terms=parseGlossary(glossarySeed), noModel=()=>{throw Error('Do not guess a catalog name');};
 test('translates multiple material descriptions and preserves part numbers, grit and count',async()=>{
  const a=await renderText('• (1) AB-420 360 Grit Diamond ScrubPAD • (2) XY-12 360 Grit Diamond ScrubBELT®',terms,noModel);
- assert.equal(a.text,'• (1) AB-420 360 號鑽石研磨墊（Diamond ScrubPAD） • (2) XY-12 360 號鑽石研磨帶（Diamond ScrubBELT®）');
+ assert.equal(a.text,'• (1) AB-420 360 Grit 鑽石研磨墊（Diamond ScrubPAD） • (2) XY-12 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）');
  const b=await renderText('• (3) ZZ-5 UltraSOLV® Swabs',terms,noModel);
  assert.equal(b.text,'• (3) ZZ-5 無塵泡棉清潔棉棒（UltraSOLV® Swabs）');
 });
@@ -279,7 +279,7 @@ test('residue cleaning reuses the action but retains the current procedure’s a
  const long='As the HT4528D 280 Grit Diamond ScrubPAD begins to load up with deposition, pull ScrubPAD across dampened UltraSOLV® Sponge to properly unload ScrubPAD (See Fig 6, 7 & 8)';
  const first='As ScrubPAD loads up with deposition, pull across the dampened UltraSOLV® Sponge to unload ScrubPAD';
  const r=await renderText(long,terms,noModel);
- assert.equal(r.text,'HT4528D 280 號鑽石研磨墊（Diamond ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 6、7、8）。');
+ assert.equal(r.text,'HT4528D 280 Grit 鑽石研磨墊（Diamond ScrubPAD）開始沾到沉積物時，把研磨墊在沾濕的無塵清潔海綿（UltraSOLV® Sponge）表面拉過，把墊上的沉積物留在海綿上（見圖 6、7、8）。');
  assert.doesNotMatch(r.text,/360|卸載|HT4528D-10-1/u);
  assert.match((await renderText(first,terms,noModel)).text,/^清潔研磨墊（ScrubPAD）沾到沉積物時/u);
  for(const input of [long.replace('pull ScrubPAD','pull the belt'),long.replace('unload ScrubPAD','unload the wafer'),long.replace('pull ScrubPAD','pull 360 Grit Diamond ScrubPAD')]){
@@ -348,8 +348,8 @@ test('maintenance timing rows translate independently while preserving the label
 
 test('unbulleted BOM count and exact SKU keep only the printed trailing grit and product type',async()=>{
  const examples=[
-  ['(1) QP840-B Diamond ScrubPAD, 420 Grit','(1) QP840-B 420 號鑽石研磨墊（Diamond ScrubPAD）'],
-  ['(2) ZK620-A Diamond ScrubBELT™, 560 Grit','(2) ZK620-A 560 號鑽石研磨帶（Diamond ScrubBELT™）'],
+  ['(1) QP840-B Diamond ScrubPAD, 420 Grit','(1) QP840-B 420 Grit 鑽石研磨墊（Diamond ScrubPAD）'],
+  ['(2) ZK620-A Diamond ScrubBELT™, 560 Grit','(2) ZK620-A 560 Grit 鑽石研磨帶（Diamond ScrubBELT™）'],
   ['(1) PEN-27 ScrubWRIGHT™ pen','(1) PEN-27 腔室細部清潔研磨筆（ScrubWRIGHT™ pen）'],
   ['(3) WP171-A MiraWIPES® (12 MiraWIPES®)','(3) WP171-A 高纖無塵布（MiraWIPES®）（12 片 MiraWIPES®）'],
   ['(1) AN-ZX22 Documentation Application Note','(1) AN-ZX22 應用說明文件'],

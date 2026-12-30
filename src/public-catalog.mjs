@@ -14,7 +14,9 @@ export function validSku(s){
 const productLink=s=>origin+'/product/'+s.toLowerCase()+'/';
 const materialName=m=>m.toLowerCase()==='sic'?'silicon carbide':m.toLowerCase();
 const kindOf=row=>row.kind??'PAD';
-const label=(n,m,kind='PAD')=>n+' 號'+labels[m]+(kind==='TIP'?'研磨頭':'研磨墊');
+const label=(n,m,kind='PAD')=>n+' Grit '+labels[m]+(kind==='TIP'?'研磨頭':'研磨墊');
+// Only exact already-verified legacy spelling is migratable; not a new material, grade, or family.
+const legacyLabel=(n,m,kind='PAD')=>n+' 號'+labels[m]+(kind==='TIP'?'研磨頭':'研磨墊');
 async function json(request, fetcher, signal){
  const aborter=new AbortController(), stop=()=>aborter.abort(),timer=setTimeout(stop,10000);
  if(signal?.aborted)stop();
@@ -62,8 +64,9 @@ export function renderablePublicRows(rows){
  for(const x of rows.slice(-100)){
   if(!x||validSku(x.sku)!==x.sku||!x.sku||x.source!==productLink(x.sku))continue;
   if(['KIT','DISK'].includes(x.kind)){const typed=typedCatalogueProductCurrent(x);if(typed)out.set(x.sku,{sku:x.sku,source:x.source,...typed});continue;}
-  if(!Number.isInteger(x.grit)||x.grit<10||x.grit>9999||!Object.hasOwn(labels,x.material)||!['TIP','PAD'].includes(kindOf(x))||x.zh!==label(x.grit,x.material,kindOf(x)))continue;
-  const {sku,grit,material,zh,source}=x;out.set(sku,{sku,grit,material,zh,source,...(kindOf(x)==='TIP'?{kind:'TIP'}:{})});
+  if(['sourceEvidence','sourceSHA','productId','sourceRecordSHA','scope','family'].some(k=>Object.hasOwn(x,k)))continue;
+  if(!Number.isInteger(x.grit)||x.grit<10||x.grit>9999||!Object.hasOwn(labels,x.material)||!['TIP','PAD'].includes(kindOf(x))||![label(x.grit,x.material,kindOf(x)),legacyLabel(x.grit,x.material,kindOf(x))].includes(x.zh))continue;
+  const {sku,grit,material,source}=x;out.set(sku,{sku,grit,material,zh:label(grit,material,kindOf(x)),source,...(kindOf(x)==='TIP'?{kind:'TIP'}:{})});
  }
  return [...out.values()];
 }

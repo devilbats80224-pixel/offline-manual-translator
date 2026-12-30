@@ -1,3 +1,4 @@
+import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 // Whole source roles, not a general English/no-English classifier. Only a
 // complete immutable role is eligible. Unknown printed part shapes may be
@@ -158,6 +159,7 @@ export function printedNumericInvariant(source,target){
  // and its raw-order warning. A similar but incomplete role must not gain
  // ordinary clear-reading admission via the new identifier separation.
  const roleOrderReview=!rawOrderMatch&&/\bthick on part\b/iu.test(source);
+ const abrasiveGradesMatch=printedAbrasiveGradesMatch(source,target);
  const identifiersMatch=same(expected.identifiers,actual.identifiers),valuesMatch=same(expected.values,actual.values),operatorsMatch=same(expected.operators,actual.operators),unitPairsMatch=same(expected.unitPairs,actual.unitPairs);
  // Every source-printed engineering literal must survive in original order.
  // A target may additionally use an explicit canonical symbol only for an
@@ -173,5 +175,5 @@ export function printedNumericInvariant(source,target){
  // an independent source role establishes the standard. Keep them visible
  // for review; no generic translation or silent conversion earns acceptance.
  const unresolvedUnitRole=[...expected.unitPairs,...actual.unitPairs].some(([,unit])=>unit==='gallon'||unit==='barrel'||unit==='fluid-ounce'||unit==='unresolved-compound');
- return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:lexical.match&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
+ return Object.freeze({expected,actual,identifiersMatch,valuesMatch,operatorsMatch,measurementsMatch,unitPairsMatch,abrasiveGradesMatch,rawOrderMatch,roleOrderReview,unresolvedUnitRole,exact:lexical.match&&abrasiveGradesMatch&&identifiersMatch&&valuesMatch&&operatorsMatch&&measurementsMatch&&unitPairsMatch&&!roleOrderReview&&!unresolvedUnitRole});
 }

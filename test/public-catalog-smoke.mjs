@@ -113,7 +113,7 @@ async function verifyCatalogReuse(pg,seen){
    assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-reopened-worker-observed')),'yes','The iPhone same-tab reopen must start translation off the UI thread');
   if(process.env.TEST_FORCE_INFERENCE_RETRY==='1')assert.equal(await pg.evaluate(()=>sessionStorage.getItem('test-inference-silenced')),'yes','the candidate really had to recover the first lost post-probe inference');
  if(process.env.TEST_FORCE_RETRY==='1')assert.ok(await pg.evaluate(()=>sessionStorage.getItem('test-catalog-next-page')==='true'));
-  assert.match(await pg.locator('#results').textContent(),/800 號鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
+  assert.match(await pg.locator('#results').textContent(),/800 Grit 鑽石研磨墊/,'Second file uses prior verified term rather than a fresh guess');
   assert.equal(await pg.locator('#public-manual-results a').count(),1);
   assert.equal(seen.length,after,'Cached official manual link and exact verified spec reused after reload without requesting again');
   await pg.locator('button.remove').first().click();
@@ -246,7 +246,7 @@ try{
  await page.reload({timeout:90000});
  await openUtility(page,'tools');
   
- assert.match(await page.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
+ assert.match(await page.locator('#public-catalog-results').textContent(),/800 Grit 鑽石研磨墊.*HT4580D/u);
  assert.equal(await page.locator('#public-auto').isChecked(),true);
  assert.equal(seen.length,3,'Reload and saved result must cause no requests');
  await page.locator('#public-catalog-clear').dispatchEvent('click');
@@ -283,7 +283,7 @@ try{
   await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('1 / 2'),null,{timeout:60000});
   console.log('catalog resume: page one translated');
   const before=await pg.locator('#results pre[data-side=translation]').first().textContent();
-  assert.doesNotMatch(before,/800 號/);
+  assert.doesNotMatch(before,/800 (?:號|Grit)/);
   await openAdvanced(pg,'public-sku');
   await pg.locator('#public-suggestions button',{hasText:'HT4580D'}).click();
   console.log('catalog resume: local candidate selected');
@@ -293,7 +293,7 @@ try{
   await pg.waitForFunction(()=>document.querySelector('#count').textContent.includes('2 / 2'),null,{timeout:60000});
   console.log('catalog resume: page two translated');
   assert.equal(await pg.locator('#results pre[data-side=translation]').first().textContent(),before,'Already rendered page unchanged');
-  assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 號鑽石研磨墊/);
+  assert.match(await pg.locator('#results pre[data-side=translation]').nth(1).textContent(),/800 Grit 鑽石研磨墊/);
   assert.equal(seen.length,5,'One manual SKU lookup and detail, nothing while auto is off');
   await pg.locator('#public-catalog-clear').dispatchEvent('click');
   await pg.locator('button.remove').first().click();
@@ -304,7 +304,7 @@ try{
   await pg.waitForFunction(()=>document.querySelector('.doc-tab')?.dataset.stage==='ready',null,{timeout:65000});
   assert.equal(seen.length,8,'Automatic translation sends only two short known search fields and one product ID');
   assert.equal(await pg.locator('#public-approved').count(),0);
-  assert.match(await pg.locator('#public-catalog-results').textContent(),/800 號鑽石研磨墊.*HT4580D/u);
+  assert.match(await pg.locator('#public-catalog-results').textContent(),/800 Grit 鑽石研磨墊.*HT4580D/u);
   for(const req of seen.slice(5)){
    assert.doesNotMatch(req.url,/715149|private/i);
    assert.equal(req.body,null);assert.equal(req.cookie,undefined);assert.equal(req.referrer,undefined);

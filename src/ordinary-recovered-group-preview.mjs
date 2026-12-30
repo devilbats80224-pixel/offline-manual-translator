@@ -1,3 +1,4 @@
+import {ordinaryLocalVacantArea} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -42,9 +43,14 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('inventory');
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];},toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
-  const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports]),crop=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1],[L,T,R,B]=crop,w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w*h>180000||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
+  const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports]),minimal=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1];
   const protectedScopes=[...native.filter(r=>r.kind!=='vector').map(r=>r.scope),...rasters,...links.scopes,...protect.map(toPDF)],hard=protectedScopes.map(project),blocked=(x,y)=>hard.some(q=>contains(q,x,y));
+  let crop=minimal;
+  // A whole proved logical owner may reflow into genuinely vacant paper;
+  // independent printed-role rows retain their separate source anchors.
+  if(!proof.distinctTargetLines){const area=ordinaryLocalVacantArea({area:toPDF(minimal),sourceScopes:scopes,viewport,before,host,foreign:protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h))});if(area&&links.disjoint([area]))crop=project(area);}
+  const [L,T,R,B]=crop,w=R-L,h=B-T;
+  if(L<0||T<0||R>before.width||B>before.height||w*h>180000||!links.disjoint(scopes)||rasters.some(r=>overlap(project(r),crop)))return hold('crop');
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false;

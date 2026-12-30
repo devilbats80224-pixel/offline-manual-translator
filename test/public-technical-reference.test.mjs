@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createPublicTechnicalReferenceLookup,currentPublicTechnicalReference} from '../src/public-technical-reference.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createPublicTechnicalReferenceLookup,currentPublicTechnicalReference,readLocalPublicTechnicalReference} from '../src/public-technical-reference.mjs';
 import {translationIssues} from '../src/translation-quality.mjs';import {admitsDomainSentence} from '../src/domain-candidate-admission.mjs';import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 const make=(source='Spin coating',around=['Prepare the photoresist on the wafer substrate.','Inspect the film thickness.'],name='public-technical-label.pdf')=>{
  const unit={text:source,orig:source},section={p:1,units:[...around.map(text=>({text,orig:text})),unit]},job={file:{name},doc:{sections:[section]}};
@@ -25,4 +25,37 @@ test('actual current fails during network await or acceptance; no stale public t
  const lookup=createPublicTechnicalReferenceLookup({fetcher:async()=>{live=false;return new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}});}});
  assert.equal(await lookup(x),null);
  const y=make();y.accept=()=>{y.unit.text='foreign';return true;};assert.equal(await createPublicTechnicalReferenceLookup({fetcher:async()=>new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}})})(y),null);
+});
+
+test('failed exact generic term reuses scoped verified public reference after reload and portable round trip; clear wins',async()=>{
+ const {exportPublicLearned,importPublicLearned,markPublicPortableClear}=await import('../src/public-portable-learning.mjs');
+ const storage=()=>{const state=new Map();return {getItem:k=>state.get(k)??null,setItem:(k,v)=>state.set(k,v),removeItem:k=>state.delete(k)};};
+ const origin=storage(),dest=storage();let requests=0;
+ const fetcher=async()=>{requests++;return new Response(JSON.stringify(actualShape),{headers:{'content-type':'application/json'}});};
+ const first=createPublicTechnicalReferenceLookup({fetcher,storage:origin});
+ assert.equal((await first({...make(),failed:{issue:'domain-role-conflict'}})).text,'旋轉塗佈');
+ const exported=exportPublicLearned(origin);
+ assert.equal(exported.technical.length,1);
+ assert.doesNotMatch(JSON.stringify(exported),/Prepare the photoresist|public-technical-label.pdf/);
+ importPublicLearned(dest,exported);
+ const reloaded=createPublicTechnicalReferenceLookup({fetcher,storage:dest});
+ assert.equal((await reloaded(make())).text,'旋轉塗佈');assert.equal(requests,1);
+ const local=readLocalPublicTechnicalReference(dest,make());assert.equal(local.text,'旋轉塗佈');
+ assert.equal(readLocalPublicTechnicalReference(dest,make('Spin coating',['The rotation speed is controlled.'])),null);
+ assert.equal(readLocalPublicTechnicalReference(dest,make('Spin coating CEE-200')),null);
+ const custom=make();custom.terms.set('spin coating','自訂讀法');assert.equal(readLocalPublicTechnicalReference(dest,custom),null);
+ assert.equal(requests,1);
+ assert.equal(await reloaded(make('Spin coating',['The rotation speed is controlled.'])),null);
+ assert.equal(requests,1);
+ markPublicPortableClear(dest,'all');dest.removeItem('paperflow.public-technical-reference.v1');importPublicLearned(dest,exported);
+ assert.equal(exportPublicLearned(dest).technical.length,0);
+ assert.equal(local.current(),false);assert.equal(readLocalPublicTechnicalReference(dest,make()),null);
+});
+
+test('retained recovery app seam is strictly local, both actual rejected and unresolved rows use it',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const start=src.indexOf('const recoverThroughLocalPublicReference=async'),end=src.indexOf('for(const [k,u] of s.units.entries())',start);
+ assert.ok(start>=0&&end>start);
+ const seam=src.slice(start,end);assert.match(seam,/readLocalPublicTechnicalReference\(storage/);assert.match(seam,/owner\.current\(\)/);assert.match(seam,/retainedInstalledBodySource/);assert.doesNotMatch(seam,/await publicTechnicalReference|fetch\(/);
+ assert.equal((src.match(/resolve:\(\)=>recoverThroughLocalPublicReference\(/g)??[]).length,2);
 });

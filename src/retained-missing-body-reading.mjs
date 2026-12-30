@@ -42,7 +42,7 @@ export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,u
   // than blindly replacing a historical Chinese draft via inference.
   if(typeof recorded!=='string')return null;
   if(recorded!==source&&recorded.trim()!==''&&/\p{Script=Han}/u.test(recorded)){
-   const w=printedNumericInvariant(source,recorded),concrete=guardDomainSenseDraft(source,{text:recorded}).issue||!w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.measurementsMatch||!w.unitPairsMatch||translationIssues(source,recorded,context.maintenanceContext).length||!admitsDomainSentence(source,recorded,context)||!exactBrandOrder(source,recorded);
+   const w=printedNumericInvariant(source,recorded),concrete=guardDomainSenseDraft(source,{text:recorded}).issue||!w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.measurementsMatch||!w.unitPairsMatch||!w.abrasiveGradesMatch||translationIssues(source,recorded,context.maintenanceContext).length||!admitsDomainSentence(source,recorded,context)||!exactBrandOrder(source,recorded);
    if(!qualityRejected||!concrete)return null;
   }
   let revoked=false;const live=()=>{if(revoked)return false;try{const okay=current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr==null&&section.view?.rotation===0&&owner.owner?.role==='native-extraction-source-items-only'&&owner.owner.sourceSHA===sourceSHA&&owner.current()===true&&installedSourceCurrent()===true;if(!okay)revoked=true;return okay;}catch{revoked=true;return false;}};

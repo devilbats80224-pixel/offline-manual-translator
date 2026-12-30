@@ -29,9 +29,9 @@ const union=qs=>[Math.min(...qs.map(q=>q[0])),Math.min(...qs.map(q=>q[1])),Math.
 // neighbor geometry. These rectangles are NOT vacancy authority: each
 // occupied extension still has to pass exact original+clean pixels.
 function candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea=false){
- const [l,b,r,t]=base,w=r-l,h=t-b,margin=.75;
- const right=Math.min(page[2]-margin,fullVacantOwnerArea?page[2]-margin:r+Math.max(nominalSize*2,w*.15),...protectedScopes.filter(q=>q[0]>=r&&q[1]<t&&q[3]>b).map(q=>q[0]-margin));
- const bottom=rightEdge=>Math.max(page[1]+margin,fullVacantOwnerArea?page[1]+margin:b-Math.max(nominalSize*2.4,h*.25),...protectedScopes.filter(q=>q[3]<=b&&q[0]<rightEdge&&q[2]>l).map(q=>q[3]+margin));
+ const [l,b,r,t]=base,margin=.75;
+ const right=Math.min(page[2]-margin,...protectedScopes.filter(q=>q[0]>=r&&q[1]<t&&q[3]>b).map(q=>q[0]-margin));
+ const bottom=rightEdge=>Math.max(page[1]+margin,...protectedScopes.filter(q=>q[3]<=b&&q[0]<rightEdge&&q[2]>l).map(q=>q[3]+margin));
  const rr=Math.max(r,right),bb=Math.min(b,bottom(r)),bc=Math.min(b,bottom(rr));
  const options=[[l,b,rr,t],[l,bb,r,t],[l,bc,rr,t]].filter(q=>rect(q)&&inside(base,q)&&inside(q,page)&&JSON.stringify(q)!==JSON.stringify(base));
  return [base,...[...new Map(options.map(q=>[JSON.stringify(q),q])).values()].sort((a,b)=>(a[2]-a[0])*(a[3]-a[1])-(b[2]-b[0])*(b[3]-b[1]))];
@@ -63,7 +63,7 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=96,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null}={}){
+  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.length>3000||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
@@ -118,7 +118,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
    // is only a candidate: both optical vacancy proofs and live host guard
    // must verify every added cell. Never cross a foreign owner.
    if(authored?.styleProjection==='authored-exact-literal-owner'&&sourceScopes.length===1&&!area&&verifyVacancy){
-    const [l,b,r,t]=base,left=Math.max(page[0]+.75,l-Math.max(nominalSize*4,(r-l)*.3),...protectedScopes.filter(q=>q[2]<=l&&q[1]<t&&q[3]>b).map(q=>q[2]+.75));
+    const [l,b,r,t]=base,left=Math.max(page[0]+.75,...protectedScopes.filter(q=>q[2]<=l&&q[1]<t&&q[3]>b).map(q=>q[2]+.75));
     const strip=[left,b,l,t];if(rect(strip)&&!protectedScopes.some(q=>overlap(q,strip))&&isVacant(strip)===true&&verifyVacancy(strip)===true)regions.push([left,b,r,t]);
    }
    return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){

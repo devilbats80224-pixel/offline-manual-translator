@@ -3730,7 +3730,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const rawAnnotations=sourceFence?await readOriginalDisplayAnnotations():null;
             if(!sourceFence)annotationBoxes??=(await readOriginalDisplayAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
             const nativeNeighbors=s.units.filter(t=>t!==unit).flatMap(t=>t.boxes.map(b=>[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h]));
-            const protectedBoxes=[...photoRegions,...committedCaptions,...(annotationBoxes??[]),...nativeNeighbors];
+            const protectedBoxes=[...photoRegions,...committedCaptions,...stampedRegions,...vectorMarks.map(m=>m.box),...(annotationBoxes??[]),...nativeNeighbors];
             return boxes.map(b=>{
               const right=b.x+Math.ceil((b.w+.4)*scale)/scale;
               const top=b.y-b.h*.22+Math.ceil(b.h*1.12*scale)/scale,bottom=b.y-b.h*.22;
@@ -3738,7 +3738,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               // A farther raster, annotation or text rectangle is a hard stop
               // even if its pixels happen to be white.
               let blockers=protectedBoxes;
-              let xmax=Math.min(v[2]-10,right+Math.min(44,b.w*.52));
+              let xmax=sourceFence?right:v[2]-10;
               if(sourceFence){
                 // Keep the exact source left anchor. Do not use an arbitrary
                 // page-wide strip: a native right fence in this row is needed.
@@ -3746,7 +3746,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
                   annotations:rawAnnotations,stampedRegions,vectorMarks});
                 if(!blockers)return b;
                 const fence=verifiedRightBlankFence({right,bottom,top,pageRight:v[2],scale,nativeNeighbors,protectedBoxes:blockers});
-                if(fence===null||fence<=xmax)return b;
+                if(fence===null||fence<=right)return b;
                 xmax=fence;
               }
               for(const [l,low,r,high] of blockers)

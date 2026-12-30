@@ -3,8 +3,8 @@ import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import batch from '../src/public-accepted-callback-batch-proof.json' with {type:'json'};
 import {readReviewedAcceptedCallbackBatchPage} from '../src/retained-accepted-callback-batch.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,9],'foamtec-27':[3],'foamtec-28':[3],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
-test('all 22 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
+test('all 24 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -20,7 +20,7 @@ test('all 22 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[22,278,1,11]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[24,309,1,11]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
@@ -30,11 +30,11 @@ test('Fo05 actual local corrected caption reuses exact source and donor only as 
  const bad=structuredClone(p);bad.body[3].lines[5]='AFTER?';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,4),null);
 });
 
-test('nine independently corrected actual retained body candidates preserve old capture and exact source-qualified current logical target, never claiming current product mount',async()=>{
+test('fourteen independently corrected actual retained body candidates preserve old capture and exact source-qualified current logical target, never claiming current product mount',async()=>{
  let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.localCorrection?.kind==='local-corrected-retained-body')){
   const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);assert.equal(a.localCorrection.productMountedAfterCorrection,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
   for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}pages++;
- }}assert.deepEqual([pages,members],[9,17]);
+ }}assert.deepEqual([pages,members],[14,25]);
 });
 
 test('prior six provisional captures close only independently reviewed photograph-source uncertainty and are still never new product mounts',async()=>{
@@ -114,4 +114,33 @@ test('Fo07 p3 and p6 actual corrected local candidates retain basket and printed
   const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let current=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.find(r=>r.rowId===i).translation,q.body.result[i]);
   const wrong=structuredClone(p);wrong.body[page-1].lines[i]+='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);current=false;assert.equal(f.current(),false);
  }
+});
+
+test('ninth actual clean Fo23 p6 and Fo28 p4 source all readable targets and original photos are preserved',async()=>{
+ for(const [id,page,n,photos,after]of [['foamtec-23',6,14,3,'581f0121292c10d07cf520f7be05665e5ac3c76fec27f81ebffebabb92dcb3ec'],['foamtec-28',4,17,2,'7b870def215f2528a460d7c10cbacd22d5575d14b0f14677b62e9d87ab98dab6']]){
+  const p=packs.find(p=>p.id===id),q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,n);assert.equal(q.record.photos.length,photos);assert.ok(q.record.photos.every(x=>x.changedPixels===0));
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let current=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,n);const stale=structuredClone(p);stale.body[page-1].lines[0]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(stale,page),null);current=false;assert.equal(f.current(),false);
+ }
+});
+
+test('ninth exact three IPA-only local candidates match the current common source projector, protected actual photos and source-only search',async()=>{
+ for(const [id,page,ids,after] of [['foamtec-06',6,[7],'6f37fbfa1c4247aa892b6a6dfa35582df6b05dc10797db8d8aa62e5ca1fba416'],['foamtec-22',6,[12,14],'8828b680d4e422bc4e1e3d2f58a0d87b6569991538c329d0bd512984adfc5ddb'],['foamtec-33',11,[8,10],'b2e0e9fdbc19d2b7fadc569d8421676c4c71221183cab475ac72e0067d561abe']]){
+  const p=packs.find(p=>p.id===id),q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);assert.deepEqual(q.record.localCorrection.changedRows.map(r=>r.ordinal),ids);assert.ok(q.record.photos.every(x=>x.changedPixels===0));
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let current=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+  for(const i of ids)assert.ok(f.bodyRows.find(r=>r.rowId===i).translation.includes('異丙醇（IPA）'));
+  const stale=structuredClone(p);stale.body[page-1].lines[ids[0]]='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(stale,page),null);current=false;assert.equal(f.current(),false);
+ }
+ const p=packs.find(p=>p.id==='foamtec-34');assert.equal(readReviewedAcceptedCallbackBatchPage(p,9),null);
+});
+
+test('actual WXP p5 exact cleaned cathode caption retires only the proven historic native-OCR contamination and keeps current original photo',async()=>{
+ const p=packs.find(p=>p.id==='amat-wxp-wxz-correct'),q=readReviewedAcceptedCallbackBatchPage(p,5);assert.ok(q);assert.equal(q.rows.length,12);assert.equal(q.body.result[11],'圖 10：已清潔的陰極區域');assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);assert.equal(q.record.sourcePhotoKind,'current-native-contamination-source-correction');assert.equal(q.record.photos.length,1);assert.equal(q.record.photos[0].changedPixels,0);assert.equal(p.images[4].imageReview.labels,2);assert.equal(q.images.imageReview.labels,0);assert.deepEqual(q.images.lines,['本頁無可確認的圖中文字。']);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[4],image=prior.images[4];let current=true;const f=await readBundledCompletedVisualFrame(prior,5,{body,image,geometry:p.nativeSkeleton[4].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,'64a71b523d782589caa749e875d0f025808e5e627ba922c836b18fb244d5ec29');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.find(x=>x.rowId===11).translation,q.body.result[11]);
+ const wrong=structuredClone(p);wrong.images[4].result[0]+='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,5),null);wrong.images[4].result[0]=p.images[4].result[0];wrong.body[4].lines[11]+='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,5),null);current=false;assert.equal(f.current(),false);
+});
+
+test('actual Fo20 p2 retains corrected instruction prefix and cover caption with exact preserved original URL and photos',async()=>{
+ const p=packs.find(p=>p.id==='foamtec-20'),q=readReviewedAcceptedCallbackBatchPage(p,2);assert.ok(q);assert.equal(q.rows.length,17);assert.equal(q.body.result[4],'觀看操作教學影片：http://www.foamtecintlwcc.com/flash/');assert.equal(q.body.result[16],'圖 1：在靜電吸盤上加蓋保護蓋，以保護靜電吸盤。');assert.equal(q.record.photos.length,2);assert.ok(q.record.photos.every(x=>x.changedPixels===0));assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);const url=q.record.localCorrection.proof.rows.find(r=>r.ordinals[0]===4);assert.equal(url.priorURLCropSHA,url.currentURLCropSHA);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[1],image=prior.images[1];let current=true;const f=await readBundledCompletedVisualFrame(prior,2,{body,image,geometry:p.nativeSkeleton[1].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,'c0c75f4689497841d0dc8a130c614df9a4a20a9faa01eb49ecbe1badf625bf46');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+ const bad=structuredClone(p);bad.body[1].lines[4]+='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,2),null);current=false;assert.equal(f.current(),false);
 });

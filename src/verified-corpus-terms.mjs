@@ -995,12 +995,21 @@ export function reviewedCorpusScopeId(sections){
 // Reprove a lexical value from its exact independently documented
 // corpus edition, page and unique live equipment scope. This is not a
 // general glossary match or a permission to publish a target sentence.
+// Preserve historical edition records as exact evidence. Only an existing
+// reviewed HT SKU's bounded graded abrasive label may change display spelling;
+// do not rewrite arbitrary numbers, machine titles, part/serial numbers or
+// any unverified user glossary entry.
+function reviewedSkuGradeDisplay(key,value){
+ if(!/^ht\d[a-z0-9]*(?:-[a-z0-9]+)*$/u.test(key)||typeof value!=='string')return value;
+ const m=value.match(/^(\d{2,4}) 號\s*((?:UltraSOLV® |ScrubTIP® )?(?:開槽式)?(?:鑽石|碳化矽|氧化鋁)?研磨(?:墊|盤|帶|頭|棒)(?:（Scrub(?:PAD|Belt®|TIP®)）)?)$/u);
+ return m?m[1]+' Grit '+m[2]:value;
+}
 export function verifiedReviewedCorpusLexicalOccurrence(sections,edition,page,key,value){
  try{
   if(!/^[a-f0-9]{64}$/u.test(edition??'')||!Number.isSafeInteger(page)||page<1||
      typeof key!=='string'||!key.length||typeof value!=='string'||!value.length)return null;
   const id=reviewedCorpusScopeId(sections);if(!id)return null;
-  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&row[3][key]===value);
+  const found=groups.filter(row=>row[0]===id&&row[4]?.sha256===edition&&row[4].pages?.[key]?.includes(page)&&Object.hasOwn(row[3],key)&&(row[3][key]===value||reviewedSkuGradeDisplay(key,row[3][key])===value));
   return found.length===1?id:null;
  }catch{return null;}
 }
@@ -1008,7 +1017,8 @@ export function reviewedCorpusTerms(sections,documentDigest){
  const id=reviewedCorpusScopeId(sections);if(!id)return new Map();
  const seen=new Map(),conflicts=new Set();
  for(const [candidate,,,entries] of groups)if(candidate===id){
-  for(const [key,value] of Object.entries(entries)){
+  for(const [key,rawValue] of Object.entries(entries)){
+   const value=reviewedSkuGradeDisplay(key,rawValue);
    if(seen.has(key)&&seen.get(key)!==value)conflicts.add(key);
    else seen.set(key,value);
   }
@@ -1021,7 +1031,7 @@ export function reviewedCorpusTerms(sections,documentDigest){
  if(id==='lam-9600'&&sections?.length===6&&documentDigest===lam9600MetalEtchEdition&&
   reviewedCorpusHeadings(sections).some(h=>/^LAM 9600 METAL ETCH(?: PM PROCEDURE:?)?$/iu.test(h))&&
   !seen.has('ht174936d-1')&&!conflicts.has('ht174936d-1'))
-  seen.set('ht174936d-1','360 號鑽石研磨頭（ScrubTIP®）');
+  seen.set('ht174936d-1','360 Grit 鑽石研磨頭（ScrubTIP®）');
  return seen;
 }
 

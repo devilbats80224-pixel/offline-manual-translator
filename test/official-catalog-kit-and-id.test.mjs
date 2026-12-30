@@ -44,7 +44,7 @@ test('explicit disk type rejects conflicting printed family and provenance, does
  const dsku='HT4513PDC3',source=host+'/product/'+dsku.toLowerCase()+'/',desc='<p>1350 Diamond Grit ScrubDISK®</p>';
  const row={id:992,link:source,title:{rendered:dsku},content:{protected:false,rendered:desc}};
  const request=async url=>new Response(JSON.stringify(new URL(url).pathname.endsWith('/search')?[{id:992,title:dsku,subtype:'product',url:source}]:row),{headers:{'content-type':'application/json'}});
- const hit=await searchPublicCatalog({sku:dsku,approved:true},request);assert.equal(hit.kind,'DISK');assert.equal(hit.zh,'1350 號鑽石研磨盤');
+ const hit=await searchPublicCatalog({sku:dsku,approved:true},request);assert.equal(hit.kind,'DISK');assert.equal(hit.zh,'1350 Grit 鑽石研磨盤');
  const {terms}=scoped(['Foamtec International',dsku+' ScrubDISK®'],[hit]);assert.match((await renderText(dsku+' ScrubDISK®',terms,()=>assert.fail('no provider'))).text,/研磨盤/u);
  assert.equal(scoped(['Foamtec International',dsku+' ScrubDISK®',dsku+' ScrubPAD'],[hit]).catalogue.has(dsku.toLowerCase()),false);
  assert.equal(renderablePublicRows([{...hit,kind:'PAD'}]).length,0); // typed evidence cannot be silently retagged

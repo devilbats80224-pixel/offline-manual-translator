@@ -13,6 +13,6 @@ test('stacked abrasive rating joins exactly the two adjacent left-aligned label 
  assert.equal(grouping.isPdfStackedDiamondGritLabel?.(box('420 Diamond tooling',24,151,65),tail),false);
 });
 test('translate the complete label, not a heading fragment, and retain every printed grade digit',()=>{
- assert.equal(readSupplyLabel('0420 Diamond Grit'),'0420 號鑽石');
+ assert.equal(readSupplyLabel('0420 Diamond Grit'),'0420 Grit 鑽石磨粒');
  for(const unknown of ['0420 Diamond','Grit','the 420 Diamond Grit','420 Diamond Grit for steel'])assert.equal(readSupplyLabel(unknown),null);
 });

@@ -76,11 +76,11 @@ test('remaining reviewed records attach exact scoped vocabulary without borrowin
  assert.equal(reviewedCorpusTerms(doc('AMAT ENDURA PVD Preclean Chamber')).size,0);
  const amat=reviewedCorpusTerms(doc('AMAT P5000 CVD CHAMBER'));
  assert.notEqual(amat.get('ht4536d-10'),amat.get('ht4536ds-10'),'Separate exact IDs must never substitute for one another');
- assert.equal(amat.get('ht4540s-10'),'400 號開槽式碳化矽研磨墊');
+ assert.equal(amat.get('ht4540s-10'),'400 Grit 開槽式碳化矽研磨墊');
  const tel=reviewedCorpusTerms(doc('TEL OXS ETCH'));
  assert.equal(tel.get('ht5723b-1'),'MiraWIPE® 大型無塵擦拭布','Do not choose a size when the source gives conflicting dimensions');
  assert.equal(tel.get('ht5291k-5'),'黑色 PolyCHECK® 檢查用擦拭布');
- assert.equal(tel.get('ht4580dw-1'),'800 號鑽石研磨帶');
+ assert.equal(tel.get('ht4580dw-1'),'800 Grit 鑽石研磨帶');
  assert.equal(reviewedCorpusTerms(doc('TEL OXS','AMAT P5000 CVD')).size,0);
  const lam=reviewedCorpusTerms(doc('Lam Rainbow 9600 Metal Etch System'));
  assert.equal(lam.get('exit load lock'),'出口裝載室');
@@ -99,7 +99,7 @@ test('exact scoped labels from the added manuals render without a model',async()
  const {renderText}=await import('../src/core.mjs');
  const fixtures=[
   ['AMAT ENDURA®* PVD DEGAS CHAMBER','Degas Heater Lift Ring',/除氣加熱器.*升降環/u],
-  ['AMAT P5000 CVD CHAMBER','HT4540S-10',/400 號開槽式碳化矽研磨墊/u],
+  ['AMAT P5000 CVD CHAMBER','HT4540S-10',/400 Grit 開槽式碳化矽研磨墊/u],
   ['TEL OXS ETCH','HT5291K-5',/黑色 PolyCHECK® 檢查用擦拭布/u],
   ['Lam Rainbow 9600 Metal Etch System','Exit Load Lock',/出口裝載室/u]
  ];
@@ -118,8 +118,8 @@ test('AMAT PVD TxZ keeps ultrapure-water wipes separate from 5500 TxZ and IPA-ba
  const result=await renderText('HT5790S-EHS',scope,()=>assert.fail('known exact TxZ part was sent to the model'));
  assert.match(result.text,/預浸超純水/u);
  assert.doesNotMatch(result.text,/異丙醇|IPA/u);
- assert.equal(scope.get('ht4580dc3-1'),'800 號鑽石研磨盤');
- assert.equal(scope.get('ht4580dw-1'),'800 號鑽石研磨帶');
+ assert.equal(scope.get('ht4580dc3-1'),'800 Grit 鑽石研磨盤');
+ assert.equal(scope.get('ht4580dw-1'),'800 Grit 鑽石研磨帶');
  assert.equal(scope.has('ht5790s100'),false);
  assert.equal(reviewedCorpusTerms(doc('AMAT 5500 TxZ Chamber PM')).has('ht5790s-ehs'),false);
  assert.equal(reviewedCorpusTerms(doc('Related equipment only: AMAT PVD TxZ')).size,0);

@@ -93,7 +93,7 @@ import {createPortableBackup,readPortableBackup,authorizePortableMemory,portable
 import {fixedWorkflowPreference,normalizeAutomaticGlossary,automaticGlossaryForProfile,createAutomaticStorageProtection} from './automatic-workflow.mjs';
 import {normalizeApprovedOfficeDraft,staleOfficeAliasDraft,officePublicDraftSense} from './office-draft-recovery.mjs';
 import {createOrdinaryEquipmentLookup,ordinaryEquipmentPlan,ordinaryProvider,ordinarySearchLink,supportsOrdinaryBatch} from './ordinary-equipment-lookup.mjs';
-import {createPublicTechnicalReferenceLookup} from './public-technical-reference.mjs';
+import {createPublicTechnicalReferenceLookup,readLocalPublicTechnicalReference} from './public-technical-reference.mjs';
 import {createNativeSentenceFallback} from './native-sentence-fallback.mjs';
 import {createPublicSentenceFallback,createExplicitPublicSentenceFallback,isExplicitPublicSentenceFailure,createConsentedExcerptFallback,inspectConsentedExcerpts,createAutomaticExcerptFallback,eligibleAutomaticExcerptSource} from './public-sentence-fallback.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
@@ -356,7 +356,7 @@ const status=(m,bad=false)=>{
 };
 $('terms').value=glossarySeed;
 const localCache=new Map();
-const publicTechnicalReference=createPublicTechnicalReferenceLookup();
+const publicTechnicalReference=createPublicTechnicalReferenceLookup({get storage(){if(contextualSopReceiver||fullSopOffline)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const explicitPublicSentence=createExplicitPublicSentenceFallback({get storage(){try{return globalThis.localStorage;}catch{return null;}},readOrigin:readOrdinaryPublicLayoutOrigin});
 const publicFallback=createPublicSentenceFallback({get storage(){if(contextualSopReceiver)return null;try{return globalThis.localStorage;}catch{return null;}}});
 const consentedExcerpts=createConsentedExcerptFallback();
@@ -4122,6 +4122,21 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
   };
   const knownRecovery=(k,u)=>resolveRetainedKnownBodyReading({job:j,doc,section:s,ordinal:k,unit:u,ordinary:!fullSopOffline&&!explicitNativeAll,crossPageBlocked:source=>blocked(source)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,source),owner:getDeterministicOwner(k),terms:termMap,context:{...context,sourceOrdinal:k},revisionKey:missingRevision,excluded:deterministicExcluded.has(k)||recoveryExcluded(k,u),installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid});
 
+  const recoverThroughLocalPublicReference=async(k,u,owner)=>{
+   if(!valid())return null;
+   const source=u.text,ctx={...context,sourceOrdinal:k};
+   // Retained document data remains strictly local. Existing public
+   // references may be reused but this path cannot request network data.
+   if(!__LITE__&&!fullSopOffline&&!explicitNativeAll&&$('public-auto').checked&&owner?.current()){
+    let storage;try{storage=contextualSopReceiver?null:globalThis.localStorage;}catch{}
+    const known=readLocalPublicTechnicalReference(storage,{job:j,section:s,unit:u,source,terms:termMap,failed:{untranslated:true},enabled:true,
+     current:()=>valid()&&owner.current()&&$('public-auto').checked&&!recoveryExcluded(k,u)&&retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,source),
+     accept:(en,zh)=>printedNumericInvariant(en,zh).exact&&!regionIssues(en,zh,context.maintenanceContext).length&&admitsDomainSentence(en,zh,ctx)&&conditionScreen(en,zh)&&exactBrandOrder(en,zh)&&acceptsApprovedEtchText(en,zh)&&acceptsApprovedBrandText(en,zh)});
+    if(known?.current())return {text:known.text,caution:false,review:true,untranslated:false,verifiedProcedure:false};
+   }
+   return resolveChanged(source,{manual:null},ctx,u,'body');
+  };
+
   for(const [k,u] of s.units.entries()){
    if(specialPlan.has(s.p,k)){
     // Preserve the exact installed reading, never reinterpret malformed
@@ -4177,7 +4192,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
     if(known){result[k]=known.text;unresolved[k]=false;caution=caution||known.caution;stage.push({u,text:known.text});continue;}
    }
    if(unresolved[k]){
-    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:missingOwners?.get(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:unresolved[k],excluded:missingExcluded.has(k)||grouped.has(k)||!!special||!!change||blocked(u.text)||specialPlan.has(s.p,k)||specialPlan.rotated(s.p,k)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,u.text),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>resolveChanged(u.text,{manual:null},{...context,sourceOrdinal:k},u,'body')});
+    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:missingOwners?.get(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:unresolved[k],excluded:missingExcluded.has(k)||grouped.has(k)||!!special||!!change||blocked(u.text)||specialPlan.has(s.p,k)||specialPlan.rotated(s.p,k)||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),scope,exactScope,u.text),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>recoverThroughLocalPublicReference(k,u,missingOwners?.get(k))});
     if(!valid())return null;
     if(fresh){result[k]=fresh.text;unresolved[k]=false;caution=caution||fresh.caution;stage.push({u,text:fresh.text});continue;}
     kept++;continue;
@@ -4192,7 +4207,7 @@ async function restoreBundledDraftReading(j,prior,{explicitNativeAll=false,works
     // Only a concrete current quality failure can admit a previously Han
     // draft to the existing one-attempt provider; mere wording difference
     // alone is not a model reason. Source group exclusions remain intact.
-    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:getDeterministicOwner(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:true,excluded:missingExcluded.has(k)||recoveryExcluded(k,u),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>resolveChanged(u.text,{manual:null},{...context,sourceOrdinal:k},u,'body')});
+    const fresh=await resolveRetainedMissingBodyDraft({job:j,doc,section:s,ordinal:k,unit:u,owner:getDeterministicOwner(k),context:{...context,sourceOrdinal:k},revisionKey:missingRevision,unresolved:true,excluded:missingExcluded.has(k)||recoveryExcluded(k,u),recorded,qualityRejected:true,installedSourceCurrent:()=>retainedInstalledBodySource(prior,doc.fileDigest,s.p,k,u.text),current:valid,resolve:()=>recoverThroughLocalPublicReference(k,u,getDeterministicOwner(k))});
     if(!valid())return null;
     if(fresh){result[k]=fresh.text;unresolved[k]=false;caution=caution||fresh.caution;stage.push({u,text:fresh.text});continue;}
     kept++;caution=caution||procedureHeld;unresolved[k]=true;continue;

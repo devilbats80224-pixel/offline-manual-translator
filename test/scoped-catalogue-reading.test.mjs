@@ -15,15 +15,15 @@ function scope(lines=original,records=[record],{user=false}={}){
 }
 test('second real fixture source reuses verified independent exact catalogue label without provider',async()=>{
  const {catalogue,terms}=scope();
- assert.equal(catalogue.get('ht4580d'),record.zh+'（HT4580D）');assert.equal(terms.get('ht4580d'),catalogue.get('ht4580d'));
+ assert.equal(catalogue.get('ht4580d'),'800 Grit 鑽石研磨墊（HT4580D）');assert.equal(terms.get('ht4580d'),catalogue.get('ht4580d'));
  let calls=0;const draft=await renderText(original[2],terms,()=>{calls++;throw Object.assign(Error('budget'),{code:'MARIAN_OUTPUT_TOKEN_LIMIT'});},{nativePageLines:original});
- assert.equal(calls,0);assert.equal(draft.text,'800 號鑽石研磨墊（HT4580D ScrubPAD）');assert.equal(draft.review,false);assert.equal(draft.verifiedProcedure,false);
+ assert.equal(calls,0);assert.equal(draft.text,'800 Grit 鑽石研磨墊（HT4580D ScrubPAD）');assert.equal(draft.review,false);assert.equal(draft.verifiedProcedure,false);
  assert.equal(isMarianBudgetHold(draft),false);
 });
 test('one independently verified unseen exact SKU/family, no suffix inference or fabricated source identity',async()=>{
  const fresh={sku:'HT891234-X',grit:420,material:'silicon carbide',zh:'420 號碳化矽研磨墊',source:'https://www.foamtecintlwcc.com/product/ht891234-x/'};
  const lines=['Foamtec International','HT891234-X ScrubPAD®'],{terms}=scope(lines,[fresh]);
- assert.equal((await renderText(lines[1],terms,()=>assert.fail('no provider'))).text,'420 號碳化矽研磨墊（HT891234-X ScrubPAD®）');
+ assert.equal((await renderText(lines[1],terms,()=>assert.fail('no provider'))).text,'420 Grit 碳化矽研磨墊（HT891234-X ScrubPAD®）');
  for(const source of ['HT891234 ScrubPAD','HT891234-X ScrubTIP','HT891234-X ScrubBELT','Use HT891234-X ScrubPAD','HT891234-X 800 Grit Diamond ScrubPAD','HT891234-X ScrubPAD before operation'])assert.equal(readScopedVerifiedCatalogueLabel(source,terms),null);
 });
 test('foreign publisher, conflicting printed family/grade, custom or copied terms cannot manufacture catalogue authority',()=>{

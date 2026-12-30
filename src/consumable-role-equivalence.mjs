@@ -3,8 +3,8 @@
 // row renderer still owns the exact printed brand, quantity and SKU.
 const reviewedRoles=new Map([
  ['cushionpad',/^CushionPAD[®™]?\s+(?:緩衝墊|泡棉防護墊)$/iu],
- ['diamond scrubpad',/^(\d+)\s*號鑽石研磨墊$/u],
- ['diamond scrubbelt',/^(\d+)\s*號鑽石研磨帶$/u],
+ ['diamond scrubpad',/^(\d+)(?:\s*號|\s+Grit\s+)鑽石研磨墊$/u],
+ ['diamond scrubbelt',/^(\d+)(?:\s*號|\s+Grit\s+)鑽石研磨帶$/u],
  ['scrubwright pen',/^ScrubWRIGHT[®™]?\s+(?:研磨筆身|研磨筆)$/iu],
  ['ultrasolv sponge',/^UltraSOLV[®™]?\s+(?:海綿墊|無塵清潔海綿)$/iu],
  ['ultrasolv swab',/^UltraSOLV[®™]?\s+(?:清潔拭子|無塵泡棉清潔棉棒)$/iu],

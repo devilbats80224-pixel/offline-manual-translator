@@ -18,6 +18,8 @@ function exactConsumableSlot(source,target,key,role,value){
  const labels=[label],grade=role.grit;
  if(typeof grade==='string'&&/^[0-9]{1,4}$/u.test(grade)&&label.startsWith(grade+' 號'))
   labels.push(grade+' Grit '+label.slice(grade.length+2));
+ if(typeof grade==='string'&&/^[0-9]{1,4}$/u.test(grade)&&label.startsWith(grade+' Grit '))
+  labels.push(grade+' 號'+label.slice(grade.length+6));
  // For the independently identified UltraSOLV Sponge role, Sponge is
  // the translated generic noun, not part of the protected trademark.
  // Keep the exact printed trademark and the full current Chinese sponge

@@ -1,6 +1,6 @@
 // Source-bound liquid and procedure cautions. Preserve exact chemical formula,
 // recommendation vs requirement, personal/property risk and the original dose.
-const abrasiveGrade=x=>x.replace(/(?<![\w])([0-9]{1,4}) Grit(?= Diamond ScrubPAD$)/u,'$1 號');
+const abrasiveGrade=x=>x;
 const figure=x=>x?'（見圖 '+x+'）':'';
 const warning='(WARNING: USE OF OXIDIZERS SUCH AS HYDROGEN PEROXIDE (H2O2) IN PARTS CLEANING WILL INCREASE THE RISK OF FIRES AND/OR THE RELEASE OF HAZARDOUS CHEMICAL FUMES, POTENTIALLY RESULTING IN PERSONAL INJURY AND PROPERTY DAMAGE!)';
 const warningZh='（警告：零件清潔時使用雙氧水（H2O2）等氧化劑會增加火災及／或有害化學煙霧釋放的風險，可能導致人員受傷及財產損失！）';

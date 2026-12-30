@@ -74,3 +74,11 @@ test('ambiguous trailing grade cannot belong to two products or conflict with an
  const c=catalogueFor(['HT9999 Diamond ScrubPAD® 800 Grit HT8888 Diamond ScrubBELT® 360 Grit']);
  assert.equal(c.identityBySku.get('ht9999').grit,'800');assert.equal(c.identityBySku.get('ht8888').grit,'360');
 });
+
+test('current Grit display and exact historic grade remain equivalent verified roles, wrong family or grade refuses',()=>{
+ const catalogue=catalogueFor(cases.map(row));
+ const canonical=resolve(catalogue,[['xs102','360 Grit 鑽石研磨墊'],['xs103','360 Grit 鑽石研磨帶']]);
+ assert.equal(canonical.conflicts.has('xs102'),false);assert.equal(canonical.conflicts.has('xs103'),false);
+ assert.equal(resolve(catalogue,[['xs102','360 Grit 鑽石研磨帶']]).conflicts.has('xs102'),true);
+ assert.equal(resolve(catalogue,[['xs103','400 Grit 鑽石研磨帶']]).conflicts.has('xs103'),true);
+});

@@ -1,3 +1,4 @@
+import {printedAbrasiveGradeSpans,rebindPrintedAbrasiveGrades,repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
 import {ordinaryExcerptLocalDraft,ordinaryExcerptRole,acceptsOrdinaryExcerptRoleTarget} from './ordinary-excerpt-roles.mjs';
 import {rebindMozillaPrintedUnits} from './mozilla-literal-rebind.mjs';
 import {normalizeMozillaOperationalReading} from './mozilla-operational-equivalence.mjs';
@@ -93,11 +94,12 @@ export function tokens(text, terms) {
   const action='(?<workpieceAction>load|unload)(?=\\s+(?:(?:the|a|an|this|that|any|all)\\s+)?'+workpiece+'\\b)';
   const rx = new RegExp('(?<![A-Za-z0-9])(?:'+[action,...needles,fig,part,qty].join('|')+')(?![A-Za-z0-9])','giu');
   const protectedModels=equipmentModelSpans(text),models=[...protectedModels,...catalogModelSpans(text).filter(x=>!protectedModels.some(m=>m.start<x.end&&m.end>x.start))];
-  const ordinary=[...text.matchAll(rx)].filter(m=>!models.some(x=>x.start<m.index+m[0].length&&x.end>m.index)).map(m=>({
+  const grades=printedAbrasiveGradeSpans(text).filter(g=>!models.some(m=>m.start<g.end&&m.end>g.start));
+  const ordinary=[...text.matchAll(rx)].filter(m=>![...models,...grades].some(x=>x.start<m.index+m[0].length&&x.end>m.index)).map(m=>({
     start:m.index,end:m.index+m[0].length,old:m[0],
     value:m.groups.workpieceAction?(m[0].toLowerCase()==='load'?'裝載':'卸載')+'（'+m[0]+'）':formatTerm(m[0],terms)
   }));
-  return [...models,...ordinary].sort((a,b)=>a.start-b.start);
+  return [...models,...grades,...ordinary].sort((a,b)=>a.start-b.start);
 }
 export function protect(text, terms) {
   const spans = tokens(text,terms); let i=0,v='',seq=[];
@@ -758,7 +760,7 @@ export async function renderText(source,terms,call,options={}){
   return held;}
  if(exactSafetyCaller&&!exactSafetyCaller())return {text:source,caution:true,review:true,untranslated:true,verifiedProcedure:false,issue:'dense-technical-exclusion-list'};
  if(result.untranslated)return result;
- const text=canonicalMiraWipeReading(source,result.text);
+ const text=repairPrintedAbrasiveGrades(source,canonicalMiraWipeReading(source,result.text));
  const final=text===result.text?result:{...result,text};
  if(text===result.text){const proof=screenedWholeValue(final,source);if(proof)screenedWholeDrafts.set(final,Object.freeze(proof));}
  return final;
@@ -1262,7 +1264,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
     if(structured!==null&&(!ordinaryExcerptRole(source)||acceptsOrdinaryExcerptRoleTarget(source,structured))&&!modelIssues(structured).length&&admitsDomainSentence(source,structured)&&conditionScreen(source,structured)&&exactBrandOrder(source,structured))
       return {text:structured,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'};
     const rawNatural=await call(source,'primary');
-    const natural=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?normalizeMozillaOperationalReading(source,rebindMozillaPrintedUnits(source,rawNatural)):rawNatural;
+    const natural=rebindPrintedAbrasiveGrades(source,typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__?normalizeMozillaOperationalReading(source,rebindMozillaPrintedUnits(source,rawNatural)):rawNatural);
     const counts=new Map(),literalCounts=new Map();
     for(const token of spans){counts.set(token.value,(counts.get(token.value)??0)+1);if(token.old===token.value)literalCounts.set(token.old,(literalCounts.get(token.old)??0)+1);}
     const exactCount=(text,value)=>[...text.matchAll(new RegExp('(?<![A-Za-z0-9])'+literal(value)+'(?![A-Za-z0-9])','gu'))].length;

@@ -499,7 +499,7 @@ test('neighboring optical sentence cannot trigger an unrelated mask; mixed sense
 test('scrubbing residue is cleared from an abrasive without changing wafer unload',async()=>{
  const fail=()=>{throw Error('Verified procedure grammar should not need a model');};
  const q=await renderText('Repeat steps 7 – 13, scrubbing the remaining areas of the Degas Heater, ensuring to rinse UltraSOLV® Sponge and unload 360 Grit Diamond ScrubPAD as necessary (See Fig 19)',fab,fail);
- assert.equal(q.text,"重複步驟 7～13，用 360 號鑽石研磨墊（Diamond ScrubPAD）刷洗除氣加熱器（Degas Heater）剩下的部位。視需要沖洗無塵清潔海綿（UltraSOLV® Sponge），也把研磨墊沾到的沉積物清掉（見圖 19）。");
+ assert.equal(q.text,"重複步驟 7～13，用 360 Grit 鑽石研磨墊（Diamond ScrubPAD）刷洗除氣加熱器（Degas Heater）剩下的部位。視需要沖洗無塵清潔海綿（UltraSOLV® Sponge），也把研磨墊沾到的沉積物清掉（見圖 19）。");
  assert.doesNotMatch(q.text,/卸載/u);
  const wafer=await renderText('Unload the wafer.',fab,fail);
  assert.match(wafer.text,/卸載.*晶圓/u);
@@ -517,7 +517,7 @@ test('cleaning captions preserve tool, action, target and references without gue
  ['Fig 3: HT9423 CushionPAD and Degas Heater lift ring',/圖 3：.*HT9423.*CushionPAD.*升降環/u],
  ['Fig 5: UltraSOLV® swab in center of Degas Heater Assembly',/圖 5：.*加熱器總成.*中央.*UltraSOLV® swab/u],
  ['Fig 8 & 9: Diamond ScrubPAD scrubbing a small portion of Degas Heater',/圖 8、9：用.*Diamond ScrubPAD.*擦洗.*除氣加熱器.*小區域/u],
- ['Fig 10b: Degas Heater before scrub with 360 Grit Diamond ScrubPAD',/圖 10b：.*360 號.*Diamond ScrubPAD.*擦洗前.*除氣加熱器/u],
+ ['Fig 10b: Degas Heater before scrub with 360 Grit Diamond ScrubPAD',/圖 10b：.*360 Grit.*Diamond ScrubPAD.*擦洗前.*除氣加熱器/u],
  ['Fig 42 & 43: ScrubWRIGHT™ Pen cleaning tight grooves along top of Degas Heater',/圖 42、43：用.*ScrubWRIGHT™ Pen.*清潔.*加熱器.*頂部狹槽/u],
  ['Fig 55 - 58: Scrubbing Degas Chamber lift ring on workstation',/圖 55～58：.*工作台.*擦洗.*除氣腔室.*升降環/u],
  ['Fig 60: Saturating MiraWIPE® with IPA',/圖 60：.*異丙醇.*浸透.*MiraWIPE®/u],
@@ -743,7 +743,7 @@ test('the same verified SKU has a fixed full specification on all pages, and con
  const a=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 Diamond ScrubPAD'],['HT4536D-10-1']));
  const b=deriveConsumableTerms(doc(['Foamtec International'],['HT4536D-10-1']));
  assert.equal(a.get('ht4536d-10-1'),b.get('ht4536d-10-1'),'An omitted grit on one occurrence must not drop the verified grit');
- assert.match(a.get('ht4536d-10-1'),/360 號鑽石研磨墊/u);
+ assert.match(a.get('ht4536d-10-1'),/360 Grit 鑽石研磨墊/u);
  const conflict=deriveConsumableTerms(doc(['Foamtec International','HT4536D-10-1 400 Grit Diamond ScrubPAD'],['HT4536D-10-1']));
  assert.equal(catalogConflict('Use HT4536D-10-1 now.',conflict),'HT4536D-10-1');
  assert.equal(catalogConflict('Use HT4536D-10-10 now.',conflict),null);
@@ -754,7 +754,7 @@ test('verified consumable types and grit stay fixed on a bill-of-materials line 
  const source='• (1) HT4536D-10-1 Diamond ScrubPAD';
  const map=new Map([...fab,...deriveConsumableTerms([{units:[{text:'Foamtec International'},{text:source}]}])]);
  const r=await renderText(source,map,()=>{throw Error('exact catalog row must not call the model');});
- assert.match(r.text,/HT4536D-10-1 360 號鑽石研磨墊/u);
+ assert.match(r.text,/HT4536D-10-1 360 Grit 鑽石研磨墊/u);
 });
 
 test('verified UI steps carry each current wait qualifier, screen position and figure number',async()=>{
@@ -987,7 +987,7 @@ test('independently checked ITRI metrology labels work offline in both profiles'
 test('known cleaning clauses avoid inference without losing area, follow-up, or required tool',async()=>{
  const noModel=()=>{throw Error('cleaning clause unexpectedly invoked inference');};
  const samples=[
-  ['Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',[/稍微沾濕/u,/360 號/u,/3 × 5 英吋/u,/加熱盤/u]],
+  ['Using lightly dampened 360 Grit Diamond ScrubPAD, scrub an approximate 3” x 5” portion of the Hot Plate.',[/稍微沾濕/u,/360 Grit/u,/3 × 5 英吋/u,/加熱盤/u]],
   ['After wiping the entire Preclean Chamber with MiraWIPE® and UPW, do a thorough inspection of the entire chamber looking for areas containing process buildup that may have been missed during initial scrub.',[/整個預清洗腔室/u,/超純水/u,/仔細檢查/u,/第一次刷洗/u]],
   ['Ensure to align the lift ring in accordance with Applied Materials’ recommendation using the Preclean Chamber Lift Ring Alignment Fixture.',[/依應用材料/u,/預清洗腔室/u,/校準治具/u,/對準升降環/u]],
  ];
@@ -1030,7 +1030,7 @@ test('recognized final wipe keeps the consumable, reference chamber and stop con
 test('cleaning roles preserve the wetted consumable, movement and named surfaces',async()=>{
  const noModel=()=>{throw Error('cleaning roles unexpectedly use a draft');};
  const good=[
-  ['Moisten a second 800 Grit Diamond ScrubPAD with UPW and scrub off the process buildup missed during the initial scrub of the Preclean Chamber.',[/用超純水/u,/第二片/u,/800 號/u,/預清洗腔室/u,/第一次刷洗/u]],
+  ['Moisten a second 800 Grit Diamond ScrubPAD with UPW and scrub off the process buildup missed during the initial scrub of the Preclean Chamber.',[/用超純水/u,/第二片/u,/800 Grit/u,/預清洗腔室/u,/第一次刷洗/u]],
   ['Ensure to rotate the 360 Grit Diamond ScrubBELT® around the ScrubWRIGHT™ Pen as you scrub to prevent straining a single area on the ScrubBELT® causing it to break.',[/刷洗時/u,/研磨帶.+繞著.+研磨筆.+轉動/u,/輪流/u,/受力/u,/斷裂/u]],
   ['1. Make sure to wipe all pump ports, slit valves and O-ring surfaces. 2. Wipe the top reflector plate with a freshly IPA-saturated MiraWIPE®.',[/1\./u,/抽氣口/u,/狹縫閥/u,/O 型環/u,/2\./u,/剛以異丙醇/u,/上方的反射板/u]],
  ];

@@ -96,7 +96,7 @@ function clothReadings(brand){
 const canonicalCloth=brand=>brand+' 高纖無塵布';
 export function miraWipeComparisonText(relation,first=canonicalCloth(relation.wipe),second=canonicalCloth(relation.finalWipe)){
  const {figure,maker,sku,equipment,ipa}=relation;
- return (figure?'圖 '+figure+' 顯示':'下圖顯示')+'，相較於廠內標準擦拭布，'+maker+' '+(sku?sku+' ':'')+first+'能從'+(equipment?' '+equipment+' 製程 Chamber ':'關鍵表面')+'去除更多沉積物。因此，使用 '+second+(ipa?' 搭配 '+ipa.trim():'')+' 進行最終擦拭，是保養中最關鍵的步驟。';
+ return (figure?'圖 '+figure+' 顯示':'下圖顯示')+'，相較於廠內標準擦拭布，'+maker+' '+(sku?sku+' ':'')+first+'能從'+(equipment?' '+equipment+' 製程 Chamber ':'關鍵表面')+'去除更多沉積物。因此，使用 '+second+(ipa?' 搭配 異丙醇（'+ipa.trim().toUpperCase()+'）':'')+' 進行最終擦拭，是保養中最關鍵的步驟。';
 }
 const figureIds=String.raw`\d+[a-z]?(?:\s*(?:,\s*(?:&|and)|&|and|,|[-–])\s*\d+[a-z]?)*`;
 const follow=new RegExp('^(.+?)\\s+\\(\\s*(?:see|refer to)\\s+fig(?:ure)?s?\\.?\\s+('+figureIds+')\\s*\\)[.!]?$','iu');
@@ -188,7 +188,7 @@ export function miraWipeMaterialRoleConflict(source,candidate){
  if(compare){
   const assemble=text=>address?text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(address[2])+'）。':text;
   return !clothReadings(compare.wipe).some(first=>clothReadings(compare.finalWipe).some(second=>
-   [compare.maker,'豐美國際'].some(maker=>{const reading=assemble(miraWipeComparisonText({...compare,maker},first,second));return candidate===reading||!!compare.equipment&&candidate===reading.replace(' 製程 Chamber ',' 製程腔室')||!!compare.ipa&&candidate===reading.replace(' 搭配 IPA ',' 搭配異丙醇（IPA） ');})));
+   [compare.maker,'豐美國際'].some(maker=>{const reading=assemble(miraWipeComparisonText({...compare,maker},first,second)),chambers=compare.equipment?[reading,reading.replace(' 製程 Chamber ',' 製程腔室')]:[reading];return chambers.some(t=>candidate===t||!!compare.ipa&&(candidate===t.replace(' 搭配 異丙醇（IPA） ',' 搭配異丙醇（IPA） ')||candidate===t.replace(' 搭配 異丙醇（IPA） ',' 搭配 '+compare.ipa.trim()+' ')));})));
  }
  const entry=raw.match(caption),body=entry?entry[2]:raw;
  const mixed=body.match(/^(MiraWIPE[®™]?) w\/string cleaning\. Same technique using (Linear) (MiraWIPE[®™]?) sponge\.?$/iu);

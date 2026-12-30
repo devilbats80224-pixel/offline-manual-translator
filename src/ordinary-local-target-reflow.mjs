@@ -18,12 +18,12 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   const [L,T,R,B]=physical(area,viewport),[sl,st,sr,sb]=[
     Math.min(...sourceScopes.map(q=>physical(q,viewport)[0])),Math.min(...sourceScopes.map(q=>physical(q,viewport)[1])),
     Math.max(...sourceScopes.map(q=>physical(q,viewport)[2])),Math.max(...sourceScopes.map(q=>physical(q,viewport)[3]))];
-  const W=before.width,H=before.height,original=before.getContext('2d'),nom=nominalSize*viewport.scale;
+  const W=before.width,H=before.height,original=before.getContext('2d');
   if(!(0<=L&&0<=T&&R<=W&&B<=H&&L<R&&T<B)||!original)return area;
   const protectedPixels=foreign.filter(rect).map(q=>physical(q,viewport)),protectedAt=(x,y)=>protectedPixels.some(q=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3]);
-  // A local connected extension proportional to the original slot and its
-  // actual nearest painted edge; bounded for mobile memory, not by line count.
-  const rEdge=Math.min(W-1,Math.ceil(R+Math.max(nom*4,(R-L)*.45))),bEdge=Math.min(H-1,Math.ceil(B+Math.max(nom*2.5,(B-T)*.35)));
+  // Stop at the actual next painted/protected edge, not a fraction of the
+  // source English width. A bounded pixel allocation governs resource use.
+  const rEdge=Math.min(W-1,L+Math.floor(180000/(B-T)));
   let right=R,bottom=B;
   if(sr<rEdge){
    const l=Math.max(L,sr),w=rEdge-l,h=B-T,a=original.getImageData(l,T,w,h).data,b=host.getImageData(l,T,w,h).data;
@@ -32,6 +32,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
     if(!open)break;right=Math.max(right,l+x+1);
    }
   }
+  const bEdge=Math.min(H-1,T+360,T+Math.floor(180000/(right-L)));
   if(sb<bEdge){
    const t=Math.max(T,sb),w=right-L,h=bEdge-t,a=original.getImageData(L,t,w,h).data,b=host.getImageData(L,t,w,h).data;
    for(let y=0;y<h;y++){
@@ -69,7 +70,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!g||maskCanvas.width!==w||maskCanvas.height!==h)return null;
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
-  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:Math.max(5,nominalSize*.76),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true});
+  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true});
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length)return null;
