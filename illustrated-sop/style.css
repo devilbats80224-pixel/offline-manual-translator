@@ -124,3 +124,42 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 .guide-outline-current-relation-local-mobile-3{left:40.76923%;top:38.38863%;width:11.79487%;height:4.26540%}
 .guide-action-current-relation-local-mobile-3{left:40.76923%;top:42.89100%}
 @media(max-width:500px){.guide-action-current-relation-local-desktop-2{top:42%}.guide-action-current-relation-local-desktop-3{top:47%}.guide-figure .context-zoom:checked~.operation-context .guide-action-current-relation-local-desktop-2,.guide-figure .context-zoom:checked~.operation-context .guide-action-current-relation-local-desktop-3{top:36.92708%}}
+
+/* Purposeful action labels wrap in the nearest available source margin. */
+.guide-action{white-space:normal;overflow-wrap:anywhere;line-height:1.1;max-width:15.5%}
+.guide-action-current-entry-desktop-2{max-width:21%}
+.guide-action-current-entry-desktop-3{max-width:14%}
+.guide-action-current-entry-mobile-1{max-width:55%}
+.guide-action-current-entry-mobile-2{left:auto;right:31.25%;top:1.1%;max-width:39%}
+.guide-action-current-entry-mobile-3{left:84.10256%;top:6.16114%;max-width:15%}
+.guide-action-current-reading-entry-mobile-1{max-width:52%}
+.guide-action-current-reading-entry-mobile-2{max-width:70%}
+.guide-action-current-export-mobile-1{max-width:64%}
+.guide-action-current-export-mobile-2{max-width:32%}
+.guide-action-current-relations-mobile-1{max-width:59%}
+.guide-action-current-relations-mobile-2,.guide-action-current-relations-mobile-3{max-width:31%}
+.guide-action-current-relation-detail-mobile-1,.guide-action-current-relation-edit-mobile-1,.guide-action-current-relation-edit-mobile-2,.guide-action-current-relation-edit-mobile-3{max-width:61%}
+.guide-action-current-settings-mobile-1,.guide-action-current-settings-mobile-2,.guide-action-current-settings-mobile-3,.guide-action-current-settings-mobile-4,.guide-action-current-storage-mobile-1,.guide-action-current-storage-mobile-2{max-width:58%}
+.guide-action-current-relation-local-mobile-1,.guide-action-current-relation-local-mobile-2,.guide-action-current-relation-local-mobile-3{max-width:13%}
+.guide-action-current-relation-local-desktop-1{max-width:14%}
+.guide-action-current-relation-local-desktop-2{top:39.5%;max-width:14%}
+.guide-action-current-relation-local-desktop-3{top:42%;max-width:16%}
+.guide-action-05-page-original-mobile-1,.guide-action-05-page-translated-mobile-1,.guide-action-03-region-drag-mobile-1,.guide-action-03-region-result-mobile-1{max-width:16.5%}
+.guide-action-translator-native-picker-desktop-1{max-width:24%}
+.guide-action-translator-native-picker-desktop-2{max-width:10.5%}
+.guide-action-translator-native-selected-desktop-1,.guide-action-translator-native-selected-desktop-2{max-width:19%}
+@media(max-width:500px){
+ .guide-action-current-relation-local-desktop-2{top:42%}
+ .guide-action-current-relation-local-desktop-3{top:47%}
+}
+.guide-action-current-entry-mobile-3{left:auto;right:2.8%;top:6.16114%;max-width:27%}
+.guide-action-current-relations-mobile-3{left:auto;right:33.5%;top:9.24%;max-width:35%}
+@media(max-width:500px){
+ .guide-action-current-settings-desktop-1{top:12.7%}
+ .guide-action-current-settings-desktop-2{top:20%}
+ .guide-action-current-settings-desktop-3{top:27.3%}
+ .guide-action-current-relations-desktop-3{top:7.8%}
+ .guide-action-current-relation-edit-desktop-1{top:26.8%}
+ .guide-action-current-relation-edit-desktop-2{top:34%}
+ .guide-action-current-relation-edit-desktop-3{top:41.2%}
+}
