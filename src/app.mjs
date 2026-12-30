@@ -8,7 +8,7 @@ import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from '.
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
 import {runSharedOrdinaryVisualCompletion,ordinaryVisualPageComplete,ordinaryVisualPageEvidence,ordinaryVisualStageEvidence} from './ordinary-visual-completion.mjs';
-import {resolveOrdinaryArchiveMountRoute} from './ordinary-archive-mount-route.mjs';
+import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner,readOrdinaryDraftNativeOwner,bindOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
@@ -3490,6 +3490,18 @@ async function renderComparisonPage({preserveVisible=false,retryGeneration=false
    }catch{/* passive observation only */}
   };
   uiPhase('ui-selected');
+  // A privately issued current complete ordinary archive is already tied
+  // to this exact source. Hydrating an unselected native section replaces
+  // its identity and needlessly revokes the completed frame before mount.
+  // Native Save/SOP, reserved operations and stale frames retain the
+  // existing source/strict path below.
+  const archivedQueue=ordinaryVisualCompletionStates.get(j);
+  if(!reserved&&!fullSopOffline&&!__LITE__&&!syntheticPublic&&canMountCompletedArchiveBeforeNativeHydration({queue:archivedQueue,page:p,body:j.sections[p-1],image:j.imageSections[p-1],current:uiCurrent})){
+   clearCanonicalRegion();delete stage.dataset.currentNativePageCompletion;currentNativeCompletionNotes.delete(j);
+   stage.dataset.ready='false';delete stage.dataset.updating;delete stage.dataset.page;delete stage.dataset.nativeBodyOnly;setRegionMode(false);
+   if(await mountOrdinaryVisualCompletionFrame(j,p,stage,uiCurrent,{explicitSelection})){scheduleOrdinaryVisualCompletion(j);return;}
+   if(!uiCurrent())return;
+  }
   if(j.lazyDraftPrior&&!j.lazyPreparedPages?.has(p)){
    stage.dataset.ready='false';$('pdf-compare-note').textContent='正在讀取第 '+p+' 頁原稿位置…';
    if(!await prepareLazyDraftPage(j,p)||!uiCurrent()){if(uiCurrent())$('pdf-compare-note').textContent='此頁原稿位置尚未讀取。';return;}
