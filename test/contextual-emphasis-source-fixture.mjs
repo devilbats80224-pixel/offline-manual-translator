@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {readFile,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
-import {extractNativePdfPageText} from '../src/native-page-text.mjs';
+import {extractNativePdfPageText,readNativeSeedLegacyOwnerMap} from '../src/native-page-text.mjs';
 import {indexPdfPageFonts} from '../src/pdf-preview-fonts.mjs';
 import {pdfFontTraits,pdfEmphasisPlan} from '../src/pdf-style.mjs';
 import {bindContextualEmphasisRow} from '../src/pdf-contextual-emphasis.mjs';
@@ -84,9 +84,20 @@ export async function verifyRepeatedReservationPreconditionSourceFixture(root){
    if(p===1){await pg.getOperatorList();loaded.push({pg,lookup:indexPdfPageFonts(raw.items)});}
    sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p,OPS})).section);
   }
-  const section=sections[0],ordinal=27,u=section.units[ordinal-1],source=u.orig;
-  assert.equal(H(source),'b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3');
-  assert.equal(await contextualPageDigest(section),'b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e');
+  const section=sections[0],legacyOrdinal=27,legacy=readNativeSeedLegacyOwnerMap(section);
+  // The historical immutable review owns legacy row 27; the current
+  // authored native grouping joined preceding physical lines. Rebind only
+  // through the parser-owned exact legacy/current raw-line custody, never
+  // by choosing another row because the sentence appears similar.
+  assert.ok(legacy?.current());
+  assert.equal(await contextualPageDigest(legacy.legacy),'b592a14ac17a18ae9be9cd1c18e35c0f937e0eb0d8e06c63e5582d1ba069c00e');
+  const sourceSHA='b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3';
+  assert.equal(H(legacy.legacy.units[legacyOrdinal-1].orig),sourceSHA);
+  const mapped=legacy.map([legacyOrdinal-1]);assert.deepEqual(mapped,[21]);assert.ok(legacy.current());
+  const ordinal=mapped[0]+1,u=section.units[ordinal-1],source=u.orig;
+  assert.equal(H(source),sourceSHA);
+  assert.notEqual(H(section.units[legacyOrdinal-1].orig),sourceSHA,'the legacy ordinal must not be used in the current layout');
+  assert.equal(await contextualPageDigest(section),'d44990730d795b276f284a288bb9a4b1f908e122756dc52a0cb4f6258198b846');
   assert.equal(J(u.boxes.map(b=>[b.x,b.y,b.w,b.h,b.noOverlay===true])),'523e28319708e69429611e862c8354cb04a8bcd90c8463fd935473eb724f0b9c');
   assert.equal(u.boxes.length,2);assert.ok(u.boxes.every(b=>b.styleRuns.length===4));
   const target=readApprovedDomainRelation(source,section.units.map(x=>x.orig),{documentDigest:edition,sourcePage:1});assert.equal(H(target),'75768c4f203d143c7c6fcfd9632cb01de1156b9a5a3ce7e3bd5bfcc87b9ec2e1');

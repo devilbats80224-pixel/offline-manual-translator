@@ -43,8 +43,8 @@ export function readApprovedNativeCaptionRelation(t,ctx){
   return m[1]+' 金屬蝕刻 Chamber 保養套件';
  if((m=t.match(/^TO EFFECTIVELY PM THE (LAM\s+\d{3,5}) METAL ETCH CHAMBER IN A TIMELY MANNER, WHILE IMPROVING TOOL RECOVERY AND PARTICLE PERFORMANCE$/iu)))
   return '及時且有效地完成 '+m[1]+' 金屬蝕刻 Chamber 的保養，同時改善機台復機與微粒表現。';
- if((m=t.match(/^(\d+(?:\.\d+)? HOURS?), (Foamtec) PM Kit with DI water$/iu)))
-  return m[1]+'，豐美泰克保養套件搭配去離子水。';
+ if((m=t.match(/^(\d+(?:\.\d+)?) HOURS?, (Foamtec) PM Kit with DI water$/iu)))
+  return m[1]+' 小時，使用豐美國際保養套件搭配去離子水。';
  if((m=t.match(/^(UltraSOLV[®™]?) (ScrubPAD[®™]?)$/iu)))
   return m[1]+' 清潔研磨墊（'+m[2]+'）';
  if((m=t.match(/^Remove (DPS[®™]?) chamber from ETCH tool and replace with a clean (DPS[®™]?) chamber\. Use (\d+) to (\d+) wipes with DI water and IPA to wipe out the lower ETCH chamber and ASP chamber[.]?$/iu)))

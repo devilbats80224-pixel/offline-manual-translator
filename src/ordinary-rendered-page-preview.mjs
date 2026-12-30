@@ -167,7 +167,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   const {page:pg,raw,list,view,independent,proofRows}=shared;
   if(allowExactAuthoredLiteral===true&&selected.length>1){
    const compatible=ordinaryCompatibleCohort(selected,shared,OPS,viewport,fixedBoxes);
-   if(compatible.length<2)return hold('source-compatible-cohort');
+   if(!compatible.length)return hold('source-compatible-cohort');
    if(compatible.length!==selected.length){selected.splice(0,selected.length,...compatible);note('source-compatible-cohort');}
   }
   const linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);if(!linkProof?.current())return hold('source-page');
@@ -201,7 +201,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!authored||authored.roles.length!==showIndices.length||!live()||!shared.current())return hold('source-roles');
   const roles=new Map(authored.roles.map(r=>[r.index,r]));
   for(const l of flatLines){l.runs=l.ids.map(n=>roles.get(n));if(l.runs.some(r=>!r||!l.aliases.has(r.renderedFont)||!/^#[0-9a-f]{6}$/u.test(r.ink))||!equivalent([...new Set(l.runs.map(r=>r.renderedFont))].sort(),[...l.aliases].sort()))return hold('source-ink');}
-  const colored=allowExactAuthoredLiteral===true&&rows.length>1&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000'));
+  const colored=allowExactAuthoredLiteral===true&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000'));
   if(!colored&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000')))return hold('source-ink');
   for(const o of selections){
    const lines=flatLines.slice(o.first,o.first+o.count),runs=lines.flatMap(l=>l.runs);

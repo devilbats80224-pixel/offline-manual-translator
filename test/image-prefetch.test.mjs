@@ -53,10 +53,10 @@ test('two OCR lanes steal unclaimed pages while a slow first page retains ordere
  assert.equal(chooseImageLanes({pages:13,memory:8,cores:3,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:13,memory:undefined,cores:10,pointer:'fine'}),1);
  assert.equal(chooseImageLanes({pages:9,memory:16,cores:10,pointer:'fine'}),1);
- assert.equal(chooseImageLanes({pages:13,memory:16,cores:10,pointer:'none'}),1);
+ assert.equal(chooseImageLanes({pages:13,memory:16,cores:10,pointer:'none'}),2);
  assert.equal(chooseImageLanes({pages:4,memory:8,cores:8,pointer:'fine'}),1);
- assert.equal(chooseImageLanes({pages:18,memory:4,cores:8,pointer:'fine'}),1);
- assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'coarse'}),1);
+ assert.equal(chooseImageLanes({pages:18,memory:2,cores:8,pointer:'fine'}),1);
+ assert.equal(chooseImageLanes({pages:18,memory:8,cores:8,pointer:'coarse'}),2);
 });
 
 test('an incomplete range cannot silently allow later OCR pages through',async()=>{
@@ -141,8 +141,8 @@ test('short image-heavy documents qualify for the already bounded two-lane plan 
  assert.equal(counts.length,9);assert.equal(counts.reduce((a,b)=>a+b,0),33);
  const doc={sections:counts.map((_,i)=>({p:i+1})),graphicInventoryAt:p=>({rasterCount:counts[p-1],needsQuickScan:true})};
  const caps={pages:9,memory:8,cores:4,pointer:'fine'},workload=sourceImageWorkload(doc,1,9);
- assert.deepEqual(workload,counts);assert.equal(chooseImageLanes({...caps,workload}),2);
- for(const bad of [{memory:undefined},{memory:4},{cores:3},{pointer:'coarse'},{workload:null},{workload:new Array(9)},{workload:counts.slice(1)},{workload:[...counts.slice(0,8),NaN]},{workload:[...counts.slice(0,8),-1]}])assert.equal(chooseImageLanes({...caps,workload,...bad}),1);
+ assert.deepEqual(workload,counts);assert.equal(chooseImageLanes({...caps,workload}),2);assert.equal(chooseImageLanes({...caps,workload,pointer:'coarse'}),2);
+ for(const bad of [{memory:undefined},{memory:2},{cores:3},{workload:null},{workload:new Array(9)},{workload:counts.slice(1)},{workload:[...counts.slice(0,8),NaN]},{workload:[...counts.slice(0,8),-1]}])assert.equal(chooseImageLanes({...caps,workload,...bad}),1);
  assert.equal(chooseImageLanes({...caps,workload:Array(9).fill(1)}),1);
  assert.equal(chooseImageLanes({...caps,workload:[33,0,0,0,0,0,0,0,0]}),1);
  assert.equal(sourceImageWorkload({...doc,graphicInventoryAt:p=>p===4?undefined:doc.graphicInventoryAt(p)},1,9),null);
@@ -336,7 +336,7 @@ test('owned OCR prefetch refuses replacement before deferred start and during em
 
 test('two genuinely scan-required pages may use two bounded OCR lanes even with a vector-only page; unknown or constrained stays single',async()=>{
  const {chooseImageLanes,sourceImageRecognitionWorkload}=await import('../src/image-prefetch.mjs'),doc={sections:[{p:1},{p:2}],graphicInventoryAt:p=>({needsQuickScan:true,rasterCount:p===1?1:0})};const options={pages:2,memory:8,cores:4,pointer:'fine',recognitionWorkload:sourceImageRecognitionWorkload(doc,1,2)};
- assert.deepEqual(options.recognitionWorkload,[true,true]);assert.equal(chooseImageLanes(options),2);for(const q of [{memory:4},{cores:3},{pointer:'coarse'},{recognitionWorkload:[true,false]},{recognitionWorkload:[true,null]},{recognitionWorkload:null}])assert.equal(chooseImageLanes({...options,...q}),1);
+ assert.deepEqual(options.recognitionWorkload,[true,true]);assert.equal(chooseImageLanes(options),2);assert.equal(chooseImageLanes({...options,pointer:'coarse'}),2);for(const q of [{memory:2},{cores:3},{recognitionWorkload:[true,false]},{recognitionWorkload:[true,null]},{recognitionWorkload:null}])assert.equal(chooseImageLanes({...options,...q}),1);
  assert.equal(sourceImageRecognitionWorkload({...doc,graphicInventoryAt:p=>p===1?{needsQuickScan:true}:null},1,2),null);
 });
 test('two disjoint OCR lanes share one actual source task and clean only after both complete',async()=>{
@@ -437,15 +437,53 @@ test('known pure-photo pages do not strand the other real OCR lane before page 1
  await new Promise(r=>setImmediate(r));assert.ok(entered.includes(11),'second actual recognition lane reaches page11 while first still pending');assert.ok(!emitted.some(([p])=>p===1));wait.resolve();await work;assert.equal(new Set(entered).size,18);assert.equal(emitted.filter(([_p,x])=>x.reviewedPhotoOnly).length,16);assert.deepEqual(emitted.filter(([_p,x])=>!x.reviewedPhotoOnly).map(([p])=>p).sort((a,b)=>a-b),[1,11]);
 });
 
-test('high resource desktop dispatches up to four actual jobs concurrently, conserving one shared source and ordered publication; mobile stays single',async()=>{
+test('same high resource phone or desktop dispatches up to four actual jobs concurrently, keeping one shared source and ordered publication',async()=>{
  const {chooseImageLanes,scanImageGroups,createDocumentIllustrationSession,createDocumentOCRSession}=await import('../src/image-prefetch.mjs');
  assert.equal(chooseImageLanes({pages:12,memory:8,cores:12,pointer:'fine',recognitionWorkload:Array(12).fill(true),maxParallel:4}),4);
  assert.equal(chooseImageLanes({pages:12,memory:8,cores:8,pointer:'fine',recognitionWorkload:Array(12).fill(true),maxParallel:4}),3);
- assert.equal(chooseImageLanes({pages:12,memory:4,cores:12,pointer:'fine',recognitionWorkload:Array(12).fill(true),maxParallel:4}),1);
- assert.equal(chooseImageLanes({pages:12,memory:8,cores:12,pointer:'coarse',recognitionWorkload:Array(12).fill(true),maxParallel:4}),1);
+ assert.equal(chooseImageLanes({pages:12,memory:2,cores:12,pointer:'fine',recognitionWorkload:Array(12).fill(true),maxParallel:4}),1);
+ assert.equal(chooseImageLanes({pages:12,memory:8,cores:12,pointer:'coarse',recognitionWorkload:Array(12).fill(true),maxParallel:4}),4);
  let opened=0,destroyed=0,active=0,maxActive=0,workers=0,closed=0;const emitted=[];
  const controller=new AbortController(),ocr=createDocumentOCRSession(async()=>{workers++;return{async recognize(){return []},async close(){closed++}}},controller.signal);
  const source=createDocumentIllustrationSession(()=>{opened++;return{promise:Promise.resolve({}),destroy(){destroyed++}}},async(_,first,last,consume,stop,recognize)=>{active++;maxActive=Math.max(maxActive,active);await new Promise(r=>setTimeout(r,7));await recognize({});active--;await consume(first,{first,last});},controller.signal,()=>true,{sharedSource:true});
  await scanImageGroups((from,to,emit,stopped,lane)=>source.scan(lane,from,to,emit,stopped,c=>ocr.recognize(lane,c,11)),{first:1,last:8,lanes:4,shouldStop:()=>false,emit:(page)=>emitted.push(page)});
  assert.equal(maxActive,4);assert.equal(opened,1);assert.equal(workers,4);assert.deepEqual(emitted,[1,2,3,4,5,6,7,8]);await source.close();ocr.close();assert.equal(destroyed,1);assert.equal(closed,4);
+});
+
+// Use actual scheduler + document reader + OCR worker-session lifecycle.
+// Workers here deliberately return known synthetic observations, never real
+// model inference or original content. Source and output authority are not
+// changed by the scheduling or backing-allocation measurement.
+test('unknown memory starts one actual OCR lane, probes two only after true measured scans, then pressure drains and serializes new work',async()=>{
+ const {createImageWorkController,scanImageGroups,createDocumentIllustrationSession,createDocumentOCRSession}=await import('../src/image-prefetch.mjs');
+ const light={bytes:40*1024*1024,work:2,known:true,decodedBytes:0},abort=new AbortController();let pressure=false,lag=1,ticks=0,opened=0,destroyed=0,workers=0,closed=0,active=0,maxActive=0;const dispatched=[],emitted=[],widths=[];
+ const controller=createImageWorkController({pages:12,bytes:4e6,cores:10,memory:undefined,recognitionWorkload:Array(12).fill(true),maxParallel:4,signal:abort.signal,now:()=>ticks,readPressure:()=>pressure,sampleLoopDelay:async()=>lag});
+ const ocr=createDocumentOCRSession(async()=>{workers++;return{async recognize(){return []},async close(){closed++}}},abort.signal);
+ const source=createDocumentIllustrationSession(()=>{opened++;return{promise:Promise.resolve({}),destroy(){destroyed++}}},async(_,first,last,emit,stop,recognize)=>{active++;maxActive=Math.max(maxActive,active);dispatched.push([first,active,pressure]);await new Promise(r=>setTimeout(r,2));await recognize({});if(first===4){pressure=true;lag=70;}ticks+=20;active--;if(!stop())await emit(first,{first,last});},abort.signal,()=>true,{sharedSource:true});
+ try{assert.equal(controller.snapshot().width,1);assert.equal(controller.snapshot().ceiling,2);await scanImageGroups((from,to,emit,stop,lane)=>source.scan(lane,from,to,emit,stop,c=>{ocr.noteRaster(lane,'render',from,400*250);return ocr.recognize(lane,c,11);}),{first:1,last:12,lanes:controller.snapshot().ceiling,controller,costAt:()=>light,resources:ocr.resources,releaseResources:ocr.releaseRaster,onLanes:n=>widths.push(n),shouldStop:()=>abort.signal.aborted,emit:p=>emitted.push(p)});
+  assert.deepEqual(dispatched.slice(0,2),[[1,1,false],[2,1,false]]);assert.equal(maxActive,2);assert.ok(dispatched.some(([p,n])=>p>=3&&n===2));assert.ok(dispatched.some(([,n,p])=>p&&n===1));assert.ok(dispatched.filter(([,_,p])=>p).every(([,n])=>n===1),'no additional concurrent launch after actual pressure; existing work drains');assert.deepEqual(emitted,Array.from({length:12},(_,i)=>i+1));assert.equal(new Set(dispatched.map(r=>r[0])).size,12);assert.equal(opened,1);assert.equal(workers,2);assert.equal(controller.snapshot().width,1);assert.equal(ocr.resources().rasters.length,0);
+ }finally{await source.close();ocr.close();}assert.equal(destroyed,1);assert.equal(closed,2);
+});
+test('adaptive OCR retains real ready-ahead and bounded ordered publication while a selected page is slow; aborted work emits nothing later',async()=>{
+ const {createImageWorkController,scanImageGroups}=await import('../src/image-prefetch.mjs');const cost={bytes:24*1024*1024,work:1,known:true,decodedBytes:0},hold=Promise.withResolvers(),ready=[],starts=[],abort=new AbortController();
+ const controller=createImageWorkController({pages:18,bytes:5e6,cores:12,memory:8,recognitionWorkload:Array.from({length:18},(_,i)=>i===0||i===10),maxParallel:4,signal:abort.signal,readPressure:()=>false,sampleLoopDelay:async()=>0});
+ const known=Array.from({length:18},(_,i)=>i+1).filter(p=>p!==1&&p!==11),work=scanImageGroups(async(p,_to,emit,stop)=>{starts.push(p);if(p===1)await hold.promise;if(!stop())emit(p,{reviewedPhotoOnly:known.includes(p)});},{first:1,last:18,lanes:controller.snapshot().ceiling,controller,costAt:()=>cost,readyPhotoPages:known,emitReady:true,shouldStop:()=>abort.signal.aborted,emit:p=>ready.push(p)});
+ await new Promise(r=>setTimeout(r,10));assert.ok(starts.includes(11),'real unclassified ahead page reached while selected slow');assert.ok(ready.includes(11));assert.ok(!ready.includes(1));abort.abort();const previous=[...ready];hold.resolve();await work;assert.deepEqual(ready,previous);assert.equal(new Set(starts).size,starts.length);
+});
+test('actual live OCR backing resources track page plus crop and release only after settled task',async()=>{
+ const {createDocumentOCRSession}=await import('../src/image-prefetch.mjs');const ocr=createDocumentOCRSession(async()=>({async recognize(){return []},async close(){}}));
+ try{ocr.prepare(0);ocr.noteRaster(0,'render',1,1000);ocr.noteRaster(0,'crop-render',1,250);assert.deepEqual(ocr.resources(),{workerLanes:[0],rasters:[{lane:0,page:1,bytes:5000,peakBytes:5000}]});ocr.noteRaster(0,'image-crop',1,100);assert.equal(ocr.resources().rasters[0].bytes,4400);assert.deepEqual(ocr.releaseRaster(0,2),{observed:false,peakBytes:0});assert.equal(ocr.resources().rasters.length,1);assert.deepEqual(ocr.releaseRaster(0,1),{observed:true,peakBytes:5000});assert.deepEqual(ocr.resources(),{workerLanes:[0],rasters:[]});}finally{ocr.close();}
+});
+
+test('strong measured OCR resources can ramp four reusable lanes and do not publish or dispatch after an incomplete actual page',async()=>{
+ const {createImageWorkController,scanImageGroups,createDocumentIllustrationSession,createDocumentOCRSession}=await import('../src/image-prefetch.mjs'),light={bytes:32*1024*1024,work:2,known:true,decodedBytes:0};
+ const ctl=createImageWorkController({pages:28,bytes:8e6,cores:12,memory:8,maxParallel:4,recognitionWorkload:Array(28).fill(true),readPressure:()=>false,sampleLoopDelay:async()=>0});let opened=0,workers=0,active=0,max=0;const emitted=[],ocr=createDocumentOCRSession(async()=>{workers++;return{async recognize(){return []},async close(){}}});
+ const source=createDocumentIllustrationSession(()=>{opened++;return{promise:Promise.resolve({}),destroy(){}}},async(_,first,last,emit,stop,recognize)=>{active++;max=Math.max(max,active);try{await new Promise(r=>setTimeout(r,3));await recognize({});if(!stop())await emit(first,{first,last});}finally{active--; }},undefined,()=>true,{sharedSource:true});
+ try{await scanImageGroups((from,to,emit,stop,lane)=>source.scan(lane,from,to,emit,stop,c=>{ocr.noteRaster(lane,'render',from,300*200);return ocr.recognize(lane,c,11);}),{first:1,last:28,lanes:ctl.snapshot().ceiling,controller:ctl,costAt:()=>light,resources:ocr.resources,releaseResources:ocr.releaseRaster,shouldStop:()=>false,emit:p=>emitted.push(p)});assert.equal(max,4);assert.equal(workers,4);assert.equal(opened,1);assert.deepEqual(emitted,Array.from({length:28},(_,i)=>i+1));}finally{await source.close();ocr.close();}
+ const bad=createImageWorkController({pages:5,bytes:4e6,cores:8,memory:8,recognitionWorkload:Array(5).fill(true),readPressure:()=>false,sampleLoopDelay:async()=>0}),seen=[],published=[],hold=Promise.withResolvers();const run=scanImageGroups(async(p,_to,emit)=>{seen.push(p);if(p===1){emit(p,{});throw Error('incomplete actual page');}await hold.promise;emit(p,{});},{first:1,last:5,lanes:bad.snapshot().ceiling,controller:bad,costAt:()=>light,shouldStop:()=>false,emit:p=>published.push(p)});await new Promise(r=>setImmediate(r));hold.resolve();await assert.rejects(run,/incomplete actual page/);assert.deepEqual(seen,[1,2]);assert.deepEqual(published,[]);
+});
+
+test('manual fallback skips only genuinely staged ahead source pages; their original ordered commit remains responsible for currentness',async()=>{
+ const {createImageWorkController,scanImageGroups}=await import('../src/image-prefetch.mjs'),light={bytes:24*1024*1024,work:1,known:true,decodedBytes:0};const ctl=createImageWorkController({pages:5,bytes:4e6,cores:8,memory:8,recognitionWorkload:Array(5).fill(true),readPressure:()=>false,sampleLoopDelay:async()=>0}),ready=new Set([2,4]),scanned=[],emitted=[];
+ await scanImageGroups(async(p,_to,emit)=>{scanned.push(p);emit(p,{p});},{first:1,last:5,lanes:ctl.snapshot().ceiling,controller:ctl,costAt:()=>light,alreadyReady:p=>ready.has(p),emitReady:true,shouldStop:()=>false,emit:p=>emitted.push(p)});assert.deepEqual(scanned,[1,3,5]);assert.deepEqual(emitted,[1,3,5]);assert.deepEqual([...ready],[2,4]);
 });

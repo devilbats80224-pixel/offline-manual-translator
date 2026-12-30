@@ -39,3 +39,12 @@ test('no inferred load status, missed neighboring figure, changed source conditi
  assert.equal(readApprovedDomainRelation(loaded,['Fig 6: Clean, unloaded Diamond ScrubPAD','Fig 5: Unloading technique','onto UltraSOLV® Sponge',loaded,'Fig 3: Diamond ScrubPAD removing deposition from ETCH Chamber']),'圖 4：已沾附沉積物的鑽石研磨墊（Diamond ScrubPAD）。');
  assert.equal(readApprovedDomainRelation(loaded,['Fig 6: Clean, unloaded Diamond ScrubPAD','Fig 5: Unloading technique','onto another object',loaded]),null);
 });
+
+test('installed Fo16 duration reading is not superseded by a partially English approved semantic relation',async()=>{
+ const {readFile}=await import('node:fs/promises'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs'),{printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))),d=pack.find(x=>x.id==='foamtec-16'),b=d.body[0],source=b.lines[16],target=b.result[16],context={nativePageLines:b.lines,maintenanceContext:true,documentMaintenanceContext:true,sourcePage:1,sourceOrdinal:16,documentDigest:d.rawSHA};
+ assert.equal(source,'2.5 HOURS, Foamtec PM Kit with DI water');assert.equal(target,'2.5 小時，使用豐美國際保養套件搭配去離子水。');
+ const actual=projectRequiredTerminology(source,readApprovedDomainRelation(source,b.lines,context),new Map(),{retainHeldReading:true});assert.equal(actual,target);assert.equal(printedNumericInvariant(source,actual).exact,true);
+ for(const quantity of ['1','6.25','12']){const s=quantity+' Hours, Foamtec PM Kit with DI water',q=readApprovedDomainRelation(s,[s]);assert.equal(q,quantity+' 小時，使用豐美國際保養套件搭配去離子水。');assert.equal(printedNumericInvariant(s,q).exact,true);}
+ assert.equal(readApprovedDomainRelation('2.5 MINUTES, Foamtec PM Kit with DI water'),null);assert.equal(readApprovedDomainRelation('2.5 HOURS, Foamtec PM Kit with IPA'),null);
+});

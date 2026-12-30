@@ -21,7 +21,7 @@ test('exact raw draft reads current terminology before geometry, holding the old
 test('actual other exact-edition draft reading may appear before lazy geometry even without a cached frame, never as a live native/Save frame',async()=>{
  const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
  for(const p of packs.filter(p=>p.allowReadingOnly)){
-  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(['mit-lam-rainbow','foamtec-15','asml-cornell-job-programming','foamtec-13'].includes(p.id))assert.equal(early.frame.placementIncomplete,true);else assert.equal(early.frame,null);assert.equal(early.paintAuthority,false);
+  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(['mit-lam-rainbow','foamtec-15','foamtec-13'].includes(p.id))assert.equal(early.frame.placementIncomplete,true);else assert.equal(early.frame,null);assert.equal(early.paintAuthority,false);if(p.id==='asml-cornell-job-programming'){const {default:frames}=await import('../src/public-draft-first-preview.json',{with:{type:'json'}});assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.paintAuthority===false),'prior actual image preserved but not relabelled after reading correction');}
   const skeleton=await readBundledNativeSkeleton(early.lazySource,a);assert.equal(skeleton.sections.length,p.pages);
   assert.equal(await readBundledNativeSkeleton({},a),null);assert.equal(await readBundledNativeSkeleton(early.lazySource,{...a,sha:'0'.repeat(64)}),null);
   const sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))}));const origin=verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages);
@@ -76,9 +76,38 @@ test('TEL exact retained safety reading chooses acid-resistant gloves and correc
 
  test('every exact current terminology amendment reaches early and hydrated reading; historical source and paint authority stay separate',async()=>{
  const {readEarlyBundledDraft,validateInstalledBodyReadingAmendments}=await import('../src/reviewed-results-pack.mjs'),{createHash}=await import('node:crypto'),H=x=>createHash('sha256').update(x).digest('hex');
- const amended=packs.filter(p=>p.draftAmendmentProvenance);assert.equal(amended.length,27);assert.equal(amended.reduce((n,p)=>n+p.draftAmendmentProvenance.rows.length,0),30);
+ const amended=packs.filter(p=>p.draftAmendmentProvenance);assert.equal(amended.length,28);assert.equal(amended.reduce((n,p)=>n+p.draftAmendmentProvenance.rows.length,0),32);
  for(const p of amended){assert.ok(validateInstalledBodyReadingAmendments(p),p.id);const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a),sections=p.body.map(r=>({label:r.label,units:r.lines.map(s=>({text:s,orig:s}))})),hydrated=readBundledDraftResult({source:{id:p.id,key:p.edition},origin:verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),sections,recipe:p.recipe});assert.ok(early&&hydrated,p.id);assert.equal(early.paintAuthority,false);assert.equal(hydrated.automaticStore,false);
   for(const r of p.draftAmendmentProvenance.rows){const key=p.id+':'+r.page+':'+r.ordinal,source=p.body[r.page-1].lines[r.ordinal],t=p.body[r.page-1].result[r.ordinal];assert.equal(H(source),r.sourceSHA,key);assert.equal(H(r.oldTarget),r.oldTargetSHA,key);assert.equal(H(t),r.targetSHA,key);assert.equal(early.body[r.page-1].result[r.ordinal],t,key);assert.equal(hydrated.body[r.page-1].result[r.ordinal],t,key);assert.notEqual(r.oldTargetSHA,r.targetSHA,key);}
  }
  const p=amended.find(x=>x.id==='foamtec-16'),a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};for(const mutate of [q=>{q.draftAmendmentProvenance.rows[0].sourceSHA='0'.repeat(64)},q=>{q.draftAmendmentProvenance.paintAuthority=true},q=>{q.draftAmendments.pop()},q=>{const r=q.draftAmendmentProvenance.rows[0];q.body[r.page-1].result[r.ordinal]='別的產品';r.targetSHA=H('別的產品');q.draftAmendments[q.draftAmendments.length-q.draftAmendmentProvenance.rows.length][3]=r.targetSHA;},q=>{const r=q.draftAmendmentProvenance.rows[0];q.nativeSkeleton[r.page-1].units[r.ordinal].orig+=' changed';}]){const q=structuredClone(p);mutate(q);q.draftAmendmentSHA=H(JSON.stringify(q.draftAmendmentProvenance));assert.equal(validateInstalledBodyReadingAmendments(q),false);assert.equal(readEarlyBundledDraft({...a,packs:[q]}),null);}
+});
+
+test('Fo16 independently inspected exact image sources retire legacy OCR noise, preserve old audit and show only unplaced real image readings',async()=>{
+ const {readEarlyBundledDraft,validateInstalledVisualSourceReview}=await import('../src/reviewed-results-pack.mjs'),{createHash}=await import('node:crypto'),H=v=>createHash('sha256').update(v).digest('hex'),p=packs.find(x=>x.id==='foamtec-16'),r=p.sourceVisualReviewAmendment,a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};
+ assert.ok(validateInstalledVisualSourceReview(p));
+ const early=readEarlyBundledDraft(a),sections=p.body.map(b=>({label:b.label,units:b.lines.map(s=>({text:s,orig:s}))})),hydrated=readBundledDraftResult({source:{id:p.id,key:p.edition},origin:verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),sections,recipe:p.recipe});
+ for(const v of [early,hydrated]){
+  assert.ok(v);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);
+  assert.deepEqual(v.images[0].lines,['Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+  assert.deepEqual(v.images[0].result,['豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+  assert.deepEqual(v.images.map(x=>x.imageReview.unplaced),[3,0,0,0,0,0,0]);assert.deepEqual(v.images.map(x=>x.imageReview.graphicSourceUnknown),[0,1,0,2,0,0,1]);
+  assert.ok(v.images.every(x=>!x.labelBoxes&&!x.publicImageSourceReadings&&!x.publicImageOcrObservations));
+  assert.equal(v.body[0].result[16],'2.5 小時，使用豐美國際保養套件搭配去離子水。');assert.deepEqual(v.body[1].result.slice(13,15),['圖 2：豐美國際產品置於盛有去離子水的小容器內。','圖 1：使用防護罩覆蓋靜電吸盤（ESC）。']);assert.equal(v.body[6].result[3],'累積的有害廢棄物總量');
+ }
+ assert.equal(early.frame,null);assert.equal(r.sourceCaptureSHA,p.captureSHA);assert.equal(r.pages.reduce((n,p)=>n+p.rows.length,0),117);assert.equal(r.pages.reduce((n,p)=>n+p.rows.filter(r=>r.state==='native-reference-ocr-retired').length,0),62);
+ assert.ok(r.pages.every(p=>H(JSON.stringify(p.oldImageReceipt))===p.oldImageReceiptSHA));
+ assert.equal(r.pages[6].sourceXObjects.find(x=>x.xref===38).topBasedPageRects[0][2]<p.nativeSkeleton[6].units[3].boxes[0].x,true);
+ for(const mutate of [q=>delete q.sourceVisualReviewAmendment,q=>q.sourceVisualReviewAmendment.pages[0].sourceVisualReadings[0].pixelBox[0]++,q=>q.sourceVisualReviewAmendment.pages[1].remainingUncertain.pop(),q=>q.sourceVisualReviewAmendment.pages[5].oldImageReceipt.result[0]='altered',q=>q.sourceVisualReviewAmendment.paintAuthority=true,q=>q.images[0].result[0]='unverified',q=>q.body[1].result[14]='changed',q=>q.images[0].labelBoxes=[{i:0,box:[0,0,1,1],figure:[0,0,2,2]}]]){
+  const bad=structuredClone(p);mutate(bad);assert.equal(validateInstalledVisualSourceReview(bad),false);assert.equal(readEarlyBundledDraft({...a,packs:[bad]}),null);
+ }
+});
+
+test('Cornell direct embedded source correction preserves every old reading and exact unresolved observation without inventing placement',async()=>{
+ const {readEarlyBundledDraft,validateInstalledPartialVisualSourceReview,validateInstalledImageReadingCorrections}=await import('../src/reviewed-results-pack.mjs'),p=packs.find(x=>x.id==='asml-cornell-job-programming'),r=p.sourceVisualPartialReadingAmendment,a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe};
+ assert.equal(r.pages.length,14);assert.equal(r.pages.reduce((n,p)=>n+p.rows.length,0),253);assert.ok(validateInstalledPartialVisualSourceReview(p));assert.ok(validateInstalledImageReadingCorrections(p),'separate previous actual page7 review unchanged');
+ const v=readEarlyBundledDraft(a);assert.ok(v);assert.equal(v.frame,null);assert.equal(v.paintAuthority,false);assert.equal(v.automaticStore,false);
+ assert.equal(v.images[1].result[9],'直徑：4 inch－100.0 mm');assert.equal(v.images[1].result[12],'鏡頭縮小倍率：4x');assert.equal(v.images[13].result[26],'數值孔徑：0.57');assert.equal(v.images[13].result[20],'能量 [mJ/cm2]：22.00');
+ assert.ok(v.images[13].imageReview.uncertain>0);assert.ok(v.images[13].imageReview.unplaced>0);assert.ok(v.images.every(x=>!x.labelBoxes));
+ for(const mutate of [q=>delete q.sourceVisualPartialReadingAmendment,q=>q.sourceVisualPartialReadingAmendment.pages[0].rows[0].sourceOwner.rgbaSHA='0'.repeat(64),q=>q.sourceVisualPartialReadingAmendment.pages[1].oldReceipt.result[0]='forged',q=>q.images[13].result[26]='數值孔徑：0.87',q=>q.images[13].imageReview.unplaced=0,q=>q.sourceVisualPartialReadingAmendment.paintAuthority=true]){const q=structuredClone(p);mutate(q);assert.equal(validateInstalledPartialVisualSourceReview(q),false);assert.equal(readEarlyBundledDraft({...a,packs:[q]}),null);}
 });

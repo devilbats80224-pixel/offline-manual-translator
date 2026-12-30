@@ -178,6 +178,9 @@ test('actual source-only cohort retains two exact disjoint authored rows without
  session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS});assert.ok(session);
  const input={doc,section,rows,terms,sourceSession:session,viewport:pg.getViewport({scale:50/33}),protectedBoxes:[],OPS,current:()=>true};
  const picked=await readOrdinaryCompatibleSourceRows(input);assert.deepEqual(picked.map(r=>r.ordinal),[16,19]);
+ const residual=await readOrdinaryCompatibleSourceRows({...input,rows:[rows[0],rows[2]]});assert.deepEqual(residual.map(r=>r.ordinal),[19],'actual runtime remaining rows when duration already placed');
+ const renderer=await readFile(new URL('../src/ordinary-rendered-page-preview.mjs',import.meta.url),'utf8'),gate=renderer.match(/if\(([^\n]+)\)return hold\('source-compatible-cohort'\);/u);assert.ok(gate);const held=new Function('compatible','return '+gate[1]);assert.equal(held(residual),false,'actual compatible singleton must not proceed to the strict native slot fallback');assert.equal(held([]),true);
+
  assert.deepEqual(await readOrdinaryCompatibleSourceRows({...input,rows:[{...rows[0],ordinaryDraftOwner:{}},...rows.slice(1)]}),[]);
  const locked=await readOrdinaryCompatibleSourceRows({...input,protectedBoxes:[[0,850,928,900]]});assert.ok(!locked.some(r=>r.ordinal===16));
  assert.equal(pg.recordedBBoxes,null,'source-only: original canvas never rendered');body.result[19]='其他';assert.deepEqual(await readOrdinaryCompatibleSourceRows(input),[]);

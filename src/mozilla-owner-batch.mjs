@@ -1,12 +1,23 @@
 // Local, page-scoped model transport. Never concatenate source owners or
 // substitute one row for another. Bounds limit concurrent work, not content.
 export const MOZILLA_BATCH_WIDTH=8;
-// The native transport's tested maximum stays intact. Select the actual
-// queue width for this device rather than forcing the same batch on phones.
-export function chooseMozillaOwnerWindow({cores,memory,mobile=false}={}){
- if(!Number.isFinite(cores)||cores<2)return mobile?2:4;
- if(!Number.isFinite(memory))return Math.max(2,Math.min(MOZILLA_BATCH_WIDTH,mobile?4:6,Math.floor(cores)));
- return Math.max(2,Math.min(MOZILLA_BATCH_WIDTH,mobile?4:8,Math.floor(cores),Math.floor(memory*2)));
+import {createAdaptivePageWorkController} from './bounded-page-work.mjs';
+// One serialized engine transport has an independently tested maximum
+// vector of eight. These are owner slots, not eight model sessions. Coarse
+// pointer/phone is not a resource signal. Unknown memory permits at most a
+// measured second-slot probe; the controller actually begins at one.
+export function chooseMozillaOwnerWindow({cores,memory}={}){
+ const cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores)):1;
+ return Math.max(1,Math.min(MOZILLA_BATCH_WIDTH,cpu,Number.isFinite(memory)&&memory>0?Math.floor(memory*2):2));
+}
+export function mozillaOwnerWorkCost(source){
+ // Same source bytes/context owner, no new model or decoded object. Reserve
+ // conservative per-owner text/work space, not a claim of measured RAM.
+ const known=typeof source==='string'&&source.length>0&&source.length<=16000,n=known?source.length:16000;
+ return Object.freeze({bytes:8*1024*1024+n*256,work:Math.max(1,n/120),known,decodedBytes:0});
+}
+export function createAdaptiveMozillaOwnerController({owners,bytes,cores,memory,signal,...feedback}={}){
+ return createAdaptivePageWorkController({...feedback,pages:owners,bytes,cores,memory,signal,capacityKind:'owner-vector',maxWidth:chooseMozillaOwnerWindow({cores,memory})});
 }
 const validWidth=n=>Number.isSafeInteger(n)&&n>=1&&n<=MOZILLA_BATCH_WIDTH;
 const validSource=s=>typeof s==='string'&&!!s.trim()&&!/^\s*>>[^<>]+<</u.test(s);
@@ -35,9 +46,15 @@ export function translateMozillaSourceVector({engine,service,model,sources,requi
 }
 // At most eight independent owner resolutions are live at once; preserve
 // all original ordered publication and fail after already-started work settles.
-export async function runOrderedMozillaOwners(input,run,{signal,width=MOZILLA_BATCH_WIDTH}={}){
+export async function runOrderedMozillaOwners(input,run,{signal,width=MOZILLA_BATCH_WIDTH,controller=null,costOf,activeBytes=0}={}){
  if(!validWidth(width))throw Error('Mozilla owner window invalid');
- const output=new Array(input.length);const abort=()=>{if(signal?.aborted)throw new DOMException('已暫停','AbortError');};
+ const output=new Array(input.length);const abort=()=>{if(signal?.aborted||controller&&!controller.current())throw new DOMException('已暫停','AbortError');};
+ if(controller){
+  for(let first=0;first<input.length;){abort();const costAt=i=>costOf?.(input[i])??mozillaOwnerWorkCost(input[i]?.text??input[i]?.u?.text),reserved=typeof activeBytes==='function'?activeBytes():activeBytes,count=Math.min(width,controller.available({first,last:input.length-1,costAt,activeBytes:reserved}));if(count<1)throw new DOMException('已暫停','AbortError');
+   const started=controller.now(),indices=Array.from({length:count},(_,i)=>first+i),rows=await Promise.allSettled(indices.map(i=>Promise.resolve().then(()=>run(input[i],0))));abort();const refused=rows.find(r=>r.status==='rejected');if(refused)throw refused.reason;
+   await controller.observe({elapsedMs:controller.now()-started,costs:indices.map(costAt),activeBytes:reserved});abort();for(const [k,i]of indices.entries())output[i]=rows[k].value;first+=count;
+  }return output;
+ }
  let next=0,failed;
  const lane=async()=>{for(;;){abort();if(failed)return;const i=next++;if(i>=input.length)return;try{output[i]=await run(input[i],0);}catch(e){failed??=e;return;}}};
  const results=await Promise.allSettled(Array.from({length:Math.min(width,input.length)},lane));

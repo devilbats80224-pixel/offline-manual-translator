@@ -21,3 +21,16 @@ test('actual direct layout worker creates its own exact source session and isola
  assert.match(s,/const session=visualLane\?\.session\?\?directSource/u);
  assert.match(s,/nativeVisualDraftObserve\?\.\(Object\.freeze\(\{phase:'compose-start',page:previewPage,active:visualDraftActivePaints,ordinary:visualLane\.parallel\}\)\)/u);
 });
+
+test('new ordinary worker requires the exact fully direct-extracted original section references, not a skeleton or replacement geometry',async()=>{
+ const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const start=s.indexOf('const allDirectGeometryCurrent=');assert.ok(start>0);const expr=s.slice(start+'const allDirectGeometryCurrent='.length,s.indexOf(';',start));
+ const page1={p:1},page2={p:2},sections=[page1,page2],direct=new Map([[1,page1],[2,page2]]),hydrated=new Set([1,2]);
+ const bind=lazy=>new Function('sections','directExtractedNativePages','lazySkeleton','hydratedNativePages','return ('+expr+')')(sections,direct,lazy,hydrated);
+ assert.equal(bind(null)(),true);assert.equal(bind({})(),true);hydrated.delete(2);assert.equal(bind({})(),false);assert.equal(bind(null)(),true);
+ sections[1]={p:2};assert.equal(bind(null)(),false);sections[1]=page2;direct.delete(2);assert.equal(bind(null)(),false);
+ assert.match(s,/if\(initial&&uploadLease\)directExtractedNativePages\.set\(p,section\)/u);
+ const route=s.slice(s.indexOf('openVisualDraftPageWorker({current}'),s.indexOf('nativeNormalPreviewRevision('));
+ assert.match(route,/!uploadBytes\|\|!uploadDirect\|\|uploadHost\|\|uploadLite\|\|this\.fileDigest!==uploadedEdition\|\|uploadedEdition!==inventoryEdition\|\|!allDirectGeometryCurrent\(\)/u);
+ assert.match(route,/control\.nativeExplicitSave===true\|\|control\.nativeOrdinaryVisualDraftOverlay!==true/u);
+});

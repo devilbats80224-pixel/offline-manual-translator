@@ -18,7 +18,7 @@ function pngGeometry(bytes,w,h){
 }
 const matrix=r=>({0:[1,0,0,1],90:[0,1,-1,0],180:[-1,0,0,-1],270:[0,-1,1,0]})[r];
 function point(x,y,w,h,r){return r===90?[w-y,x]:r===180?[w-x,h-y]:r===270?[y,h-x]:[x,y];}
-function attachSearchFont(doc,page,segment,id){
+export function attachSearchFont(doc,page,segment,id){
  const chars=[...new Set(segment)],map=new Map(chars.map((v,i)=>[v,i+1])),names=chars.map((_,i)=>'g'+(i+1)),fontKey=N('VisualDraftSearch'+id);
  const resources=page.node.Resources();if(!(resources instanceof PDFDict)||!chars.length||chars.length>120)return null;
  const fonts=resources.lookup(N('Font'))??doc.context.obj({});if(!(fonts instanceof PDFDict)||fonts.has(fontKey))return null;

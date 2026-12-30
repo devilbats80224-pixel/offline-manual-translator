@@ -74,8 +74,14 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const c=await browser.newContext({...ios?devices['iPhone 13']:android?devices['Pixel 7']:{},serviceWorkers:'block'});
  const outside=[];
- await c.route(/^https?:/u,r=>r.request().isNavigationRequest()&&r.request().url()===link?r.continue():(outside.push(r.request().method()),r.abort()));
+ await c.route(/^https?:/u,r=>{if(r.request().isNavigationRequest()&&r.request().url()===link)return r.continue();const url=new URL(r.request().url());outside.push({method:r.request().method(),origin:url.origin,path:url.pathname});return r.abort();});
  await c.addInitScript(slowInit=>{
+  // This is the local-memory scenario. With the user's default public
+  // lookup now on, aborting HTTP while claiming navigator.onLine=true
+  // intentionally queues lawful public catalogue/excerpt requests. Signal
+  // the actual offline condition independently, allow only the local test
+  // page transport, and still assert zero *attempted* external requests.
+  Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   // Exercise the transient first open in independently loaded tabs, including
   // the reopen that must reuse the already-written row.
   if(slowInit){
@@ -107,7 +113,18 @@ try{
  let page=await c.newPage();
  let documentLoads=0;
  c.on('request',r=>{if(r.isNavigationRequest()&&r.url()===link)documentLoads++;});
- await page.goto(link,{timeout:90000});
+ // The self-contained test HTML must be served over the loopback origin for
+ // IndexedDB. Only while loading that one page, let the context reach local
+ // transport; the init-script offline signal and external deny-route remain
+ // in force even during navigation. All document/learn/reuse operations run
+ // in Playwright's actual disconnected context.
+ const loadLoopback=async(p,{reload=false}={})=>{
+  await c.setOffline(false);
+  try{if(reload)await p.reload({timeout:90000});else await p.goto(link,{timeout:90000});}
+  finally{await c.setOffline(true);}
+  assert.equal(await p.evaluate(()=>navigator.onLine),false);
+ };
+ await loadLoopback(page);
  async function translate(data, expected=target){
   const removed=await page.locator('.remove').count();
   if(removed){
@@ -116,6 +133,8 @@ try{
    await page.locator('.doc-tab').waitFor({state:'detached'});
   }
   assert.equal(await page.locator('#memory-enabled').isChecked(),true);
+  assert.equal(await page.evaluate(()=>navigator.onLine),false,'local memory is tested under disconnected device state');
+  assert.equal(await page.locator('#public-auto').isChecked(),true,'default automatic public lookup remains enabled even when disconnected');
   await setTestWorkflowState(page,'repeat-enabled',false);assert.equal(await page.locator('#repeat-enabled').isChecked(),false);assert.equal(await page.locator('#history-enabled').isChecked(),true,'The test disables repeat reuse only; automatic history must remain enabled');
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
@@ -167,7 +186,7 @@ try{
  assert.equal(initial.includes(source),false,'raw source sentence must not be stored');
  assert.equal(initial.includes('fixture.pdf'),false);
  const beforeCold=await page.evaluate(readAssociationStorage,firstEdition);await page.close();page=await c.newPage();
- await page.goto(link,{timeout:90000});
+ await loadLoopback(page);
  const coldBoot=await verifyContextualBackfillBoot(page,{fresh:false,extraRows:1});assert.equal(coldBoot.revision,beforeCold.revision);
  await translate(two);
  if(slowInit)assert.equal(await page.evaluate(()=>window.syntheticFirstVettedOpenDelay),true,'Expected to exercise a transient IndexedDB timeout after reopening');
@@ -188,7 +207,7 @@ try{
    const otherKey=sha(JSON.stringify(['verified-automatic-phrase-v1',foreignScope,source.trim().replace(/\s+/gu,' ')])),foreignEdition=sha(foreign);
    const baseRows=JSON.parse(initial).rows;assert.ok(!baseRows.some(r=>r.key===otherKey));
    const other=await c.newPage();try{
-    await other.goto(link,{timeout:90000});
+    await loadLoopback(other);
     assert.equal(await other.evaluate(readVetted,key),initial);
     await other.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows:[...baseRows,{key:otherKey,translation:target}]}));
     const written=await other.evaluate(readAssociationStorage,foreignEdition);
@@ -268,7 +287,7 @@ try{
  const rows=Array.from({length:5000},(_,i)=>({key:i.toString(16).padStart(64,'0'),translation:'已驗證的測試譯句。'}));
  await page.evaluate(replaceVettedAutomaticForCapacityTest,JSON.stringify({version:1,rows}));
  await countRows(page,5000);
- await page.reload({timeout:90000});
+ await loadLoopback(page,{reload:true});
  await page.waitForFunction(()=>document.querySelector('#memory-count').textContent.includes('自動句庫已滿'),null,{timeout:10000}).catch(async cause=>{
   const rendered=await page.evaluate(()=>({
    enabled:document.querySelector('#memory-enabled')?.checked??null,
@@ -284,7 +303,7 @@ try{
   }finally{clearTimeout(readTimer);}
  });
  assert.equal(documentLoads,3,'only initial load, explicit second-tab persistence proof and final capacity reload use a full HTML load');
- assert.equal(outside.length,0,'the opted-in local sentence storage does not request the network');
+ assert.deepEqual(outside,[],'the opted-in local sentence storage must not even initiate an external request while disconnected');
  console.log('Two additional equipment scopes saved and reused independent fixtures; mixed page-four modules never borrowed a generic pair; both exact current contextual targets were stored independently.');
  console.log('A second distinct PDF used the sentence saved after the first; a different module did not.');
  }

@@ -1,3 +1,4 @@
+import {createAdaptivePageWorkController,chooseNativePagePreparationWidth,nativePageWorkCost} from './bounded-page-work.mjs';
 // Stash only plain recognized rows, not PDF pages, bitmaps, or model sessions.
 // Keep the OCR workers bounded upstream and the translation engine downstream.
 // One existing bounded prefetch session may be assigned to the actual image
@@ -92,19 +93,45 @@ export function sourceImageRecognitionWorkload(doc,first,last){
  if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||!Array.isArray(doc?.sections)||last>doc.sections.length||typeof doc.graphicInventoryAt!=='function')return null;
  try{const rows=[];for(let p=first;p<=last;p++){const inv=doc.graphicInventoryAt(p);if(doc.sections[p-1]?.p!==p||!inv||typeof inv.needsQuickScan!=='boolean')return null;rows.push(inv.needsQuickScan);}return rows;}catch{return null;}
 }
-export function chooseImageLanes({pages,memory,cores,pointer,workload,recognitionWorkload,maxParallel=2}){
- if(!Number.isSafeInteger(pages)||pages<1||!Number.isFinite(memory)||memory<8||
-    !Number.isSafeInteger(cores)||cores<4||pointer!=='fine')return 1;
- const cap=Math.min(4,Number.isSafeInteger(maxParallel)&&maxParallel>=2?maxParallel:2,cores>=12?4:cores>=8?3:2);
+const MiB=1024*1024,OCR_WORKER_RESERVE=48*MiB;
+// Same resource/recognition workload has the same ceiling on any pointer
+// device. The fixed four-lane ceiling is the existing tested OCR engine
+// capacity, not a phone/desktop classifier. Real runtime feedback below
+// selects the actual live worker count, never this advisory maximum alone.
+function imageLaneCeiling({pages,cores,workload,recognitionWorkload,maxParallel=2}={}){
+ if(!Number.isSafeInteger(pages)||pages<1||!Number.isSafeInteger(cores)||cores<4)return 1;
+ const cap=Math.min(4,Number.isSafeInteger(maxParallel)&&maxParallel>=1?maxParallel:2,cores>=12?4:cores>=8?3:2,pages);
  const real=Array.isArray(recognitionWorkload)&&recognitionWorkload.length===pages&&recognitionWorkload.every(x=>typeof x==='boolean')?recognitionWorkload.filter(Boolean).length:null;
- if(cap>2&&real!==null&&real>=4)return Math.min(cap,real);
- if(pages>=10)return Math.min(cap,real===null?2:Math.max(1,real));
- if(Array.isArray(recognitionWorkload)&&recognitionWorkload.length===pages){const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(recognitionWorkload,String(i)));if(values.every(d=>d&&Object.hasOwn(d,'value')&&typeof d.value==='boolean')&&values.filter(d=>d.value).length>=2)return 2;}
+ if(real!==null)return Math.max(1,Math.min(cap,real));
+ // Unknown graphic census cannot claim four heavy recognition tasks.
+ if(pages>=10)return Math.min(cap,2);
  if(pages<4||!Array.isArray(workload)||workload.length!==pages)return 1;
  const values=Array.from({length:pages},(_,i)=>Object.getOwnPropertyDescriptor(workload,String(i)));
  if(values.some(d=>!d||!Object.hasOwn(d,'value')||!Number.isSafeInteger(d.value)||d.value<0||d.value>500000))return 1;
- const counts=values.map(d=>d.value);
- return counts.filter(n=>n>0).length>=4&&counts.reduce((a,b)=>a+b,0)>=24?2:1;
+ const counts=values.map(d=>d.value);return counts.filter(n=>n>0).length>=4&&counts.reduce((a,b)=>a+b,0)>=24?Math.min(cap,2):1;
+}
+export function chooseImageLanes(options={}){
+ const cap=imageLaneCeiling(options),bytes=Number.isFinite(options.bytes)&&options.bytes>0?options.bytes:16*MiB;
+ return chooseNativePagePreparationWidth({...options,bytes,maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
+}
+export function createImageWorkController(options={}){
+ const cap=imageLaneCeiling(options);
+ return createAdaptivePageWorkController({...options,maxWidth:cap,pageCost:{bytes:64*MiB+OCR_WORKER_RESERVE,work:1,known:false}});
+}
+// Current source raster dimensions are a potential decode reservation,
+// not actual worker heap availability. True allocated pixel surfaces are
+// measured separately by the current OCR session as it operates.
+export function imagePageWorkCost(doc,page,photoOnly=false){
+ if(photoOnly)return Object.freeze({bytes:MiB,work:1,known:true,decodedBytes:0,needsWorker:false});
+ const base=nativePageWorkCost(doc,page-1);try{
+  const s=doc?.sections?.[page-1],v=s?.view,w=v?.width,h=v?.height,inv=doc?.graphicInventoryAt?.(page);
+  if(!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0||!inv)return base;
+  if(inv.needsQuickScan===false)return Object.freeze({bytes:MiB,work:1,known:true,decodedBytes:0,needsWorker:false});
+  const zoom=Math.min(2.5,2200/Math.max(w,h)),pixels=Math.ceil(w*zoom)*Math.ceil(h*zoom),canvasBytes=pixels*4;
+  if(!Number.isSafeInteger(canvasBytes)||canvasBytes<=0||canvasBytes>64*MiB)return base;
+  const known=base.known||inv.rasterCount===0&&inv.unboundRaster!==true&&inv.annotationUnknown!==true;
+  return Object.freeze({bytes:base.bytes+canvasBytes*2,work:base.work+pixels/1e6,known,decodedBytes:base.decodedBytes,canvasBytes,needsWorker:true});
+ }catch{return base;}
 }
 
 // Count actually requested OCR modes, not planned crops or source coverage.
@@ -121,7 +148,7 @@ export function createImageRecognitionCounter(){
   snapshot(){return {...counts};}
  });
 }
-export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false,readyPhotoPages=[]}){
+export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emitReady=false,readyPhotoPages=[],controller=null,costAt,resources,releaseResources,onLanes,alreadyReady}){
  const pages=last-first+1,known=new Set(Array.isArray(readyPhotoPages)?readyPhotoPages.filter(p=>Number.isSafeInteger(p)&&p>=first&&p<=last):[]);
  // Known pure-photo pages emit their tiny existing proof records without
  // running OCR. Do not strand the other recognition lane behind a band
@@ -167,9 +194,55 @@ export async function scanImageGroups(scan,{first,last,lanes,shouldStop,emit,emi
     }catch(e){error??=e;throw e;}
    }
   }
-  const work=lanes>=2?Array.from({length:lanes},(_,lane)=>Promise.resolve().then(()=>laneWork(lane))):
+  let result;
+  if(controller){
+   // Existing lanes remain reusable in this document. Track only live
+   // page work and the real source/worker backing reservation; retired
+   // lanes are not relaunched until the measured controller allows it.
+   const active=new Map(),snapshot=()=>{try{return resources?.()??{workerLanes:[],rasters:[]};}catch{return {workerLanes:[],rasters:[]};}};
+   const cost=page=>{try{return costAt?.(page)??{bytes:64*MiB,work:1,known:false,decodedBytes:0};}catch{return {bytes:64*MiB,work:1,known:false,decodedBytes:0};}};
+   const report=()=>{try{onLanes?.(active.size);}catch{/* Passive only. */}};
+   const reservation=(snap)=>{
+    const workers=new Set(snap.workerLanes),pixels=new Map(snap.rasters.map(r=>[r.lane,r.bytes]));let bytes=workers.size*OCR_WORKER_RESERVE;
+    for(const [lane,r]of active)bytes+=Math.max(r.cost.bytes,pixels.get(lane)??0)+(workers.has(lane)||r.cost.needsWorker===false?0:OCR_WORKER_RESERVE);return bytes;
+   };
+   const launch=(lane,page)=>{const entered=controller.now(),pageCost=cost(page);let delivered=false,value;
+    const promise=Promise.resolve().then(()=>scan(page,page,(p,data)=>{if(stopped())return;if(p!==page||delivered){error??=new Error('OCR source lane delivered an invalid page');return;}delivered=true;value=data;},stopped,lane)).then(()=>{if(!delivered&&!stopped())error??=new Error('OCR worker did not deliver a complete range');return {lane,page,delivered,value,elapsed:controller.now()-entered};},failure=>{if(!shouldStop())error??=failure;return {lane,page,failure,elapsed:controller.now()-entered};});
+    active.set(lane,{promise,cost:pageCost,page});report();
+   };
+   try{
+    while((unclaimed<=end||active.size)&&!stopped()&&controller.current()){
+     while(unclaimed<=end&&!stopped()){
+      // The manual fallback may inherit a genuinely staged ahead page
+      // from the same current prefetch. It must still pass the downstream
+      // ordered current commit; doing its OCR twice cannot strengthen it.
+      if(emitReady&&typeof alreadyReady==='function'&&alreadyReady(unclaimed)===true){seen.add(unclaimed++);while(seen.has(cursor))cursor++;continue;}
+      const snap=snapshot(),lane=Array.from({length:lanes},(_,i)=>i).find(i=>!active.has(i));if(lane===undefined)break;
+      const workerLanes=new Set(snap.workerLanes),baseBytes=reservation(snap),page=unclaimed,c=cost(page),reserved={...c,bytes:c.bytes+(workerLanes.has(lane)||c.needsWorker===false?0:OCR_WORKER_RESERVE)};
+      // Recompute each slot against the current live count and resources,
+      // including skipped ready pages or a worker which opened meanwhile.
+      if(controller.available({first:page,last:page,activeCount:active.size,activeBytes:baseBytes,costAt:()=>reserved})<1)break;
+      launch(lane,unclaimed++);
+     }
+     if(!active.size)break;
+     const done=await Promise.race([...active.values()].map(r=>r.promise)),slot=active.get(done.lane);active.delete(done.lane);report();
+     let observed=null;try{observed=releaseResources?.(done.lane,done.page)??null;}catch{/* Observation cannot supply an authority. */}
+     if(done.failure){error??=done.failure;break;}if(stopped()||!controller.current())break;
+     if(!done.delivered){error??=new Error('OCR worker did not deliver a complete range');break;}
+     accept(done.page,done.value);if(stopped())break;
+     // Photo/reading skips never masquerade as successful fast OCR probes.
+     // A real canvas must have been observed when the live tracker exists.
+     if(!known.has(done.page)&&(!releaseResources||observed?.observed===true)){
+      const currentCost={...slot.cost,bytes:Math.max(slot.cost.bytes,observed?.peakBytes??0),work:Math.max(slot.cost.work,(observed?.peakBytes??0)/(4*MiB))};
+      await controller.observe({elapsedMs:done.elapsed,costs:[currentCost],activeBytes:reservation(snapshot())});
+     }
+    }
+   }finally{const pending=[...active.entries()];result=await Promise.allSettled(pending.map(([,r])=>r.promise));for(const [lane,r]of pending)try{releaseResources?.(lane,r.page);}catch{}active.clear();report();}
+  }else{
+   const work=lanes>=2?Array.from({length:lanes},(_,lane)=>Promise.resolve().then(()=>laneWork(lane))):
     [Promise.resolve().then(()=>scan(start,end,accept,stopped,0))];
-  const result=await Promise.allSettled(work);
+   result=await Promise.allSettled(work);
+  }
   if(shouldStop())return;
   if(error)throw error;
   const failed=result.find(x=>x.status==='rejected');
@@ -267,7 +340,7 @@ function createForegroundRecognitionGate(priority,signal,stopped){
 }
 export function createDocumentOCRSession(open,upstream,priority){
  const controller=new AbortController(),signal=controller.signal;
- const lanes=new Map(),memo=createExactCropRecognitionMemo();
+ const lanes=new Map(),memo=createExactCropRecognitionMemo(),rasterResources=new Map();
  const stopped=()=>new DOMException('已停止本次圖片辨識','AbortError');
  const gate=createForegroundRecognitionGate(priority,signal,stopped);
  function dispose(slot){
@@ -280,7 +353,7 @@ export function createDocumentOCRSession(open,upstream,priority){
   if(!signal.aborted)controller.abort();
   upstream?.removeEventListener('abort',close);
   for(const slot of lanes.values())dispose(slot);
-  lanes.clear();memo.clear();gate?.close();
+  lanes.clear();rasterResources.clear();memo.clear();gate?.close();
  }
  if(upstream?.aborted)close();
  else upstream?.addEventListener('abort',close,{once:true});
@@ -318,7 +391,22 @@ export function createDocumentOCRSession(open,upstream,priority){
   }
   return slot;
  }
- return {signal,close,cropReuseHits:memo.hits,
+ // An actual source canvas allocation (RGBA extent), not a device RAM
+ // query. Keep a full-page surface while its crop is live; release the
+ // lane only when its source task has settled. Worker count includes lazy
+ // boots so the caller can reserve reused/idle engine memory separately.
+ function noteRaster(lane,stage,page,pixels=0){
+  if(signal.aborted||!Number.isSafeInteger(lane)||lane<0||lane>3||!Number.isSafeInteger(page)||page<1)return false;
+  let r=rasterResources.get(lane);if(!r||r.page!==page){r={lane,page,base:0,crop:0,peakBytes:0,observed:false};rasterResources.set(lane,r);}
+  if(!Number.isSafeInteger(pixels)||pixels<1||pixels>64e6)return false;const bytes=pixels*4;
+  if(stage==='render'||stage==='whole-image'){r.base=bytes;r.crop=0;}
+  else if(stage==='crop-render'||stage==='suspect-crop'||stage==='image-crop'){r.crop=bytes;}
+  else if(stage==='direct-embedded-image'){r.base=0;r.crop=bytes;}
+  else return false;
+  r.observed=true;r.peakBytes=Math.max(r.peakBytes,r.base+r.crop);return true;
+ }
+ function releaseRaster(lane,page){const r=rasterResources.get(lane);if(!r||r.page!==page)return {observed:false,peakBytes:0};rasterResources.delete(lane);return {observed:r.observed,peakBytes:r.peakBytes};}
+ return {signal,close,cropReuseHits:memo.hits,noteRaster,releaseRaster,resources:()=>({workerLanes:[...lanes.keys()],rasters:[...rasterResources.values()].map(r=>({lane:r.lane,page:r.page,bytes:r.base+r.crop,peakBytes:r.peakBytes}))}),
  // Called only once the actual illustrated source enters its render.
  // This overlaps the same lazy worker startup with the required PDF
  // render; no recognition, worker reuse across documents, or readiness

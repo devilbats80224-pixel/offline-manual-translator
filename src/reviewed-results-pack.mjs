@@ -135,6 +135,73 @@ export function validateInstalledImageReadingCorrections(pack){
  }catch{return false;}
 }
 
+// Exact independent visual source inspection may retire corrupted legacy
+// OCR observations and expose confirmed image words as unplaced reading.
+// The record is pinned to installed public source and capture bytes. It is
+// never an image mask, native proof, approved translation, or Save token.
+const visualSourceReviewPins=Object.freeze({
+ '9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac':'1d424fc62234b3ffa50ca3f128661d85688a87449ebd2eba11eb9d408a6cc40f'
+});
+export function validateInstalledVisualSourceReview(pack){
+ try{
+  const r=pack?.sourceVisualReviewAmendment,pin=visualSourceReviewPins[pack?.rawSHA],sha=boundedSourceSHA256,hash=v=>sha(JSON.stringify(v));
+  if(!pin)return r===undefined;
+  if(!r||r.schema!=='exact-reviewed-source-visual-reading-v2'||r.edition!==pack.rawSHA||r.sourceCaptureSHA!==pack.captureSHA||hash(r)!==pin||!digest.test(r.sourceEvidenceSHA)||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||r.exhaustive!==false||pack.automaticStore!==false||pack.paintAuthority!==false||r.pages.length!==pack.pages)return false;
+  const seen=new Set();
+  for(const b of r.bodyChanges){
+   const {page,ordinal,sourceSHA,oldTarget,oldTargetSHA,targetSHA}=b,key=page+':'+ordinal,body=pack.body[page-1],native=pack.nativeSkeleton[page-1]?.units[ordinal];
+   if(seen.has(key)||!native||native.text!==native.orig||body.lines[ordinal]!==native.text||sha(native.text)!==sourceSHA||sha(oldTarget)!==oldTargetSHA||sha(body.result[ordinal])!==targetSHA||oldTargetSHA===targetSHA)return false;seen.add(key);
+  }
+  for(const [i,p] of r.pages.entries()){
+   const current=pack.images[i],old=p.oldImageReceipt,review=current?.imageReview,objects=p.sourceXObjects,unknown=p.remainingUncertain,active=p.sourceVisualReadings;
+   if(p.page!==i+1||!current||!review||hash(current)!==p.readingSHA||hash(old)!==p.oldImageReceiptSHA||p.rows.length!==old.lines.length||current.labelBoxes?.length||current.publicImageSourceReadings?.length||current.publicImageOcrObservations?.length||current.imageAnchor||review.images!==objects.length||review.graphicSourceUnknown!==unknown.length||review.labels!==active.length||review.unplaced!==active.length||review.uncertain!==0||review.untranslated!==0)return false;
+   if(new Set(objects.map(o=>o.xref)).size!==objects.length||objects.some(o=>!Number.isSafeInteger(o.xref)||!digest.test(o.rgbaSHA)||o.size?.length!==2||o.size.some(v=>!Number.isSafeInteger(v)||v<1)||!o.topBasedPageRects?.length||o.topBasedPageRects.some(b=>b.length!==4||!b.every(Number.isFinite)||b[2]<=b[0]||b[3]<=b[1])))return false;
+   if(unknown.some(a=>!objects.some(o=>o.xref===a.xref)||typeof a.reason!=='string'||!a.reason))return false;
+   let duplicates=0;
+   for(const [k,row] of p.rows.entries()){
+    if(row.oldOrdinal!==k||sha(old.lines[k])!==row.oldSourceSHA||sha(old.result[k])!==row.oldTargetSHA||old.unresolved[k]!==row.oldUnresolved)return false;
+    if(row.state==='native-reference-ocr-retired'){
+     if(!row.native?.length||row.native.some(n=>sha(pack.body[i].lines[n.ordinal])!==n.sourceSHA||pack.nativeSkeleton[i].units[n.ordinal].text!==pack.body[i].lines[n.ordinal]))return false;duplicates++;
+    }else if(!['ocr-source-unmatched-retired','superseded-status-retired','logo-reading-consolidated'].includes(row.state))return false;
+   }
+   if(review.nativeDuplicate!==duplicates)return false;
+   if(active.length===0){if(current.lines.length!==1||current.lines[0]!=='本頁無可確認的圖中文字。'||current.unresolved?.[0]!==false)return false;}
+   else if(current.lines.length!==active.length||active.some((a,n)=>{
+    const o=objects.find(x=>x.xref===a.xref),b=a.pixelBox,s=a.sourcePageBox;
+    return !o||o.rgbaSHA!==a.imageRGBA_SHA||!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[0]<0||b[1]<0||b[2]>o.size[0]||b[3]>o.size[1]||b[2]<=b[0]||b[3]<=b[1]||!Array.isArray(s)||s.length!==4||!s.every(Number.isFinite)||s[2]<=s[0]||s[3]<=s[1]||a.placement!=='reading-only'||current.lines[n]!==a.source||current.result[n]!==a.target||current.unresolved[n]!==false;
+   }))return false;
+  }
+  return true;
+ }catch{return false;}
+}
+
+// Partial source-review of a real embedded screenshot leaves other
+// reading/recognition and placement obligations outstanding. Its exact
+// installed manifest never turns manually read source text into a mask.
+const partialImageReviewPins=Object.freeze({
+ '4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f':'6d094b7fe83c9c4870af5a741c47d285092204bf69e084936e5b8f9541ee1b57'
+});
+export function validateInstalledPartialVisualSourceReview(pack){
+ try{
+  const r=pack?.sourceVisualPartialReadingAmendment,pin=partialImageReviewPins[pack?.rawSHA],sha=boundedSourceSHA256,hash=v=>sha(JSON.stringify(v));
+  if(!pin)return r===undefined;
+  if(!r||r.schema!=='exact-source-reviewed-partial-image-reading-v1'||r.rawSHA!==pack.rawSHA||r.captureSHA!==pack.captureSHA||!Array.isArray(r.pages)||r.pages.length>pack.pages||r.pages.some(p=>!hash(p))||hash({...r,pages:r.pages.map(hash)})!==pin||!digest.test(r.proposalSHA)||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||r.exhaustive!==false||pack.automaticStore!==false||pack.paintAuthority!==false)return false;
+  const pages=new Set();
+  for(const p of r.pages){
+   const page=p.page,old=p.oldReceipt,current=pack.images[page-1],selected=new Set();
+   if(pages.has(page)||!Number.isSafeInteger(page)||page<1||page>pack.pages||!current||hash(old)!==p.oldReceiptSHA||hash(current)!==p.newReceiptSHA||!p.rows?.length||current.labelBoxes?.length||current.publicImageSourceReadings?.length||current.imageAnchor||current.lines.length!==old.lines.length||current.imageReview.labels!==old.imageReview.labels)return false;pages.add(page);
+   for(const row of p.rows){
+    const i=row.oldOrdinal,o=row.sourceOwner;
+    if(row.page!==page||selected.has(i)||!Number.isSafeInteger(i)||i<0||i>=old.imageReview.labels||old.lines[i]!==row.oldSource||sha(row.oldSource)!==row.oldSourceSHA||old.result[i]!==row.oldTarget||sha(row.oldTarget)!==row.oldTargetSHA||old.unresolved[i]!==row.oldUnresolved||current.lines[i]!==row.source||sha(row.source)!==row.sourceSHA||current.result[i]!==row.target||sha(row.target)!==row.targetSHA||current.unresolved[i]!==false||row.sourceVisualReading!==true||row.placement!=='reading-only'||!o||!Number.isSafeInteger(o.xref)||!digest.test(o.rgbaSHA)||o.size?.length!==2||o.size.some(n=>!Number.isSafeInteger(n)||n<1)||o.bbox?.length!==4||!o.bbox.every(Number.isFinite)||o.bbox[2]<=o.bbox[0]||o.bbox[3]<=o.bbox[1])return false;selected.add(i);
+   }
+   for(let i=0;i<old.imageReview.labels;i++)if(!selected.has(i)&&(current.lines[i]!==old.lines[i]||current.result[i]!==old.result[i]||current.unresolved[i]!==old.unresolved[i]))return false;
+   const observations=(old.publicImageOcrObservations??[]).filter(i=>!selected.has(i)),remain=current.unresolved.slice(0,current.imageReview.labels).filter(Boolean).length;
+   if(JSON.stringify(current.publicImageOcrObservations??[])!==JSON.stringify(observations)||current.imageReview.untranslated!==remain-observations.length||current.imageReview.unplaced!==current.imageReview.labels-remain||current.imageReview.uncertain!==Math.max(observations.length,old.imageReview.uncertain-((old.publicImageOcrObservations??[]).length-observations.length),0))return false;
+  }
+  return true;
+ }catch{return false;}
+}
+
 // Current source-only deterministic terminology receipts extend (never
 // rewrite) prior historical draft amendment provenance. They may change
 // a displayed reading, not the native skeleton, original capture, review,
@@ -207,7 +274,7 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
  const rows=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&(!source||p.id===source.id&&p.edition===source.key)&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.recipe===recipe&&p.pages===sections.length&&p.automaticStore===false&&p.paintAuthority===false);
  if(rows.length!==1)return null;
  const pack=rows[0];
- if(!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack))return null;
+ if(!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack)||!validateInstalledVisualSourceReview(pack)||!validateInstalledPartialVisualSourceReview(pack))return null;
  try{
   const body=readReceipt(pack.body),images=readReceipt(pack.images);
   if(body.length!==sections.length||images.length!==sections.length||
@@ -387,11 +454,11 @@ const bundledNativeSkeletons=new WeakMap();
 export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPacks,frames}={}){
  const matches=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&p.rawSHA===sha&&p.rawBytes===bytes&&p.recipe===recipe&&p.automaticStore===false&&p.paintAuthority===false&&matchesCanonicalPublicRawOrigin(p,verifiedCanonicalPublicSourceOrigin(sha,bytes,p.pages),p.pages));
  if(matches.length!==1)return null;
- const p=matches[0];if(!validateInstalledImageReadingCorrections(p)||!validateInstalledBodyReadingAmendments(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
+ const p=matches[0];if(!validateInstalledImageReadingCorrections(p)||!validateInstalledBodyReadingAmendments(p)||!validateInstalledVisualSourceReview(p)||!validateInstalledPartialVisualSourceReview(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
  // A legacy first-page bitmap has no current body-target digest. A
  // changed source-only reading must not relabel that historical image as
  // current; preserve the old artifact and start current reading-only.
- const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true;
+ const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true||p.sourceVisualReviewAmendment?.pages?.some(r=>r.page===1)===true||p.sourceVisualPartialReadingAmendment?.pages?.some(r=>r.page===1)===true;
  if(frames===undefined)frames=readInstalledDraftFrames();
  const candidates=firstReadingChanged?[]:frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
  if(candidates.length>1||candidates.length===0&&!frames.some(f=>completedFrameHeader(f,p)&&f.page===1)&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;

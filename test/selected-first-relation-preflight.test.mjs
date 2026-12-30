@@ -85,3 +85,12 @@ test('real bounded relation scheduler opens independent lookups concurrently, st
 test('parallel relation window with retired source never commits an ahead result',async()=>{
  const a=deferred(),plans=[];let ready=true;const schedule=barrier({start:0,stop:3,early:false,width:3,current:()=>ready,prepare:async i=>{if(i===0)await a.promise;return {batchCurrent:()=>ready};},retain:i=>plans.push(i)});const run=schedule.initial();await turn();ready=false;a.release();await assert.rejects(run,/已暫停/u);assert.deepEqual(plans,[]);assert.equal(schedule.complete(),false);
 });
+
+test('actual relation barrier consumes adaptable resource windows and keeps fresh-provider fence across downshift',async()=>{
+ const {createAdaptivePageWorkController}=await import('../src/bounded-page-work.mjs'),light={bytes:30*1024*1024,work:1,known:true},events=[],retained=[];
+ let pressure=false,lag=1;const gate=deferred(),controller=createAdaptivePageWorkController({pages:6,bytes:24e6,cores:12,memory:8,readPressure:()=>pressure,sampleLoopDelay:async()=>lag});
+ const schedule=barrier({start:0,stop:6,early:true,current:()=>true,controller,costAt:()=>light,prepare:async i=>{events.push('start'+i);if(i===1)await gate.promise;events.push('done'+i);return {batchCurrent:()=>true};},retain:i=>retained.push(i)});
+ await schedule.initial();assert.deepEqual(retained,[0]);const full=schedule.all();await turn();assert.ok(events.includes('start2'),'resource-qualified independent source preparation overlaps');assert.deepEqual(retained,[0]);assert.equal(schedule.complete(),false);
+ pressure=true;lag=70;gate.release();await full;assert.deepEqual(retained,[0,1,2,3,4,5]);assert.equal(schedule.complete(),true);assert.equal(controller.snapshot().width,1);assert.ok(events.indexOf('done3')<events.indexOf('start4')&&events.indexOf('done4')<events.indexOf('start5'),'new launches are serialized immediately after measured pressure');
+ assert.match(app,/controller:nativeRelationPreflight\?relationScheduler:null,costAt/u);assert.match(app,/await bodyScheduler\.observe\(\{elapsedMs:bodyScheduler\.now\(\)-entered,costs:/u);assert.match(app,/computePageDrafts\(i,allowAhead\?Math\.max\(1,draftWidthAt\(i\)\):1\)/u);
+});

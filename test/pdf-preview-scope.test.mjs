@@ -807,3 +807,31 @@ test('real mounted body capability is read using captured export owner inside un
  }
  unit.tr='更正內容';assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null);unit.tr='檢查元件。';assert.equal(scope.readCurrentBodyOnlyPreview(token,{doc,page:1}),null,'observed drift remains sticky');
 });
+
+test('background visual snapshot releases actual direct canvases and worker yet remains current, reuses once, and rejects ABA/abort',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const unit={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]};
+ const body={lines:[unit.orig],result:[unit.tr]};let opened=0,closed=0,rendered=0,block=null;
+ const doc={fileDigest:'a'.repeat(64),sections:[section],openVisualDraftPageWorker({current}){opened++;let active=true;return {close:async()=>{active=false;closed++;},async exportPage(page,notes,repairs,canvases,control){rendered++;assert.equal(page,1);assert.equal(control.nativeExplicitSave,undefined);assert.equal(control.nativeOrdinaryVisualDraftOverlay,true);if(block)await block.promise;if(!current()||control.shouldStop())return null;for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);return {direct:true,blob:null,nativeOrdinaryAdaptiveCurrent:()=>active&&current(),nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};}};}};
+ const job={doc,sections:[body],imageSections:[undefined],repairs:[],glossary:'g'},args={job,page:1,allocate,figureRevision:()=>['g'],current:()=>true};
+ const first=await scope.captureBackgroundPdfVisualPage(args);assert.ok(first?.current());assert.equal(first.saveVerified,false);assert.deepEqual([opened,rendered,closed],[1,1,1]);assert.equal(first.rows[0].translation,'戴防護具');assert.equal(first.overflow.length,0);
+ const again=await scope.captureBackgroundPdfVisualPage(args);assert.ok(again?.current());assert.deepEqual([opened,rendered,closed],[1,1,1]);
+ const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);try{const saved=await scope.capturePdfVisualDraftFrameForSave({...args,reservation:lease,reuseOnly:true,nativeOrdinaryVisualDraftOverlay:true});assert.ok(saved?.current());assert.equal(saved.reusedCurrentPreview,true);assert.equal(saved.saveVerified,false);}finally{lease.release();}
+ body.result[0]='新譯文';assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);body.result[0]=unit.tr;assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);assert.equal(first.current(),false);
+ block=Promise.withResolvers();const stopped=scope.captureBackgroundPdfVisualPage(args);await new Promise(r=>setTimeout(r,0));const drain=scope.cancelBackgroundPdfVisualPages(job);block.resolve();assert.equal(await stopped,null);await drain;assert.deepEqual([opened,rendered,closed],[2,2,2]);assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);
+});
+
+test('background batch retains two independently busy source workers across four actual encodes and drains both',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const sections=Array.from({length:4},(_,i)=>({p:i+1,view:{viewBox:[0,0,12,10],rotation:0},units:[{orig:'Source '+i,text:'Source '+i,tr:'譯文'+i,boxes:[{x:0,y:1,w:10,h:2,text:'Source '+i}]}]}));
+ let opened=0,closed=0,active=0,peak=0;const work=[],barrier=Promise.withResolvers();
+ const doc={fileDigest:'b'.repeat(64),sections,openVisualDraftPageWorker({current}){const id=++opened;let busy=false;return {close:async()=>{assert.equal(busy,false);closed++;},async exportPage(page,notes,repairs,canvases,control){assert.equal(busy,false);busy=true;active++;peak=Math.max(peak,active);work.push([id,page]);try{await barrier.promise;if(!current()||control.shouldStop())return null;const unit=sections[page-1].units[0];for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);return {direct:true,blob:null,nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};}finally{busy=false;active--;}}};}};
+ const job={doc,sections:sections.map(s=>({lines:[s.units[0].orig],result:[s.units[0].tr]})),imageSections:[],repairs:[],glossary:'g'};
+ const batch=scope.beginBackgroundPdfVisualBatch({job,current:()=>true,maximumWorkers:2});assert.ok(batch);
+ const page=p=>scope.captureBackgroundPdfVisualPage({job,page:p,allocate,figureRevision:()=>['g'],current:()=>true,batchToken:batch});
+ const first=[page(1),page(2)];await new Promise(r=>setTimeout(r,0));assert.deepEqual([opened,active,peak],[2,2,2]);assert.equal(await page(1),null);assert.equal(await page(3),null);barrier.resolve();assert.ok((await Promise.all(first)).every(f=>f?.current()));
+ assert.ok((await Promise.all([page(3),page(4)])).every(f=>f?.current()));assert.deepEqual(work,[[1,1],[2,2],[1,3],[2,4]]);assert.equal(closed,0);await scope.finishBackgroundPdfVisualBatch(batch);assert.deepEqual([opened,closed,active],[2,2,0]);
+ assert.ok([1,2,3,4].every(p=>scope.readBackgroundPdfVisualPage(job,p)?.current()));assert.equal(await page(1),null);
+});

@@ -14,6 +14,22 @@ const targetChamber=/(?<![A-Za-z0-9_./+\-])(?:(?:process|source|vacuum|load lock
 const isIdentifier=(text,start,end)=>/[®™]/u.test(text[end]??'')||/^[ \t]+(?:[A-Z]?\d+(?:[.-]\d+)*|[A-Z])(?=$|[\s,:;).])/u.test(text.slice(end))||/^[ \t]*#\d+/u.test(text.slice(end))||/^[’']s\b/u.test(text.slice(end));
 const ranges=(text,literal)=>{const out=[];if(typeof literal!=='string'||!literal)return out;for(let i=text.indexOf(literal);i>=0;i=text.indexOf(literal,i+literal.length))out.push([i,i+literal.length]);return out;};
 const overlaps=(start,end,list)=>list.some(([a,b])=>start<b&&end>a);
+// The exact printed title in a bounded menu navigation/selection clause
+// is an interface identifier, not the generic noun. Require its adjacent
+// already-translated Chinese explanation; ordinary prose still uses 腔室.
+function printedChamberControls(source){
+ if(typeof source!=='string'||source.length>1200)return [];
+ const m=source.match(/^(?:\d+(?:\.\d+)+\s+)?(Go to|Select)\s+([^.!?;]{1,140})(?=[.!?;]|$)/u);if(!m)return [];
+ return m[2].split(/,\s*|\s+and check\b/u).map(x=>x.trim()).filter(x=>/^[A-Z][A-Za-z0-9 -]{2,69}$/u.test(x)&&/\bChamber\b/u.test(x)&&!/^Chamber [A-Z0-9]/u.test(x)&&!/^the\b/iu.test(x)&&source.indexOf(x)===source.lastIndexOf(x));
+}
+function controlReadingRange(target,control){
+ for(const p of [control,control.replace(/\bChamber\b/u,'腔室')])for(const [a,b] of ranges(target,p)){
+  if(ranges(target,p).length!==1)continue;
+  if(/^(?:」|”|")?[（(][^）)\r\n]{0,40}腔室[^）)\r\n]{0,40}[）)]/u.test(target.slice(b)))return {a,b,text:control};
+ }
+ return null;
+}
+
 
 export function projectRequiredChamberTerminology(source,target,terms=null,{retainHeldReading=false}={}){
  try{
@@ -21,6 +37,9 @@ export function projectRequiredChamberTerminology(source,target,terms=null,{reta
   // Do not reinterpret a user-authored glossary override. Ordinary exact
   // displayed translations use the explicit global default Chamber=腔室.
   if(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\bchambers?\b/iu.test(k)))return target;
+  const controls=printedChamberControls(source);
+  const controlEdits=controls.map(c=>controlReadingRange(target,c)).filter(Boolean);
+  if(controlEdits.length){const before=target;for(const e of [...controlEdits].sort((a,b)=>b.a-a.a))target=target.slice(0,e.a)+e.text+target.slice(e.b);if(!printedNumericInvariant(source,target).exact||!admitsDomainSentence(source,target)&&(!retainHeldReading||admitsDomainSentence(source,before))||translationIssues(source,target,true).some(x=>!translationIssues(source,before,true).includes(x)))target=before;}
   const printed=readNativeDowntimeObjectiveModel(source);
   // A complete run-in PM objective provides a stronger, exact role than
   // a standalone printed model/title. The historical verified literal is
@@ -29,7 +48,7 @@ export function projectRequiredChamberTerminology(source,target,terms=null,{reta
   // same source-registered manufacturer/model and marks are still intact.
   const identity=printed?.replace(/\s+PROCESS CHAMBER$/iu,'')??null;
   if(printed&&(!identity||identity===printed||ranges(source,printed).length!==1||ranges(target,identity).length!==1))return target;
-  const quoted=[...source.matchAll(/["“‘']chambers?["”’']/giu)].map(m=>m[0]),sourceProtected=[...ranges(source,identity),...quoted.flatMap(l=>ranges(source,l))],targetProtected=[...ranges(target,identity),...quoted.flatMap(l=>ranges(target,l))];
+  const quoted=[...source.matchAll(/["“‘']chambers?["”’']/giu)].map(m=>m[0]),sourceProtected=[...ranges(source,identity),...quoted.flatMap(l=>ranges(source,l)),...controls.filter(c=>controlReadingRange(target,c)).flatMap(c=>ranges(source,c))],targetProtected=[...ranges(target,identity),...quoted.flatMap(l=>ranges(target,l)),...controls.filter(c=>controlReadingRange(target,c)).flatMap(c=>ranges(target,c))];
   if(printed&&!ranges(target,printed).length)return target;
   const sourceHits=[...source.matchAll(sourceChamber)].filter(m=>!isIdentifier(source,m.index,m.index+m[0].length)&&!overlaps(m.index,m.index+m[0].length,sourceProtected));
   if(!sourceHits.length)return target;
@@ -138,7 +157,7 @@ export function projectRequiredCompanyTerminology(source,target,terms=null){
 // opaque. Both printed labels remain, rather than treating the duplicate
 // English field as part of the SKU or inferring a family use.
 const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit PM Kit P\/N: ([A-Z0-9][A-Z0-9-]{2,30} [–—-] [A-Z0-9][A-Z0-9-]{1,24} PM KIT)$/iu)?.[1]??null:null;
-export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source));
+export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0);
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
  const kit=currentPmKitField(source);
  if(kit&&target==='PM 套件 PM 套件 P/N: '+kit&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:PM\s+Kit|P\/N|part\s+number)\b/iu.test(k)))){

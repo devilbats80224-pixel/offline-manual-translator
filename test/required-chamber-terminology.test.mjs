@@ -98,3 +98,15 @@ test('exact repeated PM kit field keeps both printed label roles and verbatim de
  const custom=new Map(terms);custom.userKeys=new Set(['PM Kit']);assert.equal(project(s,old,custom),old);
  const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');assert.ok(printedNumericInvariant(s,wanted).exact);assert.ok(wanted.endsWith(code));
 });
+
+test('actual retained menu and control labels preserve exact printed Chamber while ordinary surrounding noun stays Chinese',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),p=packs.find(x=>x.id==='amat-p5000-rit-teos'),{default:history}=await import('../src/public-retained-reading-alignment.json',{with:{type:'json'}});
+ for(const [page,i,control] of [[5,30,'Loadlock Chamber'],[6,11,'Start Chamber pump down']]){
+  const b=p.body[page-1],r=p.draftAmendmentProvenance.rows.find(x=>x.page===page&&x.ordinal===i),source=b.lines[i],target=b.result[i],old=r.oldTarget;
+  assert.equal(project(source,old,terms),target);assert.equal(project(source,target,terms),target);assert.ok(target.includes(control));assert.equal(history.directRows.find(x=>x.edition===p.rawSHA&&x.page===page&&x.ordinal===i).target,target);
+  const custom=new Map(terms);custom.userKeys=new Set(['chamber']);assert.equal(project(source,old,custom),old);
+  const other=source.replace(control,control.replace('Chamber','Module'));assert.notEqual(project(other,old,terms),target,'alien source cannot restore printed title');
+ }
+ assert.equal(project('Inspect the chamber wall.','檢查 Chamber 內壁。',terms),'檢查腔室內壁。');
+ assert.equal(project('6.8.4 Select Start Chamber pump down.','選取「Start 腔室 pump down」。',terms),'選取「Start 腔室 pump down」。','no verified bilingual explanation does not create literal role proof');
+});
