@@ -1,0 +1,89 @@
+name: Exact formal translator native picker evidence (one time)
+on:
+  push:
+    branches: ['qa/translator-formal-native-picker-7735b6']
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: devilbats80224-pixel/offline-manual-translator-public-fixtures
+          ref: 6716439664290cd205ae47d219b0c349fd14972f
+          path: fixed-public-fixtures
+          sparse-checkout: |
+            manifest.json
+            fixtures/foamtec-01.pdf
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Prepare only the actual OS dialog and existing public fixture
+        run: |
+          set -euo pipefail
+          test "$(git -C fixed-public-fixtures rev-parse HEAD)" = 6716439664290cd205ae47d219b0c349fd14972f
+          test "$(sha256sum fixed-public-fixtures/fixtures/foamtec-01.pdf | cut -d' ' -f1)" = 4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61
+          test "$(stat -c '%s' fixed-public-fixtures/fixtures/foamtec-01.pdf)" = 2892117
+          npm ci --ignore-scripts
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb openbox xdotool imagemagick
+          npx playwright install chromium
+      - name: Capture actual deployed exact native file picker and selected result
+        run: |
+          set -euo pipefail
+          mkdir -p picker-evidence picker-stage/native-home/Documents/SOP-Public
+          cp fixed-public-fixtures/fixtures/foamtec-01.pdf picker-stage/native-home/Documents/SOP-Public/amat-dps-200mm-chamber.pdf
+          cat > .native-formal-picker.mjs <<'JS'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {createServer} from 'node:http';
+          import {spawnSync} from 'node:child_process';
+          import {resolve,join} from 'node:path';
+          import {chromium} from 'playwright';
+          const H=b=>createHash('sha256').update(b).digest('hex'),root='https://devilbats80224-pixel.github.io/offline-manual-translator/',commit='7735b6bbf49f2532a873618bc376fa68ea3c55d2';
+          async function fetchExact(name){const u=root+name,r=await fetch(u,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(180000)});assert.ok(r.ok&&!r.redirected&&r.url===u);return Buffer.from(await r.arrayBuffer());}
+          const manifest=JSON.parse(await fetchExact('build.json'));assert.equal(manifest.commit,commit);assert.match(manifest.index_sha256,/^[a-f0-9]{64}$/);
+          const html=await fetchExact('index.html');assert.ok(html.length<250*1024*1024);assert.equal(H(html),manifest.index_sha256);
+          assert.deepEqual(JSON.parse(await fetchExact('build.json')),manifest);
+          const home=resolve('picker-stage/native-home'),file=join(home,'Documents','SOP-Public','amat-dps-200mm-chamber.pdf'),source=await readFile(file),out=resolve('picker-evidence');assert.equal(H(source),'4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61');
+          const record={schema:'translator-actual-formal-native-picker-v1',producerCommit:process.env.GITHUB_SHA,formalCommit:commit,htmlSHA:H(html),sourceSHA:H(source),sourceBytes:source.length,sourcePages:8,sourceName:'amat-dps-200mm-chamber.pdf',fixtureCommit:'6716439664290cd205ae47d219b0c349fd14972f',actualDesktop:true,physicalPhone:false,isolatedHome:true,noPrivateFiles:true,noProviderRequests:true,captures:[]};
+          const server=createServer((req,res)=>{if(req.method!=='GET'||req.url!=='/')return res.writeHead(404).end();res.writeHead(200,{'content-type':'text/html; charset=utf-8','content-length':html.length});res.end(html);});
+          await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port+'/';
+          const cmd=(program,...args)=>{const p=spawnSync(program,args,{encoding:'utf8',timeout:15000});if(p.error||p.status!==0)throw Error(program+' failed: '+String(p.stderr??'').slice(0,160));return p.stdout.trim();};
+          const active=()=>{const id=cmd('xdotool','getactivewindow');return {id,title:cmd('xdotool','getwindowname',id),geometry:cmd('xdotool','getwindowgeometry','--shell',id)};},wait=ms=>new Promise(r=>setTimeout(r,ms)),key=(...a)=>cmd('xdotool','key','--clearmodifiers',...a);
+          async function modal(){for(let i=0;i<30;i++){try{const w=active();if(/select|choose|open|file/i.test(w.title)&&!/Chromium|Chrome|翻譯翻譯/i.test(w.title))return w;}catch{}await wait(200);}throw Error('Actual native OS file chooser did not activate');}
+          async function shot(name,kind,w){cmd('import','-window','root',join(out,name));const b=await readFile(join(out,name));const dimensions=[b.readUInt32BE(16),b.readUInt32BE(20)];assert.deepEqual(dimensions,[1440,1000]);assert.ok(b.length>10000);record.captures.push({name,kind,sha256:H(b),bytes:b.length,dimensions,windowTitle:w.title,windowGeometry:w.geometry});}
+          let browser,context;const errors=[];try{
+            browser=await chromium.launch({headless:false,env:{...process.env,HOME:home,XDG_CONFIG_HOME:join(home,'.config'),XDG_CACHE_HOME:join(home,'.cache'),XDG_DATA_HOME:join(home,'.local','share'),LANG:'en_US.UTF-8',LC_ALL:'en_US.UTF-8'},args:['--no-first-run','--disable-default-apps','--disable-features=Translate','--start-maximized','--window-size=1440,1000']});
+            context=await browser.newContext({viewport:null,locale:'en-US',serviceWorkers:'block'});let blocked=0;await context.route('**/*',r=>{const u=r.request().url();if(u===base||/^(blob:|data:)/.test(u))return r.continue();blocked++;return r.abort();});await context.routeWebSocket('**/*',async socket=>{blocked++;await socket.close();});
+            const page=await context.newPage();page.on('pageerror',e=>errors.push(e.name));await page.goto(base,{timeout:90000});await page.waitForFunction(()=>!document.getElementById('file').disabled,{timeout:15000});
+            await page.evaluate(()=>document.getElementById('file').addEventListener('change',e=>{window.__guidePicked=Array.from(e.target.files,f=>({name:f.name,size:f.size}));},{capture:true,once:true}));
+            await page.bringToFront();void page.locator('#drop').click().catch(()=>{});const w=await modal();key('ctrl+l');await wait(250);cmd('xdotool','type','--clearmodifiers','--delay','5',file);await wait(350);assert.equal(active().id,w.id);
+            await shot('translator-native-picker-desktop.png','native-picker',w);record.realNativeChooser=true;record.typedRealPublicFile=true;
+            key('Return');await wait(750);if(active().id===w.id){const g=Object.fromEntries(w.geometry.split('\n').map(v=>v.split('=')));cmd('xdotool','mousemove',String(Number(g.X)+Number(g.WIDTH)-49),String(Number(g.Y)+Number(g.HEIGHT)-38),'click','1');await wait(700);}if(active().id===w.id){key('Return');await wait(700);}
+            await page.waitForFunction(()=>window.__guidePicked?.length===1&&window.__guidePicked[0].name==='amat-dps-200mm-chamber.pdf'&&window.__guidePicked[0].size===2892117&&document.getElementById('queue')?.textContent.includes('amat-dps-200mm-chamber.pdf'),null,{timeout:30000});
+            const r=await page.evaluate(()=>({picked:window.__guidePicked,queueHasFile:document.getElementById('queue').textContent.includes('amat-dps-200mm-chamber.pdf'),control:document.getElementById('queue').getBoundingClientRect().toJSON()}));assert.equal(r.queueHasFile,true);record.selected=r;assert.notEqual(active().id,w.id);await shot('translator-native-selected-desktop.png','actual-selection-result',active());record.actualSelected=true;record.blockedExternal=blocked;record.pageErrors=errors.length;assert.deepEqual(errors,[]);
+          }finally{await context?.close();await browser?.close();await new Promise(r=>server.close(r));await writeFile(join(out,'receipt.json'),JSON.stringify(record,null,2)+'\n');}
+          JS
+          Xvfb :99 -screen 0 1440x1000x24 -ac >/tmp/translator-picker-xvfb.log 2>&1 &
+          export DISPLAY=:99
+          sleep 1
+          openbox >/tmp/translator-picker-openbox.log 2>&1 &
+          sleep 1
+          node .native-formal-picker.mjs
+      - name: Preserve only actual screenshot and typed receipt evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: translator-formal-native-picker-7735b6
+          path: picker-evidence/
+          retention-days: 2
+          if-no-files-found: error
