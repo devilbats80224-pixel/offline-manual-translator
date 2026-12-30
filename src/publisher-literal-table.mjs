@@ -29,6 +29,13 @@ export function readPublisherLiteralTable(source,lines){
   const i=positions[0],count=rows[i-1]?.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u);
   if(i>headers[0]+1&&i<=headers[0]+40&&count&&(!count[2]||Number(count[1])<=Number(count[2]))&&productAt(i-1))return source;
  }
+ // Exact printed chamber identity cells: the value between the unique
+ // chamber/residue/components field labels is a manufacturer/model name,
+ // not an instruction. Do not exempt any other bare acronym or model prose.
+ const chamber='Vacuum Chamber:',residue='Vacuum Chamber Process Residue:',components='Vacuum Chamber Components:';
+ if(['AMAT','AMAT WxP'].includes(source)&&positions.length===1&&[chamber,residue,components].every(v=>rows.filter(x=>x===v).length===1)){
+  const i=positions[0];if(rows[i-1]===chamber&&rows[i+1]===residue&&rows[i+2]?.trim()&&rows[i+3]===components&&rows[i+4]?.trim())return source;
+ }
  if(positions.length!==1)return null;
  if(literalEquipment.has(t)&&findBlock(rows,equipmentTable).length===1&&rows.includes('CNF Steppers'))return source;
  const h=findBlock(rows,matrixHeader),m=findBlock(rows,matrixRows);

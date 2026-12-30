@@ -1,5 +1,7 @@
 import catalogue from './public-embedded-image-draft-catalog.json' with {type:'json'};
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
+import {adjacentProductLabelReading} from './reviewed-adjacent-product-label.mjs';
+import {adjacentWordmarkRows} from './reviewed-adjacent-wordmark.mjs';
 import {readReceipt} from './workspace.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview} from './graphic-draft-preview.mjs';
 const isSHA=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
@@ -25,6 +27,74 @@ export function readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowU
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.fileDigest===edition&&doc.sections[page-1]===section;}catch{return valid=false;}};
   return live()?Object.freeze({section:reading,current:live,sourceOnly:true,observedCount:r.observedCount,unmatched:r.unmatched,negativeObserved:r.negativeObserved,paintAuthority:false,automaticStore:false}):null;
  }catch{return null;}
+}
+
+// The exact retained, visually inspected raster owners below contain the
+// same three-band wordmark. Old OCR split the first band into two English
+// rows. Project one coherent reading only after exact current document,
+// owner roster and unchanged prior row proof. The physical renderer
+// independently checks the immutable compressed source asset and safe space.
+const knownLogoOwners=new Set([
+ 'rgba:517x253:8f5f3278a0430256c7f0c55cacc57695f3303a4fc69755d44de6f97c3e95a99b',
+ 'rgba:354x172:41289b9c91b9ac506a2114e0dab55ee1030ab6edf8e8e69c60a0bc94b3e2bbe8',
+ 'rgba:293x144:5398fa328077d4eac41e2c272b9afb0f29b5130bb68b62ae2dde2392c998c720',
+ 'rgba:703x347:1bf4e22dc28a2aab8bafe81f462bd18a3dcec68496740fd9c7ad197b11c6152d',
+ 'rgba:407x200:fe3183768007348c9a9c5f79b000834aff67e8c186f9f781a11ab2eeb7b4f6de',
+ 'rgba:472x229:1c37c44b3b00f1e8ab9dac4a349fb04693f5eb0951a9f7d9fb4a5de7cf1307c0',
+ 'rgba:353x174:1719b2619332966fbf9010d279cc85bbbdece12687ad9302231deb27308a92ab',
+ 'rgba:469x230:d9788f17c820c56c86d0486adebaaedfb11f9ab70dc5d5b3bfc9dc92c3cb575a',
+ 'rgba:497x242:9ab17dcf257a01dfd529925e93f33ab0a969bb1e3249e932d67a1ad0de6ebe62',
+ 'rgba:518x252:0aa73bab3b139f7ae340921fbc27da227a3c69734d5729c5ef9b556536c78362',
+ 'rgba:353x173:7c03c7d1b762fd8a1cd2f3daeb0f23f213eae86155261502a5538a3767361e25',
+ 'rgba:614x154:e644369a5969ecf0efb962c5137ecbe48e5f97264040ce54de9cfe05a2d73b04'
+]);
+const adjacentProjectionOrdinals=new WeakMap();
+export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,current}={}){
+ try{
+  if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
+  const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
+  if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||r.rotation!==0)return section;
+  const logos=r.sourceOwners.filter(o=>knownLogoOwners.has(o.key));
+  if(logos.length!==1)return section;
+  const owner=logos[0],size=owner.key.match(/^rgba:(\d+)x(\d+):/u);
+  if(!size||raster.filter(b=>sameBox(b,owner.box)).length!==1||named.filter(q=>q.operatorIndex===owner.operatorIndex&&q.width===Number(size[1])&&q.height===Number(size[2])&&sameBox(q.anchor,owner.box)).length!==1)return section;
+  const quartet=['Foamtec','International','Wilshire Contamination Control Division','cleaning critical surfaces'];
+  const at=section.lines.findIndex((s,i)=>quartet.every((x,k)=>section.lines[i+k]===x));
+  if(at<0||quartet.some(s=>section.lines.filter(x=>x===s).length!==1)||r.section.lines.length!==section.lines.length||r.section.lines.some((s,i)=>s!==section.lines[i])||section.result.length!==section.lines.length||section.unresolved.length!==section.lines.length||quartet.some((_,k)=>section.unresolved[at+k]!==false||r.section.unresolved[at+k]!==false||section.result[at+k]!==r.section.result[at+k]))return section;
+  if(!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
+  const replace=(a,b)=>[...a.slice(0,at),...b,...a.slice(at+4)],lines=replace(section.lines,adjacentWordmarkRows.map(x=>x.source)),result=replace(section.result,adjacentWordmarkRows.map(x=>x.translation)),unresolved=replace(section.unresolved,[false,false,false]);
+  const imageReview=section.imageReview?{...section.imageReview,labels:lines.length,unplaced:Math.min(lines.length,(section.imageReview.unplaced??0)+1)}:section.imageReview;
+  const projected={...section,lines,result,unresolved,imageReview};
+  adjacentProjectionOrdinals.set(projected,{doc,page,source:doc.sections[page-1],at,lines:lines.slice(),current:prior.current});
+  return projected;
+ }catch{return section;}
+}
+
+// Independently reviewed readable photo headings. No unknown small print
+// is removed, and no confidence is upgraded for the old incomplete OCR.
+// The physical painter separately checks the actual current raw source JPEG
+// and only writes the translated headings in adjacent unchanged white space.
+export function projectKnownAdjacentProductReading({doc,page,bytes,section,current}={}){
+ try{
+  if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
+  const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),projected=adjacentProjectionOrdinals.get(section);
+  if(!prior?.current()||!r||r.rotation!==0||!Array.isArray(named)||!Array.isArray(raster)||projected&&(projected.doc!==doc||projected.page!==page||projected.source!==doc.sections[page-1]||!projected.current()))return section;
+  const baseline=projected?.lines??r.section.lines;
+  if(baseline.length!==section.lines.length||baseline.some((s,i)=>section.lines[i]!==s)||section.result.length!==section.lines.length||section.unresolved.length!==section.lines.length)return section;
+  const owners=r.sourceOwners.filter(o=>adjacentProductLabelReading(o.key));
+  if(owners.length!==1)return section;
+  const owner=owners[0],record=adjacentProductLabelReading(owner.key);
+  if(raster.filter(b=>sameBox(b,owner.box)).length!==1||named.filter(q=>q.operatorIndex===owner.operatorIndex&&q.width===record.width&&q.height===record.height&&sameBox(q.anchor,owner.box)).length!==1)return section;
+  const at=r.section.lines.findIndex((s,i)=>record.old.every((x,k)=>r.section.lines[i+k]===x));
+  if(at<0||record.old.some(s=>r.section.lines.filter(x=>x===s).length!==1)||projected&&at<projected.at+4&&at+record.old.length>projected.at)return section;
+  const offset=projected&&at>=projected.at+4?-1:0,j=at+offset;
+  if(record.old.some((s,k)=>section.lines[j+k]!==s||section.result[j+k]!==r.section.result[at+k]||section.unresolved[j+k]!==false||r.section.unresolved[at+k]!==false)||!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
+  const lines=section.lines.slice(),result=section.result.slice();
+  for(const [k,row] of record.rows.entries()){lines[j+k]=row.source;result[j+k]=row.translation;}
+  const output={...section,lines,result};
+  if(projected)adjacentProjectionOrdinals.set(output,{...projected,lines:lines.slice()});
+  return output;
+ }catch{return section;}
 }
 
 // Exact prior observed text is only a candidate for the existing ordinary
@@ -57,7 +127,13 @@ export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,
     const samePair=x=>(x.visualSource??x.source)===sourceText&&x.target===q.target&&x.status==='draft';
     const ordered=r.sourceOwners.flatMap(owner=>(assetAt(owner.key)?.rows??[]).filter(samePair).map(row=>({owner,row}))),position=ordered.findIndex(x=>x.owner===o&&x.row===q);
     const expected=r.section.lines.flatMap((s,i)=>s===sourceText&&r.section.result[i]===q.target&&r.section.unresolved[i]===false?[i]:[]);
-    if(position<0||expected.length!==ordered.length)continue;const ordinal=expected[position];
+    if(position<0||expected.length!==ordered.length)continue;
+    let ordinal=expected[position];
+    const projection=adjacentProjectionOrdinals.get(section);
+    if(projection){
+     if(projection.doc!==doc||projection.page!==page||projection.source!==source||!projection.current()||projection.lines.length!==section.lines.length||projection.lines.some((x,i)=>section.lines[i]!==x)||ordinal>=projection.at&&ordinal<projection.at+4)continue;
+     if(ordinal>=projection.at+4)ordinal--;
+    }
     if(section.lines[ordinal]!==sourceText||section.result[ordinal]!==q.target||section.unresolved[ordinal]!==false)continue;
     const res=prepareGraphicDraftPreviewWithReason({entry:labels[index],draft:Object.freeze({text:q.target}),labels,ordinal,maintenance,current:live,paperWordFit:true});
     if(res.token)items.push(res.token);

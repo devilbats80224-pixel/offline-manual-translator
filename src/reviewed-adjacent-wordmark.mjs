@@ -4,21 +4,32 @@
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,PDFRef,PDFArray} from 'pdf-lib';
 import {findCaptionSpace} from './supply-labels.mjs';
 const N=PDFName.of;
-const wordmarkRows=Object.freeze([
+export const adjacentWordmarkRows=Object.freeze([
  Object.freeze({source:'Foamtec International',translation:'豐美國際',ink:'#005e94'}),
  Object.freeze({source:'Wilshire Contamination Control Division',translation:'Wilshire 污染管制部',ink:'#141414'}),
  Object.freeze({source:'cleaning critical surfaces',translation:'清潔關鍵表面',ink:'#005e94'})
 ]);
 const records=Object.freeze([
- Object.freeze({width:517,height:253,rawSHA:'06af07d25553da98b33f5a28df06840afad8091e5aafa1377beef2c844d14ca8',rows:wordmarkRows}),
- Object.freeze({width:354,height:172,rawSHA:'a14598c18af2cadfe47913281f42ce2aaa637991b7ef6787c142f090dc212eb5',rows:wordmarkRows}),
+ // Same visual three-band wordmark, independently read from actual compressed
+ // source JPEG bytes; display-decoder rounding and source dimensions alone
+ // are never identity. These assets are reusable across exact source owners.
+ Object.freeze({width:407,height:200,rawSHA:'2375083be9efa509b88b35687f02b94ad0afc9d722980393f8c33283cef14f89',rows:adjacentWordmarkRows}),
+ Object.freeze({width:472,height:229,rawSHA:'f67779182349903d245684b580ab34b03baebbcb4bdace0771d0367852abcc1c',rows:adjacentWordmarkRows}),
+ Object.freeze({width:353,height:174,rawSHA:'03a469a5e4a26eb175d89ae7418ed0801656313c1fd995ff4e7a7696683b6831',rows:adjacentWordmarkRows}),
+ Object.freeze({width:469,height:230,rawSHA:'6338531a4770d71143028c9949ad8b96e1c84671a62ed264b3b15a83ce2f2cb6',rows:adjacentWordmarkRows}),
+ Object.freeze({width:497,height:242,rawSHA:'69180eb40da38f4dd8a72a6f5190f950211ca16fe5d7c22fed31d6f2ef6e02f7',rows:adjacentWordmarkRows}),
+ Object.freeze({width:518,height:252,rawSHA:'37e3126ad9bf1930b0c04cae43a51843214d2baf06318354577f169f0e8ddfdf',rows:adjacentWordmarkRows}),
+ Object.freeze({width:353,height:173,rawSHA:'75ffb9e24862ab61d3fa01c21b4549c8fcb50a097f19a0380807ddb155d3bcdb',rows:adjacentWordmarkRows}),
+ Object.freeze({width:614,height:154,rawSHA:'019e4512b8044741dfb1f0d8999ffa47664db0f4a748e119ace2a4e44de22860',rows:adjacentWordmarkRows}),
+ Object.freeze({width:517,height:253,rawSHA:'06af07d25553da98b33f5a28df06840afad8091e5aafa1377beef2c844d14ca8',rows:adjacentWordmarkRows}),
+ Object.freeze({width:354,height:172,rawSHA:'a14598c18af2cadfe47913281f42ce2aaa637991b7ef6787c142f090dc212eb5',rows:adjacentWordmarkRows}),
  // Actual decoded logo is documented in the exact source-image inspection.
  // Match compressed raw JPEG bytes, not decoder-dependent RGB rounding.
- Object.freeze({width:293,height:144,rawSHA:'ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57',rows:wordmarkRows}),
- Object.freeze({width:352,height:174,rawSHA:'1309344ae67069b3f4460d89c864e4bcf3be04474d2d488fdbec4ac6a751262a',rows:wordmarkRows}),
+ Object.freeze({width:293,height:144,rawSHA:'ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57',rows:adjacentWordmarkRows}),
+ Object.freeze({width:352,height:174,rawSHA:'1309344ae67069b3f4460d89c864e4bcf3be04474d2d488fdbec4ac6a751262a',rows:adjacentWordmarkRows}),
  // Actual indexed transparent wordmark: bind all independently decoded raw
  // source resources, including exact palette and soft-mask stream.
- Object.freeze({width:703,height:347,rawSHA:'9dbeeb9964d438b5d61dee126a7294365b830a0d3afca7a4e9e9d08e6b8342d7',maskSHA:'25c9debc7a1807167495c9c15019265041f0121eaf28c5bcde68eb3d21d3c20a',paletteSHA:'21aa9138535c68566d34264945ec276756598d577e3c98993bfb4b62503a5287',rows:wordmarkRows})
+ Object.freeze({width:703,height:347,rawSHA:'9dbeeb9964d438b5d61dee126a7294365b830a0d3afca7a4e9e9d08e6b8342d7',maskSHA:'25c9debc7a1807167495c9c15019265041f0121eaf28c5bcde68eb3d21d3c20a',paletteSHA:'21aa9138535c68566d34264945ec276756598d577e3c98993bfb4b62503a5287',rows:adjacentWordmarkRows})
 ]);
 const docs=new WeakMap();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -75,7 +86,7 @@ export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImag
 // A known source wordmark may be made of thousands of tiny raster paint
 // fragments. Its immutable original edition and exact current complete
 // owner geometry identify one visible artwork, not thousands of OCR words.
-const compositeRecords=Object.freeze([Object.freeze({edition:'e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf',page:1,ownerCount:2319,stripCount:2295,searchBox:Object.freeze([212,630,401,730]),anchor:Object.freeze([218.16,635.04,398.64,724.8]),geometrySHA:'6978303d9404c03eecca97095a458b0459b511787ec94a04fb19fb9e8c9d2844',rows:wordmarkRows})]);
+const compositeRecords=Object.freeze([Object.freeze({edition:'e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf',page:1,ownerCount:2319,stripCount:2295,searchBox:Object.freeze([212,630,401,730]),anchor:Object.freeze([218.16,635.04,398.64,724.8]),geometrySHA:'6978303d9404c03eecca97095a458b0459b511787ec94a04fb19fb9e8c9d2844',rows:adjacentWordmarkRows})]);
 export const hasCompositeWordmark=(edition,page)=>compositeRecords.some(r=>r.edition===edition&&r.page===page);
 export async function bindCompositeWordmarkArtwork({source,edition,page,named,raster,current}={}){
  try{const r=compositeRecords.find(q=>q.edition===edition&&q.page===page);if(!r||!(source instanceof ArrayBuffer)||!Array.isArray(named)||!Array.isArray(raster)||!current?.()||await hash(source)!==edition)return null;

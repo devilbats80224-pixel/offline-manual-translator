@@ -352,7 +352,7 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
    for(let j=start;j<end;j++)covered.add(j);
    spans.push(Object.freeze({start:to[i].index,end:to[i].index+word[0].length,bold:false,italic:false,ink}));
   }
-  if(spans.length<2||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
+  if(!spans.length||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
   return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}
 }

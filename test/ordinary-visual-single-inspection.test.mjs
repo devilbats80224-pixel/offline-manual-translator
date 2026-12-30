@@ -13,7 +13,7 @@ const fixture=(p=1)=>{
 };
 test('actual source instrumentation: separate legacy callers classify twice, combined inspection once with identical numeric/figure/row observations',async()=>{
  const src=await readFile(new URL('../src/ordinary-visual-completion.mjs',import.meta.url),'utf8'),a=src.indexOf('const visualNorm='),b=src.indexOf('export function ordinaryVisualStageEvidence',a);assert.ok(a>=0&&b>a);let count=0;
- const code=src.slice(a,b).replace(/\bexport (?=function)/gu,'').replace('function ordinaryVisualBlockStatus(frame,body,image){','function ordinaryVisualBlockStatus(frame,body,image){count();');
+ const code=src.slice(a,b).replace(/\bexport (?=function)/gu,'').replace('function ordinaryVisualBlockStatus(frame,body,image,nativeSection){','function ordinaryVisualBlockStatus(frame,body,image,nativeSection){count();');
  const mod=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','count',code+'\nreturn {ordinaryVisualPageComplete,ordinaryVisualPageEvidence,inspect:typeof inspectOrdinaryVisualPage==="function"?inspectOrdinaryVisualPage:null};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,()=>count++);
  const a1=fixture(),expected=mod.ordinaryVisualPageEvidence(a1.page,a1.frame,a1.body,a1.image,a1.elapsedMs,a1.stages);assert.equal(mod.ordinaryVisualPageComplete(a1.frame,a1.body,a1.image),true);assert.equal(count,2);
  assert.equal(typeof mod.inspect,'function','combined single observation needed rather than two full classifications');count=0;

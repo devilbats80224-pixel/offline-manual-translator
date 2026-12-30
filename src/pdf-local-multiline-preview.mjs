@@ -443,6 +443,14 @@ export function ordinaryWhiteParagraphCandidates(readings){
  const grouped=[];for(let i=0;i<readings.length;i++){const a=readings[i],b=readings[i+1];if(adjacentWhiteRows(a,b)){grouped.push([a,b]);i++;}else grouped.push([a]);}return grouped;
 }
 const ordinaryVisualSceneGeometry=new WeakMap(),ordinaryWhiteSceneVacancy=new WeakMap();
+// Only the independently current ordinary scene can admit a large authored
+// heading. Its actual viewport/crop, SHOW and target geometry still bound
+// the work. Keep the legacy/strict local source height and reject degenerate
+// source heights (not an excuse to infer a damaged printed line).
+export function ordinaryLocalSourceLineHeightAllowed(box,ordinaryScene){
+ return Number.isFinite(box?.h)&&box.h>=6&&(ordinaryScene?ordinaryScene.current()===true:box.h<=20);
+}
+
 export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section,sourceSession,page,edition,list,OPS,before,host,viewport,cleanProof,protectedBoxes,createCanvas,current,onStage,ordinarySingleDraw=false}={}){
  const made=[],note=p=>{try{onStage?.('white-paragraph-'+p);}catch{}},hold=p=>{note(p+'-held');return null;};
  try{
@@ -462,7 +470,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   const typed=readings.length===1&&typedFigureSource(readings[0].source);
   const selected=[],ids=[],lines=[],members=[];
   for(const reading of readings){
-   const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||!ordinaryScene&&unit.boxes.length>6||unit.boxes.some(b=>b.noOverlay||!b.text||b.h<6||b.h>20)||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
+   const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||!ordinaryScene&&unit.boxes.length>6||unit.boxes.some(b=>b.noOverlay||!b.text||!ordinaryLocalSourceLineHeightAllowed(b,ordinaryScene))||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
    const row={reading,member,lines:[]};members.push(row);
    for(const [i,b] of unit.boxes.entries()){
     let q=scope(b),identity=compileNativeMicroUnitIdentity(b.text),refusal,detail,m=identity&&matchBoundedNativeLineShows(trace.out,q,b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});if((typed||ordinaryScene)&&m?.length===0&&refusal==='m7'&&detail==='n10'&&member.current()){const shifted=matchOwnedShiftedNativeLineShows(trace.out,q,b,raw.items,member.lines[i]);if(shifted){q=shifted.scope;m=shifted.matches;}}if(!identity||identity.unitCount>0||m?.length!==1)return hold('show-match');
