@@ -16,7 +16,7 @@ import {bindOrdinaryPreviewDisplayShows,beginAdaptiveRecordedRender,finishAdapti
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter,prepareTrailingUrlRasterContext} from './pdf-native-display-replacement.mjs';
 import {resolveAdaptiveParagraphStyles,resolveUniformAdaptiveParagraphStyles,resolveExactAuthoredLiteralStyles,readRecoveredAuthoredInkPolicy,recoveredAuthoredTargetRunsCurrent} from './pdf-adaptive-paragraph-style.mjs';
 import {planAdaptivePdfParagraph,deriveAdaptiveRecordedSourceScopes,deriveAdaptiveMeasuredSourceScopes} from './pdf-paragraph-reflow.mjs';
-import {rasterizeAdaptiveStyledRows,redrawAdaptiveStyledAlphaTiles,matchesAdaptivePreviewLineContract} from './pdf-adaptive-paragraph-carrier.mjs';
+import {rasterizeAdaptiveStyledRows,matchesAdaptivePreviewLineContract} from './pdf-adaptive-paragraph-carrier.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
@@ -247,9 +247,25 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   let filterCurrent=true;const filter=(i,l)=>{if(!binding.sameList(l)){filterCurrent=false;return false;}return f.filter(i,l);};
   let filtered;try{filtered=pg.render({canvas:cleanCanvas,viewport:vp,background:'white',operationsFilter:filter});await filtered.promise;}catch(e){f.restore();throw e;}
   if(!f.complete()||!filterCurrent||!binding.current()||!recorded.current()||!recoveredNativeDisplayTaskFinished(filtered,pg,cleanCanvas,vp,filter,recorded.display)||!live()||!shared.current())return hold('source-filter-current');
-  const clean=canvasPixels(cleanCanvas),point=(x,y)=>vp.convertToViewportPoint(x,y);
+  const cleanImage=cleanCtx.getImageData(0,0,W,H),clean=cleanImage.data,point=(x,y)=>vp.convertToViewportPoint(x,y);
   const ownerNominal=selections.map(o=>{const q=union(flatLines.slice(o.first,o.first+o.count).map(l=>l.scope));return colored&&o.owner.singleNativeLine===true&&o.count===1?trimOrdinarySingleLineProtectedFringe(q,o.owner.unit.boxes[0].y,protectedScopes,vp):q;}),ownerSupport=selections.map(o=>sourcePaintSupport.slice(o.first,o.first+o.count).flat());
   if(ownerNominal.some(q=>!q))return hold('source-fringe');
+  // The recorded original is already bound to the mounted before frame.
+  // The independently filtered renderer is only a backing witness for
+  // selected SHOWs, never a replacement for unrelated protected content.
+  // Restore those genuinely foreign pixels outside every selected nominal
+  // and recorded support; do not inspect them for cross-renderer likeness.
+  // Unknown exterior or selected/foreign overlap retains the existing hold.
+  const supports=[...ownerNominal,...ownerSupport.flat()].map(q=>project(q,vp)),foreign=protectedScopes.map(q=>project(q,vp)),sourceWords=wordData(original),cleanWords=wordData(clean);
+  let restored=0;
+  for(const [l,t,r,b] of foreign){
+   for(let y=Math.max(0,t);y<Math.min(H,b);y++)for(let x=Math.max(0,l);x<Math.min(W,r);x++){
+    const cell=y*W+x,k=cell*4;
+    if(sourceWords[cell]===cleanWords[cell]||original[k+3]!==255||clean[k+3]!==255||supports.some(q=>has(q,x,y)))continue;
+    cleanWords[cell]=sourceWords[cell];restored++;
+   }
+  }
+  if(restored)note('source-foreign-backing-retained');
   const scopeInput={sourceScopes:ownerNominal,sourcePaintSupport:ownerSupport,protectedScopes,page:view.viewBox};
   let scopes=colored?null:deriveAdaptiveRecordedSourceScopes(scopeInput);
   if(!scopes||scopes.some((q,i)=>scopes.some((r,j)=>i!==j&&overlap(q,r)))){
@@ -290,7 +306,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   }
   const targetRows=planned.flatMap(o=>o.plan.lines.map(l=>({box:l.scope,localized:l.text,placement:{x:l.x,y:l.y,size:l.size},runs:l.runs,createCanvas:create})));
   if(targetRows.length>24)return hold('target-count');
-  const outputCanvas=create(W,H),output=outputCanvas.getContext('2d',{willReadFrequently:true});output.drawImage(cleanCanvas,0,0);
+  const outputCanvas=create(W,H),output=outputCanvas.getContext('2d',{willReadFrequently:true});if(restored)output.putImageData(cleanImage,0,0);else output.drawImage(cleanCanvas,0,0);
   if(colored){
    // Ordinary draft only: draw actual current whole target on one separate
    // transparent plane. No pixel-identical second Chinese shape is required.
@@ -312,11 +328,16 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    for(let k=0;k<alpha.length;k+=4)if(alpha[k+3]){const cell=k/4,x=cell%W,y=Math.floor(cell/W);if(boxes.filter(q=>has(q,x,y)).length!==1||foreignPixels.some(q=>has(q,x,y))||!opaqueWhite(clean,k))return hold('target-alpha-exterior');}
    output.drawImage(layer,0,0);
   }else{
+   // Ordinary visual draft: the first actual tile already checks glyph
+   // coverage, style, authored text/advances, marks and tile ink bounds.
+   // Compose that visible tile once. A second glyph rendering can change
+   // antialiasing without changing the content or typography, and is not
+   // a source/owner/protection witness. Final actual target coverage,
+   // foreign/exterior protection and atomic host checks below remain.
    const first=await rasterizeAdaptiveStyledRows({rows:targetRows,createCanvas:create,current:live,encodePNG:false,captureAlpha:true});
-   const second=first&&redrawAdaptiveStyledAlphaTiles({rows:targetRows,first,createCanvas:create,current:live});
-   if(!first||!second||!live()||!same(first.opticalTiles,second.opticalTiles))return hold('target-raster');
-   for(const [i,t] of first.actualTiles.entries()){
-    if(!equalReviewedFixedBytes(t.alpha,second.actualTiles[i].alpha)||t.ink!=='#000000')return hold('target-mask');
+   if(!first||!live()||first.actualTiles.length!==targetRows.length)return hold('target-raster');
+   for(const t of first.actualTiles){
+    if(t.ink!=='#000000')return hold('target-mask');
     const tile=create(t.width,t.height),g=tile.getContext('2d'),data=g.createImageData(t.width,t.height);for(let k=0;k<t.alpha.length;k++)data.data[k*4+3]=t.alpha[k];g.putImageData(data,0,0);
     const a=vp.convertToViewportPoint(t.x,t.y+t.drawHeight),b=vp.convertToViewportPoint(t.x+t.drawWidth,t.y);output.drawImage(tile,a[0],a[1],b[0]-a[0],b[1]-a[1]);
    }

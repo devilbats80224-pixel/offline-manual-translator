@@ -1,3 +1,5 @@
+import {exactSelectedSourceDelta,reconcileRetainedSelectedSourceCrop} from './ordinary-selected-source-delta.mjs';
+import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {currentSelectedLabelTarget} from './ordinary-selected-label-targets.mjs';
 // Exact ordinary draft-only source crop. Keep advance and unrelated paint;
@@ -11,7 +13,6 @@ import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from '
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(a,b)=>a[0]>=b[0]&&a[1]>=b[1]&&a[2]<=b[2]&&a[3]<=b[3];
-const contains=(q,x,y)=>q[0]<=x&&x<q[2]&&q[1]<=y&&y<q[3];
 const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const freezes=a=>Object.freeze(a.slice());
 const compact=s=>s.normalize('NFC').replace(/\s/gu,'');
@@ -52,13 +53,23 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
   if(!live())return null;note('source-ready');
   const localViewport=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;try{task=a.page.render({canvas:clean,viewport:localViewport,background:'white',operationsFilter:filter});note('local-render-start');task.onContinue=continueRender=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){continueRender();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;note('local-render-end');}finally{alpha?.restore();}
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,localViewport,filter,display)||!live()||!a.terminal())return hold('renderer');
-  const next=g.getImageData(0,0,w,h).data;let changed=0;
-  for(let i=0;i<next.length;i+=4){if(eq(old.subarray(i,i+4),next.subarray(i,i+4)))continue;const x=L+i/4%w,y=T+Math.floor(i/4/w);
-   if(!supports.some(q=>contains(q,x,y))||protectedPixels.some(q=>contains(q,x,y))||next[i+3]!==255)return hold('foreign-pixel');changed++;
+  let next=g.getImageData(0,0,w,h).data,authored=null;
+  let delta=exactSelectedSourceDelta({original:old,clean:next,width:w,height:h,L,T,supports,protectedPixels});
+  if(!delta){
+   // Only the actual selected source SHOW proof can admit a retained
+   // original authored ink/backing reconciliation. Never consume unrelated
+   // independently rasterized pixels or compare any old Chinese target.
+   authored=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:flat,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+   const inkRows=authored?.current()?rows.map(r=>{const colors=r.shows.map(id=>authored.roles.find(x=>x.index===id)?.ink);return colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:r.bounds.map(project),ink:colors[0]}:null;}):[];
+   if(inkRows.length!==rows.length||inkRows.some(r=>!r)||!live()||!a.terminal())return hold('foreign-pixel');
+   delta=reconcileRetainedSelectedSourceCrop({original:old,clean:next,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...protectedPixels,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
+   if(!delta||!authored.current()||!live())return hold('foreign-pixel');
+   const normalized=g.createImageData(w,h);normalized.data.set(delta.pixels);g.putImageData(normalized,0,0);next=g.getImageData(0,0,w,h).data;if(!eq(next,delta.pixels))return hold('normalized-source');
+   note('retained-owner-source-current');
   }
-  if(!changed)return hold('empty');
-  const stamp=new Uint8ClampedArray(next),token=Object.freeze({}),check=()=>{try{return valid=valid&&live()&&binding.current()&&eq(g.getImageData(0,0,w,h).data,stamp);}catch{return valid=false;}};
-  const data=Object.freeze({token,rect:freezes(crop),rows:freezes(rows),selectedRawIndices:freezes(selected),selectedShows:freezes(flat),clean,changed,current:check,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  const changed=delta.changed;
+  const stamp=new Uint8ClampedArray(next),token=Object.freeze({}),check=()=>{try{return valid=valid&&live()&&binding.current()&&(!authored||authored.current())&&eq(g.getImageData(0,0,w,h).data,stamp);}catch{return valid=false;}};
+  const data=Object.freeze({token,rect:freezes(crop),rows:freezes(rows),selectedRawIndices:freezes(selected),selectedShows:freezes(flat),clean,changed,sourceRoleProof:authored,current:check,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   if(!check())return null;proofs.set(token,data);return data;
  }catch{return null;}
 }

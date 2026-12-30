@@ -249,10 +249,12 @@ test('composed Save first refusal distinguishes actual nonselected page graph fr
  const many=await load();for(let i=0;i<513;i++)many.context.register(many.context.obj(i));
  const crowded=await many.save({useObjectStreams:false});
  assert.equal(await run({...args,output:crowded}),false);assert.deepEqual(stages.splice(0),['graph-bound']);assert.equal(opens,0);
- assert.deepEqual(bounds.splice(0),[{reason:'object-inventory',candidateBytes:candidate.length,outputBytes:crowded.length,stampCount:0}]);
+ assert.deepEqual(bounds.splice(0),[{reason:'object-inventory',candidateBytes:candidate.length,outputBytes:crowded.length,stampCount:0,inventoryKind:'output-object-count-or-budget'}]);
+ const shared=await load();for(const page of shared.getPages())page.drawRectangle({x:2,y:2,width:1,height:1});
+ const sharedBytes=await shared.save({useObjectStreams:false});assert.equal(await run({...args,output:sharedBytes}),false);assert.deepEqual(stages.splice(0),['graph-bound']);assert.equal(opens,0);assert.deepEqual(bounds.splice(0),[{reason:'object-inventory',candidateBytes:candidate.length,outputBytes:sharedBytes.length,stampCount:0,inventoryKind:'output-shared-content-ref'}]);
  const detail={reason:'stream-bound',candidateBytes:100,outputBytes:200,stampCount:1};
  assert.deepEqual(reviewedSingletonReopenBoundDiagnostic(detail),detail);
- for(const x of [null,{...detail,reason:'raw-id'},{...detail,candidateBytes:-1},{...detail,stampCount:513},{...detail,path:'foreign'},Object.defineProperty({...detail},'reason',{get(){throw Error('getter');}})])assert.equal(reviewedSingletonReopenBoundDiagnostic(x),null);
+ for(const x of [null,{...detail,reason:'raw-id'},{...detail,candidateBytes:-1},{...detail,stampCount:513},{...detail,path:'foreign'},{...detail,inventoryKind:'output-shared-content-ref'},{...detail,reason:'object-inventory',inventoryKind:'private raw object' },Object.defineProperty({...detail},'reason',{get(){throw Error('getter');}})])assert.equal(reviewedSingletonReopenBoundDiagnostic(x),null);
 
  const foreign=await load();foreign.getPage(1).setCropBox(1,1,20,20);
  assert.equal(await run({...args,output:await foreign.save({useObjectStreams:false})}),false);assert.deepEqual(stages.splice(0),['graph-nonselected-page']);assert.equal(opens,0);

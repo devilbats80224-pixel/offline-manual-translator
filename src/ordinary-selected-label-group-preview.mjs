@@ -39,7 +39,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   made.push(proof.clean);
   const a=await acquireAdaptivePreviewSourcePage(sourceSession,{doc,source,page:section.p,edition});
   if(!a?.current()||!proof.current())return hold('scene');
-  const authored=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+  const authored=proof.sourceRoleProof??await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
   if(!authored?.current())return hold('roles');
   const style=proof.rows.map(r=>{
    const roles=r.shows.map(id=>authored.roles.find(x=>x.index===id));if(roles.some(x=>!x||x.italic||x.ink!==roles[0].ink||x.bold!==roles[0].bold))return null;

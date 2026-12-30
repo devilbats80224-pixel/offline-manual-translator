@@ -59,15 +59,17 @@ function objectSignatureVisitor(objects,selectedRefs,sourceStreamLimit,paintAppe
   trailer:async doc=>{objectStart=nodes;const trailer=[];for(const k of Object.keys(doc.context.trailerInfo).sort()){const v=doc.context.trailerInfo[k];trailer.push([k,v===undefined?null:await visit(v)]);}return textHash(JSON.stringify(trailer));},
   bytes:()=>bytes,nodes:()=>nodes,maxObjectNodes:()=>maxObjectNodes};
 }
-async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null,certifiedBudget=null){
+async function objectInventory(doc,selectedPage,sourceStreamLimit,paintAppend=false,refLimit=maxRefs,withinBudget=()=>true,privateRoleGraph=null,privateOmissionGraph=null,certifiedBudget=null,onInventoryRefusal=null){
+ const refuse=kind=>{onInventoryRefusal?.(kind);return null;};
  const selectedPages=Array.isArray(selectedPage)?selectedPage:[selectedPage];
- if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return null;
+ if(doc.getPageCount()<1||doc.getPageCount()>24||selectedPages.some(p=>p<1||p>doc.getPageCount())||doc.context.trailerInfo.Encrypt!==undefined)return refuse('page-or-encryption-bound');
  const entries=doc.context.enumerateIndirectObjects(),objects=new Map(entries.map(([r,o])=>[key(r),o]));
- if(entries.length!==objects.size||entries.length>refLimit||!entries.length||!withinBudget())return null;
+ if(entries.length!==objects.size||entries.length>refLimit||!entries.length||!withinBudget())return refuse('object-count-or-budget');
  const pages=doc.getPages(),pageRefs=pages.map(p=>key(p.ref)),selected=pages[selectedPages[0]-1],selectedRef=key(selected.ref),contents=contentInfo(doc,selected,paintAppend?16:8);
  const selections=new Map(selectedPages.map(p=>[p,{ref:pageRefs[p-1],contents:contentInfo(doc,pages[p-1],paintAppend?16:8),resources:pages[p-1].node.Resources()}]));
- if(new Set(pageRefs).size!==pages.length||!contents)return null;
- for(const [n,selection] of selections){if(!selection.contents)return null;for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,selectedPages.includes(i+1)&&paintAppend?16:8);if(!other||other.refs.some(r=>selection.contents.refs.includes(r))||selection.contents.container&&other.container===selection.contents.container)return null;}}
+ if(new Set(pageRefs).size!==pages.length)return refuse('duplicate-page-ref');
+ if(!contents)return refuse('selected-content-bound');
+ for(const [n,selection] of selections){if(!selection.contents)return refuse('selected-content-bound');for(const [i,p] of pages.entries())if(i!==n-1){const other=contentInfo(doc,p,selectedPages.includes(i+1)&&paintAppend?16:8);if(!other)return refuse('other-content-bound');if(other.refs.some(r=>selection.contents.refs.includes(r)))return refuse('shared-content-ref');if(selection.contents.container&&other.container===selection.contents.container)return refuse('shared-content-container');}}
  let atKey=null,atStream=0;const streamRecords=new Map(),digest=privateRoleGraph?async b=>{
   if(!reviewedFixedBytes(b))throw Error('stream-bound');
   const prior=privateRoleGraph.prior?.get(atKey);
@@ -267,9 +269,13 @@ export async function proveNativeLogicalRoleCarrierPreservation({clean,cleanSha,
   const live=()=>{try{return valid=valid&&(session?equalReviewedFixedBytes(candidate,b)&&session.live()&&equalReviewedFixedBytes(candidate,b):current()===true&&unchanged(clean,a)&&unchanged(candidate,b));}catch{return valid=false;}};
   if(!live()||!session&&(await hash(a)!==cleanSha||!live()))return hold('source-current');
   const ad=session?null:await PDFDocument.load(a,{updateMetadata:false,throwOnInvalidObject:true}),bd=await PDFDocument.load(b,{updateMetadata:false,throwOnInvalidObject:true,...(session?{parseSpeed:maxRefs}:{})});
-  const old=session?.old??await objectInventory(ad,selectedPage,a.length,true),now=await objectInventory(bd,selectedPage,a.length+8*contentBytes,true,maxRefs,()=>valid,session?{prior:old.streamRecords,oldRefs:new Set([...old.signatures.keys(),'trailer'])}:null);
+  let sourceInventoryRefusal=null,outputInventoryRefusal=null;
+  const old=session?.old??await objectInventory(ad,selectedPage,a.length,true,maxRefs,()=>true,null,null,null,k=>sourceInventoryRefusal=k);
   if(!live())return hold('source-current');
-  if(!old||!now)return hold('object-inventory');
+  if(!old)return hold('object-inventory',sourceInventoryRefusal&&'source-'+sourceInventoryRefusal);
+  const now=await objectInventory(bd,selectedPage,a.length+8*contentBytes,true,maxRefs,()=>valid,session?{prior:old.streamRecords,oldRefs:new Set([...old.signatures.keys(),'trailer'])}:null,null,null,k=>outputInventoryRefusal=k);
+  if(!live())return hold('source-current');
+  if(!now)return hold('object-inventory',outputInventoryRefusal&&'output-'+outputInventoryRefusal);
   if(!same(old.pageRefs,now.pageRefs)||old.selectedRef!==now.selectedRef||old.trailerSHA!==now.trailerSHA)return hold('page-tree-or-trailer');
   if(!(old.resources instanceof PDFDict)||!(now.resources instanceof PDFDict))return hold('resource-dictionary');
   for(const [ref,digest] of old.signatures)if(now.signatures.get(ref)!==digest)return hold(ref===old.selectedRef?'selected-page-metadata':'original-object-changed',ref===old.selectedRef?'selected-page':old.pageRefs.includes(ref)?'nonselected-page':'original-object');

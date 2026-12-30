@@ -1,3 +1,5 @@
+import {reconcileRetainedSelectedSourceCrop} from './ordinary-selected-source-delta.mjs';
+import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 // Visual draft only. Exact recovered run-in source membership plus one
 // actual local selected-SHOW clean plane and natural complete target.
@@ -51,7 +53,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
-  let retainedForeign=0;
+  let retainedForeign=0,foreignHeld=false,fallbackRoles=null;
   for(let k=0;k<cleaned.length;k+=4){
    if(eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
    const x=L+k/4%w,y=T+Math.floor(k/4/w),inSupport=supports.some(q=>contains(q,x,y)),foreign=blocked(x,y);
@@ -60,8 +62,18 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    // every selected SHOW, protected by current independent scene geometry,
    // and the host is not modified. In overlap, only a known unchanged white original pixel can be retained; never remove an original protected ink pixel.
    if(proof.exactLocalVisual&&foreign&&(!inSupport||white(original.data,k)&&eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4)))){retainedForeign++;continue;}
-   if(!inSupport||foreign||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){return hold('foreign-source-pixel');}
+   if(!inSupport||foreign||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){foreignHeld=true;break;}
    base.set(cleaned.subarray(k,k+4),k);removed++;
+  }
+  if(foreignHeld||!removed){
+   fallbackRoles=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+   const inkRows=fallbackRoles?.current()?proof.rows.map(r=>{const actual=r.shows.map(id=>trace.out.find(x=>x.i===id)),colors=r.shows.map(id=>fallbackRoles.roles.find(x=>x.index===id)?.ink);return actual.every(x=>x?.bounds)&&colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:actual.map(x=>project(x.bounds)),ink:colors[0]}:null;}):[];
+   if(inkRows.length!==proof.rows.length||inkRows.some(r=>!r)||!live()||a.terminal()!==true)return hold(foreignHeld?'foreign-source-pixel':'empty');
+   const delta=reconcileRetainedSelectedSourceCrop({original:original.data,clean:cleaned,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...hard,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
+   if(!delta||!fallbackRoles.current()||!live())return hold(foreignHeld?'foreign-source-pixel':'empty');
+   base.set(prior.data);removed=0;
+   for(let k=0;k<delta.pixels.length;k+=4){if(eq(delta.pixels.subarray(k,k+4),original.data.subarray(k,k+4)))continue;if(!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');base.set(delta.pixels.subarray(k,k+4),k);removed++;}
+   retainedForeign=delta.ignoredExteriorPixels;note('retained-owner-source-current');
   }
   if(!removed)return hold('empty');note('selected-clean-current');
   const layer=make(),ctx=layer.getContext('2d',{willReadFrequently:true}),measure=(text,size,s)=>{ctx.font=(s.bold?'bold ':'')+(s.italic?'italic ':'')+(size*viewport.scale)+'px '+font;const m=ctx.measureText(text);return {width:m.width/viewport.scale,left:m.actualBoundingBoxLeft/viewport.scale,right:m.actualBoundingBoxRight/viewport.scale,ascent:m.actualBoundingBoxAscent/viewport.scale,descent:m.actualBoundingBoxDescent/viewport.scale};};
@@ -104,12 +116,12 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const mask=ctx.getImageData(0,0,w,h).data,counts=members.map(()=>0),output=host.createImageData(w,h);output.data.set(base);
   for(let k=0;k<mask.length;k+=4){const alpha=mask[k+3];if(!alpha)continue;const x=L+k/4%w,y=T+Math.floor(k/4/w),m=members.flatMap((qs,i)=>qs.some(q=>contains(q,x,y))?[i]:[]);if(m.length!==1||blocked(x,y)||!white(base,k))return hold('foreign-target-pixel');counts[m[0]]++;for(let c=0;c<3;c++)output.data[k+c]=Math.round((mask[k+c]*alpha+255*(255-alpha))/255);}
   if(counts.some(n=>n<30)||!live()||!eq(host.getImageData(L,T,w,h).data,prior.data))return hold('current');
-  const stamp=output.data.slice(),priorStamp=prior.data.slice(),readbackCurrent=()=>{try{return live()&&links.current()&&eq(host.getImageData(L,T,w,h).data,stamp);}catch{return false;}};
-  const preparedCurrent=()=>{try{return live()&&links.current()&&eq(output.data,stamp)&&eq(host.getImageData(L,T,w,h).data,priorStamp);}catch{return false;}};
+  const stamp=output.data.slice(),priorStamp=prior.data.slice(),readbackCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(host.getImageData(L,T,w,h).data,stamp);}catch{return false;}};
+  const preparedCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(output.data,stamp)&&eq(host.getImageData(L,T,w,h).data,priorStamp);}catch{return false;}};
   const placements=supplement?[Object.freeze({ordinal:proof.members[0],ordinals:proof.members,source:proof.source,target:proof.target,boxes:Object.freeze(members[0].map(q=>Object.freeze(q.slice()))),size:plan.size})]:proof.members.map((o,i)=>Object.freeze({ordinal:o,source:sources[i],target:targets[i],boxes:Object.freeze(members[i].map(q=>Object.freeze(q.slice()))),size:plan.size}));
   const owned=[];for(let k=0;k<stamp.length;k+=4)if(mask[k+3]||!eq(priorStamp.subarray(k,k+4),stamp.subarray(k,k+4)))owned.push([k,stamp[k],stamp[k+1],stamp[k+2],stamp[k+3]]);
   let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
-   const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
+   const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||fallbackRoles&&!fallbackRoles.current()||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
   };
   note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,retainedForeign,plan});

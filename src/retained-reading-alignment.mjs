@@ -89,6 +89,11 @@ function groupsForRow(edition,page,row){
  for(const g of groups)for(const k of g.indices)counts.set(k,(counts.get(k)??0)+1);
  return groups.filter(g=>g.indices.every(k=>counts.get(k)===1&&row.unresolved[k]===true));
 }
+// Exact existing historical reading/group membership is a denial-only
+// input to fresh inference, even when a current projection is held.
+export function retainedMissingReadingExclusions({edition,page,row}={}){
+ return new Set(groupsForRow(edition,page,row).flatMap(g=>g.indices));
+}
 export function projectRetainedDraftAlignmentPage({edition,page,row,blocked=()=>false}={}){
  if(typeof blocked!=='function')return row;
  const allowed=groupsForRow(edition,page,row).filter(g=>g.indices.every(k=>!blocked(page,k)));

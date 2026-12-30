@@ -19,7 +19,7 @@ test('actual PDF-lib normalized multi-page paint shares q/Q and rejects; append-
  const source=await invented(),sha=H(source),old=await load(source);
  for(const i of [0,1])old.getPage(i).drawRectangle({x:10,y:10,width:2,height:2,color:rgb(1,1,1)});
  const bad=await old.save(),badDoc=await load(bad),r=badDoc.getPages().map(p=>refs(badDoc,p));assert.equal(r[0].filter(x=>r[1].includes(x)).length,2);
- let reason;assert.equal(await proveNativeLogicalRoleCarrierPreservation({clean:source,cleanSha:sha,candidate:bad,selectedPage:1,current:()=>true,onRefusal:s=>reason=s}),null);assert.equal(reason,'object-inventory');
+ let reason,inventory;assert.equal(await proveNativeLogicalRoleCarrierPreservation({clean:source,cleanSha:sha,candidate:bad,selectedPage:1,current:()=>true,onRefusal:(s,k)=>{reason=s;inventory=k;}}),null);assert.equal(reason,'object-inventory');assert.equal(inventory,'output-shared-content-ref');
  const doc=await load(source),assembly=appendOwnedGenericPagePaint(doc,rows(1,2));assert.ok(assembly);assert.equal(assembly.paintAuthority,false);assert.equal(readOwnedGenericPagePaint(assembly),null);
  let active=true;const token=await sealOwnedGenericPagePaint({assembly,candidate:source,candidateSha:sha,current:()=>active});assert.ok(token);
  const proof=readOwnedGenericPagePaint(token),out=proof.readOutput();assert.deepEqual(proof.pages.map(p=>p.page),[1,2]);assert.equal(proof.outputSHA,H(out));assert.equal(proof.candidateSHA,sha);

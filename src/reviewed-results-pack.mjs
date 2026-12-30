@@ -387,7 +387,7 @@ export function completedVisualFrameReadingStamp(row,{image=false}={}){
  }catch{return null;}
 }
 const completedFrameKeys=new Set(['schema','edition','rawBytes','recipe','page','complete','sourceOnly','automaticStore','paintAuthority','saveAuthority','placementIncomplete','geometry','width','height','bodySHA','imageSHA','beforeSHA','afterSHA','before','after','captureRecipe','packageSHA','beforeCaptureSHA','afterCaptureSHA','rows','layout','overflow','localCapture','retainedCombinedProofSHA','retainedSearchableProofSHA','retainedSearchProofSHA']);
-const privateFrameChecks=new WeakMap(),privateGraphicRows=new WeakMap();
+const privateFrameChecks=new WeakMap(),privateCompletedSnapshots=new WeakMap();
 function immutableSourceDerivedProof(q){
  if(!q)return null;
  // Freeze the private genuine body itself, retaining its WeakMap marker;
@@ -541,30 +541,55 @@ export function readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,se
   return live()?Object.freeze({body,image,current:live}):null;
  }catch{return null;}
 }
+// Verify the immutable installed f/pack once, independently of any current
+// caller receipt. Decoded PNGs stay private and are never issued directly.
+// A separate Promise per canonical page coalesces concurrent first reads;
+// mutable local records/caller fixtures cannot populate this cache.
+function privateCompletedFrameSnapshot(f,pack){
+ if(!privateInstalledFrames.has(f)||!privateInstalledPacks.has(pack))return null;
+ const old=privateCompletedSnapshots.get(f);
+ if(old)return old.pack===pack?old.promise:null;
+ const promise=(async()=>{try{
+  if(!digest.test(pack.nativeSkeletonSHA??'')||await nativeSkeletonDigest(pack)!==pack.nativeSkeletonSHA)return null;
+  const parsed=validateCompletedVisualFrameRecord(f,pack);
+  if(!parsed)return null;
+  const {bodyStamp,imageStamp,before,after}=parsed;
+  const hashes=await Promise.all([asBytes(bodyStamp),asBytes(imageStamp),before,after].map(hashBytes));
+  if(!exactArray(hashes,[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA]))return null;
+  const rows=parsed.rows===null?null:frozenTree(parsed.rows),page=f.page;
+  const sourceProof=f.retainedSearchableProofSHA??f.retainedCombinedProofSHA??(pack.sourceWordmarkCaptionReview?.page===page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined);
+  // Only after full canonical PNG/reading proof may the exact installed
+  // source-derived graphic search receipt append its selectable rows.
+  const image=readSourceDerivedPage(pack,page,f)?.images??readReceipt(pack.images)[page-1];
+  const graphicRows=frozenTree(rows===null?[]:readRetainedGraphicSearchRows({pack,frame:f,image,bodyRows:rows,sourceDerivedProofSHA:sourceProof}));
+  return Object.freeze({bodyStamp,imageStamp,before,after,geometry:frozenTree(parsed.geometry),geometryStamp:JSON.stringify(parsed.geometry),bodyRows:rows,rows:rows===null?null:frozenTree([...rows,...graphicRows]),graphicRows,layout:frozenTree(parsed.layout),overflow:frozenTree(parsed.overflow),sourceProof,concealedOrdinals:frozenTree(parsed.concealedOrdinals??[]),sourcePhotoOnly:parsed.sourcePhotoOnly===true});
+ }catch{return null;}})();
+ privateCompletedSnapshots.set(f,{pack,promise});
+ return promise;
+}
 export async function readBundledCompletedVisualFrame(prior,page,{current,body,image,geometry}={}){
  try{
   const issued=completedVisualFrames.get(prior),f=issued?.records.get(page);
   if(!f||typeof current!=='function'||prior.revision!==issued.recipe)return null;
   const {pack,edition,recipe}=issued,expectedBody=prior.body[page-1],expectedImage=prior.images[page-1];
   body=body??expectedBody;image=image??expectedImage;geometry=geometry??pack.nativeSkeleton?.[page-1]?.view;
-  if(!current()||!digest.test(pack.nativeSkeletonSHA??'')||await nativeSkeletonDigest(pack)!==pack.nativeSkeletonSHA||!current())return null;
-  const parsed=validateCompletedVisualFrameRecord(f,pack,{body,image,geometry});
-  if(!parsed||!current()||completedVisualFrameReadingStamp(expectedBody)!==parsed.bodyStamp||completedVisualFrameReadingStamp(expectedImage,{image:true})!==parsed.imageStamp)return null;
-  const bodyStamp=parsed.bodyStamp,imageStamp=parsed.imageStamp,geometryStamp=JSON.stringify(parsed.geometry),before=parsed.before,after=parsed.after;
-  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&completedVisualFrames.get(prior)===issued&&prior.revision===recipe&&prior.body[page-1]===expectedBody&&prior.images[page-1]===expectedImage&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&completedVisualFrameReadingStamp(expectedBody)===bodyStamp&&completedVisualFrameReadingStamp(expectedImage,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(geometry))===geometryStamp;}catch{return valid=false;}};
-  const hashes=await Promise.all([asBytes(bodyStamp),asBytes(imageStamp),before,after].map(hashBytes));
-  if(!live()||!exactArray(hashes,[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA]))return null;
-  const beforeSeal=before.slice(),afterSeal=after.slice(),byteCurrent=()=>{try{return valid=valid&&live()&&sameBytes(before,beforeSeal)&&sameBytes(after,afterSeal);}catch{return valid=false;}};
-  const {rows,layout,overflow}=parsed;
-  // Body-only archive transport remains unchanged. Only the exact installed
-  // source-derived graphic search receipt, after both PNG digests pass, may
-  // append selectable graphic text to the visual draft export carrier.
-  const sourceProof=f.retainedSearchableProofSHA??f.retainedCombinedProofSHA??(pack.sourceWordmarkCaptionReview?.page===page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined);
-  let graphicRows=rows===null?[]:privateGraphicRows.get(f);
-  if(graphicRows===undefined){graphicRows=frozenTree(readRetainedGraphicSearchRows({pack,frame:f,image,bodyRows:rows,sourceDerivedProofSHA:sourceProof}));if(privateInstalledPacks.has(pack)&&privateInstalledFrames.has(f))privateGraphicRows.set(f,graphicRows);}
-
-  const receipt= Object.freeze({page,edition,recipe,rawBytes:pack.rawBytes,width:f.width,height:f.height,geometry:frozenTree(parsed.geometry),before,after,beforeSHA:f.beforeSHA,afterSHA:f.afterSHA,rows:rows===null?null:frozenTree([...rows,...graphicRows]),bodyRows:rows===null?null:frozenTree(rows),graphicRows:frozenTree(graphicRows),layout:frozenTree(layout),overflow:frozenTree(overflow),current:byteCurrent,...(f.retainedCombinedProofSHA!==undefined?{visualOnly:rows===null,searchable:rows!==null}:{}),sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,saveVerified:false});
-  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals??[],sourcePhotoOnly:parsed.sourcePhotoOnly===true,current:byteCurrent});
+  if(!current())return null;
+  const parsed=await privateCompletedFrameSnapshot(f,pack);
+  if(!parsed||!current())return null;
+  const {bodyStamp,imageStamp,geometryStamp}=parsed;
+  // Mutable active receipt inputs are checked against the immutable
+  // verified snapshot, not re-proved against every source/PNG row. The
+  // normal renderer remains available for genuinely changed layouts.
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&completedVisualFrames.get(prior)===issued&&prior.revision===recipe&&prior.body[page-1]===expectedBody&&prior.images[page-1]===expectedImage&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&(body===expectedBody||completedVisualFrameReadingStamp(expectedBody)===bodyStamp)&&(image===expectedImage||completedVisualFrameReadingStamp(expectedImage,{image:true})===imageStamp)&&JSON.stringify(completedVisualFrameGeometry(geometry))===geometryStamp;}catch{return valid=false;}};
+  if(!live())return null;
+  const before=parsed.before.slice(),after=parsed.after.slice();
+  // Each lease owns its own exposed bytes. Compare them to the private
+  // canonical snapshot (anti-tamper only, not an original-vs-target quality
+  // gate); observed mutation or stale input cannot revive this lease.
+  const byteCurrent=()=>{try{return valid=valid&&live()&&sameBytes(before,parsed.before)&&sameBytes(after,parsed.after);}catch{return valid=false;}};
+  const {rows,bodyRows,graphicRows,layout,overflow,sourceProof}=parsed;
+  const receipt=Object.freeze({page,edition,recipe,rawBytes:pack.rawBytes,width:f.width,height:f.height,geometry:parsed.geometry,before,after,beforeSHA:f.beforeSHA,afterSHA:f.afterSHA,rows,bodyRows,graphicRows,layout,overflow,current:byteCurrent,...(f.retainedCombinedProofSHA!==undefined?{visualOnly:rows===null,searchable:rows!==null}:{}),sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,saveVerified:false});
+  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals,sourcePhotoOnly:parsed.sourcePhotoOnly,current:byteCurrent});
   return receipt;
  }catch{return null;}
 }

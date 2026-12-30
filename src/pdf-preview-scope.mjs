@@ -1,5 +1,5 @@
 import {captureOrdinarySupplementVisualBody} from './ordinary-complete-supplement-source.mjs';
-import {ordinaryVisualBodyCoverage,ordinaryVisualPageComplete} from './ordinary-visual-completion.mjs';
+import {ordinaryVisualBodyCoverage,inspectOrdinaryVisualPage} from './ordinary-visual-completion.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
@@ -884,12 +884,13 @@ export function captureOrdinaryMixedNativeReuse({job,reservation,frames,protecte
   const lease=draftSaveLeases.get(reservation),doc=job?.doc;
   if(!doc||!lease||lease.doc!==doc||lease.job!==job||savePreviewReservation!==lease.reservation||!lease.drained()||!lease.current()||activePreviewExports.size||typeof current!=='function'||!current()||!Array.isArray(frames)||!Array.isArray(protectedSourcePages)||protectedSourcePages.some(p=>!Number.isSafeInteger(p)||p<1||p>doc.sections.length))return null;
   const selected=[];
-  for(const f of frames){const p=f?.page,body=job.sections[p-1],image=job.imageSections[p-1];if(!Number.isSafeInteger(p)||p<1||p>doc.sections.length||protectedSourcePages.includes(p)||!isCapturedVisualDraftFrame(f)||f.sourceSHA!==doc.fileDigest||f.saveVerified!==false||f.partial===true||!Array.isArray(f.overflow)||f.overflow.length||!ordinaryVisualPageComplete(f,body,image))continue;
-   if(selected.some(r=>r.page===p))return null;selected.push({page:p,frame:f,body,image,section:doc.sections[p-1]});}
+  for(const f of frames){const p=f?.page,body=job.sections[p-1],image=job.imageSections[p-1];if(!Number.isSafeInteger(p)||p<1||p>doc.sections.length||protectedSourcePages.includes(p)||!isCapturedVisualDraftFrame(f)||f.sourceSHA!==doc.fileDigest||f.saveVerified!==false||f.partial===true||!Array.isArray(f.overflow)||f.overflow.length)continue;
+   const inspection=inspectOrdinaryVisualPage({page:p,frame:f,body,image});if(!inspection.complete||!inspection.current())continue;
+   if(selected.some(r=>r.page===p))return null;selected.push({page:p,frame:f,body,image,section:doc.sections[p-1],inspection});}
   if(!selected.length)return null;
   const pages=Object.freeze(selected.map(r=>r.page).sort((a,b)=>a-b)),edition=doc.fileDigest,token=Object.freeze({});let valid=true;
   const sharedCurrent=()=>{try{return valid=valid&&current()&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&!activePreviewExports.size&&job.doc===doc&&doc.fileDigest===edition;}catch{return valid=false;}};
-  const rowCurrent=r=>{try{return valid=valid&&doc.sections[r.page-1]===r.section&&job.sections[r.page-1]===r.body&&job.imageSections[r.page-1]===r.image&&ordinaryVisualPageComplete(r.frame,r.body,r.image);}catch{return valid=false;}};
+  const rowCurrent=r=>{try{return valid=valid&&doc.sections[r.page-1]===r.section&&job.sections[r.page-1]===r.body&&job.imageSections[r.page-1]===r.image&&r.inspection.current();}catch{return valid=false;}};
   const pageCurrent=page=>{const r=selected.find(x=>x.page===page);return !!r&&sharedCurrent()&&rowCurrent(r);};
   const live=()=>sharedCurrent()&&selected.every(rowCurrent);
   if(!sharedCurrent())return null;const value=Object.freeze({token,pages,current:live,pageCurrent});ordinaryMixedNativeReuses.set(token,{doc,value});return value;

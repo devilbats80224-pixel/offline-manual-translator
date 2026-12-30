@@ -1,3 +1,4 @@
+import {selectCurrentIntactOrdinaryReading} from './ordinary-current-intact-reading.mjs';
 // Ordinary draft-only placement for exact authenticated recovered readings.
 // One selected-only source render, retained actual source/host pixels. No
 // mutation of raw native rows, learning, native worker/save authority.
@@ -116,7 +117,13 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    if(grouped.has(i)||selectedOrdinals&&!selectedOrdinals.includes(i))continue;
    const token=byUnit.get(u),recovered=prepareExactRecoveredRetainedBodyReading({token,doc,page:section.p,unit:u,terms,current,blocked});
    const old=retained.find(r=>r.indices.length===1&&r.indices[0]===i&&r.disposition==='reading-complete'),direct=ordinary.find(r=>r.ordinal===i),candidate=old?{source:old.source,text:old.target,current:old.current}:direct?{source:direct.source,text:direct.target,current:direct.current}:null;
-   const reading=recovered??prepareExactRetainedIntactReading({doc,section,ordinal:i,unit:u,terms,current,blocked})??(!token&&!u.orig.includes('\ufffd')&&candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
+   const selected=!token?selectCurrentIntactOrdinaryReading({doc,section,ordinal:i,unit:u,body:body?.[section.p-1],direct,terms,current,blocked}):null;
+   // A deliberate current intact source target never has to equal the
+   // historical known phrase. If the current target is invalid/unadmitted,
+   // do not silently paint the older target underneath its reading.
+   const known=selected?.reading||recovered?null:prepareExactRetainedIntactReading({doc,section,ordinal:i,unit:u,terms,current,blocked});
+   if(selected?.present&&!selected.reading){const wanted=body?.[section.p-1]?.result[i],historical=known??(old?candidate:null);if(!historical||historical.text!==wanted||u.tr!==null&&u.tr!==wanted){held.push({ordinal:i,stage:'current-reading-held'});continue;}}
+   const reading=selected?.reading??recovered??known??(!token&&!u.orig.includes('\ufffd')&&candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
    if(!reading)continue;add([i],reading,[gather(i,u,!!recovered)]);
   }
   if(!rows.length)return hold('no-source-owners');

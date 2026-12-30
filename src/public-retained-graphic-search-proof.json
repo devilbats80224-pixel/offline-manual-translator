@@ -3493,6 +3493,53 @@
           ]
         }
       ]
+    },
+    {
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 3,
+      "sourceCaptureSHA": "12a6cdf15102e554bba49677f53a6a770a2f09068ebee74f1c2e271402251219",
+      "beforeSHA": "34aa78265ebfde43562d232a227f909dec82f973cc76cbee86fbd6125fce9c9e",
+      "afterSHA": "5c8e8e57f0245f8e991060845a163cae920cf6fccaa0955921aab5dbf98ecbbf",
+      "captureRecipe": "23698a309ac10d213aea53b6dfc4dac5425e40a31b71393a72251f8cd6a14056",
+      "packageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+      "imageSHA": "a8ab48f32ea470e153b82cd4c3af04e35b551851fa5fa4d304c2acbd920f9fe3",
+      "sourceProofSHA": "23698a309ac10d213aea53b6dfc4dac5425e40a31b71393a72251f8cd6a14056",
+      "priorWhite": true,
+      "regions": [
+        [
+          224,
+          1108,
+          465,
+          1127
+        ]
+      ],
+      "rows": [
+        {
+          "ordinal": 0,
+          "source": "ACETONE",
+          "target": "丙酮（原瓶身標示）",
+          "region": [
+            224,
+            1108,
+            465,
+            1127
+          ],
+          "boxes": [
+            [
+              228,
+              1112,
+              335,
+              1125
+            ]
+          ],
+          "changedInkPixels": [
+            454
+          ],
+          "afterCropRGBASHA": [
+            "929ab4c1ad81eb11682801ead092cd246902a6cbdbc821a324cf286bdb43af30"
+          ]
+        }
+      ]
     }
   ]
 }

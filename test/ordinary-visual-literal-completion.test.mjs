@@ -1,0 +1,26 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {inspectOrdinaryVisualPage} from '../src/ordinary-visual-completion.mjs';
+function inspect(bodyPairs,imagePairs=[]){
+ const section=pairs=>({lines:pairs.map(p=>p[0]),result:pairs.map(p=>p[1]),unresolved:pairs.map(()=>false)});
+ const body=section(bodyPairs),image=section(imagePairs),frame={page:1,sourceSHA:'a'.repeat(64),current:()=>true,rows:bodyPairs.map(([source,translation],rowId)=>({rowId,source,translation,boxes:[[0,rowId*12,10,rowId*12+10]]})),layout:imagePairs.map(([source,translation],i)=>({page:1,state:'image-caption',source,translation,sourceBox:[20,i*12,30,i*12+10]})),overflow:[]};
+ return inspectOrdinaryVisualPage({page:1,frame,body,image});
+}
+test('unchanged readable English body and figure label cannot count as translated merely because their current rows exist',()=>{
+ const r=inspect([['Clean the chamber before reinstalling the cover.','Clean the chamber before reinstalling the cover.'],['Inspect the cover.','檢查蓋板。']],[['Press the Start button.','Press the Start button.'],['Label','標籤']]);
+ assert.equal(r.complete,false);assert.deepEqual(r.evidence.bodyReadingHeld,[0]);assert.deepEqual(r.evidence.imageReadingHeld,[0]);assert.deepEqual(r.evidence.bodyPlaced,[1]);assert.deepEqual(r.evidence.imagePlacementMissing,[]);
+});
+test('authored standalone URL, known model, named brand, numeric notation retain exact source, not a similar unscoped code',()=>{
+ const p=['www.foamtecintlwcc.com','Endura®','Scotch-Brite®','15 mm'].map(s=>[s,s]);const r=inspect(p,p);assert.equal(r.complete,true);assert.deepEqual(r.evidence.bodyReadingHeld,[]);assert.deepEqual(r.evidence.imageReadingHeld,[]);
+ const unknown=inspect([['HT9999','HT9999']],[['Open the valve','Open the valve']]);assert.equal(unknown.complete,false);assert.deepEqual(unknown.evidence.bodyReadingHeld,[0]);assert.deepEqual(unknown.evidence.imageReadingHeld,[0]);
+});
+test('domain reversal or an untranslated English clause holds just the affected current source row',()=>{
+ const r=inspect([['Inspect the VAT valve.','檢查增值稅閥。'],['Clean the chamber before reinstalling the cover.','清潔腔室 Clean the chamber before reinstalling the cover.'],['Clean the chamber.','清理腔室。']],[['Inspect the VAT valve.','檢查增值稅閥。']]);
+ assert.equal(r.complete,false);assert.deepEqual(r.evidence.bodyReadingHeld,[0,1]);assert.deepEqual(r.evidence.imageReadingHeld,[0]);assert.deepEqual(r.evidence.bodyPlaced,[2]);
+ assert.ok(inspect([['Clean the chamber.','清潔腔室。']]).complete);
+ assert.ok(inspect([['Clean the chamber.','清理\n腔室。']]).complete);
+});
+test('actual Fo11 printed supplies-role SKU remains source literal only in its table, not in an independent image',()=>{
+ const pairs=[['Required Supplies:','所需耗材：'],['1 ea.','1 ea.'],['HT4536DS-10','HT4536DS-10'],['UltraSOLV® ScrubPAD','UltraSOLV® 研磨墊'],['1 ea.','1 ea.']];
+ const r=inspect(pairs,[['HT4536DS-10','HT4536DS-10']]);
+ assert.ok(!r.evidence.bodyReadingHeld.includes(2));assert.deepEqual(r.evidence.imageReadingHeld,[0]);
+});

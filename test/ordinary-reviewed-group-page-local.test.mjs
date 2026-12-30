@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {publicReviewedNativeGroupPages} from '../src/public-reconstructed-body-reading.mjs';
+import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
+import * as policy from '../src/ordinary-reviewed-group-source-plan.mjs';
+test('real Fo07 source group page completes independently without hydrating other native pages; strict full source retries only deferred groups',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-07'),known=new Set(publicReviewedNativeGroupPages.filter(x=>x.edition===p.rawSHA).map(x=>x.page)),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(known.has(4));const hydrated=new Set([4]),doc={fileDigest:p.rawSHA,sections:p.nativeSkeleton.map((s,i)=>({...s,p:i+1})),lazyNativeGeometry:true,nativePageHydrated:p=>hydrated.has(p),hydrateAllNativePages(){throw Error('ordinary page must not hydrate full source');}};
+ const prepared=new Set([4,5]),deferred=new Set([4]),plan=policy.planOrdinaryReviewedGroupSource({doc,knownPages:known,prepared,deferred,explicitNativeAll:false});assert.equal(plan.wholeReady,false);assert.equal(plan.deferWholeSource(4),true);assert.equal(plan.canPrepareNativeGroup(4),false);assert.equal(plan.deferWholeSource(5),false);assert.equal(plan.prepared,prepared);
+ const f=await readBundledCompletedVisualFrame(prior,4,{current:()=>hydrated.size===1});assert.ok(f?.current());assert.ok(readVerifiedInstalledVisualArchive(f,{page:4,body:prior.body[3],image:prior.images[3]})?.current());assert.deepEqual([...hydrated],[4]);
+ // Explicit true native Save's real hydration is external to this planner.
+ for(let i=1;i<=p.pages;i++)hydrated.add(i);
+ const ordinary=policy.planOrdinaryReviewedGroupSource({doc,knownPages:known,prepared,deferred,explicitNativeAll:false});assert.equal(ordinary.canPrepareNativeGroup(4),true);assert.equal(ordinary.prepared,prepared);
+ const full=policy.planOrdinaryReviewedGroupSource({doc,knownPages:known,prepared,deferred,explicitNativeAll:true});assert.equal(full.wholeReady,true);assert.equal(full.canPrepareNativeGroup(4),true);assert.equal(full.prepared.has(4),false);assert.equal(full.prepared.has(5),true);assert.equal(prepared.has(4),true);
+});

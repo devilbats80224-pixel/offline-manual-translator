@@ -59,6 +59,47 @@ test('real ordinary two-owner page uses one selected SHOW clean plane and one fi
  assert.ok(changed>50);const current=r.current();assert.equal(current,true);f.body.result[r.placements[0].rowId]='不同譯文';assert.equal(r.current(),false);assert.equal(readOrdinaryFastPagePlacementObservation(evidence),null);f.body.result[r.placements[0].rowId]=r.placements[0].translation;assert.equal(r.current(),false);
  }finally{await f.close();globalThis.ImageData=old;}
 });
+test('ordinary current native owner draws each target only once; another render may have different antialias',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();try{
+ const nativeCreate=f.input.createCanvas,draws=new Map(),targets=f.input.rows.map(r=>r.target);let replayed=0;
+ f.input.createCanvas=(w,h)=>{const c=nativeCreate(w,h),g=c.getContext('2d'),draw=g.fillText.bind(g),read=g.getImageData.bind(g);let repeated=false;
+  g.fillText=(text,...args)=>{if(/\p{Script=Han}/u.test(text)&&targets.some(t=>t.includes(text))){const count=(draws.get(text)??0)+1;draws.set(text,count);if(count>1){repeated=true;replayed++;}}return draw(text,...args);};
+  g.getImageData=(...args)=>{const im=read(...args);if(repeated){const alpha=im.data.findIndex((v,i)=>i%4===3&&v>10&&v<245);if(alpha>=0)im.data[alpha]+=1;}return im;};return c;};
+ const r=await renderOrdinaryDisjointOwnerPage(f.input);
+ assert.ok(r,'valid first target draw held by another rasterization: '+f.stages.join(','));assert.equal(r.placements.length,2);assert.ok(r.current());assert.ok(draws.size>0);assert.equal(replayed,0);assert.equal(r.saveVerified,false);
+ const a=pix(f.input.before),b=pix(f.input.after);for(let y=0;y<450;y++)for(let x=0;x<600;x++)if(y>265||x>330){const k=(y*600+x)*4;assert.deepEqual(b.subarray(k,k+4),a.subarray(k,k+4));}
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+test('ordinary single paint never accepts missing actual current target ink',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();try{
+ const create=f.input.createCanvas,targets=f.input.rows.map(r=>r.target),base=sha(pix(f.input.after));
+ f.input.createCanvas=(w,h)=>{const c=create(w,h),g=c.getContext('2d'),draw=g.fillText.bind(g);g.fillText=(text,...args)=>{if(/\p{Script=Han}/u.test(text)&&targets.some(t=>t.includes(text)))return;return draw(text,...args);};return c;};
+ assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null);assert.ok(f.stages.includes('ordinary-fast-target-raster-held'));assert.equal(sha(pix(f.input.after)),base);
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+test('independently rendered protected foreign label AA does not veto a genuine selected owner transaction',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();try{
+ const real=pix(f.input.before),create=f.input.createCanvas;let pixel=-1,full=0,changed=false;
+ // Actual foreign native label, not an invented coordinate or selected
+ // text: select a genuine opaque grayscale AA pixel of the original label.
+ for(let y=330;y<345&&pixel<0;y++)for(let x=52;x<220;x++){const k=(y*600+x)*4;if(real[k]>20&&real[k]<235&&real[k]===real[k+1]&&real[k]===real[k+2]&&real[k+3]===255){pixel=k;break;}}
+ assert.ok(pixel>=0);
+ f.input.createCanvas=(w,h)=>{const c=create(w,h);if(w===600&&h===450&&++full===2){const g=c.getContext('2d'),read=g.getImageData.bind(g);g.getImageData=(...args)=>{const im=read(...args);if(im.width===600&&im.height===450){for(let j=0;j<3;j++)im.data[pixel+j]+=1;changed=true;}return im;};}return c;};
+ const r=await renderOrdinaryDisjointOwnerPage(f.input);assert.equal(changed,true);assert.ok(r,'known foreign clean-plane AA must not veto selected source: '+f.stages.join(','));assert.equal(r.placements.length,2);assert.ok(r.current());assert.equal(r.saveVerified,false);assert.ok(f.stages.includes('ordinary-fast-source-foreign-backing-retained'));
+ const got=pix(f.input.after);for(let y=266;y<450;y++)for(let x=0;x<600;x++){const k=(y*600+x)*4;assert.deepEqual(got.subarray(k,k+4),real.subarray(k,k+4));}
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+test('ordinary selected clean still refuses unknown exterior or real selected protected overlap',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;try{
+ for(const kind of ['unknown-exterior','selected-overlap']){const f=await fixture();try{
+ const create=f.input.createCanvas,base=sha(pix(f.input.after));let full=0;
+ if(kind==='selected-overlap')f.input.protectedBoxes=[[49,35,300,70]];
+ else f.input.createCanvas=(w,h)=>{const c=create(w,h);if(w===600&&h===450&&++full===2){const g=c.getContext('2d'),read=g.getImageData.bind(g);g.getImageData=(...args)=>{const im=read(...args);if(im.width===600&&im.height===450)im.data.set([0,0,0,255],0);return im;};}return c;};
+ assert.equal(await renderOrdinaryDisjointOwnerPage(f.input),null,kind);assert.equal(sha(pix(f.input.after)),base);assert.equal(f.stages.includes('ordinary-fast-source-foreign-backing-retained'),false);
+ assert.equal(f.stages.at(-1),kind==='selected-overlap'?'ordinary-fast-source-pixel-scope-held':'ordinary-fast-source-exterior-held');
+ }finally{await f.close();}}
+ }finally{globalThis.ImageData=old;}
+});
 test('ordinary local receipt counts the exact half-open region union, not overlapping rectangles twice',()=>{
  const width=12,height=9,original=new Uint8ClampedArray(width*height*4).fill(255),rendered=original.slice();
  for(let i=0;i<width*height;i++)if(i%3!==0)rendered[i*4]=i;

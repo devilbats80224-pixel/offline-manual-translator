@@ -1,5 +1,8 @@
 import {readVerifiedInstalledVisualArchive} from './reviewed-results-pack.mjs';
-import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-policy.mjs';
+import {translationIssues,maintenanceContext} from './translation-quality.mjs';
+import {approvedBrandTerm,acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {conditionScreen} from './whole-source-operational-screen.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -42,7 +45,23 @@ export function ordinaryVisualBodyCoverage(rows,body){
 }
 function ordinaryVisualBlockStatus(frame,body,image){
  const coverage=ordinaryVisualBodyCoverage(frame?.rows,body),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[];
- const readingHeld=(source,target)=>{if(typeof target!=='string'||!visualNorm(target))return true;if(visualNorm(source)===visualNorm(target))return false;if(/[A-Za-z]/u.test(source)&&!/\p{Script=Han}/u.test(target))return true;const w=printedNumericInvariant(source,target);return !w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.unitPairsMatch||!w.measurementsMatch;};
+ const maintenance=Array.isArray(body?.lines)&&maintenanceContext(body.lines);
+ const nativeRole=i=>({maintenanceContext:maintenance,nativePageLines:body?.lines,documentDigest:frame?.sourceSHA,sourcePage:frame?.page,sourceOrdinal:i});
+ // An unchanged English instruction is not a translation. Only the existing
+ // exact printed role policy (or a reviewed standalone brand) may retain it.
+ // An independently readable image cannot borrow a native table row's role.
+ const readingHeld=(source,target,role={})=>{
+  if(typeof source!=='string'||typeof target!=='string'||!visualNorm(target))return true;
+  if(visualNorm(source)===visualNorm(target)){
+   if(!/[A-Za-z]/u.test(source))return false;
+   if(source.trim()!==target.trim())return true;
+   return !printedLiteralPolicy(source,role).approved&&!(approvedBrandTerm(source.trim())&&acceptsApprovedBrandText(source,target));
+  }
+  if(/[A-Za-z]/u.test(source)&&!/\p{Script=Han}/u.test(target))return true;
+  const w=printedNumericInvariant(source,target);
+  return !w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.unitPairsMatch||!w.measurementsMatch||!conditionScreen(source,target)||translationIssues(source,target,maintenance).length>0;
+ };
+ const ownerReadings=new Map();
  const aligned=s=>Array.isArray(s?.lines)&&Array.isArray(s?.result)&&s.lines.length===s.result.length;
  const isUnknown=(s,i)=>s.unresolved?.[i]===true&&/[A-Za-z]/u.test(s.lines[i]??'');
  const pending=(source,target)=>overflow.filter(r=>r.page===frame?.page&&r.source===source&&r.translation===target&&r.state==='search-pending').length===1&&layout.filter(r=>r.page===frame?.page&&r.source===source&&r.translation===target&&r.state==='preview-only').length===1;
@@ -50,31 +69,45 @@ function ordinaryVisualBlockStatus(frame,body,image){
   const target=body.result[i];if(isUnknown(body,i)){bodyUnknown.push(i);continue;}
   if(!visualNorm(source))continue;
   const owner=coverage.matched.get(i),translated=visualNorm(source)!==visualNorm(target)&&/\p{Script=Han}/u.test(target??'');
-  if(owner){if(readingHeld(owner.source,owner.translation)){bodyReadingHeld.push(i);continue;}if(visualNorm(owner.source)!==visualNorm(owner.translation)&&/\p{Script=Han}/u.test(owner.translation))bodyPlaced.push(i);continue;}
+  if(owner){if(!ownerReadings.has(owner))ownerReadings.set(owner,readingHeld(owner.source,owner.translation,(owner.memberOrdinals??[owner.rowId]).length===1&&owner.source===source?nativeRole(i):{}));if(ownerReadings.get(owner)){bodyReadingHeld.push(i);continue;}if(visualNorm(owner.source)!==visualNorm(owner.translation)&&/\p{Script=Han}/u.test(owner.translation))bodyPlaced.push(i);continue;}
   if(frame?.hiddenBodyOrdinals?.includes(i))continue;
-  if(readingHeld(source,target)){bodyReadingHeld.push(i);continue;}
+  if(readingHeld(source,target,nativeRole(i))){bodyReadingHeld.push(i);continue;}
   if(translated&&body.lines.filter((s,k)=>s===source&&body.result[k]===target).length===1&&pending(source,target)){bodyPlaced.push(i);continue;}
   bodyMissing.push(i);
  }
  const imageGroups=new Map();
  if(aligned(image))for(const [i,source] of image.lines.entries()){
   const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
-  if(!/[A-Za-z]/u.test(source)||source===target)continue;
+  if(!/[A-Za-z]/u.test(source))continue;
   if(readingHeld(source,target)){imageReadingHeld.push(i);continue;}
-  if(!/\p{Script=Han}/u.test(target??''))continue;
+  if(source===target||!/\p{Script=Han}/u.test(target??''))continue;
   const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);
  }
  for(const [key,ordinals] of imageGroups){
   const [source,target]=JSON.parse(key),placed=layout.filter(r=>r.page===frame?.page&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===source&&r.translation===target);
-  // One placement cannot satisfy two independent equal source labels. For
-  // duplicates require distinct actual geometry (snapshot retains boxes).
-  const owners=new Set(placed.flatMap(r=>physicalBoxes([r.sourceBox??r.box])?[JSON.stringify(r.sourceBox??r.box)]:[]));
-  if(ordinals.length===1?placed.length<1:owners.size!==ordinals.length)imageMissing.push(...ordinals);
+  // A current source-owned label carries original source geometry. Its
+  // Chinese target may wrap or move within safe nearby space; the source
+  // label and parent figure identities may not be exchanged.
+  const sameSourceRect=(a,b)=>physicalBoxes([a])&&physicalBoxes([b])&&a.every((v,i)=>Math.abs(v-b[i])<=1e-6);
+  const claims=Array.isArray(image?.labelBoxes)?image.labelBoxes:[],used=new Set(),withoutClaim=[];
+  for(const i of ordinals){
+   const expected=claims.filter(r=>r.i===i);
+   if(!expected.length){withoutClaim.push(i);continue;}
+   if(expected.length!==1||!physicalBoxes([expected[0].box,expected[0].figure])){imageMissing.push(i);continue;}
+   const label=expected[0],matches=placed.filter(r=>!used.has(r)&&sameSourceRect(r.sourceBox,label.box)&&(sameSourceRect(r.anchor,label.figure)||r.anchor===undefined&&r.sourceRowOrdinal===i));
+   if(matches.length!==1){imageMissing.push(i);continue;}
+   used.add(matches[0]);
+  }
+  // Legacy readings with no current source geometry still require actual
+  // distinct captured owner placements, never target-pixel resemblance.
+  const rest=placed.filter(r=>!used.has(r)),owners=new Set(rest.flatMap(r=>physicalBoxes([r.sourceBox??r.box])?[JSON.stringify(r.sourceBox??r.box)]:[]));
+  if(withoutClaim.length&&(withoutClaim.length===1?rest.length<1:owners.size!==withoutClaim.length))imageMissing.push(...withoutClaim);
  }
  const review=image?.imageReview,reviewHeld=!!review&&(review.uncertain>0||review.untranslated>0||review.graphicSourceUnknown>0);
  const holds=overflow.filter(r=>r.state!=='search-pending'||!pending(r.source,r.translation));
  return {aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,imageMissing,imageUnknown,imageReadingHeld,coverage,reviewHeld,holds};
 }
+const completeVisualBlocks=b=>b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
 // Visible completion is not approval or native Save. Search-only pending
 // requires the unique current visible record, not merely desired text.
 export function ordinaryVisualPageComplete(frame,body,image){
@@ -82,7 +115,7 @@ export function ordinaryVisualPageComplete(frame,body,image){
   if(!frame||frame.partial===true||frame.current()!==true||!Array.isArray(frame.rows)||!Array.isArray(frame.overflow))return false;
   if(frame.archiveReceipt&&readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page:frame.page,body,image})?.current())return true;
   const b=ordinaryVisualBlockStatus(frame,body,image);
-  return b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
+  return completeVisualBlocks(b);
  }catch{return false;}
 }
 
@@ -90,16 +123,88 @@ export function ordinaryVisualPageComplete(frame,body,image){
 // Bounded, content-free evidence of actual completed or held page work.
 // The visible document remains the authority; these observations only identify
 // the next source/placement work without needing another full render.
-export function ordinaryVisualPageEvidence(page,frame,body,image,elapsedMs,stages=[],retainedReading=[]){
+function visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retainedReading,blocks){
  const unknown=(section)=>Array.isArray(section?.lines)?section.lines.flatMap((s,i)=>section.unresolved?.[i]===true&&/[A-Za-z]/u.test(s)?[i]:[]):[];
  const match=(section,r)=>{if(!Array.isArray(section?.lines)||typeof r?.source!=='string')return [];return section.lines.flatMap((s,i)=>s===r.source&&section.result?.[i]===r.translation?[i]:[]);};
  const state=r=>['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced'].includes(r?.state)?r.state:'other';
  const holdCount=Array.isArray(frame?.overflow)?frame.overflow.length:0,holds=Array.isArray(frame?.overflow)?frame.overflow.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256)})):[];
- const blocks=ordinaryVisualBlockStatus(frame,body,image),bodyUnknown=unknown(body),imageUnknown=unknown(image),covered=[...blocks.coverage.search].sort((a,b)=>a-b),placed=blocks.bodyPlaced;
+ const bodyUnknown=Array.isArray(body?.result)&&body.lines?.length===body.result.length?blocks.bodyUnknown:unknown(body),imageUnknown=Array.isArray(image?.result)&&image.lines?.length===image.result.length?blocks.imageUnknown:unknown(image),covered=[...blocks.coverage.search].sort((a,b)=>a-b),placed=blocks.bodyPlaced;
  const retained=Array.isArray(retainedReading)?retainedReading.filter(g=>g?.current?.()===true&&g.page===page&&Array.isArray(g.indices)&&g.indices.every(i=>bodyUnknown.includes(i))):[],known=new Set(),review=new Set(),literal=new Set(),placement=new Set();
  for(const g of retained){const set=g.disposition==='reading-complete'?known:g.disposition==='reading-needs-review'?review:g.disposition==='literal'?literal:null;if(!set)continue;for(const i of g.indices){set.add(i);if(!blocks.coverage.matched.get(i))placement.add(i);}}
  const translationMissing=bodyUnknown.filter(i=>!known.has(i)&&!review.has(i)&&!literal.has(i));
  return {bodyTranslationMissing:translationMissing.slice(0,256),retainedReadingComplete:[...known],retainedReadingNeedsReview:[...review],retainedPrintedLiteral:[...literal],retainedPlacementPending:[...placement],page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:!!frame,partial:frame?.partial===true,...(frame&&/^[a-f0-9]{64}$/u.test(frame.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(frame.originalPNGSHA??'')?{pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:frame.canvasWidth,height:frame.canvasHeight}:{}),bodyUnresolved:bodyUnknown.slice(0,256),imageUnresolved:imageUnknown.slice(0,256),bodyPlaced:placed.slice(0,256),bodySearchCovered:covered.slice(0,256),bodyPlacementMissing:blocks.bodyMissing.slice(0,256),bodyReadingHeld:blocks.bodyReadingHeld.slice(0,256),imageReadingHeld:blocks.imageReadingHeld.slice(0,256),imagePlacementMissing:blocks.imageMissing.slice(0,256),imageReviewHeld:blocks.reviewHeld,counts:{bodyUnresolved:bodyUnknown.length,imageUnresolved:imageUnknown.length,bodyPlaced:placed.length,bodySearchCovered:covered.length,holds:holdCount},holds,stages:stages.slice(0,48)};
+}
+// Partial progress is an already captured current visual snapshot, not a
+// semantic/placement assessment. Do not project the source or classify the
+// full body and figures until the final page observation. Ledger lengths are
+// only actual captured records: missing obligations and final holds are
+// intentionally absent, never presented as zero or complete.
+export function ordinaryVisualPartialEvidence(page,frame,edition,elapsedMs,stages=[]){
+ try{
+  if(!frame||frame.partial!==true||typeof frame.current!=='function'||frame.current()!==true)return null;
+  const hex=v=>typeof v==='string'&&/^[a-f0-9]{64}$/u.test(v),w=frame.canvasWidth,h=frame.canvasHeight;
+  if(!Number.isSafeInteger(page)||page<1||frame.page!==page||!hex(edition)||frame.sourceSHA!==edition||frame.sourceOnly!==true||frame.saveVerified!==false||!hex(frame.pngSHA)||!hex(frame.originalPNGSHA)||!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>1440000||!Array.isArray(frame.rows)||!frame.rows.length||!Array.isArray(frame.layout)||!Array.isArray(frame.overflow))return null;
+  return {page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:true,partial:true,assessment:'pending-final',sourceSHA:edition,pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:w,height:h,capturedSearchRows:frame.rows.length,capturedLayoutRows:frame.layout.length,capturedOverflowRows:frame.overflow.length,stages:Array.isArray(stages)?stages.slice(0,48):[]};
+ }catch{return null;}
+}
+export function ordinaryVisualPageEvidence(page,frame,body,image,elapsedMs,stages=[],retainedReading=[]){
+ return visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,stages,retainedReading,ordinaryVisualBlockStatus(frame,body,image));
+}
+
+// Page-local own-data seal, not a semantic/model/pixel re-validation. Fully
+// frozen fields need no repeated own-value scan, but any mutable descendant
+// is still bound. PNG bytes are owned by the actual frame's current() lease;
+// never walk or duplicate them here. Arbitrary supplied receipts cannot mint
+// native/Save custody. A failed current guard latches, including ABA.
+function captureVisualInspectionCurrent(page,frame,body,image){
+ try{
+  if(!frame||typeof frame!=='object'||!Number.isSafeInteger(page)||page<1)return null;
+  const frameKeys=['page','current','partial','sourceSHA','sourceOnly','saveVerified','width','height','rotation','canvasWidth','canvasHeight','pngSHA','originalPNGSHA','png','originalPNG','geometry','rows','layout','overflow','hiddenBodyOrdinals','archiveReceipt'];
+  const own=(o,k)=>{const d=Object.getOwnPropertyDescriptor(o,k);if(d&&!Object.hasOwn(d,'value'))throw Error('non-data frame');return d;};
+  const slots=frameKeys.map(k=>[k,own(frame,k)]),slot=k=>slots.find(v=>v[0]===k)?.[1]?.value,frameCurrent=slot('current');
+  if(slot('page')!==page||typeof frameCurrent!=='function')return null;
+  const mutable=[],seen=new Set(),frozenFrame=Object.isFrozen(frame),proto=Object.getPrototypeOf(frame);
+  function visit(v){
+   if(v===null||v===undefined||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))return;
+   if(typeof v!=='object'||Object.getPrototypeOf(v)!==(Array.isArray(v)?Array.prototype:Object.prototype))throw Error('non-data visual inspection');
+   if(seen.has(v))return;seen.add(v);
+   const keys=Reflect.ownKeys(v),values=keys.map(k=>{if(typeof k!=='string')throw Error('non-data key');return own(v,k).value;});
+   if(!Object.isFrozen(v))mutable.push({v,keys,values,proto:Object.getPrototypeOf(v)});
+   for(const child of values)visit(child);
+  }
+  for(const value of [body,image,slot('rows'),slot('layout'),slot('overflow'),slot('hiddenBodyOrdinals'),slot('geometry')])visit(value);
+  let live=true;
+  return ()=>{try{
+   if(!live||frameCurrent.call(frame)!==true)return live=false;
+   if(!frozenFrame&&(Object.getPrototypeOf(frame)!==proto||slots.some(([k,d])=>{const now=own(frame,k);return !!d!==!!now||d&&(!Object.is(d.value,now.value)||d.enumerable!==now.enumerable); })))return live=false;
+   if(mutable.some(({v,keys,values,proto})=>{const now=Reflect.ownKeys(v);return Object.getPrototypeOf(v)!==proto||keys.length!==now.length||keys.some((k,i)=>k!==now[i]||!Object.is(own(v,k)?.value,values[i]));}))return live=false;
+   return true;
+  }catch{return live=false;}};
+ }catch{return null;}
+}
+
+// One actual page classification yields its diagnostic evidence and immediate
+// complete decision. Delayed consumers must use current() on this exact
+// observation (and keep their original frame/body/image/source identity).
+// No supplied "complete" flag or caller receipt participates in the result;
+// the ordinary status and genuine private archive path remain unchanged.
+export function inspectOrdinaryVisualPage({page,frame,body,image,elapsedMs,stages=[],retainedReading=[]}={}){
+ const seal=captureVisualInspectionCurrent(page,frame,body,image),current=seal??(()=>false);
+ try{
+  if(frame?.archiveReceipt&&seal&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)){
+   const archive=readVerifiedInstalledVisualArchive(frame.archiveReceipt,{page,body,image});
+   if(archive?.current()){
+    let valid=true;const live=()=>{try{return valid=valid&&current()&&archive.current()===true;}catch{return valid=false;}};
+    return Object.freeze({evidence:{...archive.evidence,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null},complete:live(),current:live});
+   }
+  }
+  const blocks=ordinaryVisualBlockStatus(frame,body,image),evidence=visualEvidenceFromBlocks(page,frame,body,image,elapsedMs,Array.isArray(stages)?stages:[],retainedReading,blocks);
+  const valid=current(),complete=valid&&frame.partial!==true&&Array.isArray(frame.rows)&&Array.isArray(frame.overflow)&&completeVisualBlocks(blocks);
+  return Object.freeze({evidence,complete,current});
+ }catch{
+  const blocks=ordinaryVisualBlockStatus(null,null,null);
+  return Object.freeze({evidence:visualEvidenceFromBlocks(page,null,null,null,elapsedMs,[],[],blocks),complete:false,current:()=>false});
+ }
 }
 export function ordinaryVisualStageEvidence(event,elapsedMs){
  const stage=event?.stage??event?.phase;

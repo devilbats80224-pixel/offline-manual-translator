@@ -5,7 +5,7 @@
 import proof from './public-retained-graphic-search-proof.json' with {type:'json'};
 import {readRetainedSearchablePage} from './retained-searchable-archive.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
-const pin='1695a7ebc315f3c608807761f2aea7a12d0b6ff9c38792271c5928a3f2941384';
+const pin='f0dc903319f412b929b7d1284404c48383afb386cf4a427b81c8f19bb56a25f8';
 const valid=proof.schema==='exact-retained-graphic-search-v1'&&proof.sourceOnly===true&&proof.paintAuthority===false&&proof.saveAuthority===false&&proof.automaticStore===false&&Array.isArray(proof.records)&&proof.records.every(r=>/^[a-f0-9]{64}$/u.test(sha(JSON.stringify(r))??''))&&sha(JSON.stringify({...proof,records:proof.records.map(r=>sha(JSON.stringify(r)))}))===pin;
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 const box=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[0]>=0&&b[1]>=0&&b[2]>b[0]&&b[3]>b[1];

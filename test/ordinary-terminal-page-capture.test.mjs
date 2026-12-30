@@ -1,0 +1,39 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import * as api from '../src/ordinary-terminal-page-capture.mjs';
+const digest='a'.repeat(64),recipe='b'.repeat(64),beforeSHA='c'.repeat(64),afterSHA='d'.repeat(64);
+function fixture(){
+ const plan=Object.freeze({sha:digest,bytes:100,documentPages:4,pages:Object.freeze([1,3,4])}),source={p:1,view:{viewBox:[0,0,612,792],rotation:0,userUnit:1},units:[{orig:'Source',text:'Source'}]},body={lines:['Source'],result:['原文'],unresolved:[false]},image={lines:[],result:[],unresolved:[]},frame={page:1,partial:false,sourceSHA:digest,sourceOnly:true,saveVerified:false,originalPNG:new Uint8Array([1,2]),png:new Uint8Array([3,4]),originalPNGSHA:beforeSHA,pngSHA:afterSHA,canvasWidth:928,canvasHeight:1200,rows:[{rowId:0,memberOrdinals:[0],source:'Source',translation:'原文',boxes:[[1,1,2,2]]}],layout:[],overflow:[],current:()=>true},job={retainedPreviewPlan:plan,file:{size:100},doc:{fileDigest:digest,sections:[source,{},{},{}]},sections:[body],imageSections:[image]},queue={doc:job.doc,generation:{current:()=>true},complete:new Set([1]),attempted:new Set([1,3]),frames:new Map([[1,frame]]),pageEvidence:new Map([[1,{page:1,rendered:true,partial:false,pngSHA:afterSHA,originalPNGSHA:beforeSHA}]]),persistence:new Map([[1,'store-capacity']]),publisher:new Map()},proof={complete:true,evidence:queue.pageEvidence.get(1),current:()=>true};
+ return {plan,source,job,queue,body,image,frame,proof,page:1,rawBody:body,recipe,installed:false,queueCurrent:()=>true};
+}
+test('terminal membership is complete/held/pending based on actual queue, not history success or partial progress; no names or content',()=>{
+ const x=fixture();const e=api.ordinaryVisualTerminalSummary(x.job,x.queue);assert.deepEqual(e,{complete:[1],held:[3],pending:[4],persistence:{1:'store-capacity'},publisher:{}});
+ x.queue.frames.set(3,{partial:true});assert.deepEqual(api.ordinaryVisualTerminalSummary(x.job,x.queue),e);
+ x.queue.attempted.add(4);x.queue.persistence.set(4,'private raw text');x.queue.publisher.set(1,'persisted');assert.deepEqual(api.ordinaryVisualTerminalSummary(x.job,x.queue),{complete:[1],held:[3,4],pending:[],persistence:{1:'store-capacity'},publisher:{1:'persisted'}});
+});
+test('explicit exact selected public capture is one-shot; local callback receives immutable source-bound copies and no authority; capacity does not block capture',async()=>{
+ const x=fixture(),records=[],changes=[],p=api.createCanonicalPublisherCapture({verifyOrigin:(s,b,n)=>s===digest&&b===100&&n===4,eligible:()=>true});
+ x.body.privateMetadata='not in capture';assert.equal(p.register(x.plan,async lease=>{assert.ok(lease.current());const v=lease.read();records.push(v);assert.equal(lease.read(),null);v.beforePNG[0]=9;v.body.result[0]='changed local copy';return true;}),true);
+ assert.equal(p.schedule({...x,notify:()=>changes.push(x.queue.publisher.get(1))}),true);assert.equal(p.schedule(x),false);await x.queue.publisherWrites;
+ assert.equal(records.length,1);assert.equal(x.frame.originalPNG[0],1);assert.equal(x.body.result[0],'原文');assert.equal(x.queue.persistence.get(1),'store-capacity');assert.equal(x.queue.publisher.get(1),'persisted');assert.deepEqual(changes,['pending','persisted']);
+ assert.ok(!Object.hasOwn(records[0].body,'privateMetadata'));assert.equal(records[0].edition,digest);assert.equal(records[0].page,1);assert.equal(records[0].recipe,recipe);assert.equal(records[0].sourceOnly,true);assert.equal(records[0].localCapture,true);assert.equal(records[0].automaticStore,false);assert.equal(records[0].paintAuthority,false);assert.equal(records[0].saveAuthority,false);assert.equal(records[0].beforeSHA,beforeSHA);assert.equal(records[0].afterSHA,afterSHA);
+});
+test('foreign plan/file, no real complete state, stale generation or proof, private reading or unselected page can never expose a capture',async()=>{
+ for(const mutate of [x=>x.job.file.size++,x=>x.job.doc.fileDigest='f'.repeat(64),x=>x.queue.complete.clear(),x=>x.proof.complete=false,x=>x.proof.current=()=>false,x=>x.queue.generation.current=()=>false,x=>x.queueCurrent=()=>false,x=>x.frame.partial=true,x=>x.page=2,x=>x.job.sections[0]={...x.rawBody},x=>x.job.imageSections[0]={...x.image},x=>x.eligible=false]){
+  const x=fixture();let called=0;const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>x.eligible!==false});p.register(x.plan,()=>{called++;return true;});mutate(x);assert.equal(p.schedule(x),false);if(x.queue.publisherWrites)await x.queue.publisherWrites;assert.equal(called,0);
+ }
+ const x=fixture(),p=api.createCanonicalPublisherCapture({verifyOrigin:()=>false,eligible:()=>true});assert.equal(p.register(x.plan,()=>true),false);assert.equal(p.schedule(x),false);
+ const y=fixture(),q=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});let payload;let called=0;q.register(y.plan,async lease=>{called++;y.queue.complete.clear();payload=lease.read();return true;});assert.ok(q.schedule(y));await y.queue.publisherWrites;assert.equal(called,1);assert.equal(payload,null);assert.equal(y.queue.publisher.get(1),'held');
+});
+test('installed archive uses its already-issued proof without local reclassification or fake ordinary approval',async()=>{
+ const x=fixture();delete x.frame.sourceSHA;x.frame.archiveReceipt={edition:digest};x.installed=true;x.proof={edition:digest,evidence:{...x.proof.evidence,archiveCurrent:true},current:()=>true};x.queue.pageEvidence.set(1,x.proof.evidence);
+ const p=api.createCanonicalPublisherCapture({verifyOrigin:()=>true,eligible:()=>true});let copy;p.register(x.plan,lease=>{copy=lease.read();return !!copy;});assert.equal(p.requested(x.plan),true);assert.ok(p.schedule(x));await x.queue.publisherWrites;assert.equal(copy.captureKind,'installed-archive');assert.equal(copy.saveAuthority,false);
+});
+test('actual application wires explicit plan registration, terminal persistence and archive/final callbacks; partial progress does not capture',async()=>{
+ const s=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ assert.match(s,/dataset\.visualTerminalPages=JSON\.stringify\(ordinaryVisualTerminalSummary/);
+ assert.match(s,/requestRetainedPreviewPages[\s\S]{0,1800}publisherPageCapture\.register\(/);
+ assert.match(s,/createVisualPageHistory\(\{job:j[\s\S]{0,800}observe:\(page,stage\)=>/);
+ assert.match(s,/publishCurrentOrdinaryArchive[\s\S]{0,1200}scheduleCanonicalPageCapture/);
+ const a=s.indexOf('onProgress:async frame=>'),b=s.indexOf('},workerObserve:',a);assert.doesNotMatch(s.slice(a,b),/scheduleCanonicalPageCapture/);
+ assert.match(s.slice(b),/inspection\?\.complete[\s\S]{0,1000}scheduleCanonicalPageCapture/);
+});

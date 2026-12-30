@@ -28048,6 +28048,582 @@
         ]
       },
       {
+        "page": 3,
+        "basePackageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+        "oldBodySHA": "503b55ba03fae1b638c1d9cda3449a4852f0be149f50460fd05e2821ad459557",
+        "oldImageSHA": "d19285f6fa2294212f44cb22020180dfdff42e4600eda816f2d2e960ab108402",
+        "beforeSHA": "34aa78265ebfde43562d232a227f909dec82f973cc76cbee86fbd6125fce9c9e",
+        "afterSHA": "5c8e8e57f0245f8e991060845a163cae920cf6fccaa0955921aab5dbf98ecbbf",
+        "width": 928,
+        "height": 1200,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "sourceMemberCount": 12,
+        "receiptChainSHA": [
+          "ef18d4436e87aafbc460f65d580c5d6352f184233c4ec8207989b36ab636ec1e",
+          "d86fc85b635e87a534a6fba58116244ebc9e5d454d9228273e7717f30f3f3efa",
+          "459599bc8a5b4f539dc7ea491cb54e2ce1fd3a013cbc4cba17801f45f30e51aa"
+        ],
+        "photos": [
+          {
+            "assetSHA": "1b48b47082d07578c59172ffb850a7345859b26a0919bd7d2e27eaa9fd3086c6",
+            "xref": 82,
+            "rect": [
+              172,
+              198,
+              757,
+              438
+            ],
+            "interiorPixelBox": [
+              175,
+              201,
+              754,
+              435
+            ],
+            "sourceCropRGBASHA": "d1141e118c38657d8011b54a2d610f9c5d2e51df2da626ae9d021675511b499a",
+            "afterCropRGBASHA": "d1141e118c38657d8011b54a2d610f9c5d2e51df2da626ae9d021675511b499a",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "9f30d75eb3b7243071304963d0292c0bb1da2509afe033cf0ff8a017c73acd08",
+            "xref": 85,
+            "rect": [
+              223,
+              923,
+              466,
+              1105
+            ],
+            "interiorPixelBox": [
+              226,
+              926,
+              463,
+              1102
+            ],
+            "sourceCropRGBASHA": "61473fb832f63d7ad6f65d05afd067d98bfd7158045b0b8a2460511ced2a8ee1",
+            "afterCropRGBASHA": "61473fb832f63d7ad6f65d05afd067d98bfd7158045b0b8a2460511ced2a8ee1",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "77736f788290d67716c0110915fe4ee9e067dc8ae0c06c73b5b0a98317198a83",
+            "xref": 87,
+            "rect": [
+              223,
+              636,
+              466,
+              824
+            ],
+            "interiorPixelBox": [
+              226,
+              639,
+              463,
+              821
+            ],
+            "sourceCropRGBASHA": "597cc4ad80a2a946b69c67a7fc3f517f610a6749e2b35f6d68e5e9f2aae5cc0b",
+            "afterCropRGBASHA": "597cc4ad80a2a946b69c67a7fc3f517f610a6749e2b35f6d68e5e9f2aae5cc0b",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                61,
+                32,
+                253,
+                46
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "4bb0014896d4786b79810dfc4176293c27e6269768cde3b3955d92266c696fdc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "afterCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "changedPixels": 0,
+                "inkPixels": 821
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                600,
+                28,
+                729,
+                46
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "5332c9302479c9ea7e0e14868284c3da611ba4fd889e28812ae06a11a386ee39",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "cfa1b7514646d4734fd3cc3e6950d0d28ec66170660dc8e695b971f4d1945084",
+                "afterCropRGBASHA": "b0b4609e4fed6b6174812c71679efd5ef8f7f9f765cbff73e48de3c1ca469bcd",
+                "changedPixels": 1568,
+                "inkPixels": 871
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "TEL LITHIUS CLEANTRACK",
+            "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "logicalSource": "TEL LITHIUS CLEANTRACK",
+            "logicalSourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "target": "TEL LITHIUS CLEANTRACK",
+            "targetSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "boxes": [
+              [
+                68,
+                1132,
+                225,
+                1141
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "5663a2b5505bdd0d4a642273c513ff70bf982b3a289e346c23c02a98fea02b04",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "afterCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "changedPixels": 0,
+                "inkPixels": 416
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "sourceLength": 22,
+                "resultSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "Using proper procedures and SAFETY guidelines prepare TEL Lithius Cleantrack for scheduled maintenance. Ensure to follow proper PPE protocols (acid gloves)",
+            "sourceSHA": "a2b9c05328618bc53cf85d326b7f2bb249bb63c293a603c67d0b4c94a648f592",
+            "logicalSource": "Using proper procedures and SAFETY guidelines prepare TEL Lithius Cleantrack for scheduled maintenance. Ensure to follow proper PPE protocols (acid gloves)",
+            "logicalSourceSHA": "a2b9c05328618bc53cf85d326b7f2bb249bb63c293a603c67d0b4c94a648f592",
+            "target": "依照正確程序及安全指引，為 TEL Lithius Cleantrack 的定期保養做好準備。務必遵循正確的個人防護裝備（PPE）規範（耐酸手套）。",
+            "targetSHA": "84a687e703eeca2123ce6b0ee2f76e4b23f41e84d0fbccde910b694624644c0a",
+            "boxes": [
+              [
+                90,
+                92,
+                821,
+                133
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "614a6d207f8f02777fbb010ddcca3e3035de39412d9ac67c5a0091ab45021305",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "0d7f9e2952861ccf711c8c7999edbeaf7a9bdd1bbc1c9120435897ec52ad6433",
+                "afterCropRGBASHA": "d6096fbaf9343f8350226a18763dfb417bde503155ebe500cbd224e3c529c1c4",
+                "changedPixels": 12260,
+                "inkPixels": 4943
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "a2b9c05328618bc53cf85d326b7f2bb249bb63c293a603c67d0b4c94a648f592",
+                "sourceLength": 155,
+                "resultSHA": "84a687e703eeca2123ce6b0ee2f76e4b23f41e84d0fbccde910b694624644c0a",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "TEL Lithius Clean Track – COATER PM:",
+            "sourceSHA": "756582ba27d7204237bd0f343e7f4fe974b4f834b4395074b49e88bdb92d26c5",
+            "logicalSource": "TEL Lithius Clean Track – COATER PM:",
+            "logicalSourceSHA": "756582ba27d7204237bd0f343e7f4fe974b4f834b4395074b49e88bdb92d26c5",
+            "target": "TEL Lithius Clean Track－塗佈機保養：",
+            "targetSHA": "251d31b0014f2e45cb370f966acedbf61d932ff2dc4f8888e615916cf4436854",
+            "boxes": [
+              [
+                89,
+                151,
+                395,
+                169
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "407e2cedf11e755a60aadcca7378fd513d106fddccdf41a1b6549a501550d5b7",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "59c1621f965f68ab9d4c9e52c76fe08cc7af8e636fb86c67395e4bd7ec1b70e7",
+                "afterCropRGBASHA": "9499de19352c078c12f47f52e5732f5468cf3e03be803d825826f059b36f8af6",
+                "changedPixels": 3729,
+                "inkPixels": 2392
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "756582ba27d7204237bd0f343e7f4fe974b4f834b4395074b49e88bdb92d26c5",
+                "sourceLength": 36,
+                "resultSHA": "251d31b0014f2e45cb370f966acedbf61d932ff2dc4f8888e615916cf4436854",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "Step 1:",
+            "sourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+            "logicalSource": "Step 1:",
+            "logicalSourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+            "target": "步驟 1：",
+            "targetSHA": "8447476647eb49c1402ee9db416d02b4324eb02bf4087afecba9417fe1dd749c",
+            "boxes": [
+              [
+                90,
+                544,
+                146,
+                560
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "a0ed11be549dc8a38835c6b4c21d89531072755ba50efce9f8f5aadc2ae88e14",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "54c0bba682468b0cf6441efc761f8582b6b17a2e0e3b62046773af09cfc60db7",
+                "afterCropRGBASHA": "82815cb70f2396e41d5ae8e56133b30e4d02d5d7ae36932668c3c2b5b0b78766",
+                "changedPixels": 624,
+                "inkPixels": 354
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+                "sourceLength": 7,
+                "resultSHA": "8447476647eb49c1402ee9db416d02b4324eb02bf4087afecba9417fe1dd749c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Carefully remove Coater Nozzles and place over folded HT5790S MiraWIPE and carefully rinse Nozzle Head with acetone. Repeat for each nozzle in Coater assembly",
+            "sourceSHA": "a0c2b2648291ab95cb7c39e425b1be7268d7b288a148b8c2b68022154e33a466",
+            "logicalSource": "Carefully remove Coater Nozzles and place over folded HT5790S MiraWIPE and carefully rinse Nozzle Head with acetone. Repeat for each nozzle in Coater assembly",
+            "logicalSourceSHA": "a0c2b2648291ab95cb7c39e425b1be7268d7b288a148b8c2b68022154e33a466",
+            "target": "小心拆下塗佈機噴嘴，放在摺疊好的 HT5790S MiraWIPE 高纖無塵布 上，再以丙酮小心沖洗噴嘴頭。對塗佈機組件內的每個噴嘴重複此操作。",
+            "targetSHA": "61d378d13da38f228cb304803112da0cb3d1d417631b94779e8b4975770f8c41",
+            "boxes": [
+              [
+                179,
+                544,
+                824,
+                579
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "1fde19bbf940d200ab71e6af8f58a65f87ca855fb7f9e89e8413c3271ea159d4",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "7c54fd8d8f1564f6ee3788d7e4de2297781c202fac7843301d33e5fc61566f7a",
+                "afterCropRGBASHA": "4df2b11d47fd4874f12ccf4256d7e6c2e1e529eddc09f96ee5da71244f88c5a1",
+                "changedPixels": 12495,
+                "inkPixels": 5596
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "a0c2b2648291ab95cb7c39e425b1be7268d7b288a148b8c2b68022154e33a466",
+                "sourceLength": 158,
+                "resultSHA": "61d378d13da38f228cb304803112da0cb3d1d417631b94779e8b4975770f8c41",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Step 2:",
+            "sourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+            "logicalSource": "Step 2:",
+            "logicalSourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+            "target": "步驟 2：",
+            "targetSHA": "c3cd6b43aaffa334dc271fe5ab6820e1beaae870acfa1449420b7f1a4980c421",
+            "boxes": [
+              [
+                90,
+                858,
+                146,
+                874
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "290fd4d521570c1b720df374e223d2fe07fcc445bdba6b9b5a13b3061f344934",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "49bf966736129610340141d231f17ca6ab8bac6035c4e033ce3d07975cc7b06f",
+                "afterCropRGBASHA": "61b9eb129012b83f0fe611de120d26e6d2ff5bad5a373ede4c97c8bcfc301b17",
+                "changedPixels": 630,
+                "inkPixels": 363
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+                "sourceLength": 7,
+                "resultSHA": "c3cd6b43aaffa334dc271fe5ab6820e1beaae870acfa1449420b7f1a4980c421",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "Take single HT5790S MiraWIPE, quarter fold and following proper safety and PPE protocols (acid gloves) lightly dampen MiraWIPE with Acetone",
+            "sourceSHA": "c25faefc4ff5eb6cd1689182aa1dd987ffe8bc0663503d767a447cddad21d5dd",
+            "logicalSource": "Take single HT5790S MiraWIPE, quarter fold and following proper safety and PPE protocols (acid gloves) lightly dampen MiraWIPE with Acetone",
+            "logicalSourceSHA": "c25faefc4ff5eb6cd1689182aa1dd987ffe8bc0663503d767a447cddad21d5dd",
+            "target": "取一片 HT5790S MiraWIPE 高纖無塵布，摺成四分之一大小，遵循適當安全及 PPE 個人防護規範（耐酸手套），以少量丙酮沾濕 MiraWIPE 高纖無塵布。",
+            "targetSHA": "6709263a4f7cddd33b833d03f4ab5372e93202214078a2df3181cbded22cb8a7",
+            "boxes": [
+              [
+                178,
+                858,
+                825,
+                894
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "dc616d7eeb69d51ef95a80c8f0dea78e6f509c33244f0668e6b98d776ebd0a18",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "669328a825bd0f3dbc4d8fc02cdde8744ca1346b26f2b028d7db3ee3b8e43fa9",
+                "afterCropRGBASHA": "eb5f50ea2dea1a33b174f46a37cbd71d7d88913f3acd00056ab9d28615b03539",
+                "changedPixels": 12508,
+                "inkPixels": 5557
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "c25faefc4ff5eb6cd1689182aa1dd987ffe8bc0663503d767a447cddad21d5dd",
+                "sourceLength": 139,
+                "resultSHA": "6709263a4f7cddd33b833d03f4ab5372e93202214078a2df3181cbded22cb8a7",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "Fig 7: Dampen MiraWIPE with Acetone",
+            "sourceSHA": "31eabb68abf766f820095465f4e33b8f8576bf0b0d977f885eefa7fe8f47abe3",
+            "logicalSource": "Fig 7: Dampen MiraWIPE with Acetone",
+            "logicalSourceSHA": "31eabb68abf766f820095465f4e33b8f8576bf0b0d977f885eefa7fe8f47abe3",
+            "target": "圖 7：以丙酮沾濕 MiraWIPE 高纖無塵布。",
+            "targetSHA": "c3148fab528a943cad9e213dd148cd7ec0fd8a64f9daf9a094d2f5de180133fc",
+            "boxes": [
+              [
+                584,
+                1034,
+                683,
+                1047
+              ],
+              [
+                584,
+                1053,
+                717,
+                1066
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "c66b558a392824866b9ac8ea94fa22a4e007012cef647d55283800d487de003d",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "cf29571545c98d47699f677e561acbd0c419ac07ef443b5c524c6a6e603bdaf9",
+                "afterCropRGBASHA": "cf02ae81a8e34092b9d9b15b10e6611b62f865293a23130fde3197482b8615fd",
+                "changedPixels": 880,
+                "inkPixels": 414
+              },
+              {
+                "originalCropRGBASHA": "99a38fba2273b0ab887514380368cb3feb39550c695be68e99f24365cde27d86",
+                "afterCropRGBASHA": "edea41cab451087e896b53414eacb6dc4f7686eb60750d4f81fc63235b75cbe8",
+                "changedPixels": 1070,
+                "inkPixels": 610
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "31eabb68abf766f820095465f4e33b8f8576bf0b0d977f885eefa7fe8f47abe3",
+                "sourceLength": 35,
+                "resultSHA": "b77fc324d40df03deee1d48060a6781b2c4c0f3f4567a7fbd07fbf8a7abc2c78",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "Fig 5: TEL Lithius Track Coaters, may also be BARC (Bottom Anti Reflective Coater)",
+            "sourceSHA": "c14220899575eb51639285ca545f18b2feebfb47e98499ff7146a738234f00e2",
+            "logicalSource": "Fig 5: TEL Lithius Track Coaters, may also be BARC (Bottom Anti Reflective Coater)",
+            "logicalSourceSHA": "c14220899575eb51639285ca545f18b2feebfb47e98499ff7146a738234f00e2",
+            "target": "圖 5：TEL Lithius Track 塗佈模組，也可能是 BARC（底部抗反射塗佈機）。",
+            "targetSHA": "5398369fbb589efeb3e5b2bc33fb8fd07c4a89a892b0eb4e61b4b9de1e5a02b4",
+            "boxes": [
+              [
+                286,
+                466,
+                630,
+                499
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "63ccb6933be48c53494e8cfd864f3ca94c9ffd70710e7eaa43bb17b65b92c0ed",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "2671e4c51e2655a787968f8e7dfab83cab7989a972be7b5ab30dce5688a423ab",
+                "afterCropRGBASHA": "9fa06072f5b2e87bcfcbb6af1fb96ea080fcb84a4d7d28080c9efacdd56978a6",
+                "changedPixels": 5163,
+                "inkPixels": 2202
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "c14220899575eb51639285ca545f18b2feebfb47e98499ff7146a738234f00e2",
+                "sourceLength": 82,
+                "resultSHA": "5398369fbb589efeb3e5b2bc33fb8fd07c4a89a892b0eb4e61b4b9de1e5a02b4",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Fig 6: Rinsing Nozzle Head with acetone over folded MiraWIPE",
+            "sourceSHA": "184e15efa2d57fc9c340c1199774bf6922732add78fdd45bb44d4fa1c8bb5e5d",
+            "logicalSource": "Fig 6: Rinsing Nozzle Head with acetone over folded MiraWIPE",
+            "logicalSourceSHA": "184e15efa2d57fc9c340c1199774bf6922732add78fdd45bb44d4fa1c8bb5e5d",
+            "target": "圖 6：在折好的 MiraWIPE 高纖無塵布上方，用丙酮沖洗噴嘴頭。",
+            "targetSHA": "b8110f93a632972b3583077dc3e2e18cc1f56d916c7794d257c38cca472edaf7",
+            "boxes": [
+              [
+                582,
+                758,
+                737,
+                805
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "7c80d4a03829361614a7bbb20360be57e7f6804bd7a169ca85114fba91d20885",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "fa509d6e8b39421a88da8cf880f2c5587d6e7b0c9f5cb9b19301dc38a50b877d",
+                "afterCropRGBASHA": "986c48dd1991fe4e28cfc4461581ff48485c7a00ff08ba8b29f422e46273edea",
+                "changedPixels": 3587,
+                "inkPixels": 1342
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "184e15efa2d57fc9c340c1199774bf6922732add78fdd45bb44d4fa1c8bb5e5d",
+                "sourceLength": 60,
+                "resultSHA": "b8110f93a632972b3583077dc3e2e18cc1f56d916c7794d257c38cca472edaf7",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [
+          {
+            "source": "ACETONE",
+            "target": "丙酮（原瓶身標示）",
+            "region": [
+              224,
+              1108,
+              465,
+              1127
+            ],
+            "boxes": [
+              [
+                228,
+                1112,
+                335,
+                1125
+              ]
+            ],
+            "changedInkPixels": [
+              454
+            ],
+            "afterCropRGBASHA": [
+              "929ab4c1ad81eb11682801ead092cd246902a6cbdbc821a324cf286bdb43af30"
+            ]
+          }
+        ]
+      },
+      {
         "page": 6,
         "basePackageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
         "oldBodySHA": "1267dac4cd765fa8f800c7becbb21ab68892082e195be084166b667627b9232a",
@@ -28739,6 +29315,755 @@
         "graphics": [],
         "photoOnly": true,
         "retrospectiveProofSHA": "8329e071c65c299ab31a5e4422f09cd8be69c44831dc0962c7394a1716263711"
+      },
+      {
+        "page": 7,
+        "basePackageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+        "oldBodySHA": "a01ea0bc17587e7f2d158579c33b3135a1ca69f52a994f21e85bcfe5acf32112",
+        "oldImageSHA": "4fb3a5b0e79fdc5b7d0c2765f3870fb514503b8301a0ad449850c57624f53753",
+        "beforeSHA": "12010212e6cb32a41bc8d007be95535874995a6d6076ee5d7ad8bec5eb7e83e0",
+        "afterSHA": "c570772e16abbc093ae9dbe2c793d64d6de95652510236093275c81000694f0d",
+        "width": 928,
+        "height": 1200,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "sourceMemberCount": 16,
+        "receiptChainSHA": [
+          "ef18d4436e87aafbc460f65d580c5d6352f184233c4ec8207989b36ab636ec1e",
+          "a28d20b65f24ff765db2fdabd63e73971b67067e929a2acbab81f3f01a8fbf2f",
+          "459599bc8a5b4f539dc7ea491cb54e2ce1fd3a013cbc4cba17801f45f30e51aa"
+        ],
+        "photos": [
+          {
+            "assetSHA": "2ffa11795ebb2cb0f14f337207b318551af88a6f083cc0612c9846ef52afab45",
+            "xref": 128,
+            "rect": [
+              169,
+              201,
+              415,
+              385
+            ],
+            "interiorPixelBox": [
+              172,
+              204,
+              412,
+              382
+            ],
+            "sourceCropRGBASHA": "64e63465eed6172e0ac1e66de1032523e18df8e78b5840d5f3d8703030dbf56c",
+            "afterCropRGBASHA": "64e63465eed6172e0ac1e66de1032523e18df8e78b5840d5f3d8703030dbf56c",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "e77ef186ed369930691713718a5e4ed2c632614ae734ff77d3cc21051e8c8bef",
+            "xref": 131,
+            "rect": [
+              169,
+              474,
+              415,
+              658
+            ],
+            "interiorPixelBox": [
+              172,
+              477,
+              412,
+              655
+            ],
+            "sourceCropRGBASHA": "b1f0f5081a9bd8c2836f9a10586049d99b6eb5f12b1fe5483751c02794a66009",
+            "afterCropRGBASHA": "b1f0f5081a9bd8c2836f9a10586049d99b6eb5f12b1fe5483751c02794a66009",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "64d07b61a558875302bc6518502a307801ccc8242135bdf64b4183cf7c736338",
+            "xref": 133,
+            "rect": [
+              109,
+              846,
+              415,
+              1031
+            ],
+            "interiorPixelBox": [
+              112,
+              849,
+              412,
+              1028
+            ],
+            "sourceCropRGBASHA": "89c88f75b30d65c45153d3e1f2ce73bc0d150f624416ee6f36348ff3d2857d73",
+            "afterCropRGBASHA": "89c88f75b30d65c45153d3e1f2ce73bc0d150f624416ee6f36348ff3d2857d73",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "886e179337b9f25694580b718931d4c24a83472291f778fa60a0777e8b2d0ba2",
+            "xref": 135,
+            "rect": [
+              509,
+              846,
+              814,
+              1031
+            ],
+            "interiorPixelBox": [
+              512,
+              849,
+              811,
+              1028
+            ],
+            "sourceCropRGBASHA": "b57859b3ce1ffe370dd80534f31f112d1ea81892893a5ed891a47fb0a7990402",
+            "afterCropRGBASHA": "b57859b3ce1ffe370dd80534f31f112d1ea81892893a5ed891a47fb0a7990402",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                61,
+                32,
+                253,
+                46
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "4bb0014896d4786b79810dfc4176293c27e6269768cde3b3955d92266c696fdc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "afterCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "changedPixels": 0,
+                "inkPixels": 821
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                600,
+                28,
+                729,
+                46
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "5332c9302479c9ea7e0e14868284c3da611ba4fd889e28812ae06a11a386ee39",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "cfa1b7514646d4734fd3cc3e6950d0d28ec66170660dc8e695b971f4d1945084",
+                "afterCropRGBASHA": "b0b4609e4fed6b6174812c71679efd5ef8f7f9f765cbff73e48de3c1ca469bcd",
+                "changedPixels": 1568,
+                "inkPixels": 871
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "TEL LITHIUS CLEANTRACK",
+            "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "logicalSource": "TEL LITHIUS CLEANTRACK",
+            "logicalSourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "target": "TEL LITHIUS CLEANTRACK",
+            "targetSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "boxes": [
+              [
+                68,
+                1132,
+                225,
+                1141
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "5663a2b5505bdd0d4a642273c513ff70bf982b3a289e346c23c02a98fea02b04",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "afterCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "changedPixels": 0,
+                "inkPixels": 416
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "sourceLength": 22,
+                "resultSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "TEL Lithius Clean Track – DEVELOPER PM (cont):",
+            "sourceSHA": "e46c410655c9a8c5033c5ca758b5ed661662486ab1f505a6c3b7fa1a4feb53ff",
+            "logicalSource": "TEL Lithius Clean Track – DEVELOPER PM (cont):",
+            "logicalSourceSHA": "e46c410655c9a8c5033c5ca758b5ed661662486ab1f505a6c3b7fa1a4feb53ff",
+            "target": "TEL Lithius Clean Track 顯影模組保養（續）：",
+            "targetSHA": "cfa95d7e62dc38bb51e5a148d927f45de0e42dcdc5158a92bc8578360e627342",
+            "boxes": [
+              [
+                89,
+                90,
+                435,
+                106
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "3f9ecfa269064dcf673b185923626b0d4eb78a73397b4f33e843625f423d0cb6",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "04f99403f56defde49cd00316ad48b0f1a37534f3bc263ee075652de48815714",
+                "afterCropRGBASHA": "f59365a37a46f819eea386f4916e58b623ebffd323430b523aa99263e3f7d91a",
+                "changedPixels": 3641,
+                "inkPixels": 2162
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "e46c410655c9a8c5033c5ca758b5ed661662486ab1f505a6c3b7fa1a4feb53ff",
+                "sourceLength": 46,
+                "resultSHA": "cfa95d7e62dc38bb51e5a148d927f45de0e42dcdc5158a92bc8578360e627342",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "Step 4:",
+            "sourceSHA": "3ead1405345a7e2c65b10dc49c54bfc3c2c7c5d76d3d84da4ee867a05f113315",
+            "logicalSource": "Step 4:",
+            "logicalSourceSHA": "3ead1405345a7e2c65b10dc49c54bfc3c2c7c5d76d3d84da4ee867a05f113315",
+            "target": "步驟 4：",
+            "targetSHA": "7676276ed5cbf099ea0e5b19828203c3f1b3b6050f9b1fa23381609342e527a5",
+            "boxes": [
+              [
+                90,
+                129,
+                146,
+                145
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "906f755c619841e9902555ffe5298711ed7efd6076a5180f6ce0ca21f9216768",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "f3fbffdc8f2ef4ea22c4e4738018b21b3d85069a8989f7849b2f378575895ae5",
+                "afterCropRGBASHA": "9bb084d42714379f9040c0b1b0bb7241451ad8eac11b6be1cf071d0d108b7392",
+                "changedPixels": 624,
+                "inkPixels": 363
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "3ead1405345a7e2c65b10dc49c54bfc3c2c7c5d76d3d84da4ee867a05f113315",
+                "sourceLength": 7,
+                "resultSHA": "7676276ed5cbf099ea0e5b19828203c3f1b3b6050f9b1fa23381609342e527a5",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "For areas in Developer with heavy residue, use GS4854 Green Sahara Foam Sponge dampened with DI water to gently scrub off heavy residue buildup, then follow with HT5790S MiraWIPE lightly dampened with DI water",
+            "sourceSHA": "32c65d6a980cc967dca65e9ca4fe2b5dca310f8887ddc3e2f4b9e310dddaebf9",
+            "logicalSource": "For areas in Developer with heavy residue, use GS4854 Green Sahara Foam Sponge dampened with DI water to gently scrub off heavy residue buildup, then follow with HT5790S MiraWIPE lightly dampened with DI water",
+            "logicalSourceSHA": "32c65d6a980cc967dca65e9ca4fe2b5dca310f8887ddc3e2f4b9e310dddaebf9",
+            "target": "顯影機內殘留物較多的區域，使用去離子水沾濕的 GS4854 Green Sahara 無塵清潔海綿 輕刷去除大量堆積的殘留物，再用少量去離子水沾濕的 HT5790S MiraWIPE 高纖無塵布 擦拭。",
+            "targetSHA": "1da9fce2b9f4f9d83c736149cf9449eb1cf072a1e95debb6c2c71cb77466983b",
+            "boxes": [
+              [
+                178,
+                129,
+                823,
+                184
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "4799214b31a40eb407ff0e85515100610d53bc3bc58931d020d723c75e742965",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "1b6aac2a980514772de38ac5d17c3656eef7e64eb26c7ac2a5b858d50870d0b1",
+                "afterCropRGBASHA": "917912d20afc7ac01ff28b4d397dd1b9862327c949d34645be2b1b1f213fa2f5",
+                "changedPixels": 17973,
+                "inkPixels": 7350
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "32c65d6a980cc967dca65e9ca4fe2b5dca310f8887ddc3e2f4b9e310dddaebf9",
+                "sourceLength": 209,
+                "resultSHA": "1da9fce2b9f4f9d83c736149cf9449eb1cf072a1e95debb6c2c71cb77466983b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 5:",
+            "sourceSHA": "e8703e3b527f4acc320594518548584da02e76c37e2cbdc56b0557849d33e6d0",
+            "logicalSource": "Step 5:",
+            "logicalSourceSHA": "e8703e3b527f4acc320594518548584da02e76c37e2cbdc56b0557849d33e6d0",
+            "target": "步驟 5：",
+            "targetSHA": "7e86ec28fbb43ae4d244e8d20e37e3ce709a1e94956e1063cafa1b52b77c7a9b",
+            "boxes": [
+              [
+                90,
+                423,
+                146,
+                440
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "5c20d06835755e8204378fc87dd3a386df031f07567bf54e5645f8b550d1d26e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6eda9a7be1cb650d83915397669950eda1ac0ca5dc628a60a5addedb495acb97",
+                "afterCropRGBASHA": "f495d2645413acdec4898aaaeee6ad8ae28657d530d4c5e740360f18dc9ad2a8",
+                "changedPixels": 658,
+                "inkPixels": 372
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "e8703e3b527f4acc320594518548584da02e76c37e2cbdc56b0557849d33e6d0",
+                "sourceLength": 7,
+                "resultSHA": "7e86ec28fbb43ae4d244e8d20e37e3ce709a1e94956e1063cafa1b52b77c7a9b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Continue using MiraWIPE lightly dampened with DI water to wipe out remainder of Developer module in a Top-Down & Back-Front manner",
+            "sourceSHA": "b53ce199597b5bb0b0bcf2f76f9e0dfd428a7ba5265a103e37ecf596cd28d2cc",
+            "logicalSource": "Continue using MiraWIPE lightly dampened with DI water to wipe out remainder of Developer module in a Top-Down & Back-Front manner",
+            "logicalSourceSHA": "b53ce199597b5bb0b0bcf2f76f9e0dfd428a7ba5265a103e37ecf596cd28d2cc",
+            "target": "繼續使用以去離子水稍微沾濕的 MiraWIPE 高纖無塵布，由上往下、由後往前擦拭顯影機模組的其餘區域。",
+            "targetSHA": "4002e08b1809749bf7afd2b29a78858241c5d8f24ea8ed95c1fb4f6fe6e19ef7",
+            "boxes": [
+              [
+                178,
+                423,
+                743,
+                459
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "0b04335367ee529199a851456a54c15ac05cea4706441a5044ba03ff5c714d8d",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "b4f181c87c09c7f8677e55c0a25c60d91f01a5fab812e74a7fc701ab7614630e",
+                "afterCropRGBASHA": "a33f3c34a84a7d31b57590edf219b71812ea05d5c9882519ffb0aec2e565731c",
+                "changedPixels": 10484,
+                "inkPixels": 4307
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "b53ce199597b5bb0b0bcf2f76f9e0dfd428a7ba5265a103e37ecf596cd28d2cc",
+                "sourceLength": 130,
+                "resultSHA": "4002e08b1809749bf7afd2b29a78858241c5d8f24ea8ed95c1fb4f6fe6e19ef7",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "Step 6:",
+            "sourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+            "logicalSource": "Step 6:",
+            "logicalSourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+            "target": "步驟 6：",
+            "targetSHA": "c42c69b524f49d3e1168792244abc6f2b691f3a5c08306d6f6e2d520bc3e2d6d",
+            "boxes": [
+              [
+                90,
+                698,
+                146,
+                714
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "cfb2fb50a07bcc424fe5a0f5277fb452fee7c73c37a1b8101206a5fc1bb69021",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6be41b67769875db65ba1897a30e0db0c21048eb12f8ea69b55f8ac96f182ca6",
+                "afterCropRGBASHA": "21abcf2d693a80f966e55f9da75a723f5a65ed0591204bd6e7ff23deb62973bc",
+                "changedPixels": 656,
+                "inkPixels": 368
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+                "sourceLength": 7,
+                "resultSHA": "c42c69b524f49d3e1168792244abc6f2b691f3a5c08306d6f6e2d520bc3e2d6d",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "Continue to wipe front portion of Developer module using MiraWIPE lightly dampened with DI water. MiraWIPE will not leave excess water droplets on surface",
+            "sourceSHA": "444f8c0f570f51010a5743b05e9009a08207da097b9c047319b08586ab127b75",
+            "logicalSource": "Continue to wipe front portion of Developer module using MiraWIPE lightly dampened with DI water. MiraWIPE will not leave excess water droplets on surface",
+            "logicalSourceSHA": "444f8c0f570f51010a5743b05e9009a08207da097b9c047319b08586ab127b75",
+            "target": "繼續使用以去離子水稍微沾濕的 MiraWIPE 高纖無塵布，擦拭顯影模組前部。MiraWIPE 高纖無塵布不會在表面留下過多水滴。",
+            "targetSHA": "c63f94b7a088875d59f3d610872eedd00e4fd97064626b2e28f78bc13ab97d58",
+            "boxes": [
+              [
+                179,
+                701,
+                570,
+                717
+              ],
+              [
+                179,
+                723,
+                663,
+                739
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "b9ec73f96876af575f0cea08b111301720b0d07930e14bc12ef426872fec72ac",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "28b843ed0f750dc7c56ac14df30226b0163c7b815f0cf52610bcbe573ffcd3a8",
+                "afterCropRGBASHA": "a432aebc620dbb7e20a31c438310c47a13ba3bbb991a374ce8f994c4f69b1ff5",
+                "changedPixels": 4137,
+                "inkPixels": 2165
+              },
+              {
+                "originalCropRGBASHA": "d4c9dbf7c8ff6572e9dbe8b4e4d940b5f6e5019b56dc4093f2e79cf5a83918ac",
+                "afterCropRGBASHA": "d763c43e301dce1a768905471b02a267cc573ace3866572d779f9e4ca52c6337",
+                "changedPixels": 5090,
+                "inkPixels": 2623
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "444f8c0f570f51010a5743b05e9009a08207da097b9c047319b08586ab127b75",
+                "sourceLength": 154,
+                "resultSHA": "f6d4e6ba98a58a52f604a7f874f0c5aaf3ff8e4e6b9ec9dce5c25c293566e0a8",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "NOTE:",
+            "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "logicalSource": "NOTE:",
+            "logicalSourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+            "target": "備註：",
+            "targetSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+            "boxes": [
+              [
+                177,
+                796,
+                228,
+                814
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "3c28c113ef6a1e495efa88263607ba02d52505c368175dce570455638f188c45",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "4a7be3d1ec8b5da5f8edde05af224696d94b7fb914753091793eaa6e169ce49f",
+                "afterCropRGBASHA": "bb99953eec749d1702f8792fede69389a4acd284e8777debda4c3352d17b81e2",
+                "changedPixels": 661,
+                "inkPixels": 420
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+                "sourceLength": 5,
+                "resultSHA": "f86537022d968ccadd5bcdec4c0f14b95a257edf3020fe66586796e1d06291df",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Demonstration using standard polyester wipes with DI water compared to using MiraWIPE with DI water",
+            "sourceSHA": "e52fd616c6e11e84ed13224bc6a008a5a7d264ff11a76cb06d284b6506b5fbae",
+            "logicalSource": "Demonstration using standard polyester wipes with DI water compared to using MiraWIPE with DI water",
+            "logicalSourceSHA": "e52fd616c6e11e84ed13224bc6a008a5a7d264ff11a76cb06d284b6506b5fbae",
+            "target": "示範以去離子水搭配一般聚酯纖維擦拭布，與搭配 MiraWIPE 高纖無塵布的效果比較。",
+            "targetSHA": "f78a7e6c1da86dc8eb7e499e650d5f68684f05f41959a969f55599923272e42f",
+            "boxes": [
+              [
+                246,
+                796,
+                746,
+                832
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "eb17bd0ac903740ec6fda75fa04d144c8f70b6b5b4bcd5d9d89f0b82f5787102",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "a5c609d3d0ca205d2eedd34a13bfb350772fb78d2bf50d0567b4f775ad84a762",
+                "afterCropRGBASHA": "a1938c8dbbd44b2d074b07aa9f78bfc1337f87b4de1286491239f012b953ac9e",
+                "changedPixels": 8307,
+                "inkPixels": 3515
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "e52fd616c6e11e84ed13224bc6a008a5a7d264ff11a76cb06d284b6506b5fbae",
+                "sourceLength": 99,
+                "resultSHA": "f78a7e6c1da86dc8eb7e499e650d5f68684f05f41959a969f55599923272e42f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "Fig 17: Use Green Sahara Foam Sponge to remove heavy developer residue",
+            "sourceSHA": "def615614c3c711ee02944e2172012fb9a1d036afabeb779cdbb34b4bd972227",
+            "logicalSource": "Fig 17: Use Green Sahara Foam Sponge to remove heavy developer residue",
+            "logicalSourceSHA": "def615614c3c711ee02944e2172012fb9a1d036afabeb779cdbb34b4bd972227",
+            "target": "圖 17：使用 Green Sahara 泡棉海綿清除大量顯影液殘留物。",
+            "targetSHA": "8054d0bd0972d63349e37a47205007c3f7881aac5c8ffc6ed7d12e28d907cbf8",
+            "boxes": [
+              [
+                533,
+                222,
+                684,
+                235
+              ],
+              [
+                533,
+                239,
+                675,
+                252
+              ],
+              [
+                533,
+                256,
+                580,
+                269
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "cb2c8f4885ab65720cd86585961b6bf07eec6e48a09ef384fc7c9cf10a2e3b76",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "848f7460ab5148948126e3c4c17129fb19c10211e81594257591658100ce49c3",
+                "afterCropRGBASHA": "d914bde95f4d2aeb3a089628d52fbe82fabd7344869cbb2f5c066290a40615c6",
+                "changedPixels": 1186,
+                "inkPixels": 521
+              },
+              {
+                "originalCropRGBASHA": "5350baa111fe1d975637a693709cf03eb8ce8cef8a624c10c187d4babfa1e793",
+                "afterCropRGBASHA": "86ba7061b54d8a8f479a0e8490f8137c59ee284d4eaff0fd3452ba891c203f75",
+                "changedPixels": 1388,
+                "inkPixels": 772
+              },
+              {
+                "originalCropRGBASHA": "b21a7b02b093e28163ab4d85d8ffac9f57000aeebb19ad13f8fd9852a4c23e7f",
+                "afterCropRGBASHA": "ebca699e83fac6e1eb088b3e9771d63817cd538224fff00c7e6b376b9ec0efce",
+                "changedPixels": 477,
+                "inkPixels": 226
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "def615614c3c711ee02944e2172012fb9a1d036afabeb779cdbb34b4bd972227",
+                "sourceLength": 70,
+                "resultSHA": "cfe94635e048e5e6537fd50465fe3f885b8e39ba8b297041c8c2dd94283905dc",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              13
+            ],
+            "source": "Fig 18: Use MiraWIPE to wipe out remaining areas of developer module",
+            "sourceSHA": "f5041e2b8468bf714eeaed05c3cf1a7a2a71a19e250098842e69a03b4c9e0d4f",
+            "logicalSource": "Fig 18: Use MiraWIPE to wipe out remaining areas of developer module",
+            "logicalSourceSHA": "f5041e2b8468bf714eeaed05c3cf1a7a2a71a19e250098842e69a03b4c9e0d4f",
+            "target": "圖 18：用 MiraWIPE 高纖無塵布把顯影模組其餘區域擦乾淨。",
+            "targetSHA": "df636532c77dee055605a1f3f84859b3c35f1f1d5bbe8e73bd0bc05afdb463d0",
+            "boxes": [
+              [
+                532,
+                493,
+                733,
+                544
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "33de0b910f4469ee93741c04a73bfe6f4c93620f0b0ffdbac645654c2fb0b03a",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "93c3a37d8eb55def980d84848db4ef30a1baa1433a28180cb00b1b32046a061b",
+                "afterCropRGBASHA": "40f9b86fbb5949c184e4fe95184145bba24b25d2a5f46a2230caecd559bc5312",
+                "changedPixels": 4876,
+                "inkPixels": 2305
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 13,
+                "sourceSHA": "f5041e2b8468bf714eeaed05c3cf1a7a2a71a19e250098842e69a03b4c9e0d4f",
+                "sourceLength": 68,
+                "resultSHA": "df636532c77dee055605a1f3f84859b3c35f1f1d5bbe8e73bd0bc05afdb463d0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              14
+            ],
+            "source": "Fig 19: Excess water droplets left behind using standard fab wipe with DI Water",
+            "sourceSHA": "7a1a975d98792014d154330eb1a27dea751f2dfe915fdb3aab615be23e0624ed",
+            "logicalSource": "Fig 19: Excess water droplets left behind using standard fab wipe with DI Water",
+            "logicalSourceSHA": "7a1a975d98792014d154330eb1a27dea751f2dfe915fdb3aab615be23e0624ed",
+            "target": "圖 19：使用廠內一般擦拭布搭配去離子水後留下的多餘水滴。",
+            "targetSHA": "7d68e2ae900778be60fa983953b476350b0392877dbafdc0dafdac8b47e0842c",
+            "boxes": [
+              [
+                116,
+                1051,
+                381,
+                1084
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "d98612f49d6a035cbdb29c57651d924c866405893e583af3318a330471a7c765",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "de8751e5ef91b48c8281605a3e3cb2c83535110eb7353961eaa4538cecc34981",
+                "afterCropRGBASHA": "ef82fc2c2bab89edb8dcc0352b092756a91bdc8acaffce85ae81daaf6f490831",
+                "changedPixels": 4934,
+                "inkPixels": 2181
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 14,
+                "sourceSHA": "7a1a975d98792014d154330eb1a27dea751f2dfe915fdb3aab615be23e0624ed",
+                "sourceLength": 79,
+                "resultSHA": "7d68e2ae900778be60fa983953b476350b0392877dbafdc0dafdac8b47e0842c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              15
+            ],
+            "source": "Fig 20: Clean & clear surface using MiraWIPE lightly dampened with DI water",
+            "sourceSHA": "e5c51a7d5f14bae70e42ad1d30828ad178e3dcabf5ae1bcaeaa29ed4dd854cf8",
+            "logicalSource": "Fig 20: Clean & clear surface using MiraWIPE lightly dampened with DI water",
+            "logicalSourceSHA": "e5c51a7d5f14bae70e42ad1d30828ad178e3dcabf5ae1bcaeaa29ed4dd854cf8",
+            "target": "圖 20：使用去離子水微微沾濕的 MiraWIPE 高纖無塵布擦拭後，乾淨清澈的表面。",
+            "targetSHA": "4400214d79b7b8ddcc5b05b272f50200e66b5450f3794f6043561650d69753fa",
+            "boxes": [
+              [
+                514,
+                1053,
+                742,
+                1083
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "12d6ecca290ed3ea1a34a41928876a2396e2f4dcbe2eeffa65d41d6bd423f949",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6fdf115dd933e57ca13976733e3fa9401f881d826954b1e670d2720eef905c06",
+                "afterCropRGBASHA": "20e771dd13614b2a6854657c60215e97c915f9cca50354a727353685327551e1",
+                "changedPixels": 4281,
+                "inkPixels": 1875
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 15,
+                "sourceSHA": "e5c51a7d5f14bae70e42ad1d30828ad178e3dcabf5ae1bcaeaa29ed4dd854cf8",
+                "sourceLength": 75,
+                "resultSHA": "4400214d79b7b8ddcc5b05b272f50200e66b5450f3794f6043561650d69753fa",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "photoOnly": true,
+        "retrospectiveProofSHA": "a28d20b65f24ff765db2fdabd63e73971b67067e929a2acbab81f3f01a8fbf2f"
       },
       {
         "page": 8,
@@ -30363,6 +31688,1278 @@
         "graphics": [],
         "photoOnly": true,
         "retrospectiveProofSHA": "8329e071c65c299ab31a5e4422f09cd8be69c44831dc0962c7394a1716263711"
+      },
+      {
+        "page": 11,
+        "basePackageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+        "oldBodySHA": "9cee128a209a39baccd41cd193cd435bd7a21bb76407133079810e107ec20910",
+        "oldImageSHA": "c7f8ed387c72960e1303b23125daebac745388e16a5f3e335514153edbe07167",
+        "beforeSHA": "c5b9ac8a7d72fd1c5293f190ecc26d67acc5830159ca1d319d7265ab23a72255",
+        "afterSHA": "d41e84b20a0e85c928ca804757ccd081ded7ad655cfde6d074696f92c0ae0a26",
+        "width": 928,
+        "height": 1200,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "sourceMemberCount": 13,
+        "receiptChainSHA": [
+          "ef18d4436e87aafbc460f65d580c5d6352f184233c4ec8207989b36ab636ec1e",
+          "ab261877f3d6ab89c592dca1deab3530a9745bfac6e90f62b77435f8c320047d",
+          "459599bc8a5b4f539dc7ea491cb54e2ce1fd3a013cbc4cba17801f45f30e51aa"
+        ],
+        "photos": [
+          {
+            "assetSHA": "9ce9a79996d0c55de51cd36365d34bd958b34a1e43065714aa7a11dd2d0f8e15",
+            "xref": 190,
+            "rect": [
+              197,
+              212,
+              415,
+              387
+            ],
+            "interiorPixelBox": [
+              200,
+              215,
+              412,
+              384
+            ],
+            "sourceCropRGBASHA": "aa06fa8d6e8582e725f24d5b4b77a2300bd359a3c724147aa3acfa6da3ffefd8",
+            "afterCropRGBASHA": "aa06fa8d6e8582e725f24d5b4b77a2300bd359a3c724147aa3acfa6da3ffefd8",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "99d8769b1586b45f7b3c3a1b7d5362eb15c636e0731e0401a36d7610d7dd9163",
+            "xref": 193,
+            "rect": [
+              134,
+              525,
+              491,
+              701
+            ],
+            "interiorPixelBox": [
+              137,
+              528,
+              488,
+              698
+            ],
+            "sourceCropRGBASHA": "84638e4d917d5efe7c03da35f7950dfd248409886535d0cf01435ddbb8438176",
+            "afterCropRGBASHA": "84638e4d917d5efe7c03da35f7950dfd248409886535d0cf01435ddbb8438176",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "d4b4e00bdf3e1df3e44a3bcc87859bc911d8a1f73aefe71c670d85aff6ed6b1d",
+            "xref": 195,
+            "rect": [
+              134,
+              824,
+              491,
+              998
+            ],
+            "interiorPixelBox": [
+              137,
+              827,
+              488,
+              995
+            ],
+            "sourceCropRGBASHA": "3a72784966c270c464b11af5739900f5002aea91e55e412c21d98b2bcc2e14c0",
+            "afterCropRGBASHA": "3a72784966c270c464b11af5739900f5002aea91e55e412c21d98b2bcc2e14c0",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                61,
+                32,
+                253,
+                46
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "4bb0014896d4786b79810dfc4176293c27e6269768cde3b3955d92266c696fdc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "afterCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "changedPixels": 0,
+                "inkPixels": 821
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                600,
+                28,
+                729,
+                46
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "5332c9302479c9ea7e0e14868284c3da611ba4fd889e28812ae06a11a386ee39",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "cfa1b7514646d4734fd3cc3e6950d0d28ec66170660dc8e695b971f4d1945084",
+                "afterCropRGBASHA": "b0b4609e4fed6b6174812c71679efd5ef8f7f9f765cbff73e48de3c1ca469bcd",
+                "changedPixels": 1568,
+                "inkPixels": 871
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "TEL LITHIUS CLEANTRACK",
+            "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "logicalSource": "TEL LITHIUS CLEANTRACK",
+            "logicalSourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "target": "TEL LITHIUS CLEANTRACK",
+            "targetSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "boxes": [
+              [
+                68,
+                1132,
+                225,
+                1141
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "5663a2b5505bdd0d4a642273c513ff70bf982b3a289e346c23c02a98fea02b04",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "afterCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "changedPixels": 0,
+                "inkPixels": 416
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "sourceLength": 22,
+                "resultSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "TEL Lithius Clean Track – BAKE OVEN STACK PM (cont):",
+            "sourceSHA": "d24591735fe9e43b8d1bc8895f4330201bdb2afe64a91f8b627f980514a35e98",
+            "logicalSource": "TEL Lithius Clean Track – BAKE OVEN STACK PM (cont):",
+            "logicalSourceSHA": "d24591735fe9e43b8d1bc8895f4330201bdb2afe64a91f8b627f980514a35e98",
+            "target": "TEL Lithius Clean Track 烘烤爐堆疊模組保養（續）：",
+            "targetSHA": "d541e0cfc20b99057413df5632be1b53ed6d61590efa028132ef543da05e671d",
+            "boxes": [
+              [
+                89,
+                89,
+                485,
+                106
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "1b853abf7a183b0079e1372537747e9da076a25b7ab9bbb4abc5e06a6cd2fa12",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "43346780bed5bc72064983b0ecabd87da10db6d7adde192efffc55b0c83061e7",
+                "afterCropRGBASHA": "e9ef22a17dfa2fea47c153c90f3579abd17aba535f18912ebcc4ab3649673c4d",
+                "changedPixels": 4667,
+                "inkPixels": 2665
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "d24591735fe9e43b8d1bc8895f4330201bdb2afe64a91f8b627f980514a35e98",
+                "sourceLength": 52,
+                "resultSHA": "d541e0cfc20b99057413df5632be1b53ed6d61590efa028132ef543da05e671d",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "Step 6:",
+            "sourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+            "logicalSource": "Step 6:",
+            "logicalSourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+            "target": "步驟 6：",
+            "targetSHA": "c42c69b524f49d3e1168792244abc6f2b691f3a5c08306d6f6e2d520bc3e2d6d",
+            "boxes": [
+              [
+                90,
+                148,
+                146,
+                164
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "c635be5c9bb1e9f5f71c16407afdc9b1d56f895a8c83f3171f1d857fd54b8c47",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6be41b67769875db65ba1897a30e0db0c21048eb12f8ea69b55f8ac96f182ca6",
+                "afterCropRGBASHA": "a27a8fbe712a140cba7a2afccfe9d2b0998e30be2f6b45b176cc8500e2ac9237",
+                "changedPixels": 649,
+                "inkPixels": 375
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "7fdd1c091a9943008899e67dd1d806f3b96a3cc1d648eb05fd26638c1060d517",
+                "sourceLength": 7,
+                "resultSHA": "c42c69b524f49d3e1168792244abc6f2b691f3a5c08306d6f6e2d520bc3e2d6d",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "Pull-Test to confirm MiraWIPE held firmly in place on MiniMOP Head",
+            "sourceSHA": "a31ab1ec21a64d9904849301c3450cb24a5f061b2bdf5fc8b8560aa211cb63f4",
+            "logicalSource": "Pull-Test to confirm MiraWIPE held firmly in place on MiniMOP Head",
+            "logicalSourceSHA": "a31ab1ec21a64d9904849301c3450cb24a5f061b2bdf5fc8b8560aa211cb63f4",
+            "target": "執行拉力測試，確認 MiraWIPE 高纖無塵布已牢固固定在 MiniMOP 擦拭頭上。",
+            "targetSHA": "4ddd1380d2675a5cee48e3ac1e8383bbadd1ee902b018f0caeceec7f5cd4efff",
+            "boxes": [
+              [
+                178,
+                149,
+                708,
+                164
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "fc040b931537d4fafc1b0ced26783baae39a35a3673f3540cc9cd2c23f5bfc95",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "580560b1192386b510d722a9bbdb6cdc8fffbcf41abea4d85702998db3b069c1",
+                "afterCropRGBASHA": "fd2e4ca120fb02373dfec6918c3df44d3baf55a63f9c1433abc894384a5b1516",
+                "changedPixels": 5327,
+                "inkPixels": 2512
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "a31ab1ec21a64d9904849301c3450cb24a5f061b2bdf5fc8b8560aa211cb63f4",
+                "sourceLength": 66,
+                "resultSHA": "4ddd1380d2675a5cee48e3ac1e8383bbadd1ee902b018f0caeceec7f5cd4efff",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 7:",
+            "sourceSHA": "014297996a3b938e517499db76e49e183bc7f5be385ac1da47a2055458a7ef98",
+            "logicalSource": "Step 7:",
+            "logicalSourceSHA": "014297996a3b938e517499db76e49e183bc7f5be385ac1da47a2055458a7ef98",
+            "target": "步驟 7：",
+            "targetSHA": "6181e4c55635a6569f7b1e631609ac52255d0d32af08730eef9bd731727edabe",
+            "boxes": [
+              [
+                90,
+                432,
+                146,
+                448
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "037da8759a9ba55822e41f9eb56b0d59bb12d0c8b1a7cb4b7eecf256c203e762",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "b8721dd545ad8be483c009e5d64e2e2544076d1143692aec86aa942d073cef65",
+                "afterCropRGBASHA": "501e48b619d96a93624ad15761bca241ae322f0e6ffb73d00adcc3e92997be77",
+                "changedPixels": 616,
+                "inkPixels": 355
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "014297996a3b938e517499db76e49e183bc7f5be385ac1da47a2055458a7ef98",
+                "sourceLength": 7,
+                "resultSHA": "6181e4c55635a6569f7b1e631609ac52255d0d32af08730eef9bd731727edabe",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Carefully begin general wipe inside TEL Cleantrack BakeOven reaching as much of Hot-Plate and Cool-Arm as possible. Replace MiraWIPE lightly dampened with DI Water as necessary",
+            "sourceSHA": "4ea9ffac0c904591cce0984fdd2be9333b24033358c924b70bfa56e54f0e13fd",
+            "logicalSource": "Carefully begin general wipe inside TEL Cleantrack BakeOven reaching as much of Hot-Plate and Cool-Arm as possible. Replace MiraWIPE lightly dampened with DI Water as necessary",
+            "logicalSourceSHA": "4ea9ffac0c904591cce0984fdd2be9333b24033358c924b70bfa56e54f0e13fd",
+            "target": "小心開始一般擦拭 TEL Cleantrack 烘烤爐內部，盡可能擦拭加熱板與冷卻臂。視需要更換少量去離子水沾濕的 MiraWIPE 高纖無塵布。",
+            "targetSHA": "e65288f02313db33a35aac8c3eb268eab11cbb9b3612757a38ce71df01299378",
+            "boxes": [
+              [
+                192,
+                432,
+                799,
+                468
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "309040aeaf31695475cd9ac7743fa5394a5288d2fba9f1e00dc9fa00207bc50e",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "927904097e71f29ede86c3bacadd788a6dd96e2cfeea1706cd6450e1f9e1ef77",
+                "afterCropRGBASHA": "47e815a6088c58e9d166729a5a82098c6884e62fad28197e6dcccad7b4e2885a",
+                "changedPixels": 11950,
+                "inkPixels": 5181
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "4ea9ffac0c904591cce0984fdd2be9333b24033358c924b70bfa56e54f0e13fd",
+                "sourceLength": 176,
+                "resultSHA": "e65288f02313db33a35aac8c3eb268eab11cbb9b3612757a38ce71df01299378",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "Step 8:",
+            "sourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+            "logicalSource": "Step 8:",
+            "logicalSourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+            "target": "步驟 8：",
+            "targetSHA": "c9eb2e55fe86b0d128ffe746f15b51eccdc62f1040c13f4bda0927f7cbee3ac9",
+            "boxes": [
+              [
+                90,
+                753,
+                146,
+                769
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "c940d4298a0b02596491aef9d2d53286447860cf9483a236822763d703beff97",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6b92ddf1e66c20fc31cdae93ad98fbf6f0b3ecec65912b7b5869f7eb3eadca06",
+                "afterCropRGBASHA": "ed7e8680f52ca1267fa6ebd2e60859a0cc09773d08ab0ac67dd671effa7ee883",
+                "changedPixels": 663,
+                "inkPixels": 380
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "c9314781ac6bde61d493edfaf05ec15a2dbbdcf624126c53f6deb449d8eb35dc",
+                "sourceLength": 7,
+                "resultSHA": "c9eb2e55fe86b0d128ffe746f15b51eccdc62f1040c13f4bda0927f7cbee3ac9",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "Remove MiraWIPE covering MiniMOP Head and proceed to Inspect & Wipe areas visible particles can be seen",
+            "sourceSHA": "cae0f180bdfffc8e524861eb9916bee879919e390b3acec986a109d5b3413736",
+            "logicalSource": "Remove MiraWIPE covering MiniMOP Head and proceed to Inspect & Wipe areas visible particles can be seen",
+            "logicalSourceSHA": "cae0f180bdfffc8e524861eb9916bee879919e390b3acec986a109d5b3413736",
+            "target": "取下覆蓋 MiniMOP 拖把頭的 MiraWIPE 高纖無塵布，接著檢查並擦拭可見微粒的區域。",
+            "targetSHA": "9e3f7c3c3cd50475dfe50339eed975b44a0092c9460fe364ca8540f8832fa668",
+            "boxes": [
+              [
+                192,
+                754,
+                561,
+                770
+              ],
+              [
+                192,
+                773,
+                427,
+                789
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "07d172a8080ba6c58b7144781352d2598c95836ea8937bd91d71b34accc03acf",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "3e5a3ff4a19552c8d9813c32e27011ab11330d2d3e190b88ca64a6b13e1ea31a",
+                "afterCropRGBASHA": "7684db8e18b7f08eaf07225f10275c66df3c2927fba01bf030431a1691158542",
+                "changedPixels": 3758,
+                "inkPixels": 1927
+              },
+              {
+                "originalCropRGBASHA": "e3e63b3fcc163b7780f914d45da87a0df8209046845b6f364ea7691f72c1f66a",
+                "afterCropRGBASHA": "499b5ddacfbcc36ecd60389efad42cb119b3eec58f5f1bb2d2f1767ca10c19f5",
+                "changedPixels": 2767,
+                "inkPixels": 1544
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "cae0f180bdfffc8e524861eb9916bee879919e390b3acec986a109d5b3413736",
+                "sourceLength": 103,
+                "resultSHA": "9e3f7c3c3cd50475dfe50339eed975b44a0092c9460fe364ca8540f8832fa668",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "Fig 35: MiraWIPE lightly dampened with IPA Firmly in place on MiniMOP head",
+            "sourceSHA": "778f3f0cb11b14e8548e800d668f8b95cf7099db327bcad8bd83c725d31e5b1c",
+            "logicalSource": "Fig 35: MiraWIPE lightly dampened with IPA Firmly in place on MiniMOP head",
+            "logicalSourceSHA": "778f3f0cb11b14e8548e800d668f8b95cf7099db327bcad8bd83c725d31e5b1c",
+            "target": "圖 35：用 IPA 稍微沾濕的 MiraWIPE 高纖無塵布已牢牢固定在 MiniMOP 工具頭上。",
+            "targetSHA": "43ffd93836db22e11cdeee729b4081cd38c884db370255deafd9282a13fe2284",
+            "boxes": [
+              [
+                503,
+                309,
+                774,
+                342
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "2bb011480c5b1f924bfa0f1915654fa5ebcd666bdf816b72287dac2af711f0d4",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "13768170359fd67698aba9adb4a2c078663510357dede83ba086b7bccfe42733",
+                "afterCropRGBASHA": "d6fa6e159bb630ca442477f6a566dc04c405b35bc92aef0c9c8b3b6c6146ab99",
+                "changedPixels": 5168,
+                "inkPixels": 2335
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "778f3f0cb11b14e8548e800d668f8b95cf7099db327bcad8bd83c725d31e5b1c",
+                "sourceLength": 74,
+                "resultSHA": "43ffd93836db22e11cdeee729b4081cd38c884db370255deafd9282a13fe2284",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Fig 36: MiniMOP w/MiraWIPE cleaning TEL Cleantrack BakeOven",
+            "sourceSHA": "ce4e05e3638950c342996b5b84e4727cd943d825d001b58370d6aa7bc536a851",
+            "logicalSource": "Fig 36: MiniMOP w/MiraWIPE cleaning TEL Cleantrack BakeOven",
+            "logicalSourceSHA": "ce4e05e3638950c342996b5b84e4727cd943d825d001b58370d6aa7bc536a851",
+            "target": "圖 36：用裝有 MiraWIPE 高纖無塵布的 MiniMOP 清潔 TEL Cleantrack 烘烤爐（BakeOven）。",
+            "targetSHA": "9e599f634a9053a70ca20a296be05e0e550c8aa498a25b7ac16e57b73d5c0e78",
+            "boxes": [
+              [
+                549,
+                618,
+                804,
+                646
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "c54591e0e99a8fa2a0ccf54f9a15ff0abd158eaf9204d43cf232f581654d7ba0",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "5c1f22a1449824f5f230033411ca654db956510d92740f1d9b34f767705064eb",
+                "afterCropRGBASHA": "501339623e622ceff96ff5517bd615c7f1cba11924c95f3aadb8de972ba0e694",
+                "changedPixels": 3340,
+                "inkPixels": 1231
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "ce4e05e3638950c342996b5b84e4727cd943d825d001b58370d6aa7bc536a851",
+                "sourceLength": 59,
+                "resultSHA": "9e599f634a9053a70ca20a296be05e0e550c8aa498a25b7ac16e57b73d5c0e78",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "Fig 37: MiniMOP w/out MiraWIPE cleaning areas visible particles can be seen",
+            "sourceSHA": "b91641d08f13dbf7b201536b31b49c12969afc768b824c88e811d067f639a6d5",
+            "logicalSource": "Fig 37: MiniMOP w/out MiraWIPE cleaning areas visible particles can be seen",
+            "logicalSourceSHA": "b91641d08f13dbf7b201536b31b49c12969afc768b824c88e811d067f639a6d5",
+            "target": "圖 37：使用未搭配 MiraWIPE 高纖無塵布的 MiniMOP 清潔可見微粒的區域。",
+            "targetSHA": "a18703cfd5189e672c861928355ec231433930e4614f38b299c27fd7d47e1f78",
+            "boxes": [
+              [
+                551,
+                925,
+                798,
+                938
+              ],
+              [
+                551,
+                943,
+                733,
+                956
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "c1d669eef8a29a4d54efe20b58d2df6272b71113643b1dfa7413624b1633adc7",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d97e43a870068348be17207434f02ec8d0d2046f565b2cc3cd439f72f0d7f20b",
+                "afterCropRGBASHA": "258c08f010f0e98f55388d7bf6ef81f0530c445bcfc32951d7763af93cb530fa",
+                "changedPixels": 2302,
+                "inkPixels": 1121
+              },
+              {
+                "originalCropRGBASHA": "963cb8a5a76065f0ad22570e860da94987646e67c6ca9c45118c2a85bc0e4e80",
+                "afterCropRGBASHA": "802d8171d1ad27e76fc824beb94d52ba6f2038d2778ffa90b63de1b4c4e18d76",
+                "changedPixels": 1588,
+                "inkPixels": 799
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "b91641d08f13dbf7b201536b31b49c12969afc768b824c88e811d067f639a6d5",
+                "sourceLength": 75,
+                "resultSHA": "934716f504f42cd1cd585db915a00d29e160fe55d9b617d234cb76e70274c0ae",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "photoOnly": true,
+        "retrospectiveProofSHA": "ab261877f3d6ab89c592dca1deab3530a9745bfac6e90f62b77435f8c320047d"
+      },
+      {
+        "page": 13,
+        "basePackageSHA": "5aab2308b3598b254470081f0183ca5deb3d4bb3eadc5a3b076d23d666c44b9c",
+        "oldBodySHA": "0995b0cfdf4b7fa68d4193b88bfbb621f7418db9d72737907b5d3a707e1c431d",
+        "oldImageSHA": "1bb96be25a39e3d156298d844c620816ee899cdda7cef6f30015c16a082e0b09",
+        "beforeSHA": "8913b802af001e410ab17e444b80626e0154aaa555d63bf79d7c2348905aaaca",
+        "afterSHA": "a6bf92e799e47bf3bac96a815bc4e1ad95880e6a82fd293599c3de4dd8f9a692",
+        "width": 928,
+        "height": 1200,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "sourceMemberCount": 14,
+        "receiptChainSHA": [
+          "ef18d4436e87aafbc460f65d580c5d6352f184233c4ec8207989b36ab636ec1e",
+          "4d0bf65c4ccefd10e1e6caca9b6189a1a2ba63d7f91e6952c89f8b1836e15a53",
+          "459599bc8a5b4f539dc7ea491cb54e2ce1fd3a013cbc4cba17801f45f30e51aa"
+        ],
+        "photos": [
+          {
+            "assetSHA": "ebce67e38445ad0dcf614ee0df18e1edecaaf375b7014e6a0c6f5f5741287267",
+            "xref": 217,
+            "rect": [
+              199,
+              129,
+              491,
+              467
+            ],
+            "interiorPixelBox": [
+              202,
+              132,
+              488,
+              464
+            ],
+            "sourceCropRGBASHA": "3a30186cce313fe6a58fd1e690e1d5792d10c1478811a46e899997b6de60d764",
+            "afterCropRGBASHA": "3a30186cce313fe6a58fd1e690e1d5792d10c1478811a46e899997b6de60d764",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "d8565199a1a5df8f080b7d56a4242c569d6a075066eb103131e7a82ce1682b0c",
+            "xref": 220,
+            "rect": [
+              526,
+              614,
+              670,
+              704
+            ],
+            "interiorPixelBox": [
+              529,
+              617,
+              667,
+              701
+            ],
+            "sourceCropRGBASHA": "b7fc44845521f7cca65bc611f8ac389b4d156a54e6a5fa59d355f6780dd4c897",
+            "afterCropRGBASHA": "b7fc44845521f7cca65bc611f8ac389b4d156a54e6a5fa59d355f6780dd4c897",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "cc37d76f10288e4dddee55696194fb28cc564dddb178d00fa4b94e5fa04c129e",
+            "xref": 222,
+            "rect": [
+              119,
+              614,
+              263,
+              704
+            ],
+            "interiorPixelBox": [
+              122,
+              617,
+              260,
+              701
+            ],
+            "sourceCropRGBASHA": "7afebfd93f3561ecb5e50f60254f2c44ca335443f414495d49b374cb9bdebc5d",
+            "afterCropRGBASHA": "7afebfd93f3561ecb5e50f60254f2c44ca335443f414495d49b374cb9bdebc5d",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "c02d8752d25eec07b7d68ec811e9a69e64c8daf30e180dbda9fa9fd2e2b03b90",
+            "xref": 224,
+            "rect": [
+              285,
+              614,
+              429,
+              704
+            ],
+            "interiorPixelBox": [
+              288,
+              617,
+              426,
+              701
+            ],
+            "sourceCropRGBASHA": "74783edeadfcfe2056d83e836daffd810c8be0254ee21b0751bd8530945ea968",
+            "afterCropRGBASHA": "74783edeadfcfe2056d83e836daffd810c8be0254ee21b0751bd8530945ea968",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          },
+          {
+            "assetSHA": "9e5b9f8098fdb84f3dc3780ae78ca840b74502430994624e34300d3569dd6256",
+            "xref": 226,
+            "rect": [
+              686,
+              614,
+              830,
+              705
+            ],
+            "interiorPixelBox": [
+              689,
+              617,
+              827,
+              702
+            ],
+            "sourceCropRGBASHA": "f6af8289f2ab8ecca79451de3656eaa636c24c712ff65318a87e027dae8ba0f1",
+            "afterCropRGBASHA": "f6af8289f2ab8ecca79451de3656eaa636c24c712ff65318a87e027dae8ba0f1",
+            "changedPixels": 0,
+            "role": "preserved-photo-tile"
+          }
+        ],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "www.foamtecintlwcc.com",
+            "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "logicalSource": "www.foamtecintlwcc.com",
+            "logicalSourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "target": "www.foamtecintlwcc.com",
+            "targetSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+            "boxes": [
+              [
+                61,
+                32,
+                253,
+                46
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "4bb0014896d4786b79810dfc4176293c27e6269768cde3b3955d92266c696fdc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "afterCropRGBASHA": "68adb300c635188e8f14250d545138d82ba86fabd69b4cc416737d76c123ac71",
+                "changedPixels": 0,
+                "inkPixels": 821
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "sourceLength": 22,
+                "resultSHA": "685dfdfeed80d859037e777f4abeea134bc99e29a2e1e1521855de3e3e090f74",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "This Document For Reference Only",
+            "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "logicalSource": "This Document For Reference Only",
+            "logicalSourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+            "target": "本文件僅供參考",
+            "targetSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+            "boxes": [
+              [
+                600,
+                28,
+                729,
+                46
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "5332c9302479c9ea7e0e14868284c3da611ba4fd889e28812ae06a11a386ee39",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "cfa1b7514646d4734fd3cc3e6950d0d28ec66170660dc8e695b971f4d1945084",
+                "afterCropRGBASHA": "b0b4609e4fed6b6174812c71679efd5ef8f7f9f765cbff73e48de3c1ca469bcd",
+                "changedPixels": 1568,
+                "inkPixels": 871
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+                "sourceLength": 32,
+                "resultSHA": "8d4560db9e01d914d3ad28d40c25efa4c404f454a17a455bcf27ed2ef326f5b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "TEL LITHIUS CLEANTRACK",
+            "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "logicalSource": "TEL LITHIUS CLEANTRACK",
+            "logicalSourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "target": "TEL LITHIUS CLEANTRACK",
+            "targetSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+            "boxes": [
+              [
+                68,
+                1132,
+                225,
+                1141
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "5663a2b5505bdd0d4a642273c513ff70bf982b3a289e346c23c02a98fea02b04",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "afterCropRGBASHA": "3ca0fb155efaf9ec41619dbdd80e22abd4c03344fb9d7495988fdb2156d36bec",
+                "changedPixels": 0,
+                "inkPixels": 416
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "sourceLength": 22,
+                "resultSHA": "0ee3be66b835822376b5ce0a066481787daf6893c0f618e9b1698a3f29aa5b1b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "TEL Lithius Clean Track – PRA ROBOT HANDLER PM:",
+            "sourceSHA": "2262eca00d0fcf08918bb384c895f34bc353b529f9c870da8e905ee0c8cfbc9c",
+            "logicalSource": "TEL Lithius Clean Track – PRA ROBOT HANDLER PM:",
+            "logicalSourceSHA": "2262eca00d0fcf08918bb384c895f34bc353b529f9c870da8e905ee0c8cfbc9c",
+            "target": "TEL Lithius Clean Track－PRA 機械手臂搬送模組保養：",
+            "targetSHA": "388f4e9a7370aa9754b307b932a59f79f4a87d9429d4c580dd6a5695c67224d2",
+            "boxes": [
+              [
+                89,
+                89,
+                510,
+                106
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "930835fbb9967f297207a2bc16205e2d5ff9a3f6d6232434b850e85303a8253b",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "86826ffc90b37f473b19c5aa0a2c905dcb8bea198e6a3aa3715a1ead8a0c03c3",
+                "afterCropRGBASHA": "eef45e45d9b83589356a52401336dcd9ce9a18fa764cb6e89cc2fab62aa36723",
+                "changedPixels": 4858,
+                "inkPixels": 2798
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "2262eca00d0fcf08918bb384c895f34bc353b529f9c870da8e905ee0c8cfbc9c",
+                "sourceLength": 47,
+                "resultSHA": "388f4e9a7370aa9754b307b932a59f79f4a87d9429d4c580dd6a5695c67224d2",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              4
+            ],
+            "source": "IMPORTANT NOTE",
+            "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "logicalSource": "IMPORTANT NOTE",
+            "logicalSourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+            "target": "重要提示",
+            "targetSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+            "boxes": [
+              [
+                381,
+                508,
+                451,
+                526
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "65e9217f56c54f665041fe3aae160c0187e942641089594dbb6625fbd9fd26d5",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "5777f56e4ae2401a63ae8012de0a153eaf7f134cd8314e17f08f20c6cb5024c5",
+                "afterCropRGBASHA": "ef66546ff1aeb573c694097176bbdb6ce593a8991eee1d696d7617b022e781b5",
+                "changedPixels": 1013,
+                "inkPixels": 746
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 4,
+                "sourceSHA": "d7bdf2251ffd45813a715ccb7041eb588b9eda6b8ebd83cecdedaf1ac3f5745a",
+                "sourceLength": 14,
+                "resultSHA": "09fe2c62fb9aecef131583c89797c0b5b37e0c790c71a94c9ae2a1ec43521407",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "HT5790S MiraWIPES HIGH ABRASION RESISTANCE PREVENTS SCRATCH DEFECTS COMING FROM WAFER-HANDLING SYSTEM, CAUSED BY LINT FIBER EXCURSIONS RELEASED FROM USING STANDARD FAB WIPES - IMPACTING YIELD",
+            "sourceSHA": "1dcda8dadabaeb2900a00f10eb7065cc784867db78d72b7f8bebda6057931ef3",
+            "logicalSource": "HT5790S MiraWIPES HIGH ABRASION RESISTANCE PREVENTS SCRATCH DEFECTS COMING FROM WAFER-HANDLING SYSTEM, CAUSED BY LINT FIBER EXCURSIONS RELEASED FROM USING STANDARD FAB WIPES - IMPACTING YIELD",
+            "logicalSourceSHA": "1dcda8dadabaeb2900a00f10eb7065cc784867db78d72b7f8bebda6057931ef3",
+            "target": "HT5790S MiraWIPES 高纖無塵布具有高耐磨性，可避免一般晶圓廠擦拭布釋出的絨毛纖維在晶圓搬送系統中造成刮傷缺陷，以免影響良率。",
+            "targetSHA": "3c41f6267ff7d58340097178f850308437fde455f3ee3b951d0913a531410b94",
+            "boxes": [
+              [
+                76,
+                547,
+                840,
+                583
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "b0b02db8e481b09e3072e02032b7db980b0ea7f33b2eab0c8a63b743b773bbf2",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "72d1fbf54a4427d26437dbf3c17971edd63c00487a9c17276d61bf8f396f71cb",
+                "afterCropRGBASHA": "9f7f1ed814800e044e3c784a47e8394f275197a266f37d5d5957ea371972288d",
+                "changedPixels": 14471,
+                "inkPixels": 5901
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "1dcda8dadabaeb2900a00f10eb7065cc784867db78d72b7f8bebda6057931ef3",
+                "sourceLength": 191,
+                "resultSHA": "3c41f6267ff7d58340097178f850308437fde455f3ee3b951d0913a531410b94",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Step 1:",
+            "sourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+            "logicalSource": "Step 1:",
+            "logicalSourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+            "target": "步驟 1：",
+            "targetSHA": "8447476647eb49c1402ee9db416d02b4324eb02bf4087afecba9417fe1dd749c",
+            "boxes": [
+              [
+                90,
+                865,
+                146,
+                881
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "e682bf7e3b99142c4bff35eebca696a6526668fc36239c494625b20b2eef8ba5",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "54c0bba682468b0cf6441efc761f8582b6b17a2e0e3b62046773af09cfc60db7",
+                "afterCropRGBASHA": "b15f9178cb3573b9a0780b18276bf5e67c3cd2ecfdcd0c13ddd3ff3dfd8d9036",
+                "changedPixels": 623,
+                "inkPixels": 362
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "e21f0c2d445ca8dbe770b14cac70617d3f0697f36f9bb7bcee8ef3a048e278df",
+                "sourceLength": 7,
+                "resultSHA": "8447476647eb49c1402ee9db416d02b4324eb02bf4087afecba9417fe1dd749c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "Using proper procedures and SAFETY guidelines prepare TEL Lithius Cleantrack PRA Robot Handler for scheduled maintenance",
+            "sourceSHA": "b3e5bd5f4a41e7646ed8e6626ddd90c34dc28b318361f701ed8782c96f386b89",
+            "logicalSource": "Using proper procedures and SAFETY guidelines prepare TEL Lithius Cleantrack PRA Robot Handler for scheduled maintenance",
+            "logicalSourceSHA": "b3e5bd5f4a41e7646ed8e6626ddd90c34dc28b318361f701ed8782c96f386b89",
+            "target": "依照正確程序及安全指引，為 TEL Lithius Cleantrack PRA Robot Handler（搬運機械手臂）的定期保養做好準備。",
+            "targetSHA": "4cdc1a053e50681546adc9f22cbb687103cfa7f7966750073e3072f5f6376316",
+            "boxes": [
+              [
+                179,
+                866,
+                824,
+                907
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "d65277aab949a3b3ac0bfcef02ab1f74b82e3d88716398ac9f6afaa849b4f06f",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "12c85e8f64555162f7dec1e303486f5f90b540e97263214a1467bc87b66e222b",
+                "afterCropRGBASHA": "b82491ea3923468eabef8a2331072232ff505fec142c2117ee936d1da610180e",
+                "changedPixels": 9709,
+                "inkPixels": 4048
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "b3e5bd5f4a41e7646ed8e6626ddd90c34dc28b318361f701ed8782c96f386b89",
+                "sourceLength": 120,
+                "resultSHA": "4cdc1a053e50681546adc9f22cbb687103cfa7f7966750073e3072f5f6376316",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "Step 2:",
+            "sourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+            "logicalSource": "Step 2:",
+            "logicalSourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+            "target": "步驟 2：",
+            "targetSHA": "c3cd6b43aaffa334dc271fe5ab6820e1beaae870acfa1449420b7f1a4980c421",
+            "boxes": [
+              [
+                90,
+                964,
+                146,
+                980
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "0cde4282a3e97199ad62e6e74e7ae616cee91a7a6799fcdf57f7c732eef2fde8",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "49bf966736129610340141d231f17ca6ab8bac6035c4e033ce3d07975cc7b06f",
+                "afterCropRGBASHA": "4f567e36d629e68b266658fcbb950d52842b9b834a6ddf6464b2332fa064714a",
+                "changedPixels": 640,
+                "inkPixels": 356
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 8,
+                "sourceSHA": "e1005ce6127453db997d913f3c972acce0e8e747db681704b56e2419f236dc1f",
+                "sourceLength": 7,
+                "resultSHA": "c3cd6b43aaffa334dc271fe5ab6820e1beaae870acfa1449420b7f1a4980c421",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "Use same procedures described above to lightly dampen 25pk of MiraWIPE with DI Water",
+            "sourceSHA": "29aad1a64fbf303e16a65f2939df7ba767e917fed5263c95e26ca175b92d0591",
+            "logicalSource": "Use same procedures described above to lightly dampen 25pk of MiraWIPE with DI Water",
+            "logicalSourceSHA": "29aad1a64fbf303e16a65f2939df7ba767e917fed5263c95e26ca175b92d0591",
+            "target": "使用上述相同程序，以少量去離子水沾濕 25pk 包裝的 MiraWIPE 高纖無塵布。",
+            "targetSHA": "3f8d8afba7ffd3bd98e1856384cccd4014da2bf8a152f0144c68cc20866322f7",
+            "boxes": [
+              [
+                180,
+                964,
+                752,
+                982
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "2bb009e5686019cc9b6bd77df6268f8714d9eb7d73ddcd6317d8d316b5960ea1",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6e508e7807a539ab518209c3593bb48d89ad18c8f018e02fa30106b70f8249f7",
+                "afterCropRGBASHA": "144ec4b5fd52ee0798d2c38a632edaaf7882ed80df60552f0341b13d3e2f8cb4",
+                "changedPixels": 6167,
+                "inkPixels": 2938
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "29aad1a64fbf303e16a65f2939df7ba767e917fed5263c95e26ca175b92d0591",
+                "sourceLength": 84,
+                "resultSHA": "3f8d8afba7ffd3bd98e1856384cccd4014da2bf8a152f0144c68cc20866322f7",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "How to Dampen MiraWIPE: http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+            "sourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+            "logicalSource": "How to Dampen MiraWIPE: http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+            "logicalSourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+            "target": "如何潤濕 MiraWIPE 高纖無塵布：http://www.foamtecintlwcc.com/video/lightly-dampen-mirawipe",
+            "targetSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+            "boxes": [
+              [
+                90,
+                1047,
+                263,
+                1059
+              ],
+              [
+                301,
+                1047,
+                792,
+                1062
+              ]
+            ],
+            "positionProof": "actual-retained-readback-ink-band",
+            "positionEvidenceSHA": "629857683bbea2e95e4a1426eb7a69e33dd035d1b28fcfa3cbe912911cb3672b",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "e8acfa63da9b4dd1ffd13a51ed9ad858cd7bb0155e044fe3d9d4295aeefab266",
+                "afterCropRGBASHA": "f9e4cf5856b602e2a938afa86dea40cc18fcc9a9149cab8262500472b1385d91",
+                "changedPixels": 1528,
+                "inkPixels": 752
+              },
+              {
+                "originalCropRGBASHA": "0b55b97cea6db0d45013be817711919bdd72a0e6e7299b1b1bcc442850d1c4ae",
+                "afterCropRGBASHA": "0b55b97cea6db0d45013be817711919bdd72a0e6e7299b1b1bcc442850d1c4ae",
+                "changedPixels": 0,
+                "inkPixels": 2144
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "bcf524c60b2b9855a0aafcc7af5a6e8898209aab59d622b52ae24e14084ebd5b",
+                "sourceLength": 83,
+                "resultSHA": "90a741fff8e758b3052f85e48a4ecefce9c60f9bbee6078e2aa9f1f6b63afa83",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Fig 41: TEL Lithius Cleantrack BakeOven Stack - PRA Robot Handler",
+            "sourceSHA": "d900493b6ebf46b11caf0d7b706c61cd652d6ef0663316af967483b9ca04e62c",
+            "logicalSource": "Fig 41: TEL Lithius Cleantrack BakeOven Stack - PRA Robot Handler",
+            "logicalSourceSHA": "d900493b6ebf46b11caf0d7b706c61cd652d6ef0663316af967483b9ca04e62c",
+            "target": "圖 41：TEL Lithius Cleantrack 烘烤爐堆疊模組－PRA 機器人搬送模組。",
+            "targetSHA": "36e474133928a6ff15ad290d2df4317f2d47075e0a14ccb5854fe624f1541e50",
+            "boxes": [
+              [
+                580,
+                275,
+                789,
+                319
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "d9f9d2e6072fe975c57608b74b466950df824bd6c39855c4652bf9128f5ae4a9",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "83d277220b0481bfe830c4d1735dd17f4c29c4c012abd7f74a29e8feef0ffb1a",
+                "afterCropRGBASHA": "cc2f446f73b3614510db39d94239378e9915330b8f85cb610054634cf4b7d0d9",
+                "changedPixels": 4087,
+                "inkPixels": 1741
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 11,
+                "sourceSHA": "d900493b6ebf46b11caf0d7b706c61cd652d6ef0663316af967483b9ca04e62c",
+                "sourceLength": 65,
+                "resultSHA": "36e474133928a6ff15ad290d2df4317f2d47075e0a14ccb5854fe624f1541e50",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "Fig 29: MiraWIPE abrasion analysis after wiping surface with 11 & 16 Roughness Avg",
+            "sourceSHA": "c6437c704db0aeb3efedec3f934572560b9a70bacedf41c0fe8c660854948889",
+            "logicalSource": "Fig 29: MiraWIPE abrasion analysis after wiping surface with 11 & 16 Roughness Avg",
+            "logicalSourceSHA": "c6437c704db0aeb3efedec3f934572560b9a70bacedf41c0fe8c660854948889",
+            "target": "圖 29：用 MiraWIPE 高纖無塵布擦拭平均粗糙度為 11 與 16 的表面後，分析擦拭布的磨耗情形。",
+            "targetSHA": "adf8c11943998fcaf4ad43022c4ed3af52298e4db07e6eb8f6b40f62a1ab08b3",
+            "boxes": [
+              [
+                124,
+                725,
+                402,
+                756
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "841c79cb66f4ac860494b7e3e843435f0fc24b7dc5e3eb3911520a386d391b86",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "553f47b526bb9d987e5b0e8c1e5123e610524d3a28c6aa3b84af134bfdefaccf",
+                "afterCropRGBASHA": "4e637e53f2e2333d7baecaee5e40f86e6c266bf8360fc9e3dcb2298591a96c71",
+                "changedPixels": 5598,
+                "inkPixels": 2488
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "c6437c704db0aeb3efedec3f934572560b9a70bacedf41c0fe8c660854948889",
+                "sourceLength": 82,
+                "resultSHA": "adf8c11943998fcaf4ad43022c4ed3af52298e4db07e6eb8f6b40f62a1ab08b3",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              13
+            ],
+            "source": "Fig 30: Fab wiper abrasion analysis after wiping surface with 11 & 16 Roughness Avg",
+            "sourceSHA": "70c5a7a0ef9e27dca1d31f3b5206bb8724b067fe2b8c507f42dacf899fcc6902",
+            "logicalSource": "Fig 30: Fab wiper abrasion analysis after wiping surface with 11 & 16 Roughness Avg",
+            "logicalSourceSHA": "70c5a7a0ef9e27dca1d31f3b5206bb8724b067fe2b8c507f42dacf899fcc6902",
+            "target": "圖 30：用廠內擦拭布擦拭平均粗糙度為 11 與 16 的表面後，分析擦拭布的磨耗情形。",
+            "targetSHA": "aafe6749d9a06928b9162adeec9dc700508fdf5b32062b328bd74843fd3594ad",
+            "boxes": [
+              [
+                527,
+                724,
+                792,
+                756
+              ]
+            ],
+            "positionProof": "actual-prior-mounted-target-ink-band",
+            "positionEvidenceSHA": "4283e50515997b4364c09deb2c208c66490136de886c0e12e067799ebecedb55",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "463e3068225bbacfb5c5d9307eec822e17d70e53631d1bdcdf0e5813b7786a5c",
+                "afterCropRGBASHA": "d6894a217bac6c8629768d78b672b542ebc2f6496b3622307a26d03ca1ba3203",
+                "changedPixels": 5616,
+                "inkPixels": 2612
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 13,
+                "sourceSHA": "70c5a7a0ef9e27dca1d31f3b5206bb8724b067fe2b8c507f42dacf899fcc6902",
+                "sourceLength": 83,
+                "resultSHA": "aafe6749d9a06928b9162adeec9dc700508fdf5b32062b328bd74843fd3594ad",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "photoOnly": true,
+        "retrospectiveProofSHA": "4d0bf65c4ccefd10e1e6caca9b6189a1a2ba63d7f91e6952c89f8b1836e15a53"
       }
     ]
   },

@@ -234,12 +234,16 @@ export function createReviewedSingletonCompositionTrace(){
 const reopenStages=new Set(['source-current','input-bound','candidate-digest','graph-source-current','graph-nonselected-page','graph-selected-page','graph-original-object','graph-page-tree','graph-resource','graph-content-prefix','graph-closure','graph-bound','graph-exception','graph-readback','stamp-geometry','stamp-overlap','reopen-read','reopen-geometry','reopen-native','reopen-frames','pixel-shape','pixel-geometry','pixel-alpha','pixel-protected','pixel-exterior','final-current','exception']);
 export const reviewedSingletonReopenDiagnosticStage=stage=>reopenStages.has(stage)?stage:null;
 const reopenBoundReasons=new Set(['input-bound','object-inventory','preservation-bound','append-bound','stream-bound','missing-ref','unknown-object-type','direct-cycle']);
+const reopenInventoryKinds=new Set(['source','output'].flatMap(side=>['page-or-encryption-bound','object-count-or-budget','duplicate-page-ref','selected-content-bound','other-content-bound','shared-content-ref','shared-content-container'].map(kind=>side+'-'+kind)));
 export function reviewedSingletonReopenBoundDiagnostic(detail){
  try{
   const names=['reason','candidateBytes','outputBytes','stampCount'];
-  if(!detail||Reflect.ownKeys(detail).length!==names.length)return null;
+  if(!detail)return null;
+  if(Object.hasOwn(detail,'inventoryKind'))names.push('inventoryKind');
+  if(Reflect.ownKeys(detail).length!==names.length)return null;
   const values=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(detail,k)?.value]));
   if(!reopenBoundReasons.has(values.reason)||!['candidateBytes','outputBytes'].every(k=>Number.isSafeInteger(values[k])&&values[k]>=0&&values[k]<=250_000_000)||!Number.isSafeInteger(values.stampCount)||values.stampCount<0||values.stampCount>512)return null;
+  if(names.includes('inventoryKind')&&(values.reason!=='object-inventory'||!reopenInventoryKinds.has(values.inventoryKind)))return null;
   return Object.freeze(values);
  }catch{return null;}
 }
@@ -266,7 +270,7 @@ export async function verifyReviewedSingletonComposedSave({host,output,stampedSc
   if(await hash(candidate)!==b.finalSha)return hold('candidate-digest');
   if(sha!==b.finalSha){
    let reason='graph-exception',bound=null;
-   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live,onRefusal:(s,kind)=>{reason=reviewedSingletonReopenGraphStage(s,kind);if(reason==='graph-bound')bound={reason:s,candidateBytes:candidate.length,outputBytes:output.length,stampCount:stampedScopes.length};}});
+   const graph=await proveNativeLogicalRoleCarrierPreservation({clean:candidate,cleanSha:b.finalSha,candidate:output,selectedPage:page,current:live,onRefusal:(s,kind)=>{reason=reviewedSingletonReopenGraphStage(s,kind);if(reason==='graph-bound')bound={reason:s,candidateBytes:candidate.length,outputBytes:output.length,stampCount:stampedScopes.length,...(s==='object-inventory'&&typeof kind==='string'?{inventoryKind:kind}:{})};}});
    if(!graph)return hold(reason,bound);
    if(graph.candidateSHA!==sha)return hold('graph-readback');
    if(!live())return hold('source-current');
