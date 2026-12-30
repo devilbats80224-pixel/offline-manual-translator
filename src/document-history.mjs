@@ -1,6 +1,9 @@
+import {projectOrdinaryArchiveBody,readOrdinaryArchiveBodyForStore} from './ordinary-archive-body.mjs';
 import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
+import {completedVisualFrameGeometry,completedVisualFrameReadingStamp,validateCompletedVisualFrameRecord} from './reviewed-results-pack.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {repairNotes} from './region-repair.mjs';
 export const documentHistoryName='paperflow-document-history-v1',legacyDocumentHistoryKey=repeatKey;
 const id=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
@@ -98,10 +101,61 @@ async function changeFolderKeys(db,store,folderId,keys,remove=false){
  const changed=remove?(previous?.keys??[]).filter(k=>!wanted.has(k)):[...new Set([...(previous?.keys??[]),...keys])];
  await db.put('meta',store,[...rows.filter(x=>x.folderId!==folderId),...(changed.length?[{folderId,keys:changed}]:[])]);
 }
+// Sparse completed page cache is part of the existing document row and
+// tombstone, not an independent DB or unbounded image atlas. Base64 bytes
+// stay exact; snapshots/backup DTOs never decode or rehash all PNGs.
+export const visualHistoryLimits=Object.freeze({pageBytes:6*1024*1024,documentBytes:16*1024*1024,totalBytes:32*1024*1024,pagesPerDocument:24});
+const archiveKeys=new Set(['schema','edition','rawBytes','recipe','page','complete','sourceOnly','automaticStore','paintAuthority','saveAuthority','placementIncomplete','geometry','width','height','bodySHA','imageSHA','beforeSHA','afterSHA','before','after','captureRecipe','packageSHA','beforeCaptureSHA','afterCaptureSHA','rows','layout','overflow','localCapture']);
+const archiveHash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+const textBytes=s=>new TextEncoder().encode(s);
+const archiveBytes=(r,projection)=>{const {before,after,...metadata}=r;return before.length+after.length+textBytes(JSON.stringify(metadata)).length+(projection?textBytes(JSON.stringify(projection)).length:0);};
+const archiveTargetSHA=(row,page,projection)=>{
+ const raw=row.body?.[page-1],b=projection?projectOrdinaryArchiveBody(raw,projection):raw,image=row.images?.[page-1];
+ if(!b||!Array.isArray(b.result)||b.unresolved?.some(Boolean))return null;
+ const imageStamp=completedVisualFrameReadingStamp(image,{image:true});
+ const base=[b.label,b.result,b.unresolved??b.result.map(()=>false),b.nativeLabelReadings??[],b.nativeStepReadings??[],imageStamp];
+ return imageStamp&&boundedSourceSHA256(JSON.stringify(projection?[...base,raw.result,raw.unresolved,projection]:base));
+};
+function archiveRecordMetadata(record,row,projection){
+ if(!record||Reflect.ownKeys(record).some(k=>!archiveKeys.has(k))||row.type!=='pdf'||record.schema!=='public-draft-page-frame-v1'||record.edition!==row.fileDigest||record.recipe!==row.recipe||!Number.isSafeInteger(record.rawBytes)||record.rawBytes<1||!Number.isSafeInteger(record.page)||record.page<1||record.page>row.body.length||record.page>(row.exportMeta?.pageCount??row.body.length)||record.complete!==true||record.sourceOnly!==true||record.automaticStore!==false||record.paintAuthority!==false||record.saveAuthority!==false||record.placementIncomplete===true||(record.localCapture===true?record.packageSHA!==null:!id(record.packageSHA))||![record.captureRecipe,record.bodySHA,record.imageSHA,record.beforeSHA,record.afterSHA,record.beforeCaptureSHA,record.afterCaptureSHA].every(id)||!completedVisualFrameGeometry(record.geometry)||!Number.isSafeInteger(record.width)||!Number.isSafeInteger(record.height)||record.width<1||record.height<1||record.width*record.height>12e6||typeof record.before!=='string'||typeof record.after!=='string'||record.before.length+record.after.length>=5e6||!record.before.length||!record.after.length||record.before.length%4||record.after.length%4||record.rows!==undefined&&(!Array.isArray(record.rows)||record.rows.length>3000)||record.layout!==undefined&&(!Array.isArray(record.layout)||record.layout.length>8000)||record.overflow!==undefined&&(!Array.isArray(record.overflow)||record.overflow.length))return false;
+ const base64=/^[A-Za-z0-9+/]*={0,2}$/u;
+ if(!base64.test(record.before)||!base64.test(record.after)||Reflect.ownKeys(record.geometry).some(k=>!['viewBox','rotation','userUnit'].includes(k))||record.localCapture!==undefined&&typeof record.localCapture!=='boolean'||record.placementIncomplete!==undefined&&record.placementIncomplete!==false)return false;
+ const seen=new Set(),ordinals=new Set(),raw=row.body[record.page-1],body=projection?projectOrdinaryArchiveBody(raw,projection):raw;if(!body||projection&&record.localCapture!==true)return false;
+ for(const r of record.rows??[]){
+  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||!simple(r.source,500000)||!simple(r.translation,8000)||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.result.length||ordinals.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||r.translation!==r.memberOrdinals.map(i=>body.result[i]).join(' ')||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64||r.boxes.some(b=>!box(b)||b[0]<0||b[1]<0||b[2]>record.width||b[3]>record.height||b[2]<=b[0]||b[3]<=b[1]))return false;
+  seen.add(r.rowId);r.memberOrdinals.forEach(i=>ordinals.add(i));
+ }
+ for(const r of record.layout??[])if(!r||Reflect.ownKeys(r).some(k=>!['page','kind','state','source','translation','reason','previewOnly','saveVerified'].includes(k)||!['string','number','boolean'].includes(typeof r[k]))||r.page!==undefined&&r.page!==record.page||r.saveVerified===true)return false;
+ return true;
+}
+// Portable restore transports exact sparse archives but never trusts them
+// as current rendering proof; live source/page/digest admission is repeated
+// when opening only the requested page.
+export function historyVisualArchiveDTO(raw,row){
+ if(raw===undefined)return [];
+ if(!Array.isArray(raw)||raw.length>visualHistoryLimits.pagesPerDocument)throw TypeError('不支援的原位預覽紀錄。');
+ const seen=new Set();let bytes=0;
+ return raw.map(entry=>{
+  const r=entry?.record,projection=entry?.projection,expected=r&&archiveTargetSHA(row,r.page,projection);
+  if(!entry||Reflect.ownKeys(entry).length!==(projection?4:3)||!expected||entry.targetSHA!==expected||!archiveRecordMetadata(r,row,projection)||seen.has(r.page)||!Number.isSafeInteger(entry.bytes)||entry.bytes!==archiveBytes(r,projection)||entry.bytes>visualHistoryLimits.pageBytes||(bytes+=entry.bytes)>visualHistoryLimits.documentBytes)throw TypeError('原位預覽來源或容量不符。');
+  seen.add(r.page);return structuredClone(entry);
+ });
+}
+const archiveTotal=rows=>rows.reduce((n,row)=>n+(row.state==='saved'?row.visualPages??[]:row.recycle?.record?.visualPages??[]).reduce((m,e)=>m+(e.bytes??0),0),0);
+function archiveSize(row){return (row?.state==='saved'?row.visualPages??[]:row?.recycle?.record?.visualPages??[]).reduce((n,e)=>n+(e.bytes??0),0);}
+function changeArchiveBytes(s,oldSize,newSize){
+ const previous=s.visualBytes??0,next=previous-oldSize+newSize;
+ if(!Number.isSafeInteger(previous)||previous<0||!Number.isSafeInteger(next)||next<0||next>visualHistoryLimits.totalBytes)throw new DOMException('原位預覽快取已達容量上限，原紀錄仍保留。','QuotaExceededError');
+ s.visualBytes=next;
+}
+function copyVisualArchive(checked,row){
+ const saved=historyVisualArchiveDTO(row.visualPages,row);if(saved.length)checked.visualPages=saved;
+ return checked;
+}
 function portableSaved(row){
  if(!validRecord(row)||!intDate(row.createdAt)||!intDate(row.updatedAt)||row.createdAt>row.updatedAt)throw TypeError('備份文件格式不符。');
  const checked=savedRecord({...row,body:row.body.map(q=>({...q,lines:q.result.map(()=>'' )})),completed:true},row.updatedAt);
- checked.createdAt=row.createdAt;return checked;
+ checked.createdAt=row.createdAt;return copyVisualArchive(checked,row);
 }
 export function portableHistoryDTO(raw){
  if(!raw||!intDate(raw.generation)||typeof raw.legacyBlocked!=='boolean'||!Array.isArray(raw.rows)||raw.rows.length>20000)throw TypeError('備份文件格式不符。');
@@ -114,7 +168,7 @@ export function portableHistoryDTO(raw){
   if(!validRecycle(row)||row.recycle.deletedGeneration>raw.generation)throw TypeError('備份回收文件格式不符。');
   return {key:row.key,state:'deleted',recycle:{version:1,deletedAt:row.recycle.deletedAt,deletedGeneration:row.recycle.deletedGeneration,record:portableSaved(row.recycle.record)}};
  });
- if(new Set(rows.map(x=>x.key)).size!==rows.length)throw TypeError('備份文件重複。');
+ if(new Set(rows.map(x=>x.key)).size!==rows.length||archiveTotal(rows)>visualHistoryLimits.totalBytes)throw TypeError('備份文件重複或原位預覽容量超限。');
  const pendingFolders={};
  for(const name of [folderOutbox,folderSoftOutbox,folderRestores]){
   const list=raw.pendingFolders?.[name]??[];
@@ -151,10 +205,56 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     if(old?.state==='saved'&&(old.fileDigest!==row.fileDigest||old.recipe!==row.recipe))throw TypeError('翻譯紀錄身分衝突。');
     if(old?.status==='approved'&&row.status!=='approved')return {saved:false,reason:'retain-approved',record:summary(old)};
     row.createdAt=old?.createdAt??row.createdAt;
+    if(old?.state==='saved')row.updatedAt=Math.max(row.updatedAt,old.updatedAt+1);
     if(!row.associationEvidence&&old?.associationEvidence&&JSON.stringify(old.body)===JSON.stringify(row.body))row.associationEvidence=old.associationEvidence.map(({whole,...page})=>({...page,rows:page.rows.map(({reviewedContext,...r})=>r.state==='existing-reviewed-conflict-context'||reviewedContext?{...r,state:'review-required'}:r)}));
+    if(old?.visualPages?.length){
+      const archive=historyVisualArchiveDTO(old.visualPages,old).filter(e=>{
+       const p=e.record.page,raw=input.body[p-1],bs=completedVisualFrameReadingStamp(e.projection?projectOrdinaryArchiveBody(raw,e.projection):raw),is=completedVisualFrameReadingStamp(input.images?.[p-1],{image:true});
+       return archiveTargetSHA(row,p,e.projection)===e.targetSHA&&bs&&is&&boundedSourceSHA256(bs)===e.record.bodySHA&&boundedSourceSHA256(is)===e.record.imageSHA;
+      });
+      if(archive.length)row.visualPages=archive;
+      changeArchiveBytes(s,archiveSize(old),archiveSize(row));await db.put('meta',rootKey,s);
+    }
     await db.put('docs',row.key,row);if(input.associationEvidence?.length)verifyAssociation();return {saved:true,record:summary(row)};
    });
   },
+  async saveVisualPage(identity,record,{generation,current,body,image,geometry,source,ordinaryBodyToken}={}){
+   if(!id(identity?.key)||!id(identity.fileDigest)||!id(identity.recipe)||typeof current!=='function'||current()!==true||source?.sha!==identity.fileDigest||!Number.isSafeInteger(source.bytes)||source.bytes<1||!record||record.edition!==source.sha||record.rawBytes!==source.bytes||record.recipe!==identity.recipe||!Number.isSafeInteger(record.page)||record.page<1||record.page>2048||!geometry||!body||!image)return {saved:false,reason:'source'};
+   const f=structuredClone(record),page=f.page,projected=ordinaryBodyToken&&readOrdinaryArchiveBodyForStore(ordinaryBodyToken,{page,body,edition:source.sha});
+   if(ordinaryBodyToken&&!projected||projected&&f.localCapture!==true)return {saved:false,reason:'reading'};
+   const projection=projected?.projection,raw=projected?.raw??body,bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
+   if(!bodyStamp||!imageStamp)return {saved:false,reason:'reading'};
+   const live=()=>current()===true&&(!projected||projected.current()===true)&&source.sha===identity.fileDigest&&source.bytes===f.rawBytes&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(geometry))===JSON.stringify(completedVisualFrameGeometry(f.geometry));
+   const nativeSkeleton=Array(page);nativeSkeleton[page-1]={view:geometry,units:body.lines.map(text=>({orig:text,text}))};
+   const pack={rawSHA:identity.fileDigest,rawBytes:source.bytes,recipe:identity.recipe,pages:page,nativeSkeleton};
+   const parsed=validateCompletedVisualFrameRecord(f,pack,{body,image,geometry,allowLocalCapture:true});
+   if(!parsed||!live())return {saved:false,reason:'frame'};
+   const hashes=await Promise.all([textBytes(parsed.bodyStamp),textBytes(parsed.imageStamp),parsed.before,parsed.after].map(archiveHash));
+   if(!live()||hashes.some((h,i)=>h!==[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA][i]))return {saved:false,reason:'digest'};
+   const targetSHA=archiveTargetSHA({body:[...Array(page-1),raw],images:[...Array(page-1),image]},page,projection),bytes=archiveBytes(f,projection);
+   if(!targetSHA||bytes>visualHistoryLimits.pageBytes)return {saved:false,reason:'capacity'};
+   return using('readwrite',async(db,s)=>{
+    check(s,generation);const row=await db.get('docs',identity.key);
+    if(row?.state==='deleted')return {saved:false,reason:'deleted'};
+    if(!validRecord(row)||row.type!=='pdf'||row.fileDigest!==identity.fileDigest||row.recipe!==identity.recipe)return {saved:false,reason:'missing-document'};
+    if(!live()||archiveTargetSHA(row,page,projection)!==targetSHA||page>(row.exportMeta.pageCount??row.body.length)||!archiveRecordMetadata(f,row,projection))return {saved:false,reason:'changed'};
+    const old=historyVisualArchiveDTO(row.visualPages,row),previous=old.find(e=>e.record.page===page);
+    if(previous&&previous.targetSHA===targetSHA&&JSON.stringify(previous.record)===JSON.stringify(f))return {saved:true,reused:true,page};
+    const visualPages=[...old.filter(e=>e.record.page!==page),{targetSHA,bytes,record:f,...(projection?{projection:structuredClone(projection)}:{})}].sort((a,b)=>a.record.page-b.record.page);
+    if(visualPages.length>visualHistoryLimits.pagesPerDocument||visualPages.reduce((n,e)=>n+e.bytes,0)>visualHistoryLimits.documentBytes)return {saved:false,reason:'capacity'};
+    try{changeArchiveBytes(s,archiveSize(row),visualPages.reduce((n,e)=>n+e.bytes,0));}catch(e){if(e?.name==='QuotaExceededError')return {saved:false,reason:'capacity'};throw e;}
+    if(!live())throw new DOMException('原位預覽已變更。','InvalidStateError');
+    await db.put('docs',row.key,{...row,visualPages,updatedAt:Math.max(now(),row.updatedAt+1)});await db.put('meta',rootKey,s);
+    if(!live())throw new DOMException('原位預覽已變更。','InvalidStateError');
+    return {saved:true,page};
+   });
+  },
+  readVisualPage:(identity,page,{generation}={})=>using('readonly',async(db,s)=>{
+   if(generation!==undefined&&s.generation!==generation||!id(identity?.key)||!Number.isSafeInteger(page)||page<1)return null;
+   const row=await db.get('docs',identity.key);
+   if(!validRecord(row)||historyReviewRequired(row)||row.fileDigest!==identity.fileDigest||row.recipe!==identity.recipe)return null;
+   try{const entries=(row.visualPages??[]).filter(e=>e.record?.page===page);return entries.length===1?historyVisualArchiveDTO(entries,row)[0].record:null;}catch{return null;}
+  }),
   exportPortable:()=>using('readonly',async(db,s)=>{
    const pendingFolders={};for(const name of [folderOutbox,folderSoftOutbox,folderRestores])pendingFolders[name]=(await db.get('meta',name))??[];
    return portableHistoryDTO({...s,rows:await db.all('docs'),pendingFolders});
@@ -167,7 +267,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
      // Existing local state wins even when its timestamp is older: no
      // imported clock can overrule a local edit, explicit restore or tombstone.
      if(await db.get('docs',row.key)!==undefined||s.legacyBlocked&&row.state!=='deleted'){skipped++;continue;}
-     await db.put('docs',row.key,row);accepted.add(row.key);restored++;
+     changeArchiveBytes(s,0,archiveSize(row));await db.put('docs',row.key,row);accepted.add(row.key);restored++;
     }
     for(const name of [folderOutbox,folderSoftOutbox,folderRestores])for(const row of incoming.pendingFolders[name]){
      const keys=row.keys.filter(k=>accepted.has(k));if(keys.length)await changeFolderKeys(db,name,row.folderId,keys);
@@ -191,10 +291,10 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     if(old!==undefined)continue;
     if(!validRecord(row)||!intDate(row.createdAt)||!intDate(row.updatedAt))throw TypeError('備份文件格式不符。');
     const checked=savedRecord({...row,body:row.body.map(q=>({...q,lines:q.result.map(()=>'' )})),completed:true},row.updatedAt);
-    checked.createdAt=row.createdAt;
+    checked.createdAt=row.createdAt;copyVisualArchive(checked,row);changeArchiveBytes(s,0,archiveSize(checked));
     await db.put('docs',checked.key,checked);restored++;
    }
-   return {restored};
+   if(restored)await db.put('meta',rootKey,s);return {restored};
   }),
   updateView:(identity,lastPage,{generation}={})=>using('readwrite',async(db,s)=>{
    check(s,generation);const r=id(identity?.key)?await db.get('docs',identity.key):null;
@@ -235,7 +335,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
    if(!confirmed||!validRecycle(row)||row.recycle.deletedAt!==deletedAt||row.recycle.deletedGeneration!==deletedGeneration)throw new DOMException('未確認永久刪除這筆回收紀錄。','InvalidStateError');
    await changeFolderKeys(db,folderSoftOutbox,backupFolderId,[key],true);await changeFolderKeys(db,folderRestores,backupFolderId,[key],true);
    await changeFolderKeys(db,folderOutbox,backupFolderId,[key]);
-   await db.put('docs',key,{key,state:'deleted'});s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation};
+   changeArchiveBytes(s,archiveSize(row),0);await db.put('docs',key,{key,state:'deleted'});s.generation++;await db.put('meta',rootKey,s);return {generation:s.generation};
   }),
   pendingFolderRecycleRemovals:()=>using('readonly',async db=>(await db.get('meta',folderSoftOutbox))??[]),
   confirmFolderRecycleRemovals:(folderId,keys)=>using('readwrite',async db=>changeFolderKeys(db,folderSoftOutbox,folderId,keys,true)),
@@ -255,11 +355,11 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
     const other=queue.filter(x=>x.folderId!==backupFolderId),old=queue.find(x=>x.folderId===backupFolderId);
     await db.put('meta',folderOutbox,[...other,{folderId:backupFolderId,keys:[...new Set([...(old?.keys??[]),key])]}]);
    }
-   await db.put('docs',key,{key,state:'deleted'});s.generation++;
+   changeArchiveBytes(s,archiveSize(await db.get('docs',key)),0);await db.put('docs',key,{key,state:'deleted'});s.generation++;
    await db.put('meta',rootKey,s);return {generation:s.generation};
   }),
   clear:({generation}={})=>using('readwrite',async (db,s)=>{
-   check(s,generation);await db.clear('docs');s.generation++;s.legacyBlocked=true;
+   check(s,generation);await db.clear('docs');s.visualBytes=0;s.generation++;s.legacyBlocked=true;
    await db.put('meta',rootKey,s);return {generation:s.generation};
   }),
   migrateLegacy:(raw,{generation}={})=>using('readwrite',async(db,s)=>{

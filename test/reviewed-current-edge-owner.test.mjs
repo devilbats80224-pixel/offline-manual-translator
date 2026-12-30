@@ -29,7 +29,7 @@ test('existing reviewed page edge accepts exact independently bound single-line 
  assert.equal(boundary(f.pin,f.s,f.sections,1)(),true);
 });
 test('only exact reviewed complete edge with same source document scope receives existing semantic-complete role',()=>{
- const role=new Function('own','dense',take('function reviewedCompleteEdgeSemanticScope(','function reviewedCompleteNativeGroups(')+';return reviewedCompleteEdgeSemanticScope;')(own,dense);
+ const role=new Function('own','dense',take('function reviewedCompleteEdgeSemanticScope(','function reviewedDocumentTerminalBoundary(')+';return reviewedCompleteEdgeSemanticScope;')(own,dense);
  const edition='a'.repeat(64),q={edgeCompleteRole:{kind:'reviewed-complete-imperative-v1',scope:'fab:document-'+edition},rows:[{},{}],nextBoundary:{stop:'separate-page-header-v1',ownerProof:'single-native-line-v2'}};
  assert.equal(role(q,edition),'fab:document-'+edition);
  assert.equal(role(q,'b'.repeat(64)),null);assert.equal(role({...q,nextBoundary:{stop:'continuation'}},edition),null);assert.equal(role({...q,nextBoundary:{stop:'separate-page-header-v1'}},edition),null);
@@ -39,7 +39,7 @@ test('only exact reviewed complete edge with same source document scope receives
 });
 
 test('reviewed document terminal is the actual last source page, not a missing or foreign following page',()=>{
- const boundary=new Function('own','dense',take('function reviewedDocumentTerminalBoundary(','function reviewedCompleteNativeGroups(')+';return reviewedDocumentTerminalBoundary;')(own,dense);
+ const boundary=new Function('own','dense',take('function reviewedDocumentTerminalBoundary(','function reviewedTypedCaptionScope(')+';return reviewedDocumentTerminalBoundary;')(own,dense);
  const edition='a'.repeat(64),section={p:3},s={p:3,section},g={edition,page:3,pageCount:3},sections=[{p:1},{p:2},section];
  const q={documentTerminalRole:{kind:'reviewed-complete-document-terminal-v1',scope:'fab:document-'+edition},nextSHA:null,rows:[{}],singleMemberMainRole:'numbered-complete-v1'};
  let guard=boundary(q,g,s,sections);assert.equal(guard(),true);

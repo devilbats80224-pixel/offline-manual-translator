@@ -270,6 +270,9 @@ try{
   await p.locator('#pdf-compare-page').selectOption(number);
   await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"]').waitFor({timeout:15000});
   assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'direct','uncached page '+number+' must use direct paint');
+  // Fast direct base and final display are separate. The actual completed
+  // 2/3 displays, including ordinary fallback, must spend the shared budget.
+  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="'+number+'"][data-images-ready="true"]:not([data-native-proof-deferred="true"]):not([data-updating="true"])').waitFor({timeout:15000});
  }
  assert.equal(await p.evaluate(()=>window.firstCachedFrame===document.querySelector('#pdf-compare-after')),false,'page 1 was actually evicted and repainted');
  assert.equal(await p.locator('#pdf-compare-after').evaluate(c=>c.toDataURL()),firstPixels,'evicted page still has exactly the same visual translation');

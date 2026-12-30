@@ -1,3 +1,6 @@
+import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
+import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {readBundledCompletedVisualFrame} from './reviewed-results-pack.mjs';
 import {renderUnitRevision} from './render-unit-revision.mjs';
 import {readGraphicDraftPreview} from './graphic-draft-preview.mjs';
 import {claimNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
@@ -213,7 +216,7 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,body
  value.promise=Promise.resolve().then(()=>runPdfPreviewExport(job,generation,stopped,()=>value.background,async (signal,uiCheckpoint)=>{
   requireCurrentRenderGeneration(generation);visible?.observe('ui-fallback-export-start');
   const result=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,null,{signal,shouldStop:()=>signal.aborted||stopped(),nativeReviewedCurrent:generation.current,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{})});
-  visible?.observe('ui-fallback-export-end');requireCurrentRenderGeneration(generation);if(stopped())throw new StaleRenderGenerationError();value.pending=false;return result;
+  visible?.observe('ui-fallback-export-end');requireCurrentRenderGeneration(generation);if(stopped())throw new StaleRenderGenerationError();value.pending=false;value.result=result;return result;
  },null,visible));
  cache.set(page,value);
  while(cache.size>2)cache.delete(cache.keys().next().value);
@@ -224,6 +227,52 @@ export function getPdfPreviewOutput(job,page,imageCurrent,{background=false,body
 // A document owns one paint queue. Keep only the two most recent pairs; the
 // full document and the current translated PDF never enter this preview cache.
 const directFrames=new WeakMap(),normalFrameMeta=new WeakMap(),mountedNormalFrames=new WeakMap();
+// One display-canvas budget across native and ordinary exported fallback
+// frames. A fallback is only an exact already-mounted display, never a
+// physical proof, and must remain backed by its existing page-output entry.
+const settledDisplayPages=new WeakMap(),directDisplayIds=new WeakMap();
+// An LRU marker must not itself keep the direct entry/promise/canvas alive
+// after the renderer cache independently retires it. Use weak identity keys.
+function directDisplayId(entry){let id=directDisplayIds.get(entry);if(!id)directDisplayIds.set(entry,id=Symbol());return id;}
+const fullDisplayCanvases=(canvases,generation)=>Array.isArray(canvases)&&canvases.length===2&&canvases.every(c=>c?.width>1&&c?.height>1&&committedRenderFrameCurrent(c,generation))&&canvases[0].width===canvases[1].width&&canvases[0].height===canvases[1].height;
+export function noteSettledMountedPdfPreview(job,page,{frame=null,pdf,canvases,generation,imageCurrent,figureRevision,uiCurrent}={}){
+ try{
+  if(uiCurrent?.()!==true||!generation?.current()||!fullDisplayCanvases(canvases,generation))return false;
+  const direct=directFrames.get(job)?.cache.get(page),fallback=job.pagePreview?.get(page);
+  let entry;
+  if(frame){
+   const meta=normalFrameMeta.get(frame);
+   if(!meta||meta.job!==job||meta.doc!==job.doc||meta.page!==page||meta.bodyOnly||direct?.scope.at(-1)!==false||direct?.pending!==false||frame.pdf!==pdf||frame.canvases!==canvases||frame.generation!==direct.generation||!frame.generation.current())return false;
+   entry={directId:directDisplayId(direct)};
+  }else{
+   const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page);
+   const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent,false,false];
+   if(!fallback||fallback.pending||fallback.result!==pdf||!fallback.generation.current()||!scope.every((x,i)=>x===fallback.scope[i]))return false;
+   entry={fallback,pdf,canvases,generation,revision:job.doc.nativeNormalPreviewRevision?.(page)};
+  }
+  if(uiCurrent()!==true||!generation.current())return false;
+  const pages=settledDisplayPages.get(job)??new Map();settledDisplayPages.set(job,pages);
+  pages.delete(page);pages.set(page,entry);
+  while(pages.size>2){
+   const oldest=pages.keys().next().value,old=pages.get(oldest);pages.delete(oldest);
+   const cache=directFrames.get(job)?.cache;
+   if(old.directId&&directDisplayIds.get(cache?.get(oldest))===old.directId)cache.delete(oldest);
+   if(old.fallback&&job.pagePreview?.get(oldest)===old.fallback)job.pagePreview.delete(oldest);
+  }
+  return true;
+ }catch{return false;}
+}
+export function currentSettledMountedFallback(job,page,{imageCurrent,figureRevision,uiCurrent}={}){
+ try{
+  const pages=settledDisplayPages.get(job),q=pages?.get(page),entry=q?.fallback;
+  const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page);
+  const scope=[job.doc,job.sections[page-1],figure,job.repairs,job.glossary,imageCurrent,false,false];
+  if(!entry||uiCurrent?.()!==true||savePreviewReservation||job.pagePreview?.get(page)!==entry||entry.pending||entry.result!==q.pdf||!scope.every((x,i)=>x===entry.scope[i])||q.revision!==job.doc.nativeNormalPreviewRevision?.(page)||!entry.generation.current()||!q.generation.current()||!fullDisplayCanvases(q.canvases,q.generation))return null;
+  if(uiCurrent()!==true||!q.generation.current())return null;
+  return {pdf:q.pdf,canvases:q.canvases,generation:q.generation};
+ }catch{return null;}
+}
+
 const graphicFrameInputs=new WeakMap(),mountedGraphicFrames=new WeakMap();
 // Seal the actual renderer's layout at return, not at Save click. Only an
 // exact tight-mask preview-only label linked to the current private graphic
@@ -476,6 +525,31 @@ export function retainNativeBodyOnlyFrameOnRefusal(job,page,before,after,inputGe
 function currentDamagedPreviewCover(cover){
  try{const descriptor=Object.getOwnPropertyDescriptor(cover,'current');return !!descriptor&&Object.hasOwn(descriptor,'value')&&typeof descriptor.value==='function'&&descriptor.value()===true&&Object.getOwnPropertyDescriptor(cover,'current')?.value===descriptor.value;}catch{return false;}
 }
+// Capture what the real writer was offered, not whether each owner could
+// physically fit. These immutable source/target/ordinal descriptors survive
+// an unrelated lazy page hydration without transferring old paint authority.
+function deliveredAdaptiveOwnerSignature(cover,page){
+ try{
+  if(cover==null)return Object.freeze([]);
+  if(cover.page!==page||!currentDamagedPreviewCover(cover))return null;
+  const rows=cover.rows??[],local=cover.localMultilineRows??[];
+  if(!Array.isArray(rows)||!Array.isArray(local))return null;
+  const result=[];
+  const append=(r,mode)=>{
+   if(!r||!Number.isSafeInteger(r.ordinal)||r.ordinal<0||typeof r.source!=='string'||typeof r.target!=='string')return false;
+   const group=r.group?.ordinals??[];
+   if(!Array.isArray(group)||group.some(n=>!Number.isSafeInteger(n)||n<0))return false;
+   const role=r.recoveredRunIn?'recovered':r.reviewedCompletePair?'reviewed-pair':r.group?'group':r.mark||r.primaryReading?'primary':r.ordinaryDraftOwner?'ordinary':'row';
+   result.push(JSON.stringify([mode,r.ordinal,r.source,r.target,role,group]));return true;
+  };
+  if(rows.some(r=>!append(r,'adaptive'))||local.some(r=>typeof r.current!=='function'||!r.current()||!append(r,'local'))||!currentDamagedPreviewCover(cover))return null;
+  return Object.freeze([...new Set(result)].sort());
+ }catch{return null;}
+}
+function deliveredAdaptiveOwnersCover(expected,delivered,page){
+ const needed=deliveredAdaptiveOwnerSignature(expected,page);
+ return needed!==null&&(!needed.length||Array.isArray(delivered)&&needed.every(row=>delivered.includes(row)));
+}
 // Each exact cached render owns its finite authored phase history. A
 // subsequent same-page, same-generation caller receives that actual
 // history and future phases, not the stale comparison ticket's callback.
@@ -508,11 +582,11 @@ function priorBodyAlreadyHasAdaptiveOwners(old,cover){
 // explicit selection would otherwise request the faster provisional base and
 // replace the stronger still-current frame. Return only the exact old inputs;
 // getPdfDirectPreview still rechecks the entire scope and render generation.
-export function currentSettledFullPreviewInputs(job,page,{nativeScopedPreview=false,imageCurrent,figureRevision,uiCurrent}={}){
+export function currentSettledFullPreviewInputs(job,page,{nativeScopedPreview=false,imageCurrent,figureRevision,uiCurrent,nativeOrdinaryVisualDraftOverlay=false}={}){
  try{
   if(savePreviewReservation||typeof uiCurrent!=='function'||uiCurrent()!==true||typeof job?.doc?.nativeNormalPreviewRevision!=='function')return null;
   const state=directFrames.get(job),old=state?.cache.get(page),scope=old?.scope;
-  if(!old?.visible||old.pending!==false||!scope||scope[9]!==true||scope[11]!==false||scope[12]!==null||scope[13]!==false)return null;
+  if(!old?.visible||old.pending!==false||old.visualDraftOverlay!==(nativeOrdinaryVisualDraftOverlay===true)||!scope||scope[9]!==true||scope[11]!==false||scope[12]!==null||scope[13]!==false)return null;
   const current=()=>{
    if(old.generation.current()!==true)return false;
    const figure=previewVisualFigureReader(job,page,figureRevision).figure(job,page);
@@ -525,7 +599,7 @@ export function currentSettledFullPreviewInputs(job,page,{nativeScopedPreview=fa
   return Object.freeze({damaged:old.cover,adaptive:old.adaptive});
  }catch{return null;}
 }
-export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false}={}){
+export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget,nativeScopedPreview=false,imageCurrent,background=false,nativeReviewedDamagedCover=null,nativeOrdinaryAdaptiveCover=null,nativeOrdinaryAdaptiveObserve=null,refreshNativeOrdinaryAdaptiveCover=null,nativeNormalPreviewReady=null,bodyOnly=false,priorBodyPreview=null,figureRevision=null,uiCurrent=null,uiPhase=null,prioritizeRecognition=false,nativeBasePreviewOnly=false,nativeOrdinaryVisualDraftOverlay=false}={}){
  cancelBackgroundVerification();
  if(savePreviewReservation)return Promise.resolve(null);
  pdfPreviewSections(job.doc.sections??job.sections,page);
@@ -562,13 +636,13 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    if(!still())return Promise.reject(new StaleRenderGenerationError());
    completedUnknownGeneration=frozen;
   }
-  if(decision==='verified-no-paint'&&old?.revision===normalRevision&&r.data.current()===true&&(!nativeOrdinaryAdaptiveCover||adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive))){
+  if(decision==='verified-no-paint'&&old?.visualDraftOverlay===(nativeOrdinaryVisualDraftOverlay===true)&&old?.revision===normalRevision&&r.data.current()===true&&(!nativeOrdinaryAdaptiveCover||adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive))){
    const generation=capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly:false,figureRevision,visualReader}),oldPhysical=old.frameGeneration,seal=old.regionSeal;let live=true;
    const adaptiveCurrent=()=>!nativeOrdinaryAdaptiveCover||!!adaptive&&priorBodyAlreadyHasAdaptiveOwners(old,adaptive);
    const current=()=>{try{return live=live&&adaptiveCurrent()&&generation?.current()===true&&disposition()==='verified-no-paint'&&seal.current()===true&&oldPhysical.current()===true&&seal.current()===true&&generation.current()===true&&adaptiveCurrent();}catch{return live=false;}};
    if(current()&&r.data.current()===true&&current()){
     const frame={pdf:old.frame.pdf,canvases:old.frame.canvases,generation:Object.freeze({current})};
-    normalFrameMeta.set(frame,{job,doc:job.doc,page,revision:normalRevision,bodyOnly:false,inputGeneration:generation,regionSeal:seal});note('body-only-verified-no-figure-paint');try{uiPhase?.('ui-body-figure-no-paint-current');}catch{}
+    normalFrameMeta.set(frame,{job,doc:job.doc,page,revision:normalRevision,bodyOnly:false,visualDraftOverlay:nativeOrdinaryVisualDraftOverlay===true,inputGeneration:generation,regionSeal:seal});note('body-only-verified-no-figure-paint');try{uiPhase?.('ui-body-figure-no-paint-current');}catch{}
     if(!current()){normalFrameMeta.delete(frame);return Promise.resolve(null);}return Promise.resolve(frame);
    }
   }
@@ -577,7 +651,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  const generation=completedUnknownGeneration??capturePdfPageRenderGeneration(job,page,imageCurrent,{bodyOnly,figureRevision,visualReader});
  requireCurrentRenderGeneration(generation);
  const old=state.cache.get(page);
- if(old&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||nativeBasePreviewOnly||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
+ if(old&&old.visualDraftOverlay===(nativeOrdinaryVisualDraftOverlay===true)&&!!old.visible===(uiCurrent!==null)&&old.generation.current()&&(!old.cover||currentDamagedPreviewCover(old.cover))&&(!adaptive||currentDamagedPreviewCover(adaptive))&&scope.every((item,i)=>item===old.scope[i])&&(!nativeOrdinaryAdaptiveCover||nativeBasePreviewOnly||adaptive||old.requestedAdaptive===nativeOrdinaryAdaptiveCover)){
   if(background!==true)old.background=false;
   if(uiCurrent&&old.visible){old.uiCurrent=uiCurrent;old.uiPhase=uiPhase;old.refreshAdaptive=refreshNativeOrdinaryAdaptiveCover;old.prioritizeRecognition=nativeScopedPreview&&prioritizeRecognition===true;notifyRecognitionPriority();}
   state.cache.delete(page);state.cache.set(page,old);state.last=old;
@@ -588,8 +662,8 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
  // Only the actual active holder may be retired. A newer queued
  // request cannot hide the still-running old selected page. Fallback
  // output and direct output share this same visible UI custody.
- const previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old?.pending===false&&old.scope.at(-1)===true&&old.scope.slice(0,5).every((x,i)=>x===scope[i])&&old.generation.current()===true?old:null;
- const value={scope,generation,cover,adaptive,requestedAdaptive:nativeBasePreviewOnly?null:nativeOrdinaryAdaptiveCover,observation,refreshAdaptive:refreshNativeOrdinaryAdaptiveCover,background:background===true,promise:null,uiCurrent,uiPhase,pending:true,visible:null,page,prioritizeRecognition:nativeScopedPreview&&prioritizeRecognition===true};
+ const previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old?.pending===false&&old.visualDraftOverlay===(nativeOrdinaryVisualDraftOverlay===true)&&old.scope.at(-1)===true&&old.scope.slice(0,5).every((x,i)=>x===scope[i])&&old.generation.current()===true?old:null;
+ const value={scope,generation,cover,adaptive,visualDraftOverlay:nativeOrdinaryVisualDraftOverlay===true,deliveredAdaptiveSignature:null,requestedAdaptive:nativeBasePreviewOnly?null:nativeOrdinaryAdaptiveCover,observation,refreshAdaptive:refreshNativeOrdinaryAdaptiveCover,background:background===true,promise:null,uiCurrent,uiPhase,pending:true,visible:null,page,prioritizeRecognition:nativeScopedPreview&&prioritizeRecognition===true};
  const visible=value.visible=makeVisibleUiLease(job,page,value);visible?.observe('ui-direct-queued');retireStaleVisibleExports(visible);
  state.cache.delete(page);state.cache.set(page,value);state.last=value;
  while(state.cache.size>2)state.cache.delete(state.cache.keys().next().value);
@@ -634,7 +708,8 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
     deliveredAdaptive=null;note('direct-adaptive-cover-current-held');
     if(!selectedCurrent())throw new StaleRenderGenerationError();
    }
-   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
+   value.deliveredAdaptiveSignature=deliveredAdaptiveOwnerSignature(deliveredAdaptive,page);
+   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;
@@ -675,7 +750,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   value.pending=false;
   const frame={pdf,canvases,generation:value.generation};value.draftRegionSeal=captureNativeBodyRegion(pdf);
   if(!bodyOnly&&visible&&!localHost)graphicFrameInputs.set(frame,{job,doc:scope[0],page,input:generation,state,cacheEntry:value,figure,placedDraft:capturePlacedGraphicDraft(pdf,figure,page),regionSeal:value.draftRegionSeal});
-  if(managedNormal)normalFrameMeta.set(frame,{job,doc:scope[0],page,revision:normalRevision,bodyOnly,inputGeneration:generation,regionSeal});
+  if(managedNormal)normalFrameMeta.set(frame,{job,doc:scope[0],page,revision:normalRevision,bodyOnly,visualDraftOverlay:value.visualDraftOverlay,inputGeneration:generation,regionSeal});
   return frame;
  });
  state.tail=value.promise.then(frame=>{
@@ -723,9 +798,56 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
   return Object.freeze(result.sort((a,b)=>a.rowId-b.rowId));
  }catch{return null;}
 }
+// A preview-only/native-Save-held note is not missing visually placed
+// content in this flattened draft. Retire an old failure note only when
+// the actual selectable placed rows account for every matching source
+// occurrence. Duplicate native source labels cannot erase each other's
+// unresolved physical report.
+export function currentVisualDraftReport({section,body,rows,layout,overflow,page}={}){
+ const sourceCounts=new Map(),targets=new Map();
+ for(const u of section?.units??[])if(typeof u.orig==='string')sourceCounts.set(u.orig,(sourceCounts.get(u.orig)??0)+1);
+ for(const r of rows??[])if(typeof r.source==='string'&&typeof r.translation==='string'&&r.source!==r.translation&&r.boxes?.length){
+  const key=JSON.stringify([r.source,r.translation]);targets.set(key,(targets.get(key)??0)+1);
+ }
+ const placed=r=>{
+  if(r?.page!==page||typeof r.source!=='string'||typeof r.translation!=='string'||r.source===r.translation||!sourceCounts.has(r.source))return false;
+  // Repeated identical source labels may have independently current
+  // different target wording. Require every exact matching ordinal and
+  // target in the authenticated body, never a count of bare source strings.
+  if(Array.isArray(body?.lines)&&Array.isArray(body?.result)&&body.lines.length===section?.units?.length&&body.result.length===body.lines.length&&body.lines.every((s,i)=>s===section.units[i]?.orig)){
+   const sourceOrdinals=body.lines.flatMap((s,i)=>s===r.source?[i]:[]);
+   if(sourceOrdinals.length&&sourceOrdinals.every(i=>body.unresolved?.[i]!==true&&typeof body.result[i]==='string')){
+    const exact=sourceOrdinals.filter(i=>body.result[i]===r.translation);
+    return exact.length>0&&exact.every(i=>(rows??[]).filter(q=>q.rowId===i&&q.source===r.source&&q.translation===r.translation&&q.boxes?.length&&(q.memberOrdinals===undefined||q.memberOrdinals.length===1&&q.memberOrdinals[0]===i)).length===1);
+   }
+  }
+  return targets.get(JSON.stringify([r.source,r.translation]))===sourceCounts.get(r.source);
+ };
+ const held=r=>['unsupported-layout','image-overlap','style-unresolved','unresolved','output-reading-pending','search-pending'].includes(r?.state);
+ const result={layout:(layout??[]).filter(r=>!held(r)||!placed(r)),overflow:(overflow??[]).filter(r=>!placed(r))};
+ // No silent owner gap: current exact body rows must have a real position
+ // witness, not merely an absent old overflow. A group may account for its
+ // members only when its joined source AND joined target are exact.
+ if(Array.isArray(body?.lines)&&Array.isArray(body?.result)&&body.lines.length===body.result.length&&body.lines.length===section?.units?.length){
+  const covered=new Set(),norm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
+  for(const r of rows??[]){
+   const members=r.memberOrdinals??[r.rowId];
+   if(members.length&&members.every(i=>Number.isSafeInteger(i)&&i>=0&&i<body.lines.length)&&norm(r.source)===norm(members.map(i=>body.lines[i]).join(' '))&&norm(r.translation)===norm(members.map(i=>body.result[i]).join(' ')))members.forEach(i=>covered.add(i));
+  }
+  for(const [i,source] of body.lines.entries()){
+   const translation=body.result[i];
+   if(source!==section.units[i]?.orig||typeof translation!=='string'||! /\p{Script=Han}/u.test(translation)||norm(source)===norm(translation)||covered.has(i))continue;
+   if(result.overflow.some(r=>r.page===page&&r.source===source&&r.translation===translation))continue;
+   const visible=result.layout.some(r=>r.page===page&&r.source===source&&r.translation===translation&&r.state==='preview-only');
+   const pending={page,source,translation,state:visible?'search-pending':'output-reading-pending',reason:visible?'原位可見中文已顯示，搜尋位置尚待核對。':'實際匯出頁面尚未確認此中文原位。',saveVerified:false};
+   result.layout.push(pending);result.overflow.push(pending);
+  }
+ }
+ return result;
+}
 const visualDraftDigest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-const visualDraftBytesEqual=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
-async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true}){
+const visualDraftBytesEqual=(a,b)=>equalReviewedFixedBytes(a,b,a instanceof Uint8ClampedArray,b instanceof Uint8ClampedArray);
+async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true}){
  try{
   const [before,after]=frame.canvases,canvasWidth=before.width,canvasHeight=before.height,view=section.view,rotation=view.rotation??0;
   if(!live()||!frame.generation.current()||!regionSeal?.current()||before===after||canvasWidth!==after.width||canvasHeight!==after.height||!Number.isSafeInteger(canvasWidth)||!Number.isSafeInteger(canvasHeight)||canvasWidth*canvasHeight>1440000||!canvasWidth||!canvasHeight||![0,90,180,270].includes(rotation))return null;
@@ -733,20 +855,21 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition
   if(!currentFrame())return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvasWidth,canvasHeight).data,
     beforePixels=read(before),afterPixels=read(after),rows=collectVisualDraftSearchRows({region:regionSeal.value,section,beforePixels,afterPixels,width:canvasWidth,height:canvasHeight});
-  if(!rows||!currentFrame()||typeof after.toBlob!=='function')return null;
-  const blob=await new Promise(resolve=>after.toBlob(resolve,'image/png'));
-  if(!blob||!currentFrame()||!visualDraftBytesEqual(beforePixels,read(before))||!visualDraftBytesEqual(afterPixels,read(after)))return null;
-  const png=new Uint8Array(await blob.arrayBuffer()),pngSHA=await visualDraftDigest(png);
+  if(!rows||!currentFrame()||typeof after.toBlob!=='function'||typeof before.toBlob!=='function')return null;
+  const [blob,originalBlob]=await Promise.all([after,before].map(c=>new Promise(resolve=>c.toBlob(resolve,'image/png'))));
+  if(!blob||!originalBlob||!currentFrame()||!visualDraftBytesEqual(beforePixels,read(before))||!visualDraftBytesEqual(afterPixels,read(after)))return null;
+  const [png,originalPNG]=await Promise.all([blob,originalBlob].map(async b=>new Uint8Array(await b.arrayBuffer()))),[pngSHA,originalPNGSHA]=await Promise.all([visualDraftDigest(png),visualDraftDigest(originalPNG)]);
   if(!currentFrame()||!visualDraftBytesEqual(afterPixels,read(after))||!visualDraftBytesEqual(beforePixels,read(before))||!live())return null;
   const box=view.viewBox,width=box[2]-box[0],height=box[3]-box[1];
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return null;
-  const seal=png.slice(),metadata=xs=>Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(['page','kind','state','source','translation','reason','previewOnly','saveVerified'].filter(k=>['string','number','boolean'].includes(typeof x?.[k])).map(k=>[k,x[k]])))));
+  const seal=png.slice(),originalSeal=originalPNG.slice(),metadata=xs=>Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(['page','kind','state','source','translation','reason','previewOnly','saveVerified'].filter(k=>['string','number','boolean'].includes(typeof x?.[k])).map(k=>[k,x[k]])))));
   // The immutable PNG and row geometry are already captured from the real
   // current frame. Subsequent page work need not hold its large detached
   // canvas; the input generation and byte seal, not a disposed canvas,
   // supply ongoing draft custody.
-  let valid=true;const current=()=>{try{return valid=valid&&live()&&visualDraftBytesEqual(seal,png);}catch{return valid=false;}};
-  return current()?Object.freeze({page,width,height,rotation,canvasWidth,canvasHeight,png,pngSHA,rows,current,layout:metadata(frame.pdf.layout),overflow:metadata(frame.pdf.overflow),sourceSHA:edition,sourceOnly:true,saveVerified:false,reusedCurrentPreview}):null;
+  let valid=true;const current=()=>{try{return valid=valid&&live()&&visualDraftBytesEqual(seal,png)&&visualDraftBytesEqual(originalSeal,originalPNG);}catch{return valid=false;}};
+  const report=currentVisualDraftReport({section,body,rows,layout:frame.pdf.layout,overflow:frame.pdf.overflow,page});
+  return current()?Object.freeze({page,width,height,rotation,canvasWidth,canvasHeight,png,pngSHA,originalPNG,originalPNGSHA,rows,current,layout:metadata(report.layout),overflow:metadata(report.overflow),sourceSHA:edition,sourceOnly:true,saveVerified:false,reusedCurrentPreview}):null;
  }catch{return null;}
 }
 // The ordinary Save route may use one genuinely mounted original-position
@@ -763,7 +886,7 @@ export async function captureMountedGraphicVisualDraftForSave({job,page,before,a
   let valid=true;const live=()=>{if(!valid)return false;try{return valid=lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&activePreviewExports.size===0&&current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&pageGen?.current()===true&&old.input.current()===true&&figureFor(job,page)===figure&&job.imageSections?.[page-1]===figure&&old.placedDraft.current()&&current()===true&&lease.current();}catch{return valid=false;}};
   let captureValid=true;const captureCurrent=()=>{if(!captureValid)return false;try{return captureValid=live()&&directFrames.get(job)===state&&mountedGraphicFrames.get(before)===old&&(state.cache.get(page)===cached||old.retained?.displayOnly===true)&&!cached.pending&&cached.generation===frame.generation&&frame.generation.current()===true&&regionSeal.current()&&before.isConnected!==false&&after.isConnected!==false&&committedRenderFrameCurrent(before,old.generation)&&committedRenderFrameCurrent(after,old.generation)&&old.proof.currentPixels()&&live();}catch{return captureValid=false;}};
   if(!captureCurrent())return null;
-  return await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview:true,captureCurrent});
+  return await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body:job.sections[page-1],edition,page,live,reusedCurrentPreview:true,captureCurrent});
  }catch{return null;}
 }
 // A source-only visual snapshot may outlive unrelated lazy placeholders
@@ -799,8 +922,8 @@ export async function captureLazyVisualDraftHandoff(job,{figureRevision,writeCur
    // This must have been genuinely mounted (not an unshown queued output).
    const visualCurrent=()=>live()&&state.cache.get(page)===cached&&selected?.()===true&&mounted&&committedRenderFrameCurrent(before,mounted)&&committedRenderFrameCurrent(after,mounted)&&frame?.generation.current()===true&&regionSeal.current()===true;
    if(!frame?.pdf?.direct||!visualCurrent())continue;
-   const captured=await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition:doc.fileDigest,page,live:visualCurrent,reusedCurrentPreview:true});
-   if(captured?.current()&&visualCurrent())slots.set(page,{captured,selected,seal:captured.png.slice()});
+   const captured=await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body:job.sections[page-1],edition:doc.fileDigest,page,live:visualCurrent,reusedCurrentPreview:true});
+   if(captured?.current()&&visualCurrent())slots.set(page,{captured,selected,deliveredAdaptiveSignature:cached.deliveredAdaptiveSignature,visualDraftOverlay:cached.visualDraftOverlay,seal:captured.png.slice(),originalSeal:captured.originalPNG.slice()});
   }
   if(!slots.size||!live())return null;
   const token=Object.freeze({});lazyDraftHandoffs.set(token,{job,doc,writeCurrent,slots});return token;
@@ -814,12 +937,14 @@ export function claimLazyVisualDraftHandoff(token,job,reservation){
   const claim=Object.freeze({});claimedLazyDraftHandoffs.set(claim,{h,lease});return claim;
  }catch{return null;}
 }
-function consumeLazyVisualDraftPage(claim,page,job,reservation,workCurrent){
+function consumeLazyVisualDraftPage(claim,page,job,reservation,workCurrent,expectedCover,visualDraftOverlay){
  try{
   const q=claimedLazyDraftHandoffs.get(claim),lease=draftSaveLeases.get(reservation),slot=q?.h.slots.get(page);
   if(!slot||q.lease!==lease||q.h.job!==job||q.h.doc!==job.doc)return null;
-  q.h.slots.delete(page);let valid=true;
-  const current=()=>{try{return valid=valid&&workCurrent()===true&&q.h.writeCurrent()===true&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&slot.selected()&&visualDraftBytesEqual(slot.seal,slot.captured.png);}catch{return valid=false;}};
+  q.h.slots.delete(page);
+  if(!deliveredAdaptiveOwnersCover(expectedCover,slot.deliveredAdaptiveSignature,page)||visualDraftOverlay!==undefined&&slot.visualDraftOverlay!==visualDraftOverlay)return null;
+  let valid=true;
+  const current=()=>{try{return valid=valid&&workCurrent()===true&&q.h.writeCurrent()===true&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&slot.selected()&&visualDraftBytesEqual(slot.seal,slot.captured.png)&&visualDraftBytesEqual(slot.originalSeal,slot.captured.originalPNG);}catch{return valid=false;}};
   // Current selected native source and reading are separately exact. The old
   // primary/renderer proof is not read or transferred after hydration.
   return current()?Object.freeze({...slot.captured,current,sourceOnly:true,saveVerified:false,reusedCurrentPreview:true}):null;
@@ -829,16 +954,47 @@ function consumeLazyVisualDraftPage(claim,page,job,reservation,workCurrent){
 // it never invokes the UI queue, changes selection, or grants native Save
 // authority to the Preview route. One current existing page pair is reused
 // where possible; otherwise invoke the same native direct painter once.
-export async function capturePdfVisualDraftFrameForSave({job,page,reservation,allocate,figureRevision,cover=null,damagedCover=null,reuseOnly=false,worker=null,workCurrent=()=>true,workerObserve=null,handoff=null}={}){
+// Exact installed completed pixels can fill one ordinary Save slot after
+// native geometry has been hydrated. This is not native or semantic proof;
+// protected source pages and pages lacking complete searchable rows stay
+// on their existing renderer/native route.
+export async function captureBundledVisualDraftFrameForSave({job,page,reservation,figureRevision,workCurrent=()=>true,protectedSourcePages,readBodyForPage}={}){
+ const lease=draftSaveLeases.get(reservation);
+ try{
+  const doc=job?.doc,prior=job?.bundledDraftPrior??job?.lazyDraftPrior,file=job?.file;
+  if(!doc||!file||!prior||!lease||lease.job!==job||lease.doc!==doc||savePreviewReservation!==lease.reservation||!lease.drained()||activePreviewExports.size||!lease.current()||typeof figureRevision!=='function'||!Array.isArray(protectedSourcePages)||protectedSourcePages.includes(page)||!prior.completedFramePages?.includes(page)||job.reviewedPackCheck!=='draft'||job.bundledDraftRevision!==prior.revision||job.reviewedAtlas||job.repairs?.length)return null;
+  const section=doc.sections?.[page-1],edition=doc.fileDigest,bytes=file.size,body=job.sections?.[page-1],image=job.imageSections?.[page-1],view=section?.view;
+  const unprotected=()=>!job.reviewedAtlas&&!job.repairs?.length&&!protectedSourcePages.includes(page)&&!body?.nativeLabelReadings?.length&&!body?.nativeStepReadings?.length&&!image?.publicImageSourceReadings?.length&&!prior.body?.[page-1]?.nativeLabelReadings?.length&&!prior.body?.[page-1]?.nativeStepReadings?.length&&!prior.images?.[page-1]?.publicImageSourceReadings?.length;
+  if(!Number.isSafeInteger(page)||page<1||section?.p!==page||!body||!image||!view?.viewBox||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(bytes)||bytes<=0||!unprotected())return null;
+  const geometry={viewBox:[...view.viewBox],rotation:view.rotation??0,userUnit:view.userUnit??1},stamp=JSON.stringify(geometry),pageGen=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision});
+  let valid=true,projected=null;const live=()=>{try{return valid=valid&&workCurrent()===true&&(!projected||projected.current()===true)&&lease.current()&&savePreviewReservation===lease.reservation&&lease.drained()&&!activePreviewExports.size&&job.doc===doc&&job.file===file&&file.size===bytes&&doc.fileDigest===edition&&(job.bundledDraftPrior??job.lazyDraftPrior)===prior&&job.bundledDraftRevision===prior.revision&&job.reviewedPackCheck==='draft'&&doc.sections[page-1]===section&&section.view===view&&job.sections[page-1]===body&&job.imageSections[page-1]===image&&JSON.stringify({viewBox:[...view.viewBox],rotation:view.rotation??0,userUnit:view.userUnit??1})===stamp&&unprotected()&&pageGen?.current()===true;}catch{return valid=false;}};
+  if(!live())return null;
+  // An exact approved singleton may retain its raw unresolved native row
+  // while the ordinary visual archive contains its actual approved target.
+  // Only the independent private live projection can bridge that reading;
+  // never rewrite the raw body or infer a projected target from stored pixels.
+  if(body.unresolved?.some(Boolean)){
+   const token=typeof readBodyForPage==='function'?readBodyForPage(page,body):null;
+   projected=token&&readOrdinaryArchiveBody(token,{doc,page,body});
+   if(!projected||!live())return null;
+  }
+  const f=await readBundledCompletedVisualFrame(prior,page,{current:live,body:projected?.effective??body,image,geometry});
+  const v=f?.geometry?.viewBox;
+  if(!f?.current()||!live()||f.edition!==edition||f.rawBytes!==bytes||f.recipe!==prior.revision||f.sourceOnly!==true||f.paintAuthority!==false||f.saveAuthority!==false||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1)return null;
+  const current=()=>valid=valid&&live()&&f.current()===true;
+  return current()?Object.freeze({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,rows:f.rows,current,layout:f.layout,overflow:f.overflow,sourceSHA:edition,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false,reusedCurrentPreview:true,reusedArchive:true}):null;
+ }catch{return null;}
+}
+export async function capturePdfVisualDraftFrameForSave({job,page,reservation,allocate,figureRevision,cover=null,expectedCover=cover,damagedCover=null,reuseOnly=false,worker=null,workCurrent=()=>true,workerObserve=null,handoff=null,nativeOrdinaryVisualDraftOverlay}={}){
  const lease=draftSaveLeases.get(reservation);let owned=null;
  try{
   if(!lease||lease.job!==job||lease.doc!==job.doc||savePreviewReservation!==lease.reservation||!lease.drained()||activePreviewExports.size||!lease.current()||typeof allocate!=='function'||typeof figureRevision!=='function')return null;
-  if(reuseOnly&&handoff){const prior=consumeLazyVisualDraftPage(handoff,page,job,reservation,workCurrent);if(prior)return prior;}
+  if(reuseOnly&&handoff){const prior=consumeLazyVisualDraftPage(handoff,page,job,reservation,workCurrent,expectedCover,nativeOrdinaryVisualDraftOverlay);if(prior)return prior;}
   const doc=job.doc,section=doc.sections?.[page-1],edition=doc.fileDigest,visualReader=previewVisualFigureReader(job,page,figureRevision),figure=visualReader.figure(job,page),pageGen=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision,visualReader});
   if(!section||section.p!==page||!pageGen?.current()||!section.view?.viewBox)return null;
   const live=()=>workCurrent()===true&&lease.current()&&savePreviewReservation===lease.reservation&&lease.drained()&&activePreviewExports.size===0&&job.doc===doc&&doc.sections[page-1]===section&&pageGen.current()===true;
   const state=directFrames.get(job),cached=state?.cache.get(page);let frame=null,regionSeal=null,reusedCurrentPreview=false;
-  const cacheRefusal=!cached?'cache-missing':cached.pending?'cache-pending':cached.generation.current()!==true?'cache-generation-held':cached.draftRegionSeal?.current()!==true?'cache-region-held':cached.scope[0]!==doc?'cache-doc-held':cached.scope[1]!==job.sections[page-1]?'cache-body-held':cached.scope[2]!==figure?'cache-figure-held':cached.scope[3]!==job.repairs?'cache-repairs-held':cached.scope[4]!==job.glossary?'cache-glossary-held':cached.scope[5]!==true||cached.scope[11]!==false||cached.scope[13]!==false?'cache-route-held':null;
+  const cacheRefusal=!cached?'cache-missing':cached.pending?'cache-pending':cached.generation.current()!==true?'cache-generation-held':cached.draftRegionSeal?.current()!==true?'cache-region-held':cached.scope[0]!==doc?'cache-doc-held':cached.scope[1]!==job.sections[page-1]?'cache-body-held':cached.scope[2]!==figure?'cache-figure-held':cached.scope[3]!==job.repairs?'cache-repairs-held':cached.scope[4]!==job.glossary?'cache-glossary-held':!deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)?'cache-owner-cover-held':nativeOrdinaryVisualDraftOverlay!==undefined&&cached.visualDraftOverlay!==nativeOrdinaryVisualDraftOverlay?'cache-overlay-held':cached.scope[5]!==true||cached.scope[11]!==false||cached.scope[13]!==false?'cache-route-held':null;
   if(!cacheRefusal){
    const f=await cached.promise;
    if(f?.pdf?.direct===true&&f.generation.current()===true&&cached.draftRegionSeal.current()&&state.cache.get(page)===cached&&live()){frame=f;regionSeal=cached.draftRegionSeal;reusedCurrentPreview=true;}
@@ -848,19 +1004,21 @@ export async function capturePdfVisualDraftFrameForSave({job,page,reservation,al
    if(cover&&!currentDamagedPreviewCover(cover)||damagedCover&&!currentDamagedPreviewCover(damagedCover)||!live())return null;
    const canvases=owned=allocate();
    if(!Array.isArray(canvases)||canvases.length!==2||canvases[0]===canvases[1])return null;
-   const notes=previewImageNotes(job,page,figure),control={shouldStop:()=>!live(),nativeScopedPreview:true,nativeReviewedCurrent:live,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve}:{})};
+   const notes=previewImageNotes(job,page,figure),control={shouldStop:()=>!live(),nativeScopedPreview:true,nativeReviewedCurrent:live,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve,nativeOrdinaryAdaptiveObserve:stage=>workerObserve(Object.freeze({phase:'adaptive-stage',page,stage}))}:{})};
    const pdf=worker?await worker.exportPage(page,notes,job.repairs,canvases,control):await doc.export(notes,job.repairs,page,canvases,control);
    if(!live()||pdf?.direct!==true)return null;
    regionSeal=captureNativeBodyRegion(pdf);if(!regionSeal?.current())return null;frame={pdf,canvases,generation:pageGen};
   }
-  return await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,edition,page,live,reusedCurrentPreview});
+  try{workerObserve?.(Object.freeze({phase:'capture-start',page}));}catch{}
+  try{return await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body:job.sections[page-1],edition,page,live,reusedCurrentPreview});}
+  finally{try{workerObserve?.(Object.freeze({phase:'capture-end',page}));}catch{}}
  }catch{return null;}finally{if(owned)for(const c of owned)try{c.width=c.height=1;}catch{}}
 }
 // First capture every authentic current cached page, without any render.
 // Only missing pages are dispatched, on bounded independent worker leases.
 // This function is scheduling only; the authenticated collector and source
 // renderer still validate each page, and no partial draft may be delivered.
-export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false}={}){
+export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,openWorker,maximumWorkers=1,current,pages=null,allowPartial=false,onFrame,priorityPages=[]}={}){
  if(!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24||typeof reuse!=='function'||typeof render!=='function'||typeof current!=='function')return null;
  const selected=pages===null?Array.from({length:pageCount},(_,i)=>i+1):pages.slice();
  if(!selected.length||selected.some((p,i)=>!Number.isSafeInteger(p)||p<1||p>pageCount||(i>0&&p<=selected[i-1]))||allowPartial&&pages===null)return null;
@@ -870,9 +1028,15 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
  try{
   for(const p of selected){
    if(!live())return null;const f=await reuse(p,live);
-   if(f?.page===p&&f.current()===true)frames[p-1]=f;else missing.push(p);
+   if(f?.page===p&&f.current()===true){frames[p-1]=f;await onFrame?.(f);}else missing.push(p);
   }
   if(!live())return null;
+  // Independent ordinary page candidates start together, before a
+  // serialized special native proof can reserve the other lane. Output
+  // still commits by original page ordinal, and source guards decide
+  // actual concurrency, never this scheduling hint.
+  if(!Array.isArray(priorityPages)||priorityPages.some(p=>!Number.isSafeInteger(p)||p<1||p>pageCount)||new Set(priorityPages).size!==priorityPages.length)return null;
+  const preferred=new Set(priorityPages);missing.sort((a,b)=>Number(preferred.has(b))-Number(preferred.has(a))||a-b);
   const limit=Math.min(missing.length,maximumWorkers===2?2:1);
   if(limit&&typeof openWorker==='function'){
    for(let i=0;i<limit;i++){
@@ -887,7 +1051,7 @@ export async function collectVisualDraftFramesInOrder({pageCount,reuse,render,op
     const p=missing[index++],f=await render(p,worker,live);
     if(!live()){stopped=true;return;}
     if(!f||f.page!==p||!f.current()){if(allowPartial)continue;stopped=true;return;}
-    frames[p-1]=f;
+    frames[p-1]=f;await onFrame?.(f);
    }
   };
   if(missing.length){const settled=await Promise.allSettled((workers.length?workers:[null]).map(worker=>loop(worker).catch(()=>{stopped=true;})));if(settled.some(s=>s.status!=='fulfilled'))stopped=true;}
@@ -953,7 +1117,7 @@ export function promotePdfPreview(job,page){
  const direct=directFrames.get(job)?.cache.get(page),fallback=job.pagePreview?.get(page);
  for(const slot of [direct,fallback])if(slot?.generation.current()===true)slot.background=false;
 }
-export function clearPdfDirectPreview(job){if(job){cancelBackgroundVerification(job);directFrames.delete(job);}}
+export function clearPdfDirectPreview(job){if(job){cancelBackgroundVerification(job);directFrames.delete(job);settledDisplayPages.delete(job);}}
 
 // A full-SOP source page can be shown before its translation is committed.
 // Completion belongs to the selected page, not to unrelated later pages.

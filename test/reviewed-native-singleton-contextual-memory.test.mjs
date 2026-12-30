@@ -19,7 +19,7 @@ test('independently current approved native singleton learns the existing portab
   const makeNative=()=>{
    const items=lines.map((str,i)=>({str,dir:'ltr',transform:[10,0,0,10,40,700-i*25],width:Math.min(500,str.length*5),height:10,hasEOL:true,fontName:'F1'})),raw={items};
    const boxes=items.map(item=>({...nativeLineSourceProjection([item]),noOverlay:false})),units=boxes.map((b,i)=>({text:lines[i],orig:lines[i],boxes:[b],tr:null,put(v){this.tr=v;}}));
-   const view={width:600,height:800,rotation:0,viewBox:[0,0,600,800],transform:[1,0,0,-1,0,800]},section={p:1,view,units};
+   const view={width:600,height:800,rotation:0,viewBox:[0,0,600,800],transform:[1,0,0,-1,0,800]},section={p:1,label:'PDF 第 1 頁',view,units};
    recordNativeItemOwnership(raw,section,new Map(boxes.map((b,i)=>[b,[i]])));
    const doc={fileDigest:edition,sections:[section],scannedPages:[],renderComparison(){throw Error('source-only fixture must not render');}};
    doc.nativeSourceItemAt=bindNativeItemOwnershipDocument(doc.sections,edition);
@@ -53,9 +53,70 @@ test('independently current approved native singleton learns the existing portab
    const body={lines:lines.slice(),result:lines.slice(),unresolved:lines.map(()=>true)},rows=units.map(unit=>Object.freeze({unit,source:unit.text,target:unit.text,disposition:'source-only'}));
    assert.equal(await sealTranslationAssociationPage({doc,section,entry:body,rows,token:sourceProof,revision,readRevision:()=>revision,current,verify:async()=>false,committedReadings:[reading]}),true);
    assert.equal(readTranslationAssociationEvidence(doc,[body])[0].whole.length,1,'actual sealed approved one-member semantic reading');
-   return {x,body,group,terms,input:{doc,page:1,ordinals:[1],source,nativeGroup:group,profile,terms,context,sourceProof,readRevision:()=>revision,current,blocked:()=>blocked},block:()=>{blocked=true;}};
+   return {x,body,group,terms,reading,input:{doc,page:1,ordinals:[1],source,nativeGroup:group,profile,terms,context,sourceProof,readRevision:()=>revision,current,blocked:()=>blocked},block:()=>{blocked=true;}};
   }
   const a=await setup(first),candidates=currentNativeWholeContextualLearningRows(a.x.doc,a.body,1);
+  // The real committed singleton's raw native row remains unresolved for
+  // strict native/SOP handling. A separate visual frame must be reusable
+  // only after the exact same current private source/target is proved.
+  {
+   const {captureOrdinaryArchiveBody,createVisualPageHistory}=await import('../src/visual-page-history.mjs');
+   const {readOrdinaryArchiveBody}=await import('../src/ordinary-archive-body.mjs');
+   const {makeDocumentHistory}=await import('../src/document-history.mjs');
+   const {createCanvas}=await import('@napi-rs/canvas');
+   const d=a.x.doc,section=d.sections[0],body={label:section.label,lines:lines.slice(),result:lines.slice(),unresolved:[false,true,false]},image={label:'PDF 第 1 頁 · 圖片辨識待校（0 段）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}};
+   let active=true;const current=()=>active,readings=[a.reading];
+   const token=captureOrdinaryArchiveBody({doc:d,page:1,body,readings,current});
+   const effective=readOrdinaryArchiveBody(token,{doc:d,page:1,body});assert.ok(effective?.current());
+   assert.deepEqual(effective.effective.result,[lines[0],target,lines[2]]);assert.deepEqual(body.result,lines);assert.equal(body.unresolved[1],true);assert.equal(section.units[1].tr,null);
+   assert.equal(captureOrdinaryArchiveBody({doc:d,page:1,body,readings:[{...a.reading}],current}),null);
+   assert.equal(captureOrdinaryArchiveBody({doc:d,page:1,body,readings:[a.reading,a.reading],current}),null);
+   assert.equal(readOrdinaryArchiveBody({...token},{doc:d,page:1,body}),null);
+   let state={docs:new Map(),meta:new Map()},now=0;const history=makeDocumentHistory(async(mode,run)=>{const draft=structuredClone(state),out=await run({get:(s,k)=>structuredClone(draft[s].get(k)),all:s=>structuredClone([...draft[s].values()]),put(s,k,v){draft[s].set(k,structuredClone(v));},clear(s){draft[s].clear();}});if(mode==='readwrite')state=draft;return out;},{now:()=>++now});
+   const identity={key:H('archive singleton key'),fileDigest:edition,recipe:H('archive singleton recipe')},generation=(await history.snapshot()).generation;
+   const saved={...identity,name:'Controlled public synthetic.pdf',type:'pdf',completed:true,status:'draft',body:[body],images:[image],repairs:[],exportMeta:{pageCount:1}};
+   assert.equal((await history.save(saved,{generation})).saved,true);
+   const view=section.view.viewBox,w=view[2]-view[0],height=view[3]-view[1],ink=s=>{const c=createCanvas(w,height),g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,w,height);g.fillStyle='black';g.fillText(s,5,25);return new Uint8Array(c.toBuffer('image/png'));};
+   const originalPNG=ink(source),png=ink(target),frame={page:1,width:w,height,rotation:0,canvasWidth:w,canvasHeight:height,sourceSHA:edition,originalPNG,originalPNGSHA:H(originalPNG),png,pngSHA:H(png),rows:lines.map((source,i)=>({rowId:i,source,translation:i===1?target:source,memberOrdinals:[i],boxes:[[5,10+i*20,100,24+i*20]]})),layout:[],overflow:[],current};
+   const job={doc:d,file:{size:original.length},sections:[body],imageSections:[image],repairs:[]},args={job,store:history,identity,generation,current,pageCurrent:()=>current};
+   assert.equal(await createVisualPageHistory(args).write(frame),false,'raw original unresolved previously held');
+   const configured={...args,readBodyForPage:(page,body)=>captureOrdinaryArchiveBody({doc:d,page,body,readings,current})};
+   assert.equal((await createVisualPageHistory(configured).write(frame))?.saved,true,'actual private singleton effective visual draft archives');
+   const stored=(await history.get(identity)).record;assert.deepEqual(stored.body[0].result,lines);assert.equal(stored.body[0].unresolved[1],true);assert.equal(stored.visualPages[0].projection.length,1);
+   const reused=await createVisualPageHistory(configured).read(1);assert.ok(reused?.current());assert.equal(reused.rows[1].translation,target);assert.equal(reused.saveVerified,false);
+   assert.equal(await createVisualPageHistory(args).read(1),null,'stored bytes alone cannot restore native reading authority');
+   // The same real private singleton projection must be usable by the
+   // exact installed Save path; its independent pack reader still checks
+   // the effective reading and bytes. This controlled test seam provides
+   // the already exercised archive frame from the local fixture, not a
+   // production installed receipt or any manufactured approved owner.
+   const {readFile}=await import('node:fs/promises'),{capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+   const sourceCode=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8'),start=sourceCode.indexOf('export async function captureBundledVisualDraftFrameForSave('),end=sourceCode.indexOf('export async function capturePdfVisualDraftFrameForSave(',start);
+   assert.ok(start>=0&&end>start);
+   const prior={completedFramePages:[1],revision:identity.recipe,body:[effective.effective],images:[image]};
+   Object.assign(job,{bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',glossary:'current'});
+   const reservation={},guard={},leases=new WeakMap([[reservation,{job,doc:d,reservation:guard,current,drained:()=>true}]]);let reads=0;
+   const readArchive=async(_prior,page,{current:leaseCurrent,body:actual,geometry})=>{
+    reads++;
+    if(!leaseCurrent()||actual.result[1]!==target||actual.unresolved.some(Boolean)||geometry.viewBox[2]!==w)return null;
+    return {page,edition,rawBytes:original.length,recipe:identity.recipe,sourceOnly:true,paintAuthority:false,saveAuthority:false,geometry,width:w,height,after:png,afterSHA:H(png),before:originalPNG,beforeSHA:H(originalPNG),rows:frame.rows,layout:[],overflow:[],current:leaseCurrent};
+   };
+   const use=new Function('draftSaveLeases','savePreviewReservation','activePreviewExports','capturePdfPageRenderGeneration','readBundledCompletedVisualFrame','readOrdinaryArchiveBody',sourceCode.slice(start,end).replace(/^export /u,'')+'return captureBundledVisualDraftFrameForSave;')(leases,guard,new Set(),capturePdfPageRenderGeneration,readArchive,readOrdinaryArchiveBody);
+   const options={job,page:1,reservation,figureRevision:()=>['current'],workCurrent:current,protectedSourcePages:[]};
+   assert.equal(await use(options),null,'raw unresolved body cannot by itself borrow an archive');
+   assert.equal(await use({...options,readBodyForPage:()=>({...token})}),null,'copied token cannot project an approved reading');
+   const installed=await use({...options,readBodyForPage:configured.readBodyForPage});
+   assert.ok(installed?.current(),'same authentic private approved singleton proves archive effective body');
+   assert.equal(installed.rows[1].translation,target);assert.equal(installed.saveAuthority,false);
+   assert.deepEqual(body.result,lines);assert.equal(body.unresolved[1],true);assert.equal(section.units[1].tr,null);
+   active=false;assert.equal(installed.current(),false);active=true;assert.equal(installed.current(),false);
+
+   const portable=await history.exportPortable();assert.equal(portable.rows[0].visualPages[0].projection[0].targetSHA,H(target));
+   assert.equal((await history.save(saved,{generation})).saved,true);assert.equal((await history.get(identity)).record.visualPages.length,1);
+   active=false;assert.equal(reused.current(),false);active=true;assert.equal(reused.current(),false);
+   body.result[1]='改寫';assert.equal(await createVisualPageHistory(configured).read(1),null);
+   history.close();
+  }
   assert.equal(candidates.length,1,'approved singleton cannot be lost at whole-context eligibility');assert.equal(candidates[0].approved,true);
   const token=await prepareVerifiedContextualGroupLearning(a.input,{body:a.body,target});assert.ok(token);
   const lease=readVerifiedContextualLearning(token);assert.ok(lease);

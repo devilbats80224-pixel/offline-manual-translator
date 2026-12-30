@@ -81,7 +81,7 @@ const server=createServer(async(q,r)=>{
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
 let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedBandProofs=[];
-let browser,firstReadingFailure=null,firstVisualFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
+let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
@@ -263,8 +263,18 @@ const protectedRegionSpecs=page=>!isRaster?[]:[...(isTelComposite&&page===1?[{bo
 })];
 const protectedBoxes=(page,project=normalizedBox)=>protectedRegionSpecs(page).map(r=>project(r.box));
 const compactBoxes=(page,project=normalizedBox)=>!isRaster?[]:imageClaims.filter(c=>c.page===page&&c.compactPaint).map(c=>project(ownerPixelBox(c,c.compactPaint.pixels)));
+// Record only actionability and bounded timing, never document contents or names.
+async function actionState(view,id){
+ return view.evaluate(selector=>{const el=document.querySelector(selector);if(!el)return {present:false};
+  const r=el.getBoundingClientRect(),hit=el.ownerDocument.elementFromPoint(r.x+r.width/2,r.y+r.height/2),stage=document.getElementById('pdf-compare-stage')?.dataset;
+  return {present:true,disabled:!!el.disabled,hidden:el.hidden,dimensions:[Math.round(r.width),Math.round(r.height)],inViewport:r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,hit:hit===el||el.contains(hit),detailsOpen:el.closest('details')?.open??null,updating:stage?.updating==='true',ready:stage?.ready==='true',imagesReady:stage?.imagesReady==='true'};
+ },id).catch(()=>({present:null}));
+}
 async function downloaded(page,view,id){
- const [d]=await Promise.all([page.waitForEvent('download',{timeout:120000}),view.locator(id).click({timeout:15000})]);
+ let clicked=false,received=false,d,t=Date.now();
+ const before=await actionState(view,id);
+ try{[d]=await Promise.all([page.waitForEvent('download',{timeout:120000}).then(v=>{received=true;return v;}),view.locator(id).click({timeout:15000}).then(()=>{clicked=true;})]);}
+ catch(e){firstActionFailure??={case:'download',action:id,clicked,received,elapsedMs:Date.now()-t,before,after:await actionState(view,id)};throw e;}
  try{const bytes=await readFile(await d.path());need(bytes.length>0&&bytes.length<=150*1024*1024,'download bytes out of scope');return bytes;}finally{await d.delete();}
 }
 async function sourceRegions(page,{preview=false}={}){
@@ -373,7 +383,7 @@ async function mitStyleRead(view,geo,caseName,mode){
 async function verifyMitPreview(view){
  const geo=await mitRegions();let phase='preview-selection';
  try{await freshMitPreviewTrace(view,current=>{phase=current;});}
- catch(e){firstVisualFailure??={case:'MIT-preview-fresh-frame',page:1,phase};throw e;}
+ catch(e){firstVisualFailure??={case:'MIT-preview-fresh-frame',page:1,phase};if(phase==='prior-preview-close')firstActionFailure??={case:'preview-close',action:'#pdf-compare-close',after:await actionState(view,'#pdf-compare-close')};throw e;}
  const width=Math.ceil(geo.preview.width),height=Math.ceil(geo.preview.height),project=q=>exactPreviewPdfPixels(q,geo.preview,width,height);
  const proof=await view.evaluate(mitBandPixelProof,{width,height,band:project(geo.band),masks:geo.masks.map(project)});
  requireMitBand(proof,'MIT-preview-two-source-tiles-and-protected-exterior');
@@ -980,7 +990,7 @@ try{
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
   if(!isSop){
-   stage='actual-workspace-save';await openWorkspaceTools(view,{saving:true});const snapshot=await downloaded(p,view,'#workspace-save');
+   stage='actual-workspace-save';try{await openWorkspaceTools(view,{saving:true});}catch(e){firstActionFailure??={case:'workspace-disclosure',action:'#document-actions',after:await actionState(view,'#document-actions')};throw e;}const snapshot=await downloaded(p,view,'#workspace-save');
    const bulk=imageClaims.filter(c=>c.sourceGeometrySHA);
    if(bulk.length){
     const workspace=await readWorkspace(new Blob([snapshot]));need(workspace.jobs.length===1,'one exact workspace source');
@@ -1002,5 +1012,5 @@ try{
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
  console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

@@ -550,7 +550,8 @@ export function outputCoverageCurrent(token,doc,body,images,revision){
   !r.units.every((u,i)=>exactly(u,doc.sections[i].units))||!exactly(r.body,body)||!exactly(r.images,images))return false;
  try{return r.graph===outputGraph(doc,body,images);}catch{return false;}
 }
-export function uploadCoverage(doc,sections,imageSections,{maintenance=false,revision=[]}={}){
+export function uploadCoverage(doc,sections,imageSections,{maintenance=false,revision=[],reviewedBitmapReading}={}){
+ const graphicReadingReviewedPages=[];
  const counts={};let body=0,placementHeld=0,nativeGroupReview=0,graphicSourceUnknown=0,imageUncertain=0,imageUntranslated=0,imageUnplaced=0,imageObserved=0,imageSourceUnknown=0;const imageCounts={},imagePlacementCounts={},imagePlacementReasonCounts={},imagePreviewReasonCounts={},sourceMemo=new Map();let imageOwnerBound=0,imageReasonRows=null;
  const placementStages=new Set(["reading-only","retained-reference","unverified","anchor-blocked","budget-deferred","candidate","preview-draft-candidate","existing-wordmark-reading","printed-literal-preserved","unplaced"]);
  for(const [i,s] of (doc?.sections??[]).entries()){
@@ -563,7 +564,11 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
    const actual=doc.graphicInventoryAt?.(s.p??i+1);
    // Only a current native source inventory with zero graphic operations is
    // exempt. A generic positive/negative OCR scan is still not owner closure.
-   if(!actual||actual.needsQuickScan!==false)graphicSourceUnknown++;
+   if(!actual||actual.needsQuickScan!==false){
+    graphicSourceUnknown++;
+    const reading=typeof reviewedBitmapReading==='function'?reviewedBitmapReading(s.p??i+1,actual):null;
+    if(reading?.sourceOnly===true&&reading.paintAuthority===false&&reading.saveAuthority===false&&reading.page===(s.p??i+1)&&Number.isSafeInteger(reading.reviewedCount)&&reading.reviewedCount===actual?.rasterCount)graphicReadingReviewedPages.push(reading.page);
+   }
    if(r&&observations){imageUncertain+=r.uncertain;imageUntranslated+=r.untranslated;imageUnplaced+=(r.unplaced??0)+(r.deferred??0);}
   }
  }
@@ -571,5 +576,5 @@ export function uploadCoverage(doc,sections,imageSections,{maintenance=false,rev
  const pageCount=doc?.sections?.length??0;
  for(const extra of (sections??[]).slice(pageCount)){const n=Math.max(extra.lines?.length??0,extra.result?.length??0);body+=n;counts['foreign-output-row']=(counts['foreign-output-row']??0)+n;}
  imageSourceUnknown+=Math.max(0,(imageSections?.length??0)-pageCount);
- return {body,counts,placementHeld,nativeGroupReview,graphicSourceUnknown,imageObserved,imageSourceUnknown,imageCounts,imagePlacementCounts,imagePlacementReasonCounts,imagePreviewReasonCounts,imageReasonRows,imageOwnerBound,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
+ return {body,counts,placementHeld,nativeGroupReview,graphicSourceUnknown,...(graphicReadingReviewedPages.length?{graphicReadingReviewedPages}:{}),imageObserved,imageSourceUnknown,imageCounts,imagePlacementCounts,imagePlacementReasonCounts,imagePreviewReasonCounts,imageReasonRows,imageOwnerBound,imageUncertain,imageUntranslated,imageUnplaced,semanticAccepted:false,visualAccepted:false};
 }

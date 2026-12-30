@@ -332,6 +332,19 @@ export function pdfTrailingLinkPlan(runs,translation){
  return {prefix,x:lead.x,w:lead.w};
 }
 
+// Draft search custody for an already painted prefix and an exact literal
+// original URL. No new paint authority. Both disjoint actual regions must
+// be present, and the original URL pixels must be completely unchanged.
+export function pdfCurrentTrailingLinkDraftPlacement({runs,source,target,prefixBox,urlBox,beforePrefix,afterPrefix,beforeUrl,afterUrl}={}){
+ const plan=Array.isArray(runs)&&typeof source==='string'&&typeof target==='string'&&pdfTrailingLinkPlan(runs,target),norm=x=>x.normalize('NFC').replace(/\s+/gu,'');
+ if(!plan||norm(source)!==norm(runs.map(r=>r.text).join(' ')))return null;
+ const valid=b=>Array.isArray(b)&&b.length===4&&b.every(Number.isSafeInteger)&&b[2]>b[0]&&b[3]>b[1]&&b[0]>=0&&b[1]>=0;
+ if(!valid(prefixBox)||!valid(urlBox)||prefixBox[2]>urlBox[0])return null;
+ const pixels=(a,b,q)=>a instanceof Uint8ClampedArray&&b instanceof Uint8ClampedArray&&a.length===b.length&&a.length===(q[2]-q[0])*(q[3]-q[1])*4&&a.length<=262144;
+ if(!pixels(beforePrefix,afterPrefix,prefixBox)||!pixels(beforeUrl,afterUrl,urlBox)||!beforePrefix.some((v,i)=>v!==afterPrefix[i])||beforeUrl.some((v,i)=>v!==afterUrl[i]))return null;
+ return [prefixBox.slice(),urlBox.slice()];
+}
+
 // Keep a narrow allowance around the translated glyphs and a nearby
 // confirmed graphic. Only a separately proved suffix of the old mark may
 // be cleared; do not re-create or flatten the surrounding graphic.

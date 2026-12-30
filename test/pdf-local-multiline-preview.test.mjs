@@ -46,3 +46,123 @@ test('source-only current primary marker can enter local standard draw list, nev
  marker=valid;body.result[0]='不相同';assert.equal(capture().length,0);
  body.result[0]=target;body.unresolved[0]=true;assert.equal(capture().length,0);
 });
+test('uniform authored blue/red glyphs may use exact white removal while foreign raster boundary remains untouched',async()=>{
+ const {mergeMountedNativeMultilinePixels,captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=8,h=4,clean=new Uint8ClampedArray(w*h*4).fill(255),pos=(x,y)=>4*(y*w+x),supports=[[1,0,5,3]];
+ for(const ink of [[0,0,255],[255,0,0]]){
+  const mounted=clean.slice(),old=clean.slice(),paint=(p,x,y,a)=>p.set([...ink.map(v=>Math.round(v*a+255*(1-a))),255],pos(x,y));
+  paint(mounted,2,1,.9);paint(old,2,1,.8);paint(mounted,3,1,.4);paint(old,3,1,.5);
+  const host=mounted.slice();clean.set([1,2,3,255],pos(6,3));mounted.set([1,2,3,255],pos(6,3));old.set([1,2,3,255],pos(6,3));host.set([1,2,3,255],pos(6,3));
+  const args={mounted,localOriginal:old,clean,host,width:w,height:h,supports,ink,minInk:1,blocked:(x,y)=>x===6&&y===3};
+  const out=mergeMountedNativeMultilinePixels(args);assert.ok(out);assert.deepEqual(Array.from(out.pixels.slice(pos(6,3),pos(6,3)+4)),[1,2,3,255]);
+  assert.equal(mergeMountedNativeMultilinePixels({...args,blocked:(x,y)=>x===2&&y===1}),null);
+  assert.equal(mergeMountedNativeMultilinePixels({...args,ink:[0,0,0]}),null);
+ }
+ const source='Position the wiper. Repeat the procedure.',target='放置擦拭布。重複程序。',u={orig:source,text:source,tr:target,boxes:[{},{}]},section={p:5,units:[u]},body={lines:[source],result:[target],unresolved:[false]};
+ assert.equal(captureCurrentLocalMultilineReadings({section,body,current:()=>true}).length,1);
+ body.unresolved[0]=true;assert.equal(captureCurrentLocalMultilineReadings({section,body,current:()=>true}).length,0);
+});
+test('exact retained vector ink within an overbroad source envelope stays byte-identical, while changed source overlapping it still holds',async()=>{
+ const {mergeMountedNativeMultilinePixels}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=8,h=5,idx=(x,y)=>4*(y*w+x),base=new Uint8ClampedArray(w*h*4).fill(255),mounted=base.slice(),old=base.slice(),clean=base.slice(),blue=[0,0,255,255];
+ for (let x=1;x<=5;x++)for(const a of [mounted,old,clean])a.set(blue,idx(x,3));
+ for(const a of [mounted,old])a.set(blue,idx(2,1));
+ const host=mounted.slice(),args={mounted,localOriginal:old,clean,host,width:w,height:h,supports:[[1,0,6,4]],minInk:1,ink:[0,0,255],retainedVector:(x,y)=>x>=1&&x<=5&&y===3};
+ const actual=mergeMountedNativeMultilinePixels(args);assert.ok(actual);assert.equal(actual.changed,1);
+ for(let x=1;x<=5;x++)assert.deepEqual(actual.pixels.slice(idx(x,3),idx(x,3)+4),mounted.slice(idx(x,3),idx(x,3)+4));
+ const delta=clean.slice();delta.set([90,90,255,255],idx(2,3));
+ assert.equal(mergeMountedNativeMultilinePixels({...args,clean:delta}),null);
+ assert.equal(mergeMountedNativeMultilinePixels({...args,retainedVector:()=>false}),null);
+ const conflict=host.slice();conflict.set([90,90,255,255],idx(2,3));assert.equal(mergeMountedNativeMultilinePixels({...args,host:conflict}),null);
+});
+
+test('late independently prepared owner can extend sealed strict page only through disjoint exact ledger delta, then reseal',async()=>{
+ const {commitProtectedLocalMultilinePreview}=await import('../src/pdf-local-multiline-preview.mjs');
+ const {beginCommittedOwnerDeltaLedger}=await import('../src/pdf-native-scoped-layout.mjs');
+ const {createCanvas,ImageData}=await import('@napi-rs/canvas');
+ const canvas=createCanvas(20,20),host=canvas.getContext('2d');host.fillStyle='#fff';host.fillRect(0,0,20,20);
+ host.fillStyle='#000';host.fillRect(0,0,2,2);const read=()=>host.getImageData(0,0,20,20).data;
+ let live=true;const current=()=>live,ledger=beginCommittedOwnerDeltaLedger({target:host,sourceScopes:[[0,0,2,2]],protectedScopes:[[3,3,8,8]],current});
+ assert.ok(ledger);
+ const prior=read();host.fillRect(10,2,2,2);assert.ok(ledger.accept(prior,read(),[[10,2,12,4]]));const sealed=await ledger.seal();assert.equal(sealed.owners,1);
+ const protectedInitial=host.getImageData(0,0,8,8).data.slice(),verify=()=>protectedInitial.every((v,i)=>v===host.getImageData(0,0,8,8).data[i]);
+ const imageData=new ImageData(new Uint8ClampedArray([0,0,0,255]),1,1);
+ const prepared={x:14,y:14,imageData,boxes:[[14,14,15,15]],current};
+ assert.equal(commitProtectedLocalMultilinePreview({prepared,host,ledger,current,verify}),true);
+ const after=await ledger.seal();assert.equal(after.owners,2);assert.equal(after.count,sealed.count+1);assert.equal(verify(),true);
+ const baseline=read().slice();
+ for(const bad of [
+  {...prepared,x:4,y:4,boxes:[[4,4,5,5]]},
+  {...prepared,x:16,y:16,boxes:[[14,14,15,15]]},
+  {...prepared,x:0,y:0,imageData:new ImageData(new Uint8ClampedArray([255,255,255,255]),1,1),boxes:[[0,0,1,1]]}
+ ]){
+  assert.equal(commitProtectedLocalMultilinePreview({prepared:bad,host,ledger,current,verify:()=>true}),false);
+  assert.deepEqual(read(),baseline);assert.deepEqual(await ledger.seal(),after);
+ }
+ let checks=0;
+ assert.equal(commitProtectedLocalMultilinePreview({prepared:{...prepared,x:17,y:17,boxes:[[17,17,18,18]]},host,ledger,current,verify:()=>++checks<3}),false);
+ assert.deepEqual(read(),baseline);assert.deepEqual(await ledger.seal(),after);
+ live=false;assert.equal(commitProtectedLocalMultilinePreview({prepared,host,ledger,current,verify}),false);assert.equal(await ledger.seal(),null);
+});
+
+test('exact reviewed singleton body rows remain strict source-only but are available to independent ordinary painter',async()=>{
+ const {captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs'),packs=(await import('../src/public-draft-result-pack.json',{with:{type:'json'}})).default,nativeGroups=(await import('../src/reviewed-complete-native-source-groups.json',{with:{type:'json'}})).default,pack=packs.find(p=>p.id==='foamtec-13');
+ const p=pack.body[0],section=structuredClone(pack.nativeSkeleton[0]),body=structuredClone(p),ordinals=[5,13,15,19],g=nativeGroups.sourceShapeVariants.find(x=>x.edition===pack.rawSHA&&x.page===1&&x.groups.some(y=>y.rows[0].index===5));
+ let live=true;
+ const proofs=g.groups.filter(r=>ordinals.includes(r.rows[0].index)).map(r=>{const ordinal=r.rows[0].index;body.result[ordinal]=body.lines[ordinal];body.unresolved[ordinal]=true;return {ordinals:[ordinal],source:body.lines[ordinal],text:r.target,current:()=>live};});
+ const args={section,body,current:()=>true,blocked:()=>false};
+ assert.deepEqual(captureCurrentLocalMultilineReadings(args).filter(r=>ordinals.includes(r.ordinal)),[]);
+ const actual=captureCurrentLocalMultilineReadings({...args,approvedReadings:proofs}).filter(r=>ordinals.includes(r.ordinal));
+ assert.deepEqual(actual.map(r=>r.ordinal),ordinals);assert.ok(actual.every(r=>r.current()&&r.source===body.lines[r.ordinal]&&r.target===proofs.find(p=>p.ordinals[0]===r.ordinal).text&&section.units[r.ordinal].tr===null&&body.unresolved[r.ordinal]&&body.result[r.ordinal]===r.source));
+ assert.deepEqual(captureCurrentLocalMultilineReadings({...args,approvedReadings:[...proofs,proofs[0]]}).filter(r=>ordinals.includes(r.ordinal)).map(r=>r.ordinal),ordinals.slice(1));
+ live=false;assert.ok(actual.every(r=>!r.current()));
+});
+
+test('retained vector exact local source delta preserves prior neighboring host pixels and rejects only genuine source conflicts',async()=>{
+ const {reconcileRetainedVectorLocalHost}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=8,h=5,idx=(x,y)=>4*(y*w+x),blank=new Uint8ClampedArray(w*h*4).fill(255),mounted=blank.slice(),old=blank.slice(),clean=blank.slice();
+ const blue=[0,0,255,255],softBlue=[160,160,255,255];
+ for(let x=1;x<7;x++){clean.set(softBlue,idx(x,3));old.set(softBlue,idx(x,3));mounted.set(softBlue,idx(x,3));}
+ // The title glyph touches the retained anti-aliased underline.
+ for(let x=2;x<5;x++)for(let y=1;y<4;y++){old.set(blue,idx(x,y));mounted.set(blue,idx(x,y));}
+ const host=mounted.slice();host.set([32,32,32,255],idx(6,1));const sourceAllowed=(x,y)=>x>=1&&x<7&&y>=1&&y<4;
+ const args={mounted,localOriginal:old,clean,host,width:w,height:h,palette:['#0000ff'],sourceAllowed,extraAllowed:sourceAllowed};
+ const actual=reconcileRetainedVectorLocalHost(args);assert.ok(actual);assert.deepEqual(actual.pixels.slice(idx(6,1),idx(6,1)+4),host.slice(idx(6,1),idx(6,1)+4));assert.deepEqual(actual.pixels.slice(idx(3,3),idx(3,3)+4),clean.slice(idx(3,3),idx(3,3)+4));
+ const conflict=host.slice();conflict.set([0,0,0,255],idx(3,1));assert.equal(reconcileRetainedVectorLocalHost({...args,host:conflict}),null);
+ const altered=mounted.slice();altered.set([8,8,255,255],idx(2,1));assert.equal(reconcileRetainedVectorLocalHost({...args,mounted:altered}),null);
+});
+test('exact selected multiline delta restores real foreground backing at a protected envelope edge, preserves every unrelated byte and rejects conflict/drift',async()=>{
+ const {mergeMountedNativeMultilinePixels,mergeExactNativeMultilineBacking}=await import('../src/pdf-local-multiline-preview.mjs'),width=16,height=10,clean=new Uint8ClampedArray(width*height*4).fill(255),supports=[[1,1,10,4],[1,5,10,8]];
+ const place=(p,x,y,v)=>p.set([v,v,v,255],(y*width+x)*4);
+ place(clean,3,2,135);place(clean,13,3,114);
+ const localOriginal=clean.slice();for(const [l,t,r,b] of supports)for(let x=l+1;x<r-1;x++)for(let y=t+1;y<b;y++)place(localOriginal,x,y,30);
+ const host=localOriginal.slice();place(host,13,3,98);
+ const args={mounted:localOriginal,localOriginal,clean,host,width,height,supports,palette:['#000000']};
+ assert.equal(mergeMountedNativeMultilinePixels({...args,blocked:(x,y)=>x===3&&y===2}),null);
+ const proof=mergeExactNativeMultilineBacking(args);assert.ok(proof);assert.equal(proof.pixels[(2*width+3)*4],135);assert.equal(proof.pixels[(3*width+13)*4],98);
+ place(host,3,2,77);assert.equal(mergeExactNativeMultilineBacking(args),null);
+ const drift=localOriginal.slice();place(drift,2,2,31);assert.equal(mergeExactNativeMultilineBacking({...args,mounted:drift}),null);
+});
+
+test('ordinary local owner loop uses one exact page source session and closes after all independent rows',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),helper=await readFile(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');
+ const a=layout.indexOf('let lateLocalCommitted=false'),b=layout.indexOf('if(lateLocalCommitted)',a),loop=layout.slice(a,b);
+ assert.match(loop,/localSourceSession=directOriginalLease\?createAdaptivePreviewSourceSession/);
+ assert.match(loop,/await paintLocalReading\(reading,localSourceBytes,localSourceSession\)/);
+ assert.match(loop,/finally\{await closeAdaptivePreviewSourceSession\(localSourceSession\);\}/);
+ assert.match(helper,/acquireAdaptivePreviewSourcePage\(sourceSession,/);
+ assert.match(helper,/sourceSession:retainedSource\?sourceSession:null/);
+});
+
+test('ordinary visual special pending local source is deferred exactly once to the final actual owner host',async()=>{
+ const helper=await import('../src/pdf-local-multiline-preview.mjs'),u={orig:'Complete operational sentence',boxes:[{},{}]},other={orig:'Other',boxes:[{}]},reading={ordinal:0,unit:u,source:u.orig,current:()=>true},section={p:5,units:[u,other]},pending={page:5,state:'unsupported-layout',kind:'fo13-native-proof-pending',source:u.orig,translation:'已核對句子'};
+ assert.equal(typeof helper.deferredOrdinaryLocalOwner,'function');
+ assert.equal(helper.deferredOrdinaryLocalOwner({ordinaryVisual:true,section,reading,layout:[pending],placements:[]}),pending);
+ assert.equal(helper.deferredOrdinaryLocalOwner({ordinaryVisual:false,section,reading,layout:[pending],placements:[]}),null);
+ assert.equal(helper.deferredOrdinaryLocalOwner({ordinaryVisual:true,section,reading,layout:[pending],placements:[{rowId:0}]}),null);
+ assert.equal(helper.deferredOrdinaryLocalOwner({ordinaryVisual:true,section:{...section,units:[u,{...u}]},reading,layout:[pending],placements:[]}),null);
+ assert.equal(helper.deferredOrdinaryLocalOwner({ordinaryVisual:true,section,reading,layout:[{...pending,kind:'unrelated-failure'}],placements:[]}),null);
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(src,/deferredLocalOwners.push\(\{reading,pending\}\);continue;/);
+ assert.match(src,/await paintLocalReading\(reading,sourceBytes,sourceSession,pending\)/);
+});

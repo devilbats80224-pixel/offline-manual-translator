@@ -170,14 +170,42 @@ function exactDefaultDecodeParms(d,width,colors){
  const p=d.get(N('DecodeParms'));return p instanceof PDFDict&&eq(p.keys().map(s).sort(),['/BitsPerComponent','/Colors','/Columns'])&&
   ['BitsPerComponent','Colors','Columns'].every((k,i)=>p.get(N(k)) instanceof PDFNumber&&p.get(N(k)).asNumber()===[8,colors,width][i]);
 }
-async function exactAdaptiveFlatePixels(stream,count,{opaque=false}={}){
+async function exactAdaptiveFlatePixels(stream,count,{opaque=false,maxValue=255}={}){
  if(!globalThis.DecompressionStream||!Number.isSafeInteger(count)||count<1||count>adaptivePixelByteLimit||s(stream.dict.get(N('Filter')))!=='/FlateDecode')return false;
  let reader;try{
   reader=new Blob([stream.getContents()]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();let at=0;
   for(;;){const {done,value}=await reader.read();if(done)return at===count;
-   at+=value.length;if(at>count||opaque&&value.some(v=>v!==255)){await reader.cancel();return false;}
+   at+=value.length;if(at>count||opaque&&value.some(v=>v!==255)||maxValue<255&&value.some(v=>v>maxValue)){await reader.cancel();return false;}
   }
  }catch{return false;}finally{reader?.releaseLock();}
+}
+// Source-only custody of a genuine indexed RGB image with a nonopaque
+// soft mask. Neither the indexed palette nor its alpha is considered
+// neutral: the independent raster-owner/exterior checks still protect it.
+// Validate every index and alpha byte in the bounded original streams.
+async function typedAdaptiveIndexedAlphaDecorationImage(img){
+ if(!(img instanceof PDFRawStream))return null;
+ const d=img.dict,colorRef=d.get(N('ColorSpace')),maskRef=d.get(N('SMask'));
+ if(!(colorRef instanceof PDFRef)||!(maskRef instanceof PDFRef)||s(colorRef)===s(maskRef)||s(d.get(N('Filter')))!=='/FlateDecode')return null;
+ const shape=exactNamedImageDictionary(img,s(colorRef),['/BitsPerComponent','/ColorSpace','/Filter','/Height','/Length','/Name','/SMask','/Subtype','/Type','/Width']);
+ const paletteColor=d.lookup(N('ColorSpace'));
+ if(!shape||!(paletteColor instanceof PDFArray)||paletteColor.size()!==4||s(paletteColor.get(0))!=='/Indexed'||s(paletteColor.get(1))!=='/DeviceRGB'||!(paletteColor.get(2) instanceof PDFNumber)||!(paletteColor.get(3) instanceof PDFRef))return null;
+ const max=paletteColor.get(2).asNumber(),palette=paletteColor.lookup(3);
+ if(!Number.isSafeInteger(max)||max<0||max>255||!(palette instanceof PDFRawStream)||!eq(palette.dict.keys().map(s).sort(),['/Length'])||!(palette.dict.get(N('Length')) instanceof PDFNumber)||palette.dict.get(N('Length')).asNumber()!==3*(max+1)||palette.getContents().length!==3*(max+1))return null;
+ const mask=d.lookup(N('SMask')),gray=exactNamedImageDictionary(mask,'/DeviceGray',['/BitsPerComponent','/ColorSpace','/DecodeParms','/Filter','/Height','/Length','/Name','/Subtype','/Type','/Width']);
+ if(!gray||gray.width!==shape.width||gray.height!==shape.height||!exactDefaultDecodeParms(gray.d,gray.width,1)||!await exactAdaptiveFlatePixels(mask,gray.width*gray.height)||!await exactAdaptiveFlatePixels(img,shape.width*shape.height,{maxValue:max}))return null;
+ return Object.freeze({type:'XObject',subtype:'Image',colorSpace:'IndexedDeviceRGB',bitsPerComponent:8,filter:'FlateDecode',paletteEntries:max+1,preservedSoftMaskVerified:true,sourceOnly:true,paintAuthority:false});
+}
+// Original bounded named JPEG, possibly under a real nonopaque soft mask.
+// The mask remains nonneutral; this witnesses source custody only. Local
+// selected SHOW omission and exact backing/exterior paint are still required.
+async function typedAdaptivePreservedJpegDecorationImage(img){
+ if(!(img instanceof PDFRawStream))return null;
+ const masked=img.dict.has(N('SMask')),fields=['/BitsPerComponent','/ColorSpace','/Filter','/Height','/Length','/Name',...(masked?['/SMask']:[]),'/Subtype','/Type','/Width'];
+ const shape=exactNamedImageDictionary(img,'/DeviceRGB',fields);if(!shape||s(shape.d.get(N('Filter')))!=='/DCTDecode')return null;
+ const bytes=img.getContents();if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)return null;
+ if(masked){if(!(shape.d.get(N('SMask')) instanceof PDFRef))return null;const mask=shape.d.lookup(N('SMask')),gray=exactNamedImageDictionary(mask,'/DeviceGray',['/BitsPerComponent','/ColorSpace','/DecodeParms','/Filter','/Height','/Length','/Name','/Subtype','/Type','/Width']);if(!gray||gray.width!==shape.width||gray.height!==shape.height||!exactDefaultDecodeParms(gray.d,gray.width,1)||!await exactAdaptiveFlatePixels(mask,gray.width*gray.height))return null;}
+ return Object.freeze({type:'XObject',subtype:'Image',colorSpace:'DeviceRGB',bitsPerComponent:8,filter:'DCTDecode',preservedSoftMaskVerified:masked,sourceOnly:true,paintAuthority:false});
 }
 async function typedAdaptiveOpaqueDecorationImage(img){
  const jpeg=exactNamedImageDictionary(img,'/DeviceRGB',['/BitsPerComponent','/ColorSpace','/Filter','/Height','/Length','/Name','/SMask','/Subtype','/Type','/Width']);
@@ -414,7 +442,7 @@ export async function readNativePageResourceWitness({document,pageNumber,expecte
     const table=r.lookup(N(t.word==='Do'?'XObject':'ExtGState')),key=N(raw.word.slice(1));
     if(!(table instanceof PDFDict)||!(table.get(key) instanceof PDFRef))return null;
     const ordinary=t.word==='Do'?typedImage(table.lookup(key)):typedExt(table.lookup(key))??(modeOnly?.name===raw.word?modeOnly.facts:null);
-    const decorated=adaptiveDecorationClosure?(t.word==='Do'?typedAdaptiveDecorationImage(table.lookup(key))??await typedAdaptiveOpaqueDecorationImage(table.lookup(key)):typedAdaptiveDecorationExt(table.lookup(key))):null;
+    const decorated=adaptiveDecorationClosure?(t.word==='Do'?typedAdaptiveDecorationImage(table.lookup(key))??await typedAdaptiveOpaqueDecorationImage(table.lookup(key))??await typedAdaptiveIndexedAlphaDecorationImage(table.lookup(key))??await typedAdaptivePreservedJpegDecorationImage(table.lookup(key)):typedAdaptiveDecorationExt(table.lookup(key))):null;
     const facts=ordinary??decorated??(exactTel&&(t.word==='Do'?['/Im0','/Im1','/Im2'].includes(raw.word):['/GS0','/GS1'].includes(raw.word))?
       Object.freeze({exactTelResourceClosure:telResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'masked-CMYK-image':'nonneutral-ExtGState'}):null)??
       (exactFo13?Object.freeze({exactFo13ResourceClosure:pageNumber===4?fo13Page4ResourceDigest:fo13ResourceDigest,ref:s(table.get(key)),kind:t.word==='Do'?'source-bound-image':'nonneutral-ExtGState'}):null)??

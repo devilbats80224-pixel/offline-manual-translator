@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {noteCurrentPreviewAttempt,claimChangedPreviewRepair} from '../src/current-page-completion.mjs';
+import {currentSettledFullPreviewInputs,currentSettledMountedFallback} from '../src/pdf-preview-scope.mjs';
 test('actual progressive preview refresh retries one distinct approved cover on the current same page',async()=>{
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function refreshPdfPreviewProgress(j){'),end=app.indexOf('function offerProgressivePreview(j){',start);assert.ok(start>=0&&end>start);
  const body={lines:['Clean the panel'],result:['清潔面板。']},doc={sections:[{p:1}]},j={doc,sections:[body],imageSections:[null],glossary:'terms'};
@@ -76,8 +77,8 @@ test('first current preview avoids optional source carriers until the actual bas
  const isCurrentOrdinarySinglePageCover=new Function(predicate+'return isCurrentOrdinarySinglePageCover;')();
  const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false,ordinary=false}={})=>{
    let calls=[];const j={},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
-   const bind={isCurrentOrdinarySinglePageCover,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
-    uiPhase:()=>{},coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
+   const bind={isCurrentOrdinarySinglePageCover,currentSettledFullPreviewInputs,currentSettledMountedFallback,fullSopOffline:false,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
+    uiPhase:()=>{},imageCurrent:()=>false,uiCurrent:()=>true,coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
     prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return ordinary?{page:1,rows:[{ordinaryDraftOwner:{}}],current:()=>true}:{rows:[]};},
     prepareReviewedDamagedExportCover:()=>{calls.push('damaged');return {};},
     matchMedia:()=>({matches:false}),observeAdaptive:()=>{},noteCurrentPreviewAttempt:()=>calls.push('attempt')};

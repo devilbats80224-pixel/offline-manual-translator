@@ -13,7 +13,7 @@ import {prepareDisplayNativePageReplacement} from '../src/pdf-native-display-rep
 const H=v=>createHash('sha256').update(v).digest('hex');
 const edition='762f9b40602d95fa60be69bd7094c1480b1be0c69bebaa07485eb61db71a16d3';
 const rows=[
- [6,14,'c372fee9b4566b85a592ae6e98e571f3929c8e262cf2feff7acba63a65a50f14','0e14d148b46b8c0bcb53c2a69c9cc859763761443121eb2c2dd35bdb814d75b9',711],
+ [6,13,'c372fee9b4566b85a592ae6e98e571f3929c8e262cf2feff7acba63a65a50f14','0e14d148b46b8c0bcb53c2a69c9cc859763761443121eb2c2dd35bdb814d75b9',711],
  [7,8,'e68b36b17cbd990802f57741cb75cf3a73fa66a61999b0cd70e3cf7d26cfb25f','247f068716b3b8a64f7b3218e4387934b14e5de910adb04c8d069381bbf24885',273]
 ];
 const open=data=>getDocument({data,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});

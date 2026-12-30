@@ -1,3 +1,4 @@
+import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {projectRetainedDraftAlignment} from './retained-reading-alignment.mjs';
 // Build-time, source-authorized translations only. Never load a pack from an
 // uploaded document, query parameter, remote search result or browser storage.
@@ -97,18 +98,31 @@ export async function applyPartialReviewedResult({sections,packs=publishedReview
 // source/paint/Save token. Only a matching current exact raw edition and
 // the same semantic recipe can avoid repeating generation/OCR.
 import installedDraftPacks from './public-draft-result-pack.json' with {type:'json'};
-import {readReceipt} from './workspace.mjs';
+import {readReceipt,exportImageReceipt} from './workspace.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
 // Only the installed, canonical raw-edition reader may attest saved
 // source-only rows. An uploaded history/workspace or mutable caller-provided
 // pack cannot mint this capability. It is not physical image authority.
 const retainedImageEvidence=new WeakMap(),retainedBodyEvidence=new WeakMap();
-function installedReadingResult(value,pack,packs){
+function installedReadingResult(value,pack,packs,frames=installedDraftFrames){
  if(packs===installedDraftPacks){
   retainedImageEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,rows:value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}))});
   retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines]))});
+  if(frames===installedDraftFrames)registerCompletedVisualFrames(value,pack,frames);
  }
  return value;
+}
+// Ordinary reading classification only: exact immutable uploaded edition
+// and every current raster placement must match the already visually
+// inspected published source. Never changes native physical/Save gates.
+export function readBundledFigureReadingDisposition(doc,page,{bytes,inventory=doc?.graphicInventoryAt?.(page)}={}){
+ try{
+  const edition=doc?.fileDigest,p=installedDraftPacks.find(x=>x.rawSHA===edition&&x.rawBytes===bytes),review=p?.figureReadingReview,entry=review?.pages?.[page-1];
+  if(!p||!entry||entry.page!==page||review.sourceSHA!==edition||review.approved!==false||review.paintAuthority!==false||!matchesCanonicalPublicRawOrigin(p,verifiedCanonicalPublicSourceOrigin(edition,bytes,p.pages),p.pages)||inventory?.unboundRaster!==false||inventory.rasterCount!==entry.items.length)return null;
+  const rects=doc.rasterAt?.(page);if(!Array.isArray(rects)||rects.length!==entry.items.length)return null;
+  const used=new Set();for(const item of entry.items){const at=rects.findIndex((v,i)=>!used.has(i)&&Array.isArray(v)&&v.length===4&&v.every((x,k)=>Number.isFinite(x)&&Math.abs(x-item.box[k])<=.0001));if(at<0)return null;used.add(at);}
+  return Object.freeze({page,sourceOnly:true,paintAuthority:false,saveAuthority:false,reviewedCount:entry.items.length,ambiguousOriginal:p.images[page-1].publicImageOcrObservations?.length??0});
+ }catch{return null;}
 }
 // Exact installed source custody only; neither archived targets nor
 // archive coordinates give native source/group/paint/Save authority.
@@ -137,6 +151,165 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
 
 import installedDraftFrames from './public-draft-first-preview.json' with {type:'json'};
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
+// v2 is a sparse archive of actual complete visual drafts, not a
+// reviewed/native placement ledger. A v1 image remains the old reading-only
+// preview; it cannot be promoted by supplying matching text or geometry.
+const completedSchema='public-draft-page-frame-v1',completedVisualFrames=new WeakMap(),installedFramePacks=new WeakMap();
+const hashBytes=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+const asBytes=s=>new TextEncoder().encode(s);
+const sameBytes=(a,b)=>equalReviewedFixedBytes(a,b);
+const pngCrcTable=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=(i&1)?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+const exactArray=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
+const finiteNumber=n=>typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<1e6;
+const frozenTree=x=>{if(x&&typeof x==='object'&&!Object.isFrozen(x)){for(const v of Object.values(x))frozenTree(v);Object.freeze(x);}return x;};
+export function completedVisualFrameGeometry(view){
+ try{const {viewBox,rotation=0,userUnit=1}=view??{};
+  return Array.isArray(viewBox)&&viewBox.length===4&&viewBox.every(finiteNumber)&&viewBox[2]>viewBox[0]&&viewBox[3]>viewBox[1]&&[0,90,180,270].includes(rotation)&&finiteNumber(userUnit)&&userUnit>0?{viewBox:viewBox.slice(),rotation,userUnit}:null;
+ }catch{return null;}
+}
+// The normalized receipt is shared by publisher and installed reader. A
+// review badge may be reintroduced on restore, but source/target, unresolved
+// states and every retained reading/geometry field remain exact.
+export function completedVisualFrameReadingStamp(row,{image=false}={}){
+ try{
+  const q=(image?exportImageReceipt:readReceipt)([row])[0],flags=q.unresolved??q.lines.map(()=>false);
+  if(q.lines.some((v,i)=>!v.trim()||!q.result[i]?.trim())||q.nativeLabelReadings?.length||q.nativeStepReadings?.length)return null;
+  // Exact ambiguous original bitmap fragments remain explicitly preserved
+  // observations, not untranslated readable text. They cannot deny the
+  // rest of a fully placed page; any unclassified/missing source still does.
+  if(image){
+   const r=q.imageReview,observations=q.publicImageOcrObservations??[],marked=new Set(observations);
+   if(!r||r.uncertain!==observations.length||r.untranslated||r.unplaced||r.deferred||r.graphicSourceUnknown||flags.some((v,i)=>v!==marked.has(i)))return null;
+  }else if(flags.some(Boolean))return null;
+  const {review,caution,unresolved,...rest}=q;
+  return JSON.stringify({...rest,unresolved:flags});
+ }catch{return null;}
+}
+const completedFrameKeys=new Set(['schema','edition','rawBytes','recipe','page','complete','sourceOnly','automaticStore','paintAuthority','saveAuthority','placementIncomplete','geometry','width','height','bodySHA','imageSHA','beforeSHA','afterSHA','before','after','captureRecipe','packageSHA','beforeCaptureSHA','afterCaptureSHA','rows','layout','overflow','localCapture']);
+function completedFrameHeader(f,p,{allowLocalCapture=false}={}){
+ return !!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6;
+}
+function decodeCompletedPng(s,w,h){
+ try{
+  if(typeof s!=='string'||s.length<44||s.length>5e6||s.length%4!==0)return null;
+  const binary=atob(s);if(btoa(binary)!==s)return null;
+  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0)),v=new DataView(bytes.buffer);
+  if(bytes.length<33||![137,80,78,71,13,10,26,10].every((n,i)=>bytes[i]===n)||v.getUint32(8)!==13||[73,72,68,82].some((n,i)=>bytes[i+12]!==n)||v.getUint32(16)!==w||v.getUint32(20)!==h)return null;
+  let offset=8,idat=false,end=false;
+  while(offset+12<=bytes.length){
+   const size=v.getUint32(offset),type=String.fromCharCode(...bytes.subarray(offset+4,offset+8));
+   if(size>bytes.length-offset-12||!/^[A-Za-z]{4}$/u.test(type)||offset===8&&type!=='IHDR'||offset!==8&&type==='IHDR')return null;
+   let sum=0xffffffff;for(let k=offset+4;k<offset+8+size;k++)sum=pngCrcTable[(sum^bytes[k])&255]^(sum>>>8);
+   if(((sum^0xffffffff)>>>0)!==v.getUint32(offset+8+size))return null;
+   if(type==='IDAT'&&size>0)idat=true;
+   offset+=12+size;
+   if(type==='IEND'){if(size!==0||offset!==bytes.length)return null;end=true;break;}
+  }
+  return idat&&end?bytes:null;
+ }catch{return null;}
+}
+function completedFrameRows(f,body){
+ if(f.rows===undefined)return null;
+ if(!Array.isArray(f.rows)||f.rows.length>3000)return false;
+ const seen=new Set(),members=new Set(),out=[];
+ for(const r of f.rows){
+  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||typeof r.source!=='string'||typeof r.translation!=='string'||!r.translation.trim()||r.translation.length>8000||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.lines.length||members.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64)return false;
+  const sources=r.memberOrdinals.map(i=>body.lines[i]),targets=r.memberOrdinals.map(i=>body.result[i]);
+  if(r.source!==sources.join(' ')||r.translation!==targets.join(' ')||r.boxes.some(b=>!Array.isArray(b)||b.length!==4||!b.every(finiteNumber)||b[0]<0||b[1]<0||b[2]>f.width||b[3]>f.height||b[2]<=b[0]||b[3]<=b[1]))return false;
+  seen.add(r.rowId);r.memberOrdinals.forEach(i=>members.add(i));
+  out.push({rowId:r.rowId,source:r.source,translation:r.translation,memberOrdinals:r.memberOrdinals.slice(),boxes:r.boxes.map(b=>b.slice())});
+ }
+ // Actual partial selectable metadata can remain with a valid image
+ // for preview, but never supplies cold direct export row custody.
+ return body.lines.every((_,i)=>members.has(i))?out:null;
+}
+const metadataKeys=new Set(['page','kind','state','source','translation','reason','previewOnly','saveVerified']);
+function completedFrameMetadata(f){
+ if(f.overflow!==undefined&&(!Array.isArray(f.overflow)||f.overflow.length>0))return null;
+ const layout=f.layout??[];
+ if(!Array.isArray(layout)||layout.length>8000||layout.some(r=>!r||Reflect.ownKeys(r).some(k=>!metadataKeys.has(k)||!['string','number','boolean'].includes(typeof r[k])||typeof r[k]==='string'&&r[k].length>100000)||r.page!==undefined&&r.page!==f.page||r.saveVerified===true||typeof r.state==='string'&&/(?:held|unplaced|overflow|untranslated|not-run)/iu.test(r.state)))return null;
+ return {layout:layout.map(r=>({...r})),overflow:[]};
+}
+// Shared source-only validator. It may inspect caller fixtures for unit
+// tests/publishing, but only the private installed reader can mint a receipt.
+export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allowLocalCapture=false}={}){
+ try{
+  if(!completedFrameHeader(f,p,{allowLocalCapture}))return null;
+  const sourceGeometry=completedVisualFrameGeometry(p.nativeSkeleton?.[f.page-1]?.view),storedGeometry=completedVisualFrameGeometry(f.geometry),currentGeometry=completedVisualFrameGeometry(geometry??sourceGeometry);
+  if(!sourceGeometry||!storedGeometry||!currentGeometry||!exactArray(sourceGeometry.viewBox,storedGeometry.viewBox)||sourceGeometry.rotation!==storedGeometry.rotation||sourceGeometry.userUnit!==storedGeometry.userUnit||!exactArray(currentGeometry.viewBox,storedGeometry.viewBox)||currentGeometry.rotation!==storedGeometry.rotation||currentGeometry.userUnit!==storedGeometry.userUnit)return null;
+  const [x,y,r,t]=sourceGeometry.viewBox,rotated=sourceGeometry.rotation%180!==0,w=rotated?t-y:r-x,h=rotated?r-x:t-y;
+  if(Math.abs(f.height-f.width*h/w)>1.5&&Math.abs(f.width-f.height*w/h)>1.5)return null;
+  const savedBody=body??projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.body)})[f.page-1],savedImage=image??readReceipt(p.images)[f.page-1];
+  if(p.nativeSkeleton?.[f.page-1]?.units?.length!==savedBody?.lines?.length||p.nativeSkeleton[f.page-1].units.some((u,i)=>u.orig!==savedBody.lines[i]||u.text!==savedBody.lines[i]))return null;
+  const bodyStamp=completedVisualFrameReadingStamp(savedBody),imageStamp=completedVisualFrameReadingStamp(savedImage,{image:true});
+  if(!bodyStamp||!imageStamp)return null;
+  const before=decodeCompletedPng(f.before,f.width,f.height),after=decodeCompletedPng(f.after,f.width,f.height),rows=completedFrameRows(f,savedBody),metadata=completedFrameMetadata(f);
+  if(!before||!after||rows===false||!metadata||(savedBody.lines.some((source,i)=>source!==savedBody.result[i])||savedImage.lines.some((source,i)=>source!==savedImage.result[i]))&&sameBytes(before,after))return null;
+  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,...metadata};
+ }catch{return null;}
+}
+// Publisher helper: exact current complete capture records use one schema
+// and shared digest algorithm. This is not a runtime or native authority.
+export async function createBundledCompletedVisualFrameRecord({pack,page,body,image,geometry,before,after,width,height,rows,layout,overflow,captureRecipe,packageSHA,beforeCaptureSHA,afterCaptureSHA,localCapture=false}={}){
+ try{
+  if(!(before instanceof Uint8Array)||!(after instanceof Uint8Array)||before.length+after.length>3750000||!pack||!Number.isSafeInteger(page)||page<1||page>pack.pages)return null;
+  if(!digest.test(pack.nativeSkeletonSHA??'')||await hashBytes(asBytes(JSON.stringify(pack.nativeSkeleton)))!==pack.nativeSkeletonSHA)return null;
+  const b=before.slice(),a=after.slice(),encode=x=>{let s='';for(let i=0;i<x.length;i+=0x4000)s+=String.fromCharCode(...x.subarray(i,i+0x4000));return btoa(s);};
+  const saved=projectRetainedDraftAlignment({edition:pack.rawSHA,body:readReceipt(pack.body)})[page-1],savedImage=readReceipt(pack.images)[page-1];
+  const bodyStamp=completedVisualFrameReadingStamp(body??saved),imageStamp=completedVisualFrameReadingStamp(image??savedImage,{image:true});
+  if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(saved)||imageStamp!==completedVisualFrameReadingStamp(savedImage,{image:true}))return null;
+  const [bodySHA,imageSHA,beforeSHA,afterSHA]=await Promise.all([asBytes(bodyStamp),asBytes(imageStamp),b,a].map(hashBytes));
+  const normalizedRows=rows===undefined?undefined:structuredClone(rows);
+  // Existing current visual collector's unchanged source row intentionally
+  // has no memberOrdinals. Admit the exact unchanged literal only; no
+  // inferred grouping or target text is manufactured.
+  if(Array.isArray(normalizedRows))for(const r of normalizedRows)if(r&&r.memberOrdinals===undefined&&Number.isSafeInteger(r.rowId)&&r.rowId>=0&&r.source===r.translation&&saved.lines[r.rowId]===r.source&&saved.result[r.rowId]===r.translation)r.memberOrdinals=[r.rowId];
+  const f={schema:completedSchema,edition:pack.rawSHA,rawBytes:pack.rawBytes,recipe:pack.recipe,page,complete:true,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,geometry:completedVisualFrameGeometry(geometry??pack.nativeSkeleton?.[page-1]?.view),width,height,bodySHA,imageSHA,beforeSHA,afterSHA,before:encode(b),after:encode(a),captureRecipe,packageSHA,beforeCaptureSHA:beforeCaptureSHA??beforeSHA,afterCaptureSHA:afterCaptureSHA??afterSHA,...(localCapture?{localCapture:true}:{}),...(normalizedRows!==undefined?{rows:normalizedRows}:{}),...(layout!==undefined?{layout:structuredClone(layout)}:{}),...(overflow!==undefined?{overflow:structuredClone(overflow)}:{})};
+  return validateCompletedVisualFrameRecord(f,pack,{allowLocalCapture:localCapture===true})&&sameBytes(before,b)&&sameBytes(after,a)?f:null;
+ }catch{return null;}
+}
+// Actual current-page capture can archive under an installed prior even
+// before a v2 page exists. The private pack custody never comes from a
+// caller field, and local captures are explicitly not publishable.
+export async function captureInstalledCompletedVisualFrame(prior,{current,...capture}={}){
+ try{
+  const issued=installedFramePacks.get(prior),page=capture.page;
+  if(!issued||prior.revision!==issued.recipe||typeof current!=='function'||current()!==true||!Number.isSafeInteger(page)||page<1||page>issued.pack.pages)return null;
+  const body=prior.body[page-1],image=prior.images[page-1],bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
+  if(!bodyStamp||!imageStamp||completedVisualFrameReadingStamp(capture.body??body)!==bodyStamp||completedVisualFrameReadingStamp(capture.image??image,{image:true})!==imageStamp)return null;
+  const live=()=>installedFramePacks.get(prior)===issued&&prior.revision===issued.recipe&&prior.body[page-1]===body&&prior.images[page-1]===image&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&current()===true;
+  if(!live())return null;
+  const record=await createBundledCompletedVisualFrameRecord({...capture,pack:issued.pack,body:capture.body??body,image:capture.image??image});
+  return record&&live()?record:null;
+ }catch{return null;}
+}
+function registerCompletedVisualFrames(prior,p,frames){
+ installedFramePacks.set(prior,{pack:p,recipe:p.recipe});
+ const candidates=frames.filter(f=>completedFrameHeader(f,p)),pages=candidates.map(f=>f.page);
+ const unique=candidates.filter(f=>pages.filter(page=>page===f.page).length===1);
+ if(!unique.length)return;
+ const records=new Map(unique.map(f=>[f.page,frozenTree(structuredClone(f))]));
+ completedVisualFrames.set(prior,{pack:p,records,edition:p.rawSHA,recipe:p.recipe});
+ prior.completedFramePages=Object.freeze([...records.keys()].sort((a,b)=>a-b));
+}
+export async function readBundledCompletedVisualFrame(prior,page,{current,body,image,geometry}={}){
+ try{
+  const issued=completedVisualFrames.get(prior),f=issued?.records.get(page);
+  if(!f||typeof current!=='function'||prior.revision!==issued.recipe)return null;
+  const {pack,edition,recipe}=issued,expectedBody=prior.body[page-1],expectedImage=prior.images[page-1];
+  body=body??expectedBody;image=image??expectedImage;geometry=geometry??pack.nativeSkeleton?.[page-1]?.view;
+  if(!current()||!digest.test(pack.nativeSkeletonSHA??'')||await hashBytes(asBytes(JSON.stringify(pack.nativeSkeleton)))!==pack.nativeSkeletonSHA||!current())return null;
+  const parsed=validateCompletedVisualFrameRecord(f,pack,{body,image,geometry});
+  if(!parsed||!current()||completedVisualFrameReadingStamp(expectedBody)!==parsed.bodyStamp||completedVisualFrameReadingStamp(expectedImage,{image:true})!==parsed.imageStamp)return null;
+  const bodyStamp=parsed.bodyStamp,imageStamp=parsed.imageStamp,geometryStamp=JSON.stringify(parsed.geometry),before=parsed.before,after=parsed.after;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&completedVisualFrames.get(prior)===issued&&prior.revision===recipe&&prior.body[page-1]===expectedBody&&prior.images[page-1]===expectedImage&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&completedVisualFrameReadingStamp(expectedBody)===bodyStamp&&completedVisualFrameReadingStamp(expectedImage,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(geometry))===geometryStamp;}catch{return valid=false;}};
+  const hashes=await Promise.all([asBytes(bodyStamp),asBytes(imageStamp),before,after].map(hashBytes));
+  if(!live()||!exactArray(hashes,[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA]))return null;
+  const beforeSeal=before.slice(),afterSeal=after.slice(),byteCurrent=()=>{try{return valid=valid&&live()&&sameBytes(before,beforeSeal)&&sameBytes(after,afterSeal);}catch{return valid=false;}};
+  const {rows,layout,overflow}=parsed;
+  return Object.freeze({page,edition,recipe,rawBytes:pack.rawBytes,width:f.width,height:f.height,geometry:frozenTree(parsed.geometry),before,after,beforeSHA:f.beforeSHA,afterSHA:f.afterSHA,rows:rows===null?null:frozenTree(rows),layout:frozenTree(layout),overflow:frozenTree(overflow),current:byteCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false});
+ }catch{return null;}
+}
 // An authenticated exact raw edition can read its prior draft without a PDF
 // parser. This is a reading/bitmap preview only; never a live native frame.
 const bundledNativeSkeletons=new WeakMap();
@@ -145,8 +318,8 @@ export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPack
  if(matches.length!==1)return null;
  const p=matches[0];if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
  const candidates=frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
- if(candidates.length>1||candidates.length===0&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;
- try{const body=readReceipt(p.body),images=readReceipt(p.images);if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return installedReadingResult({body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]??null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false},p,packs);}catch{return null;}
+ if(candidates.length>1||candidates.length===0&&!frames.some(f=>completedFrameHeader(f,p)&&f.page===1)&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;
+ try{const body=readReceipt(p.body),images=readReceipt(p.images);if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return installedReadingResult({body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]??null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false},p,packs,frames);}catch{return null;}
 }
 
 export async function readBundledNativeSkeleton(token,{sha,bytes,recipe}={}){

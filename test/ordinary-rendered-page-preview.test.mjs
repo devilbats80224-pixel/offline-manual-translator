@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {PDFDocument,PDFName} from 'pdf-lib';import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';import {createCanvas,ImageData} from '@napi-rs/canvas';
 import {readFile} from 'node:fs/promises';import {fileURLToPath} from 'node:url';import {extractNativePdfPageText} from '../src/native-page-text.mjs';import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';import {captureOrdinaryDraftNativeOwner,captureOrdinarySingleLineDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
-import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,readOrdinaryFastPagePlacementObservation,countOrdinaryChangedRegionPixels} from '../src/ordinary-rendered-page-preview.mjs';
+import {createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession} from '../src/adaptive-preview-source-session.mjs';import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,reconcileOrdinaryWhiteLabelSourceInk,reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost,readOrdinaryFastPagePlacementObservation,countOrdinaryChangedRegionPixels,verifyDetachedOrdinaryLabelDelta,composeDetachedOrdinaryNativeLabels} from '../src/ordinary-rendered-page-preview.mjs';
 import {pdfDirectSourceSession} from '../src/pdf-preview-session.mjs';
 import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame,readAdaptiveRecordedOriginalFrame} from '../src/native-recovered-display-binding.mjs';
 const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,useSystemFonts:false,verbosity:VerbosityLevel.ERRORS,standardFontDataUrl:fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/',import.meta.url)),...extra});
@@ -188,4 +188,52 @@ test('mounted local source antialias reconciliation is selected red/white kernel
   if(kind==='protected')sourceAllowed=(x,y)=>args.sourceAllowed(x,y)&&x!==8;
   assert.equal(reconcileOrdinaryWhiteLabelSourceInk({...args,localOriginal:l,localClean:c,mounted:m,sourceAllowed,allowMismatch:true}),null,kind);
  }
+});
+
+
+test('mixed authored palette and exact nonwhite local backing support only selected source pixels, not arbitrary rectangles or foreign paint',()=>{
+ const w=22,h=12,white=()=>new Uint8ClampedArray(w*h*4).fill(255),clean=white(),set=(a,x,y,r,g,b)=>a.set([r,g,b,255],(y*w+x)*4);
+ set(clean,5,5,195,180,160);set(clean,19,10,0,0,0);const local=clean.slice();
+ for(let y=4;y<=6;y++)for(let x=4;x<=11;x++)set(local,x,y,x<8?0:0,x<8?0:102,x<8?0:204);const mounted=local.slice(),args={localOriginal:local,localClean:clean,mounted,w,h,palette:['#000000','#0066cc'],sourceAllowed:(x,y)=>x>2&&x<16&&y>2&&y<9,extraAllowed:()=>true,allowMismatch:true};
+ assert.equal(reconcileOrdinaryWhiteLabelSourceInk(args),null);const q=reconcileOrdinaryLocalOwnerInk(args);assert.ok(q);assert.equal(q.hostCount,24);assert.deepEqual(q.pixels,clean);assert.equal(q.paintAuthority,false);
+ const invalid=mounted.slice();set(invalid,18,4,0,102,204);assert.equal(reconcileOrdinaryLocalOwnerInk({...args,mounted:invalid}),null);
+ const foreign=mounted.slice();set(foreign,8,5,255,0,0);assert.equal(reconcileOrdinaryLocalOwnerInk({...args,mounted:foreign}),null);
+ assert.equal(reconcileOrdinaryLocalOwnerInk({...args,sourceAllowed:(x,y)=>x!==5}),null);
+});
+
+test('authenticated local owner host merges only selected pixel delta while preserving earlier neighbor exactly',()=>{
+ const original=new Uint8ClampedArray(24).fill(255),rendered=original.slice(),host=original.slice();
+ rendered.set([0,51,204,255],4);host.set([51,50,49,255],16);
+ const r=mergeOrdinaryLocalOwnerHost({original,rendered,host});
+ assert.ok(r);assert.equal(r.changedPixels,1);assert.equal(r.priorPixels,1);assert.deepEqual([...r.pixels.slice(4,8)],[0,51,204,255]);assert.deepEqual([...r.pixels.slice(16,20)],[51,50,49,255]);
+ host.set([77,77,77,255],4);assert.equal(mergeOrdinaryLocalOwnerHost({original,rendered,host}),null,'even one competing intended owner pixel must hold');
+ assert.equal(mergeOrdinaryLocalOwnerHost({original,rendered:original,host}),null);
+});
+
+test('detached visual label changes only genuine glyphs while strict carrier and exterior remain byte exact',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{const f=await fixture('white');try{
+  const strict=f.input.after,g=strict.getContext('2d');g.fillStyle='#aa3311';g.fillRect(300,50,12,9);
+  const original=sha(pix(f.input.before)),base=sha(pix(strict));
+  let valid=true;const result=await composeDetachedOrdinaryNativeLabels({...f.input,strictAfter:strict,protectedBoxes:[[300,50,312,59]],strictCurrent:()=>valid});
+  assert.ok(result,f.stages.join(','));assert.notEqual(result.canvas,strict);assert.ok(result.current());assert.equal(sha(pix(f.input.before)),original);assert.equal(sha(pix(strict)),base);
+  assert.equal(result.placements.length,1);assert.equal(result.placements[0].translation,'邊緣');assert.equal(result.saveVerified,false);assert.equal(result.paintAuthority,false);
+  const receipt=readOrdinaryFastPagePlacementObservation({before:f.input.before,after:result.canvas,edition:f.edition,page:1});assert.equal(receipt?.rows.length,1);
+  assert.equal(readOrdinaryFastPagePlacementObservation({before:f.input.before,after:strict,edition:f.edition,page:1}),null);
+  const dst=pix(result.canvas),src=pix(strict),W=strict.width,H=strict.height;
+  assert.ok(verifyDetachedOrdinaryLabelDelta({previous:src,next:dst,width:W,height:H,regions:[[48,185,83,207]],protectedBoxes:[[300,50,312,59]]}));
+  const ctx=result.canvas.getContext('2d'),snapshot=ctx.getImageData(0,0,W,H);ctx.fillRect(0,0,2,2);assert.equal(result.current(),false);ctx.putImageData(snapshot,0,0);assert.equal(result.current(),false,'observed mutation must be sticky');
+ }finally{await f.close();}}
+ finally{globalThis.ImageData=old;}
+});
+test('detached visual proof refuses foreign pixels, protected selected ink, forged source and stale strict host',async()=>{
+ const w=8,h=8,a=new Uint8ClampedArray(w*h*4).fill(255),b=a.slice(),r=[[2,2,4,4]],hard=[[4,4,6,6]];
+ b[(2*w+2)*4]=0;assert.equal(verifyDetachedOrdinaryLabelDelta({previous:a,next:b,width:w,height:h,regions:r,protectedBoxes:hard}),true);
+ assert.equal(verifyDetachedOrdinaryLabelDelta({previous:a,next:b,width:w,height:h,regions:r,protectedBoxes:[[2,2,3,3]]}),false);
+ b[0]=0;assert.equal(verifyDetachedOrdinaryLabelDelta({previous:a,next:b,width:w,height:h,regions:r,protectedBoxes:hard}),false);
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;
+ try{for(const mode of ['protected','forged','stale','nonwhite']){const f=await fixture(mode==='nonwhite'?'nonwhite':'white');try{
+  const input={...f.input,strictAfter:f.input.after,strictCurrent:()=>mode!=='stale'};if(mode==='protected')input.protectedBoxes=[[49,188,82,207]];if(mode==='forged')input.rows=[{...input.rows[0],ordinaryDraftOwner:{}}];
+  const base=sha(pix(input.strictAfter));assert.equal(await composeDetachedOrdinaryNativeLabels(input),null,mode);assert.equal(sha(pix(input.strictAfter)),base);
+ }finally{await f.close();}}}finally{globalThis.ImageData=old;}
 });

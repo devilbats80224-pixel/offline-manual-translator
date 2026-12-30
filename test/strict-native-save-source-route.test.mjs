@@ -3,13 +3,16 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import catalog from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {fo17CompactEdition,prepareFo17CompactMarkerPlan} from '../src/public-fo17-compact-descriptor.mjs';
+import {preparePublicTrailingUrlHostIntent,hasPublicTrailingUrlPage,publicTrailingUrlRows} from '../src/public-trailing-url-host-intent.mjs';
+import {fo13HostReading,fo13Page4HostReading} from '../src/public-fo13-native-binding.mjs';
+import {projectRetainedDraftAlignment} from '../src/retained-reading-alignment.mjs';
 import {prepareDualBomMarkerPlan} from '../src/public-dual-bom-descriptor.mjs';
 const source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
-const method=source.match(/    async hasCurrentStrictNativeSaveRoute[\s\S]*?\n    },\n    nativeNormalPreviewRevision/)?.[0]?.split('\n    nativeNormalPreviewRevision')[0]?.trim().replace(/^async /,'async function ').replace(/,$/,'');
-function harness({edition=fo17CompactEdition,section,read,overrides={}}={}){
- const sections=[section??{p:1,view:{rotation:0},units:[]}],result={sections,fileDigest:edition};
+const method=source.match(/    async hasCurrentStrictNativeSaveRoute[\s\S]*?\n    },\n    async readCurrentNativeOutputText/)?.[0]?.split('\n    async readCurrentNativeOutputText')[0]?.trim().replace(/^async /,'async function ').replace(/,$/,'');
+function harness({edition=fo17CompactEdition,section,allSections,read,overrides={}}={}){
+ const sections=allSections??[section??{p:1,view:{rotation:0},units:[]}],result={sections,fileDigest:edition};
  const none=()=>null;
- const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
+ const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false,currentSourceSelection:()=>null},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
  assert.ok(method,'ordinary Save must consult the actual existing private native source route');
  result.hasCurrentStrictNativeSaveRoute=new Function(...Object.keys(bindings),'return ('+method+')')(...Object.values(bindings));
  return result;
@@ -36,4 +39,59 @@ test('ordinary source is visual-draft eligible; only one live native source inte
  assert.equal(await harness({overrides:{atomicPrimaryHostIntent:()=>({current:()=>false})}}).hasCurrentStrictNativeSaveRoute(operation),false);
  let live=true;
  assert.equal(await harness({overrides:{disjointFitHostIntent:async(_e,_s,_c,_trace,routingOnly)=>{assert.equal(routingOnly,true);live=false;return {current:()=>true};}}}).hasCurrentStrictNativeSaveRoute({current:()=>live}),null);
+});
+
+test('selected ordinary page does not inherit another page intent; global uniqueness and stale selection remain strict',async()=>{
+ const pages=[1,2].map(p=>({p,view:{rotation:0},units:[{orig:'Source '+p,tr:'譯文 '+p}]}));
+ const finder=(_e,s)=>s.p===1?{section:s,unit:s.units[0],current:()=>true}:null;
+ const doc=harness({allSections:pages,overrides:{atomicPrimaryHostIntent:finder}});
+ assert.equal(await doc.hasCurrentStrictNativeSaveRoute(operation),true);
+ assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1}),true);
+ assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:2}),false);
+ assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:3}),null);
+ const report=await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1,audit:true});assert.equal(report.hasStrictIntent,true);assert.equal(report.allCurrentTranslatedRowsCovered,true);assert.equal(report.paintAuthority,false);assert.deepEqual(report.coveredRows,[{ordinal:0,source:'Source 1',target:'譯文 1'}]);
+ pages[0].units.push({orig:'Other source',tr:'其他譯文'});
+ assert.equal((await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1,audit:true})).allCurrentTranslatedRowsCovered,false);
+ const multi=harness({allSections:pages,overrides:{atomicPrimaryHostIntent:(_e,s)=>({section:s,unit:s.units[0],current:()=>true})}});
+ assert.equal(await multi.hasCurrentStrictNativeSaveRoute({...operation,page:1}),false);
+ const singleton=harness({allSections:pages,overrides:{reviewedSingletonPages:{hasCurrentSelection:()=>true,currentSourceSelection:(_doc,selected)=>{assert.deepEqual(selected,[1,2]);return {pages:[{page:2,ordinals:[0]}],current:()=>true};}}}});
+ assert.equal(await singleton.hasCurrentStrictNativeSaveRoute({...operation,page:1}),false);
+ assert.equal(await singleton.hasCurrentStrictNativeSaveRoute({...operation,page:2}),true);
+ const scope=await singleton.hasCurrentStrictNativeSaveRoute({...operation,page:2,audit:true});assert.equal(scope.allCurrentTranslatedRowsCovered,false,'singleton source-only group must not be claimed complete from ordinal alone');assert.equal(scope.coverageUnknown,true);
+});
+test('real retained URL cohort admits page 2 actual exact candidate only, never whole-page translation coverage',async()=>{
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
+ const rows=packs.filter(p=>publicTrailingUrlRows(p.rawSHA));assert.equal(rows.length,13);
+ for(const p of rows){
+  const body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
+  const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{hasPublicTrailingUrlPage,preparePublicTrailingUrlHostIntent}});
+  assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1}),false,p.id);
+  assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:2}),true,p.id);
+  const all=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});assert.deepEqual(all.completePages,[]);assert.deepEqual(all.unknownPages,[]);assert.equal(all.pages.length,sections.length);const proof=all.pages[1];
+  assert.equal(proof.hasStrictIntent,true);assert.equal(proof.coveredRows.length,publicTrailingUrlRows(p.rawSHA).length);assert.equal(proof.allCurrentTranslatedRowsCovered,false,p.id);assert.equal(proof.coverageUnknown,false,p.id);
+ }
+});
+
+test('mutually separate partial source intents cannot be counted as one full native page; atomic admission suppresses fit on other pages',async()=>{
+ const sections=[1,2].map(p=>({p,view:{rotation:0},units:[{orig:'A',tr:'甲'},{orig:'B',tr:'乙'}]}));
+ const intent=(s,n)=>({section:s,unit:s.units[n],current:()=>true});
+ const doc=harness({allSections:sections,overrides:{atomicPrimaryHostIntent:(_e,s)=>s.p===1?intent(s,0):null,legacyPrimarySingleIntent:(_e,s)=>s.p===1?intent(s,1):null,nativeReplacementProducer:()=>{throw Error('must not run');},disjointFitHostIntent:async()=>{throw Error('atomic global admission already excludes fit');}}});
+ const a=await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1,audit:true});assert.equal(a.coveredRows.length,2);assert.equal(a.allCurrentTranslatedRowsCovered,false);
+ assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:2}),false);
+});
+
+test('one batch audit traverses whole-document admission once and returns per-page unknown/complete plans',async()=>{
+ const sections=[1,2,3].map(p=>({p,view:{rotation:0},units:[{orig:'Source '+p,tr:'譯文 '+p}]}));
+ const calls=[];
+ const doc=harness({allSections:sections,overrides:{atomicPrimaryHostIntent:(_e,s)=>{calls.push(s.p);return s.p===1?{unit:s.units[0],current:()=>true}:null;},reviewedSingletonPages:{hasCurrentSelection:()=>true,currentSourceSelection:(_doc,selected)=>{assert.deepEqual(selected,[1,2,3]);return {pages:[{page:2,ordinals:[0]}],current:()=>true};}}}});
+ const r=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.deepEqual(calls,[1,2,3]);assert.deepEqual(r.completePages,[1]);assert.deepEqual(r.unknownPages,[2]);assert.equal(r.pages[2].hasStrictIntent,false);assert.ok(Object.isFrozen(r.pages));
+});
+
+test('Fo13 installed reading metadata verifies current page 4 native intent without promoting page 2 or a partial document to strict native coverage',async()=>{
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
+ const p=packs.find(x=>x.id==='foamtec-13'),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
+ const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
+ const result=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.equal(result.pages[1].hasStrictIntent,false);assert.equal(result.pages[3].hasStrictIntent,true);assert.equal(result.pages[3].coveredRows.length,1);assert.deepEqual(result.completePages,[]);
 });

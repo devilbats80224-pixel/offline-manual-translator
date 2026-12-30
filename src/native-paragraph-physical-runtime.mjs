@@ -313,6 +313,10 @@ export function createReviewedSingletonPageCollection(){
    const intent=this.captureOnly(doc,selected,current,true);
    return !!intent&&intent.current()===true;
   },
+  currentSourceSelection(doc,selected,current=()=>false){
+   const intent=this.captureOnly(doc,selected,current,true);
+   return intent?.current()===true?Object.freeze({pages:intent.sourceRoutes,current:intent.current}):null;
+  },
   captureOnly(doc,selected,current=()=>false,routingOnly=false){
    try{
     if(!Array.isArray(selected)||Object.getPrototypeOf(selected)!==Array.prototype||!selected.length||selected.length>24||Reflect.ownKeys(selected).length!==selected.length+1||typeof current!=='function')return null;
@@ -327,7 +331,7 @@ export function createReviewedSingletonPageCollection(){
     const generation=routingOnly?revision:++revision;let valid=true;
     const live=()=>{try{return valid=valid&&current()===true&&revision===generation&&captured.every(x=>pages.get(x.page)===x.slot&&doc.sections[x.page-1]===x.section)&&slots.every(slot=>slot.items.every(x=>{const loc=reviewedSingletonPhysicalTokenLocation(x.token,doc);return loc?.page===slot.section.p&&loc.ordinal===x.ordinal;}));}catch{return valid=false;}};
     if(!live())return null;
-    return Object.freeze({page:slots[0].section.p,revision:generation,current:live,async prepare({source,sourceSha,open,OPS,signal}={}){
+    return Object.freeze({page:slots[0].section.p,revision:generation,current:live,...(routingOnly?{sourceRoutes:Object.freeze(slots.map(s=>Object.freeze({page:s.section.p,ordinals:Object.freeze(s.items.map(x=>x.ordinal))})))}:{}),async prepare({source,sourceSha,open,OPS,signal}={}){
      try{
       if(routingOnly||!live()||signal?.aborted)return null;
       const candidates=[],heldPages=[];

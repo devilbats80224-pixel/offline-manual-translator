@@ -1,4 +1,5 @@
 import {readReceipt} from './workspace.mjs';
+import {historyVisualArchiveDTO} from './document-history.mjs';
 import {repairNotes} from './region-repair.mjs';
 import {readCorrections} from './translation-memory.mjs';
 
@@ -33,7 +34,8 @@ export function backupDocumentDTO(r){
  const status=r.status==='approved'&&!flagged&&!r.exportMeta?.warningCount&&layout.every(q=>states.includes(q.state))?'approved':'draft';
  for(const k of ['pageCount','sectionCount','ocrSectionCount','warningCount','lastPage'])if(int(r.exportMeta?.[k]))exportMeta[k]=r.exportMeta[k];
  const {key,fileDigest,recipe,name,type,createdAt,updatedAt}=r;
- return {key,fileDigest,recipe,name,type,createdAt,updatedAt,state:'saved',status,body,images,repairs,layout,exportMeta};
+ const visualPages=historyVisualArchiveDTO(r.visualPages,r);
+ return {key,fileDigest,recipe,name,type,createdAt,updatedAt,state:'saved',status,body,images,repairs,layout,exportMeta,...(visualPages.length?{visualPages}:{})};
 }
 function termsDTO(t){
  if(t===null)return null;

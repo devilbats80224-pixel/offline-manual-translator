@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument} from 'pdf-lib';
 import {makeInventedGenericTargetTileFixture} from './native-generic-target-tile-fixture.mjs';
-import {prepareReviewedGenericNativeTargetTile,readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage} from '../src/native-generic-target-tile.mjs';
+import {prepareReviewedGenericNativeTargetTile,readReviewedGenericNativeTargetTile,bindReviewedGenericTargetImage,reviewedGenericTilePixelDiagnostic} from '../src/native-generic-target-tile.mjs';
 import {captureReviewedGenericNativeStamp,reviewedGenericNativeStampCurrent} from '../src/native-generic-stamped-page-verification.mjs';
 import {appendOwnedGenericPagePaint,sealOwnedGenericPagePaint,readOwnedGenericPagePaint} from '../src/native-generic-page-paint.mjs';
 import {noteRenderUnitChange} from '../src/render-unit-revision.mjs';
@@ -45,4 +45,13 @@ test('actual completed source raster pixels are privately sealed and observed dr
  const f=await makeInventedGenericTargetTileFixture();try{
  for(const p of f.pages.slice(0,2)){const a=p.args,canvas=p.page===1?p.before:p.clean,g=canvas.getContext('2d'),x=Math.floor(a.style.left)+2,y=Math.floor(a.style.top)+2,old=g.getImageData(x,y,4,4);g.fillStyle='black';g.fillRect(x,y,4,4);assert.equal(await prepareReviewedGenericNativeTargetTile(a),null,'RED old accepted an unrelated same-owner pixel after render completion');g.putImageData(old,x,y);assert.equal(await prepareReviewedGenericNativeTargetTile(a),null,'observed drift permanently revokes source raster');}
  }finally{await f.close();}
+});
+
+test('bounded pixel diagnostic distinguishes backing and target state or glyph without raw pixels',()=>{
+ const clean=new Uint8ClampedArray(16).fill(255),target=clean.slice(),actual=clean.slice(),backing=clean.slice();target[0]=32;actual[0]=33;actual[7]=0;
+ const args={backing,clean,target,actual,width:2,height:2};
+ assert.deepEqual(reviewedGenericTilePixelDiagnostic(args),{backingPixels:0,targetPixels:2,alphaPixels:1,outsideExpectedInk:1,maxChannelDelta:255,first:'target-glyph-or-state'});
+ backing[8]=254;assert.equal(reviewedGenericTilePixelDiagnostic(args).first,'backing');
+ assert.equal(reviewedGenericTilePixelDiagnostic({...args,backing:null}).first,'backing-unobserved');
+ assert.equal(reviewedGenericTilePixelDiagnostic({...args,width:100000}),null);
 });

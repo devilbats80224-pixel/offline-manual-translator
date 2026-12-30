@@ -7,17 +7,18 @@ import {assertHeldNoModelSaveStatus} from './shared-no-model-save-status.mjs';
 
 test('actual Save status separates unresolved ordinary restore from protected confirmed instructions',()=>{
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
- const start=app.indexOf("    status(out.visualDraft===true?'已匯出原位視覺草稿"),end=app.indexOf('    await saveHistory(j,post);',start);
+ const start=app.indexOf("    status(out.mixedVisualDraft===true?'已匯出原位混合草稿"),end=app.indexOf('    await saveHistory(j,post);',start);
  assert.ok(start>=0&&end>start);
- const show=new Function('j','gaps','coverage','imageNotice','suffix','sourceScreenPending','status','$','out','retained',app.slice(start,end));
+ const show=new Function('j','gaps','coverage','imageNotice','suffix','sourceScreenPending','graphicReadingPending','status','$','out','retained',app.slice(start,end));
  const coverage={body:4,counts:{'reading-screen-clear':3,'unresolved-target':1},graphicSourceUnknown:1,semanticAccepted:false,visualAccepted:false};
  function actual(j={overflow:[{}, {}, {}],incomplete:1,protected:0},gaps=[{}],audit=coverage){
-  const element={textContent:''};show(j,gaps,audit,'','_繁中_有待排版',audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0),s=>element.textContent=s,()=>element,{visualDraft:false},{members:0});return element.textContent;
+  const element={textContent:''};show(j,gaps,audit,'','_繁中_有待排版',audit.body-(audit.counts['reading-screen-clear']??0)-(audit.counts['exact-printed-literal']??0),Math.max(0,audit.graphicSourceUnknown-(audit.graphicReadingReviewedPages?.length??0)),s=>element.textContent=s,()=>element,{visualDraft:false},{members:0});return element.textContent;
  }
  const status=actual();
  // The exact former Windows oracle failed against this actual source path.
  assert.throws(()=>assert.match(status,/1 處操作指令保留英文/u));
  assertHeldNoModelSaveStatus(status,coverage);
+ const existing=actual({overflow:[{}],sections:[{result:['已有中文草稿']}]},[{section:1,unit:1}]);assert.match(existing,/1 段已有中文草稿/u);assert.doesNotMatch(existing,/1 段譯文未完成/u);
  assert.throws(()=>assertHeldNoModelSaveStatus(actual({overflow:[{}],incomplete:0,protected:1},[]),coverage));
  assert.throws(()=>assertHeldNoModelSaveStatus(status,{...coverage,graphicSourceUnknown:0}));
  assert.throws(()=>assertHeldNoModelSaveStatus(status,{...coverage,semanticAccepted:true}));

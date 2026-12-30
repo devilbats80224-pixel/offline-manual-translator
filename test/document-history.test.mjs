@@ -310,3 +310,54 @@ test('portable snapshot keeps active drafts and deleted rows, and local tombston
  assert.match(JSON.stringify(await fresh.exportPortable()),/完整繁體中文/u);
  assert.doesNotMatch(JSON.stringify(await fresh.exportPortable()),/SOURCE BODY|raw-file/u);
 });
+
+test('completed visual pages live in one exact history row, preserve only unchanged pages and follow existing portable/folder recycle tombstones',async()=>{
+ const {createBundledCompletedVisualFrameRecord,validateCompletedVisualFrameRecord}=await import('../src/reviewed-results-pack.mjs');
+ const {backupDocumentDTO}=await import('../src/local-document-backup.mjs');
+ const {deflateSync}=await import('node:zlib');
+ // Small synthetic test-only real PNG; no original or runtime rendering.
+ const png=color=>{
+  const table=Uint32Array.from({length:256},(_,i)=>{for(let k=0;k<8;k++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+  const chunk=(name,data)=>{const type=Buffer.from(name),buf=Buffer.concat([type,data]),head=Buffer.alloc(4),tail=Buffer.alloc(4);let c=0xffffffff;for(const x of buf)c=table[(c^x)&255]^(c>>>8);head.writeUInt32BE(data.length);tail.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([head,buf,tail]);};
+  const ih=Buffer.alloc(13);ih.writeUInt32BE(1,0);ih.writeUInt32BE(1,4);ih[8]=8;ih[9]=2;
+  return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ih),chunk('IDAT',deflateSync(Buffer.from([0,color,color,color]))),chunk('IEND',Buffer.alloc(0))]));
+ };
+ const geometry={viewBox:[0,0,1,1],rotation:0,userUnit:1};
+ const x=doc(2,{status:'draft',body:[1,2].map(p=>({label:'PDF 第 '+p+' 頁',lines:['Source '+p],result:['譯文 '+p]})),images:[1,2].map(p=>({label:'PDF 第 '+p+' 頁 · 圖片辨識待校（無）',lines:[],result:[],imageReview:{images:0,labels:0,uncertain:0,untranslated:0}}))});
+ const nativeSkeleton=x.body.map((r,i)=>({p:i+1,label:r.label,view:geometry,units:r.lines.map(text=>({orig:text,text,boxes:[]}))}));
+ const pack={rawSHA:x.fileDigest,rawBytes:1024,recipe:x.recipe,pages:2,body:x.body,images:x.images,nativeSkeleton,nativeSkeletonSHA:sha(JSON.stringify(nativeSkeleton))};
+ const captures=await Promise.all([1,2].map(page=>createBundledCompletedVisualFrameRecord({pack,page,geometry,width:1,height:1,before:png(255),after:png(130+page),rows:[{rowId:0,source:x.body[page-1].lines[0],translation:x.body[page-1].result[0],memberOrdinals:[0],boxes:[[0,0,1,1]]}],captureRecipe:x.recipe,packageSHA:null,localCapture:true})));
+ assert.ok(captures.every(Boolean));
+ let storage=store(),h=storage.open(),{generation}=await h.snapshot();
+ let valid=true;
+ const opts=p=>({generation,current:()=>valid,source:{sha:x.fileDigest,bytes:1024},body:x.body[p-1],image:x.images[p-1],geometry});
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).reason,'missing-document');
+ await h.save(x,{generation});
+ assert.equal((await h.saveVisualPage(x,captures[0],{...opts(1),source:{sha:x.fileDigest,bytes:1025}})).reason,'source');
+ const corrupted=structuredClone(captures[0]);corrupted.afterSHA='0'.repeat(64);assert.equal((await h.saveVisualPage(x,corrupted,opts(1))).reason,'digest');
+ assert.equal(await h.readVisualPage(x,1,{generation}),null);
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).saved,true);assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).saved,true);
+ const saved=await h.get(x);assert.equal(saved.record.visualPages.length,2);assert.equal(storage.dump().meta.get('state').visualBytes,saved.record.visualPages.reduce((n,e)=>n+e.bytes,0));
+ assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).reused,true);
+ valid=false;assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).saved,false);valid=true;
+ assert.equal(await h.readVisualPage({...x,recipe:sha('different')},1,{generation}),null);
+ h.close();h=storage.open();assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ const portable=await h.exportPortable(),folder=backupDocumentDTO(saved.record);assert.deepEqual(folder.visualPages,saved.record.visualPages);
+ const restored=store().open();await restored.importPortable(portable,{generation:0});assert.deepEqual(await restored.readVisualPage(x,1),captures[0]);
+ const folderRestored=store().open();await folderRestored.restoreFromBackup([folder],{generation:0});assert.deepEqual(await folderRestored.readVisualPage(x,2),captures[1]);
+ // A new current page one reading invalidates exactly that page's frame.
+ const changed=structuredClone(x);changed.body[0].result[0]='新譯文';await h.save(changed,{generation});
+ assert.equal(await h.readVisualPage(x,1,{generation}),null);assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ assert.equal((await h.saveVisualPage(x,captures[0],opts(1))).reason,'changed');
+ const stable=await h.get(x);assert.equal(storage.dump().meta.get('state').visualBytes,stable.record.visualPages[0].bytes);
+ // Snapshot/portable paths transport base64 without decoding any PNG.
+ const oldAtob=globalThis.atob;try{globalThis.atob=()=>{throw Error('no snapshot decoder');};assert.equal((await h.snapshot()).documents.length,1);assert.equal((await h.exportPortable()).rows[0].visualPages.length,1);}finally{globalThis.atob=oldAtob;}
+ ({generation}=await h.moveToRecycle(x.key,{generation}));assert.equal(await h.readVisualPage(x,2,{generation}),null);assert.equal((await h.saveVisualPage(x,captures[1],opts(2))).reason,'deleted');
+ const trash=(await h.recycleList())[0],retained=await h.exportPortable();assert.deepEqual(retained.rows[0].recycle.record.visualPages[0].record,captures[1]);
+ ({generation}=await h.restoreRecycle(x.key,{generation,deletedAt:trash.deletedAt,deletedGeneration:trash.deletedGeneration}));assert.deepEqual(await h.readVisualPage(x,2,{generation}),captures[1]);
+ ({generation}=await h.moveToRecycle(x.key,{generation}));const last=(await h.recycleList())[0];({generation}=await h.purgeRecycle(x.key,{generation,deletedAt:last.deletedAt,deletedGeneration:last.deletedGeneration,confirmed:true}));
+ assert.equal(storage.dump().meta.get('state').visualBytes,0);assert.equal(await h.readVisualPage(x,2,{generation}),null);
+ assert.equal((await h.importPortable(portable,{generation})).skipped,1);assert.equal(await h.readVisualPage(x,2),null);
+ assert.ok(validateCompletedVisualFrameRecord(captures[1],pack,{allowLocalCapture:true}));
+});

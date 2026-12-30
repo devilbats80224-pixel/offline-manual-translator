@@ -4,6 +4,7 @@
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readReceipt} from '../src/workspace.mjs';
+import {validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
 import {readFile} from 'node:fs/promises';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
@@ -22,6 +23,10 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
   need(body.length===p.pages&&images.length===p.pages&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&Array.isArray(p.nativeSkeleton)&&p.nativeSkeleton.length===p.pages&&digest.test(p.nativeSkeletonSHA)&&hash(JSON.stringify(p.nativeSkeleton))===p.nativeSkeletonSHA,'source geometry');
   need(p.nativeSkeleton.every((s,i)=>s.p===i+1&&s.label===body[i].label&&s.units.length===body[i].lines.length&&s.units.every((u,k)=>u.text===body[i].lines[k]&&u.orig===u.text&&u.tr===null&&Array.isArray(u.boxes)&&u.boxes.every(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&(!Object.hasOwn(b,'tr')||b.tr===null)))),'exact source/target reading shape');
   need(images.every((s,i)=>s.label.startsWith('PDF 第 '+(i+1)+' 頁 · 圖片辨識待校（')),'exact figure page');
+  if(p.figureReadingReview!==undefined){
+   const r=p.figureReadingReview;need(r.schema==='exact-bitmap-reading-disposition-v1'&&r.sourceSHA===p.rawSHA&&digest.test(r.sourceInventorySHA)&&r.approved===false&&r.paintAuthority===false&&r.pages.length===p.pages,'reviewed bitmap source metadata');
+   need(r.pages.every((row,i)=>row.page===i+1&&digest.test(row.visualCaptureSHA)&&Array.isArray(row.items)&&row.items.length===images[i].imageReview?.images&&new Set(row.items.map(x=>x.operatorIndex)).size===row.items.length&&row.items.every(x=>Number.isSafeInteger(x.operatorIndex)&&x.operatorIndex>=0&&digest.test(x.rgbaSHA)&&Array.isArray(x.box)&&x.box.length===4&&x.box.every(Number.isFinite)&&x.box[2]>x.box[0]&&x.box[3]>x.box[1]&&typeof x.disposition==='string'&&x.disposition.length<128)),'reviewed bitmap occurrence coverage');
+  }
   byEdition.set(p.rawSHA,p);
   // Only the runtime semantic recipe is changed, never capture identity,
   // source/geometry, translations, unresolved flags or authority.
@@ -29,6 +34,11 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  });
  const boundFrames=frames.map(f=>{
   const p=byEdition.get(f.edition);
+  if(f.schema==='public-draft-page-frame-v1'){
+   const v=p&&validateCompletedVisualFrameRecord(f,p);
+   need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'complete frame exact source/target/geometry/PNG');
+   return {...f,recipe};
+  }
   need(p&&f.recipe===p.recipe&&f.schema==='public-draft-first-preview-v1'&&f.paintAuthority===false&&f.saveAuthority===false&&digest.test(f.captureRecipe)&&digest.test(f.packageSHA)&&digest.test(f.beforeCaptureSHA)&&digest.test(f.afterCaptureSHA)&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6,'frame edition or authority');
   for(const kind of ['before','after']){
    need(typeof f[kind]==='string'&&f[kind].length<5e6&&digest.test(f[kind+'SHA']),'frame format');
@@ -37,8 +47,8 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
   }
   return {...f,recipe};
  });
- need(new Set(boundFrames.map(f=>f.edition)).size===boundFrames.length,'unique frame edition');
- need(boundPacks.every(p=>p.allowReadingOnly===true||boundFrames.some(f=>f.edition===p.rawSHA)),'early reading coverage');
+ need(new Set(boundFrames.map(f=>f.edition+':'+(f.schema==='public-draft-page-frame-v1'?'complete:'+f.page:'first'))).size===boundFrames.length,'unique frame edition/page/role');
+ need(boundPacks.every(p=>p.allowReadingOnly===true||boundFrames.some(f=>f.edition===p.rawSHA&&(f.schema==='public-draft-first-preview-v1'||f.page===1))),'early reading coverage');
  return {packs:boundPacks,frames:boundFrames};
 }
 export function coreDraftCataloguePlugin({recipe}={}){

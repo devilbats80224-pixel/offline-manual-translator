@@ -5,13 +5,13 @@ const placed=r=>r?.state==='preview-only'||r?.state==='ocr-image-text-replaced'|
 const strictCarrier=r=>r?.state==='adjusted'&&r.previewOnly!==true&&r.saveVerified!==false&&
  typeof r.kind==='string'&&r.kind.startsWith('native-searchable-')&&r.kind!=='native-searchable-review';
 const key=r=>JSON.stringify([r.page,r.source,r.translation]);
-export function mixedVisualDraftPages({pageCount,layout,overflow,known,cachedPages,mountedPage=null}={}){
+export function mixedVisualDraftPages({pageCount,layout,overflow,known,cachedPages,mountedPage=null,protectedSourcePages=[]}={}){
  if(!Number.isSafeInteger(pageCount)||pageCount<1||pageCount>24||!Array.isArray(layout)||!Array.isArray(overflow)||!Array.isArray(cachedPages))return [];
  const native=new Set(layout.filter(strictCarrier).map(r=>r.page)),current=new Set(cachedPages);
  if(Number.isSafeInteger(mountedPage))current.add(mountedPage);
  const pending=new Set([...overflow,...layout.filter(r=>r.state==='image-caption-unplaced'||r.state==='ocr-image-caption')]
   .filter(r=>Number.isSafeInteger(r.page)&&r.page>=1&&r.page<=pageCount&&han(r.translation)&&r.translation!==r.source).map(r=>r.page));
- return [...pending].filter(p=>!native.has(p)&&(known===true||current.has(p))).sort((a,b)=>a-b);
+ return [...pending].filter(p=>!protectedSourcePages.includes(p)&&!native.has(p)&&(known===true||current.has(p))).sort((a,b)=>a-b);
 }
 export function mixedVisualDraftReport(native,frames,observed=null){
  const pages=new Set(frames.map(f=>f.page)),layout=frames.flatMap(f=>f.layout??[]),shown=new Set(layout.filter(placed).map(key));
@@ -40,7 +40,7 @@ function actualTargetCounts(rows){
  return counts;
 }
 function hasOccurrences(text,target,needed){let count=0,at=0;while(count<needed){const found=text.indexOf(target,at);if(found<0)return false;count++;at=found+target.length;}return true;}
-export function mixedNativeOutputIncompletePages({nativeText,body,images,layout}={}){
+export function mixedNativeOutputIncompletePages({nativeText,body,images,layout,protectedSourcePages=[]}={}){
  if(!Array.isArray(nativeText)||!Array.isArray(body)||nativeText.length!==body.length||!Array.isArray(images)||!Array.isArray(layout))return null;
  const pending=[];
  for(const [i,out] of nativeText.entries()){
@@ -49,7 +49,7 @@ export function mixedNativeOutputIncompletePages({nativeText,body,images,layout}
   const missing=[...actual].some(([target,count])=>!hasOccurrences(text,target,count));
   const placed=layout.filter(r=>r.page===i+1&&r.state==='ocr-image-text-replaced'&&r.previewOnly!==true&&r.saveVerified!==false);
   const missingImage=(images[i]??[]).some(x=>x.unresolved!==true&&han(x.target)&&norm(x.target)!==norm(x.source)&&!placed.some(r=>norm(r.source)===norm(x.source)&&norm(r.translation)===norm(x.target)));
-  if(missing||missingImage)pending.push(i+1);
+  if((missing||missingImage)&&!protectedSourcePages.includes(i+1))pending.push(i+1);
  }
  return pending;
 }
@@ -62,4 +62,19 @@ export function mixedFrameRetainsNativeReadings(frame,layout,nativeText){
  const text=norm(nativeText[frame.page-1]?.text),rows=frame.rows.map(r=>({source:r.source,target:r.translation})),visual=rows.map(r=>norm(r.target)).join('');
  const native=layout.filter(r=>r.page===frame.page&&strictCarrier(r)&&han(r.translation)&&text.includes(norm(r.translation)));
  return native.every(r=>visual.includes(norm(r.translation)));
+}
+
+// Source intent is not a native Save receipt. Ordinary output only attempts
+// the expensive native document lane if the actual mounted page uses a
+// strict native intent, or a complete page candidate covers every current
+// owner. Partial intent on an unrelated page cannot force a native attempt.
+export function currentOrdinarySaveRoute({audit,selectedPage=null,knownDraft=false,hasCurrentFrame=false,images=[],protectedSourcePages=[]}={}){
+ if(!audit||!Array.isArray(audit.pages)||!audit.pages.length||!Array.isArray(images)||images.length!==audit.pages.length)return null;
+ if(audit.pages.some((p,i)=>p?.page!==i+1||p.sourceOnly!==true||p.paintAuthority!==false||typeof p.hasStrictIntent!=='boolean'||typeof p.allCurrentTranslatedRowsCovered!=='boolean'))return null;
+ if(!Array.isArray(protectedSourcePages)||protectedSourcePages.some(p=>!Number.isSafeInteger(p)||p<1||p>audit.pages.length))return null;
+ const selected=Number.isSafeInteger(selectedPage)?audit.pages[selectedPage-1]:null;
+ const completePages=audit.pages.filter((p,i)=>p.hasStrictIntent&&p.allCurrentTranslatedRowsCovered&&!images[i]).map(p=>p.page);
+ if(protectedSourcePages.length||selected?.hasStrictIntent&&hasCurrentFrame||completePages.length)return Object.freeze({route:'native',completePages});
+ if(knownDraft||hasCurrentFrame)return Object.freeze({route:'visual',completePages});
+ return Object.freeze({route:'native',completePages});
 }

@@ -29,3 +29,15 @@ test('actual clamped readback can compare to private sealed byte snapshot withou
  }
  const a=new Uint8ClampedArray([1,2,3,4]),b=new Uint8Array([1,2,3,4]);let count=0;Object.defineProperty(b,'length',{get(){count++;throw Error('fake')}});assert.equal(equalReviewedFixedBytes(a,b,true,false),false);assert.equal(count,0);
 });
+
+test('actual page snapshot and visual archive use strict word-wise fixed comparison for large images',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const files=await Promise.all(['pdf-preview-scope','reviewed-results-pack','visual-page-history','layout'].map(x=>readFile(new URL('../src/'+x+'.mjs',import.meta.url),'utf8')));
+ assert.match(files[0],/const visualDraftBytesEqual=.*equalReviewedFixedBytes/);
+ assert.match(files[1],/const sameBytes=.*equalReviewedFixedBytes/);
+ assert.match(files[2],/equalReviewedFixedBytes\(seals\[0\],png\)&&equalReviewedFixedBytes\(seals\[1\],originalPNG\)/);
+ assert.match(files[3],/equalReviewedFixedBytes\(ownerTarget.getImageData\(0,0,W,H\).data,provedAfter,true\)/);
+ const w=928,h=1200,a=new Uint8ClampedArray(w*h*4),b=a.slice();
+ for(const i of [0,4*w+2,a.length-1]){b[i]=255;assert.equal(equalReviewedFixedBytes(a,b,true),false);b[i]=0;}
+ assert.equal(equalReviewedFixedBytes(a,b,true),true);
+});

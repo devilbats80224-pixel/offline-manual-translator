@@ -1,0 +1,136 @@
+import {equalReviewedFixedBytes} from '../src/native-reviewed-fixed-bytes.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {deflateSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import frames from '../src/public-draft-first-preview.json' with {type:'json'};
+import manifest from '../src/public-manual-source-manifest.json' with {type:'json'};
+import {createBundledCompletedVisualFrameRecord,captureInstalledCompletedVisualFrame,readBundledCompletedVisualFrame,readEarlyBundledDraft,completedVisualFrameReadingStamp,validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {projectRetainedDraftAlignment} from '../src/retained-reading-alignment.mjs';
+import {readReceipt,exportImageReceipt} from '../src/workspace.mjs';
+import {matchesCanonicalPublicRawOrigin} from '../src/reviewed-figure-scope.mjs';
+import {verifiedCanonicalPublicSourceOrigin} from '../src/verified-public-query.mjs';
+import {bindCoreDraftRecipe} from '../scripts/core-draft-catalog-pack.mjs';
+const H=x=>createHash('sha256').update(x).digest('hex');
+const packageSHA='1'.repeat(64),p=packs.find(p=>p.id==='foamtec-08'),page=2,geometry=p.nativeSkeleton[page-1].view;
+const body=projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.body)})[page-1],image=readReceipt(p.images)[page-1];
+// Tiny test-only synthetic PNGs, never claimed as an actual capture or
+// published in the installed archive. The runtime implementation must
+// independently verify PNG structure/hash and exact source/target custody.
+function png(color){
+ const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=i&1?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+ function chunk(kind,bytes){const n=Buffer.alloc(4),type=Buffer.from(kind),b=Buffer.concat([type,bytes]),end=Buffer.alloc(4);let c=0xffffffff;for(const x of b)c=table[(c^x)&255]^(c>>>8);n.writeUInt32BE(bytes.length);end.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([n,b,end]);}
+ const w=17,h=22,head=Buffer.alloc(13);head.writeUInt32BE(w,0);head.writeUInt32BE(h,4);head[8]=8;head[9]=2;
+ const pixels=Buffer.alloc(h*(w*3+1),color);for(let i=0;i<h;i++)pixels[i*(w*3+1)]=0;
+ return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('IDAT',deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]));
+}
+const args={pack:p,page,body,image,geometry,before:png(255),after:png(200),width:17,height:22,captureRecipe:p.recipe,packageSHA};
+const record=await createBundledCompletedVisualFrameRecord(args);
+assert.ok(record);
+test('sparse real archived v1 remains reading only; new v2 same-page source/target/geometry and PNG record validates in formal recipe pack',()=>{
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.ok(prior);assert.equal(prior.completedFramePages,undefined);
+ const bound=bindCoreDraftRecipe({packs,frames:[...frames,record],manifest,recipe:'a'.repeat(64)});
+ assert.deepEqual(bound.frames.slice(0,-1),frames.map(f=>({...f,recipe:'a'.repeat(64)})));
+ assert.deepEqual(bound.frames.at(-1),{...record,recipe:'a'.repeat(64)});
+ const decoded=validateCompletedVisualFrameRecord(record,p);assert.ok(decoded);
+ assert.equal(H(decoded.bodyStamp),record.bodySHA);assert.equal(H(decoded.imageStamp),record.imageSHA);
+ assert.equal(H(decoded.before),record.beforeSHA);assert.equal(H(decoded.after),record.afterSHA);
+ for(const mutate of [f=>f.edition='0'.repeat(64),f=>f.bodySHA='0'.repeat(64),f=>f.imageSHA='0'.repeat(64),f=>f.beforeSHA='0'.repeat(64),f=>f.geometry.rotation=90,f=>f.width++,f=>f.complete=false,f=>f.placementIncomplete=true,f=>f.saveAuthority=true,f=>f.nativeSaveAuthority=true,f=>f.before=f.before.slice(0,-4)+'AAAA',f=>f.overflow=[{}],f=>f.layout=[{page,state:'image-caption-unplaced'}],f=>f.rows=[{rowId:0,source:'wrong',translation:'錯',memberOrdinals:[0],boxes:[[0,0,1,1]]}]]){
+  const f=structuredClone(record);mutate(f);assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,f],manifest,recipe:record.recipe}));
+ }
+ assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,record,record],manifest,recipe:record.recipe}));
+});
+test('current target, uncertain reading, PNG mutation, missing selectable rows and wrong geometry refuse completed archive builder',async()=>{
+ const wrong=structuredClone(body);wrong.result[0]+='變更';
+ const uncertain=structuredClone(image);uncertain.imageReview.uncertain=1;
+ const unresolved=structuredClone(body);unresolved.unresolved=body.lines.map((_,i)=>i===0);
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,body:wrong}),null);
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,image:uncertain}),null);
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,body:unresolved}),null);
+ assert.equal(completedVisualFrameReadingStamp(uncertain,{image:true}),null);
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,geometry:{...geometry,rotation:90}}),null);
+ const wrongPng=args.after.slice();wrongPng[wrongPng.length-5]^=1;
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,after:wrongPng}),null);
+ assert.equal(await createBundledCompletedVisualFrameRecord({...args,after:args.before}),null,'unchanged actual pixels do not qualify translated page');
+ const partial=await createBundledCompletedVisualFrameRecord({...args,rows:[]});assert.ok(partial);assert.equal(validateCompletedVisualFrameRecord(partial,p).rows,null);
+ const rows=body.lines.map((source,i)=>({rowId:i,source,translation:body.result[i],memberOrdinals:[i],boxes:[[1,1,3,3]]}));
+ const rowRecord=await createBundledCompletedVisualFrameRecord({...args,rows});assert.ok(rowRecord);assert.deepEqual(validateCompletedVisualFrameRecord(rowRecord,p).rows,rows);
+ const incomplete=await createBundledCompletedVisualFrameRecord({...args,rows:rows.slice(1)});assert.ok(incomplete);assert.equal(validateCompletedVisualFrameRecord(incomplete,p).rows,null);
+ const literal=rows.find(r=>r.translation===r.source);
+ if(literal){delete literal.memberOrdinals;const r=await createBundledCompletedVisualFrameRecord({...args,rows});assert.ok(r);assert.deepEqual(r.rows.find(x=>x.rowId===literal.rowId).memberOrdinals,[literal.rowId]);}
+ rows[0].boxes[0][2]=99;assert.equal(await createBundledCompletedVisualFrameRecord({...args,rows}),null);
+});
+test('private installed reader refuses forged prior/caller supplied frames; exact current runtime decoded receipt invalidates on modified inputs',async()=>{
+ assert.equal(await readBundledCompletedVisualFrame({completedFramePages:[page]},page,{current:()=>true}),null);
+ const untrusted=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe,frames:[...frames,record]});
+ assert.equal(await readBundledCompletedVisualFrame(untrusted,page,{current:()=>true}),null);
+ // Execute the unchanged actual private module implementation against a
+ // test-only installed module binding. Nothing is added to the product JSON.
+ const source=await readFile(new URL('../src/reviewed-results-pack.mjs',import.meta.url),'utf8');
+ const installed=source.slice(source.indexOf('const retainedImageEvidence='),source.indexOf('export function retainedInstalledBodySource')).replace(/\bexport (?=(?:async )?function)/gu,'');
+ const code=source.slice(source.indexOf("const completedSchema=")).replace(/\bexport (?=(?:async )?function)/gu,'');
+ const reader=new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame,captureInstalledCompletedVisualFrame};')(packs,[...frames,record],readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes);
+ const prior=reader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.deepEqual(prior.completedFramePages,[page]);
+ let active=true;const r=await reader.readBundledCompletedVisualFrame(prior,page,{current:()=>active});assert.ok(r?.current());assert.equal(r.paintAuthority,false);assert.equal(r.saveAuthority,false);assert.equal(H(r.after),record.afterSHA);assert.equal(r.rows,null);
+ const liveBody=structuredClone(body),liveImage=structuredClone(image);const other=await reader.readBundledCompletedVisualFrame(prior,page,{current:()=>true,body:liveBody,image:liveImage,geometry});assert.ok(other?.current());
+ liveBody.result[0]+='變更';assert.equal(other.current(),false);
+ liveBody.result[0]=body.result[0];assert.equal(other.current(),false,'ABA does not revive rejected frame');
+ r.after[10]^=1;assert.equal(r.current(),false);
+ active=false;assert.equal(await reader.readBundledCompletedVisualFrame(prior,page,{current:()=>active}),null);
+ assert.equal(await reader.readBundledCompletedVisualFrame({...prior},page,{current:()=>true}),null);
+ assert.equal(await reader.readBundledCompletedVisualFrame(prior,1,{current:()=>true}),null);
+ const local=await reader.captureInstalledCompletedVisualFrame(prior,{...args,pack:{rawSHA:'forged ignored'},packageSHA:null,localCapture:true,current:()=>true});
+ assert.ok(local);assert.equal(local.edition,p.rawSHA);assert.equal(local.packageSHA,null);assert.equal(local.localCapture,true);
+ assert.equal(validateCompletedVisualFrameRecord(local,p),null);assert.ok(validateCompletedVisualFrameRecord(local,p,{allowLocalCapture:true}));
+ assert.throws(()=>bindCoreDraftRecipe({packs,frames:[...frames,local],manifest,recipe:p.recipe}));
+ assert.equal(await reader.captureInstalledCompletedVisualFrame({...prior},{...args,current:()=>true}),null);
+ assert.equal(await captureInstalledCompletedVisualFrame(untrusted,{...args,current:()=>true}),null);
+ const actualPrior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ assert.ok(await captureInstalledCompletedVisualFrame(actualPrior,{...args,packageSHA:null,localCapture:true,current:()=>true}),'installed prior also archives first locally captured complete page before any v2 exists');
+
+});
+
+test('normal Save can reuse one exact installed completed page without granting native authority or rendering missing pages',async()=>{
+ const scopeSource=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8');
+ const start=scopeSource.indexOf('export async function captureBundledVisualDraftFrameForSave('),end=scopeSource.indexOf('export async function capturePdfVisualDraftFrameForSave(',start);
+ assert.ok(start>=0&&end>start,'normal Save has a dedicated current installed completed-frame lease');
+ const rows=body.lines.map((source,i)=>({rowId:i,source,translation:body.result[i],memberOrdinals:[i],boxes:[[1,1,3,3]]}));
+ const complete=await createBundledCompletedVisualFrameRecord({...args,rows});assert.ok(complete);
+ const source=await readFile(new URL('../src/reviewed-results-pack.mjs',import.meta.url),'utf8');
+ const installed=source.slice(source.indexOf('const retainedImageEvidence='),source.indexOf('export function retainedInstalledBodySource')).replace(/\bexport (?=(?:async )?function)/gu,'');
+ const code=source.slice(source.indexOf("const completedSchema=")).replace(/\bexport (?=(?:async )?function)/gu,'');
+ const reader=new Function('installedDraftPacks','installedDraftFrames','readReceipt','exportImageReceipt','projectRetainedDraftAlignment','matchesCanonicalPublicRawOrigin','verifiedCanonicalPublicSourceOrigin','publishedReviewedResults','digest','equalReviewedFixedBytes',installed+'\n'+code+'\nreturn {readEarlyBundledDraft,readBundledCompletedVisualFrame};')(packs,[...frames,complete],readReceipt,exportImageReceipt,projectRetainedDraftAlignment,matchesCanonicalPublicRawOrigin,verifiedCanonicalPublicSourceOrigin,[],/^[a-f0-9]{64}$/u,equalReviewedFixedBytes);
+ const prior=reader.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
+ const doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton)},job={doc,file:{size:p.rawBytes},sections:structuredClone(prior.body),imageSections:structuredClone(prior.images),bundledDraftPrior:prior,bundledDraftRevision:prior.revision,reviewedPackCheck:'draft',repairs:[],glossary:'terms'};
+ const reservation={},guard={},leases=new WeakMap(),activePreviewExports=new Set();let live=true,drained=true,reads=0;
+ leases.set(reservation,{job,doc,reservation:guard,current:()=>live,drained:()=>drained});
+ const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const get=new Function('draftSaveLeases','savePreviewReservation','activePreviewExports','capturePdfPageRenderGeneration','readBundledCompletedVisualFrame',scopeSource.slice(start,end).replace(/^export /u,'')+'return captureBundledVisualDraftFrameForSave;')(leases,guard,activePreviewExports,capturePdfPageRenderGeneration,(...x)=>{reads++;return reader.readBundledCompletedVisualFrame(...x);});
+ const opts={job,page,reservation,figureRevision:()=>['terms'],workCurrent:()=>live,protectedSourcePages:[]};
+ assert.equal(await get({...opts,page:1}),null);assert.equal(reads,0);
+ assert.equal(await get({...opts,protectedSourcePages:[page]}),null);assert.equal(reads,0);
+ drained=false;assert.equal(await get(opts),null);drained=true;assert.equal(reads,0);
+ const f=await get(opts);assert.ok(f?.current());assert.equal(f.sourceSHA,p.rawSHA);assert.equal(f.saveVerified,false);assert.equal(f.sourceOnly,true);assert.equal(f.reusedCurrentPreview,true);assert.equal(f.reusedArchive,true);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+ assert.equal(H(f.png),complete.afterSHA);assert.equal(H(f.originalPNG),complete.beforeSHA);assert.deepEqual(f.rows,rows);
+ live=false;assert.equal(f.current(),false);live=true;assert.equal(f.current(),false);
+ const oldSize=job.file.size;job.file.size++;assert.equal(await get(opts),null);job.file.size=oldSize;
+ const box=doc.sections[page-1].view.viewBox;box[2]++;assert.equal(await get(opts),null);box[2]--;
+ const wrong=job.sections[page-1].result[0];job.sections[page-1].result[0]+='變更';assert.equal(await get(opts),null);job.sections[page-1].result[0]=wrong;
+ const second=await get(opts);assert.ok(second?.current());second.png[10]^=1;assert.equal(second.current(),false);
+});
+
+test('Fo13 complete six visual-only pages retain actual current source readings, independent original page and repaired searchable output provenance',async()=>{
+ const pack=packs.find(p=>p.id==='foamtec-13'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});
+ assert.deepEqual([...prior.completedFramePages].sort((a,b)=>a-b),[1,2,3,4,5,6]);
+ const page=5,frame=frames.find(f=>f.schema==='public-draft-page-frame-v1'&&f.edition===pack.rawSHA&&f.page===page);
+ assert.ok(frame);const v=validateCompletedVisualFrameRecord(frame,pack);
+ assert.equal(v.rows.length,22);assert.equal(v.rows[8].translation,'最後使用 N2 氮氣槍對 RPS 單元的入口與出口吹氣約 3-5 分鐘，確保徹底乾燥。');
+ assert.equal(v.rows[20].source,'RPS');assert.equal(v.rows[20].translation,'RPS');assert.deepEqual(v.rows[20].boxes,[[263,551,288,568]]);
+ const record=JSON.parse(frame.layout.find(x=>x.kind==='actual-output-readback-local-repair').reason);
+ assert.equal(record.nativeGeometryRecovered,false);assert.equal(record.changedOutsideOwnedUnion,0);assert.equal(record.literalInkPixelsUnchanged,159);assert.equal(record.searchRows,22);
+ assert.equal(record.correctedAfterSHA,H(v.after));assert.equal(record.originalBeforeSHA,H(v.before));assert.equal(record.originalSourceSHA,pack.rawSHA);
+ for(let page=1;page<=6;page++){const f=await readBundledCompletedVisualFrame(prior,page,{current:()=>true});assert.ok(f?.current());assert.ok(f.rows.every(r=>r.translation.trim()));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);}
+});

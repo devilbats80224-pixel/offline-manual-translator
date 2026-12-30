@@ -232,7 +232,7 @@ test('image-only committed frame and cache latch exact OCR-current predicate aft
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/imageCurrent=j\.doc\.hasEnglish===false&&!hasReviewedRaster\?imageOnlyPreviewCurrent:undefined/u);
  assert.match(app,/capturePdfPageRenderGeneration\(j,p,imageCurrent,\{bodyOnly,figureRevision:\(\)=>coverageRevision\(j\)\}\)/u);
- assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,imageCurrent,background,[^\n]*?bodyOnly,priorBodyPreview,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase/u);
+ assert.match(app,/getPdfDirectPreview\(j,p,allocate,\{nativeScopedPreview:!__LITE__,nativeOrdinaryVisualDraftOverlay:!fullSopOffline&&!__LITE__,imageCurrent,background,[^\n]*?bodyOnly,priorBodyPreview,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase/u);
  assert.match(app,/getPdfPreviewOutput\(j,p,imageCurrent,\{background,bodyOnly,figureRevision:\(\)=>coverageRevision\(j\),uiCurrent,uiPhase,nativeBasePreviewOnly:deferNativeProof\}\)/u);
  const {bindCommittedRenderFrame,committedRenderFrameCurrent}=await import('../src/current-render-generation.mjs');
  const {capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
@@ -387,7 +387,7 @@ test('existing native 9s bound also caps pre-dispatch Save wait without starting
 });
 
 test('actual page selection during reserved Save invalidates old UI ticket and renders only latest explicit page after release',async()=>{
- const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration,promotePdfPreview,currentSettledFullPreviewInputs}=await import('../src/pdf-preview-scope.mjs');
+ const {reservePdfPreviewForSave,pdfPreviewSaveReserved,deferPdfPreviewSelection,capturePdfPageRenderGeneration,promotePdfPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview}=await import('../src/pdf-preview-scope.mjs');
  const {requireCurrentRenderGeneration,effectiveFigureInput,bindCommittedRenderFrame}=await import('../src/current-render-generation.mjs');
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const render=app.slice(app.indexOf('async function renderComparisonPage('),app.indexOf('function openPdfPreview('));
@@ -401,7 +401,7 @@ test('actual page selection during reserved Save invalidates old UI ticket and r
    pdfPreviewSaveReserved,deferPdfPreviewSelection:(j,current,render)=>deferPdfPreviewSelection(j,current,()=>{deferredCalls.push('render');render();}),promotePdfPreview,previewReadyCount:()=>2,clearCanonicalRegion:()=>{},previewPageWaitingForImages:()=>false,setRegionMode:()=>{},
    effectiveFigureInput,corrections:[],captureReviewedFigureInput:()=>()=>true,reviewedRasterNotes:async(_j,_p,v)=>v,retainReviewedFigure:()=>{},
    hasSourceReviewedRaster:()=>false,hasCommittedPdfPreviewPage:()=>false,imageOnlyPreviewCurrent:()=>true,
-   capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,currentSettledFullPreviewInputs,getPdfPreviewOutput,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,bindCommittedRenderFrame,
+   capturePdfPageRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,getPdfDirectPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview,getPdfPreviewOutput,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,bindCommittedRenderFrame,
    document:{documentElement:{dataset:{}},createElement(){return {page:Number($('pdf-compare-page').value)};}},
    publicTrailingUrlDiagnostic:()=>null,fo13NativeEdition:'foreign',contextualNativeSummary:()=>null,previewPartial:()=>'',setButtons:()=>{},refreshPdfPreviewProgress:()=>{},
    historyOption:{checkbox:{checked:false}},historyStore:null,finished:()=>true};
