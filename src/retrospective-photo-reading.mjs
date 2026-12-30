@@ -10,6 +10,7 @@ import telLithius from './retrospective-photo-reading-tel-lithius.json' with {ty
 import fo21 from './retrospective-photo-reading-fo21.json' with {type:'json'};
 import sourceOnlyPhotoReview from './current-photo-source-reading-a1.json' with {type:'json'};
 import additionalSourcePhotoReview from './current-photo-source-reading-a1-second.json' with {type:'json'};
+import batchSourcePhotoReview from './current-photo-source-reading-a1-third.json' with {type:'json'};
 const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
@@ -23,9 +24,9 @@ const valid=e=>e.sourceOnly===true&&e.semanticApproved===false&&e.paintAuthority
 // raster bytes; current page inventory and every named owner must match.
 const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve','printed-camera-timestamp-preserve']);
 function currentPhotoSourceDisposition(doc,page,bytes,inventory){
- const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
+ const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
- if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
+ if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
  if(!matchesCanonicalPublicRawOrigin({id:e.id,rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,e.pageCount),e.pageCount)||!inventory||doc.graphicInventoryAt?.(page)!==inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==e.objects.length)return null;
  const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
  if(!closed(raster,e.objects.length)||!closed(named,e.objects.length))return null;

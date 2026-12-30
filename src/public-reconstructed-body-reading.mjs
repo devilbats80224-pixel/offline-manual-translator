@@ -21,6 +21,8 @@ import {translationIssues} from './translation-quality.mjs';
 import {captureAutomaticSourceGraph,detectAutomaticMemoryScopeForDocument} from './automatic-translation-memory.mjs';
 import {detectDocumentProfile} from './document-profile.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {singleReadingPins,reviewedReadingTargets} from './reviewed-reconstructed-reading-pins.mjs';
+import {recoveredMaintenanceReading} from './recovered-maintenance-reading.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readClosedReviewedFragmentRole} from './native-reviewed-closed-fragment-role.mjs';
 const freeze=x=>{if(x&&typeof x==='object'){for(const v of Object.values(x))freeze(v);Object.freeze(x);}return x;};
@@ -50,6 +52,29 @@ const shaText=text=>digest(new TextEncoder().encode(text));
 const own=(x,k)=>{const d=Object.getOwnPropertyDescriptor(x,k);return !!d&&Object.hasOwn(d,'value');};
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 function dense(a,max){if(!Array.isArray(a)||a.length>max||Reflect.ownKeys(a).length!==a.length+1)return false;for(let i=0;i<a.length;i++)if(!own(a,String(i)))return false;return true;}
+// Semantic screening only, after the caller's existing exact raw-page,
+// geometry, font and owner checks. A historical native extraction can
+// contain a proven damaged ligature; only the already-reviewed source pin
+// and exact historical target may recover its semantic source for QA.
+// No source text, native ownership, target or paint authority is changed.
+export function legacyPrimaryConditionSource({edition,page,ordinal,source,target}={}){
+ try{
+  if(typeof source!=='string'||typeof target!=='string')return null;
+  if(!source.includes('\ufffd'))return source;
+  if(source.split('\ufffd').length!==2)return null;
+  const sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target),g=byPage.get(edition+':'+page);
+  const historical=g?.legacyCompletePrimary?.filter(pin=>g.members[pin.member]?.index===ordinal&&pin.sourceSHA===sourceSHA&&pin.targetSHA===targetSHA);
+  if(historical?.length!==1)return null;
+  const pins=singleReadingPins.filter(r=>r[0]===edition&&r[1]===page&&r[2]===ordinal&&r[3]===sourceSHA);
+  if(pins.length!==1)return null;
+  const pin=pins[0],logical=['ff','fi','fl','ffi','ffl','tt'].map(x=>source.replace('\ufffd',x)).filter(x=>boundedSourceSHA256(x)===pin[4]);
+  if(logical.length!==1)return null;
+  const previous=reviewedReadingTargets[pin[5]];
+  if(!previous||boundedSourceSHA256(previous)!==pin[5]||recoveredMaintenanceReading(logical[0])?.text!==previous)return null;
+  return logical[0];
+ }catch{return null;}
+}
+
 export const publicReconstructedBodyPages=Object.freeze([...catalog,...reviewedComplete.pages.filter(g=>!byPage.has(g.edition+':'+g.page))].map(({edition,page,pageCount,rotation,rawCount})=>Object.freeze({edition,page,pageCount,rotation,rawCount})));
 function snapshot(raw,section){
  if(!raw||!own(raw,'items')||!dense(raw.items,1500)||!section||!['p','view','units'].every(k=>own(section,k))||!own(section.view,'rotation')||!dense(section.units,1500))return null;
@@ -906,7 +931,7 @@ async function prepareReconstructedBodyReading({source,edition,pageCount,raw,sec
       owner?.sourceSHA!==pin.sourceSHA||!names||fontPartitionSHA(names)!==pin.fontPartitionSHA||reviewedOwnerSHA(owner,s,names)!==pin.ownerSHA||
       s.nativeRows[i][2].some(b=>b[4])||!printedNumericInvariant(reading.source,reading.target).exact||translationIssues(reading.source,reading.target,true).length||
       !admitsDomainSentence(reading.source,reading.target)||!acceptsApprovedBrandText(reading.source,reading.target)||!acceptsApprovedEtchText(reading.source,reading.target)||
-      !conditionScreen(reading.source,reading.target)||!exactBrandOrder(reading.source,reading.target))throw Error('legacy source role');
+      !conditionScreen(legacyPrimaryConditionSource({edition:g.edition,page:g.page,ordinal:i,source:reading.source,target:reading.target})??reading.source,reading.target)||!exactBrandOrder(reading.source,reading.target))throw Error('legacy source role');
     const boundaryChecks=[];
     for(const [edge,offset] of [['previous',-1],['next',1]]){
      const neighbor=i+offset,hash=pin[edge+'SHA'],boundary=pin[edge+'Boundary'];
@@ -1093,6 +1118,18 @@ function primaryDocumentCurrent(p,sections){
 export function sealPublicReconstructedBodyDocument(token,sections){
  try{const p=tokens.get(token);if(!p?.primaryGroups.length||!p.current()||p.legacyPrimaryCurrent&&!p.legacyPrimaryCurrent()||!primaryDocumentCurrent(p,sections))return false;
   p.graph??=Object.freeze(sections.slice());return true;
+ }catch{return false;}
+}
+// An actual source-only reconstructed reading may remain supplemental
+// when an optional legacy primary is not admitted. Bind the exact private
+// source receipt rather than making its absence of native authority a
+// reading defect. This claims neither a physical row nor a Save authority.
+export function currentPublicReconstructedSupplementalReading(proof,{edition,section,sections,sourceSHA,targetSHA}={}){
+ try{
+  const p=proofs.get(proof);
+  return !!p&&p.edition===edition&&p.section===section&&p.sections===sections&&sections[section.p-1]===section&&p.current()&&
+    (proof.readings===p.ordinary?.readings||proof.readings===p.reviewedScope?.readings&&p.reviewedCurrent())&&
+    proof.readings.filter(r=>r.sourceSHA===sourceSHA&&r.targetSHA===targetSHA).length===1;
  }catch{return false;}
 }
 export function readPublicReconstructedPrimaryGroups(proof,{edition,section,sections}={}){

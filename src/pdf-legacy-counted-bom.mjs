@@ -33,3 +33,16 @@ export function isNativeLegacyCountedBomBox(box){
  return !!first?.fontName&&Number.isFinite(first.x)&&Number.isFinite(first.y)
    &&first.x>=x-.3&&first.x-x<=h*1.99&&Math.abs(first.y-y)<=.35;
 }
+
+// Exact counted parts may have an ordinary printed bullet, no bullet, or
+// an independently recognized native legacy bullet. Read the same quantity
+// and unbroken SKU, without changing the actual original glyph prefix. Only
+// the translated description is eligible for the existing visual tail path.
+export function countedBomReadingPair(source,target,box=null){
+ const re=/^((?:[•●]\s*)?\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u;
+ if(typeof source!=='string'||typeof target!=='string')return null;
+ const legacy=source.startsWith(marker)&&box?.text===source&&isNativeLegacyCountedBomBox(box);
+ const s=(legacy?'•'+source.slice(1):source).match(re),t=target.match(re);
+ if(!s||!t||s[1]!==t[1]||s[2]!==t[2]||!/\p{Script=Han}/u.test(t[3]))return null;
+ return {sourcePrefix:(legacy?marker+s[1].slice(1):s[1])+s[2],targetPrefix:t[1]+t[2],code:s[2],description:t[3],legacy};
+}

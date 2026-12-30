@@ -1,3 +1,4 @@
+import {readReviewedAcceptedCallbackBatchPage} from './retained-accepted-callback-batch.mjs';
 // Separate source-derived visual SEARCH custody. Neither a body/native owner
 // nor a fresh raster renderer is needed: same exact original and final
 // archive PNG, current source reading, and independently measured actual ink
@@ -14,6 +15,13 @@ const intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceDerivedProofSHA}={}){
  try{
   if(!valid||!pack||!frame||!image||!Array.isArray(bodyRows)||frame.localCapture===true||frame.edition!==pack.rawSHA)return [];
+  const callback=readReviewedAcceptedCallbackBatchPage(pack,frame.page);
+  if(callback?.record.graphics.length){
+   const r=callback.record,graphics=r.graphics;
+   if(callback.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==callback.proofSHA||frame.captureRecipe!==callback.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||JSON.stringify(bodyRows)!==JSON.stringify(callback.rows)||graphics.length!==image.lines?.length||graphics.length!==image.result?.length||image.unresolved?.some(Boolean))return [];
+   if(graphics.some((g,i)=>g.source!==image.lines[i]||g.target!==image.result[i]))return [];
+   return graphics.map((g,i)=>({rowId:'graphic:'+i,source:g.source,translation:g.target,boxes:g.boxes.map(b=>b.slice())}));
+  }
   const matches=proof.records.filter(r=>r.edition===frame.edition&&r.page===frame.page);
   if(matches.length!==1)return [];
   const r=matches[0],bounds=[0,0,frame.width,frame.height],regions=r.regions??[r.region];

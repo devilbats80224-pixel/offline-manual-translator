@@ -38,11 +38,15 @@ try{
    assert.equal(await ink.readOrdinaryWhiteRenderedShowRoles({...b,indices,ordinaryAuthoredInk:true,current:()=>false}),null);
    assert.equal(await ink.readOrdinaryWhiteRenderedShowRoles({...b,indices,edition:'0'.repeat(64),ordinaryAuthoredInk:true}),null);
    // Other actual product shows have a blue prefix and black '-10'
-   // suffix. They cannot infer a full colored SKU from the partial role.
+   // suffix. Preserve precisely the authored prefix, without recoloring
+   // or changing the printed suffix.
    const split=await ink.readOrdinaryWhiteRenderedShowRoles({...b,indices:[555,560,593,598],ordinaryAuthoredInk:true});assert.ok(split?.current());
    const splitSource=split.roles.map(r=>r.text).join('').replace(/\s+/gu,' ').trim();
    assert.match(splitSource,/HT4536D-10 HT4540S-10/u);
-   assert.equal(ink.readOrdinaryExactSkuInkSpans({source:splitSource,target:splitSource+' 中文',roleProof:split}),null);
+   const splitTarget=splitSource+' 中文',splitProof=ink.readOrdinaryExactSkuInkSpans({source:splitSource,target:splitTarget,roleProof:split});
+   assert.ok(splitProof?.current());assert.equal(splitProof.baseStyle.ink,'#000000');
+   assert.deepEqual(splitProof.spans.map(r=>[splitTarget.slice(r.start,r.end),r.ink]),[['HT4536D','#0070c0'],['HT4540S','#0070c0']]);
+   for(const target of [splitTarget.replace('HT4536D-10','HT4536D-11'),splitTarget.replace('HT4536D-10 HT4540S-10','HT4540S-10 HT4536D-10'),splitTarget.replace('HT4536D-10','HT4536D')])assert.equal(ink.readOrdinaryExactSkuInkSpans({source:splitSource,target,roleProof:split}),null);
    // Exact source owner spans three physical rows with PDF SHOW word gaps
    // represented geometrically rather than literal ASCII spaces.
    const longSource=doc.sections[0].units[12].orig,longIndices=[848,851,854,857,860,863,870,872,879,884,892,897,904,909,916,919,924,926,933,938,940,947,952,957,960,963,966,975,978,981,987,990,993,998,1001,1005,1008,1011,1014,1017,1020,1023,1026];

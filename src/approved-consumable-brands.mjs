@@ -188,7 +188,7 @@ export function miraWipeMaterialRoleConflict(source,candidate){
  if(compare){
   const assemble=text=>address?text.replace(/[。.]$/u,'')+'（見圖 '+formatFigures(address[2])+'）。':text;
   return !clothReadings(compare.wipe).some(first=>clothReadings(compare.finalWipe).some(second=>
-   [compare.maker,'豐美國際'].some(maker=>candidate===assemble(miraWipeComparisonText({...compare,maker},first,second)))));
+   [compare.maker,'豐美國際'].some(maker=>{const reading=assemble(miraWipeComparisonText({...compare,maker},first,second));return candidate===reading||!!compare.equipment&&candidate===reading.replace(' 製程 Chamber ',' 製程腔室');})));
  }
  const entry=raw.match(caption),body=entry?entry[2]:raw;
  const mixed=body.match(/^(MiraWIPE[®™]?) w\/string cleaning\. Same technique using (Linear) (MiraWIPE[®™]?) sponge\.?$/iu);

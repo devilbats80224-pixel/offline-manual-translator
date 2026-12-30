@@ -111,8 +111,10 @@ test('all 487 legacy unresolved rows have exact retained reading coverage, count
 test('exact current recovered full readings clear only stale provisional reading review without changing raw unresolved or native authority',async()=>{
  const {projectRetainedDraftAlignment,readRetainedReadingCoverage}=await import('../src/retained-reading-alignment.mjs');let total=0,complete=0,review=0,literal=0;
  for(const p of packs){const next=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),coverage=readRetainedReadingCoverage({edition:p.rawSHA,body:next});total+=coverage.members;complete+=coverage.readingComplete;review+=coverage.readingNeedsReview;literal+=coverage.literal;for(const [i,b] of next.entries())assert.deepEqual(b.unresolved,p.body[i].unresolved);}
- // 167 exact recovered members plus 26 independently screened natural operational readings, 11 exact printed-brand readings and seven corrected captured readings and exact current adjacent recovered member projections. Raw flags and source/target bytes remain unchanged.
- assert.deepEqual({total,complete,review,literal},{total:484,complete:348,review:119,literal:17});
+ // Seven additional independently screened exact natural source roles, not inferred completions.
+ const added=[['foamtec-03',5,7],['foamtec-03',5,9],['foamtec-03',6,14],['foamtec-05',1,17],['foamtec-17',2,12],['foamtec-19',7,8],['foamtec-26',5,8]];
+ for(const [id,page,unit] of added){const p=packs.find(x=>x.id===id),out=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),c=readRetainedReadingCoverage({edition:p.rawSHA,body:out});assert.equal(c.exclusions.find(x=>x.section===page&&x.unit===unit)?.kind,'reading-complete');assert.equal(out[page-1].unresolved[unit-1],p.body[page-1].unresolved[unit-1]);}
+ assert.deepEqual({total,complete,review,literal},{total:484,complete:355,review:112,literal:17});
 });
 
 test('current recovered clearance is exact installed source-only evidence; old review, actual blockers, changes and foreign owners remain held',async()=>{

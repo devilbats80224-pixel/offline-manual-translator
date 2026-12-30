@@ -561,6 +561,31 @@ export function readCurrentSourceDerivedArchiveWorkspace({prior,documentSHA,sect
   return valid()?Object.freeze({body,images,current:valid,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
+// Partial portable workspace restores only independently exact archived pages.
+// Nonarchived or edited pages retain their normal stored-receipt validation;
+// no whole-document reading or native/paint permission is inferred.
+export function readCurrentPartialSourceDerivedArchiveWorkspace({prior,documentSHA,sections,storedBody,storedImages,overrides,blocked,current}={}){
+ try{
+  const issued=completedVisualFrames.get(prior);
+  if(!current?.()||!issued||issued.edition!==documentSHA||!Array.isArray(sections)||!sections.length||sections.length!==prior.body.length||sections.length!==storedBody?.length||sections.length!==storedImages?.length||typeof blocked!=='function')return null;
+  const portable=(row,image)=>{const q=(image?exportImageReceipt:exportBodyReceipt)([row])[0],{review,caution,...rest}=q;return JSON.stringify({...rest,unresolved:rest.unresolved??rest.lines.map(()=>false)});};
+  const exact=new Map();let live=true;
+  const valid=()=>{try{return live=live&&current()===true&&completedVisualFrames.get(prior)===issued;}catch{return live=false;}};
+  for(const page of prior.completedFramePages??[]){
+   const i=page-1,section=sections[i],b=storedBody[i],x=storedImages[i];
+   if(!section||section.p!==page)continue;
+   const candidate=readCurrentSourceDerivedArchiveRestorePage({prior,documentSHA,section,bodyOverrides:overrides?.body?.[i],imageOverrides:overrides?.images?.[i],blocked,current:valid});
+   if(!candidate?.current())continue;
+   const bodyStamp=portable(candidate.body,false),imageStamp=portable(candidate.image,true);
+   if(portable(b,false)!==bodyStamp||portable(x,true)!==imageStamp)continue;
+   let pageLive=true;
+   const pageCurrent=()=>{try{return pageLive=pageLive&&valid()&&sections[i]===section&&storedBody[i]===b&&storedImages[i]===x&&candidate.current()&&portable(b,false)===bodyStamp&&portable(x,true)===imageStamp;}catch{return pageLive=false;}};
+   exact.set(page,Object.freeze({body:candidate.body,image:candidate.image,current:pageCurrent}));
+  }
+  if(!exact.size||!valid())return null;
+  return Object.freeze({pages:Object.freeze([...exact.keys()]),current:valid,read:page=>{const r=exact.get(page);return r?.current()?r:null;},sourceOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
 // Verify the immutable installed f/pack once, independently of any current
 // caller receipt. Decoded PNGs stay private and are never issued directly.
 // A separate Promise per canonical page coalesces concurrent first reads;

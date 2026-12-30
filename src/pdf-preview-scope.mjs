@@ -341,6 +341,30 @@ function captureNativeBodyRegion(pdf){
   return current()?Object.freeze({value,current}):null;
  }catch{return null;}
 }
+// Visual custody is not a reopened original parser or native paint proof.
+// Capture the exact renderer-owned mounted surfaces and actual region while
+// its temporary original-source lease is still alive. Keep the native proof
+// untouched so SOP/Save/native observers cannot borrow visual authority.
+const selectedOrdinaryFrameProofs=new WeakMap();
+function captureSelectedOrdinaryFrameProof(pdf,canvases,inputCurrent){
+ try{
+  const d=Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent');
+  if(pdf?.direct!==true||pdf.blob!==null||'nativeReviewedDamagedCurrent' in pdf||'ordinaryVisualOverlayCurrent' in pdf||!Object.hasOwn(d??{},'value')||typeof d.value!=='function'||!inputCurrent()||d.value()!==true)return null;
+  const region=captureNativeBodyRegion(pdf),[before,after]=canvases,width=before?.width,height=before?.height;
+  if(!region?.current()||!region.value||before===after||width!==after?.width||height!==after?.height||width!==region.value.width||height!==region.value.height||!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000)return null;
+  const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,width,height).data;
+  const pixels=[new Uint8ClampedArray(read(before)),new Uint8ClampedArray(read(after))],reports=[pdf.layout,pdf.overflow],reportsCurrent=captureDerivedFigure(reports);let valid=true;
+  const current=()=>{try{
+   const now=Object.getOwnPropertyDescriptor(pdf,'nativeOrdinaryAdaptiveCurrent');
+   return valid=valid&&inputCurrent()&&pdf.direct===true&&pdf.blob===null&&!('nativeReviewedDamagedCurrent' in pdf)&&!('ordinaryVisualOverlayCurrent' in pdf)&&!!now&&Object.hasOwn(now,'value')&&now.value===d.value&&now.configurable===d.configurable&&now.enumerable===d.enumerable&&now.writable===d.writable&&canvases[0]===before&&canvases[1]===after&&before.width===width&&before.height===height&&after.width===width&&after.height===height&&region.current()&&pdf.layout===reports[0]&&pdf.overflow===reports[1]&&reportsCurrent()&&equalReviewedFixedBytes(pixels[0],read(before),true,true)&&equalReviewedFixedBytes(pixels[1],read(after),true,true)&&inputCurrent();
+  }catch{return valid=false;}};
+  return d.value()===true&&current()?Object.freeze({pdf,canvases,current}):null;
+ }catch{return null;}
+}
+function selectedOrdinaryFrameCurrent(pdf,canvases){
+ const proof=selectedOrdinaryFrameProofs.get(pdf);
+ return proof?.canvases===canvases&&proof.current()===true;
+}
 // Only a genuinely mounted native body-only frame can protect its actual
 // prior native owner footprints when images arrive. The new candidate must
 // keep all previously placed source and target regions byte-identical; new
@@ -691,7 +715,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
   const localHost=typeof allocateTarget==='function';
   const stopped=()=>directFrames.get(job)!==state||localHost&&state.last!==value||value.pending&&value.uiCurrent&&value.uiCurrent()!==true||shouldStop?.();
   const notifyNormal=()=>{try{if(managedNormal&&directFrames.get(job)===state&&state.last===value&&job.doc===scope[0]&&generation.current()===true&&job.doc.nativeNormalPreviewRevision(page)!==normalRevision)nativeNormalPreviewReady();}catch{}};
-  let deliveredAdaptive=null;
+  let deliveredAdaptive=null,selectedFinalAttempted=false,selectedFinal=null;
   const pdf=await runPdfPreviewExport(job,generation,stopped,()=>value.background,async (signal,uiCheckpoint)=>{
    visible?.observe('ui-direct-export-start');
    // Selection and work are separated by the actual wait/visible queue.
@@ -717,7 +741,14 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
     if(!selectedCurrent())throw new StaleRenderGenerationError();
    }
    value.deliveredAdaptiveSignature=deliveredAdaptiveOwnerSignature(deliveredAdaptive,page);
-   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
+   const captureSelectedFinal=pdf=>{
+    if(selectedFinalAttempted)return false;
+    selectedFinalAttempted=true;
+    if(!selectedCurrent()||!currentDamagedPreviewCover(deliveredAdaptive))return false;
+    selectedFinal=captureSelectedOrdinaryFrameProof(pdf,canvases,()=>job.doc===scope[0]&&generation.current()===true&&currentDamagedPreviewCover(deliveredAdaptive));
+    return !!selectedFinal;
+   };
+   const output=await job.doc.export(bodyOnly?[]:previewImageNotes(job,page,figure),job.repairs,page,canvases,{signal,shouldStop:()=>signal.aborted||stopped(),allocateTarget,nativeScopedPreview,nativeReviewedCurrent:generation.current,nativePriorBodyPreview:priorBodyPreview,nativePriorOrdinaryBase:priorOrdinaryBase,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeBodyOnlyPreview:bodyOnly,nativeBasePreviewOnly,nativeOrdinaryVisualDraftOverlay:value.visualDraftOverlay,...(value.visualDraftOverlay&&!localHost&&deliveredAdaptive&&!deliveredDamaged?{nativeOrdinarySelectedFinalFrame:captureSelectedFinal}:{}),...(uiCheckpoint?{uiCheckpoint,uiLayoutPhase:visible.observe}:{}),nativeReviewedDamagedCover:deliveredDamaged,nativeOrdinaryAdaptiveCover:deliveredAdaptive,nativeOrdinaryAdaptiveObserve:note,...(managedNormal?{nativeNormalPreviewRevision:normalRevision,nativeNormalPreviewReady:notifyNormal}:{})});visible?.observe('ui-direct-export-end');return output;
   },null,visible).catch(e=>{for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw e;});
   if(!generation.current()){
    visible?.observe('ui-direct-generation-held');
@@ -729,6 +760,10 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
    return null;
   }
   if(!pdf?.direct){note("direct-export-no-frame");return null;}
+  if(selectedFinalAttempted){
+   if(selectedFinal?.pdf!==pdf||!selectedFinal.current()){visible?.observe('ui-direct-proof-adaptive-current-held');for(const canvas of canvases)if(canvas)canvas.width=canvas.height=1;throw new StaleRenderGenerationError();}
+   selectedOrdinaryFrameProofs.set(pdf,selectedFinal);
+  }
   // One sticky generation binds both independently proved native frame
   // receipts; neither can erase the other or be replaced after observation.
   const proofFields=[['nativeOrdinaryAdaptiveCurrent',deliveredAdaptive],['nativeReviewedDamagedCurrent',cover]];
@@ -747,7 +782,7 @@ export function getPdfDirectPreview(job,page,allocate,{shouldStop,allocateTarget
      if(!structural())return held('ui-direct-proof-descriptor-held');
      if(!currentDamagedPreviewCover(p.lease))return held(coverPhase);
      if(!structural())return held('ui-direct-proof-descriptor-held');
-     if(p.descriptor.value()!==true)return held(proofPhase);
+     if(!(adaptiveProof&&selectedFinalAttempted?selectedOrdinaryFrameCurrent(pdf,canvases):p.descriptor.value()===true))return held(proofPhase);
      if(!structural())return held('ui-direct-proof-descriptor-held');
      if(!currentDamagedPreviewCover(p.lease))return held(coverPhase);
      if(!structural())return held('ui-direct-proof-descriptor-held');
@@ -915,7 +950,7 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,ed
  try{
   const [before,after]=frame.canvases,canvasWidth=before.width,canvasHeight=before.height,view=section.view,rotation=view.rotation??0;
   if(!regionSeal||before===after||canvasWidth!==after.width||canvasHeight!==after.height||!Number.isSafeInteger(canvasWidth)||!Number.isSafeInteger(canvasHeight)||canvasWidth*canvasHeight>1440000||!canvasWidth||!canvasHeight||![0,90,180,270].includes(rotation))return null;
-  const currentFrame=()=>live()&&captureCurrent()===true&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
+  const currentFrame=()=>live()&&captureCurrent()===true&&frame.generation.current()===true&&regionSeal.current()===true&&(!frame.pdf.nativeOrdinaryAdaptiveCurrent||selectedOrdinaryFrameCurrent(frame.pdf,frame.canvases)||frame.pdf.nativeOrdinaryAdaptiveCurrent()===true)&&(!frame.pdf.nativeReviewedDamagedCurrent||frame.pdf.nativeReviewedDamagedCurrent()===true);
   if(!currentFrame())return null;
   const read=c=>c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvasWidth,canvasHeight).data,
     beforePixels=read(before),afterPixels=read(after),rows=collectVisualDraftSearchRows({region:regionSeal.value,section,beforePixels,afterPixels,width:canvasWidth,height:canvasHeight});

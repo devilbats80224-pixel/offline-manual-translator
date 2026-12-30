@@ -1,4 +1,5 @@
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
+import {countedBomReadingPair} from './pdf-legacy-counted-bom.mjs';
 const plainPdfAtoms=text=>text.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
 
 // Treat complete printed value+unit ranges as layout atoms, without rewriting a
@@ -74,8 +75,8 @@ export function officeReflowRisk(source,translation){
 // Different headings, lists, slopes or unknown identifiers remain independent.
 export function contiguousUniformBomGroups(units){
  const groups=[],parse=u=>{
-  const m=u?.orig?.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u),v=u?.tr?.match(/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u),b=u?.boxes?.[0];
-  return m&&v&&m[1]===v[1]&&m[2]===v[2]&&/\p{Script=Han}/u.test(v[3])&&u.boxes.length===1&&!b.noOverlay&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.h>=8?{unit:u,box:b}:null;
+  const b=u?.boxes?.[0],pair=countedBomReadingPair(u?.orig,u?.tr,b);
+  return pair&&u.boxes.length===1&&!b.noOverlay&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.h>=8?{unit:u,box:b}:null;
  };
  let group=[];const close=()=>{if(group.length>=3)groups.push(group);group=[];};
  for(const u of units){const r=parse(u),last=group.at(-1);if(!r){close();continue;}

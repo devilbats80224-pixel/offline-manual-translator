@@ -1,4 +1,4 @@
-import {selectReviewedPairFixtureOwnerGraph} from './reviewed-pair-app-public-fixture.mjs';
+import {selectReviewedPairFixtureOwnerGraph,selectReviewedPairFixturePageGraph} from './reviewed-pair-app-public-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
@@ -8,6 +8,7 @@ import {nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from '../src/n
 import {isPdfAuthoredProseContinuation} from '../src/pdf-grouping.mjs';
 import {completeAuthoredSourceSentences} from '../src/source-semantic-group.mjs';
 import {rebindLegacyPublicTechnicalGroups} from '../src/public-technical-phrases.mjs';
+import {contextualSemanticPageDigest} from '../src/semantic-contextual-review-contract.mjs';
 import {contextualPageDigest} from '../src/private-contextual-reviewed-batch.mjs';
 import {boundedSourceSHA256 as sha} from '../src/bounded-source-sha.mjs';
 import {sourceLines} from './native-authored-prose-cases.mjs';
@@ -42,6 +43,9 @@ test('actual PDF.js wrapped original >6 native rows is one exact non-punctuated 
   const unchanged=selectReviewedPairFixtureOwnerGraph(section,[currentPin]);assert.equal(unchanged.section,section);assert.equal(unchanged.legacy,null);
   const historicalPin={ordinal:old+1,sourceSHA:sha(map.legacy.units[old].orig)};
   const historic=selectReviewedPairFixtureOwnerGraph(section,[historicalPin]);assert.equal(historic.section,map.legacy);assert.deepEqual(historic.legacy.map([old]),[now]);
+  const oldPageSHA=await contextualSemanticPageDigest(map.legacy);assert.ok(oldPageSHA);
+  const exactHistorical=await selectReviewedPairFixturePageGraph(section,[historicalPin],[oldPageSHA]);assert.equal(exactHistorical.section,map.legacy);
+  await assert.rejects(selectReviewedPairFixturePageGraph(section,[historicalPin],['0'.repeat(64)]),/V3 page digest/);
 
   assert.ok(section.units.some(u=>u.text==='Separate column label'));
   const original=section.units[now].boxes[0].x;section.units[now].boxes[0].x++;

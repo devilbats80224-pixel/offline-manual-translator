@@ -20,6 +20,7 @@ import {reviewedCorpusTerms} from '../src/verified-corpus-terms.mjs';
 import {resolveScopedLexicalTerms,scopedLexicalConflict} from '../src/scoped-lexical-resolution.mjs';
 import {reviewedTargetFallbackPins} from '../src/reviewed-pair-reviewed-target-fallback-pins.mjs';
 import {verifiedPriorTargetOccurrence} from '../src/reviewed-pair-reviewed-target-fallback.mjs';
+import {contextualSemanticPageDigest} from '../src/semantic-contextual-review-contract.mjs';
 import {captureReviewedPairDocument,lookupReviewedPairs,beginReviewedPairCommit} from '../src/reviewed-pair-index.mjs';
 import {bundledApprovedCompletePins,approvedCompleteMultilineProof} from '../src/reviewed-pair-approved-complete-pins.mjs';
 import {bundledOccurrenceSourcePins} from '../src/reviewed-pair-occurrence-source-pins.mjs';
@@ -53,6 +54,20 @@ export function selectReviewedPairFixtureOwnerGraph(section,records){
  if(matches(section))return {section,legacy:null};
  const legacy=readNativeSeedLegacyOwnerMap(section);
  assert.ok(records.length&&legacy?.current()&&matches(legacy.legacy),'reviewed catalogue must match exact current or parser-authenticated historical owner graph');
+ return {section:legacy.legacy,legacy};
+}
+// Historical V3 review binds the entire page, not only the selected row.
+// Exact parser-authenticated old page proof may be needed even when the
+// selected original ordinal remains unchanged in the current graph.
+export async function selectReviewedPairFixturePageGraph(section,records,pageDigests=[]){
+ const selected=selectReviewedPairFixtureOwnerGraph(section,records);
+ if(!pageDigests.length)return selected;
+ const digest=await contextualSemanticPageDigest(selected.section);
+ if(pageDigests.every(h=>h===digest))return selected;
+ const legacy=readNativeSeedLegacyOwnerMap(section);
+ assert.ok(legacy?.current()&&records.every(r=>legacy.legacy.units[r.ordinal-1]&&H(legacy.legacy.units[r.ordinal-1].orig)===r.sourceSHA),'historical review requires a parser-authenticated page graph');
+ const oldDigest=await contextualSemanticPageDigest(legacy.legacy);
+ assert.ok(legacy.current()&&pageDigests.every(h=>h===oldDigest),'historical V3 page digest must match the actual original owner graph');
  return {section:legacy.legacy,legacy};
 }
 export async function verifyReviewedConflictRelation({app,index,doc,section,unit,record,terms,context,conflict,conflicts,commitPair}){
@@ -158,7 +173,8 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     // permission to index the same ordinal after source normalization
     // legitimately joined neighboring prose. Recover only the parser's
     // authentic historic owner graph; retain full historical fixture scope.
-    const selected=selectReviewedPairFixtureOwnerGraph(section,pins.filter(r=>r.edition===edition&&r.page===page));if(selected.legacy)currentLegacyMaps.set(page,selected.legacy);sections.push(selected.section);pages++;
+    const pagePins=pins.filter(r=>r.edition===edition&&r.page===page),pageDigests=pagePins.filter(isFallback).map(r=>reviewedTargetFallbackPins.find(p=>p.key===J(fallbackFields.map(k=>r[k]))).pageSHA);
+    const selected=await selectReviewedPairFixturePageGraph(section,pagePins,pageDigests);if(selected.legacy)currentLegacyMaps.set(page,selected.legacy);sections.push(selected.section);pages++;
     if([...pins.filter(r=>currentReviewedLexicalTargetSHA(r)),...bundledApprovedCompletePins,...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins].some(r=>r.edition===edition&&r.page===page)){const items=nativeItems(raw,pg.getViewport({scale:2}));occurrenceNative.set(page,{items,native:J(items),geometry:J([pg.view,pg.rotate])});}
    }
   }finally{await task.destroy();}

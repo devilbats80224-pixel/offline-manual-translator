@@ -4421,15 +4421,26 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const m=document.createElement('canvas').getContext('2d');
             const opaqueWhite=d=>{for(let k=0;k<d.length;k+=4)if(d[k]!==255||d[k+1]!==255||d[k+2]!==255||d[k+3]!==255)return false;return true;};
             for(let i=0;i<group.length;i++){
-              const {unit,box:b}=group[i],runs=styledRuns(b);let part=pdfSupplyAnchor(runs,unit.orig,unit.tr),expected;
-              if(part){const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;
-               expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
-              }else{
-               const owner=nativeItemOwnershipForPage(s)?.rows[s.units.indexOf(unit)];
-               if(!owner)return groupHeld('link');bomRaw??=(await readOriginalRaw()).items;
+              const {unit,box:b}=group[i],runs=styledRuns(b),owner=nativeItemOwnershipForPage(s)?.rows[s.units.indexOf(unit)];
+              let part,expected;
+              // Prefer actual authored SKU end / following glyph start even
+              // when a proportional styled-run estimate happens to exist.
+              // The known glyph gap is also the only eligible separator and
+              // permits the independently proven protected-top retreat.
+              if(owner){
+               bomRaw??=(await readOriginalRaw()).items;
                bomTrace??=captureBoundedNativeLogicalOmissionTranscript(originalPage,opList,pdfjs.OPS,{glyphGeometry:true});
                part=readOwnedCountedSkuGlyphAnchor(bomTrace?.out,[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],b,bomRaw,owner.indices,unit.orig,unit.tr);
-               if(!part)return groupHeld('link');expected=part.expected;
+              }
+              if(part)expected=part.expected;
+              else{
+               // Keep the existing originally-supported exact bullet route
+               // as a fallback; newly admitted markerless/legacy rows
+               // require the independent glyph boundary above.
+               part=pdfSupplyAnchor(runs,unit.orig,unit.tr);
+               if(!part)return groupHeld('link');
+               const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;
+               expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
               }
               const prev=group[i-1]?.box,next=group[i+1]?.box;
               const originalTop=prev?(prev.y+b.y)/2+b.h*.45:b.y+b.h-.8,bottom=next?(next.y+b.y)/2+b.h*.45:b.y-b.h*.24;
@@ -5816,6 +5827,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
       // remains alive here. The detached final snapshot is issued only by
       // the background caller and must match this actual returned result.
       if(backgroundOrdinaryVisual&&result.direct&&!explicitSave&&typeof artworkControl.nativeOrdinaryFinalFrame==='function')try{await artworkControl.nativeOrdinaryFinalFrame(result);}catch{/* A held final snapshot never becomes accepted. */}
+      // Selected ordinary canvas keeps its visual receipt before the original
+      // parser lease expires. Neither a strict reviewed attempt nor a
+      // damaged/native overlay may transfer authority through this callback.
+      if(direct&&directOriginalLease&&!review&&!genericMode&&result.direct&&!explicitSave&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!result.nativeReviewedDamagedCurrent&&!result.ordinaryVisualOverlayCurrent&&result.nativeOrdinaryAdaptiveCurrent&&typeof artworkControl.nativeOrdinarySelectedFinalFrame==='function')try{await artworkControl.nativeOrdinarySelectedFinalFrame(result);}catch{/* Caller denies unmatched or held custody. */}
       return result;
     }
     const settled=await settleNativeWhiteProcedureAttempt(async()=>{

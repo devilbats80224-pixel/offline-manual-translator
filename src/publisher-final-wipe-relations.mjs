@@ -10,6 +10,8 @@ const target=s=>({
 })[s];
 function dependentFinalWipePair(rows){
  if(rows.length!==2)return null;
+ const quantum=rows[0]?.match(/^AS THE (QUANTUM–X™) PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS$/u);
+ if(quantum&&rows[1]==='ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS')return ['由於 '+quantum[1]+' 製程腔室對微粒非常敏感，務必完整遵循豐美國際的最終擦拭程序，','以最大化機台復機效益。'];
  // Complete authorial comparison split across two native rows. Both
  // named consumables and the comparative object must be present.
  const recovery=rows[0]?.match(/^IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY, FOAMTEC INTERNATIONAL WIPE DOWN PROCEDURE MUST BE FOLLOWED WITH ALL (HT5790S MiraWIPES[®™]?) AND (HT1511FC MiraSWABS[®™]?)\. THE MICRO-FIBER CHARACTERISTICS OF THESE PRODUCTS HELP REMOVE MORE DEPOSITION FROM$/u);
@@ -29,7 +31,7 @@ function group(rows){
  const mat=begin(m),tail=m[3],lead='在最終擦拭程序中使用 '+mat+'，',critical='是有效去除',end='粒子缺陷的關鍵步驟。';
  if(rows.length===1){const q=tail.match(/^ DURING (?:THE )?FINAL WIPE (?:PROCEDURE|PORTION OF THE PROCEDURE) IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS(?: FROM (.+))?$/u);if(!q)return null;const object=q[1]?target(q[1]):'';return q[1]&&!object?null:[lead+critical+(object?object+' 的':'')+end];}
  if(rows.length===2){
-  if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE'&&rows[1]==='DPS® CHAMBER')return [lead+critical+'下列設備粒子缺陷的關鍵步驟：','DPS® Chamber（腔室）。'];
+  if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM THE'&&rows[1]==='DPS® CHAMBER')return [lead+critical+' ','DPS® 腔室粒子缺陷的關鍵步驟。'];
   if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL'&&rows[1]==='STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM HDP CHAMBER')return [lead+'是','有效去除 HDP Chamber 的'+end];
   if(tail===' DURING THE FINAL WIPE PROCEDURE IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM IMPLANT'&&rows[1]==='DECEL COLUMN')return [lead+critical+'植入設備','減速柱上的'+end];
   if(/^ DURING (?:THE FINAL WIPE PROCEDURE|THE FINAL WIPE PORTION OF THE PROCEDURE) IS A CRITICAL STEP TO EFFECTIVELY REMOVE PARTICLE$/u.test(tail)){

@@ -12,3 +12,14 @@ test('real Fo07 source group page completes independently without hydrating othe
  const ordinary=policy.planOrdinaryReviewedGroupSource({doc,knownPages:known,prepared,deferred,explicitNativeAll:false});assert.equal(ordinary.canPrepareNativeGroup(4),true);assert.equal(ordinary.prepared,prepared);
  const full=policy.planOrdinaryReviewedGroupSource({doc,knownPages:known,prepared,deferred,explicitNativeAll:true});assert.equal(full.wholeReady,true);assert.equal(full.canPrepareNativeGroup(4),true);assert.equal(full.prepared.has(4),false);assert.equal(full.prepared.has(5),true);assert.equal(prepared.has(4),true);
 });
+
+test('actual Fo10 pending exact reconstructed body claims select only their current source pages before Save readiness',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-10'),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),doc={fileDigest:p.rawSHA,sections:structuredClone(p.nativeSkeleton),lazyNativeGeometry:true};
+ const {pendingOrdinaryReconstructedPrimaryPages}=policy;
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[2,5]);
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:page=>page===5}),[2]);
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent:()=>true}),[]);
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc:{...doc,fileDigest:'f'.repeat(64)},prior}),[]);
+ assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior:{...prior}}),[],'copied prior cannot trigger exact known source route');
+ const source=doc.sections[1].units[12];source.orig+=' changed';source.text=source.orig;assert.deepEqual(pendingOrdinaryReconstructedPrimaryPages({doc,prior}),[5]);
+});

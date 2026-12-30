@@ -80,6 +80,7 @@ const names=new Map([
  ['Click Selection. A new screen will open.','點選 Selection（選取）。將開啟新畫面。'],
 ]);
 export function readPublisherShortLabelRelation(t,ctx){if(!ctx)return null;let m;
+ if(t==='BEFORE'&&ctx.prev==='AFTER'&&ctx.prev2==='Diamond Grit ScrubPAD'&&ctx.prev3==='CMP POLISHING HEAD CLEAN:')return '清潔前';
  if((m=t.match(/^(QUANTUM® X|QUANTUM–X™) PROCESS CHAMBER (BEFORE|AFTER)$/u))){const counterpart=m[1]+' PROCESS CHAMBER '+(m[2]==='BEFORE'?'AFTER':'BEFORE');if((m[2]==='BEFORE'?ctx.next:ctx.prev)===counterpart)return m[1]+' 製程腔室（清潔'+(m[2]==='BEFORE'?'前':'後')+'）';}
  if(names.has(t))return names.get(t);
  if((m=t.match(/^(Scotch[-]?Brite[®™]\*?)$/u)))return m[1]+' 清潔用品';

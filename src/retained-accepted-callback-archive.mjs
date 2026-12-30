@@ -1,3 +1,4 @@
+import {readReviewedAcceptedCallbackBatchPage} from './retained-accepted-callback-batch.mjs';
 import {projectRequiredChamberTerminology} from './required-chamber-terminology.mjs';
 // Exact installed actual completed ordinary callback evidence only. Preserve
 // historical body/image receipts and true search extents; no native authority.
@@ -15,6 +16,7 @@ const h=x=>sha(JSON.stringify(x)),same=(a,b)=>JSON.stringify(a)===JSON.stringify
 const authority=p=>p.sourceOnly===true&&p.automaticStore===false&&p.paintAuthority===false&&p.saveAuthority===false;
 export function readRetainedAcceptedCallbackPage(pack,page){
  try{
+  const batch=readReviewedAcceptedCallbackBatchPage(pack,page);if(batch)return batch;
   const p=proofs.find(q=>q.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page),old=pack?.body?.[page-1],im=pack?.images?.[page-1],native=pack?.nativeSkeleton?.[page-1];
   if(!q||p.schema!=='exact-accepted-callback-source-derived-v1'||pins.get(p.edition)!==h(p)||!authority(p)||!authority(q)||!matchesRetainedArchiveRecipe(pack,p)||pack.rawBytes!==p.rawBytes||pack.captureSHA!==p.sourceCaptureSHA||pack.nativeSkeletonSHA!==p.nativeSkeletonSHA||pack.pages!==p.documentPageCount||pack.paintAuthority!==false||pack.automaticStore!==false||h(old)!==q.oldBodySHA||h(im)!==q.oldImageSHA||!native||!same(native.view.viewBox,q.geometry.viewBox)||native.view.rotation!==q.geometry.rotation||native.view.userUnit!==q.geometry.userUnit||q.sourceMemberCount!==old.lines.length||native.units.length!==old.lines.length||native.units.some((u,i)=>u.orig!==old.lines[i]||u.text!==old.lines[i])||!same(q.body.lines,old.lines)||!Array.isArray(q.body.result)||q.body.result.length!==old.result.length||q.body.unresolved?.length!==old.lines.length||q.body.unresolved.some(Boolean)||q.protectedDelta!==0||q.exteriorDelta!==0||!Number.isSafeInteger(q.actualChangedPixels)||q.actualChangedPixels<=0||q.photoOnly!==true||![q.beforeSHA,q.afterSHA,q.actualCaptureSHA,q.actualCaptureRecipe,q.receiptSHA,q.basePackageSHA].every(hex)||!Number.isSafeInteger(q.width)||!Number.isSafeInteger(q.height)||q.width*q.height>12e6)return null;
   const local=q.localCorrection;

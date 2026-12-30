@@ -16,3 +16,50 @@ export function planOrdinaryReviewedGroupSource({doc,knownPages,prepared,deferre
   return Object.freeze({wholeReady,canPrepareNativeGroup,deferWholeSource,prepared:next});
  }catch{return null;}
 }
+
+// Planning only. An exact installed source row with a historical alternate
+// target cannot be presented as the current reviewed primary reading before
+// the existing native source proof has actually been assembled. Completed
+// source-derived archive pages independently retain their current reading.
+import catalogue from './public-reconstructed-body-catalog.json' with {type:'json'};
+import {retainedInstalledBodySource} from './reviewed-results-pack.mjs';
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {readPublicReconstructedPrimaryGroups,currentPublicReconstructedSupplementalReading} from './public-reconstructed-body-reading.mjs';
+const primaryByEdition=new Map();
+for(const g of catalogue){
+ const rows=[...(g.primaryGroups??[]).flatMap(x=>x.rows??[]),...(g.legacyCompletePrimary??[]).flatMap(x=>{const member=g.members?.[x.member];return member?.sourceSHA===x.sourceSHA&&member.targetSHA===x.targetSHA?[{...member,conditional:true}]:[];})];
+ if(rows.length){let pages=primaryByEdition.get(g.edition);if(!pages)primaryByEdition.set(g.edition,pages=[]);pages.push({page:g.page,pageCount:g.pageCount,rows});}
+}
+export function pendingOrdinaryReconstructedPrimaryPages({doc,prior,archiveCurrent=()=>false,blocked=()=>false}={}){
+ try{
+  if(!doc||doc.lazyNativeGeometry!==true||!Array.isArray(doc.sections)||typeof archiveCurrent!=='function'||typeof blocked!=='function')return [];
+  return (primaryByEdition.get(doc.fileDigest)??[]).filter(g=>{
+   const s=doc.sections[g.page-1],body=prior?.body?.[g.page-1];if(g.pageCount!==doc.sections.length||s?.p!==g.page||!body||archiveCurrent(g.page)===true)return false;
+   return g.rows.some(r=>{const u=s.units?.[r.index],source=u?.orig,target=body.result?.[r.index];return typeof source==='string'&&source===u.text&&retainedInstalledBodySource(prior,doc.fileDigest,g.page,r.index,source)&&sha(source)===r.sourceSHA&&typeof target==='string'&&sha(target)!==r.targetSHA&&!blocked(source);});
+  }).map(g=>g.page).sort((a,b)=>a-b);
+ }catch{return [];}
+}
+
+// Check the actual exact private source receipt and current body after the
+// existing one-open hydration. An older alternate cannot release Save.
+// A conditional role may remain source-only only when the body retains its
+// original text and the independently proven supplemental reading exists.
+export function ordinaryReconstructedPrimaryPagesCurrent({doc,prior,body,pages}={}){
+ try{
+  if(!doc||!Array.isArray(body)||!(pages instanceof Set)||!pages.size)return false;
+  const records=primaryByEdition.get(doc.fileDigest)??[];
+  for(const page of pages){
+   const g=records.find(x=>x.page===page),s=doc.sections[page-1],b=body[page-1],proof=doc.publicReconstructedBodyReadingAt?.(page);
+   const primary=readPublicReconstructedPrimaryGroups(proof,{edition:doc.fileDigest,section:s,sections:doc.sections});
+   if(!g||!s||!b||!proof)return false;
+   for(const r of g.rows){
+    const source=s.units[r.index]?.orig,target=b.result?.[r.index];
+    if(!retainedInstalledBodySource(prior,doc.fileDigest,page,r.index,source)||b.lines?.[r.index]!==source||sha(source)!==r.sourceSHA)return false;
+    const admitted=primary?.some(q=>q.rows.some(x=>x.index===r.index&&x.sourceSHA===r.sourceSHA&&x.targetSHA===r.targetSHA));
+    if(admitted&&sha(target)===r.targetSHA)continue;
+    if(!r.conditional||target!==source||!currentPublicReconstructedSupplementalReading(proof,{edition:doc.fileDigest,section:s,sections:doc.sections,sourceSHA:r.sourceSHA,targetSHA:r.targetSHA}))return false;
+   }
+  }
+  return true;
+ }catch{return false;}
+}

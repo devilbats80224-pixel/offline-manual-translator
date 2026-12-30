@@ -189,3 +189,28 @@ test('actual source-only cohort retains two exact disjoint authored rows without
 
 import './ordinary-local-native-group-fixture.mjs';
 import './ordinary-cover-native-group-fixture.mjs';
+
+test('actual retained markerless and known native legacy counted parts use exact raw glyph SKU boundaries',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{dirname,join}=await import('node:path'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs');
+ const {extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{nativeItemOwnershipForPage}=await import('../src/native-item-ownership.mjs'),{captureBoundedNativeLogicalOmissionTranscript}=await import('../src/pdf-native-scoped-omission.mjs'),{contiguousUniformBomGroups}=await import('../src/layout-report.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url)));
+ const fixtures=[['foamtec-07',[23,25,26],[23,24,25,26]],['foamtec-09',[17,18,19,20],[17,18,19,20,21,22]]];
+ for(const [id,rows,group] of fixtures){
+  const bytes=new Uint8Array(await readFile(join(dirname(retained),id+'.pdf'))),edition=createHash('sha256').update(bytes).digest('hex'),body=pack.find(r=>r.rawSHA===edition)?.body[0];assert.ok(body);
+  const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+  try{
+   const pg=await (await task.promise).getPage(1),raw=await pg.getTextContent(),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS}),owner=nativeItemOwnershipForPage(section);
+   for(const [i,u] of section.units.entries())if(body.lines[i]===u.orig)u.put(body.result[i]);
+   assert.ok(contiguousUniformBomGroups(section.units).some(g=>JSON.stringify(g.map(r=>section.units.indexOf(r.unit)))===JSON.stringify(group)));
+   const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS,{glyphGeometry:true});
+   for(const i of rows){
+    const u=section.units[i],b=u.boxes[0],q=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],indices=owner.rows[i].indices;
+    assert.equal(u.orig,body.lines[i]);const got=matching.readOwnedCountedSkuGlyphAnchor(trace.out,q,b,raw.items,indices,u.orig,u.tr);
+    assert.ok(got&&got.skuRight<got.expected&&got.expected<got.tailLeft,id+' '+i);assert.ok(u.tr.startsWith(got.prefix));
+    for(const wrong of [u.tr.replace(got.code,got.code+'X'),u.tr.replace(/\(\d+\)/u,'(9999)')])assert.equal(matching.readOwnedCountedSkuGlyphAnchor(trace.out,q,b,raw.items,indices,u.orig,wrong),null);
+    const altered=raw.items.slice();altered[indices[0]]={...altered[indices[0]],str:'foreign'};
+    assert.equal(matching.readOwnedCountedSkuGlyphAnchor(trace.out,q,b,altered,indices,u.orig,u.tr),null);
+   }
+  }finally{await task.destroy();}
+ }
+});

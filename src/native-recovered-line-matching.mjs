@@ -1,6 +1,7 @@
 // Exact physical line membership for a bounded actual transcript, never paint authority.
 // An arbitrary per-line show count cannot describe fragmented PDF glyph operators.
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
+import {countedBomReadingPair} from './pdf-legacy-counted-bom.mjs';
 const normal=s=>s.normalize('NFC').replace(/\s/gu,'');
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const inside=(a,b)=>rect(a)&&a[0]>=b[0]-.25&&a[1]>=b[1]-.25&&a[2]<=b[2]+.25&&a[3]<=b[3]+.25;
@@ -85,16 +86,16 @@ export function matchOwnedShiftedNativeLineShows(rows,scope,b,raw,indices){
 // font measurements of a style run that may include both quantity and SKU.
 export function readOwnedCountedSkuGlyphAnchor(rows,scope,b,raw,indices,source,target){
  try{
- const re=/^([•●]\s*\(\d+\)\s+)([A-Z][A-Z0-9-]*\d[A-Z0-9-]*)\s+(.+)$/u,s=source.match(re),t=target.match(re);
- if(!s||!t||s[1]!==t[1]||s[2]!==t[2]||!/\p{Script=Han}/u.test(t[3])||b.text!==source||!selectedRawItems(raw,indices,source))return null;
+ const pair=countedBomReadingPair(source,target,b);
+ if(!pair||b.text!==source||!selectedRawItems(raw,indices,source))return null;
  let matches=matchBoundedNativeLineShows(rows,scope,source,{microIdentity:true});
  if(matches?.length!==1)matches=matchOwnedShiftedNativeLineShows(rows,scope,b,raw,indices)?.matches;
  if(matches?.length!==1)return null;
  const glyphs=matches[0].flatMap(i=>rows[i].glyphs??[]).filter(g=>typeof g.text==='string'&&normal(g.text));
  if(!glyphs.length||glyphs.some(g=>[...normal(g.text)].length!==1||!Number.isFinite(g.left)||!Number.isFinite(g.right)||g.right<g.left)||normal(glyphs.map(g=>g.text).join(''))!==normal(source))return null;
- const prefix=s[1]+s[2],n=[...normal(prefix)].length,sku=glyphs[n-1],tail=glyphs[n];
+ const prefix=pair.sourcePrefix,n=[...normal(prefix)].length,sku=glyphs[n-1],tail=glyphs[n];
  if(!sku||!tail||tail.left<=sku.right||sku.right<=scope[0]||tail.left>=scope[2])return null;
- return {code:s[2],prefix,description:t[3],skuRight:sku.right,tailLeft:tail.left,expected:(sku.right+tail.left)/2};
+ return {code:pair.code,prefix:pair.targetPrefix,description:pair.description,skuRight:sku.right,tailLeft:tail.left,expected:(sku.right+tail.left)/2};
  }catch{return null;}
 }
 

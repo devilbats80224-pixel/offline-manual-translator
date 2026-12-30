@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups} from '../src/public-reconstructed-body-reading.mjs';
+import {preparePublicReconstructedBodyReading,readPublicReconstructedBodyReading,sealPublicReconstructedBodyDocument,readPublicReconstructedPrimaryGroups,legacyPrimaryConditionSource} from '../src/public-reconstructed-body-reading.mjs';
 import {preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,commitPublicPrimaryBodyReadings,readPublicPrimaryBodyReading} from '../src/public-technical-phrases.mjs';
 import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
 import {parseGlossary,renderText,nativeParagraphMemberEstablished} from '../src/core.mjs';
@@ -63,10 +63,10 @@ export async function verifyLegacyCompletePrimaryBodyFixture(root,{appSource,onl
     }
     const token=await preparePublicReconstructedBodyReading({source:bytes,edition,pageCount:sections.length,raw,section,sections});tokens.set(p,token);
     const proof=doc.publicReconstructedBodyReadingAt(p);assert.ok(proof);
-    assert.equal(sealPublicReconstructedBodyDocument(token,sections),true);
+    assert.equal(sealPublicReconstructedBodyDocument(token,sections),true,id+" page "+p+" exact primary source seal");
     const primary=readPublicReconstructedPrimaryGroups(proof,{edition,section,sections});assert.equal(primary?.length,selected.length);
     for(const [,index,sourceSHA,targetSHA] of selected){
-     const legacy=proof.readings.find(r=>r.sourceSHA===sourceSHA);assert.ok(legacy);assert.equal(legacy.targetSHA,targetSHA);assert.equal(conditionScreen(section.units[index].orig,legacy.target),true);assert.equal(exactBrandOrder(section.units[index].orig,legacy.target),true);
+     const legacy=proof.readings.find(r=>r.sourceSHA===sourceSHA);assert.ok(legacy);assert.equal(legacy.targetSHA,targetSHA);assert.equal(conditionScreen(legacyPrimaryConditionSource({edition,page:p,ordinal:index,source:section.units[index].orig,target:legacy.target})??section.units[index].orig,legacy.target),true);assert.equal(exactBrandOrder(section.units[index].orig,legacy.target),true);
      assert.equal(primary.find(g=>g.rows[0].index===index)?.rows[0].target,legacy.target);
     }
     const technical=await preparePage(job,section,terms),drafts=[],readings=[];

@@ -55,3 +55,23 @@ test('actual SOP automatic selected native Preview yields to accepted Save; expl
   finally{released.resolve();await prior.catch(()=>{});await drain;reserve.release();}
  }
 });
+
+test('actual exact same-content resumed PDF mounts the full ready frame first and reuses its real two-page direct cache',async()=>{
+ const {getPdfDirectPreview,currentSettledFullPreviewInputs}=await import('../src/pdf-preview-scope.mjs');
+ const line=app.match(/const deferNativeProof=[^\n]+;/u)?.[0];assert.ok(line);
+ const native=Array.from({length:4},(_,i)=>({p:i+1,units:[]})),revision={},calls=[];
+ const doc={sections:native,nativeNormalPreviewRevision:()=>revision,async export(_notes,_repairs,p,cs,c){calls.push([p,c.nativeBasePreviewOnly]);return {direct:true,blob:null,laidOutPages:1};}};
+ const j={doc,resumed:true,sections:native.map(s=>({p:s.p,lines:['source'],result:['中文']})),imageSections:[],repairs:[],glossary:'same'},allocate=()=>[{width:12,height:10},{width:12,height:10}];
+ const opts={nativeScopedPreview:true,nativeOrdinaryVisualDraftOverlay:true,nativeNormalPreviewReady:()=>{},uiCurrent:()=>true,figureRevision:()=>['same']};
+ const route=(p,explicitSelection,overrides={})=>{const settledFull=currentSettledFullPreviewInputs(j,p,opts);
+  const input={ordinaryReady:false,settledFull,settledFallback:null,__LITE__:false,j,hasReviewedRaster:false,retain:false,background:!explicitSelection,explicitSelection,bodyOnly:false,stage:{dataset:{}},imagesReady:true,protectedReady:false,...overrides};
+  return new Function(...Object.keys(input),line+'return deferNativeProof;')(...Object.values(input));
+ };
+ const request=async(p,explicit)=>getPdfDirectPreview(j,p,allocate,{...opts,nativeBasePreviewOnly:route(p,explicit)});
+ const first=await request(1,false);assert.ok(first.generation.current());assert.equal(first.pdf.laidOutPages,1);
+ await request(4,true);const again=await request(1,true);
+ assert.equal(again.canvases[1],first.canvases[1],'same actual translated renderer canvas, not equivalent pixels');assert.deepEqual(calls,[[1,false],[4,false]]);
+ assert.equal(route(2,false,{imagesReady:false,bodyOnly:true}),true,'restored origin still does not bypass pending figures');
+ j.resumed=false;assert.equal(route(2,false),true,'genuinely new unknown page retains progressive first display');
+ j.resumed=true;j.sections[0].result[0]='修改';assert.equal(first.generation.current(),false);assert.notEqual((await request(1,true)).canvases[1],first.canvases[1]);
+});

@@ -39,3 +39,18 @@ test('exact installed damaged-source targets retain their draft-only custody, co
  delete doc.nativeSplitClipCandidatesAt;assert.equal(plan.current(),false);
  prior.body[0].nativeLabelReadings=[{}];assert.equal(captureRetainedDamagedSourceDraftPlan({doc,prior,overrides,blocked,current}),null);
 });
+
+test('actual complete OXS archived current damaged readings restore independently of historical malformed raw targets, without native authority',async()=>{
+ const {readEarlyBundledDraft,retainedInstalledBodyDraft}=await import('../src/reviewed-results-pack.mjs'),{captureRetainedDamagedSourceDraftPlan}=await import('../src/retained-draft-local-overrides.mjs');
+ const pack=packs.find(r=>r.id==='tel-oxs-appnote'),prior=readEarlyBundledDraft({sha:pack.rawSHA,bytes:pack.rawBytes,recipe:pack.recipe});assert.deepEqual(prior.completedFramePages,[1,2,3,4,5,6,7]);
+ const doc={fileDigest:pack.rawSHA,sections:structuredClone(pack.nativeSkeleton),nativeSplitClipCandidatesAt(p){return this.sections[p-1].units.filter(u=>u.orig.includes('�'));}};
+ const overrides={body:prior.body.map(b=>b.lines.map(()=>null)),images:prior.images.map(b=>b.lines.map(()=>null))},args={doc,prior,overrides,blocked:()=>false,current:()=>true};
+ for(const [p,i] of [[1,5],[4,5],[7,5],[7,11]])assert.equal(retainedInstalledBodyDraft(prior,pack.rawSHA,p,i,prior.body[p-1].lines[i]),null,'historical target is not the active current archive target');
+ assert.equal(captureRetainedDamagedSourceDraftPlan(args),null,'strict damaged source planner must not pretend historical source/target is current');
+ const ordinary=captureRetainedDamagedSourceDraftPlan({...args,archiveEligible:()=>true});assert.ok(ordinary?.current());
+ for(let p=1;p<=7;p++){const proof=ordinary.archive(p);assert.ok(proof?.current());assert.equal(proof.body,prior.body[p-1]);assert.equal(ordinary.has(p,0),false);assert.equal(ordinary.read(p,0),null);}
+ assert.equal(captureRetainedDamagedSourceDraftPlan({...args,prior:{...prior},archiveEligible:()=>true}),null,'copied caller prior does not mint archive authority');
+ assert.equal(captureRetainedDamagedSourceDraftPlan({...args,archiveEligible:p=>p!==1}),null,'an independently pending page still requires strict current source');
+ const changed=prior.body[0].result[5];prior.body[0].result[5]+=' altered';assert.equal(ordinary.current(),false);prior.body[0].result[5]=changed;assert.equal(ordinary.current(),false);
+ overrides.body[0][5]={manual:'其他'};assert.equal(captureRetainedDamagedSourceDraftPlan({...args,archiveEligible:()=>true}),null);
+});
