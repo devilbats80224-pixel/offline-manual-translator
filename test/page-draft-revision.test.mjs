@@ -29,13 +29,13 @@ test('actual bulk memory revocation invalidates the active page once even when d
  const handler=source.slice(source.indexOf("$('memory-clear').onclick="),source.indexOf("async function saveManualGlossary("));
  const action=source.slice(source.indexOf('async function applyMemoryRecycle(action)'),source.indexOf("$('folder-backup-drafts').onchange="));
  const records=[{scope:'scope-a',source:'Example',translation:'舊譯文'}],blocks=[{key:'blocked',blocked:true}];
- let finish;
+ let finish,indexedMoves=0,indexedReads=0;
  const durable=new Promise(r=>{finish=r;});
  const nodes={terms:{value:'custom'},profile:{value:'fab'},'memory-clear':{},'memory-status':{}};
  const env={
   records,blocks,$:id=>nodes[id],fullSopOffline:false,loading:false,running:true,
   setButtons(){},defaultTerms:()=> 'baseline',localCache:new Map(),folderBootstrap:Promise.resolve(),
-  vettedMemory:{start:async()=>({revision:1}),changeRecycle:()=>durable},folderBackupId:null,
+  vettedMemory:{start:async()=>({revision:1}),changeRecycle:()=>durable},folderBackupId:null,indexedDraftApp:{recycleAll:async()=>{indexedMoves++;},status:async()=>{indexedReads++;}},
   memoryOption:{checkbox:{checked:true}},readCorrections:JSON.parse,serializeCorrections:JSON.stringify,
   readAutomaticMemory:JSON.parse,serializeAutomaticMemory:JSON.stringify,readOnlineDraftMemory:JSON.parse,normalizeAutomaticGlossary:(_preset,terms)=>terms,refreshMemory(){},
   queueFolderBackup(){},invalidateReviewedCrossPageCards(){},refreshReviewedCrossPageCards(){},clearPendingVerifiedAssociations:()=>true,relationUI:null,recycleUI:null,localStorage:{removeItem(){}},
@@ -67,5 +67,5 @@ test('actual bulk memory revocation invalidates the active page once even when d
  assert.equal(final?.drafts[0].text,'新譯文','same active state must not consume a second draft revision during durable readback');
  assert.equal(settledBeforeCommit,false,'new jobs must await the in-flight durable move');
  assert.equal(observedCommit,true);
- assert.match(nodes['memory-status'].textContent,/已移至本機回收區/u);
+ assert.match(nodes['memory-status'].textContent,/已移至本機回收區/u);assert.equal(indexedMoves,1);assert.equal(indexedReads,1);
 });

@@ -1195,10 +1195,10 @@ function publishFolderSaveStatus(backup,result){
  return true;
 }
 let folderBackup=null,folderPref=null,folderBackupId=null,folderBackupQueued=false,folderBackupRunning=false,folderDeleting=false;
-// Existing optional folder format cannot represent unbounded indexed drafts.
-// Leave previously authorized folder copies untouched; the visible complete JSON
-// export/import is the only current indexed backup route.
-const folderCapable=!indexedDraftApp&&!fullSopOffline&&typeof globalThis.showDirectoryPicker==='function'&&!!globalThis.navigator?.locks&&!!globalThis.indexedDB;
+// Legacy folder snapshots have always contained only approved terms/history
+// (termsDTO omits draft rows). Preserve that recovery and deletion-fence path;
+// the visible complete JSON export/import additionally carries indexed drafts.
+const folderCapable=!fullSopOffline&&typeof globalThis.showDirectoryPicker==='function'&&!!globalThis.navigator?.locks&&!!globalThis.indexedDB;
 const folderErrorMessage=e=>e?.name==='NotAllowedError'?'備份資料夾權限已失效。重選原資料夾即可繼續，不影響翻譯。':e?.name==='QuotaExceededError'?'備份空間不足，保留上次確認成功的備份。':'無法確認本機備份；沒有將此操作標為完成。';
 function folderError(e){folderStatus(folderErrorMessage(e));}
 const folderBootstrap=folderCapable?(async()=>{
@@ -7121,7 +7121,7 @@ async function editLocalObservedRelation(action,relation,values){
  finally{memoryPending=false;setButtons();}
 }
 const indexedRelationRow=envelope=>{const row=envelope.value;return {source:row.source,target:row.target,kind:'draft',context:relationScopeLabel(row.scope)+' · '+(row.area==='figure'?'圖字':'正文'),processes:relationScopeProcesses(row.scope),pages:[row.occurrence.page],entry:row,draftEnvelope:envelope,editable:relationEditAllowed(),deletable:relationEditAllowed()};};
-const relationUI=mountRelationBrowser({lookup:$,readDraftPage:indexedDraftApp?async({offset,limit,allowed,query,kind,process})=>{
+const relationUI=mountRelationBrowser({lookup:$,hasIndexedDrafts:()=>!!indexedDraftApp?.localCount(),readDraftPage:indexedDraftApp?async({offset,limit,allowed,query,kind,process})=>{
  if($('utility-panel').hidden||$('relation-list').closest('[data-utility]')?.hidden)return null;
  const result=await indexedDraftApp.search({offset,limit,allowed,filter:r=>filterRelationRows([indexedRelationRow(r)],{query,kind,process}).length>0});
  return {...result,rows:result.rows.map(indexedRelationRow)};

@@ -74,6 +74,7 @@ export async function verifyFlatToolsOptIn(browser,profile,url){
   assert.equal(await p.locator('#learning-export').isEnabled(),true);
   await openUtility(p,'relations');
   await p.locator('#relation-search').fill(source);
+  await p.waitForFunction(()=>document.querySelector('#relation-count')?.textContent.includes('找不到符合的詞語。'));
   assert.equal(await p.locator('.relation-row').count(),0,'review evidence is not a verified pair');
   await openUtility(p,'storage');
   assert.equal(await learn.isVisible(),false);

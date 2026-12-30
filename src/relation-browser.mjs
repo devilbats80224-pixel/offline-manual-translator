@@ -80,7 +80,7 @@ const action=(text,onclick)=>{const b=node('button',text);b.type='button';b.addE
 const isLocal=row=>row.kind==='custom'||row.kind==='local'||row.kind==='draft';
 const isEditable=row=>row.editable===true&&isLocal(row);
 const isDeletable=row=>isLocal(row)&&(row.deletable===true||(row.deletable!==false&&isEditable(row)));
-export function mountRelationBrowser({lookup:$,readRows,readDraftPage,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
+export function mountRelationBrowser({lookup:$,readRows,readDraftPage,hasIndexedDrafts=()=>true,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
  const list=$('relation-list'),search=$('relation-search'),kind=$('relation-type'),process=$('relation-process'),detail=$('relation-detail'),add=$('relation-add');if(!list||!search||!detail)return null;
  let page=0,expanded=null,editorOpen=false,pending=false,activeMessage='',revision=0;
  const closeDetail=()=>{detail.hidden=true;detail.replaceChildren();expanded=null;editorOpen=false;};
@@ -138,7 +138,8 @@ export function mountRelationBrowser({lookup:$,readRows,readDraftPage,readHeld=(
    if(Array.from(process.options,o=>o.value).join('|')!==wanted.join('|')){process.replaceChildren(...wanted.map(v=>{const o=node('option',v==='all'?'全部製程':v);o.value=v;return o;}));process.value=wanted.includes(current)?current:'all';}}
   const query={query:search.value,kind:kind?.value||'all',process:process?.value||'all'},rows=groupRelationRows(all,query);
   let pages=Math.max(1,Math.ceil(rows.length/pageSize)),shown=rows.slice(page*pageSize,(page+1)*pageSize),total=rows.length,more=false;
-  if(readDraftPage&&['all','draft'].includes(query.kind)){
+  if(readDraftPage&&hasIndexedDrafts()&&['all','draft'].includes(query.kind)){
+   closeDetail();if(list.contains(detail))list.after(detail);list.replaceChildren();$('relation-count').textContent='正在查詢本機草稿…';$('relation-prev').disabled=$('relation-next').disabled=true;
    try{const draftStart=Math.max(0,page*pageSize-rows.length),limit=pageSize-shown.length,allowed=()=>request===revision&&!editorOpen&&!pending;
     const draft=await readDraftPage({...query,offset:draftStart,limit:Math.max(1,limit),allowed});if(!allowed())return;
     if(draft){if(limit>0)shown.push(...draft.rows.map(row=>({source:row.source,target:row.target,rows:[row],matchedRows:[row],summary:[row.context]})));more=draft.more||limit===0&&draft.rows.length>0;total=draft.total===null?null:rows.length+draft.total;pages=total===null?page+2:Math.max(1,Math.ceil(total/pageSize));}
