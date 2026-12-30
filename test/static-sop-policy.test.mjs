@@ -15,3 +15,9 @@ test('only the translator current guide explicitly links its immutable local his
  assert.throws(()=>assertStaticSop(good.replace('history.html','../history.html'),'main{color:#222}',tool,{historicalGuide:true}),/unapproved link/);
  assert.throws(()=>assertStaticSop(good.replace(tool,site),'main{color:#222}',site,{historicalGuide:true}),/unapproved link/);
 });
+test('only exact inert guide mode selectors are allowed, not arbitrary or external CSS',()=>{
+ const mode='#guide-desktop:target,#guide-desktop :target';
+ assert.equal(assertStaticSop(html,'body:has('+mode+') section{display:block}',site),true);
+ assert.throws(()=>assertStaticSop(html,'body:has(a){display:block}',site),/unsupported CSS function/);
+ assert.throws(()=>assertStaticSop(html,'body:has('+mode+'){background:url(https://foreign.example/a)}',site),/external or executable CSS/);
+});
