@@ -672,6 +672,230 @@
         "舊版流程：",
         "3 HOURS，一名技術員，Scotch-Brite™、去離子水、200+ 片擦拭布與 IPA"
       ]
+    },
+    {
+      "id": "current-raised-celsius-2-7",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 2,
+      "ordinals": [
+        7,
+        8,
+        9
+      ],
+      "sourceSHA": [
+        "b8b05d46aa16b023c43b6b9bb231d12d8f92e8796afe29e6a76e5404b0d30a5a",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "a8db011957739db6e4e80655856b4598dba8310ad702d7bbead60c95ce9c453b"
+      ],
+      "source": [
+        "5.1.4 Burn – Wafers are processed at 390",
+        "o",
+        "C. Interior surfaces of tool may be hot."
+      ],
+      "targetLines": [
+        "5.1.4 燙傷風險：晶圓於 390°C 下處理。機台內部表面可能處於高溫。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "3705f72c84f813c6897524494682696e48afca1248dff24c08647eb94f5ab06b",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "425598aaeac3e65ee606df290887f69b24dd068b28e5f38a687d51d697807f56"
+      ],
+      "priorTargets": [
+        "5.1.4 灼傷－晶圓於 390",
+        "o",
+        "C 進行製程。機台內部表面可能很燙。"
+      ],
+      "raisedCelsius": {
+        "temperature": "390",
+        "actualFragmentTargets": [
+          "5.1.4 灼傷－晶圓於 390",
+          "°",
+          "C 進行製程。機台內部表面可能很燙。"
+        ],
+        "actualFragmentTargetSHA": [
+          "3705f72c84f813c6897524494682696e48afca1248dff24c08647eb94f5ab06b",
+          "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905",
+          "425598aaeac3e65ee606df290887f69b24dd068b28e5f38a687d51d697807f56"
+        ]
+      }
+    },
+    {
+      "id": "current-raised-celsius-4-8",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 4,
+      "ordinals": [
+        8,
+        9,
+        10
+      ],
+      "sourceSHA": [
+        "896077231ca767b63a2ae4596646e11eec3937b238ac394fff91ad637ff915cf",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "acbbb708385721a6275edb28b2265071ab2c596d66c45e0f095ca22a55c6fb7d"
+      ],
+      "source": [
+        "6.4.1 Make sure that the hot box temperature is 55",
+        "o",
+        "C."
+      ],
+      "targetLines": [
+        "6.4.1 確認熱箱溫度為 55°C。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "bda4aab4182e8688082ff86da846f84b73a6efdcb915a1412cbe594024dc6bdf",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "acbbb708385721a6275edb28b2265071ab2c596d66c45e0f095ca22a55c6fb7d"
+      ],
+      "priorTargets": [
+        "6.4.1 確保熱箱溫度為55",
+        "o",
+        "C."
+      ],
+      "raisedCelsius": {
+        "temperature": "55",
+        "actualFragmentTargets": [
+          "6.4.1 確認熱箱溫度為 55",
+          "°",
+          "C."
+        ],
+        "actualFragmentTargetSHA": [
+          "aa062a7711ec8ae503daae58fa948fbd8513456d4a75447846d1642a1d13b409",
+          "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905",
+          "acbbb708385721a6275edb28b2265071ab2c596d66c45e0f095ca22a55c6fb7d"
+        ]
+      }
+    },
+    {
+      "id": "current-raised-celsius-6-14",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 6,
+      "ordinals": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "sourceSHA": [
+        "8d32527c0a3df100ab48af82427618fc5ff7c304fe8822ae6ef2e06c0445e5d7",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "b6ad4c635a986a02237d607db0e61b3c6446bead321be9860748a3bcdaf4bab8",
+        "a590809993e5b5c20c1b01b12122cd48594bf10e64b3e50a0a7219fde387b968"
+      ],
+      "source": [
+        "6.9.1 The standard chamber temperature is 390",
+        "o",
+        "C. Warning! Do not energize lamps before",
+        "chamber is pumped down!"
+      ],
+      "targetLines": [
+        "6.9.1 標準腔室溫度為 390°C。警告！腔室完成抽真空前，請勿開啟燈管電源！"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "870547b25079d8780d95cbcde385b83981be9a02361764cbadf30013a088df61",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "7d7c9a417f8c264259d225ec5d22e258d692dbd7517fcc8b02ebbd69d0f10803",
+        "8547362a06d89fce205c2ff0b3f34c9861de4cb699e1aa4598b41fe58e9ef568"
+      ],
+      "priorTargets": [
+        "6.9.1 標準腔室溫度為 390",
+        "o",
+        "C. 警告！燈管不得先通電，必須等到",
+        "腔室完成抽真空！"
+      ],
+      "raisedCelsius": {
+        "temperature": "390",
+        "actualFragmentTargets": [
+          "6.9.1 標準腔室溫度為 390",
+          "°",
+          "C。警告！燈管不得先通電，必須等到",
+          "腔室完成抽真空！"
+        ],
+        "actualFragmentTargetSHA": [
+          "870547b25079d8780d95cbcde385b83981be9a02361764cbadf30013a088df61",
+          "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905",
+          "ef84784eaf73a0334c7ba459f5afcd8caeef897cf29f31558b2683209a6f9ae7",
+          "8547362a06d89fce205c2ff0b3f34c9861de4cb699e1aa4598b41fe58e9ef568"
+        ]
+      }
+    },
+    {
+      "id": "current-raised-celsius-6-19",
+      "edition": "5b3e3c74885d505247a36a98916158e555458e61ebc71aae0d40313e8023fbe7",
+      "page": 6,
+      "ordinals": [
+        19,
+        20,
+        21
+      ],
+      "sourceSHA": [
+        "8c34ab9f287019930586f6d70d14daee422daf7b942f1478ddd008280d549bb4",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "1f55a6cd6310d8608676c59bac9fa22830fb0a8473cb826f4a11182d39bc9334"
+      ],
+      "source": [
+        "6.9.3 Change the lamp temperature to 390",
+        "o",
+        "C, select = and start the chamber heating."
+      ],
+      "targetLines": [
+        "6.9.3 將燈管溫度調整至 390°C，選取 = 並開始加熱腔室。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "5d0e5d32615bdcaad3df8ee9bcb902d138440531433e3c4ad30962763241632d",
+        "65c74c15a686187bb6bbf9958f494fc6b80068034a659a9ad44991b08c58f2d2",
+        "dcbce0cb40ce15a3141edd3121f0596f4c2e23dbf1a2ef44d731c075caf2d8b0"
+      ],
+      "priorTargets": [
+        "6.9.3 將燈管溫度改為 390",
+        "o",
+        "C，選取 = 並開始加熱腔室。"
+      ],
+      "raisedCelsius": {
+        "temperature": "390",
+        "actualFragmentTargets": [
+          "6.9.3 將燈管溫度改為 390",
+          "°",
+          "C，選取 = 並開始加熱腔室。"
+        ],
+        "actualFragmentTargetSHA": [
+          "5d0e5d32615bdcaad3df8ee9bcb902d138440531433e3c4ad30962763241632d",
+          "1ee6c7edad9ee3b7ce8c5acfd82e52ab6afad2c5178539e7ce49760567494905",
+          "dcbce0cb40ce15a3141edd3121f0596f4c2e23dbf1a2ef44d731c075caf2d8b0"
+        ]
+      }
+    },
+    {
+      "id": "complete-numbered-scrubbelt-assembly",
+      "edition": "d206f100d3cb7a3fb0a4dcc83fff9445fd30f68af1dc46c418e5686e5506d3fb",
+      "page": 2,
+      "ordinals": [
+        10,
+        11
+      ],
+      "sourceSHA": [
+        "fea231f6d58a674f4ce33ccbe24d0f29423a955b3a6d238a1a48a19ab09a9545",
+        "7b83ea12538381305e8b41aa5d9bcbb61a8b15cdaced7c829386301726ac7f19"
+      ],
+      "source": [
+        "7. ScrubBELT® Assembly: Locate the RED identifier inside the ScrubBELT® and insert",
+        "the tip of the ScrubWRIGHT™. Stretch the ScrubBELT® until it fits over the ScrubWRIGHT™ for a perfect fit."
+      ],
+      "targetLines": [
+        "7. ScrubBELT® 研磨帶組裝：找到 ScrubBELT® 內側的紅色識別標記，並將 ScrubWRIGHT™ 的尖端插入。拉伸 ScrubBELT®，直至緊密套合於 ScrubWRIGHT™。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "358f326de35f2858a538127529c4f47c38e3fcfbd096a485679f3d68b8a806a4",
+        "7364aaa2b2e28e0b385543b739a8614c59322da54e73e09e2c309a16820b20e4"
+      ],
+      "priorTargets": [
+        "7. ScrubBELT® 研磨帶組裝：找到 ScrubBELT® 內側的紅色識別標記，並插入",
+        "ScrubWRIGHT™ 尖端。拉伸 ScrubBELT®，直至緊密套合於 ScrubWRIGHT™。"
+      ]
     }
   ]
 }

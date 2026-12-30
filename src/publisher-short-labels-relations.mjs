@@ -127,3 +127,23 @@ export function readPublisherShortLabelRelation(t,ctx){if(!ctx)return null;let m
  if(t==='chamber is pumped down!'&&ctx.prev==='C. Warning! Do not energize lamps before'&&ctx.prev2==='o'&&ctx.prev3==='6.9.1 The standard chamber temperature is 390')return '腔室完成抽真空！';
  return null;
 }
+
+// A before/after photo pair is a cleaning state only when the original
+// same-page pair is unique and a nearby actual cleaning procedure or a
+// complete PM cover + consumables field identifies the comparison.
+// Damaged glyphs, multiple pairs, time order and unrelated installation
+// remain untouched. This is lexical reading, not image ownership/paint.
+export function readPublisherCleanComparisonRole(source,lines){
+ if(typeof source!=='string'||!Array.isArray(lines)||lines.some(s=>typeof s!=='string'))return null;
+ const rows=lines.map(x=>x.trim().replace(/\s+/gu,' ')),t=source.trim().replace(/\s+/gu,' ');
+ const hits=rows.flatMap((x,i)=>x===t?[i]:[]);if(hits.length!==1)return null;const at=hits[0];
+ if(t==='PROCESSED INDUCED RESIDUE'&&rows[at-1]==='Vacuum Chamber Process Residue:'&&rows[at+1]==='Vacuum Chamber Components:')return '製程產生的殘留物';
+ if(!/^(?:before|after)$/iu.test(t))return null;
+ const allBefore=rows.flatMap((x,i)=>/^before$/iu.test(x)?[i]:[]),allAfter=rows.flatMap((x,i)=>/^after$/iu.test(x)?[i]:[]);
+ if(allBefore.length!==1||allAfter.length!==1||Math.abs(allBefore[0]-allAfter[0])!==1)return null;
+ const start=Math.min(allBefore[0],allAfter[0]),prior=rows.slice(Math.max(0,start-4),start);
+ const local=prior.some(x=>/\b(?:clean(?:ed|ing)?|scrub(?:bed|bing)?)\b/iu.test(x)&&/\b(?:chamber|outlet|component|part|panel|exterior|polishing|slurry|residue)\b/iu.test(x));
+ const cover=rows.some(x=>x==='VACUUM CHAMBER PM TECHNIQUE')&&rows.some(x=>/^TO (?:EFFECTIVELY PM|PM) THE\b/iu.test(x))&&prior.some(x=>/^•\s*\(\d+\)\s+HT\d/iu.test(x)||/^•\s*\(\d+\)\s+FT\d/iu.test(x));
+ if(!local&&!cover)return null;
+ return /^before$/iu.test(t)?'清潔前':'清潔後';
+}

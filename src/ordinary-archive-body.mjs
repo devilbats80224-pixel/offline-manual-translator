@@ -27,6 +27,21 @@ export function readOrdinaryArchiveProjectedGroups(body){
 export function cloneCurrentOrdinaryArchiveProjection(body){
  try{const groups=readOrdinaryArchiveProjectedGroups(body),copy=structuredClone(body);if(groups){const current=captureDerivedFigure(copy);projectedGroups.set(copy,{groups,current});}return copy;}catch{return null;}
 }
+// Change only disjoint singleton readings in a previously current private
+// archive projection. The existing group markers remain identical. This
+// grants no source, paint, Save or approval authority for the new singleton.
+export function cloneCurrentOrdinaryArchiveProjectionWithSingletonEdits(body,edits){
+ try{
+  const groups=readOrdinaryArchiveProjectedGroups(body);if(!groups?.length||!Array.isArray(edits)||!edits.length)return null;
+  const copy=structuredClone(body),seen=new Set(),groupMembers=new Set(groups.flatMap(g=>g.ordinals));
+  for(const e of edits){
+   const i=e.ordinal;if(!Number.isSafeInteger(i)||i<0||i>=copy.result.length||seen.has(i)||groupMembers.has(i)||copy.lines[i]!==e.source||copy.result[i]!==e.oldTarget||copy.unresolved[i]!==false||typeof e.target!=='string'||!e.target.trim()||e.target===e.oldTarget)return null;
+   copy.result[i]=e.target;seen.add(i);
+  }
+  if(readOrdinaryArchiveProjectedGroups(body)!==groups)return null;
+  const current=captureDerivedFigure(copy);projectedGroups.set(copy,{groups,current});return copy;
+ }catch{return null;}
+}
 export function ordinaryArchiveFrameRowMatches(body,row){
  try{
   const ids=row.memberOrdinals,groups=readOrdinaryArchiveProjectedGroups(body)??[],overlapping=groups.filter(g=>g.ordinals.some(i=>ids.includes(i)));

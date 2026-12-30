@@ -74,3 +74,10 @@ test('ordinary reading accepts only the physically proved raised Celsius target 
  assert.equal(currentNativeRaisedCelsiusLiteral('o',section,1,lines),null);
  assert.equal(ordinaryVisualPageComplete(frame(body),body,image,section),false);
 });
+
+test('actual-shaped separate numeral only inherits adjacent exact same-owner temperature phrase, not a foreign label',async()=>{
+ const raw={items:[run('Change the lamp temperature to',10,80,150,12,false,'f1'),run(' ',160,80,3,0,false,'f1'),run('390',163,80,18,12,false,'f2'),run('o',181,84,4,8.04,false,'f2'),run('C',185,80,8,12,false,'f2'),run(', select',193,80,42,12,true,'f1')]};
+ const section=await extract(raw),g=nativeRaisedDegreeGroups(section);assert.equal(g.length,1);assert.equal(g[0].temperature,'390');assert.deepEqual(g[0].rawOrdinals,[2,3,4]);
+ for(const mutate of [r=>r[0].str='Change the machine identifier to',r=>r[0].hasEOL=true,r=>r[0].transform[5]-=2,r=>r[0].width=100,r=>r[4].str='F']){const bad=structuredClone(raw);mutate(bad.items);assert.deepEqual(nativeRaisedDegreeGroups(await extract(bad)),[]);}
+ raw.items[0].str='Changed source';assert.deepEqual(nativeRaisedDegreeGroups(section),[]);
+});

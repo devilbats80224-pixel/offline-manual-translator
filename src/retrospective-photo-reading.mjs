@@ -14,7 +14,7 @@ import batchSourcePhotoReview from './current-photo-source-reading-a1-third.json
 import soleReviewed from './current-photo-source-reading-sole.json' with {type:'json'};
 import cameraCorrections from './current-camera-source-corrections.json' with {type:'json'};
 import nativeContamination from './current-photo-native-contamination-corrections.json' with {type:'json'};
-const sourcePhotoReceipts=new WeakMap(),nativeContaminationReceipts=new WeakMap();
+const sourcePhotoReceipts=new WeakMap(),nativeContaminationReceipts=new WeakMap(),currentCameraSections=new WeakMap();
 const contaminationRows=nativeContamination.entries.map(x=>x.sourceRecord);
 const cameraRows=cameraCorrections.entries.map(x=>x.sourceRecord);
 const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
@@ -48,13 +48,27 @@ function currentPhotoSourceDisposition(doc,page,bytes,inventory){
   else{if(ni<0)return null;usedNamed.add(ni);}usedRaster.add(ri);
  }
  const literal=e.printedLiteralRows,amendment=cameraCorrections.entries.find(q=>q.sourceRecord===e);
+ // A clipped/obscured stamp is an authenticated partial observation of
+ // original factual metadata, not permission to infer a missing digit or
+ // retain arbitrary English prose. The exact installed amended owner must
+ // independently establish the stamp role against the full source roster.
+ const literalOwners=e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve'),observations=e.sourceReviewEvidence?.actualCameraOwners;
+ const extended=Array.isArray(observations)&&observations.some(o=>o.observationRole!==undefined);
+ const month='(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)';
+ const completeMonth=new RegExp('^'+month+' (?:0?[1-9]|[12]\\d|3[01]) \\d{4}$','u'),partialMonth=new RegExp('^'+month+'$','u');
+ const partialNumeric=/^(?:…\/\d{2}\/\d{2} (?:[01]\d|2[0-3]):(?:[0-5]\d|…)|… (?:[01]\d|2[0-3]):[0-5]…)$/u;
+ const extendedLiteral=(s,i)=>{const o=observations?.[i],a=literalOwners[i];
+  if(!extended||!amendment||!o||!a||observations.length!==literalOwners.length||amendment.currentExactSourceLiterals[i]!==s||amendment.currentExactTargetLiterals[i]!==s||o.originalLiteral!==s||o.xref!==a.xref||o.operatorIndex!==a.operatorIndex||o.rgbaSHA!==a.rgbaSHA||o.originalRGBSHA!==a.originalRGBSHA||!sha(o.rawAssetSHA)||!sha(o.exactOriginalVisualEvidenceSHA)||!['no-independent-readable-text','distant-warning-placard-unreadable-original-preserved'].includes(o.otherReadingDisposition))return false;
+  return o.observationRole==='partial-camera-numeric-observation'?partialNumeric.test(s):o.observationRole==='partial-camera-month-observation'?partialMonth.test(s):o.observationRole==='complete-camera-month-date-observation'?completeMonth.test(s):o.observationRole==='complete-camera-numeric-observation'&&completeLiteral(s);
+ };
+
  const completeLiteral=s=>typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$|^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/u.test(s);
  const partialLiteral=s=>!!amendment&&typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}$/u.test(s)&&amendment.currentExactSourceLiterals.includes(s);
  // A time-only camera UI is an original numeric literal, not permission
  // to synthesize a missing date. Require the exact installed reviewed
  // amendment plus actual original camera owner count and bounded clock.
  const timeOnlyLiteral=s=>!!amendment&&typeof s==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(s)&&amendment.currentExactSourceLiterals.includes(s);
- if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>!completeLiteral(s)&&!partialLiteral(s)&&!timeOnlyLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
+ if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some((s,i)=>extended?!extendedLiteral(s,i):!completeLiteral(s)&&!partialLiteral(s)&&!timeOnlyLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
  const ownerStamp=JSON.stringify([raster,named,rotated]);let valid=true;const current=()=>{try{return valid=valid&&JSON.stringify([raster,named,rotated])===ownerStamp&&doc.fileDigest===edition&&doc.graphicInventoryAt?.(page)===inventory&&doc.rasterAt?.(page)===raster&&doc.namedRasterOwnersAt?.(page)===named&&(!rotatedCount||doc.orthogonalRasterOwnersAt?.(page)===rotated);}catch{return valid=false;}};
  if(!current())return null;
  const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});
@@ -87,10 +101,22 @@ export function correctReviewedCameraLiteralReading(section,proof){
  try{
   const a=sourcePhotoReceipts.get(proof),r=section?.imageReview;
   const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
-  if(!a||!proof.current()||a.sourceCorrectionOnly!==true||a.semanticApproved!==false||a.paintAuthority!==false||a.saveAuthority!==false||!same(a.currentExactSourceLiterals,proof.printedLiteralRows)||!same(a.currentExactTargetLiterals,proof.printedLiteralRows)||Number(section?.label?.match(/^PDF 第 (\d+) 頁/u)?.[1])!==proof.page||!r||r.labels!==a.oldLines.length||r.images!==proof.reviewedCount||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!same(section.lines,a.oldLines)||!same(section.result,a.oldResult)||!Array.isArray(section.unresolved)||section.unresolved.length!==a.oldLines.length||section.unresolved.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
-  return {...section,lines:proof.printedLiteralRows.slice(),result:proof.printedLiteralRows.slice(),unresolved:proof.printedLiteralRows.map(()=>false),imageReview:{...r,labels:proof.printedLiteralRows.length,graphicSourceUnknown:0}};
+  if(!a||!proof.current()||a.sourceCorrectionOnly!==true||a.semanticApproved!==false||a.paintAuthority!==false||a.saveAuthority!==false||!same(a.currentExactSourceLiterals,proof.printedLiteralRows)||!same(a.currentExactTargetLiterals,proof.printedLiteralRows)||Number(section?.label?.match(/^PDF 第 (\d+) 頁/u)?.[1])!==proof.page||!r||r.images!==proof.reviewedCount||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!Array.isArray(section.unresolved)||section.unresolved.length!==section.lines?.length||section.unresolved.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  const original=r.labels===a.oldLines.length&&same(section.lines,a.oldLines)&&same(section.result,a.oldResult);
+  const alreadyCurrent=r.labels===proof.printedLiteralRows.length&&same(section.lines,proof.printedLiteralRows)&&same(section.result,proof.printedLiteralRows);
+  if(!original&&!alreadyCurrent)return null;
+  const out={...section,lines:proof.printedLiteralRows.slice(),result:proof.printedLiteralRows.slice(),unresolved:proof.printedLiteralRows.map(()=>false),imageReview:{...r,labels:proof.printedLiteralRows.length,graphicSourceUnknown:0}},stamp=JSON.stringify(out);
+  let valid=true;currentCameraSections.set(out,{edition:a.sourceRecord.edition,page:proof.page,current:()=>{try{return valid=valid&&proof.current()&&JSON.stringify(out)===stamp;}catch{return valid=false;}}});
+  return out;
  }catch{return null;}
 }
+// Only a section returned by current original camera source proof may
+// preserve a literal containing an English month. Copy/stale/foreign
+// sections cannot borrow the exception or create a search/paint row.
+export function hasCurrentReviewedCameraLiteralReading(section,{edition,page,index,source,target}={}){
+ try{const r=currentCameraSections.get(section);return !!r&&r.current()&&r.edition===edition&&r.page===page&&Number.isSafeInteger(index)&&section.lines[index]===source&&section.result[index]===target&&source===target&&section.unresolved[index]===false;}catch{return false;}
+}
+
 
 
 // Old recognition covered the entire rendered page, so native captions and

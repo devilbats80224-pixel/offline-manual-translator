@@ -7,8 +7,10 @@ import {approvedBrandTerm,acceptsApprovedBrandText} from './approved-consumable-
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from './public-embedded-image-draft-reading.mjs';
+import {hasCurrentReviewedCameraLiteralReading} from './retrospective-photo-reading.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
+import {ordinaryExactGraphicFragmentCoverage} from './exact-graphic-fragment-intake.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -111,12 +113,16 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(translated&&body.lines.filter((s,k)=>s===source&&body.result[k]===target).length===1&&pending(source,target)){bodyPlaced.push(i);continue;}
   bodyMissing.push(i);
  }
- const imageGroups=new Map();
+ const imageGroups=new Map(),fragmentGroups=ordinaryExactGraphicFragmentCoverage({edition:frame?.sourceSHA,page:frame?.page,rotation:nativeSection?.view?.rotation??frame?.geometry?.rotation??0,section:image,layout});
  if(aligned(image))for(const [i,source] of image.lines.entries()){
   const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
   if(!/[A-Za-z]/u.test(source))continue;
-  if(hasCurrentBundledPrintedImageLiteral(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target}))continue;
+  if(hasCurrentBundledPrintedImageLiteral(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target})||hasCurrentReviewedCameraLiteralReading(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target}))continue;
   if(hasCurrentBundledInlineControlReading(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target,body,coverage,frame}))continue;
+  // Distinct actual fragment records jointly carry the current whole reading
+  // and its unchanged original literal gaps; no fake whole-row paint record.
+  // A missing/held/duplicate fragment still holds actual placement.
+  const fragment=fragmentGroups.get(i);if(fragment){if(!approvedCurrent(source,target)){imageRequiredReadingCorrections.push(i);imageReadingHeld.push(i);}else if(!fragment.placed)imageMissing.push(i);continue;}
   const required=approvedCurrent(source,target);if(!required)imageRequiredReadingCorrections.push(i);if(!required||readingHeld(source,target)){imageReadingHeld.push(i);continue;}
   if(source===target||!/\p{Script=Han}/u.test(target??''))continue;
   const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);
@@ -142,7 +148,8 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null,req
   if(withoutClaim.length&&(withoutClaim.length===1?rest.length<1:owners.size!==withoutClaim.length))imageMissing.push(...withoutClaim);
  }
  const review=image?.imageReview,reviewHeld=!!review&&(review.uncertain>0||review.untranslated>0||review.graphicSourceUnknown>0);
- const holds=overflow.filter(r=>r.state!=='search-pending'||!pending(r.source,r.translation));
+ const resolvedFragmentWhole=r=>r?.page===frame?.page&&r.state==='image-caption-unplaced'&&r.sourceFragmentOnly!==true&&!r.blocker&&!r.sourceBox&&[...fragmentGroups].filter(([,q])=>q.placed&&q.source===r.source&&q.target===r.translation&&approvedCurrent(q.source,q.target)&&(!r.anchor||physicalBoxes([r.anchor])&&r.anchor.every((v,i)=>Math.abs(v-q.anchor[i])<=1e-6))).length===1;
+ const holds=overflow.filter(r=>!resolvedFragmentWhole(r)&&(r.state!=='search-pending'||!pending(r.source,r.translation)));
  return {aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,bodyRequiredReadingCorrections,imageMissing,imageUnknown,imageReadingHeld,imageRequiredReadingCorrections,coverage,reviewHeld,holds};
 }
 const completeVisualBlocks=b=>b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;

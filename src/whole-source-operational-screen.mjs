@@ -418,6 +418,13 @@ function exactNaturalOperationalRoles(source,target){
  // the printed alignment marks are actually visible in the specified area.
  paired(/\bonly if [^.!?]{0,160}marks will be visible within (?:the )?dark gray areas shown in (?:the )?alignment definition diagram/iu,
  /(?:僅|只)(?:能)?在[^。；]{0,150}(?:標記|Marks)[^。；]{0,150}(?:深灰色區域)[^。；]{0,80}(?:可見|看得見)時[，,]\s*才(?:可|能)(?:選取|選擇)/u,'conditional');
+ // A complete contamination prohibition names each prohibited printed
+ // material; its noun-led English "No" is an operational prohibition.
+ if(/\bNo photoresist, gold or copper\./u.test(source)){
+  const excluded=[...target.matchAll(/(?:禁止|不得|不可)\s*(?:有|使用)?光阻[、，,]\s*金(?:或|及|和)銅[。.]?/gu)];
+  if(excluded.length!==1){result.invalid=true;return result;}
+  result.polarity+=1;
+ }
  // Repeated deposition every measured 1um is a temporal trigger, not an
  // inclusive maximum or one isolated cleaning. Whole numeric invariants
  // separately retain strict comparison and every repeated quantity.

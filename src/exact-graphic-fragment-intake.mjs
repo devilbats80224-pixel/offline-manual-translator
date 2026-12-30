@@ -24,6 +24,8 @@ const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 // Full-width display punctuation is equivalent for a reading target, but
 // genuine printed literal bytes remain untouched outside every exact frame.
 const literal=x=>x.replace(/[！-～]/gu,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0)).replace(/\s/gu,'');
+const occurrenceStarts=(text,part)=>{const positions=[];if(!part)return positions;for(let i=0;(i=text.indexOf(part,i))>=0;i+=part.length)positions.push(i);return positions;};
+const exactOccurrence=(f,source,target)=>{const a=occurrenceStarts(source,f.source),b=occurrenceStarts(target,f.target);if(f.occurrence===undefined)return a.length===1&&b.length===1&&a[0]===f.sourceRange[0]&&b[0]===f.targetRange[0];return Number.isSafeInteger(f.occurrence)&&f.occurrence>=0&&a.length>1&&a.length===b.length&&a[f.occurrence]===f.sourceRange[0]&&b[f.occurrence]===f.targetRange[0];};
 const range=(r,s)=>Array.isArray(r)&&r.length===2&&r.every(Number.isSafeInteger)&&r[0]>=0&&r[1]>r[0]&&r[1]<=s.length;
 const cut=(pixels,width,[l,t,r,b])=>{const w=r-l,result=new Uint8Array(w*(b-t)*4);for(let y=t;y<b;y++)result.set(pixels.subarray((y*width+l)*4,(y*width+r)*4),(y-t)*w*4);return result;};
 export function validateExactGraphicFragmentGroup(group,section,width,height){
@@ -34,8 +36,8 @@ export function validateExactGraphicFragmentGroup(group,section,width,height){
   let si=0,ti=0;const frames=[];
   for(const f of group.fragments){
    if(!range(f.sourceRange,source)||!range(f.targetRange,target)||f.sourceRange[0]<si||f.targetRange[0]<ti||!digest(f.frameRGBAsha)||
-      source.slice(...f.sourceRange)!==f.source||target.slice(...f.targetRange)!==f.target||source.indexOf(f.source)!==f.sourceRange[0]||source.lastIndexOf(f.source)!==f.sourceRange[0]||target.indexOf(f.target)!==f.targetRange[0]||target.lastIndexOf(f.target)!==f.targetRange[0]||shaText(f.source)!==f.sourceSHA||shaText(f.target)!==f.targetSHA||
-      f.source===f.target||! /\p{Script=Han}/u.test(f.target)||!printedNumericInvariant(f.source,f.target).exact||
+      source.slice(...f.sourceRange)!==f.source||target.slice(...f.targetRange)!==f.target||!exactOccurrence(f,source,target)||shaText(f.source)!==f.sourceSHA||shaText(f.target)!==f.targetSHA||
+      (f.preserveOriginal!==undefined&&f.preserveOriginal!==true)||(f.controlRole!==undefined&&f.controlRole!=='disabled-stippled')||f.source===f.target||! /\p{Script=Han}/u.test(f.target)||!printedNumericInvariant(f.source,f.target).exact||
       literal(source.slice(si,f.sourceRange[0]))!==literal(target.slice(ti,f.targetRange[0]))||
       !rect(f.framePixels,width,height)||!rect(f.sourcePixels,width,height)||!contains(f.framePixels,f.sourcePixels)||!Array.isArray(f.wordPixels)||!f.wordPixels.length||f.wordPixels.length>85||
       f.wordPixels.some((r,j)=>!rect(r,width,height)||!contains(f.sourcePixels,r)||f.wordPixels.slice(0,j).some(q=>overlap(q,r)))||
@@ -46,7 +48,8 @@ export function validateExactGraphicFragmentGroup(group,section,width,height){
  }catch{return null;}
 }
 // Pure source asset validation does not mint a runtime lease.
-export async function validateExactGraphicFragmentAsset(claim,section,pixels){
+export async function validateExactGraphicFragmentAsset(claim,section,pixels){return validateSourceAsset(claim,section,pixels,claim?.groups);}
+async function validateSourceAsset(claim,section,pixels,active){
  try{
   const {width,height,groups}=claim??{},n=width*height;
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||n>2_000_000||!(pixels instanceof Uint8Array||pixels instanceof Uint8ClampedArray)||pixels.length!==n*4||!digest(claim.rawImageSHA)||!Array.isArray(groups)||!groups.length||groups.length>24||claim.readingOnly!==true||claim.paintAuthority!==false||claim.saveAuthority!==false||claim.automaticStore!==false)return false;
@@ -55,8 +58,8 @@ export async function validateExactGraphicFragmentAsset(claim,section,pixels){
   for(let i=3;i<data.length;i+=4)if(data[i]!==255)return false;
   const frames=[],seen=new Set();
   for(const g of groups){
-   if(seen.has(g.ordinal)||!validateExactGraphicFragmentGroup(g,section,width,height))return false;seen.add(g.ordinal);
-   for(const f of g.fragments){if(frames.some(r=>overlap(r,f.framePixels))||await hash(cut(data,width,f.framePixels))!==f.frameRGBAsha)return false;frames.push(f.framePixels);}
+   if(seen.has(g.ordinal)||(active.includes(g)&&!validateExactGraphicFragmentGroup(g,section,width,height)))return false;seen.add(g.ordinal);
+   for(const f of g.fragments){if(!rect(f.framePixels,width,height)||frames.some(r=>overlap(r,f.framePixels))||await hash(cut(data,width,f.framePixels))!==f.frameRGBAsha)return false;frames.push(f.framePixels);}
   }
   return equal(section.lines,snapshot)&&equal(section.result,targets)&&equal(section.unresolved,flags)&&pixels.every((v,i)=>v===data[i]);
  }catch{return false;}
@@ -151,15 +154,35 @@ function readFragmentImagePixels(claim,image,createCanvas){
   return pixels;
  }catch{return null;}
 }
-function exactFragmentReadingCurrent(claim,section){
- return !!claim&&Array.isArray(claim.groups)&&claim.groups.length>0&&!section?.labelBoxes?.length&&!section?.imageAnchor&&!section?.publicImageSourceReadings?.length&&claim.groups.every(g=>validateExactGraphicFragmentGroup(g,section,claim.width,claim.height));
+function currentFragmentGroups(claim,section){
+ return !!claim&&Array.isArray(claim.groups)&&!section?.labelBoxes?.length&&!section?.imageAnchor&&!section?.publicImageSourceReadings?.length?claim.groups.filter(g=>validateExactGraphicFragmentGroup(g,section,claim.width,claim.height)):[];
 }
+function exactFragmentReadingCurrent(claim,section){return currentFragmentGroups(claim,section).length>0;}
 export function hasCurrentExactGraphicFragmentReading(edition,page,section){
  return hasExactGraphicFragmentPage(edition,page)&&catalogue.some(c=>c.edition===edition&&c.page===page&&exactFragmentReadingCurrent(c,section));
 }
-export async function decodeExactGraphicFragmentAsset({claim,section,image,current,createCanvas,canonical}={}){
+// Current ordinary visual evidence only: an independently reviewed whole
+// screenshot source may contain several independently painted fragments and
+// untouched printed literals. The actual fragment records carry exact
+// source owner geometry, unique occurrence, and protected local mask result.
+// No synthetic full-row stamp or native/Save authority is created.
+export function ordinaryExactGraphicFragmentCoverage({edition,page,rotation=0,section,layout}={}){
+ const result=new Map(),seen=new Set();try{if(!Array.isArray(layout)||!hasExactGraphicFragmentPage(edition,page))return result;
+  const sameRect=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((v,i)=>Number.isFinite(v)&&Number.isFinite(b[i])&&Math.abs(v-b[i])<1e-6)&&a[0]<a[2]&&a[1]<a[3];
+  for(const c of catalogue.filter(c=>c.edition===edition&&c.page===page&&c.rotation===rotation&&exactFragmentReadingCurrent(c,section))){
+   const [x0,y0,x1,y1]=c.anchor,project=([l,t,r,b])=>[x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)];
+   for(const g of c.groups){if(seen.has(g.ordinal)){result.delete(g.ordinal);continue;}seen.add(g.ordinal);const current=validateExactGraphicFragmentGroup(g,section,c.width,c.height);if(!current)continue;const actual=layout.filter(r=>r?.page===page&&r.sourceFragmentOnly===true&&r.sourceRowOrdinal===g.ordinal);
+    const placed=actual.length===g.fragments.length&&g.fragments.every((f,index)=>{const hits=actual.filter(r=>r.fragmentIndex===index);if(hits.length!==1)return false;const r=hits[0];return r.state==='ocr-image-text-replaced'&&r.source===f.source&&r.translation===f.target&&r.tightMask===true&&r.previewDraft===true&&(f.controlRole===undefined||r.sourceControlRole===f.controlRole)&&Number.isSafeInteger(r.sourceMaskPixels)&&r.sourceMaskPixels>0&&r.semanticApproved===false&&r.saveVerified===false&&sameRect(r.sourceBox,project(f.sourcePixels))&&sameRect(r.anchor,c.anchor)&&sameRect(r.box,r.box)&&r.box.every((v,i)=>i<2?v>=c.anchor[i]-1e-6:v<=c.anchor[i]+1e-6);});
+    result.set(g.ordinal,Object.freeze({...current,placed,anchor:c.anchor}));
+   }
+  }return result;
+ }catch{return new Map();}
+}
+export async function decodeExactGraphicFragmentAsset(args={}){return decodeFragmentAsset(args,false);}
+async function decodeFragmentAsset({claim,section,image,current,createCanvas,canonical}={},partial=false){
  try{
-  if(typeof current!=='function'||!current()||!exactFragmentReadingCurrent(claim,section))return null;
+  const groups=currentFragmentGroups(claim,section);
+  if(typeof current!=='function'||!current()||!groups.length||(!partial&&groups.length!==claim.groups.length)||(partial&&!catalogue.includes(claim)))return null;
   let pixels=readFragmentImagePixels(claim,image,createCanvas);if(!pixels||!current())return null;
   const raw=await hash(pixels);if(!current())return null;
   if(raw!==claim.rawImageSHA){
@@ -169,7 +192,7 @@ export async function decodeExactGraphicFragmentAsset({claim,section,image,curre
    const decoded=await canonical();if(!current()||!decoded||decoded.bitmap||!decoded.data)return null;
    pixels=readFragmentImagePixels(claim,decoded,undefined);
   }
-  return pixels&&current()&&await validateExactGraphicFragmentAsset(claim,section,pixels)&&current()?pixels:null;
+  return pixels&&current()&&await validateSourceAsset(claim,section,pixels,groups)&&current()?pixels:null;
  }catch{return null;}
 }
 function uniqueFragmentOwner(list,OPS,claim){
@@ -194,25 +217,26 @@ export async function prepareExactGraphicFragmentLease({edition,page,originalPag
   const lineValues=lines?.slice(),targetValues=result?.slice(),flagValues=unresolved?.slice();
   const refs=choices.map(c=>[c.operatorIndex,operatorList.argsArray[c.operatorIndex],operatorList.fnArray[c.operatorIndex]]);
   let valid=true;const live=()=>{try{return valid=valid&&current()===true&&section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===labelBoxes&&!section.imageAnchor&&section.publicImageSourceReadings===markers&&equal(lines,lineValues)&&equal(result,targetValues)&&equal(unresolved,flagValues)&&refs.every(([i,arg,op])=>operatorList.argsArray[i]===arg&&operatorList.fnArray[i]===op);}catch{return valid=false;}};
-  const rows=[];
+  const rows=[],heldFrames=[];
   for(const c of choices){
    if(!live())return null;
-   if(!exactFragmentReadingCurrent(c,section)){note('graphic-fragment-reading-held');continue;}
+   const groups=currentFragmentGroups(c,section);if(!groups.length){note('graphic-fragment-reading-held');continue;}
    const owner=uniqueFragmentOwner(operatorList,OPS,c);if(!owner){note('graphic-fragment-owner-held');continue;}
    const image=await artwork.read(owner.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,owner.name);
    if(!live())return null;
    if(!image){note('graphic-fragment-image-held');continue;}
-   const pixels=await decodeExactGraphicFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof readCanonicalSource==='function'?()=>{note('graphic-fragment-canonical-decode');return decodeCanonicalFragmentJpeg({source:readCanonicalSource(),edition,page,claim:c,current:live});}:undefined});
+   const pixels=await decodeFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof readCanonicalSource==='function'?()=>{note('graphic-fragment-canonical-decode');return decodeCanonicalFragmentJpeg({source:readCanonicalSource(),edition,page,claim:c,current:live});}:undefined},true);
    if(!live())return null;
    if(!pixels){note('graphic-fragment-asset-held');continue;}note('graphic-fragment-asset-current');
    const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
-   rows.push(...c.groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())}))));
+   heldFrames.push(...c.groups.filter(g=>!groups.includes(g)).flatMap(g=>g.fragments.map(f=>project(f.framePixels))));
+   rows.push(...groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,...(f.preserveOriginal===true?{preserveOriginal:true}:{}),...(f.controlRole?{controlRole:f.controlRole}:{}),box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())}))));
   }
   if(!rows.length||!live()||rows.some((r,i)=>rows.slice(0,i).some(q=>overlap(q.frame,r.frame))))return null;
   // Only current qualified fragments become drawable candidates. Retain the
   // entire other source owner rectangle as protected geometry, including
   // an independently held image; do not manufacture its reading/placement.
-  const sealed=Object.freeze(rows.map(q=>Object.freeze({...q,neighbors:Object.freeze([...rows.filter(r=>r!==q).map(r=>r.frame),...choices.filter(c=>!equal(c.anchor,q.figure)).map(c=>Object.freeze(c.anchor.slice()))]),paperWordFit:true})));
+  const sealed=Object.freeze(rows.map(q=>Object.freeze({...q,neighbors:Object.freeze([...rows.filter(r=>r!==q).map(r=>r.frame),...heldFrames,...choices.filter(c=>!equal(c.anchor,q.figure)).map(c=>Object.freeze(c.anchor.slice()))]),paperWordFit:true})));
   if(!live())return null;for(const fragment of sealed)exactFragmentRows.set(fragment,live);
   return Object.freeze({rows:sealed,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}

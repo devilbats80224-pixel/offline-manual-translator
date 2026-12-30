@@ -11,7 +11,7 @@ import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
-import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
+import {readPublisherShortLabelRelation,readPublisherCleanComparisonRole} from './publisher-short-labels-relations.mjs';
 
 const normal=s=>s.toLowerCase().replace(/\s+/gu,' ').trim();
 const compounds=new Map([['process chamber','製程腔室'],['source chamber','源腔室'],['vacuum chamber','真空腔室'],['load lock chamber','真空裝載室'],['transfer chamber','傳送腔室'],['degas chamber','除氣腔室'],['buffer chamber','緩衝腔室'],['preclean chamber','預清洗腔室'],['pre-clean chamber','預清洗腔室']]);
@@ -35,6 +35,7 @@ function printedChamberControls(source){
 function controlReadingRange(target,control){
  for(const p of [control,control.replace(/\bChamber\b/u,'腔室')])for(const [a,b] of ranges(target,p)){
   if(ranges(target,p).length!==1)continue;
+  if(control==='Start Chamber pump down'&&/開始腔室抽真空[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
   if(/^(?:」|”|")?[（(][^）)\r\n]{0,40}腔室[^）)\r\n]{0,40}[）)]/u.test(target.slice(b))||control==='Chamber Service'&&/腔室服務[（(]$/u.test(target.slice(0,a))&&/^[）)]/u.test(target.slice(b)))return {a,b,text:control};
  }
  return null;
@@ -261,6 +262,9 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ const comparison=readPublisherCleanComparisonRole(source,readingOptions.nativePageLines);
+ if(comparison&&((source==='PROCESSED INDUCED RESIDUE'&&target==='加工性驅動的駐肃邃')||(/^before$/iu.test(source)&&target==='之前')||(/^after$/iu.test(source)&&target==='之後'))&&!([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:before|after|residue|processed|induced)\b/iu.test(k)))))return comparison;
+
  // A closed source-qualified maintenance heading is not an adjective.
  // Repair only the demonstrated stale literal reading, not alternate fluent
  // terminology or a user's explicitly chosen scoped translation.

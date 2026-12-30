@@ -239,6 +239,297 @@
             "frameRGBAsha": "4a3334026d405f1d8075d0cded38033a2bd14526bfe9a200ac59477f41d5a4e1"
           }
         ]
+      },
+      {
+        "ordinal": 0,
+        "sourceSHA": "4d07a492a858c14f97aa91f9bc274ea0d04a0512308219471b4b106a75dd6f2e",
+        "targetSHA": "4dda1fd48742d15f0bc6064e5066d77d9cc882e57ef66b946ff1ff788aa2ba09",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              29,
+              84,
+              48
+            ],
+            "sourcePixels": [
+              27,
+              32,
+              81,
+              47
+            ],
+            "wordPixels": [
+              [
+                27,
+                32,
+                81,
+                47
+              ]
+            ],
+            "frameRGBAsha": "8fc17ec686d4ee4a590f2a506f6e72d0dccf40bbdff7147cd9176891a258b4c7",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              29,
+              162,
+              48
+            ],
+            "sourcePixels": [
+              122,
+              32,
+              158,
+              46
+            ],
+            "wordPixels": [
+              [
+                122,
+                32,
+                158,
+                46
+              ]
+            ],
+            "frameRGBAsha": "fd5557ac20c5e28aba9a8231e2970adfdc9d1b7fae685fda8be64577ff5c601d"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              29,
+              235,
+              48
+            ],
+            "sourcePixels": [
+              197,
+              32,
+              233,
+              47
+            ],
+            "wordPixels": [
+              [
+                197,
+                32,
+                233,
+                47
+              ]
+            ],
+            "frameRGBAsha": "63533cd80d5259d045ac4aef43f61f568d8bf8a0b04b3c0c8b4424ae8fda57d8"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "occurrence": 0,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              29,
+              313,
+              48
+            ],
+            "sourcePixels": [
+              264,
+              32,
+              310,
+              46
+            ],
+            "wordPixels": [
+              [
+                264,
+                32,
+                310,
+                46
+              ]
+            ],
+            "frameRGBAsha": "c104ca9b46a89c5faf32c38f468de45cae3f4c5fe72ff31c13ca2e4ee4374a17"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              29,
+              589,
+              48
+            ],
+            "sourcePixels": [
+              550,
+              32,
+              587,
+              47
+            ],
+            "wordPixels": [
+              [
+                550,
+                32,
+                587,
+                47
+              ]
+            ],
+            "frameRGBAsha": "05d95211e82526667d5e87852e1eb2f59680a0a59587a9ba02a8a482afbab0c9",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              29,
+              658,
+              48
+            ],
+            "sourcePixels": [
+              617,
+              32,
+              653,
+              46
+            ],
+            "wordPixels": [
+              [
+                617,
+                32,
+                653,
+                46
+              ]
+            ],
+            "frameRGBAsha": "d418c78e644dce7ef99b5ad849440648e9309bbf10610e2828a64950374c80f5"
+          },
+          {
+            "source": "Size",
+            "target": "尺寸",
+            "sourceRange": [
+              65,
+              69
+            ],
+            "targetRange": [
+              34,
+              36
+            ],
+            "sourceSHA": "1af851907331c0ed99e7c63b4e55df808bc5fc4c990a1cf80ca8c0f76daf1f3b",
+            "targetSHA": "246df7d8db841735af67be0ad56a5b830a2d2438b3d4284e3321b0512baf62fa",
+            "framePixels": [
+              741,
+              30,
+              778,
+              49
+            ],
+            "sourcePixels": [
+              746,
+              33,
+              775,
+              47
+            ],
+            "wordPixels": [
+              [
+                746,
+                33,
+                775,
+                47
+              ]
+            ],
+            "frameRGBAsha": "5ad4e179c692380ae5a1784da4c569f90ed760ad19dcb8a2d263411d4bd91a31"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              72,
+              77
+            ],
+            "targetRange": [
+              37,
+              39
+            ],
+            "occurrence": 1,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              782,
+              30,
+              824,
+              49
+            ],
+            "sourcePixels": [
+              785,
+              33,
+              821,
+              47
+            ],
+            "wordPixels": [
+              [
+                785,
+                33,
+                821,
+                47
+              ]
+            ],
+            "frameRGBAsha": "fc8c68eea07be3ce2270d5e21ab1c11693116b1d6fef48fa1fa4c36eff9dbb47"
+          }
+        ]
       }
     ],
     "readingOnly": true,
@@ -978,6 +1269,224 @@
             "frameRGBAsha": "ffdf32877f8dd2e4612aa8a46a2e5e10f2e2545cb0f638a708c857b4ff0c5a62"
           }
         ]
+      },
+      {
+        "ordinal": 1,
+        "sourceSHA": "836fd5c081b14e46f51254f9273a1e2b229b1648af7c29327193d9bf20ab6760",
+        "targetSHA": "08e403b73543ffc1ae8c34b5d57f3ab9ff5a9468993f033d4d84884672a3db1d",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              27,
+              84,
+              46
+            ],
+            "sourcePixels": [
+              27,
+              30,
+              81,
+              45
+            ],
+            "wordPixels": [
+              [
+                27,
+                30,
+                81,
+                45
+              ]
+            ],
+            "frameRGBAsha": "36aadc90021d9ef8f2dfae1a69b3e5525bf67e797f4a7bcd7bea03afa331d08e"
+          },
+          {
+            "source": "Cancel",
+            "target": "取消",
+            "sourceRange": [
+              9,
+              15
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "19766ed6ccb2f4a32778eed80d1928d2c87a18d7c275ccb163ec6709d3eb2e27",
+            "targetSHA": "2cd0f3be8738a86cede1a1452f874f31d569864bbb00cacd4130990f4610cb5c",
+            "framePixels": [
+              105,
+              27,
+              166,
+              46
+            ],
+            "sourcePixels": [
+              112,
+              30,
+              164,
+              44
+            ],
+            "wordPixels": [
+              [
+                112,
+                30,
+                164,
+                44
+              ]
+            ],
+            "frameRGBAsha": "9ae47e8c00bd2755e28c0d09ee54fb9804cb61a0c7e4d8fe26b5f39c5c4dc2c6"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              18,
+              22
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              27,
+              235,
+              46
+            ],
+            "sourcePixels": [
+              197,
+              30,
+              233,
+              45
+            ],
+            "wordPixels": [
+              [
+                197,
+                30,
+                233,
+                45
+              ]
+            ],
+            "frameRGBAsha": "e3ac83ac6f448ac92682e65b2b53f887a06110954f5c4783d7da7db2859a15cc"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              25,
+              30
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              27,
+              313,
+              46
+            ],
+            "sourcePixels": [
+              264,
+              30,
+              310,
+              44
+            ],
+            "wordPixels": [
+              [
+                264,
+                30,
+                310,
+                44
+              ]
+            ],
+            "frameRGBAsha": "763fc6d12d007cdddd6efebd75abd7408bc5e9998ede0ced4008d69bb02288ab"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              53,
+              57
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              27,
+              589,
+              46
+            ],
+            "sourcePixels": [
+              550,
+              30,
+              587,
+              45
+            ],
+            "wordPixels": [
+              [
+                550,
+                30,
+                587,
+                45
+              ]
+            ],
+            "frameRGBAsha": "f304526749ec3254df5f38fe0c8ba723fdef9328496f2bfd55d1ea4059be637f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              60,
+              64
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              27,
+              658,
+              46
+            ],
+            "sourcePixels": [
+              617,
+              30,
+              653,
+              44
+            ],
+            "wordPixels": [
+              [
+                617,
+                30,
+                653,
+                44
+              ]
+            ],
+            "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
+          }
+        ]
       }
     ],
     "readingOnly": true,
@@ -1503,6 +2012,225 @@
             "frameRGBAsha": "2eb137e124f99bdbacce76c181769bafcac4b8018a9d91a04eb00f63390e5126"
           }
         ]
+      },
+      {
+        "ordinal": 12,
+        "sourceSHA": "5cc352aa60788e435365d1d3285b61822381b1fbae825f6aaf265e1a975c423e",
+        "targetSHA": "6950d77d273189b541a893ec9823338ed555563cbe2212e774b8136587c892ad",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              29,
+              84,
+              48
+            ],
+            "sourcePixels": [
+              27,
+              32,
+              81,
+              47
+            ],
+            "wordPixels": [
+              [
+                27,
+                32,
+                81,
+                47
+              ]
+            ],
+            "frameRGBAsha": "e74366a443fc8775127bb935c04b2beac601ac6de8b6e295166afe0fd7f0902f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              29,
+              162,
+              48
+            ],
+            "sourcePixels": [
+              122,
+              32,
+              158,
+              46
+            ],
+            "wordPixels": [
+              [
+                122,
+                32,
+                158,
+                46
+              ]
+            ],
+            "frameRGBAsha": "5fe49f4da88a55b8e4fb5f5b1f7294dfa754da86805ef02bc94b49894e7c589d"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              29,
+              235,
+              48
+            ],
+            "sourcePixels": [
+              197,
+              32,
+              233,
+              47
+            ],
+            "wordPixels": [
+              [
+                197,
+                32,
+                233,
+                47
+              ]
+            ],
+            "frameRGBAsha": "fb122b7708114900004466165cfc8d2dfa7cf14b1b18aa1edf6952bb9de1bb32"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              29,
+              313,
+              48
+            ],
+            "sourcePixels": [
+              264,
+              32,
+              310,
+              46
+            ],
+            "wordPixels": [
+              [
+                264,
+                32,
+                310,
+                46
+              ]
+            ],
+            "frameRGBAsha": "0fe710bff6fb701724a5df2d5d1d083fff222be4e99bb31d9a991249dd655307"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              29,
+              589,
+              48
+            ],
+            "sourcePixels": [
+              550,
+              32,
+              587,
+              47
+            ],
+            "wordPixels": [
+              [
+                550,
+                32,
+                587,
+                47
+              ]
+            ],
+            "frameRGBAsha": "a261874bda6854248e8fc3c90cfc55e7345268536bab660a880f8cb10588bdc5",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              29,
+              658,
+              48
+            ],
+            "sourcePixels": [
+              617,
+              32,
+              653,
+              46
+            ],
+            "wordPixels": [
+              [
+                617,
+                32,
+                653,
+                46
+              ]
+            ],
+            "frameRGBAsha": "86192aee222f9f4dd906a5951e172c2e02a98c8f25a2dbe8ed450915e7aee28f"
+          }
+        ]
       }
     ],
     "readingOnly": true,
@@ -1755,6 +2483,225 @@
               ]
             ],
             "frameRGBAsha": "c34201a430f0d4bbdeaa966f9629452ec3e788851799b4c6157a729c4fd5b5f8"
+          }
+        ]
+      },
+      {
+        "ordinal": 1,
+        "sourceSHA": "5cc352aa60788e435365d1d3285b61822381b1fbae825f6aaf265e1a975c423e",
+        "targetSHA": "6950d77d273189b541a893ec9823338ed555563cbe2212e774b8136587c892ad",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              27,
+              84,
+              46
+            ],
+            "sourcePixels": [
+              27,
+              30,
+              81,
+              45
+            ],
+            "wordPixels": [
+              [
+                27,
+                30,
+                81,
+                45
+              ]
+            ],
+            "frameRGBAsha": "cb6005f826fa1a24352ec58184e90504a22f1656b74bfb82f30dd919cbd9dc7e",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              27,
+              162,
+              46
+            ],
+            "sourcePixels": [
+              122,
+              30,
+              158,
+              44
+            ],
+            "wordPixels": [
+              [
+                122,
+                30,
+                158,
+                44
+              ]
+            ],
+            "frameRGBAsha": "6cbe9684efda02fb6b6cf2977850cce8ef782c1e7c0d2854ff0f9f7c9b2d93a2"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              27,
+              235,
+              46
+            ],
+            "sourcePixels": [
+              197,
+              30,
+              233,
+              45
+            ],
+            "wordPixels": [
+              [
+                197,
+                30,
+                233,
+                45
+              ]
+            ],
+            "frameRGBAsha": "e3ac83ac6f448ac92682e65b2b53f887a06110954f5c4783d7da7db2859a15cc"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              27,
+              313,
+              46
+            ],
+            "sourcePixels": [
+              264,
+              30,
+              310,
+              44
+            ],
+            "wordPixels": [
+              [
+                264,
+                30,
+                310,
+                44
+              ]
+            ],
+            "frameRGBAsha": "763fc6d12d007cdddd6efebd75abd7408bc5e9998ede0ced4008d69bb02288ab"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              27,
+              589,
+              46
+            ],
+            "sourcePixels": [
+              550,
+              30,
+              587,
+              45
+            ],
+            "wordPixels": [
+              [
+                550,
+                30,
+                587,
+                45
+              ]
+            ],
+            "frameRGBAsha": "f304526749ec3254df5f38fe0c8ba723fdef9328496f2bfd55d1ea4059be637f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              27,
+              658,
+              46
+            ],
+            "sourcePixels": [
+              617,
+              30,
+              653,
+              44
+            ],
+            "wordPixels": [
+              [
+                617,
+                30,
+                653,
+                44
+              ]
+            ],
+            "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
         ]
       }
@@ -2415,6 +3362,225 @@
             "frameRGBAsha": "41efc07c0e665f337a09fad58b96f4ca72c312e0657a053ecae9d6dd79655c84"
           }
         ]
+      },
+      {
+        "ordinal": 1,
+        "sourceSHA": "5cc352aa60788e435365d1d3285b61822381b1fbae825f6aaf265e1a975c423e",
+        "targetSHA": "6950d77d273189b541a893ec9823338ed555563cbe2212e774b8136587c892ad",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              27,
+              84,
+              46
+            ],
+            "sourcePixels": [
+              27,
+              30,
+              81,
+              45
+            ],
+            "wordPixels": [
+              [
+                27,
+                30,
+                81,
+                45
+              ]
+            ],
+            "frameRGBAsha": "cb6005f826fa1a24352ec58184e90504a22f1656b74bfb82f30dd919cbd9dc7e",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              27,
+              162,
+              46
+            ],
+            "sourcePixels": [
+              122,
+              30,
+              158,
+              44
+            ],
+            "wordPixels": [
+              [
+                122,
+                30,
+                158,
+                44
+              ]
+            ],
+            "frameRGBAsha": "6cbe9684efda02fb6b6cf2977850cce8ef782c1e7c0d2854ff0f9f7c9b2d93a2"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              27,
+              235,
+              46
+            ],
+            "sourcePixels": [
+              197,
+              30,
+              233,
+              45
+            ],
+            "wordPixels": [
+              [
+                197,
+                30,
+                233,
+                45
+              ]
+            ],
+            "frameRGBAsha": "e3ac83ac6f448ac92682e65b2b53f887a06110954f5c4783d7da7db2859a15cc"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              27,
+              313,
+              46
+            ],
+            "sourcePixels": [
+              264,
+              30,
+              310,
+              44
+            ],
+            "wordPixels": [
+              [
+                264,
+                30,
+                310,
+                44
+              ]
+            ],
+            "frameRGBAsha": "763fc6d12d007cdddd6efebd75abd7408bc5e9998ede0ced4008d69bb02288ab"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              27,
+              589,
+              46
+            ],
+            "sourcePixels": [
+              550,
+              30,
+              587,
+              45
+            ],
+            "wordPixels": [
+              [
+                550,
+                30,
+                587,
+                45
+              ]
+            ],
+            "frameRGBAsha": "f304526749ec3254df5f38fe0c8ba723fdef9328496f2bfd55d1ea4059be637f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              27,
+              658,
+              46
+            ],
+            "sourcePixels": [
+              617,
+              30,
+              653,
+              44
+            ],
+            "wordPixels": [
+              [
+                617,
+                30,
+                653,
+                44
+              ]
+            ],
+            "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
+          }
+        ]
       }
     ],
     "readingOnly": true,
@@ -2889,6 +4055,225 @@
               ]
             ],
             "frameRGBAsha": "8a994ff03526f740f7f27259f106d698cf1b01562085d39f9b50bfa0a6cfc268"
+          }
+        ]
+      },
+      {
+        "ordinal": 1,
+        "sourceSHA": "5cc352aa60788e435365d1d3285b61822381b1fbae825f6aaf265e1a975c423e",
+        "targetSHA": "6950d77d273189b541a893ec9823338ed555563cbe2212e774b8136587c892ad",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              27,
+              84,
+              46
+            ],
+            "sourcePixels": [
+              27,
+              30,
+              81,
+              45
+            ],
+            "wordPixels": [
+              [
+                27,
+                30,
+                81,
+                45
+              ]
+            ],
+            "frameRGBAsha": "cb6005f826fa1a24352ec58184e90504a22f1656b74bfb82f30dd919cbd9dc7e",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              27,
+              162,
+              46
+            ],
+            "sourcePixels": [
+              122,
+              30,
+              158,
+              44
+            ],
+            "wordPixels": [
+              [
+                122,
+                30,
+                158,
+                44
+              ]
+            ],
+            "frameRGBAsha": "6cbe9684efda02fb6b6cf2977850cce8ef782c1e7c0d2854ff0f9f7c9b2d93a2"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              27,
+              235,
+              46
+            ],
+            "sourcePixels": [
+              197,
+              30,
+              233,
+              45
+            ],
+            "wordPixels": [
+              [
+                197,
+                30,
+                233,
+                45
+              ]
+            ],
+            "frameRGBAsha": "e3ac83ac6f448ac92682e65b2b53f887a06110954f5c4783d7da7db2859a15cc"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              27,
+              313,
+              46
+            ],
+            "sourcePixels": [
+              264,
+              30,
+              310,
+              44
+            ],
+            "wordPixels": [
+              [
+                264,
+                30,
+                310,
+                44
+              ]
+            ],
+            "frameRGBAsha": "763fc6d12d007cdddd6efebd75abd7408bc5e9998ede0ced4008d69bb02288ab"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              27,
+              589,
+              46
+            ],
+            "sourcePixels": [
+              550,
+              30,
+              587,
+              45
+            ],
+            "wordPixels": [
+              [
+                550,
+                30,
+                587,
+                45
+              ]
+            ],
+            "frameRGBAsha": "f304526749ec3254df5f38fe0c8ba723fdef9328496f2bfd55d1ea4059be637f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              27,
+              658,
+              46
+            ],
+            "sourcePixels": [
+              617,
+              30,
+              653,
+              44
+            ],
+            "wordPixels": [
+              [
+                617,
+                30,
+                653,
+                44
+              ]
+            ],
+            "frameRGBAsha": "5bdc2c59df6315550d2d020fedb2ddfb2fb7dcb5b1e70a5ae84e569395eec987"
           }
         ]
       }
@@ -3488,6 +4873,225 @@
             "frameRGBAsha": "f8334b9ecdf93ccc056e43c0d273375d188b95b2dc8acadc014c23b13d82bd4d"
           }
         ]
+      },
+      {
+        "ordinal": 1,
+        "sourceSHA": "5cc352aa60788e435365d1d3285b61822381b1fbae825f6aaf265e1a975c423e",
+        "targetSHA": "6950d77d273189b541a893ec9823338ed555563cbe2212e774b8136587c892ad",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              29,
+              84,
+              48
+            ],
+            "sourcePixels": [
+              27,
+              32,
+              81,
+              47
+            ],
+            "wordPixels": [
+              [
+                27,
+                32,
+                81,
+                47
+              ]
+            ],
+            "frameRGBAsha": "e74366a443fc8775127bb935c04b2beac601ac6de8b6e295166afe0fd7f0902f",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              29,
+              162,
+              48
+            ],
+            "sourcePixels": [
+              122,
+              32,
+              158,
+              46
+            ],
+            "wordPixels": [
+              [
+                122,
+                32,
+                158,
+                46
+              ]
+            ],
+            "frameRGBAsha": "5fe49f4da88a55b8e4fb5f5b1f7294dfa754da86805ef02bc94b49894e7c589d"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              29,
+              235,
+              48
+            ],
+            "sourcePixels": [
+              197,
+              32,
+              233,
+              47
+            ],
+            "wordPixels": [
+              [
+                197,
+                32,
+                233,
+                47
+              ]
+            ],
+            "frameRGBAsha": "fb122b7708114900004466165cfc8d2dfa7cf14b1b18aa1edf6952bb9de1bb32"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              29,
+              313,
+              48
+            ],
+            "sourcePixels": [
+              264,
+              32,
+              310,
+              46
+            ],
+            "wordPixels": [
+              [
+                264,
+                32,
+                310,
+                46
+              ]
+            ],
+            "frameRGBAsha": "0fe710bff6fb701724a5df2d5d1d083fff222be4e99bb31d9a991249dd655307"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              29,
+              589,
+              48
+            ],
+            "sourcePixels": [
+              550,
+              32,
+              587,
+              47
+            ],
+            "wordPixels": [
+              [
+                550,
+                32,
+                587,
+                47
+              ]
+            ],
+            "frameRGBAsha": "a261874bda6854248e8fc3c90cfc55e7345268536bab660a880f8cb10588bdc5",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              29,
+              658,
+              48
+            ],
+            "sourcePixels": [
+              617,
+              32,
+              653,
+              46
+            ],
+            "wordPixels": [
+              [
+                617,
+                32,
+                653,
+                46
+              ]
+            ],
+            "frameRGBAsha": "86192aee222f9f4dd906a5951e172c2e02a98c8f25a2dbe8ed450915e7aee28f"
+          }
+        ]
       }
     ],
     "readingOnly": true,
@@ -3997,5 +5601,629 @@
     "paintAuthority": false,
     "automaticStore": false,
     "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 6,
+    "anchor": [
+      90.0000153,
+      386.7627734,
+      521.9727372,
+      704.2627564
+    ],
+    "width": 1124,
+    "height": 826,
+    "rawImageSHA": "c4866951b63db5d4093bf0fc1ac38929532250ed018e203205dd429b973b50ba",
+    "rotation": 0,
+    "operatorIndex": 192,
+    "groups": [
+      {
+        "ordinal": 1,
+        "sourceSHA": "4d07a492a858c14f97aa91f9bc274ea0d04a0512308219471b4b106a75dd6f2e",
+        "targetSHA": "4dda1fd48742d15f0bc6064e5066d77d9cc882e57ef66b946ff1ff788aa2ba09",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              29,
+              84,
+              48
+            ],
+            "sourcePixels": [
+              27,
+              32,
+              81,
+              47
+            ],
+            "wordPixels": [
+              [
+                27,
+                32,
+                81,
+                47
+              ]
+            ],
+            "frameRGBAsha": "7be055582ad405ff02de55b22f2d23be5b62ace8c4fc025d3ccbbb3cf5698133",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              29,
+              162,
+              48
+            ],
+            "sourcePixels": [
+              122,
+              32,
+              158,
+              46
+            ],
+            "wordPixels": [
+              [
+                122,
+                32,
+                158,
+                46
+              ]
+            ],
+            "frameRGBAsha": "408bc824972c7e6ec3137e35967f9796d8240b945a250ff3b8ff79b22befc949"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              29,
+              235,
+              48
+            ],
+            "sourcePixels": [
+              197,
+              32,
+              233,
+              47
+            ],
+            "wordPixels": [
+              [
+                197,
+                32,
+                233,
+                47
+              ]
+            ],
+            "frameRGBAsha": "731edb4ea381ef0ba5b8a66a6cf81b2a8708d5abdde1078b8945ae06d577131b"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "occurrence": 0,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              29,
+              313,
+              48
+            ],
+            "sourcePixels": [
+              264,
+              32,
+              310,
+              46
+            ],
+            "wordPixels": [
+              [
+                264,
+                32,
+                310,
+                46
+              ]
+            ],
+            "frameRGBAsha": "568b1dc3e29999bfa644eedc0e4a8f46df6b9333fe224589d558659366d15bcf"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              29,
+              589,
+              48
+            ],
+            "sourcePixels": [
+              550,
+              32,
+              587,
+              47
+            ],
+            "wordPixels": [
+              [
+                550,
+                32,
+                587,
+                47
+              ]
+            ],
+            "frameRGBAsha": "37257d4cdc45c0c474b3b9e84dcf8de5f6163f133da4a7a3e9c9c19d6422026d",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              29,
+              658,
+              48
+            ],
+            "sourcePixels": [
+              617,
+              32,
+              653,
+              46
+            ],
+            "wordPixels": [
+              [
+                617,
+                32,
+                653,
+                46
+              ]
+            ],
+            "frameRGBAsha": "5c8814bbdeb21105a9d48b790daabfe4df4401e96d28140e81cd1efa409cdf76"
+          },
+          {
+            "source": "Size",
+            "target": "尺寸",
+            "sourceRange": [
+              65,
+              69
+            ],
+            "targetRange": [
+              34,
+              36
+            ],
+            "sourceSHA": "1af851907331c0ed99e7c63b4e55df808bc5fc4c990a1cf80ca8c0f76daf1f3b",
+            "targetSHA": "246df7d8db841735af67be0ad56a5b830a2d2438b3d4284e3321b0512baf62fa",
+            "framePixels": [
+              739,
+              28,
+              777,
+              46
+            ],
+            "sourcePixels": [
+              744,
+              31,
+              772,
+              44
+            ],
+            "wordPixels": [
+              [
+                744,
+                31,
+                772,
+                44
+              ]
+            ],
+            "frameRGBAsha": "e1124e5ec3ffb406fd7f4903d1568573636c0a2d53accdca78afaeac7d2c1c1e"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              72,
+              77
+            ],
+            "targetRange": [
+              37,
+              39
+            ],
+            "occurrence": 1,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              778,
+              28,
+              821,
+              46
+            ],
+            "sourcePixels": [
+              780,
+              31,
+              815,
+              44
+            ],
+            "wordPixels": [
+              [
+                780,
+                31,
+                815,
+                44
+              ]
+            ],
+            "frameRGBAsha": "65f2a0d5b8559633dbcede88fa2b8ef77e457b02939c179b4d5a41b77a262133"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "automaticStore": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 8,
+    "anchor": [
+      89.9999924,
+      363.5045065,
+      521.9999581,
+      673.1044922
+    ],
+    "width": 1152,
+    "height": 826,
+    "rawImageSHA": "da046996ee98074b35262e99a70fb25bb7cbcd7028f2b06a7e5434ee34441419",
+    "rotation": 0,
+    "operatorIndex": 184,
+    "groups": [
+      {
+        "ordinal": 0,
+        "sourceSHA": "4d07a492a858c14f97aa91f9bc274ea0d04a0512308219471b4b106a75dd6f2e",
+        "targetSHA": "4dda1fd48742d15f0bc6064e5066d77d9cc882e57ef66b946ff1ff788aa2ba09",
+        "fragments": [
+          {
+            "source": "Accept",
+            "target": "確認",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "89713b9c9c1b8f659c9f49db25e4a47886dd673fee248c3f650391f09a759cef",
+            "targetSHA": "dce52f3e11196e3d4d7c5364486148b9801492d2db666de610cf036ecb5ca076",
+            "framePixels": [
+              22,
+              29,
+              84,
+              48
+            ],
+            "sourcePixels": [
+              27,
+              32,
+              81,
+              47
+            ],
+            "wordPixels": [
+              [
+                27,
+                32,
+                81,
+                47
+              ]
+            ],
+            "frameRGBAsha": "df6f82e72faa7c3769e28c2a2ed31b7a865d3dc781339eb6774c1c6b39f5e1a8",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              9,
+              13
+            ],
+            "targetRange": [
+              3,
+              5
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              116,
+              29,
+              162,
+              48
+            ],
+            "sourcePixels": [
+              122,
+              32,
+              158,
+              46
+            ],
+            "wordPixels": [
+              [
+                122,
+                32,
+                158,
+                46
+              ]
+            ],
+            "frameRGBAsha": "53c641a890317cc96d1262655467e97ebd567dba5f9dc0bcd27b85dfd398b4d2"
+          },
+          {
+            "source": "Help",
+            "target": "說明",
+            "sourceRange": [
+              16,
+              20
+            ],
+            "targetRange": [
+              6,
+              8
+            ],
+            "sourceSHA": "b79cac926e0b2e347e72cc91d5174037c9e17ae7733fd7bdb570f71b10cd7bfc",
+            "targetSHA": "6d3c9336bf4ca6ef1b3e76af9493ba892eb3adf93cae8792ee3d8bea93447e92",
+            "framePixels": [
+              191,
+              29,
+              235,
+              48
+            ],
+            "sourcePixels": [
+              197,
+              32,
+              233,
+              47
+            ],
+            "wordPixels": [
+              [
+                197,
+                32,
+                233,
+                47
+              ]
+            ],
+            "frameRGBAsha": "34f7bf79a01f3f9ce9f73c03f7ba96808d20e535587dc5410fc060291148fb2a"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              23,
+              28
+            ],
+            "targetRange": [
+              9,
+              11
+            ],
+            "occurrence": 0,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              259,
+              29,
+              313,
+              48
+            ],
+            "sourcePixels": [
+              264,
+              32,
+              310,
+              46
+            ],
+            "wordPixels": [
+              [
+                264,
+                32,
+                310,
+                46
+              ]
+            ],
+            "frameRGBAsha": "607efe955b030c5f4b19d45bb0110650105bfa9b9286ba5d04428e40576b01f3"
+          },
+          {
+            "source": "Stop",
+            "target": "停止",
+            "sourceRange": [
+              51,
+              55
+            ],
+            "targetRange": [
+              28,
+              30
+            ],
+            "sourceSHA": "cae7d57bc067a514b8e34c9589631a95c7dc051638ddd2a190773269279a99df",
+            "targetSHA": "ca4d973c0b006b758c0766235c74abca876c5c7842200234aebb2af0fa69a7c4",
+            "framePixels": [
+              546,
+              29,
+              589,
+              48
+            ],
+            "sourcePixels": [
+              550,
+              32,
+              587,
+              47
+            ],
+            "wordPixels": [
+              [
+                550,
+                32,
+                587,
+                47
+              ]
+            ],
+            "frameRGBAsha": "112582798a9be3fa9a192ebef2f0d6e910c025b66a0b83aaeb56197b171586a0",
+            "controlRole": "disabled-stippled"
+          },
+          {
+            "source": "Misc",
+            "target": "其他",
+            "sourceRange": [
+              58,
+              62
+            ],
+            "targetRange": [
+              31,
+              33
+            ],
+            "sourceSHA": "048cb0a340e5e54a7833ae8e933c5d7248fde422c92ec8ca5484cd1eeb2cc1c7",
+            "targetSHA": "d2909f1647e7c891a8282759b2eaa961e84620ff04cda7b8b5478cb540d74fa4",
+            "framePixels": [
+              612,
+              29,
+              658,
+              48
+            ],
+            "sourcePixels": [
+              617,
+              32,
+              653,
+              46
+            ],
+            "wordPixels": [
+              [
+                617,
+                32,
+                653,
+                46
+              ]
+            ],
+            "frameRGBAsha": "ee5ca1a3a0e41f75fb45002515f7aa31476336cad35387794e6aba7832224beb"
+          },
+          {
+            "source": "Size",
+            "target": "尺寸",
+            "sourceRange": [
+              65,
+              69
+            ],
+            "targetRange": [
+              34,
+              36
+            ],
+            "sourceSHA": "1af851907331c0ed99e7c63b4e55df808bc5fc4c990a1cf80ca8c0f76daf1f3b",
+            "targetSHA": "246df7d8db841735af67be0ad56a5b830a2d2438b3d4284e3321b0512baf62fa",
+            "framePixels": [
+              741,
+              30,
+              778,
+              49
+            ],
+            "sourcePixels": [
+              746,
+              33,
+              775,
+              47
+            ],
+            "wordPixels": [
+              [
+                746,
+                33,
+                775,
+                47
+              ]
+            ],
+            "frameRGBAsha": "7c6e83cfb02eb4f6dd29a599a702c3d207accb145eca2a766124aa5c8b5da771"
+          },
+          {
+            "source": "Print",
+            "target": "列印",
+            "sourceRange": [
+              72,
+              77
+            ],
+            "targetRange": [
+              37,
+              39
+            ],
+            "occurrence": 1,
+            "sourceSHA": "df0fe79898ef413ea686b3c25368cff678815b14862c796aa366ca40bdb547c7",
+            "targetSHA": "b84e8ace1452aacb43c6ae8425d838ce2869f923a9d28664102424900ad01c8c",
+            "framePixels": [
+              782,
+              30,
+              824,
+              49
+            ],
+            "sourcePixels": [
+              785,
+              33,
+              821,
+              47
+            ],
+            "wordPixels": [
+              [
+                785,
+                33,
+                821,
+                47
+              ]
+            ],
+            "frameRGBAsha": "da4c7417fb27d352dc00d2755e7e0827da4339bdf2a88103a832ca566afab2ab"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "automaticStore": false
   }
 ]

@@ -3225,7 +3225,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             };
             const highPlane=maskFor(context,pv,[x,y,X0,Y0]),hostPlane=maskFor(sourceCanvas.getContext('2d',{willReadFrequently:true}),canvasViewport,region);
             const pairCurrent=()=>sourceCanvas===directCanvases[0]&&highPlane.current()&&hostPlane.current()&&draftCurrent()&&highPlane.current()&&hostPlane.current();
-            const graphicKey=JSON.stringify([source,translation,sourceKind,paperWordFit,box,figure,draftFrame,draftWords,draftNeighbors,rect,draftProtected,region,highPlane.origin,hostPlane.origin,highPlane.args.frame,highPlane.args.source,highPlane.args.words,hostPlane.args.frame,hostPlane.args.source,hostPlane.args.words]);
+            const graphicKey=JSON.stringify([source,translation,sourceKind,paperWordFit,exactSourceFragment?.controlRole??null,box,figure,draftFrame,draftWords,draftNeighbors,rect,draftProtected,region,highPlane.origin,hostPlane.origin,highPlane.args.frame,highPlane.args.source,highPlane.args.words,hostPlane.args.frame,hostPlane.args.source,hostPlane.args.words]);
             if(!basePreviewOnly&&!graphicOwnerReuseAttempted&&graphicReuseContext&&sourcePlaneReuse){graphicOwnerReuseAttempted=true;const lease=sourcePlaneReuse.graphicLease();if(lease)graphicOwnerReuse=previewGraphicOwners.take({...graphicReuseContext,plane:lease});else previewGraphicOwners.clear();}
             const reused=graphicOwnerReuse&&ownerTarget.canvas===directCanvases[1]?graphicOwnerReuse.read({key:graphicKey,region,high:highPlane.args.pixels,current:pairCurrent,after:ownerTarget.canvas}):null;
             const masks=reused?null:proveOwnedGraphicMaskPair({high:highPlane,host:hostPlane,sourceBox:box,wordBoxes:draftWords,frameBox:rect,current:pairCurrent});
@@ -3237,7 +3237,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const origin=reused?.source??host.value.original,actualBefore=ownerTarget.getImageData(region[0],region[1],rw,rh).data;
             let validSource=true;const fixedSource=()=>sourceCanvas===directCanvases[0]&&highPlane.current()&&hostPlane.current(),sourceCurrent=()=>{try{return validSource=validSource&&fixedSource()&&draftCurrent()&&fixedSource();}catch{return validSource=false;}};
             if(!sourceCurrent()||!origin.every((v,i)=>v===actualBefore[i]))return reject('flat-tight-current-held');
-            const composed=reused?null:composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent});
+            const composed=reused?null:composeOwnedTightGraphicTarget({host:host.value,translation,createCanvas:(width,height)=>Object.assign(document.createElement('canvas'),{width,height}),current:sourceCurrent,disabledControl:exactSourceFragment?.controlRole==='disabled-stippled'});
             if(!reused&&!composed||!sourceCurrent())return reject('flat-tight-target-held');
             if(redVectorCandidates.length&&!reused&&(!host?.value?.ink||Math.max(...host.value.ink)-Math.min(...host.value.ink)>8))return reject('flat-tight-target-held');
             // Known visually red arrows are not black word ink. Their whole
@@ -3673,7 +3673,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const {source,target:translation,box,figure,frame,words,neighbors,ordinal,fragmentIndex}=fragment;
             const figCurrent=photoRegions.find(q=>q.every((v,i)=>Math.abs(v-figure[i])<.5));
             const blocked=ocrPlacementBlock({page:s.p,source,translation,box,figure,current:figCurrent,rotation:originalPage.rotate??0});
-            let reason=blocked?.blocker??null;
+            let reason=fragment.preserveOriginal===true?'reviewed-disabled-control-preserve-original':blocked?.blocker??null;
             const composited=readCurrentCompositedGraphicFragment(fragment,exactEdition,s.p,originalPage.rotate??0);
             if(!composited&&publicTechnicalControlPaintBlocked(exactEdition,s.p,originalPage.rotate??0,box))reason='reviewed-control-preserve-original';
             if(++triedImageLabels>maxOcrPlacementCandidates&&!backgroundOrdinaryVisual||paintedImageLabels>=maxOcrPaintedLabels&&!backgroundOrdinaryVisual)reason='budget-deferred';
@@ -3682,7 +3682,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(placed){
               adaptiveNote('graphic-fragment-placed');paintedImageLabels++;
               const record=layout.at(-1);
-              if(record?.state==='ocr-image-text-replaced'&&record.source===source&&record.translation===translation){record.sourceFragmentOnly=true;record.sourceRowOrdinal=ordinal;record.fragmentIndex=fragmentIndex;
+              if(record?.state==='ocr-image-text-replaced'&&record.source===source&&record.translation===translation){record.sourceFragmentOnly=true;record.sourceRowOrdinal=ordinal;record.fragmentIndex=fragmentIndex;if(fragment.controlRole)record.sourceControlRole=fragment.controlRole;
                 if(composited&&readCurrentCompositedGraphicFragment(fragment,exactEdition,s.p,originalPage.rotate??0)===composited){
                   // Remove only the previously reported unplaced full row
                   // whose exact printed brand and actual translated fragment

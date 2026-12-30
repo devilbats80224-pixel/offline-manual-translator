@@ -135,3 +135,19 @@ export function readPublisherEquipmentUiRelation(t,ctx){
  for(const [first,second,a,b] of halves){if(t===first&&match(ctx.next,second))return a;if(t===second&&match(ctx.prev,first))return b;}
  return null;
 }
+
+// Closed complete operational roles. Numbering is a printed source fact;
+// never resolve an incomplete clause or a competing menu label as a whole.
+export function readPublisherClosedMaintenanceProcedure(source){
+ if(typeof source!=='string')return null;
+ const m=source.trim().match(/^(\d+(?:\.\d+)+)\s+(.+)$/u);if(!m)return null;
+ const [_,step,t]=m,prefix=step+' ';
+ if(/^Contamination - Process only clean wafers in the system\. No photoresist, gold or copper\. If you are not sure about a wafer please ask a staff member\.$/u.test(t))return prefix+'污染：在系統中僅能處理乾淨的晶圓。禁止光阻、金或銅。若不確定晶圓狀況，請詢問工作人員。';
+ if(t==='Chamber Pump Down - Make sure that chamber is pumped down before turning on the lamps.')return prefix+'腔室抽真空：開啟燈管前，務必確認腔室已完成抽真空。';
+ const deposition=t.match(/^Excessive Deposition – The maximum deposition in a single run is (\d+(?:\.\d+)?(?:um|μm|µm))\. For depositions greater than (\d+(?:\.\d+)?(?:um|μm|µm)), the wafer must be removed for a chamber clean after every (\d+(?:\.\d+)?(?:um|μm|µm)) of deposition\.$/u);
+ if(deposition)return prefix+'過量沉積：單次執行的最大沉積厚度為 '+deposition[1]+'。沉積厚度超過 '+deposition[2]+' 時，每沉積 '+deposition[3]+' 必須取出晶圓並清潔腔室。';
+ if(t==='Select Start Chamber pump down. Chamber will pump down. When complete it will indicate Ch A has completed pumpdown service program. Click on border at top to confirm.')return prefix+'選取開始腔室抽真空（Start Chamber pump down）。腔室將抽真空。當抽真空完成時，畫面將顯示 Ch A has completed pumpdown service program（A 腔室已完成抽真空服務程序）。點選上方邊框確認。';
+ const recipe=t.match(/^Edit time in desired recipe, if needed\. Select Program, Process Programs, choose recipe from list and change the time in Step (\d+)\.$/u);
+ if(recipe)return prefix+'如果需要，編輯所需配方的時間。選取程式（Program）、製程程式（Process Programs），從清單中選取配方並變更步驟 '+recipe[1]+' 的時間。';
+ return null;
+}

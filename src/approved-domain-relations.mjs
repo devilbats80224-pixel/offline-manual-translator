@@ -1,3 +1,4 @@
+import {readPrintedScotchDuration} from './native-typed-role-source.mjs';
 import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
 import {readRetainedIncompletePrintedSource} from './retained-incomplete-printed-source.mjs';
 import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
@@ -15,8 +16,8 @@ import {readPublisherAbrasiveOperations} from './publisher-abrasive-operation-re
 import {readPublisherLiteralTable} from './publisher-literal-table.mjs';
 import {readPublisherProfilometerUi} from './publisher-profilometer-ui-relations.mjs';
 import {readPublisherCleanroomPractice} from './publisher-cleanroom-practice-relations.mjs';
-import {readPublisherEquipmentUiRelation} from './publisher-equipment-ui-relations.mjs';
-import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
+import {readPublisherEquipmentUiRelation,readPublisherClosedMaintenanceProcedure} from './publisher-equipment-ui-relations.mjs';
+import {readPublisherShortLabelRelation,readPublisherCleanComparisonRole} from './publisher-short-labels-relations.mjs';
 import {readPublisherLiquidWarningRelation} from './publisher-liquid-warning-relations.mjs';
 import {readPublisherStructuralRelation} from './publisher-structural-relations.mjs';
 import {readPublisherResidueToolRelation} from './publisher-residue-tool-relations.mjs';
@@ -122,6 +123,12 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ const comparison=readPublisherCleanComparisonRole(source,lines);if(comparison!==null)return comparison;
+ const duration=source.trim().match(/^(\d{1,3})\+\s+hours? using (ScotchBrite®?)\s*&\s*DI water$/iu);
+ if(duration&&ctx?.prev==='Old Procedure:'&&/^Recovery time:/u.test(ctx.next??'')&&readPrintedScotchDuration(source)!==null)return '耗時 '+duration[1]+' 小時以上，使用 '+duration[2]+' 研磨布和去離子水清潔。';
+
+ const complete=readPublisherClosedMaintenanceProcedure(source);if(complete!==null)return complete;
+ if(/^SiC scrubbing pads and wipes$/u.test(source.trim()))return '碳化矽（SiC）研磨墊及擦拭布';
  const supplier=readReviewedSupplierMaintenanceRole(source,lines);if(supplier!==null)return supplier;
  const raisedSection=context.nativeSectionRef;
  if(raisedSection&&Array.isArray(lines)&&(source==='o'||/^C[.,;:]?$/u.test(source))){

@@ -18,7 +18,7 @@ const rawFields=r=>{
 const validRun=r=>r&&r.text.trim()&&r.font&&r.dir==='ltr'&&r.w>0&&r.h>0&&r.matrix[0]>0&&r.matrix[3]>0&&r.matrix[1]===0&&r.matrix[2]===0;
 const near=(a,b,t=.16)=>Math.abs(a-b)<=t;
 const closeAdvance=(a,b)=>near(a.matrix[4]+a.w,b.matrix[4]);
-function physicalRole(base,raised,suffix){
+function physicalRole(base,raised,suffix,qualifiedContext=null){
  if(!validRun(base)||!validRun(raised)||raised.text!=='o'||base.eol||raised.eol||base.font!==raised.font||
     base.h<6||base.h>30||raised.h<base.h*.55||raised.h>base.h*.80||
     raised.matrix[5]-base.matrix[5]<base.h*.26||raised.matrix[5]-base.matrix[5]>base.h*.56||
@@ -28,7 +28,7 @@ function physicalRole(base,raised,suffix){
  const written=base.text.match(/(?<![A-Za-z\d])([+-]?\d+(?:\.\d+)?) degrees C$/u);
  if(written&&suffix?.text===''&&suffix.eol)return {role:'redundant-raised-celsius-mark',temperature:written[1],rawCount:2};
  const amount=base.text.match(/(?<![A-Za-z\d])([+-]?\d+(?:\.\d+)?)$/u);
- if(!amount||!/\b(?:temperature|heat(?:ed)?|cool(?:ed)?|cleaned|processed|at|maintain|set|warm)\b/iu.test(base.text.slice(0,-amount[1].length))||
+ if(!amount||!/\b(?:temperature|heat(?:ed)?|cool(?:ed)?|cleaned|processed|at|maintain|set|warm)\b/iu.test(base.text.slice(0,-amount[1].length)||qualifiedContext||'')||
     !validRun(suffix)||suffix.font!==base.font||!/^C(?:$|[.,;:!?\s])/u.test(suffix.text)||
     !near(base.matrix[5],suffix.matrix[5])||!near(base.h,suffix.h)||!near(base.matrix[0],suffix.matrix[0])||!near(base.matrix[3],suffix.matrix[3])||
     !closeAdvance(raised,suffix))return null;
@@ -63,10 +63,20 @@ export function recordNativeRaisedDegreeGroups(raw,section){
   const groups=[],occupied=new Set();
   for(let i=1;i+1<rows.length;i++){
    if(rows[i].text!=='o')continue;
-   const [base,raised,suffix]=rows.slice(i-1,i+2),role=physicalRole(base,raised,suffix);if(!role)continue;
+   const [base,raised,suffix]=rows.slice(i-1,i+2);let role=physicalRole(base,raised,suffix);
    const matches=[];for(let j=0;j<units.length;j++){const u=own(units,String(j));if(own(u,'text')==='o'&&ownsRun(u,raised))matches.push(j);}
    if(matches.length!==1)continue;
-   const j=matches[0],prior=units[j-1],after=units[j+1],indices=role.rawCount===3?[j-1,j,j+1]:[j-1,j];
+   const j=matches[0],prior=units[j-1],after=units[j+1];
+   // A number may have its own styled SHOW (e.g. bold 390), leaving the
+   // preceding temperature phrase in the immediately adjoining raw item.
+   // The same actual native owner must independently contain both runs;
+   // no cross-owner or detached numeric role is inferred.
+   if(!role&&j>0&&/^[+-]?\d+(?:\.\d+)?$/u.test(base.text)&&ownsRun(prior,base)){
+    let k=i-2;while(k>=0&&!rows[k].text.trim()&&!rows[k].eol)k--;
+    const prev=rows[k],ownerText=own(prior,'text'),gap=prev?base.matrix[4]-(prev.matrix[4]+prev.w):Infinity;
+    if(validRun(prev)&&!prev.eol&&ownsRun(prior,prev)&&typeof ownerText==='string'&&ownerText.endsWith(prev.text+' '+base.text)&&/\btemperature(?:\s+\w+){0,3}\s*$/iu.test(prev.text)&&near(prev.matrix[5],base.matrix[5])&&near(prev.h,base.h)&&near(prev.matrix[0],base.matrix[0])&&near(prev.matrix[3],base.matrix[3])&&gap>=0&&gap<=base.h*.5)role=physicalRole(base,raised,suffix,prev.text);
+   }
+   if(!role)continue;const indices=role.rawCount===3?[j-1,j,j+1]:[j-1,j];
    if(j===0||!ownsRun(prior,base)||!own(prior,'text').endsWith(base.text.match(/(?<![A-Za-z\d])[+-]?\d+(?:\.\d+)?(?: degrees C)?$/u)?.[0]??'\u0000')||
       (role.rawCount===3&&(!ownsRun(after,suffix)||!own(after,'text').startsWith('C')))||
       indices.some(k=>occupied.has(k)))continue;

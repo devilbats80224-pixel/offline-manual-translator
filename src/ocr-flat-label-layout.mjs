@@ -454,15 +454,15 @@ export function fitTightGraphicTarget(text,w,h,measure,maxSize=h*2){
 // Actual Canvas glyph pixels, composed only on the already proved source
 // mask and actual available flat pixels. The caller still owns the detached
 // protected host transaction and compares its complete actual result.
-export function composeOwnedTightGraphicTarget({host,translation,createCanvas,current}={}){
+export function composeOwnedTightGraphicTarget({host,translation,createCanvas,current,disabledControl=false}={}){
  let glyph,tile;
  try{
   const {w:rw,h:rh,original:origin,mask,background,ink,available,replacement}=host??{};
   if(!Number.isSafeInteger(rw)||!Number.isSafeInteger(rh)||rw<1||rh<1||rw*rh>350000||!(origin instanceof Uint8ClampedArray)||origin.length!==rw*rh*4||!(mask instanceof Uint8Array)||mask.length!==rw*rh||!Array.isArray(background)||background.length!==3||!Array.isArray(ink)||ink.length!==3||[...background,...ink].some(v=>!Number.isInteger(v)||v<0||v>255)||typeof translation!=='string'||!translation||typeof createCanvas!=='function'||typeof current!=='function')return null;
   const varied=host.mode==='varied',paperWordFit=varied&&host.paperWordFit===true;
   if(varied&&(!(available instanceof Uint8Array)||available.length!==rw*rh||!(replacement instanceof Uint8ClampedArray)||replacement.length!==origin.length||mask.some((v,i)=>v&&!available[i])))return null;
-  const owned=mask.slice(),original=origin.slice(),bg=background.slice(),fg=ink.slice(),allowed=varied?available.slice():null,clean=varied?replacement.slice():null;
-  let valid=true;const fixed=()=>host.original===origin&&host.mask===mask&&host.background===background&&host.ink===ink&&host.w===rw&&host.h===rh&&origin.every((v,i)=>v===original[i])&&mask.every((v,i)=>v===owned[i])&&background.every((v,i)=>v===bg[i])&&ink.every((v,i)=>v===fg[i])&&(!varied||host.mode==='varied'&&(host.paperWordFit===true)===paperWordFit&&host.available===available&&host.replacement===replacement&&available.every((v,i)=>v===allowed[i])&&replacement.every((v,i)=>v===clean[i]));
+  const owned=mask.slice(),original=origin.slice(),bg=background.slice(),originalInk=ink.slice(),fg=disabledControl?ink.map((v,i)=>Math.round(v*.55+bg[i]*.45)):ink.slice(),allowed=varied?available.slice():null,clean=varied?replacement.slice():null;
+  let valid=true;const fixed=()=>host.original===origin&&host.mask===mask&&host.background===background&&host.ink===ink&&host.w===rw&&host.h===rh&&origin.every((v,i)=>v===original[i])&&mask.every((v,i)=>v===owned[i])&&background.every((v,i)=>v===bg[i])&&ink.every((v,i)=>v===originalInk[i])&&(!varied||host.mode==='varied'&&(host.paperWordFit===true)===paperWordFit&&host.available===available&&host.replacement===replacement&&available.every((v,i)=>v===allowed[i])&&replacement.every((v,i)=>v===clean[i]));
   const live=()=>{try{return valid=valid&&fixed()&&current()===true&&fixed();}catch{return valid=false;}};
   if(!live())return null;
   glyph=createCanvas(rw+2,rh+2);tile=createCanvas(rw,rh);

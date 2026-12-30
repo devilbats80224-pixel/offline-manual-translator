@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {validateExactGraphicFragmentGroup} from '../src/exact-graphic-fragment-intake.mjs';
 import claims from '../src/public-graphic-fragment-catalog.json' with {type:'json'};
 import pack from '../src/public-draft-result-pack.json' with {type:'json'};
-const c=claims[0], section=pack.find(p=>p.rawSHA===c.edition).images[c.page-1];
+import {projectCurrentSourceScreenToolbar} from '../src/current-source-screen-toolbar.mjs';
+const c=claims[0], section=projectCurrentSourceScreenToolbar(pack.find(p=>p.rawSHA===c.edition))[c.page-1];
 test('exact retained whole row binds only unique ordered translated fragments and preserves original printed literals',()=>{
  for(const g of c.groups)assert.ok(validateExactGraphicFragmentGroup(g,section,c.width,c.height));
  const g=c.groups[2];assert.equal(g.fragments.length,3);
@@ -75,8 +76,8 @@ test('canonical JPEG decode recovers only the exact original asset from a differ
 });
 test('current installed fragment reading is genuine artwork work even without original labelBoxes and is not strict Save authority',()=>{
  assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,section),true);
- assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page+1,section),false);
- const changed=structuredClone(section);changed.result[c.groups[0].ordinal]+='!';assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,changed),false);
+ assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,4,section),false);
+ const changed=structuredClone(section);for(const g of c.groups)changed.result[g.ordinal]+='!';assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,changed),false);
  const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layout,/hasCurrentExactGraphicFragmentReading\(exactEdition,s\.p,notes\)/u);
  assert.match(layout,/readCanonicalSource[^\n]*sourcePlaneInputCurrent\(\)/u);
@@ -137,10 +138,13 @@ test('only independently source-verified current opaque composited fragment may 
 // Actual Cornell page 2 verified from the exact independently decoded
 // original graphic, never from an OCR model or a full-page paint result.
 // This reading admission does not promise placement.
-test('all fourteen exact Cornell configuration label rows preserve printed values and target scope',()=>{
- const p=claims.find(r=>r.edition===c.edition&&r.page===2),s=pack.find(r=>r.rawSHA===c.edition).images[1];
- assert.ok(p);assert.deepEqual(p.groups.map(g=>g.ordinal),[0,2,3,4,5,6,7,8,9,10,11,12,13,14]);
- assert.equal(p.groups.flatMap(g=>g.fragments).length,16);
+test('all fifteen exact Cornell configuration rows including distinct toolbar controls preserve printed values and target scope',async()=>{
+ const {projectCurrentSourceScreenToolbar}=await import('../src/current-source-screen-toolbar.mjs');
+ const p=claims.find(r=>r.edition===c.edition&&r.page===2),s=projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[1];
+ assert.ok(p);assert.deepEqual(p.groups.map(g=>g.ordinal),[0,2,3,4,5,6,7,8,9,10,11,12,13,14,1]);
+ assert.equal(p.groups.flatMap(g=>g.fragments).length,22);
+ const toolbar=p.groups.find(g=>g.ordinal===1);assert.deepEqual(toolbar.fragments.filter(f=>f.controlRole==='disabled-stippled').map(f=>f.source),['Stop']);
+ assert.equal(validateExactGraphicFragmentGroup({...toolbar,fragments:toolbar.fragments.map(f=>f.source==='Stop'?{...f,controlRole:'active'}:f)},s,p.width,p.height),null);
  for(const g of p.groups) assert.ok(validateExactGraphicFragmentGroup(g,s,p.width,p.height));
  for(const [ordinal,old,bad] of [[9,'100.0','1000'],[10,'32.5000','32.5001'],[13,'78-Lens','79-Lens']]){
   const g=p.groups.find(g=>g.ordinal===ordinal),drift=structuredClone(s);drift.result[ordinal]=drift.result[ordinal].replace(old,bad);
@@ -150,9 +154,20 @@ test('all fourteen exact Cornell configuration label rows preserve printed value
 
 // Every additional selected screenshot group is current source/target-only.
 test('bound Cornell original screen cohorts preserve their original source and target rows',()=>{
- for(const [page,n,f] of [[1,11,11],[5,4,5],[12,10,15],[13,9,10],[14,12,12]]){
-  const claim=claims.find(r=>r.edition===c.edition&&r.page===page),s=pack.find(r=>r.rawSHA===c.edition).images[page-1];
+ for(const [page,n,f] of [[1,12,17],[5,5,11],[6,1,8],[7,4,13],[8,1,8],[12,11,21],[13,10,16],[14,13,18]]){
+  const claim=claims.find(r=>r.edition===c.edition&&r.page===page),s=projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[page-1];
   assert.equal(claim.groups.length,n);assert.equal(claim.groups.flatMap(g=>g.fragments).length,f);
   for(const g of claim.groups)assert.ok(validateExactGraphicFragmentGroup(g,s,claim.width,claim.height));
  }
 });
+
+test('ordinary grouped screenshot reading is physically complete only when every independently bound fragment is actually placed',async()=>{
+ const {ordinaryExactGraphicFragmentCoverage}=await import('../src/exact-graphic-fragment-intake.mjs');
+ const g=c.groups.find(x=>x.fragments.length>1);assert.ok(g);const [x0,y0,x1,y1]=c.anchor,project=([l,t,r,b])=>[x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)];
+ const records=g.fragments.map((f,i)=>({page:c.page,state:'ocr-image-text-replaced',sourceFragmentOnly:true,sourceRowOrdinal:g.ordinal,fragmentIndex:i,source:f.source,translation:f.target,sourceBox:project(f.sourcePixels),anchor:c.anchor,box:project(f.framePixels),tightMask:true,previewDraft:true,sourceMaskPixels:10,semanticApproved:false,saveVerified:false}));
+ const run=(layout,changed=section)=>ordinaryExactGraphicFragmentCoverage({edition:c.edition,page:c.page,rotation:c.rotation,section:changed,layout});assert.equal(run(records).get(g.ordinal).placed,true);assert.equal(run(records.slice(1)).get(g.ordinal).placed,false);assert.equal(run([...records,records[0]]).get(g.ordinal).placed,false);assert.equal(run([{...records[0],sourceBox:[0,0,1,1]},...records.slice(1)]).get(g.ordinal).placed,false);assert.equal(run([{...records[0],tightMask:false},...records.slice(1)]).get(g.ordinal).placed,false);const wrong=structuredClone(section);wrong.result[g.ordinal]+='錯';assert.equal(run(records,wrong).has(g.ordinal),false);const sibling=structuredClone(section);sibling.result[c.groups.find(x=>x!==g).ordinal]+='修改';assert.equal(run(records,sibling).get(g.ordinal).placed,true);
+});
+
+test('repeated printed toolbar controls have two independently pinned ordered occurrences and cannot exchange source spans',()=>{for(const page of [6,7,8]){const claim=claims.find(r=>r.edition===c.edition&&r.page===page),s=projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[page-1],g=claim.groups.find(g=>g.fragments.some(f=>f.occurrence===1)),f=g.fragments.filter(f=>f.source==='Print');assert.deepEqual(f.map(f=>f.occurrence),[0,1]);assert.ok(validateExactGraphicFragmentGroup(g,s,claim.width,claim.height));const bad=structuredClone(g);bad.fragments.find(f=>f.occurrence===1).occurrence=0;assert.equal(validateExactGraphicFragmentGroup(bad,s,claim.width,claim.height),null);}});
+
+test('independently current installed screenshot group survives a changed sibling target',()=>{const claim=claims.find(r=>r.edition===c.edition&&r.page===2),s=structuredClone(projectCurrentSourceScreenToolbar(pack.find(r=>r.rawSHA===c.edition))[1]);const toolbar=claim.groups.find(g=>g.ordinal===1);for(const g of claim.groups.filter(g=>g!==toolbar)) s.result[g.ordinal]+='修改';assert.equal(hasCurrentExactGraphicFragmentReading(claim.edition,2,s),true);});

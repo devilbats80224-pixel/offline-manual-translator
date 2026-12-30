@@ -1,3 +1,4 @@
+import {nativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 // Private visual-only evidence for an actual current complete supplemental
 // reading. The logical target belongs to the entire group, never a fragment.
 import {readPublicReconstructedFullRawGroups} from './public-reconstructed-body-reading.mjs';
@@ -5,7 +6,7 @@ import {readCommittedExactSupplementalWhole} from './native-main-body-projection
 import {nativeOwnedPrimaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner,captureNativeOwnedOrdinaryLineMemberships,nativeItemOwnershipForDocument} from './native-item-ownership.mjs';
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedAlignedMixedRunShows} from './native-recovered-line-matching.mjs';
+import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedAlignedMixedRunShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
@@ -16,10 +17,20 @@ import {readOrdinaryReviewedRetainedGroupClaims,isOrdinaryReviewedRetainedGroupC
 const termSnapshot=terms=>terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
 const sourceHasUserKey=(source,terms)=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k.trim()&&source.toLowerCase().includes(k.trim().toLowerCase()));
 const localAuthority=new WeakMap();
+// Only the actual private raised native o, adjoining numeral and C source
+// proof permits Celsius normalization for QA. Keep the raw source literal.
+function raisedCelsiusWitness(g,section,owners){
+ try{const spec=g.raisedCelsius,ids=g.ordinals,source=ids.map(i=>section.units[i].orig);if(!spec||ids.length<3||!source[0].endsWith(spec.temperature)||source[1]!=='o'||!/^C(?:$|[.,;:!?\s])/u.test(source[2]))return null;
+ const match=nativeRaisedDegreeGroups(section).filter(x=>x.role==='raised-celsius-unit'&&x.temperature===spec.temperature&&same(x.memberOrdinals,ids.slice(0,3)));if(match.length!==1)return null;const role=match[0];if(!owners[0].indices.includes(role.rawOrdinals[0])||!same(owners[1].indices,[role.rawOrdinals[1]])||!owners[2].indices.includes(role.rawOrdinals[2]))return null;
+ return {qaSource:[source[0]+'°'+source[2],...source.slice(3)].join(' '),current:()=>nativeRaisedDegreeGroups(section).includes(role)};
+ }catch{return null;}
+}
+const overlappingInstalled=(g,installed)=>installed.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))&&!(g.raisedCelsius&&x.exactSupplementalWhole!==true&&same(x.ordinals,g.ordinals)&&x.source===g.source.join(' ')&&x.prior?.target===g.targetLines.join('')));
+
 function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked=()=>false,installedGroups=[]}={}){
  try{
   if(localCatalogue.schema!=='exact-local-native-group-reading-v1'||!localCatalogue.sourceOnly||localCatalogue.paintAuthority!==false||localCatalogue.automaticStore!==false||localCatalogue.saveAuthority!==false||current?.()!==true||doc?.sections?.[section.p-1]!==section||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved))return [];
-  const candidates=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!installedGroups.some(x=>x.ordinals.some(n=>g.ordinals.includes(n))));
+  const candidates=[...localCatalogue.groups,...readOrdinaryReviewedRetainedGroupClaims({doc,section,body,terms,current,blocked,installedGroups})].filter(g=>g.edition===doc.fileDigest&&g.page===section.p&&Array.isArray(g.ordinals)&&g.ordinals.length>=1&&(g.ordinals.length>1||g.visualRoute==="exact-ordinary-group")&&g.ordinals.length<=6&&!g.sourceVisualCorrection&&g.ordinals.every((n,i)=>Number.isSafeInteger(n)&&n>=0&&(!i||n===g.ordinals[i-1]+1))&&!overlappingInstalled(g,installedGroups));
   const ordinals=[...new Set(candidates.flatMap(g=>g.ordinals))];
   if(!ordinals.length)return [];
   const census=nativeItemOwnershipForDocument(doc,section.p),memberships=captureNativeOwnedOrdinaryLineMemberships(doc,section.p,ordinals);if(!census||!memberships)return [];
@@ -30,17 +41,17 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const reviewed=g.id?.startsWith('reviewed-retained-ordinary-')===true;if(reviewed&&!isOrdinaryReviewedRetainedGroupClaim(g))continue;
    const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
-   const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms))):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)));
+   const alternate=g.raisedCelsius?.actualFragmentTargets,alternateSHAs=g.raisedCelsius?.actualFragmentTargetSHA,alternateCurrent=Array.isArray(alternate)&&alternate.length===ids.length&&Array.isArray(alternateSHAs)&&same(alternate.map(sha),alternateSHAs);const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i])):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)||alternateCurrent&&values[i][0]===alternate[i]));
    if(!ids.every(allowed))continue;
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;
    const indices=owners.flatMap(o=>o.indices);if(!indices.length||new Set(indices).size!==indices.length||indices.some((n,i)=>i&&n<=indices[i-1])||census.rows.some((o,i)=>!ids.includes(i)&&o?.indices?.some(n=>indices.includes(n))))continue;
-   const target=projectRequiredTerminology(whole,local.targetLines.join(''),terms),stamp=termSnapshot(terms);
-   if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target)||!printedNumericInvariant(whole,target).exact)continue;
+   const degree=raisedCelsiusWitness(g,section,owners);if(g.raisedCelsius&&!degree?.current())continue;const qaSource=degree?.qaSource??whole,target=projectRequiredTerminology(qaSource,local.targetLines.join(''),terms),stamp=termSnapshot(terms);
+   if(typeof target!=='string'||!target||!/\p{Script=Han}/u.test(target)||!printedNumericInvariant(qaSource,target).exact)continue;
    let valid=true;
-   const live=()=>{try{return valid=valid&&current()===true&&local.current()&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
+   const live=()=>{try{return valid=valid&&current()===true&&local.current()&&(!degree||degree.current())&&doc.sections[section.p-1]===section&&doc.fileDigest===g.edition&&termSnapshot(terms)===stamp&&!sourceHasUserKey(whole,terms)&&ids.every((n,i)=>section.units[n]===units[i]&&!blocked(units[i])&&body.lines[n]===sources[i]&&same([body.result[n],body.unresolved[n],units[i].tr],values[i])&&receipts[i].current());}catch{return valid=false;}};
    if(!live())continue;
-   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,current:live}));groups.push(out);
+   const out=Object.freeze({ordinals:ids,source:whole,target,current:live,localVisualOnly:true});localAuthority.set(out,Object.freeze({memberships:receipts,owners,layout:g.layout,targetLines:local.targetLines,sourceLiteralWitness:g.sourceLiteralWitness??null,qaSource:degree?.qaSource,current:live}));groups.push(out);
   }
   return Object.freeze(groups);
  }catch{return [];}
@@ -62,6 +73,19 @@ export function currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,
   }return Object.freeze([...out,...currentLocalCompleteSupplementGroups({doc,section,body,terms,current,blocked,installedGroups:allInstalled})]);
  }catch{return [];}
 }
+// The actual numbered assembly title is bold, step number and prose are
+// regular black ink. Uppercase RED names the marker; it does not authorize
+// a red glyph color. Normalize only presentation ligatures that the selected
+// raw-line private source witness independently proved.
+function exactLocalNumberedAssemblyHeadingStylePlan(source,target,roles,fi){
+ try{
+  const a=source.match(/^(\d+\.)\s+([A-Za-z][A-Za-z0-9-]*[®™]) Assembly:/u),b=target.match(/^(\d+\.)\s+([A-Za-z][A-Za-z0-9-]*[®™]) [^：:]+組裝[：:]/u);
+  if(!a||!b||a[1]!==b[1]||a[2]!==b[2]||!roles.length||roles.some(r=>r.ink!=='#000000'||r.italic))return null;
+  const actual=roles.map(r=>r.text).join('');if(normal(fi?actual.replace(/\uFB01/gu,'fi'):actual)!==normal(source))return null;
+  const bold=roles.filter(r=>r.bold);if(bold.length!==1||normal(bold[0].text)!==normal(a[2]+' Assembly:')||normal(roles[0].text)!==a[1]||roles[0].bold||roles.indexOf(bold[0])!==1)return null;
+  const start=b[0].indexOf(b[2]),end=b[0].length,baseStyle=Object.freeze({ink:'#000000',bold:false,italic:false});return Object.freeze({baseStyle,styles:Object.freeze([Object.freeze({start,end,...baseStyle,bold:true})])});
+ }catch{return null;}
+}
 // A run-in authored Step/Fig prefix can be bold while the prose is
 // normal. Map only the exact proven prefix and its matching printed
 // number, never infer emphasis from translation text or change other ink.
@@ -77,6 +101,28 @@ function exactLocalHeadingStylePlan(source,target,roles){
 }
 // Preserve a literal's authored source role only when an independently
 // selected complete native run aligns with the same exact retained token.
+// Retain actual authored bold hazard label or red warning sentence only
+// after the exact raised Celsius source witness admitted the full group.
+function exactRaisedCelsiusStylePlan(source,target,roles){
+ try{if(normal(roles.map(r=>r.text).join(''))!==normal(source)||roles.some(r=>r.italic))return null;
+ const baseStyle=Object.freeze({ink:'#000000',bold:false,italic:false});
+ let start,end,style;
+ const bold=roles.filter(r=>r.bold),red=roles.filter(r=>r.ink==='#ff0000');
+ // A physically proved split temperature can be fully bold while its
+ // neighboring prose is regular; the separately authored = is the actual
+ // printed control. Keep both exact target spans, never bold unrelated text.
+ const temperature=source.match(/\btemperature to ([+-]?\d+(?:\.\d+)?) o C, select = and start the chamber heating\.$/u)?.[1];
+ if(temperature&&!red.length&&roles.every(r=>r.ink==='#000000')&&same(bold.map(r=>normal(r.text)),[temperature,'o','C','='])){
+  const literals=[temperature+'°C','='];if(literals.some(x=>target.indexOf(x)<0||target.indexOf(x)!==target.lastIndexOf(x)))return null;
+  const styles=literals.map(x=>{const start=target.indexOf(x);return Object.freeze({start,end:start+x.length,...baseStyle,bold:true});});if(styles[0].end>styles[1].start)return null;return Object.freeze({baseStyle,styles:Object.freeze(styles)});
+ }
+
+ if(bold.length===1&&!red.length&&roles.every(r=>r.ink==='#000000')&&bold[0].text.trim()==='Burn'&&/^5\.1\.4 Burn [–-]/u.test(source)&&target.startsWith('5.1.4 燙傷風險：')){start=target.indexOf('燙傷');end=start+'燙傷風險'.length;style={...baseStyle,bold:true};}
+ else if(!bold.length&&red.length&&roles.every(r=>r.ink==='#000000'||r.ink==='#ff0000')&&normal(red.map(r=>r.text).join(''))==='Warning!Donotenergizelampsbeforechamberispumpeddown'&&source.endsWith('Warning! Do not energize lamps before chamber is pumped down!')&&target.endsWith('警告！腔室完成抽真空前，請勿開啟燈管電源！')){start=target.indexOf('警告');end=target.length-1;style={...baseStyle,ink:'#ff0000'};}
+ else return null;
+ return Object.freeze({baseStyle,styles:Object.freeze([Object.freeze({start,end,...style})])});
+ }catch{return null;}
+}
 function exactLocalLiteralRolePlan(source,target,roles){
  try{
   if(!roles.length||roles.some(r=>r.italic||typeof r.text!=='string')||normal(roles.map(r=>r.text).join(''))!==normal(source))return null;
@@ -154,7 +200,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
    committed=readCommittedExactSupplementalWhole({doc,body,ordinals:members});expected=()=>committed?committed.target:group[0].expectedTarget??reading[0].target;
    exactTarget=()=>target===projectRequiredTerminology(whole,expected(),terms);
   }else{
-   if(group.length!==0||allInstalled.some(g=>g.ordinals.some(n=>members.includes(n))))return null;
+   if(group.length!==0)return null;
    const choices=currentLocalCompleteSupplementGroups({doc,section,body,terms,current,installedGroups:allInstalled}).filter(g=>same(g.ordinals,members)&&g.source===whole&&g.target===target&&g.current());
    if(choices.length!==1)return null;local=choices[0];localProof=localAuthority.get(local);
    if(!localProof?.current())return null;exactTarget=()=>local.current()&&target===local.target;
@@ -191,20 +237,21 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   for(const {b,indices,joined} of actualRows){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
     if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
+    const fi=local&&matched?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scope,b,a.raw.items,indices):null;if(fi)matched=fi.matches;
     if(matched?.length!==1){return null;}
-    rows.push(Object.freeze({scope:freeze(scope),original:b.text,indices:freeze(indices),shows:freeze(matched[0].map(k=>trace.out[k].i)),h:b.h,y:b.y}));
+    rows.push(Object.freeze({scope:freeze(scope),original:b.text,indices:freeze(indices),shows:freeze(matched[0].map(k=>trace.out[k].i)),fiLigature:!!fi,h:b.h,y:b.y}));
   }
   const chosen=rows.flatMap(r=>r.shows);if(!chosen.length||selected.some((n,i)=>i&&n<=selected[i-1])||chosen.some((n,i)=>i&&n<=chosen[i-1])||!logicalCurrent())return null;
   const authored=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:chosen,edition,sourceSession,current:logicalCurrent,ordinaryAuthoredInk:true});
   const first=authored?.roles[0];if(!first||authored.roles.length!==chosen.length||authored.roles.some((r,i)=>r.index!==chosen[i])||!authored.current())return null;
   const uniform=authored.roles.every(r=>r.ink===first.ink&&r.bold===first.bold&&r.italic===first.italic);
-  const rolePlan=local?exactLocalLiteralRolePlan(whole,target,authored.roles):null;
+  const rolePlan=local?(localProof?.qaSource?exactRaisedCelsiusStylePlan(whole,target,authored.roles):null)??exactLocalLiteralRolePlan(whole,target,authored.roles):null;
   const flexible=local&&!uniform?readOrdinaryFlexibleAuthoredSpans({source:whole,target,roleProof:authored}):null;
   const flexiblePlan=flexible?.current()&&Array.isArray(flexible.spans)?Object.freeze({baseStyle:flexible.baseStyle,styles:flexible.spans}):null;
-  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??rolePlan??flexiblePlan):null;
+  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??exactLocalNumberedAssemblyHeadingStylePlan(whole,target,authored.roles,rows.some(r=>r.fiLigature))??rolePlan??flexiblePlan):null;
   if(!stylePlan||!authored.current()){return null;}
   const live=()=>{try{return valid=Boolean(logicalCurrent()&&a.current()&&memberships.every(m=>m.current())&&authored.current());}catch{return valid=false;}};
-  const token=Object.freeze({}),data=Object.freeze({token,members,rows:freeze(rows),source:whole,sourceSHA,target,memberTargets:null,selectedRawIndices:freeze(selected),selectedShows:freeze(chosen),stylePlan,exactLocalVisual:Boolean(localProof),distinctTargetLines:["separate-physical-rows","separate-physical-segments"].includes(localProof?.layout)&&localProof.targetLines.join("")===target&&localProof.targetLines.length===rows.length?localProof.targetLines:null,authoredInkPolicy:null,current:live,mountedLogicalCurrent:logicalCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false});
+  const token=Object.freeze({}),data=Object.freeze({token,members,rows:freeze(rows),source:whole,sourceSHA,target,qaSource:localProof?.qaSource,memberTargets:null,selectedRawIndices:freeze(selected),selectedShows:freeze(chosen),stylePlan,exactLocalVisual:Boolean(localProof),distinctTargetLines:["separate-physical-rows","separate-physical-segments"].includes(localProof?.layout)&&localProof.targetLines.join("")===target&&localProof.targetLines.length===rows.length?localProof.targetLines:null,authoredInkPolicy:null,current:live,mountedLogicalCurrent:logicalCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false});
   if(!live())return null;receipts.set(token,data);return data;
  }catch{return null;}
 }

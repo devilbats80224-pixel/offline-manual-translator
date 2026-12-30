@@ -31,3 +31,10 @@ test('generic exact partial source-derived archive covers all eight Fo14 pages w
  const drift={...p,body:structuredClone(p.body)};drift.body[2].result[6]+='改';assert.equal(readRetainedSearchablePage(drift,3),null);
  current=false;assert.equal(await readBundledCompletedVisualFrame(r,5,{current:()=>current}),null);
 });
+
+test('Fo12 p4 independently accepted actual source frame retains corrected grit and evaporation causality without repaint',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-12'),q=readRetainedSearchablePage(p,4);assert.ok(q);assert.equal(q.rows.length,16);assert.equal(q.record.photos.length,2);assert.ok(q.record.photos.every(o=>o.changedPixels===0&&o.sourceCropRGBASHA===o.afterCropRGBASHA));
+ assert.equal(q.body.result[6],'使用擠壓瓶將少量去離子水施加在加熱器邊緣。開始使用 360 Grit ScrubPAD 鑽石研磨墊刷洗。');assert.equal(q.body.result[10],'務必保持該區域濕潤。受加熱器溫度影響，水會迅速蒸發並留下氟化鋁殘留物。');
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});let current=true;const f=await readBundledCompletedVisualFrame(prior,4,{body:prior.body[3],image:prior.images[3],geometry:p.nativeSkeleton[3].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,'43fc785789e0fb7259ce6bd144b3a858988222cebdd157df637e87713ead6897');assert.equal(f.beforeSHA,'c03a1ec47d4ec06ee11966d284602840ed9f351d6d43123da6e5e8d73bde53b2');assert.equal(f.bodyRows.length,16);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.automaticStore,false);
+ const changed=structuredClone(p);changed.body[3].lines[6]+=' changed';assert.equal(readRetainedSearchablePage(changed,4),null);current=false;assert.equal(f.current(),false);
+});
