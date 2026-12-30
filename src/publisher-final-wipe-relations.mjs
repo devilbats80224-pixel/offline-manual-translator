@@ -10,6 +10,10 @@ const target=s=>({
 })[s];
 function dependentFinalWipePair(rows){
  if(rows.length!==2)return null;
+ // Complete authorial comparison split across two native rows. Both
+ // named consumables and the comparative object must be present.
+ const recovery=rows[0]?.match(/^IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY, FOAMTEC INTERNATIONAL WIPE DOWN PROCEDURE MUST BE FOLLOWED WITH ALL (HT5790S MiraWIPES[®™]?) AND (HT1511FC MiraSWABS[®™]?)\. THE MICRO-FIBER CHARACTERISTICS OF THESE PRODUCTS HELP REMOVE MORE DEPOSITION FROM$/u);
+ if(recovery&&rows[1]==='THE PARTS THAN ANY OTHER STANDARD FAB WIPER')return ['為有助於機台有效復機，務必使用 '+recovery[1]+' 高纖無塵布與 '+recovery[2]+' 超細纖維無塵清潔棉棒，遵循豐美國際擦拭程序。這些產品的超細纖維特性有助於自','零件上去除比任何一般廠內擦拭布更多的沉積物。'];
  const m=rows[0]?.match(materials);if(!m)return null;
  const mat=begin(m),tail=m[3];
   const finalPair=new RegExp(['^ DURING (?:THE )?FINAL WIPE ','(?:PROCEDURE|PORTION OF (?:THE )?PROCEDURE)',' IS A CRITICAL STEP TO EFFECTIVELY REMOV(?:E|ING) PARTICLE$'].join(''),'u');
@@ -50,7 +54,9 @@ export function readPublisherFinalWipeRelation(t,ctx,{dependentOnly=false}={}){
  const nearby=ctx.near??[],matches=[];for(let start=0;start<nearby.length;start++){
   if(!note.test(nearby[start]))continue;
   for(let length=1;length<=4;length++){
-   const rows=nearby.slice(start+1,start+1+length);if(rows.length!==length||!boundary.test(nearby[start+1+length]??''))continue;
+   const rows=nearby.slice(start+1,start+1+length);if(rows.length!==length)continue;
+   const next=nearby[start+1+length]??'',comparative=length===2&&rows[0].startsWith('IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY,')&&/^Fig [1-9][0-9]*(?:, [1-9][0-9]*)* & [1-9][0-9]*: Continuing SCRUB – WIPE – RINSE procedure on remaining [A-Za-z ]+ Chamber parts$/u.test(next);
+   if(!boundary.test(next)&&!comparative)continue;
    const localized=dependentOnly?dependentFinalWipePair(rows):group(rows);if(!localized)continue;
    const index=rows.indexOf(t);if(index>=0&&rows.lastIndexOf(t)===index)matches.push(localized[index]);
   }

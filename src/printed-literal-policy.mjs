@@ -25,7 +25,7 @@ export function standalonePrintedURL(source){
 export function printedSafeLabelRole(source,{maintenanceContext=false}={}){
  if(typeof source!=='string')return null;const t=source.trim();
  if(standalonePrintedURL(source))return 'standalone-url';
- if(knownPrintedEquipmentModel(source))return 'known-equipment-model';
+ if(knownPrintedEquipmentModel(source)||/^AMAT (?:ENDURA|PRODUCER)®$/u.test(t))return 'known-equipment-model';
  if(/^RIT SMFL$/u.test(t)||/^R\s*[·•]\s*I\s*[·•]\s*T$/u.test(t))return 'known-institution';
  if(/^(?:ST|ND|RD|TH|PM|PVD|RIE|UV|DUV|EUV|HS|DI|PPE|AS|IT)[.]?$/u.test(t))return 'known-abbreviation';
  if(/^Lam\s+2300\s+Exelan\s+Flex\s+Oxide\s+Etch\s+Hot\s+Plate\s+PM\s+\d{6,8}\.docx$/iu.test(t)||maintenanceContext&&/^LAM [1-9]\d{2,3} (?:POLY|OXIDE) ETCH Wet Scrub PM \d{6,8}\.docx$/iu.test(t))return 'known-document-reference';

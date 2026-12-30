@@ -5,12 +5,23 @@ import {pdfVectorMarks} from './pdf-style.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
-export function atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry=false,records=false,retainOrthogonalVectorText=false}={}){
+export function atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry=false,records=false,retainOrthogonalVectorText=false,retainShearedForeignText=false}={}){
  try{
   const native=[],rotated=[];
   for(const [i,r] of raw.items.entries()){
    if(selected.has(i)||typeof r.str!=='string'||!r.str.trim())continue;
    const t=r.transform;if(!Array.isArray(t)||t.length!==6||!t.every(Number.isFinite))return null;
+   // Ordinary source-scene inventory only: an unselected horizontal
+   // italic/sheared label is a real foreign owner, not a reason to lose
+   // every independent source row. Protect its entire measured text
+   // extent plus a full em on both sides of its affine basis. This adds
+   // exclusion geometry only; no authority to omit or paint that label.
+   if(retainShearedForeignText===true&&fillGeometry&&records&&valid(view)&&r.dir==='ltr'&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])>1e-6&&Math.abs(t[2])<=t[3]&&Number.isFinite(r.width)&&r.width>0&&Number.isFinite(r.height)&&r.height>0){
+    const [a,,c,d,x,y]=t,sy=Math.hypot(c,d),em=Math.max(a,sy,r.height),pts=[[-em,-em],[r.width+em,-em],[-em,em],[r.width+em,em]].map(([u,v])=>[x+u+c/sy*v,y+d/sy*v]);
+    const q=[Math.min(...pts.map(p=>p[0])),Math.min(...pts.map(p=>p[1])),Math.max(...pts.map(p=>p[0])),Math.max(...pts.map(p=>p[1]))];
+    if(!valid(q)||q[0]<view[0]||q[1]<view[1]||q[2]>view[2]||q[3]>view[3])return null;
+    native.push({kind:'native',index:i,scope:q});continue;
+   }
    if(t[0]<=0||t[3]<=0||Math.abs(t[1])>1e-6||Math.abs(t[2])>1e-6){
     // Only unrelated, unselected, orthogonally rotated labels which are
     // fully enclosed by an existing proved vector region can be retained.

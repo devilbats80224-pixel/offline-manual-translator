@@ -21,6 +21,13 @@ export function readVerifiedMaintenanceLiteral(input,{maintenanceContext=false}=
  }
  if(!maintenanceContext)return null;
  const s=original.replace(/\s+/gu,' ').replace(/[.]$/u,'');
+ // Preserve the explicit upper heater boundary and negative fluid restriction.
+ if(/^concentrate on scrubbing only the top portion of chamber walls \(the areas above heater\) and do not allow DI water to run below heater$/iu.test(s))return '只著重刷洗腔室壁上方（加熱器上方的區域），不可讓去離子水流至加熱器下方。';
+ // Apparent initial nonabsorption is not inability to ever absorb; the
+ // next sentence explicitly requires water penetration to saturate fibers.
+ const microfiber=s.match(/^the microfiber characteristics of the (MiraWIPE[®™]?) will appear not to absorb DI water\. The DI water must be worked into the tight microfiber in order to saturate with DI water$/iu);
+ if(microfiber)return microfiber[1]+' 高纖無塵布的超細纖維特性使它看似不吸收去離子水。必須讓去離子水充分滲入緊密超細纖維，使其完全浸潤。';
+
  // Preserve the named substrate, fluid and order. Moistened tool/work
  // areas do not establish a solvent unless the source explicitly names it.
  const wetAbrasive=s.match(/^with dampen(?:ed)? (UltraSOLV[®™]?) ([1-9]\d{1,3} Grit) (Diamond ScrubPAD[®™]?), (?:proceed to )?scrub off deposition from moistened area$/iu);

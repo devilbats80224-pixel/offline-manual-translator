@@ -321,8 +321,10 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
 }
 
 // Only independently selected complete printed SKU tokens carry a different
-// authored ink through an ordinary draft. Never infer a missing suffix,
-// color a partial ID, transfer a borrowed/forged role, or apply arbitrary
+// authored ink through an ordinary draft. A genuinely authored colored
+// prefix of a complete exact unchanged SKU may retain that color, while the
+// printed suffix remains black and unbroken. Never infer missing suffixes,
+// transfer a borrowed/forged role, or apply arbitrary
 // source-word colors to reordered target text. The painter still owns
 // actual target glyph, backdrop and foreign-pixel proof.
 export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
@@ -348,9 +350,11 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
   for(const [i,word] of from.entries()){
    const start=word.index,end=start+word[0].length,colors=sourceColors.slice(start,end),ink=colors[0];
    if(colors.every(c=>c==='#000000'))continue;
-   if(!ink||ink==='#000000'||ink==='#ffffff'||colors.some(c=>c!==ink))return null;
-   for(let j=start;j<end;j++)covered.add(j);
-   spans.push(Object.freeze({start:to[i].index,end:to[i].index+word[0].length,bold:false,italic:false,ink}));
+   if(!ink||ink==='#000000'||ink==='#ffffff')return null;
+   let length=colors.findIndex(c=>c!==ink);if(length<0)length=colors.length;
+   if(length!==colors.length&&(!/^[A-Z][A-Z0-9]*\d[A-Z0-9]*$/u.test(word[0].slice(0,length))||!/^-[A-Z0-9]+(?:-[A-Z0-9]+)*$/u.test(word[0].slice(length))||colors.slice(length).some(c=>c!=='#000000')))return null;
+   for(let j=start;j<start+length;j++)covered.add(j);
+   spans.push(Object.freeze({start:to[i].index,end:to[i].index+length,bold:false,italic:false,ink}));
   }
   if(!spans.length||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
   return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
@@ -363,8 +367,13 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
 export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={}){
  try{
   if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||!printedNumericInvariant(source,target).exact)return null;
-  const a=source.match(/^(\d+(?:\.\d+)+)\s+([A-Za-z][A-Za-z /&()-]{1,80}?)\s+[-–—]\s+\S/u),b=target.match(/^(\d+(?:\.\d+)+)\s+([\p{Script=Han} A-Za-z]{1,80}?)[－–—：:]\s*\S/u);
+  const numbered=source.match(/^(\d+(?:\.\d+)+)\s+([A-Za-z][A-Za-z /&()-]{1,80}?)\s+[-–—]\s+\S/u);
+  const a=numbered??source.match(/^([•●])\s+([A-Za-z][A-Za-z0-9®™ /&()-]{1,80}?)\s+[-–—]\s+\S/u),b=numbered?target.match(/^(\d+(?:\.\d+)+)\s+([\p{Script=Han} A-Za-z]{1,80}?)[－–—：:]\s*\S/u):target.match(/^([•●])\s+([^－–—：:]{1,150}?)[－–—：:]\s*\S/u);
   if(!a||!b||a[1]!==b[1]||!/\p{Script=Han}/u.test(b[2]))return null;
+  // A branded bullet carries its entire independently printed product
+  // heading unchanged, followed by its Chinese gloss. The bullet and
+  // body remain regular; no bold style for unrelated target words.
+  if(!numbered&&(!b[2].startsWith(a[2])||!/^\s*[\p{Script=Han} ]+$/u.test(b[2].slice(a[2].length))))return null;
   const roles=roleProof.roles;if(!roles.length||roles.some(r=>r.italic||r.ink!=='#000000'||typeof r.text!=='string'))return null;
   const joined=roles.map(r=>r.text).join(''),bold=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.bold)),start=a[0].indexOf(a[2]),end=start+a[2].length;let pos=0,heading=0;
   for(let i=0;i<source.length;i++){if(/\s/u.test(source[i]))continue;while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(joined[pos]!==source[i]||bold[pos]!== (i>=start&&i<end))return null;if(bold[pos])heading++;pos++;}

@@ -1,3 +1,4 @@
+import {readRetainedAcceptedCallbackPage} from './retained-accepted-callback-archive.mjs';
 import {readExactRetainedCameraLiterals} from './retained-camera-literals.mjs';
 import {readExactRetainedSourceDispositions,readReviewedUnreadableRetainedPhotoOwners} from './retained-source-dispositions.mjs';
 import {matchesRetainedArchiveRecipe} from './retained-archive-recipe.mjs';
@@ -60,6 +61,7 @@ function readSourceDerivedPage(pack,p,q){
 }
 export function readRetainedSearchablePage(pack,page){
  try{
+  const accepted=readRetainedAcceptedCallbackPage(pack,page);if(accepted)return accepted;
   const p=receipt.find(p=>p.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page);
   if(q&&p.schema==='exact-retained-source-derived-searchable-archive-v1')return readSourceDerivedPage(pack,p,q);
   if(!q||pack.rawBytes!==p.rawBytes||!matchesRetainedArchiveRecipe(pack,p)||pack.captureSHA!==p.sourceCaptureSHA||pack.nativeSkeletonSHA!==p.nativeSkeletonSHA||pack.pages!==p.pages.length||pack.paintAuthority!==false||pack.automaticStore!==false)return null;

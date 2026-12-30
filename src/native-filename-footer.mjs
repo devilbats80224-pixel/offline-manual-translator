@@ -9,7 +9,7 @@ const byPage=new Map();
 for(const record of catalog){
  const key=record.edition+':'+record.page+':'+record.index;
  if(byPage.has(key))throw Error('duplicate native filename footer');
- byPage.set(key,Object.freeze({...record}));
+ byPage.set(key,Object.freeze({...record,...(record.retainedVariants?{retainedVariants:Object.freeze(record.retainedVariants.map(v=>Object.freeze({...v})))}:{})}));
 }
 // Candidate source identity only, used also by the independent actual QA
 // observer which must additionally reproduce its own native witness.
@@ -18,8 +18,11 @@ export function publicFilenameFooterSource(source,context={}){
   if(typeof source!=='string'||source.length>128||/[^\x20-\x7e]/u.test(source))return null;
   const documentDigest=own(context,'documentDigest'),sourcePage=own(context,'sourcePage'),sourceOrdinal=own(context,'sourceOrdinal'),nativePageLines=own(context,'nativePageLines');
   if(!Number.isSafeInteger(sourcePage)||!Number.isSafeInteger(sourceOrdinal)||typeof documentDigest!=='string')return null;
-  const r=byPage.get(documentDigest+':'+sourcePage+':'+sourceOrdinal);
-  if(!r||sha(source)!==r.sourceSHA)return null;
+  const record=byPage.get(documentDigest+':'+sourcePage+':'+sourceOrdinal);
+  if(!record||sha(source)!==record.sourceSHA)return null;
+  // Alternate exact retained grouping has the same raw edition, source anchor
+  // and selected box; only known separately pinned full graphs are eligible.
+  const r=[record,...(record.retainedVariants??[]).map(v=>Object.freeze({...record,...v}))].find(v=>dense(nativePageLines,v.count));if(!r)return null;
   // These two exact printed filename+page variants have a separately
   // witnessed original integer. Ordinary filename shape is unchanged.
   if(Object.hasOwn(r,'trailingPrintedPage')){

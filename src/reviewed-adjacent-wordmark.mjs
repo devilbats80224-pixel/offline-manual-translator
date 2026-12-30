@@ -10,6 +10,8 @@ export const adjacentWordmarkRows=Object.freeze([
  Object.freeze({source:'cleaning critical surfaces',translation:'清潔關鍵表面',ink:'#005e94'})
 ]);
 const records=Object.freeze([
+ // Exact separately reviewed Fo09 compressed source, same three printed bands.
+ Object.freeze({width:517,height:254,rawSHA:'19de7b1d13ba503f467db41c8f2a260e84f7c0fd33960e3443f72dc9f653c24b',rows:adjacentWordmarkRows}),
  // Same visual three-band wordmark, independently read from actual compressed
  // source JPEG bytes; display-decoder rounding and source dimensions alone
  // are never identity. These assets are reusable across exact source owners.

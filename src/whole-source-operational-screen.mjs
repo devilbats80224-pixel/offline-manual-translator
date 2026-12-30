@@ -315,6 +315,37 @@ function exactEliminatedMaterialUse(source,target){
  if(!zh||!zh[1].startsWith(en[1])||approvedBrandTerm(en[2])!==approvedBrandTerm(zh[3])||zh[4]!==en[3]||!printedNumericInvariant(source,target).exact||!exactBrandOrder(source,target))return -1;
  return zh[2].startsWith('省去')?0:1;
 }
+// Closed maintenance condition roles. Recognize the operation itself, not
+// simply the presence of a Chinese conditional particle. Keep other source
+// conditions and independent number/brand checks active.
+function naturalMaintenanceConditions(source,target){
+ const result={conditional:0,temporal:0,polarity:0,invalid:false};
+ const pair=(en,zh,credit,contrary)=>{
+  if(!en.test(source))return;
+  if(contrary?.test(target)){result.invalid=true;return;}
+  if(zh.test(target))result[credit]++;
+ };
+ // Maintained moisture is the condition for better abrasive effectiveness.
+ pair(/\bwill be more effective if kept moist throughout (?:the )?scrub(?:bing)? procedure\b/iu,
+ /(?:整個|全程)[^。；]{0,20}刷洗(?:過程|程序)?[^。；]{0,18}保持濕潤[^。；]{0,12}(?:可提升|提高|更有效|效果更好|效果更佳)/u,'conditional',/保持乾燥|降低效果/u);
+ // Physical deterioration is evidenced by inability to remove deposits;
+ // not effectively removing is not an instruction to prohibit removal.
+ pair(/\bnot effectively removing deposition\b/iu,/(?:無法|未能|不能)有效(?:去除|移除|清除)沉積物/u,'polarity',/可以有效(?:去除|移除|清除)沉積物/u);
+ // In-water squeezing is simultaneous with immersion, not after removal.
+ pair(/\bsqueezing (?:them )?while submersed\b/iu,/(?:在水中|浸在水中|浸沒時)[^。；]{0,10}(?:擰擠|擠壓|擠揉|擠水)/u,'temporal',/離水後|取出後[^。；]{0,10}(?:擰擠|擠壓)/u);
+ // Two independent completed named operations must both be retained.
+ pair(/^when [A-Z0-9-]+ dome scrub is complete and edge of [A-Z0-9-]+ dome is properly cleaned,/iu,
+ /^(?:完成|做完)[^，,。；]{0,30}圓頂刷洗(?:並|且|及)(?:妥善|充分)(?:清潔|清洗)圓頂邊緣後[，,]/u,'temporal',/未完成|尚未清潔|未清潔|圓頂邊緣前/u);
+ // Completion and just-before closure are two roles, never alternatives.
+ pair(/^when entire buffer PM is completed and just before the buffer lid is closed,/iu,
+ /^(?:Buffer|緩衝腔)\s*(?:全部|整個|完整)\s*(?:PM|保養)\s*完成後[，,]\s*在?(?:關閉|蓋上)\s*(?:Buffer|緩衝腔)\s*(?:上蓋|蓋板)前[，,]/u,'temporal',/(?:關閉|蓋上)\s*(?:Buffer|緩衝腔)\s*(?:上蓋|蓋板)(?:之?後|以後)|尚未完成/u);
+ // A key point not to let wet deposition dry is a prohibition in Chinese.
+ pair(/\b(?:key point is to not let|do not let) the wet deposition dry onto the chamber wall\b/iu,
+ /(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾(?:在|附著於)腔室(?:內)?壁/u,'polarity',/(?:允許|可以)(?:讓)?濕潤的沉積物乾/u);
+ // do not let was already counted by the generic polarity scanner.
+ if(/\bdo not let the wet deposition dry onto the chamber wall\b/iu.test(source)&&/(?:不得|不可|不要|切勿)讓(?:濕潤的|還濕的|未乾的)沉積物乾/u.test(target))result.polarity--;
+ return result;
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -329,7 +360,8 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse,targetCount=operationalPolarity(target,true)+aliases;
+ const natural=naturalMaintenanceConditions(source,target);if(natural.invalid)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -339,7 +371,7 @@ export function conditionScreen(source,target){
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?Math.max(completedWhen,natural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

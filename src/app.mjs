@@ -6751,6 +6751,13 @@ async function revalidatePublicImageSaved(job,page,section,terms,retainedReading
  if(photo&&review&&review.labels===0&&review.untranslated===0&&(review.unplaced??0)===0&&(review.uncertain??0)===0&&section.lines?.length===1&&section.lines[0]===noConfirmedImageText&&!section.unresolved?.some(Boolean)&&!section.labelBoxes?.length&&!section.publicImageOcrObservations?.length&&!section.publicImageSourceReadings?.length&&!section.imageAnchor){
   return {...section,imageReview:{...review,graphicSourceUnknown:0},result:['已核對原照片可辨內容，保留原圖。']};
  }
+ // The actual source photo may carry a numeric camera clock/date.
+ // It is already a printed literal, never translate/reconstruct the digits.
+ // Only independently reviewed exact rows and unchanged targets may clear
+ // the historical unknown scope; a missing/changed/uncertain row remains.
+ if(photo?.currentPhotoSourceOnly&&photo.printedLiteralRows&&review&&review.labels===photo.printedLiteralRows.length&&review.untranslated===0&&(review.unplaced??0)===0&&(review.uncertain??0)===0&&section.lines?.length===photo.printedLiteralRows.length&&section.result?.length===section.lines.length&&section.lines.every((line,i)=>line===photo.printedLiteralRows[i]&&section.result[i]===line)&&!section.unresolved?.some(Boolean)&&!section.labelBoxes?.length&&!section.publicImageOcrObservations?.length&&!section.publicImageSourceReadings?.length&&!section.imageAnchor){
+  return {...section,imageReview:{...review,graphicSourceUnknown:0}};
+ }
  const scope=bulkClaimAt(job,page),single=isPublicTechnicalImagePage(job,page),graphicSourceUnknown=graphicSourceUnknownAt(job.doc?.fileDigest,page);
  if(!scope.length&&!single&&!graphicSourceUnknown)return section;
  const live=bulkSourceFence(job,page,terms);

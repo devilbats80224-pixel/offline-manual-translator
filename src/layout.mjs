@@ -5,7 +5,7 @@ import {adjacentProductLabelDimensions} from './reviewed-adjacent-product-label.
 import {deferOrdinaryOptionalNativeFallback} from './ordinary-native-fallback-policy.mjs';
 import {prepareOrdinaryExactRecoveredVisual} from './ordinary-exact-recovered-visual.mjs';
 import {hasReviewedVectorWordmark,prepareReviewedVectorWordmarkCaption} from './reviewed-vector-wordmark-caption.mjs';
-import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan} from './local-photo-label-placement.mjs';
+import {exactPhotoNoteEvidence,buildNearPhotoLabelPlan,paintNearPhotoLabelPlan,placeVerifiedAdjacentPhotoReadings} from './local-photo-label-placement.mjs';
 import localPhotoLabels from './public-local-photo-labels.json' with {type:'json'};
 import {prepareRotatedOrdinarySourcePlan,prepareRotatedOrdinaryVisualPreview} from './ordinary-rotated-preview-source.mjs';
 import {readOrdinaryAdaptiveCoverOperation} from './ordinary-native-draft-owner.mjs';
@@ -58,7 +58,7 @@ import {prepareDualBomMarkerPlan,exactDualBomScopes,dualBomProtectedBand,dualBom
 import {prepareTelCompositeHostPlan,telCompositeBytes,telCompositeEdition,telCompositeScopes,telCompositeProtectedNeighbor,protectTelCompositeCanvas,exactTelCompositeFit} from './public-tel-composite.mjs';
 import {readPublicPrimaryBodyReading,clearPublicPrimaryBodyReading,preparePublicTechnicalPhrasePage,publicTechnicalPhraseReading,hasPublicTechnicalPhrasePage} from './public-technical-phrases.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
-import {bulkImageClaimsAt,verifiedBulkSavedReadings} from './public-technical-image-bulk.mjs';
+import {bulkImageClaimsAt,verifiedBulkSavedReadings,verifiedBulkAdjacentPhotoReadings} from './public-technical-image-bulk.mjs';
 import {hasPublicTechnicalImagePage,hasAnyPublicImageReadingPage,exactPublicTechnicalImageClaim,publicTechnicalControlPaintBlocked,compactControlAnnotationBoxes} from './public-technical-image-claim.mjs';
 import {readPublicTechnicalImageOwnerInFreshWorker,readVerifiedPublicImageOwner,readVerifiedCompactBackdrop} from './reviewed-image-owner-worker-client.mjs';
 import {readReviewedContextualNative,clearReviewedContextualNative} from './private-reviewed-source-association.mjs';
@@ -3589,12 +3589,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             overflow.push(record);layout.push(record);
           }
         }
+        let adjacentPhotoWitness=null;
         if(notes?.publicImageSourceReadings?.length&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).length){
           const markers=notes.publicImageSourceReadings,sourceObservations=notes.publicImageOcrObservations,receipt=JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers,readPublicImageOcrObservations(notes)]);
           const live=()=>notes.publicImageSourceReadings===markers&&notes.publicImageOcrObservations===sourceObservations&&readPublicImageOcrObservations(notes)!==null&&JSON.stringify([notes.lines,notes.result,notes.unresolved,notes.labelBoxes,markers,readPublicImageOcrObservations(notes)])===receipt&&!artwork.stopped();
           const token=await preparePublicTechnicalImageSource(s.p,{signal:artworkControl.signal,shouldStop:()=>!live()});
           if(live())for(const record of verifiedBulkSavedReadings(token,notes,exactEdition,s.p,originalPage.rotate??0)){
             overflow.push(record);layout.push(record);
+          }
+          if(backgroundOrdinaryVisual&&direct&&!explicitSave&&live()&&sourcePlaneInputCurrent()&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).some(c=>c.photoAdjacentReading===true)){
+            adjacentPhotoWitness={token,current:()=>live()&&pendingCurrent()&&sourcePlaneInputCurrent()&&ocrNotes[s.p-1]===notes};
           }
         }
         let paintedImageLabels=0, triedImageLabels=0;
@@ -3676,6 +3680,28 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               adaptiveNote('graphic-fragment-'+(reason??'flat-protected-owner-held'));
               const record={page:s.p,state:'image-caption-unplaced',source,translation,sourceBox:box,anchor:figCurrent,blocker:reason??'flat-protected-owner-held',sourceFragmentOnly:true,sourceRowOrdinal:ordinal,fragmentIndex,reason:'已核對原圖局部文字；尚未證實原位回填，保留完整繁中對照。'};
               overflow.push(record);layout.push(record);
+            }
+          }
+        }
+        // Try a single nearby paper caption only for independently verified
+        // photo labels still missing after the normal direct/fragment route.
+        // Keep other unresolved source obligations and the whole photo.
+        if(adjacentPhotoWitness?.current()){
+          const {token,current}=adjacentPhotoWitness,eq=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((x,i)=>Math.abs(x-b[i])<1e-6);
+          const pending=(r,c)=>r.page===s.p&&r.blocker==='reviewed-bulk-source-reading-only'&&r.source===c.source&&r.translation===c.translation&&eq(r.sourceBox,c.sourceBox)&&eq(r.anchor,c.anchor);
+          const candidates=verifiedBulkAdjacentPhotoReadings(token,notes,exactEdition,s.p,originalPage.rotate??0).filter(c=>
+            overflow.filter(r=>pending(r,c)).length===1&&photoRegions.filter(r=>eq(r,c.anchor)).length===1&&
+            !layout.some(r=>r.page===s.p&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===c.source&&r.translation===c.translation)
+          );
+          if(candidates.length&&current()){
+            const W=target.canvas.width,H=target.canvas.height,groups=candidates.map(c=>{const [l,b,r,t]=c.anchor;return {...c,id:String(c.ordinal),figure:pixelBox({x:l,y:b,width:r-l,height:t-b}),lines:[c.translation]};});
+            annotationBoxes??=(await readOriginalAnnotations()).map(a=>a.rect).filter(a=>Array.isArray(a)&&a.length===4);
+            const protectedRects=[...nativeRegion.protectedPaint,...nativeRegion.placements.flatMap(p=>p.boxes??[]),...[...photoRegions,...(geometry?.text??captureSourceTextGeometry((await readOriginalRaw()).items)).map(previewTextBox),...annotationBoxes,...vectorMarks.map(m=>m.box),...committedCaptions,...stampedRegions].map(([l,b,r,t])=>pixelBox({x:l,y:b,width:r-l,height:t-b}))].map(q=>[Math.max(0,Math.floor(q[0])),Math.max(0,Math.floor(q[1])),Math.min(W,Math.ceil(q[2])),Math.min(H,Math.ceil(q[3]))]).filter(q=>q[0]<q[2]&&q[1]<q[3]);
+            const placed=placeVerifiedAdjacentPhotoReadings({before:directCanvases[0],host:target,groups,protectedRects,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current});
+            for(const r of placed){const c=candidates.find(g=>String(g.ordinal)===r.id);if(!c||!current())continue;const q=r.box,p1=canvasViewport.convertToPdfPoint(q[0],q[3]),p2=canvasViewport.convertToPdfPoint(q[2],q[1]),box=[p1[0],p1[1],p2[0],p2[1]];
+              nativeRegion.protectedPaint.push(q);committedCaptions.push(box);
+              for(const rows of [overflow,layout])for(let n=rows.length-1;n>=0;n--)if(pending(rows[n],c))rows.splice(n,1);
+              layout.push({page:s.p,state:'image-caption',kind:'reviewed-photo-adjacent-reading',source:c.source,translation:c.translation,anchor:c.anchor,sourceBox:c.sourceBox,sourceRowOrdinal:c.ordinal,box,previewOnly:true,saveVerified:false});
             }
           }
         }
@@ -5786,6 +5812,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         if(!context.current()||procedureGuards.some(check=>!check())||!equalReviewedFixedBytes(read(context.before),sourceBefore)||!equalReviewedFixedBytes(read(context.after),targetBefore)){previewGraphicOwners.clear();return staleProcedure;}
       }
       if(result.direct&&!explicitSave&&graphicDisplayOwners.length&&procedureGuards.every(check=>check()))bindNativeGraphicDisplayFrame(result,{before:directCanvases[0],after:directCanvases[1],owners:graphicDisplayOwners});
+      // Last ordinary direct compose boundary: the exact original lease
+      // remains alive here. The detached final snapshot is issued only by
+      // the background caller and must match this actual returned result.
+      if(backgroundOrdinaryVisual&&result.direct&&!explicitSave&&typeof artworkControl.nativeOrdinaryFinalFrame==='function')try{await artworkControl.nativeOrdinaryFinalFrame(result);}catch{/* A held final snapshot never becomes accepted. */}
       return result;
     }
     const settled=await settleNativeWhiteProcedureAttempt(async()=>{

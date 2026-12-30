@@ -29,6 +29,20 @@ export function readPublisherLiteralTable(source,lines){
   const i=positions[0],count=rows[i-1]?.match(/^([1-9]\d{0,3})(?:[-–]([1-9]\d{0,3}))? ea[.]$/u);
   if(i>headers[0]+1&&i<=headers[0]+40&&count&&(!count[2]||Number(count[1])<=Number(count[2]))&&productAt(i-1))return source;
  }
+ // Authored PM-kit identifier is a literal only beside the actual P/N
+ // heading and its immediately following kit/component cell. Mere SKU shape
+ // (including an unknown ID in an unrelated page/image) is not authority.
+ if(/^HT[0-9][A-Z0-9-]*$/u.test(t)&&positions.length===1){
+  const i=positions[0],next=rows[i+1]??'';
+  if(rows[i-1]==='PM Kit P/N:'&&rows.filter(x=>x==='PM Kit P/N:').length===1&&
+    (/^(?:AMAT|LAM) [A-Za-z0-9®™ .–-]+ PM Kit$/u.test(next)||/^• \([1-9][0-9]*\) HT[0-9][A-Z0-9-]* [0-9]+ Grit Diamond ScrubPAD[®™]?$/u.test(next)))return source;
+ }
+ // Repeated exact part label completing both authored before/after captions.
+ // A standalone identifier or unrelated single caption is not this role.
+ if(/^[A-Z]{3,12}-[1-9][0-9]{0,5}$/u.test(t)&&positions.length===2){
+  const previous=positions.map(i=>rows[i-1]?.match(/^Fig [1-9][0-9]*: (.+) (before|after) scrubbing with$/u));
+  if(previous.every(Boolean)&&previous[0][1]===previous[1][1]&&previous[0][2]==='before'&&previous[1][2]==='after')return source;
+ }
  // Exact printed chamber identity cells: the value between the unique
  // chamber/residue/components field labels is a manufacturer/model name,
  // not an instruction. Do not exempt any other bare acronym or model prose.

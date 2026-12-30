@@ -141,7 +141,16 @@
     "sourceNativeSHA": "8744a78cc846ec7b93b9aed3e3a763b2654a95b610c691c03d3f8f18b17f0828",
     "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
     "sourceAnchorSHA": "7af61400d7b6a0c75872864d2d1e71faef7faae1202d39f9a3c02ffa658abd5b",
-    "nativeGraphSHA": "1376f192463bea159128294451c2557efac070462fbe6279c4f34c8233a751c9"
+    "nativeGraphSHA": "1376f192463bea159128294451c2557efac070462fbe6279c4f34c8233a751c9",
+    "retainedVariants": [
+      {
+        "count": 17,
+        "pageLinesSHA": "5302444b97144b970f2a11b5ff4467edbe79d761d12e13bfc3d2ac0e5c5c1e13",
+        "prevSHA": "cbf504143c7707b20d79a39e52979ef6e068b05acdb5a473ca4cb4671ff4616d",
+        "nextSHA": "a822d7bdbe4196a2021b219eb1f39c6f2d585607a81f0598116187cdd345e712",
+        "nativeGraphSHA": "6bd12675421e13e2fc8f58e56f210b2317feebfb8122f908b8b7c5dc032034d7"
+      }
+    ]
   },
   {
     "document": "foamtec-23",
@@ -157,7 +166,16 @@
     "sourceNativeSHA": "a884dfcf761bf731ef262634ff3e495a598cd142e363a83c4e19f7c25a4d24a4",
     "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
     "sourceAnchorSHA": "ceac6563664a96a5ca0af47a32971e16f977b7df81614d92d09751d5fc1ebff5",
-    "nativeGraphSHA": "c153af07b3a848a195e97d4ecf4e83a35cdfae3837a18fe2d903d27b83eb74ef"
+    "nativeGraphSHA": "c153af07b3a848a195e97d4ecf4e83a35cdfae3837a18fe2d903d27b83eb74ef",
+    "retainedVariants": [
+      {
+        "count": 11,
+        "pageLinesSHA": "855c39d1ec17fa9633c9148b258de7a9a6a214d28b6d7bce996bafb2f471d915",
+        "prevSHA": "eb5e627ec4aa5b70b31d1484ef79c34445368aff00b63e0ca23b4dbaf20c8fc2",
+        "nextSHA": "3ead1405345a7e2c65b10dc49c54bfc3c2c7c5d76d3d84da4ee867a05f113315",
+        "nativeGraphSHA": "e0806470a1d79a09f5f8ca8732775b25ef5a57e9c02a4c7afc78f081eb16c627"
+      }
+    ]
   },
   {
     "document": "foamtec-23",
@@ -463,7 +481,16 @@
     "sourceNativeSHA": "2542794df28bcbabfcf314c71129ba37884735b272ed988ac53b2a1894fbad7c",
     "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
     "sourceAnchorSHA": "763bba6f1489f5af55e89864b6abddff793ec6f22d1646d910a4107a88f98dcc",
-    "nativeGraphSHA": "7e1b42917617bb99c295d73dcd35c1c46c6c99c60a897c5db293312eb2d42796"
+    "nativeGraphSHA": "7e1b42917617bb99c295d73dcd35c1c46c6c99c60a897c5db293312eb2d42796",
+    "retainedVariants": [
+      {
+        "count": 20,
+        "pageLinesSHA": "cdf75723c3ac27c05699b7fafd4f28179d414aa294f6a13736cab7df2c889f2f",
+        "prevSHA": "1b8b593ba2a0bc748073b204bbaf1544c1456e1820ce6030770645a0674fffb5",
+        "nextSHA": "1824051a0010e8c7e99386eb9526e6830181fb2f9d83c5d5fb74a28f5d787973",
+        "nativeGraphSHA": "4985915b0149cc3589a1a34a53bad3a5eaa4f78743bcd73f05eb390fa44b7aa0"
+      }
+    ]
   },
   {
     "document": "foamtec-27",
@@ -1264,5 +1291,85 @@
     "sourceNativeSHA": "3947711fe9ce98f3f106b856dd771f35eadad9319c81278dd7e071a630ee9ae8",
     "sourceAnchorSHA": "a9b8f20cb163a530933732eddec2a15057fa80a0a1d23ec4efa4b2ba6bb78528",
     "nativeGraphSHA": "828baf3dfb0833caf4de853b71579a004973ccbd4bc4767ce195d55f2a9842b9"
+  },
+  {
+    "document": "foamtec-24",
+    "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+    "page": 1,
+    "index": 2,
+    "count": 31,
+    "sourceSHA": "b67d37a42d96371823e2f1d4b7f830a676b34eef5ed83494dc31611d0d6e296c",
+    "pageLinesSHA": "f58f772284a3df8b697aad29402fe29f2d41cfa45c26bab0e036ccce8b23e1c0",
+    "prevSHA": "f8b7eea9419d4bc49d3a77489aea2b65ed362202ce4e7a861a88021c17a03583",
+    "nextSHA": "99ac7b78137d93422f9dd448e1c6c974cc95ec21fbda2bfb39b30611b7e62963",
+    "boxSHA": "0ce7a3d4dc82f1a3e0cf3b8e437062836f75b415ec4c1e026bd22a13e843c5ae",
+    "nativeGraphSHA": "f77b46b16460e74fda2d0516a009f89afdb2c1a0ca74407533cecb44f7d22223",
+    "sourceNativeSHA": "9285345a8805202403bc0df6aa10f658960b65948109a557fd7e2b9fe2e74b01",
+    "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+    "sourceAnchorSHA": "5cf990f073f41e2283b50be5357b06fe5a1137842d23280d5156d487f6a5c50a"
+  },
+  {
+    "document": "foamtec-24",
+    "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+    "page": 2,
+    "index": 3,
+    "count": 15,
+    "sourceSHA": "b67d37a42d96371823e2f1d4b7f830a676b34eef5ed83494dc31611d0d6e296c",
+    "pageLinesSHA": "b472346e07d7d9aad480b4506d239f004406c2527a6859a0a789f7a95bb96f0b",
+    "prevSHA": "f97b75a3bdeba9931970d54e7116671021795864f5a7254c9aec65fb8206f8e3",
+    "nextSHA": "a822d7bdbe4196a2021b219eb1f39c6f2d585607a81f0598116187cdd345e712",
+    "boxSHA": "0ce7a3d4dc82f1a3e0cf3b8e437062836f75b415ec4c1e026bd22a13e843c5ae",
+    "nativeGraphSHA": "3169149541e35100e279a94c01e50acbe226ce2f4febdf27ec236cdd7ff51933",
+    "sourceNativeSHA": "e76eed0fe0a568b7f9f71acf4808d8d474434970de184929f54302096fc89a0a",
+    "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+    "sourceAnchorSHA": "57f5f034fad67b52bfb066dd630369fcd7d17db733cfbbb54ff3e30948d005f0"
+  },
+  {
+    "document": "foamtec-24",
+    "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+    "page": 3,
+    "index": 3,
+    "count": 17,
+    "sourceSHA": "b67d37a42d96371823e2f1d4b7f830a676b34eef5ed83494dc31611d0d6e296c",
+    "pageLinesSHA": "e3ae0fdb4cf84c899c1e3e1aae8c164405be40527e496be3b47bcd73eeab7593",
+    "prevSHA": "a2c94ff7d91fdd22312b84ad77a6622614d5202796914c0d3faf04d50b72bda9",
+    "nextSHA": "e8703e3b527f4acc320594518548584da02e76c37e2cbdc56b0557849d33e6d0",
+    "boxSHA": "1597911f44104cd6bd90c3d2470e734fcaef99df0c7612f5bd9626832a517928",
+    "nativeGraphSHA": "16ad0bde83ab2b6e2da5fd73dd142a6ea7d1cbe7cf9743072753539914761f5e",
+    "sourceNativeSHA": "b0325c160d39e7ff3a3dc9f715d394f0389ab09c6632adb0e215942190958df9",
+    "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+    "sourceAnchorSHA": "1e3649fc7810a4a689acad1344c2d1a8a08fb57511d9fc8eeaf1e73fb8e2531b"
+  },
+  {
+    "document": "foamtec-24",
+    "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+    "page": 4,
+    "index": 3,
+    "count": 14,
+    "sourceSHA": "b67d37a42d96371823e2f1d4b7f830a676b34eef5ed83494dc31611d0d6e296c",
+    "pageLinesSHA": "478c04f151bffb097f8b7e8d513afb48fb1293c952e0696ca6f88213aae505da",
+    "prevSHA": "a2c94ff7d91fdd22312b84ad77a6622614d5202796914c0d3faf04d50b72bda9",
+    "nextSHA": "1c298bcd53ada50f2c09be24d86071ddb4d57193de3f062241fc7165c0e40915",
+    "boxSHA": "1597911f44104cd6bd90c3d2470e734fcaef99df0c7612f5bd9626832a517928",
+    "nativeGraphSHA": "3c7d33cfaf58f79d92a5fb480500abba5aa1b1371741dc5ed9e8401a51abe724",
+    "sourceNativeSHA": "48e0e3a8911b130b43fd83403dbdc9d00db46998e5b4e960deefc1e40f1a8dfb",
+    "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+    "sourceAnchorSHA": "1e3649fc7810a4a689acad1344c2d1a8a08fb57511d9fc8eeaf1e73fb8e2531b"
+  },
+  {
+    "document": "foamtec-24",
+    "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+    "page": 5,
+    "index": 3,
+    "count": 19,
+    "sourceSHA": "b67d37a42d96371823e2f1d4b7f830a676b34eef5ed83494dc31611d0d6e296c",
+    "pageLinesSHA": "0760c7b258a58dfd36f9523809acfe8d7cce56110e73e9f589d9baa0ed52541d",
+    "prevSHA": "a2c94ff7d91fdd22312b84ad77a6622614d5202796914c0d3faf04d50b72bda9",
+    "nextSHA": "32fd326a50893dd2da102146ed0f4ae9b023446ca80a8d0cec121a562f3c976e",
+    "boxSHA": "1597911f44104cd6bd90c3d2470e734fcaef99df0c7612f5bd9626832a517928",
+    "nativeGraphSHA": "36c2908045c562225518cd0c66a7945461827ac51d56731a9d211fec2bcb4db0",
+    "sourceNativeSHA": "2de3d8e0dbbaf0aae61102cd4dd5cdf01f0b15ab20fbb9f29f62757f7b77ec8f",
+    "sourceGeometrySHA": "55630935be0587d2d56311968320628f7c071f53fe4243c0735e9f9a362946a9",
+    "sourceAnchorSHA": "1e3649fc7810a4a689acad1344c2d1a8a08fb57511d9fc8eeaf1e73fb8e2531b"
   }
 ]

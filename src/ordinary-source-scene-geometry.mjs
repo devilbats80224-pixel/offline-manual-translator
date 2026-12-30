@@ -3,7 +3,7 @@ import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.m
 import {rasterBounds} from './pdf-image-bounds.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
-const opts=Object.freeze({fillGeometry:true,records:true,retainOrthogonalVectorText:true}),cache=new WeakMap();
+const opts=Object.freeze({fillGeometry:true,records:true,retainOrthogonalVectorText:true,retainShearedForeignText:true}),cache=new WeakMap();
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>Object.is(v,b[i]));
 const upright=r=>{const t=r?.transform;return Array.isArray(t)&&t.length===6&&t.every(Number.isFinite)&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])<=1e-6;};
 const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
@@ -15,6 +15,7 @@ const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v
 export function readOrdinarySourceSceneGeometry(shared,selected,view,OPS){
  try{
   const {page,list,raw,annotations}=shared;if(!(selected instanceof Set)||!Array.isArray(view)||!currentOrdinaryVisualOperatorScene(shared,{page,list})||!same(view,shared.view.viewBox))return null;
+  if([...selected].some(i=>{const t=raw.items[i]?.transform;return Array.isArray(t)&&t[0]>0&&t[3]>0&&Math.abs(t[1])<=1e-6&&Math.abs(t[2])>1e-6;}))return null;
   let prior=cache.get(shared);
   if(!prior){const all=atomicSourceProtectedGeometry(raw,new Set(),list,view,OPS,opts),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length),links=capturePassivePreviewLinkScopes(annotations,view);
    if(!links?.current()||!currentOrdinaryVisualOperatorScene(shared,{page,list}))return null;

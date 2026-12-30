@@ -234,3 +234,15 @@ export function verifiedBulkSavedMarkers(token,section,edition,page,rotation,ove
 export function verifiedBulkSavedReadings(token,section,edition,page,rotation){
  return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).map(({c})=>({page,state:'image-caption-unplaced',blocker:'reviewed-bulk-source-reading-only',source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor,reason:'已核對原圖文字；繁中保留於閱讀對照，原圖不覆蓋。'}));
 }
+
+// A independently visually reviewed original photograph's label may use a
+// nearby blank-paper reading only after exact source-owner revalidation.
+// Never use this route for grouped controls, diagrams, or guessed OCR.
+export function verifiedBulkAdjacentPhotoReadings(token,section,edition,page,rotation){
+ const claims=pageClaims(edition,page,rotation);
+ return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).filter(({c,i})=>
+  c.photoAdjacentReading===true&&!c.group&&!c.proofKind&&rotation===0&&claims.filter(q=>same(q.anchor,c.anchor)).length===1&&
+  section.lines[i]===c.source&&section.result[i]===c.target&&section.unresolved?.[i]===false&&
+  !(section.labelBoxes??[]).some(q=>q.i===i)
+ ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));
+}

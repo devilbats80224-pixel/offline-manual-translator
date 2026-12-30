@@ -915,3 +915,36 @@ test('an actual normal direct frame is independent of an unpainted optional cove
   else{const frame=await getPdfDirectPreview(j,1,()=>[{},{}],args);assert.ok(frame?.generation.current());assert.equal(frame.pdf.nativeOrdinaryAdaptiveCurrent,undefined);}
  }
 });
+
+test('ordinary final frame is captured before its actual temporary original parser lease expires',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas'),{beginPdfUploadIdentity,pdfDirectSourceSession,readPdfDirectOriginalLease}=await import('../src/pdf-preview-session.mjs');
+ const source=new Uint8Array([37,80,68,70,45,49,46,55,10,37,37,69,79,70]),identity=beginPdfUploadIdentity(source),edition=await identity.digest;
+ assert.ok(edition);
+ const parser={annotationStorage:{size:0}},session=pdfDirectSourceSession({sourceBytes:source,readEdition:()=>edition,uploadIdentity:identity.token,openSource:()=>({promise:Promise.resolve(parser),destroy:async()=>{}})});
+ const unit={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},body={lines:[unit.orig],result:[unit.tr]};
+ const encodes=[0,0],allocate=()=>Array.from({length:2},(_,i)=>{const c=createCanvas(12,10);c.toBlob=cb=>{encodes[i]++;cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));};return c;});
+ let prior,leaseWitness,closed=0;
+ const doc={fileDigest:edition,sections:[section],openVisualDraftPageWorker({current}){return {close:async()=>{closed++;await session.close();},async exportPage(page,notes,repairs,canvases,control){return session.withDocumentShared(async (original,lease)=>{
+  leaseWitness=()=>readPdfDirectOriginalLease(lease,{source,edition})===original;
+  assert.ok(leaseWitness());for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);
+  const pdf={direct:true,blob:null,nativeOrdinaryAdaptiveCurrent:()=>leaseWitness()&&current(),nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};
+  assert.equal(await control.nativeOrdinaryProgressFrame(pdf),true);await control.nativeOrdinaryFinalFrame?.(pdf);return pdf;
+ });}};}};
+ const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},args={job,page:1,allocate,figureRevision:()=>['g'],current:()=>true,onProgress:f=>{prior=f;}};
+ const final=await scope.captureBackgroundPdfVisualPage(args);
+ assert.ok(prior?.partial&&prior.current());assert.equal(leaseWitness(),false,'the parser lease really expired after composition');assert.equal(closed,1);assert.ok(final?.current()&&scope.isCapturedVisualDraftFrame(final));assert.equal(final.partial,undefined);assert.equal(scope.readBackgroundPdfVisualPage(job,1),final);assert.deepEqual(encodes,[1,1],'unchanged target and original snapshot bytes are reused, no repeated encode');
+ body.result[0]='修改';assert.equal(final.current(),false);
+});
+
+test('ordinary in-lease capture cannot accept a rejected alternate result or changed actual owner graph',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ for(const variant of ['different-result','changed-region','revoked-before-capture']){
+  const unit={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},body={lines:[unit.orig],result:[unit.tr]},allocate=()=>Array.from({length:2},()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+  let active=true;
+  const doc={fileDigest:'e'.repeat(64),sections:[section],openVisualDraftPageWorker({current}){return {close:async()=>{active=false;},async exportPage(page,notes,repairs,canvases,control){for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);const pdf={direct:true,blob:null,nativeOrdinaryAdaptiveCurrent:()=>active&&current(),nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};
+   if(variant==='revoked-before-capture')active=false;assert.equal(await control.nativeOrdinaryFinalFrame(pdf),variant!=='revoked-before-capture');active=false;
+   if(variant==='changed-region')pdf.nativeRegion.placements[0].translation='錯譯';return variant==='different-result'?{...pdf}:pdf;
+  }};}};
+  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'};assert.equal(await scope.captureBackgroundPdfVisualPage({job,page:1,allocate,figureRevision:()=>['g'],current:()=>true}),null);assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);
+ }
+});

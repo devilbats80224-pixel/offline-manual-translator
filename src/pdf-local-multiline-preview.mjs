@@ -492,7 +492,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
   }
   if(ids.some((x,i)=>i&&x<=ids[i-1])||selected.some((x,i)=>i&&x<=selected[i-1]))return hold('source-order');
   const marks=ordinaryScene&&!typed?[]:proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||!typed&&marks.length)return hold('marks');
-  let geometry=ordinaryScene&&ordinaryVisualSceneGeometry.get(ordinaryScene);if(!geometry){const paints=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,rasters,paints,shared.annotations.length),native=atomicSourceProtectedGeometry(raw,new Set(ordinaryScene?[]:selected),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true});geometry={native,rasters,inventory};if(ordinaryScene&&native&&inventory.unboundRaster===false)ordinaryVisualSceneGeometry.set(ordinaryScene,geometry);}
+  let geometry=ordinaryScene&&ordinaryVisualSceneGeometry.get(ordinaryScene);if(!geometry){const paints=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,rasters,paints,shared.annotations.length),native=ordinaryScene?readOrdinarySourceSceneGeometry(ordinaryScene,new Set(),viewport.viewBox,OPS)?.native:atomicSourceProtectedGeometry(raw,new Set(selected),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true});geometry={native,rasters,inventory};if(ordinaryScene&&native&&inventory.unboundRaster===false)ordinaryVisualSceneGeometry.set(ordinaryScene,geometry);}
   const selectedItems=new Set(selected),native=ordinaryScene?geometry.native?.filter(r=>r.kind!=='native'||!selectedItems.has(r.index)):geometry.native,{rasters,inventory}=geometry;
   if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==rasters.length)return hold('foreign');
   // A vector's conservative transformed/miter envelope is not its
@@ -540,6 +540,7 @@ export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section
     if(plan?.complete&&plan.lines.map(l=>l.text).join('')===target){const grown=rectUnion([area,...plan.targetScopes]),candidate=clipProject(grown,viewport);if(cropAllowed(candidate,grown)){natural=plan;rect=candidate;[L,T,R,B]=rect;w=R-L;h=B-T;note('natural-fit-current');}}
    }
   }
+  if(ordinaryMixed&&!natural)return hold('mixed-natural-fit');
   const aa=viewport.convertToPdfPoint(L,T),zz=viewport.convertToPdfPoint(R,B),cropArea=[Math.min(aa[0],zz[0]),Math.min(aa[1],zz[1]),Math.max(aa[0],zz[0]),Math.max(aa[1],zz[1])],naturalComposite=!!natural&&ordinarySingleDraw===true&&!typed,cr=naturalComposite?rect.slice():clipProject(cropArea,cp);
   if(cr[0]<0||cr[1]<0||cr[2]>cleanCanvas.width||cr[3]>cleanCanvas.height)return hold('clean-crop');
   const backing=cleanProof.clean.context.getImageData(cr[0],cr[1],cr[2]-cr[0],cr[3]-cr[1]).data;

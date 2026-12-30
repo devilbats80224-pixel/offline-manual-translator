@@ -20,3 +20,8 @@ test('all seven exact recurring Fo20 original native filename footers are immuta
   const moved=structuredClone(p.nativeSkeleton[page-1]);moved.units[index].boxes[0].y+=200;assert.ok(inspect(p,page,moved).evidence.bodyReadingHeld.includes(index),'moved native source remains held');
  }
 });
+test('actual Fo23/Fo27 prior exact native graph and current retained source variants and Fo24 new printed footer all remain strictly source-bound',()=>{
+ for(const [id,pages] of [['foamtec-23',[2,3]],['foamtec-27',[6]],['foamtec-24',[1,2,3,4,5]]]){
+  const p=byId(id);for(const page of pages){const b=p.body[page-1],i=b.lines.findIndex(s=>s.endsWith('.docx')),s=b.lines[i],c=context(p,page,i);assert.ok(verifiedPublicFilenameFooterLiteral(s,c),id+':'+page);assert.ok(!inspect(p,page).evidence.bodyReadingHeld.includes(i),id+':'+page);assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,documentDigest:'f'.repeat(64)}),false);const units=structuredClone(c.nativePageUnits);units[i].boxes[0].x+=1;assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageUnits:units}),false);const lines=c.nativePageLines.slice();lines[lines.length-1]+=' altered';assert.equal(verifiedPublicFilenameFooterLiteral(s,{...c,nativePageLines:lines}),false);}
+ }
+});

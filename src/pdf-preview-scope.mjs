@@ -923,16 +923,17 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,ed
   // The ordinary capture owns both canvases and cannot publish until its
   // exact boundary check. Same immutable original RGBA permits original PNG
   // reuse across progress/final; the translated frame is freshly encoded.
-  const prior=ordinaryOriginal?.value,originalReuse=prior&&visualDraftBytesEqual(prior.pixels,beforePixels);
+  const prior=ordinaryOriginal?.value,originalReuse=prior&&visualDraftBytesEqual(prior.pixels,beforePixels),priorAfter=ordinaryOriginal?.after,afterReuse=priorAfter&&visualDraftBytesEqual(priorAfter.pixels,afterPixels);
   const encode=c=>new Promise(resolve=>c.toBlob(resolve,'image/png'));
   if(!ordinaryOriginal&&!currentFrame())return null;
-  const [blob,originalBlob]=await Promise.all([encode(after),originalReuse?null:encode(before)]);
-  if(!blob||!originalReuse&&!originalBlob)return null;
+  const [blob,originalBlob]=await Promise.all([afterReuse?null:encode(after),originalReuse?null:encode(before)]);
+  if(!afterReuse&&!blob||!originalReuse&&!originalBlob)return null;
   if(!ordinaryOriginal&&(!currentFrame()||!visualDraftBytesEqual(beforePixels,read(before))||!visualDraftBytesEqual(afterPixels,read(after))))return null;
-  const png=new Uint8Array(await blob.arrayBuffer()),originalPNG=originalReuse?prior.png.slice():new Uint8Array(await originalBlob.arrayBuffer());
-  const [pngSHA,originalPNGSHA]=await Promise.all([visualDraftDigest(png),originalReuse?prior.sha:visualDraftDigest(originalPNG)]);
+  const png=afterReuse?priorAfter.png.slice():new Uint8Array(await blob.arrayBuffer()),originalPNG=originalReuse?prior.png.slice():new Uint8Array(await originalBlob.arrayBuffer());
+  const [pngSHA,originalPNGSHA]=await Promise.all([afterReuse?priorAfter.sha:visualDraftDigest(png),originalReuse?prior.sha:visualDraftDigest(originalPNG)]);
   if(!currentFrame()||!visualDraftBytesEqual(afterPixels,read(after))||!visualDraftBytesEqual(beforePixels,read(before)))return null;
   if(ordinaryOriginal&&!originalReuse)ordinaryOriginal.value={pixels:new Uint8ClampedArray(beforePixels),png:originalPNG.slice(),sha:originalPNGSHA};
+  if(ordinaryOriginal&&!afterReuse)ordinaryOriginal.after={pixels:new Uint8ClampedArray(afterPixels),png:png.slice(),sha:pngSHA};
   const box=view.viewBox,width=box[2]-box[0],height=box[3]-box[1];
   if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return null;
   const seal=png.slice(),originalSeal=originalPNG.slice(),metadata=xs=>Object.freeze((Array.isArray(xs)?xs:[]).map(x=>Object.freeze(Object.fromEntries(['page','kind','state','source','translation','reason','previewOnly','saveVerified'].filter(k=>['string','number','boolean'].includes(typeof x?.[k])).map(k=>[k,x[k]]).concat(['sourceBox','box'].flatMap(k=>Array.isArray(x?.[k])&&x[k].length===4&&x[k].every(Number.isFinite)?[[k,Object.freeze(x[k].slice())]]:[]))))));
@@ -1027,7 +1028,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   const operating=boundary.current;
   if(!boundary.terminal())return null;
   const state=directFrames.get(job),cached=state?.cache.get(page);
-  let frame=null,regionSeal=null,reused=false,captureCurrent=operating;const ordinaryOriginal={};
+  let frame=null,regionSeal=null,reused=false,captureCurrent=operating,insideFinal=null,insideFinalAttempted=false;const ordinaryOriginal={};
   if(cached&&!cached.pending&&cached.generation.current()===true&&cached.draftRegionSeal?.current()===true&&cached.scope[0]===doc&&cached.scope[1]===body&&cached.scope[2]===figure&&cached.scope[3]===job.repairs&&cached.scope[4]===job.glossary&&cached.scope[5]===true&&cached.scope[11]===false&&cached.scope[13]===false&&cached.visualDraftOverlay===true&&deliveredAdaptiveOwnersCover(expectedCover,cached.deliveredAdaptiveSignature,page)){
    const f=await cached.promise;
    if(f?.pdf?.direct===true&&f.pdf.blob===null&&operating()&&state.cache.get(page)===cached&&cached.generation.current()===true&&cached.draftRegionSeal.current()===true){frame=f;regionSeal=cached.draftRegionSeal;reused=true;signature=cached.deliveredAdaptiveSignature;captureCurrent=()=>operating()&&directFrames.get(job)===state&&state.cache.get(page)===cached&&cached.generation.current()===true&&regionSeal.current()===true;}
@@ -1046,12 +1047,28 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
     const p=await snapshotCurrentVisualDraftFrame({frame:{pdf:checkpoint,canvases,generation},regionSeal:region,section,body,edition,page,live:stable,captureCurrent:()=>operating()&&detached.current(),reusedCurrentPreview:false,partial:true,ordinaryOriginal,supplementContext:cover?.body===body?{doc,terms:cover.terms}:null});
     if(!p?.current()||!p.rows.length||partialResult&&p.rows.length<=partialResult.rows.length||!boundary.terminal())return false;partialResult=p;partialCount++;await onProgress(p);return true;
    };
-   const control={nativeOrdinaryProgressFrame:progress,nativeRetainedOrdinaryBody:job.sections,nativeRetainedOrdinaryTerms:retainedOrdinaryTerms,nativeRetainedOrdinarySplitReadings:retainedOrdinarySplitReadings,nativeRetainedOrdinaryBlocked:typeof retainedOrdinaryBlocked==='function'?(page,ordinal)=>retainedOrdinaryBlocked(doc.sections[page-1].units[ordinal]):()=>true,signal:laneOperation?.controller.signal??lease.controller.signal,shouldStop:()=>!operating(),nativeScopedPreview:true,nativeReviewedCurrent:operating,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve,nativeOrdinaryAdaptiveObserve:stage=>workerObserve(Object.freeze({phase:'adaptive-stage',page,stage}))}:{})};
+   // The original parser lease is intentionally retired by the source
+   // session when composition returns. Seal the actual final visual frame
+   // while the renderer still owns that lease, not by weakening its guard.
+   const finalInside=async pdf=>{
+    if(insideFinalAttempted||!boundary.terminal()||pdf?.direct!==true||pdf.blob!==null)return false;
+    insideFinalAttempted=true;const region=captureNativeBodyRegion(pdf);if(!region?.current())return false;
+    const captured=await snapshotCurrentVisualDraftFrame({frame:{pdf,canvases,generation},regionSeal:region,section,body,edition,page,live:stable,captureCurrent:operating,reusedCurrentPreview:false,ordinaryOriginal,supplementContext:cover?.body===body?{doc,terms:cover.terms}:null});
+    if(!captured?.current()||!region.current()||!boundary.terminal())return false;
+    insideFinal={pdf,region,captured};return true;
+   };
+   const control={nativeOrdinaryProgressFrame:progress,nativeOrdinaryFinalFrame:finalInside,nativeRetainedOrdinaryBody:job.sections,nativeRetainedOrdinaryTerms:retainedOrdinaryTerms,nativeRetainedOrdinarySplitReadings:retainedOrdinarySplitReadings,nativeRetainedOrdinaryBlocked:typeof retainedOrdinaryBlocked==='function'?(page,ordinal)=>retainedOrdinaryBlocked(doc.sections[page-1].units[ordinal]):()=>true,signal:laneOperation?.controller.signal??lease.controller.signal,shouldStop:()=>!operating(),nativeScopedPreview:true,nativeReviewedCurrent:operating,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve,nativeOrdinaryAdaptiveObserve:stage=>workerObserve(Object.freeze({phase:'adaptive-stage',page,stage}))}:{})};
    const pdf=await worker.exportPage(page,previewImageNotes(job,page,figure),job.repairs,canvases,control);
    if(!boundary.terminal()||pdf?.direct!==true||pdf.blob!==null){publishStage('ordinary-final-worker-held');return partialResult?.current()?partialResult:null;}
-   regionSeal=captureNativeBodyRegion(pdf);if(!regionSeal?.current()){publishStage('ordinary-final-region-held');return partialResult?.current()?partialResult:null;}frame={pdf,canvases,generation};
+   if(insideFinalAttempted){
+    // Accept only the exact renderer-returned candidate, never a callback
+    // from a rejected/alternate render or an edited final placement graph.
+    if(insideFinal?.pdf===pdf&&insideFinal.region.current())result=insideFinal.captured;
+   }else{
+    regionSeal=captureNativeBodyRegion(pdf);if(!regionSeal?.current()){publishStage('ordinary-final-region-held');return partialResult?.current()?partialResult:null;}frame={pdf,canvases,generation};
+   }
   }
-  result=await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live:stable,captureCurrent,reusedCurrentPreview:reused,ordinaryOriginal,supplementContext:cover?.body===body?{doc,terms:cover.terms}:null});
+  if(!insideFinalAttempted)result=await snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live:stable,captureCurrent,reusedCurrentPreview:reused,ordinaryOriginal,supplementContext:cover?.body===body?{doc,terms:cover.terms}:null});
   if(!result?.current()||!boundary.terminal()){try{workerObserve?.(Object.freeze({phase:'adaptive-stage',page,stage:'ordinary-final-snapshot-held'}));}catch{}return partialResult?.current()?partialResult:null;}
   // A one-page worker closes here; a batch worker remains private for
   // its next page. Neither physical lease is used by the later snapshot.

@@ -90,8 +90,21 @@ export function projectRequiredChamberTerminology(source,target,terms=null,{reta
      chineseChambers+edits.length<=sourceHits.length&&!sourceHits.some(m=>overlaps(m.index,m.index+m[0].length,sourceQuoted))&&synonyms.every(m=>!overlaps(m.index,m.index+m[0].length,[...targetProtected,...targetQuoted])&&!/[“「『"']/u.test(target[m.index-1]??'')&&!/[”」』"']/u.test(target[m.index+m[0].length]??'')))
    for(const m of synonyms)edits.push({start:m.index,end:m.index+m[0].length,text:'腔室'});
   edits.sort((a,b)=>a.start-b.start);
-  if(!edits.length||edits.length>sourceHits.length||edits.some((x,i)=>i&&x.start<edits[i-1].end))return target;
+  if(edits.length>sourceHits.length||edits.some((x,i)=>i&&x.start<edits[i-1].end))return target;
   let result=target;for(const e of [...edits].reverse())result=result.slice(0,e.start)+e.text+result.slice(e.end);
+  // The one ordinary source chamber noun is one target occurrence. If an
+  // earlier bilingual fallback became identical Chinese on both sides of
+  // its parentheses, remove only that redundant word, not an authored
+  // compound/control, model, acronym, quantity, quotation or second role.
+  if(sourceHits.length===1&&!controls.length&&!identity&&!sourceQuoted.some(([a,b])=>overlaps(sourceHits[0].index,sourceHits[0].index+sourceHits[0][0].length,[[a,b]]))&&
+     !/[（(][^）)\r\n]*\bchambers?\b[^）)\r\n]*[）)]/iu.test(source)){
+   const duplicates=[...result.matchAll(/腔室[ \t]*(?:（[ \t]*腔室[ \t]*）|\([ \t]*腔室[ \t]*\))/gu)];
+   if(duplicates.length===1&&[...result.matchAll(/腔室|腔體/gu)].length===2){
+    const m=duplicates[0],a=m.index,b=a+m[0].length;
+    if(!overlaps(a,b,quotedRanges(result)))result=result.slice(0,a)+'腔室'+result.slice(b);
+   }
+  }
+  if(result===target)return target;
   // Exact numerical/measurement invariants and original domain screening
   // remain mandatory; the edit grants no semantic or physical authority.
   if(!printedNumericInvariant(source,result).exact||!admitsDomainSentence(source,result)&&(!retainHeldReading||admitsDomainSentence(source,target)))return target;

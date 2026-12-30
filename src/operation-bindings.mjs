@@ -96,7 +96,11 @@ function unitPairs(value){
  for(const m of plain.matchAll(quantityPattern)){
   if(m.index<consumed)continue;
   if(packageCount&&m.index===packageCount.index){pairs.push({index:m.index,pair:[normNum(m[1]),'count/pack']});consumed=packageCount.end;continue;}
-  const start=m.index+m[0].length,t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
+  // A hyphen after a positive numeral followed by an explicit written volume
+  // is an English compound separator (1-liter / 1- liter), not a sign,
+  // range, or permission to convert the quantity. Other unit forms remain strict.
+  const lexicalVolume=Number(m[1])>0&&/^-\s*(?=lit(?:er|re)s?\b)/u.exec(plain.slice(m.index+m[0].length));
+  const start=m.index+m[0].length+(lexicalVolume?lexicalVolume[0].length:0),t=termAt(plain,start),prefix=precedingDenominator(plain,m.index);
   const throughput=waferThroughput.exec(plain.slice(start));
   if(throughput){
    const end=start+throughput[0].length,rest=plain.slice(end);

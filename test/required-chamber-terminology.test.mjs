@@ -110,3 +110,20 @@ test('actual retained menu and control labels preserve exact printed Chamber whi
  assert.equal(project('Inspect the chamber wall.','檢查 Chamber 內壁。',terms),'檢查腔室內壁。');
  assert.equal(project('6.8.4 Select Start Chamber pump down.','選取「Start 腔室 pump down」。',terms),'選取「Start 腔室 pump down」。','no verified bilingual explanation does not create literal role proof');
 });
+
+test('actual Fo09 deterministic ordinary reading must not create or retain identical canonical chamber parentheses',async()=>{
+ const p=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(x=>x.id==='foamtec-09'),source=p.body[2].lines[14];
+ const draft=await renderText(source,terms,()=>assert.fail('must reuse deterministic relation'),{maintenanceContext:true});
+ const duplicated=draft.text.replace('腔室（chamber）','腔室（腔室）'),wanted=draft.text.replace('腔室（chamber）','腔室');
+ assert.notEqual(draft.text,wanted);assert.equal(project(source,draft.text,terms),wanted);assert.equal(project(source,duplicated,terms),wanted);assert.equal(project(source,wanted,terms),wanted);assert.ok(await verifySavedProcedure(source,wanted,terms,{maintenanceContext:true}));
+ const customized=new Map(terms);customized.userKeys=new Set(['chamber']);assert.equal(project(source,duplicated,customized),duplicated);
+ for(const [s,t] of [
+ ['Inspect the chamber and chamber.','檢查腔室（腔室）。'],
+ ['Inspect the chamber (chamber).','檢查腔室（腔室）。'],
+ ['Click “Chamber”.','按下「腔室（腔室）」。'],
+ ['Inspect the cavity.','檢查腔室（腔室）。'],
+ ['Inspect the chamber.','檢查腔室（腔室 A）。'],
+ ['Inspect the chamber at 10 mm.','檢查腔室（腔室），10 nm。'],
+ ['Inspect the chamber.','檢查「腔室（腔室）」。'],
+ ])assert.equal(project(s,t,terms),t,s);
+});

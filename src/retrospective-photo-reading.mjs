@@ -9,6 +9,7 @@ import nextReviewed from './retrospective-photo-reading-next.json' with {type:'j
 import telLithius from './retrospective-photo-reading-tel-lithius.json' with {type:'json'};
 import fo21 from './retrospective-photo-reading-fo21.json' with {type:'json'};
 import sourceOnlyPhotoReview from './current-photo-source-reading-a1.json' with {type:'json'};
+import additionalSourcePhotoReview from './current-photo-source-reading-a1-second.json' with {type:'json'};
 const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
@@ -20,11 +21,11 @@ const valid=e=>e.sourceOnly===true&&e.semanticApproved===false&&e.paintAuthority
 // words remain without claiming any output-pixel or body-completion proof.
 // Exact original file identity binds the reviewed vector paths and raw
 // raster bytes; current page inventory and every named owner must match.
-const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve']);
+const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve','printed-camera-timestamp-preserve']);
 function currentPhotoSourceDisposition(doc,page,bytes,inventory){
- const edition=doc?.fileDigest,e=sourceOnlyPhotoReview.entries.find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
+ const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
- if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
+ if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
  if(!matchesCanonicalPublicRawOrigin({id:e.id,rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,e.pageCount),e.pageCount)||!inventory||doc.graphicInventoryAt?.(page)!==inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==e.objects.length)return null;
  const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page);
  if(!closed(raster,e.objects.length)||!closed(named,e.objects.length))return null;
@@ -35,7 +36,9 @@ function currentPhotoSourceDisposition(doc,page,bytes,inventory){
   const ni=named.findIndex((q,i)=>!usedNamed.has(i)&&q.operatorIndex===o.operatorIndex&&q.width===o.width&&q.height===o.height&&near(q.anchor,o.box));
   if(ri<0||ni<0)return null;usedRaster.add(ri);usedNamed.add(ni);
  }
- return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0});
+ const literal=e.printedLiteralRows;
+ if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>typeof s!=='string'||!/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$|^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/u.test(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
+ return Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});
 }
 export function readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes,inventory=doc?.graphicInventoryAt?.(page)}={}){
  try{

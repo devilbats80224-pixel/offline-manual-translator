@@ -62,3 +62,33 @@ export function mapOwnedDirectLabel(claim,scope,viewport,label){
  const a=viewport.convertToViewportPoint(raw[0],raw[3]),z=viewport.convertToViewportPoint(raw[2],raw[1]);if(![...a,...z].every(Number.isFinite))return null;
  return Object.freeze({ordinal:label.ordinal,source:label.source,target:label.target,mode:label.mode,rect:Object.freeze(raw),pixels:Object.freeze([Math.round(a[0]),Math.round(a[1]),Math.round(z[0]),Math.round(z[1])])});
 }
+
+// Actual ordinary preview fallback, never an original-photo replacement or
+// Save permission. Inspect the two already-mounted planes once, then commit
+// only the selected blank local rectangle. No new page render or recognition.
+export function placeVerifiedAdjacentPhotoReadings({before,host,groups,protectedRects,createCanvas,current}){
+ const receipts=[];let measure;
+ try{
+  const W=before.width,H=before.height,original=before.getContext('2d',{willReadFrequently:true});
+  if(!current?.()||before===host.canvas||W!==host.canvas.width||H!==host.canvas.height||!Array.isArray(groups)||!groups.length||typeof createCanvas!=='function')return receipts;
+  const a=original.getImageData(0,0,W,H).data,b=host.getImageData(0,0,W,H).data,occupancy=new Uint8ClampedArray(b.length);
+  for(let i=0;i<b.length;i++)occupancy[i]=Math.min(a[i],b[i]);
+  measure=createCanvas(1,1);const m=measure.getContext('2d');
+  const plan=buildNearPhotoLabelPlan({pixels:occupancy,width:W,height:H,groups,protectedRects,measureText:(text,size)=>{m.font=size+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';return m.measureText(text).width;}});
+  const same=(x,y)=>x.length===y.length&&x.every((v,i)=>v===y[i]);
+  for(const n of plan){
+   if(!current())break;
+   const [x,y,r,t]=n.box,w=r-x,h=t-y,g=groups.find(g=>g.id===n.id),src=original.getImageData(x,y,w,h),prior=host.getImageData(x,y,w,h);
+   if(!g||src.data.some(v=>v<246)||prior.data.some(v=>v<246))continue;
+   const local=createCanvas(w,h);try{
+    const ctx=local.getContext('2d',{willReadFrequently:true});ctx.putImageData(prior,0,0);
+    if(!paintNearPhotoLabelPlan(ctx,[{...n,box:[0,0,w,h]}],current))continue;
+    const out=ctx.getImageData(0,0,w,h);if(same(out.data,prior.data)||!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(prior.data,host.getImageData(x,y,w,h).data))continue;
+    host.putImageData(out,x,y);
+    if(!current()||!same(src.data,original.getImageData(x,y,w,h).data)||!same(out.data,host.getImageData(x,y,w,h).data)){host.putImageData(prior,x,y);continue;}
+    receipts.push(Object.freeze({id:n.id,box:Object.freeze(n.box.slice()),previewOnly:true,saveAuthority:false}));
+   }finally{local.width=local.height=0;}
+  }
+  return receipts;
+ }catch{return receipts;}finally{if(measure)measure.width=measure.height=0;}
+}
