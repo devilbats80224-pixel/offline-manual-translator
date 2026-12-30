@@ -73,3 +73,19 @@ test('scrub source ending a native page requires the real neighboring disclaimer
  for(const bad of [{...ctx,sourcePage:undefined},{...ctx,sourcePage:5},{...ctx,sourcePage:0},{...ctx,sourcePage:'3'},...[[...next.lines],{...next,page:5},{...next,page:'4'},{...next,lines:[,next.lines[1]]},{...next,lines:[...next.lines],foreign:true},{page:4,get lines(){throw Error('getter');}},{get page(){throw Error('getter');},lines:next.lines}].map(next=>({sourcePage:3,nativeAdjacentPageLines:{next}}))])assert.equal(read(scrub,lines,bad),null);
  assert.ok(x?.includes('刷洗'));
 });
+
+test('protected operational source fixture selects only exact current parser page variants without changing source, target, boxes or adjacent role',async()=>{
+ const {protectedOperationalFixtureSpecs:specs,exactProtectedOperationalFixtureShape:shape}=await import('./protected-operational-relations-fixture.mjs');
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{createHash}=await import('node:crypto');
+ const H=x=>createHash('sha256').update(x).digest('hex'),J=x=>H(JSON.stringify(x));let migrated=0;
+ for(const spec of specs){
+  const [id,edition,n,oldOrdinal,sourceSHA,targetSHA,,boxSHA,previousSHA,nextSHA]=spec,p=packs.find(x=>x.id===id);
+  assert.equal(p.rawSHA,edition);const u=p.nativeSkeleton[n-1].units,lines=u.map(x=>x.orig),ordinal=shape(spec,lines);
+  assert.ok(ordinal);if(ordinal!==oldOrdinal)migrated++;const i=ordinal-1;
+  assert.equal(H(lines[i]),sourceSHA);assert.equal(H(p.body[n-1].result[i]),targetSHA);assert.equal(J(u[i].boxes.map(b=>[b.x,b.y,b.w,b.h])),boxSHA);
+  assert.equal(H(i?lines[i-1]:p.nativeSkeleton[n-2].units.at(-1).orig),previousSHA);
+  assert.equal(H(i+1<lines.length?lines[i+1]:p.nativeSkeleton[n].units[0].orig),nextSHA);
+  assert.equal(shape(spec,[...lines,'foreign current source']),null);
+ }
+ assert.equal(migrated,3);
+});

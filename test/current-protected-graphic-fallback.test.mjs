@@ -26,7 +26,7 @@ test('actual prior protected graphic stays visible when optional direct upgrade 
   const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layoutSource=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
   const bindLine=layoutSource.split('\n').find(l=>l.includes('if(result.direct&&!explicitSave&&graphicDisplayOwners.length'))??'';
   const finalize=new Function('result','explicitSave','graphicDisplayOwners','procedureGuards','bindNativeGraphicDisplayFrame','directCanvases',bindLine+'\nreturn result;');
-  const start=raw.indexOf('    if(!frame&&!bodyOnly&&retain&&retainNativeBodyOnlyFrameOnRefusal'),end=raw.indexOf('    const cs=pendingCanvases=frame?.canvases??allocate();',start);
+  const start=raw.indexOf('    if(!frame&&!bodyOnly&&retain&&retainNativeBodyOnlyFrameOnRefusal'),end=raw.indexOf('    const cs=pendingCanvases=frame?.canvases??settledFallback?.canvases??allocate();',start);
   assert.ok(start>=0&&end>start);const selection=raw.slice(start,end);
   // Actual app's fallback selection, ending at allocation of the replacement.
   const run=new Function('frame','bodyOnly','retain','retainNativeBodyOnlyFrameOnRefusal','retainNativeGraphicFrameOnRefusal','j','p','$','generation','uiCurrent','cancelled','nativeSelectionEpoch','graphicRetainEpoch','graphicUiCurrent','stage','matchMedia','adaptiveSurface','hasReviewedRaster','previewPartial','attemptedDeferredNativeFrames', 'let normalReviewReady=true,sopWarmComparison={};'+selection+'return "fallback";');

@@ -107,7 +107,7 @@ test('actual same original graphic phase and ordinary native phase carry only ex
 });
 test('actual direct preview only carries the private mounted same-input base and preserves all ordinary and Save fallbacks',async()=>{
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),scope=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8');
- assert.match(scope,/previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old\?\.pending===false&&old\.scope\.at\(-1\)===true/);
+ assert.match(scope,/previousOrdinary=!nativeBasePreviewOnly&&!bodyOnly&&managedNormal&&old\?\.pending===false&&old\.visualDraftOverlay===\(nativeOrdinaryVisualDraftOverlay===true\)&&old\.scope\.at\(-1\)===true/);
  assert.match(scope,/held\?\.frame===prior&&held\.job===job&&held\.doc===job\.doc/);assert.match(scope,/committedRenderFrameCurrent\(before,held\.generation\)&&committedRenderFrameCurrent\(after,held\.generation\)/);
  assert.match(layout,/direct&&previewPage===s\.p&&artworkControl\.nativeBodyOnlyPreview!==true&&!explicitSave&&!accepted&&!scoped\.length&&!displayRows\.length&&!genericPageToken&&!exactOwnerLedger/);
  assert.match(layout,/if\(carriedOrdinary\?\.state!=='current'\)for\(const \[rowId,t\] of s\.units\.entries\(\)\)/);

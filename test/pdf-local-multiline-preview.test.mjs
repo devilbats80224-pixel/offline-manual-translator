@@ -166,3 +166,19 @@ test('ordinary visual special pending local source is deferred exactly once to t
  assert.match(src,/deferredLocalOwners.push\(\{reading,pending\}\);continue;/);
  assert.match(src,/await paintLocalReading\(reading,sourceBytes,sourceSession,pending\)/);
 });
+
+test('local raw line resolver accepts only private current exact multi-item membership and re-read line source, not neighboring or copied owner',async()=>{
+ const {resolveLocalNativeLineMembership}=await import('../src/pdf-local-multiline-preview.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs');
+ const run=(str,x,y,width,hasEOL)=>({str,dir:'ltr',fontName:'F1',transform:[10,0,0,10,x,y],width,height:10,hasEOL});
+ const raw={items:[run('Clean the',40,720,50,false),run('cover.',92,720,34,true),run('',40,710,0,true),run('Inspect valve.',40,695,85,true)]},view={width:612,height:792,rotation:0,viewBox:[0,0,612,792],transform:[1,0,0,-1,0,792]};
+ const {section}=await extractNativePdfPageText({pg:{rotate:0},raw,view,p:1,OPS:{}}),sections=[section],doc={fileDigest:'a'.repeat(64),sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,'a'.repeat(64))};
+ const unit=section.units[0],args={doc,section,ordinal:0,unit,raw:structuredClone(raw)};
+ assert.equal(unit.orig,'Clean the cover.');
+ const result=resolveLocalNativeLineMembership(args);assert.ok(result?.current());assert.deepEqual(result.lines,[[0,1]]);
+ const wrong=structuredClone(raw);wrong.items[1].str='valve.';assert.equal(resolveLocalNativeLineMembership({...args,raw:wrong}),null);
+ const moved=structuredClone(raw);moved.items[1].transform[4]+=1;assert.equal(resolveLocalNativeLineMembership({...args,raw:moved}),null);
+ assert.equal(resolveLocalNativeLineMembership({...args,doc:{...doc,sections:sections.slice()}}),null);
+ assert.equal(resolveLocalNativeLineMembership({...args,unit:section.units[1]}),null);
+ assert.equal(resolveLocalNativeLineMembership({...args,ordinal:1}),null);
+ raw.items[1].str='changed';assert.equal(result.current(),false);
+});

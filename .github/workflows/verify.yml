@@ -1829,6 +1829,11 @@ jobs:
         env:
           FONT_PACKAGE_SHA: ${{ needs.ubuntu-font.outputs.ubuntu-font-package-sha }}
         run: python3 -B scripts/ubuntu-cjk-font-artifact.py install "${RUNNER_TEMP}/ubuntu-cjk-font" "$FONT_PACKAGE_SHA"
+      - name: Exact raised glyph and counted SKU source-owner proof
+        if: matrix.lane == 'ordinary'
+        env:
+          FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
+        run: node --test test/native-owned-shifted-source.test.mjs
       - name: All selected exact native source groups and canonical image-owner proof
         env:
           NATIVE_LOGICAL_ROLE_HOSTED_PHYSICAL: '1'
@@ -1896,6 +1901,13 @@ jobs:
         env:
           LANE: ${{ matrix.lane }}
         run: node test/partial-owner-ocr-packaged-browser.mjs "$LANE" gap
+      - name: Actual ordinary cold Fo13 six-page archive, exact draft pixels and searchable rows
+        if: matrix.lane == 'native-fo13-ordinary'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          node scripts/verify-dist.mjs
+          node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:

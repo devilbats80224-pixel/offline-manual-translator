@@ -34,6 +34,7 @@ import pack from '../src/public-technical-phrase-pack.json' with {type:'json'};
 import reconstructedPack from '../src/public-reconstructed-body-catalog.json' with {type:'json'};
 import {publicImageReadingCatalog,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
 import {readWorkspace} from '../src/workspace.mjs';
+import {exactFo13NativeWorkspaceFixture} from './public-fo13-native-workspace-fixture.mjs';
 import {publicTechnicalImageClaims} from '../src/public-technical-image-claim.mjs';
 import {exactPreviewPdfPixels,selectExactPreviewViewport,previewRasterChanges,protectedUrlExterior,readStablePreviewRaster} from './public-technical-preview-geometry.mjs';
 import {dualBomCellScopes,dualBomCompact,dualBomProtectedBand} from '../src/public-dual-bom-descriptor.mjs';
@@ -42,7 +43,7 @@ import {buildRetainedIndependentPreview} from './native-retained-independent-pre
 import {createRequire} from 'node:module';
 import {telCompositeScopes,telCompositeProtectedNeighbor,telCompositeEdition} from '../src/public-tel-composite.mjs';
 import {compactSeamWitness} from './public-technical-save-protection.mjs';
-import {mitBandPixelProof,verifyMitStyleTrace,installMitStyleTrace,freshMitPreviewTrace} from './mit-precondition-host-proof.mjs';
+import {mitBandPixelProof,verifyMitStyleTrace,installMitStyleTrace,freshMitPreviewTrace,summarizeMitStyleTrace} from './mit-precondition-host-proof.mjs';
 import {rasterBounds} from '../src/pdf-image-bounds.mjs';
 import {pdfVectorMarks} from '../src/pdf-style.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),need=(v,s)=>{if(!v)throw Error(s);};
@@ -80,7 +81,7 @@ const server=createServer(async(q,r)=>{
 });
 server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
 let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
-let mitPreviewStyle=null,mitSavedStyle=null,mitSavedBandProofs=[];
+let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -375,9 +376,9 @@ function requireMitBand(proof,caseName){
   firstVisualFailure={case:caseName,page:1,expected:{protectedChanged:0,sharedSeamChanged:0,rows:2,changed:20,removed:8,added:8},actual:proof};throw Error(caseName);
  }
 }
-async function mitStyleRead(view,geo,caseName,mode){
- const events=await view.evaluate(()=>window.qaMitTraceRead()),proof=verifyMitStyleTrace(events,geo.tiles,mode);
- if(!proof){firstVisualFailure={case:caseName,page:1,expected:{beforeBold:2,controlBold:2,systemRegular:2,tiles:2,consumedTiles:2},actual:{events:Array.isArray(events)?events.length:null}};throw Error(caseName);}
+async function mitStyleRead(view,geo,caseName,mode,captured){
+ const events=captured===undefined?await view.evaluate(()=>window.qaMitTraceRead()):captured,proof=verifyMitStyleTrace(events,geo.tiles,mode);
+ if(!proof){firstVisualFailure={case:caseName,page:1,expected:{beforeBold:2,controlBold:2,systemRegular:2,tiles:2,consumedTiles:2},actual:summarizeMitStyleTrace(events,geo.tiles)};throw Error(caseName);}
  return proof;
 }
 async function verifyMitPreview(view){
@@ -952,7 +953,15 @@ try{
   const p=await c.newPage();let view=p;
   if(!isSop){
    stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);if(isUrl)await verifyUrlCanvasContext(p);
-   await p.locator('#file').setInputFiles({name:docId+'.pdf',mimeType:'application/pdf',buffer:input});
+   if(isFo13){
+    // The separate required cold ordinary test verifies the complete visual
+    // archive. This existing strict ordinary lane imports an ordinary
+    // visible workspace with exact reviewed native targets and an original
+    // PDF; the app must independently revalidate all native source custody.
+    stage='ordinary-exact-reviewed-workspace-open';await openWorkspaceTools(p);
+    const snapshot=await exactFo13NativeWorkspaceFixture(input);
+    await p.locator('#workspace-open').setInputFiles({name:'current-reviewed-public-original.paperflow',mimeType:'application/octet-stream',buffer:Buffer.from(await snapshot.arrayBuffer())});
+   }else await p.locator('#file').setInputFiles({name:docId+'.pdf',mimeType:'application/pdf',buffer:input});
   }else{
    stage='ordinary-authenticated-SOP-transfer';await p.goto(base+'/sop-browser/',{waitUntil:'load',timeout:120000});
    await p.evaluate(({bytes,targetPage})=>{
@@ -981,11 +990,11 @@ try{
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view,c);}
   if(isRasterHeading){stage='actual-raster-heading-original-position-preview';await verifyRasterHeadingPreview(view);}
   if(isMit)await view.evaluate(()=>window.qaMitTraceReset());
-  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
+  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');const mitSaveEvents=isMit?await view.evaluate(()=>window.qaMitTraceRead()):undefined;if(isMit)mitSavedTrace=summarizeMitStyleTrace(mitSaveEvents,(await mitRegions()).tiles);ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
   if(isRasterHeading)await verifyRasterHeadingOutput(output);
   if(isAtomic)await verifyAtomicOutput(output);
   if(isFo13){await verifyFo13Page4Output(output);await verifyFo13Output(output);}
-  if(isMit){mitSavedStyle=await mitStyleRead(view,await mitRegions(),'MIT-save-exact-repeated-bold-trace','save');await verifyMitOutput(output);}
+  if(isMit){await verifyMitOutput(output);mitSavedStyle=await mitStyleRead(view,await mitRegions(),'MIT-save-exact-repeated-bold-trace','save',mitSaveEvents);}
   if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
@@ -1011,6 +1020,6 @@ try{
   }
   need(outward===0,'unexpected outward request');
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

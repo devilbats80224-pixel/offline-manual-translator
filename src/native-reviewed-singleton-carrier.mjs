@@ -193,10 +193,26 @@ const singletonCompositionPlans=new Set(['generic-not-applicable','generic-worke
 const singletonCompositionStages=new Set(['composition-entered','generic-plan-entered','generic-vector-source','generic-document-bind','generic-document-bind-held','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','composition-legacy-document','composition-legacy-page','composition-output']);
 // Closed hash-only identity for the first actual rejected tile. No raw PDF
 // text/geometry or arbitrary callback values enter the transport.
+function reviewedGenericTilePixelDiagnosticValue(value){
+ try{
+  const names=['backingPixels','targetPixels','alphaPixels','outsideExpectedInk','maxChannelDelta','first'];
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==names.length)return null;
+  const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(value,k)?.value]));
+  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=65536;
+  if(!(d.backingPixels===null||count(d.backingPixels))||!count(d.targetPixels)||d.targetPixels===0||!count(d.alphaPixels)||d.alphaPixels>d.targetPixels||!count(d.outsideExpectedInk)||d.outsideExpectedInk>d.targetPixels||!Number.isSafeInteger(d.maxChannelDelta)||d.maxChannelDelta<1||d.maxChannelDelta>255)return null;
+  const first=d.backingPixels===null?'backing-unobserved':d.backingPixels?'backing':'target-glyph-or-state';
+  return d.first===first?Object.freeze(d):null;
+ }catch{return null;}
+}
 function reviewedGenericTileDiagnostic(detail){
- try{const names=['page','ordinal','tile','sourceSHA','targetSHA','reason'];if(!detail||Object.getPrototypeOf(detail)!==Object.prototype||Reflect.ownKeys(detail).length!==names.length)return null;
- const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(detail,k)?.value]));
- return Number.isSafeInteger(d.page)&&d.page>0&&d.page<=10000&&Number.isSafeInteger(d.ordinal)&&d.ordinal>=0&&d.ordinal<=1023&&Number.isSafeInteger(d.tile)&&d.tile>=0&&d.tile<24&&[d.sourceSHA,d.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))&&reviewedGenericTileRefusalReason(d.reason)?Object.freeze(d):null;
+ try{
+  const names=['page','ordinal','tile','sourceSHA','targetSHA','reason'],keys=detail&&Reflect.ownKeys(detail),pixel=keys?.includes('pixelDiagnostic');
+  if(!detail||Object.getPrototypeOf(detail)!==Object.prototype||keys.length!==names.length+(pixel?1:0))return null;
+  const d=Object.fromEntries(names.map(k=>[k,Object.getOwnPropertyDescriptor(detail,k)?.value]));
+  if(!(Number.isSafeInteger(d.page)&&d.page>0&&d.page<=10000&&Number.isSafeInteger(d.ordinal)&&d.ordinal>=0&&d.ordinal<=1023&&Number.isSafeInteger(d.tile)&&d.tile>=0&&d.tile<24&&[d.sourceSHA,d.targetSHA].every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/u.test(h))&&reviewedGenericTileRefusalReason(d.reason)))return null;
+  if(!pixel)return Object.freeze(d);
+  const pixelDiagnostic=d.reason==='target-pixels'&&reviewedGenericTilePixelDiagnosticValue(Object.getOwnPropertyDescriptor(detail,'pixelDiagnostic')?.value);
+  return pixelDiagnostic?Object.freeze({...d,pixelDiagnostic}):null;
  }catch{return null;}
 }
 export function reviewedSingletonCompositionDiagnostic(stage,detail){

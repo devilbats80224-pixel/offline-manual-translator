@@ -9,7 +9,7 @@ import {chromium} from 'playwright';
 const token=randomUUID(),dir=await mkdtemp(join(tmpdir(),'paperflow-physical-fixture-'));
 const profile=await mkdtemp(join(tmpdir(),'paperflow-browser-fixture-'));
 const source=resolve('src');
-const assets=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json'];
+const assets=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json','public-draft-first-preview.json','public-draft-result-pack.json','public-historical-draft-catalog.json','public-retained-reading-alignment.json','raster-wordmark-allowlist.json'];
 const names=new Set(['paperflow-local-backup-v1.json','paperflow-data-a.v1.json','paperflow-data-b.v1.json']);
 const server=createServer(async(req,res)=>{
  try{

@@ -1,4 +1,5 @@
 import {repairNotes} from './region-repair.mjs';
+import {readRetainedReadingCoverage} from './retained-reading-alignment.mjs';
 import {readPublicImageOcrObservations} from './public-image-ocr-observations.mjs';
 import {checkedImageReview,maxOcrPlacementCandidates} from './image-review.mjs';
 const decoder=new TextDecoder();
@@ -30,6 +31,21 @@ export function readReceipt(sections){
     return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.nativeLabelReadings?{nativeLabelReadings:q.nativeLabelReadings.slice()}:{}),...(q.nativeStepReadings?{nativeStepReadings:q.nativeStepReadings.slice()}:{}),...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{}),...(q.publicImageSourceReadings?{publicImageSourceReadings:q.publicImageSourceReadings.map(x=>({i:x.i,owner:x.owner,box:x.box.slice()}))}:{}),...(observations.length?{publicImageOcrObservations:[...observations]}:{}),...(q.imageReview===undefined?{}:{imageReview:checkedImageReview(q.imageReview)})};
   });
 }
+// Live exact retained source-only reading coverage is a transient marker,
+ // not a workspace/cache field. Keep its actual text and unresolved flags;
+ // strict incoming receipts continue rejecting any serialized authority.
+ export function exportBodyReceipt(sections){
+  if(!Array.isArray(sections))return readReceipt(sections);
+  const metadata=sections.flatMap((row,i)=>row&&Object.hasOwn(row,'retainedReadingAlignment')?[{meta:row.retainedReadingAlignment,page:i+1}]:[]);
+  if(metadata.length){
+   const edition=metadata[0].meta?.edition,keys=['schema','edition','page','groups'],groupKeys=['indices','sourceSHA','targetSHA','kind','needsReview'];
+   const valid=metadata.every(({meta,page})=>meta&&Object.keys(meta).length===keys.length&&keys.every(k=>Object.hasOwn(meta,k))&&meta.schema==='retained-source-only-reading-coverage-v1'&&meta.edition===edition&&/^[a-f0-9]{64}$/u.test(edition)&&meta.page===page&&Array.isArray(meta.groups)&&meta.groups.length>0&&meta.groups.every(g=>g&&Object.keys(g).length===groupKeys.length&&groupKeys.every(k=>Object.hasOwn(g,k))&&Array.isArray(g.indices)&&g.indices.length>0));
+   if(!valid)throw Error('快照內的閱讀來源不符。');
+   const result=readRetainedReadingCoverage({edition,body:sections});
+   if(result.groups!==metadata.reduce((sum,{meta})=>sum+meta.groups.length,0)||result.members!==metadata.reduce((sum,{meta})=>sum+meta.groups.reduce((n,g)=>n+g.indices.length,0),0))throw Error('快照內的閱讀來源不符。');
+  }
+  return readReceipt(sections.map(row=>{if(!row||!Object.hasOwn(row,'retainedReadingAlignment'))return row;const {retainedReadingAlignment,...receipt}=row;return receipt;}));
+ }
 // Live image recognition may carry transient paint permission. Export only
 // the reading and anchor, never that permission. Untrusted receipt readers
 // retain the strict allowed-field validation above.
@@ -47,7 +63,7 @@ export async function makeWorkspace(jobs, glossary, preset){
   if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
   const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map(j=>{
     if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
-    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:readReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:exportImageReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
+    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:exportBodyReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:exportImageReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
   })};
   const bytes=new TextEncoder().encode(JSON.stringify(header));
   const totals=jobs.reduce((a,b)=>a+b.file.size,bytes.length+4);

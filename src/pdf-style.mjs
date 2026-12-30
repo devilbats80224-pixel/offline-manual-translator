@@ -215,6 +215,17 @@ export function pdfEmphasisPlan(runs,translation,{singleLine=false,source,editio
  const exactSlotNegation=slot&&clean.filter(r=>r.text.trim()==='NOT').length===1&&
    translation==='圖 '+slot[1]+'：'+readComparisonFigureCaption(slot[2]);
  function options(text){
+   // Preserve an independently retained, literal keyboard control only
+   // when the exact bracketed command occurs uniquely in both readings.
+   // Neither this style map nor the source token approves the translation.
+   if(/^(?:Enter|Return|Escape|Esc|Tab)$/u.test(text)){
+     const exact='<'+text+'>';
+     return typeof source==='string'&&source.split(exact).length===2&&translation.split(exact).length===2?[text]:[];
+   }
+   // This exact complete matching obligation has one explicit source
+   // obligation and one current Chinese matching obligation. Do not move
+   // emphasis to a different must, polarity, object, or inferred synonym.
+   if(text==='must'&&typeof source==='string'&&source.split('must match the reticle to be used.').length===2&&source.match(/\bmust\b/gu)?.length===1&&translation.split('必須與要使用的光罩相符。').length===2&&translation.split('必須').length===2)return ['必須'];
    if(exactSlotNegation&&text==='NOT')return ['未'];
    if(exactRinse&&text==='RINSE-OUT')return [/^unload/iu.test(rinseBody)?'沖洗':'沖掉'];
    if(verifiedBathTime&&/^Note Time:$/iu.test(text))return ['記下時間：'];

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 
 // Exercise the same request handler used by the physical full-origin-clear
 // fixture without starting a browser or opening any user profile/data.
-test('full-origin-clear fixture serves only the eight exact public JSON imports',async()=>{
+test('full-origin-clear fixture serves only the thirteen exact public JSON imports',async()=>{
  const source=fileURLToPath(new URL('../src/',import.meta.url));
  const script=await readFile(new URL('./local-backup-full-origin-clear-browser.mjs',import.meta.url),'utf8');
  const assetStart=script.indexOf('const assets='),assetEnd=script.indexOf('\nconst names=',assetStart);
@@ -20,7 +20,7 @@ test('full-origin-clear fixture serves only the eight exact public JSON imports'
  try{
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const origin='http://127.0.0.1:'+server.address().port;
-  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json'];
+  const permitted=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json','public-draft-first-preview.json','public-draft-result-pack.json','public-historical-draft-catalog.json','public-retained-reading-alignment.json','raster-wordmark-allowlist.json'];
   assert.deepEqual([...assets].sort(),[...permitted].sort());
   // Read the actual static graph of the four browser entry modules. New
   // transitive JSON dependencies must be explicitly and narrowly reviewed.
@@ -44,7 +44,7 @@ test('full-origin-clear fixture serves only the eight exact public JSON imports'
    assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(join(source,asset)));
    assert.equal((await fetch(origin+'/src/'+asset,{method:'POST'})).status,404);
   }
-  for(const asset of ['unknown.json','naer-approved-maintenance-evidence.json','raster-wordmark-allowlist.json'])
+  for(const asset of ['unknown.json','naer-approved-maintenance-evidence.json','public-embedded-image-draft-catalog.json'])
    assert.equal((await fetch(origin+'/src/'+asset)).status,404);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

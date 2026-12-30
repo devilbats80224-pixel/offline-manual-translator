@@ -1,7 +1,7 @@
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {captureNativeVectorOpticalSelection} from './native-vector-optical-protection.mjs';
-import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs';
+import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {captureNativeProtectedNeighborPlan,readNativeProtectedNeighborEnvelopeScopes} from './native-protected-neighbor-optical.mjs';
 import {readNativeRunInCelsiusPhysicalGroup,projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
 import {captureNativeRecoveredCurrentOwner} from './reviewed-recovered-native-target.mjs';
@@ -267,12 +267,15 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const selected=new Set(selectedIndices),protectedNative=atomicSourceProtectedGeometry(raw,selected,list,view.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),annotations=shared?.annotations??await pg.getAnnotations({intent:'any'}),inventory=sourceGraphicInventory(list,OPS,raster,paints,Array.isArray(annotations)?annotations.length:null);
   const linkProof=capturePassivePreviewLinkScopes(annotations,view.viewBox);
   if(!protectedNative||!linkProof?.current()||annotations.length&&(!draftOnly||!linkProof.disjoint(sourceScopes))||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length||!live())return hold('ordinary-primary-source-protected-inventory-held');
-  const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);if(!trace)return hold('ordinary-primary-source-transcript-held');
+  sourceScopes=sourceScopes.map(q=>q.slice());const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);if(!trace)return hold('ordinary-primary-source-transcript-held');
   const sourceRuns=[],usedShows=new Set(),lineShowGroups=[];
   for(const [tile,{b,indices}] of lineRows.entries()){
-   const scope=sourceScopes[tile],identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return scopedHold('ordinary-primary-source-line-show-missing','l1');
+   let scope=sourceScopes[tile];const identity=compileNativeMicroUnitIdentity(b.text),needle=normal(b.text),candidates=[];if(!identity)return scopedHold('ordinary-primary-source-line-show-missing','l1');
    const matcher=ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical?matchRecoveredPhysicalLineShows:matchBoundedNativeLineShows;
-   let matchRefusal=null,matchDetail=null;const matched=matcher(trace.out,scope,b.text,{microIdentity:true,onRefusal:(code,detail)=>{matchRefusal=code;matchDetail=detail;}});if(!matched)return scopedHold('ordinary-primary-source-line-show-missing',matchRefusal??'l2');
+   let matchRefusal=null,matchDetail=null;let matched=matcher(trace.out,scope,b.text,{microIdentity:true,onRefusal:(code,detail)=>{matchRefusal=code;matchDetail=detail;}});if(draftOnly&&!ownerRole&&matched?.length===0&&matchRefusal==='m7'&&matchDetail==='n10'){
+    const owned=matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,indices);
+    if(owned&&inside(owned.scope,view.viewBox)&&linkProof.disjoint([owned.scope])&&!sourceScopes.some((q,i)=>i!==tile&&overlap(q,owned.scope))){scope=owned.scope;sourceScopes[tile]=scope;matched=owned.matches;}
+   }if(!matched)return scopedHold('ordinary-primary-source-line-show-missing',matchRefusal??'l2');
    candidates.push(...matched.map(g=>g.map(i=>trace.out[i])));
    const runs=candidates.length===1?candidates[0]:null,items=indices.map(i=>raw.items[i]);
    if(!runs)return scopedHold(candidates.length?'ordinary-primary-source-line-show-ambiguous':'ordinary-primary-source-line-show-missing',candidates.length?'l4':matchRefusal??'l3',matchDetail);if(runs.some(r=>usedShows.has(r.i))||normal(items.map(i=>i.str).join(''))!==needle)return scopedHold('ordinary-primary-source-line-membership-held','l5');

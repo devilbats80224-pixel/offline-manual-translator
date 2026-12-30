@@ -36,3 +36,14 @@ test('fresh MIT Preview witness crosses public close/reset/reopen even when both
  assert.deepEqual(calls,['ready:1','#preview-more > summary','#pdf-compare-close','reset','#pdf-compare-open','ready:1']);
  assert.deepEqual(phases,['prior-preview-settle','prior-preview-disclosure','prior-preview-close','prior-preview-hidden','preview-trace-reset','preview-reopen','reopened-page-settle']);
 });
+
+test('MIT failure trace distinguishes two native attempts from pending preview activity without accepting duplicates',async()=>{
+ const {summarizeMitStyleTrace}=await import('./mit-precondition-host-proof.mjs');
+ const tiles=[[300,34],[320,34]],roles=['before','system','reserve','before','system','engage'];
+ const attempt=(canvas,mode)=>{const r=roles.map((role,i)=>({canvas,role,bold:role!=='system',italic:false,ink:'#000000',width:tiles[+(i>=3)][0],height:34,x:2+i*20,y:26,advance:15,fontPx:20}));return [...r.slice(0,3),{canvas,role:'stamp',mode,width:300,height:34},...r.slice(3),{canvas,role:'stamp',mode,width:320,height:34}];};
+ const events=[...attempt(1,'preview'),...attempt(2,'save')];
+ assert.equal(verifyMitStyleTrace(events,tiles,'save'),null);
+ assert.deepEqual(summarizeMitStyleTrace(events,tiles),{events:16,canvases:[{canvas:1,before:2,system:2,reserve:1,engage:1,preview:2,save:0,other:0},{canvas:2,before:2,system:2,reserve:1,engage:1,preview:0,save:2,other:0}],otherEvents:0});
+ assert.equal(verifyMitStyleTrace([...attempt(1,'save'),...attempt(2,'save')],tiles,'save'),null);
+ assert.equal(summarizeMitStyleTrace([{canvas:1,role:'unexpected private text',width:300,height:34}],tiles).canvases[0].other,1);
+});

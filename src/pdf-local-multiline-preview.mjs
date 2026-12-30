@@ -17,6 +17,7 @@ import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
+import {nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 import {reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost} from './ordinary-rendered-page-preview.mjs';
 const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const white=(p,i)=>p[i]===255&&p[i+1]===255&&p[i+2]===255&&p[i+3]===255;
@@ -118,7 +119,27 @@ export function captureCurrentLocalMultilineReadings({section,body,current,block
  }
  return Object.freeze(rows);
 }
-export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true}}={}){
+// The local display line may contain multiple native raw PDF items.
+// Reuse the same private original source membership as the standard
+// ordinary writer, and rehash the independent current raw source lines.
+// No source text similarity, geometric guessing, or neighboring item
+// selection can substitute for this exact ordered membership.
+export function resolveLocalNativeLineMembership({doc,section,ordinal,unit,raw}={}){
+ try{
+  const page=section?.p,boxes=unit?.boxes,items=raw?.items;
+  if(!Number.isSafeInteger(page)||doc?.sections?.[page-1]!==section||section.units?.[ordinal]!==unit||!Array.isArray(boxes)||!Array.isArray(items))return null;
+  const receipt=nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal),proof=receipt&&readNativeOwnedMultilineLineIndicesAndOwner(receipt,{doc,page,ordinal});
+  if(!proof||receipt.lines.length!==boxes.length)return null;
+  const own=(o,k)=>Object.getOwnPropertyDescriptor(o??{},k)?.value;
+  const stable=(b,line,i)=>boundedSourceSHA256(JSON.stringify(['native-line-source-v1',page,ordinal,i,JSON.stringify(['text','orig','x','y','w','h','noOverlay'].map(k=>own(b,k))),line.indices,line.indices.map(n=>['str','dir','transform','width','height','hasEOL'].map(k=>own(items[n],k)))]));
+  const matches=()=>raw.items===items&&unit.boxes===boxes&&section.units[ordinal]===unit&&receipt.lines.every((line,i)=>line.indices.length>0&&line.indices.every(n=>Number.isSafeInteger(n)&&n>=0&&n<items.length&&typeof items[n]?.fontName==='string'&&items[n]?.str?.trim())&&stable(boxes[i],line,i)===line.stableLineSHA);
+  let active=true;const current=()=>{try{return active=active&&receipt.current()===true&&matches();}catch{return active=false;}};
+  const lines=receipt.lines.map(line=>Object.freeze(line.indices.slice()));
+  const flat=lines.flat();if(new Set(flat).size!==flat.length||!current())return null;
+  return Object.freeze({lines:Object.freeze(lines),current});
+ }catch{return null;}
+}
+export async function prepareNativeLocalMultilinePreview({unit,committedTarget=unit?.tr,source,sourceSession=null,sourceDocument=null,sourceSection=null,sourceOrdinal=null,edition,page,list,OPS,before,target,viewport,current,createCanvas,onStage,context={maintenanceContext:true}}={}){
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig,translated=committedTarget,boxes=unit?.boxes;
@@ -130,13 +151,15 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const retainedSource=!!shared&&shared.page===page&&shared.list===list&&shared.current();
   const raw=retainedSource?shared.raw:await page.getTextContent(),items=raw.items,trace=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS);
   if(!trace||trace.modes.length||!current())return hold("trace");
-  const scopes=boxes.map(scope),groups=[],selectedRaw=[],allShows=[];
+  const membership=sourceDocument?.fileDigest===edition?resolveLocalNativeLineMembership({doc:sourceDocument,section:sourceSection,ordinal:sourceOrdinal,unit,raw}):null;
+  if(membership){const callerCurrent=current;current=()=>callerCurrent()&&membership.current();}
+  const scopes=boxes.map(scope),groups=[],selectedRaw=[],rawLines=[],allShows=[];
   for(const [i,b] of boxes.entries()){
-   const found=items.flatMap((v,n)=>v.str?.trim()===b.text.trim()&&v.transform?.length===6&&Math.abs(v.transform[4]-b.x)<.05&&Math.abs(v.transform[5]-b.y)<.05&&Math.abs(v.width-b.w)<.05&&Math.abs(v.height-b.h)<.05?[n]:[]);
-   if(found.length!==1||selectedRaw.includes(found[0]))return hold("raw-line");
+   const found=membership?.lines[i]??items.flatMap((v,n)=>v.str?.trim()===b.text.trim()&&v.transform?.length===6&&Math.abs(v.transform[4]-b.x)<.05&&Math.abs(v.transform[5]-b.y)<.05&&Math.abs(v.width-b.w)<.05&&Math.abs(v.height-b.h)<.05?[n]:[]);
+   if(!found.length||!membership&&found.length!==1||found.some(n=>selectedRaw.includes(n)))return hold("raw-line");
    const match=matchBoundedNativeLineShows(trace.out,scopes[i],b.text,{microIdentity:true});if(match?.length!==1)return hold("show-match");
    const shows=match[0].map(n=>trace.out[n]),identity=compileNativeMicroUnitIdentity(b.text);if(shows.some(s=>!s.eligible)||identity?.differences(shows.map(s=>s.text).join(''))!==0)return hold("show-identity");
-   groups.push(shows.map(s=>s.i));allShows.push(...shows);selectedRaw.push(found[0]);
+   groups.push(shows.map(s=>s.i));allShows.push(...shows);rawLines.push(found);selectedRaw.push(...found);
   }
   const ids=groups.flat();if(ids.some((v,i)=>i&&v<=ids[i-1]))return null;
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks)return hold("marks");
@@ -154,7 +177,10 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const role=authored?.roles?.[0];
   if(!role||!['#000000','#ff0000','#0000ff'].includes(role.ink)||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||r.ink!==role.ink||r.bold!==role.bold||r.italic!==role.italic)||!current())return hold('authored-roles');
   const rgb=role.ink.slice(1).match(/../g).map(v=>parseInt(v,16));
-  for(const [i,g] of groups.entries())if(g.some(n=>authored.roles.find(r=>r.index===n)?.renderedFont!==items[selectedRaw[i]].fontName))return hold('authored-alias');
+  for(const [i,g] of groups.entries()){
+   const rawAliases=new Set(rawLines[i].map(n=>items[n].fontName)),showAliases=new Set(g.map(n=>authored.roles.find(r=>r.index===n)?.renderedFont));
+   if(rawAliases.size!==showAliases.size||[...rawAliases].some(f=>!showAliases.has(f)))return hold('authored-alias');
+  }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
   if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>90000||h>160||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
   const pixelRegions=regions=>regions.filter(q=>overlap(q,area)).map(q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0])-L,Math.floor(a[1])-T,Math.ceil(b[0])-L,Math.ceil(b[1])-T];});

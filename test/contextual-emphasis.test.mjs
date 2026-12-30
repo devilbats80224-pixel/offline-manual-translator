@@ -117,3 +117,22 @@ test('embedded foreign role and alternate DSW source alias cannot select a later
  const aliasSrc='X'+b+' and '+b.replace('920DSW','920 DSW')+' are calibrated.',aliasTarget='XDEMO 920DSW i-line 原機，'+y+' 已校正。';
  assert.equal(reviewedEquipmentEmphasisRanges(aliasSrc,aliasTarget,[b]),null);
 });
+
+test('actual native Save audit admits the exact paired reservation source owner, not foreign or stale rows',async()=>{
+ const {bindPairedReservationNativeIntent}=await import('../src/pdf-contextual-emphasis.mjs');
+ const {currentOrdinarySaveRoute}=await import('../src/mixed-visual-draft-route.mjs');
+ const atoms=['Before','using the system, you must first','RESERVE THE SYSTEM','in CORAL.','Before','using this system, you must use the','ENGAGE THE MACHINE','in CORAL.'];
+ const source=atoms.join(' '),neighbors=['Inspect the tool.',source,'Load the wafers.'];
+ const target=readApprovedDomainRelation(source,neighbors);assert.ok(target);
+ const make=()=>{const styleRuns=atoms.map((text,i)=>({text,fontName:'font-'+(i%2),x:20+i*10,y:i<4?200:184,w:10})),unit={orig:source,text:source,tr:target,boxes:[0,1].map(i=>({x:20,y:i?184:200,w:220,h:14,styleRuns:styleRuns.slice(i*4,i*4+4)}))},other=text=>({orig:text,text}),section={p:1,view:{rotation:0,viewBox:[0,0,612,792]},units:[other(neighbors[0]),unit,other(neighbors[2])]},sections=[section];let revision=0;return {unit,section,sections,revision:()=>revision,current:()=>true,ordinal:2,edition:'a'.repeat(64),retire:()=>revision++};};
+ const a=make(),intent=bindPairedReservationNativeIntent(a);assert.ok(intent?.current());assert.equal(intent.sourceOnly,true);assert.equal(intent.paintAuthority,false);
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8'),from=layout.indexOf('async hasCurrentStrictNativeSaveRoute('),to=layout.indexOf('async readCurrentNativeOutputText(',from);assert.ok(from>=0&&to>from);
+ const actual=layout.slice(from,to);assert.match(actual,/bindPairedReservationNativeIntent\(/u);assert.match(actual,/add\(section,'paired-reservation-emphasis',paired,unitRows\(section,\[unit\]\)\)/u);
+ const audit={pages:[{page:1,hasStrictIntent:!!intent,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false}]};
+ assert.equal(currentOrdinarySaveRoute({audit,selectedPage:1,knownDraft:true,hasCurrentFrame:true,images:[false]}).route,'native');
+ a.retire();assert.equal(intent.current(),false);
+ for(const modify of [x=>x.unit.tr=target+'前',x=>x.unit.boxes[1].styleRuns[0].fontName='foreign',x=>x.unit.boxes[0].styleRuns[2].text='ENGAGE THE MACHINE',x=>x.section.units[0].orig=x.section.units[0].text='Unrelated.',x=>x.unit.boxes[1].noOverlay=true,x=>x.section.view.rotation=90]){
+  const q=make();modify(q);assert.equal(bindPairedReservationNativeIntent(q),null);
+ }
+ const b=make(),held=bindPairedReservationNativeIntent(b);assert.ok(held);b.unit.boxes[0].x++;assert.equal(held.current(),false);
+});

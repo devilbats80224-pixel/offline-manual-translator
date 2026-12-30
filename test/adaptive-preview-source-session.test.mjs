@@ -98,3 +98,32 @@ test('actual selected source parser/IR reused across owners and independent orig
 });
 
  test('actual uploaded layout routes every bounded exact identity to the same private original task without catalogue gating',async()=>{const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),part=code.slice(code.indexOf('const uploadLite='),code.indexOf('const hydratedNativePages=new Set(),missing=[]'));assert.match(part,/canShareAdaptiveUploadSource\(\{identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost\}\)/u);assert.doesNotMatch(part,/publicReconstructedBodyPages|bundledReviewedPairSourcePins|uploadPairPages/u);assert.match(code,/const useUpload=Boolean\(uploadLease\);/u);});
+
+test('ordinary selected owner loops reuse only the current exact borrowed source view and allocate no empty owner sessions',async()=>{
+ const {borrowAdaptivePreviewSource}=await import('../src/adaptive-preview-source-session.mjs');
+ assert.equal(typeof borrowAdaptivePreviewSource,'function');
+ const source=new TextEncoder().encode('%PDF-1.7\ncontrolled exact bytes'),edition=H(source),pdf={numPages:1};let opens=0,destroys=0;
+ const direct=pdfDirectSourceSession({sourceBytes:source,readEdition:()=>edition,open:()=>{assert.fail('unqualified raw reopen');},openSource:()=>{opens++;return {promise:Promise.resolve(pdf),destroy:async()=>{destroys++;}};}});
+ let lease;
+ try{
+  await direct.withDocument(async(owner,token)=>{
+   lease=token;assert.ok(lease);assert.equal(owner,pdf);
+   const args={directLease:lease,source,edition,owner};
+   const before=source.buffer;
+   assert.equal(borrowAdaptivePreviewSource(args),source);
+   assert.equal(borrowAdaptivePreviewSource(args).buffer,before);
+   assert.equal(borrowAdaptivePreviewSource({...args,owner:{}}),null);
+   assert.equal(borrowAdaptivePreviewSource({...args,edition:'f'.repeat(64)}),null);
+   const altered=source.slice();altered[0]^=1;assert.equal(borrowAdaptivePreviewSource({...args,source:altered}),null);
+   assert.equal(borrowAdaptivePreviewSource({...args,directLease:{}}),null);
+  });
+  assert.equal(borrowAdaptivePreviewSource({directLease:lease,source,edition,owner:pdf}),null,'retired same-document lease fails closed');
+  assert.equal(opens,1);assert.equal(destroys,0);
+ }finally{await direct.close();}
+ assert.equal(destroys,1);
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layout,/localCover\.localMultilineRows\?\.some\(reading=>!nativeRegion\.placements\.some\(p=>p\.rowId===reading\.ordinal\)\)/u);
+ assert.match(layout,/adaptiveRowsNeedingSource&&directOriginalLease\?createAdaptivePreviewSourceSession/u);
+ assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
+ assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
+});

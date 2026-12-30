@@ -81,6 +81,20 @@ export function projectRetainedDraftAlignmentPage({edition,page,row,blocked=()=>
  const retainedReadingAlignment=Object.freeze({schema:'retained-source-only-reading-coverage-v1',edition,page,groups:Object.freeze(allowed.map(g=>Object.freeze({indices:g.indices,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview})))});
  return {...row,result,unresolved,review:true,retainedReadingAlignment};
 }
+// A workspace stores only the actual source/target and unresolved flags.
+// Re-derive the reading-only marker from the exact installed source group,
+// never from a serialized marker and never across a current changed owner.
+export function restoreRetainedDraftAlignmentPage({edition,page,stored,row,blocked=()=>false}={}){
+ if(typeof blocked!=='function'||!Array.isArray(stored?.lines)||!Array.isArray(row?.lines)||stored.lines.length!==row.lines.length||stored.lines.some((s,i)=>s!==row.lines[i])||!Array.isArray(row.result)||!Array.isArray(row.unresolved))return row;
+ const proposed=projectRetainedDraftAlignmentPage({edition,page,row:stored,blocked});
+ const groups=proposed.retainedReadingAlignment?.groups??[];
+ const allowed=new Set(groups.filter(g=>g.indices.every(i=>row.unresolved[i]===true&&stored.result[i]===proposed.result[i]&&[stored.result[i],row.lines[i],''].includes(row.result[i]))).flatMap(g=>g.indices));
+ if(!allowed.size)return row;
+ const valid=projectRetainedDraftAlignmentPage({edition,page,row:stored,blocked:(_p,i)=>!allowed.has(i)||blocked(page,i)});
+ if(!valid.retainedReadingAlignment)return row;
+ const result=row.result.slice();for(const group of valid.retainedReadingAlignment.groups)for(const i of group.indices)result[i]=valid.result[i];
+ return {...row,result,review:true,retainedReadingAlignment:valid.retainedReadingAlignment};
+}
 export function projectRetainedDraftAlignment({edition,body,blocked=()=>false}={}){
  if(!Array.isArray(body)||typeof blocked!=='function')return body;
  return body.map((row,i)=>projectRetainedDraftAlignmentPage({edition,page:i+1,row,blocked}));

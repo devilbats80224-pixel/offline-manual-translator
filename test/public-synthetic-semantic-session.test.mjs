@@ -73,7 +73,7 @@ test('paired request order is canonical after exact own-data identity checks',as
 test('actual synthetic preview handler has no pre-ACK side effects and renders after parent activation',()=>{
  const src=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8'),a=src.indexOf('function openPdfPreview(j'),b=src.indexOf("$('pdf-compare-open').onclick",a);assert(a>=0&&b>a);
  const body=src.slice(a,b),run=new Function('syntheticPublic','Option',`
- let live=false,complete=true,rendered=0,promoted=0,compareJob=null,loading=false;
+ let live=false,complete=true,rendered=0,promoted=0,compareJob=null,loading=false;const fullSopOffline=false;
  const current={doc:{sections:[{}]}},nodes={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':{replaceChildren(){}},'pdf-compare-stage':{dataset:{ready:'true'}}};
  const $=id=>nodes[id],previewReadyCount=()=>1,applySplit=()=>{},syncPdfPreviewOptions=()=>{},promotePdfPreview=()=>promoted++,renderComparisonPage=()=>rendered++;
  const finished=()=>complete,syntheticFixtureCurrent=()=>live,document={querySelectorAll:()=>[]};

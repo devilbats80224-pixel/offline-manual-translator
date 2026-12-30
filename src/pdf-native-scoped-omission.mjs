@@ -120,7 +120,7 @@ export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetic
  return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
   exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&(font.loadedName===fontId&&font.systemFontInfo==null||pinnedSystemHelvetica(font,fontId)));
 }
-function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false){
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false){
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
@@ -189,7 +189,11 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
     nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true);
   const style=styleProof&&s.ink&&typeof s.font?.name==='string'&&s.font.name&&s.font.missingFile===false?{ink:s.ink,font:s.font.name,...pdfFontTraits(s.font)}:null;
-  out.push({i,text,eligible,units,bounds,...(styleProof?{style}:{})});
+  let glyphs;
+  if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
+   for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
+    glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
+  out.push({i,text,eligible,units,bounds,...(styleProof?{style}:{}),...(glyphs?{glyphs}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;
@@ -197,8 +201,8 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
 // Reuse exactly the existing renderer transcript and font eligibility, with
 // no graphics exception or paint grant. A separate source-only caller must
 // independently bind raw content slots and preserved original resources.
-export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS){
- try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,false):null;}
+export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS,{glyphGeometry=false}={}){
+ try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,false,glyphGeometry):null;}
  catch{return null;}
 }
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){

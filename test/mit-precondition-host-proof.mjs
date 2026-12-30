@@ -43,6 +43,19 @@ export function verifyMitStyleTrace(events,tiles,mode){
  if(from!==group.length||!tiles.every(([w,h])=>r.some(e=>e.width===w&&e.height===h))||r[0].ink!==r[3].ink||r[1].ink!==r[4].ink)return null;
  return {beforeBold:2,controlBold:2,systemRegular:2,samePreconditionInk:true,sameSystemInk:true,tiles:2,consumedTiles:2,minimumFontPoints:Math.min(...r.map(e=>e.fontPx))/2.5};
 }
+// Failure evidence only. The strict trace above still rejects multiple
+// canvases, missing roles and duplicate strokes; no arbitrary text is logged.
+export function summarizeMitStyleTrace(events,tiles){
+ if(!Array.isArray(events)||events.length>2048||!Array.isArray(tiles))return {events:null,canvases:[],otherEvents:0};
+ const groups=new Map();let otherEvents=0;
+ for(const e of events){
+  if(!e||!Number.isSafeInteger(e.canvas)||e.canvas<1||!tiles.some(t=>t[0]===e.width&&t[1]===e.height)){otherEvents++;continue;}
+  if(!groups.has(e.canvas)){if(groups.size>=12){otherEvents++;continue;}groups.set(e.canvas,{canvas:e.canvas,before:0,system:0,reserve:0,engage:0,preview:0,save:0,other:0});}
+  const row=groups.get(e.canvas),key=['before','system','reserve','engage'].includes(e.role)?e.role:e.role==='stamp'&&['preview','save'].includes(e.mode)?e.mode:'other';
+  row[key]++;
+ }
+ return {events:events.length,canvases:[...groups.values()],otherEvents};
+}
 // Installed only by this exact test context (including the authenticated SOP
 // iframe). Does not change draw arguments, result, or application state.
 export function installMitStyleTrace(){

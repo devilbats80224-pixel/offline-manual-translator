@@ -45,11 +45,11 @@ test('stale compact BOM reviews never fall through to ordinary composition',asyn
   let urlLive=true;const urlPending={displayPages:[{rows:[{kind,current:()=>urlLive}]}]};
   assert.equal(gate(urlPending,()=>true)(),true,kind);urlLive=false;assert.equal(gate(urlPending,()=>true)(),false,kind);
  }
- const start=src.indexOf('    if(pending){',b);
+ const start=src.indexOf('\n    if(pending){',src.indexOf('    const settled=await settleNativeWhiteProcedureAttempt(',b));
  const end=src.indexOf('  }};',start);
  assert.ok(start>0&&end>start,'exercise actual outer fallback');
  const run=new Function('pending','pendingCurrent','attempt','rejected','staleProcedure','discardAdopted','scopedDiagnostic','explicitSave','retryTarget','artwork','nativeOnce','adoptedHostCanvas',
-  'const observeGeneric=()=>{};return (async()=>{'+src.slice(start,end)+'})()');
+  'const observeGeneric=()=>{},singletonCompositionTrace=null,fo13AttemptPage=null;return (async()=>{'+src.slice(start,end)+'})()');
  let calls=0;
  assert.equal(await run(null,gate(null,()=>false),async()=>{calls++;return 'ordinary';},Symbol(),Symbol(),()=>{},null,true,null,{stopped:()=>false},null,null),null);
  assert.equal(calls,0,'failed worker cannot restart stale original group');
@@ -71,8 +71,8 @@ test('initial exact BOM custody survives intervening selection awaits and refusa
  assert.ok(a>=0&&b>a);
  const atomicA=src.indexOf('  let atomicPrimaryRevision=0;'),atomicB=src.indexOf('  let disjointFitRevision=0;',atomicA);
  assert.ok(atomicA>=0&&atomicB>atomicA);
- const phaseLine=src.split('\n').find(l=>l.includes('const uiLayoutPhase='));assert.ok(phaseLine);
- const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\nconst uiCheckpoint=null;'+phaseLine+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
+ const phaseStart=src.indexOf('const uiLayoutPhase='),phaseEnd=src.indexOf('if(uiCheckpoint)await uiCheckpoint();',phaseStart);assert.ok(phaseStart>=0&&phaseEnd>phaseStart);const phaseLine=src.slice(phaseStart,phaseEnd);
+ const select=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:src,body:'return (async function(){\nconst uiCheckpoint=null,visualLane=null;'+phaseLine+src.slice(atomicA,atomicB)+layoutSingletonSelectionSource(src)+src.slice(a,b),async:true,
   mockImports:['prepareDualBomMarkerPlan','prepareFo17CompactMarkerPlan'],prelude:`const {digest,sections,checkedTelCompositeSave,checkedDisplaySave,checkedNativeReview,checkedScopedSave}=ctx;
   const previewPage=null,directCanvases=null,hostRenderer=null,nativeHostPreview=null,documentBuffer={byteLength:1},
   artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false},reconstructedBodyProofs=new Map(),nativeReplacementProducer=null,klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();`,suffix:'return pending;}).call({sections});'});

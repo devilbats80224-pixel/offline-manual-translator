@@ -205,7 +205,8 @@ test('actual export boundary distinguishes refused output types without changing
  const coverA=app.indexOf('function prepareReviewedDamagedExportCover('),coverB=app.indexOf('function clearMainBodyProjection(',coverA);assert.ok(coverA>=0&&coverB>coverA);
  const prepareReviewedDamagedExportCover=new Function('const reviewedDamagedExportCovers=new WeakMap();'+app.slice(coverA,coverB)+'return prepareReviewedDamagedExportCover;')();
  assert.equal(prepareReviewedDamagedExportCover({doc:{sections:[]},sections:[]}),null);
- const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover',app.slice(from,to)+'\nreturn exportResult;');
+ const timingA=app.indexOf('function visualDraftPageTiming('),timingB=app.indexOf('async function exportResult(',timingA);assert.ok(timingA>=0&&timingB>timingA);
+ const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
  const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover);
  const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
  for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
@@ -452,4 +453,23 @@ test('preview-only short lane uses actual independent visible proof before any S
  const run=async flag=>{current=flag;streams=[];return preview(view,wire,source,sourceSha,{},async phase=>{assert.equal(phase,'preview');trace++;},()=>{},async(_v,phase,part,length,sha)=>{assert.equal(phase,'preview');assert.equal(sha,part==='bytes'?binding.finalSha:binding.cleanSha);streams.push(part);return {sha,transferredBytes:length};},()=>null,()=>null,()=>{throw Error('unexpected close');},0,true,true,stage);};
  const ok=await run(true);assert.equal(ok.previewVerified,true);assert.equal(ok.saveVerified,false);assert.equal(ok.scope,'selected-page-visible-only');assert.equal(ok.wholeDocumentSemanticAcceptance,false);assert.equal(ok.viewportMode,'mobile-chromium-emulation');assert.deepEqual(streams,['bytes','clean']);assert.equal(opened,1);assert.equal(trace,1);assert.equal(visible,1);assert.equal(release,1);
  const held=await run(false);assert.equal(held.previewVerified,false);assert.equal(held.saveVerified,false);assert.equal(held.stage,'visible-independent-held');assert.equal(release,1);
+});
+
+test('bounded genuine tile mismatch counters retain exact native composition identity without granting paint authority',async()=>{
+ const {reviewedGenericTilePixelDiagnostic}=await import('../src/native-generic-target-tile.mjs');
+ const {createReviewedSingletonCompositionTrace,reviewedSingletonCompositionDiagnostic}=await import('../src/native-reviewed-singleton-carrier.mjs');
+ const clean=new Uint8ClampedArray(16).fill(255),target=clean.slice(),actual=clean.slice(),backing=clean.slice();
+ target[0]=0;actual[0]=30;actual[4]=90;backing[4]=90;
+ const pixelDiagnostic=reviewedGenericTilePixelDiagnostic({backing,clean,target,actual,width:2,height:2});
+ assert.deepEqual(pixelDiagnostic,{backingPixels:1,targetPixels:2,alphaPixels:0,outsideExpectedInk:1,maxChannelDelta:165,first:'backing'});
+ const tile={page:1,ordinal:13,tile:0,sourceSHA:'1'.repeat(64),targetSHA:'2'.repeat(64),reason:'target-pixels',pixelDiagnostic};
+ const expected={plan:'generic-plan-ready',stage:'generic-stamp-tile-proof-held',tile};
+ const trace=createReviewedSingletonCompositionTrace(),active=trace.begin();active.plan(expected.plan);active.stage(expected.stage,tile);active.stage('generic-stamp-owner-finish-held');trace.seal();
+ assert.deepEqual(trace.read('composition-held'),expected);
+ assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',JSON.parse(JSON.stringify(expected))),expected);
+ assert.equal(reviewedSingletonCompositionDiagnostic('preview-proved',expected),null);
+ for(const bad of [{...pixelDiagnostic,raw:'private'},{...pixelDiagnostic,first:'target-glyph-or-state'},{...pixelDiagnostic,targetPixels:65537},{...pixelDiagnostic,alphaPixels:3},{...pixelDiagnostic,outsideExpectedInk:3},{...pixelDiagnostic,backingPixels:-1},{...pixelDiagnostic,maxChannelDelta:256},{...pixelDiagnostic,get first(){throw Error('accessor')}}])
+  assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,pixelDiagnostic:bad}}),null);
+ assert.equal(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:{...tile,reason:'font-role'}}),null);
+ const legacy={...tile};delete legacy.pixelDiagnostic;assert.deepEqual(reviewedSingletonCompositionDiagnostic('composition-held',{...expected,tile:legacy}),{...expected,tile:legacy});
 });

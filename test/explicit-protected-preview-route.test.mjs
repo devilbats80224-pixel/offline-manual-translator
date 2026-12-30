@@ -1,0 +1,37 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+test('actual app route: explicit new selection and source-bound protected page do not dispatch provisional base, keep true progressive image wait',()=>{
+ const line=app.match(/const deferNativeProof=[^\n]+;/u)?.[0];assert.ok(line);
+ const inputs={ordinaryReady:false,settledFull:null,settledFallback:null,__LITE__:false,j:{reviewedAtlas:false},hasReviewedRaster:false,retain:false,background:false,explicitSelection:true,bodyOnly:false,stage:{dataset:{}},imagesReady:true,protectedReady:false};
+ const run=overrides=>{const x={...inputs,...overrides};return new Function(...Object.keys(x),line+'return deferNativeProof;')(...Object.values(x));};
+ assert.equal(run({}),false,'explicit full selected first frame');assert.equal(run({explicitSelection:false,protectedReady:true,background:true}),false,'source-bound protected full page ordered once');assert.equal(run({explicitSelection:false,background:true}),true,'truly progressive ordinary first frame retained');assert.equal(run({imagesReady:false,bodyOnly:true}),true,'pending graphic uses body-only');assert.equal(run({retain:true,background:true,explicitSelection:false,stage:{dataset:{nativeBodyOnly:'true'}},imagesReady:true}),true);
+});
+test('actual SOP committed original-frame transition promotes only current selected complete page and keeps visible canvas',()=>{
+ const lo=app.indexOf('function refreshPdfPreviewProgress(j){'),hi=app.indexOf('function offerProgressivePreview(j){',lo),calls=[],job={doc:{},glossary:'t'},d={ready:'true',page:'2',renderPath:'local-region-original',imagesReady:'true'},select={value:'2'};
+ const b={compareJob:job,current:job,syncPdfPreviewOptions:()=>{},$:id=>({'pdf-compare-stage':{dataset:d},'pdf-compare-page':select,'pdf-compare-note':{}}[id]),previewPageWaitingForImages:()=>false,staleOriginalPdfPreview:()=>true,imageOnlyPreviewCurrent:()=>false,pdfPreviewSaveReserved:()=>false,renderComparisonPage:x=>calls.push(x),previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
+ const run=new Function(...Object.keys(b),app.slice(lo,hi)+'return refreshPdfPreviewProgress;')(...Object.values(b));run(job);assert.deepEqual(calls,[{preserveVisible:true,background:false,explicitSelection:true}]);d.updating='true';run(job);assert.equal(calls.length,1);run({doc:{}});assert.equal(calls.length,1);
+});
+test('actual known source route retains native worker and scoped/display guards but avoids optional legacy pending branch that prevented dispatch',()=>{
+ const line=layout.match(/const normalChoice=[^\n]+;/u)?.[0];assert.ok(line);
+ const x={basePreviewOnly:false,managedNormal:true,fo17Start:[],explicitNative:null,protectedCurrent:true,normalPreviewContinuation:{request:()=>({pending:true})},previewPage:7,artworkControl:{}};
+ const run=overrides=>{const b={...x,...overrides};return new Function(...Object.keys(b),line+'return normalChoice;')(...Object.values(b));};
+ assert.equal(run({}),null);assert.deepEqual(run({protectedCurrent:false}),{pending:true});assert.equal(run({basePreviewOnly:true}),null);
+ assert.match(layout,/!normalPreviewPending&&!fo17Start.length&&\(explicitSave\|\|scopedPreview\)\?await checkedScopedSave/u);
+ assert.match(layout,/await checkedDisplaySave/u);
+});
+test('actual SOP handoff selects its requested page as explicit once, not a background replay',()=>{
+ const a=app.indexOf('function showFullSopPage(j){'),b=app.indexOf('// Test-only invented source parent',a);assert.ok(a>=0&&b>a);
+ const j={fullSopPage:7},select={value:'1'},calls=[];
+ const make=new Function('fullSopOffline','compareJob','$','previewReadyCount','promotePdfPreview','renderComparisonPage',app.slice(a,b)+'return showFullSopPage;');
+ const run=make(true,j,()=>select,()=>11,(job,p)=>calls.push(['promote',job===j,p]),x=>calls.push(['render',x]));
+ assert.equal(run(j),true);assert.equal(select.value,'7');assert.deepEqual(calls,[['promote',true,7],['render',{explicitSelection:true}]]);assert.equal(j.fullSopPage,null);assert.equal(run(j),false);
+ j.fullSopPage=15;assert.equal(run(j),false);assert.equal(j.fullSopPage,15);
+});
+test('actual source scheduling helper is bound to real current document, exact selected hydrated page and existing role',()=>{
+ const lo=layout.indexOf('requiresCurrentNativePreview(page){'),hi=layout.indexOf('    nativeNormalPreviewRevision(page)',lo),code=layout.slice(lo,hi);
+ const sections=[{p:1},{p:2}],hydratedNativePages=new Set([1]);let role=true;
+ const body=new Function('sections','hydratedNativePages','role',`
+ const inventoryEdition='e',lazySkeleton=true,readPublicPrimaryBodyReading=()=>null,atomicPrimaryHostIntent=(edition,s,current)=>role()&&s.p===1?{current}:null,prepareDualBomMarkerPlan=()=>null,hasPublicTrailingUrlPage=()=>false;
+ const result={fileDigest:inventoryEdition,${code}};return result;`);
+ const doc=body(sections,hydratedNativePages,()=>role);assert.equal(doc.requiresCurrentNativePreview(1),true);assert.equal(doc.requiresCurrentNativePreview(2),false);assert.equal(doc.requiresCurrentNativePreview.call({...doc},1),false);role=false;assert.equal(doc.requiresCurrentNativePreview(1),false);
+});

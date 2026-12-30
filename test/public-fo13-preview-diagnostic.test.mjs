@@ -29,7 +29,8 @@ test('exact Fo13 source, worker and direct host witness are connected to existin
  const [layout,app,browser]=await Promise.all(['src/layout.mjs','src/app.mjs','test/public-technical-phrase-browser.mjs'].map(x=>readFile(new URL('../'+x,import.meta.url),'utf8')));
  assert.match(layout,/fo13DiagnosticPages=activeEdition===fo13NativeEdition\?/u);
  assert.match(layout,/pageTrace\.fo13Gate=prior\?'prior-held':sourceSha!==fo13NativeEdition\?'source-sha-held':rows\.length\?'other-rows-held':'worker-ready'/u);
- assert.match(layout,/kind:'native-fo13-boundary',state:'diagnostic'/u);
+ assert.match(layout,/kind:ordinaryVisualOverlay\?\.page===f\.page\?'native-fo13-underlying-carrier-boundary':'native-fo13-boundary',[^\n]+state:'diagnostic'/u);
+ assert.match(layout,/previewOnly:true,saveVerified:false,underlyingOnly:true/u);
  assert.match(app,/j\.doc\.fileDigest===fo13NativeEdition\?publicFo13Diagnostic/u);
  assert.match(browser,/if\(changed!==native\.length\)\{[\s\S]*?firstVisualFailure\.fo13Diagnostic[\s\S]*?throw Error\('original-position preview pixels unchanged'\)/u);
 });
@@ -141,7 +142,7 @@ test('actual host fallback renders both same live canvases at proven scale befor
  const headingStart=layout.indexOf('const headingHost=displayPage?.preservedRasterHeading===true;'),start=headingStart>=0?headingStart:layout.indexOf('const fo13Trace=fo13Page?'),end=layout.indexOf('// The lite package never embeds',start);
  assert.ok(start>=0&&end>start);
  const run=new Function('env','scopedDirectCanvasWitness','exactFo13NativeScopes',
-  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,rejected,staleProcedure}=env;let scopedDirect; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
+  `return (async()=>{let {scopedDiagnostic,fo13Page,s,activeEdition,fo13NativeEdition,displayPage,scoped,displayRows,canvasNativeRows,pendingCurrent,artwork,directCanvases,before,after,canvasViewport,originalPage,next,fo13PageRasters,fo13Start,rejected,staleProcedure}=env;let scopedDirect; const artworkControl={},explicitSave=false; ${layout.slice(start,end)} return {canvasViewport,scopedDirect};})();`);
  const {fo13NativeEdition,exactFo13NativeScopes}=await import('../src/public-fo13-native-binding.mjs');
  const create=(mode='green')=>{
   let live=true;const calls=[],before={width:928,height:1200},after={width:928,height:1200},pageTrace={page:5};

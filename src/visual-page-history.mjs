@@ -1,7 +1,7 @@
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 // Exact visual page records live in the same user-controlled document
 // history as the body and OCR reading. They never grant native authority.
-import {readReceipt,exportImageReceipt} from './workspace.mjs';
+import {readReceipt,exportBodyReceipt,exportImageReceipt} from './workspace.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 export {captureOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 import {captureDerivedFigure} from './current-render-generation.mjs';
@@ -17,7 +17,7 @@ export function createVisualPageHistory({job,store,identity,generation,current,p
  const pack=()=>prepared??=(async()=>{
   if(!current())return null;
   try{
-   const body=readReceipt(job.sections),images=exportImageReceipt(job.imageSections),nativeSkeleton=doc.sections.map(s=>({p:s.p,label:s.label,view:{viewBox:[...s.view.viewBox],rotation:s.view.rotation??0,userUnit:s.view.userUnit??1},units:s.units.map(u=>({text:u.text,orig:u.orig}))}));
+   const body=exportBodyReceipt(job.sections),images=exportImageReceipt(job.imageSections),nativeSkeleton=doc.sections.map(s=>({p:s.p,label:s.label,view:{viewBox:[...s.view.viewBox],rotation:s.view.rotation??0,userUnit:s.view.userUnit??1},units:s.units.map(u=>({text:u.text,orig:u.orig}))}));
    if(body.length!==nativeSkeleton.length||images.length!==body.length)return null;
    return {rawSHA:source.sha,rawBytes:source.bytes,recipe:identity.recipe,pages:body.length,nativeSkeleton,nativeSkeletonSHA:await hash(JSON.stringify(nativeSkeleton)),body,images};
   }catch{return null;}

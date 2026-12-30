@@ -4,7 +4,7 @@
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readReceipt} from '../src/workspace.mjs';
-import {validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {validateCompletedVisualFrameRecord,validateInstalledImageReadingCorrections} from '../src/reviewed-results-pack.mjs';
 import {readFile} from 'node:fs/promises';
 import {encodeLiteReadingCatalogue} from './lite-catalog-pack.mjs';
 export const coreDraftCatalogues=Object.freeze(['src/public-draft-result-pack.json','src/public-historical-draft-catalog.json','src/public-embedded-image-draft-catalog.json']);
@@ -19,6 +19,7 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  const boundPacks=packs.map(p=>{
   const m=manifest.rows.filter(r=>r.id===p.id&&r.sha256===p.rawSHA&&r.bytes===p.rawBytes&&r.pages===p.pages);
   need(m.length===1&&p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&p.automaticStore===false&&p.paintAuthority===false&&digest.test(p.edition)&&digest.test(p.recipe)&&digest.test(p.captureRecipe)&&digest.test(p.captureSHA)&&(!p.capturePackageSHA||digest.test(p.capturePackageSHA)),'exact edition/reading authority');
+  need(validateInstalledImageReadingCorrections(p),'exact installed source image reading correction provenance');
   const body=readReceipt(p.body),images=readReceipt(p.images);
   need(body.length===p.pages&&images.length===p.pages&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&Array.isArray(p.nativeSkeleton)&&p.nativeSkeleton.length===p.pages&&digest.test(p.nativeSkeletonSHA)&&hash(JSON.stringify(p.nativeSkeleton))===p.nativeSkeletonSHA,'source geometry');
   need(p.nativeSkeleton.every((s,i)=>s.p===i+1&&s.label===body[i].label&&s.units.length===body[i].lines.length&&s.units.every((u,k)=>u.text===body[i].lines[k]&&u.orig===u.text&&u.tr===null&&Array.isArray(u.boxes)&&u.boxes.every(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&(!Object.hasOwn(b,'tr')||b.tr===null)))),'exact source/target reading shape');

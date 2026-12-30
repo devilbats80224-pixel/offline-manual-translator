@@ -39,3 +39,26 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  rejects(p=>p[0].rawBytes++);rejects(p=>p[0].paintAuthority=true);rejects(p=>p[0].body[0].lines[0]+=' changed');rejects(p=>p[0].nativeSkeleton[0].units[0].boxes[0].x++);rejects((p,f)=>f[0].afterSHA='0'.repeat(64));rejects((p,f)=>f[0].saveAuthority=true);
  console.log(JSON.stringify({recipe:buildRecipe,editions:actual.p.length,pages,frames:actual.f.length,modelCalls:0,paintAuthority:false}));
 });
+
+test('exact source-corrected image reading provenance cannot be copied, removed or forged and never grants physical/approval authority',async()=>{
+ const load=f=>readFile(f,'utf8').then(JSON.parse),[packs,frames,manifest]=await Promise.all(['src/public-draft-result-pack.json','src/public-draft-first-preview.json','src/public-manual-source-manifest.json'].map(load));
+ const index=packs.findIndex(p=>p.id==='asml-cornell-job-programming'),pack=packs[index],image=pack.images[6],recipe=pack.recipe,props={sha:pack.rawSHA,bytes:pack.rawBytes,recipe,frames};
+ assert.equal(image.lines.length,26);assert.equal(image.imageReview.unplaced,25);assert.equal(image.imageReview.nativeDuplicate,1);assert.equal(image.imageReview.graphicSourceUnknown,1);
+ assert.equal(image.lines[12],'Masking Window Shift [mm]');assert.equal(image.result[12],'遮罩窗口位移 [mm]');assert.ok(image.lines[22].includes('8.9.0'));assert.ok(!image.result[0].includes('Accept'));assert.equal(image.unresolved[0],true);
+ assert.ok(!image.labelBoxes?.length&&!image.publicImageSourceReadings?.length);assert.equal(pack.sourceImageReadingCorrections[0].paintAuthority,false);
+ const valid=readEarlyBundledDraft({...props,packs});assert.ok(valid);assert.equal(valid.images[6].imageReview.unplaced,25);assert.equal(valid.paintAuthority,false);
+ for(const [label,mutate] of [
+  ['new source',p=>p[index].images[6].lines[12]='Masking Window Shift [nm]'],
+  ['new target',p=>p[index].images[6].result[12]='遮罩窗口位移 [nm]'],
+  ['old source hash',p=>p[index].sourceImageReadingCorrections[0].rows[12].oldSourceSHA='a'.repeat(64)],
+  ['crop hash',p=>p[index].sourceImageReadingCorrections[0].rows[12].cropRGBAsha='a'.repeat(64)],
+  ['missing provenance',p=>delete p[index].sourceImageReadingCorrections],
+  ['false authority',p=>p[index].sourceImageReadingCorrections[0].paintAuthority=true],
+  ['false completeness',p=>p[index].images[6].imageReview.graphicSourceUnknown=0],
+  ['copied correction',p=>p[0].sourceImageReadingCorrections=structuredClone(p[index].sourceImageReadingCorrections)]
+ ]){
+  const p=structuredClone(packs);mutate(p);
+  assert.throws(()=>bindCoreDraftRecipe({packs:p,frames,manifest,recipe}),label);
+  if(label!=='copied correction')assert.equal(readEarlyBundledDraft({...props,packs:p}),null,label);
+ }
+});

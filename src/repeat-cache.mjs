@@ -1,4 +1,4 @@
-import {readReceipt,exportImageReceipt} from './workspace.mjs';
+import {readReceipt,exportBodyReceipt,exportImageReceipt} from './workspace.mjs';
 import {repairNotes} from './region-repair.mjs';
 import {denseOwnDataArray,validNativeSource,nativeSourceGraph} from './source-graphic-inventory.mjs';
 import {verifySavedProcedure} from './core.mjs';
@@ -159,7 +159,7 @@ function rows(raw){
  catch{return [];}
 }
 export function packRepeat(body,images,repairs=[]){
- return {body:readReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
+ return {body:exportBodyReceipt(body).map(({lines,...result})=>result),images:exportImageReceipt(images),...(repairs.length?{repairs:repairNotes(repairs,Math.max(body.length,images.length))}:{})};
 }
 export function inflateRepeat(entry,sections){
  try{

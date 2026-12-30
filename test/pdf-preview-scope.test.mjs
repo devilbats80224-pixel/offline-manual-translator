@@ -76,7 +76,7 @@ test('committed SOP page invalidates an original-only preview even when image re
  const {staleOriginalPdfPreview}=await import('../src/pdf-preview-scope.mjs');
  const raw=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const actual=raw.slice(raw.indexOf('function refreshPdfPreviewProgress('),raw.indexOf('function offerProgressivePreview('));
- const prior=actual.replace('staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent)||','');
+ const prior=actual.replace('const committedOriginal=staleOriginalPdfPreview(j,page,stage.dataset,imageOnlyPreviewCurrent);','const committedOriginal=false;');
  assert.notEqual(prior,actual);
  const job={doc:{sections:[{p:1},{p:2},{p:3}]},sections:[]};
  const stage={dataset:{ready:'true',page:'3',imagesReady:'true',renderPath:'local-region-original'}};
@@ -91,7 +91,7 @@ test('committed SOP page invalidates an original-only preview even when image re
  job.sections[0]={lines:['other completed page']};assert.deepEqual(invoke(actual),[]);
  job.sections[2]={lines:['Notes'],result:['注意事項']};
  assert.deepEqual(invoke(prior),[],'RED: old refresh misses committed source while imagesReady remains true');
- assert.deepEqual(invoke(actual),[{preserveVisible:true,background:true}]);
+ assert.deepEqual(invoke(actual),[{preserveVisible:true,background:false,explicitSelection:true}]);
  stage.dataset.updating='true';assert.deepEqual(invoke(actual),[],'do not duplicate an in-flight paint');
  delete stage.dataset.updating;stage.dataset.renderPath='direct';assert.deepEqual(invoke(actual),[]);
 });

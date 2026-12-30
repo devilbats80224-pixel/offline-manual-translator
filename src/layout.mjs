@@ -1,3 +1,5 @@
+import {captureBoundedNativeLogicalOmissionTranscript} from './pdf-native-scoped-omission.mjs';
+import {readOwnedCountedSkuGlyphAnchor} from './native-recovered-line-matching.mjs';
 import {prepareNativeLocalMultilinePreview,commitProtectedLocalMultilinePreview,deferredOrdinaryLocalOwner} from './pdf-local-multiline-preview.mjs';
 import {createVisualDraftAdmissionGate} from './visual-draft-worker-scope.mjs';
 import {pdfSeparatedFooterNumberPlan,prepareSeparatedFooterLocalPreview} from './pdf-separated-footer-preview.mjs';
@@ -6,7 +8,7 @@ import {renderOrdinaryDisjointOwnerPage,renderOrdinaryOwnedWhiteLabelPreview,com
 import {beginAdaptiveRecordedRender,finishAdaptiveRecordedOriginalFrame} from './native-recovered-display-binding.mjs';
 import {copyReviewedFixedBytes,equalReviewedFixedBytes,reviewedFixedByteLength} from './native-reviewed-fixed-bytes.mjs';
 import {captureNativeVectorPriorOwner,createNativeGraphicOwnerReuse,bindNativeGraphicDisplayFrame} from './native-vector-optical-protection.mjs';
-import {createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
+import {borrowAdaptivePreviewSource,createAdaptivePreviewSourceSession,readAdaptivePreviewSessionSource,closeAdaptivePreviewSourceSession,readAdaptiveUploadSourcePage,retainedAdaptiveUploadPage,canShareAdaptiveUploadSource} from './adaptive-preview-source-session.mjs';
 import {prepareOrdinaryPrimaryAdaptiveSource,ordinaryAdaptivePrimarySourceCurrent,prepareReviewedNativeParagraphAdaptiveSource,prepareReviewedCompletePairAdaptiveSource,prepareOrdinaryDraftNativeParagraphAdaptiveSource,prepareRecoveredRunInAdaptiveSource} from './native-ordinary-primary-adaptive-source.mjs';
 import {prepareAdaptiveParagraphPreviewCandidate,verifyAdaptiveParagraphHostPreview,mergeAdaptiveParagraphHostPreview,carryAdaptiveBodyPreviewOwner,readAdaptiveParagraphPreviewReceipt,bindAdaptivePlacementObservation,bindAdaptiveGroupPlacementObservation} from './pdf-adaptive-paragraph-carrier.mjs';
 import {retainedDamagedPreviewEligible,readReviewedDamagedPreviewSubset,createReviewedDamagedHostCollection,renderReviewedDamagedHostPreview,mergeReviewedDamagedHostPreview,readReusableReviewedDamagedBodyPreview,collectReviewedPreviewHardFootprints,saveReviewedDamagedHost} from './native-reviewed-damaged-host.mjs';
@@ -28,7 +30,7 @@ import {atomicPrimaryWireRequest} from './pdf-native-atomic-primary-wire.mjs';
 import {bindNativeItemOwnershipDocument,nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {verifiedNativeHeading} from './native-contextual-heading.mjs';
 import {noteRenderUnitChange,renderUnitRevision} from './render-unit-revision.mjs';
-import {bindContextualEmphasisRow} from './pdf-contextual-emphasis.mjs';
+import {bindContextualEmphasisRow,bindPairedReservationNativeIntent} from './pdf-contextual-emphasis.mjs';
 import {bindNativeRaisedDegreeDocument} from './native-raised-degree-groups.mjs';
 import {fo13NativeEdition,fo13HostReading,exactFo13NativeScopes,fo13RasterBounds,fo13Page4HostReading,exactFo13Page4Scopes,fo13Page4RasterBounds} from './public-fo13-native-binding.mjs';
 import {plainTextLayout} from './plain-text-layout.mjs';
@@ -1622,6 +1624,9 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           for(const [index,unit] of section.units.entries()){
             const bold=bindReviewedKlaBoldRow({edition,sections,section,unit,ordinal:index+1,revision:()=>klaBoldRevisions.get(unit)??0,current:live});
             if(check(bold)&&add(section,'reviewed-bold',bold,unitRows(section,[unit])))return strict();
+            const paired=bindPairedReservationNativeIntent({edition,sections,section,unit,ordinal:index+1,revision:()=>contextualStyleRevisions.get(unit)??0,current:live});
+            if(paired&&!contextualStyleRevisions.has(unit))contextualStyleRevisions.set(unit,0);
+            if(check(paired)&&add(section,'paired-reservation-emphasis',paired,unitRows(section,[unit])))return strict();
             const context=readReviewedContextualNative(unit,{section,edition});
             if(context&&add(section,'reviewed-context',context,unitRows(section,[unit])))return strict();
             if((section.view.rotation??0)===0&&unit.boxes?.length===1&&hitsRaster(unit.boxes,raster,1)&&typeof unit.tr==='string'&&verifiedNativeHeading(unit.orig,lines)===unit.tr&&add(section,'raster-heading',unit,unitRows(section,[unit])))return strict();
@@ -1679,6 +1684,15 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     async readCurrentNativeOutputText({bytes,pages,current,signal}={}){
       if(this!==result||this.sections!==sections||this.fileDigest!==inventoryEdition)return null;
       return readNativeOutputText({bytes,pages,sections,signal,current:()=>this===result&&this.sections===sections&&this.fileDigest===inventoryEdition&&(!lazySkeleton||hydratedNativePages.size===sections.length)&&typeof current==='function'&&current()===true,open:data=>pdfjs.getDocument({...pipePDF(),data})});
+    },
+    // Scheduling-only, live source/role detection for an actual selected page.
+    // No worker, source/target or native Save authority is returned here.
+    requiresCurrentNativePreview(page){
+      try{if(this!==result||this.fileDigest!==inventoryEdition||!Number.isSafeInteger(page)||sections[page-1]?.p!==page||lazySkeleton&&!hydratedNativePages.has(page))return false;
+       const section=sections[page-1],live=()=>this===result&&this.fileDigest===inventoryEdition&&sections[page-1]===section;
+       const atomic=atomicPrimaryHostIntent(inventoryEdition,section,live,true),bom=prepareDualBomMarkerPlan({edition:inventoryEdition,section,read:readPublicPrimaryBodyReading});
+       return live()&&(atomic?.current()===true||bom?.current()===true||hasPublicTrailingUrlPage(inventoryEdition,section));
+      }catch{return false;}
     },
     nativeNormalPreviewRevision(page){return this===result&&this.fileDigest===inventoryEdition?normalPreviewContinuation.revision(page):null;},
     nativeNormalPreviewOutcome(page,revision){return this===result&&this.fileDigest===inventoryEdition?normalPreviewContinuation.outcome(page,revision):null;},
@@ -1923,7 +1937,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
     // single current UI frame for recomposition. Explicit Save is unchanged.
     const managedNormal=direct&&!allowHost&&typeof artworkControl.nativeNormalPreviewReady==='function'&&this===result&&typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024;
     const explicitNative=managedNormal?nativePageReviewFor(reviewedReplacement,{sourceSha:inventoryEdition,sections,previewPage}):null;
-    const normalChoice=!basePreviewOnly&&managedNormal&&!fo17Start.length&&!explicitNative?normalPreviewContinuation.request(previewPage,artworkControl.nativeNormalPreviewRevision,artworkControl.nativeNormalPreviewReady):null;
+    // Actual current protected roles require their original scoped/display
+    // producer. The optional legacy progressive continuation suppresses that
+    // producer while pending, so do not run that two-frame mode for them.
+    const protectedCurrent=managedNormal&&(atomicStart?.current()===true||urlStart?.current()===true||publicBomStart.some(p=>p.current()===true));
+    const normalChoice=!basePreviewOnly&&managedNormal&&!fo17Start.length&&!explicitNative&&!protectedCurrent?normalPreviewContinuation.request(previewPage,artworkControl.nativeNormalPreviewRevision,artworkControl.nativeNormalPreviewReady):null;
     const previousScope=!basePreviewOnly&&!normalChoice&&!explicitNative&&!fo17Start.length&&typeof nativeReplacementProducer==='function'&&documentBuffer.byteLength<=8*1024*1024?captureNormalNativePreviewScope(sections,previewPage):null;
     uiLayoutPhase('ui-layout-legacy-start');
     const legacy=basePreviewOnly||fo17Start.length?null:explicitNative??(normalChoice?normalChoice.review:await checkedNativeReview(previewPage,direct,allowHost,explicitSave));
@@ -4042,7 +4060,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // original links and ink to their left stay untouched. Only row-tail
         // source ink on the genuine white clean page is replaced. Empty
         // conservative neighboring text boxes do not block the group itself.
-        const uniformBomPainted=new Set();
+        const uniformBomPainted=new Set();let bomRaw,bomTrace;
         if(direct&&!explicitSave&&!basePreviewOnly&&carriedOrdinary?.state!=='current'&&!genericPageToken&&!scoped.length&&!displayRows.length&&originalPage.rotate===0){
           const family='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
           const groupHeld=reason=>{uiLayoutPhase('ui-layout-ordinary-bom-held-'+reason);return false;};
@@ -4055,9 +4073,16 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const m=document.createElement('canvas').getContext('2d');
             const opaqueWhite=d=>{for(let k=0;k<d.length;k+=4)if(d[k]!==255||d[k+1]!==255||d[k+2]!==255||d[k+3]!==255)return false;return true;};
             for(let i=0;i<group.length;i++){
-              const {unit,box:b}=group[i],runs=styledRuns(b),part=pdfSupplyAnchor(runs,unit.orig,unit.tr);if(!part)return groupHeld('link');
-              const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;
-              const expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
+              const {unit,box:b}=group[i],runs=styledRuns(b);let part=pdfSupplyAnchor(runs,unit.orig,unit.tr),expected;
+              if(part){const tail=runs[part.run];m.font=(tail.italic?'italic ':'')+(tail.bold?'bold ':'')+b.h*px+'px '+family;
+               expected=part.wholeRun?tail.x-.28:tail.x+tail.w*m.measureText(part.suffix+' ').width/m.measureText(tail.text.trim()).width;
+              }else{
+               const owner=nativeItemOwnershipForPage(s)?.rows[s.units.indexOf(unit)];
+               if(!owner)return groupHeld('link');bomRaw??=(await originalPage.getTextContent()).items;
+               bomTrace??=captureBoundedNativeLogicalOmissionTranscript(originalPage,opList,pdfjs.OPS,{glyphGeometry:true});
+               part=readOwnedCountedSkuGlyphAnchor(bomTrace?.out,[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],b,bomRaw,owner.indices,unit.orig,unit.tr);
+               if(!part)return groupHeld('link');expected=part.expected;
+              }
               const prev=group[i-1]?.box,next=group[i+1]?.box;
               const top=prev?(prev.y+b.y)/2+b.h*.45:b.y+b.h-.8,bottom=next?(next.y+b.y)/2+b.h*.45:b.y-b.h*.24;
               const [guess]=pv.convertToViewportPoint(expected,b.y),[,yt]=pv.convertToViewportPoint(b.x,top),[,yb]=pv.convertToViewportPoint(b.x,bottom);
@@ -4066,7 +4091,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               const Y=Math.ceil(yt),H=Math.floor(yb)-Y,L=Math.floor(guess-2.8*px),R=Math.ceil(guess+2.8*px);
               if(L<0||Y<0||R>proof.proof.width||Y+H>proof.proof.height||H<5)return groupHeld('geometry');
               const orig=context.getImageData(L,Y,R-L,H).data,bg=clean.context.getImageData(L,Y,R-L,H).data,options=[];
-              for(let x=1;x<R-L-1;x++){let blank=true;for(let y=0;y<H&&blank;y++){let k=(y*(R-L)+x)*4;for(let c=0;c<4;c++)if(orig[k+c]!==bg[k+c]){blank=false;break;}}if(blank)options.push(L+x);}
+              for(let x=1;x<R-L-1;x++){let blank=true;for(let y=0;y<H&&blank;y++){let k=(y*(R-L)+x)*4;for(let c=0;c<4;c++)if(orig[k+c]!==bg[k+c]){blank=false;break;}}if(blank&&(!Number.isFinite(part.skuRight)||(()=>{const [left]=pv.convertToPdfPoint(L+x,Y),[right]=pv.convertToPdfPoint(L+x+1,Y);return left>=part.skuRight&&right<=part.tailLeft;})()))options.push(L+x);}
               options.sort((a,z)=>Math.abs(a-guess)-Math.abs(z-guess));if(!options.length)return groupHeld('separator');
               const X=options[0]+1,[left]=pv.convertToPdfPoint(X,Y);
               if(left<=b.x||left>b.x+b.w-3)return groupHeld('anchor');
@@ -4943,7 +4968,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             // an opportunity to try a competing image-label writer.
             if(lateLocalLedger&&nativeRegion.rows[rowId]?.boxes?.some(a=>ownerFootprints.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
             const host=directCanvases[1].getContext('2d'),before=directCanvases[0];
-            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,source:sourceBytes,sourceSession,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
+            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
             if(!prepared||!prepared.current()||!live())return false;
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();
             if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
@@ -4963,8 +4988,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             layout.push(record);overflow.push({...record,state:'unsupported-layout'});adaptiveNote('local-multiline-committed');
             return true;
         };
-        if(direct&&!explicitSave&&!basePreviewOnly&&exactEdition&&nativeRegion&&canvasViewport?.rotation===0&&(!exactOwnerLedger||lateLocalLedger)&&!adaptiveHostContextHeld&&localCover?.page===s.p&&localCover.current()){
-          const localSourceBytes=new Uint8Array(documentBuffer.slice(0)),localSourceSession=directOriginalLease?createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:localSourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage}):null;
+        if(direct&&!explicitSave&&!basePreviewOnly&&exactEdition&&nativeRegion&&canvasViewport?.rotation===0&&(!exactOwnerLedger||lateLocalLedger)&&!adaptiveHostContextHeld&&localCover?.page===s.p&&localCover.current()&&localCover.localMultilineRows?.some(reading=>!nativeRegion.placements.some(p=>p.rowId===reading.ordinal))){
+          const localSourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0)),localSourceSession=directOriginalLease?createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:localSourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage}):null;
           try{for(const reading of localCover.localMultilineRows??[]){
             const pending=deferredOrdinaryLocalOwner({ordinaryVisual:artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!exactOwnerLedger,section:s,reading,layout,placements:nativeRegion.placements});
             if(pending){deferredLocalOwners.push({reading,pending});continue;}
@@ -5060,7 +5085,8 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           // Borrow the actual comparison source reader only during this
           // serialized selected page owner loop. Host-reader/unbound routes
           // retain their independently opened original proof path.
-          const sourceSession=directOriginalLease?createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:new Uint8Array(documentBuffer.slice(0)),page:s.p,edition:inventoryEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage}):null;
+          const adaptiveRowsNeedingSource=adaptiveCover.rows.some(row=>!separatedFooterRows.has(row.ordinal)&&!row.group?.ordinals.some(i=>separatedFooterRows.has(i))&&!nativeRegion.placements.some(p=>row.group?row.group.ordinals.includes(p.rowId):p.rowId===row.ordinal));
+          const sourceSession=adaptiveRowsNeedingSource&&directOriginalLease?createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0)),page:s.p,edition:inventoryEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage}):null;
           try{
            // One live original source/clean plane for ordinary owner(s) not
            // already rendered by the normal direct layout. Complex and

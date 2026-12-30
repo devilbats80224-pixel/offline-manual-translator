@@ -100,6 +100,13 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
 export function retainedAdaptiveUploadPage({directLease,source,edition,page,section}={}){
  try{const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);return !!saved&&saved.edition===edition&&saved.data.page===page&&saved.data.independent===section&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return false;}
 }
+// A private upload view may avoid a redundant full ArrayBuffer copy only
+// while the actual selected direct parser holds the exact immutable source.
+// The per-owner session still creates its own fixed-byte seal and rechecks
+// the lease. Foreign, stale and nonborrowed paths keep their original copy.
+export function borrowAdaptivePreviewSource({directLease,source,edition,owner}={}){
+ try{return owner&&readPdfDirectOriginalLease(directLease,{source,edition})===owner?source:null;}catch{return null;}
+}
 export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null}={}){
  try{
   if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted)return null;

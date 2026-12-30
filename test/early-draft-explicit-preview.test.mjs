@@ -10,3 +10,28 @@ openPdfPreview(current,{automatic:true});openPdfPreview(current,{background:true
 test('automatic reading frame remains instant; explicit reopen of same job requests actual source at current page, never another job',()=>{
  assert.deepEqual(f(),[['archive',true],['archive',true],['actual',true,2]]);
 });
+
+test('first explicit page-one click joins pending exact archive presentation, later reopen stays live',async()=>{
+ const ga=source.indexOf('async function openEarlyDraftPreview('),gb=source.indexOf('// An exact public completed archive',ga);
+ const bytes=new Uint8Array([1,2,3]),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+ const frame={width:2,height:2,before:bytes,after:bytes,beforeSHA:hash,afterSHA:hash};
+ const build=new Function('frame',`${source.slice(a,b)}
+ ${source.slice(ga,gb)}
+ const calls=[];let loading=false,current,compareTicket=0,earlyDraftPreviewJob=null,live=true,released=false,finish;
+ const decoded=new Promise(resolve=>{finish=resolve;}),controls={};
+ const entry={current:()=>live,prior:{body:[{},{}],frame}};
+ current={earlyDraft:entry};const jobs=[current];
+ for(const id of ['pdf-compare-before','pdf-compare-after'])controls[id]={getContext:()=>({drawImage:()=>calls.push('mount')})};
+ controls['pdf-compare-stage']={dataset:{}};controls['pdf-compare-page']={value:'1',replaceChildren(){}};controls['pdf-compare']={hidden:true};controls['pdf-compare-range']={};controls['pdf-compare-note']={};
+ const $=id=>controls[id],applySplit=()=>{},Option=class{},materializeEarlyDraft=(j,p)=>{calls.push('live:'+p);return false;};
+ const createImageBitmap=async()=>{calls.push('decode');await decoded;return {width:2,height:2,close(){}};};
+ return {entry,calls,controls,open:options=>openPdfPreview(current,options),release(){released=true;finish();},stale(){live=false;},mount:()=>openEarlyDraftPreview(current),select:p=>controls['pdf-compare-page'].value=String(p)};`);
+ const h=build(frame),auto=h.mount();const explicit=h.open();assert.equal(h.entry.initialPresentationCommitted,undefined);
+ h.release();assert.equal(await auto,true);assert.equal(await explicit,true);
+ assert.deepEqual(h.calls,['decode','decode','mount','mount']);assert.equal(h.entry.initialPresentationCommitted,true);
+ assert.equal(h.controls['pdf-compare-stage'].dataset.nativeProofDeferred,'true');
+ await h.open();assert.equal(h.calls.at(-1),'live:1','later explicit reopen still asks for actual source');
+ const wrongPage=build(frame);wrongPage.select(2);await wrongPage.open();assert.deepEqual(wrongPage.calls,['live:2']);
+ const bad=build({...frame,beforeSHA:'0'.repeat(64)}),failed=bad.open();bad.release();assert.equal(await failed,false);assert.equal(bad.entry.initialPresentationCommitted,undefined);assert.ok(bad.calls.includes('live:1'));
+ const stale=build(frame),pending=stale.mount();stale.stale();stale.release();assert.equal(await pending,false);assert.equal(stale.entry.initialPresentationCommitted,undefined);assert.ok(!stale.calls.includes('mount'));
+});
