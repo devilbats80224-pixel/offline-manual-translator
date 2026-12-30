@@ -44,3 +44,105 @@ test('actual retained Fo16 physical SHOW owners and all five exact counted SKU b
  }
  }finally{await task.destroy();}
 });
+
+import * as style from '../src/pdf-adaptive-paragraph-style.mjs';
+import * as bom from '../src/native-recovered-line-matching.mjs';
+const r=(text,ink='#000000',bold=false)=>({text,ink,bold,italic:false});
+test('exact retained literal roles preserve colored split SKU and superscript emphasis without flattening or creating semantic approval',()=>{
+ const resolve=style.projectExactAuthoredLiteralStyles??(()=>null),blue='#0070c0';
+ const a=resolve({source:'8 hours, H202, ScotchBrite™',target:'8 小時、雙氧水（原文 H202）、ScotchBrite™',runs:[r('8 hours, H202, ScotchBrite',blue),r('™',blue,true)]});assert.ok(a);assert.equal(a.baseStyle.ink,blue);assert.equal(a.styles.length,1);assert.equal(a.styles[0].ink,blue);assert.equal(a.styles[0].bold,true);assert.equal('8 小時、雙氧水（原文 H202）、ScotchBrite™'.slice(a.styles[0].start,a.styles[0].end),'™');
+ const source='• (1) HT5790S-25 MIRAWIPES®',target='• (1) HT5790S-25 高纖無塵布（MIRAWIPES®）',runs=[r('• (1) '),r('HT5790S',blue),r('-25 MIRAWIPES®')];const b=resolve({source,target,runs});assert.ok(b);assert.equal(b.baseStyle.ink,'#000000');assert.equal(target.slice(b.styles[0].start,b.styles[0].end),'HT5790S');assert.equal(b.styles[0].ink,blue);
+ for(const t of [target.replace('HT5790S-25','HT5790S-24'),target+' HT5790S-25',target.replace('HT5790S-25','XHT5790S-25')])assert.equal(resolve({source,target:t,runs}),null);
+ assert.equal(resolve({source:'Danger: protect wafer',target:'危險：保護晶圓',runs:[r('Danger:',blue),r(' protect wafer')]}),null);
+});
+test('a genuine previous rule may shorten only the exact top margin with no source ink removed; other blockers and changed pixels fail',async()=>{
+ const fit=bom.planCountedBomProtectedTop??(()=>null),q={left:170,right:277,top:154.66,bottom:140.745,baseline:141.96},line=[167.63,153.65,309.98,154.85],heading=[50.22,153.84,310.226,168.48];
+ const result=fit(q,[line,heading]);assert.equal(result,153.65);
+ assert.equal(fit(q,[[160,141,180,148]]),null,'never trim a blocker spanning source baseline');
+ assert.equal(fit(q,[[160,130,180,147]]),null);
+ const later={left:160.44720244140626,right:275.07000000000005,top:111.645,bottom:97.09505,baseline:98.48},previousRail=[127.55999755859375,111.05999755859375,176.94000244140625,111.83999633789062];assert.equal(fit(later,[previousRail]),previousRail[1]);
+ const layout=await import('node:fs/promises').then(m=>m.readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'));assert.match(layout,/if\(Number\.isFinite\(part\.skuRight\)\)\{\s*const nextTop=planCountedBomProtectedTop/u,'each exact glyph anchored row must be eligible for the same prior-rail proof');
+ const noInk=bom.countedBomTrimmedBandUnchanged??(()=>false),a=Uint8Array.from([0,112,192,255,255,255,255,255]),b=a.slice();assert.equal(noInk(a,b),true);b[0]=255;assert.equal(noInk(a,b),false);
+});
+test('actual retained Fo16 authorized literal ink from exact raw SHOW roles and genuine preceding PM-kit rail', {skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{proveAdaptiveAuthoredShowFonts}=await import('../src/native-adaptive-authored-font.mjs'),{pdfVectorMarks}=await import('../src/pdf-style.mjs');
+ const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
+ const task=getDocument({data:new Uint8Array(source),disableFontFace:true,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+ try{const pg=await(await task.promise).getPage(1),list=await pg.getOperatorList(),pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(x=>x.rawSHA===edition).body[0];
+  for(const [i,indices,scope,focus] of [[13,[363,368,373,378,381,384,389,394,400],[234,296.7084,378.5647800000001,312.5064],'™'],[24,[898,902,906,914,918],[90.00000000000003,80.79010000000001,267.75341999999995,96.30250000000001],'HT5790S']]){
+   let live=true;const proof=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:pg,list,OPS,indices,adaptiveDecorationResources:false,retainOriginalMode:false,retainOriginalTargets:[{original:pack.lines[i],scope}],current:()=>live});
+   assert.ok(proof);let refusal;assert.equal(style.resolveAdaptiveParagraphStyles({source:pack.lines[i],target:pack.result[i],runs:proof.roles,approvedTargetCurrent:()=>true,onRefusal:r=>refusal=r}),null);assert.equal(refusal,'p5');
+   const reading=style.resolveExactAuthoredLiteralStyles({source:pack.lines[i],target:pack.result[i],authoredProof:proof,current:()=>live});assert.ok(reading);assert.equal(reading.plan.styles.length,1);const r=reading.plan.styles[0];assert.equal(pack.result[i].slice(r.start,r.end),focus);assert.equal(r.ink,'#0070c0');assert.equal(r.bold,i===13);
+   if(i===13){
+    const {planAdaptivePdfParagraph}=await import('../src/pdf-paragraph-reflow.mjs'),target=pack.result[i],ss=[[234,296.7084,378.5647800000001,312.5064]],args={target,sourceScopes:ss,page:[0,0,612,792],protectedScopes:[[0,290,197.856,320],[379,290,612,320]],nominalSize:9,minSize:8.8,measure:(t,size)=>({width:t.length*size*.64,left:0,right:t.length*size*.64,ascent:size*.8,descent:size*.14}),baseStyle:reading.plan.baseStyle,styles:reading.plan.styles,authoredInkPolicy:reading.token,current:()=>live};
+    const vacancy=q=>q[0]>=198.606&&q[2]<=234&&q[1]>=ss[0][1]&&q[3]<=ss[0][3];
+    const fit=planAdaptivePdfParagraph({...args,isVacant:vacancy,verifyVacancy:vacancy});assert.ok(fit);assert.ok(fit.targetScopes[0][0]<234);assert.deepEqual(fit.sourceScopes,ss);
+    assert.equal(planAdaptivePdfParagraph({...args,isVacant:vacancy,verifyVacancy:()=>false}),null);
+    assert.equal(planAdaptivePdfParagraph({...args,isVacant:()=>false,verifyVacancy:vacancy}),null);
+    assert.equal(planAdaptivePdfParagraph({...args,protectedScopes:[...args.protectedScopes,[215,296,234,313]],isVacant:vacancy,verifyVacancy:vacancy}),null);
+   }
+   assert.equal(style.readRecoveredAuthoredInkPolicy(reading.token,pack.result[i]+'x'),null);live=false;assert.equal(style.readRecoveredAuthoredInkPolicy(reading.token,pack.result[i]),null);
+  }
+  const rail=pdfVectorMarks(list,OPS).filter(r=>r.ink==='#0070c0'&&r.box[0]<170.7&&r.box[2]>170.7&&r.box[1]<154.66&&r.box[3]>140.745);assert.equal(rail.length,1);assert.equal(bom.planCountedBomProtectedTop({left:170.7,right:276.8,top:154.66,bottom:140.745,baseline:141.96},rail.map(x=>x.box)),rail[0].box[1]);
+ }finally{await task.destroy();}
+});
+
+test('actual Fo16 exact shifted single-line owner crosses ordinary omission lease without changing foreign source scope',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{captureOrdinarySingleLineDraftNativeOwner}=await import('../src/ordinary-native-draft-owner.mjs'),{createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),{prepareOrdinaryDraftNativeParagraphAdaptiveSource,readAdaptiveParagraphSource}=await import('../src/native-ordinary-primary-adaptive-source.mjs');
+ const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
+ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra}),task=open(source),stage=[];
+ let session;try{const pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS}),sections=[section,...Array.from({length:pdf.numPages-1},()=>null)],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+ const body=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.rawSHA===edition).body[0],terms=new Map();
+ session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS});assert.ok(session);
+ for(const ordinal of [13,24]){const unit=section.units[ordinal],target=body.result[ordinal],context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});unit.tr=target;
+ const owner=captureOrdinarySingleLineDraftNativeOwner({doc,section,body,ordinal,terms,context,current:()=>true});assert.ok(owner,'exact current owner');
+ const args={source,doc,section,ordinal,terms,context,committedTarget:target,ordinaryDraftOwner:owner,sourceSession:session,open,OPS,current:()=>true,onStage:x=>stage.push(x)};
+ const token=await prepareOrdinaryDraftNativeParagraphAdaptiveSource(args);assert.ok(token,stage.join(','));
+ const proof=readAdaptiveParagraphSource(token);assert.ok(proof?.draftOnly&&proof.paintAuthority===false);assert.equal(proof.target,target);
+ const {prepareAdaptiveOrdinaryDraftSourceOmission}=await import('../src/pdf-native-scoped-omission.mjs'),scope=proof.sourceScopes[0],omissionArgs={...args,sourceSha:edition,pageNumber:1,displayRotation:0,targets:[{original:unit.orig,scope:[scope[0]-.001,...scope.slice(1)]}]};
+ assert.equal(await prepareAdaptiveOrdinaryDraftSourceOmission(omissionArgs),null,'an arbitrary shifted scope cannot borrow same owner');
+ assert.equal(await prepareAdaptiveOrdinaryDraftSourceOmission({...omissionArgs,sourceSession:{},targets:[{original:unit.orig,scope}]}),null,'no fabricated source lease');
+ assert.equal(await prepareAdaptiveOrdinaryDraftSourceOmission({...omissionArgs,ordinaryDraftOwner:{},targets:[{original:unit.orig,scope}]}),null,'no fabricated owner');
+
+ }
+ }finally{await closeAdaptivePreviewSourceSession(session);await task.destroy();}
+});
+// Direct worker DISPLAY OPLIST only: no canvas, page render, device pixels,
+// target carrier or Save. The production finished-render custody still
+// independently verifies this mapping and the actual recorded BBox buffer.
+test('actual Fo16 exact authored literal draft owner uses independently mapped DISPLAY shows, not shifted source ordinals',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{captureOrdinarySingleLineDraftNativeOwner}=await import('../src/ordinary-native-draft-owner.mjs'),{createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),sourceApi=await import('../src/native-ordinary-primary-adaptive-source.mjs'),{bindRecoveredNativeDisplayShows}=await import('../src/native-recovered-display-binding.mjs');
+ const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
+ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra}),task=open(source);
+ let session,live=true;
+ try{
+  const pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS}),sections=[section,...Array.from({length:pdf.numPages-1},()=>null)],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+  const ordinal=13,unit=section.units[ordinal],body=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.rawSHA===edition).body[0],target=body.result[ordinal],terms=new Map(),current=()=>live;
+  const context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});unit.tr=target;
+  session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS});assert.ok(session);
+  const owner=captureOrdinarySingleLineDraftNativeOwner({doc,section,body,ordinal,terms,context,current});assert.ok(owner);
+  const token=await sourceApi.prepareOrdinaryDraftNativeParagraphAdaptiveSource({source,doc,section,ordinal,terms,context,committedTarget:target,ordinaryDraftOwner:owner,sourceSession:session,open,OPS,current});
+  assert.ok(token);
+  const proof=sourceApi.readAdaptiveParagraphSource(token),policy=style.readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,target);
+  assert.equal(policy?.styleProjection,'authored-exact-literal-owner');assert.equal(proof.sourceOnly,true);assert.equal(proof.paintAuthority,false);
+  const sourceList=await pg.getOperatorList(),intent=pg._transport.getRenderingIntent('display'),deferred=Promise.withResolvers();
+  const state={displayReadyCapability:Promise.withResolvers(),operatorList:{fnArray:[],argsArray:[],lastChunk:false,separateAnnots:null},renderTasks:new Set()};
+  state.displayReadyCapability.promise.catch(()=>{});
+  const listener={operatorListChanged(){if(state.operatorList.lastChunk){state.renderTasks.delete(listener);deferred.resolve(state.operatorList);}}};
+  state.renderTasks.add(listener);pg._intentStates.set(intent.cacheKey,state);pg._pumpOperatorList(intent);const displayList=await deferred.promise;
+  assert.equal(pg.recordedBBoxes,null,'no rendering performed');
+  assert.equal(sourceList.fnArray.length,1042);assert.equal(displayList.fnArray.length,1033);
+  assert.deepEqual(proof.sourceShowGroups,[[363,368,373,378,381,384,389,394,400]]);
+  assert.ok(proof.sourceShowGroups[0].some(i=>displayList.fnArray[i]!==OPS.showText),'real raw ordinals do not identify displayed source glyphs');
+  const args={sourceList,displayList,ops:OPS,groups:proof.sourceShowGroups,hashes:proof.sourceShowHashes},binding=bindRecoveredNativeDisplayShows(args);
+  assert.ok(binding?.current());assert.deepEqual(binding.groups,[[354,359,364,369,372,375,380,385,391]]);
+  const admitted=sourceApi.ordinaryExactLiteralRecordedSourceCurrent??(()=>false);
+  assert.equal(admitted(proof),true,'actual exact private literal owner must enter existing recorded display binding');
+  assert.equal(admitted({...proof}),false,'shape-compatible source read cannot authorize');
+  assert.equal(admitted({...proof,target:target+'x'}),false,'foreign target cannot authorize');
+  assert.equal(admitted({sourceOnly:true,paintAuthority:false,draftOnly:true,authoredInkPolicy:proof.authoredInkPolicy,target}),false);
+  const altered=structuredClone(displayList);altered.argsArray[binding.groups[0][0]][0][0].width+=1;
+  assert.equal(bindRecoveredNativeDisplayShows({...args,displayList:altered}),null,'altered actual glyph cannot bind');
+  live=false;assert.equal(admitted(proof),false);live=true;assert.equal(admitted(proof),false,'sticky stale lease');
+ }finally{await closeAdaptivePreviewSourceSession(session);await task.destroy();}
+});

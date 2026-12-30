@@ -86,14 +86,22 @@ async function observe({bytes,pageNumber,open,createCanvas,OPS,fonts,raw,marked,
   const items=(await page.getTextContent()).items;
   if(items.length>1500)return null;
   note(marked?'source-probe-text':'source-baseline-text');
+  note(marked?'source-probe-pixels-start':'source-baseline-pixels-start');
   const px=context.getImageData(0,0,w,h).data;
-  return {runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
-   dimensions:[w,h,page.view],pageCount:doc.numPages,ink:await sha(px)};
+  note(marked?'source-probe-pixels-end':'source-baseline-pixels-end');
+  const result={runs,marks:pdfVectorMarks(list,OPS),items:items.map(v=>[v.str,v.transform,v.width,v.height]),
+   dimensions:[w,h,page.view],pageCount:doc.numPages};
+  note(marked?'source-probe-hash-start':'source-baseline-hash-start');
+  result.ink=await sha(px);
+  note(marked?'source-probe-hash-end':'source-baseline-hash-end');
+  return result;
  }catch{return null;}
  finally{
+  note(marked?'source-probe-cleanup-start':'source-baseline-cleanup-start');
   if(canvas)canvas.width=canvas.height=1;
   page?.cleanup();
-  if(task)await task.destroy().catch(()=>{});
+  note(marked?'source-probe-cleanup-end':'source-baseline-cleanup-end');
+  if(task){note(marked?'source-probe-destroy-start':'source-baseline-destroy-start');await task.destroy().catch(()=>{});note(marked?'source-probe-destroy-end':'source-baseline-destroy-end');}
  }
 }
 
@@ -157,14 +165,19 @@ export async function deriveBrowserNativeRow({source,sourceSha,plan,allPageUnits
   markerAhead=prepareTinyNativeMarkerProbe({source:bytes,pageNumber,sourceSha:first.sourceSha,streamRef:first.streamRef,decodedSha:first.decodedSha,rawText:first.rawText,spans:raw,scope,signal});
   const baseline=await observe({...readArgs,bytes,marked:false});
   if(!baseline||baseline.pageCount!==intent.pageCount)return null;
+  note('source-provenance-start');
   const proof=await produceNativeRowProvenance({source:bytes,pageNumber,unit,region:scope,adapters:{
    async read({pdfBytes}){
+    note('source-provenance-read-start');
     if(await sha(pdfBytes)!==first.sourceSha)return null;
+    note('source-provenance-read-end');
     return {...first,pageNumber,decoded:first.decodedBytes,runs:baseline.runs,units};
    },
    async probe({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText}){
+    note('source-marker-await-start');
     const probe=markerAhead?await markerAhead.take({pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,probeText,scope}):
      await reopenNativeProbeBytes({source:pdfBytes,sourceSha,pageNumber,streamRef,decodedSha,replacement:probeText,region:scope});
+    note('source-marker-await-end');
     if(!probe)return null;
     note('source-probe-reopened');
     const staged=await observe({...readArgs,bytes:probe.bytes,marked:true});

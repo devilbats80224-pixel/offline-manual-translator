@@ -54,7 +54,15 @@ const reopen=async()=>{
  assert.ok((await phase.during('hosted-navigation',()=>page.goto(url,{timeout:90000}))).ok());
  return page;
 };
-const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('paperflow.')&&!k.endsWith('.enabled')&&k!=='paperflow.private-repeat-cleared.v1'));
+const privateKeys=page=>page.evaluate(()=>Object.keys(localStorage).filter(k=>{
+ if(!k.startsWith('paperflow.')||k.endsWith('.enabled')||k==='paperflow.private-repeat-cleared.v1')return false;
+ // This exact key holds deletion metadata only, never a source or a learned row.
+ if(k==='paperflow.public-portable-clear-fence.v1')try{
+  const flags=JSON.parse(localStorage.getItem(k));
+  if(flags&&Object.getPrototypeOf(flags)===Object.prototype&&Object.keys(flags).sort().join(',')==='cache,memory'&&typeof flags.cache==='boolean'&&typeof flags.memory==='boolean')return false;
+ }catch{}
+ return true;
+}));
 const readRepeatPayload=()=>{
  const epoch=localStorage.getItem('paperflow.private-repeat-cleared.v1');
  return localStorage.getItem(epoch?'paperflow.private-repeat.v1:'+epoch:'paperflow.private-repeat.v1');

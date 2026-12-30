@@ -116,6 +116,11 @@ export function verifiedCanonicalPublicSourceOrigin(digest,bytes,pages){
  const row=canonicalPublicManifest.rows.find(r=>r.sha256===digest&&r.bytes===bytes&&r.pages===pages&&r.sourceUrl===url);
  return row?Object.freeze({sha256:digest,bytes,pages,url}):null;
 }
+// Size is only an inexpensive local pre-hash candidate, never an origin
+// or lookup permission. The canonical SHA must still be matched later.
+export function canonicalPublicSourceByteCandidate(bytes){
+ return !!canonicalSourceIdentity&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=60*1024*1024&&canonicalPublicManifest.rows.some(r=>r.bytes===bytes);
+}
 export const verifiedPublicSource=digest=>canonicalSources.get(digest)??null;
 // External public query scope stays exactly the independently reviewed original 21.
 export const verifiedPublicQuerySource=digest=>sources.get(digest)??null;

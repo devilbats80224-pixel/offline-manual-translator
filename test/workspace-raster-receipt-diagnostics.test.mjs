@@ -1,0 +1,70 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import {publicImageReadingCatalog,publicImageReadingGroups,publicGraphicHeldRegions,publicImageProtectedContexts,publicGraphicSourceUnknown} from '../src/public-technical-image-reading-catalog.mjs';
+import {publicTechnicalImageClaims,publicTechnicalImageClaim} from '../src/public-technical-image-claim.mjs';
+import {readPublicImageOcrObservations} from '../src/public-image-ocr-observations.mjs';
+import {readEarlyBundledDraft,retainedInstalledImageReading} from '../src/reviewed-results-pack.mjs';
+import {makeWorkspace,readWorkspace} from '../src/workspace.mjs';
+
+test('exact retained Yale/Arizona raster reading shapes serialize all 10/41 independent source-only markers, and strict receipt failures report closed area/page',async()=>{
+ const {workspaceReceiptFailure}=await import('../src/workspace.mjs');assert.equal(typeof workspaceReceiptFailure,'function');
+ const bulk=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/export /gu,'');
+ const single=(await readFile(new URL('../src/public-technical-image.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gmu,'').replace(/^export \{.*;$/gmu,'').replace(/export /gu,'');
+ const token={};
+ // Controlled source-reader seam only: exact installed catalogue claims,
+ // not a new physical proof or a source PDF download.
+ const revalidateBulk=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',bulk+';return revalidateBulkImageSection;')(publicImageReadingCatalog,publicImageReadingGroups,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,(t,c)=>t===token&&publicImageReadingCatalog.includes(c),readPublicImageOcrObservations);
+ const revalidateSingle=new Function('publicTechnicalImageClaim','publicTechnicalImageClaims','readVerifiedPublicImageOwner','readPublicImageOcrObservations',single+';return revalidatePublicTechnicalImageSection;')(publicTechnicalImageClaim,publicTechnicalImageClaims,(t,c)=>t===token&&publicTechnicalImageClaims.includes(c),readPublicImageOcrObservations);
+ for(const [id,count] of [['yale-kla-p7',10],['amat-p5000-arizona-pecvd',41]]){
+  const q=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:q.rawSHA,bytes:q.rawBytes,recipe:q.recipe});assert.ok(prior);
+  const images=prior.images.map((x,i)=>{
+   const page=i+1,rotation=q.nativeSkeleton[i].view.rotation??0,reading=retainedInstalledImageReading(prior,q.rawSHA,page);
+   const bulk=revalidateBulk(token,x,q.rawSHA,page,rotation,()=>false,reading);
+   const claim=publicTechnicalImageClaims.find(c=>c.edition===q.rawSHA&&c.page===page&&c.rotation===rotation);
+   return claim?revalidateSingle(token,bulk,claim,reading):bulk;
+  });
+  const job={file:new File(['synthetic shape only'],'fixture.pdf'),sections:prior.body,imageSections:images};
+  const saved=(await readWorkspace(await makeWorkspace([job],'','auto'))).jobs[0];
+  assert.equal(saved.imageSections.reduce((n,s)=>n+(s.publicImageSourceReadings?.length??0),0),count);
+  for(const [i,row] of saved.imageSections.entries())assert.deepEqual(row.publicImageSourceReadings??[],images[i].publicImageSourceReadings??[]);
+  const page=images.findIndex(x=>x.publicImageSourceReadings?.length),bad=structuredClone(images);bad[page].publicImageSourceReadings[0].owner='invalid';
+  await assert.rejects(makeWorkspace([{...job,imageSections:bad}],'','auto'),e=>{
+    assert.deepEqual(workspaceReceiptFailure(e),{code:'public-image-source',area:'image',page:page+1,job:1});return true;
+  });
+  assert.deepEqual(workspaceReceiptFailure(Error('arbitrary private detail')),{code:'unknown',area:'unknown',page:null,job:null});
+ }
+});
+
+test('exact installed Fo20/Fo34 retained body and image receipt arrays survive strict workspace shape readback',async()=>{
+ for(const id of ['foamtec-20','foamtec-34']){
+  const q=packs.find(x=>x.id===id),prior=readEarlyBundledDraft({sha:q.rawSHA,bytes:q.rawBytes,recipe:q.recipe});assert.ok(prior);
+  const f=new File(['shape-only synthetic source'],'fixture.pdf'),{jobs}=await readWorkspace(await makeWorkspace([{file:f,sections:prior.body,imageSections:prior.images}],'','auto'));
+  assert.equal(jobs[0].sections.length,q.pages);assert.equal(jobs[0].imageSections.length,q.pages);
+  for(const [i,row] of jobs[0].sections.entries()){assert.deepEqual(row.lines,prior.body[i].lines);assert.deepEqual(row.result,prior.body[i].result);assert.deepEqual(row.unresolved,prior.body[i].unresolved);}
+  for(const [i,row] of jobs[0].imageSections.entries()){assert.deepEqual(row.lines,prior.images[i].lines);assert.deepEqual(row.result,prior.images[i].result);assert.deepEqual(row.unresolved,prior.images[i].unresolved);}
+ }
+});
+
+test('actual workspace button publishes held/serialization/error/issued states without altering prior user-facing errors',async()=>{
+ const {workspaceReceiptFailure}=await import('../src/workspace.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
+ const a=app.indexOf("$('workspace-save').onclick=async()=>{"),b=app.indexOf("$('workspace-open').onchange",a);assert.ok(a>=0&&b>a);
+ const testCase=(makeWorkspace,{loading=false,running=null,activeBatch=null,jobs=[{doc:{}}]}={})=>{
+  const control={dataset:{}},statuses=[],saveCalls=[],deps={syntheticPublic:false,workspaceReceiptFailure,$:id=>id==='workspace-save'?control:{value:''},loading,running,activeBatch,jobs,setButtons:()=>{},makeWorkspace,save:(...v)=>saveCalls.push(v),status:(...v)=>statuses.push(v),lastPreset:'auto'};
+  const click=new Function(...Object.keys(deps),app.slice(a,b)+"return $('workspace-save').onclick;")(...Object.values(deps));return {click,control,statuses,saveCalls};
+ };
+ const held=testCase(()=>assert.fail('held cannot serialize'),{running:{}});await held.click();assert.equal(held.control.dataset.workspaceSaveStage,'held-running');
+ const error=testCase(()=>{throw Error('private incidental detail');});await error.click();assert.equal(error.control.dataset.workspaceSaveStage,'error');assert.deepEqual(JSON.parse(error.control.dataset.workspaceSaveFailure),{code:'unknown',area:'unknown',page:null,job:null});assert.deepEqual(error.statuses,[['private incidental detail',true]]);assert.deepEqual(error.saveCalls,[]);
+ const ok=testCase(()=>new Blob(['ok']));await ok.click();assert.equal(ok.control.dataset.workspaceSaveStage,'download-issued');assert.equal(ok.saveCalls.length,1);assert.equal(ok.control.dataset.workspaceSaveFailure,undefined);
+});
+
+
+test('required browser download fails immediately on actual terminal workspace handler refusal rather than waiting on the download deadline',async()=>{
+ const source=await readFile(new URL('./public-technical-phrase-browser.mjs',import.meta.url),'utf8');
+ const a=source.indexOf('async function downloaded('),b=source.indexOf('async function sourceRegions(',a);
+ const make=new Function('page','view','actionState','need','readFile',`let firstActionFailure=null;${source.slice(a,b)};return {run:()=>downloaded(page,view,'#workspace-save'),failure:()=>firstActionFailure};`);
+ let clicked=false,waited=false;const listeners=new Map(),page={on(event,fn){listeners.set(event,fn);},off(event,fn){assert.equal(listeners.get(event),fn);listeners.delete(event);}};
+ const view={locator:()=>({click:async()=>{clicked=true;}}),evaluate:async()=>{assert.ok(clicked);waited=true;return true;}};
+ const api=make(page,view,async()=>({workspaceStage:clicked?'error':'serialized'}),()=>{},()=>assert.fail('no download to read'));
+ await assert.rejects(api.run(),e=>e.name==='WorkspaceSaveHeld');
+ assert.ok(waited);assert.match(source.slice(a,b),/setTimeout\(.*120000\)/u);assert.equal(listeners.size,0);assert.equal(api.failure().clicked,true);assert.equal(api.failure().received,false);assert.equal(api.failure().after.workspaceStage,'error');
+});

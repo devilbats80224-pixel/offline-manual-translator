@@ -126,10 +126,12 @@ export function mergeAdaptiveUnderlineStyles({source,target,plan,marks,shows,onR
 // Unknown translated emphasis uses that member's real base style, never
 // leaves the correct target English or invents a different foreground.
 import {projectNativeRunInCelsiusStyleRuns} from './native-run-in-celsius-source.mjs';
-import {readAdaptiveRecoveredAuthoredColorRoles,readAdaptiveUniformAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
-const recoveredInkPolicies=new WeakMap(),uniformInkPolicies=new WeakMap();
+import {readAdaptiveRecoveredAuthoredColorRoles,readAdaptiveUniformAuthoredColorRoles,readAdaptiveExactAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
+const recoveredInkPolicies=new WeakMap(),uniformInkPolicies=new WeakMap(),literalInkPolicies=new WeakMap();
 const inkRGB=s=>typeof s==='string'&&/^#[0-9a-f]{6}$/iu.test(s)?s.toLowerCase():null;
 export function readRecoveredAuthoredInkPolicy(token,target){
+ const literal=literalInkPolicies.get(token);
+ if(literal){if(literal.target!==target)return null;try{literal.valid=Boolean(literal.valid&&!!readAdaptiveExactAuthoredColorRoles(literal.authoredProof)&&literal.current()===true&&!!readAdaptiveExactAuthoredColorRoles(literal.authoredProof));return literal.valid?literal.data:null;}catch{literal.valid=false;return null;}}
  const uniform=uniformInkPolicies.get(token);
  if(uniform){if(uniform.target!==target)return null;try{uniform.valid=Boolean(uniform.valid&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof)&&uniform.current()===true&&!!readAdaptiveUniformAuthoredColorRoles(uniform.authoredProof));return uniform.valid?uniform.data:null;}catch{uniform.valid=false;return null;}}
  const p=recoveredInkPolicies.get(token);if(!p||p.target!==target)return null;
@@ -145,6 +147,39 @@ export function resolveUniformAdaptiveParagraphStyles({source,target,authoredPro
   const data=freeze({sourceInkRows:rows.map(()=>[baseStyle.ink]),palette:[baseStyle.ink],target,baseStyle,styles:[],styleProjection:'authored-uniform-owner',sourceOnly:true,paintAuthority:false}),token=Object.freeze({});
   uniformInkPolicies.set(token,{authoredProof,target,current,valid:true,data});
   return readRecoveredAuthoredInkPolicy(token,target)?Object.freeze({plan:Object.freeze({baseStyle:data.baseStyle,styles:data.styles}),token}):null;
+ }catch{return null;}
+}
+// Exact source literal tokens can retain different authored roles inside
+// the same token (e.g. SKU prefix or raised trademark). No color is inferred
+// for unmatched translated prose, and every minority source glyph must map.
+export function projectExactAuthoredLiteralStyles({source,target,runs}={}){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||!source||!target||!Array.isArray(runs)||!runs.length||runs.some(r=>!valid(r))||normal(runs.map(r=>r.text).join(''))!==normal(source))return null;
+  const chars=runs.flatMap(r=>Array.from({length:normal(r.text).length},()=>role(r))),totals=new Map();
+  for(const r of chars){const k=JSON.stringify(r),v=totals.get(k)??{style:r,n:0};v.n++;totals.set(k,v);}
+  const ranked=[...totals.values()].sort((a,b)=>b.n-a.n);if(ranked.length<2||ranked[0].n===ranked[1].n||ranked.every(r=>r.style.ink==='#000000'))return null;
+  const baseStyle=ranked[0].style,selected=new Set(),styles=[],tokens=[...source.matchAll(/[A-Za-z][A-Za-z0-9®™-]*|[0-9]+(?:\.[0-9]+)?/gu)];
+  for(const m of tokens){
+   const token=m[0],at=normal(source.slice(0,m.index)).length,end=at+token.length;
+   if(!chars.slice(at,end).some(v=>!same(v,baseStyle)))continue;
+   const dst=exactOnce(target,token);
+   if(tokens.filter(q=>q[0]===token).length!==1||dst<0||/[A-Za-z0-9_-]/u.test(target[dst-1]??'')||/[A-Za-z0-9_-]/u.test(target[dst+token.length]??''))return null;
+   let current=null;for(let j=at;j<end;j++){
+    const st=chars[j],offset=dst+j-at;if(same(st,baseStyle)){current=null;continue;}
+    selected.add(j);if(current&&same(current,st)&&current.end===offset)current.end++;
+    else{current={start:offset,end:offset+1,...st};styles.push(current);}
+   }
+  }
+  if(chars.some((v,i)=>!same(v,baseStyle)&&!selected.has(i))||!styles.length)return null;
+  styles.sort((a,b)=>a.start-b.start);if(styles.some((r,i)=>i&&r.start<styles[i-1].end))return null;
+  return freeze({baseStyle,styles});
+ }catch{return null;}
+}
+export function resolveExactAuthoredLiteralStyles({source,target,authoredProof,current}={}){
+ try{const rows=readAdaptiveExactAuthoredColorRoles(authoredProof);if(!rows?.length||typeof current!=='function'||current()!==true)return null;
+  const plan=projectExactAuthoredLiteralStyles({source,target,runs:rows.flat()});if(!plan||!readAdaptiveExactAuthoredColorRoles(authoredProof)||!current())return null;
+  const data=freeze({...plan,sourceInkRows:rows.map(r=>[...new Set(r.map(z=>z.ink))]),palette:[...new Set(rows.flat().map(r=>r.ink))],target,styleProjection:'authored-exact-literal-owner',sourceOnly:true,paintAuthority:false}),token=Object.freeze({});
+  literalInkPolicies.set(token,{authoredProof,target,current,valid:true,data});return readRecoveredAuthoredInkPolicy(token,target)?Object.freeze({plan,token}):null;
  }catch{return null;}
 }
 // Bind target color and traits to exact committed target offsets. The

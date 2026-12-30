@@ -392,6 +392,11 @@ jobs:
         if: matrix.runner == 'ubuntu-24.04'
         timeout-minutes: 4
         run: set -o pipefail; (node test/automatic-excerpt-browser.mjs desktop && node test/automatic-ordinary-lookup-browser.mjs desktop && node test/automatic-portable-browser.mjs desktop && node test/plain-text-packaged-browser.mjs desktop) 2>&1 | tee automatic-default-desktop.log
+      - name: Actual local unverified draft retention, scoped reuse and Chromium restart
+        id: local-observed-draft-package
+        if: matrix.runner == 'ubuntu-24.04'
+        timeout-minutes: 4
+        run: set -o pipefail; node test/local-observed-draft-package-browser.mjs 2>&1 | tee local-observed-draft-package.log
       - name: Run cold Office files, retained public Lite, shared synthetic regression and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'formats'
@@ -452,6 +457,7 @@ jobs:
           LANE: ${{ matrix.lane }}
           HOSTED: ${{ steps.hosted.outcome }}
           AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
@@ -492,7 +498,7 @@ jobs:
             return "$bad"
           }
           require_outcomes "$hosted" HOSTED
-          if [[ "$RUNNER_OS" == Linux ]]; then require_outcomes success AUTOMATIC_DEFAULT_DESKTOP; else require_outcomes skipped AUTOMATIC_DEFAULT_DESKTOP; fi
+          if [[ "$RUNNER_OS" == Linux ]]; then require_outcomes success AUTOMATIC_DEFAULT_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; else require_outcomes skipped AUTOMATIC_DEFAULT_DESKTOP LOCAL_OBSERVED_DRAFT_PACKAGE; fi
           require_outcomes "$formats" FORMATS
           require_outcomes "$catalog" CATALOG
           require_outcomes "$render_verify" SCAN_LIMIT HISTORY_RESTART
@@ -511,6 +517,7 @@ jobs:
           CHROMIUM: ${{ steps.chromium.outcome }}
           HOSTED: ${{ steps.hosted.outcome }}
           AUTOMATIC_DEFAULT_DESKTOP: ${{ steps.automatic-default-desktop.outcome }}
+          LOCAL_OBSERVED_DRAFT_PACKAGE: ${{ steps.local-observed-draft-package.outcome }}
           FORMATS: ${{ steps.cold-formats.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
           CANONICAL_REUSE: ${{ steps.canonical-reuse.outcome }}
@@ -535,6 +542,11 @@ jobs:
             elif [[ "$NATIVE_PDF_WORKER_DELAYED" == failure || "$NATIVE_PDF_WORKER_DELAYED" == cancelled ]]; then
               echo '預期：切檔取消不能覆蓋新檔；實際延遲切檔失敗階段如下。'
               if [[ -f native-pdf-desktop-delayed.log ]]; then tail -35 native-pdf-desktop-delayed.log; fi
+            elif [[ "$LOCAL_OBSERVED_DRAFT_PACKAGE" == failure && -f local-observed-draft-package.log ]]; then
+              echo '預期：正文與圖字實際草稿可保存、同語境只作候選、不同語境不命中、重開仍可查；實際失敗階段如下。'
+              echo '~~~text'
+              tail -35 local-observed-draft-package.log
+              echo '~~~'
             elif [[ "$HISTORY_RESTART" == failure && -f history-restart.log ]]; then
               echo '預期：五份可從紀錄閱讀、重開精確原文不重翻、修改鍵不得沿用、清除不可復活；實際的第一個失敗與前一階段見下。'
               echo '~~~text'

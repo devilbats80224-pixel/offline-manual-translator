@@ -5,6 +5,8 @@
 function sourceRole(source){
  if(typeof source!=='string')return null;
  const x=source.trim().replace(/\s+/gu,' ');
+ const field=x.match(/^(?:Part (?:Number|No\.?)|P\/N)\s*[:：]\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+){0,4})$/iu);
+ if(field&&/\d/u.test(field[1])&&field[1].length<=25)return Object.freeze({role:'part-number-field-v1',id:field[1]});
  if(/^new procedure\s*[:：]?$/iu.test(x))return Object.freeze({role:'new-procedure-heading-v1',colon:/[:：]$/u.test(x)});
  if(/^(?:this|the) document(?: is)?(?: for)? reference only\s*[.]?$/iu.test(x))return Object.freeze({role:'document-reference-only-v1',colon:false});
  return null;
@@ -12,6 +14,7 @@ function sourceRole(source){
 export function reconstructedPrintedRoleScreen(source,target){
  const shape=sourceRole(source);if(!shape)return null;
  const x=typeof target==='string'?target.trim().replace(/\s+/gu,''):'';
+ if(shape.role==='part-number-field-v1'){const accepted=x==='料號：'+shape.id||x==='料號:'+shape.id;return Object.freeze({role:shape.role,accepted,reason:accepted?null:'printed-role-meaning',sourceOnly:true,paintAuthority:false,automaticStore:false});}
  let accepted=false,reason='printed-role-meaning';
  if(!x||/[A-Za-z\d]/u.test(x))reason='printed-role-foreign-or-missing';
  else if(shape.role==='new-procedure-heading-v1'){
@@ -33,6 +36,10 @@ export function resolveClosedPrintedRole(source,terms=new Map()){
   if(!(terms instanceof Map))return held();
   const norm=s=>s.trim().toLowerCase().replace(/\s+/gu,' '),key=norm(source).replace(/\s*[:：.]$/u,'');
   const relevant=k=>{if(typeof k!=='string'||!k.trim())return false;const v=norm(k).replace(/\s*[:：.]$/u,'');
+   // A Part Number field is an exact printed identifier, not a product
+   // description. A newly verified SKU term may enrich other source rows,
+   // but must not force its product definition into this literal value.
+   if(shape.role==='part-number-field-v1'){if(v===norm(shape.id))return false;if(v===norm(source.split(/[:：]/u)[0]))return true;}
    return !!v&&(' '+key+' ').includes(' '+v+' ');};
   const meta=name=>{const d=Object.getOwnPropertyDescriptor(terms,name);if(!d)return new Set();return Object.hasOwn(d,'value')&&d.value instanceof Set?d.value:null;};
   const users=meta('userKeys'),conflicts=meta('conflicts');
@@ -57,6 +64,7 @@ export function resolveClosedPrintedRole(source,terms=new Map()){
   const punct=t=>shape.role==='new-procedure-heading-v1'&&shape.colon&&!/[:：]$/u.test(t)?t+'：':t;
   const candidates=shape.role==='new-procedure-heading-v1'?
    ['新版流程','新程序','新操作程序','新作業程序','新流程','新步驟']:['本文件僅供參考','此文件僅供參考','本文件只供參考','本文件僅作為參考','本文件僅供參照'];
+  if(shape.role==='part-number-field-v1'){const text='料號：'+shape.id;return required.every(v=>text.includes(v))&&!exact.length?Object.freeze({role:shape.role,text}):held();}
   const choices=exact.length?[...new Set(exact.map(punct))]:candidates.map(punct);
   if(exact.length&&choices.length!==1)return held();
   const text=choices.find(t=>required.every(v=>t.includes(v))&&reconstructedPrintedRoleScreen(source,t)?.accepted);

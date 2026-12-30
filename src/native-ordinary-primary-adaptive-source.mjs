@@ -12,7 +12,7 @@ import {resolveCompleteChamberWipePair} from './wipe-action-roles.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {createAdaptiveIsolatedVariantReader} from './adaptive-isolated-variant-reader.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
-import {resolveAdaptiveParagraphStyles,mergeAdaptiveUnderlineStyles,resolveRecoveredAdaptiveParagraphStyles,resolveUniformAdaptiveParagraphStyles} from './pdf-adaptive-paragraph-style.mjs';
+import {resolveAdaptiveParagraphStyles,mergeAdaptiveUnderlineStyles,resolveRecoveredAdaptiveParagraphStyles,resolveUniformAdaptiveParagraphStyles,resolveExactAuthoredLiteralStyles,readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
 import {renderText,verifySavedProcedure} from './core.mjs';
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
 import {readPublisherResidueToolRelation,resolvePublisherResidueToolCommittedTarget} from './publisher-residue-tool-relations.mjs';
@@ -48,6 +48,20 @@ export function readAdaptiveParagraphSource(token){try{const p=proofs.get(token)
 // Neutral ordinary display mapping requires an actual private issued source read,
 // not shape-compatible caller metadata or merely matching target text.
 export function ordinaryNeutralRecordedSourceCurrent(proof){try{const token=issuedSourceReads.get(proof),p=proofs.get(token);return !!p&&p.data.draftOnly===true&&p.data.semanticApproved===false&&!p.data.ownerRole&&!p.authoredInkPolicy&&!p.data.sourceUnderlineGroups?.flat().length&&!p.data.sourceMicroUnitRows?.length&&p.data.sourceOnly===true&&p.data.paintAuthority===false&&p.data.baseStyle?.ink==='#000000'&&Array.isArray(p.data.styles)&&p.data.styles.every(r=>r.ink==='#000000')&&Number.isSafeInteger(p.data.sourceDisplayDependencyOpCode)&&p.current()===true;}catch{return false;}}
+// A private, current ordinary single-line exact authored literal policy
+// may use the same independent source→finished DISPLAY ordinal binding as
+// neutral/uniform owners. This authorizes only recording source glyph bounds,
+// not a color collapse, placement, semantic approval or Save.
+export function ordinaryExactLiteralRecordedSourceCurrent(proof){
+ try{
+  const token=issuedSourceReads.get(proof),p=proofs.get(token),data=p?.data;
+  if(!p||!data||data.draftOnly!==true||data.semanticApproved!==false||data.ownerRole||data.recoveredSourceRole||data.sourceOnly!==true||data.paintAuthority!==false||!p.authoredInkPolicy||
+     data.sourceScopes.length!==1||data.sourceShowGroups.length!==1||!data.sourceShowGroups[0].length||data.sourceUnderlineGroups?.flat().length||data.sourceMicroUnitRows?.length||
+     !/^[a-f0-9]{64}$/u.test(data.sourceRowSha??'')||!Number.isSafeInteger(data.sourceDisplayDependencyOpCode)||p.current()!==true)return false;
+  const ink=readRecoveredAuthoredInkPolicy(p.authoredInkPolicy,data.target);
+  return ink?.styleProjection==='authored-exact-literal-owner'&&ink.sourceOnly===true&&ink.paintAuthority===false&&p.current()===true;
+ }catch{return false;}
+}
 export function ordinaryDraftAdaptiveSourceMatches(token,target,count){try{const p=proofs.get(token);return Boolean(p?.data.draftOnly===true&&p.data.semanticApproved===false&&p.data.target===target&&p.data.sourceScopes.length===count&&p.current()===true);}catch{return false;}}
 // Only the actual ordinary draft owner can authorize the uniform authored
 // optical route. Another private authored policy with identical text is
@@ -154,7 +168,7 @@ export async function prepareOrdinaryDraftNativeParagraphAdaptiveSource({doc,sec
   stageCurrent=live;if(!live()||await hash(sealed)!==edition||!live())return null;
   if(!stage('ordinary-primary-current-target'))return null;
   const neighbors={prev:nativeLines[ordinal-1],prev2:nativeLines[ordinal-2],next:nativeLines[ordinal+1],next2:nativeLines[ordinal+2]};
-  return await prepareAdaptiveSourcePhysical({sourceSession,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows:[{ordinal,owner,membership,sourceBoxes}],sourceScopes,target,targetSHA:policy.targetSHA,styleSource:sourceText,styleContext:neighbors,primaryTargetSHA:policy.targetSHA,draftOnly:true,allowPairDisjointRaster:true,prepareCompleteRawOmission:args0=>live()?prepareAdaptiveOrdinaryDraftSourceOmission({...args0,doc,section,ordinal,ordinaryDraftOwner,committedTarget:target,terms,context,current:()=>live()&&args0.current()===true&&live()}):null,open,OPS,onStage});
+  return await prepareAdaptiveSourcePhysical({sourceSession,source,sealed,live,stage,hold,doc,section,page,edition,selectedRows:[{ordinal,owner,membership,sourceBoxes}],sourceScopes,target,targetSHA:policy.targetSHA,styleSource:sourceText,styleContext:neighbors,primaryTargetSHA:policy.targetSHA,draftOnly:true,allowPairDisjointRaster:true,prepareCompleteRawOmission:args0=>live()?prepareAdaptiveOrdinaryDraftSourceOmission({...args0,doc,section,ordinal,ordinaryDraftOwner,committedTarget:target,terms,context,sourceSession,current:()=>live()&&args0.current()===true&&live()}):null,open,OPS,onStage});
  }catch{return null;}
 }
 // Shared physical tail: callers enter only after their distinct native semantic
@@ -324,6 +338,10 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
    const reading=resolveUniformAdaptiveParagraphStyles({source:styleSource,target,authoredProof:authored,current:live});
    if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
   }
+  if(!plainStylePlan&&plainRefusal==='p5'&&draftOnly&&!ownerRole&&!selectedRows[0].physical&&!marks.length){
+   const reading=resolveExactAuthoredLiteralStyles({source:styleSource,target,authoredProof:authored,current:live});
+   if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
+  }
   if(!plainStylePlan&&ownerRole==='native-run-in-celsius-complete-source'&&selectedRows[0].physical&&groupMembers?.length===2&&!marks.length){
    const reading=resolveRecoveredAdaptiveParagraphStyles({physical:selectedRows[0].physical,authoredProof:authored,sourceRunsByLine,targets:groupMembers.map(i=>section.units[i].tr),current:live,onRefusal:code=>{recoveredRefusal=code;}});
    if(reading){plainStylePlan=reading.plan;authoredInkPolicy=reading.token;}
@@ -352,7 +370,7 @@ async function prepareAdaptiveSourcePhysical({sourceSession=null,source,sealed,l
   const targets=lineRows.map(({b},i)=>({scope:sourceScopes[i],original:b.text}));
   const soleScope=draftOnly&&!decorationResourceProof&&!sourceMicroUnitRows.length&&readAdaptiveAuthoredSoleOverprintScope(authored,{source:sealed,sourceSha:edition,pageNumber:page,targets,current:live});
   let cleanRefCount=null,cleanGraphWitness=null;
-  const omit=async rows=>{if(!live())return null;const chunked=authored.originalRefs>512;const rowPaths=new Set(rows.flatMap(r=>sourceUnderlineGroups[targets.indexOf(r)]??[])),rowMarks=marks.filter(m=>rowPaths.has(m.pathIndex));const microRows=rows.some(r=>sourceMicroUnitRows.includes(targets.indexOf(r)));const q=await (microRows?prepareAdaptiveMicroUnitSourceOmission:useCompleteRaw?completeOmission:decorationResourceProof?(draftOnly&&pairDisjointRaster&&!marks.length&&hasAdaptiveAuthoredOriginalWitness(authored,true)?prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission:prepareAdaptiveUnderlinedDisplayBoundPageOmission):chunked?prepareAdaptiveChunkedDisplayBoundPageOmission:draftOnly?prepareAdaptiveOrdinaryExactAdvanceOmission:prepareDisplayBoundPageOmission)({...(useCompleteRaw&&rows!==targets?{isolatedIndex:targets.indexOf(rows[0])}:{}),marks:rowMarks,...(draftOnly?{preserveDisjointRaster:pairDisjointRaster}:{}),...(rows===targets&&!chunked&&hasAdaptiveAuthoredOriginalWitness(authored,microRows?false:recoveredRawPlan?decorationResourceProof:useCompleteRaw?ownerRole==='reviewed-native-paragraph-v1'||draftOnly&&decorationResourceProof:decorationResourceProof)?{authoredOriginal:authored}:{}),...(soleScope?{authoredSoleOverprint:authored}:{}),source:sealed,sourceSha:edition,pageNumber:page,displayRotation:0,targets:rows,open,OPS,current:live,onStage:x=>{if(typeof x==='string'&&x.startsWith('asp-probe-')){const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource);if(Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&typeof ownerSHA==='string'&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live()){stage('asp-owner-'+(ownerOrdinal+1)+'-'+ownerSHA);stage(x);}return;}stage('ordinary-primary-'+x);}});if(!q||!live()||!reviewedFixedBytes(q.bytes)||q.binding.sourceSha!==edition||q.binding.pageNumber!==page||q.binding.displayRotation!==0||!same(q.binding.scopes,rows.map(t=>t.scope))||!stage("ordinary-primary-omission-hash")||await hash(q.bytes)!==q.binding.sha||!live())return null;
+  const omit=async rows=>{if(!live())return null;const chunked=authored.originalRefs>512;const rowPaths=new Set(rows.flatMap(r=>sourceUnderlineGroups[targets.indexOf(r)]??[])),rowMarks=marks.filter(m=>rowPaths.has(m.pathIndex));const microRows=rows.some(r=>sourceMicroUnitRows.includes(targets.indexOf(r)));const q=await (microRows?prepareAdaptiveMicroUnitSourceOmission:useCompleteRaw?completeOmission:decorationResourceProof?(draftOnly&&pairDisjointRaster&&!marks.length&&hasAdaptiveAuthoredOriginalWitness(authored,true)?prepareAdaptiveOrdinaryDisjointRasterExactAdvanceOmission:prepareAdaptiveUnderlinedDisplayBoundPageOmission):chunked?prepareAdaptiveChunkedDisplayBoundPageOmission:draftOnly?prepareAdaptiveOrdinaryExactAdvanceOmission:prepareDisplayBoundPageOmission)({...(useCompleteRaw&&rows!==targets?{isolatedIndex:targets.indexOf(rows[0])}:{}),marks:rowMarks,...(draftOnly?{preserveDisjointRaster:pairDisjointRaster}:{}),...(rows===targets&&!chunked&&hasAdaptiveAuthoredOriginalWitness(authored,microRows?false:recoveredRawPlan?decorationResourceProof:useCompleteRaw?ownerRole==='reviewed-native-paragraph-v1'||draftOnly&&decorationResourceProof:decorationResourceProof)?{authoredOriginal:authored}:{}),...(soleScope?{authoredSoleOverprint:authored}:{}),source:sealed,sourceSha:edition,pageNumber:page,displayRotation:0,targets:rows,open,OPS,current:live,onStage:(x,detail)=>{if(x==='native-readback-drift'&&detail?.field&&/^[a-z-]+$/u.test(detail.field))stage('ordinary-primary-native-readback-drift-'+detail.field);if(typeof x==='string'&&x.startsWith('asp-probe-')){const ownerOrdinal=selectedRows[0]?.ordinal,ownerSHA=sha(styleSource);if(Number.isSafeInteger(ownerOrdinal)&&ownerOrdinal>=0&&ownerOrdinal<6000&&typeof ownerSHA==='string'&&/^[a-f0-9]{64}$/u.test(ownerSHA)&&live()){stage('asp-owner-'+(ownerOrdinal+1)+'-'+ownerSHA);stage(x);}return;}stage('ordinary-primary-'+x);}});if(!q||!live()||!reviewedFixedBytes(q.bytes)||q.binding.sourceSha!==edition||q.binding.pageNumber!==page||q.binding.displayRotation!==0||!same(q.binding.scopes,rows.map(t=>t.scope))||!stage("ordinary-primary-omission-hash")||await hash(q.bytes)!==q.binding.sha||!live())return null;
     if(!stage(chunked?"ordinary-primary-resource-graph-chunked":"ordinary-primary-resource-graph-direct"))return null;
     const graph=await (chunked?proveAdaptiveChunkedOmissionGraph:proveNativeOriginalResourcePreservation)({omission:q,source:sealed,sourceSha:edition,candidate:q.bytes,selectedPage:page,current:live,onRefusal:r=>{if(r&&typeof r.reason==="string"&&typeof r.phase==="string"&&Number.isSafeInteger(r.compared)&&Number.isSafeInteger(r.elapsedMs)){try{onStage?.("ordinary-primary-resource-graph-"+r.phase+"-"+r.reason);onStage?.("ordinary-primary-resource-graph-count-"+r.compared+"-ms-"+r.elapsedMs);}catch{}}}});
     if(!graph)return hold("ordinary-primary-resource-graph-held");

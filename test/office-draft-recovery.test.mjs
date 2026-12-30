@@ -54,3 +54,21 @@ test('public reading hints distinguish optical and record roles without creating
  assert.equal(officePublicDraftSense('The inspection ledger has a witness label AB-042.','證人標籤 AB-043',terms),'證人標籤 AB-043');
  assert.equal(officePublicDraftSense('The reference ledger holds a violet label.','紫外線標籤',new Map([['violet','紫羅蘭色']])), '紫外線標籤');
 });
+
+test('Office exact title follows configured plain glossary, not a bilingual suffix borrowed from a procedure in the same section',async()=>{
+ const {readFile}=await import('node:fs/promises');const {parseGlossary,renderText}=await import('../src/core.mjs');const {defaultTerms}=await import('../src/glossary.mjs');
+ const src=await readFile(new URL('./format-smoke.mjs',import.meta.url),'utf8'),a=src.indexOf('function exactOfficeRow('),z=src.indexOf('const docxName=',a);assert.ok(a>=0&&z>a);
+ const select=new Function(src.slice(a,z)+'return exactOfficeRow;')();
+ const title='Degas Heater AB-042',procedure='Using proper procedures and safety guidelines remove Degas Heater lift ring from heater assembly (See Fig 1 & 2)';
+ for(const profile of ['fab','litho']){
+  const terms=parseGlossary(defaultTerms(profile)),noProvider=()=>{throw Error('closed current source must not call provider');};
+  const first=await renderText(title,terms,noProvider,{bodyPrintedRole:true,maintenanceContext:true}),second=await renderText(procedure,terms,noProvider,{bodyPrintedRole:true,maintenanceContext:true});
+  assert.equal(first.text,'除氣加熱器 AB-042');assert.equal(second.text,'依正確程序及安全規範，從加熱器總成（Heater Assembly）拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）（見圖 1、2）。');
+  const current=async source=>(await renderText(source,terms,noProvider,{bodyPrintedRole:true,maintenanceContext:true})).text;
+  assert.equal(await current('metal oxide resist'),'金屬氧化物光阻');assert.equal(await current('Target'),profile==='litho'?'標靶':'靶材');
+  assert.equal(await current('LITHIUS Pro™ Z'),'塗布顯影設備（LITHIUS Pro™ Z）');assert.equal(await current('The Degas Heater AB-042 is shown in this figure.'),'圖中顯示除氣加熱器 AB-042。');
+  assert.equal(select([title+'\n'+procedure],[first.text+'\n'+second.text],title),first.text);
+  assert.equal(select([title+'\n'+procedure],['untranslated AB-042\n'+second.text],title),'untranslated AB-042');
+  assert.equal(select([title+'\n'+title],[first.text+'\n'+first.text],title),null);
+ }
+});

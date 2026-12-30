@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateExactGraphicFragmentGroup} from '../src/exact-graphic-fragment-intake.mjs';
+import claims from '../src/public-graphic-fragment-catalog.json' with {type:'json'};
+import pack from '../src/public-draft-result-pack.json' with {type:'json'};
+const c=claims[0], section=pack.find(p=>p.rawSHA===c.edition).images[c.page-1];
+test('exact retained whole row binds only unique ordered translated fragments and preserves original printed literals',()=>{
+ for(const g of c.groups)assert.ok(validateExactGraphicFragmentGroup(g,section,c.width,c.height));
+ const g=c.groups[2];assert.equal(g.fragments.length,3);
+ for(const mutate of [x=>x.result[g.ordinal]=x.result[g.ordinal].replace('8.9.0','8.5.0'),x=>x.lines[g.ordinal]+=' extra',x=>x.unresolved[g.ordinal]=true]){const x=structuredClone(section);mutate(x);assert.equal(validateExactGraphicFragmentGroup(g,x,c.width,c.height),null);}
+ const overlap=structuredClone(g);overlap.fragments[1].framePixels=overlap.fragments[0].framePixels;assert.equal(validateExactGraphicFragmentGroup(overlap,section,c.width,c.height),null);
+ const copied=structuredClone(g);copied.ordinal=10;assert.equal(validateExactGraphicFragmentGroup(copied,section,c.width,c.height),null);
+ const swapped=structuredClone(g);swapped.fragments.reverse();assert.equal(validateExactGraphicFragmentGroup(swapped,section,c.width,c.height),null);
+});
+
+import {createHash} from 'node:crypto';
+import {validateExactGraphicFragmentAsset,prepareExactGraphicFragmentLease} from '../src/exact-graphic-fragment-intake.mjs';
+const h=x=>createHash('sha256').update(x).digest('hex');
+test('asset validation requires original opaque image and every independent frame crop, rejects changed literal even after rehash',async()=>{
+ const width=6,height=4,pixels=new Uint8Array(width*height*4).fill(255);
+ const frame=[1,1,4,3],crop=new Uint8Array(3*2*4).fill(255);
+ const source='Test [mm]',target='測試 [mm]',section={lines:[source],result:[target],unresolved:[false]};
+ const f={source:'Test',target:'測試',sourceSHA:h('Test'),targetSHA:h('測試'),sourceRange:[0,4],targetRange:[0,2],framePixels:frame,sourcePixels:[1,1,4,3],wordPixels:[[1,1,4,3]],frameRGBAsha:h(crop)};
+ const group={ordinal:0,sourceSHA:h(source),targetSHA:h(target),fragments:[f]};
+ const claim={width,height,groups:[group],rawImageSHA:h(pixels),readingOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false};
+ assert.equal(await validateExactGraphicFragmentAsset(claim,section,pixels),true);
+ const altered=pixels.slice();altered[(1*width+1)*4]=0;
+ assert.equal(await validateExactGraphicFragmentAsset(claim,section,altered),false);
+ assert.equal(await validateExactGraphicFragmentAsset({...claim,rawImageSHA:h(altered)},section,altered),false);
+ const mismatch={...section,result:['測試 [nm]']};assert.equal(validateExactGraphicFragmentGroup({...group,targetSHA:h(mismatch.result[0])},mismatch,width,height),null);
+ assert.equal(await validateExactGraphicFragmentAsset({...claim,paintAuthority:true},section,pixels),false);
+ assert.equal(await prepareExactGraphicFragmentLease({edition:'invalid',page:1,section,current:()=>true}),null);
+});
+
+import {readFileSync} from 'node:fs';
+test('fragment renderer is preview-only and reuses the existing exact two-plane mask path; both code and catalogue are recipe dependencies',()=>{
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8'),build=readFileSync(new URL('../build.mjs',import.meta.url),'utf8');
+ assert.match(layout,/if\(direct&&previewPage===s\.p&&!explicitSave&&artworkControl\.nativeExplicitSave!==true&&notes&&hasExactGraphicFragmentPage\(exactEdition,s\.p\)\)/u);
+ assert.match(layout,/replaceFlatOcrLabel\(source,translation,box,figCurrent,note,lease\.current,frame,neighbors,words,'raster',true,fragment\)/u);
+ assert.match(layout,/const measuredDraftSize=!!draftCurrent&&\(outsideLegacyFlatSize\|\|!!exactSourceFragment\);/u);
+ assert.match(layout,/const masks=reused\?null:proveOwnedGraphicMaskPair/u);
+ assert.match(build,/'src\/exact-graphic-fragment-intake\.mjs','src\/public-graphic-fragment-catalog\.json'/u);
+ assert.match(build,/'public-embedded-image-draft-reading','exact-graphic-fragment-intake'/u);
+ assert.match(build,/\.update\(await readFile\('src\/public-graphic-fragment-catalog\.json'\)\)/u);
+});
+
+import {exactFragmentPixelCellFrame,readExactGraphicFragmentHostFrame} from '../src/exact-graphic-fragment-intake.mjs';
+import {graphicDraftInwardHostFrame} from '../src/graphic-draft-preview.mjs';
+test('an exact source-owned fragment projects only the existing intersecting viewport cells, without clipping source or adding a full pixel',()=>{
+ const scale=1200/792,view={scale,rotation:0,offsetX:0,offsetY:0,transform:[scale,0,0,-scale,0,1200],convertToViewportPoint:(x,y)=>[x*scale,1200-y*scale],convertToPdfPoint:(x,y)=>[x/scale,(1200-y)/scale]};
+ const [x0,y0,x1,y1]=c.anchor,project=([l,t,r,b])=>[x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)];
+ const size=c.groups[0].fragments[0],shift=c.groups[1].fragments[0],sf=project(size.framePixels),ss=project(size.sourcePixels);
+ assert.equal(graphicDraftInwardHostFrame(sf,ss,view),null);
+ assert.deepEqual(exactFragmentPixelCellFrame(sf,ss,view)?.pixel,[138,420,241,432]);
+ assert.deepEqual(exactFragmentPixelCellFrame(project(shift.framePixels),project(shift.sourcePixels),view)?.pixel,[138,459,245,471]);
+ assert.equal(exactFragmentPixelCellFrame(sf,[ss[0]-2,...ss.slice(1)],view),null);
+ assert.equal(exactFragmentPixelCellFrame(sf,ss,{...view,rotation:90}),null);
+ assert.equal(readExactGraphicFragmentHostFrame({frame:sf,box:ss},sf,ss,view),null);
+});
+
+import {decodeExactGraphicFragmentAsset,hasCurrentExactGraphicFragmentReading} from '../src/exact-graphic-fragment-intake.mjs';
+test('canonical JPEG decode recovers only the exact original asset from a differently rounded browser bitmap',async()=>{
+ const width=6,height=4,pixels=new Uint8Array(width*height*4).fill(255),frame=[1,1,4,3],crop=new Uint8Array(3*2*4).fill(255),source='Test [mm]',target='測試 [mm]';
+ const section={lines:[source],result:[target],unresolved:[false]};
+ const f={source:'Test',target:'測試',sourceSHA:h('Test'),targetSHA:h('測試'),sourceRange:[0,4],targetRange:[0,2],framePixels:frame,sourcePixels:frame,wordPixels:[frame],frameRGBAsha:h(crop)};
+ const claim={width,height,groups:[{ordinal:0,sourceSHA:h(source),targetSHA:h(target),fragments:[f]}],rawImageSHA:h(pixels),readingOnly:true,paintAuthority:false,automaticStore:false,saveAuthority:false};
+ const rounded=pixels.slice();rounded[4]=254;const bitmap={width,height,bitmap:{}};
+ const canvas=()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:rounded})})});
+ let calls=0;const canonical=async()=>{calls++;return {width,height,data:pixels};};
+ assert.ok(await decodeExactGraphicFragmentAsset({claim,section,image:bitmap,current:()=>true,createCanvas:canvas,canonical}));assert.equal(calls,1);
+ assert.equal(await decodeExactGraphicFragmentAsset({claim,section,image:bitmap,current:()=>true,createCanvas:canvas,canonical:async()=>({width,height,data:rounded})}),null);
+ assert.equal(await decodeExactGraphicFragmentAsset({claim,section,image:{width,height,data:rounded},current:()=>true,canonical}),null);assert.equal(calls,1);
+ assert.equal(await decodeExactGraphicFragmentAsset({claim,section:{...section,result:['測試 [nm]']},image:bitmap,current:()=>true,createCanvas:canvas,canonical}),null);assert.equal(calls,1);
+ let live=true;assert.equal(await decodeExactGraphicFragmentAsset({claim,section,image:bitmap,current:()=>live,createCanvas:canvas,canonical:async()=>{live=false;return {width,height,data:pixels};}}),null);
+});
+test('current installed fragment reading is genuine artwork work even without original labelBoxes and is not strict Save authority',()=>{
+ assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,section),true);
+ assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page+1,section),false);
+ const changed=structuredClone(section);changed.result[c.groups[0].ordinal]+='!';assert.equal(hasCurrentExactGraphicFragmentReading(c.edition,c.page,changed),false);
+ const layout=readFileSync(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ assert.match(layout,/hasCurrentExactGraphicFragmentReading\(exactEdition,s\.p,notes\)/u);
+ assert.match(layout,/isImageDecoderSupported:false,isOffscreenCanvasSupported:false/u);
+ assert.match(layout,/sourcePlaneInputCurrent\(\).*openCanonical|openCanonical[^\n]*sourcePlaneInputCurrent\(\)/u);
+});

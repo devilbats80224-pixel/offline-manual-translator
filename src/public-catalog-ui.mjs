@@ -77,6 +77,7 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
  const begin=({skus=[],models=[],casIds=[],automatic=false,sections=currentSections}={})=>{
   if(busy||!skus.length&&!models.length&&!casIds.length)return;
   if(automatic)for(const x of [...skus,...models,...casIds])attempts.get(sections).add(x);
+  const typedSource=ordinaryTyped.get(sections);
   busy=true;submit.disabled=true;clear.disabled=true;sku.disabled=true;model.disabled=true;
   if(!automatic)$('public-manual-results').replaceChildren();
   if(!automatic||sections===currentSections)status.textContent=(automatic?'正在背景查':'正在查')+'公開來源。翻譯可繼續。';suggest();
@@ -92,9 +93,11 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
      if(product.status==='rejected')feedback.push('型錄查詢暫不可用');
      else if(!product.value)feedback.push('沒有可精確核對的料號規格，未入庫');
      else try{
-      rows=mergeVerifiedCatalog(rows,product.value);
-      if(allowStorage)try{localStorage.setItem(publicCatalogKey,JSON.stringify(rows));feedback.push('已查證，已補入本機型錄；後續頁面沿用，已完成的頁面不改');}
+      const old=rows.find(x=>x.sku===product.value.sku);rows=mergeVerifiedCatalog(rows,product.value);
+      const accepted=rows.find(x=>x.sku===product.value.sku);
+      if(allowStorage)try{localStorage.setItem(publicCatalogKey,JSON.stringify(rows));feedback.push('已查證，已補入本機型錄；只補正相關尚未完成的譯文。');}
       catch{feedback.push('已查證；瀏覽器未允許保存，這次開啟仍有效');}
+      if(automatic&&!old&&accepted&&auto.checked&&typedSource===ordinaryTyped.get(sections)&&typedSource?.digest&&typedSource.bindings.some(b=>b.sku===accepted.sku&&sections[b.si]===b.section&&b.section.units[b.ui]===b.unit&&b.unit.text===b.text))onLearned(typedSource.digest,sections);
      }catch{feedback.push('規格有衝突；保留舊紀錄，不覆寫');}
     }
     for(const [i,manual] of manuals.entries()){
@@ -146,7 +149,17 @@ export function initPublicCatalog($,{onLearned=()=>{},allowNetwork=true,allowSto
   }
  };
  const startFor=(sections,typed)=>{if(allowNetwork&&auto.checked&&Array.isArray(sections)){
-  if(typed)ordinaryTyped.set(sections,{skus:(typed.skus??[]).filter(x=>validSku(x)===x),models:(typed.models??[]).filter(x=>validModel(x)===x)});
+  if(typed){
+   const skus=(typed.skus??[]).filter(x=>validSku(x)===x),models=(typed.models??[]).filter(x=>validModel(x)===x);
+   const digest=/^[a-f0-9]{64}$/u.test(typed.documentDigest??'')?typed.documentDigest:null,prior=ordinaryTyped.get(sections);
+   if(!prior||prior.digest!==digest||JSON.stringify(prior.skus)!==JSON.stringify(skus)||JSON.stringify(prior.models)!==JSON.stringify(models)){
+    const bindings=[];
+    if(digest)for(const [si,section] of sections.entries())for(const [ui,unit] of (section.units??[]).entries())for(const sku of skus){
+     if(typeof unit.text==='string'&&new RegExp('(?<![A-Z0-9-])'+sku+'(?![A-Z0-9-])','iu').test(unit.text))bindings.push({sku,si,section,ui,unit,text:unit.text});
+    }
+    ordinaryTyped.set(sections,{skus,models,digest,bindings});
+   }
+  }
   queuedDocuments.add(sections);drain();
  }};
  const maxFor=candidate=>candidate?16:2;

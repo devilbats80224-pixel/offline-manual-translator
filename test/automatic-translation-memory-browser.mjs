@@ -1,4 +1,4 @@
-import {openUtility,setTestWorkflowState} from './open-advanced.mjs';
+import {setTestWorkflowProfile,setTestWorkflowState} from './open-advanced.mjs';
 import {namedCorrectionHeading} from '../src/translation-memory.mjs';
 import {expectedFixtureContextualKey} from './expected-fixture-contextual-key.mjs';
 import {contextualSeedCount,verifyContextualBackfillBoot} from './contextual-backfill-browser-proof.mjs';
@@ -116,7 +116,7 @@ try{
    await page.locator('.doc-tab').waitFor({state:'detached'});
   }
   assert.equal(await page.locator('#memory-enabled').isChecked(),true);
-  await setTestWorkflowState(page,'saved-results-enabled',false);assert.equal(await page.locator('#repeat-enabled').isChecked(),false);
+  await setTestWorkflowState(page,'repeat-enabled',false);assert.equal(await page.locator('#repeat-enabled').isChecked(),false);assert.equal(await page.locator('#history-enabled').isChecked(),true,'The test disables repeat reuse only; automatic history must remain enabled');
   await page.locator('#file').setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:data});
   await page.locator('.doc-tab[data-stage=ready]').waitFor({timeout:35000});
   await page.waitForFunction(zh=>document.querySelector('#results pre[data-side=translation]')?.textContent.includes(zh),expected,{timeout:15000});
@@ -142,23 +142,18 @@ try{
  assert.equal(await page.evaluate(()=>window.syntheticVerifiedPhraseProviderCalls),0,'verified source/target must not invoke provider');
  assert.match(await page.locator('#memory-count').textContent(),new RegExp((contextualSeedCount+1)+' 筆自動驗過的句子','u'));
  assert.match(await page.locator('#history-status').textContent(),/已自動保存譯文/u);
- // Actual ordinary UI changes the live glossary, not synthetic app internals.
- // Restore the prior selector after reading the stale marker: it must not
- // resurrect previously revoked current-source evidence (A→B→A).
- const reference=page.locator('#reference-tools');
- if(await reference.getAttribute('open')===null)await reference.locator(':scope > summary').click();
- const advanced=reference.locator('details').filter({has:page.locator('#profile')});
- if(await advanced.getAttribute('open')===null)await advanced.locator(':scope > summary').click();
+ // Exercise the retired internal profile control through its real change
+ // handler, without resurrecting a hidden user-facing setting. A→B→A
+ // must still revoke current-source evidence irreversibly.
  const preset=page.locator('#profile'),oldPreset=await preset.inputValue(),changedPreset=oldPreset==='litho'?'fab':'litho';
- await preset.selectOption(changedPreset);
+ await setTestWorkflowProfile(page,changedPreset);
  assert.equal(await terminal(page),null,'changed glossary must revoke terminal');
  await page.waitForFunction(preset=>document.getElementById('profile')?.value===preset,changedPreset);
  const waitGlossarySaved=async value=>{const deadline=Date.now()+10000;while(Date.now()<deadline){const raw=await page.evaluate(readVetted,'glossary');if(raw&&JSON.parse(raw).preset===value)return;await new Promise(r=>setTimeout(r,100));}throw Error('glossary change did not finish its ordinary save');};
  await waitGlossarySaved(changedPreset);
- await preset.selectOption(oldPreset);await waitGlossarySaved(oldPreset);
+ await setTestWorkflowProfile(page,oldPreset);await waitGlossarySaved(oldPreset);
  assert.equal(await terminal(page),null,'restored glossary must not resurrect revoked terminal');
  assert.equal(await page.evaluate(readVetted,key),initial,'glossary edits must not alter verified automatic memory');
- await reference.locator(':scope > summary').click();
  // The real app must not add automatic authority for model-only or ambiguous
  // readings, even after the document finishes and durable storage is enabled.
  if(!firstOnly){

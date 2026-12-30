@@ -1,3 +1,4 @@
+import {captureCurrentScopedNativeRaw} from './native-item-ownership.mjs';
 import {readScopedNativePlan,scopedNativeApprovedReading} from './pdf-native-scoped-literals.mjs';
 const norm=x=>typeof x==='string'?x.normalize('NFC').replace(/\s/gu,''):'';
 const point=x=>Number.isFinite(x)&&Math.abs(x)<16384;
@@ -68,6 +69,39 @@ export function bindScopedSavePage(intent,items){
    size:Math.min(parts[0].height,12)}});
  }
  return targets;
+}
+
+// Source scheduling for the *existing* finite typed native writer. Match
+// its exact single-page Save cardinality and approved source/target grammar;
+// bind real original raw source owners and an untouched native page literal.
+// This never substitutes for independently reopened worker/pixel proof.
+export function captureScopedSaveSourceIntent(doc,current){
+ try{
+  if(typeof current!=='function'||current()!==true||!Array.isArray(doc?.sections))return null;
+  const sections=doc.sections,read=()=>{const counts={approved:0,matched:0};const plans=planScopedSavePages(sections,counts);return plans.length===1&&counts.approved===counts.matched&&!counts.approvedGeometryRejected?plans:null;},plans=read();
+  if(!plans)return null;
+  const p=plans[0],section=sections[p.pageNumber-1],planStamp=JSON.stringify(plans);
+  if(!section||section.p!==p.pageNumber)return null;
+  const rows=p.rows.map(r=>({rowIndex:r.rowIndex,original:section.units[r.rowIndex]?.orig,localized:section.units[r.rowIndex]?.tr}));
+  if(rows.some((r,i)=>typeof r.original!=='string'||typeof r.localized!=='string'||r.localized!==p.rows[i].current||
+     !readScopedNativePlan({kind:p.rows[i].kind,source:r.original,localized:r.localized})))return null;
+  const raw=captureCurrentScopedNativeRaw(doc,p.pageNumber,p.rows.map(r=>r.rowIndex));
+  if(!raw?.current())return null;
+  const bound=bindScopedSavePage(p,raw.items);
+  if(!bound||bound.length!==p.rows.length)return null;
+  // Printed page-number sibling is a true original literal, not an extra
+  // translatable row or reason to force arbitrary documents to native.
+  const literal=raw.items.some(item=>{
+   const m=item.transform,w=item.width,h=item.height;
+   if(item.str?.trim()!==String(p.pageNumber)||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||m[1]!==0||m[2]!==0||m[0]<=0||!(w>0&&h>0))return false;
+   const x=m[4],y=m[5],v=p.view;
+   if(x<v[0]||x+w>v[2]||y<=v[1]||y+h>v[3])return false;
+   return bound.every(r=>x+w<=r.scope[0]||x>=r.scope[2]||y+h<=r.scope[1]||y-h*.3>=r.scope[3]);
+  });
+  if(!literal)return null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.sections===sections&&sections[p.pageNumber-1]===section&&raw.current()&&JSON.stringify(read())===planStamp&&current()===true;}catch{return valid=false;}};
+  return live()?Object.freeze({section,rows:Object.freeze(rows.map(Object.freeze)),current:live,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
 }
 
 // Keep the complete neighboring foreground within its existing source tile.

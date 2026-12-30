@@ -73,6 +73,15 @@ try{
  const check=(r,label)=>assert.ok(r?.inside>100&&r.outside===0,label+': '+JSON.stringify(r));
  await page.locator('#pdf-compare-open').click();await expect(page.locator('#pdf-compare-stage')).toHaveAttribute('data-ready','true',{timeout:45000});
  const preview=await pixels(['pdf-compare-before','pdf-compare-after']);check(preview,'preview');
+ // The deliberate page-step body test can leave image work unprocessed;
+ // Save must not pretend a physically checked preview is a complete job.
+ if(await page.locator('.doc-tab').getAttribute('data-stage')!=='ready'){
+  await expect(page.locator('#save')).toBeDisabled();
+  await setTestWorkflowState(page,'page-step',false);
+  await page.locator('#go').click();
+ }
+ await expect(page.locator('.doc-tab')).toHaveAttribute('data-stage','ready',{timeout:55000});
+ await expect(page.locator('#save')).toBeEnabled({timeout:15000});
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:55000}),page.locator('#save').click()]);
  const bytes=await readFile(await download.path());assert.equal((await PDFDocument.load(bytes)).getPageCount(),1);
  assert.equal(await page.locator('#finished-pair').isVisible(),false,'two-file comparison stays closed until requested');await page.locator('#compare-existing').click();assert.equal(await page.locator('#finished-pair').isVisible(),true,'two-file comparison is reachable through the actual chooser action');await page.locator('#pair-source').setInputFiles(input);

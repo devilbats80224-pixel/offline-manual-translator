@@ -1,0 +1,31 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import pack from '../src/public-draft-result-pack.json' with {type:'json'};
+import source from './fixtures/scoped-publisher-source-owner.json' with {type:'json'};
+import {projectRetainedDraftAlignment} from '../src/retained-reading-alignment.mjs';
+import {recordNativeItemOwnership,bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {captureScopedSaveSourceIntent,planScopedSavePages} from '../src/pdf-native-scoped-layout.mjs';
+import {scopedNativeApprovedReading} from '../src/pdf-native-scoped-literals.mjs';
+function fixture(f){
+ const p=pack.find(q=>q.rawSHA===f.edition),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body});
+ const sections=structuredClone(p.nativeSkeleton);
+ for(const [i,s] of sections.entries())for(const [k,u] of s.units.entries())u.tr=body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k];
+ const section=sections[f.page-1],items=f.selectedOriginalRawItems.map(x=>structuredClone(x.raw)),raw={items},mapping=new Map(f.selectedOriginalRawItems.map((x,i)=>[x.originalIndex,i])),lines=new Map();
+ for(const row of f.rows)for(const [i,indices] of row.lines.entries())lines.set(section.units[row.index].boxes[i],indices.map(k=>mapping.get(k)));
+ recordNativeItemOwnership(raw,section,lines);
+ const doc={fileDigest:p.rawSHA,sections,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,p.rawSHA)};
+ return {doc,section,raw,mapping,lines,body,p};
+}
+test('all seven old native publisher fixtures have an exact current closed source plan and unchanged native sibling, not paint authority',()=>{
+ for(const f of source.rows){const {doc,section}=fixture(f),q=captureScopedSaveSourceIntent(doc,()=>true);assert.ok(q,f.id);assert.equal(q.section,section);assert.equal(q.paintAuthority,false);assert.deepEqual(q.rows.map(r=>r.rowIndex),f.rows.map(r=>r.index));assert.equal(q.current(),true);}
+});
+test('source, target, original numeric sibling and missing full closed caption cannot forge or retain current native intent',()=>{
+ const f=source.rows[0];let x=fixture(f),q=captureScopedSaveSourceIntent(x.doc,()=>true);assert.ok(q);x.section.units[f.rows[0].index].tr='錯誤料號';assert.equal(q.current(),false);assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null); // a changed approved sibling cannot manufacture a complete protected source plan
+ x=fixture(f);const first=x.mapping.get(f.rows[0].lines[0][0]);x.raw.items[first].transform[4]+=1;assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null);
+ x=fixture(f);x.raw.items[x.mapping.get(f.footer)].str='not a printed page number';assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null);
+ x=fixture(f);x.doc.fileDigest='0'.repeat(64);assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null);
+ for(const id of ['foamtec-19','amat-wxp-wxz-correct']){
+  const f=source.rows.find(q=>q.id===id),x=fixture(f),index=id==='foamtec-19'?17:11,u=x.section.units[index],canonical=scopedNativeApprovedReading(u.orig);
+  assert.equal(u.tr,canonical.target);assert.equal(x.body[1].unresolved[index],false);
+  u.tr=null;const plan=planScopedSavePages(x.doc.sections);assert.ok(!plan.some(p=>p.rows.some(r=>r.rowIndex===index)));assert.equal(captureScopedSaveSourceIntent(x.doc,()=>true),null);
+ }
+});

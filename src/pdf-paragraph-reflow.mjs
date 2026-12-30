@@ -112,7 +112,16 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
   const sizes=[nominalSize];for(let v=Math.floor(nominalSize*4-1e-6)/4;v>=minSize;v-=.25)if(v<nominalSize)sizes.push(v);
   if(sizes.at(-1)>minSize)sizes.push(minSize);
   for(const size of sizes){
-   for(const region of (()=>{const regions=area?[base,...(JSON.stringify(base)!==JSON.stringify(area)?[area]:[])]:candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea);return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){
+   for(const region of (()=>{const regions=area?[base,...(JSON.stringify(base)!==JSON.stringify(area)?[area]:[])]:candidateWritingAreas(base,page,protectedScopes,nominalSize,fullVacantOwnerArea);
+   // A genuinely authenticated single authored-literal owner can use the
+   // contiguous vacant strip immediately before its source line. Geometry
+   // is only a candidate: both optical vacancy proofs and live host guard
+   // must verify every added cell. Never cross a foreign owner.
+   if(authored?.styleProjection==='authored-exact-literal-owner'&&sourceScopes.length===1&&!area&&verifyVacancy){
+    const [l,b,r,t]=base,left=Math.max(page[0]+.75,l-Math.max(nominalSize*4,(r-l)*.3),...protectedScopes.filter(q=>q[2]<=l&&q[1]<t&&q[3]>b).map(q=>q[2]+.75));
+    const strip=[left,b,l,t];if(rect(strip)&&!protectedScopes.some(q=>overlap(q,strip))&&isVacant(strip)===true&&verifyVacancy(strip)===true)regions.push([left,b,r,t]);
+   }
+   return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){
     let at=0,top=region[3]-.75;const lines=[];
     while(at<atoms.length&&lines.length<96){
      if(current()!==true)return null;
@@ -367,8 +376,8 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
   // Real independently attributed native SHOW deltas establish source ink
   // even at a scale where a thin glyph has no high-opacity pixel core.
   // Ordinary drafts retain neutral source/clean background checks.
-  const exactOrdinary=!!ordinaryDraftSourceToken,uniformOrdinary=exactOrdinary&&policy?.styleProjection==='authored-uniform-owner';
-  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&(!policy?adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length):uniformOrdinary&&ordinaryUniformAuthoredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length,authoredInkPolicy));
+  const exactOrdinary=!!ordinaryDraftSourceToken,uniformOrdinary=exactOrdinary&&policy?.styleProjection==='authored-uniform-owner',exactLiteralOrdinary=exactOrdinary&&policy?.styleProjection==='authored-exact-literal-owner';
+  const ordinaryCurrent=()=>!exactOrdinary||previewOnly&&(!policy?adaptivePreviewMeasuredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length):(uniformOrdinary||exactLiteralOrdinary)&&ordinaryUniformAuthoredSourceMatches(ordinaryDraftSourceToken,targetText,plan.sourceScopes.length,authoredInkPolicy));
   const exactRowsCurrent=()=>!recoveredSourceRows||recoveredOpticalSourceRowsCurrent(recoveredSourceRows,{original,clean,sourceScopes:plan.sourceScopes,ordinaryDraftSourceToken});
   if(exactOrdinary&&(!recoveredSourceRows||!ordinaryCurrent())||recoveredSourceRows&&(!policy&&!exactOrdinary||!exactRowsCurrent()))return refuse('admission','recovered-optical-source-current');
   const underlyingClean=!!recoveredSourceRows&&!exactOrdinary;
@@ -419,11 +428,11 @@ export async function proveAdaptiveParagraphFramesStreaming({plan,original,clean
     if(!live())return refuse(phase,'before-isolate-current',i);
     let f=capture(await read(i));if(!f)return refuse(phase,'isolated-capture',i);if(!live())return refuse(phase,'after-isolate-current',i);
     const p=f.pixels;
-    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
+    if(sourcePhase){const row=exactAdaptiveSourceLineDelta(base,combined,p,W,H,q,blocked,background,marker,policy?.sourceInkRows[i]??null,(why,n)=>refuse(phase,why,i,n),underlyingClean,exactOrdinary);if(!row||!live()||!equal(f.p,p))return refuse(phase,'row-current',i);if((uniformOrdinary||exactLiteralOrdinary)&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark});f=null;continue;}
     const renderedCoverage=uniformOrdinary&&previewOnly?readAdaptiveTransparentTargetCoverage({frame:f.input,baseline:clean,scope:dstScopes[i],owner:ordinaryDraftSourceToken,policy:authoredInkPolicy,target:targetText,row:i,background}):null;
     if(renderedCoverage&&!renderedCoverage.current())return refuse(phase,'renderer-alpha-current',i);
     const row=exactAdaptiveTargetLineDelta(a,c,v,p,W,H,q,blocked,srcQ,background,marker,policy?[...new Set(plan.lines[i].runs.map(r=>r.ink))]:null,(why,n)=>refuse(phase,why,i,n),renderedCoverage);
-    if(!row||!live()||!equal(f.p,p)||renderedCoverage&&!renderedCoverage.current())return refuse(phase,'row-current',i);if(uniformOrdinary&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark,...(renderedCoverage?{rendererAlpha:true}:{})});f=null;
+    if(!row||!live()||!equal(f.p,p)||renderedCoverage&&!renderedCoverage.current())return refuse(phase,'row-current',i);if((uniformOrdinary||exactLiteralOrdinary)&&(row.changed<20||row.dark<8))return refuse(phase,'positive-ink-coverage',i,row.changed);counts.push({changed:row.changed,dark:row.dark,...(renderedCoverage?{rendererAlpha:true}:{})});f=null;
    }
    const bw=privatePixelWords(base),cw=privatePixelWords(combined);for(let cell=0;cell<bw.length;cell++)if(Boolean(marker[cell])!==(bw[cell]!==cw[cell]))return refuse(phase,'full-union-coverage',-1,counts.reduce((n,r)=>n+r.changed,0));
    return counts;

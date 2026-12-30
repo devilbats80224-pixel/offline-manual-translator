@@ -8,6 +8,7 @@
 // silently learn a certificate from a failed graph or generalize its budget.
 const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
 const rows=Object.freeze([
+ Object.freeze({sourceSHA:'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',page:1,sourceBytes:5440848,graphSHA:'da433e768aa271365ff688e2144f7678bb706ec794621286376c0b03bea70bed',trailerSHA:'02b0c8816a23ac338c99367fa633c9dc14f75eecd70e2620ea478078e9b469be',nodes:163918,refs:417,rawBytes:2653566,maxObjectNodes:4834,evidenceSHA:'f3310679ab199289c25a59b86fa854a714808d94fb8a69b12ac08ac86384b702'}),
  Object.freeze({sourceSHA:'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac',page:2,sourceBytes:5440848,graphSHA:'f2673e53cb340b66438c6d2ec7dc8a4ab087b63c3afa00de3d52d2b1c368576f',trailerSHA:'02b0c8816a23ac338c99367fa633c9dc14f75eecd70e2620ea478078e9b469be',nodes:163918,refs:417,rawBytes:2653566,maxObjectNodes:4834,evidenceSHA:'a6b09928902fc3ed91f577acb17b2fddd38ce01afa38d3d9b3319bc17d48eef6'})
 ]);
 const valid=r=>hex(r.sourceSHA)&&hex(r.graphSHA)&&hex(r.trailerSHA)&&hex(r.evidenceSHA)&&Number.isSafeInteger(r.page)&&r.page>=1&&r.page<=24&&Number.isSafeInteger(r.sourceBytes)&&r.sourceBytes>0&&r.sourceBytes<=16*1024*1024&&Number.isSafeInteger(r.nodes)&&r.nodes>60000&&r.nodes<=300000&&Number.isSafeInteger(r.refs)&&r.refs>0&&r.refs<=512&&Number.isSafeInteger(r.rawBytes)&&r.rawBytes>0&&r.rawBytes<=r.sourceBytes&&Number.isSafeInteger(r.maxObjectNodes)&&r.maxObjectNodes>0&&r.maxObjectNodes<=60000&&r.maxObjectNodes<=r.nodes;

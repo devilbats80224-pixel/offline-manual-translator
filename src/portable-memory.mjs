@@ -1,4 +1,4 @@
-import {readOnlineDraftMemory,serializeOnlineDraftMemory} from './online-draft-memory.mjs';
+import {readOnlineDraftMemory,serializeOnlineDraftMemory,localObservedDraftRecordCurrent} from './online-draft-memory.mjs';
 import {readCorrections,serializeCorrections,mergeCorrections} from './translation-memory.mjs';
 import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
 import {appendVerifiedContextualBackfill} from './verified-contextual-backfill.mjs';
@@ -24,8 +24,13 @@ export function portableMemoryDTO(raw){
 const contextual=x=>x?.association?.version===2;
 const contextRows=r=>[...rows(r.data.corrections),...(r.recycle??[]).filter(x=>x.kind==='correction').map(x=>x.value)].filter(contextual);
 const approvals=new WeakMap();
+async function validatePortableObservedDrafts(record){
+ const active=record.data.drafts?readOnlineDraftMemory(record.data.drafts):[];
+ const local=[...active.filter(x=>x.kind==='local-observed-v1'&&x.status==='draft'),...(record.recycle??[]).filter(x=>x.kind==='local-draft').map(x=>x.value)];
+ for(const row of local)if(!await localObservedDraftRecordCurrent(row))throw invalid();
+}
 export async function authorizePortableMemory(raw,{confirm}={}){
- const record=portableMemoryDTO(raw),context=contextRows(record);
+ const record=portableMemoryDTO(raw),context=contextRows(record);await validatePortableObservedDrafts(record);
  if(!context.length)return {record,capability:null};
  if(typeof confirm!=='function')return null;
  // Validate each original binding using the existing exact contextual
@@ -60,6 +65,7 @@ function initializedDefaultSeedOnly(current){
  return !!seed&&seed.rows.length>0&&seed.report.inserted===seed.report.eligible&&current.data.automatic===serializeAutomaticMemory(seed.rows);
 }
 export async function mergePortableMemory(current,incoming){
+ await validatePortableObservedDrafts(incoming);
  if(current?.cleared)return {record:current,restored:0,skipped:1};
  const fresh=!current||current.revision===1&&!current.draftsCleared&&!current.recycle?.length&&!current.correctionTombstones?.length&&!current.recycleFences?.length&&!Object.values(current.data).some(Boolean)||initializedDefaultSeedOnly(current);
  if(fresh)return {record:incoming,restored:rows(incoming.data.corrections).length+(incoming.recycle?.length??0)+(incoming.data.automatic?1:0)+(incoming.data.glossary?1:0),skipped:0};
@@ -88,6 +94,15 @@ export async function mergePortableMemory(current,incoming){
  if(!current.draftsCleared)for(const draft of incomingDrafts){
   if(mergedDrafts.some(x=>x.key===draft.key))continue;
   try{const test=[...mergedDrafts,draft];const result=readOnlineDraftMemory(serializeOnlineDraftMemory(test));if(result.length!==test.length)continue;mergedDrafts.push(draft);addedDrafts++;}catch{/* Preserve existing rows at the bounded capacity. */}
+ }
+ // A local draft trash entry may travel only with its exact incoming
+ // text-free fence and only into a previously absent slot. A local live,
+ // recycled, or permanently removed slot is authoritative on this device.
+ if(!current.draftsCleared)for(const row of incoming.recycle??[]){
+  if(row.kind!=='local-draft'||knownIds.has(row.id)||existingDrafts.some(x=>x.key===row.value.key)||recycled.some(x=>x.kind==='local-draft'&&x.value.key===row.value.key))continue;
+  const fence=mergedDrafts.find(x=>x.kind==='local-observed-v1'&&x.status==='removed'&&x.key===row.value.key);
+  if(!fence||!['context','scope','profile','area','sourceOnly'].every(k=>fence[k]===row.value[k]))continue;
+  recycled.push(row);knownIds.add(row.id);addedRecycle++;
  }
  const drafts=existingDrafts.length||incomingDrafts.length?serializeOnlineDraftMemory(mergedDrafts):current.data.drafts;
  const record=portableMemoryDTO({...current,...(current.draftsCleared||incoming.draftsCleared?{draftsCleared:true}:{}),data:{...current.data,corrections:packed(merged),...(drafts===undefined?{}:{drafts})},recycle:recycled,correctionTombstones});

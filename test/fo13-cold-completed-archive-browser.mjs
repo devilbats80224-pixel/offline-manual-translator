@@ -14,7 +14,7 @@ import {installPublisherInferenceWitness} from './publisher-inference-witness.mj
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
 const edition='fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899';
-const expectedManifest='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e498a5';
+const expectedManifest='18712042fed9d8f5d6cf903f365b2892f6be934f14910747b55de0e0e0e498a5';
 const [rootArg,packageArg]=process.argv.slice(2);
 let stage='artifact-and-source',failure=null,browser,context,page,task;
 const need=(ok,code,details={})=>{if(!ok){failure??={code,...details};throw Error(code);}};

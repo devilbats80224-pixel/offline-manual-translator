@@ -33,9 +33,11 @@ export function ordinaryEquipmentPlan(job){
      const model=validModel(clean(m[0]));
      if(model&&/\d/u.test(model))add('catalog-model',model);
     }
+    const genericKit=line.match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+Maintenance Kit$/iu);
+    if(genericKit){const sku=validSku(genericKit[1]);if(sku)add('catalog-part',sku);}
     // A supplier SKU in its labelled part-number field or Scrub family context
     // is a product class, not an individual tool's serial number.
-    for(const m of line.matchAll(/\b(HT[0-9][A-Za-z0-9-]{2,24})\s+(?=(?:\d{2,4} grit [a-z ]{2,25} )?Scrub(?:PAD|TIP|BELT)\b)/giu)){
+    for(const m of line.matchAll(/\b(HT[0-9][A-Za-z0-9-]{2,24})\s+(?=(?:\d{2,4} grit [a-z ]{2,25} )?Scrub(?:PAD|TIP|BELT|DISK)\b)/giu)){
      const sku=validSku(m[1]);if(sku)add('catalog-part',sku);
     }
     const field=line.match(fieldLabel);

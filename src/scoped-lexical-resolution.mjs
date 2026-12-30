@@ -11,10 +11,13 @@ const scopedCatalogueReadings=new WeakMap();
 // The exact bare printed family label is a complete reading, not permission
 // to infer grade for prose, a foreign SKU, or a contradictory printed spec.
 export function readScopedVerifiedCatalogueLabel(source,terms){
- const match=typeof source==='string'&&source.trim().match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(Scrub(PAD|TIP)[®™]?)$/iu);
+ const generic=typeof source==='string'&&source.trim().match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+Maintenance Kit$/iu);
+ if(generic){const sku=generic[1],key=sku.toLowerCase(),row=scopedCatalogueReadings.get(terms)?.get(key);return row?.kind==='KIT'&&terms.get(key)===row.zh+'（'+row.sku+'）'&&!terms.userKeys?.has(key)?row.zh+'（'+sku+'）':null;}
+ const match=typeof source==='string'&&source.trim().match(/^(HT\d[A-Z0-9]*(?:-[A-Z0-9]+)*)[ \t]+(Scrub(PAD|TIP|DISK)[®™]?(?:[ \t]+Maintenance Kit)?)$/iu);
  if(!match)return null;
  const [,sku,family,kind]=match,key=sku.toLowerCase(),row=scopedCatalogueReadings.get(terms)?.get(key);
- return row&&(row.kind??'PAD')===kind.toUpperCase()&&terms.get(key)===row.zh+'（'+row.sku+'）'&&!terms.userKeys?.has(key)?row.zh+'（'+sku+' '+family+'）':null;
+ const isKit=/Maintenance Kit$/iu.test(family),wanted=isKit?'KIT':kind.toUpperCase();
+ return row&&(row.kind??'PAD')===wanted&&(!isKit||row.family===kind.toUpperCase())&&terms.get(key)===row.zh+'（'+row.sku+'）'&&!terms.userKeys?.has(key)?row.zh+'（'+sku+' '+family+'）':null;
 }
 export function resolveScopedLexicalTerms({defaults,current,catalogue,reviewed,reviewedAuthoritative=true}){
  const admittedRecords=verifiedCatalogReadingRecords(catalogue);

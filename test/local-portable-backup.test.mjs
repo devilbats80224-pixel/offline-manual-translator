@@ -157,3 +157,15 @@ test('actual default seed-only cold device restores complete portable vocabulary
   if(current.correctionTombstones)assert.deepEqual(record.correctionTombstones,current.correctionTombstones);
  }
 });
+
+test('hosted no-private-storage assertion excludes only the exact boolean public clear fence',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('./hosted-smoke.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('const privateKeys='),end=source.indexOf('const readRepeatPayload=',start);assert.ok(start>=0&&end>start);
+ const key='paperflow.public-portable-clear-fence.v1',raw='paperflow.private-raw-source.v1';
+ for(const [value,expected] of [['{"cache":true,"memory":false}',[]],['{"cache":false,"memory":true}',[]],['{"cache":true,"memory":false,"raw":"test payload"}',[key]],['{"cache":"true","memory":false}',[key]],['{}',[key]],['not-json',[key]]]){
+  const store={[key]:value};Object.defineProperty(store,'getItem',{value:k=>store[k]??null});
+  const actual=new Function('localStorage',source.slice(start,end)+'return privateKeys;')(store);
+  assert.deepEqual(await actual({evaluate:cb=>cb()}),expected);
+  store[raw]='payload';assert.deepEqual(await actual({evaluate:cb=>cb()}),[...expected,raw]);
+ }
+});

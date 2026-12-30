@@ -214,6 +214,22 @@ function currentNativeOwnershipDocumentSection(doc,page){
 export function nativeItemOwnershipForDocument(doc,page){
  const section=currentNativeOwnershipDocumentSection(doc,page);return section?nativeItemOwnershipForPage(section):null;
 }
+// A source-only snapshot for an existing finite closed scoped Save plan.
+// The raw items never come from an uploaded receipt or reconstructed guess.
+// Independently recheck every selected line against the actual extraction.
+export function captureCurrentScopedNativeRaw(doc,page,ordinals){
+ try{
+  const section=currentNativeOwnershipDocumentSection(doc,page),r=section&&currentNativeOwnershipPage(section),original=r?.nativeRaw;
+  if(!original||!Array.isArray(ordinals)||!ordinals.length||ordinals.length>4||new Set(ordinals).size!==ordinals.length)return null;
+  const raw=original.raw,seal=captureNativeRawGraphLease(raw);
+  const lines=()=>ordinals.every(i=>nativeOwnedLineIndicesForPage(section,i,raw));
+  if(!seal?.()||!lines())return null;
+  const items=Object.freeze(original.items.map(item=>Object.freeze({...item,...(Array.isArray(item.transform)?{transform:Object.freeze(item.transform.slice())}:{})})));
+  let valid=true;const current=()=>{try{return valid=valid&&currentNativeOwnershipDocumentSection(doc,page)===section&&currentNativeOwnershipPage(section)===r&&seal()&&lines();}catch{return valid=false;}};
+  return current()?Object.freeze({items,current,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
+}
+
 // Private selected-only reproof after the initial whole-page roster and exact
 // selected raw hashes. Foreign per-row results were never used by this
 // ordinary horizontal owner reader; all page refs and selected geometry

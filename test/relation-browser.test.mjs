@@ -58,3 +58,10 @@ test('exact searched term comes first; shared summary hides repetition but keeps
  assert.deepEqual(rows[0].rows.map(r=>r.context),['薄膜／電鍍／PM','黃光／量測／維修']);
  assert.equal(groupRelationRows(shared,{query:'晶圓'})[0].source,'wafer');
 });
+
+test('only actual scoped local draft rows enter the same relation table as explicitly unverified candidates',()=>{
+ const entry={kind:'local-observed-v1',status:'draft',sourceOnly:true,source:'Ceramic holder',target:'陶瓷承座'},row={source:entry.source,target:entry.target,kind:'draft',context:'PE-CVD · 圖字',entry};
+ assert.deepEqual(filterRelationRows([row],{kind:'draft'}),[row]);
+ assert.deepEqual(filterRelationRows([{...row,entry:{...entry,sourceOnly:false}},{...row,entry:{...entry,status:'removed'}},{...row,target:'不符'},{...row,entry:undefined}],{kind:'draft'}),[]);
+ assert.deepEqual(filterRelationRows([row],{kind:'local'}),[]);
+});

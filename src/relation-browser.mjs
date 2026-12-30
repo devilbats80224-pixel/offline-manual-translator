@@ -1,7 +1,7 @@
-const kinds=new Set(['glossary','equipment','local','custom']);
+const kinds=new Set(['glossary','equipment','local','custom','draft']);
 const fold=s=>String(s??'').normalize('NFKC').toLowerCase();
-const validPair=q=>q&&kinds.has(q.kind)&&typeof q.source==='string'&&q.source.trim()&&typeof q.target==='string'&&q.target.trim()&&(q.kind==='custom'||/\p{Script=Han}/u.test(q.target))&&typeof q.context==='string'&&q.context.trim();
-const labels={glossary:'內建術語',equipment:'設備與語境',local:'本機核准',custom:'自訂術語'};
+const validPair=q=>q&&kinds.has(q.kind)&&(q.kind!=='draft'||q.entry?.kind==='local-observed-v1'&&q.entry.status==='draft'&&q.entry.sourceOnly===true&&q.entry.source===q.source&&q.entry.target===q.target)&&typeof q.source==='string'&&q.source.trim()&&typeof q.target==='string'&&q.target.trim()&&(q.kind==='custom'||/\p{Script=Han}/u.test(q.target))&&typeof q.context==='string'&&q.context.trim();
+const labels={glossary:'內建術語',equipment:'設備與語境',local:'本機核准',custom:'自訂術語',draft:'本機草稿（未核）'};
 const processes=['通用','黃光','薄膜','蝕刻','清洗','CMP','量測','電鍍','未分類'];
 // Exact pre-existing metadata labels, not a keyword guess about the term.
 const profileProcesses={
@@ -77,7 +77,7 @@ export function mountUtilityPanel({lookup:$,onOpen=()=>{}}){
 }
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 const action=(text,onclick)=>{const b=node('button',text);b.type='button';b.addEventListener('click',onclick);return b;};
-const isLocal=row=>row.kind==='custom'||row.kind==='local';
+const isLocal=row=>row.kind==='custom'||row.kind==='local'||row.kind==='draft';
 const isEditable=row=>row.editable===true&&isLocal(row);
 const isDeletable=row=>isLocal(row)&&(row.deletable===true||(row.deletable!==false&&isEditable(row)));
 export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
@@ -89,13 +89,13 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
   editorOpen=true;detail.hidden=false;detail.replaceChildren();
   const form=node('form'),en=node('input'),zh=node('input'),enLabel=node('label','英文'),zhLabel=node('label','譯法');
   en.type=zh.type='text';en.id='relation-edit-source';zh.id='relation-edit-target';enLabel.htmlFor=en.id;zhLabel.htmlFor=zh.id;
-  en.required=zh.required=true;en.value=row?.source??'';zh.value=row?.target??'';if(row?.kind==='local'&&!override)en.readOnly=true;
+  en.required=zh.required=true;en.value=row?.source??'';zh.value=row?.target??'';if((row?.kind==='local'||row?.kind==='draft')&&!override)en.readOnly=true;
   enLabel.append(en);zhLabel.append(zh);form.append(enLabel,zhLabel);
   const controls=node('div');controls.className='controls';const save=node('button','儲存');save.type='submit';controls.append(save,action('取消',()=>{editorOpen=false;render();}));form.append(controls);
   const msg=node('p');msg.setAttribute('role','status');form.append(msg);detail.append(form);
   form.addEventListener('submit',async event=>{
    event.preventDefault();if(pending)return;
-   const source=en.value.trim(),target=zh.value.trim();if(!source||!target||row?.kind==='local'&&!override&&!(/\p{Script=Han}/u.test(target))){msg.textContent='請填英文與譯法。';return;}
+   const source=en.value.trim(),target=zh.value.trim();if(!source||!target||(row?.kind==='local'||row?.kind==='draft')&&!override&&!(/\p{Script=Han}/u.test(target))){msg.textContent='請填英文與譯法。';return;}
    pending=true;save.disabled=true;msg.textContent='';
    try{const ok=await (row&&!override?callback(row,{source,target}):callback({source,target}));if(!ok){msg.textContent='未儲存，請再確認。';return;}editorOpen=false;activeMessage='已儲存。';}
    catch{msg.textContent='未儲存，請再確認。';}

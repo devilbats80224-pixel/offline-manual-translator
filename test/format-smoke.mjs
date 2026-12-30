@@ -10,7 +10,14 @@ import { PDFDocument,PDFName,PDFRawStream, StandardFonts, rgb } from 'pdf-lib';
 import {createHash} from 'node:crypto';
 import PptxGenJS from 'pptxgenjs';
 
-const t='Degas Heater AB-042';
+const t='Degas Heater AB-042',titleTarget='除氣加熱器 AB-042';
+// The exact source owner must identify its own reading, not merely share a
+// section containing some unrelated bilingual term and the printed ID.
+function exactOfficeRow(sourceSections,targetSections,source){
+ const rows=[];
+ for(const [i,section] of sourceSections.entries())for(const [j,line] of section.split('\n').entries())if(line===source)rows.push(targetSections[i]?.split('\n')[j]??null);
+ return rows.length===1?rows[0]:null;
+}
 const docxName='設備手冊自動換行測試_部品AB-123456789012345678901234567890_synthetic.docx';
 const docxSrc={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
@@ -136,7 +143,9 @@ try {
    assert.ok(await page.locator('#save').evaluate(x=>x.getBoundingClientRect().height>=44),'Download control tap target is too short');
   }
 
-  assert.ok(translated.some(x=>x.includes('除氣加熱器（Degas Heater）')&&x.includes('AB-042')),JSON.stringify(translated));
+  const original=await page.locator('#results pre[data-side="source"]').allTextContents();
+  if(name.endsWith('.pdf'))assert.equal(exactOfficeRow(original,translated,'The Degas Heater AB-042 is shown in this figure.'),'圖中顯示除氣加熱器 AB-042。');
+  else assert.equal(exactOfficeRow(original,translated,t),titleTarget);
   if(!name.endsWith('.pdf')){
    // Real original-format viewer is available before Save, from immutable
    // archive source and the currently committed native XML, not a download.
@@ -147,8 +156,13 @@ try {
    assert.equal(receipt.schema,'office-layout-preview-v1');assert.equal(receipt.type,name.split('.').at(-1));
    assert.ok(receipt.sourceUnits>0&&receipt.sourceMapped>0&&receipt.targetMapped>0&&receipt.translatedVisible>0);
    assert.equal(receipt.originalFormatVerified,false);assert.equal(receipt.physicalAcceptance,'held');
-   assert.match(await page.locator('#office-compare-before').textContent(),/Degas Heater AB-042/u);
-   assert.match(await page.locator('#office-compare-after').textContent(),/除氣加熱器（Degas Heater）.*AB-042/u);
+   const ownerSelector=name.endsWith('.xlsx')?'td[data-office-cell]':'.office-preview-paragraph';
+   const beforeRows=await page.locator('#office-compare-before '+ownerSelector).allTextContents(),afterRows=await page.locator('#office-compare-after '+ownerSelector).allTextContents();
+   assert.equal(exactOfficeRow(beforeRows,afterRows,t),titleTarget,'Exact original-format title owner must display its complete current glossary reading');
+   if(name.endsWith('.docx')){
+    assert.equal(exactOfficeRow(beforeRows,afterRows,'metal oxide resist'),'金屬氧化物光阻');
+    assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'標靶');
+   }else if(name.endsWith('.xlsx'))assert.equal(exactOfficeRow(beforeRows,afterRows,'Target'),'靶材');
    if(name.endsWith('.xlsx')){
     for(const side of ['before','after'])assert.equal(await page.locator('#office-compare-'+side+' [data-office-formula="cached-only"]').textContent(),'42');
     assert.equal(await page.locator('#office-compare-after [data-office-cell="0:2"]').textContent(),'2.5');
@@ -175,22 +189,23 @@ try {
    name+': expected layout warning to be visible at download, not after history persistence');
   const bytes=await fs.readFile(await f.path());
   if(name.endsWith('docx')){
-   assert.match(translated.join(' '),/標靶（Target）/u);
+   assert.equal(exactOfficeRow(original,translated,'Target'),'標靶');
+   assert.equal(exactOfficeRow(original,translated,'metal oxide resist'),'金屬氧化物光阻');
    assert.match(translated.join(' '),/Aero-Coat/iu,'The hyphenated brand must not stop local translation or disappear');
    assert.match(translated.join(' '),/按下 Man Load（手動裝載）按鈕。見圖 3。/u);
    assert.match(translated.join(' '),/依正確程序及安全規範，從加熱器總成（Heater Assembly）拆下除氣加熱器（Degas Heater）的升降環（Lift Ring）（見圖 1、2）。/u);
    const z=unzipSync(bytes),xml=strFromU8(z['word/document.xml']);
-   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/除氣加熱器（Degas Heater）/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/金屬氧化物光阻（metal oxide resist）/u);
+   assert.match(xml,/<w:jc w:val="center"/u);assert.match(xml,/<w:b/u);assert.match(xml,/<w:tbl>/u);assert.match(xml,/<w:t[^>]*>除氣加熱器 AB-042<\/w:t>/u);assert.match(xml,/<w:t[^>]*>標靶<\/w:t>/u);assert.match(xml,/Do not remove the Coil/u);assert.match(xml,/6\.3\.3 Press Man Load button/u);assert.match(xml,/塗布顯影設備（LITHIUS Pro™ Z）/u);assert.match(xml,/<w:t[^>]*>金屬氧化物光阻<\/w:t>/u);
    assert.equal(strFromU8(z['word/media/mock.bin']),docxSrc['word/media/mock.bin']);
   }else if(name.endsWith('.pptx')){
    assert.match(f.suggestedFilename(),/\.pptx$/u);
    assert.match((await page.locator('#results h3').allTextContents())[0],/^PPT 第 1 張/u);
-   assert.match(translated[0],/除氣加熱器（Degas Heater）.*AB-042/u);
+   assert.equal(exactOfficeRow([original[0]],[translated[0]],t),titleTarget);
    assert.match(translated.at(-1),/東京威力科創（Tokyo Electron）/u);
    const z=unzipSync(bytes);
    assert.equal(strFromU8(z[presPath]),pptOrder,'PPTX slide order and size must not be repacked by filename');
    const actual=strFromU8(z['ppt/slides/slide2.xml']),orig=strFromU8(pptInitial['ppt/slides/slide2.xml']);
-   assert.match(actual,/除氣加熱器（Degas Heater）/u);
+   assert.match(actual,/<a:t[^>]*>除氣加熱器 AB-042<\/a:t>/u);
    assert.match(actual,/<a:tbl>/u);
    assert.deepEqual(actual.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),orig.match(/<a:(?:off|ext|rPr)\b[^>]*>/gu),'Keep positioning, sizing and run styling');
    const pptUntouched=Object.keys(pptInitial).filter(k=>/^ppt\/(?:media|slideMasters|slideLayouts)\//u.test(k)||k.endsWith('.rels'));
@@ -198,9 +213,9 @@ try {
    for(const k of pptUntouched)assert.deepEqual(z[k],pptInitial[k],k+' must remain byte-identical');
    assert.match(strFromU8(z['ppt/notesSlides/notesSlide1.xml']),/東京威力科創/u);
   }else if(name.endsWith('xlsx')){
-   assert.match(translated.join(' '),/靶材（Target）/u);
+   assert.equal(exactOfficeRow(original,translated,'Target'),'靶材');
    const z=unzipSync(bytes),sheet=strFromU8(z['xl/worksheets/sheet1.xml']);
-   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/除氣加熱器（Degas Heater）/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/<r><t[^>]*>除氣加熱器（Degas Heater）[^<]*<\/t><\/r><r><t(?:\s[^>]*)?\s*\/><\/r>/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
+   assert.match(sheet,/<f>SUM\(C1:C5\)<\/f><v>42<\/v>/u);assert.match(sheet,/<v>2\.5<\/v>/u);assert.match(sheet,/width="39"/u);assert.match(strFromU8(z['xl/sharedStrings.xml']),/<r><t[^>]*>除氣加熱器 AB-042<\/t><\/r><r><t(?:\s[^>]*)?\s*\/><\/r>/u);assert.match(sheet,/<t[^>]*>靶材<\/t>/u);assert.equal(strFromU8(z['xl/styles.xml']),xlsxSrc['xl/styles.xml']);
   }else{
    assert.match(translated.join('\n'),/1\. 適用範圍 ······ 1\n2\. 目錄 ······ 2/u);
    assert.match(translated.join(' '),/圖 14：沾有沉積物的清潔研磨墊（ScrubPAD）/u);
@@ -354,7 +369,7 @@ try {
  assert.match(await reader.locator('#status').textContent(),/已讀回/u);
  assert.equal(await reader.locator('#queue .doc-tab').count(),4);
  await reader.locator('.doc-tab').filter({hasText:'synthetic.xlsx'}).click();
- assert.match(await reader.locator('#results pre').first().textContent(),/除氣加熱器（Degas Heater）/u);
+ assert.equal(exactOfficeRow(await reader.locator('#results pre[data-side="source"]').allTextContents(),await reader.locator('#results pre[data-side="translation"]').allTextContents(),t),titleTarget);
  assert.ok(await reader.locator('#save').isEnabled(),'Closed/reopened workspace can export without retranslating');
  assert.deepEqual(attempted,[]);assert.deepEqual(errors,[]);
  console.log('ACTUAL EMBEDDED MODEL + NETWORK OFF + PDF/DOCX/PPTX/XLSX OK');

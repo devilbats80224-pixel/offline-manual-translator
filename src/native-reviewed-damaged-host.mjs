@@ -307,11 +307,11 @@ export async function renderReviewedDamagedHostPreview({prepared,canvases,open,c
 }
 // Pixel-only composition: preserve every prior owner and every pixel other
 // than the independently proved new damaged delta. Never a PDF Save token.
-export function mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,protectedBoxes,onRefusal,{allowIdenticalPrior=false}={}){
+export function mergeReviewedDamagedPreviewPixels(original,base,visible,width,height,protectedBoxes,onRefusal,{allowIdenticalPrior=false,identicalSourceClean=null,sourceDeletionAt=null}={}){
  const hold=reason=>{try{onRefusal?.(reason);}catch{}return null;};try{
   if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height>1440000||
    ![original,base,visible].every(x=>reviewedFixedBytes(x)&&x.length===width*height*4)||original===base||original===visible||base===visible||original.buffer===base.buffer||original.buffer===visible.buffer||base.buffer===visible.buffer||
-   !exactArray(protectedBoxes)||protectedBoxes.length>2048)return hold("input");
+   !exactArray(protectedBoxes)||protectedBoxes.length>2048||identicalSourceClean!==null&&(!reviewedFixedBytes(identicalSourceClean)||identicalSourceClean.length!==original.length||typeof sourceDeletionAt!=='function'))return hold("input");
   const boxes=snapshotArray(protectedBoxes).map(q=>{const copy=snapshotArray(q);if(copy.length!==4||!copy.every(Number.isFinite)||copy[0]>=copy[2]||copy[1]>=copy[3])throw Error('protected-box');return copy;});
   const merged=copyReviewedFixedBytes(base);let changed=0;
   const pixelEqual=(a,b,i)=>a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3];
@@ -321,6 +321,7 @@ export function mergeReviewedDamagedPreviewPixels(original,base,visible,width,he
     // already identical prior pixel is not a new write/ownership claim.
     // A different prior pixel remains an absolute conflict.
     if(allowIdenticalPrior===true&&pixelEqual(base,visible,i))continue;
+    if(identicalSourceClean&&sourceDeletionAt(x,y)===true&&pixelEqual(base,visible,i)&&pixelEqual(base,identicalSourceClean,i))continue;
     return hold('base-delta');
    }if(boxes.some(q=>x+1>q[0]&&x<q[2]&&y+1>q[1]&&y<q[3]))return hold('protected-delta');
    merged[i]=visible[i];merged[i+1]=visible[i+1];merged[i+2]=visible[i+2];merged[i+3]=visible[i+3];changed++;

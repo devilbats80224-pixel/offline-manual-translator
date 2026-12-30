@@ -17,7 +17,7 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 const N=PDFName.of,s=x=>x?.toString();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const authoredSoleScopes=new WeakMap(),authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new WeakMap(),uniformAuthoredColorRoles=new WeakMap();
+const authoredSoleScopes=new WeakMap(),authoredOriginalWitnesses=new WeakMap(),recoveredAuthoredColorRoles=new WeakMap(),uniformAuthoredColorRoles=new WeakMap(),exactAuthoredColorRoles=new WeakMap();
 // One private read-only raw parser/resource inventory per genuine current
 // selected source session, not per translated owner. Never expose its PDFDict
 // or mutable byte buffers; independent derivative and optical proofs remain.
@@ -91,6 +91,12 @@ export function readAdaptiveRecoveredAuthoredColorRoles(proof,physical,targets){
 // It does not establish target semantics or paint authority.
 export function readAdaptiveUniformAuthoredColorRoles(proof){
  const p=uniformAuthoredColorRoles.get(proof);if(!p)return null;
+ try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
+}
+// Actual raw SHOW roles with exact current source line membership. The
+// additional literal projection is source-only; it does not approve a target.
+export function readAdaptiveExactAuthoredColorRoles(proof){
+ const p=exactAuthoredColorRoles.get(proof);if(!p)return null;
  try{p.valid=Boolean(p.valid&&p.fixed()&&p.live()&&p.fixed());return p.valid?p.rows:null;}catch{p.valid=false;return null;}
 }
 // The two exact edition-specific omission routes retain their independent
@@ -326,12 +332,12 @@ export async function proveAdaptiveAuthoredShowFonts({source,sourceSha,pageNumbe
   }
   if(!live()||shared&&!shared.fixed()||!operatorCurrent()||!note("authored-font-role-current")||!operatorCurrent()||shared&&!shared.fixed())return null;
   const proof=freeze({roles,sourceSha,pageNumber,originalRefs,sourceOnly:true,paintAuthority:false});
-  if(!recoveredOwner&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&roles.length&&roles[0].ink!=='#000000'&&roles.every(r=>r.ink===roles[0].ink&&r.bold===roles[0].bold&&r.italic===roles[0].italic)){
+  if(!recoveredOwner&&retainTargetStamp&&authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&roles.some(r=>r.ink!=='#000000')){
    const groups=retainOriginalTargets.map(r=>matchBoundedNativeLineShows(transcript.out,r.scope,r.original,{microIdentity:true}));
    if(groups.every(g=>g?.length===1)&&same(groups.flatMap(g=>g[0].map(i=>transcript.out[i].i)),chosen)){
     const rows=freeze(groups.map(g=>g[0].map(i=>{const role=roles.find(r=>r.index===transcript.out[i].i);return {text:role.text,ink:role.ink,bold:role.bold,italic:role.italic};})));
     const fixed=()=>authoredOriginalTargetsStamp(retainOriginalTargets)===retainTargetStamp&&operatorCurrent()&&(!shared||shared.fixed());
-    if(fixed()&&live()&&fixed())uniformAuthoredColorRoles.set(proof,{rows,fixed,live,valid:true});
+    if(fixed()&&live()&&fixed()){exactAuthoredColorRoles.set(proof,{rows,fixed,live,valid:true});if(roles[0].ink!=='#000000'&&roles.every(r=>r.ink===roles[0].ink&&r.bold===roles[0].bold&&r.italic===roles[0].italic))uniformAuthoredColorRoles.set(proof,{rows,fixed,live,valid:true});}
    }
   }
   if(recoveredOwner){

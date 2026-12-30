@@ -198,3 +198,14 @@ test('private retained Preview host shares literal same source seal 4-to-2; fore
  mutate=()=>{source[17]=1;};assert.equal(fast(),false);source[17]=0;assert.equal(fast(),false);
  const nextOuter=api.retainedPreviewSourceCurrent(source,seal,requested,sourceSha,undefined,current),next=api.reviewedHostSourceCurrent({...args,current:nextOuter});assert.equal(next(),true);requested.push(1);assert.equal(next(),false);requested.pop();assert.equal(next(),false);
 });
+
+test('literal owner prior source restoration permits only independently clean identical no-op, never prior target ink',()=>{
+ const original=Uint8Array.from([0,0,0,255,255,255,255,255,255,255,255,255]),clean=original.slice(),base=original.slice(),visible=original.slice();
+ clean.fill(255,0,4);base.set(clean.subarray(0,4));visible.set(clean.subarray(0,4));visible.set([0,112,192,255],8);
+ const options={identicalSourceClean:clean,sourceDeletionAt:(x,y)=>x===0&&y===0};
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,3,1,[],undefined,options)?.changed,1);
+ const target=base.slice();target.set(visible.subarray(8,12),8);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,target,visible,3,1,[],undefined,options),null);
+ assert.equal(mergeReviewedDamagedPreviewPixels(original,base,visible,3,1,[],undefined,{...options,sourceDeletionAt:()=>false}),null);
+ const foreign=base.slice();foreign[0]=90;assert.equal(mergeReviewedDamagedPreviewPixels(original,foreign,visible,3,1,[],undefined,options),null);
+});

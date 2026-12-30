@@ -83,10 +83,21 @@ server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://1
 let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
+let previewSchedulingPhases=[];
+const fixedPreviewPhases=['ui-selected','ui-figure-start','ui-figure-end','ui-generation-start','ui-generation-end','ui-adaptive-cover-start','ui-adaptive-cover-end','ui-damaged-cover-start','ui-damaged-cover-end','ui-direct-request','ui-direct-queued','ui-direct-enter','ui-prior-retired','ui-background-drain-start','ui-background-drain-end','ui-active-drain-start','ui-active-drain-end','ui-direct-export-start','ui-direct-export-end','ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-direct-return','ui-fallback-queued','ui-fallback-export-start','ui-fallback-export-end','ui-frame-mount-start','ui-frame-mounted','ui-first-paint','ui-completion-audit-start','ui-completion-audit-end','ui-stale','ui-error','ui-finished'];
+function installPreviewSchedulingTrace(allowedPhases){
+ const allowed=new Set(allowedPhases),rows=[];
+ Object.defineProperty(window,'__qaPreviewSchedulingPhases',{value:()=>rows.slice()});
+ document.addEventListener('paperflow-preview-ui-phase',e=>{
+  const {page,ticket,phase,at}=e.detail??{};
+  if(e.target?.id!=='pdf-compare-stage'||!allowed.has(phase)||!Number.isSafeInteger(page)||page<1||page>400||!Number.isSafeInteger(ticket)||ticket<1||!Number.isSafeInteger(at)||at<0||at>Math.floor(performance.now()))return;
+  rows.push({page,ticket,phase,at});if(rows.length>24)rows.shift();
+ },true);
+}
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
  await c.route(/^https?:/u,r=>{const q=r.request(),url=new URL(q.url());if(isFo17&&q.method()==='GET'&&url.origin===base&&!url.search&&(url.pathname==='/retained-independent/'&&q.isNavigationRequest()||url.pathname==='/independent.mjs'||retainedAsset(url.pathname)))return r.continue();if(q.method()==='GET'&&q.isNavigationRequest()&&url.origin===base&&(['/','/sop-browser/','/offline-manual-translator/sop-full.html'].includes(url.pathname)||isFo13&&url.pathname==='/fo13-independent-proof/'))return r.continue();outward++;return r.abort();});
- await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});if(isMit)await c.addInitScript(installMitStyleTrace);return c;
+ await c.routeWebSocket('**/*',async socket=>{outward++;await socket.close();});await c.addInitScript(installPreviewSchedulingTrace,fixedPreviewPhases);if(isMit)await c.addInitScript(installMitStyleTrace);return c;
 }
 async function disableLookup(view){
  await view.locator('#public-auto').evaluate(e=>{e.checked=false;e.dispatchEvent(new Event('change'));});
@@ -268,14 +279,46 @@ const compactBoxes=(page,project=normalizedBox)=>!isRaster?[]:imageClaims.filter
 async function actionState(view,id){
  return view.evaluate(selector=>{const el=document.querySelector(selector);if(!el)return {present:false};
   const r=el.getBoundingClientRect(),hit=el.ownerDocument.elementFromPoint(r.x+r.width/2,r.y+r.height/2),stage=document.getElementById('pdf-compare-stage')?.dataset;
-  return {present:true,disabled:!!el.disabled,hidden:el.hidden,dimensions:[Math.round(r.width),Math.round(r.height)],inViewport:r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,hit:hit===el||el.contains(hit),detailsOpen:el.closest('details')?.open??null,updating:stage?.updating==='true',ready:stage?.ready==='true',imagesReady:stage?.imagesReady==='true'};
+  const state={present:true,disabled:!!el.disabled,hidden:el.hidden,dimensions:[Math.round(r.width),Math.round(r.height)],inViewport:r.x>=0&&r.y>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,hit:hit===el||el.contains(hit),detailsOpen:el.closest('details')?.open??null,updating:stage?.updating==='true',ready:stage?.ready==='true',imagesReady:stage?.imagesReady==='true'};
+  if(selector==='#workspace-save'){
+   const v=el.dataset.workspaceSaveStage;if(['held-synthetic','held-loading','held-running','held-batch','held-empty','held-stale','serialize','serialized','download-issued','error'].includes(v))state.workspaceStage=v;
+   try{const q=JSON.parse(el.dataset.workspaceSaveFailure??'null');if(q&&['text-limit','sections','section-shape','image-anchor','image-boxes','unresolved','public-image-source','native-label','native-step','image-observation','retained-reading','image-review','job-count','file-size','workspace-size','unknown'].includes(q.code)&&['body','image','unknown'].includes(q.area)&&[q.page,q.job].every(n=>n===null||Number.isSafeInteger(n)&&n>=1))state.workspaceFailure={code:q.code,area:q.area,page:q.page,job:q.job};}catch{}
+  }
+  if(selector==='#save'){
+   const v=el.dataset.exportStage;if(['preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-current-held','preview-drained','native-export-entered','native-export-returned','native-export-invalid-held','native-export-rejected-held','visual-draft-frame-collection-entered','visual-draft-compose-held','visual-draft-current','visual-draft-frame-held','download-issued'].includes(v))state.saveStage=v;
+   try{const q=JSON.parse(el.dataset.visualDraftPageTiming??'null');if(Array.isArray(q)&&q.length<=100){const layouts=['ui-layout-enter','ui-layout-host-admitted','ui-layout-legacy-start','ui-layout-legacy-end','ui-layout-admission-end','ui-layout-compose-start','ui-layout-original-ready','ui-layout-ordinary-start','ui-layout-ordinary-end','ui-layout-compose-end','ui-layout-damaged-prepare-start','ui-layout-damaged-prepare-end','ui-layout-damaged-merge-start','ui-layout-damaged-merge-end'];state.saveTiming=q.filter(r=>r&&Number.isSafeInteger(r.page)&&r.page>0&&r.page<=400&&Number.isSafeInteger(r.elapsed)&&r.elapsed>=0&&r.elapsed<=600000&&(['capture-start','capture-end','compose-start','compose-end','archive-reused','history-reused','preview-reused'].includes(r.phase)||r.phase==='layout-stage'&&layouts.includes(r.stage))).slice(-24).map(r=>({page:r.page,elapsed:r.elapsed,phase:r.phase,...(r.phase==='layout-stage'?{stage:r.stage}:{})}));}}catch{}
+  }
+  return state;
  },id).catch(()=>({present:null}));
 }
 async function downloaded(page,view,id){
  let clicked=false,received=false,d,t=Date.now();
  const before=await actionState(view,id);
- try{[d]=await Promise.all([page.waitForEvent('download',{timeout:120000}).then(v=>{received=true;return v;}),view.locator(id).click({timeout:15000}).then(()=>{clicked=true;})]);}
- catch(e){firstActionFailure??={case:'download',action:id,clicked,received,elapsedMs:Date.now()-t,before,after:await actionState(view,id)};throw e;}
+ let stop=false,downloadTimer,pollTimer,pollWake,onDownload,onClose;
+ try{
+  const download=new Promise((resolve,reject)=>{
+   onDownload=v=>{received=true;resolve(v);};
+   onClose=()=>reject(Error('download page closed'));
+   page.on('download',onDownload);page.on('close',onClose);
+   downloadTimer=setTimeout(()=>{const e=Error('download event timed out');e.name='TimeoutError';reject(e);},120000);
+  });
+  const click=view.locator(id).click({timeout:15000}).then(()=>{clicked=true;});
+  // A genuine handler refusal is terminal now, not a reason to wait for
+  // the download event's full deadline. Pending successful downloads
+  // retain the original 120s limit and all readback checks. The losing
+  // observer and actual event listeners are always retired in finally.
+  const result=id==='#workspace-save'?Promise.race([download,click.then(async()=>{
+   while(!stop&&!received){
+    if(await view.evaluate(()=>['error','held-synthetic','held-loading','held-running','held-batch','held-empty','held-stale'].includes(document.getElementById('workspace-save')?.dataset.workspaceSaveStage))){
+     if(stop||received)return download;const e=Error('workspace download held in handler');e.name='WorkspaceSaveHeld';throw e;
+    }
+    if(!stop&&!received)await new Promise(resolve=>{pollWake=resolve;pollTimer=setTimeout(resolve,100);});
+   }
+   return download;
+  })]):download;
+  [d]=await Promise.all([result,click]);
+ }catch(e){firstActionFailure??={case:'download',action:id,clicked,received,elapsedMs:Date.now()-t,before,after:await actionState(view,id)};throw e;}
+ finally{stop=true;clearTimeout(downloadTimer);clearTimeout(pollTimer);pollWake?.();if(onDownload)page.off('download',onDownload);if(onClose)page.off('close',onClose);}
  try{const bytes=await readFile(await d.path());need(bytes.length>0&&bytes.length<=150*1024*1024,'download bytes out of scope');return bytes;}finally{await d.delete();}
 }
 async function sourceRegions(page,{preview=false}={}){
@@ -949,8 +992,8 @@ async function verifyUrlCanvasContext(page){
 }
 try{
  browser=await chromium.launch();
- const c=await context();try{
-  const p=await c.newPage();let view=p;
+ const c=await context();let view=null;try{
+  const p=await c.newPage();view=p;
   if(!isSop){
    stage='ordinary-exact-upload';await p.goto(base+'/',{waitUntil:'load',timeout:120000});await disableLookup(p);if(isUrl)await verifyUrlCanvasContext(p);
    if(isFo13){
@@ -1019,7 +1062,12 @@ try{
    }finally{await reopen.close();}
   }
   need(outward===0,'unexpected outward request');
+ }catch(e){
+  // Retain only the bounded existing phase enum/timing before closing the
+  // failed frame. This never alters its state or extends the preview timeout.
+  if(view)try{previewSchedulingPhases=await Promise.race([view.evaluate(()=>window.__qaPreviewSchedulingPhases?.()??[]),new Promise(resolve=>setTimeout(()=>resolve([]),1000))]);}catch{}
+  throw e;
  }finally{await c.close();}
  console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,previewSchedulingPhases,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

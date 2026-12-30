@@ -72,7 +72,13 @@ try{
   if(await subject.getAttribute('id')==='short-network-option'){
    if(!legacyPanelFixture){
     await expect(subject).toBeHidden();
-    await p.addStyleTag({content:'#short-network-option[hidden]{display:block!important}'});
+    // The official iPhone failed on this intentionally retired summary:
+    // scrolling it inside the very tall results disclosure never put it
+    // in the viewport. Present the same node in the fixture's normal
+    // document flow near the file controls. No production layout changes,
+    // synthetic clicks or change to the protected handler.
+    await subject.evaluate(e=>document.querySelector('.intake').after(e));
+    await p.addStyleTag({content:'#short-network-option[hidden]{display:block!important;max-width:100%;overflow-wrap:anywhere}'});
     legacyPanelFixture=true;
    }
    assert.notEqual(await subject.getAttribute('hidden'),null,'The actual app keeps the retired control hidden');

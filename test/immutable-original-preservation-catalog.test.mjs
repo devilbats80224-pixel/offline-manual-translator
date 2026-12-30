@@ -4,7 +4,7 @@ import {proveNativeOriginalResourcePreservation} from '../src/native-original-re
 const H=b=>createHash('sha256').update(b).digest('hex'),N=PDFName.of,edition='9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac';
 test('immutable whole original certificate rejects forged or altered measurement; fresh budget exactly follows omission shape',()=>{
  const c=immutableOriginalPreservationCertificate(edition,2,5440848);assert.ok(c&&Object.isFrozen(c));
- assert.equal(immutableOriginalPreservationCertificate(edition,1,5440848),null);assert.equal(immutableOriginalPreservationCertificate(edition,2,5440847),null);assert.equal(immutableOriginalPreservationCertificate('0'.repeat(64),2,5440848),null);
+ const first=immutableOriginalPreservationCertificate(edition,1,5440848);assert.ok(first&&first.graphSHA!==c.graphSHA&&first.nodes===c.nodes);assert.equal(immutableOriginalPreservationCertificate(edition,3,5440848),null);assert.equal(matchesOriginalPreservationCertificate(first,c),false);assert.equal(immutableOriginalPreservationCertificate(edition,2,5440847),null);assert.equal(immutableOriginalPreservationCertificate('0'.repeat(64),2,5440848),null);
  const g={graphSHA:c.graphSHA,trailerSHA:c.trailerSHA,nodes:c.nodes,refs:c.refs,rawBytes:c.rawBytes,maxObjectNodes:c.maxObjectNodes};assert.equal(matchesOriginalPreservationCertificate(c,g),true);assert.equal(matchesOriginalPreservationCertificate({...c},g),false);
  for(const changed of [{graphSHA:'0'.repeat(64)},{trailerSHA:'0'.repeat(64)},{nodes:g.nodes+1},{refs:g.refs+1},{rawBytes:g.rawBytes+1},{maxObjectNodes:g.maxObjectNodes+1}])assert.equal(matchesOriginalPreservationCertificate(c,{...g,...changed}),false);
  assert.equal(selectedOmissionNodeAllowance({refs:['1'],kind:'single'}),2);

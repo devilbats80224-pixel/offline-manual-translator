@@ -80,12 +80,18 @@ test('exact current paired reservation native source page cannot be replaced by 
  const {currentOrdinarySaveRoute,mixedVisualDraftPages,mixedNativeOutputIncompletePages}=await import('../src/mixed-visual-draft-route.mjs');
  const nativePlan=new Function('currentOrdinarySaveRoute',app.slice(a,b)+'return ordinaryNativePagePlan;')(currentOrdinarySaveRoute);
  const row=(page,extra={})=>({page,hasStrictIntent:false,allCurrentTranslatedRowsCovered:false,sourceOnly:true,paintAuthority:false,intents:[],...extra});
- const exact=row(1,{hasStrictIntent:true,intents:['paired-reservation-emphasis'],coveredRows:[{ordinal:21,source:'exact-source',target:'exact-target'}]}),plain=row(2);
+ const exact=row(1,{hasStrictIntent:true,intents:['paired-reservation-emphasis'],nativeOnlySourceRows:[{kind:'paired-reservation-emphasis',ordinals:[21]}],coveredRows:[{ordinal:21,source:'exact-source',target:'exact-target'}]}),plain=row(2);
  const j={imageSections:[{lines:[],result:[]},{lines:[],result:[]}]};let live=true;
  const make=pages=>({j,doc:{hasCurrentStrictNativeSaveRoute:async()=>({pages})},current:()=>live,selectedPage:2,knownDraft:true,hasCurrentFrame:true,protectedSourcePages:[]});
  const plan=await nativePlan(make([exact,plain]));assert.equal(plan.route,'native');assert.deepEqual(plan.protectedSourcePages,[1]);
  assert.deepEqual(mixedVisualDraftPages({pageCount:2,layout:[],overflow:[1,2].map(page=>({page,source:'x',translation:'中文'})),known:true,cachedPages:[1,2],protectedSourcePages:plan.protectedSourcePages}),[2]);
  assert.deepEqual(mixedNativeOutputIncompletePages({nativeText:[1,2].map(page=>({page,text:''})),body:[[1],[2]].map(()=>[{source:'x',target:'中文'}]),images:[[],[]],layout:[],protectedSourcePages:plan.protectedSourcePages}),[2]);
+ for(const kind of ['two-line','single-line','trailing-url','scoped-save']){
+  const source={...exact,intents:[kind],nativeOnlySourceRows:[{kind,ordinals:[21]}]};
+  assert.deepEqual((await nativePlan(make([source,plain]))).protectedSourcePages,[1]);
+  assert.deepEqual((await nativePlan(make([{...source,nativeOnlySourceRows:[{kind,ordinals:[22]}]},plain]))).protectedSourcePages,[]);
+  assert.deepEqual((await nativePlan(make([{...source,nativeOnlySourceRows:[]},plain]))).protectedSourcePages,[]);
+ }
  const foreign=await nativePlan(make([{...exact,intents:['reviewed-bold']},plain]));assert.equal(foreign.route,'visual');assert.deepEqual(foreign.protectedSourcePages,[]);
  assert.equal(await nativePlan(make([{...exact,paintAuthority:true},plain])),null);
  const stale=make([exact,plain]);stale.doc.hasCurrentStrictNativeSaveRoute=async()=>{live=false;return {pages:[exact,plain]};};assert.equal(await nativePlan(stale),null);

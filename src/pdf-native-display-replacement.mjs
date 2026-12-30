@@ -1,5 +1,5 @@
 import {createAdaptiveTransparentRendererReceipts} from './adaptive-transparent-renderer-receipts.mjs';
-import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches,ordinaryNeutralRecordedSourceCurrent} from './native-ordinary-primary-adaptive-source.mjs';
+import {readAdaptiveParagraphSource,ordinaryUniformAuthoredSourceMatches,ordinaryNeutralRecordedSourceCurrent,ordinaryExactLiteralRecordedSourceCurrent} from './native-ordinary-primary-adaptive-source.mjs';
 import {readRecoveredAuthoredInkPolicy} from './pdf-adaptive-paragraph-style.mjs';
 import {bindRecoveredNativeDisplayShows,recoveredNativeDisplayTaskFinished,beginAdaptiveRecordedRender,finishAdaptiveRecordedRender} from './native-recovered-display-binding.mjs';
 import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
@@ -668,7 +668,7 @@ export async function prepareAdaptiveOpticalTargetImageSession({open,clean,clean
 // or micro-unit route. Require the existing finished-record witness whenever
 // such source ordinals are consumed; never use guessed renderer ordinals.
 const ordinaryUniformRecordedDisplay=proof=>!proof?.ownerRole&&proof?.sourceOnly===true&&proof?.paintAuthority===false&&/^[a-f0-9]{64}$/u.test(proof?.sourceRowSha??'')&&!proof.sourceUnderlineGroups?.flat().length&&!proof.sourceMicroUnitRows?.length&&readRecoveredAuthoredInkPolicy(proof.authoredInkPolicy,proof.target)?.styleProjection==='authored-uniform-owner';
-const ordinaryRecordedDisplay=proof=>ordinaryUniformRecordedDisplay(proof)||ordinaryNeutralRecordedSourceCurrent(proof);
+const ordinaryRecordedDisplay=proof=>ordinaryUniformRecordedDisplay(proof)||ordinaryNeutralRecordedSourceCurrent(proof)||ordinaryExactLiteralRecordedSourceCurrent(proof);
 async function readPageScales(open,bytes,pageNumber,createCanvas,signal,whiteBackedAlpha,includeRawItems,onStage,preparePage,scales,maxPixels,selectedPaintProof=null,retainAuthored=null,capturePreviewTransform=false,sharedGlyphLayer=null,sharedAuthoredSource=null){
  let task,prepared,sharedPage;const stage=s=>{try{onStage?.(s);}catch{}};
  try{

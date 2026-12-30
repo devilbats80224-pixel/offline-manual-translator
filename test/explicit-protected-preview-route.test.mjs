@@ -9,7 +9,7 @@ test('actual app route: explicit new selection and source-bound protected page d
 test('actual SOP committed original-frame transition promotes only current selected complete page and keeps visible canvas',()=>{
  const lo=app.indexOf('function refreshPdfPreviewProgress(j){'),hi=app.indexOf('function offerProgressivePreview(j){',lo),calls=[],job={doc:{},glossary:'t'},d={ready:'true',page:'2',renderPath:'local-region-original',imagesReady:'true'},select={value:'2'};
  const b={compareJob:job,current:job,syncPdfPreviewOptions:()=>{},$:id=>({'pdf-compare-stage':{dataset:d},'pdf-compare-page':select,'pdf-compare-note':{}}[id]),previewPageWaitingForImages:()=>false,staleOriginalPdfPreview:()=>true,imageOnlyPreviewCurrent:()=>false,pdfPreviewSaveReserved:()=>false,renderComparisonPage:x=>calls.push(x),previewPartial:()=>'',currentNativeCompletionNoteFor:()=>''};
- const run=new Function(...Object.keys(b),app.slice(lo,hi)+'return refreshPdfPreviewProgress;')(...Object.values(b));run(job);assert.deepEqual(calls,[{preserveVisible:true,background:false,explicitSelection:true}]);d.updating='true';run(job);assert.equal(calls.length,1);run({doc:{}});assert.equal(calls.length,1);
+ const run=new Function(...Object.keys(b),app.slice(lo,hi)+'return refreshPdfPreviewProgress;')(...Object.values(b));run(job);assert.deepEqual(calls,[{preserveVisible:true,background:true,explicitSelection:true}]);d.updating='true';run(job);assert.equal(calls.length,1);run({doc:{}});assert.equal(calls.length,1);
 });
 test('actual known source route retains native worker and scoped/display guards but avoids optional legacy pending branch that prevented dispatch',()=>{
  const line=layout.match(/const normalChoice=[^\n]+;/u)?.[0];assert.ok(line);
@@ -34,4 +34,23 @@ test('actual source scheduling helper is bound to real current document, exact s
  const inventoryEdition='e',lazySkeleton=true,readPublicPrimaryBodyReading=()=>null,atomicPrimaryHostIntent=(edition,s,current)=>role()&&s.p===1?{current}:null,prepareDualBomMarkerPlan=()=>null,hasPublicTrailingUrlPage=()=>false;
  const result={fileDigest:inventoryEdition,${code}};return result;`);
  const doc=body(sections,hydratedNativePages,()=>role);assert.equal(doc.requiresCurrentNativePreview(1),true);assert.equal(doc.requiresCurrentNativePreview(2),false);assert.equal(doc.requiresCurrentNativePreview.call({...doc},1),false);role=false;assert.equal(doc.requiresCurrentNativePreview(1),false);
+});
+
+test('actual SOP automatic selected native Preview yields to accepted Save; explicit user Preview retains priority',async()=>{
+ const {getPdfDirectPreview,reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
+ const {captureDocumentRenderGeneration,StaleRenderGenerationError}=await import('../src/current-render-generation.mjs');
+ const a=app.indexOf('function openPdfPreview(j,'),z=app.indexOf("$('pdf-compare-open').onclick",a);assert.ok(a>=0&&z>a);
+ for(const automatic of [true,false]){
+  const unit={text:'Read gauge',orig:'Read gauge',tr:'讀取量表',boxes:[{text:'Read gauge',orig:'Read gauge',x:25,y:45,w:180,h:12}]};
+  const entered=Promise.withResolvers(),released=Promise.withResolvers();let signal,aborted=false,route;
+  const job={fullSopPage:1,doc:{fileDigest:'invented-unseen-edition',sections:[{p:1,units:[unit]}],async export(_images,_repairs,_page,cs,control){signal=control.signal;signal.addEventListener('abort',()=>{aborted=true;},{once:true});entered.resolve();await released.promise;return {direct:!!cs};}},sections:[{lines:[unit.orig],result:[unit.tr]}],imageSections:[],repairs:[],glossary:'g',revision:['g']};
+  const select={value:'1',replaceChildren(){}},elements={'pdf-compare':{hidden:true},'pdf-compare-range':{},'pdf-compare-page':select};
+  const env={current:job,loading:false,syntheticPublic:false,compareJob:null,fullSopOffline:true,$:id=>elements[id],previewReadyCount:()=>1,applySplit(){},syncPdfPreviewOptions(){},Option:class{},document:{querySelectorAll:()=>[]},renderComparisonPage:options=>{route=options;return getPdfDirectPreview(job,1,()=>[{},{}],{...options,uiCurrent:()=>true});}};
+  const open=new Function(...Object.keys(env),app.slice(a,z)+'return openPdfPreview;')(...Object.values(env));
+  const prior=open(job,{automatic});prior.catch(()=>{});await entered.promise;
+  const reserve=reservePdfPreviewForSave(job,captureDocumentRenderGeneration(job,j=>j.revision),()=>true);assert.ok(reserve);let settled=false;
+  const drain=reserve.ready().finally(()=>{settled=true;});
+  try{assert.equal(route.explicitSelection,true);assert.equal(route.background,automatic);assert.equal(aborted,automatic);await Promise.resolve();assert.equal(settled,false,'must wait for real resource release');released.resolve();if(automatic)await assert.rejects(prior,StaleRenderGenerationError);else await prior;assert.equal(await drain,true);}
+  finally{released.resolve();await prior.catch(()=>{});await drain;reserve.release();}
+ }
 });

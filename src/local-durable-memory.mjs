@@ -1,6 +1,6 @@
 import {portableMemoryDTO,consumePortableMemory,mergePortableMemory} from './portable-memory.mjs';
 import {consumeContextualFolderRestore} from './private-contextual-reviewed-batch.mjs';
-import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch} from './local-memory-recycle.mjs';
+import {validateLocalMemoryRecycle,validateCorrectionTombstones,guardCorrectionPatch,guardLocalDraftPatch} from './local-memory-recycle.mjs';
 export const durableMemoryName='paperflow-vetted-memory-v1';
 const store='memory', key='vetted', version=1;
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
@@ -69,6 +69,7 @@ export function createDurableMemory({move,seed,validate}){
     const committed=await move(old=>{
      if(!allowed())throw new DOMException('Local memory permission changed.','AbortError');
      const current=checked(old);
+     if(patch?.drafts!==undefined)guardLocalDraftPatch(patch.drafts,current);
      if(current.revision!==state.revision)throw Error('Memory changed in another tab');
      if(expected!==null&&(!expected||typeof expected!=='object'||Object.keys(expected).some(k=>!Object.hasOwn(current.data,k)||current.data[k]!==expected[k])))throw Error('Memory payload changed in another tab');
      return {...current,revision:current.revision+1,cleared:false,data:validate({...current.data,...patch})};

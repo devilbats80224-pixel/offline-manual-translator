@@ -1,6 +1,7 @@
 // Only local editable deltas and validated local records may be recycled.
 // Existing original-file/contextual approval bindings travel unchanged within
 // the same durable revision. An external backup is not a source of approval.
+import {readOnlineDraftMemory,serializeOnlineDraftMemory} from './online-draft-memory.mjs';
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {readCorrections,serializeCorrections} from './translation-memory.mjs';
 import {readAutomaticMemory,serializeAutomaticMemory} from './automatic-translation-memory.mjs';
@@ -55,6 +56,15 @@ export async function guardCorrectionPatch(raw,state,approvedCorrection){
  }
 }
 
+const unpackDrafts=raw=>raw?readOnlineDraftMemory(raw):[];
+const normalizedLocalDraft=x=>{const row=readOnlineDraftMemory(serializeOnlineDraftMemory([x]))[0];return row?.kind==='local-observed-v1'&&row.status==='draft'?row:null;};
+const localDraftFence=x=>({kind:x.kind,key:x.key,context:x.context,scope:x.scope,profile:x.profile,area:x.area,sourceOnly:true,status:'removed'});
+export function guardLocalDraftPatch(raw,state){
+ const next=unpackDrafts(raw),previous=unpackDrafts(state.data?.drafts);
+ for(const fence of previous.filter(x=>x.kind==='local-observed-v1'&&x.status==='removed')){
+  if(!next.some(x=>same(x,fence)))throw invalid('已移除的本機譯文草稿不得由舊資料復活。');
+ }
+}
 const unpackAutomatic=raw=>raw?readAutomaticMemory(raw):[];
 function checked(row){
  if(!row||!uid.test(row.id??'')||!Number.isSafeInteger(row.deletedAt)||row.deletedAt<0)throw invalid('回收紀錄格式不符。');
@@ -66,7 +76,9 @@ function checked(row){
   value=normalizedCorrection(row.value);if(!value)throw invalid('核對譯句格式不符。');
  }else if(row.kind==='automatic'){
   value=normalizedAutomatic(row.value);if(!value||value.blocked)throw invalid('未核對的自動詞句不得加入回收。');
- }else throw invalid('回收區僅接受本機譯詞或核對譯句。');
+ }else if(row.kind==='local-draft'){
+  value=normalizedLocalDraft(row.value);if(!value)throw invalid('本機觀察譯文草稿格式不符。');
+ }else throw invalid('回收區僅接受本機譯詞、核對譯句或本機草稿。');
  return {id:row.id,deletedAt:row.deletedAt,kind:row.kind,value};
 }
 export function validateLocalMemoryRecycle(raw){
@@ -94,14 +106,18 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
  }else if(action.type==='move-correction'){
   const records=unpackCorrections(data.corrections),value=normalizedCorrection(action.record),row=records.find(x=>same(x,value));if(!row)throw invalid('核對譯句已變更。');
   data.corrections=serializeCorrections(records.filter(x=>!same(x,row)));next=append(recycle,'correction',row,clock);
+ }else if(action.type==='move-local-draft'){
+  const records=unpackDrafts(data.drafts),value=normalizedLocalDraft(action.record),row=records.find(x=>same(x,value));if(!row)throw invalid('本機譯文草稿已變更。');
+  data.drafts=serializeOnlineDraftMemory(records.map(x=>x===row?localDraftFence(row):x));next=append(recycle,'local-draft',row,clock);
  }else if(action.type==='move-all'){
   const g=glossary(data,{parse,baseline,preset}),custom=customGlossaryRows(g.terms,baseline(g.preset),parse),records=unpackCorrections(data.corrections),auto=unpackAutomatic(data.automatic);
   // Blocked automatic rows are safety fences, not confirmed translations.
-  const all=[...custom.map(x=>({kind:'custom',value:{preset:g.preset,source:x.source,target:x.target}})),...records.map(value=>({kind:'correction',value})),...auto.filter(x=>!x.blocked).map(value=>({kind:'automatic',value}))];
+  const local=unpackDrafts(data.drafts).filter(x=>x.kind==='local-observed-v1');
+  const all=[...local.filter(x=>x.status==='draft').map(value=>({kind:'local-draft',value})),...custom.map(x=>({kind:'custom',value:{preset:g.preset,source:x.source,target:x.target}})),...records.map(value=>({kind:'correction',value})),...auto.filter(x=>!x.blocked).map(value=>({kind:'automatic',value}))];
   next=validateLocalMemoryRecycle([...recycle,...all.map(x=>({...x,id:uuid(),deletedAt:now()}))]);
   data.glossary=JSON.stringify({preset,terms:baseline(preset)});data.corrections='';data.automatic=auto.some(x=>x.blocked)?serializeAutomaticMemory(auto.filter(x=>x.blocked)):'';
   // Unreviewed online drafts are disposable, not verified corrections.
-  if(Object.hasOwn(data,'drafts'))data.drafts='';draftsCleared=true;
+  if(Object.hasOwn(data,'drafts'))data.drafts=local.length?serializeOnlineDraftMemory(local.map(localDraftFence)):'';draftsCleared=true;
  }else if(action.type==='restore'||action.type==='purge'){
   const row=selected(recycle,action.id,action.deletedAt);
   if(action.type==='purge'){
@@ -123,6 +139,10 @@ export function changeLocalMemoryRecycle(state,action,{parse,baseline,preset='au
    const records=unpackCorrections(data.corrections),existing=records.find(x=>correctionSlot(x)===correctionSlot(row.value));
    if(existing&&!same(existing,row.value))throw invalid('相同情境已有不同核對譯句，原回收紀錄保留。');
    if(!existing){const raw=serializeCorrections([...records,row.value]);const valid=unpackCorrections(raw);if(!valid.some(x=>same(x,row.value)))throw invalid('核對譯句還原不符。');data.corrections=raw;}
+  }else if(row.kind==='local-draft'){
+   const records=unpackDrafts(data.drafts),existing=records.find(x=>x.key===row.value.key);
+   if(!existing||!same(existing,localDraftFence(row.value)))throw invalid('本機譯文草稿已變更，原回收紀錄保留。');
+   data.drafts=serializeOnlineDraftMemory(readOnlineDraftMemory(serializeOnlineDraftMemory(records.map(x=>x===existing?row.value:x))));
   }else{
    const records=unpackAutomatic(data.automatic),existing=records.find(x=>x.key===row.value.key);
    if(existing&&!same(existing,row.value))throw invalid('現有核對狀態有衝突，原回收紀錄保留。');

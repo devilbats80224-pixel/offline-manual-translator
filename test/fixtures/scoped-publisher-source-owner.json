@@ -1,0 +1,1460 @@
+{
+  "schema": "selected-original-source-runs-for-scoped-routing-test-v1",
+  "scope": "selected original raw runs and printed sibling only; not a complete native page or paint proof",
+  "sourceIndexSHA": "0cf9a0e5b17176283c3c3c449e13ab13c282750a80995c1768c196963d227097",
+  "rows": [
+    {
+      "id": "foamtec-01",
+      "edition": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "page": 1,
+      "sourcePageSHA": "bf621f99a2fb1a6cf824f33c625305a8a36fdb6020fb3f556cc62f51e6ae83ed",
+      "originalRawCount": 147,
+      "rows": [
+        {
+          "index": 29,
+          "lines": [
+            [
+              134,
+              136,
+              137,
+              138
+            ]
+          ]
+        },
+        {
+          "index": 30,
+          "lines": [
+            [
+              140,
+              142,
+              143,
+              144
+            ]
+          ]
+        }
+      ],
+      "footer": 103,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 103,
+          "raw": {
+            "str": "1",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              307.3622,
+              37.8
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f8"
+          }
+        },
+        {
+          "originalIndex": 134,
+          "raw": {
+            "str": "•",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              67.6775,
+              82.6814
+            ],
+            "width": 5.050800000000001,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f10"
+          }
+        },
+        {
+          "originalIndex": 136,
+          "raw": {
+            "str": "(2) HT5790S-5 MiraWIPE",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              85.67372,
+              82.6814
+            ],
+            "width": 122.28627999999998,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        },
+        {
+          "originalIndex": 137,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.02,
+              0,
+              0,
+              7.02,
+              207.96,
+              87.66
+            ],
+            "width": 9.965759999999989,
+            "height": 7.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        },
+        {
+          "originalIndex": 138,
+          "raw": {
+            "str": "Wipers (10pc)",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              217.92576,
+              82.6801
+            ],
+            "width": 68.16054599999995,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        },
+        {
+          "originalIndex": 140,
+          "raw": {
+            "str": "•",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              67.67544000000001,
+              69.36135999999999
+            ],
+            "width": 5.050800000000001,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f10"
+          }
+        },
+        {
+          "originalIndex": 142,
+          "raw": {
+            "str": "(2) HT1501FC-5 MiraSWAB",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              85.67166,
+              69.36135999999999
+            ],
+            "width": 131.34834,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        },
+        {
+          "originalIndex": 143,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.02,
+              0,
+              0,
+              7.02,
+              217.02,
+              74.3401
+            ],
+            "width": 9.965759999999989,
+            "height": 7.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        },
+        {
+          "originalIndex": 144,
+          "raw": {
+            "str": "Swabs (10pc)",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              226.98576,
+              69.36
+            ],
+            "width": 66.07763999999989,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d1_f6"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foamtec-21",
+      "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+      "page": 1,
+      "sourcePageSHA": "96042343e3d6b596a9d05daadb0da10b3e9fb9152de6cf6a9a8a50c108fb3f90",
+      "originalRawCount": 117,
+      "rows": [
+        {
+          "index": 26,
+          "lines": [
+            [
+              92,
+              94,
+              95,
+              96
+            ]
+          ]
+        }
+      ],
+      "footer": 4,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 4,
+          "raw": {
+            "str": "1",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              303.24,
+              38.28
+            ],
+            "width": 5.5711200000000005,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d12_f2"
+          }
+        },
+        {
+          "originalIndex": 92,
+          "raw": {
+            "str": "•",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              90,
+              97.2001
+            ],
+            "width": 5.5200000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d12_f7"
+          }
+        },
+        {
+          "originalIndex": 94,
+          "raw": {
+            "str": "(3) HT5790S-5 MiraWIPE",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              108,
+              97.2001
+            ],
+            "width": 133.38000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d12_f5"
+          }
+        },
+        {
+          "originalIndex": 95,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              241.38,
+              102.72
+            ],
+            "width": 11.225999999999997,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d12_f5"
+          }
+        },
+        {
+          "originalIndex": 96,
+          "raw": {
+            "str": "(15pc)",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              252.606,
+              97.2
+            ],
+            "width": 34.469999999999914,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d12_f5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foamtec-23",
+      "edition": "e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3",
+      "page": 1,
+      "sourcePageSHA": "b3d5c5851609ce55bed147f949820ad9e49e2b09be28ef5c0b93f82b5f3faef0",
+      "originalRawCount": 101,
+      "rows": [
+        {
+          "index": 23,
+          "lines": [
+            [
+              86,
+              88,
+              89,
+              90
+            ]
+          ]
+        },
+        {
+          "index": 24,
+          "lines": [
+            [
+              92,
+              94,
+              95,
+              96
+            ]
+          ]
+        }
+      ],
+      "footer": 6,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 6,
+          "raw": {
+            "str": "1",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              303.78,
+              37.8
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f2"
+          }
+        },
+        {
+          "originalIndex": 86,
+          "raw": {
+            "str": "•",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              72,
+              103.86
+            ],
+            "width": 5.5200000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f8"
+          }
+        },
+        {
+          "originalIndex": 88,
+          "raw": {
+            "str": "(4) HT1511FC-5 MiraSWABS",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              90,
+              103.86
+            ],
+            "width": 149.94000000000003,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        },
+        {
+          "originalIndex": 89,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              239.94,
+              109.38
+            ],
+            "width": 11.225999999999997,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        },
+        {
+          "originalIndex": 90,
+          "raw": {
+            "str": "(20pc)",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              251.166,
+              103.86
+            ],
+            "width": 34.46999999999994,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        },
+        {
+          "originalIndex": 92,
+          "raw": {
+            "str": "•",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              72,
+              89.34
+            ],
+            "width": 5.5200000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f8"
+          }
+        },
+        {
+          "originalIndex": 94,
+          "raw": {
+            "str": "(1) HT5790S-25 MiraWIPES",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              90,
+              89.34
+            ],
+            "width": 146.58000000000004,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        },
+        {
+          "originalIndex": 95,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              236.58,
+              94.86
+            ],
+            "width": 9.959999999999978,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        },
+        {
+          "originalIndex": 96,
+          "raw": {
+            "str": "(25pc)",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              246.54,
+              89.3401
+            ],
+            "width": 34.40999999999994,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d16_f7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foamtec-19",
+      "edition": "8fa2fec27191a146a9feb853a75358577f2d98c53d8b8761e81326b3e7785869",
+      "page": 2,
+      "sourcePageSHA": "2129bc3e64c927604bfc80dc0c97b87cba785795d19d46fefe652101677df8a3",
+      "originalRawCount": 92,
+      "rows": [
+        {
+          "index": 16,
+          "lines": [
+            [
+              80,
+              81,
+              83
+            ],
+            [
+              84
+            ]
+          ]
+        },
+        {
+          "index": 17,
+          "lines": [
+            [
+              86,
+              87,
+              89
+            ],
+            [
+              90
+            ],
+            [
+              91
+            ]
+          ]
+        }
+      ],
+      "footer": 7,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 7,
+          "raw": {
+            "str": "2",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              303.7762,
+              37.8
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f8"
+          }
+        },
+        {
+          "originalIndex": 80,
+          "raw": {
+            "str": "Fig 2",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              140.76,
+              159
+            ],
+            "width": 27.465821999999974,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f11"
+          }
+        },
+        {
+          "originalIndex": 81,
+          "raw": {
+            "str": ":",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              168.18,
+              159
+            ],
+            "width": 4.02804,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f11"
+          }
+        },
+        {
+          "originalIndex": 83,
+          "raw": {
+            "str": "Dampened 800",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              179.286168,
+              159
+            ],
+            "width": 76.81031400000002,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d11_f12"
+          }
+        },
+        {
+          "originalIndex": 84,
+          "raw": {
+            "str": "Grit Diamond ScrubPAD",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              140.75526000000002,
+              146.81568
+            ],
+            "width": 120.00553200000003,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f12"
+          }
+        },
+        {
+          "originalIndex": 86,
+          "raw": {
+            "str": "Fig 1",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              344.76,
+              505.98
+            ],
+            "width": 27.465822000000006,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f11"
+          }
+        },
+        {
+          "originalIndex": 87,
+          "raw": {
+            "str": ":",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              372.18,
+              505.98
+            ],
+            "width": 4.02804,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f11"
+          }
+        },
+        {
+          "originalIndex": 89,
+          "raw": {
+            "str": "Diamond",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              383.28616800000003,
+              505.98
+            ],
+            "width": 44.871564000000006,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d11_f12"
+          }
+        },
+        {
+          "originalIndex": 90,
+          "raw": {
+            "str": "ScrubPAD & Sponge in 1-",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              344.75525999999996,
+              493.79568
+            ],
+            "width": 128.4604080000001,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d11_f12"
+          }
+        },
+        {
+          "originalIndex": 91,
+          "raw": {
+            "str": "liter DI water",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              344.75525999999996,
+              481.67148000000003
+            ],
+            "width": 66.970674,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d11_f12"
+          }
+        }
+      ]
+    },
+    {
+      "id": "amat-wxp-wxz-correct",
+      "edition": "c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3",
+      "page": 2,
+      "sourcePageSHA": "19e06382a8b0da8285f50d8ba4b86053ee607c8d3bee68d949d0d437c72dd3ce",
+      "originalRawCount": 59,
+      "rows": [
+        {
+          "index": 11,
+          "lines": [
+            [
+              41,
+              42,
+              44
+            ],
+            [
+              45
+            ],
+            [
+              46,
+              47,
+              48
+            ],
+            [
+              49
+            ]
+          ]
+        }
+      ],
+      "footer": 8,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 8,
+          "raw": {
+            "str": "2",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              303.78597,
+              37.8
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f2"
+          }
+        },
+        {
+          "originalIndex": 41,
+          "raw": {
+            "str": "Fig 1",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              362.76,
+              550.2
+            ],
+            "width": 27.465822000000006,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f4"
+          }
+        },
+        {
+          "originalIndex": 42,
+          "raw": {
+            "str": ":",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              390.24,
+              550.2
+            ],
+            "width": 4.54908,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 44,
+          "raw": {
+            "str": "360 Grit",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              401.812098,
+              550.2
+            ],
+            "width": 41.304443999999904,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 45,
+          "raw": {
+            "str": "Diamond ScrubPAD &",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              362.76015,
+              538.0798080000001
+            ],
+            "width": 108.65888400000009,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 46,
+          "raw": {
+            "str": "UltraSOLV",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              362.76015,
+              525.8994960000001
+            ],
+            "width": 51.359850000000016,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 47,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              6.48,
+              0,
+              0,
+              6.48,
+              414.12,
+              530.4
+            ],
+            "width": 10.024074000000024,
+            "height": 6.48,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 48,
+          "raw": {
+            "str": "Sponge in",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              424.14407400000005,
+              525.9
+            ],
+            "width": 50.33947800000003,
+            "height": 10.02,
+            "hasEOL": true,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        },
+        {
+          "originalIndex": 49,
+          "raw": {
+            "str": "1-liter DI water",
+            "transform": [
+              10.02,
+              0,
+              0,
+              10.02,
+              362.75955000000005,
+              513.839928
+            ],
+            "width": 77.87043000000008,
+            "height": 10.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d39_f5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foamtec-29",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 1,
+      "sourcePageSHA": "79d24e9f455df1a51ab24ae0842d3af0f1a790f42447a0884132a1e90104e9c0",
+      "originalRawCount": 103,
+      "rows": [
+        {
+          "index": 31,
+          "lines": [
+            [
+              88,
+              90,
+              92,
+              93,
+              94
+            ]
+          ]
+        },
+        {
+          "index": 32,
+          "lines": [
+            [
+              96,
+              98,
+              100,
+              101,
+              102
+            ]
+          ]
+        }
+      ],
+      "footer": 6,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 6,
+          "raw": {
+            "str": "1",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              305.97328800000025,
+              51.6
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f2"
+          }
+        },
+        {
+          "originalIndex": 88,
+          "raw": {
+            "str": "•",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              108,
+              86.7001
+            ],
+            "width": 5.5200000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f8"
+          }
+        },
+        {
+          "originalIndex": 90,
+          "raw": {
+            "str": "(2) HT1511FC-5",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              126,
+              86.7001
+            ],
+            "width": 85.12920000000003,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 92,
+          "raw": {
+            "str": "4” MiraSWAB",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              218.7024,
+              86.7
+            ],
+            "width": 69.41759999999996,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 93,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              288.12,
+              92.22
+            ],
+            "width": 11.226000000000026,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 94,
+          "raw": {
+            "str": "(10pc)",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              299.346,
+              86.7
+            ],
+            "width": 34.469999999999914,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 96,
+          "raw": {
+            "str": "•",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              108,
+              72.18
+            ],
+            "width": 5.5200000000000005,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f8"
+          }
+        },
+        {
+          "originalIndex": 98,
+          "raw": {
+            "str": "(1) HT5790S-25",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              126,
+              72.18
+            ],
+            "width": 84.89040000000008,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 100,
+          "raw": {
+            "str": "MiraWIPE",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              218.4576,
+              72.1801
+            ],
+            "width": 51.18239999999991,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 101,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              269.64,
+              77.7
+            ],
+            "width": 11.226000000000026,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        },
+        {
+          "originalIndex": 102,
+          "raw": {
+            "str": "(25pc)",
+            "transform": [
+              12,
+              0,
+              0,
+              12,
+              280.866,
+              72.1801
+            ],
+            "width": 34.48200000000003,
+            "height": 12,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d22_f7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "foamtec-33",
+      "edition": "59d42b5af1b75860e635233d988bef6182cba92b07302a07b9a68f3d7009244a",
+      "page": 1,
+      "sourcePageSHA": "b783766fbcc287ad04778e8233f397f2c0a435a5863ac1384deaafb30044ee2d",
+      "originalRawCount": 131,
+      "rows": [
+        {
+          "index": 26,
+          "lines": [
+            [
+              77,
+              79,
+              81,
+              82,
+              83
+            ]
+          ]
+        },
+        {
+          "index": 27,
+          "lines": [
+            [
+              85,
+              87,
+              89,
+              90,
+              91
+            ]
+          ]
+        }
+      ],
+      "footer": 5,
+      "selectedOriginalRawItems": [
+        {
+          "originalIndex": 5,
+          "raw": {
+            "str": "1",
+            "transform": [
+              7.98,
+              0,
+              0,
+              7.98,
+              303.78087000000005,
+              37.98
+            ],
+            "width": 4.43688,
+            "height": 7.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f2"
+          }
+        },
+        {
+          "originalIndex": 77,
+          "raw": {
+            "str": "•",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              85.500078,
+              152.580262
+            ],
+            "width": 5.050800000000001,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f8"
+          }
+        },
+        {
+          "originalIndex": 79,
+          "raw": {
+            "str": "(1) HT1712-10",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              103.499592,
+              152.580262
+            ],
+            "width": 71.66728800000004,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 81,
+          "raw": {
+            "str": "12\" UltraSOLV",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              182.02389000000002,
+              152.58
+            ],
+            "width": 68.95610999999997,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 82,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.02,
+              0,
+              0,
+              7.02,
+              250.98,
+              157.56
+            ],
+            "width": 9.965760000000017,
+            "height": 7.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 83,
+          "raw": {
+            "str": "Swabs",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              260.94576,
+              152.58
+            ],
+            "width": 31.076693999999936,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 85,
+          "raw": {
+            "str": "•",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              85.49963399999996,
+              139.260162
+            ],
+            "width": 5.050800000000001,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f8"
+          }
+        },
+        {
+          "originalIndex": 87,
+          "raw": {
+            "str": "(1) HT1790-5",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              103.49914799999996,
+              139.260162
+            ],
+            "width": 65.65728000000006,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 89,
+          "raw": {
+            "str": "5.5” UltraSOLV",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              176.003556,
+              139.26
+            ],
+            "width": 72.276444,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 90,
+          "raw": {
+            "str": "® ",
+            "transform": [
+              7.02,
+              0,
+              0,
+              7.02,
+              248.28,
+              144.2401
+            ],
+            "width": 9.965760000000017,
+            "height": 7.02,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        },
+        {
+          "originalIndex": 91,
+          "raw": {
+            "str": "Swab with angle",
+            "transform": [
+              10.98,
+              0,
+              0,
+              10.98,
+              258.24576,
+              139.26
+            ],
+            "width": 79.91573400000009,
+            "height": 10.98,
+            "hasEOL": false,
+            "dir": "ltr",
+            "fontName": "g_d25_f7"
+          }
+        }
+      ]
+    }
+  ]
+}

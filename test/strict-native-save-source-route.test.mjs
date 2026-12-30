@@ -12,7 +12,7 @@ const method=source.match(/    async hasCurrentStrictNativeSaveRoute[\s\S]*?\n  
 function harness({edition=fo17CompactEdition,section,allSections,read,overrides={}}={}){
  const sections=allSections??[section??{p:1,view:{rotation:0},units:[]}],result={sections,fileDigest:edition};
  const none=()=>null;
- const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false,currentSourceSelection:()=>null},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
+ const bindings={result,sections,inventoryEdition:edition,lazySkeleton:false,hydratedNativePages:new Set(),prepareFo17CompactMarkerPlan,prepareDualBomMarkerPlan,readPublicPrimaryBodyReading:read??none,fo13HostReading:none,fo13Page4HostReading:none,fo13Revisions:new WeakMap(),imageGeometry:new Map(),bindReviewedKlaBoldRow:none,klaBoldRevisions:new WeakMap(),bindPairedReservationNativeIntent:none,contextualStyleRevisions:new WeakMap(),readReviewedContextualNative:none,hitsRaster:()=>false,verifiedNativeHeading:none,documentBuffer:{byteLength:1},telCompositeBytes:2,prepareTelCompositeHostPlan:none,nativePageReviewFor:none,reviewedReplacement:null,reviewedSingletonPages:{hasCurrentSelection:()=>false,currentSourceSelection:()=>null},reviewedDamagedHosts:{capture:none},atomicPrimaryHostIntent:none,legacyPrimarySingleIntent:none,legacyPrimaryMultiIntent:none,nativeReplacementProducer:none,captureScopedSaveSourceIntent:none,disjointFitHostIntent:async()=>null,hasPublicTrailingUrlPage:()=>false,preparePublicTrailingUrlHostIntent:async()=>null,...overrides};
  assert.ok(method,'ordinary Save must consult the actual existing private native source route');
  result.hasCurrentStrictNativeSaveRoute=new Function(...Object.keys(bindings),'return ('+method+')')(...Object.values(bindings));
  return result;
@@ -68,7 +68,7 @@ test('real retained URL cohort admits page 2 actual exact candidate only, never 
   assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:1}),false,p.id);
   assert.equal(await doc.hasCurrentStrictNativeSaveRoute({...operation,page:2}),true,p.id);
   const all=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});assert.deepEqual(all.completePages,[]);assert.deepEqual(all.unknownPages,[]);assert.equal(all.pages.length,sections.length);const proof=all.pages[1];
-  assert.equal(proof.hasStrictIntent,true);assert.equal(proof.coveredRows.length,publicTrailingUrlRows(p.rawSHA).length);assert.equal(proof.allCurrentTranslatedRowsCovered,false,p.id);assert.equal(proof.coverageUnknown,false,p.id);
+  assert.equal(proof.hasStrictIntent,true);assert.equal(proof.coveredRows.length,publicTrailingUrlRows(p.rawSHA).length);assert.equal(proof.allCurrentTranslatedRowsCovered,false,p.id);assert.equal(proof.coverageUnknown,false,p.id);assert.deepEqual(proof.nativeOnlySourceRows,[{kind:"trailing-url",ordinals:proof.coveredRows.map(r=>r.ordinal)}],p.id);
  }
 });
 
@@ -93,5 +93,27 @@ test('Fo13 installed reading metadata verifies current page 4 native intent with
  const p=packs.find(x=>x.id==='foamtec-13'),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
  const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
  const result=await doc.hasCurrentStrictNativeSaveRoute({...operation,audit:true});
- assert.equal(result.pages[1].hasStrictIntent,false);assert.equal(result.pages[3].hasStrictIntent,true);assert.equal(result.pages[3].coveredRows.length,1);assert.deepEqual(result.completePages,[]);
+ assert.equal(result.pages[1].hasStrictIntent,false);assert.equal(result.pages[3].hasStrictIntent,true);assert.equal(result.pages[3].coveredRows.length,1);assert.deepEqual(result.completePages,[]);assert.deepEqual(result.pages[3].nativeOnlySourceRows,[{kind:"single-line",ordinals:result.pages[3].coveredRows.map(r=>r.ordinal)}]);
+});
+
+test('exact strict workspace target admits Fo13 two-line only for current approved target, not ordinary archive target',async()=>{
+ const packs=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8')),technical=JSON.parse(await readFile(new URL('../src/public-technical-phrase-pack.json',import.meta.url),'utf8'));
+ const p=packs.find(x=>x.id==='foamtec-13'),body=projectRetainedDraftAlignment({edition:p.rawSHA,body:p.body}),sections=p.nativeSkeleton.map((s,i)=>({...s,units:s.units.map((u,k)=>({...u,tr:body[i].result[k]===u.orig||body[i].unresolved?.[k]?null:body[i].result[k]}))}));
+ const owner=sections[4].units[8],ordinary=owner.tr,strict=technical.find(g=>g.edition===p.rawSHA&&g.page===5).rows.find(r=>r.index===8).target;
+ const doc=harness({edition:p.rawSHA,allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
+ const audit=()=>doc.hasCurrentStrictNativeSaveRoute({...operation,page:5,audit:true});
+ assert.notEqual(ordinary,strict);assert.deepEqual((await audit()).nativeOnlySourceRows,[]);
+ owner.tr=strict;assert.deepEqual((await audit()).nativeOnlySourceRows,[{kind:'two-line',ordinals:[8]}]);
+ owner.tr=strict+'!';assert.deepEqual((await audit()).nativeOnlySourceRows,[]);
+ owner.tr=strict;const foreign=harness({edition:'a'.repeat(64),allSections:sections,overrides:{fo13HostReading,fo13Page4HostReading}});
+ assert.deepEqual((await foreign.hasCurrentStrictNativeSaveRoute({...operation,page:5,audit:true})).nativeOnlySourceRows,[]);
+});
+
+test('exact existing scoped Save source plan admits its own page and exact current rows, not foreign or held source',async()=>{
+ const section={p:1,view:{rotation:0},units:[{orig:'Exact source',tr:'精確譯文'}]},other={p:2,view:{rotation:0},units:[]};
+ let sourceCurrent=true,workerCalls=0;
+ const make=()=>harness({allSections:[section,other],overrides:{nativeReplacementProducer:()=>{workerCalls++;throw Error('must not dispatch from audit')},captureScopedSaveSourceIntent:()=>sourceCurrent?{section,rows:[{rowIndex:0,original:section.units[0].orig,localized:section.units[0].tr}],current:()=>sourceCurrent}:null}});
+ const a=await make().hasCurrentStrictNativeSaveRoute({...operation,audit:true});
+ assert.deepEqual(a.pages[0].nativeOnlySourceRows,[{kind:'scoped-save',ordinals:[0]}]);assert.equal(a.pages[1].hasStrictIntent,false);assert.equal(workerCalls,0);
+ sourceCurrent=false;assert.deepEqual((await make().hasCurrentStrictNativeSaveRoute({...operation,audit:true})).pages[0].intents,[]);
 });

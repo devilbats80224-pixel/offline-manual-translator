@@ -97,3 +97,18 @@ export function readOwnedCountedSkuGlyphAnchor(rows,scope,b,raw,indices,source,t
  return {code:s[2],prefix,description:t[3],skuRight:sku.right,tailLeft:tail.left,expected:(sku.right+tail.left)/2};
  }catch{return null;}
 }
+
+
+// A top boundary may retreat below a foreign horizontal source mark only.
+// The caller must independently prove the removed band contains no source
+// glyph delta and the retained background is the existing exact white proof.
+export function planCountedBomProtectedTop({left,right,top,bottom,baseline}={},blockers){
+ try{if(![left,right,top,bottom,baseline].every(Number.isFinite)||left>=right||bottom>=baseline||baseline>=top||!Array.isArray(blockers)||blockers.some(q=>!rect(q)))return null;
+  let next=top;for(const [l,b,r,t] of blockers){if(l>=right||r<=left||b>=top||t<=bottom)continue;
+   if(b<=baseline||t<top)return null;next=Math.min(next,b);
+  }return next>baseline?next:null;
+ }catch{return null;}
+}
+export function countedBomTrimmedBandUnchanged(a,b){
+ try{return ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)&&a.length===b.length&&a.length>0&&a.length%4===0&&a.every((v,i)=>v===b[i]);}catch{return false;}
+}

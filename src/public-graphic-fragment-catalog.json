@@ -1,0 +1,249 @@
+[
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 7,
+    "anchor": [
+      89.9999924,
+      363.5045065,
+      521.9999581,
+      673.1044922
+    ],
+    "width": 1152,
+    "height": 826,
+    "rawImageSHA": "7bbf90998900b328ee39136ca7efd149b9ca12f0022e57e52a62c16532ed00d1",
+    "rotation": 0,
+    "operatorIndex": 365,
+    "groups": [
+      {
+        "ordinal": 10,
+        "sourceSHA": "6f869ff4738b70d853d98338d8e780cce3a1632efac7aabb1fc169204b107e4f",
+        "targetSHA": "9db036bfdce3ec007f2034f7401239ce8ac993ac4d1f14664b9a3648540eab32",
+        "fragments": [
+          {
+            "source": "Masking Window Size",
+            "target": "遮罩窗口尺寸",
+            "sourceRange": [
+              0,
+              19
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "80abbac491af176b964b18a5f942ebf18436ea3028bb7030160ba08ab35160e7",
+            "targetSHA": "534fa4f527bf0e3119452d20d9e66a1ee368608e2b9d76e32d37b76329551f6a",
+            "framePixels": [
+              3,
+              423,
+              184,
+              443
+            ],
+            "sourcePixels": [
+              6,
+              426,
+              180,
+              442
+            ],
+            "wordPixels": [
+              [
+                6,
+                426,
+                72,
+                442
+              ],
+              [
+                77,
+                426,
+                136,
+                442
+              ],
+              [
+                140,
+                426,
+                180,
+                442
+              ]
+            ],
+            "frameRGBAsha": "93090bb0289557a52dddaa47579e029569712e6b7d6d9d903d1bfb31c7583049"
+          }
+        ]
+      },
+      {
+        "ordinal": 12,
+        "sourceSHA": "01c2824baa5900d99a7d77efb33871a9fb708449a91ea17ab035179dbaa1d1fe",
+        "targetSHA": "45b8c01bf86a600d5269fc3cb43b8cce4b548b80081a132f4f814e020bdee2f4",
+        "fragments": [
+          {
+            "source": "Masking Window Shift",
+            "target": "遮罩窗口位移",
+            "sourceRange": [
+              0,
+              20
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "433e622d793b1a2aa9e4c8595fe3e62971b3a157aaa88f9093c734e1cc72f90c",
+            "targetSHA": "569f5a86763c7a04f3833ea8be2afed5f48e2e62e436fd2e12070234800db568",
+            "framePixels": [
+              3,
+              492,
+              191,
+              512
+            ],
+            "sourcePixels": [
+              6,
+              494,
+              189,
+              510
+            ],
+            "wordPixels": [
+              [
+                6,
+                494,
+                72,
+                510
+              ],
+              [
+                77,
+                494,
+                136,
+                510
+              ],
+              [
+                140,
+                494,
+                189,
+                510
+              ]
+            ],
+            "frameRGBAsha": "b01b084cd0a21853211c4fcd9ca374a36540e16c5917e6be661624ffdbd287e3"
+          }
+        ]
+      },
+      {
+        "ordinal": 22,
+        "sourceSHA": "5de8684ec0b98550480f5bf63554d54f1ac3a947f21a0fc70e12fb458f033297",
+        "targetSHA": "69f48a1673c43e11f8d5a338ca536c7653aa01ba09eee89352e1be82b69710e9",
+        "fragments": [
+          {
+            "source": "Dialogue",
+            "target": "對話視窗",
+            "sourceRange": [
+              8,
+              16
+            ],
+            "targetRange": [
+              8,
+              12
+            ],
+            "sourceSHA": "a14bac75fafd623ab8af9545c764f1029034ed05927fa2adae9e4f6f000ea6bf",
+            "targetSHA": "d845df4710c7d0b956cfd0bda5dd2624f981bed77bcdd8fe583adb61851bb29b",
+            "framePixels": [
+              301,
+              3,
+              365,
+              22
+            ],
+            "sourcePixels": [
+              303,
+              4,
+              364,
+              20
+            ],
+            "wordPixels": [
+              [
+                303,
+                4,
+                364,
+                20
+              ]
+            ],
+            "frameRGBAsha": "8b25a566cad4dbc923c985a5e04567ceb78f9173da8dd8d4b1ab16ab09f105ab"
+          },
+          {
+            "source": "Job Definition",
+            "target": "工作定義",
+            "sourceRange": [
+              26,
+              40
+            ],
+            "targetRange": [
+              20,
+              24
+            ],
+            "sourceSHA": "2e2c6ad5ef0fe41b9943df340be85e7d7c1cc84aac5b6c15b0ed4c0d00495f3a",
+            "targetSHA": "5b1315b583bc22aa1d40da424739f034314e51ad62742f1afa886d6d138b0dec",
+            "framePixels": [
+              419,
+              3,
+              522,
+              22
+            ],
+            "sourcePixels": [
+              420,
+              4,
+              519,
+              20
+            ],
+            "wordPixels": [
+              [
+                420,
+                4,
+                444,
+                20
+              ],
+              [
+                447,
+                4,
+                519,
+                20
+              ]
+            ],
+            "frameRGBAsha": "0ce4c19082347c8defb1ad7b176a3f00dbc445e94c79c3a934a661b87fc5343a"
+          },
+          {
+            "source": "Graphics",
+            "target": "圖形",
+            "sourceRange": [
+              51,
+              59
+            ],
+            "targetRange": [
+              33,
+              35
+            ],
+            "sourceSHA": "a874fca87cdd5e4e677086421a024eba3831c31f72451a6e5080e66bbd772ee9",
+            "targetSHA": "107c538be3b62e097ff1455bfb7c34ff379f11e7944bfc8d795fbbe9487025a6",
+            "framePixels": [
+              954,
+              3,
+              1022,
+              22
+            ],
+            "sourcePixels": [
+              955,
+              4,
+              1019,
+              20
+            ],
+            "wordPixels": [
+              [
+                955,
+                4,
+                1019,
+                20
+              ]
+            ],
+            "frameRGBAsha": "4a3334026d405f1d8075d0cded38033a2bd14526bfe9a200ac59477f41d5a4e1"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  }
+]

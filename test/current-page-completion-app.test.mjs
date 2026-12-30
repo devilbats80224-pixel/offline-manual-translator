@@ -75,8 +75,8 @@ test('first current preview avoids optional source carriers until the actual bas
  // Run the actual producer selection seam, not an interchangeable mock of the decision.
  const source=app.slice(defer>=0?defer:start,end),predicate=app.slice(app.indexOf('function isCurrentOrdinarySinglePageCover('),app.indexOf('function currentOrdinaryMountedFit('));
  const isCurrentOrdinarySinglePageCover=new Function(predicate+'return isCurrentOrdinarySinglePageCover;')();
- const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false,ordinary=false}={})=>{
-   let calls=[];const j={},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
+ const run=({background=true,explicitSelection=false,imagesReady=false,bodyOnly=false,retain=false,deferred=false,priorBody=false,ordinary=false,protectedNative=false}={})=>{
+   let calls=[];const j={doc:{requiresCurrentNativePreview:()=>protectedNative}},stage={dataset:{...(deferred?{nativeProofDeferred:'true'}:{}),...(priorBody?{nativeBodyOnly:'true'}:{})}};
    const bind={isCurrentOrdinarySinglePageCover,currentSettledFullPreviewInputs,currentSettledMountedFallback,fullSopOffline:false,adaptiveSurface:'normal',background,explicitSelection,imagesReady,bodyOnly,retain,stage,j,p:1,__LITE__:false,hasReviewedRaster:false,nativeSelectionEpoch:0,
     uiPhase:()=>{},imageCurrent:()=>false,uiCurrent:()=>true,coverageRevision:()=>0,$:()=>({}),captureCurrentBodyOnlyPreview:()=>null,
     prepareOrdinaryAdaptivePreviewCover:()=>{calls.push('adaptive');return ordinary?{page:1,rows:[{ordinaryDraftOwner:{}}],current:()=>true}:{rows:[]};},
@@ -90,6 +90,7 @@ test('first current preview avoids optional source carriers until the actual bas
  for(const input of [{explicitSelection:true},{background:false},{bodyOnly:true}])
    assert.deepEqual(run(input).calls,[],'first incomplete/special body mount avoids optional preflight');
  for(const input of [{imagesReady:true},{retain:true,priorBody:true,imagesReady:true}])assert.deepEqual(run(input).calls,['adaptive'],'full image ready page classifies current ordinary ownership without starting optional damaged carrier');
+ assert.deepEqual(run({imagesReady:true,protectedNative:true}).calls,['adaptive','attempt','damaged'],'actual protected native page uses its normal authenticated first preview');
  assert.deepEqual(run({imagesReady:true,ordinary:true}).calls,['adaptive','attempt','damaged'],'current ordinary full-image cover selects final composition without provisional mounting');
  for(const input of [{retain:true,imagesReady:true},{retain:true,explicitSelection:true},{retain:true,background:false}])assert.deepEqual(run(input).calls,['adaptive','attempt','damaged'],'already mounted current base enables exact advanced proof');
 });

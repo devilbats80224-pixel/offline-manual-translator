@@ -24,11 +24,18 @@ try{
  browser=await (ios?webkit:chromium).launch(ios?{}:{executablePath:process.env.CHROME_PATH});
  const profile=ios?devices['iPhone 13']:selected==='android-chromium'?devices['Pixel 7']:{};
  const c=await browser.newContext({...profile,serviceWorkers:'block'});
- const requests=[],errors=[];let workerStarts=0;
+ const requests=[],publicModelQueries=[],errors=[];let workerStarts=0;
  await c.addInitScript(installKnownReuseWorkerWitness);
  await c.route(/^https?:/u,r=>{
-  if(r.request().url()===url&&r.request().isNavigationRequest())return r.continue();
-  requests.push(r.request().method());return r.abort();
+  const req=r.request(),u=new URL(req.url());
+  if(req.url()===url&&req.isNavigationRequest())return r.continue();
+  // The independently printed AMAT P5000 header explicitly permits its
+  // exact public model lookup, not the source phrase, filename or bytes.
+  const keys=[...u.searchParams.keys()].sort().join(',');
+  if(req.method()==='GET'&&u.origin==='https://www.foamtecintlwcc.com'&&u.pathname==='/wp-json/wp/v2/media'&&keys==='_fields,per_page,search'&&u.searchParams.get('search')==='amat-p5000'&&u.searchParams.get('per_page')==='20'&&u.searchParams.get('_fields')==='slug,source_url,mime_type'&&req.postData()===null){
+   publicModelQueries.push('AMAT P5000');return r.abort();
+  }
+  requests.push(req.method());return r.abort();
  });
  const p=await c.newPage();p.on('pageerror',e=>errors.push(e.message));
  p.on('worker',()=>workerStarts++);
@@ -312,9 +319,9 @@ try{
  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="1"]').waitFor({timeout:15000});
  assert.equal(await p.locator('#pdf-compare-stage').getAttribute('data-render-path'),'pdf','90-degree original must keep the supported PDF preview fallback');
  assert.equal(await p.evaluate(()=>{const a=document.querySelector('#pdf-compare-before'),b=document.querySelector('#pdf-compare-after');return a.height>a.width&&a.height===b.height&&a.width===b.width;}),true,'rotated fallback preserves source orientation and matching geometry');
- assert.deepEqual(requests,[]);
+ assert.deepEqual(requests,[]);assert.deepEqual(publicModelQueries,['AMAT P5000'],'exactly one newly permitted public model-only query, and no others');
  assert.deepEqual(errors,[]);
- console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization and network requests');
+ console.log('Verified cleaning phrases: '+selected+', new PDF, known headings and procedure text reused, '+Math.round(performance.now()-t)+' ms, zero model initialization, exactly one explicit public model lookup attempt, no other network requests');
 }finally{await browser?.close();await new Promise(r=>server.close(r));}
 
 // Both existing required mobile jobs also exercise the packaged private exact-file path.

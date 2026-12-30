@@ -67,7 +67,7 @@ test('body-only role does not expand trusted OCR safeLabels or figure placement'
  assert.equal(imagePlacementDisposition({kind:'label',text:source,confidence:95,box:[0,0,1,1],figure:[0,0,2,2]},draft,safeLabels(source),0),'unverified');
  const app=readFileSync(new URL('../src/app.mjs',import.meta.url),'utf8');
  assert.match(app,/const renderPart=async \(part,partCount=parts.length\)=>/u);
- assert.match(app,/renderText\(part,terms,async\(x,reason\)=>\{const raw=await translateDraft\(x,lane,requestMeta\('body',renderContext,u,reason\)\);if\(j.doc.renderComparison\|\|x!==part\)return raw;[^}]+return normalized;\},\{\.\.\.renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,/u);
+ assert.match(app,/renderText\(part,terms,async\(x,reason\)=>\{const raw=await translateDraft\(x,lane,requestMeta\('body',renderContext,u,reason\)\);localModelObserved=true;if\(j.doc.renderComparison\|\|x!==part\)return raw;[^}]+return normalized;\},\{\.\.\.renderContext,bodyPrintedRole:partCount===1,authoredWholeSource:!!authored,modelFailureProbe,/u);
  assert.match(app,/renderText\(source,terms,\(\)=>\{attemptedProvider=true;throw Error\('independent source confirmation: no provider'\);\},\{nativePageLines\}\)/u);
- assert.match(app,/renderText\(x.text,terms,.*requestMeta\(figureArea,coverageContext,x,reason\),rawFigureAttempt\),\{nativePageLines:localLines\}\)/u);
+ assert.match(app,/renderText\(x.text,terms,\(y,reason\)=>\{localFigureModel=true;return translateOnDemand\(y,halt.signal,requestMeta\(figureArea,coverageContext,x,reason\),rawFigureAttempt\);\},\{nativePageLines:localLines\}\)/u);
 });

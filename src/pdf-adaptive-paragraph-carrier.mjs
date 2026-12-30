@@ -494,7 +494,7 @@ export async function prepareAdaptiveParagraphPreviewCandidate({source,sourceTok
   if(!exactFrame()||!current()||!exactFrame())return null;
   const want=Object.freeze({w:authoredFrame.w,h:authoredFrame.h,originalSHA:await pixelSHA(authoredFrame),candidateSHA:await hashPrivate(provedPixels),rawCandidateSHA:await hashPrivate(rawPixels)});
   if(!exactFrame()||!current()||!exactFrame())return null;
-  const expectedHost=new Map([[previewScale,want]]),hostFrames=new Map([[previewScale,{want,transform,rawPixels,provedPixels}]]);
+  const expectedHost=new Map([[previewScale,want]]),hostFrames=new Map([[previewScale,{want,transform,rawPixels,provedPixels, ...(sourceProof.authoredInkPolicy&&readRecoveredAuthoredInkPolicy(sourceProof.authoredInkPolicy,sourceProof.target)?.styleProjection==='authored-exact-literal-owner'?{literalClean:copyReviewedFixedBytes(cleanClip.frame.pixels,true)}:{})}]]);
 
   const candidate=Object.freeze({bytes:visible.visiblePdf,binding:Object.freeze({sourceSha:sourceProof.sourceSha,sha:candidateSha,pageNumber:sourceProof.page,sourceScopes:plan.sourceScopes,targetScopes:plan.targetScopes,targetSha:sourceProof.targetSha,...(sourceProof.draftOnly===true?{draftOnly:true,semanticApproved:false}:{}),...(sourceProof.ownerRole?{ownerRole:sourceProof.ownerRole,sourceGroupSha:sourceProof.sourceGroupSha,members:sourceProof.members}:{}),sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,proof:Object.freeze([Object.freeze({mode:'default',scale:previewScale,...proof})]),stage:'preview'}),sourceOnly:true,paintAuthority:false,physicalAcceptance:'preview-candidate-held',saveVerified:false});
   // The bounded private host frame is consumed once. Save still reuses
@@ -659,7 +659,7 @@ async function rebindRetainedAdaptiveHostFrame(frame,want,original,width,height,
    if(!Object.isFrozen(frame)||!reviewedFixedBytes(frame.originalPixels)||frame.originalPixels.length!==original.length||!equalReviewedFixedBytes(original,frame.originalPixels)||!current()||!equalReviewedFixedBytes(original,frame.originalPixels))return null;
   }else if(await hashPrivate(original)!==want.originalSHA||!current()||await hashPrivate(frame.rawPixels)!==want.rawCandidateSHA||!current()||await hashPrivate(frame.provedPixels)!==want.candidateSHA||!current())return null;
   const [a,b,c,d,e,f]=transform,point=(x,y)=>[a*x+c*y+e,b*x+d*y+f];
-  return {raw:frame.rawPixels,proved:frame.provedPixels,point};
+  return {raw:frame.rawPixels,proved:frame.provedPixels,point,literalClean:frame.literalClean};
  }catch{return null;}
 }
 // Apply only this independently proved optical owner delta to the actual
@@ -724,7 +724,26 @@ export async function mergeAdaptiveParagraphHostPreview({candidate,source,before
   const clip=clipAdaptivePreviewFrame({original:{w:width,h:height,pixels:new Uint8ClampedArray(original),point},derived:{w:width,h:height,pixels:new Uint8ClampedArray(derivedPixels),point},scopes:[...candidate.binding.sourceScopes,...candidate.binding.targetScopes],protectedScopes:r.sourceProof.protectedScopes});
   if(!clip||await pixelSHA(clip.frame)!==r.expectedHost.get(scale)?.candidateSHA||retainedProof&&!equalReviewedFixedBytes(clip.frame.pixels,retainedProof.proved,true,false)||!live())return held('adaptive-host-clip-held');
   const isolated=copyReviewedFixedBytes(clip.frame.pixels,true);let deltaReason=null;
-  const delta=mergeReviewedDamagedPreviewPixels(original,base,isolated,width,height,boxes,reason=>{deltaReason=reason;},{allowIdenticalPrior:true});
+  const literal=readRecoveredAuthoredInkPolicy(r.sourceProof.authoredInkPolicy,r.sourceProof.target)?.styleProjection==='authored-exact-literal-owner';
+  let mergeOptions={allowIdenticalPrior:true};
+  if(literal){
+   const clean=retainedProof?.literalClean;
+   if(!reviewedFixedBytes(clean)||clean.length!==original.length||!live())return held('adaptive-host-literal-clean-held');
+   const invert=(x,y)=>viewport.convertToPdfPoint(x,y),inside=(p,q)=>p[0]>=q[0]&&p[0]<=q[2]&&p[1]>=q[1]&&p[1]<=q[3];
+   const sourceAt=(x,y)=>candidate.binding.sourceScopes.some(q=>inside(invert(x+.5,y+.5),q));
+   const leftEdge=Math.min(...candidate.binding.sourceScopes.map(q=>q[0]));
+   // True mounted host must still have the contiguous left extension
+   // white, not merely independently vacant original/omission planes.
+   for(const q of candidate.binding.targetScopes)if(q[0]<leftEdge){
+    const corners=[point(q[0],q[1]),point(leftEdge,q[3])],l=Math.floor(Math.min(...corners.map(p=>p[0]))),rr=Math.ceil(Math.max(...corners.map(p=>p[0]))),t=Math.floor(Math.min(...corners.map(p=>p[1]))),b=Math.ceil(Math.max(...corners.map(p=>p[1])));
+    if(l<0||rr>width||t<0||b>height)return held('adaptive-host-literal-vacancy-held');
+    for(let y=t;y<b;y++)for(let x=l;x<rr;x++){if(sourceAt(x,y))continue;const i=(y*width+x)*4;if(boxes.some(q=>x+1>q[0]&&x<q[2]&&y+1>q[1]&&y<q[3])||[0,1,2,3].some(c=>original[i+c]!==255||clean[i+c]!==255||base[i+c]!==255))return held('adaptive-host-literal-vacancy-held');}
+   }
+   // Only exact selected source restoration is an idempotent no-op.
+   // Prior target pixels, even identical, continue to refuse.
+   mergeOptions={identicalSourceClean:clean,sourceDeletionAt:sourceAt};
+  }
+  const delta=mergeReviewedDamagedPreviewPixels(original,base,isolated,width,height,boxes,reason=>{deltaReason=reason;},mergeOptions);
   if(!delta){return held(deltaReason==='base-delta'?'adaptive-host-prior-base-delta-held':deltaReason==='protected-delta'?'adaptive-host-prior-protected-delta-held':deltaReason==='empty-delta'?'adaptive-host-prior-empty-delta-held':'adaptive-host-prior-delta-held');}
   if(!live())return held('adaptive-host-current-held');
   // The isolated target was checked against pristine source and the

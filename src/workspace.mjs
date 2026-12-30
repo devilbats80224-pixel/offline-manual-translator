@@ -7,6 +7,24 @@ export const schema='paperflow-workspace-v1';
 export const fileLimit=60*1024*1024;
 export const workspaceLimit=125*1024*1024;
 const entriesLimit=6;
+// Bounded internal receipt diagnostics. No source, target, filename or
+// exception text is included in the closed diagnostic returned to UI tests.
+const receiptDiagnostics=new WeakMap();
+function tagReceiptError(error,fields){try{receiptDiagnostics.set(error,{...receiptDiagnostics.get(error),...fields});}catch{}return error;}
+const receiptErrorCodes=new Map([
+ ['工作快照的內容不符或超出限制。','text-limit'],['工作快照的段落格式不符。','sections'],
+ ['快照內的翻譯段落對不上。','section-shape'],['圖說錨點格式不符。','image-anchor'],
+ ['快照的圖片文字位置不符。','image-boxes'],['快照的未翻段落標記不符。','unresolved'],
+ ['快照的公開圖字閱讀來源不符。','public-image-source'],['快照的原生標籤閱讀格式不符。','native-label'],
+ ['快照的原生操作句閱讀格式不符。','native-step'],['快照的未確認圖字辨識觀察不符。','image-observation'],
+ ['快照內的閱讀來源不符。','retained-reading'],['快照內的圖片辨識狀態不符。','image-review'],
+ ['工作快照可存 1 至 6 份。','job-count'],['文件超過快照的每檔上限。','file-size'],['快照超過 125 MB，請分批儲存。','workspace-size']
+]);
+export function workspaceReceiptFailure(error){
+ const d=receiptDiagnostics.get(error)??{},bounded=(n,max)=>Number.isSafeInteger(n)&&n>=1&&n<=max?n:null;
+ return {code:receiptErrorCodes.get(error?.message)??'unknown',area:['body','image'].includes(d.area)?d.area:'unknown',page:bounded(d.page,6000),job:bounded(d.job,entriesLimit)};
+}
+
 function clean(z,max=500_000){
   if(typeof z!=='string'||z.length>max)throw Error('工作快照的內容不符或超出限制。');
   return z;
@@ -15,7 +33,7 @@ export function workspaceName(s){return clean(s,255).replace(/[<>:"/\\|?*\x00-\x
 const sectionPattern=['label','lines','result','review','caution','imageAnchor','unresolved','labelBoxes','imageReview','publicImageSourceReadings','publicImageOcrObservations','nativeLabelReadings','nativeStepReadings'];
 export function readReceipt(sections){
   if(!Array.isArray(sections)||sections.length>6000)throw Error('工作快照的段落格式不符。');
-  return sections.map(q=>{
+  return sections.map((q,i)=>{try{
     if(!q||Object.keys(q).some(k=>!sectionPattern.includes(k))||!Array.isArray(q.lines)||!Array.isArray(q.result)||q.lines.length!==q.result.length||q.result.length>8000)throw Error('快照內的翻譯段落對不上。');
     if(q.imageAnchor&&(!Array.isArray(q.imageAnchor)||q.imageAnchor.length!==4||!q.imageAnchor.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)))throw Error('圖說錨點格式不符。');
     const coord=b=>Array.isArray(b)&&b.length===4&&b.every(x=>Number.isFinite(x)&&Math.abs(x)<1e6)&&b[2]>b[0]&&b[3]>b[1];
@@ -29,7 +47,7 @@ export function readReceipt(sections){
     const observations=readPublicImageOcrObservations(q);
     if(observations===null)throw Error('快照的未確認圖字辨識觀察不符。');
     return {label:clean(q.label,512),lines:q.lines.map(x=>clean(x)),result:q.result.map(x=>clean(x)),review:!!q.review,caution:!!q.caution,...(q.nativeLabelReadings?{nativeLabelReadings:q.nativeLabelReadings.slice()}:{}),...(q.nativeStepReadings?{nativeStepReadings:q.nativeStepReadings.slice()}:{}),...(q.imageAnchor?{imageAnchor:q.imageAnchor}:{}),...(q.unresolved?{unresolved:q.unresolved}:{}),...(q.labelBoxes?{labelBoxes:q.labelBoxes}:{}),...(q.publicImageSourceReadings?{publicImageSourceReadings:q.publicImageSourceReadings.map(x=>({i:x.i,owner:x.owner,box:x.box.slice()}))}:{}),...(observations.length?{publicImageOcrObservations:[...observations]}:{}),...(q.imageReview===undefined?{}:{imageReview:checkedImageReview(q.imageReview)})};
-  });
+  }catch(error){throw tagReceiptError(error,{page:i+1});}});
 }
 // Live exact retained source-only reading coverage is a transient marker,
  // not a workspace/cache field. Keep its actual text and unresolved flags;
@@ -61,9 +79,10 @@ export function exportImageReceipt(sections){
 // Length-prefixed JSON followed by original-file bytes, no base64 memory overhead.
 export async function makeWorkspace(jobs, glossary, preset){
   if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
-  const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map(j=>{
+  const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map((j,i)=>{
     if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
-    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:exportBodyReceipt(j.sections),glossary:clean(j.glossary??'',85000),imageSections:exportImageReceipt(j.imageSections??[]),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
+    const receipt=(area,read)=>{try{return read();}catch(error){throw tagReceiptError(error,{area,job:i+1});}};
+    return {name:workspaceName(j.file.name),bytes:j.file.size,mime:j.file.type,sections:receipt('body',()=>exportBodyReceipt(j.sections)),glossary:clean(j.glossary??'',85000),imageSections:receipt('image',()=>exportImageReceipt(j.imageSections??[])),imageGlossary:clean(j.imageGlossary??'',85000),repairs:repairNotes(j.repairs??[])};
   })};
   const bytes=new TextEncoder().encode(JSON.stringify(header));
   const totals=jobs.reduce((a,b)=>a+b.file.size,bytes.length+4);

@@ -68,7 +68,14 @@ try{
   const pixels=await p.evaluate(()=>['pdf-compare-before','pdf-compare-after'].map(id=>document.getElementById(id).toDataURL()));
   const event=p.waitForEvent('download',{timeout:25000});
   await p.locator('#save').click();
-  const pdf=await PDFDocument.load(await readFile(await (await event).path()));
+  const download=await event.catch(async cause=>{
+   const state=await p.locator('#save').evaluate(e=>{
+    const closed=x=>typeof x==='string'&&/^[a-z0-9-]{1,90}$/u.test(x)?x:null;
+    return {stage:closed(e.dataset.exportStage),failure:closed(e.dataset.exportFailure),disabled:e.disabled,previewReady:document.querySelector('#pdf-compare-stage')?.dataset.ready==='true',bad:document.querySelector('#status')?.dataset.bad==='true'};
+   });
+   throw Error('Public sentence actual Save download missing: '+JSON.stringify({mode,profile,...state}),{cause});
+  });
+  const pdf=await PDFDocument.load(await readFile(await download.path()));
   const overlays=pdf.getPage(0).node.Resources().lookupMaybe(PDFName.of('XObject'),PDFDict)?.entries().length??0;
   assert.equal(pixels[0]!==pixels[1],['valid','legacy-off'].includes(mode),mode);
   assert.equal(overlays,['valid','legacy-off'].includes(mode)?1:0,mode);

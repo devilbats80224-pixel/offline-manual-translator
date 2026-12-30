@@ -91,3 +91,20 @@ test('same worker isolates request shape and source digest from provider phases'
  assert.equal(await verifyNormalNativeRequestSource({safe:{...safe,renderMode:'opaque'},hash:()=>{throw Error('must not hash');},allowOpaque:false}),false);
  for(const phase of observed)assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
 });
+
+test('actual native transcript separates pixel, asynchronous hash and original-task disposal before provenance',async()=>{
+ const {readFile}=await import('node:fs/promises'),src=await readFile(new URL('../src/pdf-native-browser-transcript.mjs',import.meta.url),'utf8');
+ const from=src.indexOf('async function observe('),to=src.indexOf('// Tiny raw marker',from);assert.ok(from>=0&&to>from);
+ const stages=[],hashed=Promise.withResolvers(),destroyed=Promise.withResolvers();let destroying=false;
+ const page={rotate:0,getViewport:()=>({width:2,height:2}),getOperatorList:async()=>({fnArray:[]}),render:()=>({promise:Promise.resolve()}),getTextContent:async()=>({items:[]}),cleanup(){},view:[0,0,2,2]};
+ const open=()=>({promise:Promise.resolve({numPages:1,getPage:async()=>page}),destroy(){destroying=true;return destroyed.promise;}});
+ const createCanvas=()=>({getContext:()=>({getImageData:()=>({data:new Uint8ClampedArray(16)})})});
+ const actual=new Function('maxPixels','transcript','pdfVectorMarks','sha',src.slice(from,to)+'return observe;')(100,()=>[],()=>[],()=>hashed.promise);
+ const work=actual({bytes:new Uint8Array([1]),pageNumber:1,open,createCanvas,OPS:{},fonts:{},raw:[],marked:false,note:s=>stages.push(s)});
+ await new Promise(r=>setImmediate(r));assert.equal(stages.at(-1),'source-baseline-hash-start');assert.equal(destroying,false);
+ hashed.resolve('a'.repeat(64));await new Promise(r=>setImmediate(r));assert.equal(stages.at(-1),'source-baseline-destroy-start');assert.equal(destroying,true);
+ destroyed.resolve();assert.equal((await work).ink,'a'.repeat(64));assert.equal(stages.at(-1),'source-baseline-destroy-end');
+ for(const phase of stages)assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+ for(const phase of ['source-provenance-start','source-provenance-read-start','source-provenance-read-end','source-marker-await-start','source-marker-await-end'])assert.ok(readNormalSavePhase({phase,at:1_700_000_000_000}));
+ assert.equal(readNormalSavePhase({phase:'source-private-text',at:1_700_000_000_000}),null);
+});
