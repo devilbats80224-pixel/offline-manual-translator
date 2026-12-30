@@ -280,6 +280,32 @@ function selectedAdaptiveShowStates(list,OPS,indices){
  }catch{return null;}
 }
 
+// Renderer facts for a separate ordinary white-raster draft. All selected
+// SHOWs must retain genuine actual source-lease/operator identity and
+// opaque black fill; this explicitly does NOT attest raw font resources
+// or offer native font, omission, paint, reviewed, or Save authority.
+export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current}={}){
+ try{
+  if(!sourceSession||!Array.isArray(indices)||!indices.length||indices.length>192||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
+  const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
+  if(!lease?.current()||lease.page!==page||lease.list!==list||page.rotate!==0||!current())return null;
+  const chosen=indices.slice(),snapshot=adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=snapshot&&captureAdjacentOperatorCurrent(list,snapshot);
+  if(!operatorCurrent?.())return null;
+  const trace=captureBoundedNativeLogicalOmissionTranscript(page,snapshot.list,OPS),states=selectedAdaptiveShowStates(snapshot.list,OPS,chosen);
+  if(!trace||trace.modes.length||!states)return null;
+  const fonts=[],rows=[];
+  for(const index of chosen){
+   const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
+   if(!show?.eligible||state?.ink!=='#000000'||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
+   const traits=pdfFontTraits(font);if(typeof traits.italic!=='boolean'||typeof traits.bold!=='boolean')return null;
+   fonts.push({font,alias:state.font,name:font.name,missingFile:font.missingFile,traits});
+   rows.push(Object.freeze({index,text:show.text,ink:state.ink,...traits,renderedFont:state.font}));
+  }
+  let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
+  return active()?Object.freeze({roles:Object.freeze(rows),current:active,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}
+
 // The caller owns the actual native source extraction and source/target
 // lease. This independently reopens the same original bytes only for raw
 // dictionary/operand evidence, not a PDF raster or another source selection.

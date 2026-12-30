@@ -4,11 +4,15 @@
 import {PDFDocument,PDFName,PDFDict,PDFRawStream,PDFRef} from 'pdf-lib';
 import {findCaptionSpace} from './supply-labels.mjs';
 const N=PDFName.of;
-const records=Object.freeze([Object.freeze({width:517,height:253,rawSHA:'06af07d25553da98b33f5a28df06840afad8091e5aafa1377beef2c844d14ca8',rows:Object.freeze([
+const wordmarkRows=Object.freeze([
  Object.freeze({source:'Foamtec International',translation:'豐美國際',ink:'#005e94'}),
  Object.freeze({source:'Wilshire Contamination Control Division',translation:'Wilshire 污染管制部',ink:'#141414'}),
  Object.freeze({source:'cleaning critical surfaces',translation:'清潔關鍵表面',ink:'#005e94'})
-])})]);
+]);
+const records=Object.freeze([
+ Object.freeze({width:517,height:253,rawSHA:'06af07d25553da98b33f5a28df06840afad8091e5aafa1377beef2c844d14ca8',rows:wordmarkRows}),
+ Object.freeze({width:354,height:172,rawSHA:'a14598c18af2cadfe47913281f42ce2aaa637991b7ef6787c142f090dc212eb5',rows:wordmarkRows})
+]);
 const docs=new WeakMap();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
 const boxOK=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];

@@ -808,6 +808,21 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
 // the actual selectable placed rows account for every matching source
 // occurrence. Duplicate native source labels cannot erase each other's
 // unresolved physical report.
+const visualHiddenSourceRecords=new WeakMap();
+// The layout caller reaches this only after its existing original-vs-text-
+// free local source crop proves that an independently extracted native
+// owner has no visible ink under the original image. It is not a paint
+// receipt: preserve the reading and do not paint an invisible source.
+export function bindVisualHiddenSourceRecord({record,section,unit,ordinal,current}={}){
+ try{
+  if(!record||record.state!=='not-visible'||record.page!==section?.p||record.rowId!==ordinal||!Number.isSafeInteger(ordinal)||ordinal<0||section.units?.[ordinal]!==unit||unit.orig!==record.source||unit.tr!==record.translation||typeof current!=='function'||current()!==true)return false;
+  const {source,translation,page}=record;let valid=true;
+  visualHiddenSourceRecords.set(record,{section,ordinal,unit,current:()=>{try{return valid=valid&&current()===true&&section.units[ordinal]===unit&&unit.orig===source&&unit.tr===translation&&record.source===source&&record.translation===translation&&record.page===page&&record.rowId===ordinal&&record.state==='not-visible';}catch{return valid=false;}}});return true;
+ }catch{return false;}
+}
+function currentHiddenVisualSource(record,section,ordinal,body){
+ const r=visualHiddenSourceRecords.get(record);return r?.section===section&&r.ordinal===ordinal&&r.unit===section.units[ordinal]&&body.unresolved?.[ordinal]!==true&&body.lines[ordinal]===record.source&&body.result[ordinal]===record.translation&&r.current()===true;
+}
 export function currentVisualDraftReport({section,body,rows,layout,overflow,page}={}){
  const sourceCounts=new Map(),targets=new Map();
  for(const u of section?.units??[])if(typeof u.orig==='string')sourceCounts.set(u.orig,(sourceCounts.get(u.orig)??0)+1);
@@ -842,6 +857,7 @@ export function currentVisualDraftReport({section,body,rows,layout,overflow,page
   for(const [i,source] of body.lines.entries()){
    const translation=body.result[i];
    if(source!==section.units[i]?.orig||typeof translation!=='string'||! /\p{Script=Han}/u.test(translation)||norm(source)===norm(translation)||covered.has(i))continue;
+   if(result.layout.some(r=>currentHiddenVisualSource(r,section,i,body)))continue;
    if(result.overflow.some(r=>r.page===page&&r.source===source&&r.translation===translation))continue;
    const visible=result.layout.some(r=>r.page===page&&r.source===source&&r.translation===translation&&r.state==='preview-only');
    const pending={page,source,translation,state:visible?'search-pending':'output-reading-pending',reason:visible?'原位可見中文已顯示，搜尋位置尚待核對。':'實際匯出頁面尚未確認此中文原位。',saveVerified:false};

@@ -835,3 +835,10 @@ test('background batch retains two independently busy source workers across four
  assert.ok((await Promise.all([page(3),page(4)])).every(f=>f?.current()));assert.deepEqual(work,[[1,1],[2,2],[1,3],[2,4]]);assert.equal(closed,0);await scope.finishBackgroundPdfVisualBatch(batch);assert.deepEqual([opened,closed,active],[2,2,0]);
  assert.ok([1,2,3,4].every(p=>scope.readBackgroundPdfVisualPage(job,p)?.current()));assert.equal(await page(1),null);
 });
+test('a real occluded source owner is visible-completion neutral, never a painted row, and cannot cover an equal foreign source',async()=>{
+ const {currentVisualDraftReport,bindVisualHiddenSourceRecord}=await import('../src/pdf-preview-scope.mjs'),body={lines:['Hidden label','Hidden label'],result:['隱藏標籤','另一標籤'],unresolved:[false,false]},section={p:1,units:body.lines.map((orig,i)=>({orig,tr:body.result[i]}))};
+ const r={page:1,state:'not-visible',rowId:0,source:'Hidden label',translation:'隱藏標籤'},run=layout=>currentVisualDraftReport({section,body,rows:[],layout,overflow:[],page:1});
+ assert.equal(run([r]).overflow.length,2);let live=true;assert.equal(bindVisualHiddenSourceRecord({record:r,section,unit:section.units[0],ordinal:0,current:()=>live}),true);
+ assert.deepEqual(run([r]).overflow.map(x=>x.translation),['另一標籤']);assert.equal(run([structuredClone(r)]).overflow.length,2);
+ body.unresolved[0]=true;assert.equal(run([r]).overflow.length,2);body.unresolved[0]=false;live=false;assert.equal(run([r]).overflow.length,2);
+});

@@ -182,3 +182,21 @@ test('local raw line resolver accepts only private current exact multi-item memb
  assert.equal(resolveLocalNativeLineMembership({...args,ordinal:1}),null);
  raw.items[1].str='changed';assert.equal(result.current(),false);
 });
+
+test('ordinary white paragraph uses real canvas source and target pixels and rejects foreign, nonwhite backing, colored source and stale host',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas'),{verifyOrdinaryWhiteParagraphPixels,ordinaryWhiteParagraphCandidates}=await import('../src/pdf-local-multiline-preview.mjs'),width=200,height=46;
+ const raster=(rows,col='#000')=>{const c=createCanvas(width,height),g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,width,height);g.font='16px sans-serif';g.fillStyle=col;for(const [t,x,y] of rows)g.fillText(t,x,y);return g.getImageData(0,0,width,height).data;};
+ const sourceLines=[[0,0,200,23],[0,23,200,46]],targetLines=sourceLines,original=raster([['Step 12: clean',3,18],['continue',18,41]]),target=raster([['步驟 12：清潔',3,18],['繼續',18,41]]),clean=raster([]),host=original.slice(),args={original,host,clean,width,height,sourceLines,target,targetLines};
+ assert.ok(verifyOrdinaryWhiteParagraphPixels(args));
+ const dirty=clean.slice();dirty[0]=254;assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,clean:dirty}),null);
+ const stale=host.slice();stale[4]=0;assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,host:stale}),null);
+ const colored=raster([['Step 12: clean',3,18],['continue',18,41]],'#ff0000');assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,original:colored,host:colored}),null);
+ assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,protectedBoxes:[[0,0,160,23]]}),null);
+ assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,target:clean}),null);
+ assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,targetLines:[[0,0,4,23],[0,23,4,46]]}),null);
+ assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,sourceLines:[[0,0,200,30],[0,0,200,46]]}),null);
+ const a={ordinal:5,source:'Step 12: remove cover on',unit:{boxes:[{x:58.5,y:599.16,h:12}]}},b={ordinal:6,source:'ESC and clean back',unit:{boxes:[{x:117,y:586.2,h:12}]}};
+ assert.deepEqual(ordinaryWhiteParagraphCandidates([a,b]),[[a,b]]);
+ assert.deepEqual(ordinaryWhiteParagraphCandidates([a,{...b,ordinal:7}]).map(g=>g.length),[1,1]);
+ assert.deepEqual(ordinaryWhiteParagraphCandidates([{...a,source:a.source+'.'},b]).map(g=>g.length),[1,1]);
+});

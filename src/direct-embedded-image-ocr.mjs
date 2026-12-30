@@ -67,6 +67,6 @@ export async function recognizeDirectEmbeddedImages(plan,{readImage,createCanvas
 // has its own disjoint source rectangle, OCR those local image crops, not
 // the already readable native page. Unknown vector/annotation/raster paint
 // cannot be silently skipped or counted as source-complete.
-export function ordinaryRasterOnlyOcrPlan({ordinary,inventory,imageRegions,textRegions}={}){
- return ordinary===true&&inventory?.vector===false&&inventory?.unboundRaster===false&&inventory?.annotation===false&&inventory?.annotationUnknown===false&&inventory?.annotationCount===0&&Array.isArray(imageRegions)&&imageRegions.length>0&&inventory.rasterCount===imageRegions.length&&imageRegions.every(valid)&&Array.isArray(textRegions)&&textRegions.length>0&&textRegions.every(valid)&&imageRegions.every(r=>!textRegions.some(t=>intersects(r,t)));
+export function ordinaryRasterOnlyOcrPlan({ordinary,inventory,imageRegions,textRegions,width,height}={}){
+ return ordinary===true&&inventory?.vector===false&&inventory?.unboundRaster===false&&inventory?.annotation===false&&inventory?.annotationUnknown===false&&inventory?.annotationCount===0&&Array.isArray(imageRegions)&&imageRegions.length>0&&inventory.rasterCount===imageRegions.length&&Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0&&imageRegions.every(r=>valid(r)&&r.w*r.h<=width*height*.92)&&Array.isArray(textRegions)&&textRegions.length>0&&textRegions.every(valid)&&imageRegions.every(r=>!textRegions.some(t=>intersects(r,t)));
 }

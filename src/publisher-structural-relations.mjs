@@ -29,7 +29,7 @@ export function readPublisherStructuralRelation(t,ctx){if(!ctx)return null;let m
  if(t==='Metal Etch Chamber – Pre-Clean'&&ctx.next==='Metal Etch Chamber – Post-Clean')return '金屬蝕刻腔室－清潔前';
  if(t==='Metal Etch Chamber – Post-Clean'&&ctx.prev==='Metal Etch Chamber – Pre-Clean')return '金屬蝕刻腔室－清潔後';
  if(t==='METAL ETCH CHAMBER AFTER'&&ctx.prev==='METAL ETCH CHAMBER BEFORE')return '金屬蝕刻腔室清潔後';
- if(t==='COMPLETED DEGAS CHAMBER SCRUB'&&/^Close Degas Chamber and bring it back to production using AMAT[’']s recommended recovery procedure$/iu.test(ctx.prev??'')&&/^\*Endura[®™]? is a registered trademark of Applied Materials, Inc\.$/iu.test(ctx.next??''))return 'Degas 腔室刷洗完成';
+ if(t==='COMPLETED DEGAS CHAMBER SCRUB'&&/^Close Degas Chamber and bring it back to production using AMAT[’']s recommended recovery procedure$/iu.test(ctx.prev??'')&&/^\*Endura[®™]? is a registered trademark of Applied Materials, Inc\.$/iu.test(ctx.next??''))return '除氣腔室刷洗完成';
  if((m=t.match(/^(TEL Lithius Clean Track) – (COATER|DEVELOPER|BAKE OVEN STACK|PRA ROBOT HANDLER) PM:$/u)))return m[1]+'－'+telParts[m[2]]+'保養：';
  if((m=t.match(/^(TEL Lithius Cleantrack) (Developer PM|BakeOven Stack PM|Exterior Clean) uses (MiraWIPE) lightly dampened with DI Water only\. Please view video link on how to properly lightly dampen (25pk) (MiraWIPE) with DI Water[.]$/u))){const task={'Developer PM':'顯影機保養','BakeOven Stack PM':'烘箱堆疊模組保養','Exterior Clean':'外部清潔'}[m[2]];return m[1]+' '+task+'只使用去離子水稍微沾濕的 '+m[3]+' 高纖無塵布。請觀看影片連結，了解如何正確使用去離子水將 '+m[4]+' '+m[5]+' 高纖無塵布稍微沾濕。';}
  if(/^TO EFFECTIVELY REMOVE PARTICLE DEFECTS FROM DEGAS CHAMBER$/u.test(t))return '有效清除 Degas 腔室內造成粒子缺陷的微粒。';

@@ -117,6 +117,7 @@ import {readVectorGraphicOwner,readVectorGraphicSourceReason} from './graphic-ve
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview,verifiedGraphicProcedureDraftCurrent,graphicDraftBindingObservation,graphicDraftPhysicalObservation} from './graphic-draft-preview.mjs';
 import {prepareOwnedOcrContextReadings} from './ocr-closed-context.mjs';
 import {openEngine,createAuxiliaryEngine} from './engine.mjs';
+import {runDocumentWork,createSharedModelDispatch} from './multi-document-work.mjs';
 import {createRawFigureJob,closeRawFigureJob,beginRawFigureCandidate,finishRawFigureCandidate} from './raw-figure-model-candidate.mjs';
 import {openPackagedEngine,waitForVisualReusePackage} from './embedded-model-package.mjs';
 import {runOrderedInference,SecondaryInferenceError,allowAuxiliaryInference} from './ordered-inference.mjs';
@@ -305,6 +306,11 @@ function fillBundledReference(){
 }
 fillBundledReference();
 const LIMIT=6;
+const bodyWorkOwners=new Set();
+const documentWorkActive=j=>bodyWorkOwners.has(j)||running===j;
+let multiBodyTransport=null,independentBatchExport=null,earlyVisualExportBusy=false;
+const dispatchDocumentModel=(work,signal)=>multiBodyTransport?multiBodyTransport(work,signal):work();
+const documentResourceOptions=(rows)=>({cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,bytes:rows.reduce((n,j)=>n+(j.file??j).size,0)});
 let pendingImagePrefetch=null;
 const activeDocumentOCR=new WeakMap();
 let standaloneRegionSelection=null;
@@ -1584,7 +1590,7 @@ async function saveRepeat(j,{fromSnapshot=false}={}){
  }catch{return false;}
 }
 function documentSaveAvailable(job){
- return !loading&&!queuedExport&&(!running||!!activeBatch)&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job));
+ return !loading&&!queuedExport&&(typeof independentBatchExport==='undefined'||!independentBatchExport)&&(!running||!!activeBatch)&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job));
 }
 // The batch owns its entire lifetime, including early memory learning and
 // final history. A ready Save may queue, but never starts another writer.
@@ -1600,8 +1606,10 @@ async function reserveDocumentExport(observe=()=>{}){
  }catch{observe('intent-generation-held');return null;}
  let valid=true;
  const sourceCurrent=()=>{try{return valid=valid&&(!batch||!cancelled)&&current===job&&jobs.includes(job)&&job.doc===doc&&nativeSelectionEpoch===epoch&&readyDocument(job)&&(!syntheticPublic||syntheticFixtureCurrent(job))&&(!generation||generation.current())&&outputCoverageCurrent(context,doc,job.sections,job.imageSections,coverageRevision(job));}catch{return valid=false;}};
- const intent=Object.freeze({batch,job,doc,epoch,generation,context,current:()=>sourceCurrent()&&loading&&!running&&!activeBatch});
+ const independent=Boolean(batch?.multiDocument&&!doc.renderComparison&&!documentWorkActive(job));
+ const intent=Object.freeze({batch,job,doc,epoch,generation,context,independent,current:()=>sourceCurrent()&&(independent?independentBatchExport===intent&&!documentWorkActive(job):loading&&!running&&!activeBatch)});
  if(!sourceCurrent()){observe('intent-source-held');return null;}
+ if(independent){if(independentBatchExport){observe('intent-busy-held');return null;}independentBatchExport=intent;observe('intent-acquired');return intent;}
  if(!batch){if(running||loading){observe('intent-busy-held');return null;}loading=true;observe('intent-acquired');return intent;}
  queuedExport=intent;let acquired=false;
  try{
@@ -1646,7 +1654,7 @@ function setButtons(){
   $('workspace-save').disabled=syntheticPublic||loading||!!running||!!activeBatch||!jobs.length;$('workspace-open').disabled=syntheticPublic||loading||!!running||!!activeBatch;
   if(current?.lazyDraftPrior&&!loading&&!running&&!activeBatch&&!regionBusy)$('save').disabled=false;
   if(current?.earlyDraft&&!current.doc&&!loading&&!current.earlyDraft.current()&&!current.earlyDraft.materializing){closeComparison();void materializeEarlyDraft(current,1);return;}
-  if(current?.earlyDraft&&!current.doc&&!loading){$('document-actions').hidden=false;$('pdf-compare-open').hidden=false;$('pdf-compare-open').disabled=false;$('save').disabled=false;$('reading').disabled=false;$('region-mode').hidden=false;$('region-mode').disabled=false;$('workspace-save').disabled=false;}
+  if(current?.earlyDraft&&!current.doc&&!loading){$('document-actions').hidden=false;$('pdf-compare-open').hidden=false;$('pdf-compare-open').disabled=false;$('save').disabled=earlyVisualExportBusy||Boolean(activeBatch&&(!activeBatch.multiDocument||current.earlyDraft.prior.completedFramePages?.length!==current.earlyDraft.prior.body.length));$('reading').disabled=false;$('region-mode').hidden=false;$('region-mode').disabled=false;$('workspace-save').disabled=false;}
   refreshMemory();
   syncSavedResults();
   refreshLearning();
@@ -1660,7 +1668,7 @@ function showQueue(){
     const b=document.createElement('button');b.type='button';b.className='doc-tab';b.dataset.job=j.id;b.setAttribute('aria-pressed',String(current===j));
     const ready=Boolean(j.earlyDraft)||!awaitingImages(j)&&(finished(j)||ocrReady(j));
     b.dataset.reviewedTerms=String(j.reviewedTerms?.size??0);
-    b.dataset.stage=ready?'ready':'pending';
+    b.dataset.stage=ready?'ready':'pending';b.dataset.processing=j.error?'error':j.opening?'opening':documentWorkActive(j)?'working':ready?'ready':'waiting';
     const recognized=j.doc?.publicManual;
     if(recognized)b.dataset.publicManual=recognized.id;
     if(j.publicResultRevision)b.dataset.publicResult=j.publicResultRevision;
@@ -1671,8 +1679,8 @@ function showQueue(){
     if(j.doc?.lazyNativeGeometry)b.dataset.nativeHydratedPages=String(j.doc.sections.filter(s=>j.doc.nativePageHydrated(s.p)).length);
     if(j.reviewedPhotoOnly?.size)b.dataset.photoOnly=String(j.reviewedPhotoOnly.size);
     const draft=j.incomplete||j.protected||j.overflow?.length||j.sections.some(s=>s.review)||j.imageSections?.some(keepImageReading);
-    const activity=j.error?'無法讀取':j===running?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
-    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??'?');if(recognized)b.title='已配對：'+recognized.title;
+    const activity=j.error?'無法讀取':j.translationError?'待繼續':documentWorkActive(j)?'處理中':awaitingImages(j)?'等待辨識圖片':ready?(draft?'草稿待校對':'譯稿可預覽'):j.doc?.hasEnglish===false?'掃描檔':'等待';
+    b.textContent=j.file.name+' · '+activity+' '+j.sections.length+'/'+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??'?');if(j.translationError)b.title='尚未完成：'+j.translationError;else if(recognized)b.title='已配對：'+recognized.title;
     b.addEventListener('click',()=>{current=j;redraw();openPdfPreview(j,{automatic:true,background:false});});
     const x=document.createElement('button');x.className='remove';x.type='button';x.setAttribute('aria-label','移除 '+j.file.name);x.disabled=loading||!!running||!!activeBatch;x.textContent='移除';x.onclick=()=>{publicCatalog.forget(j.doc?.sections);jobs=jobs.filter(k=>k!==j);if(current===j)current=jobs[0]??null;redraw();};
     li.append(b,x);buttons.push(li);
@@ -2659,7 +2667,7 @@ function liveReader(j,{sync=false,force=false,row=null,page=null,scan=null}={}){
    if(!r.ledger)throw Error('source ledger unavailable');
    liveReaderLedgers.set(j,r);sync=true;
   }
-  if(sync&&!r.ledger.sync(j.sections,j.imageSections,revision,running===j))throw Error('source ledger stale');
+  if(sync&&!r.ledger.sync(j.sections,j.imageSections,revision,documentWorkActive(j)))throw Error('source ledger stale');
   if(row&&!r.ledger.row(...row,revision))throw Error('source row stale');
   if(scan)r.ledger.recordGraphicScan(...scan,revision);
   if(page!==null&&!r.ledger.refreshPage(page,j.sections[page],j.imageSections?.[page],revision))throw Error('source page stale');
@@ -3657,7 +3665,7 @@ const syncNativeSelection=createNativeWorkerSelectionTracker(previous=>{
   delete $('count').dataset.liveReaderCoverage;delete $('count').dataset.currentNativePageCompletion;delete $('count').dataset.nativeDocumentPlacement;delete $('pdf-compare-stage').dataset.currentNativePageCompletion;const n=$('native-placement-progress');if(n)n.textContent='';liveReaderOutput().textContent='';
   previous?.doc?.cancelNativeWorkerReview?.();
   nativePdfWorker?.discardPrepared?.();
-  stopDocumentOCR(previous);
+  if(!activeBatch?.multiDocument)stopDocumentOCR(previous);
   delete $('progress').dataset.ocrPhase0;delete $('progress').dataset.ocrPhase1;
   delete $('progress').dataset.ocrWork;delete $('progress').dataset.ocrLanes;delete $('progress').dataset.ocrPipelineTiming;
 });
@@ -3807,7 +3815,7 @@ async function translateOnDemand(text,signal,provenance,rawFigureAttempt=null){
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
   const engine=await ensureEngine();
   if(signal?.aborted)throw new DOMException('已暫停','AbortError');
-  try{return await engine.translate(text,{signal,provenance,...(rawFigureAttempt?{rawFigureAttempt}:{})});}
+  try{return await dispatchDocumentModel(()=>engine.translate(text,{signal,provenance,...(rawFigureAttempt?{rawFigureAttempt}:{})}),signal);}
   catch(error){
    if(!signal?.aborted&&['transport','runtime-state','timeout'].includes(engineErrorKind(error))&&session===engine){try{engine.close?.();}catch{}session=null;recordEngineDiagnostic('inference',error,'manual-retry-needed');}
    throw error;
@@ -4035,9 +4043,10 @@ async function openEarlyDraftPreview(j,page=1){
 // existing live source route. Any held page falls back to ordinary handling.
 async function downloadEarlyCompletedVisualDraft(j){
  const entry=j?.earlyDraft,prior=entry?.prior,count=prior?.body.length;
- if(fullSopOffline||syntheticPublic||__LITE__||loading||running||activeBatch||j!==current||j.doc||!entry?.current()||!Number.isSafeInteger(count)||count<1||count>24||prior.completedFramePages?.length!==count||prior.images.some(r=>r.publicImageSourceReadings?.length)||prior.body.some(r=>r.nativeLabelReadings?.length||r.nativeStepReadings?.length))return false;
- const epoch=nativeSelectionEpoch,live=()=>j===current&&j.earlyDraft===entry&&!j.doc&&entry.current()&&jobs.includes(j)&&nativeSelectionEpoch===epoch&&!running&&!activeBatch&&!cancelled;
- loading=true;setButtons();
+ const independent=Boolean(activeBatch?.multiDocument&&!documentWorkActive(j));
+ if(fullSopOffline||syntheticPublic||__LITE__||loading||earlyVisualExportBusy||(!independent&&(running||activeBatch))||j!==current||j.doc||!entry?.current()||!Number.isSafeInteger(count)||count<1||count>24||prior.completedFramePages?.length!==count||prior.images.some(r=>r.publicImageSourceReadings?.length)||prior.body.some(r=>r.nativeLabelReadings?.length||r.nativeStepReadings?.length))return false;
+ const epoch=nativeSelectionEpoch,live=()=>j===current&&j.earlyDraft===entry&&!j.doc&&entry.current()&&jobs.includes(j)&&nativeSelectionEpoch===epoch&&(independent?!documentWorkActive(j):!running&&!activeBatch)&&!cancelled;
+ earlyVisualExportBusy=true;if(!independent)loading=true;setButtons();
  try{
   if(!live())return false;const {readBundledCompletedVisualFrame}=await import('./reviewed-results-pack.mjs'),frames=[];let sourceSHA;
   for(let page=1;page<=count;page++){
@@ -4051,7 +4060,7 @@ async function downloadEarlyCompletedVisualDraft(j){
   if(draft?.visualDraft!==true||draft.saveVerified!==false||!live())return false;
   save(new Blob([draft.bytes],{type:'application/pdf'}),translatedName(j.file,'_繁中_原位視覺草稿.pdf'));
   status('已匯出同一原稿已完成的原位視覺草稿；有位置證據的文字可搜尋，頁面為影像、非原生可編輯 PDF。維修仍須核對核准原文。');return true;
- }catch{return false;}finally{loading=false;setButtons();}
+ }catch{return false;}finally{earlyVisualExportBusy=false;if(!independent)loading=false;setButtons();}
 }
 // Only an incomplete archive needs live source hydration. The already
 // displayed bitmap remains a draft (not a native Save proof) while remaining
@@ -4077,11 +4086,11 @@ async function materializeEarlyDraft(j,page=1,{openPreview=true,preserveCurrentP
 }
 async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary='',repairs=[],automatic=false,fullSopPage=0,nativeHostPreview=null,resume=null){
   if(!fullSopOffline)await historyBootstrap;
-  const j=resume?.job??{id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};j.ordinaryVisualStartedAt??=performance.now();if(!resume)jobs.push(j);
+  const j=resume?.job??{id:String(++seq),file,sections:[],glossary,fullSopPage:fullSopPage||null};j.ordinaryVisualStartedAt??=performance.now();j.opening=true;if(!resume)jobs.push(j);
   let rawUpload=resume?.rawUpload??null;
   let provePublicResult;
   if(!current){current=j;syncNativeSelection(current);}
-  status('讀取 '+file.name+'…');
+  status('讀取 '+file.name+'…');if(!resume&&loading&&!fullSopOffline)showQueue();
   try{
     if(!resume&&!__LITE__&&!fullSopOffline&&!syntheticPublic&&automatic&&!nativeHostPreview&&file.name.toLowerCase().endsWith('.pdf')&&$('profile').value==='auto'&&$('terms').value===defaultTerms('auto')&&!corrections.length&&(!memoryOption.checkbox.checked||hasOnlyBundledVerifiedContextualMemory(automaticMemory))){
      const raw=await prepareDeferredPdfUpload(file);rawUpload=raw?.token??null;
@@ -4506,7 +4515,7 @@ async function addOne(file,receipt=[],glossary='',imageSections=[],imageGlossary
     j.imageGlossary=imageGlossary;
     if(repairs.length&&!j.doc.regionCanvas)throw Error('框選補譯只支援 PDF。');
     j.repairs=repairNotes(repairs.length?repairs:j.pageReuse?.repairs??[],j.doc.sections.length);
-  }catch(e){j.error=e.message;j.doc=null;}
+  }catch(e){j.error=e.message;j.doc=null;}finally{j.opening=false;}
   return j;
 }
 async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
@@ -4518,17 +4527,17 @@ async function addFiles(files,{fullSopPage=0,nativeHostPreview=null}={}){
   loading=true;setButtons();
   const added=[];
   const automatic=!fullSopOffline&&$('auto-start').checked&&!$('page-step').checked;
-  try{for(const f of files)added.push(await addOne(f,[], '',[], '',[],automatic,fullSopPage,nativeHostPreview));}
+  try{const input=Array.from(files);if(input.length>1&&!fullSopOffline&&!syntheticPublic&&!nativeHostPreview){const results=await runDocumentWork(input,{...documentResourceOptions(input),work:async f=>{const job=await addOne(f,[], '',[], '',[],automatic,fullSopPage,nativeHostPreview);showQueue();return job;}});added.push(...results);}else for(const f of input)added.push(await addOne(f,[], '',[], '',[],automatic,fullSopPage,nativeHostPreview));}
   finally{loading=false;redraw();}
-  if(added.some(j=>j.doc||j.earlyDraft)&&(!current?.doc||$('auto-start').checked&&!$('page-step').checked)){current=added.find(j=>j.doc||j.earlyDraft);redraw();}
+  if(added.some(j=>j.doc||j.earlyDraft)&&(!current||current.error||!added.includes(current)&&$('auto-start').checked&&!$('page-step').checked)){current=added.find(j=>j.doc||j.earlyDraft);redraw();}
   if(current?.earlyDraft&&!current.doc){status('已直接沿用內建同版正文與圖字草稿，未重新翻譯或辨識。');void openEarlyDraftPreview(current);if(!added.some(j=>j.doc))return;}
   // Loading a second automatic PDF may have completed while the old job
   // still owned preparation. After selection sync invalidates that job,
   // offer the newly selected source-bound, byte-free worker before body work.
   if(automatic&&$('auto-start').checked&&!$('page-step').checked&&added.includes(current))current?.doc?.prepareSelectedNativeSave?.();
   if(added.some(j=>j.error)){
-    status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),true);
-  }else{const count=added.reduce((a,j)=>a+j.doc.sections.length,0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}
+    status(added.filter(j=>j.error).map(j=>j.file.name+'：'+j.error).join('；'),!added.some(j=>j.doc||j.earlyDraft));
+  }else{const count=added.reduce((a,j)=>a+(j.doc?.sections.length??j.earlyDraft?.prior.body.length??0),0);status('讀到 '+added.length+' 份、'+count+' 個頁面／區塊。'+(session?'可以開始。':'先比對已驗詞句，有新內容才啟動本機翻譯引擎。'));}
   if(fullSopOffline)return added[0]??null;
   if(!$('auto-start').checked||$('page-step').checked||!added.some(j=>j.doc))return;
   const eligible=added.filter(j=>j.doc);
@@ -4861,7 +4870,7 @@ async function runBatch(eligible){
   if(loading||running||activeBatch)return;
   for(const job of eligible){if(job.doc?.lazyNativeGeometry&&(!finished(job)||awaitingImages(job))&&!await job.doc.hydrateAllNativePages())return;if(job.doc?.renderComparison)await flushCommittedContextualPages(job);}
   if(loading||running||activeBatch)return;
-  let releaseBatch;const batchToken={completed:false,success:false,done:new Promise(resolve=>{releaseBatch=resolve;})};activeBatch=batchToken;
+  let releaseBatch;const batchToken={multiDocument:(eligible.length>1||jobs.some(j=>j.earlyDraft&&!eligible.includes(j)))&&!fullSopOffline&&!syntheticPublic&&!$('page-step').checked,completed:false,success:false,done:new Promise(resolve=>{releaseBatch=resolve;})};activeBatch=batchToken;
   try{
   setButtons();
   for(const job of eligible)if(job.doc&&(!finished(job)||awaitingImages(job)))refreshDocumentCatalog(job);
@@ -4869,7 +4878,7 @@ async function runBatch(eligible){
   cancelled=false;
   const selectedAtStart=current;
   for(const job of eligible){job.localObservedDraftHits=0;job.localDraftRetentionHeld=false;job.associationBatchTerminal=null;job.automaticBatchSummary=null;job.contextualBatchSummary=null;job.postBodyAftercare=null;if(job===current)delete $('progress').dataset.associationBatchTerminal;job.ocrWork=createImageRecognitionCounter();startImagePipelineTiming(job);if(job===current)$('progress').dataset.ocrWork=JSON.stringify(job.ocrWork.snapshot());}
-  const j=chooseBatchImagePrefetchOwner(eligible,selectedAtStart,{enabled:!__LITE__,onePage:$('page-step').checked,finished,awaitingImages});
+  const j=chooseBatchImagePrefetchOwner(eligible,selectedAtStart,{enabled:!__LITE__&&!batchToken.multiDocument,onePage:$('page-step').checked,finished,awaitingImages});
   const stamp=j&&activeGlossary(j);
   const usePrefetch=!!j;
   const first=usePrefetch&&j.imageGlossary===stamp?j.imageSections.length+1:1;
@@ -4931,8 +4940,8 @@ async function runBatch(eligible){
       if(!cancelled&&!$('page-step').checked)
        for(const job of eligible){if(cancelled)break;if(job.doc?.renderComparison)await aftercarePhase(job,'bodyLearning',()=>learnCommittedOnce(job));}
     })().then(()=>({ok:true}),error=>({ok:false,error}));
-    if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const job of eligible.filter(awaitingImages)){
-      if(job===selectedAtStart&&current!==job)continue;
+    if($('status').dataset.bad!=='true'&&!cancelled&&!$('page-step').checked)for(const job of eligible.filter(job=>!job.translationError&&awaitingImages(job))){
+      if(!batchToken.multiDocument&&job===selectedAtStart&&current!==job)continue;
       await aftercarePhase(job,'figureConsume',()=>translateImages(job,job===j?prefetch:null));
       if(cancelled||$('status').dataset.bad==='true')break;
     }
@@ -4972,7 +4981,7 @@ async function runBatch(eligible){
   batchToken.success=!cancelled&&$('status').dataset.bad!=='true';
   }finally{
    batchToken.completed=true;
-   try{if(activeBatch===batchToken&&queuedExport?.batch!==batchToken){activeBatch=null;redraw();void retrySettledEvidence();}}
+   try{if(activeBatch===batchToken&&queuedExport?.batch!==batchToken){activeBatch=null;redraw();if(batchToken.multiDocument&&current?.earlyDraft&&!current.doc)schedulePartialEarlyDraft(current);void retrySettledEvidence();}}
    finally{releaseBatch();}
   }
 }
@@ -5334,7 +5343,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   if(!pending.length)return;
   cancelled=false;halt=new AbortController();
   const signal=halt.signal;
-  let extra=null,extraSession,extraUnavailable=false,ownerModelBatch=null,beforeFreshBodyProvider=null;
+  const multi=Boolean(bodyFigureBatch?.multiDocument&&pending.length>1&&!focusPage&&!one);
+  if(multi)multiBodyTransport=createSharedModelDispatch();
+  const processDocument=async j=>{
+  delete j.translationError;
+  let extra=null,extraSession,extraUnavailable=multi,ownerModelBatch=null,beforeFreshBodyProvider=null;
   const releaseExtra=()=>{extra?.close();extra=null;extraSession=null;};
   signal.addEventListener('abort',releaseExtra,{once:true});
   async function translateDraft(text,lane,provenance){
@@ -5354,22 +5367,22 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
     throw new SecondaryInferenceError('本機第二引擎不可用，改由主要引擎接手。',{cause:error});
    }
   }
+  bodyWorkOwners.add(j);running??=j;
   try{
-    for(const j of pending){
       beforeFreshBodyProvider=null;
       if(syntheticPublic&&!publicSyntheticCurrent(j.syntheticBinding))throw Error('Synthetic reviewer fixture held');
       const stamp=activeGlossary(j);
-      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.batchMemoryHits=0;j.autoProposals=newAutomaticBatchProposals();j.automaticBatchSummary=null;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.paperSafetyProvisional=false;j.compareExport=null;closeComparison();}
-      j.glossary=stamp;running=j;
-      $('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries??0);
+      if(j.sections.length&&j.glossary!==stamp){j.sections=[];j.reviewedAtlas=null;j.memoryHits=0;j.autoMemoryHits=0;j.batchMemoryHits=0;j.autoProposals=newAutomaticBatchProposals();j.automaticBatchSummary=null;j.procedureHits=0;j.keptOriginalByPage=[];j.overflow=[];j.layout=[];j.protected=0;j.incomplete=0;j.paperSafetyProvisional=false;j.compareExport=null;if(current===j)closeComparison();}
+      j.glossary=stamp;
+      if(current===j){$('progress').dataset.avoidedAnchorRetries=String(j.avoidedAnchorRetries??0);
       $('progress').dataset.autoMemoryHits=String(j.autoMemoryHits??0);
-      $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';redraw();
+      $('progress').dataset.reusedBody='0';$('progress').dataset.reusedImages='0';}redraw();
       startPublicFor(j);
       queuePublicMaintenance(j);
       const focus=focusPage?sopFocusPageSpan(focusPage,j.doc.sections.length):null;
       if(focusPage&&(!focus||!fullSopOffline||selection.length!==1))throw Error('不適用指定頁處理');
       const stopAt=focus?.stop??(one?Math.min(j.sections.length+1,j.doc.sections.length):j.doc.sections.length);
-      const resourceOptions={pages:stopAt-(focus?.start??j.sections.length),bytes:j.file.size,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,signal};
+      const resourceOptions={pages:stopAt-(focus?.start??j.sections.length),bytes:j.file.size,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,maxWidth:multi?1:undefined,signal};
       const relationScheduler=createAdaptivePageWorkController(resourceOptions),bodyScheduler=createAdaptivePageWorkController(resourceOptions),costCache=new Map();
       // Scheduling reservation from actual native page/figure metadata only.
       // Device type never selects the page width; local model-worker custody
@@ -5379,7 +5392,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const nativeVectorSession=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic;
       const ownerWindow=chooseMozillaOwnerWindow(resourceOptions),ownerScheduler=createAdaptiveMozillaOwnerController({...resourceOptions,owners:j.doc.sections.reduce((n,s)=>n+(s.units?.length??0),0)});
       const canPair=i=>!focus&&!__LITE__&&!one&&i>0&&!!j.doc.renderComparison&&draftWidthAt(i)>1;
-      const canParallelInference=i=>canPair(i)&&!extraUnavailable&&(nativeVectorSession||allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory}));
+      const canParallelInference=i=>canPair(i)&&(nativeVectorSession||!extraUnavailable&&allowAuxiliaryInference({bytes:j.file.size,pages:j.doc.sections.length,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory}));
       const pageRevision=()=>[activeGlossary(j),catalogStamp(j.docConsumables),catalogStamp(j.reviewedTerms),corrections,memoryScopeFor(j),chamberScopeFor(j)];
       const reusesAhead=new Map();
       const batchIndex=syntheticPublic?null:await bundledReviewedPairIndex();
@@ -5402,13 +5415,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const publicTechnical=await publicTechnicalPageFor(j,s,terms,correctionSnapshot);
         const exactScope=fileCorrectionScope(scopeFor(j),j.doc.fileDigest);
         const batchTerms=JSON.stringify([...terms]),batchSession=j.sessionContextualEntries,batchSessionState=JSON.stringify(batchSession??null);
-        const batchSelectionEpoch=nativeSelectionEpoch;
+        const batchSelectionEpoch=nativeSelectionEpoch,bodyDocument=coverageDoc;
+        const selectionCurrent=()=>multi?jobs.includes(j)&&j.doc===bodyDocument:nativeSelectionEpoch===batchSelectionEpoch;
         const batchContextCurrent=()=>{
          const now=coverageRevision(j);
          return j.doc===coverageDoc&&coverageDoc.sections[index]===s&&j.sessionContextualEntries===batchSession&&JSON.stringify(j.sessionContextualEntries??null)===batchSessionState&&
           JSON.stringify([...terms])===batchTerms&&Array.isArray(now)&&Array.isArray(automaticRevision)&&now.length===automaticRevision.length&&now.every((v,k)=>v===automaticRevision[k]);
         };
-        const batchCurrent=()=>!signal.aborted&&!cancelled&&running===j&&batchContextCurrent(); // shared index independently checks complete native geometry/source graph
+        const batchCurrent=()=>!signal.aborted&&!cancelled&&bodyWorkOwners.has(j)&&batchContextCurrent(); // shared index independently checks complete native geometry/source graph
         // Same exact owner-slot presence rule as corrected logical readings:
         // a rejected raw active contextual slot is known, not absent. Never
         // use its refused text or let a stale bundled pair/model replace it.
@@ -5418,7 +5432,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          const active=activePrivateEntriesFor(j),refs=active.slice(),stamp=JSON.stringify(active),ordinal=s.units.indexOf(u),source=u.text;
          let valid=true;const live=()=>{if(!valid)return false;try{
           const now=activePrivateEntriesFor(j);
-          return valid=batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&s.units[ordinal]===u&&u.orig===source&&u.text===source&&
+          return valid=batchCurrent()&&selectionCurrent()&&s.units[ordinal]===u&&u.orig===source&&u.text===source&&
            now===active&&now.length===refs.length&&refs.every((e,i)=>now[i]===e)&&JSON.stringify(now)===stamp&&knownPrivateSlot(u)&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
          }catch{return valid=false;}};
          if(!live())throw Error('已核對句庫來源或詞庫已變動，請重新處理此頁。');
@@ -5429,7 +5443,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const batchOverridden=u=>batchOwnerOverridden(u)||Boolean(sourceConflictFor(u.text,catalog,terms));
         // Only the committed exact pair evidence survives normal batch end.
         // The existing pre-provider lookup still requires the active job.
-        const pairCommitCurrent=u=>jobs.includes(j)&&nativeSelectionEpoch===batchSelectionEpoch&&batchContextCurrent()&&!batchOverridden(u);
+        const pairCommitCurrent=u=>jobs.includes(j)&&selectionCurrent()&&batchContextCurrent()&&!batchOverridden(u);
         const batchReadings=await prepareContextBatchPage(batchIndex,{doc:coverageDoc,units:s.units,current:batchCurrent,terms,context:renderContext,overridden:batchOverridden,observeEligibility:true});
         const recoveredTargets=!syntheticPublic&&alternatePageContext&&memoryOption.checkbox.checked?await prepareReviewedRecoveredNativeTargetPage({doc:coverageDoc,section:s,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current:batchCurrent,blocked:u=>batchOverridden(u)||batchReadings.has(u)}):new Map();
         // Bundled reviewed translations are immutable application data, never
@@ -5469,12 +5483,12 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           await resolveReviewedSourcePage({entries:privateEntriesFor(j),doc:j.doc,section:s,scope:exactScope,terms,options:renderContext,
            overridden:u=>Boolean(catalogConflict(u.text,catalog)??scopedLexicalConflict(u.text,terms[lexicalResolutionKey]))||
             findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null}):null;
-        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
+        return {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,selectionCurrent,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows};
       }
       async function preparePageDraft(index){
         let preflight=preparedDocumentRelations.get(index);preparedDocumentRelations.delete(index);
         if(!preflight?.batchCurrent())preflight=await preparePageRelations(index);
-        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
+        const {s,revision,coverageDoc,automaticRevision,alternatePageContext,officeContext,officeCurrent,glossary,catalogKey,reviewedKey,correctionSnapshot,scope,chamber,catalog,terms,cacheStamp,cache,draftRevisionKey,pageSources,renderContext,maintenance,reviewedMemory,builtIn,publicTechnical,exactScope,batchTerms,batchSession,batchSessionState,batchSelectionEpoch,selectionCurrent,batchContextCurrent,batchCurrent,knownPrivateSlot,knownPrivateHold,batchOwnerOverridden,batchOverridden,pairCommitCurrent,batchReadings,recoveredTargets,publicSeedReadings,bundledBackfillReadings,freshPublicSeed,batchDraft,syntheticTargets,privateRows}=preflight;
         const historicalDraftPage=!syntheticPublic&&!__LITE__&&alternatePageContext?prepareBundledHistoricalDraftPage({doc:coverageDoc,section:s,terms,current:()=>batchCurrent()&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),blocked:batchOverridden,maintenance}):null;
         const historicalDraftReadings=new Map(s.units.flatMap(u=>{const r=historicalDraftPage?.readUnit(u);return r?.current()?[[u,r]]:[];}));
         const recoveredHistoricalOwners=new Map();
@@ -5487,13 +5501,13 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           if(!memoryOption.checkbox.checked||!automaticMemory.length||
              findScopedCorrection(correctionSnapshot,scope,u.text)!==null||findScopedCorrection(correctionSnapshot,exactScope,u.text)!==null)return null;
           if(!syntheticPublic&&coverageDoc.renderComparison&&alternatePageContext&&!batchOverridden(u)){
-           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
            const exact=await lookupVerifiedContextualMemory(stored,{doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceProof:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)},canonical);
            if(exact)return exact;
           }
           if(!automaticReuseSourceEligible(j.automaticScope,u.text)){
            if(syntheticPublic||!readNativeTypedRole(u.text)||batchOverridden(u))return null;
-           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
+           const stored=automaticMemory,ledger=serializeAutomaticMemory(stored),current=()=>batchCurrent()&&selectionCurrent()&&memoryOption.checkbox.checked&&automaticMemory===stored&&serializeAutomaticMemory(stored)===ledger;
            const typed=await prepareNativeTypedOccurrence({doc:coverageDoc,page:s.p,unit:u,profile:j.profile,terms,context:renderContext,sourceContext:alternatePageContext,readRevision:()=>coverageRevision(j),current,blocked:()=>batchOverridden(u)});
            const hit=typed&&lookupNativeTypedOccurrence(stored,typed);return hit&&(canonical===null||hit.text===canonical)?hit:null;
           }
@@ -5584,14 +5598,14 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           p15CursorReading(coverageDoc.fileDigest,s.p,u.text)||opticalPanelLabel(pageSources,u.text)||currentFilenameFooter(j,u,renderContext,s.units.indexOf(u),terms,correctionSnapshot)||
           verifiedInstitutionHeaderLiteral(u.text,{...renderContext,sourceOrdinal:s.units.indexOf(u)});
         const reviewedCompleteAssociations=!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile?
-         prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile:j.profile,scope:j.automaticScope,terms,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch,blocked:logicalGroupSourceBlocked}):null;
+         prepareReviewedCompleteNativeAssociations(coverageDoc,index,{profile:j.profile,scope:j.automaticScope,terms,current:()=>batchContextCurrent()&&selectionCurrent(),blocked:logicalGroupSourceBlocked}):null;
         const paragraphGroups=!syntheticPublic&&!__LITE__&&alternatePageContext?nativeSemanticGroupsForPage(coverageDoc,index,{includeReviewedShortSteps:true}).filter(g=>(g.role==='native-continued-paragraph'&&completeParagraphParts(g.source)||g.role==='native-reviewed-short-step'&&reviewedShortStepTarget(g,coverageDoc,{profile:j.profile,scope:j.automaticScope}))):[],paragraphByUnit=new Map(),paragraphPromises=new Map();
         if(!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile)for(const g of reviewedNativeSingletonGroupsForPage(coverageDoc,index,{profile:j.profile,scope:j.automaticScope}))if(!paragraphGroups.some(other=>other.members.some(m=>m.page===g.members[0].page&&m.ordinal===g.members[0].ordinal)))paragraphGroups.push(g);
         if(reviewedCompleteAssociations)for(const g of reviewedNativeCompleteGroupsForPage(coverageDoc,index,reviewedCompleteAssociations))if(!paragraphGroups.some(other=>other.members.some(m=>g.members.some(n=>n.page===m.page&&n.ordinal===m.ordinal))))paragraphGroups.push(g);
         if(reviewedCompleteAssociations)await preferReviewedNativeCompleteOverlap(coverageDoc,index,paragraphGroups,reviewedCompleteAssociations,async g=>{
          const members=g.members.map(m=>s.units[m.ordinal]),memory=automaticMemory,stamp=serializeAutomaticMemory(memory);
-         const caption=prepareClosedPublisherCaptionGroup({doc:coverageDoc,group:g,context:renderContext,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch})??await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group:g,context:renderContext,terms,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch});
-         const current=()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&automaticMemory===memory&&serializeAutomaticMemory(memory)===stamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j))&&!logicalGroupSourceBlocked(g.source)&&!sourceConflictFor(g.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null&&members.every(u=>u&&!paragraphBlocked(u,caption))&&(!caption||caption.current());
+         const caption=prepareClosedPublisherCaptionGroup({doc:coverageDoc,group:g,context:renderContext,current:()=>batchContextCurrent()&&selectionCurrent()})??await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group:g,context:renderContext,terms,current:()=>batchContextCurrent()&&selectionCurrent()});
+         const current=()=>batchCurrent()&&selectionCurrent()&&automaticMemory===memory&&serializeAutomaticMemory(memory)===stamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j))&&!logicalGroupSourceBlocked(g.source)&&!sourceConflictFor(g.source,catalog,terms)&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null&&members.every(u=>u&&!paragraphBlocked(u,caption))&&(!caption||caption.current());
          if(!current())return false;
          for(const unit of members){
           const source=unit.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);
@@ -5603,7 +5617,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         });
         const paragraphMemory=paragraphGroups.length?automaticMemory:null,paragraphMemoryStamp=paragraphMemory?serializeAutomaticMemory(paragraphMemory):null;
         for(const g of paragraphGroups){
-         const members=g.members.map(m=>s.units[m.ordinal]),caption=prepareClosedPublisherCaptionGroup({doc:coverageDoc,group:g,context:renderContext,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch})??await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group:g,context:renderContext,terms,current:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch});
+         const members=g.members.map(m=>s.units[m.ordinal]),caption=prepareClosedPublisherCaptionGroup({doc:coverageDoc,group:g,context:renderContext,current:()=>batchContextCurrent()&&selectionCurrent()})??await prepareReviewedClosedFragmentGroup({doc:coverageDoc,group:g,context:renderContext,terms,current:()=>batchContextCurrent()&&selectionCurrent()});
          if(g.members.some(m=>m.page!==s.p)||members.some(u=>!u||paragraphBlocked(u,caption))||sourceConflictFor(g.source,catalog,terms))continue;
          const shortCurrent=['native-reviewed-short-step','native-reviewed-singleton'].includes(g.role)||g.role==='native-reviewed-complete-reading'?()=>!logicalGroupSourceBlocked(g.source)&&members.every(u=>!logicalGroupSourceBlocked(u.text))&&findScopedCorrection(correctionSnapshot,scope,g.source)===null&&findScopedCorrection(correctionSnapshot,exactScope,g.source)===null:null;
          if(shortCurrent&&!shortCurrent())continue;
@@ -5613,15 +5627,15 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const rawMemory=rawEnabled?automaticMemory:null,rawMemoryStamp=rawEnabled?serializeAutomaticMemory(rawMemory):null;
         const rawReconstructedDrafts=rawEnabled?
          await prepareReconstructedBodyOwnerDrafts({doc:coverageDoc,section:s,terms,profile:j.profile,
-          current:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&automaticMemory===rawMemory&&serializeAutomaticMemory(rawMemory)===rawMemoryStamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
+          current:()=>batchCurrent()&&selectionCurrent()&&automaticMemory===rawMemory&&serializeAutomaticMemory(rawMemory)===rawMemoryStamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
           blocked:(u,source)=>!!(paragraphByUnit.has(u)||splitClipOwners.has(u)||paragraphBlocked(u)||batchOwnerOverridden(u)||logicalGroupSourceBlocked(source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null),
           established:async u=>{const source=u.text,parts=(source.length>550?completeParagraphSentences(source):null)??splitLong(source);if(await nativeParagraphMemberEstablished(source,terms,renderContext))return true;if(parts.length<2)return false;for(const part of parts)if(!await nativeParagraphMemberEstablished(part,terms,renderContext))return false;return true;},
           automatic:async u=>Boolean(await currentAutomaticHit(u))}):new Map();
         const rawFullEnabled=!syntheticPublic&&!__LITE__&&alternatePageContext&&scopeFor(j)===j.profile&&(coverageDoc.publicReconstructedBodyReadingAt?.(s.p)?.hasFullRawOwnerGroups===true||hasCurrentClosedNativeWholeRecipe(s));
         const rawFullMemory=rawFullEnabled?automaticMemory:null,rawFullStamp=rawFullEnabled?serializeAutomaticMemory(rawFullMemory):null;
-        const rawFullContextCurrent=()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&automaticMemory===rawFullMemory&&serializeAutomaticMemory(rawFullMemory)===rawFullStamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
+        const rawFullContextCurrent=()=>batchContextCurrent()&&selectionCurrent()&&automaticMemory===rawFullMemory&&serializeAutomaticMemory(rawFullMemory)===rawFullStamp&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j));
         const fullRawDrafts=rawFullEnabled?await prepareReconstructedFullRawDrafts({doc:coverageDoc,section:s,terms,profile:j.profile,
-         current:()=>batchCurrent()&&rawFullContextCurrent(),committedCurrent:rawFullContextCurrent,committedWholeCurrent:()=>batchContextCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
+         current:()=>batchCurrent()&&rawFullContextCurrent(),committedCurrent:rawFullContextCurrent,committedWholeCurrent:()=>batchContextCurrent()&&selectionCurrent()&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),
          onCanonicalReady:receipt=>mountPendingRawCanonicalCard(j,s,receipt),
          blocked:(u,source)=>!!(rawReconstructedDrafts.has(u)||paragraphByUnit.has(u)||splitClipOwners.has(u)||paragraphBlocked(u)||batchOwnerOverridden(u)||logicalGroupSourceBlocked(source)||findScopedCorrection(correctionSnapshot,scope,source)!==null||findScopedCorrection(correctionSnapshot,exactScope,source)!==null),
          established:async u=>{const unavailable=Error('Whole raw source member requires inference');try{const a=await renderText(u.text,terms,()=>{throw unavailable;},{...renderContext,allowSentenceRetry:false,allowInstructionRetry:false});return !!a&&!a.untranslated&&!a.review&&!a.issue&&typeof a.text==='string'&&['reading-screen-clear','exact-printed-literal'].includes(screenReading(u.text,a.text,{maintenance:true,nativePageLines:renderContext.nativePageLines,documentDigest:coverageDoc.fileDigest,sourcePage:s.p,sourceOrdinal:s.units.indexOf(u),nativePageUnits:s.units,nativeDocumentRef:coverageDoc,nativeSectionRef:s}).state);}catch(e){return e!==unavailable;}},
@@ -5753,8 +5767,8 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
             }
             const reviewedConflictAssociation=!syntheticPublic&&alternatePageContext&&scopeFor(j)===j.profile&&!batchOwnerOverridden(u)?
               await prepareReviewedConflictAssociation(batchIndex,{doc:coverageDoc,unit:u,draft:a,terms,context:renderContext,
-               current:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch,
-               committedCurrent:()=>jobs.includes(j)&&nativeSelectionEpoch===batchSelectionEpoch&&batchContextCurrent(),
+               current:()=>batchCurrent()&&selectionCurrent(),
+               committedCurrent:()=>jobs.includes(j)&&selectionCurrent()&&batchContextCurrent(),
                blocked:()=>batchOwnerOverridden(u),conflict:()=>sourceConflictFor(u.text,catalog,terms)}):null;
             return {u,a,remembered:null,builtinText:null,autoHit:null,fallbackCurrent,reviewedConflictAssociation};
           }
@@ -5774,7 +5788,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           const foreignHome=renderUnscopedRobotAxisHomeDraft(u.text,renderContext);
           if(foreignHome)return {u,a:foreignHome,remembered:null,builtinText:null,autoHit:null};
           const source=u.text,ordinal=s.units.indexOf(u);
-          const same=()=>!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&(officeContext?officeCurrent(u):coverageDoc.renderComparison?pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)):coverageDoc.sections[index]===s&&revision.every((value,k)=>value===pageRevision()[k]));
+          const same=()=>!signal.aborted&&!cancelled&&bodyWorkOwners.has(j)&&j.doc===coverageDoc&&s.units[ordinal]===u&&u.text===source&&(officeContext?officeCurrent(u):coverageDoc.renderComparison?pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)):coverageDoc.sections[index]===s&&revision.every((value,k)=>value===pageRevision()[k]));
           const memoContext={token:alternatePageContext,doc:coverageDoc,page:s.p,ordinal,revision:()=>coverageRevision(j)};
           const cacheKey=JSON.stringify([s.p,ordinal,scope,chamber,maintenance,draftRevisionKey,source]);
           const memoArgs={proof:memoContext,source,maintenance,current:()=>same()&&!reviewedMemoryOverride(j,u)&&!sourceConflictFor(u.text,j.docConsumables,terms),accept:text=>acceptsApprovedEtchText(source,text)&&acceptsApprovedBrandText(source,text)};
@@ -5878,7 +5892,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
               if(pieces[0].untranslated){a.untranslated=true;a.issue=pieces[0].issue;}
               if(pieces[0].nativeOldProcedureCell===true){a.nativeOldProcedureCell=true;a.pageBoundRecovery=true;a.sourceOnlyCandidate=true;}
             }else {
-              chunkCurrent=bindNativeAuthoredChunkCurrent(authored,()=>j.doc.renderComparison||officeContext?same():!signal.aborted&&!cancelled&&running===j&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]));
+              chunkCurrent=bindNativeAuthoredChunkCurrent(authored,()=>j.doc.renderComparison||officeContext?same():!signal.aborted&&!cancelled&&bodyWorkOwners.has(j)&&j.doc===coverageDoc&&coverageDoc.sections[index]===s&&s.units[ordinal]===u&&u.text===source&&revision.every((x,k)=>x===pageRevision()[k]));
               a=pieces.some(isMozillaEmptyTarget)?{...pieces.find(isMozillaEmptyTarget),text:source}:pieces.some(isMozillaVectorItemHeld)?{...pieces.find(isMozillaVectorItemHeld),text:source}:pieces.some(isMarianBudgetHold)?{...pieces.find(isMarianBudgetHold),text:source}:composeSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent});
               if(!wholeEngine&&a.untranslated&&!pieces.some(isMarianBudgetHold))a=await repairSemanticChunkDraft(source,parts,pieces,{maintenance,current:chunkCurrent,
                 translate:part=>renderText(part,terms,(x,reason)=>translateDraft(x,lane,requestMeta('body',renderContext,u,reason==='primary'?'sentence-retry':reason)),renderContext)});
@@ -5942,11 +5956,11 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const prepareOfficeStyle=officeContext?async(d,lane)=>{
          if(d.a.untranslated||d.a.issue||d.a.caution||d.a.sourceConflict||d.a.privateReviewedSlot||!officeCurrent(d.u))return d;
          const localFresh=Boolean(d.memoCommit)&&!d.a.review&&!d.a.verifiedProcedure&&d.remembered===null&&d.builtinText===null&&d.autoHit===null;
-         await prepareOfficeStyledTarget(d.u,{target:d.a.text,terms,maintenance,current:()=>!signal.aborted&&!cancelled&&running===j&&officeCurrent(d.u)&&!batchOverridden(d.u),
+         await prepareOfficeStyledTarget(d.u,{target:d.a.text,terms,maintenance,current:()=>!signal.aborted&&!cancelled&&bodyWorkOwners.has(j)&&officeCurrent(d.u)&&!batchOverridden(d.u),
           translate:localFresh?wire=>translateDraft(wire,lane,requestMeta('body',renderContext,d.u,'anchor-retry')):null});
          return d;
         }:null;
-        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,modelBatchCurrent:()=>batchCurrent()&&nativeSelectionEpoch===batchSelectionEpoch&&!!alternatePageContext&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
+        return {units:s.units,revision,resolveDraft,prepareOfficeStyle,officeCurrent:officeContext?officeCurrent:null,modelBatchCurrent:()=>batchCurrent()&&selectionCurrent()&&!!alternatePageContext&&pageSourceContextCurrent(alternatePageContext,coverageDoc,s.p,coverageRevision(j)),association:{doc:coverageDoc,section:s,revision:automaticRevision,token:coverageDoc.renderComparison?alternatePageContext:null,pairCommitCurrent},reviewedCompleteAssociations};
       }
       async function computePageDrafts(first,count){
         if(!bodyScheduler.current())throw new DOMException('已暫停','AbortError');const entered=bodyScheduler.now();
@@ -5954,7 +5968,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const input=plans.flatMap((p,index)=>p.units.map(u=>({index,u})));
         const work=({index,u},lane)=>{const plan=plans[index],draft=plan.resolveDraft(u,lane);return plan.prepareOfficeStyle?draft.then(value=>plan.prepareOfficeStyle(value,lane)):draft;};
         const vector=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!!j.doc.renderComparison&&plans.every(p=>p.modelBatchCurrent());let result;
-        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');const result=await engine.translateBatch(rows,{signal});
+        if(vector){const doc=j.doc,owner=ownerModelBatch=createMozillaPageBatch(async rows=>{const engine=await ensureEngine();if(signal.aborted||ownerModelBatch!==owner||j.doc!==doc)throw new DOMException('已暫停','AbortError');const result=await dispatchDocumentModel(()=>engine.translateBatch(rows,{signal}),signal);
           // The same model's vector transport has returned. Service already
           // recognized, committed-body figure owners before the next queued
           // transport; source readiness never waits for the full document.
@@ -5979,7 +5993,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
       const nativeRelationPreflight=typeof __MOZILLA_ENGINE__!=='undefined'&&__MOZILLA_ENGINE__&&!syntheticPublic&&!focus&&!one&&!!j.doc.renderComparison;
       const relationDoc=j.doc,relationStart=j.sections.length,selectedRelationEpoch=nativeSelectionEpoch;
       const earlySelectedRelation=nativeRelationPreflight&&relationStart===0&&stopAt>1&&j===current&&!j.previewWasOpened&&!j.pageReuse&&!j.doc.scannedPages?.includes(1)&&!previewPageWaitingForImages(j,1);
-      const relationCurrent=()=>running===j&&j.doc===relationDoc&&!signal.aborted&&!cancelled;
+      const relationCurrent=()=>bodyWorkOwners.has(j)&&j.doc===relationDoc&&!signal.aborted&&!cancelled;
       const relationBarrier=createSelectedPageRelationBarrier({start:relationStart,stop:stopAt,early:earlySelectedRelation,current:relationCurrent,
        prepare:preparePageRelations,retain:(index,plan)=>preparedDocumentRelations.set(index,plan),controller:nativeRelationPreflight?relationScheduler:null,costAt});
       if(nativeRelationPreflight){
@@ -5995,7 +6009,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
         const warmDoc=j.doc,warmEpoch=nativeSelectionEpoch;
         const stopNativeBodyWarm=!focus&&!one&&i===0?scheduleNativeWorkerBodyWarm({
          renew:warmDoc.prepareActiveBodyNativeSave,
-         isActive:()=>running===j&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
+         isActive:()=>bodyWorkOwners.has(j)&&current===j&&j.doc===warmDoc&&nativeSelectionEpoch===warmEpoch&&
           document.visibilityState==='visible'&&!cancelled&&!j.previewWasOpened,
          signal,
         }):()=>{};
@@ -6111,7 +6125,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
          continue;
         }
         let caution=false,review=false;
-        status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
+        if(!multi||current===j)status(j.file.name+'：翻譯第 '+(i+1)+' / '+j.doc.sections.length+' 頁或區塊。');
         if(!reusesAhead.has(i)){
           const allowAhead=(!earlySelectedRelation||relationBarrier.complete())&&canPair(i)&&!j.pageReuse&&i+1<stopAt;
           await computePageDrafts(i,allowAhead?Math.max(1,draftWidthAt(i)):1);
@@ -6341,17 +6355,22 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           $('results').append(card(entry,j));refreshReviewedCrossPageCards();$('progress').dataset.memoryHits=String(j.memoryHits??0);$('progress').dataset.procedureHits=String(j.procedureHits??0);$('progress').value=j.sections.length;$('count').textContent='正文 '+j.sections.length+' / '+j.doc.sections.length;
         }
         showQueue();setButtons();offerProgressivePreview(j);
-        if(associationToken){await collectCommittedContextualPage(j,entry,s.p,associationToken,associationRevision);if(!reusesAhead.size)await flushCommittedContextualPages(j);}
+        if(associationToken){await collectCommittedContextualPage(j,entry,s.p,associationToken,associationRevision);if(!multi&&!reusesAhead.size)await flushCommittedContextualPages(j);}
         await new Promise(r=>setTimeout(r,0));
         }finally{stopNativeBodyWarm();}
       }
-    }
+  }finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();bodyWorkOwners.delete(j);if(running===j)running=bodyWorkOwners.values().next().value??null;clearPendingRawCanonicalCards(j);showQueue();setButtons();}
+  };
+  try{
+    if(multi)await runDocumentWork(pending,{...documentResourceOptions(pending),signal,work:async job=>{try{await processDocument(job);}catch(e){if(signal.aborted||cancelled)throw e;job.translationError=e.message;showQueue();}}});
+    else for(const j of pending)await processDocument(j);
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
     const completion=liveReader(current,{sync:true,force:true});
+    if(multi&&pending.some(j=>j.translationError)){status('本批有 '+pending.filter(j=>j.translationError).length+' 份尚未完成，可選個別文件查看或繼續翻譯。');return;}
     if(completion?.processState==='processed-incomplete')status('文字處理已完成，但仍有待補譯、圖字或原位核對項目。可查看來源清冊並匯出草稿。');
     else status((jobs.some(x=>x.doc?.scannedPages?.length)?'已處理文字層；掃描頁另列圖片對照。':jobs.some(x=>x.incomplete)?'文字層已處理，有些片段保留原文待確認。':jobs.length===1?'已處理文字層。':'本批已處理文字層。')+'可切換文件查看，並匯出原格式。');
   }catch(e){status(cancelled||e.name==='AbortError'?'已暫停。保留已完成頁面，可以繼續。':'翻譯未完成：'+e.message+'。已完成部分仍保留。',!cancelled);}
-  finally{signal.removeEventListener('abort',releaseExtra);releaseExtra();running=null;halt=null;clearPendingRawCanonicalCards();persistLearning();redraw();}
+  finally{multiBodyTransport=null;running=null;halt=null;clearPendingRawCanonicalCards();persistLearning();redraw();}
 }
 // Full SOP is deliberately manual-start. Only the authenticated whole-document
 // handoff may reuse an exact installed reading on the user's explicit Go.
@@ -7037,7 +7056,7 @@ $('ocr').onclick=async()=>{if(syntheticPublic||activeBatch)return;const j=curren
 $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.imageSections?.length)save(new Blob([makeExport(j.file.name,j.imageSections)],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_圖片中英對照_待校對.html'));};
 $('save').onclick=async()=>{
  const selectedOrdinaryJob=current;if(typeof stopOrdinaryVisualCompletion==='function'&&selectedOrdinaryJob){await stopOrdinaryVisualCompletion(selectedOrdinaryJob);if(current!==selectedOrdinaryJob)return;}
- if(current?.earlyDraft&&!current.doc){const selected=current;if(await downloadEarlyCompletedVisualDraft(selected))return;
+ if(current?.earlyDraft&&!current.doc){const selected=current;if(await downloadEarlyCompletedVisualDraft(selected))return;if(activeBatch?.multiDocument)return;
   const prior=selected.earlyDraft?.prior,partialArchive=!fullSopOffline&&!syntheticPublic&&!__LITE__&&prior?.completedFramePages?.length>0&&prior.completedFramePages.length<prior.body.length;
   if(current!==selected||!await materializeEarlyDraft(selected,Number($('pdf-compare-page').value)||1,{openPreview:!partialArchive}))return;}
  let draftHandoff=null;
@@ -7121,9 +7140,9 @@ $('save').onclick=async()=>{
     if(retained.members)status($('status').textContent+' 已載入 '+retained.groups+' 組既有完整閱讀資料（'+retained.readingNeedsReview+' 個來源成員待校對），原位另驗，不列為未翻譯。');
     if(imageNotice)status($('status').textContent+' '+imageNotice);
     if(graphicReadingPending||sourceScreenPending)status($('status').textContent+' 來源／譯文檢查尚有 '+sourceScreenPending+' 段及 '+graphicReadingPending+' 頁圖像範圍待核對。');
-    await saveHistory(j,post);post('history-returned');
+    if(!intent.independent)await saveHistory(j,post);post('history-returned');
   }catch(e){try{control.dataset.exportFailure=e instanceof StaleRenderGenerationError?'stale':'exception';}catch{}status('匯出失敗：'+e.message,true);}
-  finally{loading=false;post('redraw-entered');redraw(post);post('redraw-returned');post('late-retry-entered');void retrySettledEvidence();post('late-retry-dispatched');}
+  finally{if(intent.independent){if(independentBatchExport===intent)independentBatchExport=null;}else loading=false;post('redraw-entered');redraw(post);post('redraw-returned');post('late-retry-entered');void retrySettledEvidence();post('late-retry-dispatched');}
 };
 $('reading').onclick=async()=>{const j=current;if(j?.earlyDraft&&!j.doc){if(!j.earlyDraft.current())return;save(new Blob([makeExport(j.file.name,[...j.sections,...j.imageSections.filter(keepImageReading)])],{type:'text/html;charset=utf-8'}),translatedName(j.file,'_中英閱讀.html'));return;}if(awaitingImages(j)||!(finished(j)||ocrReady(j)))return;
  const body=j.sections.slice(),doc=j.doc,readings=await Promise.all(body.map(s=>reconstructedBodySection(j,s)));

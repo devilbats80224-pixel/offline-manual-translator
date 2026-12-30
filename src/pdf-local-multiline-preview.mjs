@@ -1,4 +1,4 @@
-import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
+import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource} from './adaptive-preview-source-session.mjs';
 // Local native multiline preview. Exact original SHOW paint only; the
 // candidate is cropped to the selected owner and never constitutes PDF Save.
 import {captureBoundedNativeLogicalOmissionTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
@@ -6,9 +6,11 @@ import {matchBoundedNativeLineShows} from './native-recovered-line-matching.mjs'
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
 import {bindRecoveredNativeDisplayShows,readAdaptiveRecordedOriginalFrame} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveAlphaPaintFilter,bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
-import {proveAdaptiveAuthoredShowFonts} from './native-adaptive-authored-font.mjs';
+import {proveAdaptiveAuthoredShowFonts,readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
+import {sourceGraphicInventory} from './source-graphic-inventory.mjs';
+import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -96,6 +98,7 @@ export function deferredOrdinaryLocalOwner({ordinaryVisual,section,reading,layou
 }
 // Current BODY reading only, not a source/paint/Save proof. This captures
 // the exact row even if carry/primary bookkeeping left unit.tr unset.
+const currentLocalReadingReceipts=new WeakSet();
 export function captureCurrentLocalMultilineReadings({section,body,current,blocked=()=>false,readPrimary=()=>null,approvedReadings=[]}={}){
  if(!section?.units||!Array.isArray(body?.lines)||!Array.isArray(body?.result)||typeof current!=='function'||!current())return [];
  const units=section.units,lines=body.lines,results=body.result,unresolved=body.unresolved,rows=[];
@@ -115,7 +118,7 @@ export function captureCurrentLocalMultilineReadings({section,body,current,block
   if(reviewed&&marker)continue;
   if(marker&&(nativeTarget!==null||marker.primaryOnly!==true||marker.nativeOnly===true||marker.literal!==false||marker.sourceOnly!==true||marker.review!==true||marker.paintAuthority!==false||marker.ownerApproved!==false||marker.text!==target||marker.sourceSHA!==boundedSourceSHA256(source)||marker.targetSHA!==boundedSourceSHA256(target)))continue;
   let active=true;const live=()=>{try{return active=active&&current()&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===nativeTarget&&body.lines===lines&&body.result===results&&body.unresolved===unresolved&&lines[ordinal]===source&&results[ordinal]===sourceReading&&(reviewed?unresolved?.[ordinal]===true&&reviewed.current()===true&&reviewed.text===target:unresolved?.[ordinal]!==true)&&readPrimary(unit)===marker&&!blocked(unit);}catch{return active=false;}};
-  if(live())rows.push(Object.freeze({ordinal,unit,source,target,current:live,...(marker?{primaryReading:marker}:{}),...(reviewed?{reviewedGroupReading:reviewed}:{})}));
+  if(live()){const row=Object.freeze({ordinal,unit,source,target,current:live,...(marker?{primaryReading:marker}:{}),...(reviewed?{reviewedGroupReading:reviewed}:{})});currentLocalReadingReceipts.add(row);rows.push(row);}
  }
  return Object.freeze(rows);
 }
@@ -284,4 +287,116 @@ export function commitProtectedLocalMultilinePreview({prepared,host,ledger,curre
   if(current()!==true||!verify()||!ledger.accept(backup.data,host.getImageData(0,0,width,height).data,boxes))return false;
   changed=false;return true;
  }catch{return false;}finally{if(changed&&backup)try{host.putImageData(backup,0,0);}catch{/* final strict ledger seal will refuse the frame */}}
+}
+
+// Last-resort ordinary visual draft in an already inspected plain-white
+// paragraph. All source ownership comes from the original document; the
+// whole-page all-text-free plane is useful only after every foreign source
+// scope is independently excluded. No native PDF replacement or Save proof.
+const whiteRect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+const rectUnion=a=>[Math.min(...a.map(q=>q[0])),Math.min(...a.map(q=>q[1])),Math.max(...a.map(q=>q[2])),Math.max(...a.map(q=>q[3]))];
+const clipProject=(q,v)=>{const a=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(p=>v.convertToViewportPoint(...p));return [Math.floor(Math.min(...a.map(p=>p[0]))),Math.floor(Math.min(...a.map(p=>p[1]))),Math.ceil(Math.max(...a.map(p=>p[0]))),Math.ceil(Math.max(...a.map(p=>p[1])))];};
+const whiteContains=(r,x,y)=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3];
+export function verifyOrdinaryWhiteParagraphPixels({original,host,clean,width:w,height:h,sourceLines,target,targetLines,protectedBoxes=[]}={}){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>180000||![original,host,clean,target].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!eq(original,host)||!Array.isArray(sourceLines)||!Array.isArray(targetLines)||!sourceLines.length||!targetLines.length||[...sourceLines,...targetLines,...protectedBoxes].some(q=>!whiteRect(q)))return null;
+ const sourceCounts=sourceLines.map(()=>0),targetCounts=targetLines.map(()=>0);let sourceInk=0,targetInk=0,targetStrong=0;
+ for(let k=0;k<original.length;k+=4){
+  const x=(k/4)%w,y=Math.floor(k/(4*w));if(!white(clean,k))return null;
+  if(!white(original,k)){
+   if(original[k+3]!==255||original[k]!==original[k+1]||original[k]!==original[k+2]||protectedBoxes.some(q=>whiteContains(q,x,y)))return null;
+   const a=sourceLines.flatMap((q,i)=>whiteContains(q,x,y)?[i]:[]);if(a.length!==1)return null;sourceCounts[a[0]]++;sourceInk++;
+  }
+  if(!white(target,k)){
+   if(target[k+3]!==255||target[k]!==target[k+1]||target[k]!==target[k+2]||protectedBoxes.some(q=>whiteContains(q,x,y)))return null;
+   const a=targetLines.flatMap((q,i)=>whiteContains(q,x,y)?[i]:[]);if(a.length!==1)return null;targetCounts[a[0]]++;targetInk++;if(target[k]<128)targetStrong++;
+  }
+ }
+ return sourceCounts.every(n=>n>=12)&&targetCounts.every(n=>n>=12)&&targetInk>=20&&targetStrong>=8&&targetInk<=w*h*.65?{sourceInk,targetInk,targetStrong}:null;
+}
+const adjacentWhiteRows=(a,b)=>{
+ const aa=a?.unit?.boxes,bb=b?.unit?.boxes,x=aa?.at(-1),y=bb?.[0];
+ return !!x&&!!y&&b.ordinal===a.ordinal+1&&/^Step\s+\d+:/iu.test(a.source)&&!/[.!?;:]\s*$/u.test(a.source)&&!/^Step\s+\d+:/iu.test(b.source)&&x.y>y.y&&x.y-y.y<=Math.max(x.h,y.h)*1.7&&x.y-y.y>=Math.min(x.h,y.h)*.75&&y.x>=x.x&&y.x-x.x<=x.h*6;
+};
+export function ordinaryWhiteParagraphCandidates(readings){
+ const grouped=[];for(let i=0;i<readings.length;i++){const a=readings[i],b=readings[i+1];if(adjacentWhiteRows(a,b)){grouped.push([a,b]);i++;}else grouped.push([a]);}return grouped;
+}
+export async function prepareOrdinaryWhiteParagraphPreview({readings,doc,section,sourceSession,page,edition,list,OPS,before,host,viewport,cleanProof,protectedBoxes,createCanvas,current,onStage}={}){
+ const made=[],note=p=>{try{onStage?.('white-paragraph-'+p);}catch{}},hold=p=>{note(p+'-held');return null;};
+ try{
+  if(!Array.isArray(readings)||!readings.length||readings.length>2||readings.length===2&&!adjacentWhiteRows(...readings)||!doc||doc.fileDigest!==edition||doc.sections?.[section?.p-1]!==section||!sourceSession||page?.pageNumber!==section.p||!cleanProof?.clean?.canvas||!cleanProof?.pv||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||viewport.rotation!==0||!Number.isFinite(viewport.scale)||viewport.scale>1.8||!Array.isArray(protectedBoxes)||!protectedBoxes.every(whiteRect)||typeof createCanvas!=='function'||typeof current!=='function')return hold('input');
+  const source=readAdaptivePreviewSessionSource(sourceSession,{doc,page:section.p,edition});if(!source)return hold('source-current');
+  const fixedProtected=JSON.stringify(protectedBoxes);
+  const active=()=>current()===true&&JSON.stringify(protectedBoxes)===fixedProtected&&readings.every(r=>currentLocalReadingReceipts.has(r)&&r.current()===true&&section.units[r.ordinal]===r.unit&&r.unit.orig===r.source&&r.unit.text===r.source&&typeof r.target==='string'&&/\p{Script=Han}/u.test(r.target)&&r.target!==r.source&&!r.primaryReading&&!r.reviewedGroupReading);
+  if(!active()||!printedNumericInvariant(readings.map(r=>r.source).join(' '),readings.map(r=>r.target).join(' ')).exact)return hold('reading');
+  const shared=await acquireAdaptivePreviewSourcePage(sourceSession,{source,page:section.p,edition,doc});if(!shared?.current()||shared.page!==page||shared.list!==list)return hold('source-page');
+  const raw=shared.raw,trace=captureBoundedNativeLogicalOmissionTranscript(page,list,OPS),links=capturePassivePreviewLinkScopes(shared.annotations,viewport.viewBox);if(!trace||trace.modes.length||!links?.current()||!active())return hold('source-trace');
+  const selected=[],ids=[],lines=[],members=[];
+  for(const reading of readings){
+   const unit=reading.unit,member=resolveLocalNativeLineMembership({doc,section,ordinal:reading.ordinal,unit,raw});if(!member?.current()||!Array.isArray(unit.boxes)||unit.boxes.length<1||unit.boxes.length>6||unit.boxes.some(b=>b.noOverlay||!b.text||b.h<6||b.h>20)||unit.boxes.map(b=>b.text).join(' ')!==reading.source)return hold('owner');
+   const row={reading,member,lines:[]};members.push(row);
+   for(const [i,b] of unit.boxes.entries()){
+    const q=scope(b),identity=compileNativeMicroUnitIdentity(b.text),m=identity&&matchBoundedNativeLineShows(trace.out,q,b.text,{microIdentity:true});if(!identity||identity.unitCount>0||m?.length!==1)return hold('show-match');
+    const shows=m[0].map(n=>trace.out[n]),is=shows.map(x=>x.i),rawIndices=member.lines[i];if(!shows.every(x=>x.eligible&&whiteRect(x.bounds))||!identity.exact(shows.map(x=>x.text).join(''))||is.some(x=>ids.includes(x))||rawIndices.some(x=>selected.includes(x)))return hold('show-identity');
+    const item={box:b,scope:q,shows,ids:is,rawIndices,extent:rectUnion(shows.map(x=>x.bounds))};row.lines.push(item);lines.push(item);ids.push(...is);selected.push(...rawIndices);
+   }
+  }
+  if(ids.some((x,i)=>i&&x<=ids[i-1])||selected.some((x,i)=>i&&x<=selected[i-1]))return hold('source-order');
+  const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:viewport.viewBox});if(!marks||marks.length)return hold('marks');
+  const native=atomicSourceProtectedGeometry(raw,new Set(selected),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),paints=[],rasters=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,rasters,paints,shared.annotations.length);
+  if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==rasters.length)return hold('foreign');
+  const foreign=[...native.map(q=>q.scope),...rasters,...links.scopes],area=rectUnion(lines.flatMap(l=>[l.extent,l.scope]));
+  // Exact SHOW support is allowed to reach its raw line envelope. Crop
+  // cannot grow into any foreign object, protected paint or other text.
+  const rect=clipProject(area,viewport),[L,T,R,B]=rect,w=R-L,h=B-T;
+  if(!whiteRect(area)||!whiteRect(rect)||w<16||h<8||w*h>180000||h>200||L<0||T<0||R>before.width||B>before.height||!links.disjoint([area])||foreign.some(q=>!whiteRect(q)||overlap(clipProject(q,viewport),rect))||protectedBoxes.some(q=>overlap(q,rect)))return hold('vacancy-geometry');
+  const authored=await readOrdinaryWhiteRenderedShowRoles({source,edition,pageNumber:section.p,page,list,OPS,indices:ids,sourceSession,current:active});
+  if(!authored?.current()||authored.roles.length!==ids.length||authored.roles.some((r,i)=>r.index!==ids[i]||r.ink!=='#000000'||r.italic)||!active()||!shared.current())return hold('roles');
+  const roles=new Map(authored.roles.map(r=>[r.index,r]));
+  for(const row of members){const rr=row.lines.flatMap(l=>l.ids.map(x=>roles.get(x)));for(const l of row.lines){const rawAliases=new Set(l.rawIndices.map(n=>raw.items[n].fontName)),aliases=new Set(l.ids.map(n=>roles.get(n).renderedFont));if(rawAliases.size!==aliases.size||[...rawAliases].some(x=>!aliases.has(x)))return hold('aliases');}
+   const bold=rr.every(r=>r.bold),regular=rr.every(r=>!r.bold);let prefix='';
+   if(!bold&&!regular){const sourcePrefix=row.reading.source.match(/^Step\s+(\d+):/iu),targetPrefix=row.reading.target.match(/^步驟\s*(\d+)\s*[：:]/u),first=rr.filter(r=>r.bold).map(r=>r.text).join('').trim();if(!sourcePrefix||!targetPrefix||sourcePrefix[1]!==targetPrefix[1]||first!==sourcePrefix[0]||rr.findIndex(r=>!r.bold)<1||rr.slice(rr.findIndex(r=>!r.bold)).some(r=>r.bold))return hold('mixed-role');prefix=targetPrefix[0];}row.style={bold,prefix};
+  }
+  const cleanCanvas=cleanProof.clean.canvas,cp=cleanProof.pv,expected=page.getViewport({scale:cp.scale});
+  if(!eq(expected.transform,cp.transform)||Math.ceil(cp.width)!==cleanCanvas.width||Math.ceil(cp.height)!==cleanCanvas.height||!eq(page.getViewport({scale:viewport.scale}).transform,viewport.transform))return hold('clean-viewport');
+  const aa=viewport.convertToPdfPoint(L,T),zz=viewport.convertToPdfPoint(R,B),cropArea=[Math.min(aa[0],zz[0]),Math.min(aa[1],zz[1]),Math.max(aa[0],zz[0]),Math.max(aa[1],zz[1])],cr=clipProject(cropArea,cp);
+  if(cr[0]<0||cr[1]<0||cr[2]>cleanCanvas.width||cr[3]>cleanCanvas.height)return hold('clean-crop');
+  const backing=cleanProof.clean.context.getImageData(cr[0],cr[1],cr[2]-cr[0],cr[3]-cr[1]).data;
+  if(backing.length<4||!backing.every(v=>v===255))return hold('clean-not-white');
+  const originalContext=before.getContext('2d'),snapshot=originalContext.getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h);if(!eq(snapshot.data,prior.data))return hold('host-conflict');
+  const local=q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T];
+  const supports=lines.map(l=>local(clipProject(rectUnion([l.extent,l.scope]),viewport)));
+  // Adjacent raw line bands may touch after integral quantization. Split
+  // their common fence at the measured baseline midpoint only.
+  for(let i=1;i<supports.length;i++)if(supports[i-1][3]>supports[i][1]){const m=Math.floor((supports[i-1][3]+supports[i][1])/2);supports[i-1][3]=m;supports[i][1]=m;}
+  const whiteBacking=new Uint8ClampedArray(w*h*4);whiteBacking.fill(255);
+  const create=()=>{const c=createCanvas(w,h);if(!c||c===before||c===host.canvas||c===cleanCanvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
+  if(!scopedCjkGlyphCoverage(createCanvas))return hold('target-glyph');
+  const c=create(),second=create(),g=c.getContext('2d',{willReadFrequently:true}),g2=second.getContext('2d',{willReadFrequently:true});if(!g||!g2)return hold('target-canvas');
+  const font='"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif',targetPlans=[],targetBounds=[];
+  let at=0;for(const row of members){
+   const bands=supports.slice(at,at+row.lines.length);at+=row.lines.length;
+   const width=bands.map(b=>Math.max(0,w-2-Math.max(0,b[0]))),text=row.reading.target;
+   let plan=null;
+   for(let attempt=0;attempt<8&&!plan;attempt++){const size=Math.min(...row.lines.map(l=>l.box.h))*viewport.scale*Math.pow(.96,attempt);if(size<Math.min(...row.lines.map(l=>l.box.h))*viewport.scale*.75)break;
+    const fontAt=(bold)=>`${bold?'bold ':''}${size}px ${font}`;
+    const measure=(value)=>{g.font=fontAt(row.style.bold||!!row.style.prefix);return g.measureText(value).width;};
+    const wrapped=fitNativeLocalLines(text,width,measure);if(!wrapped)continue;let index=0,linesPlan=[];
+    for(const [n,t] of wrapped.entries()){const band=bands[n],l=row.lines[n],base=viewport.convertToViewportPoint(l.box.x,l.box.y),x=Math.max(1,band[0]),y=Math.max(band[1]+1,Math.min(band[3]-1,base[1]-T)),run=[];const split=Math.min(t.length,Math.max(0,row.style.prefix.length-index));if(split)run.push({text:t.slice(0,split),bold:true});if(split<t.length)run.push({text:t.slice(split),bold:row.style.bold});let advance=0,valid=true;
+     for(const r of run){g.font=fontAt(r.bold);const m=g.measureText(r.text);if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)||x+advance-m.actualBoundingBoxLeft<band[0]||x+advance+m.actualBoundingBoxRight>w-1||y-m.actualBoundingBoxAscent<band[1]||y+m.actualBoundingBoxDescent>band[3]){valid=false;break;}r.font=fontAt(r.bold);r.x=x+advance;r.y=y;r.inkBox=[Math.floor(r.x-m.actualBoundingBoxLeft),Math.floor(y-m.actualBoundingBoxAscent),Math.ceil(r.x+m.actualBoundingBoxRight),Math.ceil(y+m.actualBoundingBoxDescent)];advance+=m.width;}
+     if(!valid){linesPlan=[];break;}linesPlan.push({run,band:[band[0],band[1],w-1,band[3]]});index+=t.length;
+    }
+    if(linesPlan.length===wrapped.length&&index===text.length)plan=linesPlan;
+   }
+   if(!plan)return hold('target-fit');targetPlans.push({row,plan});targetBounds.push(...plan.map(x=>x.band));
+  }
+  const paint=ctx=>{ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.fillStyle='#000';ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const r of targetPlans.flatMap(q=>q.plan.flatMap(p=>p.run))){ctx.font=r.font;ctx.fillText(r.text,r.x,r.y);}return ctx.getImageData(0,0,w,h).data;};
+  const a=paint(g),b=paint(g2),inkRuns=targetPlans.flatMap(q=>q.plan.flatMap(p=>p.run)).filter(r=>r.text.trim());
+  const inkAt=r=>{const q=r.inkBox;if(!whiteRect(q)||q[0]<0||q[1]<0||q[2]>w||q[3]>h)return false;for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++)if(!white(a,(y*w+x)*4))return true;return false;};
+  if(inkRuns.some(r=>!inkAt(r))||!eq(a,b)||!verifyOrdinaryWhiteParagraphPixels({original:snapshot.data,host:prior.data,clean:whiteBacking,width:w,height:h,sourceLines:supports,target:a,targetLines:targetBounds})||!active()||!members.every(q=>q.member.current()))return hold('target-optical');
+  const result=host.createImageData(w,h);result.data.set(a);const stable=()=>active()&&authored.current()&&members.every(q=>q.member.current())&&eq(originalContext.getImageData(L,T,w,h).data,snapshot.data)&&eq(cleanProof.clean.context.getImageData(cr[0],cr[1],cr[2]-cr[0],cr[3]-cr[1]).data,backing);
+  if(!stable()||!eq(host.getImageData(L,T,w,h).data,prior.data))return hold('terminal-current');
+  const placements=targetPlans.map(({row,plan})=>({rowId:row.reading.ordinal,source:row.reading.source,translation:row.reading.target,boxes:plan.map(q=>[q.band[0]+L,q.band[1]+T,q.band[2]+L,q.band[3]+T]),previewOnly:true,saveVerified:false}));
+  let terminal=true;const readbackCurrent=()=>{try{return terminal=terminal&&active()&&members.every(q=>q.member.current())&&eq(originalContext.getImageData(L,T,w,h).data,snapshot.data)&&eq(host.getImageData(L,T,w,h).data,a);}catch{return terminal=false;}};
+  note('ready');return {x:L,y:T,imageData:result,backup:prior,placements,current:stable,scope:rect,readbackCurrent};
+ }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }

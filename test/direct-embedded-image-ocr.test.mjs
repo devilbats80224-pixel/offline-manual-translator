@@ -13,7 +13,7 @@ test('only a fully visible direct disjoint named bitmap can avoid a whole-page O
 });
 test('ordinary native reading and disjoint actual image owners do not trigger a duplicate whole-page OCR; scanned, overlaps, unknown and reviewed stay independent',async()=>{
  const {ordinaryRasterOnlyOcrPlan}=await import('../src/direct-embedded-image-ocr.mjs');
- const imageRegions=[{x:20,y:30,w:100,h:50}],textRegions=[{x:5,y:5,w:100,h:10}],fixture={ordinary:true,inventory,imageRegions,textRegions};
+ const imageRegions=[{x:20,y:30,w:100,h:50}],textRegions=[{x:5,y:5,w:100,h:10}],fixture={ordinary:true,inventory,imageRegions,textRegions,width:500,height:300};
  assert.equal(ordinaryRasterOnlyOcrPlan(fixture),true);
- for(const f of [{ordinary:false},{textRegions:[]},{textRegions:[{x:25,y:33,w:10,h:10}]},{imageRegions:[]},{inventory:{...inventory,vector:true}},{inventory:{...inventory,unboundRaster:true}},{inventory:{...inventory,annotationUnknown:true}},{inventory:{...inventory,rasterCount:2}}])assert.equal(ordinaryRasterOnlyOcrPlan({...fixture,...f}),false);
+ for(const f of [{ordinary:false},{textRegions:[]},{textRegions:[{x:25,y:33,w:10,h:10}]},{imageRegions:[]},{imageRegions:[{x:0,y:0,w:499,h:299}]},{inventory:{...inventory,vector:true}},{inventory:{...inventory,unboundRaster:true}},{inventory:{...inventory,annotationUnknown:true}},{inventory:{...inventory,rasterCount:2}}])assert.equal(ordinaryRasterOnlyOcrPlan({...fixture,...f}),false);
 });

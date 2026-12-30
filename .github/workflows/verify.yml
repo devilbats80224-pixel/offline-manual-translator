@@ -1927,6 +1927,21 @@ jobs:
           set -euo pipefail
           node scripts/verify-dist.mjs
           node test/fo13-cold-completed-archive-browser.mjs fixed-public-fixtures 'dist/維修手冊_離線翻譯.html'
+      - name: Actual simultaneous multi-file translation, isolated same-name sources and independent download
+        if: matrix.lane == 'native-fo13-ordinary'
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          for mobile in 0 1; do
+            MOBILE="$mobile" node test/multi-document-browser.mjs "$pkg" "$pkg_sha" fixed-public-fixtures/fixtures/foamtec-13.pdf "$RUNNER_TEMP/multi-document-$mobile" 2>&1 | tee "$RUNNER_TEMP/multi-document-$mobile.log" || {
+              printf '### Multi-file translation regression failed (mobile=%s)\nExpected: actual distinct documents overlap, shared model, isolated source/target, independent archive download, unsupported file isolation.\nActual / first failed stage:\n```\n' "$mobile" >> "$GITHUB_STEP_SUMMARY"
+              tail -60 "$RUNNER_TEMP/multi-document-$mobile.log" >> "$GITHUB_STEP_SUMMARY"
+              printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+          done
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:
