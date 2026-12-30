@@ -152,3 +152,40 @@ export function readRetainedReadingCoverage({edition,body}={}){
   }
  }return state;
 }
+
+// Ordinary reading source custody only. The caller must independently prove
+// native ownership/selected SHOW, source plane, actual target placement,
+// neighboring/exterior pixels and current display. This never authorizes
+// paint, automatic learning, native Save or an unverified historical target.
+export function readCurrentRetainedOrdinaryGroups({doc,page,body,current,blocked=()=>false}={}){
+ const out=[];
+ try{
+  const edition=doc?.fileDigest,sections=doc?.sections;
+  if(!hex(edition)||!Number.isSafeInteger(page)||page<1||typeof current!=='function'||typeof blocked!=='function'||!Array.isArray(body)||!Array.isArray(sections)||!current())return Object.freeze(out);
+  const row=body[page-1],section=sections[page-1],units=section?.units,meta=row?.retainedReadingAlignment;
+  if(section?.p!==page||!Array.isArray(units)||!Array.isArray(row?.lines)||!Array.isArray(row?.result)||!Array.isArray(row?.unresolved)||units.length!==row.lines.length||!currentRetainedMarkers.has(meta)||meta.edition!==edition||meta.page!==page)return Object.freeze(out);
+  const sourceLines=row.lines,sourceUnits=units.slice(),sources=sourceLines.slice(),results=row.result,unresolved=row.unresolved;
+  function exactPage(){
+   return current()&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page&&section.units===units&&body[page-1]===row&&row.retainedReadingAlignment===meta&&currentRetainedMarkers.has(meta)&&row.lines===sourceLines&&row.result===results&&row.unresolved===unresolved&&units.length===sources.length&&sourceLines.length===sources.length&&results.length===sources.length&&unresolved.length===sources.length&&sources.every((s,i)=>typeof s==='string'&&sourceLines[i]===s&&units[i]===sourceUnits[i]&&units[i]?.orig===s&&units[i]?.text===s);
+  }
+  if(!exactPage())return Object.freeze(out);
+  for(const g of groupsForRow(edition,page,row)){
+   const anchor=Math.min(...g.indices),m=meta.groups.find(x=>sameRetainedGroup(x,g));
+   if(!m||results[anchor]!==g.target||g.indices.some(k=>k!==anchor&&results[k]!==''||unresolved[k]!==true||blocked(page,k)))continue;
+   let revoked=false;
+   // Sticky after any observed lost custody. The caller's generation guard
+   // must also be sticky for asynchronous source/target or override changes.
+   const live=()=>{
+    if(revoked)return false;
+    try{
+     if(!exactPage()||results[anchor]!==g.target||g.indices.some(k=>k!==anchor&&results[k]!==''||unresolved[k]!==true||blocked(page,k)))revoked=true;
+    }catch{revoked=true;}
+    return !revoked;
+   };
+   if(!live())continue;
+   const literal=g.kind==='literal'||g.kind==='literal-group';
+   out.push(Object.freeze({edition,page,indices:g.indices,memberSources:Object.freeze(g.indices.map(i=>sources[i])),source:g.source,target:g.target,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,kind:g.kind,needsReview:g.needsReview,literal,disposition:literal?'literal':g.needsReview?'reading-needs-review':'reading-complete',sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,current:live}));
+  }
+  return exactPage()?Object.freeze(out):Object.freeze([]);
+ }catch{return Object.freeze([]);}
+}

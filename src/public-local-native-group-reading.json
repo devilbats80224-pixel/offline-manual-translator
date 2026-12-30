@@ -1,0 +1,262 @@
+{
+  "schema": "exact-local-native-group-reading-v1",
+  "sourceOnly": true,
+  "paintAuthority": false,
+  "saveAuthority": false,
+  "automaticStore": false,
+  "groups": [
+    {
+      "id": "cover-three-distinct-rows",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "ordinals": [
+        10
+      ],
+      "sourceSHA": [
+        "4a67796d3d66cd9c36eaed96007537bd1f13fcc1ffd4afd86f5b278217fd8b22"
+      ],
+      "source": [
+        "AMAT QUANTUM® X HIGH CURRENT PROCESSED INDUCED RESIDUE PROCESS CHAMBER"
+      ],
+      "targetLines": [
+        "AMAT QUANTUM® X 高電流",
+        "製程造成的殘留物",
+        "製程腔室"
+      ],
+      "layout": "separate-physical-rows"
+    },
+    {
+      "id": "cover-old-method",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "ordinals": [
+        13,
+        14
+      ],
+      "sourceSHA": [
+        "be3ebfe43e7bc1c1248d74123c349ac54dd82d886b66393183718026f1c13bc1",
+        "593cade29d30757e50e265e06315b3a971f654a7d5cbd617e001ff23963660ec"
+      ],
+      "source": [
+        "8 hours, H202, ScotchBrite™",
+        ", DI water 300+ wipes and IPA"
+      ],
+      "targetLines": [
+        "8 小時、雙氧水（H2O2）、ScotchBrite™*、去離子水、300+ 片擦拭布及 IPA"
+      ],
+      "layout": "source-visual-numeric-reproof",
+      "sourceVisualCorrection": {
+        "priorReading": "H202",
+        "actualPrinted": "H₂O₂",
+        "support": "Original exact page 1 visible formula and same-page warning explicitly print hydrogen peroxide (H2O2); no numeric modification to actual source."
+      }
+    },
+    {
+      "id": "cover-new-method",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "ordinals": [
+        16
+      ],
+      "sourceSHA": [
+        "2e461dd8280b5d2b13a6e7a8e37dfbcb259f551c405f93a4e366d56284be14fa"
+      ],
+      "source": [
+        "2.5 HOURS, Foamtec PM Kit with DI water"
+      ],
+      "targetLines": [
+        "2.5 小時，使用豐美國際保養套件搭配去離子水。"
+      ],
+      "layout": "single-row"
+    },
+    {
+      "id": "cover-kit-part",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "ordinals": [
+        19
+      ],
+      "sourceSHA": [
+        "2228c3de8235d52fba433b550192a60ff98146242ee5cd3b01a7f5f67290fa18"
+      ],
+      "source": [
+        "PM Kit PM Kit P/N: HT4500 – AMT1 PM KIT"
+      ],
+      "targetLines": [
+        "保養套件料號：HT4500 – AMT1 PM KIT"
+      ],
+      "layout": "single-row"
+    },
+    {
+      "id": "page2-note",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 2,
+      "ordinals": [
+        6
+      ],
+      "sourceSHA": [
+        "f2782fffb6c97d1cdf0364dc9eb7723c98824afad3935a50631e82ea18ca9605"
+      ],
+      "source": [
+        "Recommend placing a protective cover, or bag, over the ESC to help minimize particles on the ESC during the scrub portion of the PM (See Fig 1)"
+      ],
+      "targetLines": [
+        "建議在靜電吸盤（ESC）上覆蓋防護罩或防護袋，",
+        "以減少預防保養（PM）刷洗期間附著在 ESC 上的微粒（見圖 1）。"
+      ],
+      "layout": "coherent-paragraph"
+    },
+    {
+      "id": "page2-fig2",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 2,
+      "ordinals": [
+        13
+      ],
+      "sourceSHA": [
+        "acfe0a1969f8013d352cdf73ae5b5790fee9c56c6455cba33bd83d24b41ee5f8"
+      ],
+      "source": [
+        "Fig 2: Foamtec International products in small container of DI water"
+      ],
+      "targetLines": [
+        "圖 2：豐美國際產品",
+        "置於盛有去離子水的",
+        "小容器內。"
+      ],
+      "layout": "figure-caption"
+    },
+    {
+      "id": "page3-step5",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 3,
+      "ordinals": [
+        4
+      ],
+      "sourceSHA": [
+        "130b237a0803836f07e6435a2043acd0157e6c5cb864b3dc580cd3c0098dd5aa"
+      ],
+      "source": [
+        "Take dampened UltraSOLV® Sponge and wipe out the process chamber, removing any loose deposition or flakes. Continue to re-moisten the UltraSOLV® Sponge in container of DI water as necessary"
+      ],
+      "targetLines": [
+        "用沾濕的 UltraSOLV® 無塵清潔海綿擦拭製程腔室，清除鬆動的沉積物或碎屑。",
+        "視需要在去離子水容器中重新沾濕 UltraSOLV® 無塵清潔海綿。"
+      ],
+      "layout": "coherent-paragraph"
+    },
+    {
+      "id": "step12-split",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 5,
+      "ordinals": [
+        5,
+        6
+      ],
+      "sourceSHA": [
+        "376b60294f781310c24f909c74d81eeac038660116ec8ae8de0a92073679db2c",
+        "fca9a48e1314313d5e55bd3478c11ed76dcb430f6ebd863fd1077e33e600760c"
+      ],
+      "source": [
+        "Step 12: When the process chamber has been entirely cleaned, remove protective cover on",
+        "ESC and the back of the ESC using the 360 Grit Diamond ScrubPAD and the same technique described above (See Fig 10 & 11)"
+      ],
+      "targetLines": [
+        "步驟 12：製程腔室全部清潔完畢後，拆下 ESC 的防護罩，再使用 360 Grit",
+        "鑽石研磨墊（Diamond ScrubPAD）依上述相同技巧清潔 ESC 背面",
+        "（見圖 10、11）。"
+      ],
+      "layout": "grouped-paragraph"
+    },
+    {
+      "id": "combined-fig12-13",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 5,
+      "ordinals": [
+        9,
+        10,
+        11,
+        12
+      ],
+      "sourceSHA": [
+        "a30ab3a92d95196b21f0ea241301cf7cc3afff76aa7324001dd9a542e47cdac7",
+        "95ab32a58fd9587ebdbe86c704dfa47bf34f3c35fe1fc328a6edffc57011804e",
+        "f39592393ef0859cb196a52693d2cea00fb2df784b3c04ae54aa7cadb8e562f8",
+        "1812bbc17646301440303e435de7fbe0792f6f969fe3c3a2d80f13f239675703"
+      ],
+      "source": [
+        "Fig 12 & 13: Quantum® X Process",
+        "Chamber",
+        "after",
+        "scrub portion of PM"
+      ],
+      "targetLines": [
+        "圖 12、13：Quantum® X 製程腔室",
+        "完成刷洗保養後的狀態。"
+      ],
+      "layout": "grouped-caption"
+    },
+    {
+      "id": "important-note",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 6,
+      "ordinals": [
+        5,
+        6
+      ],
+      "sourceSHA": [
+        "e5d726e57a548539ff55ea60528afbbec2d842fc59b9e15315fcdbdecf7c6064",
+        "2d3717d19385f1f29e7b5ec8bd0cb7b1720de47deb17a55a57e887d2f0dd65df"
+      ],
+      "source": [
+        "AS THE QUANTUM® X PROCESS CHAMBER IS A VERY PARTICLE SENSITIVE AREA, IT IS CRITICAL TO FOLLOW THE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE IN ITS",
+        "ENTIRETY TO MAXIMIZE TOOL RECOVERY BENEFITS"
+      ],
+      "targetLines": [
+        "QUANTUM® X 製程腔室對微粒極為敏感。",
+        "務必完整遵循豐美國際的最終擦拭程序，",
+        "以充分提升機台復機效益。"
+      ],
+      "layout": "grouped-paragraph"
+    },
+    {
+      "id": "brand-note",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 6,
+      "ordinals": [
+        8
+      ],
+      "sourceSHA": [
+        "c2c788bdf87a811d75b27a078be0e863af4dd0a8253c445c99b94b2f659efca1"
+      ],
+      "source": [
+        "Fig 12 shows how much more deposition the Foamtec International HT5790S MiraWIPE® can remove from the Quantum® X process chamber as compared to the standard fab wiper, making the MiraWIPE® FINAL WIPE PROCEDURE the most CRITICAL STEP of the PM procedure (See Fig 14a & 14b)"
+      ],
+      "targetLines": [
+        "圖 12 顯示，相較於廠內標準擦拭布，豐美國際 HT5790S MiraWIPE® 高纖無塵布",
+        "能從 Quantum® X 製程腔室去除更多沉積物。因此，使用 MiraWIPE® 高纖無塵布",
+        "進行最終擦拭，是預防保養（PM）中最關鍵的步驟（見圖 14a、14b）。"
+      ],
+      "layout": "coherent-paragraph"
+    },
+    {
+      "id": "yellow-emphasis",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 6,
+      "ordinals": [
+        15
+      ],
+      "sourceSHA": [
+        "9e6fb1e0590da6e6cf3782df5db34425867aa41c887e9a06ffa87ca779820ca4"
+      ],
+      "source": [
+        "MiraWIPES® are the KEY STEP for DEFECT REDUCTION and IMPROVED TOOL RECOVERY"
+      ],
+      "targetLines": [
+        "使用 MiraWIPES® 高纖無塵布",
+        "是減少缺陷並改善復機的關鍵步驟。"
+      ],
+      "layout": "grouped-caption"
+    }
+  ]
+}

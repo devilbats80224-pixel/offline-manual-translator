@@ -357,6 +357,21 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
  }catch{return null;}
 }
 
+// Numbered run-in headings can be regular-number / bold-title / regular
+// prose. Map only the actual complete authored bold heading to the current
+// complete Chinese title before its separator, not the paragraph body.
+export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={}){
+ try{
+  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||!printedNumericInvariant(source,target).exact)return null;
+  const a=source.match(/^(\d+(?:\.\d+)+)\s+([A-Za-z][A-Za-z /&()-]{1,80}?)\s+[-–—]\s+\S/u),b=target.match(/^(\d+(?:\.\d+)+)\s+([\p{Script=Han} A-Za-z]{1,80}?)[－–—：:]\s*\S/u);
+  if(!a||!b||a[1]!==b[1]||!/\p{Script=Han}/u.test(b[2]))return null;
+  const roles=roleProof.roles;if(!roles.length||roles.some(r=>r.italic||r.ink!=='#000000'||typeof r.text!=='string'))return null;
+  const joined=roles.map(r=>r.text).join(''),bold=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.bold)),start=a[0].indexOf(a[2]),end=start+a[2].length;let pos=0,heading=0;
+  for(let i=0;i<source.length;i++){if(/\s/u.test(source[i]))continue;while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(joined[pos]!==source[i]||bold[pos]!== (i>=start&&i<end))return null;if(bold[pos])heading++;pos++;}
+  while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(pos!==joined.length||heading<2||!roleProof.current())return null;
+  const targetStart=b[0].indexOf(b[2]);return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze([Object.freeze({start:targetStart,end:targetStart+b[2].length,bold:true,italic:false,ink:'#000000'})]),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
 // The caller owns the actual native source extraction and source/target
 // lease. This independently reopens the same original bytes only for raw
 // dictionary/operand evidence, not a PDF raster or another source selection.

@@ -22,7 +22,7 @@ import technicalPhrases from './public-technical-phrase-pack.json' with {type:'j
 import {contextualPageDigest} from './private-contextual-reviewed-batch.mjs';
 import {captureScopedLexicalResultCurrent} from './scoped-lexical-resolution.mjs';
 import {comparisonCaptionPair,createComparisonCaptionCurrent} from './native-comparison-caption-source.mjs';
-const candidates=new WeakMap(),draftInputs=new WeakMap(),boundDamagedPages=new WeakMap();
+const candidates=new WeakMap(),draftInputs=new WeakMap(),boundDamagedPages=new WeakMap(),boundRotatedPages=new WeakMap();
 const graph=s=>JSON.stringify(nativeSourceGraph(s));
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const canonicalGraph=s=>{
@@ -97,6 +97,7 @@ export function bindSplitClipNativePage(token,doc,edition){
  const r=candidates.get(token);
  if(!r||r.doc||!/^[a-f0-9]{64}$/u.test(edition??'')||doc?.sections?.[r.section.p-1]!==r.section)return false;
  r.doc=doc;r.edition=edition;
+ if(r.selected.every(x=>x.kind!=='damaged-ligature')){let pages=boundRotatedPages.get(doc);if(!pages){pages=new Map();boundRotatedPages.set(doc,pages);}pages.set(r.section.p,{token,valid:true});}
  if(r.selected.some(x=>x.kind==='damaged-ligature')){let pages=boundDamagedPages.get(doc);if(!pages){pages=new Map();boundDamagedPages.set(doc,pages);}pages.set(r.section.p,{token,valid:true});}
  return true;
 }
@@ -114,6 +115,14 @@ export function currentNativeDamagedClipCandidate(doc,section,unit){
 }
 // No authority from a copied candidate, source bytes, font callback or JSON
 // token alone. The actual method owning immutable bytes supplies the loader.
+// Reading-only structural membership for known rotated repeated source.
+export function currentNativeRotatedClipCandidate(doc,section,unit){
+ const binding=boundRotatedPages.get(doc)?.get(section?.p),r=binding&&candidates.get(binding.token);
+ if(!r||!binding.valid)return false;
+ try{binding.valid=r.doc===doc&&r.section===section&&section.view?.rotation===90&&doc.sections?.[section.p-1]===section&&r.edition===doc.fileDigest&&same(r.units,section.units)&&r.graph===graph(section);
+ return binding.valid&&r.selected.some(q=>q.kind!=='damaged-ligature'&&q.unit===unit&&section.units[q.ordinal]===unit);
+ }catch{return binding.valid=false;}
+}
 export async function prepareSplitClipNativeInputs({candidate,doc,section,edition,source,OPS,open,revision,readRevision,current=()=>false,signal}={}){
  const r=candidates.get(candidate);
  if(!r||r.doc!==doc||r.edition!==edition||r.section!==section||doc?.fileDigest!==edition||!/^[a-f0-9]{64}$/u.test(edition??'')||!(source instanceof Uint8Array)||!source.length||source.length>60*1024*1024||

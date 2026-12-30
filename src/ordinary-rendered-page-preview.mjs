@@ -1,11 +1,12 @@
+import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 // Ordinary Preview only. The exact original PDF remains immutable. Suppress
 // selected SHOW paint (not text advance) in its actual completed renderer,
 // then render each authenticated target in its own disjoint available area.
 // A held cohort changes nothing; complex PDF/Save uses the established path.
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
-import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource} from './adaptive-preview-source-session.mjs';
-import {captureBoundedNativeLogicalOmissionTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
+import {captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {proveAdaptiveAuthoredShowFonts} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
@@ -20,6 +21,14 @@ import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {compileNativeMicroUnitIdentity} from './native-micro-unit-identity.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+// Ordinary direct uploads already own the exact parsed scene; all owners
+// reuse its one transcript, including independently leased large pages.
+// Nonordinary/strict callers keep the original bounded native reader.
+const ordinarySourceTranscript=(shared,pg,list,OPS)=>currentOrdinaryVisualOperatorScene(shared,{page:pg,list})?captureOrdinaryVisualLogicalSourceTranscript(pg,list,OPS,shared):captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);
+const ordinaryGeometry=(shared,selected,view,OPS)=>{
+ const cached=readOrdinarySourceSceneGeometry(shared,selected,view,OPS);if(cached)return cached;
+ const {raw,list,annotations}=shared,native=atomicSourceProtectedGeometry(raw,selected,list,view,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,annotations.length),links=capturePassivePreviewLinkScopes(annotations,view);return {native,raster,inventory,links};
+};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
 const union=qs=>[Math.min(...qs.map(q=>q[0])),Math.min(...qs.map(q=>q[1])),Math.max(...qs.map(q=>q[2])),Math.max(...qs.map(q=>q[3]))];
@@ -118,7 +127,7 @@ function ordinaryCompatibleCohort(selected,shared,OPS,viewport,protectedBoxes){
  try{
   const {page:pg,raw,list,view,independent,proofRows}=shared;
   if(!shared.current()||!same(pg.getViewport({scale:viewport.scale}).transform,viewport.transform))return [];
-  const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS),link=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox),raster=rasterBounds(list,OPS);
+  const trace=ordinarySourceTranscript(shared,pg,list,OPS),sceneGeometry=ordinaryGeometry(shared,new Set(),view.viewBox,OPS),link=sceneGeometry.links,raster=sceneGeometry.raster;
   if(!trace||trace.modes.length||!link?.current())return [];
   const chosen=[];
   for(const s of selected){
@@ -133,7 +142,7 @@ function ordinaryCompatibleCohort(selected,shared,OPS,viewport,protectedBoxes){
    }
    if(!validOwner||!lines.length||ids.some((n,i)=>i&&n<=ids[i-1])||indices.some((n,i)=>i&&n<=indices[i-1])||!link.disjoint(lines))continue;
    const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:view.viewBox});if(!marks||marks.length)continue;
-   const foreign=atomicSourceProtectedGeometry(raw,new Set(indices),list,view.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true});
+   const foreign=ordinaryGeometry(shared,new Set(indices),view.viewBox,OPS).native;
    if(!foreign)continue;const protectedScopes=[...foreign.map(r=>r.scope),...raster,...link.scopes],nominal=union(lines),q=owner.singleNativeLine===true&&lines.length===1?trimOrdinarySingleLineProtectedFringe(nominal,genuine.boxes[0].y,protectedScopes,viewport):nominal;
    if(!q||protectedScopes.some(r=>overlap(project(q,viewport),project(r,viewport)))||protectedBoxes.some(r=>overlap(project(q,viewport),r)))continue;
    if(chosen.some(c=>overlap(c.q,q)||c.ids.at(-1)>=ids[0]||c.indices.at(-1)>=indices[0]))continue;
@@ -172,7 +181,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(compatible.length!==selected.length){selected.splice(0,selected.length,...compatible);note('source-compatible-cohort');}
   }
   const linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);if(!linkProof?.current())return hold('source-page');
-  const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS);if(!trace||trace.modes.length)return hold('source-trace');
+  const trace=ordinarySourceTranscript(shared,pg,list,OPS);if(!trace||trace.modes.length)return hold('source-trace');
   const selections=[],flatLines=[],indices=[],showIndices=[],used=new Set();
   for(const {row,owner} of selected){
    const genuine=independent.units[owner.ordinal],proof=proofRows[owner.ordinal];
@@ -194,7 +203,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   if(!flatLines.length||flatLines.length>24||showIndices.length>192||showIndices.some((n,i)=>i&&n<=showIndices[i-1])||indices.some((n,i)=>i&&n<=indices[i-1])||!live())return hold('source-order');
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:showIndices,view:view.viewBox});
   if(!marks||marks.length)return hold('source-marks');
-  const native=atomicSourceProtectedGeometry(raw,new Set(indices),list,view.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,shared.annotations.length);
+  const {native,raster,inventory}=ordinaryGeometry(shared,new Set(indices),view.viewBox,OPS);
   if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length)return hold('source-graphics');
   const protectedScopes=[...native.map(r=>r.scope),...raster,...linkProof.scopes];
   if(protectedScopes.some(q=>!valid(q)))return hold('source-protection');
@@ -490,14 +499,14 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   if(!genuine||genuine.boxes.length!==1||proof?.sourceSHA!==owner.sourceSHA||proof.geometrySHA!==owner.owner.geometrySHA||!same(proof.indices,owner.owner.indices)||!same(genuine.boxes.map(box),owner.unit.boxes.map(box)))return hold('source-owner');
   const b=genuine.boxes[0];let scope=box(b),shifted=false;
   if(!valid(scope)||b.w>(shortLabel?100:540)||b.h<5||b.h>16||stableLine(page,owner.ordinal,0,b,line.indices,raw)!==line.stableLineSHA)return hold('source-line');
-  const trace=captureBoundedNativeLogicalOmissionTranscript(pg,list,OPS),identity=compileNativeMicroUnitIdentity(b.text);let refusal=null,detail=null,matched=trace&&identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(r,d)=>{refusal=r;detail=d;}});
+  const trace=ordinarySourceTranscript(shared,pg,list,OPS),identity=compileNativeMicroUnitIdentity(b.text);let refusal=null,detail=null,matched=trace&&identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(r,d)=>{refusal=r;detail=d;}});
   if(allowExactAuthoredLiteral===true&&owner.singleNativeLine===true&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const m=matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,line.indices);if(m&&inside(m.scope,view.viewBox)){scope=m.scope;matched=m.matches;shifted=true;}}
   if(!trace||trace.modes.length||!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
   const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i);
   if(!shows.every(q=>q.eligible)||!identity.exact(shows.map(r=>r.text).join(''))||ids.some((n,i)=>i&&n<=ids[i-1]))return hold('source-show');
   const marks=proveAtomicSelectedUnderlineMarks({list,OPS,trace,selectedShows:ids,view:view.viewBox}),linkProof=capturePassivePreviewLinkScopes(shared.annotations,view.viewBox);
   if(!marks||marks.length||!linkProof?.current()||!linkProof.disjoint([scope]))return hold('source-protection');
-  const native=atomicSourceProtectedGeometry(raw,new Set(line.indices),list,view.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),paints=[],raster=rasterBounds(list,OPS,{onRasterPaint:r=>paints.push(r)}),inventory=sourceGraphicInventory(list,OPS,raster,paints,shared.annotations.length);
+  const {native,raster,inventory}=ordinaryGeometry(shared,new Set(line.indices),view.viewBox,OPS);
   if(!native||inventory.unboundRaster!==false||inventory.rasterCount!==raster.length||(shortLabel&&!raster.some(q=>overlap(q,scope))&&!native.some(q=>q.kind==='vector'&&overlap(q.scope,scope))))return hold('source-graphics');
   // Actual source font/ink, only regular uniform red labels; no mixed,
   // underline, symbolic, black paragraph or caller-chosen palette lane.

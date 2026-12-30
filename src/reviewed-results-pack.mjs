@@ -1,3 +1,4 @@
+import {readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {projectRetainedDraftAlignment} from './retained-reading-alignment.mjs';
@@ -313,7 +314,8 @@ export function completedVisualFrameGeometry(view){
 export function completedVisualFrameReadingStamp(row,{image=false}={}){
  try{
   const q=(image?exportImageReceipt:readReceipt)([row])[0],flags=q.unresolved??q.lines.map(()=>false);
-  if(q.lines.some((v,i)=>!v.trim()||!q.result[i]?.trim())||q.nativeLabelReadings?.length||q.nativeStepReadings?.length)return null;
+  const groups=image?null:readOrdinaryArchiveProjectedGroups(row),continuations=new Set(groups?.flatMap(g=>g.ordinals.slice(1))??[]);
+  if(q.lines.some((v,i)=>!v.trim()||(continuations.has(i)?q.result[i]!=='' :!q.result[i]?.trim()))||q.nativeLabelReadings?.length||q.nativeStepReadings?.length)return null;
   // Exact ambiguous original bitmap fragments remain explicitly preserved
   // observations, not untranslated readable text. They cannot deny the
   // rest of a fully placed page; any unclassified/missing source still does.
@@ -322,7 +324,7 @@ export function completedVisualFrameReadingStamp(row,{image=false}={}){
    if(!r||r.uncertain!==observations.length||r.untranslated||r.unplaced||r.deferred||r.graphicSourceUnknown||flags.some((v,i)=>v!==marked.has(i)))return null;
   }else if(flags.some(Boolean))return null;
   const {review,caution,unresolved,...rest}=q;
-  return JSON.stringify({...rest,unresolved:flags});
+  return JSON.stringify({...rest,unresolved:flags,...(groups?{ordinaryExactWholeProjection:groups}:{})});
  }catch{return null;}
 }
 const completedFrameKeys=new Set(['schema','edition','rawBytes','recipe','page','complete','sourceOnly','automaticStore','paintAuthority','saveAuthority','placementIncomplete','geometry','width','height','bodySHA','imageSHA','beforeSHA','afterSHA','before','after','captureRecipe','packageSHA','beforeCaptureSHA','afterCaptureSHA','rows','layout','overflow','localCapture']);
@@ -349,16 +351,18 @@ function decodeCompletedPng(s,w,h){
  }catch{return null;}
 }
 function completedFrameRows(f,body){
- if(f.rows===undefined)return null;
+ const groups=readOrdinaryArchiveProjectedGroups(body);
+ if(f.rows===undefined)return groups?false:null;
  if(!Array.isArray(f.rows)||f.rows.length>3000)return false;
  const seen=new Set(),members=new Set(),out=[];
  for(const r of f.rows){
   if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||typeof r.source!=='string'||typeof r.translation!=='string'||!r.translation.trim()||r.translation.length>8000||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.lines.length||members.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64)return false;
-  const sources=r.memberOrdinals.map(i=>body.lines[i]),targets=r.memberOrdinals.map(i=>body.result[i]);
-  if(r.source!==sources.join(' ')||r.translation!==targets.join(' ')||r.boxes.some(b=>!Array.isArray(b)||b.length!==4||!b.every(finiteNumber)||b[0]<0||b[1]<0||b[2]>f.width||b[3]>f.height||b[2]<=b[0]||b[3]<=b[1]))return false;
+  const sources=r.memberOrdinals.map(i=>body.lines[i]);
+  if(r.source!==sources.join(' ')||!ordinaryArchiveFrameRowMatches(body,r)||r.boxes.some(b=>!Array.isArray(b)||b.length!==4||!b.every(finiteNumber)||b[0]<0||b[1]<0||b[2]>f.width||b[3]>f.height||b[2]<=b[0]||b[3]<=b[1]))return false;
   seen.add(r.rowId);r.memberOrdinals.forEach(i=>members.add(i));
   out.push({rowId:r.rowId,source:r.source,translation:r.translation,memberOrdinals:r.memberOrdinals.slice(),boxes:r.boxes.map(b=>b.slice())});
  }
+ if(groups?.some(g=>!out.some(r=>r.rowId===g.ordinals[0]&&ordinaryArchiveFrameRowMatches(body,r)&&exactArray(r.memberOrdinals,g.ordinals))))return false;
  // Actual partial selectable metadata can remain with a valid image
  // for preview, but never supplies cold direct export row custody.
  return body.lines.every((_,i)=>members.has(i))?out:null;
@@ -380,6 +384,7 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
   const [x,y,r,t]=sourceGeometry.viewBox,rotated=sourceGeometry.rotation%180!==0,w=rotated?t-y:r-x,h=rotated?r-x:t-y;
   if(Math.abs(f.height-f.width*h/w)>1.5&&Math.abs(f.width-f.height*w/h)>1.5)return null;
   const savedBody=body??projectRetainedDraftAlignment({edition:p.rawSHA,body:readReceipt(p.body)})[f.page-1],savedImage=image??readReceipt(p.images)[f.page-1];
+  if(readOrdinaryArchiveProjectedGroups(savedBody)&&f.localCapture!==true)return null;
   if(p.nativeSkeleton?.[f.page-1]?.units?.length!==savedBody?.lines?.length||p.nativeSkeleton[f.page-1].units.some((u,i)=>u.orig!==savedBody.lines[i]||u.text!==savedBody.lines[i]))return null;
   const bodyStamp=completedVisualFrameReadingStamp(savedBody),imageStamp=completedVisualFrameReadingStamp(savedImage,{image:true});
   if(!bodyStamp||!imageStamp)return null;
@@ -395,7 +400,8 @@ export async function createBundledCompletedVisualFrameRecord({pack,page,body,im
   if(!(before instanceof Uint8Array)||!(after instanceof Uint8Array)||before.length+after.length>3750000||!pack||!Number.isSafeInteger(page)||page<1||page>pack.pages)return null;
   if(!digest.test(pack.nativeSkeletonSHA??'')||await hashBytes(asBytes(JSON.stringify(pack.nativeSkeleton)))!==pack.nativeSkeletonSHA)return null;
   const b=before.slice(),a=after.slice(),encode=x=>{let s='';for(let i=0;i<x.length;i+=0x4000)s+=String.fromCharCode(...x.subarray(i,i+0x4000));return btoa(s);};
-  const saved=projectRetainedDraftAlignment({edition:pack.rawSHA,body:readReceipt(pack.body)})[page-1],savedImage=readReceipt(pack.images)[page-1];
+  const groupBody=localCapture===true&&readOrdinaryArchiveProjectedGroups(pack.body?.[page-1])?pack.body[page-1]:null;
+  const saved=groupBody??projectRetainedDraftAlignment({edition:pack.rawSHA,body:readReceipt(pack.body)})[page-1],savedImage=readReceipt(pack.images)[page-1];
   const bodyStamp=completedVisualFrameReadingStamp(body??saved),imageStamp=completedVisualFrameReadingStamp(image??savedImage,{image:true});
   if(!bodyStamp||!imageStamp||bodyStamp!==completedVisualFrameReadingStamp(saved)||imageStamp!==completedVisualFrameReadingStamp(savedImage,{image:true}))return null;
   const [bodySHA,imageSHA,beforeSHA,afterSHA]=await Promise.all([asBytes(bodyStamp),asBytes(imageStamp),b,a].map(hashBytes));
@@ -405,7 +411,7 @@ export async function createBundledCompletedVisualFrameRecord({pack,page,body,im
   // inferred grouping or target text is manufactured.
   if(Array.isArray(normalizedRows))for(const r of normalizedRows)if(r&&r.memberOrdinals===undefined&&Number.isSafeInteger(r.rowId)&&r.rowId>=0&&r.source===r.translation&&saved.lines[r.rowId]===r.source&&saved.result[r.rowId]===r.translation)r.memberOrdinals=[r.rowId];
   const f={schema:completedSchema,edition:pack.rawSHA,rawBytes:pack.rawBytes,recipe:pack.recipe,page,complete:true,sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,geometry:completedVisualFrameGeometry(geometry??pack.nativeSkeleton?.[page-1]?.view),width,height,bodySHA,imageSHA,beforeSHA,afterSHA,before:encode(b),after:encode(a),captureRecipe,packageSHA,beforeCaptureSHA:beforeCaptureSHA??beforeSHA,afterCaptureSHA:afterCaptureSHA??afterSHA,...(localCapture?{localCapture:true}:{}),...(normalizedRows!==undefined?{rows:normalizedRows}:{}),...(layout!==undefined?{layout:structuredClone(layout)}:{}),...(overflow!==undefined?{overflow:structuredClone(overflow)}:{})};
-  return validateCompletedVisualFrameRecord(f,pack,{allowLocalCapture:localCapture===true})&&sameBytes(before,b)&&sameBytes(after,a)?f:null;
+  return validateCompletedVisualFrameRecord(f,pack,{allowLocalCapture:localCapture===true,...(groupBody?{body:body??saved,image:image??savedImage}:{})})&&sameBytes(before,b)&&sameBytes(after,a)?f:null;
  }catch{return null;}
 }
 // Actual current-page capture can archive under an installed prior even

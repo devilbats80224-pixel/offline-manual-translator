@@ -1,0 +1,208 @@
+{
+  "schema": "exact-local-photo-label-v1",
+  "sourceOnly": true,
+  "automaticStore": false,
+  "paintAuthority": false,
+  "pages": [
+    {
+      "id": "foamtec-29",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 7,
+      "groups": [
+        {
+          "id": "fo29:p7:figure13-package",
+          "ownerKey": "rgba:453x374:84927e1973be7584a5968a31916ed746df51ac3dfb55b019a8d6bf4bc4b44d95",
+          "operatorIndex": 297,
+          "ownerBox": [
+            102,
+            545.82,
+            250.38,
+            668.22
+          ],
+          "assetSHA": "e02ed42a36d158248403d757a49d87490328ae865a742085dde6729ffbed7e40",
+          "readingOrdinals": [
+            0,
+            1
+          ],
+          "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+          "page": 7,
+          "lines": [
+            "圖13 實物包裝：MiraWIPE® 高纖無塵布",
+            "有效去除關鍵表面嵌入的微粒及殘留物",
+            "減少摩擦造成的纖維脫落",
+            "品名：寬封邊；數量：25片／袋",
+            "料號：HT5790S-25；批號：754025",
+            "Foamex ASIA｜Wilshire 污染管制部",
+            "清潔關鍵表面"
+          ],
+          "sourceBasis": [
+            "MiraWIPE® Wiper",
+            "Effectively removes embedded particles and residues from critical surfaces",
+            "Resists abrasion-related fiber generation",
+            "Part No.: HT5790S-25",
+            "Desc.: Wide Seal Edges",
+            "Qty.: 25/Bag",
+            "Lot Number: 754025",
+            "Foamex ASIA",
+            "Wilshire Contamination Control Division",
+            "cleaning critical surfaces"
+          ]
+        },
+        {
+          "id": "fo29:p7:figure14-bottle",
+          "ownerKey": "rgba:640x572:061ba77fb2fa35736f33de2b835849383f603c289640767572d564d26cd2a4c6",
+          "operatorIndex": 357,
+          "ownerBox": [
+            304.08,
+            293.88,
+            513.54,
+            481.08
+          ],
+          "assetSHA": "00faafd3ee9942bdaa056ed4e97e070912064d657934545f0630d3b52f1bc416",
+          "readingOrdinals": [
+            6,
+            7,
+            8,
+            9,
+            12,
+            13,
+            14,
+            16,
+            17
+          ],
+          "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+          "page": 7,
+          "lines": [
+            "圖14 洗瓶標示：異丙醇（2-丙醇）",
+            "蒸氣排放式洗瓶；最高液位",
+            "遠離火源，禁止吸菸",
+            "使用前閱讀說明",
+            "僅供洗瓶使用，不得用於儲存",
+            "化學式、CAS編號及危害圖示保留原圖"
+          ],
+          "sourceBasis": [
+            "ISOPROPANOL",
+            "VAPOUR VENTING WASH…",
+            "MAXIMUM FILL LEVEL",
+            "(Propan-2-ol)",
+            "KEEP AWAY FROM SOURCES OF IGNITION - NO SMOKING",
+            "READ INSTRUCTIONS BEFORE USE",
+            "WASH BOTTLE USE ONLY",
+            "NOT FOR STORAGE"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foamtec-29",
+      "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+      "page": 2,
+      "groups": [
+        {
+          "id": "fo29:p2:figure1-package",
+          "ownerKey": "rgba:598x528:12e06d428be08b9bb4b47215a837a5b89fda6dd73a9404e3fba19416d5f87320",
+          "operatorIndex": 303,
+          "ownerBox": [
+            305.28,
+            462.42,
+            501.05999999999995,
+            635.22
+          ],
+          "assetSHA": "d8e376aee3d20e77dfbea3c27c49bdc8f7d515ee257c155b546473cb6d331063",
+          "readingOrdinals": [
+            1,
+            2,
+            3
+          ],
+          "edition": "91eb5db343ef5edb6a86c3f819850d2d954cc346af6355730a68e53f92c68cb4",
+          "page": 2,
+          "lines": [
+            "圖1 實物耗材標示",
+            "UltraSOLV® ScrubPAD：清潔研磨墊",
+            "UltraSOLV® Sponge：無塵清潔海綿",
+            "包裝品名：UltraSOLV® 無塵清潔海綿",
+            "細小料號與批號保留原圖"
+          ],
+          "sourceBasis": [
+            "UltraSOLV ScrubPAD",
+            "UltraSOLV Sponge",
+            "Desc: UltraSOLV Sponge"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tel-rie-pc",
+      "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+      "page": 1,
+      "groups": [
+        {
+          "id": "tel-rie-pc:p1:logo",
+          "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+          "page": 1,
+          "ownerKey": "rgba:378x190:80ddd12ce85555a10e780682b7cfa55d4cbb6048c0c421cd99c780a7d54bf7b5",
+          "operatorIndex": 538,
+          "ownerBox": [
+            217.92,
+            634.32,
+            398.88,
+            725.0400000000001
+          ],
+          "assetSHA": "00e7758d551c6deba44609e0100e53a8a7b201167430f3e997c8a8b4b49f793b",
+          "readingOrdinals": [
+            9,
+            10,
+            11,
+            12,
+            13
+          ],
+          "lines": [
+            "豐美國際（Foamtec International）",
+            "Wilshire 污染管制部",
+            "關鍵表面清潔"
+          ],
+          "sourceBasis": [
+            "Foamtec International",
+            "Wilshire Contamination Control Division",
+            "cleaning critical surfaces"
+          ]
+        },
+        {
+          "id": "tel-rie-pc:p1:package-details",
+          "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
+          "page": 1,
+          "ownerKey": "rgba:225x165:baccc8f115f315d0edad6b452d39e7accdc3f34a63446427a37ab4f8b10badd1",
+          "operatorIndex": 66,
+          "ownerBox": [
+            138,
+            61.38,
+            246.84,
+            140.58
+          ],
+          "assetSHA": "c663f4ee52bd638376bd9d57599d74643e10aef8aae819ad3005f1bf82160e9e",
+          "readingOrdinals": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "lines": [
+            "下方耗材包裝標示：",
+            "UltraSOLV® 無塵清潔海綿",
+            "強韌耐磨，適用粗糙機台表面",
+            "適用 Class 10 無塵室；低金屬含量",
+            "高吸收性；低鈉含量"
+          ],
+          "sourceBasis": [
+            "UltraSOLV® Sponges",
+            "Strong and Abrasion Resistant for cleaning rough tool surfaces",
+            "Class 10 Compatible; Low in Metals",
+            "High Absorbency",
+            "Low in Sodium"
+          ]
+        }
+      ]
+    }
+  ]
+}

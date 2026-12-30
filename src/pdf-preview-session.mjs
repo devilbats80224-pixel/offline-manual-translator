@@ -1,3 +1,4 @@
+import {verifiedCanonicalLargeOrdinarySource,canonicalPublicSourceByteCandidate} from './verified-public-query.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 // A preview owns at most one pair of PDF.js loading tasks. Queue renders so
 // rapid navigation cannot clean up a page that a newer render is still using.
@@ -55,15 +56,23 @@ const directOriginalLeases=new WeakMap(),uploadedPdfIdentities=new WeakMap();
 // capability belongs to these exact current File bytes, not a caller digest,
 // name, cache entry or another PDF. Keep a distinct hash input until the
 // digest resolves so observed backing drift cannot become the new source.
-export function beginPdfUploadIdentity(source){
+export function beginPdfUploadIdentity(source){return beginExactPdfUploadIdentity(source,8*1024*1024,null,false);}
+// Existing strict/native upload identity limit is unchanged. A separately
+// pinned, bounded canonical ordinary reader gets only the same private exact
+// source custody, not native replacement/Save authorization.
+export function beginCanonicalLargeOrdinaryPdfUploadIdentity(source,edition=null){
+ if(!reviewedFixedBytes(source)||source.byteLength<=8*1024*1024||!(edition===null?canonicalPublicSourceByteCandidate(source.byteLength):verifiedCanonicalLargeOrdinarySource(edition,source.byteLength)))return null;
+ return beginExactPdfUploadIdentity(source,60*1024*1024,edition,true);
+}
+function beginExactPdfUploadIdentity(source,maximum,expected,canonicalLarge){
  try{
-  if(!reviewedFixedBytes(source)||source.byteLength<14||source.byteLength>8*1024*1024||!globalThis.crypto?.subtle)return null;
+  if(!reviewedFixedBytes(source)||source.byteLength<14||source.byteLength>maximum||!globalThis.crypto?.subtle)return null;
   const fixed=copyReviewedFixedBytes(source),token=Object.freeze({});let input=copyReviewedFixedBytes(fixed),edition=null,valid=true;
   const current=()=>valid=valid&&equalReviewedFixedBytes(source,fixed)&&(!input||equalReviewedFixedBytes(input,fixed));
   const digest=Promise.resolve(crypto.subtle.digest('SHA-256',input)).then(result=>{
    if(!current()||result.byteLength!==32)return null;
    const sha=Array.from(new Uint8Array(result),n=>n.toString(16).padStart(2,'0')).join('');
-   if(!current()||!(/^[a-f0-9]{64}$/u.test(sha)))return null;
+   if(!current()||!(/^[a-f0-9]{64}$/u.test(sha))||expected!==null&&sha!==expected||canonicalLarge&&!verifiedCanonicalLargeOrdinarySource(sha,source.byteLength)){valid=false;return null;}
    edition=sha;input=null;return current()?edition:null;
   }).catch(()=>{valid=false;input=null;return null;});
   uploadedPdfIdentities.set(token,{fixed,current,edition:()=>edition});

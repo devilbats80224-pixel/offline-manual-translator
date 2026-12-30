@@ -102,3 +102,22 @@ test('full, restored, partial, OCR, saved OCR and manual region call the source-
  assert.match(app,/!tr\.sourceConflict&&/u);
  assert.match(app,/!sourceConflictFor\(x\.source,job\.docConsumables,terms\)/u);
 });
+
+test('exact retained Fo18 and Fo28 conflicts only affect three printed roles, not whole installed manuals',async()=>{
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}});
+ const {detectDocumentProfile}=await import('../src/document-profile.mjs'),{applyCatalogFacts}=await import('../src/public-catalog.mjs'),{reviewedCorpusTerms}=await import('../src/verified-corpus-terms.mjs'),{verifiedPublicSource}=await import('../src/verified-public-query.mjs');
+ const expected=new Map([['foamtec-18:1:26','• (1) HT179080 800 Grit 鑽石研磨頭（Diamond ScrubTIP®）'],['foamtec-28:1:19','• (1) HT4580D 800 Grit 鑽石研磨墊（Diamond ScrubPAD）'],['foamtec-28:1:23','• (1) HT4580DW-5 800 Grit 鑽石研磨帶（Diamond ScrubBelt®）']]);
+ const found=new Map();
+ for(const p of packs.filter(p=>['foamtec-18','foamtec-28'].includes(p.id))){
+  const sections=p.nativeSkeleton.map(s=>({...s,units:s.units.map(u=>({...u,text:u.orig}))})),profile=detectDocumentProfile(sections),defaults=parseGlossary(defaultTerms(profile)),catalogue=applyCatalogFacts(deriveConsumableTerms(sections),sections,[]),r=resolveScopedLexicalTerms({defaults,current:defaults,catalogue,reviewed:reviewedCorpusTerms(sections,p.rawSHA),reviewedAuthoritative:!!verifiedPublicSource(p.rawSHA)}),conflicts=new Set([...catalogue.conflicts,...r.conflicts]);
+  for(const [i,s] of sections.entries())for(const [n,u] of s.units.entries())if(catalogConflict(u.text,catalogue)||scopedLexicalConflict(u.text,r)){
+   const result=await resolveSourceConflictDraft(u.text,r.terms,conflicts,noModel,{...context,nativePageLines:s.units.map(u=>u.text)});
+   assert.ok(!result.untranslated&&result.sourceConflict&&result.review);found.set(p.id+':'+(i+1)+':'+n,result.text);
+  }
+ }
+ assert.deepEqual(found,expected);
+ const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),restore=app.slice(app.indexOf('async function restoreBundledDraftReading'),app.indexOf('async function prepareLazyDraftPage'));
+ assert.doesNotMatch(restore,/return held\('(body|figure)-override'\)/u);
+ assert.match(restore,/if\(!change&&sourceConflictFor\(u\.text,catalog,termMap\)\)\{\s*const fresh=await readPrintedConflict/u);
+ assert.match(restore,/if\(!change&&sourceConflictFor\(line,catalog,termMap\)\)\{[\s\S]*?const fresh=await readPrintedConflict/u);
+});

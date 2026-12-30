@@ -133,3 +133,26 @@ test('only independently source-verified current opaque composited fragment may 
  section.result[0]='覆寫';assert.equal(lease.current(),false);section.result[0]=c.target;assert.equal(lease.current(),false,'ABA cannot renew a fragment');
  complete=false;assert.equal(api.prepareCompositedGraphicFragmentLease(args),null,'incomplete current group source proof remains held');
 });
+
+// Actual Cornell page 2 verified from the exact independently decoded
+// original graphic, never from an OCR model or a full-page paint result.
+// This reading admission does not promise placement.
+test('all fourteen exact Cornell configuration label rows preserve printed values and target scope',()=>{
+ const p=claims.find(r=>r.edition===c.edition&&r.page===2),s=pack.find(r=>r.rawSHA===c.edition).images[1];
+ assert.ok(p);assert.deepEqual(p.groups.map(g=>g.ordinal),[0,2,3,4,5,6,7,8,9,10,11,12,13,14]);
+ assert.equal(p.groups.flatMap(g=>g.fragments).length,16);
+ for(const g of p.groups) assert.ok(validateExactGraphicFragmentGroup(g,s,p.width,p.height));
+ for(const [ordinal,old,bad] of [[9,'100.0','1000'],[10,'32.5000','32.5001'],[13,'78-Lens','79-Lens']]){
+  const g=p.groups.find(g=>g.ordinal===ordinal),drift=structuredClone(s);drift.result[ordinal]=drift.result[ordinal].replace(old,bad);
+  assert.equal(validateExactGraphicFragmentGroup({...g,targetSHA:h(drift.result[ordinal])},drift,p.width,p.height),null);
+ }
+});
+
+// Every additional selected screenshot group is current source/target-only.
+test('bound Cornell original screen cohorts preserve their original source and target rows',()=>{
+ for(const [page,n,f] of [[1,11,11],[5,4,5],[12,10,15],[13,9,10],[14,12,12]]){
+  const claim=claims.find(r=>r.edition===c.edition&&r.page===page),s=pack.find(r=>r.rawSHA===c.edition).images[page-1];
+  assert.equal(claim.groups.length,n);assert.equal(claim.groups.flatMap(g=>g.fragments).length,f);
+  for(const g of claim.groups)assert.ok(validateExactGraphicFragmentGroup(g,s,claim.width,claim.height));
+ }
+});

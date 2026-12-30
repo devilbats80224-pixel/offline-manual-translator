@@ -1,3 +1,4 @@
+import {verifiedCanonicalLargeOrdinarySource} from './verified-public-query.mjs';
 import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 // One exact selected native-page source reader. The opaque session is
 // local to the actual adaptive Preview owner loop. It does not grant
@@ -84,7 +85,7 @@ export function currentOrdinaryVisualOperatorScene(artifact,{page,list}={}){
 // its own actual original loading task. The private lease still hashes the
 // actual bytes; unsupported pages retain ordinary extraction.
 export function canShareAdaptiveUploadSource({identify,edition,byteLength,lite=false,host=false}={}){
- return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14&&byteLength<=8*1024*1024;
+ return identify===true&&lite===false&&host===false&&typeof edition==='string'&&/^[a-f0-9]{64}$/u.test(edition)&&Number.isSafeInteger(byteLength)&&byteLength>=14&&(byteLength<=8*1024*1024||!!verifiedCanonicalLargeOrdinarySource(edition,byteLength));
 }
 export async function readAdaptiveUploadSourcePage({directLease,source,edition,page,sections,OPS}={}){
  try{
@@ -132,9 +133,14 @@ export function borrowAdaptivePreviewSource({directLease,source,edition,owner}={
 }
 export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null,ordinaryVisual=false}={}){
  try{
-  if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted)return null;
+  if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||typeof open!=='function'||!OPS||signal?.aborted)return null;
   const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||sections.length>24)return null;
-  const sealed=copyReviewedFixedBytes(source),borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null;
+  const borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null,large=source.length>8*1024*1024;
+  if(large&&(!ordinaryVisual||!borrowed||verifiedCanonicalLargeOrdinarySource(edition,source.length)?.pages!==sections.length))return null;
+  // For a large ordinary-only borrowed source, the active direct identity
+  // independently compares every byte against its private fixed seal.
+  // Avoid copying 14+ MiB for every page; no non-borrowed path gets this.
+  const sealed=large?source:copyReviewedFixedBytes(source);
   if(directLease&&(!borrowed||!borrowedPage||borrowedPage.pageNumber!==page))return null;
   const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null,ordinaryVisual:ordinaryVisual===true&&!!borrowed};
   const structure=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page;}catch{return r.valid=false;}};

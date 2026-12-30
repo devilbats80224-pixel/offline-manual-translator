@@ -147,7 +147,7 @@ test('compact export uses the existing lowercase hex edition, never reinterpreti
  // Exercise the actual updated export preamble, with the unrelated exact
  // source-role collaborators present and no fabricated admission.
  const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source:raw,body:actual,async:true,
-  prelude:"const {digest}=ctx,sections=[],previewPage=null,documentBuffer={byteLength:0},artworkControl={signal:null},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();"});
+  prelude:"const backgroundOrdinaryVisual=false,{digest}=ctx,sections=[],previewPage=null,documentBuffer={byteLength:0},artworkControl={signal:null},artwork={stopped:()=>false},klaBoldRevisions=new WeakMap(),fo13Revisions=new WeakMap();"});
  const c=publicTechnicalImageClaims.find(x=>x.compactPaint);
  // Same old conversion defect as the ordinary image owner gate: a hex
  // identity is not the original SHA buffer and may never be converted again.

@@ -1,3 +1,4 @@
+import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 // Visual draft only. Exact recovered run-in source membership plus one
 // actual local selected-SHOW clean plane and natural complete target.
 import {prepareOrdinaryRecoveredGroupSource,readOrdinaryRecoveredGroupSource} from './ordinary-recovered-group-source.mjs';
@@ -6,9 +7,6 @@ import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-sessio
 import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
-import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
-import {rasterBounds} from './pdf-image-bounds.mjs';
-import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -39,7 +37,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   let valid=true;const cheap=()=>valid&&current()===true&&doc.sections[section.p-1]===section&&units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])&&same(protect,protectedBoxes),live=()=>{try{return valid=Boolean(cheap()&&proof.current()&&a.current());}catch{return valid=false;}};
   const scopes=proof.rows.map(r=>r.scope),groups=proof.rows.map(r=>r.shows),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);
   const shows=proof.selectedShows.map(id=>trace.out.find(r=>r.i===id));if(!hashes||shows.some(r=>!r?.eligible||!rect(r.bounds))||!live())return hold('show');
-  const native=atomicSourceProtectedGeometry(a.raw,new Set(proof.selectedRawIndices),a.list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),rasters=rasterBounds(a.list,OPS),links=capturePassivePreviewLinkScopes(a.annotations,viewport.viewBox);
+  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('inventory');
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];},toPDF=q=>{const a=viewport.convertToPdfPoint(q[0],q[3]),b=viewport.convertToPdfPoint(q[2],q[1]);return [a[0],a[1],b[0],b[1]];};
   const supports=shows.map(r=>project(r.bounds)),sourceRect=union([...scopes.map(project),...supports]),crop=[sourceRect[0]-1,sourceRect[1]-1,sourceRect[2]+1,sourceRect[3]+1],[L,T,R,B]=crop,w=R-L,h=B-T;

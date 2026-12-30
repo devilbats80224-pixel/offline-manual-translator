@@ -1,7 +1,18 @@
+import {isNativeDecorationOnlyInventory} from './source-graphic-inventory.mjs';
 export const graphicDraftReasonCodes=Object.freeze(["not-attempted","draft-role-held","draft-budget-held","draft-current-held","draft-semantic-held","draft-geometry-held","draft-trusted-kind-held","draft-trusted-current-target-held","draft-candidate"]);
 export const maxOcrPlacementCandidates=24;
 export const maxOcrPaintedLabels=12;
 export const noConfirmedImageText='本頁無可確認的圖中文字。';
+// A private current source census can resolve a historical unknown-graphic
+// flag only when there is genuinely no raster, annotation, or unbound
+// source art, and the old section contains no observed label or crop.
+export function clearNativeDecorationOnlyImageReview(section,inventory){
+ try{
+  const r=section?.imageReview;
+  if(!isNativeDecorationOnlyInventory(inventory)||inventory.needsQuickScan!==false||inventory.rasterCount!==0||inventory.annotation!==false||inventory.unboundRaster!==false||!r||r.images!==0||r.labels!==0||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!Array.isArray(section.lines)||section.lines.length!==1||section.lines[0]!==noConfirmedImageText||section.unresolved?.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  return {...section,result:['本頁只有原生文字及表格／裝飾線條，沒有獨立圖中文字。'],imageReview:{...r,graphicSourceUnknown:0}};
+ }catch{return null;}
+}
 // Candidate admission is distinct from painting or replacing the source.
 export const imagePlacementReasonCodes=Object.freeze(["low-confidence-observation","retained-reference","non-label-reading","untranslated-target","caution","no-trusted-label","confidence-below-placement","no-target-han","missing-source-anchor","source-label-length","target-label-length","candidate-budget","trusted-candidate","special-reading"]);
 export function imagePlacementDecision(entry, translated, trusted, candidateCount){

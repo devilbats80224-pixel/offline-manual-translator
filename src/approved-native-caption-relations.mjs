@@ -16,6 +16,18 @@ const opticalRole=/\b(?:reticle|stepper|lithograph|exposure|wafer)\b/iu;
 
 export function readApprovedNativeCaptionRelation(t,ctx){
  let m;
+ // Complete printed maintenance operations. Preserve the precise action,
+ // SKU, material/grit, optional fold and mandatory full wipe sequence.
+ if((m=t.match(/^(\d+)\. Scrub chamber walls using (HT[0-9A-Z-]+) (Diamond ScrubPAD[®™]?)\.$/iu)))
+  return m[1]+'. 使用 '+m[2]+' 鑽石研磨墊（'+m[3]+'）刷洗腔室壁。';
+ if((m=t.match(/^Fig(?:ure)?\.? (\d+): Use (\d+ Grit) (Diamond ScrubPAD[®™]?) to clean chamber walls and bottom\. It may help to fold the (ScrubPAD[®™]?) in half\.?$/iu)))
+  return '圖 '+m[1]+'：使用 '+m[2]+' 鑽石研磨墊（'+m[3]+'）清潔腔室內壁及底部。可將 '+m[4]+' 研磨墊對折，以利清潔。';
+ if((m=t.match(/^MUST FOLLOW ENTIRE FOAMTEC INTERNATIONAL FINAL WIPE PROCEDURE WITH (HT[0-9A-Z-]+) (MiraWIPES[®™]?) IN ORDER TO HELP WITH AN EFFECTIVE TOOL RECOVERY\.$/iu)))
+  return '為有助於機台有效復機，務必使用 '+m[1]+' '+m[2]+' 高纖無塵布，完整遵循豐美國際的最終擦拭程序。';
+ // Keep the explicit before/after and conditional-not sequence, including
+ // the printed misspelling of passivation; do not infer a new chemistry.
+ if((m=t.match(/^Note: After the etch process is complete you must perform a dump rinse before a resist strip\. If the dump rinse is not performed you will have a difficult time removing the photo resist from your wafers\. Wet passavation for (\d+) inch wafers can be programmed into your process\.$/iu)))
+  return '注意：蝕刻製程完成後，必須在去除光阻前先進行排放式沖洗。若未進行排放式沖洗，就難以去除晶圓上的光阻。'+m[1]+' 英吋晶圓的濕式鈍化可編入製程程式。';
  if((m=t.match(preciseReticleStart))&&hit(ctx?.next,preciseReticleTail))
   return m[1]+' 將光罩盒垂直提高 '+m[2]+'，讓前端向上傾斜，再';
  if((m=t.match(preciseReticleTail))&&hit(ctx?.prev,preciseReticleStart))

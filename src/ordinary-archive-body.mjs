@@ -6,30 +6,77 @@ import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {guardDomainSenseDraft,admitsDomainSentence} from './domain-candidate-admission.mjs';
-const privateBodies=new WeakMap();
+import {currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
+const privateBodies=new WeakMap(),projectedGroups=new WeakMap();
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-// Stored transport contains no approval. It can reconstruct only the
-// explicitly preserved original-unresolved rows for archive integrity;
-// a fresh private live proof is required before pixels can be used.
+const groupKind='exact-supplemental-whole-v1',same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const exactKeys=(r,keys)=>r&&Reflect.ownKeys(r).length===keys.length&&keys.every(k=>Object.hasOwn(r,k));
+const groupSourceMatches=(g,source)=>{
+ if(typeof source!=='string'||sha(source)!==g.sourceSHA)return false;
+ let at=0;
+ for(const [i,m] of g.members.entries()){const end=at+m.sourceLength;if(sha(source.slice(at,end))!==m.sourceSHA||i+1<g.members.length&&source[end]!==' ')return false;at=end+(i+1<g.members.length?1:0);}
+ return at===source.length;
+};
+// Only the exact projected object carries blank-continuation custody. A
+// cloned/caller-provided ordinary body cannot claim equivalent empty slots.
+export function readOrdinaryArchiveProjectedGroups(body){
+ try{const r=projectedGroups.get(body);return r?.current()?r.groups:null;}catch{return null;}
+}
+export function ordinaryArchiveFrameRowMatches(body,row){
+ try{
+  const ids=row.memberOrdinals,groups=readOrdinaryArchiveProjectedGroups(body)??[],overlapping=groups.filter(g=>g.ordinals.some(i=>ids.includes(i)));
+  if(!overlapping.length)return row.translation===ids.map(i=>body.result[i]).join(' ');
+  return overlapping.length===1&&same(ids,overlapping[0].ordinals)&&row.rowId===ids[0]&&row.translation===overlapping[0].target&&groupSourceMatches(overlapping[0],row.source);
+ }catch{return false;}
+}
+// Stored transport contains no approval. A group seals every old result,
+// flag, ordered source-member digest and exact merged target. History does
+// not store raw body lines; the frame's complete group source is checked
+// against all individual source lengths/digests before use.
 export function projectOrdinaryArchiveBody(raw,projection){
  try{
   if(!Array.isArray(projection)||!projection.length||projection.length>128||!Array.isArray(raw?.result)||!Array.isArray(raw?.unresolved)||raw.result.length!==raw.unresolved.length)return null;
-  const result=raw.result.slice(),unresolved=raw.unresolved.slice(),seen=new Set();
+  const result=raw.result.slice(),unresolved=raw.unresolved.slice(),seen=new Set(),groups=[];
   for(const r of projection){
-   if(!r||Reflect.ownKeys(r).length!==4||!['ordinal','sourceSHA','targetSHA','target'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.ordinal)||r.ordinal<0||r.ordinal>=result.length||seen.has(r.ordinal)||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||r.target.length>8000||!/\p{Script=Han}/u.test(r.target)||sha(r.target)!==r.targetSHA||raw.unresolved[r.ordinal]!==true||typeof raw.result[r.ordinal]!=='string'||sha(raw.result[r.ordinal])!==r.sourceSHA||r.target===raw.result[r.ordinal]||Array.isArray(raw.lines)&&raw.lines[r.ordinal]!==raw.result[r.ordinal])return null;
+   if(r?.kind===groupKind){
+    if(!exactKeys(r,['kind','ordinals','sourceSHA','targetSHA','target','members'])||!Array.isArray(r.ordinals)||r.ordinals.length<2||r.ordinals.length>6||!Array.isArray(r.members)||r.members.length!==r.ordinals.length||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||r.target.length>8000||!/\p{Script=Han}/u.test(r.target)||sha(r.target)!==r.targetSHA)return null;
+    if(r.ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=result.length||seen.has(n)||i&&n!==r.ordinals[i-1]+1)||!r.members.some(m=>m?.unresolved===true))return null;
+    for(const [i,m] of r.members.entries()){
+     const n=r.ordinals[i];if(!exactKeys(m,['ordinal','sourceSHA','sourceLength','resultSHA','unresolved'])||m.ordinal!==n||!digest(m.sourceSHA)||!Number.isSafeInteger(m.sourceLength)||m.sourceLength<1||m.sourceLength>500000||!digest(m.resultSHA)||typeof m.unresolved!=='boolean'||raw.unresolved[n]!==m.unresolved||typeof raw.result[n]!=='string'||sha(raw.result[n])!==m.resultSHA||Array.isArray(raw.lines)&&(typeof raw.lines[n]!=='string'||raw.lines[n].length!==m.sourceLength||sha(raw.lines[n])!==m.sourceSHA))return null;
+    }
+    if(Array.isArray(raw.lines)&&!groupSourceMatches(r,r.ordinals.map(n=>raw.lines[n]).join(' ')))return null;
+    const group=Object.freeze({...r,ordinals:Object.freeze(r.ordinals.slice()),members:Object.freeze(r.members.map(m=>Object.freeze({...m})))});groups.push(group);
+    group.ordinals.forEach((n,i)=>{seen.add(n);result[n]=i?'':group.target;unresolved[n]=false;});continue;
+   }
+   if(!exactKeys(r,['ordinal','sourceSHA','targetSHA','target'])||!Number.isSafeInteger(r.ordinal)||r.ordinal<0||r.ordinal>=result.length||seen.has(r.ordinal)||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||r.target.length>8000||!/\p{Script=Han}/u.test(r.target)||sha(r.target)!==r.targetSHA||raw.unresolved[r.ordinal]!==true||typeof raw.result[r.ordinal]!=='string'||sha(raw.result[r.ordinal])!==r.sourceSHA||r.target===raw.result[r.ordinal]||Array.isArray(raw.lines)&&raw.lines[r.ordinal]!==raw.result[r.ordinal])return null;
    seen.add(r.ordinal);result[r.ordinal]=r.target;unresolved[r.ordinal]=false;
   }
   if(unresolved.some(Boolean)||raw.nativeLabelReadings?.length||raw.nativeStepReadings?.length)return null;
-  return {...raw,result,unresolved};
+  const effective={...raw,result,unresolved};
+  if(groups.length){
+   const snapshot=Object.freeze(groups),current=captureDerivedFigure(effective);
+   projectedGroups.set(effective,{groups:snapshot,current});
+  }
+  return effective;
  }catch{return null;}
 }
-export function captureOrdinaryArchiveBody({doc,page,body,readings,current}={}){
+export function captureOrdinaryArchiveBody({doc,page,body,readings,terms=null,blocked,current}={}){
  try{
   const section=doc?.sections?.[page-1],edition=doc?.fileDigest;
   if(!section||section.p!==page||typeof current!=='function'||current()!==true||!digest(edition)||!Array.isArray(readings)||!Array.isArray(body?.lines)||body.lines.length!==section.units.length||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.result.length!==body.lines.length||body.unresolved.length!==body.lines.length||!body.unresolved.some(Boolean))return null;
-  const rawCurrent=captureDerivedFigure(body),approved=readings.map(r=>currentApprovedCommittedParagraphReading(r,doc,page)),selected=[],projection=[];
+  const rawCurrent=captureDerivedFigure(body),approved=readings.map(r=>currentApprovedCommittedParagraphReading(r,doc,page)),selected=[],projection=[],groupProofs=[],used=new Set();
+  if(typeof blocked==='function'){
+   for(const g of currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked})){
+    const ids=g.ordinals;if(!g.current()||!ids.some(i=>body.unresolved[i]===true))continue;
+    if(ids.some(i=>used.has(i)||approved.some(r=>r?.ordinals?.includes(i))))return null;
+    const source=ids.map(i=>body.lines[i]).join(' ');if(source!==g.source||!printedNumericInvariant(source,g.target).exact||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target)||!admitsDomainSentence(source,g.target)||guardDomainSenseDraft(source,{text:g.target}).issue)return null;
+    const members=Object.freeze(ids.map(i=>Object.freeze({ordinal:i,sourceSHA:sha(body.lines[i]),sourceLength:body.lines[i].length,resultSHA:sha(body.result[i]),unresolved:body.unresolved[i]})));
+    projection.push(Object.freeze({kind:groupKind,ordinals:Object.freeze(ids.slice()),sourceSHA:sha(source),targetSHA:sha(g.target),target:g.target,members}));
+    ids.forEach(i=>used.add(i));groupProofs.push(g);
+   }
+  }
   for(const [ordinal,unit] of section.units.entries()){
-   if(body.unresolved[ordinal]!==true)continue;
+   if(body.unresolved[ordinal]!==true||used.has(ordinal))continue;
    const source=body.lines[ordinal],matches=approved.filter(r=>r?.ordinals.length===1&&r.ordinals[0]===ordinal&&r.source===source&&r.current());
    if(matches.length!==1||unit?.orig!==source||unit.text!==source||unit.tr!==null||body.result[ordinal]!==source)return null;
    const proof=matches[0],target=proof.text;
@@ -37,8 +84,8 @@ export function captureOrdinaryArchiveBody({doc,page,body,readings,current}={}){
   }
   Object.freeze(projection);
   const effective=projectOrdinaryArchiveBody(body,projection);if(!effective)return null;
-  const effectiveCurrent=captureDerivedFigure(effective),snapshot=readings.slice();
-  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&doc.fileDigest===edition&&rawCurrent()&&effectiveCurrent()&&readings.length===snapshot.length&&snapshot.every((r,i)=>readings[i]===r)&&selected.every(({ordinal,unit,proof,source,target})=>section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===null&&proof.text===target&&proof.current()===true);}catch{return valid=false;}};
+  const effectiveCurrent=captureDerivedFigure(effective),snapshot=readings.slice(),termStamp=terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null;
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&doc.fileDigest===edition&&rawCurrent()&&effectiveCurrent()&&readings.length===snapshot.length&&snapshot.every((r,i)=>readings[i]===r)&&(!groupProofs.length||(terms instanceof Map?JSON.stringify([[...terms],[...terms.userKeys??[]]]):null)===termStamp&&groupProofs.every(g=>g.current()))&&selected.every(({ordinal,unit,proof,source,target})=>section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr===null&&proof.text===target&&proof.current()===true);}catch{return valid=false;}};
   if(!live())return null;
   const token=Object.freeze({});privateBodies.set(token,Object.freeze({doc,page,raw:body,effective,projection,current:live}));return token;
  }catch{return null;}

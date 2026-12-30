@@ -245,5 +245,3757 @@
     "paintAuthority": false,
     "automaticStore": false,
     "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 2,
+    "anchor": [
+      141.75,
+      452.8648917,
+      469.7789658,
+      667.8148803
+    ],
+    "width": 731,
+    "height": 479,
+    "rawImageSHA": "9f3662927656cf8fc15ced0b2677b29fd0dad644ee80daaac038e3c07796c544",
+    "rotation": 0,
+    "operatorIndex": 296,
+    "groups": [
+      {
+        "ordinal": 0,
+        "sourceSHA": "60be3e2af14bcf96cb2c113f898b1832007e1b3ae7a07554ddae7812ef0a95d7",
+        "targetSHA": "0e258066100f87df12a3b71ed5de46cd54dbfe50263a14d42d17d6ed6899f2dc",
+        "fragments": [
+          {
+            "source": "Dialogue",
+            "target": "對話介面",
+            "sourceRange": [
+              8,
+              16
+            ],
+            "targetRange": [
+              8,
+              12
+            ],
+            "sourceSHA": "a14bac75fafd623ab8af9545c764f1029034ed05927fa2adae9e4f6f000ea6bf",
+            "targetSHA": "0098f1f16f0a36e8dd5d824e5271745f3820be5a69ac7907ceadcb2858142a8d",
+            "framePixels": [
+              303,
+              3,
+              364,
+              16
+            ],
+            "sourcePixels": [
+              305,
+              4,
+              363,
+              15
+            ],
+            "wordPixels": [
+              [
+                305,
+                4,
+                363,
+                15
+              ]
+            ],
+            "frameRGBAsha": "f2bdf79cb1eda282224b8a623d6fef9c2bbe22f7e30374189e488931c56f8b36"
+          },
+          {
+            "source": "Job Definition",
+            "target": "作業定義",
+            "sourceRange": [
+              26,
+              40
+            ],
+            "targetRange": [
+              20,
+              24
+            ],
+            "sourceSHA": "2e2c6ad5ef0fe41b9943df340be85e7d7c1cc84aac5b6c15b0ed4c0d00495f3a",
+            "targetSHA": "41cfe4ec4d457baf785a94ff78641eb4abf55d1d0804990479f08827536130fc",
+            "framePixels": [
+              419,
+              3,
+              518,
+              16
+            ],
+            "sourcePixels": [
+              420,
+              4,
+              517,
+              15
+            ],
+            "wordPixels": [
+              [
+                420,
+                4,
+                443,
+                15
+              ],
+              [
+                447,
+                4,
+                517,
+                15
+              ]
+            ],
+            "frameRGBAsha": "6693356b88df47661e374e79adfe84d0d9984540daa7042dc4a577bc973364b0"
+          }
+        ]
+      },
+      {
+        "ordinal": 2,
+        "sourceSHA": "bcc122ee735eef855bf1f1b6378e3fcdb3eb1ef7aff551d840f51ae3316d742d",
+        "targetSHA": "8fa9ea84cff13c8345d760f3fc624267b8aebcc726c1396b11cec2f33fa1fffc",
+        "fragments": [
+          {
+            "source": "Modify Job",
+            "target": "修改作業",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "bcc122ee735eef855bf1f1b6378e3fcdb3eb1ef7aff551d840f51ae3316d742d",
+            "targetSHA": "8fa9ea84cff13c8345d760f3fc624267b8aebcc726c1396b11cec2f33fa1fffc",
+            "framePixels": [
+              5,
+              83,
+              98,
+              100
+            ],
+            "sourcePixels": [
+              7,
+              85,
+              97,
+              99
+            ],
+            "wordPixels": [
+              [
+                7,
+                85,
+                61,
+                99
+              ],
+              [
+                69,
+                85,
+                97,
+                99
+              ]
+            ],
+            "frameRGBAsha": "0ed17348f086090386a491162d81ccf735f3992390b949a918518127d8c7a9a5"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "227deb241df5aa73c5b7419e81028555093bf01fd1fa4b172594139ecaa92bb3",
+        "targetSHA": "e3988d9f1c43bd8f89b2d4fcdcffccb5a0befdd8601d40d9c97e67176dbf75a8",
+        "fragments": [
+          {
+            "source": "Job Name",
+            "target": "作業名稱",
+            "sourceRange": [
+              0,
+              8
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "325711f0f313b5cb70c2a7d58d3bfebe1ee21823a39bae95e66d36ace482930f",
+            "targetSHA": "349399cc80af6fd55575d0ad4c0cabea008d57f456360e0222336f0578702560",
+            "framePixels": [
+              5,
+              117,
+              81,
+              133
+            ],
+            "sourcePixels": [
+              7,
+              119,
+              79,
+              132
+            ],
+            "wordPixels": [
+              [
+                7,
+                119,
+                34,
+                132
+              ],
+              [
+                42,
+                119,
+                79,
+                132
+              ]
+            ],
+            "frameRGBAsha": "e653720255051e1e7107a0b7596b69ef77a4a750cfb269ba80e21055a3e76ea7"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "2a78025de6aae5e7ff88e5a951bb3a78ddd67388913529cf9e2dd9653e62b02d",
+        "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+        "fragments": [
+          {
+            "source": "Select",
+            "target": "選擇",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "2a78025de6aae5e7ff88e5a951bb3a78ddd67388913529cf9e2dd9653e62b02d",
+            "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+            "framePixels": [
+              16,
+              136,
+              74,
+              152
+            ],
+            "sourcePixels": [
+              18,
+              138,
+              72,
+              151
+            ],
+            "wordPixels": [
+              [
+                18,
+                138,
+                72,
+                151
+              ]
+            ],
+            "frameRGBAsha": "92b1bb0511105ef33859f989c02518ad44c68363a237c53e4761433693d57836"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "a4ca648f21fae7193490bc08e3a7eab602df32f478e4e1c3c17c6c900422ea62",
+        "targetSHA": "6694920f4169b89bcee9c57c5dbf7145466269940a9ee1ddc6cb01b935dd6011",
+        "fragments": [
+          {
+            "source": "Machine Configuration",
+            "target": "機台組態",
+            "sourceRange": [
+              0,
+              21
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "a4ca648f21fae7193490bc08e3a7eab602df32f478e4e1c3c17c6c900422ea62",
+            "targetSHA": "6694920f4169b89bcee9c57c5dbf7145466269940a9ee1ddc6cb01b935dd6011",
+            "framePixels": [
+              5,
+              169,
+              197,
+              184
+            ],
+            "sourcePixels": [
+              7,
+              171,
+              196,
+              183
+            ],
+            "wordPixels": [
+              [
+                7,
+                171,
+                70,
+                183
+              ],
+              [
+                78,
+                171,
+                196,
+                183
+              ]
+            ],
+            "frameRGBAsha": "f5693a5ab4eb591d97a451fe3a7c22105a0f9c82d7299b57cdbb23050b5e41f0"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "sourceSHA": "c6321cc89447d9f7b9d752ab561989786ccdd62581bc91ce6795dff304f29402",
+        "targetSHA": "d29555c6c36be8187d9cc137a06959d10236ad2db8a857b15c017d3f48ae65c6",
+        "fragments": [
+          {
+            "source": "Reticle Size",
+            "target": "光罩尺寸",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "0501dfbf625dba95844988e7df1be4b9d57e6c05da5f258df780784e85fad591",
+            "targetSHA": "8b7c57c8b95520ccc2c9b2f965c04fa320d7bfa23bc1abbb1e3005cb5cb563a8",
+            "framePixels": [
+              23,
+              220,
+              134,
+              236
+            ],
+            "sourcePixels": [
+              25,
+              222,
+              133,
+              235
+            ],
+            "wordPixels": [
+              [
+                25,
+                222,
+                88,
+                235
+              ],
+              [
+                96,
+                222,
+                133,
+                235
+              ]
+            ],
+            "frameRGBAsha": "122cd4231701b10589bf3bc71c96184bd393fbfe5d68cc772ec083f2c938ac98"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+        "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+        "fragments": [
+          {
+            "source": "Wafer Layout",
+            "target": "晶圓配置",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "7fdd71ff5110d0a7c08a7d00427d13a64a0b883c588006d7af3cab01797a9a95",
+            "targetSHA": "bc6adc113e030a8f34765967fa6f4d1df875c5d81381fd0e3268e8e2a0dbae4f",
+            "framePixels": [
+              5,
+              254,
+              116,
+              270
+            ],
+            "sourcePixels": [
+              7,
+              256,
+              115,
+              269
+            ],
+            "wordPixels": [
+              [
+                7,
+                256,
+                53,
+                269
+              ],
+              [
+                61,
+                256,
+                115,
+                269
+              ]
+            ],
+            "frameRGBAsha": "fb7c96ea1f031cad7682bbc4dd07655b4155ceec3978c5e0d9fc80935f8fc026"
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "sourceSHA": "2d34f430491852e443843a3e22a7c1ddb78f3b4bbca9a63b49dd51598ca65ea6",
+        "targetSHA": "194e78d85fb92827b7c2b97b220c9967a556791e2d9fc0c9cdadc205ebb31159",
+        "fragments": [
+          {
+            "source": "Type",
+            "target": "類型",
+            "sourceRange": [
+              0,
+              4
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "baaddf70fb5d432b8bd948ef91d6f910124a6d138edae4d5f000c4610ddc8eae",
+            "targetSHA": "1588dd8c9e731787ac2d1c1d8bdb277e6b54dd514ba91784f2c7f22b234e4cfd",
+            "framePixels": [
+              23,
+              271,
+              62,
+              287
+            ],
+            "sourcePixels": [
+              25,
+              273,
+              61,
+              286
+            ],
+            "wordPixels": [
+              [
+                25,
+                273,
+                61,
+                286
+              ]
+            ],
+            "frameRGBAsha": "07b63fb02b069050e470f5ec855e24ae02add00c4cd44378ef80cc1d8f1f6465"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "sourceSHA": "85cae1b56b616f29ac46d9f65449e19816975c8fdccbae7c9059d315abbdc65d",
+        "targetSHA": "43ebcafcbabaf5f8a5d9602c76b96a0d35064cdd9a041283fc0a69237fd49e8b",
+        "fragments": [
+          {
+            "source": "Diameter",
+            "target": "直徑",
+            "sourceRange": [
+              0,
+              8
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "54a7193484e02e82f1d920d53c32c5667c1cd449e532ab3405959a98817d347f",
+            "targetSHA": "5b96e1fdbc0cb06837b2f8743b33be7578278dd210ed13c03b65c95d21d8e5fb",
+            "framePixels": [
+              23,
+              288,
+              98,
+              304
+            ],
+            "sourcePixels": [
+              25,
+              290,
+              97,
+              303
+            ],
+            "wordPixels": [
+              [
+                25,
+                290,
+                97,
+                303
+              ]
+            ],
+            "frameRGBAsha": "6437d2982a35e9780ec1cc85dff66fbd49d99dc8478b1ceecfb7f0147bb4ecc3"
+          }
+        ]
+      },
+      {
+        "ordinal": 10,
+        "sourceSHA": "50cbe6fa80dda77249c055f78dc58d49df83c3ea3bdb5ed6f0bb0df566acd881",
+        "targetSHA": "ed6cebe3bb76047c39e804871ce42263a2f22a68ab7b0e2c50a04067ed67683e",
+        "fragments": [
+          {
+            "source": "Flat-Edge Length",
+            "target": "平邊長度",
+            "sourceRange": [
+              0,
+              16
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "0154084f8066a85f825275a2abf216bf11e4473302c0543ed8ffe46f5813bd9d",
+            "targetSHA": "e1e823264ee3a18e056e8da8181d253577ab98ebb56f653f40a65c6f88e157fa",
+            "framePixels": [
+              23,
+              322,
+              170,
+              337
+            ],
+            "sourcePixels": [
+              25,
+              324,
+              169,
+              336
+            ],
+            "wordPixels": [
+              [
+                25,
+                324,
+                106,
+                336
+              ],
+              [
+                115,
+                324,
+                169,
+                336
+              ]
+            ],
+            "frameRGBAsha": "5566041c43d18e38158c949ccae2db87f0e29b92489eb623614200eb429d4754"
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "sourceSHA": "30e99d5c9e77955874cdeda3918cc3b584d746961d6fe5ab11f8ad90bd2408c2",
+        "targetSHA": "bebf5a88f6e219b1d93b63af3d4e28990945edf7ca082731564b016440d51a42",
+        "fragments": [
+          {
+            "source": "Comment",
+            "target": "備註",
+            "sourceRange": [
+              0,
+              7
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "44f5e3fbec57be75ebfb2e42caf7f5ee1542f84748a0380b6f20238c4a257e1b",
+            "targetSHA": "85914d54439f4ddfb65152e4698f857ac0274fe6ef4eea5dd60559846a7cdd93",
+            "framePixels": [
+              5,
+              356,
+              71,
+              372
+            ],
+            "sourcePixels": [
+              7,
+              358,
+              70,
+              370
+            ],
+            "wordPixels": [
+              [
+                7,
+                358,
+                70,
+                370
+              ]
+            ],
+            "frameRGBAsha": "048d32d15155f5660793bda832e6454cc3244b469195a2fe93a7d0508edd98d7"
+          },
+          {
+            "source": "Example job",
+            "target": "範例作業",
+            "sourceRange": [
+              10,
+              21
+            ],
+            "targetRange": [
+              3,
+              7
+            ],
+            "sourceSHA": "3c06e3e8d4a8e161e5fb072c23d0dfb7713a4e9e5651bde8fbfe014edc460e3e",
+            "targetSHA": "8a0479b8bdf61c7d5816113f644d825ec4783e3f7b7211f209a8d551c8190dcb",
+            "framePixels": [
+              222,
+              356,
+              323,
+              371
+            ],
+            "sourcePixels": [
+              224,
+              358,
+              322,
+              370
+            ],
+            "wordPixels": [
+              [
+                224,
+                358,
+                286,
+                370
+              ],
+              [
+                294,
+                358,
+                322,
+                370
+              ]
+            ],
+            "frameRGBAsha": "325d06967b90aee3d9663c57dd45da177f48785f91a3a073440ad9a202626c36"
+          }
+        ]
+      },
+      {
+        "ordinal": 12,
+        "sourceSHA": "3cb90b5c2ad91ca378097d89500a967028aa48417bb2137972ca81d90b77fa08",
+        "targetSHA": "09f4e98a23075af531327a530620c7ac864c8f584af149f57b1c2b3167e7a8b1",
+        "fragments": [
+          {
+            "source": "Lens Reduction",
+            "target": "鏡頭縮小倍率",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "7e4c146c8096e98f347e76ee6530aa463b96b79f104cbe11bde271e7ff8703eb",
+            "targetSHA": "ce8b9532bd51a5ec2d1c51ba777545bfa91f5910c3eac45b2c3354dcc290d962",
+            "framePixels": [
+              23,
+              203,
+              152,
+              219
+            ],
+            "sourcePixels": [
+              25,
+              205,
+              151,
+              218
+            ],
+            "wordPixels": [
+              [
+                25,
+                205,
+                61,
+                218
+              ],
+              [
+                69,
+                205,
+                151,
+                218
+              ]
+            ],
+            "frameRGBAsha": "bd6560bbd185f0340012d0703312353c60a212b26d38cf350d41e0e0e846acdd"
+          }
+        ]
+      },
+      {
+        "ordinal": 13,
+        "sourceSHA": "f0f6b63915444e2b007b7c7082b30f0f3e51df13ec520fbd8ed18f18df43f1f6",
+        "targetSHA": "8465013e46f6116aa0a607fafffbe0bf2421a613cdebc996160cc0d4c66b37ad",
+        "fragments": [
+          {
+            "source": "Machine Type",
+            "target": "機台類型",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "d842839250c5acfec2cfb5c94c8bc2d4eb7eb9127ab94b1fad5d0ef9c3580fdd",
+            "targetSHA": "6f5599e9411689e6c38028b40b95f50d5eb1af67873c765b9f12c8584fa8c7af",
+            "framePixels": [
+              23,
+              186,
+              134,
+              202
+            ],
+            "sourcePixels": [
+              25,
+              188,
+              133,
+              201
+            ],
+            "wordPixels": [
+              [
+                25,
+                188,
+                88,
+                201
+              ],
+              [
+                96,
+                188,
+                133,
+                201
+              ]
+            ],
+            "frameRGBAsha": "d3adaf778460d5a8050024612a8195a9b4e1adabbb20847d3ae080bb40f9c047"
+          }
+        ]
+      },
+      {
+        "ordinal": 14,
+        "sourceSHA": "e0ee4754957f030351fbc7155028781cb041b1480a9d94d0e4c077b65ba164d6",
+        "targetSHA": "5c874f25fbe970181751159de9343b585798c2abeac96ca635d2247655908ccb",
+        "fragments": [
+          {
+            "source": "Notch",
+            "target": "缺口",
+            "sourceRange": [
+              0,
+              5
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "ff4af7442839cc9646050dd2214a30c1b251b09b0ce9f519db8ac53ceb1d8021",
+            "targetSHA": "245cdcd5fad22442a10804b7c455e8c68ba33ba449eed2cb7f0ecdaf10ebb0cb",
+            "framePixels": [
+              23,
+              305,
+              71,
+              321
+            ],
+            "sourcePixels": [
+              25,
+              307,
+              70,
+              320
+            ],
+            "wordPixels": [
+              [
+                25,
+                307,
+                70,
+                320
+              ]
+            ],
+            "frameRGBAsha": "ffdf32877f8dd2e4612aa8a46a2e5e10f2e2545cb0f638a708c857b4ff0c5a62"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 1,
+    "anchor": [
+      141.4999847,
+      259.8923547,
+      470.4999706,
+      631.3671265
+    ],
+    "width": 732,
+    "height": 826,
+    "rawImageSHA": "1b81f780ef155e7a0c0860b2069f42332827248335680a14c9f4e0f5f914ef58",
+    "rotation": 0,
+    "operatorIndex": 106,
+    "groups": [
+      {
+        "ordinal": 1,
+        "sourceSHA": "35f9896e9461c34ecced23977e78fc90b58447df64c5d30eeb4dadfd4bf44805",
+        "targetSHA": "c9ef1d0f2e58070e0f74b2b658da16006d4bdd65ed57a6a955cafd5557c4e48c",
+        "fragments": [
+          {
+            "source": "Main Menu",
+            "target": "主選單",
+            "sourceRange": [
+              0,
+              9
+            ],
+            "targetRange": [
+              0,
+              3
+            ],
+            "sourceSHA": "35f9896e9461c34ecced23977e78fc90b58447df64c5d30eeb4dadfd4bf44805",
+            "targetSHA": "c9ef1d0f2e58070e0f74b2b658da16006d4bdd65ed57a6a955cafd5557c4e48c",
+            "framePixels": [
+              319,
+              204,
+              408,
+              224
+            ],
+            "sourcePixels": [
+              322,
+              206,
+              403,
+              219
+            ],
+            "wordPixels": [
+              [
+                322,
+                206,
+                358,
+                219
+              ],
+              [
+                367,
+                207,
+                403,
+                219
+              ]
+            ],
+            "frameRGBAsha": "6e1dba440ca8d6b5f6f11ea668f9138bf0e0fff429d7b1baae70da4fd6c9f08d"
+          }
+        ]
+      },
+      {
+        "ordinal": 2,
+        "sourceSHA": "61af4303a58d3de1952e4f28170323199fc9928031d66d95f18795d90e29117c",
+        "targetSHA": "e22432d0ca9b30ac31fd0fc6b2cf1a9c5e0a9be87bd21e91151b4414398f44e6",
+        "fragments": [
+          {
+            "source": "Exit",
+            "target": "離開",
+            "sourceRange": [
+              4,
+              8
+            ],
+            "targetRange": [
+              2,
+              4
+            ],
+            "sourceSHA": "d17d84a604994b722db37b35860b1ac7e8d9e43e725d0eb50702a9f7228a2999",
+            "targetSHA": "70fbb6a5dbfa6a8dad6043025ea9041b57d8b4dffd66b94d300a47236c081bd0",
+            "framePixels": [
+              301,
+              260,
+              344,
+              278
+            ],
+            "sourcePixels": [
+              305,
+              262,
+              340,
+              275
+            ],
+            "wordPixels": [
+              [
+                305,
+                262,
+                340,
+                275
+              ]
+            ],
+            "frameRGBAsha": "737e89d82afc3afff6e71bf3cd4ddf524534409b217062bedc9c1ecf738fa1ad"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "9cbb9990a2da3641673247f9131f953ceebeaa40acdbd8584bf50cf9b1378aee",
+        "targetSHA": "94eee9ab60926f329e85dc69ba54646e815beacdd9741f988f89239f03d8a6d0",
+        "fragments": [
+          {
+            "source": "Start-Up/Shut-Down",
+            "target": "啟動／關機",
+            "sourceRange": [
+              4,
+              22
+            ],
+            "targetRange": [
+              2,
+              7
+            ],
+            "sourceSHA": "fa7a996113955d974ce7b5708fe2e0601f1a58f2e52b0d722056d4303e282d5a",
+            "targetSHA": "8ee88e940b95c93161e7e73bb2dc175b9de17fadd27a4db908adae002f340965",
+            "framePixels": [
+              301,
+              294,
+              468,
+              312
+            ],
+            "sourcePixels": [
+              304,
+              296,
+              466,
+              311
+            ],
+            "wordPixels": [
+              [
+                304,
+                296,
+                466,
+                311
+              ]
+            ],
+            "frameRGBAsha": "1a6dccf07581e8e20d94ef9424df9e09901bf931e6818500f409335ef19b37d2"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "c55d495ed2a058a5bab4a5104eceb23a07a0c1496d03f75c68f074a39b8b7b11",
+        "targetSHA": "dd1278b878795752afd9c3d33f8fe877dd28656ab6a736945eba3757ad17ca94",
+        "fragments": [
+          {
+            "source": "Batch Control",
+            "target": "批次控制",
+            "sourceRange": [
+              4,
+              17
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "53de4a1109438781b39929d3259a9fc6a4aab1d69de40a33896fd71fdc5e2dbb",
+            "targetSHA": "6c9bc3a49981b1a6d6709f4c35ea431e0e6d39775cd207ae6c81a678a37027d6",
+            "framePixels": [
+              301,
+              328,
+              423,
+              346
+            ],
+            "sourcePixels": [
+              305,
+              330,
+              419,
+              343
+            ],
+            "wordPixels": [
+              [
+                305,
+                330,
+                349,
+                343
+              ],
+              [
+                358,
+                330,
+                419,
+                343
+              ]
+            ],
+            "frameRGBAsha": "f48e6ec0f7af203efda88b0ef6712b65944961787b9bb704ec3fa81de18da010"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "32a973cc921928fee48d14dbaf0266570b31c0be85660ab3ab1d8785d5fb79f2",
+        "targetSHA": "49790f65a9ed0764fb68a685b208a7218fe515ec0fd61b81f897675a97848e65",
+        "fragments": [
+          {
+            "source": "Factory Constants",
+            "target": "工廠常數",
+            "sourceRange": [
+              4,
+              21
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "6e2c7fc3d97e515c72db1bf82c872db7fc4637407c0aaf15f548141a770a7146",
+            "targetSHA": "128632cfeaee9d9b6c1b759209be748ccaf887bd178331c77c980d5d4cc739c7",
+            "framePixels": [
+              301,
+              362,
+              461,
+              380
+            ],
+            "sourcePixels": [
+              305,
+              365,
+              457,
+              379
+            ],
+            "wordPixels": [
+              [
+                305,
+                365,
+                367,
+                379
+              ],
+              [
+                376,
+                365,
+                457,
+                377
+              ]
+            ],
+            "frameRGBAsha": "870f53131936e699aa5ee92224571c45912d3d412edec71be1642a19c78364a5"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "sourceSHA": "a59a35e1de5f4d90d782960e5af65efebadb1d4259de1e8d6b9b1e56be9e4a2b",
+        "targetSHA": "6b5fa8f3703bf29ed4a24e3a5d19df3e6197d06c3f04f23ed1ac723816f9cf65",
+        "fragments": [
+          {
+            "source": "Job Definition",
+            "target": "作業定義",
+            "sourceRange": [
+              4,
+              18
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "2e2c6ad5ef0fe41b9943df340be85e7d7c1cc84aac5b6c15b0ed4c0d00495f3a",
+            "targetSHA": "41cfe4ec4d457baf785a94ff78641eb4abf55d1d0804990479f08827536130fc",
+            "framePixels": [
+              301,
+              396,
+              433,
+              414
+            ],
+            "sourcePixels": [
+              304,
+              398,
+              430,
+              411
+            ],
+            "wordPixels": [
+              [
+                304,
+                398,
+                331,
+                411
+              ],
+              [
+                340,
+                398,
+                430,
+                411
+              ]
+            ],
+            "frameRGBAsha": "3d118546a9f19c34ded2733540e25d382d7322adbd35ee3401e88514a59414c4"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "sourceSHA": "fbab95cc4786f624856d51fadca005d36ea7ef37bbfd1b3fe48c79ff197c996d",
+        "targetSHA": "eb63fbe90adbb37d673d3fe6337d071291dbb54c41c9bada659b7b399731f0c9",
+        "fragments": [
+          {
+            "source": "Miscellaneous",
+            "target": "其他功能",
+            "sourceRange": [
+              4,
+              17
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "5cb0b42660589925c804543d433ba0764dab859487e5a9ed855481dcbfec1f06",
+            "targetSHA": "7e77dcbfd35de1338f5e92beb28cedcd8c63bf168e717f78ee36ddf84b78a24f",
+            "framePixels": [
+              301,
+              430,
+              424,
+              448
+            ],
+            "sourcePixels": [
+              304,
+              432,
+              421,
+              445
+            ],
+            "wordPixels": [
+              [
+                304,
+                432,
+                421,
+                445
+              ]
+            ],
+            "frameRGBAsha": "564f04be1b9db1be0862f9c8e2a6711189571a74ad93ab548d49b996ae6cc4cb"
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "sourceSHA": "3d6b1d62bf2bc9e57fa8429c4cbd178895680aa730bdacdc6176eef18035676b",
+        "targetSHA": "69e4700d7cc053ec8676a0219192f00f7a828ba72e4f9d3ee3d678a5038f7007",
+        "fragments": [
+          {
+            "source": "Test Manager",
+            "target": "測試管理",
+            "sourceRange": [
+              4,
+              16
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "b51123c30c245360533def8d3a78f412408a10b885b0157279e707c6e5b3f8eb",
+            "targetSHA": "627d654a0724a359c0b4a49f2090c434c2b8e28cb9ef5ef8213396f82571b7e4",
+            "framePixels": [
+              301,
+              464,
+              414,
+              482
+            ],
+            "sourcePixels": [
+              304,
+              467,
+              412,
+              481
+            ],
+            "wordPixels": [
+              [
+                304,
+                467,
+                340,
+                479
+              ],
+              [
+                349,
+                467,
+                412,
+                481
+              ]
+            ],
+            "frameRGBAsha": "a7dcae882975f71829cb3e5df7aaa00af1c124fa5d2d8723c3cc7bc8ef8bba19"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "sourceSHA": "4616ff9cf1e173bc2558e24634b16c9eaa72d8fd104bb98cacf2d5736e8a7545",
+        "targetSHA": "153b606ef7c2445a74674f621ab7da3144df3fa71600f00e8bc57172fb4eb890",
+        "fragments": [
+          {
+            "source": "Machine Constants",
+            "target": "機台常數",
+            "sourceRange": [
+              4,
+              21
+            ],
+            "targetRange": [
+              2,
+              6
+            ],
+            "sourceSHA": "449df1d844d661d51ea83b12641162b3bd0152046f9259dcbf0d2c0c70be0bf1",
+            "targetSHA": "e39449b812afe15fb0aaab90547f83037585e214a88916af5122c7e4b45c35d4",
+            "framePixels": [
+              301,
+              498,
+              461,
+              516
+            ],
+            "sourcePixels": [
+              304,
+              500,
+              457,
+              513
+            ],
+            "wordPixels": [
+              [
+                304,
+                500,
+                367,
+                513
+              ],
+              [
+                376,
+                501,
+                457,
+                513
+              ]
+            ],
+            "frameRGBAsha": "3901c7dd1d5e4d5a6c5b7aa8af6d0e92742edaddff5a18232eba880024cc7e07"
+          }
+        ]
+      },
+      {
+        "ordinal": 10,
+        "sourceSHA": "3cc09d605352dc82528406b009bb99e6ecd8ccc13c17aaadc2494e7429aaf844",
+        "targetSHA": "036fdad3099c0d5284a3b5821413e7db2eeabb21befda3456f368aa01d9455da",
+        "fragments": [
+          {
+            "source": "Manager",
+            "target": "管理",
+            "sourceRange": [
+              9,
+              16
+            ],
+            "targetRange": [
+              7,
+              9
+            ],
+            "sourceSHA": "8b2085f74dfa9c78a23b7d573c23d27d6d0b0e50c82a9b13138b193325be3814",
+            "targetSHA": "bb6d995724f49a72e190cd17111e072c28d740557b2f87c1c954c219c400b5b0",
+            "framePixels": [
+              346,
+              532,
+              416,
+              550
+            ],
+            "sourcePixels": [
+              349,
+              535,
+              412,
+              549
+            ],
+            "wordPixels": [
+              [
+                349,
+                535,
+                412,
+                549
+              ]
+            ],
+            "frameRGBAsha": "afc0465587bfa98147edd34ec4c651c7d740051244aff29abd188e6c3b055f88"
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "sourceSHA": "d88604eca1c2807fb74e6b518c400876c838ed8e05af3277e1906737235eba15",
+        "targetSHA": "4ff0309e377fcefe9ab5024ba0da44b609b4b6179d814a1cc9a544585172af02",
+        "fragments": [
+          {
+            "source": "Select Option",
+            "target": "選擇項目",
+            "sourceRange": [
+              0,
+              13
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "d88604eca1c2807fb74e6b518c400876c838ed8e05af3277e1906737235eba15",
+            "targetSHA": "4ff0309e377fcefe9ab5024ba0da44b609b4b6179d814a1cc9a544585172af02",
+            "framePixels": [
+              302,
+              595,
+              426,
+              614
+            ],
+            "sourcePixels": [
+              304,
+              597,
+              421,
+              612
+            ],
+            "wordPixels": [
+              [
+                304,
+                597,
+                358,
+                610
+              ],
+              [
+                367,
+                597,
+                421,
+                612
+              ]
+            ],
+            "frameRGBAsha": "2eb137e124f99bdbacce76c181769bafcac4b8018a9d91a04eb00f63390e5126"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 5,
+    "anchor": [
+      141.75,
+      446.3182843,
+      470.0499766,
+      673.1044922
+    ],
+    "width": 732,
+    "height": 505,
+    "rawImageSHA": "ed058552915f32c0b9c9c6be0b47f6faad038fefd487eac083fa124e8d82eb16",
+    "rotation": 0,
+    "operatorIndex": 196,
+    "groups": [
+      {
+        "ordinal": 2,
+        "sourceSHA": "35025d28c578c8b652be78f0201f8eecc33ea00c2c575a1df6e8ec7536e0f576",
+        "targetSHA": "f00bdc3fcb2c638fc8fdf927b8fb5304ab58d0398a1fab1b21f1d12bfc42c6c2",
+        "fragments": [
+          {
+            "source": "Alignment Strategy",
+            "target": "對準策略",
+            "sourceRange": [
+              0,
+              18
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "35025d28c578c8b652be78f0201f8eecc33ea00c2c575a1df6e8ec7536e0f576",
+            "targetSHA": "f00bdc3fcb2c638fc8fdf927b8fb5304ab58d0398a1fab1b21f1d12bfc42c6c2",
+            "framePixels": [
+              5,
+              82,
+              172,
+              101
+            ],
+            "sourcePixels": [
+              7,
+              85,
+              169,
+              100
+            ],
+            "wordPixels": [
+              [
+                7,
+                85,
+                88,
+                100
+              ],
+              [
+                97,
+                86,
+                169,
+                100
+              ]
+            ],
+            "frameRGBAsha": "9c1faec550d82d1b25c45e67ffd7f42100b4cc3147f7153d453113b6a4206d9a"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "1b81c702924c2753fa099bbcb5dbe76fbee353c8169b25c5e8ab86095a25434c",
+        "targetSHA": "248cbcb83e1338d0bfa8817e55d1418e5ea75fd68c5b661df26c66a1c1f37200",
+        "fragments": [
+          {
+            "source": "Alignment Strategy ID",
+            "target": "對準策略識別碼",
+            "sourceRange": [
+              0,
+              21
+            ],
+            "targetRange": [
+              0,
+              7
+            ],
+            "sourceSHA": "9aaa96647abc8fa736119a673d5d52af49113580a3dd737347e937090446eff7",
+            "targetSHA": "a8f307c80b9e201d1d7907792dfc46c154e75041a333919a9e9c817766beb1c6",
+            "framePixels": [
+              5,
+              117,
+              200,
+              136
+            ],
+            "sourcePixels": [
+              7,
+              119,
+              196,
+              134
+            ],
+            "wordPixels": [
+              [
+                7,
+                119,
+                88,
+                134
+              ],
+              [
+                97,
+                120,
+                169,
+                134
+              ],
+              [
+                179,
+                120,
+                196,
+                132
+              ]
+            ],
+            "frameRGBAsha": "d8669a0bde21cdc0de3a558704e766b07c360f8246d431bea6e1d094e0f99523"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "f6cf04cda44902d22edd152087de8239451f08410cd2e849c1cd0b24f4a61d8d",
+        "targetSHA": "183a58c330686a1bc7ff0529c32527d5ac6b2364c14683bbc3ace3f7e45ac5f7",
+        "fragments": [
+          {
+            "source": "Wafer Alignment Method",
+            "target": "晶圓對準方法",
+            "sourceRange": [
+              0,
+              22
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "802a9eaa2a2c40713a3f766d0f8feacad776ebee41d9bc8457216c211b2e5e2d",
+            "targetSHA": "50ea17244588381b28e5ee20e4685a7cfff0d659c690ca6cb19bfd581bf711ae",
+            "framePixels": [
+              5,
+              150,
+              210,
+              168
+            ],
+            "sourcePixels": [
+              7,
+              153,
+              205,
+              168
+            ],
+            "wordPixels": [
+              [
+                7,
+                153,
+                52,
+                166
+              ],
+              [
+                61,
+                153,
+                142,
+                168
+              ],
+              [
+                151,
+                153,
+                205,
+                166
+              ]
+            ],
+            "frameRGBAsha": "fb17b4522c879e4be1ab67d455f9c0090499e59511dd778146d621a83431abbd"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "5bf857fcc1b475667fe00603e0b929734ca5c8211fe9cf128875bd36a4bf062d",
+        "targetSHA": "8ff19a7a7f5f079a9bfcb2168510a9235a65cbe95acf5cbe674f420bf714beb0",
+        "fragments": [
+          {
+            "source": "Marks",
+            "target": "標記",
+            "sourceRange": [
+              0,
+              5
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "65479e3e408a6e35ee0f7f6664282e4faf27a0b02a9cf89016b5efa0f7374a4a",
+            "targetSHA": "e7e2e9daf29b0387c8da1e07c1d2c6b102c8d78cafee82b2963eaafd86633075",
+            "framePixels": [
+              5,
+              202,
+              55,
+              219
+            ],
+            "sourcePixels": [
+              7,
+              204,
+              52,
+              217
+            ],
+            "wordPixels": [
+              [
+                7,
+                204,
+                52,
+                217
+              ]
+            ],
+            "frameRGBAsha": "0ed0f46768e2d326628abbbe895aa3cfc1ca8b2172cb7bac5ba6276eb8ee2e71"
+          },
+          {
+            "source": "Selection",
+            "target": "選擇",
+            "sourceRange": [
+              6,
+              15
+            ],
+            "targetRange": [
+              2,
+              4
+            ],
+            "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+            "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+            "framePixels": [
+              103,
+              201,
+              192,
+              219
+            ],
+            "sourcePixels": [
+              108,
+              204,
+              189,
+              217
+            ],
+            "wordPixels": [
+              [
+                108,
+                204,
+                189,
+                217
+              ]
+            ],
+            "frameRGBAsha": "c34201a430f0d4bbdeaa966f9629452ec3e788851799b4c6157a729c4fd5b5f8"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 12,
+    "anchor": [
+      141.75,
+      454.957813,
+      470.0499766,
+      673.1044922
+    ],
+    "width": 732,
+    "height": 486,
+    "rawImageSHA": "7131e605ec5fda5ada92eec8054c76a76389e8f2839552eedf1d1cf7159b6ff4",
+    "rotation": 0,
+    "operatorIndex": 182,
+    "groups": [
+      {
+        "ordinal": 2,
+        "sourceSHA": "9f0ce07eaead1b36a668e2947e11a82f54f7266558bcbebd899af5339a1580b3",
+        "targetSHA": "bf57c152b3800b9611179762c45dbf81cd8ec05d7699c892ee7eaa67a06ae62c",
+        "fragments": [
+          {
+            "source": "Strategy Selection",
+            "target": "策略選擇",
+            "sourceRange": [
+              0,
+              18
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "9f0ce07eaead1b36a668e2947e11a82f54f7266558bcbebd899af5339a1580b3",
+            "targetSHA": "bf57c152b3800b9611179762c45dbf81cd8ec05d7699c892ee7eaa67a06ae62c",
+            "framePixels": [
+              5,
+              83,
+              174,
+              102
+            ],
+            "sourcePixels": [
+              7,
+              85,
+              169,
+              100
+            ],
+            "wordPixels": [
+              [
+                7,
+                86,
+                79,
+                100
+              ],
+              [
+                88,
+                85,
+                169,
+                98
+              ]
+            ],
+            "frameRGBAsha": "b260fbe04a8bbb6cf88b3f2cee1fea5416aef27f1900cb583503b1598605fec0"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "7488ad819fad4907fcdbc0b493a5c2d8a5b01be249a0834d6685165c6fea3076",
+        "targetSHA": "1106a51627befdeb99484b2dbe0fce2cd2a426b59c5360bd6f2e97ff671975b4",
+        "fragments": [
+          {
+            "source": "Active",
+            "target": "啟用",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "92340695899bd2d86223e4a007620e0d6502fc0e08809773634c7e0743764a9c",
+            "targetSHA": "e65e03bd028063ef02b114a18f6fe414468a60835192e8cebaa5a390f61fe91a",
+            "framePixels": [
+              23,
+              169,
+              84,
+              185
+            ],
+            "sourcePixels": [
+              25,
+              170,
+              79,
+              183
+            ],
+            "wordPixels": [
+              [
+                25,
+                170,
+                79,
+                183
+              ]
+            ],
+            "frameRGBAsha": "3331905f62e8dbef4fdeb0ce95ad2df0eb3c89060ce71775acfb559d793b1973"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "c9ef2a2260d4d4fe3fa3065ab136eb4975a546b0cf1bc8f56b35d0f2016d7a1d",
+        "targetSHA": "d84cf0e46c1b11cbbdb0122f606dc680d313f3ada759ac7e32a654994feb7a6e",
+        "fragments": [
+          {
+            "source": "Evaluation",
+            "target": "評估",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "163e44b102626149bbbfb058eee4fcfa7748b40949629e0a1a4ff058f3bb548b",
+            "targetSHA": "6199974df535d734495d1cf05933c3b7a99ff12ce079423c8ebd268d41c74577",
+            "framePixels": [
+              23,
+              186,
+              118,
+              202
+            ],
+            "sourcePixels": [
+              26,
+              187,
+              115,
+              200
+            ],
+            "wordPixels": [
+              [
+                26,
+                187,
+                115,
+                200
+              ]
+            ],
+            "frameRGBAsha": "353adc292ae8f1129e687469d3f45f15805895bf648ee37afbb75963edfd88d1"
+          },
+          {
+            "source": "None",
+            "target": "無",
+            "sourceRange": [
+              15,
+              19
+            ],
+            "targetRange": [
+              5,
+              6
+            ],
+            "sourceSHA": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+            "targetSHA": "da5930e53d54d33e4a4f0b61945d4a0bf40a3512e3613a2788eaff12d6ecef2b",
+            "framePixels": [
+              256,
+              186,
+              298,
+              202
+            ],
+            "sourcePixels": [
+              259,
+              188,
+              295,
+              200
+            ],
+            "wordPixels": [
+              [
+                259,
+                188,
+                295,
+                200
+              ]
+            ],
+            "frameRGBAsha": "8e69cf332ca3e3e7acb4257c37a25e13cc4b4966b5dd8438afc8a016b886ea66"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "sourceSHA": "20142b72200acf08f169ae003d89a27557322abf76aa1d8e55c210151aca11a4",
+        "targetSHA": "6f8e82dc1306e6120ba0b30a3e46441ca7a76d71dbee1f76ded6a0591ad45bec",
+        "fragments": [
+          {
+            "source": "Evaluation",
+            "target": "評估",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "163e44b102626149bbbfb058eee4fcfa7748b40949629e0a1a4ff058f3bb548b",
+            "targetSHA": "6199974df535d734495d1cf05933c3b7a99ff12ce079423c8ebd268d41c74577",
+            "framePixels": [
+              23,
+              203,
+              118,
+              219
+            ],
+            "sourcePixels": [
+              26,
+              204,
+              115,
+              217
+            ],
+            "wordPixels": [
+              [
+                26,
+                204,
+                115,
+                217
+              ]
+            ],
+            "frameRGBAsha": "f60b4cd7b98dd132015979e4f2fa7126acb69cbfb8c260a9d8c6ede5a9ae86b3"
+          },
+          {
+            "source": "None",
+            "target": "無",
+            "sourceRange": [
+              15,
+              19
+            ],
+            "targetRange": [
+              5,
+              6
+            ],
+            "sourceSHA": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+            "targetSHA": "da5930e53d54d33e4a4f0b61945d4a0bf40a3512e3613a2788eaff12d6ecef2b",
+            "framePixels": [
+              256,
+              203,
+              298,
+              219
+            ],
+            "sourcePixels": [
+              259,
+              205,
+              295,
+              217
+            ],
+            "wordPixels": [
+              [
+                259,
+                205,
+                295,
+                217
+              ]
+            ],
+            "frameRGBAsha": "ea9a75f9e026d63c972e5a4b373c120f9782f753b17be49e2f9a8019903cdd4c"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "sourceSHA": "4bba8b3d8a1396e04d7bc8c31ca44177fa931ac7c4c8d8852a7e5684ad3c2f15",
+        "targetSHA": "667a353a34e413922e74fa03aad20db086a0b0ef27594a653e58742383efc8e3",
+        "fragments": [
+          {
+            "source": "Evaluation",
+            "target": "評估",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "163e44b102626149bbbfb058eee4fcfa7748b40949629e0a1a4ff058f3bb548b",
+            "targetSHA": "6199974df535d734495d1cf05933c3b7a99ff12ce079423c8ebd268d41c74577",
+            "framePixels": [
+              23,
+              220,
+              118,
+              236
+            ],
+            "sourcePixels": [
+              26,
+              221,
+              115,
+              234
+            ],
+            "wordPixels": [
+              [
+                26,
+                221,
+                115,
+                234
+              ]
+            ],
+            "frameRGBAsha": "dd4a3276372fe36fdbc7341df19a0c629699f11f505a48ec594d72d623d69afb"
+          },
+          {
+            "source": "None",
+            "target": "無",
+            "sourceRange": [
+              15,
+              19
+            ],
+            "targetRange": [
+              5,
+              6
+            ],
+            "sourceSHA": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+            "targetSHA": "da5930e53d54d33e4a4f0b61945d4a0bf40a3512e3613a2788eaff12d6ecef2b",
+            "framePixels": [
+              256,
+              220,
+              298,
+              236
+            ],
+            "sourcePixels": [
+              259,
+              222,
+              295,
+              234
+            ],
+            "wordPixels": [
+              [
+                259,
+                222,
+                295,
+                234
+              ]
+            ],
+            "frameRGBAsha": "83b517c3eb2098e2f02416e4337539762e097336193724dfb9058d5b2fc8c1bc"
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "sourceSHA": "252bfdb0285a2c41c756e7fc76da625eb64441b6faba242cc985e8ec360901fb",
+        "targetSHA": "e01f062ad150e8bd7b0b4e38a3f447a860190ce46ca57500b11a4ec4d1227f21",
+        "fragments": [
+          {
+            "source": "Evaluation",
+            "target": "評估",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "163e44b102626149bbbfb058eee4fcfa7748b40949629e0a1a4ff058f3bb548b",
+            "targetSHA": "6199974df535d734495d1cf05933c3b7a99ff12ce079423c8ebd268d41c74577",
+            "framePixels": [
+              23,
+              237,
+              118,
+              253
+            ],
+            "sourcePixels": [
+              26,
+              238,
+              115,
+              251
+            ],
+            "wordPixels": [
+              [
+                26,
+                238,
+                115,
+                251
+              ]
+            ],
+            "frameRGBAsha": "456e475e5d5a6e73a36d782eb42ae807eab262fad81cd56e5faac1f64f1763c0"
+          },
+          {
+            "source": "None",
+            "target": "無",
+            "sourceRange": [
+              15,
+              19
+            ],
+            "targetRange": [
+              5,
+              6
+            ],
+            "sourceSHA": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+            "targetSHA": "da5930e53d54d33e4a4f0b61945d4a0bf40a3512e3613a2788eaff12d6ecef2b",
+            "framePixels": [
+              256,
+              237,
+              298,
+              253
+            ],
+            "sourcePixels": [
+              259,
+              239,
+              295,
+              251
+            ],
+            "wordPixels": [
+              [
+                259,
+                239,
+                295,
+                251
+              ]
+            ],
+            "frameRGBAsha": "8ac1f300e74f22103d1dc741c8b389d2a75c9876d2a4ab49c7e2f6e9304d35f2"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "sourceSHA": "fbedda1127e24c2f51b60dfc026554089b0089bc20483bf4c2d28ff608a5cb5f",
+        "targetSHA": "5ba2f1fbf114552ae5823adb3fa777c4bda6e0c3c1ae004f2006a15f6ffded6f",
+        "fragments": [
+          {
+            "source": "Evaluation",
+            "target": "評估",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "163e44b102626149bbbfb058eee4fcfa7748b40949629e0a1a4ff058f3bb548b",
+            "targetSHA": "6199974df535d734495d1cf05933c3b7a99ff12ce079423c8ebd268d41c74577",
+            "framePixels": [
+              23,
+              254,
+              118,
+              270
+            ],
+            "sourcePixels": [
+              26,
+              255,
+              115,
+              268
+            ],
+            "wordPixels": [
+              [
+                26,
+                255,
+                115,
+                268
+              ]
+            ],
+            "frameRGBAsha": "bc9f33eee9101b9bb5db90b5ef26cb224dba887551ecf7c518e65cbcf3afa258"
+          },
+          {
+            "source": "None",
+            "target": "無",
+            "sourceRange": [
+              15,
+              19
+            ],
+            "targetRange": [
+              5,
+              6
+            ],
+            "sourceSHA": "dc937b59892604f5a86ac96936cd7ff09e25f18ae6b758e8014a24c7fa039e91",
+            "targetSHA": "da5930e53d54d33e4a4f0b61945d4a0bf40a3512e3613a2788eaff12d6ecef2b",
+            "framePixels": [
+              256,
+              254,
+              298,
+              270
+            ],
+            "sourcePixels": [
+              259,
+              256,
+              295,
+              268
+            ],
+            "wordPixels": [
+              [
+                259,
+                256,
+                295,
+                268
+              ]
+            ],
+            "frameRGBAsha": "8f94fa5fa369c239b14b4fa0cfc8394aad68ad3b787a288de4fcb5c2478bb048"
+          }
+        ]
+      },
+      {
+        "ordinal": 10,
+        "sourceSHA": "afb387a3321db67c2747e1344f7e1456b1cd08f0411bb0a67932d2ec0ba8efd7",
+        "targetSHA": "7bc608bb792bcd0b61759360b9f42193d0937ece9fe3a07e411086f38d2db96f",
+        "fragments": [
+          {
+            "source": "Close Green Laser Shutter",
+            "target": "關閉綠色雷射快門",
+            "sourceRange": [
+              0,
+              25
+            ],
+            "targetRange": [
+              0,
+              8
+            ],
+            "sourceSHA": "299a6e2f5cd9c1498fb1acbe36bd465d7fc07e8e7a27632c6118e791663cfe39",
+            "targetSHA": "789cac117db36e00c0f23f8baf66c86f68db373e0816d71856ae5b2817fc0997",
+            "framePixels": [
+              5,
+              287,
+              236,
+              305
+            ],
+            "sourcePixels": [
+              7,
+              289,
+              232,
+              302
+            ],
+            "wordPixels": [
+              [
+                7,
+                289,
+                52,
+                302
+              ],
+              [
+                61,
+                290,
+                106,
+                302
+              ],
+              [
+                116,
+                290,
+                160,
+                302
+              ],
+              [
+                169,
+                289,
+                232,
+                302
+              ]
+            ],
+            "frameRGBAsha": "2e4cfe0973a95c7e3391ff8a31596a13db958181b8e628740545a849bf517997"
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "sourceSHA": "799b7f706d319e0ecfa338961ee4e3bdcc67c409cdb2ef3b2abb60382af8b02a",
+        "targetSHA": "e16744a79b3687f437dad6f8d55cb65ee8dd2c79f9530a3b10ece835c6cfa446",
+        "fragments": [
+          {
+            "source": "Reticle Alignment Method",
+            "target": "光罩對準方法",
+            "sourceRange": [
+              0,
+              24
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "3a72b62e2ee3bd9ea29283faca4de3456fb2bf58a846ed608bb0f0ca5ac6ed80",
+            "targetSHA": "92c1a85eaa0bbebdbca2c581c65dac276fe3df2fd9e6bdc4a1df685589b87f76",
+            "framePixels": [
+              5,
+              321,
+              226,
+              339
+            ],
+            "sourcePixels": [
+              7,
+              323,
+              223,
+              338
+            ],
+            "wordPixels": [
+              [
+                7,
+                323,
+                70,
+                336
+              ],
+              [
+                79,
+                323,
+                160,
+                338
+              ],
+              [
+                169,
+                323,
+                223,
+                336
+              ]
+            ],
+            "frameRGBAsha": "e9eb4175b837a40c6f291278c79ea1abac34c9fe630b4a84cf0a91915a6adaad"
+          }
+        ]
+      },
+      {
+        "ordinal": 14,
+        "sourceSHA": "adc5069a0ffebbd2c719049130377e1fb2461dc73bffc2203347e61e92d16efb",
+        "targetSHA": "0477730c5e27cb6d0ae7a52639f354e6392d08f4c1061dd5950575088f512c54",
+        "fragments": [
+          {
+            "source": "Layer ID",
+            "target": "圖層識別碼",
+            "sourceRange": [
+              0,
+              8
+            ],
+            "targetRange": [
+              0,
+              5
+            ],
+            "sourceSHA": "383455126a4f3fd6f7ff9ffc88f1c5b2ee8a16f00c7a4b7aa302a54002d60982",
+            "targetSHA": "a05008bc93bc22296775cc12fd15a9407b4784a152e5fd6677e650a952b4681c",
+            "framePixels": [
+              5,
+              117,
+              83,
+              135
+            ],
+            "sourcePixels": [
+              8,
+              120,
+              79,
+              134
+            ],
+            "wordPixels": [
+              [
+                8,
+                120,
+                52,
+                134
+              ],
+              [
+                62,
+                120,
+                79,
+                132
+              ]
+            ],
+            "frameRGBAsha": "41efc07c0e665f337a09fad58b96f4ca72c312e0657a053ecae9d6dd79655c84"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 13,
+    "anchor": [
+      141.75,
+      394.5045002,
+      470.0228165,
+      673.1044922
+    ],
+    "width": 732,
+    "height": 621,
+    "rawImageSHA": "aef81c8a9f726335f419eb8b7ca37350525d6c6d96a38604df2500bd9ce3bad4",
+    "rotation": 0,
+    "operatorIndex": 269,
+    "groups": [
+      {
+        "ordinal": 2,
+        "sourceSHA": "72566578f9ac658b5763fca808a0d1fb4ae5d6c7c9020fdaac7b448da1e96da5",
+        "targetSHA": "f660adb29483e1dc406f29a635a16254e4bf50ebc26d0098a1af6dea7a10979f",
+        "fragments": [
+          {
+            "source": "Process Data",
+            "target": "製程資料",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "72566578f9ac658b5763fca808a0d1fb4ae5d6c7c9020fdaac7b448da1e96da5",
+            "targetSHA": "f660adb29483e1dc406f29a635a16254e4bf50ebc26d0098a1af6dea7a10979f",
+            "framePixels": [
+              5,
+              83,
+              119,
+              102
+            ],
+            "sourcePixels": [
+              7,
+              86,
+              116,
+              98
+            ],
+            "wordPixels": [
+              [
+                7,
+                86,
+                70,
+                98
+              ],
+              [
+                79,
+                86,
+                116,
+                98
+              ]
+            ],
+            "frameRGBAsha": "2c467624d050cf561b3330bd5540be4cfd9aefa6154b5adf98f3bce780991f4c"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "05249da93a1d6590e2ebadca20514b37901fbe77f6cc1fba38bc6ca314b9b022",
+        "targetSHA": "f92cd47e557a991bddccccc3c956b0c2614643a233cb4d32d89e99e82052d7a5",
+        "fragments": [
+          {
+            "source": "Layer",
+            "target": "圖層",
+            "sourceRange": [
+              0,
+              5
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "ac9ffcb2bf47f9992ebd972f147f2264a054f4ff2d8e7219dba1e85be68b86ef",
+            "targetSHA": "a267ea524fd57e55bcef620b0b255984a4855753921349d9658350459d43f476",
+            "framePixels": [
+              5,
+              117,
+              56,
+              136
+            ],
+            "sourcePixels": [
+              8,
+              120,
+              52,
+              134
+            ],
+            "wordPixels": [
+              [
+                8,
+                120,
+                52,
+                134
+              ]
+            ],
+            "frameRGBAsha": "5b56fbcb41bb732b74f577c075fd885eef9b61eba05f863d93fdab34b22d2631"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "1e6179e96269029b1b9930dbaefb817d9fb4e5e69c6386fa5e82ee120be143e8",
+        "targetSHA": "758eab9e34e5c7dffe6a8022b9a4eb0b86db2a40fe4d14774dbbd452ea58d123",
+        "fragments": [
+          {
+            "source": "Prealignment Mode",
+            "target": "預對準模式",
+            "sourceRange": [
+              0,
+              17
+            ],
+            "targetRange": [
+              0,
+              5
+            ],
+            "sourceSHA": "1e6179e96269029b1b9930dbaefb817d9fb4e5e69c6386fa5e82ee120be143e8",
+            "targetSHA": "758eab9e34e5c7dffe6a8022b9a4eb0b86db2a40fe4d14774dbbd452ea58d123",
+            "framePixels": [
+              5,
+              167,
+              164,
+              185
+            ],
+            "sourcePixels": [
+              7,
+              170,
+              160,
+              185
+            ],
+            "wordPixels": [
+              [
+                7,
+                170,
+                116,
+                185
+              ],
+              [
+                124,
+                170,
+                160,
+                183
+              ]
+            ],
+            "frameRGBAsha": "6ad11ef395b28438fc8c037bcbf83a0cc0c254ec67d3a0489b76799d5737d75f"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "c93a30b9a376ae378aa1ec537936e4905768752c105deb6cbada296686bd1968",
+        "targetSHA": "b33d2eb7c1e398978cb028b7cde60d9ebe8fb22274f0c0f9a3777132ea349fe0",
+        "fragments": [
+          {
+            "source": "Selection",
+            "target": "選擇",
+            "sourceRange": [
+              0,
+              9
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "ca4067071fcf618543805e3d94af63144b21f4fae9eade2408f1c24f7e5214e9",
+            "targetSHA": "a50371cbc2410337cb94cc0a1a9efa1656dd53ccf1415344ae6587d583497d64",
+            "framePixels": [
+              23,
+              201,
+              109,
+              219
+            ],
+            "sourcePixels": [
+              25,
+              204,
+              106,
+              217
+            ],
+            "wordPixels": [
+              [
+                25,
+                204,
+                106,
+                217
+              ]
+            ],
+            "frameRGBAsha": "30409767731c85e87ad27c26bba313ef5e4eee0b82b7ffc80719e898da5473b6"
+          },
+          {
+            "source": "Mark",
+            "target": "標記",
+            "sourceRange": [
+              10,
+              14
+            ],
+            "targetRange": [
+              2,
+              4
+            ],
+            "sourceSHA": "d7cda0ca2c8586e512c425368fcb2bba62e81475bfceb4284f4906de8ec242bc",
+            "targetSHA": "e7e2e9daf29b0387c8da1e07c1d2c6b102c8d78cafee82b2963eaafd86633075",
+            "framePixels": [
+              166,
+              201,
+              208,
+              219
+            ],
+            "sourcePixels": [
+              169,
+              204,
+              206,
+              217
+            ],
+            "wordPixels": [
+              [
+                169,
+                204,
+                206,
+                217
+              ]
+            ],
+            "frameRGBAsha": "389d02c7e32fc55259fcbacc63d1f28c4c77468161ff917aaf8120cb7ea834b7"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "sourceSHA": "82ab1168611cb7b7e88443628d75715b8ebfc37b10c941752b7830b4747c2c21",
+        "targetSHA": "eb887086816c6e9af66c16208ce7d30956f570d7a702fd478f0c6a186cdbf722",
+        "fragments": [
+          {
+            "source": "Mark",
+            "target": "標記",
+            "sourceRange": [
+              0,
+              4
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "d7cda0ca2c8586e512c425368fcb2bba62e81475bfceb4284f4906de8ec242bc",
+            "targetSHA": "e7e2e9daf29b0387c8da1e07c1d2c6b102c8d78cafee82b2963eaafd86633075",
+            "framePixels": [
+              166,
+              219,
+              208,
+              237
+            ],
+            "sourcePixels": [
+              169,
+              221,
+              206,
+              234
+            ],
+            "wordPixels": [
+              [
+                169,
+                221,
+                206,
+                234
+              ]
+            ],
+            "frameRGBAsha": "4467feb7b5658cb6a4351618e2901d6344cab0d70c504e2f661ec5fa2a450018"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "sourceSHA": "d42f49a669495eec159f43552a56107e01aac04a9fc3a4143a39a7207e91d6da",
+        "targetSHA": "9a12bd7e935f4de89d5ebc576ff5863635ad26bec69118b4a8777111addb50b1",
+        "fragments": [
+          {
+            "source": "Alignment Mode",
+            "target": "對準模式",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "d42f49a669495eec159f43552a56107e01aac04a9fc3a4143a39a7207e91d6da",
+            "targetSHA": "9a12bd7e935f4de89d5ebc576ff5863635ad26bec69118b4a8777111addb50b1",
+            "framePixels": [
+              5,
+              253,
+              137,
+              270
+            ],
+            "sourcePixels": [
+              7,
+              255,
+              133,
+              270
+            ],
+            "wordPixels": [
+              [
+                7,
+                255,
+                88,
+                270
+              ],
+              [
+                97,
+                255,
+                133,
+                268
+              ]
+            ],
+            "frameRGBAsha": "fbafa4635c98a1af9f3b92aa66ed2d1a214eff068a05aa7c33236e4d71d0e175"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "sourceSHA": "d6808bebcf8ca68886b004b4fd90a1a6cd9e2d668dc3a3ac2ecdbda7528228ad",
+        "targetSHA": "d24a8554845d083a182e11e94827821232c462d436c224fc59a3dfd3b96c8d40",
+        "fragments": [
+          {
+            "source": "Lens Heating Correction",
+            "target": "鏡頭熱效應修正",
+            "sourceRange": [
+              0,
+              23
+            ],
+            "targetRange": [
+              0,
+              7
+            ],
+            "sourceSHA": "e8d876539033897a321b6280f82e8135325039c7e26ff25788646e0bb42d0f40",
+            "targetSHA": "fd778cb440e9e75bf6744252140b388d7b00491b45bb91c7de587095a00e2799",
+            "framePixels": [
+              5,
+              339,
+              219,
+              357
+            ],
+            "sourcePixels": [
+              8,
+              340,
+              214,
+              355
+            ],
+            "wordPixels": [
+              [
+                8,
+                341,
+                43,
+                353
+              ],
+              [
+                52,
+                340,
+                115,
+                355
+              ],
+              [
+                124,
+                340,
+                214,
+                353
+              ]
+            ],
+            "frameRGBAsha": "c3e87dac93b096502a8d9817e309d64a7112a0c6165dbea883a81bee9edf87ef"
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "sourceSHA": "02d90234116a6a0d6c3049df0a34599e4aff6408110ac4ed95e4e6316fe89aed",
+        "targetSHA": "c1154f401e01d89e3f0b15251befb3727a8fca58e48da9b3a681edb19163d052",
+        "fragments": [
+          {
+            "source": "CoO Reduction",
+            "target": "CoO 降低",
+            "sourceRange": [
+              0,
+              13
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "ab558a4e02479ecaffd0d7dc07e2a903c27408da92aa9847fbc09f13c2f4559d",
+            "targetSHA": "aa8a6e6f2edda2ed3938fe1034d914fcd4d0118787c12b58f9147cfc2009c415",
+            "framePixels": [
+              5,
+              407,
+              126,
+              425
+            ],
+            "sourcePixels": [
+              7,
+              408,
+              124,
+              421
+            ],
+            "wordPixels": [
+              [
+                7,
+                409,
+                35,
+                421
+              ],
+              [
+                43,
+                408,
+                124,
+                421
+              ]
+            ],
+            "frameRGBAsha": "345aa78dbe6e49b8425e6b9d841d48e3014c3c0abf788794a68c820f582d13df"
+          }
+        ]
+      },
+      {
+        "ordinal": 17,
+        "sourceSHA": "8fd7bac954b6914db10fccb13b5240e8e9a6bf57fe9ae0fa7c7140ecb951876a",
+        "targetSHA": "ea339ea2f1f5db8d64715969838bb3cf6177ba13e5162423e5b7a089cfeb6d83",
+        "fragments": [
+          {
+            "source": "Symmetrical Alignment",
+            "target": "對稱對準",
+            "sourceRange": [
+              0,
+              21
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "c0b4855d5d4bb4ef2b5770ca7d47fe557d51131c8270443ca6a6deca3156e9d8",
+            "targetSHA": "cf5140f0343e67bd6afddad28c9de34b3463d5d7646e1f6ecea4086183420f63",
+            "framePixels": [
+              23,
+              270,
+              219,
+              288
+            ],
+            "sourcePixels": [
+              25,
+              272,
+              214,
+              287
+            ],
+            "wordPixels": [
+              [
+                25,
+                272,
+                122,
+                287
+              ],
+              [
+                133,
+                272,
+                214,
+                287
+              ]
+            ],
+            "frameRGBAsha": "8a994ff03526f740f7f27259f106d698cf1b01562085d39f9b50bfa0a6cfc268"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 14,
+    "anchor": [
+      141.4999847,
+      301.6296594,
+      470.4999706,
+      673.1044311999999
+    ],
+    "width": 732,
+    "height": 826,
+    "rawImageSHA": "ad3149f8239482a8dc4a8a7af45e44b88004ec7d43e333108c80d362189dc968",
+    "rotation": 0,
+    "operatorIndex": 325,
+    "groups": [
+      {
+        "ordinal": 2,
+        "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+        "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+        "fragments": [
+          {
+            "source": "Reticle Data",
+            "target": "光罩資料",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "dd02165c07f3db8004c4c4ae2f034fe4a5d4f6f155594b62d3f9271f08cffeda",
+            "targetSHA": "1f35fe6d6d4d37324c6749cf1ed520f3c075596707668fb1440fe30404f65a79",
+            "framePixels": [
+              5,
+              85,
+              120,
+              102
+            ],
+            "sourcePixels": [
+              7,
+              87,
+              116,
+              100
+            ],
+            "wordPixels": [
+              [
+                7,
+                87,
+                70,
+                100
+              ],
+              [
+                79,
+                88,
+                116,
+                100
+              ]
+            ],
+            "frameRGBAsha": "f3d3acaf8775ac3518d89f8b8a6dfa227b32c819dcce001ddc9588d2be8223c1"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "545cf2cdb354479ff6f6b16fc6e5473977bb84c6ad12546a37174301d4a16185",
+        "targetSHA": "d38afb74eee9f5e0ce228823c5e783098d045fa26a0adb93cbc13f37667a1722",
+        "fragments": [
+          {
+            "source": "Combined Mark/Image Exposure",
+            "target": "標記／影像合併曝光",
+            "sourceRange": [
+              0,
+              28
+            ],
+            "targetRange": [
+              0,
+              9
+            ],
+            "sourceSHA": "1cb3326dee8f9de035f19d25874cac3a7d549f652507fb2e253edf1d98fad4c0",
+            "targetSHA": "6a0e3fc28025a2e1689591203d53d702a189400220bfac7b3022d2a2d4098009",
+            "framePixels": [
+              5,
+              136,
+              260,
+              153
+            ],
+            "sourcePixels": [
+              7,
+              138,
+              259,
+              153
+            ],
+            "wordPixels": [
+              [
+                7,
+                138,
+                79,
+                151
+              ],
+              [
+                88,
+                138,
+                178,
+                153
+              ],
+              [
+                188,
+                139,
+                259,
+                153
+              ]
+            ],
+            "frameRGBAsha": "208052e653323fcdb002e2a5aa114c1cbeb14e2adcb916900846c90b30fbefff"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "sourceSHA": "25757ca1ba4b58dca484b6b657a3831481b1ea6012a8beeec3b5dabaa22ec515",
+        "targetSHA": "2ef91bb310b85c9389d1aa288bb87266fe325837d0f84af02a1b0c9b5e0c4500",
+        "fragments": [
+          {
+            "source": "Image ID",
+            "target": "影像識別碼",
+            "sourceRange": [
+              0,
+              8
+            ],
+            "targetRange": [
+              0,
+              5
+            ],
+            "sourceSHA": "e780d31fde4a9a7a36431d220963181ad11dbabc44726d4ad63575646248e1b9",
+            "targetSHA": "fba4457715ace367beae355d76463e9a421ef8c83b365c993c9cd9e3dbb7d3ab",
+            "framePixels": [
+              5,
+              170,
+              84,
+              187
+            ],
+            "sourcePixels": [
+              8,
+              173,
+              79,
+              187
+            ],
+            "wordPixels": [
+              [
+                8,
+                173,
+                52,
+                187
+              ],
+              [
+                62,
+                173,
+                79,
+                185
+              ]
+            ],
+            "frameRGBAsha": "98ff4d66307f237c2d9dfcd1c8eb9daab2489d2a3e8fad5e956c2aba188cd4af"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "sourceSHA": "7c58a00b079bcd23b95602475b646a2e8568d52ffc5313e496e7f3a7872eb826",
+        "targetSHA": "3267beb5850f20403e14ee184dd4ab4ef8caba0961323150613e5b5c02be1311",
+        "fragments": [
+          {
+            "source": "Masking Window",
+            "target": "遮蔽窗口",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "0ccb1f7cfae7e6c09bd7e79a666b025ef7a91694f642b50fcf6cb1614c0abdc7",
+            "targetSHA": "7b28dcbee9e90e757a1939a0a15b2209073d5666493c1595c36258decf4490d8",
+            "framePixels": [
+              5,
+              341,
+              137,
+              359
+            ],
+            "sourcePixels": [
+              7,
+              342,
+              134,
+              357
+            ],
+            "wordPixels": [
+              [
+                7,
+                342,
+                70,
+                357
+              ],
+              [
+                79,
+                342,
+                134,
+                355
+              ]
+            ],
+            "frameRGBAsha": "6de3f0c3f903728655a68c5806f1540d8f4b4a5d584bea04ac8fb5dba330883e"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "sourceSHA": "2901ad51ee86643872f91127612e45ca6ea813e3c883d6b250df79078723d537",
+        "targetSHA": "0b0476d69fec5a02c93f85eb9bb464f38126909e88b18763d1b9d9a48b2a72de",
+        "fragments": [
+          {
+            "source": "Focus Offset",
+            "target": "對焦偏移",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "2442e694861dedb3e014dc05dcf7de9a0d43dc5fa41ac6bbeac1df906b638f21",
+            "targetSHA": "c5b10550ee4c98168b8383245d76f4290fa22aed8e83888a16da1db2219bb6d5",
+            "framePixels": [
+              5,
+              427,
+              119,
+              444
+            ],
+            "sourcePixels": [
+              8,
+              427,
+              115,
+              440
+            ],
+            "wordPixels": [
+              [
+                8,
+                428,
+                52,
+                440
+              ],
+              [
+                61,
+                427,
+                115,
+                440
+              ]
+            ],
+            "frameRGBAsha": "549a188093080467bc60df810f2f0db039c68c4471be1f9e2c1f2218f9de00ce"
+          }
+        ]
+      },
+      {
+        "ordinal": 12,
+        "sourceSHA": "5d0cdbcb12f854a67763c862b0d518426e9bfd3aaea7783f296c09b5153ff108",
+        "targetSHA": "18578b80c012d3be35e2af07c08a8811866f13920ead5c4c416f5790a2567de0",
+        "fragments": [
+          {
+            "source": "Reticle Data II",
+            "target": "光罩資料 II",
+            "sourceRange": [
+              0,
+              15
+            ],
+            "targetRange": [
+              0,
+              7
+            ],
+            "sourceSHA": "5d0cdbcb12f854a67763c862b0d518426e9bfd3aaea7783f296c09b5153ff108",
+            "targetSHA": "18578b80c012d3be35e2af07c08a8811866f13920ead5c4c416f5790a2567de0",
+            "framePixels": [
+              14,
+              561,
+              154,
+              578
+            ],
+            "sourcePixels": [
+              18,
+              563,
+              153,
+              576
+            ],
+            "wordPixels": [
+              [
+                18,
+                563,
+                81,
+                576
+              ],
+              [
+                90,
+                564,
+                127,
+                576
+              ],
+              [
+                136,
+                564,
+                153,
+                576
+              ]
+            ],
+            "frameRGBAsha": "2db302f233fd34f998b6513b5ab64e15be01d6decdcd4d49f9c155f3f64a4f1a"
+          }
+        ]
+      },
+      {
+        "ordinal": 20,
+        "sourceSHA": "cbb5d5ef394a5e3729d901e66efa563ce2a2b584a45dc21c2565f98677d56374",
+        "targetSHA": "1a116b13aebfd630e7b050a2275da464f7dbc51ad7f229e12ac114f57d3e7a09",
+        "fragments": [
+          {
+            "source": "Energy",
+            "target": "能量",
+            "sourceRange": [
+              0,
+              6
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "f2fcd3f7dccadd194c4c5a54a5102c9559487743ac236a6236301e4418d0dd7c",
+            "targetSHA": "8c52f0697c056f5c5ef802aaaca39df197b1f112f91bff1ce377382d1d96ca60",
+            "framePixels": [
+              5,
+              410,
+              66,
+              427
+            ],
+            "sourcePixels": [
+              8,
+              411,
+              61,
+              425
+            ],
+            "wordPixels": [
+              [
+                8,
+                411,
+                61,
+                425
+              ]
+            ],
+            "frameRGBAsha": "05ea3c76c4a857e817391f4041f6472ee401a26f3bc1a2aadc99386e67607593"
+          }
+        ]
+      },
+      {
+        "ordinal": 21,
+        "sourceSHA": "76693a36a34b372a472c66c1c731755b40d6e3b42098592d9d372e4844fe5c07",
+        "targetSHA": "c8cfcb33304ed4c6beeb08deb25bac650d00aa9c83849862423eb72a2c840430",
+        "fragments": [
+          {
+            "source": "Identical Masking",
+            "target": "相同遮蔽",
+            "sourceRange": [
+              0,
+              17
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "0b6d0cec34c8847addd139d6c9e8bde3b29bff5f63d7d2c08c00aecb78f0366d",
+            "targetSHA": "26fcf7e4cbb9f521ccfbeec87d457a9e51c976e830906ba9da9556d96bc49a8b",
+            "framePixels": [
+              5,
+              238,
+              164,
+              255
+            ],
+            "sourcePixels": [
+              8,
+              240,
+              160,
+              255
+            ],
+            "wordPixels": [
+              [
+                8,
+                240,
+                86,
+                253
+              ],
+              [
+                97,
+                240,
+                160,
+                255
+              ]
+            ],
+            "frameRGBAsha": "7f91f66883666a6ea1bb888d68f2abfdf848cb2189c4e31030ea64a380db005a"
+          }
+        ]
+      },
+      {
+        "ordinal": 22,
+        "sourceSHA": "a439fc22477d9e8dd0d7479f4985ab27ae95ba3377babdcc702a3fbf5190a5bc",
+        "targetSHA": "c79ea5b77d62824feb85d67d80faa74bccfddd9c83b9d2d5d8b15e5faccfe2e2",
+        "fragments": [
+          {
+            "source": "Sigma Outer",
+            "target": "外側 Sigma",
+            "sourceRange": [
+              0,
+              11
+            ],
+            "targetRange": [
+              0,
+              8
+            ],
+            "sourceSHA": "3d0a8a7689809b9adcd7f683d157e23019087a3f3c213f5746806d3c29591b06",
+            "targetSHA": "c741ca1d75124b1297d7a8384340b4b60e938c7294bb82e4f3b515b93c338d52",
+            "framePixels": [
+              5,
+              528,
+              118,
+              545
+            ],
+            "sourcePixels": [
+              7,
+              529,
+              115,
+              544
+            ],
+            "wordPixels": [
+              [
+                7,
+                529,
+                53,
+                544
+              ],
+              [
+                70,
+                530,
+                115,
+                542
+              ]
+            ],
+            "frameRGBAsha": "f1b9c97a9b58dbd9cefc2d9b231a9272bd322a96120a7582c04ef6cf77a08813"
+          }
+        ]
+      },
+      {
+        "ordinal": 24,
+        "sourceSHA": "6921b3e45f8fdc843db3e23aa8996be2efd40cfd8220ce0437d8d2c9b668f787",
+        "targetSHA": "bd385cdb8abad8ccc41a302e4c29d87bcefa98e45f888948cb959c733eebeddb",
+        "fragments": [
+          {
+            "source": "Expose Image",
+            "target": "曝光影像",
+            "sourceRange": [
+              0,
+              12
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "e6f801ff97770ec6011ff3746e7e1348fdbdce50dfa1d798688b1dcc66695367",
+            "targetSHA": "df67b4338d6fadb2c910ab135f608049c726a7a76b8a15e86bfd179b63dfad0d",
+            "framePixels": [
+              5,
+              187,
+              120,
+              204
+            ],
+            "sourcePixels": [
+              8,
+              190,
+              115,
+              204
+            ],
+            "wordPixels": [
+              [
+                8,
+                190,
+                61,
+                204
+              ],
+              [
+                71,
+                190,
+                115,
+                204
+              ]
+            ],
+            "frameRGBAsha": "e360f68103a1134a2c53b48519c535490bd23cc0772695ef7a8b1a68c09ce24b"
+          }
+        ]
+      },
+      {
+        "ordinal": 25,
+        "sourceSHA": "267c7511b093b83ee7137bd1fbdcf3a0051d141c296ffbf9b68dfbb42d213c6a",
+        "targetSHA": "c9d6d4a983ce94e532bcdc545593196d596c78a56e01432cdd85f41530bbe042",
+        "fragments": [
+          {
+            "source": "Layer",
+            "target": "圖層",
+            "sourceRange": [
+              0,
+              5
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "ac9ffcb2bf47f9992ebd972f147f2264a054f4ff2d8e7219dba1e85be68b86ef",
+            "targetSHA": "a267ea524fd57e55bcef620b0b255984a4855753921349d9658350459d43f476",
+            "framePixels": [
+              5,
+              119,
+              55,
+              136
+            ],
+            "sourcePixels": [
+              8,
+              122,
+              52,
+              136
+            ],
+            "wordPixels": [
+              [
+                8,
+                122,
+                52,
+                136
+              ]
+            ],
+            "frameRGBAsha": "80412cf825a941e2260bf9371268450e187e2464f6092e3e3c5d38e8489f02ce"
+          }
+        ]
+      },
+      {
+        "ordinal": 26,
+        "sourceSHA": "8ce5e130922e77f876d99e38c04f1a9b89c44a94a4ff3625293379c5caf73b6e",
+        "targetSHA": "3a1db8e53e5029ca034f8d8fb1a53c582c6c3cb5dc51216a962c1dc7fbb77d76",
+        "fragments": [
+          {
+            "source": "Numerical Aperture",
+            "target": "數值孔徑",
+            "sourceRange": [
+              0,
+              18
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "c4d8ccc0091088dcd432890371a5e7e860ea13846764334aabc0065b1b4aa134",
+            "targetSHA": "f0bcff164cdabb85e92d20cdb36453a91eda61d03d984548b278dcf03110fd25",
+            "framePixels": [
+              5,
+              511,
+              173,
+              528
+            ],
+            "sourcePixels": [
+              7,
+              512,
+              169,
+              527
+            ],
+            "wordPixels": [
+              [
+                7,
+                512,
+                86,
+                525
+              ],
+              [
+                97,
+                513,
+                169,
+                527
+              ]
+            ],
+            "frameRGBAsha": "f8334b9ecdf93ccc056e43c0d273375d188b95b2dc8acadc014c23b13d82bd4d"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 3,
+    "anchor": [
+      141.75,
+      430.9648938,
+      470.0284013,
+      667.8148804
+    ],
+    "width": 732,
+    "height": 528,
+    "rawImageSHA": "229af4fafdefe90dfbc37297a5a77587d7e7ca64e814267eb3a27ddee1112578",
+    "rotation": 0,
+    "operatorIndex": 280,
+    "groups": [
+      {
+        "ordinal": 2,
+        "sourceSHA": "693dd6c7d3447de746ad7f2ae00c63723e9b9e12fc5af0b0cc7302d96c5ecea4",
+        "targetSHA": "6287bdab3d52b18471dc7feb5f53b3d2afd6562c02756b5562135d7f9af2cbcc",
+        "fragments": [
+          {
+            "source": "Cell Structure",
+            "target": "單元結構",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "693dd6c7d3447de746ad7f2ae00c63723e9b9e12fc5af0b0cc7302d96c5ecea4",
+            "targetSHA": "6287bdab3d52b18471dc7feb5f53b3d2afd6562c02756b5562135d7f9af2cbcc",
+            "framePixels": [
+              5,
+              83,
+              137,
+              101
+            ],
+            "sourcePixels": [
+              7,
+              85,
+              133,
+              98
+            ],
+            "wordPixels": [
+              [
+                7,
+                85,
+                41,
+                98
+              ],
+              [
+                52,
+                86,
+                133,
+                98
+              ]
+            ],
+            "frameRGBAsha": "e795660088ee15bbff027754a7cfcaec1b03d5ae513557c86cb3a5d889c841f6"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "sourceSHA": "914182d5e25f69e140a41e919664e5d16d3a9f67414c8cb1494b8ead668cd906",
+        "targetSHA": "246df7d8db841735af67be0ad56a5b830a2d2438b3d4284e3321b0512baf62fa",
+        "fragments": [
+          {
+            "source": "Dimensions",
+            "target": "尺寸",
+            "sourceRange": [
+              0,
+              10
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "914182d5e25f69e140a41e919664e5d16d3a9f67414c8cb1494b8ead668cd906",
+            "targetSHA": "246df7d8db841735af67be0ad56a5b830a2d2438b3d4284e3321b0512baf62fa",
+            "framePixels": [
+              5,
+              117,
+              101,
+              135
+            ],
+            "sourcePixels": [
+              7,
+              119,
+              97,
+              132
+            ],
+            "wordPixels": [
+              [
+                7,
+                119,
+                97,
+                132
+              ]
+            ],
+            "frameRGBAsha": "0f4796da452dfef065f4e03a29a88e1fa66d66e8751452ef83839c03a539897f"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "sourceSHA": "8a13c4443199cc9f7e3eb9dd98fdfd7586a7d83a506673773db595a0d8270645",
+        "targetSHA": "13ef189ea52e6ab3079b9b9199b3818e35f09ac70c6509fcd653d519bb92c18c",
+        "fragments": [
+          {
+            "source": "Edge Exclusion",
+            "target": "邊緣排除範圍",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              6
+            ],
+            "sourceSHA": "d86d46e45ae466c1690453502dc4167608bf334e531c1ac1ebee5f54e29da0f5",
+            "targetSHA": "4bed7a38846b134245886e01baf53f1329c08abd57840014df5f2433a3ebbc47",
+            "framePixels": [
+              23,
+              169,
+              155,
+              186
+            ],
+            "sourcePixels": [
+              26,
+              170,
+              151,
+              185
+            ],
+            "wordPixels": [
+              [
+                26,
+                170,
+                61,
+                185
+              ],
+              [
+                71,
+                170,
+                151,
+                183
+              ]
+            ],
+            "frameRGBAsha": "3c2cdf280273958ab7238ab3a34aa3049ee039d114bc630118f0f6a71b46b19b"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "sourceSHA": "cf7c757c4a6e70312b7e40d36501cf2fd2540f935c8f7f3494868e9bbdf60586",
+        "targetSHA": "5a87ab83cff66a44404775cbe73270a327f037a6df5ce3de8d68cb818e8f928d",
+        "fragments": [
+          {
+            "source": "Die Definition",
+            "target": "晶粒定義",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "cf7c757c4a6e70312b7e40d36501cf2fd2540f935c8f7f3494868e9bbdf60586",
+            "targetSHA": "5a87ab83cff66a44404775cbe73270a327f037a6df5ce3de8d68cb818e8f928d",
+            "framePixels": [
+              5,
+              202,
+              137,
+              219
+            ],
+            "sourcePixels": [
+              7,
+              204,
+              133,
+              217
+            ],
+            "wordPixels": [
+              [
+                7,
+                204,
+                34,
+                217
+              ],
+              [
+                43,
+                204,
+                133,
+                217
+              ]
+            ],
+            "frameRGBAsha": "263fe7aebf88688014d79985b8297e11ff40dbbd2c956ae1df01866c832511c8"
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "sourceSHA": "db129f4d4654eed2e1ff4e3ccdbec4568348326c56018516282bde895c01eee3",
+        "targetSHA": "ebeda9752f6abcb144d97643e23d34abd58be7ef0ea4c00dcf2e2152942bac1d",
+        "fragments": [
+          {
+            "source": "Cell Matrix",
+            "target": "單元矩陣",
+            "sourceRange": [
+              0,
+              11
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "db129f4d4654eed2e1ff4e3ccdbec4568348326c56018516282bde895c01eee3",
+            "targetSHA": "ebeda9752f6abcb144d97643e23d34abd58be7ef0ea4c00dcf2e2152942bac1d",
+            "framePixels": [
+              5,
+              270,
+              110,
+              287
+            ],
+            "sourcePixels": [
+              7,
+              272,
+              106,
+              285
+            ],
+            "wordPixels": [
+              [
+                7,
+                272,
+                41,
+                285
+              ],
+              [
+                52,
+                272,
+                106,
+                285
+              ]
+            ],
+            "frameRGBAsha": "de5ed6c876a69531f1d9cba2f58a29d09180093ebda88b3467aa82a45bc73cc2"
+          }
+        ]
+      },
+      {
+        "ordinal": 14,
+        "sourceSHA": "a77903885640d45dfd7623d4050ffa2953c78ece204e6e0f9957d101a6abdc0f",
+        "targetSHA": "cedcd874b4d09c710abfd169707ab68279721ab1579960d5932d67f0299e4f74",
+        "fragments": [
+          {
+            "source": "Preview",
+            "target": "預覽",
+            "sourceRange": [
+              0,
+              7
+            ],
+            "targetRange": [
+              0,
+              2
+            ],
+            "sourceSHA": "324b134f57c70c729ae3dc4d298bb451656717d70523e942c1ce667b8024ea07",
+            "targetSHA": "88638a3f4b7ff730aaad7ed36ce82f6135bd5cc864e1c76996b738b2372552d1",
+            "framePixels": [
+              5,
+              457,
+              75,
+              475
+            ],
+            "sourcePixels": [
+              7,
+              459,
+              71,
+              472
+            ],
+            "wordPixels": [
+              [
+                7,
+                459,
+                71,
+                472
+              ]
+            ],
+            "frameRGBAsha": "3e3081d3702adb19379eb4803155260fe694e7015d4fe455cb74db8ebac68fde"
+          },
+          {
+            "source": "Results",
+            "target": "結果",
+            "sourceRange": [
+              8,
+              15
+            ],
+            "targetRange": [
+              2,
+              4
+            ],
+            "sourceSHA": "219c4a6c86a716e99d5dc9611b61e584deb11b57e972d87d4b773387ebc3cadd",
+            "targetSHA": "e3bf3a629b893f44d7d35554d545a9c8b92fc294322bfdedbbfbe57c6592b8cb",
+            "framePixels": [
+              132,
+              456,
+              201,
+              475
+            ],
+            "sourcePixels": [
+              135,
+              459,
+              198,
+              472
+            ],
+            "wordPixels": [
+              [
+                135,
+                459,
+                198,
+                472
+              ]
+            ],
+            "frameRGBAsha": "5413d1a9580af4b5f97b0989727e6b85a52f8fd7f4dd9b88cd2ce58f3a5bbfda"
+          }
+        ]
+      },
+      {
+        "ordinal": 19,
+        "sourceSHA": "57e85d9946d0a193e8d7e94409af12c9b6a3d6410416ca01aae638a2bd593568",
+        "targetSHA": "498765c6cd3fb5ade9ef0d8d276d5bda45e0cbb8eff12a0d2ea84532ec3aa592",
+        "fragments": [
+          {
+            "source": "Placement Mode",
+            "target": "配置模式",
+            "sourceRange": [
+              0,
+              14
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "246bf9c38e3d8307fa22ea87e03c4d744f34b67bc39b1fabdec77db3567477b0",
+            "targetSHA": "5bf8b4cea725450ff9e7b1f2115fe1b9805fc4af7ce7149bb2c1e92bc18757df",
+            "framePixels": [
+              23,
+              287,
+              155,
+              305
+            ],
+            "sourcePixels": [
+              25,
+              289,
+              151,
+              302
+            ],
+            "wordPixels": [
+              [
+                25,
+                289,
+                106,
+                302
+              ],
+              [
+                115,
+                289,
+                151,
+                302
+              ]
+            ],
+            "frameRGBAsha": "932423734ab71537bec3c4ed0d4cba94bd31ffd096ebadc304ea8e31c366b751"
+          }
+        ]
+      },
+      {
+        "ordinal": 23,
+        "sourceSHA": "b8d6a10677b4504554152896fb68c659ef6c87245326126b70c209137ea6f7e2",
+        "targetSHA": "c74e9506be9b8e0f7944e1ef2252da910ac05fbc33603b26b4bdcff0175106c2",
+        "fragments": [
+          {
+            "source": "Wafer Cover",
+            "target": "晶圓覆蓋",
+            "sourceRange": [
+              0,
+              11
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "5d1ad38e8f5b7cda2c77ea8e3402ccfa29c99265ea15375320d36b1d71547bed",
+            "targetSHA": "159af019d0807daeddfe81f884c33fffcfbb4dbd048d122ba4012a69b4a27189",
+            "framePixels": [
+              23,
+              219,
+              128,
+              237
+            ],
+            "sourcePixels": [
+              25,
+              221,
+              124,
+              234
+            ],
+            "wordPixels": [
+              [
+                25,
+                221,
+                70,
+                234
+              ],
+              [
+                79,
+                222,
+                124,
+                234
+              ]
+            ],
+            "frameRGBAsha": "5b5ecb3e64bb774e541ce8731607f44be8065209d1db208349131e4370819023"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
+  },
+  {
+    "edition": "4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f",
+    "page": 3,
+    "anchor": [
+      222.0000153,
+      85.7441539,
+      389.7421306,
+      273.6441345
+    ],
+    "width": 420,
+    "height": 471,
+    "rawImageSHA": "ea3e5b84d1e841a56b816613815af8a511fe7ee1427eb18f8d30878cd7b4fbea",
+    "rotation": 0,
+    "operatorIndex": 292,
+    "groups": [
+      {
+        "ordinal": 21,
+        "sourceSHA": "e2b908fbdd12204b5bc3cef865c582643c89ffee9eb7256354ef20df22c404e2",
+        "targetSHA": "a3737955e434a15930e0175ca5ddccad7609342022b6b65622495541c59dcb22",
+        "fragments": [
+          {
+            "source": "Feed Forward Control",
+            "target": "前饋控制",
+            "sourceRange": [
+              0,
+              20
+            ],
+            "targetRange": [
+              0,
+              4
+            ],
+            "sourceSHA": "21ec88d3aed6846dc169cf0d0e6ab465d1dc9fcdd567f5f8a0c455d17b9ad86b",
+            "targetSHA": "d63f5db11d350dd6ad47bbabb572f606c79d37832e9ad638783e1f181f2b4d38",
+            "framePixels": [
+              31,
+              446,
+              178,
+              460
+            ],
+            "sourcePixels": [
+              34,
+              446,
+              172,
+              458
+            ],
+            "wordPixels": [
+              [
+                34,
+                446,
+                62,
+                458
+              ],
+              [
+                69,
+                446,
+                118,
+                458
+              ],
+              [
+                124,
+                446,
+                172,
+                458
+              ]
+            ],
+            "frameRGBAsha": "fc1407d3eafb8abf3bb7fd9ca48f79f32b0ae6e57e63fbdee9f5c85d74fd2aa5"
+          }
+        ]
+      }
+    ],
+    "readingOnly": true,
+    "paintAuthority": false,
+    "automaticStore": false,
+    "saveAuthority": false
   }
 ]

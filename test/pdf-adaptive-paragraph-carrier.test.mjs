@@ -77,7 +77,7 @@ test('real adaptive layout loop refuses exterior drift occurring during next own
  const {nativeRegion,adaptiveCover,artworkControl,canvasViewport,directCanvases,s,layout,overflow,sourceOwnerDocument,stampedRegions,physical}=state;
  // This scenario has neither a borrowed original reader nor a retained
  // body-only frame. Keep the actual private null-session teardown/lookup.
- const directOriginalLease=null,uiCheckpoint=null,separatedFooterRows=new Set();
+ const ordinaryAdaptiveOperation=null,backgroundOrdinaryVisual=false,releaseOrdinaryAdaptiveSession=closeAdaptivePreviewSourceSession,directOriginalLease=null,uiCheckpoint=null,separatedFooterRows=new Set();
  ${priorDeclaration}
  const pendingCurrent=()=>true,artwork={stopped:()=>false},retainedPreviewHardBoxes=()=>[],retainedPreviewProtectedCurrent=()=>true,adaptiveNote=()=>{},staleProcedure='stale',rejected='rejected';
  ${code.slice(begin,end)}

@@ -131,7 +131,7 @@ test('explicit generic unsupported owner rolls back as rejection, never masks ge
  class PDFDocument{}
  const makeView=scale=>({viewBox:[0,0,100,100],rotation:0,userUnit:1,scale,transform:[scale,0,0,-scale,0,100*scale],convertToViewportPoint:(x,y)=>[x*scale,100*scale-y*scale],clone:({scale})=>makeView(scale)});
  const build=new Function('PDFDocument','beginProtectedOwnerPdf','protectedOwnerPdfCommitState','captureReviewedGenericNativeTransactionOwner','fastExactPhysicalSourceBytesEqual',source.slice(from).replaceAll('export ','')+'return createReviewedGenericCommitCollector;');
- const start=layout.indexOf('          let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null;'),declEnd=layout.indexOf('          if(protectSavedOwners)',start);
+ const start=layout.indexOf('          let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null,ordinaryStampRow=null,ordinaryStampCommitted=false;'),declEnd=layout.indexOf('          if(protectSavedOwners)',start);
  const finalStart=layout.indexOf("          }catch(error){ownerFailed=true;if(genericCollector)noteGeneric('generic-stamp-exception-held');throw error;}\n          finally{",start),finalEnd=layout.indexOf('            if(ownerTransaction){',finalStart);
  const noteStart=layout.indexOf('    const noteGeneric=(stage,detail)=>'),noteEnd=layout.indexOf('\n',noteStart),fitStart=layout.indexOf('          if(genericPageToken&&!found)return rejectGenericOwner(',declEnd),fitEnd=layout.indexOf('\n',fitStart);
  assert.ok(noteStart>=0&&noteEnd>noteStart&&start>=0&&declEnd>start&&fitStart>declEnd&&fitEnd>fitStart&&finalStart>fitEnd&&finalEnd>finalStart);

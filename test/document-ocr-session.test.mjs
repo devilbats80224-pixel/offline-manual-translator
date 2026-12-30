@@ -165,6 +165,6 @@ test('current production illustrated source render starts the same session warm 
  const run=new Function('stage','page','lane','ocr','timing','renderFinish',line);
  for(const stage of ['page-open','ready','crop-render','whole-image','render'])run(stage,1,0,{prepare:(n,onBoot)=>{loaded.push(n);onBoot();}},{begin:(_p,k)=>{loaded.push(k);return ()=>{};}},null);
  assert.deepEqual(loaded,['render',0,'workerBoot']);
- const start=layout.indexOf('async function scanIllustrationRange'),skip=layout.indexOf('if(!illustratedPages.includes(index))',start),render=layout.indexOf("observe?.('render',index",skip),actual=layout.indexOf('await sourceRenderTask.promise',render),whole=layout.indexOf("observe?.('whole-image',index",actual),recognize=layout.indexOf('await recognize(canvas)',whole);
+ const start=layout.indexOf('async function scanIllustrationRange'),skip=layout.indexOf('if(!illustratedPages.includes(index))',start),render=layout.indexOf("observe?.('render',index",skip),actual=layout.indexOf('await sourceRenderTask.promise',render),whole=layout.indexOf("observe?.('whole-image',index",actual),recognize=layout.indexOf('return recognize(canvas)',whole);
  assert.ok(start<skip&&skip<render&&render<actual&&actual<whole&&whole<recognize);
 });

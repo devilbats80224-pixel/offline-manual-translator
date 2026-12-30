@@ -30,9 +30,9 @@ test('one genuine empty complete source can recover only distinct ordered comple
 
 test('shared candidate auxiliary lane forwards typed empty status instead of reissuing the same source',async()=>{
  const app=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
- const a=app.indexOf('  async function translateDraft('),b=app.indexOf('  try{\n    for(const j of pending)',a);
+ const a=app.indexOf('  async function translateDraft('),b=app.indexOf('  bodyWorkOwners.add(j);running??=j;',a);
  assert.ok(a>=0&&b>a);
- const fn=new Function('signal','translateOnDemand','createAuxiliaryEngine','__LITE__','openPackagedEngine','SecondaryInferenceError','releaseExtra','let extra=null,extraSession,extraUnavailable=false,beforeFreshBodyProvider=null,ownerModelBatch=null;'+app.slice(a,b)+'return translateDraft;');
+ const fn=new Function('signal','translateOnDemand','createAuxiliaryEngine','__LITE__','openPackagedEngine','SecondaryInferenceError','releaseExtra','let extra=null,extraSession,extraUnavailable=false,beforeFreshBodyProvider=null,ownerModelBatch=null;const j={},bodyWorkOwners=new Set();let running=null;'+app.slice(a,b)+'return translateDraft;');
  let calls=0,release=0;const signal=new AbortController().signal,error=Object.assign(Error('actual typed empty'),{code:'MOZILLA_EMPTY_TARGET'});
  const session={translate:async()=>{calls++;throw error;}},translate=fn(signal,()=>{throw Error('unexpected primary retry');},()=>({open:async()=>session}),false,async open=>open(),class extends Error{},()=>release++);
  await assert.rejects(()=>translate('same exact source',1,{}),e=>e===error);assert.equal(calls,1);assert.equal(release,0);

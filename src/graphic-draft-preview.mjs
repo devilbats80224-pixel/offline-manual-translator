@@ -109,7 +109,7 @@ export function prepareGraphicDraftPreviewWithReason({entry,draft,labels,ordinal
 export function prepareGraphicDraftPreview(args){return prepareGraphicDraftPreviewWithReason(args).token;}
 export function bindGraphicDraftPreview(section,items){
  try{
-  if(!section||bound.has(section)||!dense(items)||!items.length||items.length>24||new Set(items).size!==items.length||new Set(items.map(t=>t.ordinal)).size!==items.length)return false;
+  if(!section||bound.has(section)||!dense(items)||!items.length||new Set(items).size!==items.length||new Set(items.map(t=>t.ordinal)).size!==items.length)return false;
   // Record only after the existing structural admission; no new callback.
   if(items.every(t=>tokens.has(t)))bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(items.map(t=>t.ordinal+1)),binding:'held'}));
   const lines=section.lines,result=section.result,unresolved=section.unresolved,trusted=section.labelBoxes;
@@ -124,7 +124,8 @@ export function bindGraphicDraftPreview(section,items){
   const refs=items.slice();let valid=true;const current=()=>{try{return valid=valid&&exact()&&refs.length===items.length&&refs.every((t,i)=>items[i]===t&&tokens.get(t)?.())&&exact();}catch{return valid=false;}};
   if(!current())return false;
   for(const t of refs)used.add(t);
-  bound.set(section,Object.freeze({rows,current}));bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(rows.map(r=>r.i+1)),binding:"bound"}));return true;
+  const cohorts=Object.freeze(Array.from({length:Math.ceil(rows.length/24)},(_,i)=>Object.freeze(rows.slice(i*24,i*24+24))));
+  bound.set(section,Object.freeze({rows,cohorts,current}));bindingAttempts.set(section,Object.freeze({ordinals:Object.freeze(rows.map(r=>r.i+1)),binding:"bound"}));return true;
  }catch{return false;}
 }
 // Passive actual bind and the actual lease delivered to this export.
@@ -135,7 +136,7 @@ export function graphicDraftBindingObservation(section,delivered=null){
 const physicalReasons=new Set(['placed','reviewed-control-preserve-original','budget-deferred','figure-mismatch','rotated-page','text-unverified','box-outside-figure','flat-backdrop','flat-draft-current-held','flat-draft-exterior-held','flat-draft-owner-held','flat-draft-protected-held','flat-draft-target-held','flat-font-fit','flat-owner-boundary','flat-pixel-size','flat-protected-overlap','flat-small-ink-color-held','flat-small-ink-geometry-held','flat-small-normalized-white-held','flat-small-owner-held','flat-small-proof-budget-held','flat-small-target-held','flat-small-white-held','flat-source-proof','flat-source-size','flat-stamp-held','flat-render-error','flat-protected-owner-held','flat-small-normalized-alpha','flat-small-normalized-dark-background','flat-small-normalized-detached-ink','flat-small-normalized-dimensions','flat-small-normalized-edge','flat-small-normalized-ink-density-or-contrast','flat-small-normalized-lighter-pigment','flat-small-normalized-mixed-pigment','flat-tight-source-held','flat-tight-host-held','flat-tight-target-held','flat-tight-exterior-held','flat-tight-current-held','other-held']);
 const backdropReasons=new Set(['alpha','dark-background','detached-ink','dimensions','edge','ink-density-or-contrast','lighter-pigment','mixed-pigment','foreign-background','background-unresolved','foreign-ink','ink-unresolved','connected-foreign','unowned-component','word-ink-unresolved']);
 export function graphicDraftPhysicalObservation(binding,attempts){
- if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>24||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
+ if(!binding||!Array.isArray(binding.ordinals)||binding.ordinals.length<1||binding.ordinals.length>1500||new Set(binding.ordinals).size!==binding.ordinals.length||binding.ordinals.some(n=>!Number.isSafeInteger(n)||n<1||n>1500)||!['bound','held'].includes(binding.binding)||!['current','not-current'].includes(binding.lease)||binding.binding==='held'&&binding.lease==='current'||!Array.isArray(attempts)||attempts.length>binding.ordinals.length)return null;
  const rows=[];for(const r of attempts){
   if(!r||!binding.ordinals.includes(r.ordinal)||rows.some(q=>q.ordinal===r.ordinal)||binding.lease!=='current')return null;
   rows.push({ordinal:r.ordinal,reason:physicalReasons.has(r.reason)?r.reason:'other-held',backdrop:backdropReasons.has(r.backdrop)?r.backdrop:null,outer:['committed','held','stale','invalid','cancelled'].includes(r.outer)?r.outer:null,conflictingStamp:r.conflictingStamp===true,...(r.reason==='placed'&&r.sourceMask&&['raster','vector'].includes(r.sourceMask.kind)&&['tight','varied'].includes(r.sourceMask.mode)&&Number.isSafeInteger(r.sourceMask.pixels)&&r.sourceMask.pixels>0&&r.sourceMask.pixels<=350000?{sourceMask:{kind:r.sourceMask.kind,mode:r.sourceMask.mode,pixels:r.sourceMask.pixels}}:{})});

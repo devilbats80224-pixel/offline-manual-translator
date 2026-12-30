@@ -118,6 +118,16 @@ export function verifiedCanonicalPublicSourceOrigin(digest,bytes,pages){
 }
 // Size is only an inexpensive local pre-hash candidate, never an origin
 // or lookup permission. The canonical SHA must still be matched later.
+// Only this bounded, exact installed public source may retain its ordinary
+// original reader above the independent native-worker 8 MiB ceiling.
+// Its upper boundary is the existing application upload size, not a new
+// 16 MiB cap; active decoded page costs govern worker concurrency.
+// The actual source hash must be verified again by its private upload lease.
+export function verifiedCanonicalLargeOrdinarySource(digest,bytes){
+ if(!Number.isSafeInteger(bytes)||bytes<=8*1024*1024||bytes>60*1024*1024||!canonicalSourceIdentity?.has(digest))return null;
+ const row=canonicalPublicManifest.rows.find(r=>r.sha256===digest&&r.bytes===bytes&&r.pages<=24);
+ return row?verifiedCanonicalPublicSourceOrigin(digest,bytes,row.pages):null;
+}
 export function canonicalPublicSourceByteCandidate(bytes){
  return !!canonicalSourceIdentity&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=60*1024*1024&&canonicalPublicManifest.rows.some(r=>r.bytes===bytes);
 }

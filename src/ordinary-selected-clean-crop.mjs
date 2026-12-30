@@ -1,3 +1,4 @@
+import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {currentSelectedLabelTarget} from './ordinary-selected-label-targets.mjs';
 // Exact ordinary draft-only source crop. Keep advance and unrelated paint;
 // no native output or target-paint authority is established by this receipt.
@@ -6,9 +7,6 @@ import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRa
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
 import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
-import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
-import {rasterBounds} from './pdf-image-bounds.mjs';
-import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),eq=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
@@ -40,7 +38,7 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
   }
   const groups=rows.map(r=>r.shows),flat=groups.flat(),hashes=reviewedSingletonSelectedRawSHAs(a.list,OPS,groups);
   if(!hashes||flat.some((n,i)=>i&&n<=flat[i-1])||selected.some((n,i)=>i&&n<=selected[i-1]))return hold('membership');
-  const native=atomicSourceProtectedGeometry(a.raw,new Set(selected),a.list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),rasters=rasterBounds(a.list,OPS),links=capturePassivePreviewLinkScopes(a.annotations,viewport.viewBox);
+  const geometry=readOrdinarySourceSceneGeometry(a,new Set(selected),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('foreign');
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];};
   const supports=rows.flatMap(r=>r.bounds.map(project)),original=rows.flatMap(r=>[project(r.scope),...r.bounds.map(project)]);

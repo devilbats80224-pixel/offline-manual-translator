@@ -14,4 +14,6 @@ test('natural necessity qualifier binds only the same printed marker-width actio
  assert.equal(conditionScreen(en.replace('expanding the width','without expanding the width'),zh),false);
  assert.equal(conditionScreen(en.replace('expanding the width','not expanding the width'),zh),false);
  assert.equal(conditionScreen(en,zh.replace('必要時','若有必要時')),true);
+ assert.equal(conditionScreen(en,zh.replace('必要時','若有必要時').replace('標記線','機台')),false);
+ assert.equal(conditionScreen(en,zh.replace('標記線','游標條')),true);
 });

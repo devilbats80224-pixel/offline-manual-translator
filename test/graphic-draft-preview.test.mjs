@@ -244,3 +244,15 @@ test('current raster label with dense upright source glyphs reaches the existing
  const pair=()=>review.proveOwnedGraphicMaskPair({high:{args},host:{args},current:()=>true});assert.equal(pair().high.value.count,168);assert.equal(pair().host.value.count,168);
  put(8,2);assert.equal(pair().high.refusal,'connected-foreign');assert.equal(pair().host.value,null);assert.equal(review.proveOwnedGraphicMaskPair({high:{args},host:{args},current:()=>false}),null);
 });
+
+test('current independent graphic owner candidates are retained beyond 24 in bounded cohorts, with unchanged stale and foreign rejection',()=>{
+ const notes={lines:[],result:[],unresolved:[],labelBoxes:[]},tokens=[];let live=true;
+ for(let i=0;i<51;i++){const entry=label(),draft=target();entry.box=[i*120+10,10,i*120+50,25];entry.figure=[i*120,0,i*120+100,100];
+  const token=prepareGraphicDraftPreview({entry,draft,labels:[entry],ordinal:i,maintenance:true,current:()=>live});assert.ok(token);tokens.push(token);notes.lines.push(entry.text);notes.result.push(draft.text);notes.unresolved.push(false);}
+ assert.equal(bindGraphicDraftPreview({...notes},[...tokens,tokens[0]]),false);
+ assert.equal(bindGraphicDraftPreview(notes,tokens),true);const lease=readGraphicDraftPreview(notes);assert.equal(lease.rows.length,51);assert.deepEqual(lease.cohorts.map(c=>c.length),[24,24,3]);
+ assert.deepEqual(lease.cohorts.flat(),lease.rows);assert.ok(lease.cohorts.every(Object.isFrozen));
+ const observation=graphicDraftBindingObservation(notes,lease);assert.equal(observation.ordinals.length,51);assert.equal(graphicDraftPhysicalObservation(observation,[{ordinal:51,reason:'placed'}]).attempts[0].ordinal,51);
+ assert.equal(graphicDraftPhysicalObservation(observation,[{ordinal:52,reason:'placed'}]),null);
+ notes.result[50]='錯誤';assert.equal(lease.current(),false);notes.result[50]='清潔滾輪 5 mm';assert.equal(lease.current(),false);
+});

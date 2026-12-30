@@ -1,0 +1,64 @@
+// Readable nearby translation for a verified, tilted or crowded image label.
+// Does not grant paint/Save approval. Preserve the entire physical photo and
+// its actual chemical/serial/numeric markings; only use blank adjacent paper.
+// A single threshold occupancy integral is reused for every group on a page.
+const validRect=(r,w,h)=>Array.isArray(r)&&r.length===4&&r.every(Number.isInteger)&&r[0]>=0&&r[1]>=0&&r[2]<=w&&r[3]<=h&&r[2]>r[0]&&r[3]>r[1];
+const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+export function exactPhotoNoteEvidence(claim,scope){
+ return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0&&v.length<=120);
+}
+const intersectArea=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
+export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize=14,minFontSize=12,margin=6,padding=4,threshold=246}={}){
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width*height>16000000||!(pixels instanceof Uint8ClampedArray||pixels instanceof Uint8Array)||pixels.length!==width*height*4||typeof measureText!=='function'||!Array.isArray(groups)||!Array.isArray(protectedRects)||!protectedRects.every(r=>validRect(r,width,height)))return [];
+ const stride=width+1,sum=new Uint32Array(stride*(height+1));
+ for(let y=0;y<height;y++){let row=0;for(let x=0;x<width;x++){const p=(y*width+x)*4;row+=pixels[p+3]<250||Math.min(pixels[p],pixels[p+1],pixels[p+2])<threshold?1:0;const k=(y+1)*stride+x+1;sum[k]=sum[k-stride]+row;}}
+ const ink=(r)=>sum[r[3]*stride+r[2]]-sum[r[1]*stride+r[2]]-sum[r[3]*stride+r[0]]+sum[r[1]*stride+r[0]];
+ const fixed=protectedRects.slice(),placed=[];
+ const safe=r=>validRect(r,width,height)&&r[0]>=margin&&r[1]>=margin&&r[2]<=width-margin&&r[3]<=height-margin&&!ink(r)&&!fixed.some(q=>overlap(q,r));
+ for(const g of groups){
+  const {figure,lines}=g;if(!validRect(figure,width,height)||!Array.isArray(lines)||!lines.length||lines.length>18||lines.some(t=>typeof t!=='string'||!t.length||t.length>120))continue;
+  let selected=null;
+  for(let f=fontSize;f>=minFontSize&&!selected;f--){
+   const measured=lines.map(t=>measureText(t,f));if(measured.some(v=>!Number.isFinite(v)||v<=0))continue;
+   const w=Math.ceil(Math.max(...measured))+2*padding,h=Math.ceil(f*1.34)*lines.length+2*padding;
+   if(w>Math.min(g.maxWidth??Math.floor(width*.52),width-2*margin)||h>height-2*margin)continue;
+   const [l,t,r,b]=figure,cx=(l+r)/2,cy=(t+b)/2,lh=Math.ceil(f*1.34),choices=[];
+   // Four adjacent sides, nearby gap up to 20px and perpendicular
+   // shifts only. Don't search the whole page or place a distant legend.
+   for(const gap of [margin,margin+6,margin+12]){
+    for(let shift=-Math.max(w,h);shift<=Math.max(w,h);shift+=4){
+     for(const [x,y] of [[r+gap,Math.round(cy-h/2+shift)],[l-gap-w,Math.round(cy-h/2+shift)],[Math.round(cx-w/2+shift),t-gap-h],[Math.round(cx-w/2+shift),b+gap]]){
+      const rr=[x,y,x+w,y+h];if(!safe(rr))continue;
+      // Prefer maximum overlap with owner axis and minimal travel to the
+      // visual owner center, not matching unrelated nearby paragraphs.
+      const dist=Math.hypot((x+w/2)-cx,(y+h/2)-cy);
+      const vertical=Math.max(0,Math.min(rr[3],b)-Math.max(rr[1],t)),horizontal=Math.max(0,Math.min(rr[2],r)-Math.max(rr[0],l));
+      choices.push({id:g.id,box:rr,lines:lines.slice(),fontSize:f,lineHeight:lh,padding,score:dist-.45*Math.max(vertical,horizontal),owner:figure.slice()});
+     }
+    }
+   }
+   choices.sort((a,b)=>a.score-b.score);selected=choices[0]??null;
+  }
+  if(selected){const {score,...note}=selected;placed.push(Object.freeze(note));fixed.push(note.box);}
+ }
+ return Object.freeze(placed);
+}
+export function paintNearPhotoLabelPlan(ctx,plan,current){
+ if(!ctx||!Array.isArray(plan)||typeof current!=='function'||current()!==true||!plan.every(n=>Array.isArray(n.box)&&n.box.length===4&&Array.isArray(n.lines)&&n.lines.length))return false;
+ try{ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';for(const n of plan){
+  ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';ctx.fillStyle='#1c3746';
+  const [x,y,r,b]=n.box;if(n.lines.some(t=>ctx.measureText(t).width>r-x-2*n.padding)||n.padding+n.lines.length*n.lineHeight>b-y-n.padding)return false;
+ }for(const n of plan){if(current()!==true)return false;ctx.font=n.fontSize+'px "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif';const [x,y]=n.box;n.lines.forEach((t,i)=>ctx.fillText(t,x+n.padding,y+n.padding+n.fontSize+i*n.lineHeight));}return current()===true;}finally{ctx.restore();}
+}
+
+
+// Exact source-labelled inner rectangles for a physical photo or chart owner.
+// The caller must supply the current independently decoded asset digest and
+// actual viewport projection; this only creates geometry, not paint authority.
+export function mapOwnedDirectLabel(claim,scope,viewport,label){
+ if(!claim||!scope||!label||!digest(claim.assetSHA)||claim.edition!==scope.edition||claim.page!==scope.page||claim.ownerKey!==scope.ownerKey||claim.operatorIndex!==scope.operatorIndex||claim.assetSHA!==scope.assetSHA||!Array.isArray(claim.ownerBox)||!Array.isArray(scope.ownerBox)||claim.ownerBox.length!==4||scope.ownerBox.length!==4||!claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)||!Number.isInteger(claim.width)||!Number.isInteger(claim.height)||!claim.labels?.includes(label)||!validRect(label.frame,claim.width,claim.height)||typeof viewport?.convertToViewportPoint!=='function')return null;
+ const [x0,y0,x1,y1]=claim.ownerBox,[l,t,r,b]=label.frame,raw=[x0+l/claim.width*(x1-x0),y1-b/claim.height*(y1-y0),x0+r/claim.width*(x1-x0),y1-t/claim.height*(y1-y0)];
+ const a=viewport.convertToViewportPoint(raw[0],raw[3]),z=viewport.convertToViewportPoint(raw[2],raw[1]);if(![...a,...z].every(Number.isFinite))return null;
+ return Object.freeze({ordinal:label.ordinal,source:label.source,target:label.target,mode:label.mode,rect:Object.freeze(raw),pixels:Object.freeze([Math.round(a[0]),Math.round(a[1]),Math.round(z[0]),Math.round(z[1])])});
+}

@@ -23,6 +23,7 @@ test('completed When conditions accept faithful first-clause 後 but not loss, r
  assert.equal(conditionScreen(valid[1][0],'XGEN 腔室表面尚未完成粗化後，檢查表面。'),false);
  assert.equal(conditionScreen(valid[2][0],'整個腔室組件的沉積物已去除後，檢查該區域。'),false);
  assert.equal(conditionScreen(valid[2][0],'沉積物已充分去除後，檢查該區域。'),false);
+ assert.equal(conditionScreen(valid[2][0],'整個腔室的沉積物已充分去除後，檢查該區域。'),false);
  assert.equal(conditionScreen('When the temperature rises, inspect the area.','完成腔室作業後，檢查該區域。'),false);
  assert.equal(conditionScreen('While the light is blinking, inspect it.','完成檢查後，確認燈號。'),false);
  assert.equal(conditionScreen('When the temperature rises, inspect the area.','當溫度升高時，檢查該區域。'),true);

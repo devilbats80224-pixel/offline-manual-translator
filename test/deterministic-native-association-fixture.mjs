@@ -94,6 +94,12 @@ export async function verifyDeterministicNativeAssociations(doc,selected,reopen)
    const s=reopened.sections[r.page],u=s.units[r.ordinal],context=maintenanceRenderingContext(reopened,r.page,chamber,undefined,feed,scope);
    const sourceContext=captureImageCoverageContext(reopened,r.page+1,freshRevision,freshWhole);assert.ok(sourceContext);
    const args={memoryOption,automaticMemory:stored,automaticReuseSourceEligible:memory.automaticReuseSourceEligible,j:{doc:reopened,automaticScope:scope,profile},findScopedCorrection:()=>null,correctionSnapshot:[],scope:profile,exactScope:profile+':test',syntheticPublic:false,readNativeTypedRole,batchOverridden:()=>false,serializeAutomaticMemory:memory.serializeAutomaticMemory,batchCurrent:()=>true,nativeSelectionEpoch:0,batchSelectionEpoch:0,prepareNativeTypedOccurrence,lookupNativeTypedOccurrence,lookupVerifiedContextualMemory,coverageDoc:reopened,s,terms,renderContext:context,alternatePageContext:sourceContext,coverageRevision:()=>freshRevision};
+   const selectionDeclaration=app.match(/const selectionCurrent=\(\)=>multi\?jobs\.includes\(j\)&&j\.doc===bodyDocument:nativeSelectionEpoch===batchSelectionEpoch;/u)?.[0];assert.ok(selectionDeclaration);
+   let selectionEpoch=0;const selection=new Function('multi','jobs','j','bodyDocument','batchSelectionEpoch','readEpoch',selectionDeclaration.replace('nativeSelectionEpoch===','readEpoch()===')+'return selectionCurrent;');
+   args.selectionCurrent=selection(false,[args.j],args.j,reopened,0,()=>selectionEpoch);
+   assert.ok(args.selectionCurrent());selectionEpoch++;assert.equal(args.selectionCurrent(),false);selectionEpoch=0;
+   const batchSelection=selection(true,[args.j],args.j,reopened,99,()=>selectionEpoch);assert.equal(batchSelection(),true);
+   args.j.doc=doc;assert.equal(batchSelection(),false);args.j.doc=reopened;
    const lookup=new Function(...Object.keys(args),app.slice(helperStart,helperEnd)+'return currentAutomaticHit;')(...Object.values(args));
    const hit=await lookup(u);assert.equal(hit?.text,r.target);assert.equal(hit.current(),true);reopenedHits++;
    freshRevision[0]='changed';assert.equal(hit.current(),false);freshRevision[0]='reopened exact source';assert.equal(hit.current(),false);negatives++;

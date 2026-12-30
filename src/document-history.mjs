@@ -1,4 +1,4 @@
-import {projectOrdinaryArchiveBody,readOrdinaryArchiveBodyForStore} from './ordinary-archive-body.mjs';
+import {projectOrdinaryArchiveBody,readOrdinaryArchiveBodyForStore,readOrdinaryArchiveProjectedGroups,ordinaryArchiveFrameRowMatches} from './ordinary-archive-body.mjs';
 import {historyAssociationEvidence,historyAssociationTargetsMatch,liveWholeHistoryEvidenceCurrent} from './translation-time-association.mjs';
 import {packRepeat,inflateRepeat,repeatKey} from './repeat-cache.mjs';
 import {readReceipt} from './workspace.mjs';
@@ -122,9 +122,10 @@ function archiveRecordMetadata(record,row,projection){
  if(!base64.test(record.before)||!base64.test(record.after)||Reflect.ownKeys(record.geometry).some(k=>!['viewBox','rotation','userUnit'].includes(k))||record.localCapture!==undefined&&typeof record.localCapture!=='boolean'||record.placementIncomplete!==undefined&&record.placementIncomplete!==false)return false;
  const seen=new Set(),ordinals=new Set(),raw=row.body[record.page-1],body=projection?projectOrdinaryArchiveBody(raw,projection):raw;if(!body||projection&&record.localCapture!==true)return false;
  for(const r of record.rows??[]){
-  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||!simple(r.source,500000)||!simple(r.translation,8000)||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.result.length||ordinals.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||r.translation!==r.memberOrdinals.map(i=>body.result[i]).join(' ')||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64||r.boxes.some(b=>!box(b)||b[0]<0||b[1]<0||b[2]>record.width||b[3]>record.height||b[2]<=b[0]||b[3]<=b[1]))return false;
+  if(!r||Reflect.ownKeys(r).length!==5||!['rowId','source','translation','memberOrdinals','boxes'].every(k=>Object.hasOwn(r,k))||!Number.isSafeInteger(r.rowId)||seen.has(r.rowId)||!simple(r.source,500000)||!simple(r.translation,8000)||!Array.isArray(r.memberOrdinals)||!r.memberOrdinals.length||r.memberOrdinals.length>64||!r.memberOrdinals.includes(r.rowId)||r.memberOrdinals.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=body.result.length||ordinals.has(i)||k>0&&i!==r.memberOrdinals[k-1]+1)||!ordinaryArchiveFrameRowMatches(body,r)||!Array.isArray(r.boxes)||!r.boxes.length||r.boxes.length>64||r.boxes.some(b=>!box(b)||b[0]<0||b[1]<0||b[2]>record.width||b[3]>record.height||b[2]<=b[0]||b[3]<=b[1]))return false;
   seen.add(r.rowId);r.memberOrdinals.forEach(i=>ordinals.add(i));
  }
+ if(readOrdinaryArchiveProjectedGroups(body)?.some(g=>!(record.rows??[]).some(r=>r.rowId===g.ordinals[0]&&ordinaryArchiveFrameRowMatches(body,r)&&JSON.stringify(r.memberOrdinals)===JSON.stringify(g.ordinals))))return false;
  for(const r of record.layout??[])if(!r||Reflect.ownKeys(r).some(k=>!['page','kind','state','source','translation','reason','previewOnly','saveVerified'].includes(k)||!['string','number','boolean'].includes(typeof r[k]))||r.page!==undefined&&r.page!==record.page||r.saveVerified===true)return false;
  return true;
 }
@@ -221,7 +222,7 @@ export function makeDocumentHistory(transact,{now=Date.now,close=()=>{}}={}){
   async saveVisualPage(identity,record,{generation,current,body,image,geometry,source,ordinaryBodyToken}={}){
    if(!id(identity?.key)||!id(identity.fileDigest)||!id(identity.recipe)||typeof current!=='function'||current()!==true||source?.sha!==identity.fileDigest||!Number.isSafeInteger(source.bytes)||source.bytes<1||!record||record.edition!==source.sha||record.rawBytes!==source.bytes||record.recipe!==identity.recipe||!Number.isSafeInteger(record.page)||record.page<1||record.page>2048||!geometry||!body||!image)return {saved:false,reason:'source'};
    const f=structuredClone(record),page=f.page,projected=ordinaryBodyToken&&readOrdinaryArchiveBodyForStore(ordinaryBodyToken,{page,body,edition:source.sha});
-   if(ordinaryBodyToken&&!projected||projected&&f.localCapture!==true)return {saved:false,reason:'reading'};
+   if(ordinaryBodyToken&&!projected||readOrdinaryArchiveProjectedGroups(body)&&!projected||projected&&f.localCapture!==true)return {saved:false,reason:'reading'};
    const projection=projected?.projection,raw=projected?.raw??body,bodyStamp=completedVisualFrameReadingStamp(body),imageStamp=completedVisualFrameReadingStamp(image,{image:true});
    if(!bodyStamp||!imageStamp)return {saved:false,reason:'reading'};
    const live=()=>current()===true&&(!projected||projected.current()===true)&&source.sha===identity.fileDigest&&source.bytes===f.rawBytes&&completedVisualFrameReadingStamp(body)===bodyStamp&&completedVisualFrameReadingStamp(image,{image:true})===imageStamp&&JSON.stringify(completedVisualFrameGeometry(geometry))===JSON.stringify(completedVisualFrameGeometry(f.geometry));

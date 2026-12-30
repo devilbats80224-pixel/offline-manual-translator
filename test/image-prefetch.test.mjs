@@ -427,7 +427,7 @@ test('closing shared OCR source destroys once even if idle cleanup has not yet r
  assert.ok(start>=0&&end>start);
  const fn=app.slice(start+ 'owner=ownerModelBatch=createMozillaPageBatch('.length,end+1);
  const events=[],response=Promise.withResolvers(),owner={},doc={},j={doc},signal=new AbortController().signal;
- const send=new Function('ensureEngine','signal','ownerModelBatch','owner','j','doc','focus','one','bodyFigurePrefetch','bodyFigureBatch','consumeReadySelectedFigureDuringBody','return '+fn)(async()=>({translateBatch(rows){events.push('transport');return response.promise;}}),signal,owner,owner,j,doc,false,false,{ownedBy:()=>true},{},async()=>{events.push('ready-consume');});
+ const send=new Function('ensureEngine','signal','ownerModelBatch','owner','j','doc','focus','one','bodyFigurePrefetch','bodyFigureBatch','consumeReadySelectedFigureDuringBody','let multiBodyTransport=null;'+app.slice(app.indexOf('const dispatchDocumentModel='),app.indexOf('\n',app.indexOf('const dispatchDocumentModel=')))+'\nreturn '+fn)(async()=>({translateBatch(rows){events.push('transport');return response.promise;}}),signal,owner,owner,j,doc,false,false,{ownedBy:()=>true},{},async()=>{events.push('ready-consume');});
  const pending=send([{text:'Fictional'}]);await Promise.resolve();assert.deepEqual(events,['transport']);response.resolve(['result']);assert.deepEqual(await pending,['result']);assert.deepEqual(events,['transport','ready-consume']);
  });
 

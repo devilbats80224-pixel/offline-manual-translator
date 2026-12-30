@@ -1,11 +1,9 @@
+import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 // Ordinary visual draft only: one source-selected clean cohort, a common
 // natural size, and all current label targets placed together or no write.
 import {prepareOrdinarySelectedCleanCrop,readOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
 import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
-import {atomicSourceProtectedGeometry} from './pdf-native-atomic-removal-proof.mjs';
-import {rasterBounds} from './pdf-image-bounds.mjs';
-import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -52,7 +50,7 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const cleaned=proof.clean.getContext('2d').getImageData(0,0,SR-L,h).data;
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];};
-  const native=atomicSourceProtectedGeometry(a.raw,new Set(proof.selectedRawIndices),a.list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),rasters=rasterBounds(a.list,OPS),links=capturePassivePreviewLinkScopes(a.annotations,viewport.viewBox);
+  const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('occupancy');
   const hard=[...protect,...native.filter(q=>q.kind!=='vector').map(q=>project(q.scope)),...rasters.map(project),...links.scopes.map(project)];
   const blocked=(x,y)=>hard.some(q=>within(q,x,y));

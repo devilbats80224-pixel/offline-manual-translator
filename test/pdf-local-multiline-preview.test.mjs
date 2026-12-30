@@ -242,3 +242,14 @@ test('ordinary natural delta receipt ignores untouched crop fringe but refuses s
  const {captureOrdinaryNaturalDelta}=await import('../src/pdf-local-multiline-preview.mjs');const a=new Uint8ClampedArray(16).fill(255),b=a.slice();b.set([0,0,0,255],4);
  const proof=captureOrdinaryNaturalDelta(a,b);assert.ok(proof.current(b));const c=b.slice();c.set([100,0,0,255],12);assert.ok(proof.current(c),'legitimate later disjoint owner in untouched rectangle margin');c[4]=9;assert.equal(proof.current(c),false);c[4]=0;assert.equal(proof.current(c),false,'owner drift sticky');
 });
+
+// Fo28 actual retained seven-line caption has a black-underlined figure
+// identifier, separate bold colon and ordinary black text, no color SKU.
+test('monochrome figure callout preserves its exact genuine heading underline and rejects a changed role',async()=>{
+ const {readOrdinaryTypedFigureStyles}=await import('../src/pdf-local-multiline-preview.mjs');
+ const source='Fig 2: Use 800 Grit Diamond ScrubPAD to clean chamber walls and bottom. It may help to fold the ScrubPAD in half',target='圖 2：使用 800 Grit 鑽石研磨墊（Diamond ScrubPAD）清潔腔室內壁及底部。可將 ScrubPAD 研磨墊對折，以利清潔。';
+ const roles=[[254,'Fig 2',true],[261,':',true],[267,'  Use 800 ',false],[271,'Grit Diamond ',false],[275,'ScrubPAD to clean ',false],[279,'chamber walls and ',false],[281,'bottom. It may ',false],[285,'help to fold the ',false],[289,'ScrubPAD in half',false]].map(([index,text,bold])=>({index,text,bold,italic:false,ink:'#000000'}));
+ const marks=[{show:254,ink:'#000000',offset:.0659,thickness:.1018}],args={source,target,roles,marks};
+ const spans=readOrdinaryTypedFigureStyles(args);assert.ok(spans);assert.deepEqual(spans.map(r=>[target.slice(r.start,r.end),r.ink,r.bold,!!r.underlineThickness]),[['圖 2','#000000',true,true],['：','#000000',true,false]]);
+ for(const bad of [{marks:[]},{marks:[{...marks[0],show:261}]},{marks:[...marks,{...marks[0],show:267}]},{target:target.replace('圖 2','圖 3')},{roles:roles.map(r=>r.index===267?{...r,ink:'#ff0000'}:r)},{roles:roles.map(r=>r.index===267?{...r,bold:true}:r)},{roles:roles.map(r=>r.index===289?{...r,text:'other'}:r)}])assert.equal(readOrdinaryTypedFigureStyles({...args,...bad}),null);
+});

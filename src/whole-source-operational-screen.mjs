@@ -189,7 +189,7 @@ function noLongerAbilityRole(source,target){
 function necessaryMarkerWidthCondition(source,target){
  try{
   const sourceRole=/(?:^|[，,:;])\s*(?:(?:expand(?:ing)?|increas(?:e|ing)|widen(?:ing)?)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line)\s+if\s+necessary|if\s+necessary\s*,?\s*(?:expand|increase|widen)\s+(?:the\s+)?width\s+of\s+(?:the\s+)?(?:bar|marker|line))\b/giu;
-  const targetRole=/(?:^|[，,。；;])\s*(?:必要時|有需要時|視需要)\s*(?:可\s*)?(?:加大|擴大|增加)\s*(?:標記線|量測線|測量線)\s*(?:的\s*)?寬度(?=\s*(?:[。；，,;！？!?]|$))/gu;
+  const targetRole=/(?:^|[，,。；;])\s*(?:必要時|有需要時|視需要|若有必要時|如有必要時)\s*(?:可\s*)?(?:加大|擴大|增加)\s*(?:標記線|量測線|測量線|游標條|游標線)\s*(?:的\s*)?寬度(?=\s*(?:[。；，,;！？!?]|$))/gu;
   if(![...source.matchAll(sourceRole)].length||source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
   const parts=(lang,text)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(text),v=>v.segment.trim()).filter(Boolean);
   const en=parts('en',source),zh=parts('zh-Hant',target);if(en.length!==zh.length||en.length>64)return 0;
@@ -280,7 +280,7 @@ function exactCompletedOperationPrefix(source,target){
   const explicit=/^(?:finished|completed)\s+with\b/iu.test(condition)||/\b(?:is|are)\s+(?:complete|completed|finished|done)\b/iu.test(condition)||/\b(?:has|have)\s+been\s+(?:(?:entirely|properly|thoroughly|sufficiently)\s+)?(?:scrubbed|cleaned|wiped|reinstalled|removed)\b/iu.test(condition);
   const named=roles.filter(([u])=>u.test(condition));
   if(!explicit||!named.length||!named.every(([,v])=>v.test(zh)))return 0;
-  const owners=[[/\bchamber\b/iu,/腔室/u],[/\bdome\b/iu,/圓頂/u],[/\bcool\s+ring\b/iu,/冷卻環/u],[/\bdegas\s+heater\b/iu,/除氣加熱器/u],[/\bdecel\s+column\b/iu,/減速柱/u],[/\bceramic\b/iu,/陶瓷/u],[/\bhot\s+plate\b/iu,/加熱板/u],[/\bwafer\b/iu,/晶圓/u],[/\bentire\b/iu,/(?:整個|整支|整根|全部|完整|完全)/u]];
+  const owners=[[/\bchamber\b/iu,/腔室/u],[/\bdome\b/iu,/圓頂/u],[/\bcool\s+ring\b/iu,/冷卻環/u],[/\bdegas\s+heater\b/iu,/除氣加熱器/u],[/\bdecel\s+column\b/iu,/減速柱/u],[/\bceramic\b/iu,/陶瓷/u],[/\bhot\s+plate\b/iu,/加熱板/u],[/\bwafer\b/iu,/晶圓/u],[/\bentire\b/iu,/(?:整個|整支|整根|全部|完整|完全)/u],[/\bthroughout\b/iu,/(?:整個|整支|整根|全部|完整|完全|各處|全)/u],[/\bassembly\b/iu,/(?:組件|組裝件)/u],[/\bsufficiently\b/iu,/(?:充分|足夠|足以)/u]];
   if(owners.some(([u,v])=>u.test(condition)&&!v.test(zh)))return 0;
   const prefix=a[0].slice(0,a[0].lastIndexOf(',')),tokens=x=>[...x.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
   if(JSON.stringify(tokens(condition))!==JSON.stringify(tokens(zh))||!printedNumericInvariant(prefix,zh).exact||!exactBrandOrder(condition,zh)||operationalPolarity(condition,false)!==operationalPolarity(zh,true)||JSON.stringify(directionRoles(condition,false))!==JSON.stringify(directionRoles(zh,true)))return 0;
@@ -307,7 +307,13 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
- const necessaryWidth=Math.max(necessaryMarkerWidthCondition(source,target),exactOptionalIfAliasCount(source,target));
+ const markerWidth=necessaryMarkerWidthCondition(source,target);
+ // The exact marker-width role was already separately specified. A generic
+ // optional-action alias cannot authorize increasing a different object (or
+ // an explicitly negated action), even when another conditional word exists.
+ const markerWidthPresent=/\b(?:width\s+of\s+(?:the\s+)?(?:bar|marker|line)\b[^.;!?]{0,100}\bif\s+necessary\b|if\s+necessary\b[^.;!?]{0,100}\bwidth\s+of\s+(?:the\s+)?(?:bar|marker|line)\b)/iu.test(source);
+ if(markerWidthPresent&&!markerWidth)return false;
+ const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&

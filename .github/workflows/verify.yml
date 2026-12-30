@@ -1854,6 +1854,11 @@ jobs:
       - name: Exact rotated native glyph fringe and protected neighbours
         if: matrix.lane == 'ordinary'
         run: node test/rotated-native-overhang-fixture.mjs fixed-public-fixtures
+      - name: Exact retained rotated draft source independent of damaged ligatures
+        if: matrix.lane == 'ordinary'
+        run: |
+          node test/ordinary-rotated-retained-fo04-source.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
+          node test/ordinary-rotated-visual-fo04-fixture.mjs fixed-public-fixtures/fixtures/foamtec-04.pdf
       - name: Exact paired BOM native omission proof
         if: startsWith(matrix.lane, 'native-bom-foam11-')
         run: node test/reconstructed-bom-omission-fixture.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
@@ -1968,6 +1973,42 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Exact multi-owner screenshot label cohorts
+        if: matrix.lane == 'raster-yale-ordinary'
+        timeout-minutes: 3
+        run: |
+          node test/yale-embedded-image-cohorts-source-fixture.mjs fixed-public-fixtures/fixtures/yale-kla-p7.pdf
+          node test/cornell-job-programming-p2-fragment-source-fixture.mjs fixed-public-fixtures/fixtures/asml-cornell-job-programming.pdf
+      - name: Exact large canonical original ordinary source reuse
+        if: matrix.lane == 'raster-oxs-ordinary'
+        timeout-minutes: 3
+        run: |
+          node test/canonical-large-ordinary-source-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf fixed-public-fixtures/fixtures/tel-oxs-appnote.pdf
+          node test/fo14-exact-recovered-retained-body-fixture.mjs fixed-public-fixtures/fixtures/foamtec-14.pdf
+      - name: Exact reviewed photo source owners and visible body holds
+        if: matrix.lane == 'raster-foam25-ordinary'
+        timeout-minutes: 3
+        run: node test/retrospective-photo-source-fo28-remaining.mjs fixed-public-fixtures/fixtures
+      - name: Actual numbered run-in heading and shared ordinary clean plane
+        if: matrix.lane == 'native-atomic-primary-ordinary'
+        timeout-minutes: 3
+        run: |
+          node test/ordinary-rit-shared-clean-live-browser.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+          node test/ordinary-native-table-source-fixture.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+      - name: Actual retained original requested-page preview only
+        if: matrix.lane == 'native-mit-precondition-ordinary'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          node --input-type=module -e "import fs from 'node:fs';const r=JSON.parse(fs.readFileSync('src/public-manual-source-manifest.json')).rows.find(r=>r.id==='mit-lam-rainbow');fs.writeFileSync(process.env.RUNNER_TEMP+'/retained-pages-plan.json',JSON.stringify([{id:r.id,path:'fixed-public-fixtures/fixtures/mit-lam-rainbow.pdf',sha:r.sha256,documentPages:r.pages,pages:[2]}]));"
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          REQUIRE_VISIBLE=1 node test/ordinary-retained-preview-pages-browser.mjs "$pkg" "$pkg_sha" "$RUNNER_TEMP/retained-pages-plan.json" "$RUNNER_TEMP/retained-pages-result" 2>&1 | tee "$RUNNER_TEMP/retained-pages.log" || {
+            printf '### Actual retained page-only regression failed\nExpected: real page 2 visible; page 1 never rerendered, no extra requests or new source authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/retained-pages.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Actual seven-page ordinary source scene single-parser reuse
         if: matrix.lane == 'reconstructed-foam10-ordinary'
         timeout-minutes: 3
@@ -1990,6 +2031,10 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Actual reconstructed Foamtec wordmark grouped source and adjacent target
+        if: matrix.lane == 'reconstructed-foam10-ordinary'
+        timeout-minutes: 2
+        run: node test/fo10-composite-wordmark-source.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf
       - name: Actual ordinary selected neighboring label group
         if: matrix.lane == 'native-bom-foam11-ordinary'
         timeout-minutes: 3
@@ -1997,6 +2042,7 @@ jobs:
           set -euo pipefail
           {
             node test/ordinary-recovered-group-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+            node test/ordinary-supplement-archive-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
             node test/ordinary-selected-label-group-fo11.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
           } 2>&1 | tee "$RUNNER_TEMP/ordinary-neighbor-label.log" || {
             printf '### Ordinary neighboring label regression failed\nExpected: exact recovered source-only group and five complete independently placed labels, one original and one local source clean, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"

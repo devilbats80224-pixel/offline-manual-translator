@@ -121,7 +121,7 @@ export function nativeOmissionUsesIdentityMatrix(font,fontId,exactSingleHelvetic
  return font?.vertical===false&&font.isType3Font===false&&(same(Array.from(font.fontMatrix??[]),[.001,0,0,.001,0,0])||
   exactSingleHelvetica===true&&font.fontMatrix===undefined&&typeof fontId==='string'&&(font.loadedName===fontId&&font.systemFontInfo==null||pinnedSystemHelvetica(font,fontId)));
 }
-function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false){
+function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,styleProof=false,glyphGeometry=false,ordinaryRotated=false){
  const out=[],modes=[],stack=[];
  const display=displayRotation===undefined?null:page.getViewport({scale:1});
  const fontIds=allowHelveticaDefault&&new Set(list.fnArray.flatMap((op,i)=>op===OPS.setFont?[list.argsArray[i]?.[0]]:[]));
@@ -158,7 +158,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   const x=tx+s.cx*a0+s.ly*c0,y=ty+s.cx*b0+s.ly*d0+s.rise;
   let bounds=[x*a1+y*c1+x1,y*d1+x*b1+y1-s.size*d0*d1*.22,
     (x+advance*a0)*a1+y*c1+x1,y*d1+x*b1+y1+s.size*d0*d1*.88];
-  let orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
+  let visualDirection=false,orientation=b0===0&&c0===0&&b1===0&&c1===0&&a0>0&&d0>0&&a1>0&&d1>0;
   if(display){
    // Use the original native text-space line and actual page viewport.
    // The normal PDF axis-aligned branch remains unchanged.
@@ -184,7 +184,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
    const corners=[point(start,-s.size*.22),point(end,-s.size*.22),point(start,s.size*.88),point(end,s.size*.88)];
    const xs=corners.map(r=>r[0]),ys=corners.map(r=>r[1]);bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
    const [p,u,v]=[point(0,0),point(1,0),point(0,1)].map(q=>display.convertToViewportPoint(...q));
-   orientation=s.rise===0&&advance>0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;
+   visualDirection=s.rise===0&&u[0]>p[0]&&v[1]<p[1]&&Math.abs(u[1]-p[1])<.0001&&Math.abs(v[0]-p[0])<.0001;orientation=visualDirection&&advance>0;
   }
   const eligible=box(bounds)&&orientation&&
     s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&
@@ -194,7 +194,7 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
   if(glyphGeometry&&eligible&&orientation&&b0===0&&c0===0&&b1===0&&c1===0){const factor=s.size*s.scale/100000;let cursor=0;glyphs=[];
    for(const g of glyph){if(typeof g==='number'){cursor-=g;continue;}const origin=x*a1+y*c1+x1,left=origin+cursor*factor*a0*a1,right=origin+(cursor+g.width)*factor*a0*a1;
     glyphs.push({text:g.unicode??'',left,right});cursor+=g.width+(s.spacing+(g.isSpace?s.word:0))*1000/s.size;}}
-  out.push({i,text,eligible,units,bounds,...(styleProof?{style}:{}),...(glyphs?{glyphs}:{})});
+  out.push({i,text,eligible,units,bounds,...(ordinaryRotated?{ordinaryVisualEligible:box(bounds)&&visualDirection&&s.mode===0&&s.size>0&&s.size<=180&&s.scale>0&&s.scale<=200&&bounded(units)&&!!style&&nativeOmissionUsesIdentityMatrix(s.font,s.fontId,singleRenderedFont===true)}:{}),...(styleProof?{style}:{}),...(glyphs?{glyphs}:{})});
   s.cx+=advance;
  }
  return !stack.length?{out,modes}:null;
@@ -220,6 +220,11 @@ export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene
   ordinaryVisualTranscripts.set(scene,{OPS,transcript});return transcript;
  }catch{return null;}
 }
+// Rotated ordinary preview reads the same parsed logical transcript in its
+// actual display orientation. No strict omission or native Save grant.
+export function captureRotatedOrdinaryLogicalSourceTranscript(page,list,OPS){
+ try{return [90,180,270].includes(page?.rotate)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,page.rotate,false,true,false,true):null;}catch{return null;}
+}
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
  try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,true):null;}
  catch{return null;}
@@ -227,6 +232,20 @@ export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
 // The independently decoded source/probe carry the exact selected show
 // operands (Unicode, fontChar, width, whitespace flags, accent, etc.).
 // Font handles are intentionally excluded: PDF.js task-local IDs differ.
+// Exact selected operands of a genuine shared ordinary scene. Never
+// rebuild a full strict proof graph for each already-owned local row.
+export function ordinarySelectedShowHashes(scene,{page,list,OPS,groups}={}){
+ try{
+  if(!currentOrdinaryVisualOperatorScene(scene,{page,list})||!Array.isArray(groups)||!groups.length||new Set(groups.flat()).size!==groups.flat().length)return null;
+  const result=[];
+  for(const group of groups){if(!Array.isArray(group)||!group.length)return null;const row=[];
+   for(const i of group){if(!Number.isSafeInteger(i)||i<0||list.fnArray[i]!==OPS.showText)return null;
+    const snap=adjacentOperatorSnapshot({fnArray:[list.fnArray[i]],argsArray:[list.argsArray[i]]}),hash=snap&&boundedSourceSHA256(snap.seal);if(!hash)return null;row.push(hash);}
+   result.push(row);
+  }
+  return currentOrdinaryVisualOperatorScene(scene,{page,list})?result:null;
+ }catch{return null;}
+}
 export function reviewedSingletonSelectedRawSHAs(list,OPS,groups){return reviewedSingletonSelectedRawSnapshot(list,OPS,groups)?.hashes??null;}
 // Same raw selected hashes plus the independently captured exact original
 // operator-list seal; no new source or omission authority.

@@ -95,6 +95,45 @@ function nativeUnderlineOnlyCount(list,ops,nativePage){
   return source&&source===extracted?marks.length:0;
  }catch{return 0;}
 }
+// An ordinary report can have every word in native SHOWs and only
+// rectangular table rules/clip paths in its vector layer. Recognize only
+// complete exact native text plus a connected axis-aligned grid, never
+// arbitrary vector silhouettes (including outlined glyphs).
+function nativeRectilinearTableCount(list,ops,nativePage){
+ try{
+  const {items,viewBox,rotation}=nativePage??{};if(rotation!==0||!boxOK(viewBox)||!denseOwnDataArray(items)||!items.length||!denseOwnDataArray(list.fnArray)||!denseOwnDataArray(list.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>100000)return 0;
+  const data=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;},bad=s=>[...s].some(c=>!(/\s/u.test(c))&&/[\uFFFD\p{Co}\p{Cc}\p{Cf}\p{Cs}]/u.test(c)),norm=s=>s.replace(/\s/gu,'');
+  const text=[],native=[];for(const it of items){const str=data(it,'str');if(typeof str!=='string'||bad(str))return 0;text.push(str);if(!str.trim())continue;const m=data(it,'transform'),w=data(it,'width'),h=data(it,'height');if(!denseOwnDataArray(m)||m.length!==6||!m.every(Number.isFinite)||m[0]<=0||m[3]<=0||m[1]!==0||m[2]!==0||!Number.isFinite(w)||!Number.isFinite(h)||w<=0||h<=0)return 0;native.push({x:m[4],y:m[5],w,h});}
+  if(native.length<4)return 0;const sizes=native.map(x=>x.h).sort((a,b)=>a-b),typical=sizes[Math.floor(sizes.length/2)];
+  const simple=new Set(['save','restore','transform','setFillRGBColor','setStrokeRGBColor','setLineWidth','setMiterLimit','setLineCap','setLineJoin','clip','eoClip','beginText','endText','showText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
+  const typed=a=>a instanceof Float32Array&&Object.getPrototypeOf(a)===Float32Array.prototype&&a.buffer instanceof ArrayBuffer&&a.buffer.resizable!==true;
+  const eq=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);let matrix=[1,1,0,0],inText=false,marked=0;const stack=[],stream=[],fills=[],frames=[];
+  for(const [i,op]of list.fnArray.entries()){
+   if(!simple.has(op))return 0;const args=list.argsArray[i];
+   if(op===ops.save){stack.push(matrix.slice());continue;}if(op===ops.restore){if(!stack.length)return 0;matrix=stack.pop();continue;}
+   if(op===ops.transform){if(!denseOwnDataArray(args)||args.length!==6||!args.every(Number.isFinite)||args[0]<=0||args[3]<=0||args[1]!==0||args[2]!==0)return 0;matrix=[matrix[0]*args[0],matrix[1]*args[3],matrix[2]+matrix[0]*args[4],matrix[3]+matrix[1]*args[5]];continue;}
+   if(op===ops.beginText){if(inText)return 0;inText=true;continue;}if(op===ops.endText){if(!inText)return 0;inText=false;continue;}
+   if(op===ops.beginMarkedContent||op===ops.beginMarkedContentProps){marked++;continue;}if(op===ops.endMarkedContent){if(marked<1)return 0;marked--;continue;}
+   if(op===ops.showText){if(!inText||!denseOwnDataArray(args)||args.length!==1||!denseOwnDataArray(args[0]))return 0;for(const g of args[0]){if(typeof g==='number'){if(!Number.isFinite(g))return 0;continue;}const v=data(g,'unicode');if(!v||typeof v!=='string'||bad(v))return 0;stream.push(v);}continue;}
+   if(op!==ops.constructPath)continue;
+   if(inText||!denseOwnDataArray(args)||args.length!==3||![ops.fill,ops.eoFill,ops.stroke,ops.closeStroke,ops.endPath].includes(args[0])||!denseOwnDataArray(args[1])||args[1].length!==1||!typed(args[1][0])||args[1][0].length!==13||!typed(args[2])||args[2].length!==4)return 0;
+   const v=Array.from(args[1][0]),r=Array.from(args[2]);if(!v.every(Number.isFinite)||v[0]!==0||v[3]!==1||v[6]!==1||v[9]!==1||v[12]!==4||!boxOK(r))return 0;
+   const pts=[[v[1],v[2]],[v[4],v[5]],[v[7],v[8]],[v[10],v[11]]],corners=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];if(!corners.some((_,j)=>[1,-1].some(dir=>pts.every((q,k)=>eq(q,corners[(j+dir*k+4)%4])))))return 0;
+   if(args[0]===ops.endPath)continue;
+   const q=[matrix[0]*r[0]+matrix[2],matrix[1]*r[1]+matrix[3],matrix[0]*r[2]+matrix[2],matrix[1]*r[3]+matrix[3]];if(!boxOK(q)||q[0]<viewBox[0]-.001||q[1]<viewBox[1]-.001||q[2]>viewBox[2]+.001||q[3]>viewBox[3]+.001)return 0;
+   const w=q[2]-q[0],h=q[3]-q[1];
+   if(args[0]===ops.stroke||args[0]===ops.closeStroke){if(w<typical*4||h<typical||!native.some(u=>u.x>=q[0]&&u.x+u.w<=q[2]+.5&&u.y>=q[1]&&u.y+u.h<=q[3]+.5))return 0;frames.push(q);continue;}
+   if(Math.min(w,h)>typical*.5)return 0;fills.push(q);
+  }
+  if(stack.length||inText||marked||!norm(stream.join(''))||norm(stream.join(''))!==norm(text.join(''))||fills.length<6)return 0;
+  const touch=(a,b)=>a[0]<=b[2]+.001&&b[0]<=a[2]+.001&&a[1]<=b[3]+.001&&b[1]<=a[3]+.001;
+  const pending=new Set(fills.map((_,i)=>i));while(pending.size){const start=pending.values().next().value,pool=[start];pending.delete(start);for(let i=0;i<pool.length;i++)for(const j of [...pending])if(touch(fills[pool[i]],fills[j])){pending.delete(j);pool.push(j);}
+   const group=pool.map(i=>fills[i]),horizontal=group.filter(q=>q[2]-q[0]>=typical*3&&q[2]-q[0]>=10*(q[3]-q[1])),vertical=group.filter(q=>q[3]-q[1]>=typical&&q[3]-q[1]>=4*(q[2]-q[0]));
+   if(horizontal.length<2||vertical.length<2)return 0;
+  }
+  return fills.length+frames.length;
+ }catch{return 0;}
+}
 const nativeDecorationInventories=new WeakSet();
 export function isNativeDecorationOnlyInventory(inventory){return nativeDecorationInventories.has(inventory);}
 export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],annotationCount=null,nativePage=null){
@@ -110,7 +149,7 @@ export function sourceGraphicInventory(operatorList,ops,raster,paintReceipts=[],
  const unboundRaster=indexes.some(i=>{const p=unique.get(i);return !p||p.malformed!==false||!Number.isInteger(p.expected)||p.expected<1||p.expected!==p.bound;})||
  indexes.length!==unique.size||[...unique.values()].reduce((n,p)=>n+p.bound,0)!==raster.length;
  const tiny=raster.filter(([l,b,r,t])=>r-l<12||t-b<12).length;
- const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?nativeUnderlineOnlyCount(operatorList,ops,nativePage):0;
+ const nativeDecorationCount=vector&&!annotation&&!annotationUnknown&&!unboundRaster&&raster.length===0?(nativeUnderlineOnlyCount(operatorList,ops,nativePage)||nativeRectilinearTableCount(operatorList,ops,nativePage)):0;
  const inventory=Object.freeze({vector,annotation,annotationCount:annotationUnknown?null:annotationCount,annotationUnknown,rasterCount:raster.length,tiny,unboundRaster,...(nativeDecorationCount?{nativeDecorationCount}:{}),needsQuickScan:vector&&!nativeDecorationCount||annotation||annotationUnknown||unboundRaster||raster.length>0});
  if(nativeDecorationCount)nativeDecorationInventories.add(inventory);return inventory;
 }

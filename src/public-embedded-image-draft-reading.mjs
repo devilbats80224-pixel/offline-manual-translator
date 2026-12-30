@@ -48,7 +48,6 @@ export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,
    if(actual.length!==1||raster.filter(b=>sameBox(b,o.box)).length!==1)continue;
    const labels=a.rows.map(q=>{const [x,y,w,h]=sourceRect(q.box,a),b=[m[4]+x*m[0],m[5]+(1-y-h)*m[3],m[4]+(x+w)*m[0],m[5]+(1-y)*m[3]];const words=Array.isArray(q.wordBoxes)?q.wordBoxes.map(z=>sourceRect(z,a)).map(z=>z&&[z[0],z[1],z[0]+z[2],z[1]+z[3]]):null;const sourceWordRects=words?.length&&words.every(z=>z&&z[0]>=x&&z[1]>=y&&z[2]<=x+w&&z[3]<=y+h)?Object.freeze(words.map(z=>Object.freeze(z))):undefined;return Object.freeze({kind:'label',text:q.visualSource??q.source,confidence:q.confidence*100,box:Object.freeze(b),figure:Object.freeze(o.box.slice()),rect:Object.freeze({x,y,w,h}),...(sourceWordRects?{sourceWordRects}:{})});});
    for(const [index,q] of a.rows.entries()){
-    if(items.length>=24)break;
     const sourceText=q.visualSource??q.source;
     if(q.status!=='draft'||q.confidence<.82||q.visualSource&&q.visualSource!==q.source&&!isSHA(q.cropSHA)||/logo|wordmark/u.test(q.reason??'')||/partial|packag|product|brand/u.test(q.reason??'')&&!isSHA(q.cropSHA))continue;
     // An identical visible label may occur in multiple real images. The

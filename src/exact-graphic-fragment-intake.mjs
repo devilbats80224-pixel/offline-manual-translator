@@ -176,25 +176,43 @@ function uniqueFragmentOwner(list,OPS,claim){
  const positions=namedUprightRasterPlacements(list,OPS),hits=positions.filter(p=>sameUprightRasterPlacement(p,claim));
  return hits.length===1&&positions.filter(p=>equal(p.anchor,hits[0].anchor)).length===1?hits[0]:null;
 }
+// The page may contain several independently observed embedded source
+// graphics. Validate each actual owner and its private current asset in
+// isolation, then publish one ordered, disjoint set. A held asset never
+// grants its own rows, and duplicate/overlapping claims remain refused.
 export async function prepareExactGraphicFragmentLease({edition,page,originalPage,operatorList,OPS,artwork,section,current,createCanvas,readCanonicalSource,onStage}={}){
  const note=stage=>{try{onStage?.(stage);}catch{}};
  try{
   if(typeof __LITE__!=='undefined'&&__LITE__||typeof current!=='function'||current()!==true||section?.labelBoxes?.length||section?.imageAnchor||section?.publicImageSourceReadings?.length)return null;
   const choices=catalogue.filter(c=>c.edition===edition&&c.page===page&&c.rotation===originalPage?.rotate);
-  if(choices.length!==1||originalPage.pageNumber!==page)return null;const c=choices[0];
-  if(!exactFragmentReadingCurrent(c,section)){note('graphic-fragment-reading-held');return null;}
-  const owner=uniqueFragmentOwner(operatorList,OPS,c);if(!owner){note('graphic-fragment-owner-held');return null;}
+  if(!choices.length||originalPage.pageNumber!==page||new Set(choices.map(c=>c.operatorIndex)).size!==choices.length)return null;
+  // The same reading ordinal may not borrow two separate physical owners.
+  // Do not permit an ambiguous shared image rectangle either.
+  const ordinals=choices.flatMap(c=>c.groups.map(g=>g.ordinal));
+  if(new Set(ordinals).size!==ordinals.length||choices.some((c,i)=>choices.slice(0,i).some(q=>overlap(q.anchor,c.anchor))))return null;
   const lines=section.lines,result=section.result,unresolved=section.unresolved,labelBoxes=section.labelBoxes,markers=section.publicImageSourceReadings;
   const lineValues=lines?.slice(),targetValues=result?.slice(),flagValues=unresolved?.slice();
-  const reference=operatorList.argsArray[c.operatorIndex],op=operatorList.fnArray[c.operatorIndex];
-  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===labelBoxes&&!section.imageAnchor&&section.publicImageSourceReadings===markers&&equal(lines,lineValues)&&equal(result,targetValues)&&equal(unresolved,flagValues)&&operatorList.argsArray[c.operatorIndex]===reference&&operatorList.fnArray[c.operatorIndex]===op;}catch{return valid=false;}};
-  const image=await artwork.read(owner.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,owner.name);
-  if(!image||!live()){note('graphic-fragment-image-held');return null;}
-  const pixels=await decodeExactGraphicFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof readCanonicalSource==='function'?()=>{note('graphic-fragment-canonical-decode');return decodeCanonicalFragmentJpeg({source:readCanonicalSource(),edition,page,claim:c,current:live});}:undefined});
-  if(!pixels||!live()){note('graphic-fragment-asset-held');return null;}note('graphic-fragment-asset-current');
-  const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
-  const rows=c.groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())})));
-  const sealed=Object.freeze(rows.map(q=>Object.freeze({...q,neighbors:Object.freeze(rows.filter(r=>r!==q).map(r=>r.frame)),paperWordFit:true})));
+  const refs=choices.map(c=>[c.operatorIndex,operatorList.argsArray[c.operatorIndex],operatorList.fnArray[c.operatorIndex]]);
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&section.lines===lines&&section.result===result&&section.unresolved===unresolved&&section.labelBoxes===labelBoxes&&!section.imageAnchor&&section.publicImageSourceReadings===markers&&equal(lines,lineValues)&&equal(result,targetValues)&&equal(unresolved,flagValues)&&refs.every(([i,arg,op])=>operatorList.argsArray[i]===arg&&operatorList.fnArray[i]===op);}catch{return valid=false;}};
+  const rows=[];
+  for(const c of choices){
+   if(!live())return null;
+   if(!exactFragmentReadingCurrent(c,section)){note('graphic-fragment-reading-held');continue;}
+   const owner=uniqueFragmentOwner(operatorList,OPS,c);if(!owner){note('graphic-fragment-owner-held');continue;}
+   const image=await artwork.read(owner.name.startsWith('g_')?originalPage.commonObjs:originalPage.objs,owner.name);
+   if(!live())return null;
+   if(!image){note('graphic-fragment-image-held');continue;}
+   const pixels=await decodeExactGraphicFragmentAsset({claim:c,section,image,current:live,createCanvas,canonical:typeof readCanonicalSource==='function'?()=>{note('graphic-fragment-canonical-decode');return decodeCanonicalFragmentJpeg({source:readCanonicalSource(),edition,page,claim:c,current:live});}:undefined});
+   if(!live())return null;
+   if(!pixels){note('graphic-fragment-asset-held');continue;}note('graphic-fragment-asset-current');
+   const [x0,y0,x1,y1]=owner.anchor,project=([l,t,r,b])=>Object.freeze([x0+l/c.width*(x1-x0),y1-b/c.height*(y1-y0),x0+r/c.width*(x1-x0),y1-t/c.height*(y1-y0)]);
+   rows.push(...c.groups.flatMap(g=>g.fragments.map((f,index)=>({ordinal:g.ordinal,fragmentIndex:index,source:f.source,target:f.target,box:project(f.sourcePixels),frame:project(f.framePixels),words:Object.freeze(f.wordPixels.map(project)),figure:Object.freeze(owner.anchor.slice())}))));
+  }
+  if(!rows.length||!live()||rows.some((r,i)=>rows.slice(0,i).some(q=>overlap(q.frame,r.frame))))return null;
+  // Only current qualified fragments become drawable candidates. Retain the
+  // entire other source owner rectangle as protected geometry, including
+  // an independently held image; do not manufacture its reading/placement.
+  const sealed=Object.freeze(rows.map(q=>Object.freeze({...q,neighbors:Object.freeze([...rows.filter(r=>r!==q).map(r=>r.frame),...choices.filter(c=>!equal(c.anchor,q.figure)).map(c=>Object.freeze(c.anchor.slice()))]),paperWordFit:true})));
   if(!live())return null;for(const fragment of sealed)exactFragmentRows.set(fragment,live);
   return Object.freeze({rows:sealed,current:live,sourceOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}

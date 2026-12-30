@@ -57,7 +57,7 @@ test('legacy export selection includes actual singleton capture and checked disp
  assert.match(body,/const reviewedSingletonPages=createReviewedSingletonPageCollection\(\)/u);
  assert.match(body,/async function checkedReviewedSingletonSave\(/u);
  assert.match(body,/const singletonIntent=singletonEnabled\?reviewedSingletonPages\.captureOnly\(this,/u);
- const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source,body:'return (function(){'+body+'\nreturn {singletonEnabled,singletonIntent,singletonTrace};}).call(ctx.doc)',prelude:'const {doc}=ctx,sections=doc.sections,previewPage=null,artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false};'});
+ const run=await compileSourceExtraction({sourceURL:layoutFixtureSource,source,body:'return (function(){'+body+'\nreturn {singletonEnabled,singletonIntent,singletonTrace};}).call(ctx.doc)',prelude:'const backgroundOrdinaryVisual=false,{doc}=ctx,sections=doc.sections,previewPage=null,artworkControl={nativeExplicitSave:true,signal:new AbortController().signal},artwork={stopped:()=>false};'});
  const out=run({doc:{sections:[{p:1,units:[]}]}});
  assert.deepEqual(out,{singletonEnabled:true,singletonIntent:null,singletonTrace:null});
  for(const file of ['tel-composite-binding-proof.mjs','public-dual-bom-version.test.mjs']){

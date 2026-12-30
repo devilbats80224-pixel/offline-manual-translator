@@ -206,8 +206,8 @@ test('actual export boundary distinguishes refused output types without changing
  const prepareReviewedDamagedExportCover=new Function('const reviewedDamagedExportCovers=new WeakMap();'+app.slice(coverA,coverB)+'return prepareReviewedDamagedExportCover;')();
  assert.equal(prepareReviewedDamagedExportCover({doc:{sections:[]},sections:[]}),null);
  const timingA=app.indexOf('function visualDraftPageTiming('),timingB=app.indexOf('async function exportResult(',timingA);assert.ok(timingA>=0&&timingB>timingA);
- const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
- const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover);
+ const make=new Function('reservePdfPreviewForSave','currentDocumentExport','corrections','running','halt','reviewedSingletonCompositionDiagnostic','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__',app.slice(timingA,timingB)+app.slice(from,to)+'\nreturn exportResult;');
+ const exportResult=make(()=>({ready:async()=>true,current:()=>true,release(){}}),currentDocumentExport,[],null,null,reviewedSingletonCompositionDiagnostic,prepareReviewedDamagedExportCover,true,false);
  const sentinel=Symbol('private'),good={blob:new Blob(['invented'])};
  for(const [value,stage] of [[null,'native-export-null-held'],[sentinel,'native-export-rejected-held'],[1,'native-export-invalid-held'],[good,'native-export-returned']]){
   const stages=[],doc={sections:[],renderComparison:true,export:async()=>value},job={doc,sections:[],imageSections:[]},generation={doc,current:()=>true};
