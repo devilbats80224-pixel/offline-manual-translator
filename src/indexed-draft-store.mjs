@@ -6,7 +6,7 @@ import {portableMemoryDTO} from './portable-memory.mjs';
 import {readOnlineDraftMemory,serializeOnlineDraftMemory,localObservedDraftRecordCurrent,localObservedDraftProposalCurrent,changeLocalObservedDraft} from './online-draft-memory.mjs';
 export const indexedDraftSchema=2;
 export const indexedDraftBatch=128; // transaction/page granularity, NOT total capacity
-const memory='memory',vetted='vetted',rows='draftRows',meta='draftMeta',globalKey='global',backupKey='legacy-v1-backup';
+const memory='memory',vetted='vetted',rows='draftRows',meta='draftMeta',globalKey='global',backupKey='legacy-v1-backup',exportReceiptKey='legacy-export-receipt';
 const invalid=message=>new DOMException(message,'DataError'),conflict=()=>new DOMException('本機草稿已在其他分頁變更，請重新讀取。','InvalidStateError'),abort=()=>new DOMException('本機草稿操作已取消。','AbortError');
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x),integer=x=>Number.isSafeInteger(x)&&x>=0;
 const clone=x=>structuredClone(x),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),bytes=x=>new TextEncoder().encode(JSON.stringify(x)),hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -89,7 +89,7 @@ function opening(factory,version=null,upgrade=null){return new Promise((ok,no)=>
  });}
 function migrateUpgrade(db,tx,old,plan){
  if(old!==1||!db.objectStoreNames.contains(memory)||db.objectStoreNames.contains(rows)||db.objectStoreNames.contains(meta))throw invalid('不支援的草稿資料庫版本。');
- const s=db.createObjectStore(rows,{keyPath:'key'});s.createIndex('byScopeKey',['scopeKey','key'],{unique:true});s.createIndex('byScopeState',['scopeKey','state','key'],{unique:true});s.createIndex('byScopeSource',['scopeKey','sourceSHA','key'],{unique:true});s.createIndex('byState','state');const m=db.createObjectStore(meta),legacy=tx.objectStore(memory).get(vetted);
+ const s=db.createObjectStore(rows,{keyPath:'key'});s.createIndex('byScopeKey',['scopeKey','key'],{unique:true});s.createIndex('byScopeState',['scopeKey','state','key'],{unique:true});s.createIndex('byScopeSource',['scopeKey','sourceSHA','key'],{unique:true});s.createIndex('byScopeStateSource',['scopeKey','state','sourceSHA','key'],{unique:true});s.createIndex('byScopeStateEdition',['scopeKey','state','value.edition','key'],{unique:true});s.createIndex('byState','state');const m=db.createObjectStore(meta),legacy=tx.objectStore(memory).get(vetted);
  const guard=f=>()=>{try{f();}catch{try{tx.abort();}catch{}}};
  legacy.onsuccess=guard(()=>{
   if((legacy.result!==undefined)!==plan.present||!same(legacy.result??null,plan.snapshot))throw conflict();
@@ -101,6 +101,13 @@ function migrateUpgrade(db,tx,old,plan){
   const count=s.count();count.onsuccess=guard(()=>{if(count.result!==plan.rows.length)throw invalid('草稿移轉數量不符。');});
  });
 }
+function approvedRoot(raw){if(raw===undefined||raw===null)return raw;const {draftsCleared:ignored,recycle,...base}=raw,{drafts:ignoredDrafts,...data}=raw.data??{},kept=(recycle??[]).filter(x=>x.kind!=='local-draft');return {...base,data,...(kept.length?{recycle:kept}:{})};}
+async function approvedHash(raw){const projected=approvedRoot(raw);return hash(bytes(projected===undefined||projected===null?null:portableMemoryDTO(projected)));}
+async function checkedBackup(g,b){
+ if(!b||typeof b.present!=='boolean'||b.sha!==g.legacySHA||b.bytes!==g.legacyBytes)throw invalid('草稿移轉備份指紋不符。');
+ if(b.retired===true){if(Object.hasOwn(b,'record')||!digest(b.verifiedBackupSHA))throw invalid('草稿移轉備份退役證明不符。');return b;}
+ if(!same(b.record===null,!b.present)||bytes(b.record).byteLength!==b.bytes||await hash(bytes(b.record))!==b.sha)throw invalid('草稿移轉備份指紋不符。');return b;
+}
 async function openV2(factory){
  if(!factory)throw invalid('此裝置不支援草稿儲存。');
  let db=await opening(factory,null,(db,_tx,old)=>{if(old!==0)throw invalid('草稿資料庫版本不符。');db.createObjectStore(memory);});
@@ -109,7 +116,7 @@ async function openV2(factory){
  }
  if(db.version!==indexedDraftSchema||![memory,rows,meta].every(n=>db.objectStoreNames.contains(n))){db.close();throw invalid('草稿儲存版本不符。');}
  db.onversionchange=()=>db.close();
- try{const [g,b]=await transaction(db,[meta],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,done));checkedGlobal(g);if(!b||typeof b.present!=='boolean'||!same(b.record===null,!b.present)||b.sha!==g.legacySHA||b.bytes!==g.legacyBytes||bytes(b.record).byteLength!==b.bytes||await hash(bytes(b.record))!==b.sha)throw invalid('草稿移轉備份指紋不符。');return db;}catch(e){db.close();throw e;}
+ try{const [g,b]=await transaction(db,[meta],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,done));checkedGlobal(g);await checkedBackup(g,b);return db;}catch(e){db.close();throw e;}
 }
 export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRange=globalThis.IDBKeyRange}={}){
  if(!keyRange)throw invalid('草稿索引無法使用。');const db=await openV2(factory),scopeTokens=new WeakMap(),globalTokens=new WeakMap();let closed=false;
@@ -120,18 +127,20 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
  const checkToken=(token,key,g,s)=>{const t=scopeTokens.get(token);if(!t||t.key!==key||t.epoch!==g.epoch||t.revision!==s.revision)throw conflict();};
  const metadata=(os,key,guard,done)=>allGets(os(meta),[globalKey,metaScope(key)],guard,v=>done(checkedGlobal(v[0]),checkedScope(v[1],key)));
  async function readKeys(key,keys){active();return transaction(db,[meta,rows],'readonly',({os,guard,done})=>metadata(os,key,guard,(g,s)=>allGets(os(rows),keys,guard,values=>{for(const r of values)if(r!==undefined)checkedEnvelope(r,key);done({g,s,values});})));}
- async function readScope(scope,{after=null,limit=indexedDraftBatch,state=null,sourceSHA=null,token=null}={}){
-  active();const key=scopeKey(scope);if(after!==null&&!digest(after)||!integer(limit)||limit<1||limit>indexedDraftBatch||state!==null&&!['active','recycled','tombstone'].includes(state)||sourceSHA!==null&&!digest(sourceSHA)||state!==null&&sourceSHA!==null||after!==null&&!token)throw invalid('草稿查詢分頁格式不符。');
+ async function readScope(scope,{after=null,limit=indexedDraftBatch,state=null,sourceSHA=null,edition=null,token=null}={}){
+  active();const key=scopeKey(scope);if(after!==null&&!digest(after)||!integer(limit)||limit<1||limit>indexedDraftBatch||state!==null&&!['active','recycled','tombstone'].includes(state)||sourceSHA!==null&&!digest(sourceSHA)||edition!==null&&(!digest(edition)||state===null||sourceSHA!==null)||after!==null&&!token)throw invalid('草稿查詢分頁格式不符。');
   const result=await transaction(db,[meta,rows],'readonly',({os,guard,done})=>metadata(os,key,guard,(g,s)=>{
    // A continuation is bound to the same selected scope revision and global
    // clear epoch. No page of a concurrently changed list is called complete.
    if(token)checkToken(token,key,g,s);
-   const prefix=state!==null?[key,state]:sourceSHA!==null?[key,sourceSHA]:[key],index=os(rows).index(state!==null?'byScopeState':sourceSHA!==null?'byScopeSource':'byScopeKey'),range=keyRange.bound([...prefix,after??''],[...prefix,'\uffff'],after!==null,false),items=[];
+   const prefix=edition!==null?[key,state,edition]:state!==null&&sourceSHA!==null?[key,state,sourceSHA]:state!==null?[key,state]:sourceSHA!==null?[key,sourceSHA]:[key],index=os(rows).index(edition!==null?'byScopeStateEdition':state!==null&&sourceSHA!==null?'byScopeStateSource':state!==null?'byScopeState':sourceSHA!==null?'byScopeSource':'byScopeKey'),range=keyRange.bound([...prefix,after??''],[...prefix,'\uffff'],after!==null,false),items=[];
    const q=index.openCursor(range);q.onsuccess=guard(()=>{const cursor=q.result;if(!cursor||items.length===limit){done({g,s,items,more:!!cursor});return;}items.push(checkedEnvelope(cursor.value,key));cursor.continue();});
   }));
   await Promise.all(result.items.map(r=>checkedRead(r,key)));active();
   return {token:scopeToken(key,result.g,result.s),rows:result.items,next:result.more?result.items.at(-1).key:null};
  }
+ async function get(scope,slot){const key=scopeKey(scope);if(!digest(slot))throw invalid('草稿資料列身分不符。');const current=await readKeys(key,[slot]);const row=current.values[0]??null;if(row)await checkedRead(row,key);return {token:scopeToken(key,current.g,current.s),row};}
+ async function countScope(scope,state='active'){active();const key=scopeKey(scope);if(!['active','recycled','tombstone'].includes(state))throw invalid('草稿資料列狀態不符。');return transaction(db,[rows],'readonly',({os,guard,done})=>{const q=os(rows).index('byScopeState').count(keyRange.bound([key,state,''],[key,state,'\uffff']));q.onsuccess=guard(()=>done(q.result));});}
  async function listScopes({after=null,limit=indexedDraftBatch,token=null}={}){
   active();if(!integer(limit)||limit<1||limit>indexedDraftBatch||after!==null&&!token)throw invalid('草稿用語範圍分頁不符。');
   if(after!==null){let parts;try{parts=JSON.parse(after);}catch{throw invalid('草稿用語範圍分頁不符。');}if(!Array.isArray(parts)||parts.length!==3||scopeKey({scope:parts[0],profile:parts[1],area:parts[2]})!==after)throw invalid('草稿用語範圍分頁不符。');}
@@ -163,17 +172,17 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
   }));
   return readback(key,outcome);
  }
- async function append(scope,proposals,token,{allowed=()=>true}={}){
+ async function append(scope,proposals,token,{allowed=()=>true,retainExisting=false}={}){
   const key=scopeKey(scope);assertAllowed(allowed);if(!Array.isArray(proposals)||!proposals.length||proposals.length>indexedDraftBatch)throw invalid('草稿單次儲存批次不符。');
   const originals=proposals.slice(),snapshots=originals.map(clone),current=()=>allowed()===true&&proposals.length===originals.length&&originals.every((r,i)=>proposals[i]===r&&exact(r,snapshots[i])&&(r.kind!=='local-observed-v1'||localObservedDraftProposalCurrent(r)));
   assertAllowed(current);const values=await Promise.all(snapshots.map(async r=>{const value=await normalizeDraft(r);if(scopeKey(scopeOf(value))!==key)throw invalid('不同用語範圍的草稿不可混入。');return wrap(value);}));assertAllowed(current);
-  return commitScope(key,token,values.map(r=>r.key),(old,i)=>{
+  let held=0;const committed=await commitScope(key,token,values.map(r=>r.key),(old,i)=>{
    if(old===undefined)return values[i];
    if(old.state==='active'&&same(old,values[i]))return undefined;
    // An old or conflicting slot, including an explicit delete fence, never
    // gets overwritten by a background observation or an old imported array.
-   throw conflict();
-  },current);
+   if(retainExisting===true){held++;return undefined;}throw conflict();
+  },current);return {...committed,held};
  }
  async function change(scope,token,{action,key:slot,expected,target,terms,maintenance=false,confirmed=false}={},{allowed=()=>true}={}){
   const key=scopeKey(scope);assertAllowed(allowed);if(!digest(slot)||expected?.key!==slot||expected.scopeKey!==key)throw invalid('草稿選取不符。');const snapshot=clone(expected),current=()=>allowed()===true&&exact(expected,snapshot);const before=await readKeys(key,[slot]);checkToken(token,key,before.g,before.s);const old=before.values[0];if(!same(old,snapshot))throw conflict();await checkedRead(old,key);let replacement;
@@ -189,6 +198,16 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
   }else throw invalid('草稿操作不符。');
   assertAllowed(current);return commitScope(key,token,[slot],r=>{if(!same(r,old))throw conflict();return replacement;},current);
  }
+ async function editBatch(scope,token,edits,{terms,maintenance=false,allowed=()=>true}={}){
+  const key=scopeKey(scope);assertAllowed(allowed);if(!Array.isArray(edits)||!edits.length||edits.length>indexedDraftBatch)throw invalid('草稿編輯批次不符。');
+  const originals=edits.slice(),capture=edits.map(clone),keys=capture.map(e=>e.expected?.key),current=()=>allowed()===true&&edits.length===originals.length&&originals.every((e,i)=>edits[i]===e&&exact(e,capture[i]));
+  const before=await readKeys(key,keys);checkToken(token,key,before.g,before.s);const replacements=[];
+  for(const [i,old] of before.values.entries()){
+   const selected=capture[i];if(!old||!same(old,selected.expected)||old.state!=='active'||old.value.kind!=='local-observed-v1')throw conflict();await checkedRead(old,key);
+   const edited=await changeLocalObservedDraft([old.value],{key:old.key,expectedTarget:old.value.target,action:'edit',target:selected.target,terms,maintenance});if(!edited?.length)throw invalid('新草稿譯文格式不符。');replacements.push(await wrap(await normalizeDraft(edited[0])));
+  }
+  return commitScope(key,token,keys,(old,i)=>{if(!same(old,capture[i].expected))throw conflict();return replacements[i];},current);
+ }
  function tombstone(r){return {key:r.key,scopeKey:r.scopeKey,state:'tombstone',draftOnly:true,value:fenceOf(r.value)};}
  async function clearScope(scope,token,{confirmed=false,allowed=()=>true}={}){
   assertAllowed(allowed);const key=scopeKey(scope);if(confirmed!==true)throw invalid('尚未確認清除草稿用語範圍。');
@@ -202,17 +221,17 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
   const current=await readKeys(key,[]);if(current.g.epoch!==result.g.epoch||current.s.revision!==result.s.revision||current.s.clearBarrier!==result.s.clearBarrier)throw conflict();
   const fresh=scopeToken(key,current.g,current.s),a=await readScope(scope,{state:'active',limit:1,token:fresh}),b=await readScope(scope,{state:'recycled',limit:1,token:fresh});if(a.rows.length||b.rows.length)throw conflict();return {token:fresh,changed:result.changed};
  }
- async function clearAll(token,{confirmed=false,allowed=()=>true}={}){
+ async function clearAll(token,{confirmed=false,allowed=()=>true,recycle=false}={}){
   assertAllowed(allowed);if(confirmed!==true||!globalTokens.has(token))throw invalid('尚未確認清除草稿。');
   const t=globalTokens.get(token),result=await transaction(db,[meta,rows],'readwrite',({os,guard,done})=>one(os(meta),globalKey,guard,g=>{
    assertAllowed(allowed);checkedGlobal(g);if(t.revision!==g.revision||t.epoch!==g.epoch)throw conflict();
    const revision=next(g.revision),newGlobal={...g,revision,epoch:next(g.epoch),clearBarrier:revision};let changed=0;const q=os(rows).openCursor();q.onsuccess=guard(()=>{
     assertAllowed(allowed);const c=q.result;if(!c){os(meta).put(newGlobal,globalKey);one(os(meta),globalKey,guard,v=>{assertAllowed(allowed);if(!same(v,newGlobal))throw invalid('草稿清除版本讀回不符。');done({g:newGlobal,changed});});return;}
-    const r=checkedEnvelope(c.value,c.value.scopeKey);if(r.state==='tombstone'){c.continue();return;}
-    const fence=tombstone(r),save=c.update(fence);save.onsuccess=guard(()=>one(os(rows),r.key,guard,v=>{assertAllowed(allowed);if(!same(v,fence))throw invalid('草稿清除讀回不符。');changed++;c.continue();}));
+    const r=checkedEnvelope(c.value,c.value.scopeKey);if(r.state==='tombstone'||recycle&&r.state==='recycled'){c.continue();return;}
+    const fence=recycle?{...r,state:'recycled',trash:{id:crypto.randomUUID(),deletedAt:Date.now()}}:tombstone(r),save=c.update(fence);save.onsuccess=guard(()=>one(os(rows),r.key,guard,v=>{assertAllowed(allowed);if(!same(v,fence))throw invalid('草稿清除讀回不符。');changed++;c.continue();}));
    });
   }));
-  const status=await readStatus();if(status.token.epoch!==result.g.epoch||status.token.revision!==result.g.revision||status.counts.active||status.counts.recycled)throw conflict();return {...status,changed:result.changed};
+  const status=await readStatus();if(status.token.epoch!==result.g.epoch||status.token.revision!==result.g.revision||status.counts.active||!recycle&&status.counts.recycled)throw conflict();return {...status,changed:result.changed};
  }
  // Stage an entire independently parsed portable input in bounded durable
  // chunks. Only the final same-database transaction can expose its rows;
@@ -273,6 +292,31 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
    await clean();
   }
  }
- async function migrationBackup(){active();const [g,b]=await transaction(db,[meta],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,done));checkedGlobal(g);if(!b||b.sha!==g.legacySHA||await hash(bytes(b.record))!==b.sha||bytes(b.record).byteLength!==b.bytes)throw invalid('草稿移轉備份指紋不符。');return clone(b);}
- return Object.freeze({readScope,listScopes,readStatus,append,change,clearScope,clearAll,importDrafts,migrationBackup,close:()=>{closed=true;db.close();}});
+ async function measureUsage(){active();return transaction(db,[rows,meta],'readonly',({os,guard,done})=>{let total=0,left=2;for(const name of [rows,meta]){const q=os(name).openCursor();q.onsuccess=guard(()=>{const c=q.result;if(!c){if(!--left)done(total);return;}total+=bytes(c.value).byteLength;c.continue();});}});}
+ async function migrationBackup(){active();const [g,b]=await transaction(db,[meta],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,done));checkedGlobal(g);return clone(await checkedBackup(g,b));}
+ async function legacySnapshot(){return transaction(db,[meta,memory],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey,exportReceiptKey],guard,all=>one(os(memory),vetted,guard,raw=>done({g:checkedGlobal(all[0]),backup:all[1],receipt:all[2],raw}))));}
+ // A validated completed export receipt contains only exact hashes, not a
+ // second copy of any draft. Download initiation alone is NOT retirement.
+ async function registerLegacyExport({sha256,token,approvedMemory,allowed=()=>true}={}){
+  assertAllowed(allowed);const t=globalTokens.get(token),prior=await legacySnapshot();if(!digest(sha256)||!t||t.epoch!==prior.g.epoch||t.revision!==prior.g.revision)throw conflict();const backup=await checkedBackup(prior.g,prior.backup);if(backup.retired||!backup.present)return false;
+  const approvedSHA=await approvedHash(prior.raw);if(approvedSHA!==await approvedHash(approvedMemory))throw conflict();assertAllowed(allowed);
+  const receipt={sha256,epoch:t.epoch,revision:t.revision,approvedSHA,legacySHA:prior.g.legacySHA};
+  return transaction(db,[meta,memory],'readwrite',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,v=>one(os(memory),vetted,guard,raw=>{
+   assertAllowed(allowed);if(!same(v[0],prior.g)||!same(v[1],prior.backup)||!same(raw,prior.raw))throw conflict();os(meta).put(receipt,exportReceiptKey);one(os(meta),exportReceiptKey,guard,r=>{if(!same(r,receipt))throw invalid('備份回執讀回不符。');done(true);});
+  })));
+ }
+ async function retireLegacyAfterReadback({sha256,token,allowed=()=>true}={}){
+  assertAllowed(allowed);const t=globalTokens.get(token),prior=await legacySnapshot(),backup=await checkedBackup(prior.g,prior.backup),receipt=prior.receipt;
+  if(!backup.present||backup.retired||!receipt||!digest(sha256)||receipt.sha256!==sha256||!t||t.epoch!==prior.g.epoch||t.revision!==prior.g.revision||receipt.epoch!==t.epoch||receipt.revision!==t.revision||receipt.legacySHA!==prior.g.legacySHA||receipt.approvedSHA!==await approvedHash(prior.raw))return false;
+  const stripped=approvedRoot(prior.raw),retired={present:true,retired:true,sha:backup.sha,bytes:backup.bytes,verifiedBackupSHA:sha256};assertAllowed(allowed);
+  const saved=await transaction(db,[meta,memory],'readwrite',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey,exportReceiptKey],guard,v=>one(os(memory),vetted,guard,raw=>{
+   assertAllowed(allowed);if(!same(v[0],prior.g)||!same(v[1],prior.backup)||!same(v[2],receipt)||!same(raw,prior.raw))throw conflict();
+   // Only the duplicate legacy drafts and rollback text retire. Approved
+   // fields, revision, existing tombstones and active indexed rows remain.
+   if(raw!==undefined)os(memory).put(stripped,vetted);os(meta).put(retired,backupKey);os(meta).delete(exportReceiptKey);
+   allGets(os(meta),[backupKey,exportReceiptKey],guard,r=>one(os(memory),vetted,guard,m=>{assertAllowed(allowed);if(!same(r[0],retired)||r[1]!==undefined||!same(m,stripped))throw invalid('舊版備份退役讀回不符。');done(true);}));
+  })));
+  const check=await legacySnapshot();if(!same(check.backup,retired)||!same(check.raw,stripped)||check.receipt!==undefined)throw conflict();return saved;
+ }
+ return Object.freeze({readScope,get,countScope,listScopes,readStatus,measureUsage,append,change,editBatch,clearScope,clearAll,recycleAll:(token,options)=>clearAll(token,{...options,recycle:true}),importDrafts,migrationBackup,registerLegacyExport,retireLegacyAfterReadback,close:()=>{closed=true;db.close();}});
 }

@@ -57,7 +57,7 @@ async function storage(page,edition){
    const db=await new Promise((resolve,reject)=>{const req=indexedDB.open(name);req.onupgradeneeded=()=>{req.transaction.abort();reject(Error('unexpected DB creation'));};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(Error('DB open failed'));});
    try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,'readonly'),os=tx.objectStore(store),q=key===undefined?os.getAll():os.get(key);tx.oncomplete=()=>resolve(q.result);tx.onerror=tx.onabort=()=>reject(Error('DB read failed'));});}finally{db.close();}
   };
-  const ledger=await read('paperflow-vetted-memory-v1','memory','vetted'),automatic=JSON.parse(ledger?.data?.automatic||'{"rows":[]}').rows,drafts=JSON.parse(ledger?.data?.drafts||'{"rows":[]}').rows;
+  const ledger=await read('paperflow-vetted-memory-v1','memory','vetted'),automatic=JSON.parse(ledger?.data?.automatic||'{"rows":[]}').rows,drafts=(await read('paperflow-vetted-memory-v1','draftRows')??[]).filter(r=>r.state==='active').map(r=>r.value);
   const docs=(await read('paperflow-document-history-v1','docs')??[]).filter(r=>r.state==='saved'),doc=docs.find(r=>r.fileDigest===edition);
   return {revision:ledger?.revision??null,knownRecords:automatic.filter(r=>knownKeys.includes(r.key)),promoted:automatic.filter(r=>localKeys.includes(r.key)).length,
    drafts:drafts.filter(r=>r.kind==='local-observed-v1'&&r.status==='draft'),docs:docs.map(r=>r.fileDigest),history:doc?{body:doc.body?.map(s=>({result:s.result,unresolved:s.unresolved})),images:doc.images?.map(s=>({lines:s.lines,result:s.result,unresolved:s.unresolved}))}:null};

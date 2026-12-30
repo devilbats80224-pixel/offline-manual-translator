@@ -80,9 +80,9 @@ const action=(text,onclick)=>{const b=node('button',text);b.type='button';b.addE
 const isLocal=row=>row.kind==='custom'||row.kind==='local'||row.kind==='draft';
 const isEditable=row=>row.editable===true&&isLocal(row);
 const isDeletable=row=>isLocal(row)&&(row.deletable===true||(row.deletable!==false&&isEditable(row)));
-export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
+export function mountRelationBrowser({lookup:$,readRows,readDraftPage,readHeld=()=>0,pageSize=12,onAdd,onEdit,onDelete,onRetain}){
  const list=$('relation-list'),search=$('relation-search'),kind=$('relation-type'),process=$('relation-process'),detail=$('relation-detail'),add=$('relation-add');if(!list||!search||!detail)return null;
- let page=0,expanded=null,editorOpen=false,pending=false,activeMessage='';
+ let page=0,expanded=null,editorOpen=false,pending=false,activeMessage='',revision=0;
  const closeDetail=()=>{detail.hidden=true;detail.replaceChildren();expanded=null;editorOpen=false;};
  function showEditor(row=null,{override=false}={}){
   const callback=row&&!override?onEdit:onAdd;if(typeof callback!=='function'||pending)return;
@@ -130,20 +130,29 @@ export function mountRelationBrowser({lookup:$,readRows,readHeld=()=>0,pageSize=
   detail.append(provenance);
   if(typeof onAdd==='function'&&group.rows.some(row=>row.kind==='glossary'||row.kind==='equipment'))detail.append(action('自訂譯法',()=>showEditor(group,{override:true})));
  }
- function render(){
+ async function render(){
   // Preserve unsaved inline edits if an unrelated application refresh occurs.
   if(editorOpen||pending)return;
-  const all=readRows(),current=process?.value||'all';
-  if(process){const available=processes.filter(p=>all.some(r=>validPair(r)&&relationProcesses(r).includes(p)));const wanted=['all',...available];
+  const request=++revision,all=readRows(),current=process?.value||'all';
+  if(process){const available=readDraftPage?processes:processes.filter(p=>all.some(r=>validPair(r)&&relationProcesses(r).includes(p)));const wanted=['all',...available];
    if(Array.from(process.options,o=>o.value).join('|')!==wanted.join('|')){process.replaceChildren(...wanted.map(v=>{const o=node('option',v==='all'?'全部製程':v);o.value=v;return o;}));process.value=wanted.includes(current)?current:'all';}}
-  const rows=groupRelationRows(all,{query:search.value,kind:kind?.value||'all',process:process?.value||'all'}),pages=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.min(page,pages-1);
+  const query={query:search.value,kind:kind?.value||'all',process:process?.value||'all'},rows=groupRelationRows(all,query);
+  let pages=Math.max(1,Math.ceil(rows.length/pageSize)),shown=rows.slice(page*pageSize,(page+1)*pageSize),total=rows.length,more=false;
+  if(readDraftPage&&['all','draft'].includes(query.kind)){
+   try{const draftStart=Math.max(0,page*pageSize-rows.length),limit=pageSize-shown.length,allowed=()=>request===revision&&!editorOpen&&!pending;
+    const draft=await readDraftPage({...query,offset:draftStart,limit:Math.max(1,limit),allowed});if(!allowed())return;
+    if(draft){if(limit>0)shown.push(...draft.rows.map(row=>({source:row.source,target:row.target,rows:[row],matchedRows:[row],summary:[row.context]})));more=draft.more||limit===0&&draft.rows.length>0;total=draft.total===null?null:rows.length+draft.total;pages=total===null?page+2:Math.max(1,Math.ceil(total/pageSize));}
+   }catch{if(request!==revision)return;$('relation-count').textContent='尚未讀回本機草稿，請重新查詢。';return;}
+  }
+  if(page>=pages){page=pages-1;return render();}
+  if(request!==revision||editorOpen||pending)return;
   closeDetail();if(detail.parentElement===list||list.contains(detail))list.after(detail);
-  list.replaceChildren(...rows.slice(page*pageSize,(page+1)*pageSize).map(group=>{
+  list.replaceChildren(...shown.map(group=>{
    const item=node('div');item.className='relation-item';const button=action('',()=>showGroup(group,item,button));button.className='relation-row';button.setAttribute('aria-expanded','false');
    const en=node('span',group.source),zh=node('span',group.target),scopes=group.summary,ctx=node('span',scopes.slice(0,2).join(' · ')+(scopes.length>2?' +'+(scopes.length-2):''));ctx.className='relation-context';button.append(en,zh,ctx);item.append(button);return item;
   }));
-  const count=$('relation-count');count.textContent=(rows.length?`${rows.length} 筆 · ${page+1} / ${pages} 頁`:'找不到符合的詞語。')+(activeMessage?' · '+activeMessage:'');activeMessage='';
-  $('relation-prev').disabled=page===0;$('relation-next').disabled=page+1>=pages;
+  const count=$('relation-count');count.textContent=(total===null?`第 ${page+1} 頁 · 還有更多`:total?`${total} 筆 · ${page+1} / ${pages} 頁`:'找不到符合的詞語。')+(activeMessage?' · '+activeMessage:'');activeMessage='';
+  $('relation-prev').disabled=page===0;$('relation-next').disabled=!more&&page+1>=pages;
   const held=readHeld(),heldNode=$('relation-held');if(heldNode)heldNode.textContent=held?`${held} 筆未具可顯示詞對或適用情境，不列入。`:'';
  }
  const filterChanged=()=>{editorOpen=false;page=0;render();};

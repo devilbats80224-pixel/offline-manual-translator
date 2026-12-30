@@ -6,10 +6,10 @@ const store='memory', key='vetted', version=1;
 const folderId=x=>typeof x==='string'&&/^[a-f0-9-]{36}$/u.test(x),sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 function checkedFences(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||raw.length>30||!raw.every(x=>folderId(x.folderId)&&Number.isSafeInteger(x.floor)&&x.floor>=1&&sha(x.beforeDigest))||new Set(raw.map(x=>x.folderId)).size!==raw.length)throw Error('Invalid recycle backup fence');return raw.map(({folderId,floor,beforeDigest})=>({folderId,floor,beforeDigest}));}
 
-export function indexedMemoryIO(factory){
+export function indexedMemoryIO(factory,{databaseVersion=version}={}){
  const open=()=>new Promise((ok,no)=>{
   if(!factory){no(Error('IndexedDB unavailable'));return;}
-  const probe=factory.open(durableMemoryName,version);
+  const probe=factory.open(durableMemoryName,databaseVersion);
   let failed=false;
   const fail=error=>{failed=true;no(error??Error('IndexedDB unavailable'));};
   const timer=setTimeout(()=>fail(new DOMException('Timed out opening the local vetted memory.','TimeoutError')),2500);

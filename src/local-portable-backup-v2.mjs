@@ -48,7 +48,7 @@ export async function createPortableBackupV2({store,history,memory,publicLearned
  }while(after!==null);
  const final=await store.readStatus();if(!sameVersion(snapshot,final.token)||rowCount!==Object.values(status.counts).reduce((a,b)=>a+b,0))throw error('備份期間草稿已變更，請重新備份。');
  await write('end',{scopes:scopeCount,rows:rowCount},true);current(allowed);
- return {blob:new Blob(parts,{type:'application/json'}),rows:rowCount,scopes:scopeCount,sha256:previous};
+ return {blob:new Blob(parts,{type:'application/json'}),rows:rowCount,scopes:scopeCount,sha256:previous,token:snapshot};
 }
 // Read only one signed line at a time. Header retains the legacy non-draft
 // bound, while each draft block has a separate byte bound and unlimited total.
@@ -74,15 +74,15 @@ export async function openPortableBackupV2(input,{allowed=()=>true}={}){
  const iterator=jsonLines(file,allowed)[Symbol.asyncIterator]();let header;
  try{const first=await iterator.next();if(first.done)throw error('備份檔案未完整。');const parsed=parseLine(first.value,true);if(parsed.terminal)throw error('備份檔案未完整。');header=await checkedRecord(parsed.record,0,zero);
   if(header.kind!=='header'||!exactKeys(header.payload,['schema','core','global'])||header.payload.schema!==indexedPortableSchema||!exactKeys(header.payload.global,['clearBarrier','legacyCleared'])||!integer(header.payload.global.clearBarrier)||typeof header.payload.global.legacyCleared!=='boolean')throw error('備份版本或刪除標記不符。');
-  const core=await readPortableBackup(JSON.stringify(header.payload.core));if(!draftFree(core.memory))throw error('備份核准層不應包含草稿資料。');current(allowed);let started=false;
+  const core=await readPortableBackup(JSON.stringify(header.payload.core));if(!draftFree(core.memory))throw error('備份核准層不應包含草稿資料。');current(allowed);let started=false,verifiedSHA=null;
   const drafts={async *[Symbol.asyncIterator](){if(started)throw error('備份草稿已讀取。');started=true;let previous=header.sha256,sequence=1,lastScope='',seenRows=0,seenScopes=0,ended=false;
    try{for(;;){current(allowed);const line=await iterator.next();if(line.done)break;if(ended)throw error('備份檔案有多餘內容。');const {terminal,record:raw}=parseLine(line.value,false),x=await checkedRecord(raw,sequence++,previous);previous=x.sha256;current(allowed);
     if(x.kind==='scope'&&!terminal){if(!exactKeys(x.payload,['scopeKey','clearBarrier'])||typeof x.payload.scopeKey!=='string'||x.payload.scopeKey<=lastScope||!integer(x.payload.clearBarrier))throw error('備份草稿用語範圍不符。');lastScope=x.payload.scopeKey;seenScopes++;yield {type:'scope',...x.payload};}
     else if(x.kind==='rows'&&!terminal){if(!exactKeys(x.payload,['scopeKey','rows'])||!lastScope||x.payload.scopeKey!==lastScope||!Array.isArray(x.payload.rows)||!x.payload.rows.length||x.payload.rows.length>indexedDraftBatch)throw error('備份草稿批次不符。');seenRows+=x.payload.rows.length;yield {type:'rows',...x.payload};}
     else if(x.kind==='end'&&terminal){if(!exactKeys(x.payload,['scopes','rows'])||x.payload.scopes!==seenScopes||x.payload.rows!==seenRows)throw error('備份草稿總數不符。');ended=true;}
     else throw error('備份草稿區段不符。');
-   }if(!ended)throw error('備份檔案未完整結束。');current(allowed);yield {type:'end',scopes:seenScopes,rows:seenRows,global:header.payload.global};}finally{await iterator.return();}
+   }if(!ended)throw error('備份檔案未完整結束。');current(allowed);verifiedSHA=previous;yield {type:'end',scopes:seenScopes,rows:seenRows,global:header.payload.global};}finally{await iterator.return();}
   }};
-  return {version:2,core,drafts,cancel:async()=>{started=true;await iterator.return();}};
+  return {version:2,core,drafts,verifiedSHA:()=>verifiedSHA,cancel:async()=>{started=true;await iterator.return();}};
  }catch(e){await iterator.return();throw e;}
 }

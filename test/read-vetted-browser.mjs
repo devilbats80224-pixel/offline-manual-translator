@@ -1,7 +1,7 @@
 // Synthetic-only accepted-memory assertions, separate from localStorage.
 export async function readVetted(field){
  return await new Promise((ok,no)=>{
-  const pending=indexedDB.open('paperflow-vetted-memory-v1',1);
+  const pending=indexedDB.open('paperflow-vetted-memory-v1');
   pending.onerror=()=>no(pending.error);pending.onsuccess=()=>{
    const db=pending.result;
    if(!db.objectStoreNames.contains('memory')){db.close();ok(null);return;}
@@ -13,7 +13,7 @@ export async function readVetted(field){
 }
 export async function replaceVettedAutomaticForCapacityTest(automatic){
  await new Promise((ok,no)=>{
-  const pending=indexedDB.open('paperflow-vetted-memory-v1',1);
+  const pending=indexedDB.open('paperflow-vetted-memory-v1');
   pending.onerror=()=>no(pending.error);pending.onsuccess=()=>{
    const db=pending.result,tx=db.transaction('memory','readwrite'),store=tx.objectStore('memory'),q=store.get('vetted');
    q.onsuccess=()=>{const r=q.result;store.put({...r,revision:r.revision+1,data:{...r.data,automatic}},'vetted');};
