@@ -104,7 +104,7 @@ const anyEnglish=(value,phrase)=>asciiEdges(normalized(phrase).split(' ').map(es
 export function matchPublisherLiteral(text,token,role){
  const clean=normalized(text),code=escaped(token);
  if(role==='source-grade'||role==='source-grit'||role==='target-grit')return new RegExp('(?<![0-9.,])'+code+'\\s*grit(?![A-Za-z])','iu').test(clean);
- if(role==='target-grade')return new RegExp('(?<![0-9.,])'+code+'\\s*號','u').test(clean);
+ if(role==='target-grade')return new RegExp('(?<![0-9.,])'+code+'\\s*Grit(?![A-Za-z0-9])','iu').test(clean);
  if(role==='source-liters')return new RegExp('(?<![0-9.,])'+code+'\\s*[-–]?\\s*liters?(?![A-Za-z])','iu').test(clean);
  if(role==='target-liters')return new RegExp('(?<![0-9.,])'+code+'\\s*公升','u').test(clean);
  const count=token.match(/^\((\d+)(pc)?\)$/iu);

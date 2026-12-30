@@ -4,11 +4,11 @@ import {renderText, glossarySeed, parseGlossary} from '../src/core.mjs';
 
 const cases=[
  ['Using the HT7000-1, 220 Grit Diamond ScrubPAD® and the HT8200 UltraSOLV® sponge, continue to remove deposition from the affected area of the cover. Use the same method as described above.',
-  /HT7000-1 220 號鑽石研磨墊（ScrubPAD®）.*HT8200 無塵清潔海綿（UltraSOLV®）.*依照上述方法繼續清除外蓋受影響區域的沉積物/u],
+  /HT7000-1 220 Grit 鑽石研磨墊（ScrubPAD®）.*HT8200 無塵清潔海綿（UltraSOLV®）.*依照上述方法繼續清除外蓋受影響區域的沉積物/u],
  ['To remove deposition from remaining hard-to-reach areas (such as the o-ring grooves and holes), use the HT6000-11 500 Grit Diamond ScrubTIP® to reach these areas. Unload the ScrubTIP® as needed, using the same method as described above to unload the ScrubPADS.',
-  /HT6000-11 500 號鑽石研磨頭（ScrubTIP®）.*O 型環溝槽和孔洞.*視需要按上述清除研磨墊沉積物的方法，清掉研磨頭（ScrubTIP®）上的沉積物/u],
+  /HT6000-11 500 Grit 鑽石研磨頭（ScrubTIP®）.*O 型環溝槽和孔洞.*視需要按上述清除研磨墊沉積物的方法，清掉研磨頭（ScrubTIP®）上的沉積物/u],
  ['For flatter surfaces, apply the HT7001-1 400 Grit Diamond ScrubDISK® or the HT7002-1 1200 Grit Diamond ScrubDISK® to the FT101 ErgoSCRUB®. Dampen the ScrubDISK® with DI water and scrub the affected area. Unload excess deposition from the ScrubDISK®, using the same method as the ScrubPADS described above.',
-  /HT7001-1 400 號鑽石研磨片（ScrubDISK®）或 HT7002-1 1200 號鑽石研磨片（ScrubDISK®）裝到 FT101 ErgoSCRUB®.*用去離子水沾濕研磨片（ScrubDISK®），再刷洗受影響的區域.*清除研磨片（ScrubDISK®）上多餘的沉積物/u]
+  /HT7001-1 400 Grit 鑽石研磨片（ScrubDISK®）或 HT7002-1 1200 Grit 鑽石研磨片（ScrubDISK®）裝到 FT101 ErgoSCRUB®.*用去離子水沾濕研磨片（ScrubDISK®），再刷洗受影響的區域.*清除研磨片（ScrubDISK®）上多餘的沉積物/u]
 ];
 const options={maintenanceContext:true};
 test('recognized abrasive maintenance translates whole procedures and preserves printed tool data without model inference',async()=>{

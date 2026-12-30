@@ -1,3 +1,4 @@
+import {printedAbrasiveGradeSpans} from './printed-abrasive-grade.mjs';
 import {printedEngineeringLiteralRanges} from './operation-bindings.mjs';
 import {countedBomReadingPair} from './pdf-legacy-counted-bom.mjs';
 const plainPdfAtoms=text=>text.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[];
@@ -6,7 +7,7 @@ const plainPdfAtoms=text=>text.match(/[A-Za-z0-9_.·-]+|[^A-Za-z0-9_.·-]/gu)??[
 // single character. Emphasis can change paint style inside an atom, never its
 // break position. Keep explicit line breaks and SKU suffixes out of the rule.
 export function pdfWrapAtoms(text,styleTargets=[]){
- const protectedRanges=printedEngineeringLiteralRanges(text).filter(([start,end])=>
+ const protectedRanges=[...printedEngineeringLiteralRanges(text),...printedAbrasiveGradeSpans(text).map(g=>[g.start,g.end])].filter(([start,end])=>
   !/[\r\n\u2028\u2029]/u.test(text.slice(start,end))&&!/[A-Za-z0-9][_/.-]$/u.test(text.slice(Math.max(0,start-2),start)));
  for(const target of new Set(styleTargets)){
   if(!target)continue;

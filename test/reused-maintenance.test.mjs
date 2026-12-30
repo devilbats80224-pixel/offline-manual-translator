@@ -9,7 +9,7 @@ const newManual=[
  ['Insert the HT1732 UltraSOLV® swab into the center hole of the Degas Heater Assembly to keep moisture out of the heater (See Fig 9).',
   /HT1732.*拭子.*除氣加熱器總成.*中央孔.*避免水分.*圖 9/u],
  ['Using DI water, lightly dampen UltraSOLV® sponge and HT4536D 360 grit diamond ScrubPAD. Ensure items are only lightly dampened and not dripping with DI water (See Fig 6).',
-  /去離子水.*海綿.*HT4536D.*360 號鑽石研磨墊.*不可滴水.*圖 6/u],
+  /去離子水.*海綿.*HT4536D.*360 Grit 鑽石研磨墊.*不可滴水.*圖 6/u],
 ];
 test('reviewed maintenance wording transfers to a new manual without a model call',async()=>{
  const terms=new Map();

@@ -17,6 +17,11 @@ import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {readPublisherEquipmentUiRelation,publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
+import {guardDomainSenseDraft,admitsDomainSentence} from './domain-candidate-admission.mjs';
+import {translationIssues} from './translation-quality.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
+import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const N=PDFName.of,s=x=>x?.toString();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -480,6 +485,72 @@ export function readOrdinaryNumberedProcedureSpans({source,target,roleProof}={})
   return plan&&roleProof.current()?Object.freeze({...plan,current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
+// Ordinary visual drafts never need an invented exact style map for every
+// translated word. Independently validated source SHOW order is mandatory;
+// the complete current target remains subject to semantic and literal gates.
+// Transfer only exact printed literals and independently identifiable known
+// semantic roles. Unmapped source typography uses the genuine dominant
+// readable source style; nothing here grants native paint/Save authority.
+export function readOrdinaryFlexibleAuthoredSpans({source,target,roleProof}={}){
+ try{
+  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||typeof source!=='string'||typeof target!=='string'||source.length<1||source.length>3000||target.length>3000||
+   !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact||guardDomainSenseDraft(source,{text:target}).issue||translationIssues(source,target,true).length||
+   !admitsDomainSentence(source,target)||!conditionScreen(source,target)||!exactBrandOrder(source,target)||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target))return null;
+  const roles=roleProof.roles;
+  if(!Array.isArray(roles)||!roles.length||roles.some(r=>typeof r.text!=='string'||typeof r.bold!=='boolean'||typeof r.italic!=='boolean'||!/^#[0-9a-f]{6}$/u.test(r.ink)||r.ink==='#ffffff'))return null;
+  const joined=roles.map(r=>r.text).join(''),showStyles=roles.flatMap(r=>Array.from({length:r.text.length},()=>({bold:r.bold,italic:r.italic,ink:r.ink}))),styles=[],weights=new Map();
+  if(joined.length>3000)return null;
+  let pos=0;
+  for(let i=0;i<source.length;i++){
+   if(/\s/u.test(source[i])){styles.push(null);continue;}
+   while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;
+   if(joined[pos]!==source[i])return null;
+   const style=showStyles[pos++];styles.push(style);const key=JSON.stringify(style),old=weights.get(key);weights.set(key,{style,count:(old?.count??0)+1});
+  }
+  while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(pos!==joined.length||!weights.size)return null;
+  const specific=readOrdinaryExactSkuInkSpans({source,target,roleProof})??readOrdinaryExactRunInHeadingSpans({source,target,roleProof})??readOrdinaryNumberedProcedureSpans({source,target,roleProof});
+  if(specific?.current())return specific;
+  const baseStyle=Object.freeze([...weights.values()].sort((a,b)=>b.count-a.count||Number(a.style.bold)-Number(b.style.bold)||Number(a.style.italic)-Number(b.style.italic))[0].style),spans=[];
+  const unique=(text,value)=>{const i=text.indexOf(value);return i>=0&&text.indexOf(value,i+value.length)<0?i:-1;};
+  const span=(start,end,style)=>{if(start<0||end<=start||end>target.length||same(style,baseStyle)||spans.some(r=>start<r.end&&end>r.start))return;spans.push(Object.freeze({start,end,...style}));};
+  const styleAt=(a,b)=>{const st=styles.slice(a,b).filter(Boolean);return st.length&&st.every(c=>same(c,st[0]))?st[0]:null;};
+  // Unique exact printed source and target literals preserve the actual
+  // source subspans, including a colored SKU prefix with an untouched suffix.
+  const tokens=[...source.matchAll(/(?<![A-Za-z0-9-])(?:[A-Za-z][A-Za-z0-9-]*[®™]|[A-Z][A-Z0-9-]*\d[A-Z0-9-]*)(?![A-Za-z0-9-])/gu)];
+  for(const m of tokens){
+   const text=m[0],a=m.index,b=unique(target,text);if(unique(source,text)!==a||b<0||/[A-Za-z0-9-]/u.test(target[b-1]??'')||/[A-Za-z0-9-]/u.test(target[b+text.length]??''))continue;
+   for(let lo=0;lo<text.length;){let hi=lo+1;while(hi<text.length&&same(styles[a+hi],styles[a+lo]))hi++;if(styles[a+lo])span(b+lo,b+hi,styles[a+lo]);lo=hi;}
+  }
+  const claim=(m,pattern,required=false)=>{
+   const st=styleAt(m.index,m.index+m[0].length);if(!st||same(st,baseStyle))return !required||[...target.matchAll(pattern)].length===1;
+   const found=[...target.matchAll(pattern)];if(found.length!==1)return !required;
+   span(found[0].index,found[0].index+found[0][0].length,st);return true;
+  };
+  // Safety-critical authored roles cannot silently change degree or
+  // instruction meaning merely because a typography fallback is available.
+  for(const m of source.matchAll(/\bLIGHTLY DAMPENED\b/giu)){
+   if(/(?:完全|充分|徹底|大量)(?:浸濕|浸泡|打濕|濕潤|沾濕)|浸透|泡透/u.test(target))return null;
+   if(!/(?:稍|略|微|輕|少量)[\p{Script=Han} ]{0,8}(?:濕|潤|沾)|微濕|沾少量|少許/u.test(target))return null;
+   claim(m,/(?:稍微|略微|稍稍|略為|稍加|輕微|輕輕|微微)(?:沾濕|潤濕|濕潤|打濕)|微濕|稍濕|略濕/gu);
+  }
+  for(const m of source.matchAll(/\bsafety guidelines\b/giu))claim(m,/安全(?:規範|指引|準則|指南|守則|規則)/gu);
+  for(const m of source.matchAll(/\bTHOROUGH AND EFFECTIVE FINAL WIPE(?:-DOWN)?\b/giu)){
+   const st=styleAt(m.index,m.index+m[0].length),a=[...target.matchAll(/徹底且有效地|徹底有效地|徹底並有效地|徹底而有效地/gu)],b=[...target.matchAll(/最終擦拭|最後一道擦拭|最終一道擦拭/gu)];
+   if(a.length===1&&b.length===1&&st){span(a[0].index,a[0].index+a[0][0].length,st);span(b[0].index,b[0].index+b[0][0].length,st);}
+  }
+  const fig=source.match(/^Fig\s+(\d+[a-z]?):/iu),targetFig=target.match(/^圖\s*(\d+[a-z]?)[：:]/u);
+  if(fig&&targetFig&&fig[1]===targetFig[1]){const st=styleAt(0,fig[0].length);if(st)span(0,targetFig[0].length,st);}
+  // Established publisher UI term roles may be projected only if exact
+  // source span and unique current approved Chinese phrase are both found.
+  for(let a=0;a<styles.length;){if(!styles[a]){a++;continue;}const st=styles[a];let b=a+1;while(b<styles.length&&(!styles[b]||same(styles[b],st)))b++;const word=source.slice(a,b).trim(),term=publisherEquipmentUiAuthoredTerm(word);
+   if(term&&unique(source,word)>=0){const loc=unique(target,term.gloss);if(loc>=0)span(loc,loc+term.gloss.length,st);}a=b;
+  }
+  if(!roleProof.current())return null;
+  spans.sort((a,b)=>a.start-b.start);
+  return Object.freeze({baseStyle,spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
+
 // The caller owns the actual native source extraction and source/target
 // lease. This independently reopens the same original bytes only for raw
 // dictionary/operand evidence, not a PDF raster or another source selection.

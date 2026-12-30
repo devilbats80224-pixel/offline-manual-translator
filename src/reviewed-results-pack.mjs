@@ -1,4 +1,4 @@
-import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant} from './exact-authored-tail-variant.mjs';
+import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages} from './exact-authored-tail-variant.mjs';
 import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
 import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './retained-searchable-archive.mjs';
 import {readRetainedOxsCombinedPage,readRetainedOxsCombinedFrameProof} from './retained-oxs-combined-archive.mjs';
@@ -262,17 +262,19 @@ function privateInstalledPack(pack,packs){
 // readReceipt intentionally preserves several input arrays; editable priors
 // must never share even a frozen canonical metadata/flag array.
 const installedAuthoredTailVariants=new WeakMap();
-function installedTailVariant(pack){
- if(!privateInstalledPacks.has(pack)||!hasExactAuthoredTailVariant(pack.rawSHA))return null;
+function installedTailVariants(pack){
+ if(!privateInstalledPacks.has(pack))return [];
  if(!installedAuthoredTailVariants.has(pack)){
-  const variant=readExactAuthoredTailVariant(pack);if(!variant)throw Error('exact-authored-tail-source-held');
-  installedAuthoredTailVariants.set(pack,frozenTree(variant));
+  const variants=exactAuthoredTailPages(pack.rawSHA).map(page=>{
+   const variant=readExactAuthoredTailVariant(pack,page);if(!variant)throw Error('exact-authored-tail-source-held');
+   return frozenTree(variant);
+  });
+  installedAuthoredTailVariants.set(pack,Object.freeze(variants));
  }
  return installedAuthoredTailVariants.get(pack);
 }
 const editableInstalledReceipt=(pack,kind)=>{
- const rows=readReceipt(pack[kind]),variant=kind==='body'?installedTailVariant(pack):null;
- if(variant)rows[variant.page-1]=readReceipt([variant.body])[0];
+ const rows=readReceipt(pack[kind]);if(kind==='body')for(const variant of installedTailVariants(pack))rows[variant.page-1]=readReceipt([variant.body])[0];
  return privateInstalledPacks.has(pack)?structuredClone(rows):rows;
 };
 
@@ -280,17 +282,17 @@ function installedReadingResult(value,pack,packs,frames){
  if(packs===installedDraftPacks){
   const captureImageRows=()=>value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}));
   const historicalImageRows=captureImageRows();
-  const variant=installedTailVariant(pack),effectiveBody=pack.body.map((r,i)=>variant?.page===i+1?variant.body:r);
+  const variants=new Map(installedTailVariants(pack).map(v=>[v.page,v])),effectiveBody=pack.body.map((r,i)=>variants.get(i+1)?.body??r);
   retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:effectiveBody.map(row=>Object.freeze([...row.lines])),targets:effectiveBody.map(row=>Object.freeze([...row.result])),flags:effectiveBody.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
   const installed=readInstalledDraftFrames(pack.rawSHA);
   if(frames===undefined||frames===installed){
    for(const f of installed){
     if(f.edition!==pack.rawSHA||(f.retainedCombinedProofSHA===undefined&&f.retainedSearchableProofSHA===undefined)||!completedFrameHeader(f,pack))continue;
-    const q=readSourceDerivedPage(pack,f.page,f);if(!q||f.page===variant?.page&&!q.effectiveSourceVariant)continue;
+    const q=readSourceDerivedPage(pack,f.page,f);if(!q||variants.has(f.page)&&!q.effectiveSourceVariant)continue;
     const body=cloneCurrentOrdinaryArchiveProjection(q.body);if(!body)continue;value.body[f.page-1]=body;value.images[f.page-1]=structuredClone(q.images);
-    if(f.page===variant?.page){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
+    if(variants.has(f.page)){const proof=retainedBodyEvidence.get(value);proof.targets[f.page-1]=Object.freeze([...body.result]);proof.flags[f.page-1]=Object.freeze(body.unresolved.slice());}
    }
-   registerCompletedVisualFrames(value,pack,variant?installed.filter(f=>f.page!==variant.page||completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
+   registerCompletedVisualFrames(value,pack,variants.size?installed.filter(f=>!variants.has(f.page)||completedFrameHeader(f,pack)&&readSourceDerivedPage(pack,f.page,f)?.effectiveSourceVariant):installed);
   }
   // Source-derived installed graphic readings can intentionally refine the
   // old OCR target. Bind the exact active immutable projection for future
@@ -426,7 +428,7 @@ function completedFrameHeader(f,p,{allowLocalCapture=false}={}){
  if(searchable){proof=readRetainedSearchableFrameProof(f,p);if(!proof)return false;}
  if(f?.retainedSearchProofSHA!==undefined&&!combined)return false;
  if(combined){proof=readRetainedOxsCombinedFrameProof(f,p);if(!proof)return false;}
- if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||proof.record?.effectiveTailArchive?.kind!=='exact-current-authored-tail-local-archive-v1'))return false;
+ if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||!['exact-current-authored-tail-local-archive-v1','exact-current-authored-tail-accepted-local-archive-v1'].includes(proof.record?.effectiveTailArchive?.kind)))return false;
  const valid=!!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6;
  if(installed)privateFrameChecks.set(f,{pack:p,valid,proof:valid?immutableSourceDerivedProof(proof):null});
  return valid;
@@ -696,7 +698,7 @@ export async function readBundledNativeSkeleton(token,{sha,bytes,recipe}={}){
  if(!p||p.rawSHA!==sha||p.rawBytes!==bytes||p.recipe!==recipe||p.nativeSkeletonRole!=='source-metadata-only-no-native-ownership'||!Array.isArray(p.nativeSkeleton)||p.nativeSkeleton.length!==p.pages||!digest.test(p.nativeSkeletonSHA))return null;
  try{const installed=privateInstalledPacks.has(p),json=installed?null:JSON.stringify(p.nativeSkeleton),hash=installed?await nativeSkeletonDigest(p):await hashBytes(asBytes(json));if(hash!==p.nativeSkeletonSHA)return null;
   const sections=installed?structuredClone(p.nativeSkeleton):JSON.parse(json);if(sections.some((s,i)=>s.p!==i+1||s.label!==p.body[i].label||s.units.length!==p.body[i].lines.length||s.units.some((u,k)=>u.text!==p.body[i].lines[k]||u.orig!==u.text||!Array.isArray(u.boxes))))return null;
-  const variant=installedTailVariant(p);if(variant)sections[variant.page-1]=structuredClone(variant.section);
+  for(const variant of installedTailVariants(p))sections[variant.page-1]=structuredClone(variant.section);
   return {sections,source:{id:p.id,key:p.edition},illustrated:p.images.flatMap((r,i)=>r.imageReview?.images>0?[i+1]:[]),sha};
  }catch{return null;}
 }

@@ -3,10 +3,11 @@ import {readFileSync} from 'node:fs';
 import {printedAbrasiveGradesMatch,repairPrintedAbrasiveGrades,rebindPrintedAbrasiveGrades} from '../src/printed-abrasive-grade.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 import {tokens,protect,renderText} from '../src/core.mjs';
+import {pdfWrapAtoms} from '../src/layout-report.mjs';
 import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
 const source='Using a dampened 360 Grit Diamond ScrubPAD, scrub the chamber.';
 test('protect a whole literal abrasive grade before translating any surrounding prose',()=>{
- const a=tokens(source,new Map()).find(x=>x.old==='360 Grit');assert.equal(a.value,'360 Grit');assert.ok(protect(source,new Map()).seq.some(([,v])=>v==='360 Grit'));
+ const a=tokens(source,new Map()).find(x=>x.old==='360 Grit');assert.equal(a.value,'360 Grit');assert.ok(protect(source,new Map()).seq.some(([,v])=>v==='360 Grit'));assert.ok(pdfWrapAtoms('使用 360 Grit 鑽石研磨墊').includes('360 Grit'));assert.ok(pdfWrapAtoms('使用 280Grit 研磨頭').includes('280Grit'));
  assert.equal(printedNumericInvariant(source,'使用沾濕的 360 號鑽石研磨墊刷洗腔室。').exact,false);
  assert.equal(printedNumericInvariant(source,'使用沾濕的 360 Grit 鑽石研磨墊刷洗腔室。').exact,true);
  assert.equal(printedAbrasiveGradesMatch(source,'使用 800 Grit 鑽石研磨墊。'),false);

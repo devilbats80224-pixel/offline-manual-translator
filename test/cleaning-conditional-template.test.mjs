@@ -71,7 +71,7 @@ test('a punctuation/connector change does not discard the prep limit or the figu
  const baseline=start+'. Ensure '+limit+' (see figure 12b).';
  const variant=start+', ensuring '+limit+'. (see Fig.\n12b).';
  const expected=readVerifiedCleaningClause(baseline);
- assert.match(expected,/用去離子水稍微沾濕.*海綿.*HT4536D 360 號.*只要微濕，不可滴水.*見圖 12b/u);
+ assert.match(expected,/用去離子水稍微沾濕.*海綿.*HT4536D 360 Grit.*只要微濕，不可滴水.*見圖 12b/u);
  const row=await renderText(variant,new Map(),async()=>assert.fail('no inference is needed for verified wording'),{documentMaintenanceContext:true});
  assert.equal(row.verifiedProcedure,true);
  assert.equal(row.text,expected);

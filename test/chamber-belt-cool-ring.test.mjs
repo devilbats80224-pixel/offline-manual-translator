@@ -10,7 +10,7 @@ const ring='Replace the Degas Chamber cool ring by following AMAT’s recommende
 test('closed belt assembly and scrubbing preserves the printed suffix, grade, tool and target',async()=>{
  const terms=parseGlossary(glossarySeed);
  const r=await renderText(belt+' (See Fig 82 & 83)',terms,()=>assert.fail('verified grammar called model'),{maintenanceContext:true});
- assert.match(r.text,/HT4536D-1 360 號.*FTPEN-1.*除氣.*各處的邊緣和狹窄角落.*見圖 82、83/u);
+ assert.match(r.text,/HT4536D-1 360 Grit.*FTPEN-1.*除氣.*各處的邊緣和狹窄角落.*見圖 82、83/u);
  assert.doesNotMatch(r.text,/HT4536DW-1|照前面/u);
  for(const s of [belt.replace('360','800'),belt.replace('FTPEN-1','FTPEN-2'),belt.replace('Degas Chamber','Preclean Chamber'),belt.replace('proceed','do not proceed')])
   assert.equal(renderCleaningProcedure(s),null);

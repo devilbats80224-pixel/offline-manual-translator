@@ -19,7 +19,7 @@ test('complete repeated abrasion and chamber operation keep all numbers in origi
  const source='After completely scrubbing entire front side of the graphite electrode with the 140 Grit Diamond ScrubPAD, using the same technique described above, repeat steps 2 – 6 using the 280 Grit Diamond ScrubPAD';
  const target=(await renderText(source,new Map(),no,{maintenanceContext:true})).text;
  assert.ok(printedNumericInvariant(source,target).exact);
- assert.match(target,/140 號鑽石研磨墊（Diamond ScrubPAD）.*石墨電極.*完全刷洗.*步驟 2 – 6.*280 號鑽石研磨墊（Diamond ScrubPAD）/u);
+ assert.match(target,/140 Grit 鑽石研磨墊（Diamond ScrubPAD）.*石墨電極.*完全刷洗.*步驟 2 – 6.*280 Grit 鑽石研磨墊（Diamond ScrubPAD）/u);
  const repeat='Continue to repeat this SCRUB – WIPE – RINSE procedure outlined in steps 2 through 5 for the remainder of the LAM 4520 Oxide ETCH Chamber';
  const q=await renderText(repeat,new Map(),no,{nativePageLines:['Step 1:',repeat,'Step 2:'],maintenanceContext:true});
  assert.ok(printedNumericInvariant(repeat,q.text).exact);

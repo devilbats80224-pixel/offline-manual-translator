@@ -10,7 +10,8 @@ test('CAD mask layer with alignment marks is optical only when positive local ev
  assert.equal(contextualTerms('Wear a protective mask in the exposure room.',new Map()).get('mask'),'口罩');
 });
 test('compact printed abrasive grade is retained before the exact named diamond tool',()=>{
- const source='Choose the 280Grit Diamond ScrubTIP.',target='選用 280 號 Diamond ScrubTIP。';
+ const source='Choose the 280Grit Diamond ScrubTIP.',target='選用 280Grit Diamond ScrubTIP。';
+ assert.ok(translationIssues(source,'選用 280 號 Diamond ScrubTIP。',true).includes('printed-abrasive-grade-changed'));
  assert.deepEqual(translationIssues(source,target,true),[]);
  assert.ok(translationIssues(source,'選用 2800 號 Diamond ScrubTIP。',true).length);
  assert.ok(translationIssues(source,'選用 Diamond ScrubTIP。',true).length);

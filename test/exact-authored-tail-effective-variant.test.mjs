@@ -15,7 +15,7 @@ test('exact affected source-only pages read the authored tail and old pack/uncha
  assert.equal(retainedInstalledBodyDraft(early,p.rawSHA,page,ord,variant.body.lines[ord])?.target,variant.body.result[ord]);
  const origin=verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages),actual=readBundledDraftResult({origin,sections:skeleton.sections,recipe:p.recipe});
  assert.ok(actual);assert.deepEqual(actual.body[page-1].lines,variant.body.lines);assert.equal(actual.body[page-1].result[ord],variant.body.result[ord]);
- for(let k=0;k<p.pages;k++)if(k!==page-1)assert.deepEqual(skeleton.sections[k],p.nativeSkeleton[k]);
+ for(let k=0;k<p.pages;k++)if(k!==page-1)assert.deepEqual(skeleton.sections[k],readExactAuthoredTailVariant(p,k+1)?.section??p.nativeSkeleton[k]);
  assert.equal(JSON.stringify(p),original);assert.equal(readBundledDraftResult({origin,sections:p.nativeSkeleton,recipe:p.recipe}),null,'reject obsolete physical source shape');
  for(const mutate of[q=>q.nativeSkeleton[page-1].units[ord].boxes[0].x++,q=>q.body[page-1].result[ord]+=' wrong',q=>q.rawBytes++,q=>q.nativeSkeletonSHA='0'.repeat(64),q=>q.paintAuthority=true]){
  const q=structuredClone(p);mutate(q);assert.equal(readExactAuthoredTailVariant(q),null);
@@ -35,4 +35,19 @@ test('two exact authored-tail local retained frames mount only with current immu
  body.result[ord]+='錯';assert.equal(f.current(),false);assert.equal(restored.current(),false);assert.equal(await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:section.view,current:()=>true}),null);live=false;assert.equal(proof.current(),false);rows+=f.bodyRows.length;photos+=q.record.photos.length;
  }
  assert.deepEqual([rows,photos],[31,8]);
+});
+
+test('three newly source-proven tail pages coexist with earlier same-edition variant and keep obsolete archives unmounted',async()=>{
+ const newPages=[['foamtec-34',9,17,'LAM 9600','LAM 9600'],['amat-wxp-wxz-correct',3,16,'chamber wall','腔室內壁'],['foamtec-35',3,10,'PARTICLE DEFECTS','微粒缺陷']];
+ for(const [id,page,ord,tail,target] of newPages){
+  const p=packs.find(x=>x.id===id),original=JSON.stringify(p),args={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},variant=readExactAuthoredTailVariant(p,page);
+  assert.equal(variant?.page,page);assert.ok(variant.section.units[ord].orig.endsWith(tail));assert.ok(variant.body.result[ord].includes(target));
+  const early=readEarlyBundledDraft(args),skeleton=await readBundledNativeSkeleton(early.lazySource,args);
+  assert.deepEqual(skeleton.sections[page-1],variant.section);assert.equal(early.body[page-1].lines[ord],variant.body.lines[ord]);assert.equal(early.body[page-1].unresolved[ord],false);
+  assert.equal(early.completedFramePages?.includes(page)??false,false);assert.equal(early.paintAuthority,false);
+  if(id==='foamtec-34')assert.equal(readExactAuthoredTailVariant(p,4).page,4);
+  assert.equal(verifyCurrentAuthoredTailVariant({edition:p.rawSHA,page,raw:{items:[]},section:variant.section}),false);
+  const altered=structuredClone(p);altered.body[page-1].result[ord]+='錯';assert.equal(readExactAuthoredTailVariant(altered,page),null);
+  assert.equal(JSON.stringify(p),original);
+ }
 });

@@ -3,8 +3,8 @@ import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import batch from '../src/public-accepted-callback-batch-proof.json' with {type:'json'};
 import {readReviewedAcceptedCallbackBatchPage} from '../src/retained-accepted-callback-batch.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
-test('all 24 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
+test('all 25 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -20,7 +20,7 @@ test('all 24 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[24,309,1,11]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[25,326,1,14]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
@@ -143,4 +143,14 @@ test('actual Fo20 p2 retains corrected instruction prefix and cover caption with
  const p=packs.find(p=>p.id==='foamtec-20'),q=readReviewedAcceptedCallbackBatchPage(p,2);assert.ok(q);assert.equal(q.rows.length,17);assert.equal(q.body.result[4],'觀看操作教學影片：http://www.foamtecintlwcc.com/flash/');assert.equal(q.body.result[16],'圖 1：在靜電吸盤上加蓋保護蓋，以保護靜電吸盤。');assert.equal(q.record.photos.length,2);assert.ok(q.record.photos.every(x=>x.changedPixels===0));assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);const url=q.record.localCorrection.proof.rows.find(r=>r.ordinals[0]===4);assert.equal(url.priorURLCropSHA,url.currentURLCropSHA);
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[1],image=prior.images[1];let current=true;const f=await readBundledCompletedVisualFrame(prior,2,{body,image,geometry:p.nativeSkeleton[1].view,current:()=>current});assert.ok(f?.current());assert.equal(f.afterSHA,'c0c75f4689497841d0dc8a130c614df9a4a20a9faa01eb49ecbe1badf625bf46');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
  const bad=structuredClone(p);bad.body[1].lines[4]+='changed';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,2),null);current=false;assert.equal(f.current(),false);
+});
+
+
+test('tenth Fo24p3 actual original camera literals and printed Grit remain exact',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-24'),page=3,q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,17);assert.equal(q.record.photos.length,3);assert.ok(q.record.photos.every(x=>x.changedPixels===0));
+ assert.deepEqual(q.images.lines,['21.08.2007 13:58','21.08.2007 14:00','21.08.2007 13:59']);assert.deepEqual(q.images.lines,q.images.result);assert.equal(q.images.imageReview.graphicSourceUnknown,0);
+ assert.ok(q.body.result[12].includes('140 Grit'));assert.ok(q.body.result[14].includes('280 Grit'));assert.ok(q.body.result[16].includes('360 Grit'));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[2],image=prior.images[2];let live=true;
+ const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[2].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'2fb64c848bb7ef8e11298655b16bdb5e1e799ef466d272d88a1c1e26e2cb16e8');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,17);
+ const wrong=structuredClone(p);wrong.images[2].lines[0]+='0';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
 });

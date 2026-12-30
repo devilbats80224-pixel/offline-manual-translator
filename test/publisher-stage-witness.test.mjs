@@ -60,7 +60,8 @@ test('native evidence rejects numeric and material-ID prefixes and wrong units',
  assert.equal(matchPublisherLiteral('(2) (10pc)','(10pc)'),true);
  const expected={terms:['清潔棒'],tokens:['HT4513','280','1','(2)'],roles:[null,'grade','liters',null],english:['Dampened','DI water']};
  const source='(2) Dampened HT4513 280 Grit 1-liter DI water';
- const pass='(2) 清潔棒 HT4513 280 號 1 公升';
+ const pass='(2) 清潔棒 HT4513 280 Grit 1 公升';
+ assert.equal(matchPublisherLiteral('280 號','280','target-grade'),false);
  assert.deepEqual(publisherBoxTextEvidence(source,pass,expected),{withoutEnglish:true,approved:true,literals:true});
  assert.equal(publisherBoxTextEvidence(source,pass+' DI water',expected).withoutEnglish,false);
  assert.equal(publisherBoxTextEvidence(source,pass.replace('HT4513','HT4513-1'),expected).literals,false);

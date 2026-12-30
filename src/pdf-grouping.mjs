@@ -54,6 +54,34 @@ export function isPdfAuthoredUnloadingCaptionTail(prior,run,{sourceAdjacent=fals
  if(!sourceAdjacent||!/^Fig(?:ure)?\.?\s+\d{1,3}[a-z]?:\s*Unloading the UltraSOLV® Sponge with DI$/iu.test(prior?.text??'')||!/^water$/iu.test(run?.text??'')||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
  const dy=prior.y-run.y;return run.h>=8&&run.h<=14&&prior.h>=run.h&&prior.h-run.h<=run.h*.11&&Math.abs(prior.x-run.x)<=.65&&dy>=run.h*1.12&&dy<=run.h*1.33&&run.w>=run.h*2&&run.w<=Math.min(run.h*3.6,prior.w*.35);
 }
+// Short authored photo-caption tails are not arbitrary small-print rows.
+// Require original adjacency, face, column and line rhythm. A numeric model
+// suffix additionally needs a distinct original page heading with the same
+// complete printed model identifier. No invented number or target text.
+export const isPdfCompactNumericCaptionTail=text=>typeof text==='string'&&/^\d{3,6}$/u.test(text.trim());
+export function isPdfCompactCaptionModelIdentity(prior,tail,nativePageLines){
+ if(!isPdfCompactNumericCaptionTail(tail))return false;
+ const model=prior?.match(/\b(?:wiping|cleaning|scrubbing|inspecting)\s+([A-Z][A-Z0-9-]{1,10})$/u)?.[1];
+ if(!model)return false;
+ const identity=model+' '+tail.trim();
+ return nativePageLines.some(t=>typeof t==='string'&&t.startsWith(identity+' ')&&/\b(?:MAINTENANCE|PM|PROCEDURE)\b/iu.test(t)&&!/^Fig/iu.test(t));
+}
+export function isPdfAuthoredCompactCaptionTail(prior,run,{sourceAdjacent=false,nativePageLines=[]}={}){
+ if(!sourceAdjacent||!/^fig(?:ure)?\.?\s+\d{1,3}[a-z]?\s*:\s*\S/iu.test(prior?.text??'')||!sameAuthoredTailFont(prior,run)||
+ ![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y,tail=run.text.trim();
+ if(run.h<8||run.h>16||prior.h<run.h-.6||prior.h-run.h>run.h*.12||Math.abs(prior.x-run.x)>.8||dy<run.h*1.12||dy>run.h*1.33||run.w<run.h*1.6||run.w>Math.min(run.h*4.3,prior.w*.62))return false;
+ if(/^wall$/iu.test(tail))return /\bchamber$/iu.test(prior.text)&&/\b(?:wip(?:e|ing)|wip(?:es|ed)|scrubb?ing|scrub|clean(?:ing|ed)?|remov(?:e|ing))\b/iu.test(prior.text);
+ return isPdfCompactCaptionModelIdentity(prior.text,tail,nativePageLines);
+}
+// A centered authored maintenance statement can wrap a short compound
+// noun into its own line. Do not absorb independent labels or numeric rows.
+export function isPdfAuthoredCenteredCompoundTail(prior,run,{sourceAdjacent=false}={}){
+ if(!sourceAdjacent||!/^DEFECTS$/u.test(run?.text??'')||!/\b(?:REMOVING|REMOVAL OF|REDUCING|REDUCTION OF) PARTICLE$/u.test(prior?.text??'')||
+ !/[A-Z][A-Z ]{12,}/u.test(prior.text)||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=prior.y-run.y;
+ return prior.h>=9&&prior.h<=20&&Math.abs(prior.h-run.h)<=.6&&dy>=prior.h*.96&&dy<=prior.h*1.22&&Math.abs(prior.x+prior.w/2-run.x-run.w/2)<=.8&&run.w>=prior.h*3.2&&run.w<=Math.min(prior.h*6,prior.w*.18)&&prior.w>=prior.h*18;
+}
 export function isPdfWrappedReference(prior,run){
  const d=prior.y-run.y;
  return Math.abs(prior.x-run.x)<=7&&Math.abs(prior.h-run.h)<=3&&d>=prior.h*.65&&d<=prior.h*1.75
