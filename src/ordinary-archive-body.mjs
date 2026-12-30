@@ -75,7 +75,13 @@ export function projectExactRetainedArchiveBody(raw,projection){return projectAr
 // Historical text may already have been translated but never placed, and an
 // actual complete group can supersede those fragments. Do not change the
 // live-capture projection or turn a caller's body into native approval.
-export function projectExactRetainedSourceDerivedBody(raw,rows){
+// Archive-only correction of an original printed equipment name. Exact public
+// source edition, full page and corroborating printed model name are required;
+// no generic English/literal permission, memory, or native Save authority.
+export function exactRetainedArchiveEquipmentLiteral(raw,ordinal,source,target,{edition,page}={}){
+ try{return edition==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&page===1&&ordinal===0&&source==='Rainbow'&&target===source&&raw.lines[ordinal]===source&&raw.result[ordinal]==='彩虹'&&sha(JSON.stringify(raw.lines))==='0c5a50fc8143c05d3f007793579c3f58af4350efa4b0b31edf871ef22d564705'&&raw.lines[5]==='Lam Rainbow 9600 Metal Etch System';}catch{return false;}
+}
+export function projectExactRetainedSourceDerivedBody(raw,rows,sourceIdentity){
  try{
   if(!Array.isArray(raw?.lines)||!Array.isArray(raw.result)||!Array.isArray(raw.unresolved)||raw.lines.length!==raw.result.length||raw.lines.length!==raw.unresolved.length||!Array.isArray(rows)||!rows.length||rows.length>3000||raw.nativeLabelReadings?.length||raw.nativeStepReadings?.length)return null;
   const result=raw.result.slice(),unresolved=raw.unresolved.slice(),seen=new Set(),groups=[];
@@ -83,7 +89,7 @@ export function projectExactRetainedSourceDerivedBody(raw,rows){
    if(!exactKeys(r,['ordinals','sourceSHA','targetSHA','target','members'])||!Array.isArray(r.ordinals)||!r.ordinals.length||r.ordinals.length>64||!Array.isArray(r.members)||r.members.length!==r.ordinals.length||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||!r.target.trim()||r.target.length>8000||sha(r.target)!==r.targetSHA)return null;
    const ids=r.ordinals;if(ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=result.length||seen.has(n)||i&&n!==ids[i-1]+1))return null;
    for(const [i,m]of r.members.entries()){const n=ids[i];if(!exactKeys(m,['ordinal','sourceSHA','sourceLength','resultSHA','unresolved'])||m.ordinal!==n||typeof raw.lines[n]!=='string'||raw.lines[n].length!==m.sourceLength||sha(raw.lines[n])!==m.sourceSHA||typeof raw.result[n]!=='string'||sha(raw.result[n])!==m.resultSHA||m.unresolved!==raw.unresolved[n])return null;}
-   const source=ids.map(n=>raw.lines[n]).join(' ');if(sha(source)!==r.sourceSHA||!groupSourceMatches(r,source)||(!/\p{Script=Han}/u.test(r.target)&&!(ids.length===1&&r.target===source&&raw.result[ids[0]]===source)))return null;
+   const source=ids.map(n=>raw.lines[n]).join(' ');if(sha(source)!==r.sourceSHA||!groupSourceMatches(r,source)||(!/\p{Script=Han}/u.test(r.target)&&!(ids.length===1&&r.target===source&&(raw.result[ids[0]]===source||exactRetainedArchiveEquipmentLiteral(raw,ids[0],source,r.target,sourceIdentity)))))return null;
    if(ids.length>1)groups.push(Object.freeze({kind:groupKind,...r,ordinals:Object.freeze(ids.slice()),members:Object.freeze(r.members.map(m=>Object.freeze({...m})))}));
    ids.forEach((n,k)=>{seen.add(n);result[n]=k?'':r.target;unresolved[n]=false;});
   }

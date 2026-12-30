@@ -18,6 +18,16 @@ const controls=new Map(Object.entries({
  'Process Data':'製程資料','Main Menu':'主選單','Unlock':'解鎖','Utilities':'工具程式',
 }));
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
+// A complete already-known authored UI label keeps its approved current
+// target role; equipment terms here are only consumed after the entire
+// published procedure, not an isolated word, matches the current target.
+export function publisherEquipmentUiAuthoredTerm(text){
+ if(controls.has(text))return Object.freeze({gloss:controls.get(text),literal:text});
+ const chamber=text.match(/^Chamber ([A-D])$/u);
+ if(chamber)return Object.freeze({gloss:'腔室 '+chamber[1],literal:null});
+ if(text==='lamps')return Object.freeze({gloss:'燈管',literal:null});
+ return null;
+}
 const path=x=>{
  const parts=x.split(/,\s+and |,\s+| and /u),labels=parts.map(label);
  return labels.every(Boolean)?labels.join(' → '):null;

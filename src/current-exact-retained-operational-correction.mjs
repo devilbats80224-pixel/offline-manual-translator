@@ -14,6 +14,8 @@ const etchSource=/\b(?:remove\b[^.;!?]{1,160}\bChamber\s+from|placing\s+back\s+i
 // pages. The fragmented emphasis rows stay exact and preserve their joint meaning;
 // the step/caption use the same unambiguous retract, not extend/retract.
 const exactRetrospective=new Map([
+ ["Close Process Chambers and bring tool back to production using AMAT’s recommended recovery procedure.",["關閉製程室,並使用 AMAT 建議的復原程序,將工具恢復生產。","關閉製程腔室，依照 AMAT 建議的復機程序將機台恢復生產。",/\b(?:chambers?|tool|recovery|production|AMAT)\b/iu]],
+ ["a. All robotic movements are initialized.",["一。所有機器人動作均已初始化。","a. 初始化所有機器人動作。",/\b(?:robotic|movements|initialized)\b/iu]],
  ["Ensure to effectively wipe down the entire buffer region using the Foamtec HT5790S MiraWIPES®",["務必使用 Foamtec HT5790S MiraWIPES® 高纖無塵布，有效擦拭整個 Buffer 區域。","務必使用豐美國際 HT5790S MiraWIPES® 高纖無塵布，有效擦拭整個緩衝區。",/\b(?:buffer|foamtec|MiraWIPES)\b/iu]],
  ["When entire buffer PM is completed and just before the buffer lid is closed, perform one last FINAL WIPE of all critical areas and vacuum sealing surfaces with the HT5790S MiraWIPES®",["Buffer 全部 PM 完成後，在關閉 Buffer 上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。","緩衝腔全部保養完成後，在關閉緩衝腔上蓋前，使用 HT5790S MiraWIPES® 高纖無塵布對所有關鍵區域及真空密封表面進行最後一次擦拭。",/\b(?:buffer|MiraWIPES)\b/iu]],
  ["Take 140 Grit Diamond ScrubPAD and moisten with DI water",["取 140 號鑽石研磨墊，用去離子水沾濕。","取 140 Grit 鑽石研磨墊，用去離子水沾濕。",/\b(?:grit|ScrubPAD)\b/iu]],

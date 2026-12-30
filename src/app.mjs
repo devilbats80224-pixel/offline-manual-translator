@@ -2261,7 +2261,7 @@ function prepareOrdinaryAdaptivePreviewCover(j,page,surface,onStage){
    if(token)rows.push(Object.freeze({ordinal,unit:u,source:u.orig,target:u.tr,bodyTarget:u.tr,context:ownerContext,ordinaryDraftOwner:token}));
   }
   const ordinarySingleReadings=!fullSopOffline&&surface!=='sop'?(groupRefs??[]).map(reading=>currentApprovedCommittedParagraphReading(reading,doc,page)).filter(r=>r?.ordinals.length===1&&r.current()):[];
-  const localMultilineRows=captureCurrentLocalMultilineReadings({section,body,current:draftCurrent,blocked:draftBlocked,readPrimary:readPublicPrimaryBodyReading,approvedReadings:ordinarySingleReadings});
+  const localMultilineRows=captureCurrentLocalMultilineReadings({section,body,current:draftCurrent,blocked:draftBlocked,readPrimary:readPublicPrimaryBodyReading,approvedReadings:ordinarySingleReadings,ordinaryTerms:!fullSopOffline&&surface!=='sop'?terms:null});
   const supplementalGroups=currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current:draftCurrent,blocked:draftBlocked});
   if(!rows.length&&!localMultilineRows.length&&!supplementalGroups.length)return held('adaptive-cover-no-owner-held');Object.freeze(rows);
   const fingerprint=m=>JSON.stringify([Array.from(Map.prototype.entries.call(m)),Array.from(Set.prototype.values.call(Object.getOwnPropertyDescriptor(m,'userKeys')?.value??new Set()))]);

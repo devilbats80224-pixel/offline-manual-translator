@@ -269,3 +269,37 @@ test('ordinary actual mixed authored SKU glyphs use exact source-role delta and 
  const out=composeOrdinaryLocalSkuGlyphs({glyphs:alpha,clean,merged:proof.pixels,width:w,height:h,roles,blocked:()=>false});assert.ok(out);assert.deepEqual([...out.pixels.subarray(pos(7,2),pos(7,2)+4)],[...blue,255]);assert.deepEqual([...out.pixels.subarray(pos(14,6),pos(14,6)+4)],[33,55,77,255]);
  alpha.set([...blue,255],pos(4,2));assert.equal(composeOrdinaryLocalSkuGlyphs({glyphs:alpha,clean,merged:proof.pixels,width:w,height:h,roles,blocked:()=>false}),null);
 });
+
+// Exact opaque white authored blue samples from the independently captured
+// actual source role Fo03 p1 #32 (source frame 965c824b…) and Fo09 p1 #23
+// (source frame e97f06c0…). Each pixel has a unique integer alpha witness
+// using source channel R=0. The real source host is not a synthetic
+// continuous RGB interpolation: only exact existing 8-bit raster identity
+// may pass the mixed selected-SHOW omission transaction.
+test('actual original mixed SKU source samples admit exact premultiplied white replay without widening host protection',async()=>{
+ const {mergeOrdinaryMixedLocalSkuBacking}=await import('../src/pdf-local-multiline-preview.mjs');
+ const blueSamples=[[39,133,201],[55,142,205],[228,240,249],[11,118,194],[27,127,198],[188,217,239],[204,226,243],[23,124,197],[35,131,200],[5,114,193],[19,122,196],[71,151,209],[46,137,203],[232,242,250],[248,251,254],[240,247,252],[7,115,193],[244,249,253],[236,244,251],[15,120,195],[3,113,192],[14,119,195],[252,253,255]];
+ const w=32,h=8,clean=new Uint8ClampedArray(w*h*4).fill(255),source=clean.slice(),pos=(x,y)=>(y*w+x)*4;
+ const roles=[{box:[1,1,6,6],ink:[0,0,0]},{box:[6,1,30,6],ink:[0,112,192]}],supports=[[1,1,30,6]];
+ for(let x=2;x<5;x++)source.set([0,0,0,255],pos(x,2));
+ for(const [i,p] of blueSamples.entries())source.set([...p,255],pos(6+i,2));
+ const host=source.slice();host.set([23,48,99,255],pos(31,6));
+ const args={mounted:source,localOriginal:source,clean,host,width:w,height:h,supports,roles,minInk:3};
+ const out=mergeOrdinaryMixedLocalSkuBacking(args);assert.ok(out);assert.equal(out.changed,blueSamples.length+3);assert.deepEqual([...out.pixels.subarray(pos(31,6),pos(31,6)+4)],[23,48,99,255]);
+ const wrong=source.slice();wrong.set([5,114,196,255],pos(6,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,mounted:wrong,localOriginal:wrong,host:wrong}),null);
+ const stale=host.slice();stale.set([5,114,196,255],pos(6,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,host:stale}),null);
+ const backing=clean.slice();backing.set([253,248,255,255],pos(6,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,clean:backing}),null);
+ const foreign=source.slice();foreign.set([5,114,193,255],pos(31,2));assert.equal(mergeOrdinaryMixedLocalSkuBacking({...args,mounted:foreign,localOriginal:foreign,host:foreign}),null);
+});
+
+
+test('actual Fo18 canonical primary current terminology projection obtains local reading only, not strict or changed target authority',async()=>{
+ const {captureCurrentLocalMultilineReadings}=await import('../src/pdf-local-multiline-preview.mjs'),{boundedSourceSHA256:sha}=await import('../src/bounded-source-sha.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs');
+ const {default:pack}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{default:catalog}=await import('../src/public-reconstructed-body-catalog.json',{with:{type:'json'}});
+ const p=pack.find(v=>v.id==='foamtec-18'),source=p.body[0].lines[6],old=catalog.find(v=>v.edition===p.rawSHA&&v.page===1).members.find(v=>v.index===6).target,terms=new Map(),target=projectRequiredTerminology(source,old,terms,{retainHeldReading:true});
+ assert.notEqual(target,old);assert.match(target,/TXZ® 腔室/u);
+ const unit={orig:source,text:source,tr:null,boxes:[{},{}]},section={p:1,units:[unit]},body={lines:[source],result:[target],unresolved:[false]},marker=Object.freeze({sourceSHA:sha(source),targetSHA:sha(old),text:old,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,primaryOnly:true,literal:false}),args={section,body,readPrimary:()=>marker,current:()=>true};
+ assert.equal(captureCurrentLocalMultilineReadings(args).length,0);
+ const [r]=captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms});assert.ok(r?.current());assert.equal(r.target,target);assert.equal(unit.tr,null);
+ body.result[0]=target.replace('腔室','其他');assert.equal(r.current(),false);assert.equal(captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms}).length,0);
+});

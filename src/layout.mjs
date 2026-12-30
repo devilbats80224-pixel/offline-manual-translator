@@ -5452,7 +5452,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               if(!live()||!retainedPreviewProtectedCurrent()||(priorPending&&!adaptivePreviewGuards.every(check=>check()))){host.putImageData(backup,prepared.x,prepared.y);adaptiveNote('local-multiline-host-protection-held');return false;}
             }
             for(let i=0;i<prepared.bounds.length;i++){const bounds=prepared.bounds[i];stampedRegions.push(bounds);directStampReceipts.set(bounds,{painted:tiles,box:tiles[i]});}
-            nativeRegion.placements.push({rowId,source,translation,boxes:tiles,previewOnly:true,saveVerified:false});
+            nativeRegion.placements.push({rowId,source,translation,boxes:prepared.retainedLiteralSearchBox?[...tiles,prepared.retainedLiteralSearchBox]:tiles,previewOnly:true,saveVerified:false});
             for(let i=overflow.length-1;i>=0;i--)if(overflow[i]===priorPending||overflow[i].page===s.p&&overflow[i].source===source&&(!overflow[i].translation||overflow[i].translation===translation)&&!overflow[i].previewOnly)overflow.splice(i,1);
             if(priorPending){const i=layout.indexOf(priorPending);if(i>=0)layout.splice(i,1);}
             const record={page:s.p,kind:'native-local-multiline-preview',state:'preview-only',source,translation,previewOnly:true,saveVerified:false,reason:'完整譯文已在原位顯示；PDF 原位匯出尚未驗證。'};

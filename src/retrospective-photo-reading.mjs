@@ -48,7 +48,11 @@ function currentPhotoSourceDisposition(doc,page,bytes,inventory){
  const literal=e.printedLiteralRows,amendment=cameraCorrections.entries.find(q=>q.sourceRecord===e);
  const completeLiteral=s=>typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$|^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/u.test(s);
  const partialLiteral=s=>!!amendment&&typeof s==='string'&&/^\d{2}\.\d{2}\.\d{4} \d{2}$/u.test(s)&&amendment.currentExactSourceLiterals.includes(s);
- if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>!completeLiteral(s)&&!partialLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
+ // A time-only camera UI is an original numeric literal, not permission
+ // to synthesize a missing date. Require the exact installed reviewed
+ // amendment plus actual original camera owner count and bounded clock.
+ const timeOnlyLiteral=s=>!!amendment&&typeof s==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(s)&&amendment.currentExactSourceLiterals.includes(s);
+ if(literal!==undefined&&(!Array.isArray(literal)||!literal.length||literal.some(s=>!completeLiteral(s)&&!partialLiteral(s)&&!timeOnlyLiteral(s))||e.objects.filter(o=>o.disposition==='printed-camera-timestamp-preserve').length!==literal.length))return null;
  const ownerStamp=JSON.stringify([raster,named,rotated]);let valid=true;const current=()=>{try{return valid=valid&&JSON.stringify([raster,named,rotated])===ownerStamp&&doc.fileDigest===edition&&doc.graphicInventoryAt?.(page)===inventory&&doc.rasterAt?.(page)===raster&&doc.namedRasterOwnersAt?.(page)===named&&(!rotatedCount||doc.orthogonalRasterOwnersAt?.(page)===rotated);}catch{return valid=false;}};
  if(!current())return null;
  const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});

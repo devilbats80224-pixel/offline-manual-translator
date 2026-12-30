@@ -15,6 +15,8 @@ import {sourceInkFont} from './native-artwork-source.mjs';
 import {readAdaptivePreviewSourceForRender,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
+import {readPublisherEquipmentUiRelation,publisherEquipmentUiAuthoredTerm} from './publisher-equipment-ui-relations.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 const N=PDFName.of,s=x=>x?.toString();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -356,6 +358,36 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
   }
   const emphasis=[...source.matchAll(/\bLIGHTLY DAMPENED\b/gu)];
   for(const e of emphasis){if(!sourceBold.slice(e.index,e.index+e[0].length).some(Boolean))continue;const targets=[...target.matchAll(/(?:稍微|略微|輕微|輕輕)沾濕|微濕/gu)];if(targets.length!==1||!claimBold(e.index,e.index+e[0].length,targets[0].index,targets[0].index+targets[0][0].length))return null;}
+  // These exact recurring procedure roles are physically authored in
+  // bold black, including the case with no colored identifier at all.
+  // The surrounding complete current text is still checked by the caller.
+  // A natural Chinese wipe directive may place its object between the two
+  // emphasized phrases; never style the intervening unrelated object.
+  let procedureEmphasis=false;
+  const safety=source.match(/^Using proper procedures and (safety guidelines)\b/u);
+  if(safety){
+   const start=safety[0].lastIndexOf(safety[1]),end=start+safety[1].length;
+   if(sourceBold.slice(start,end).some(Boolean)){
+    const matches=[...target.matchAll(/安全(?:規範|指引|準則|指南)/gu)],first=target.match(/^(?:依|遵循|採用|按)[^，,。]*[，,。]/u);
+    if(matches.length!==1||!first||matches[0].index+matches[0][0].length>=first[0].length||
+       !/程序/u.test(first[0])||!claimBold(start,end,matches[0].index,matches[0].index+matches[0][0].length))return null;
+    procedureEmphasis=true;
+   }
+  }
+  const wipes=[...source.matchAll(/\bTHOROUGH AND EFFECTIVE FINAL WIPE(?:-DOWN)?\b/gu)];
+  if(wipes.length>1)return null;
+  for(const e of wipes){
+   const start=e.index,end=start+e[0].length;
+   if(!sourceBold.slice(start,end).some(Boolean))continue;
+   const thorough=[...target.matchAll(/徹底且有效地/gu)],finish=[...target.matchAll(/最終擦拭/gu)];
+   if(thorough.length!==1||finish.length!==1)return null;
+   const x=thorough[0].index,y=finish[0].index,a=x+thorough[0][0].length,b=y+finish[0][0].length;
+   if(a===y){if(!claimBold(start,end,x,b))return null;}
+   else if(y>a&&/^對\s*[^。；！？]+進行$/u.test(target.slice(a,y))){
+    if(!claimBold(start,end,x,a)||!claimBold(start,end,y,b))return null;
+   }else return null;
+   procedureEmphasis=true;
+  }
   if(sourceBold.some((b,i)=>b&&!boldCovered.has(i)))return null;
   const tokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,31}(?![A-Za-z0-9-])/gu)].filter(m=>/\d/u.test(m[0]));
   const from=tokens(source),to=tokens(target),values=rows=>rows.map(m=>m[0]);
@@ -369,7 +401,7 @@ export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
    for(let j=start;j<start+length;j++)covered.add(j);
    spans.push(Object.freeze({start:to[i].index,end:to[i].index+length,bold:false,italic:false,ink}));
   }
-  if(!covered.size||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
+  if((!covered.size&&!procedureEmphasis)||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
   spans.sort((a,b)=>a.start-b.start);if(spans.some((s,i)=>i&&s.start<spans[i-1].end))return null;
   return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}
@@ -393,6 +425,59 @@ export function readOrdinaryExactRunInHeadingSpans({source,target,roleProof}={})
   for(let i=0;i<source.length;i++){if(/\s/u.test(source[i]))continue;while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(joined[pos]!==source[i]||bold[pos]!== (i>=start&&i<end))return null;if(bold[pos])heading++;pos++;}
   while(pos<joined.length&&/\s/u.test(joined[pos]))pos++;if(pos!==joined.length||heading<2||!roleProof.current())return null;
   const targetStart=b[0].indexOf(b[2]);return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze([Object.freeze({start:targetStart,end:targetStart+b[2].length,bold:true,italic:false,ink:'#000000'})]),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
+ }catch{return null;}
+}
+// Numbered procedures may have regular prose and actual bold UI controls.
+// The current whole approved relation proves every translated word before
+// an independently selected authored bold run can claim its unique target
+// span. No arbitrary font reconstruction or generic native authority.
+export function projectNumberedProcedureAuthoredStyles({source,target,runs}={}){
+ try{
+  if(typeof source!=='string'||typeof target!=='string'||source.length>3000||target.length>3000||
+     !Array.isArray(runs)||!runs.length||runs.some(r=>r.ink!=='#000000'||r.italic!==false||typeof r.bold!=='boolean'||typeof r.text!=='string')||
+     !printedNumericInvariant(source,target).exact)return null;
+  const number=source.match(/^(\d+(?:\.\d+)+|\d+[.)])\s+/u);
+  if(!number||!target.startsWith(number[1]+' '))return null;
+  const reading=readPublisherEquipmentUiRelation(source,{});
+  if(!reading||projectRequiredTerminology(source,reading)!==target)return null;
+  const joined=runs.map(r=>r.text).join(''),bold=runs.flatMap(r=>Array.from({length:r.text.length},()=>r.bold));let at=0,start=-1,end=-1;const ranges=[];
+  for(let i=0;i<source.length;i++){
+   if(/\s/u.test(source[i]))continue;
+   while(at<joined.length&&/\s/u.test(joined[at]))at++;
+   if(joined[at]!==source[i])return null;
+   if(bold[at]){if(start<0)start=i;end=i+1;}
+   else if(start>=0){ranges.push([start,end]);start=-1;}
+   at++;
+  }
+  if(start>=0)ranges.push([start,end]);
+  while(at<joined.length&&/\s/u.test(joined[at]))at++;
+  if(at!==joined.length||!ranges.length||!bold.some(b=>!b)||ranges.some(([a,b])=>a<number[0].length||a===b))return null;
+  const spans=[];
+  for(const [a,b] of ranges){
+   const word=source.slice(a,b),term=publisherEquipmentUiAuthoredTerm(word);
+   if(!term)return null;
+   // Deterministic complete-reading projection above also covers current
+   // terminology inside a bilingual label. Keep its actual current text,
+   // never search for or borrow a different label.
+   let focus=term.gloss;
+   const offset=target.indexOf(focus);
+   if(offset<0||target.indexOf(focus,offset+focus.length)>=0)return null;
+   if(term.literal!==null){
+    const parenthesis=target.slice(offset+focus.length).match(/^（[^（）]+）/u);
+    if(!parenthesis)return null;focus+=parenthesis[0];
+   }
+   spans.push(Object.freeze({start:offset,end:offset+focus.length,bold:true,italic:false,ink:'#000000'}));
+  }
+  spans.sort((a,b)=>a.start-b.start);
+  if(spans.some((v,i)=>i&&v.start<spans[i-1].end))return null;
+  return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans)});
+ }catch{return null;}
+}
+export function readOrdinaryNumberedProcedureSpans({source,target,roleProof}={}){
+ try{
+  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current())return null;
+  const plan=projectNumberedProcedureAuthoredStyles({source,target,runs:roleProof.roles});
+  return plan&&roleProof.current()?Object.freeze({...plan,current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
  }catch{return null;}
 }
 // The caller owns the actual native source extraction and source/target

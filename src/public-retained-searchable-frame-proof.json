@@ -44766,5 +44766,1197 @@
         "retrospectiveProofSHA": "cdca78be248c57c825af6190b4403c1bc109a9597393062c9a185b2526c4afc1"
       }
     ]
+  },
+  {
+    "schema": "exact-retained-source-derived-searchable-archive-v1",
+    "edition": "27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b",
+    "rawBytes": 15767,
+    "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+    "sourceCaptureSHA": "80b54c1f96cfbaedf36dc763eba9fd4d4d1da5489faa43964338f2bc79a502f1",
+    "nativeSkeletonSHA": "a307dd7eef8fc53acc43b86c1c77690e5a0a1e68887066d425735f4dcc3480bd",
+    "documentPageCount": 2,
+    "basePackageSHA": "6393a754246264285c92c1bd75841207fcea37291f069cbaff4422499a10dd6a",
+    "sourceOnly": true,
+    "automaticStore": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pages": [
+      {
+        "page": 1,
+        "beforeSHA": "554a7cbbe059ed265fa9894413a2c5ec87297ef26378b02adc4df4ca11e3a3ae",
+        "afterSHA": "1618c83c55466f8b6d68176ec18fe093fae4cb2f74d4de24a877d1b25618617b",
+        "width": 928,
+        "height": 1200,
+        "sourceMemberCount": 30,
+        "basePackageSHA": "6393a754246264285c92c1bd75841207fcea37291f069cbaff4422499a10dd6a",
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "f3dab24f9a5378948f024d1902718499d58a04a3bd274008a7ef4f832f770658",
+          "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+          "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144"
+        ],
+        "photos": [],
+        "groups": [
+          {
+            "ordinals": [
+              0
+            ],
+            "source": "Rainbow",
+            "sourceSHA": "b1f7b2eed6414eebfeccbd1552c80e93b5c70209cc660cb6a62bf90b14e76b71",
+            "logicalSource": "Rainbow",
+            "logicalSourceSHA": "b1f7b2eed6414eebfeccbd1552c80e93b5c70209cc660cb6a62bf90b14e76b71",
+            "target": "Rainbow",
+            "targetSHA": "b1f7b2eed6414eebfeccbd1552c80e93b5c70209cc660cb6a62bf90b14e76b71",
+            "boxes": [
+              [
+                55,
+                58,
+                116,
+                70
+              ]
+            ],
+            "positionProof": "unchanged-actual-native-show",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "632e98037cdf2ddfd834fdef1706f2a152074d1dc256e124acbb88ab3bff2874",
+                "afterCropRGBASHA": "632e98037cdf2ddfd834fdef1706f2a152074d1dc256e124acbb88ab3bff2874",
+                "changedPixels": 0,
+                "inkPixels": 341
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 0,
+                "sourceSHA": "b1f7b2eed6414eebfeccbd1552c80e93b5c70209cc660cb6a62bf90b14e76b71",
+                "sourceLength": 7,
+                "resultSHA": "5f916af93041cdca9d1345d70e1023dd3ba40fc5fd84b5541d2652590556a585",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              1
+            ],
+            "source": "STANDARD OPERATING PROCEDURE",
+            "sourceSHA": "837df082cef49bcfb83dcdb5c52623ac7774cb77db7d1d6a1270afd391b39dbf",
+            "logicalSource": "STANDARD OPERATING PROCEDURE",
+            "logicalSourceSHA": "837df082cef49bcfb83dcdb5c52623ac7774cb77db7d1d6a1270afd391b39dbf",
+            "target": "標準操作程序",
+            "targetSHA": "653d087e3f9236b45fc8263ac05f2a78ee7106a1bc91db3108e078cd840257fd",
+            "boxes": [
+              [
+                55,
+                74,
+                154,
+                91
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "7b21c45767093877b656781317716edfe520d35307a9d7c465cf6dd7b7eda4f0",
+                "afterCropRGBASHA": "3277fa956d6da39a38aa93c19c713b5eb1908a2527b54ac30102c11e30d1c995",
+                "changedPixels": 1345,
+                "inkPixels": 1130
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 1,
+                "sourceSHA": "837df082cef49bcfb83dcdb5c52623ac7774cb77db7d1d6a1270afd391b39dbf",
+                "sourceLength": 28,
+                "resultSHA": "653d087e3f9236b45fc8263ac05f2a78ee7106a1bc91db3108e078cd840257fd",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              2
+            ],
+            "source": "CAFE Name:rainbow",
+            "sourceSHA": "ea7b2c0c3df7bcd5f34ec7987aebea7320a92d6c421d23363972073a64b8a1ea",
+            "logicalSource": "CAFE Name:rainbow",
+            "logicalSourceSHA": "ea7b2c0c3df7bcd5f34ec7987aebea7320a92d6c421d23363972073a64b8a1ea",
+            "target": "CAFE 名稱：rainbow",
+            "targetSHA": "39792ca56f05fc03804ca3c2839b05b06ce2051563da5bf431a48def09399520",
+            "boxes": [
+              [
+                56,
+                94,
+                203,
+                110
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "9e09bffa6851aa03f7f153d502360e1a26208eb12a005f456c4122b48da41fcf",
+                "afterCropRGBASHA": "27098173cbea4630fe05e7d91fce765bfd8a92de6643a1c9d789adabad2d5365",
+                "changedPixels": 1215,
+                "inkPixels": 806
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 2,
+                "sourceSHA": "ea7b2c0c3df7bcd5f34ec7987aebea7320a92d6c421d23363972073a64b8a1ea",
+                "sourceLength": 17,
+                "resultSHA": "39792ca56f05fc03804ca3c2839b05b06ce2051563da5bf431a48def09399520",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              3,
+              4
+            ],
+            "source": "Model Number:",
+            "sourceSHA": "78794052379782661bceba76d2ccd6cfd1a9ed248d1ffcd2d2354f7243e1f68a",
+            "logicalSource": "Model Number:",
+            "logicalSourceSHA": "78794052379782661bceba76d2ccd6cfd1a9ed248d1ffcd2d2354f7243e1f68a",
+            "target": "型號：",
+            "targetSHA": "7beeee704197252049b40e40ca942b738ebf3e8fc240c048810329765d37a41a",
+            "boxes": [
+              [
+                88,
+                120,
+                135,
+                138
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "52f88b983be6760f7a448c15f1ba4c5a356674b67bdd9b5882e072be5670c017",
+                "afterCropRGBASHA": "3e1190f9fec074d1971bfbe62df78699670bb614e3ba2d83e7a0ace63d3e8212",
+                "changedPixels": 518,
+                "inkPixels": 375
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 3,
+                "sourceSHA": "5e2c614c23f02239bc03c6c04fcb681950f9e72bf8fdff6be79c79841cbb10c0",
+                "sourceLength": 5,
+                "resultSHA": "c98e118e0a43f078bac8043a1ac8ccac8a554f8e8bca6a7c57de386a7970c71f",
+                "unresolved": false
+              },
+              {
+                "ordinal": 4,
+                "sourceSHA": "30e1564c6033cc1fc5601c2b7341ad9248766d915faf4d7d29ad6be38e2d8fdd",
+                "sourceLength": 7,
+                "resultSHA": "f08e2bc35e2419513d6b66ed886762295dab9f09fe0b1b94eacb3671a3ccc9f1",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              5
+            ],
+            "source": "Lam Rainbow 9600 Metal Etch System",
+            "sourceSHA": "d31ad39f1adf6e05057ab3ea1dc2f2ad4bf94e8706248901ab226b52d6e3c2fa",
+            "logicalSource": "Lam Rainbow 9600 Metal Etch System",
+            "logicalSourceSHA": "d31ad39f1adf6e05057ab3ea1dc2f2ad4bf94e8706248901ab226b52d6e3c2fa",
+            "target": "Lam Rainbow 9600 金屬蝕刻系統",
+            "targetSHA": "8ba70d786a81d5c17a942a619e50e6edab34814965ea6444147553a50491301f",
+            "boxes": [
+              [
+                148,
+                122,
+                396,
+                138
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "e0b89e71ac68e67e34991df361f6bb233379f98915d911cac5edb31d49bda55c",
+                "afterCropRGBASHA": "d70594c18f5e54f55e7862d7e8806eba5fe3c61a5b0bec72bc7b31e8b074dfea",
+                "changedPixels": 2549,
+                "inkPixels": 1787
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 5,
+                "sourceSHA": "d31ad39f1adf6e05057ab3ea1dc2f2ad4bf94e8706248901ab226b52d6e3c2fa",
+                "sourceLength": 34,
+                "resultSHA": "8ba70d786a81d5c17a942a619e50e6edab34814965ea6444147553a50491301f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              6
+            ],
+            "source": "Location:ICL",
+            "sourceSHA": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+            "logicalSource": "Location:ICL",
+            "logicalSourceSHA": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+            "target": "地點：ICL",
+            "targetSHA": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+            "boxes": [
+              [
+                83,
+                151,
+                157,
+                167
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "33d0a0c9ae2f59f434c33872ad936d6f71258864e998e5a5e9eaa6b59a63f75d",
+                "afterCropRGBASHA": "21138c1665144c716cbfa5425030b9ac6a408fc6f4b5958e5e2db337c9025a57",
+                "changedPixels": 716,
+                "inkPixels": 448
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 6,
+                "sourceSHA": "ae4fe2355f1ff6dc8642b9d3233d8e665f6a1366969c9a3795c94fd0676bf20d",
+                "sourceLength": 12,
+                "resultSHA": "1f1eb9369254051e48d98d534119c7229c0f3838f92877bade7949071c51fe85",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              7,
+              8
+            ],
+            "source": "What it does:metal dry etcher Introduction:The Lam Rainbow model 9600 etch system is designed for metal etching of Aluminum, Aluminum Silicon and a limited number of other metals and metal alloys.",
+            "sourceSHA": "383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce",
+            "logicalSource": "What it does:metal dry etcher Introduction:The Lam Rainbow model 9600 etch system is designed for metal etching of Aluminum, Aluminum Silicon and a limited number of other metals and metal alloys.",
+            "logicalSourceSHA": "383cd47b7ac3315b0c9c6f4a038bff06db0c822a90bb267e0c414b5d22eaa6ce",
+            "target": "功能：金屬乾式蝕刻機。簡介：Lam Rainbow 9600 型蝕刻系統專為金屬蝕刻設計，可處理鋁、鋁矽合金及少數其他金屬與金屬合金。",
+            "targetSHA": "1dc13fb61dff2b7b3ecfad6ace47e2a0ef9a3fd5eb52293b6e552ff41177f44f",
+            "boxes": [
+              [
+                59,
+                171,
+                230,
+                187
+              ],
+              [
+                60,
+                190,
+                551,
+                206
+              ],
+              [
+                146,
+                211,
+                413,
+                227
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "7df8e8b86bbfdf8103fa84a3d377a7b2ce6b0f1a9d0245f7be60a43b64b4171b",
+                "afterCropRGBASHA": "2ac5dba69dcb2ee8423da73a4229f4dbc8b967db0c6b169cabca8433c283197d",
+                "changedPixels": 1829,
+                "inkPixels": 1329
+              },
+              {
+                "originalCropRGBASHA": "50c4c421933b08ae0576a61dd9e449b2d19b80fcb77c72fa04e8a0b5badf8f00",
+                "afterCropRGBASHA": "df439f0d0c67a97be038695da63a87fb88f6217e1a26aa27888491e5d106e51b",
+                "changedPixels": 4887,
+                "inkPixels": 3414
+              },
+              {
+                "originalCropRGBASHA": "cd27cfc3d61f5c82dbc3e35efb73ecd3076e9dace0f2751719ff0107d5e84034",
+                "afterCropRGBASHA": "97bb7859265cd5561427491154b34a5235a8b1b3896daee28e4f60436e19dab3",
+                "changedPixels": 2875,
+                "inkPixels": 2163
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 7,
+                "sourceSHA": "c92c78fa81e0d9360d79fae1af58185844ca102c6b9012ef47d3d5e9193fe1ff",
+                "sourceLength": 133,
+                "resultSHA": "347f326e3a759011fc6bda080ef2fd5486c28a5e65bf94e55638a9197b36d357",
+                "unresolved": false
+              },
+              {
+                "ordinal": 8,
+                "sourceSHA": "873c2ade4638079a0fd2a06fc9a81e069a7c3d6f79e2cd0506370d7e762f6183",
+                "sourceLength": 62,
+                "resultSHA": "77d1dc9c8d93794a14bc617d1e84462613a324a01715b081fc17419f5e17a3c9",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "This system is a single wafer processor and is intended to operate in the automatic mode with cassette to cassette wafer transfer.",
+            "sourceSHA": "1bf5ac22fdd86386fb8defd8ce1e469945138ee812948a81225dd7da21b17d06",
+            "logicalSource": "This system is a single wafer processor and is intended to operate in the automatic mode with cassette to cassette wafer transfer.",
+            "logicalSourceSHA": "1bf5ac22fdd86386fb8defd8ce1e469945138ee812948a81225dd7da21b17d06",
+            "target": "這套設備是單片式晶圓處理機台，設計為以自動模式運作，將晶圓從一個晶圓匣傳送到另一個晶圓匣。",
+            "targetSHA": "3d752f1c12785f5512d655f6357341e29cce2262579bf4107c46af4b3cbda9ee",
+            "boxes": [
+              [
+                147,
+                252,
+                819,
+                271
+              ],
+              [
+                147,
+                274,
+                286,
+                292
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "0c8c511da36bb585b53c745ded43c1559fa7adc9a135ac501cf5439ad8f2f7ab",
+                "afterCropRGBASHA": "360809dacef584a06b30ba1323e7503a1b9e11c73852b6acc0e82fcf232eaab1",
+                "changedPixels": 8189,
+                "inkPixels": 6203
+              },
+              {
+                "originalCropRGBASHA": "bb4a04e676fd9465b6fec42ba4036412d3b6ad966ae7e0681cb0fb48f42140c4",
+                "afterCropRGBASHA": "90e5253c74d48d2cbbe62dbc4599d19ff2cdab6410a11f631895d707eac9db89",
+                "changedPixels": 1643,
+                "inkPixels": 1193
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 9,
+                "sourceSHA": "1bf5ac22fdd86386fb8defd8ce1e469945138ee812948a81225dd7da21b17d06",
+                "sourceLength": 130,
+                "resultSHA": "3d752f1c12785f5512d655f6357341e29cce2262579bf4107c46af4b3cbda9ee",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              10,
+              11
+            ],
+            "source": "Safety:Keep hands away from all moving parts. Do not push the system beyond its limits. If you encounter problems with this system, report them immediately.",
+            "sourceSHA": "d380956cde11929fe27068acd4a6c6e2ea8cb6978955df93071526bcfe3abf7b",
+            "logicalSource": "Safety:Keep hands away from all moving parts. Do not push the system beyond its limits. If you encounter problems with this system, report them immediately.",
+            "logicalSourceSHA": "d380956cde11929fe27068acd4a6c6e2ea8cb6978955df93071526bcfe3abf7b",
+            "target": "安全：雙手遠離所有移動零件。不可強迫系統超出其運作限制。如果在使用系統時遇到 問題，請立即通報。",
+            "targetSHA": "ef9cac4396b87ce1c17626e286967baebbb5a21017b2db1f229dbc42640602e7",
+            "boxes": [
+              [
+                101,
+                296,
+                863,
+                313
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "0220929ff3a85ac4e5001beefe888937bbf8ed87b1122c8d5d902640500bcc0f",
+                "afterCropRGBASHA": "41fc105a8994c2593a3fcbcd4e834ef01afe53efaef6b2e79ec33cfce42ad916",
+                "changedPixels": 7848,
+                "inkPixels": 5741
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 10,
+                "sourceSHA": "68981ffb14e83ff79d0fce8f0f81375f3af57a173ce89f1ddfdcc581e5ab7901",
+                "sourceLength": 104,
+                "resultSHA": "e5ff2319ae17113c3bb77a4905cb15e6da439817476c02d8fef7f624e482ee98",
+                "unresolved": false
+              },
+              {
+                "ordinal": 11,
+                "sourceSHA": "adb0923062ddac82c971faaf99688c277729decccd9738a4f6b8d43c60fad4a1",
+                "sourceLength": 51,
+                "resultSHA": "4563be4b55f098cf76a50cf3194642ea19bdd5e6ca63ef846f1b2ec202cab7b0",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              12
+            ],
+            "source": "Procedure:When the start button is pressed, the following sequences take place:",
+            "sourceSHA": "87e4f1068c2d0e2507e7982324dfd5ec0272326f02aa1ddec4143659a853863c",
+            "logicalSource": "Procedure:When the start button is pressed, the following sequences take place:",
+            "logicalSourceSHA": "87e4f1068c2d0e2507e7982324dfd5ec0272326f02aa1ddec4143659a853863c",
+            "target": "程序:按下開始按鈕時,會進行以下順序:",
+            "targetSHA": "97445712ef1e5de7a88b17301d67e4e08c7bb9016c60ebc24c7565dffd82823b",
+            "boxes": [
+              [
+                75,
+                354,
+                353,
+                372
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "df7879eb3c294aea64e68acf00ccdd8de81969eedba566315f1a3f2fba12577f",
+                "afterCropRGBASHA": "282a14a79e05aaa0f3afb81b9d5f1476096b870bee91d50b16db6b114ef2542a",
+                "changedPixels": 3166,
+                "inkPixels": 2261
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 12,
+                "sourceSHA": "87e4f1068c2d0e2507e7982324dfd5ec0272326f02aa1ddec4143659a853863c",
+                "sourceLength": 79,
+                "resultSHA": "97445712ef1e5de7a88b17301d67e4e08c7bb9016c60ebc24c7565dffd82823b",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              13
+            ],
+            "source": "a. All robotic movements are initialized.",
+            "sourceSHA": "689bf71f0bc50c255a5a57a3ec7aef08f6bbcd1c49cf795b76af0d037f4871a1",
+            "logicalSource": "a. All robotic movements are initialized.",
+            "logicalSourceSHA": "689bf71f0bc50c255a5a57a3ec7aef08f6bbcd1c49cf795b76af0d037f4871a1",
+            "target": "a. 初始化所有機器人動作。",
+            "targetSHA": "988b77cc28fb16c3e4d9cf99c1a1686d55d7ac6faf00c911c52b183628b021fd",
+            "boxes": [
+              [
+                175,
+                397,
+                362,
+                414
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "edf5102cbea0d9c5119c4c8da90d10714db6829daf7e97052a534ba46be92e2d",
+                "afterCropRGBASHA": "d30395e79041d8508e00018bdfa8c2b42f39113e7bebdfd6282dff5d8852be86",
+                "changedPixels": 1861,
+                "inkPixels": 1364
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 13,
+                "sourceSHA": "689bf71f0bc50c255a5a57a3ec7aef08f6bbcd1c49cf795b76af0d037f4871a1",
+                "sourceLength": 41,
+                "resultSHA": "bacc17ba7dc88fb2420243ba5d2c36ee917e5c1b8ba7710aaa0f3966104a1ae6",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              14
+            ],
+            "source": "b. After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to the optical sensor for flat orientation.",
+            "sourceSHA": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+            "logicalSource": "b. After system is initialized, the transfer arm picks the wafer from the load cassette and transports it to the optical sensor for flat orientation.",
+            "logicalSourceSHA": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+            "target": "b. 系統初始化後，傳送手臂會從裝載用晶圓匣取出晶圓，並將晶圓送往光學感測器，以定位晶圓的平邊方向。",
+            "targetSHA": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+            "boxes": [
+              [
+                175,
+                415,
+                856,
+                432
+              ],
+              [
+                202,
+                434,
+                449,
+                454
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "438c59e01986ee09e6a13eac79c3c13f8564ef6b823ec29abe6ead34e26e6c00",
+                "afterCropRGBASHA": "1eea849386a37be4f2eeb2a4f51a45d6b9f16e1a27dfefb57d547a8a2725bb1d",
+                "changedPixels": 7866,
+                "inkPixels": 5798
+              },
+              {
+                "originalCropRGBASHA": "65dc13f6ebac1dbcba8e2dd1b7d862366c8be41bdc4f3854bde3572bbcc200a0",
+                "afterCropRGBASHA": "1949d77566d67c02a675ac1210e7a114a07d25804c556fec543765208344f4f4",
+                "changedPixels": 1954,
+                "inkPixels": 870
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 14,
+                "sourceSHA": "33d861ba327d3f51f912cd8ebea82e829d4cdcf02a423243931a739c729ff541",
+                "sourceLength": 149,
+                "resultSHA": "abc282ed23c95d3501703d118ea6e717312990051b09979520446c3be4720a90",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              15
+            ],
+            "source": "c. After the wafer is oriented, it is transported to the entrance load lock and pumped to a suitable transfer pressure.",
+            "sourceSHA": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+            "logicalSource": "c. After the wafer is oriented, it is transported to the entrance load lock and pumped to a suitable transfer pressure.",
+            "logicalSourceSHA": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+            "target": "c. 晶圓完成定向後，會被送至入口端真空裝載室，並抽氣至適當的傳送壓力。",
+            "targetSHA": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+            "boxes": [
+              [
+                174,
+                455,
+                713,
+                471
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "64aecd080bb08e680c771543e77538f66c48889ef1592c970ea3e5c3102772b9",
+                "afterCropRGBASHA": "2153da87164b6199fbaaa25ede5c7adc90a557ebbbaf3b8fd21ca7320fa084c4",
+                "changedPixels": 5670,
+                "inkPixels": 4084
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 15,
+                "sourceSHA": "29c0b1163140eb33a85fa94b4698790af171acc67130dd19e80af8e4ee798988",
+                "sourceLength": 119,
+                "resultSHA": "94654c7991ffeab771541acb86cd863b6085bf370c97c24b6b3dedbb483c6c4c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              16
+            ],
+            "source": "d. When the proper transfer pressure is reached the wafer is then transported into the chamber for processing.",
+            "sourceSHA": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+            "logicalSource": "d. When the proper transfer pressure is reached the wafer is then transported into the chamber for processing.",
+            "logicalSourceSHA": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+            "target": "d. 達到適當的傳送壓力後，晶圓才會被送入腔室進行製程處理。",
+            "targetSHA": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+            "boxes": [
+              [
+                174,
+                493,
+                619,
+                510
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "5804957cf67378e08b22125fd824d136c74156a55a504328ca5ac20a31463f34",
+                "afterCropRGBASHA": "040f3d8cd1531ad654fbfc0a27e77ad73dcfdaf318eec8dd4dc61db654594df7",
+                "changedPixels": 4858,
+                "inkPixels": 3449
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 16,
+                "sourceSHA": "fea527ed1ab15e855715f7c7e8d377f1e043dd89d729b49e3dbdf5fd8e08b43d",
+                "sourceLength": 110,
+                "resultSHA": "11898bfc99812f8cd6966967c698679371982cae24a770105e78cc37287ba899",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              17
+            ],
+            "source": "e. The processing gasses are turned on and stabilized, then the RF power turns and the process begins.",
+            "sourceSHA": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+            "logicalSource": "e. The processing gasses are turned on and stabilized, then the RF power turns and the process begins.",
+            "logicalSourceSHA": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+            "target": "e. 開啟製程氣體並使其穩定，接著開啟 RF 射頻電源，製程隨即開始。",
+            "targetSHA": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+            "boxes": [
+              [
+                174,
+                530,
+                679,
+                547
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "88ae049ec318d9e0bc01ca18824bcad8c4f8b3b78a61bee6b59c9e800d241617",
+                "afterCropRGBASHA": "c7a68318e83d08f27b4ab4ce3341f958556af8cec7b8e6bf380ed0797a7c1a40",
+                "changedPixels": 5873,
+                "inkPixels": 4403
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 17,
+                "sourceSHA": "0c1b81b5117468edd8a6ca0617b3ea9df1cac5fe5dec6ad9a9d25051880a1e2b",
+                "sourceLength": 102,
+                "resultSHA": "7a204d044c13eac778cd3fe52e25f6a68b8a499e0991952d40fe1ff7909246a5",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              18
+            ],
+            "source": "f. After the process is complete, the wafer is transported to the exit load lock. This load lock is designed to perform a resist strip and a dry surface passivation.",
+            "sourceSHA": "00bf74660885a0827ff579ccd47c0b4181c55053253a7268f84566122baa5347",
+            "logicalSource": "f. After the process is complete, the wafer is transported to the exit load lock. This load lock is designed to perform a resist strip and a dry surface passivation.",
+            "logicalSourceSHA": "00bf74660885a0827ff579ccd47c0b4181c55053253a7268f84566122baa5347",
+            "target": "f. 製程完成後，將晶圓傳送至出口裝載室。此裝載室設計用於光阻去除及乾式表面鈍化。",
+            "targetSHA": "f42f058bd5c7de697d3e466127df9123379333bfcc32bd674b7d2c2998f842dc",
+            "boxes": [
+              [
+                174,
+                551,
+                789,
+                567
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "129a5a831ef288c7512b3740de34765ddd013c36b68a3a59fe906101ae9c3921",
+                "afterCropRGBASHA": "cceba89e6ce8bdfff597516a292104a5c1f65c495e5c6481cd5abdc91676ad74",
+                "changedPixels": 6568,
+                "inkPixels": 4797
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 18,
+                "sourceSHA": "00bf74660885a0827ff579ccd47c0b4181c55053253a7268f84566122baa5347",
+                "sourceLength": 165,
+                "resultSHA": "f42f058bd5c7de697d3e466127df9123379333bfcc32bd674b7d2c2998f842dc",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              19
+            ],
+            "source": "g. The wafer is transported out of the exit (plasma) load lock to a rinse station for a wet passivation, spin-dried, and then placed into the exit storage cassette.",
+            "sourceSHA": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+            "logicalSource": "g. The wafer is transported out of the exit (plasma) load lock to a rinse station for a wet passivation, spin-dried, and then placed into the exit storage cassette.",
+            "logicalSourceSHA": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+            "target": "g. 晶圓會從出口端（電漿）真空裝載室送至沖洗站進行濕式鈍化處理，接著旋轉甩乾，再放入出口端的儲存晶圓匣。",
+            "targetSHA": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+            "boxes": [
+              [
+                174,
+                588,
+                665,
+                606
+              ],
+              [
+                200,
+                608,
+                515,
+                624
+              ]
+            ],
+            "positionProof": "actual-prior-visible-local-target-ink",
+            "positionEvidenceSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "192463ea128cbc4f87005b97df355bc8846edd7e1a69dd45596661d754648e84",
+                "afterCropRGBASHA": "8b8afb800c8a454d277a12be736dc68f2344e6b1c0d6528c27cedd6ddacb1548",
+                "changedPixels": 5233,
+                "inkPixels": 3757
+              },
+              {
+                "originalCropRGBASHA": "71b9f8fa9687b831b1bd4c895084be38b3138b96695ecbab0f51d933d66ebc66",
+                "afterCropRGBASHA": "4d0b43cfc694b3a1a3b33b45cede9b556e0ac64266ea4a071be90b3a6def9005",
+                "changedPixels": 3416,
+                "inkPixels": 2433
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 19,
+                "sourceSHA": "b0eb0c574f69c09a187e734169680f612347655a5ab672d1fd7b007d52f2e247",
+                "sourceLength": 164,
+                "resultSHA": "5cb51268a9136a5865f8e4949e039274abcb30d49d3395059e483b70b5c6fc01",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              20
+            ],
+            "source": "System chamber process gases are: Chlorine, Boron Trichloride, Sulfur Hexaflouride, Nitrogen, Argon, Oxygen. Plasma load lock gases are Halocarbon 14 (CF4), Oxygen, H2O vapor.",
+            "sourceSHA": "e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2",
+            "logicalSource": "System chamber process gases are: Chlorine, Boron Trichloride, Sulfur Hexaflouride, Nitrogen, Argon, Oxygen. Plasma load lock gases are Halocarbon 14 (CF4), Oxygen, H2O vapor.",
+            "logicalSourceSHA": "e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2",
+            "target": "系統腔室製程氣體包括：氯氣、三氯化硼、六氟化硫、氮氣、氬氣、氧氣。電漿裝載鎖腔使用的氣體為 Halocarbon 14（CF4 四氟化碳）、氧氣及 H2O 水蒸氣。",
+            "targetSHA": "f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec",
+            "boxes": [
+              [
+                147,
+                647,
+                837,
+                666
+              ],
+              [
+                147,
+                668,
+                722,
+                687
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "8907806e342a472c6e4f78fe5b46f7024a8f3bfbc2470362fc0b793bab2ec8b8",
+                "afterCropRGBASHA": "6447468272ede7740666289f32f7396949e0772e337431ce55dd80e055fd920a",
+                "changedPixels": 7945,
+                "inkPixels": 5631
+              },
+              {
+                "originalCropRGBASHA": "9e25c93d94fa12d75edaa44f224ccbb2dd967bd3c8a4a34627c2a5a9229ebf50",
+                "afterCropRGBASHA": "6f678a534e1a062a943f72c2c6b863d04b93783fed2359d857586509ea730870",
+                "changedPixels": 6101,
+                "inkPixels": 4261
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 20,
+                "sourceSHA": "e05993064adc5028dd852cb959d0de806e526f5d9831ba8fb84b902b21fe20d2",
+                "sourceLength": 175,
+                "resultSHA": "f7dd735324009cc9ec9a50f9e53299f38a4e7492ac4c52b5a91a9b2cb628a5ec",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              21
+            ],
+            "source": "Before Using this system, you must first RESERVE THE SYSTEM in CORAL Before Using this system, you must use the ENGAGE THE MACHINE in CORAL.",
+            "sourceSHA": "b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3",
+            "logicalSource": "Before Using this system, you must first RESERVE THE SYSTEM in CORAL Before Using this system, you must use the ENGAGE THE MACHINE in CORAL.",
+            "logicalSourceSHA": "b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3",
+            "target": "使用本系統前，必須先在 CORAL 使用「RESERVE THE SYSTEM」（預約系統）；使用本系統前，也必須在 CORAL 使用「ENGAGE THE MACHINE」（啟用機台）。",
+            "targetSHA": "75768c4f203d143c7c6fcfd9632cb01de1156b9a5a3ce7e3bd5bfcc87b9ec2e1",
+            "boxes": [
+              [
+                146,
+                711,
+                724,
+                731
+              ],
+              [
+                146,
+                732,
+                761,
+                752
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "d5357642fd96c04178d69d45e9e5b9b3ac49c100124ca0a3d5353ec41ab35b86",
+                "afterCropRGBASHA": "dbda44697926acdc57f9dd3b2c47f398b1aa2563647bc88f527d07f6d645f7b7",
+                "changedPixels": 6334,
+                "inkPixels": 4444
+              },
+              {
+                "originalCropRGBASHA": "efa868c269479e998f64af23a5c43371ff22da664543547e9a2857ae9a7a2491",
+                "afterCropRGBASHA": "439c892c71cfc031dfd26cbcd34cde0c56f018168cd03be01d2164b791597302",
+                "changedPixels": 6522,
+                "inkPixels": 4482
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 21,
+                "sourceSHA": "b085f039c8ab3db284e2963f8f53d1fcdde7a34d886216fbacaf45dfdf2c6ba3",
+                "sourceLength": 140,
+                "resultSHA": "75768c4f203d143c7c6fcfd9632cb01de1156b9a5a3ce7e3bd5bfcc87b9ec2e1",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              22
+            ],
+            "source": "You must first decide if you want to perform a dry passavation and a photo resist strip on your wafers.",
+            "sourceSHA": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+            "logicalSource": "You must first decide if you want to perform a dry passavation and a photo resist strip on your wafers.",
+            "logicalSourceSHA": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+            "target": "必須先決定是否要對晶圓執行乾式鈍化及光阻去除。",
+            "targetSHA": "a108cdae5dd6d3e94ec8364ed19b4760a6e89938775ba6d2be1d242abf96399b",
+            "boxes": [
+              [
+                147,
+                773,
+                559,
+                792
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "276e0e00f72adad4cbe6b9e7405b16d76a015a351ab33841018610d8fc0b74bd",
+                "afterCropRGBASHA": "a1aff16f767169421f1ede3753de4828acf62a3782687edd1156d897ea5e8dff",
+                "changedPixels": 4963,
+                "inkPixels": 3558
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 22,
+                "sourceSHA": "c37c5ca6854757fc1f05d22880d01275e4130b2757f13f976615b5ff9d40d03a",
+                "sourceLength": 103,
+                "resultSHA": "dfc9e7dc6e7cf62510dd43fdf06d263425b4917af4ce0e4c24650f0e67880b8e",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              23
+            ],
+            "source": "I Note: During process if the ALARM warning flashes the process may be aborted. Select the alarm screen,( this command can be found at the bottom of the screen) if the alarm text is red the process will be aborted (red is a hard alarm). If the text is white the process will keep running (white is a soft alarm), this is an indication non-critical malfunction has taken place during process.",
+            "sourceSHA": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
+            "logicalSource": "I Note: During process if the ALARM warning flashes the process may be aborted. Select the alarm screen,( this command can be found at the bottom of the screen) if the alarm text is red the process will be aborted (red is a hard alarm). If the text is white the process will keep running (white is a soft alarm), this is an indication non-critical malfunction has taken place during process.",
+            "logicalSourceSHA": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
+            "target": "I 注意：製程進行期間，如果 ALARM（警報）警示閃爍，製程可能會中止。請選擇警報畫面（此指令位於畫面底部）。如果警報文字呈紅色，製程將中止（紅色為硬性警報）；如果文字呈白色，製程將繼續運作（白色為軟性警報），這表示製程期間發生了非關鍵性故障。",
+            "targetSHA": "e049320f2920c4e0d155d8965fb13a425f5ab7fc8747932e77bfaeba381dced9",
+            "boxes": [
+              [
+                148,
+                836,
+                818,
+                855
+              ],
+              [
+                147,
+                857,
+                834,
+                876
+              ],
+              [
+                153,
+                878,
+                810,
+                897
+              ],
+              [
+                148,
+                899,
+                250,
+                918
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6f18675e9f9ef6e9d3ab1556fb2ef26b62aab5c0ada57496b6aab651e2e2c55e",
+                "afterCropRGBASHA": "f28543ca9813c78087ef17c6f84d1db06d2d3fca622de23965860ae33182dbd7",
+                "changedPixels": 7686,
+                "inkPixels": 5619
+              },
+              {
+                "originalCropRGBASHA": "fda3db0c5587774393594c0fe831e18dc906673efc1aaf9ea087ba2cf899a065",
+                "afterCropRGBASHA": "ffc7bd1aba7e6912eefdbc7a7683ff1abb812ee4fd571db966cb7bc8de638f51",
+                "changedPixels": 8253,
+                "inkPixels": 6107
+              },
+              {
+                "originalCropRGBASHA": "253c0aa4e8ca922d7f836f4646182b1547675f78705cfa2de4caf4e6ff5d2f5d",
+                "afterCropRGBASHA": "065a1d8baa466ffe0b9300167d50165f1aaa0dd963124d624afe0720c473d8f0",
+                "changedPixels": 7688,
+                "inkPixels": 5598
+              },
+              {
+                "originalCropRGBASHA": "22303ae827e3af440d38caecd1148ba705ee7dd665c77cca4ad7952fa1ed610a",
+                "afterCropRGBASHA": "619ea8f2596d07609266576032182027786d32e95b968a3eaf298f2922e875c8",
+                "changedPixels": 1295,
+                "inkPixels": 1002
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 23,
+                "sourceSHA": "af78f769c6aa7a6a1eb0a145b6db9fc4d6430753329e204c14977a255ba55b89",
+                "sourceLength": 391,
+                "resultSHA": "e049320f2920c4e0d155d8965fb13a425f5ab7fc8747932e77bfaeba381dced9",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              24
+            ],
+            "source": "1. Select the desired recipe either from the hard dive or A drive.",
+            "sourceSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+            "logicalSource": "1. Select the desired recipe either from the hard dive or A drive.",
+            "logicalSourceSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+            "target": "1. 從硬碟或 A 磁碟機選取所需配方。",
+            "targetSHA": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+            "boxes": [
+              [
+                175,
+                941,
+                436,
+                957
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "f929d5c2cbe09b7dea101ef7c2eec7e61e01da9974ca24ad709f06a5ee31bc46",
+                "afterCropRGBASHA": "e2334daf5dc3dbd5d7daecd4f8e2f14b1d1f3c68a2b5600045b1a51a63eee03a",
+                "changedPixels": 2897,
+                "inkPixels": 2181
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 24,
+                "sourceSHA": "6f856f508c60e57fbffd48216105fa5608044dfd4e877490e54ce8e919182bba",
+                "sourceLength": 66,
+                "resultSHA": "114e7e34cce937a5bb04d39525a190283a7aa4fa9e8e1fb67985c2afdbfe577f",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              25,
+              26
+            ],
+            "source": "2. Adjust the process time in the recipe. You will see a prompt on the screen which will flash red \"ALTERED\". This is to let you know that you have changed parameters.",
+            "sourceSHA": "a8bb4d9f62ebeac2723666e1e275a41b028944700db5c872b4f6dab18b49fa60",
+            "logicalSource": "2. Adjust the process time in the recipe. You will see a prompt on the screen which will flash red \"ALTERED\". This is to let you know that you have changed parameters.",
+            "logicalSourceSHA": "a8bb4d9f62ebeac2723666e1e275a41b028944700db5c872b4f6dab18b49fa60",
+            "target": "2. 調整配方中的製程時間。畫面將出現閃爍紅色的提示 「ALTERED」（已變更），提醒你已變更參數。",
+            "targetSHA": "f8148f498552c22b0094ff82716edbcfe7265c997d2af02be5189f006ba73af7",
+            "boxes": [
+              [
+                175,
+                962,
+                801,
+                977
+              ],
+              [
+                175,
+                980,
+                200,
+                995
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "53881475ba96e09d8c7f46b9bf0fc15b915f48df9bc620056c298799f8990468",
+                "afterCropRGBASHA": "63b5f363cd0799d7a911b86d6906f39ad4b28b4c16db4008199ae26d2bebe205",
+                "changedPixels": 5840,
+                "inkPixels": 4144
+              },
+              {
+                "originalCropRGBASHA": "c50a3df7f41d3066dabb9e1436671e99db9e2efde4ec45977d04b155231302ac",
+                "afterCropRGBASHA": "58604010d9321887e62e9133db413e3d4bb393acace6f7b5fbf78ef9d9854115",
+                "changedPixels": 177,
+                "inkPixels": 162
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 25,
+                "sourceSHA": "cd542cc96df804ad5b2a34857d411cfc9cb0f84f80ae3b945ecdfa2aef092dbf",
+                "sourceLength": 98,
+                "resultSHA": "0d3c517c339adbb035982c8ad8944bfdf8d1b74d9513149ef15cd3c796a8e2f1",
+                "unresolved": false
+              },
+              {
+                "ordinal": 26,
+                "sourceSHA": "310314b62f019933f3a8d282b079129bede6fc116507ff87e0a63648e4adadb6",
+                "sourceLength": 68,
+                "resultSHA": "3e42ad3771ef478e6a02c78035ee8ef5d0d352146616fee4b73953e1cf1aaf5c",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              27
+            ],
+            "source": "3. For 6-inch wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is required.",
+            "sourceSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+            "logicalSource": "3. For 6-inch wafer processing: simply place the wafers in the cassette, no pre load wafer orientation is required.",
+            "logicalSourceSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+            "target": "3. 進行 6-inch 晶圓處理時，只需將晶圓放入晶圓匣，載入前不需要進行晶圓定向。",
+            "targetSHA": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+            "boxes": [
+              [
+                174,
+                998,
+                774,
+                1015
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "1558a94ed8de8f79a2bf06cc74ab39d276fbe5a29d4669c2c7a597a0d72fd1b3",
+                "afterCropRGBASHA": "0c7f44d7cea4813149f3767814f1677d81fe5a1c2c052e0a3b18de4db5b3acc8",
+                "changedPixels": 6452,
+                "inkPixels": 4780
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 27,
+                "sourceSHA": "1dea92badd4b51b6591c5de62a6531c0cb07c218ecc7d554b55c8420d0a77202",
+                "sourceLength": 115,
+                "resultSHA": "86852a9cc5557a6f8dce4a8da6bd8b0be11f5adf8ae7038be53af06fb5e6e4d4",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              28
+            ],
+            "source": "4. Place the cassette onto the entrance elevator. The wafers do not have to be oriented prior to loading, the system will orient them automatically.",
+            "sourceSHA": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+            "logicalSource": "4. Place the cassette onto the entrance elevator. The wafers do not have to be oriented prior to loading, the system will orient them automatically.",
+            "logicalSourceSHA": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+            "target": "4. 將晶圓匣放置於入口端升降台上。載入前不必先對晶圓進行定向，系統會自動完成定向。",
+            "targetSHA": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+            "boxes": [
+              [
+                174,
+                1037,
+                835,
+                1053
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "c6b37d90409f55d4e912d3b87794e47bad4ec264177afc509a37057e3f761938",
+                "afterCropRGBASHA": "fdf0ed0086d8f4c074f526a7551ee06142bdbb288478b49307721a17e55b7591",
+                "changedPixels": 7117,
+                "inkPixels": 5114
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 28,
+                "sourceSHA": "6831673fadd6ebe58f5a020df5771c6cd5932c1fd7164e4a7636784ed2e9a3b2",
+                "sourceLength": 148,
+                "resultSHA": "fe1cde20c6691621e8955fe1626f04253ee639be72d085a2339e0e6f2fa867c9",
+                "unresolved": false
+              }
+            ]
+          },
+          {
+            "ordinals": [
+              29
+            ],
+            "source": "Go to the STATUS page to monitor your process:",
+            "sourceSHA": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+            "logicalSource": "Go to the STATUS page to monitor your process:",
+            "logicalSourceSHA": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+            "target": "前往 STATUS（狀態）頁面監控制程：",
+            "targetSHA": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+            "boxes": [
+              [
+                201,
+                1094,
+                474,
+                1111
+              ]
+            ],
+            "positionProof": "actual-captured-target-boxes",
+            "positionEvidenceSHA": "f3839456f91cee52570a2db23ea51165ff190a12551656896dc289102658aedc",
+            "boxWitnesses": [
+              {
+                "originalCropRGBASHA": "6dbf6aec4bf149b063164ac368d7863b2ebf39d9adb3b50ba8bf47cd7647d7bd",
+                "afterCropRGBASHA": "b4fe24385ed2a8624d2a681506c06922bb64eab5652b77c1cc1240ee60b02030",
+                "changedPixels": 2910,
+                "inkPixels": 2033
+              }
+            ],
+            "members": [
+              {
+                "ordinal": 29,
+                "sourceSHA": "c5c222b1086ea41bcb7297a9be0d08b3f8edb6ff9c1af695a11785b7ef40ec36",
+                "sourceLength": 46,
+                "resultSHA": "efb2952b3517e458d10cbdaa3a8796e22846cceff96c348f492f5c396ff540ed",
+                "unresolved": false
+              }
+            ]
+          }
+        ],
+        "graphics": [],
+        "photoOnly": true,
+        "retrospectiveProofSHA": "b39741e99bd246e753ab4617d709d1b5d50df996f8b03d4d98ade2ecf91a9144",
+        "oldBodySHA": "7a42ba3a3022ed86c6cd7116e44b56827e1f39f52d469f03385553dcef2933dd",
+        "oldImageSHA": "51a50eb83ab59563185e327d7f6f6e3bcfbf01ce427002702f9b70b223ae4208"
+      }
+    ]
   }
 ]

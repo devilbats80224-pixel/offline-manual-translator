@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';import {readFile,readdir} from 'node:fs/promises';import {join} from 'node:path';import {createHash} from 'node:crypto';import packs from '../src/public-draft-result-pack.json' with {type:'json'};import batch from '../src/public-accepted-callback-batch-proof.json' with {type:'json'};import {readReviewedAcceptedCallbackBatchPage} from '../src/retained-accepted-callback-batch.mjs';import {createBundledCompletedVisualFrameRecord,validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';import {readSourcePreviewShards,writeSourcePreviewShards} from './source-preview-shards.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),dir=process.argv[2];assert.ok(dir);const frames=await readSourcePreviewShards(),additions=[],names=await readdir(join(dir,'pages')),receipt=await readFile(join(dir,'receipt.json'));
 for(const p of batch){const pack=packs.find(r=>r.rawSHA===p.edition);for(const row of p.pages){
+ if(process.argv.includes('--only-receipt')&&row.receiptSHA!==H(receipt))continue;
  if(process.argv.includes('--only-provisional')&&!row.provisionalClosure)continue;
  if(process.argv.includes('--only-provisional-local')&&row.localCorrection?.kind!=='local-corrected-provisional-body')continue;
  if(process.argv.includes('--only-sole-source-closure')&&!row.provisionalClosure?.soleSourceClosure)continue;
