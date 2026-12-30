@@ -72,7 +72,8 @@ test('actual ordinary source preparation is selected-page incremental, dedupes s
  const prep=async(j,p,opts)=>{calls.push([j,p,opts.all]);if(j===aJob&&p===1)await gate.promise;j.lazyPreparedPages.add(p);return true;};
  const run=new Function('ordinaryVisualSourcePreparations','ordinaryVisualPreparationActive','sharedOrdinaryVisualRun','prepareLazyDraftPage','$',src.slice(a,b)+'return ensureOrdinaryVisualSource;')(new WeakMap(),new Set(),null,prep,()=>({querySelectorAll:()=>[]}));
  const a1=run(aJob,aDoc,1),duplicate=run(aJob,aDoc,1),a2=run(aJob,aDoc,2),b1=run(bJob,bDoc,1);await b1;assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false]]);gate.resolve();assert.equal(await a1,true);assert.equal(await duplicate,true);assert.equal(await a2,true);assert.deepEqual(calls,[[aJob,1,false],[bJob,1,false],[aJob,2,false]]);assert.equal(await run(aJob,aDoc,1),true);assert.equal(calls.length,3);
- assert.match(src,/const old=await history\?\.read\(page\);if\(old\?\.current\(\)&&workCurrent\(\)\)return old;\s*if\(!await ensureOrdinaryVisualSource\(j,doc,page\)/u);
+ assert.match(src,/const old=!repairedCurrent&&await history\?\.read\(page\);if\(old\?\.current\(\)&&workCurrent\(\)\)return old;\s*if\(!await ensureOrdinaryVisualSource\(j,doc,page\)/u);
+ assert.match(src,/if\(ordinaryRequiredBodyRepairPlan\(\{body:j.sections\[page-1\].*?\}\)\.length\)\{[\s\S]*?applyOrdinaryRequiredBodyRepairs[\s\S]*?if\(!repairedCurrent&&archive\?\.completedFramePages/u);
 });
 
 test('immediate current visual verification catches exact fifteenth old duration and deep-clean source roles before page persistence',async()=>{
@@ -84,4 +85,10 @@ test('immediate current visual verification catches exact fifteenth old duration
  const targets=[projectRequiredTerminology(source,old,terms,{nativePageLines:body.lines}),projectRequiredTerminology(source2,old2,terms,{nativePageLines:body.lines})];assert.match(targets[0],/> 4 小時/u);assert.match(targets[1],/2 小時/u);assert.doesNotMatch(targets.join(''),/hours/u);
  const b={...body,result:[targets[0],'',targets[1]]},fresh={...frame,rows:[{...frame.rows[0],translation:targets[0]},{...frame.rows[1],translation:targets[1]}]};assert.deepEqual(inspectOrdinaryVisualPage({page:1,frame:fresh,body:b,image,terms}).evidence.bodyRequiredReadingCorrections,[]);
  const f31=packs.find(p=>p.id==='foamtec-31').body[0],b31={...f31,result:f31.result.slice(),unresolved:f31.unresolved.slice()};b31.result[5]='超級乾淨';b31.unresolved[5]=false;const row={rowId:5,source:b31.lines[5],translation:b31.result[5],boxes:[[1,1,20,20]]},f31frame={page:1,current:()=>true,overflow:[],layout:[],rows:[row]};assert.ok(inspectOrdinaryVisualPage({page:1,frame:f31frame,body:b31,image,terms}).evidence.bodyRequiredReadingCorrections.includes(5));const newer={...b31,result:b31.result.slice()};newer.result[5]='深度清潔';assert.ok(!inspectOrdinaryVisualPage({page:1,frame:{...f31frame,rows:[{...row,translation:'深度清潔'}]},body:newer,image,terms}).evidence.bodyRequiredReadingCorrections.includes(5));
+});
+
+test('ordinary current terminology is planned before first page paint, repairs only proved differing sources and preserves custom/unknown rows',async()=>{
+ const {ordinaryRequiredBodyRepairPlan}=await import('../src/ordinary-visual-completion.mjs');const terms=new Map();
+ const body={lines:['3 HOURS','WASTE ACCUMULATED','WASTE ACCUMULATED','Use 5 mm.'],result:['3 HOURS','廢棄物已濫用','廢棄物已濫用','使用 5 mm。'],unresolved:[false,false,true,false]};
+ const plan=ordinaryRequiredBodyRepairPlan({body,terms});assert.deepEqual(plan.map(x=>[x.ordinal,x.target]),[[1,'累積的廢棄物']]);assert.deepEqual(ordinaryRequiredBodyRepairPlan({body,terms,blocked:(s,i)=>i===1}),[]);assert.equal(body.result[1],'廢棄物已濫用');
 });

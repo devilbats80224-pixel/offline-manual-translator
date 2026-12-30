@@ -2,6 +2,9 @@
 // owners. The captured original pack and whole-document skeleton/archives
 // remain immutable. This is not native source, paint, learning or Save authority.
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import outlinePin from './exact-authored-outline-source-pin.json' with {type:'json'};
+import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {nativeAuthoredOutlinePrefixes} from './native-outline-prefix.mjs';
 import clockPin from './exact-authored-clock-source-pin.json' with {type:'json'};
 import {isPdfAuthoredAdjacentClock} from './pdf-grouping.mjs';
 import supplierPins from './exact-authored-supplier-source-pins.json' with {type:'json'};
@@ -9,7 +12,7 @@ import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenan
 import temperaturePins from './exact-authored-temperature-range-pins.json' with {type:'json'};
 import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
 import {nativeLineSourceProjection,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage} from './native-item-ownership.mjs';
-import {readNativeRecoveredLegacyOwnerMap,readNativePreSopHeadingOwnerMap,readNativePreClockOwnerMap} from './native-page-text.mjs';
+import {readNativeRecoveredLegacyOwnerMap,readNativePreSopHeadingOwnerMap,readNativePreClockOwnerMap,readNativePreOutlineOwnerMap,readNativePreOutlineRawLease} from './native-page-text.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const pins=[
  {edition:'e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3',identity:'0864348a288f0ec17afa224e7e00eb60b0a8893b84d012264f9d1dfeef291394',bytes:1433086,page:5,count:9,oldPage:'d967cc8ac8baa06f1f428cbdb1e265300f09e51f92bbc18af3b50428a7224e3e',oldSkeleton:'2e60e165b8ae4c97ecb3207568001c0f2965614e82032548b196f9c2b96bf214',oldSource:'87191298c54f1424b167000914e60ff55787f1276b6cfcd615ccfae1f3ed6350',currentSource:'fed6d3a3367f3fdc6fa1a215d83bd4c9e0aea18f90d9cc492ff386d7a67b6b2e',ordinal:5,oldCount:13,rawCount:48,rawGraph:'72eee8422f6ba42ae8d84f76b6023e7f35b51bcabfab6f5af68cd4c27ee4dac1',oldOwners:[[12,14,16,17]],owner:[12,14,16,17,18],tail:{str:'& 16)',transform:[12,0,0,12,126,662.2199999999999],width:29.559600000000035,height:12},oldTargets:['持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件 其餘區域（見圖 14、15）。'],target:'持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件其餘區域（見圖 14、15、16）。'},
@@ -19,7 +22,7 @@ const pins=[
  {"edition":"fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f","identity":"eeef45b1c54e55e1d2bdc76078497122e48cb0b0cce0c656fff8b44c4eb90de3","bytes":342075,"page":3,"count":4,"oldPage":"79b0c1cf725a2eda756a03be4fa2637212a96904a2307f644490f421c32ecf06","oldSkeleton":"78e7ba36a39a76614fadd2ae148af63abf71917776ef660cea72e2eb60b52504","oldSource":"20108e1e1a624631a94d045338ce4cc46c048eb2e986b6dae43a51b54aa706cf","currentSource":"728f9be1b461c84c2928584e6ccd230c06fa319024f9af01a8a2e1257ad5c045","ordinal":10,"oldCount":20,"rawCount":102,"rawGraph":"049713248445fa26469608549c4392a4513546c6078940507517a01a3d013102","oldOwners":[[31,32,33,34],[35]],"owner":[31,32,33,34,35],"tail":{"str":"DEFECTS","transform":[11.2898,0,0,11.2898,280.08073254,447.83919768000004],"width":50.5037913199999,"height":11.2898},"tailBoxWidth":50.50379131999989,"oldTargets":["在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒的關鍵步驟。","防禦"],"target":"在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒缺陷的關鍵步驟。"}
 ];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),digest=a=>sha(JSON.stringify(a));
-const allPins=[...pins,...temperaturePins,...supplierPins,clockPin];
+const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
 export const exactAuthoredTailPages=edition=>allPins.filter(p=>p.edition===edition).map(p=>p.page);
 export function hasExactAuthoredTailVariant(edition,page){return !!selected(edition,page);}
@@ -28,7 +31,9 @@ export function hasExactAuthoredTailVariant(edition,page){return !!selected(edit
 export function readExactAuthoredTailVariant(pack,page){
  try{
   const p=selected(pack?.rawSHA,page);if(!p||pack.edition!==p.identity||pack.rawBytes!==p.bytes||pack.pages!==p.count||pack.nativeSkeletonSHA!==p.oldSkeleton||pack.paintAuthority!==false||pack.automaticStore!==false)return null;
-  const old=pack.nativeSkeleton?.[p.page-1],body=pack.body?.[p.page-1],n=p.ordinal,d=p.oldOwners.length;
+  const old=pack.nativeSkeleton?.[p.page-1],body=pack.body?.[p.page-1];
+  if(p.schema==='exact-authored-outline-source-v1')return effectiveOutlineVariant(p,old,body);
+  const n=p.ordinal,d=p.oldOwners.length;
   if(!old||!body||old.p!==p.page||old.label!==body.label||digest(old)!==p.oldPage||digest(body.lines)!==p.oldSource||old.units.length!==p.oldCount||!same(old.units.map(u=>u.orig),body.lines)||old.units.some(u=>u.orig!==u.text)||!Array.isArray(body.unresolved)||body.unresolved.length!==p.oldCount||!same(body.result.slice(n,n+d),p.oldTargets)||body.unresolved.slice(n,n+d).some(Boolean))return null;
   const section=structuredClone(old),next=structuredClone(body),u=section.units[n],last=u.boxes.at(-1);
   if(p.split){
@@ -74,11 +79,66 @@ export function readExactAuthoredTailVariant(pack,page){
   return Object.freeze({page:p.page,section,body:next,sourceOnly:true,semanticApproved:false,paintAuthority:false,automaticStore:false,saveAuthority:false});
  }catch{return null;}
 }
+// Restore only the two independently recovered numeric prefix members of
+// this exact original page. Every untouched original unit/target and the
+// historical skeleton remain byte-identical. Not an original owner proof.
+function effectiveOutlineVariant(p,old,body){
+ try{
+  if(!old||!body||old.p!==p.page||old.label!==body.label||digest(old)!==p.oldPage||digest(body.lines)!==p.oldSource||old.units.length!==p.oldCount||
+     !same(old.units.map(u=>u.orig),body.lines)||old.units.some(u=>u.orig!==u.text)||!Array.isArray(body.unresolved)||body.unresolved.length!==p.oldCount)return null;
+  const section=structuredClone(old),next=structuredClone(body);
+  for(const m of p.members){
+   const n=m.ordinal,u=section.units[n],b=u?.boxes?.[0],style=b?.styleRuns?.[0],font=style?.fontName;
+   if(!font||body.lines[n]!==m.oldSource||body.result[n]!==m.oldTarget||body.unresolved[n]!==m.oldUnresolved||u.orig!==m.oldSource||!b||b.noOverlay||b.text!==m.first.str||b.orig!==b.text||
+      b.styleRuns.length!==1||style.text!==m.first.str||style.x!==m.first.transform[4]||style.y!==m.first.transform[5]||style.w!==m.first.width||b.h!==m.first.height||
+      !same(m.owner.slice(1),m.oldOwner)||!same(m.lineOwner,m.owner.slice(0,2)))return null;
+   const runs=[m.prefix,m.first].map(r=>({...r,fontName:font})),physical=nativeLineSourceProjection(runs);
+   if(!physical||physical.text!==m.prefix.str+' '+m.first.str)return null;
+   u.boxes[0]={...physical,noOverlay:false,styleRuns:runs.map(r=>({text:r.str,fontName:font,x:r.transform[4],y:r.transform[5],w:r.width})),tr:null};
+   u.orig=u.text=m.prefix.str+' '+m.oldSource;next.lines[n]=u.orig;next.result[n]=m.target;next.unresolved[n]=false;
+   if(u.orig!==m.source||!printedNumericInvariant(u.orig,m.target).exact)return null;
+  }
+  if(!Array.isArray(p.amendments)||p.amendments.some(a=>!Number.isSafeInteger(a.ordinal)||p.members.some(m=>m.ordinal===a.ordinal)||body.lines[a.ordinal]!==a.source||body.result[a.ordinal]!==a.oldTarget||body.unresolved[a.ordinal]!==a.oldUnresolved||next.lines[a.ordinal]!==a.source||readApprovedDomainRelation(a.source,next.lines)!==a.target||!printedNumericInvariant(a.source,a.target).exact))return null;
+  for(const a of p.amendments){next.result[a.ordinal]=a.target;next.unresolved[a.ordinal]=false;}
+  if(digest(next.lines)!==p.currentSource||!same(section.units.map(u=>u.orig),next.lines))return null;
+  return Object.freeze({page:p.page,section,body:next,sourceOnly:true,semanticApproved:false,paintAuthority:false,automaticStore:false,saveAuthority:false});
+ }catch{return null;}
+}
+function verifyOutlineVariant(p,raw,section,previous=null){
+ try{
+  const legacy=previous??readNativePreOutlineOwnerMap(raw,section),actual=nativeItemOwnershipForPage(section),old=legacy&&nativeItemOwnershipForPage(legacy.legacy),prefixes=nativeAuthoredOutlinePrefixes(raw.items),changed=new Set(p.members.map(m=>m.ordinal)),owners=new Set(p.members.flatMap(m=>m.owner)),strip=({fontName,...v})=>v;
+  if(!legacy?.current()||!actual||!old||digest(legacy.legacy.units.map(u=>u.orig))!==p.oldSource||legacy.legacy.units.length!==section.units.length||prefixes.size!==p.members.length)return false;
+  for(const m of p.members){
+   const [a,b]=m.owner,q=raw.items[a],space=raw.items[a+1],r=raw.items[b];
+   if(prefixes.get(b)!==a||!q||!space||!r||q.fontName!==r.fontName||q.fontName!==space.fontName||!same(strip(q),m.prefix)||!same(strip(space),m.between)||!same(strip(r),m.first)||
+      !same(old.rows[m.ordinal]?.indices,m.oldOwner)||!same(actual.rows[m.ordinal]?.indices,m.owner)||!same(nativeOwnedLineIndicesForPage(section,m.ordinal,raw)?.[0],m.lineOwner)||legacy.map([m.ordinal])!==null)return false;
+  }
+  return actual.rows.every((r,i)=>changed.has(i)||!r?.indices.some(n=>owners.has(n)))&&legacy.legacy.units.every((_,i)=>changed.has(i)||same(legacy.map([i]),[i]))&&legacy.current();
+ }catch{return false;}
+}
+// The zero-raster source review may survive a recovered native outline
+// only through the exact old/new authored owner map of this real parser
+// extraction. Keep the old review fingerprint and recovered proof separate.
+export function captureCurrentAuthoredOutlineSource({edition,page,section}={}){
+ try{
+  const p=selected(edition,page),lease=readNativePreOutlineRawLease(section),raw=lease?.raw;
+  if(!p||p.schema!=='exact-authored-outline-source-v1'||p.page!==page||section?.p!==page||!raw||raw.items.length!==p.rawCount||digest(raw.items.map(x=>[x.str,x.transform,x.width,x.height,x.dir,x.hasEOL]))!==p.rawGraph)return null;
+  const legacy=readNativePreOutlineOwnerMap(raw,section);
+  if(!legacy||!verifyOutlineVariant(p,raw,section,legacy))return null;
+  let valid=true;const current=()=>{try{
+   if(!valid||!lease.current()||!legacy.current()||digest(section.units.map(u=>u.orig))!==p.currentSource||section.units.some(u=>u.orig!==u.text))return valid=false;
+   const rows=nativeItemOwnershipForPage(section)?.rows;
+   return valid=!!rows&&p.members.every(m=>same(rows[m.ordinal]?.indices,m.owner)&&same(nativeOwnedLineIndicesForPage(section,m.ordinal,raw)?.[0],m.lineOwner));
+  }catch{return valid=false;}};
+  return current()?Object.freeze({oldSourceSHA:p.oldSource,currentSourceSHA:p.currentSource,sourceOnly:true,paintAuthority:false,saveAuthority:false,current}):null;
+ }catch{return null;}
+}
 // Optional exact actual hydration check: rely on the real extractor's
 // native raw-object custody, not arbitrary geometry or caller strings.
 export function verifyCurrentAuthoredTailVariant({edition,page,raw,section}={}){
  try{
   const p=selected(edition,page);if(!p||p.page!==page||section?.p!==page||raw?.items?.length!==p.rawCount||digest(raw.items.map(x=>[x.str,x.transform,x.width,x.height,x.dir,x.hasEOL]))!==p.rawGraph||digest(section.units.map(u=>u.orig))!==p.currentSource||section.units.some(u=>u.orig!==u.text))return false;
+  if(p.schema==='exact-authored-outline-source-v1')return verifyOutlineVariant(p,raw,section);
   const legacy=(p.inlineClock?readNativePreClockOwnerMap:p.split?readNativePreSopHeadingOwnerMap:readNativeRecoveredLegacyOwnerMap)(raw,section),actual=nativeItemOwnershipForPage(section),previous=legacy&&nativeItemOwnershipForPage(legacy.legacy),n=p.ordinal,d=p.oldOwners.length;
   if(p.split){
    const q=p.split,heading=raw.items[q.owners[1][0]],first=raw.items[q.owners[0][0]];

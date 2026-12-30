@@ -58,3 +58,26 @@ test('the actual PM kit label retains its complete source role and exact identif
  assert.equal(projectRequiredTerminology('P/N: HT4500-VARPC1','料號：HT4500-VARPC1'),'料號：HT4500-VARPC1');
  assert.equal(projectRequiredTerminology('PM Kit P/N: HT4500-VARPC1','料號：HT4500-WRONG'),'料號：HT4500-WRONG');
 });
+
+test('actual embedded diamond grade product retains adjacent N Grit, exact product and translated material',()=>{
+ const pack=JSON.parse(readFileSync(new URL('../src/public-draft-result-pack.json',import.meta.url),'utf8'));
+ const rows=[['foamtec-12',4,6],['foamtec-12',5,10],['foamtec-21',6,13]];
+ for(const [id,page,i] of rows){
+  const b=pack.find(d=>d.id===id).body[page-1],s=b.lines[i],old=b.result[i];
+  let expected=old.replace(/(\d+) Diamond Grit (Scrub(?:PAD|TIP)[®™]?) (鑽石)?研磨/u,'$1 Grit $2 鑽石研磨');
+  assert.notEqual(expected,old);assert.equal(projectRequiredTerminology(s,old),expected);
+  assert.ok(printedNumericInvariant(s,expected).exact);
+ }
+ const b=pack.find(d=>d.id==='foamtec-12').body[4],s=b.lines[12];
+ const current='將 HT4536DW-1 360 Diamond Grit ScrubBELT™ 鑽石研磨帶裝上 FTPEN-1 腔室細部清潔工具（ScrubWRIGHT™ 研磨筆），並以與 Diamond ScrubPAD 鑽石研磨墊相同的方式刷洗加熱器邊緣。（見圖 12）';
+ const expected=current.replace('360 Diamond Grit','360 Grit');
+ assert.equal(projectRequiredTerminology(s,current),expected);
+ assert.ok(printedNumericInvariant(s,expected).exact);
+ assert.equal(projectRequiredTerminology(s,current.replace('360 Diamond Grit','800 Diamond Grit')),current.replace('360 Diamond Grit','800 Diamond Grit'));
+ assert.equal(projectRequiredTerminology(s,current.replace('ScrubBELT™ 鑽石','ScrubBELT® 鑽石')),current.replace('ScrubBELT™ 鑽石','ScrubBELT® 鑽石'));
+ assert.equal(projectRequiredTerminology(s,current.replace('HT4536DW-1','HT4536DW-2')),current.replace('HT4536DW-1','HT4536DW-2'));
+ assert.equal(projectRequiredTerminology(s,current,{userKeys:new Set(['diamond grit'])}),current);
+ const canonical=b.result[12].replace('360 號','360 Grit ');assert.equal(projectRequiredTerminology(s,canonical),canonical);
+ const grade=pack.find(d=>d.id==='foamtec-06').body[3];for(const i of [12,13])assert.equal(projectRequiredTerminology(grade.lines[i],grade.result[i]),grade.lines[i].replace(' Diamond Grit',' Grit 鑽石磨粒'));
+ const range=pack.find(d=>d.id==='foamtec-35').body[0];assert.equal(projectRequiredTerminology(range.lines[28],range.result[28]),range.result[28]);
+});

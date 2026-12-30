@@ -21,7 +21,7 @@ test('exact raw draft reads current terminology before geometry, holding the old
 test('actual other exact-edition draft reading may appear before lazy geometry even without a cached frame, never as a live native/Save frame',async()=>{
  const {readEarlyBundledDraft,readBundledNativeSkeleton}=await import('../src/reviewed-results-pack.mjs');
  for(const p of packs.filter(p=>p.allowReadingOnly)){
-  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(p.id==='mit-lam-rainbow')assert.equal(early.frame.placementIncomplete,true);else {assert.equal(early.frame,null);if(p.id==='foamtec-15'){const {default:frames}=await import('../src/public-draft-first-preview.mjs');assert.ok(p.sourceVisualReviewAmendment.pages.some(r=>r.page===1));assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.schema==='public-draft-first-preview-v1'&&f.placementIncomplete===true&&f.paintAuthority===false),'old incomplete bitmap retained but not reused after exact native-only figure correction');}const accepted={'foamtec-13':[1,2,3,4,5,6],'foamtec-02':[3],'foamtec-03':[4,7,8,9],'foamtec-09':[2,3]};if(accepted[p.id])assert.deepEqual(early.completedFramePages,accepted[p.id]);}assert.equal(early.paintAuthority,false);if(p.id==='asml-cornell-job-programming'){const {default:frames}=await import('../src/public-draft-first-preview.mjs');assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.paintAuthority===false),'prior actual image preserved but not relabelled after reading correction');}
+  const a={sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe},early=readEarlyBundledDraft(a);assert.ok(early);if(p.id==='mit-lam-rainbow')assert.equal(early.frame.placementIncomplete,true);else {assert.equal(early.frame,null);if(p.id==='foamtec-15'){const {default:frames}=await import('../src/public-draft-first-preview.mjs');assert.ok(p.sourceVisualReviewAmendment.pages.some(r=>r.page===1));assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.schema==='public-draft-first-preview-v1'&&f.placementIncomplete===true&&f.paintAuthority===false),'old incomplete bitmap retained but not reused after exact native-only figure correction');}const accepted={'foamtec-13':[1,2,3,4,5,6],'foamtec-02':[3,4],'foamtec-03':[4,7,8,9],'foamtec-09':[1,2,3]};if(accepted[p.id])assert.deepEqual(early.completedFramePages,accepted[p.id]);}assert.equal(early.paintAuthority,false);if(p.id==='asml-cornell-job-programming'){const {default:frames}=await import('../src/public-draft-first-preview.mjs');assert.ok(frames.some(f=>f.edition===p.rawSHA&&f.paintAuthority===false),'prior actual image preserved but not relabelled after reading correction');}
   const skeleton=await readBundledNativeSkeleton(early.lazySource,a);assert.equal(skeleton.sections.length,p.pages);
   assert.equal(await readBundledNativeSkeleton({},a),null);assert.equal(await readBundledNativeSkeleton(early.lazySource,{...a,sha:'0'.repeat(64)}),null);
   const sections=skeleton.sections;const origin=verifiedCanonicalPublicSourceOrigin(p.rawSHA,p.rawBytes,p.pages);
@@ -139,4 +139,27 @@ test('Fo11 real single logo XObject preserves three visible source bands and ret
  assert.ok(page.sourceVisualReadings.every(x=>x.placement==='reading-only'));assert.equal(a.paintAuthority,false);assert.equal(a.saveAuthority,false);
  assert.equal(readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}).frame,null);
  for(const change of [q=>q.images[0].result[0]='其他品牌',q=>q.images[0].imageReview.unplaced=0,q=>q.sourceVisualReviewAmendment.pages[0].sourceVisualReadings[0].pixelBox[0]++,q=>q.sourceVisualReviewAmendment.pages[0].rows[7].native[0].ordinal=24,q=>q.sourceVisualReviewAmendment.paintAuthority=true]){const q=structuredClone(p);change(q);assert.equal(validateInstalledVisualSourceReview(q),false);}
+});
+
+test('actual Cornell nine same-interface toolbar crops repair the installed reading only, preserving literal commands and placement holds', async()=>{
+ const {readCurrentSourceScreenToolbarCatalogue,projectCurrentSourceScreenToolbar}=await import('../src/current-source-screen-toolbar.mjs');
+ const {readEarlyBundledDraft,validateInstalledPartialVisualSourceReview,validateInstalledImageReadingCorrections}=await import('../src/reviewed-results-pack.mjs');
+ const p=packs.find(r=>r.id==='asml-cornell-job-programming'),old=structuredClone(p),catalogue=readCurrentSourceScreenToolbarCatalogue(p.rawSHA);
+ assert.equal(catalogue.length,9);assert.equal(catalogue.filter(r=>r.oldUnresolved).length,7);
+ assert.ok(validateInstalledPartialVisualSourceReview(p));assert.ok(validateInstalledImageReadingCorrections(p));
+ const v=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});assert.ok(v);
+ for(const q of catalogue){
+  const prior=p.images[q.page-1],row=v.images[q.page-1],i=q.ordinal;
+  assert.equal(row.lines[i],q.source);assert.equal(row.result[i],q.target);assert.equal(row.unresolved[i],false);
+  assert.ok(q.target.includes('Cmd Hdl｜Mat Hdl'));assert.ok(q.target.includes(q.page===2?'取消':'離開'));
+  assert.equal(row.imageReview.unplaced,prior.imageReview.unplaced+Number(q.oldUnresolved));
+  assert.equal(row.imageReview.untranslated,prior.imageReview.untranslated-Number(q.oldUnresolved));
+  assert.equal(row.imageReview.uncertain,prior.imageReview.uncertain);assert.equal(row.imageReview.graphicSourceUnknown,prior.imageReview.graphicSourceUnknown);
+  assert.ok(!row.labelBoxes?.length&&!row.publicImageSourceReadings?.length);
+  assert.equal(q.paintAuthority,false);assert.equal(q.saveAuthority,false);
+  for(let n=0;n<prior.lines.length;n++)if(n!==i){assert.equal(row.lines[n],prior.lines[n]);assert.equal(row.result[n],prior.result[n]);assert.equal(row.unresolved[n],prior.unresolved[n]);}
+ }
+ assert.equal(v.automaticStore,false);assert.equal(v.paintAuthority,false);assert.deepEqual(p,old);
+ for(const mutate of [x=>x.rawSHA='0'.repeat(64),x=>x.captureSHA='0'.repeat(64),x=>x.paintAuthority=true]){const bad=structuredClone(p);mutate(bad);assert.equal(projectCurrentSourceScreenToolbar(bad),bad.images);}
+ for(const mutate of [x=>x.images[4].lines[1]='other',x=>x.images[4].result[1]='other',x=>x.images[4].unresolved[1]=false,x=>x.images[4].labelBoxes=[{i:1,box:[0,0,1,1],figure:[0,0,2,2]}]]){const bad=structuredClone(p);mutate(bad);assert.equal(projectCurrentSourceScreenToolbar(bad)[4],bad.images[4]);}
 });

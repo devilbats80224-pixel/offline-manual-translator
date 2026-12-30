@@ -10,7 +10,7 @@ import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-previe
 import {retainedDraftOverridePlan,captureRetainedDamagedSourceDraftPlan} from './retained-draft-local-overrides.mjs';
 import {prepareBundledHistoricalDraftPage} from './public-historical-draft-reading.mjs';
 import {createAdaptivePageWorkController,nativePageWorkCost} from './bounded-page-work.mjs';
-import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence} from './ordinary-visual-completion.mjs';
+import {runSharedOrdinaryVisualCompletion,inspectOrdinaryVisualPage,ordinaryVisualPartialEvidence,ordinaryVisualStageEvidence,appendOrdinaryVisualStageEvidence,ordinaryRequiredBodyRepairPlan,applyOrdinaryRequiredBodyRepairs} from './ordinary-visual-completion.mjs';
 import {resolveOrdinaryArchiveMountRoute,canMountCompletedArchiveBeforeNativeHydration} from './ordinary-archive-mount-route.mjs';
 import {createCurrentOrdinaryArchiveReader,commitCurrentOrdinaryArchiveFrame} from './ordinary-current-archive-reader.mjs';
 import {ordinaryVisualTerminalSummary,ordinaryEarlyMaterializationHold,earlyArchiveSourceHoldReason,restoreEarlyArchiveOnCurrentParser,createCanonicalPublisherCapture} from './ordinary-terminal-page-capture.mjs';
@@ -980,13 +980,22 @@ async function drainSharedOrdinaryVisualCompletion(){
     const {j,doc,q,stable,live,history,archive,stageEvidence}=item.entry,page=item.page;
     if(!live())return null;
     if(ordinarySelectedPrimaryHeld(j,page)){stageEvidence.set(page,[{stage:'primary-source-held',elapsedMs:0}]);return null;}
-    if(archive?.completedFramePages?.includes(page)){
+    // Repair an independently required current source reading *before* any
+    // current paint/history lease. Unchanged prior pages take the old fast
+    // archive path without parsing or re-rendering. Hydration may itself
+    // install the exact current correction, so recheck only this page.
+    let repairedCurrent=0;const preflightTerms=termsFor(j),preflightScope=memoryScopeFor(j),preflightExact=fileCorrectionScope(scopeFor(j),doc.fileDigest),blockedRequired=(source,i)=>sourceConflictFor(source,j.docConsumables,preflightTerms)||findScopedCorrection(corrections,preflightScope,source)!==null||findScopedCorrection(corrections,preflightExact,source)!==null||reviewedMemoryOverridePresent(activePrivateEntriesFor(j),preflightScope,preflightExact,source);
+    if(ordinaryRequiredBodyRepairPlan({body:j.sections[page-1],terms:preflightTerms,blocked:blockedRequired}).length){
+     if(!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent())return null;
+     repairedCurrent=applyOrdinaryRequiredBodyRepairs({body:j.sections[page-1],section:doc.sections[page-1],terms:preflightTerms,blocked:blockedRequired,current:()=>live()&&workCurrent()}).length;
+    }
+    if(!repairedCurrent&&archive?.completedFramePages?.includes(page)){
      const f=await currentOrdinaryArchiveReader.read(j,page,{current:()=>live()&&workCurrent()});
      if(f?.current()&&workCurrent())return f;
     }
-    const old=await history?.read(page);if(old?.current()&&workCurrent())return old;
+    const old=!repairedCurrent&&await history?.read(page);if(old?.current()&&workCurrent())return old;
     if(!await ensureOrdinaryVisualSource(j,doc,page)||!live()||!workCurrent())return null;
-    const pageStart=performance.now(),stages=[];stageEvidence.set(page,stages);let lastPublished=-Infinity;
+    const pageStart=performance.now(),stages=repairedCurrent?[{stage:'ordinary-current-reading-repaired',elapsedMs:0}]:[];stageEvidence.set(page,stages);let lastPublished=-Infinity;
     const observe=entry=>{if(!entry)return;appendOrdinaryVisualStageEvidence(stages,entry);if(entry.elapsedMs-lastPublished>=500||entry.stage.endsWith('-end')){lastPublished=entry.elapsedMs;const tab=[...$('queue').querySelectorAll('.doc-tab')].find(b=>b.dataset.job===j.id);if(tab)tab.dataset.visualActivePhase=JSON.stringify({page,...entry});}};
     observe({stage:'owner-cover-start',elapsedMs:0});const cover=prepareOrdinaryAdaptivePreviewCover(j,page,surface);observe({stage:'owner-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});
     const damagedCover=prepareReviewedDamagedExportCover(j,page);observe({stage:'damaged-cover-end',elapsedMs:Math.round(performance.now()-pageStart)});

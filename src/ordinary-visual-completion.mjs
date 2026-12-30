@@ -7,6 +7,8 @@ import {approvedBrandTerm,acceptsApprovedBrandText} from './approved-consumable-
 import {conditionScreen} from './whole-source-operational-screen.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from './public-embedded-image-draft-reading.mjs';
+import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {boundedSourceSHA256 as sourceHash} from './bounded-source-sha.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -30,6 +32,30 @@ export async function runOrdinaryVisualCompletion({pages,controller,costAt,captu
   }
  }finally{await Promise.allSettled(pending.values());}
  return {results,peak,stopped:!live()};
+}
+// Plan once before painting a page. This is an already approved source-
+// qualified projector, not a new provider or a target text equality rule.
+// No source parse is needed for unchanged pages. Unknown and explicit local
+// corrections are never promoted by this planning pass.
+export function ordinaryRequiredBodyRepairPlan({body,terms,blocked=()=>false}={}){
+ try{if(!(terms instanceof Map)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||body.lines.length!==body.result.length||body.lines.length!==body.unresolved.length)return [];
+  const changes=[];for(const [ordinal,source] of body.lines.entries()){const oldTarget=body.result[ordinal];if(body.unresolved[ordinal]!==false||typeof source!=='string'||typeof oldTarget!=='string'||!/\p{Script=Han}/u.test(oldTarget))continue;
+   const target=projectRequiredTerminology(source,oldTarget,terms,{nativePageLines:body.lines,retainHeldReading:true});if(typeof target!=='string'||target===oldTarget||!/\p{Script=Han}/u.test(target)||blocked(source,ordinal)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||translationIssues(source,target,true).some(i=>!translationIssues(source,oldTarget,true).includes(i)))continue;changes.push(Object.freeze({ordinal,source,oldTarget,target}));
+  }return changes;
+ }catch{return [];}
+}
+// The commit uses actual page-owned native extraction, not a stored target
+// or a stale historical frame. Only this page changes before its independent
+// paint-generation lease; other concurrent pages remain current. Do not
+// create a strict/native placement approval or change unknown fragments.
+export function applyOrdinaryRequiredBodyRepairs({body,section,terms,current,blocked=()=>false}={}){
+ try{if(typeof current!=='function'||!current()||!section||!Array.isArray(section.units)||section.units.length!==body?.lines?.length)return [];
+  const plan=ordinaryRequiredBodyRepairPlan({body,terms,blocked});if(!plan.length)return [];const owners=nativeItemOwnershipForPage(section);if(!owners)return [];
+  const committed=[];for(const r of plan){const i=r.ordinal,u=section.units[i],owner=owners.rows[i],value=u?.tr;if(!current()||blocked(r.source,i)||owner?.role!=='native-extraction-source-items-only'||owner.sourceSHA!==sourceHash(r.source)||!owner.indices.length||u.orig!==r.source||u.text!==r.source||!u.boxes?.length||u.boxes.some(b=>b.noOverlay)||body.lines[i]!==r.source||body.result[i]!==r.oldTarget||body.unresolved[i]!==false||Object.getOwnPropertyDescriptor(body.result,String(i))?.writable!==true||value!=null&&value!==r.oldTarget&&value!==r.target)continue;
+   const nativeChange=value===r.oldTarget&&Object.getOwnPropertyDescriptor(u,'tr')?.writable===true;if(value===r.oldTarget&&!nativeChange)continue;
+   body.result[i]=r.target;if(nativeChange)u.tr=r.target;committed.push(Object.freeze({ordinal:i,sourceSHA:owner.sourceSHA,targetSHA:sourceHash(r.target)}));
+  }return committed;
+ }catch{return [];}
 }
 // Only genuine captured region search rows are supplied by the current frame.
 // Exact joined members may represent a single translated paragraph. Reject
@@ -223,14 +249,14 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  if(typeof stage!=='string'||!Number.isFinite(elapsedMs))return null;
  const known=/^ui-layout-(?:enter|host-admitted|legacy-start|legacy-end|native-deferred|admission-end|compose-start|original-ready|ordinary-start|ordinary-end|compose-end|damaged-prepare-start|damaged-prepare-end|damaged-merge-start|damaged-merge-end)$/u;
  // Accept only closed categories; do not copy adaptive diagnostic payloads.
- const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:native-carrier-deferred|progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
+ const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:current-reading-repaired|native-carrier-deferred|progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
  const group=/^(?:selected-label-group|recovered-group|complete-supplement)-(?:source-ready|source-held|local-render-start|local-render-end|natural-fit-held|prepared|reading-held|crop-held|roles-held|uniform-role-held|source-host-held|lanes-held|current-held|target-held|exception-held|committed)$/u;
  const ownerAttempt=/^ordinary-owner-[0-9]{1,4}-(?:attempted|no-path|local-attempted|bom-attempted)$/u;
  // Exact existing refusal stages are necessary to distinguish real source
  // ownership, authored ink, fit and host protection. No diagnostic payload
  // or arbitrary stage text is copied into page evidence.
  const bom=/^ui-layout-ordinary-bom-(?:group-eligible|fit-current|fit-held|held-(?:source|link|geometry|separator|anchor|blocker|right|dimensions|white|fit|target|stamp|exception))$/u;
- const multiline=/^local-multiline-(?:source-lines-current|natural-target-current|numbered-procedure-role-current|flexible-authored-current|selected-omission-(?:source-current|(?:local-outside|opacity|protected-backing|host-selected-current|source-coverage)-held)|(?:semantic|viewport|trace|source-height|raw-line|show-match|show-identity|source-current|marks|foreign-geometry|authored-roles|authored-alias|crop-geometry|local-original|local-clean|recorded-source-current|mounted-source|target-fit|target-current|target-backing|host-current|prior-overlap|host-protection|exception)-held|committed)$/u;
+ const multiline=/^local-multiline-(?:shared-selected-clean-current|source-lines-current|natural-target-current|numbered-procedure-role-current|flexible-authored-current|selected-omission-(?:source-current|(?:local-outside|opacity|protected-backing|host-selected-current|source-coverage)-held)|(?:semantic|viewport|trace|source-height|raw-line|show-match|show-identity|source-current|marks|foreign-geometry|authored-roles|authored-alias|crop-geometry|local-original|local-clean|recorded-source-current|mounted-source|target-fit|target-current|target-backing|host-current|prior-overlap|host-protection|exception)-held|committed)$/u;
  const fast=/^ordinary-fast-(?:(?:input|owner|owner-current|source-page|source-compatible-cohort|source-trace|source-owner|source-line|source-show|source-order|source-link-overlap|source-marks|source-graphics|source-protection|source-roles|source-ink|target-fit)-held|source-ready|target-ready|committed)$/u;
  const category=isOrdinaryAdjacentArtworkStage(stage)||known.test(stage)||local.test(stage)||group.test(stage)||ownerAttempt.test(stage)||bom.test(stage)||multiline.test(stage)||fast.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;

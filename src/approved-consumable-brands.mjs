@@ -59,7 +59,8 @@ export function readApprovedBrandText(source) {
 
 
 // This specific list carries four independently recognized material roles.
-// The name here is a printed literal, not a catalog spelling to normalize.
+// Printed consumable marks stay literal; the explicit supplier-product role
+// uses the owner-approved company name, not a trademark/model rewrite.
 export function verifiedConsumableMaterialList(source){
  const match=source?.trim().match(/^(Scotch[-‑– ]?Brite[®™]?),\s*DI water,\s*wipers(?:,)?\s+and\s+IPA$/iu);
  if(match){
@@ -69,7 +70,7 @@ export function verifiedConsumableMaterialList(source){
  }
  const branded=source?.trim().match(/^(Foamtec) products,\s*DI water,\s*(MiraWIPES?[®™]?)\s*,?\s+and\s+IPA$/iu);
  if(!branded)return null;
- const material=branded[1]+' 產品、去離子水、'+branded[2]+' 高纖無塵布、';
+ const material='豐美國際產品、去離子水、'+branded[2]+' 高纖無塵布、';
  return {full:material+'異丙醇（IPA）',compact:material+'IPA'};
 }
 

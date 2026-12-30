@@ -1,3 +1,4 @@
+import {projectCurrentSourceScreenToolbar} from './current-source-screen-toolbar.mjs';
 import {hasExactAuthoredTailVariant,readExactAuthoredTailVariant,exactAuthoredTailPages} from './exact-authored-tail-variant.mjs';
 import {readRetainedGraphicSearchRows} from './retained-graphic-search.mjs';
 import {readRetainedSearchablePage,readRetainedSearchableFrameProof} from './retained-searchable-archive.mjs';
@@ -274,7 +275,7 @@ function installedTailVariants(pack){
  return installedAuthoredTailVariants.get(pack);
 }
 const editableInstalledReceipt=(pack,kind)=>{
- const rows=readReceipt(pack[kind]);if(kind==='body')for(const variant of installedTailVariants(pack))rows[variant.page-1]=readReceipt([variant.body])[0];
+ const rows=readReceipt(kind==='images'&&privateInstalledPacks.has(pack)?projectCurrentSourceScreenToolbar(pack):pack[kind]);if(kind==='body')for(const variant of installedTailVariants(pack))rows[variant.page-1]=readReceipt([variant.body])[0];
  return privateInstalledPacks.has(pack)?structuredClone(rows):rows;
 };
 
@@ -428,7 +429,7 @@ function completedFrameHeader(f,p,{allowLocalCapture=false}={}){
  if(searchable){proof=readRetainedSearchableFrameProof(f,p);if(!proof)return false;}
  if(f?.retainedSearchProofSHA!==undefined&&!combined)return false;
  if(combined){proof=readRetainedOxsCombinedFrameProof(f,p);if(!proof)return false;}
- if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||!['exact-current-authored-tail-local-archive-v1','exact-current-authored-tail-accepted-local-archive-v1','actual-current-authored-source-callback-archive-v1'].includes(proof.record?.effectiveTailArchive?.kind)))return false;
+ if(hasExactAuthoredTailVariant(p?.rawSHA,f?.page)&&(!searchable||combined||f.localCapture===true||!proof?.effectiveSourceVariant||!['exact-current-authored-outline-local-archive-v1','exact-current-authored-tail-local-archive-v1','exact-current-authored-tail-accepted-local-archive-v1','actual-current-authored-source-callback-archive-v1'].includes(proof.record?.effectiveTailArchive?.kind)))return false;
  const valid=!!f&&!!p&&digest.test(p.rawSHA??'')&&digest.test(p.recipe??'')&&Number.isSafeInteger(p.rawBytes)&&p.rawBytes>0&&Reflect.ownKeys(f).every(k=>completedFrameKeys.has(k))&&f.schema===completedSchema&&f.edition===p.rawSHA&&f.rawBytes===p.rawBytes&&f.recipe===p.recipe&&Number.isSafeInteger(f.page)&&f.page>=1&&f.page<=p.pages&&f.complete===true&&f.sourceOnly===true&&f.paintAuthority===false&&f.saveAuthority===false&&f.automaticStore===false&&(f.placementIncomplete===undefined||f.placementIncomplete===false)&&[f.bodySHA,f.imageSHA,f.beforeSHA,f.afterSHA,f.captureRecipe,f.beforeCaptureSHA,f.afterCaptureSHA].every(x=>digest.test(x??''))&&(f.localCapture===true?allowLocalCapture===true&&f.packageSHA===null:(f.localCapture===undefined||f.localCapture===false)&&digest.test(f.packageSHA??''))&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6;
  if(installed)privateFrameChecks.set(f,{pack:p,valid,proof:valid?immutableSourceDerivedProof(proof):null});
  return valid;
@@ -496,7 +497,7 @@ export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allo
   if(!bodyStamp||!imageStamp||retained&&(completedVisualFrameReadingStamp(retained.body)!==bodyStamp||completedVisualFrameReadingStamp(retained.images,{image:true})!==imageStamp))return null;
   const before=decodeCompletedPng(f.before,f.width,f.height),after=decodeCompletedPng(f.after,f.width,f.height),rows=completedFrameRows(f,savedBody,retained?.concealedOrdinals),metadata=completedFrameMetadata(f);
   if(!before||!after||rows===false||!metadata||(savedBody.lines.some((source,i)=>source!==savedBody.result[i])||savedImage.lines.some((source,i)=>source!==savedImage.result[i]))&&sameBytes(before,after))return null;
-  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
+  return {bodyStamp,imageStamp,before,after,rows,geometry:storedGeometry,concealedOrdinals:retained?.concealedOrdinals?.slice()??[],sourcePhotoOnly:retained?.record?.photoOnly===true,inlineCoveredImageOrdinals:retained?.inlineCoveredImageOrdinals?.slice()??[],unreadableImageOrdinals:retained?.unreadableImageOrdinals?.slice()??[],...metadata};
  }catch{return null;}
 }
 // Publisher helper: exact current complete capture records use one schema
@@ -627,7 +628,7 @@ function privateCompletedFrameSnapshot(f,pack){
   // source-derived graphic search receipt append its selectable rows.
   const image=readSourceDerivedPage(pack,page,f)?.images??readReceipt(pack.images)[page-1];
   const graphicRows=frozenTree(rows===null?[]:readRetainedGraphicSearchRows({pack,frame:f,image,bodyRows:rows,sourceDerivedProofSHA:sourceProof}));
-  return Object.freeze({bodyStamp,imageStamp,before,after,geometry:frozenTree(parsed.geometry),geometryStamp:JSON.stringify(parsed.geometry),bodyRows:rows,rows:rows===null?null:frozenTree([...rows,...graphicRows]),graphicRows,layout:frozenTree(parsed.layout),overflow:frozenTree(parsed.overflow),sourceProof,concealedOrdinals:frozenTree(parsed.concealedOrdinals??[]),sourcePhotoOnly:parsed.sourcePhotoOnly===true});
+  return Object.freeze({bodyStamp,imageStamp,before,after,geometry:frozenTree(parsed.geometry),geometryStamp:JSON.stringify(parsed.geometry),bodyRows:rows,rows:rows===null?null:frozenTree([...rows,...graphicRows]),graphicRows,layout:frozenTree(parsed.layout),overflow:frozenTree(parsed.overflow),sourceProof,concealedOrdinals:frozenTree(parsed.concealedOrdinals??[]),sourcePhotoOnly:parsed.sourcePhotoOnly===true,inlineCoveredImageOrdinals:frozenTree(parsed.inlineCoveredImageOrdinals??[])});
  }catch{return null;}})();
  privateCompletedSnapshots.set(f,{pack,promise});
  return promise;
@@ -654,7 +655,7 @@ export async function readBundledCompletedVisualFrame(prior,page,{current,body,i
   const byteCurrent=()=>{try{return valid=valid&&live()&&sameBytes(before,parsed.before)&&sameBytes(after,parsed.after);}catch{return valid=false;}};
   const {rows,bodyRows,graphicRows,layout,overflow,sourceProof}=parsed;
   const receipt=Object.freeze({page,edition,recipe,rawBytes:pack.rawBytes,width:f.width,height:f.height,geometry:parsed.geometry,before,after,beforeSHA:f.beforeSHA,afterSHA:f.afterSHA,rows,bodyRows,graphicRows,layout,overflow,current:byteCurrent,...(f.retainedCombinedProofSHA!==undefined?{visualOnly:rows===null,searchable:rows!==null}:{}),sourceOnly:true,automaticStore:false,paintAuthority:false,saveAuthority:false,saveVerified:false});
-  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals,sourcePhotoOnly:parsed.sourcePhotoOnly,current:byteCurrent});
+  if(rows!==null&&(f.retainedSearchableProofSHA!==undefined||f.retainedCombinedProofSHA!==undefined))installedVisualArchiveReceipts.set(receipt,{body,image,page,edition,sourceProof,concealedOrdinals:parsed.concealedOrdinals,sourcePhotoOnly:parsed.sourcePhotoOnly,inlineCoveredImageOrdinals:parsed.inlineCoveredImageOrdinals,current:byteCurrent});
   return receipt;
  }catch{return null;}
 }
@@ -669,7 +670,7 @@ export function readVerifiedInstalledVisualArchive(receipt,{page,body,image}={})
   const bodyMembers=receipt.bodyRows.flatMap(r=>r.memberOrdinals??[r.rowId]),allBody=body.lines.map((_,i)=>i);
   const concealed=p.concealedOrdinals??[],covered=[...bodyMembers,...concealed];if(new Set(covered).size!==covered.length||!exactArray(covered.slice().sort((a,b)=>a-b),allBody))return null;
   const noReadableGraphics=p.sourcePhotoOnly===true&&image.imageReview?.labels===0&&receipt.graphicRows.length===0;
-  const wanted=noReadableGraphics?[]:image.lines.flatMap((source,i)=>source!==image.result[i]?[JSON.stringify([source,image.result[i]])]:[]),actual=receipt.graphicRows.map(r=>JSON.stringify([r.source,r.translation]));
+  const wanted=noReadableGraphics?[]:image.lines.flatMap((source,i)=>source!==image.result[i]&&!p.inlineCoveredImageOrdinals?.includes(i)?[JSON.stringify([source,image.result[i]])]:[]),actual=receipt.graphicRows.map(r=>JSON.stringify([r.source,r.translation]));
   if(!exactArray(wanted.sort(),actual.sort()))return null;
   const placed=receipt.bodyRows.filter(r=>r.source!==r.translation&&/\p{Script=Han}/u.test(r.translation)).flatMap(r=>r.memberOrdinals??[r.rowId]),search=bodyMembers.slice().sort((a,b)=>a-b);
   const evidence=frozenTree({page,rendered:true,partial:false,pngSHA:receipt.afterSHA,originalPNGSHA:receipt.beforeSHA,width:receipt.width,height:receipt.height,bodyTranslationMissing:[],retainedReadingComplete:[],retainedReadingNeedsReview:[],retainedPrintedLiteral:[],retainedPlacementPending:[],bodyUnresolved:[],imageUnresolved:[],bodyPlaced:placed,bodySearchCovered:search,concealedBodyOrdinals:concealed,bodyPlacementMissing:[],bodyReadingHeld:[],imageReadingHeld:[],imagePlacementMissing:[],imageReviewHeld:false,counts:{bodyUnresolved:0,imageUnresolved:0,bodyPlaced:placed.length,bodySearchCovered:search.length,holds:0},holds:[],stages:[{stage:'archive-reused',elapsedMs:0}],archiveCurrent:true});

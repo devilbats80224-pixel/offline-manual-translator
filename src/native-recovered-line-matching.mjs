@@ -121,6 +121,59 @@ export function matchOwnedAlignedMixedRunShows(rows,scope,b,raw,indices){
   return exact?.length===1&&JSON.stringify(exact)===JSON.stringify(candidate.matches)?candidate:null;
  }catch{return null;}
 }
+// PDF text extraction may merge small caps and lowered formula digits into
+// an independently owned raw item and report just the first run's height.
+// Reconstruct only the uniquely ordered complete SHOW sequence, partitioned
+// by the exact current raw items and their actual horizontal boundaries.
+// The ordinary caller still proves actual backing, glyphs and protected ink.
+export function matchOwnedMixedBaselineLineShows(rows,scope,b,raw,indices){
+ try{
+  const items=selectedRawItems(raw,indices,b?.text)?.filter(r=>normal(r.str));
+  if(!items?.length||!rect(scope)||!Array.isArray(rows)||rows.length>6000||!Number.isFinite(b.y)||!Number.isFinite(b.h))return null;
+  const rs=items.map(rawRect),identity=compileNativeMicroUnitIdentity(b.text);if(rs.some(q=>!q)||!identity)return null;
+  const eq=(a,b)=>Math.abs(a-b)<=.025,tot=normal(b.text),owned=new Set(indices),candidates=[];
+  if(!eq(rs[0][0],scope[0])||!eq(rs.at(-1)[2],scope[2]))return null;
+  for(let start=0;start<rows.length;start++){
+   const first=rows[start];if(!first?.eligible||!rect(first.bounds)||!eq(first.bounds[0],rs[0][0])||!normal(first.text??''))continue;
+   let j=0,part='',prior=null,whole='',selected=[],expanded=scope.slice(),added=[];
+   for(let i=start;i<rows.length&&j<items.length;i++){
+    const r=rows[i];if(typeof r?.text!=='string')break;const t=normal(r.text);if(!t)continue;
+    const q=r.bounds,o=rs[j],rawItem=items[j],expected=normal(rawItem.str);
+    if(!r.eligible||!rect(q)||q[0]<o[0]-.025||q[2]>o[2]+.025||prior&&(q[0]<=prior[0]||q[2]<=prior[2])||!part&&!eq(q[0],o[0])||!expected.startsWith(part+t))break;
+    const height=(q[3]-q[1])/1.1,baseline=q[1]+height*.22,base=rawItem.transform[5];
+    // Same actual baseline covers ordinary/small-cap runs. A narrower
+    // lowered formula digit is allowed only within its exact raw spelling.
+    const lowered=/^[0-9]+$/u.test(t)&&height<rawItem.height*.8&&baseline<base&&base-baseline<rawItem.height*.65;
+    if(!eq(baseline,base)&&!lowered)break;
+    if(!inside(q,scope))added.push(q);
+    expanded[1]=Math.min(expanded[1],q[1]);expanded[3]=Math.max(expanded[3],q[3]);selected.push(i);part+=t;whole+=t;prior=q;
+    if(part===expected){if(!eq(q[2],o[2]))break;j++;part='';prior=null;if(j===items.length&&whole===tot&&identity.exact(whole)&&added.length)candidates.push({scope:expanded,matches:[selected],added});}
+   }
+  }
+  if(candidates.length!==1)return null;const a=candidates[0];
+  // A different independently owned raw glyph or duplicate matching SHOW
+  // may never be absorbed into the selected omission. No pixel tolerance.
+  if(raw.some((r,i)=>!owned.has(i)&&typeof r?.str==='string'&&normal(r.str)&&(!rawRect(r)||a.added.some(q=>intersect(rawRect(r),q)))))return null;
+  const exact=matchBoundedNativeLineShows(rows,a.scope,b.text,{microIdentity:true});
+  return exact?.length===1&&JSON.stringify(exact)===JSON.stringify(a.matches)?{scope:a.scope,matches:a.matches}:null;
+ }catch{return null;}
+}
+
+// A displayed PDF fi ligature is not another source character when the
+// complete independently selected raw physical line explicitly spells fi.
+// Ordinary preview only: keep actual SHOW indices/ink unchanged.
+export function matchOwnedNativeFiLigatureLineShows(rows,scope,b,raw,indices){
+ try{
+  const items=selectedRawItems(raw,indices,b?.text);if(!items||!rect(scope)||items.some(r=>!rawRect(r))||!b.text.includes('fi'))return null;
+  const matches=matchBoundedNativeLineShows(rows,scope,b.text,{microIdentity:true,ligatureFi:true});if(matches?.length!==1)return null;
+  const actual=matches[0].map(i=>rows[i].text).join('');if(!actual.includes('\uFB01')||normal(actual.replace(/\uFB01/gu,'fi'))!==normal(b.text)||normal(actual)===normal(b.text))return null;
+  const chosen=new Set(indices),glyphs=matches[0].map(i=>rows[i]).filter(r=>r.text.includes('\uFB01'));
+  if(glyphs.some(g=>!items.some(r=>r.str.includes('fi')&&inside(g.bounds,rawRect(r)))))return null;
+  if(raw.some((r,i)=>!chosen.has(i)&&typeof r?.str==='string'&&normal(r.str)&&(!rawRect(r)||glyphs.some(g=>intersect(g.bounds,rawRect(r))))))return null;
+  return {scope,matches};
+ }catch{return null;}
+}
+
 // Counted-list anchor from actual glyph advance positions, not proportional
 // font measurements of a style run that may include both quantity and SKU.
 export function readOwnedCountedSkuGlyphAnchor(rows,scope,b,raw,indices,source,target){

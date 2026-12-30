@@ -3,7 +3,7 @@ import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 export const materialListSource='ScotchBrite®, DI water, wipers and IPA';
 export const materialListReading='ScotchBrite® 清潔用品、去離子水、擦拭布、異丙醇（IPA）';
 export const siblingMaterialSource='Foamtec products, DI water, MiraWIPES® and IPA';
-export const siblingMaterialReading='Foamtec 產品、去離子水、MiraWIPES® 高纖無塵布、異丙醇（IPA）';
+export const siblingMaterialReading='豐美國際產品、去離子水、MiraWIPES® 高纖無塵布、異丙醇（IPA）';
 export const materialListFixtures={
  positive:materialListSource,
  headed:materialListSource,

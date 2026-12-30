@@ -365,7 +365,7 @@ export function joinPdfDiWaterPlacement(first,next,tail){
 // Additional joins require a continuous authored baseline/column, actual
 // same boundary face, and open English prose, never merely nearby text.
 // A short final line and an unpunctuated final instruction are legitimate.
-export function isPdfAuthoredProseContinuation(paragraph,next){
+export function isPdfAuthoredProseContinuation(paragraph,next,{bareOutline=false}={}){
  const rows=paragraph?.boxes,last=rows?.at(-1),first=rows?.[0];
  if(!last||!first||!next||last.noOverlay||next.noOverlay)return false;
  const a=last.text?.trim(),b=next.text?.trim(),source=paragraph.text?.trim();
@@ -382,7 +382,7 @@ export function isPdfAuthoredProseContinuation(paragraph,next){
  // list marker and body run; otherwise use the actual preceding column.
  let left=first.x;
  const marker=first.styleRuns?.[0],body=first.styleRuns?.[1];
- if(marker&&body&&/^(?:\(?\d+(?:\.\d+)*[.)]|[a-z][.)]|[•●])$/iu.test(marker.text.trim())&&body.x>marker.x+marker.w)left=body.x;
+ if(marker&&body&&(/^(?:\(?\d+(?:\.\d+)*[.)]|[a-z][.)]|[•●])$/iu.test(marker.text.trim())||bareOutline&&/^\d+(?:\.\d+)+$/u.test(marker.text.trim()))&&body.x>marker.x+marker.w)left=body.x;
  if(Math.abs(next.x-left)>edge||Math.abs(last.x-left)>edge&&last!==first)return false;
  if(rows.length>1){const prior=rows.at(-2),leading=prior.y-last.y;
    if(!Number.isFinite(leading)||leading<=0||Math.abs(dy-leading)>h*.25)return false;}

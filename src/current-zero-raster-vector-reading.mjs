@@ -1,3 +1,4 @@
+import {captureCurrentAuthoredOutlineSource} from './exact-authored-tail-variant.mjs';
 import reviewed from './current-zero-raster-vector-reading.json' with {type:'json'};
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {readZeroRasterVectorFingerprint} from './source-graphic-inventory.mjs';
@@ -21,7 +22,9 @@ export function readReviewedZeroRasterVectorDisposition(doc,page,{bytes,inventor
   if(!stamp||inventory?.rasterCount!==0||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||(stamp.pathSHA?stamp.pathSHA!==e.pathSHA:!sha(e.pathChunkSHA)||stamp.pathChunkSHA!==e.pathChunkSHA)||stamp.pathCount!==e.pathCount||stamp.rawSourceSHA!==e.rawSourceSHA)return null;
   if(e.annotationLinks){if(!sha(e.annotationLinks.linkSHA)||!Number.isSafeInteger(e.annotationLinks.linkCount)||e.annotationLinks.linkCount<1||inventory.annotation!==true||inventory.annotationCount!==e.annotationLinks.linkCount||stamp.links?.linkCount!==e.annotationLinks.linkCount||stamp.links.linkSHA!==e.annotationLinks.linkSHA||!stamp.links.current())return null;}
   else if(inventory.annotation!==false||inventory.annotationCount!==0||stamp.links)return null;
-  const refs=units.slice(),sourceRows=()=>units.every((u,i)=>u===refs[i]&&typeof u.orig==='string'&&u.orig===u.text)&&boundedSourceSHA256(JSON.stringify(units.map(u=>u.orig)))===e.nativeSourceRowsSHA;
+  const outline=e.recoveredOutlineSourceSHA?captureCurrentAuthoredOutlineSource({edition:e.edition,page,section}):null;
+  if(e.recoveredOutlineSourceSHA&&(!sha(e.recoveredOutlineSourceSHA)||!outline?.current()||outline.oldSourceSHA!==e.nativeSourceRowsSHA||outline.currentSourceSHA!==e.recoveredOutlineSourceSHA))return null;
+  const refs=units.slice(),sourceRows=()=>units.every((u,i)=>u===refs[i]&&typeof u.orig==='string'&&u.orig===u.text)&&boundedSourceSHA256(JSON.stringify(units.map(u=>u.orig)))===(outline?.currentSourceSHA??e.nativeSourceRowsSHA)&&(!outline||outline.current());
   let valid=true;const current=()=>{try{return valid=valid&&doc.fileDigest===e.edition&&doc.sections===sections&&sections.length===e.pageCount&&sections[page-1]===section&&section.p===page&&section.units===units&&section.view.rotation===0&&same(section.view.viewBox,e.view)&&doc.graphicInventoryAt?.(page)===inventory&&readZeroRasterVectorFingerprint(inventory)===stamp&&sourceRows();}catch{return valid=false;}};
   if(!current())return null;
   const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,paintAuthority:false,saveAuthority:false,automaticStore:false,currentVectorSourceOnly:true,reviewedCount:0,ambiguousOriginal:0,current});proofs.add(proof);return proof;

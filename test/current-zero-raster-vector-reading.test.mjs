@@ -72,6 +72,12 @@ test('actual TEOS page 8 full 130 native table/arrow vector source, zero raster,
   const stamp=readZeroRasterVectorFingerprint(inv);assert.equal(stamp.pathCount,130);assert.equal(stamp.pathSHA,'2eb3189610a55293cc4c90609339c275c0d7530eccc39a7529ed08c718329cd7');assert.equal(stamp.rawSourceSHA,'46b9ff070017ec654a69e9a5daccbc0ae3532264a155fb1735d80050a6315467');
   const sections=Array.from({length:p.pages},()=>({}));sections[7]=section;let current=inv;const doc={fileDigest:p.rawSHA,sections,graphicInventoryAt:()=>current},old=p.images[7],proof=readReviewedZeroRasterVectorDisposition(doc,8,{bytes:p.rawBytes});
   assert.ok(proof?.current());assert.equal(clearReviewedZeroRasterVectorImageReview(old,proof).imageReview.graphicSourceUnknown,0);assert.equal(old.imageReview.graphicSourceUnknown,1);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
-  const changed=structuredClone(old);changed.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(changed,proof),null);current={...inv};assert.equal(proof.current(),false);
+  assert.equal(hash(JSON.stringify(section.units.map(u=>u.orig))),'8a9e16a1b9e7ea00076afde7f940c179b50688252e26a27b1e9a77a7b108ee83');
+  assert.equal(section.units[19].orig,'7 APPROPRIATE USES OF THE TOOL');assert.match(section.units[20].orig,/^7\.1 /);
+  const clone=JSON.parse(JSON.stringify(section)),fakeSections=sections.slice();fakeSections[7]=clone;assert.equal(readReviewedZeroRasterVectorDisposition({...doc,sections:fakeSections},8,{bytes:p.rawBytes}),null,'unbound identical current text is not recovered owner proof');
+  assert.equal(readReviewedZeroRasterVectorDisposition({...doc,fileDigest:'f'.repeat(64)},8,{bytes:p.rawBytes}),null);
+  const changed=structuredClone(old);changed.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(changed,proof),null);
+  const box=section.units[19].boxes[0],x=box.x;box.x+=1;assert.equal(proof.current(),false,'actual changed recovered geometry cannot retain source review');box.x=x;assert.equal(proof.current(),false,'rejected proof never revives');
+  current={...inv};assert.equal(readReviewedZeroRasterVectorDisposition(doc,8,{bytes:p.rawBytes}),null);
  }finally{await task.destroy();}
 });

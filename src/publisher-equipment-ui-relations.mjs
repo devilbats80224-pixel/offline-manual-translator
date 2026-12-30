@@ -64,6 +64,17 @@ export function readReticleUnloadUiWhole(lines,index){
  return m[1]+' 若要從機台取出光罩匣，從畫面上方選取'+label(m[2])+'，'+reticleExchange(m[3],m[4],m[5]);
 }
 export function readPublisherEquipmentUiRelation(t,ctx){
+ if(ctx){
+  const shutdown=t.match(/^(\d+(?:\.\d+)+) Shutdown$/u);
+  if(shutdown&&ctx.next?.startsWith(shutdown[1]+'.1 Go to Service, Vacuum Service'))return shutdown[1]+' 停機';
+  const usage=t.match(/^(?:(\d{1,3}) )?APPROPRIATE USES OF THE TOOL$/u);
+  if(usage&&/^\d+(?:\.\d+)+ For stuck or broken wafers, please contact a staff member[.]$/u.test(ctx.prev??'')&&
+     (ctx.next??'').startsWith((usage[1]?usage[1]+'.1 ':'')+'The maximum deposition in a single run is '))
+   return (usage[1]?usage[1]+' ':'')+'設備的適用範圍';
+  const maximum=t.match(/^(?:(\d+(?:\.\d+)+) )?The maximum deposition in a single run is (\d+(?:\.\d+)?um)\. For depositions greater than (\d+(?:\.\d+)?um), the wafer must be removed for a chamber clean after every (\d+(?:\.\d+)?um) of deposition\.$/u);
+  if(maximum&&ctx.prev===(maximum[1]?maximum[1].split('.')[0]+' ':'')+'APPROPRIATE USES OF THE TOOL'&&ctx.next==='REVISION RECORD')
+   return (maximum[1]?maximum[1]+' ':'')+'單次執行的最大沉積厚度為 '+maximum[2]+'。沉積厚度超過 '+maximum[3]+' 時，每沉積 '+maximum[4]+' 必須取出晶圓並清潔腔室。';
+ }
  if(!ctx)return null;
  let m;
  const lead=t.match(/^(\d+(?:\.\d+)+)(?:\s+|(?=On the ))/u);

@@ -337,3 +337,25 @@ test('a real independently selected authored SHOW may restore its own raised ink
  mounted.set([31,31,31,255],k(3,2));localOriginal.set([40,40,40,255],k(3,2));const args={mounted,localOriginal,clean,host:mounted.slice(),width:w,height:h,supports:[[2,1,6,5]],blocked:()=>true,authoredBacking:true,foreignTextBlocked:()=>true};
  assert.equal(mergeCurrentOrdinarySelectedSource(args),null);const got=mergeCurrentOrdinarySelectedSource({...args,selectedInkAt:(x,y)=>x===3&&y===2});assert.ok(got);assert.equal(got.pixels[k(3,2)],255);
 });
+
+// Shared no-text source plane may contain other removed owners. A current
+// selected SHOW crop must restore only its actual source and keep others.
+test('ordinary shared source crop isolates current disjoint SHOW support, not whole paragraph blanking',async()=>{
+ const {projectOrdinarySharedSelectedClean}=await import('../src/pdf-local-multiline-preview.mjs');
+ const w=8,h=5,mounted=new Uint8ClampedArray(w*h*4).fill(255),clean=mounted.slice(),set=(a,x,y,v)=>a.set([v,v,v,255],(y*w+x)*4);
+ set(mounted,2,1,40);set(mounted,3,1,110);set(mounted,6,3,60);
+ const opts={mounted,clean,width:w,height:h,supports:[[1,0,5,3]],selectedShows:[[1,1,5,2]],foreign:[[5,2,8,5]]};
+ const projected=projectOrdinarySharedSelectedClean(opts);assert.ok(projected);assert.equal(projected[(1*w+2)*4],255);assert.equal(projected[(3*w+6)*4],60);
+ assert.equal(projectOrdinarySharedSelectedClean({...opts,foreign:[[3,1,4,2]]}),null);
+ const missing=mounted.slice();set(missing,1,2,30);assert.equal(projectOrdinarySharedSelectedClean({...opts,mounted:missing}),null);
+});
+
+test('ordinary display binding failure is sticky across actual renderer callbacks, never rechecks whole source for every operator',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ for(const [file,needle,finish,preamble,bindings] of [
+  ['pdf-local-multiline-preview.mjs','const filter=(i,actual)=>{if(!valid)return false;',';\n   try{await page.render', 'let binding=null,alpha=null,valid=true;', 'const ordinaryScene=true,list={},OPS={showText:1},groups=[[0]],hashes=[[]],g={};const bindOrdinaryPreviewDisplayShows=bind,bindRecoveredNativeDisplayShows=bind,bindAdaptiveAlphaPaintFilter=()=>null,bindAdaptiveGroupedAlphaPaintFilter=()=>null;'],
+  ['ordinary-rendered-page-preview.mjs','const filter=(i,actual)=>{if(!filterCurrent)return false;',';\n  let filtered','let binding=null,alpha=null,filterCurrent=true;', 'const list={},OPS={showText:1},ids=[0],hashes=[[]],cc={};const bindOrdinaryPreviewDisplayShows=bind,bindAdaptiveAlphaPaintFilter=()=>null;'],
+  ['ordinary-rendered-page-preview.mjs','const tf=(i,actual)=>{if(!tfCurrent)return false;',';\n   let tc','let tb=null,ta=null,tfCurrent=true;', 'const list={},OPS={showText:1},ids=[0],hashes=[[]],cg={};const bindOrdinaryPreviewDisplayShows=bind,bindAdaptiveAlphaPaintFilter=()=>null;'],
+  ['pdf-local-multiline-preview.mjs','const filter=(i,actual)=>{\n    if(!sameList)return false;',';\n   const task=page.render','let sameList=true,binding=null,displayList=null,paths=null;', 'const list={},OPS={},sourceGroups=[[0]],hashes=[[]],typedMarks=[],observed=new Set(),textOps=new Set();const bindRecoveredNativeDisplayShows=bind;']
+ ]){const s=await readFile(new URL('../src/'+file,import.meta.url),'utf8'),a=s.indexOf(needle),b=s.indexOf(finish,a);assert.ok(a>=0&&b>a);let count=0;const filter=new Function('bind',preamble+bindings+s.slice(a,b+1)+'return '+(needle.startsWith('const tf=')?'tf':'filter'))(()=>{count++;return null;});for(let i=0;i<100;i++)assert.equal(filter(i,{}),false);assert.equal(count,1,file+':'+needle);}
+});

@@ -614,6 +614,64 @@
         "1. 依需求儲存資料，再點選頂端的 X 按鈕離開分析畫面",
         "右上角。"
       ]
+    },
+    {
+      "id": "cover-new-procedure-shared-colon-comparison",
+      "edition": "1bf30f9d194cda0d8a5fc50c148cb735560b0ff50e4353f53737cfd8c7002b82",
+      "page": 1,
+      "ordinals": [
+        20,
+        21
+      ],
+      "sourceSHA": [
+        "32bdd35b3bdacb7a4afdc71821ea6dab65898fa2c892214515c844022419d689",
+        "e96fdf3a37cb7b7c2c004a7acd6796ea2fc1e0d7191331edec1edc544535e26e"
+      ],
+      "source": [
+        "New Procedure:",
+        "<30 Minutes using Diamond ScrubPADS & DI water ABLE TO REMOVE MUCH MORE DEPOSITION BUILDUP WITH DIAMOND SCRUBPADS"
+      ],
+      "targetLines": [
+        "新版流程：使用鑽石研磨墊（Diamond ScrubPADS）及去離子水，耗時 <30 分鐘，可去除更多的累積沉積物。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "faf2b97600d67350420a001c25d4a39c8b98b9a0ac9f420b884be0de5a22d750",
+        "a1fc0bf826d2f1f8d915ccbfd42af0b5daa679d6eda9d8d69e69d1d68d13b48a"
+      ],
+      "priorTargets": [
+        "新版流程：",
+        "使用鑽石研磨墊（Diamond ScrubPADS）及去離子水，耗時 <30 分鐘，可去除更多的累積沉積物。"
+      ]
+    },
+    {
+      "id": "cover-old-procedure-shared-colon-duration",
+      "edition": "9c0cd91bef50a834fa9d6a4d501840527ef10d81ce1041571d9ec88535e9c784",
+      "page": 1,
+      "ordinals": [
+        14,
+        15
+      ],
+      "sourceSHA": [
+        "2e025093d2015592424b91d56b78565fb4d8d0c2d6fcc6dc3e12e9a0a541f83c",
+        "db29ffe6821e765a24a65fbaf0911a553d4acb0bc89ea096ee26662040bdcc5a"
+      ],
+      "source": [
+        "Old Procedure:",
+        "3 HOURS, ONE TECH, Scotch-Brite™, DI water, 200+ wipes & IPA"
+      ],
+      "targetLines": [
+        "舊版流程：3 小時，一名技術員，Scotch-Brite™、去離子水、200+ 片擦拭布與異丙醇（IPA）。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "01049b60f60e1f717e399823ec9d0bae5ac062b8613dc1b3c1323b1893a4da26",
+        "4e5d735027636ed7d3351b9d507414d1a1ab38693df1a521d19bdf64e319c34d"
+      ],
+      "priorTargets": [
+        "舊版流程：",
+        "3 HOURS，一名技術員，Scotch-Brite™、去離子水、200+ 片擦拭布與 IPA"
+      ]
     }
   ]
 }

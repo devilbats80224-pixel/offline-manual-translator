@@ -8,7 +8,7 @@ import {capturePassivePreviewLinkScopes} from './passive-preview-link-scope.mjs'
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {acquireAdaptivePreviewSourcePage,readAdaptivePreviewSessionSource,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
-import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
+import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedMixedBaselineLineShows,matchOwnedNativeFiLigatureLineShows} from './native-recovered-line-matching.mjs';
 import {proveAdaptiveAuthoredShowFonts} from './native-adaptive-authored-font.mjs';
 import {atomicSourceProtectedGeometry,proveAtomicSelectedUnderlineMarks} from './pdf-native-atomic-removal-proof.mjs';
 import {rasterBounds} from './pdf-image-bounds.mjs';
@@ -192,11 +192,12 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
     const line=owner.membership.lines[i];let scope=box(b);
     if(stableLine(page,owner.ordinal,i,b,line.indices,raw)!==line.stableLineSHA)return hold('source-line');
     const identity=compileNativeMicroUnitIdentity(b.text);let refusal,detail,matched=identity&&matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(a,b)=>{refusal=a;detail=b;}});
-    if(allowExactAuthoredLiteral===true&&rows.length>1&&owner.singleNativeLine===true&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const m=matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,line.indices);if(m&&inside(m.scope,view.viewBox)){scope=m.scope;matched=m.matches;}}
+    if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const m=(allowExactAuthoredLiteral===true&&rows.length>1&&owner.singleNativeLine===true?matchOwnedShiftedNativeLineShows(trace.out,scope,b,raw.items,line.indices):null)??matchOwnedMixedBaselineLineShows(trace.out,scope,b,raw.items,line.indices);if(m&&inside(m.scope,view.viewBox)){scope=m.scope;matched=m.matches;}}
+    const fi=matched?.length===0?matchOwnedNativeFiLigatureLineShows(trace.out,scope,b,raw.items,line.indices):null;if(fi)matched=fi.matches;
     if(!matched||matched.length!==1||identity.unitCount>0)return hold('source-show');
-    const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i);
-    if(shows.some(q=>!q.eligible)||ids.some(n=>used.has(n))||!identity.exact(shows.map(r=>r.text).join('')))return hold('source-show');
-    ids.forEach(n=>used.add(n));flatLines.push({scope,ids,shows,source:b.text,aliases:new Set(line.indices.map(n=>raw.items[n].fontName))});indices.push(...line.indices);showIndices.push(...ids);
+    const shows=matched[0].map(n=>trace.out[n]),ids=shows.map(q=>q.i),spelling=shows.map(r=>r.text).join('');
+    if(shows.some(q=>!q.eligible)||ids.some(n=>used.has(n))||!identity.exact(fi?spelling.replace(/\uFB01/gu,'fi'):spelling))return hold('source-show');
+    ids.forEach(n=>used.add(n));flatLines.push({scope,ids,shows,source:b.text,fi:!!fi,aliases:new Set(line.indices.map(n=>raw.items[n].fontName))});indices.push(...line.indices);showIndices.push(...ids);
    }
    selections.push({row,owner,first:lineStart,count:flatLines.length-lineStart});
   }
@@ -215,7 +216,7 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
   const colored=allowExactAuthoredLiteral===true&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000'));
   if(!colored&&flatLines.some(l=>l.runs.some(r=>r.ink!=='#000000')))return hold('source-ink');
   for(const o of selections){
-   const lines=flatLines.slice(o.first,o.first+o.count),runs=lines.flatMap(l=>l.runs);
+   const lines=flatLines.slice(o.first,o.first+o.count),runs=lines.flatMap(l=>l.fi?l.runs.map(r=>({...r,text:r.text.replace(/\uFB01/gu,'fi')})):l.runs);
    o.styles=resolveAdaptiveParagraphStyles({source:o.owner.source,target:o.owner.target,runs,context:o.row.context,edition,page,ordinal:o.owner.ordinal,approvedTargetCurrent:live,committedTarget:o.owner.target});
    if(!o.styles&&colored&&runs.some(r=>r.ink!=='#000000')){
     const ownAuthored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:page,page:pg,list,OPS,indices:lines.flatMap(l=>l.ids),adaptiveDecorationResources:false,retainOriginalMode:false,retainOriginalTargets:lines.map(l=>({scope:l.scope,original:l.source})),sourceSession,current:live});
@@ -560,7 +561,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
   const localOriginal=oc.getImageData(0,0,w,h).data,readCrop=canvas=>canvas.getContext('2d',{willReadFrequently:true}).getImageData(L,T,w,h).data,original=readCrop(before);
   if(!localRecorded&&!complete(originalTask,c,null,originalTask._internalRenderTask?.operatorList)||(!recorded||literal)&&!pixelEqual(localOriginal,original)||!live()||!shared.current())return hold('original-crop');
   let binding=null,alpha=null,filterCurrent=true;
-  const filter=(i,actual)=>{if(!binding){binding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});alpha=binding&&bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,cc);}
+  const filter=(i,actual)=>{if(!filterCurrent)return false;if(!binding){binding=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});alpha=binding&&bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,cc);}
    if(!binding?.sameList(actual)||!alpha){filterCurrent=false;return false;}return alpha.filter(i,actual);};
   let filtered;try{filtered=pg.render({canvas:cleanCanvas,viewport:vp,transform:offset,background:'white',operationsFilter:filter});await filtered.promise;}finally{alpha?.restore();}
   if(!filterCurrent||!alpha?.complete()||!binding?.current()||!binding.sameList(filtered?._internalRenderTask?.operatorList)||!complete(filtered,cleanCanvas,filter,filtered._internalRenderTask?.operatorList)||!live()||!shared.current())return hold('source-filter');
@@ -579,7 +580,7 @@ export async function renderOrdinaryOwnedWhiteLabelPreview({doc,section,rows,ter
    const t=pg.render({canvas:transparent,viewport:vp,transform:offset,background:transparentBackground});await t.promise;
    if(!complete(t,transparent,null,t._internalRenderTask?.operatorList,transparentBackground)||!live()||!shared.current())return hold('source-literal-alpha-original');
    let tb=null,ta=null,tfCurrent=true;
-   const tf=(i,actual)=>{if(!tb){tb=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});ta=tb&&bindAdaptiveAlphaPaintFilter(tb.groups[0],tb.count,OPS.showText,cg);}if(!tb?.sameList(actual)||!ta){tfCurrent=false;return false;}return ta.filter(i,actual);};
+   const tf=(i,actual)=>{if(!tfCurrent)return false;if(!tb){tb=hashes&&bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:[ids],hashes});ta=tb&&bindAdaptiveAlphaPaintFilter(tb.groups[0],tb.count,OPS.showText,cg);}if(!tb?.sameList(actual)||!ta){tfCurrent=false;return false;}return ta.filter(i,actual);};
    let tc;try{tc=pg.render({canvas:transparentClean,viewport:vp,transform:offset,background:transparentBackground,operationsFilter:tf});await tc.promise;}finally{ta?.restore();}
    if(!tfCurrent||!ta?.complete()||!tb?.current()||!tb.sameList(tc?._internalRenderTask?.operatorList)||!complete(tc,transparentClean,tf,tc._internalRenderTask?.operatorList,transparentBackground)||!live()||!shared.current())return hold('source-literal-alpha-clean');
    const tr=tg.getImageData(0,0,w,h).data,cr=cg.getImageData(0,0,w,h).data;

@@ -51,3 +51,27 @@ export function rebindPrintedAbrasiveGrades(source,target){
  let result=repaired;for(let i=a.length-1;i>=0;i--){if(a[i].old!==a[i].value||b[i].old!==b[i].value)continue;const q=b[i];result=result.slice(0,q.start)+a[i].old+result.slice(q.end);}
  return result;
 }
+
+// The material in an embedded printed grade ("360 Diamond Grit") is
+// descriptive, while the adjoining product mark (ScrubBELT™, etc.) is
+// opaque. Normalize only when the complete current source grade + mark
+// and the same independently translated abrasive product occur uniquely.
+// Already natural Chinese, range grades, legal names, unrelated words,
+// and historical canonical targets are untouched.
+export function normalizeEmbeddedDiamondGrade(source,target){
+ if(typeof source!=='string'||typeof target!=='string')return target;
+ const rx=()=>/(?<![A-Za-z0-9./_-])([0-9]{1,4})[ \t]+Diamond[ \t]+Grit[ \t]+(Scrub(?:PAD|TIP|DISK|BELT)s?[®™]?)(?![A-Za-z0-9_/-]|\.[A-Za-z0-9]|[®™])/giu;
+ const roles=[...source.matchAll(rx())],edits=[];
+ for(const m of target.matchAll(rx())){
+  const exact=q=>q[1]===m[1]&&q[2]===m[2];
+  if(roles.filter(exact).length!==1||[...target.matchAll(rx())].filter(exact).length!==1)continue;
+  const end=m.index+m[0].length,noun=target.slice(end).match(/^[ \t]+(鑽石)?(研磨(?:墊|帶|盤|片|頭|棒|尖端|圓片))/u);
+  if(!noun)continue;
+  const material=m[2].toLowerCase(),family=/^scrubpad/u.test(material)?'墊':/^scrubbelt/u.test(material)?'帶':/^scrubdisk/u.test(material)?'(?:盤|片|圓片)':'(?:頭|棒|尖端)';
+  if(!new RegExp('^研磨'+family+'$','u').test(noun[2]))continue;
+  edits.push({a:m.index,b:end+noun[0].length,t:m[1]+' Grit '+m[2]+' 鑽石'+noun[2]});
+ }
+ let out=target;
+ for(const e of edits.reverse())out=out.slice(0,e.a)+e.t+out.slice(e.b);
+ return printedAbrasiveGradesMatch(source,out)?out:target;
+}
