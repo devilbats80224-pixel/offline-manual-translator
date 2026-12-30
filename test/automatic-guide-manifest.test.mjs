@@ -9,8 +9,9 @@ function fixture(){
  // Synthetic validator fixture only. It does not replace the real receipt,
  // regenerate photos, or claim screenshot accuracy.
  const x=JSON.parse(actual);x.schema='translator-current-utility-guide-manifest-v4';
- x.capture.schema='translator-current-utility-guide-actual-v4';
- for(const q of x.capture.actual)Object.assign(q,{automaticDefaultsFixed:true,portableBackupRoundtrip:true,portableCorruptRefused:true,backupExcludesOriginal:true,threeEqualTabs:true});
+ x.capture.schema='translator-current-utility-guide-actual-v4';delete x.nativePicker;delete x.manualCurrentAnnotations;
+ for(const q of x.capture.actual)Object.assign(q,{localScopedReviewRecycled:true,localScopedReviewRestored:true,automaticDefaultsFixed:true,portableBackupRoundtrip:true,portableCorruptRefused:true,backupExcludesOriginal:true,threeEqualTabs:true});
+ for(const mode of ['desktop','mobile']){const base=x.capture.captures.find(r=>r.scene==='relation-local'&&r.mode===mode);x.capture.captures.push({...base,name:'current-recycle-'+mode+'.png',scene:'recycle',geometry:automaticGuideControls.recycle.map((id,i)=>({id,x:20,y:20+i*60,width:120,height:45,actualHit:true}))});}
  for(const r of x.capture.captures)if(['entry','settings','storage'].includes(r.scene))r.geometry=automaticGuideControls[r.scene].map((id,i)=>({id,x:20,y:20+i*60,width:120,height:45,actualHit:true}));
  return x;
 }

@@ -1,7 +1,7 @@
 // Ordinary draft-only placement for exact authenticated recovered readings.
 // One selected-only source render, retained actual source/host pixels. No
 // mutation of raw native rows, learning, native worker/save authority.
-import {prepareExactRecoveredRetainedBodyReading} from './exact-recovered-retained-body-reading.mjs';
+import {prepareExactRecoveredRetainedBodyReading,prepareExactRecoveredRetainedGroups} from './exact-recovered-retained-body-reading.mjs';
 import {readCurrentRetainedOrdinaryGroups} from './retained-reading-alignment.mjs';
 import {captureCurrentLocalMultilineReadings} from './pdf-local-multiline-preview.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -25,8 +25,43 @@ export function exactOrdinaryReadingLineTokens(text){
  if(typeof text!=='string')return [];
  return text.match(/[\p{Script=Latin}\d][\p{Script=Latin}\d®™._+\/-]*|[^]/gu)??[];
 }
+// Native text extraction can expand Latin presentation ligatures while
+// the actual SHOW transcript preserves their Unicode glyph names. This
+// narrowly expands only those seven Latin forms for a second exact
+// *ordinary* source comparison; damaged glyphs and all other characters
+// remain as printed. Actual operator IDs and bounds are unchanged.
+export function matchOrdinaryRecoveredLatinLine(rows,scope,original){
+ const direct=matchBoundedNativeLineShows(rows,scope,original);if(direct?.length)return direct;
+ if(!Array.isArray(rows)||typeof original!=='string'||!rows.some(r=>/[\uFB00-\uFB06]/u.test(r?.text??'')))return direct;
+ return matchBoundedNativeLineShows(rows.map(r=>({...r,text:typeof r.text==='string'?r.text.replace(/[\uFB00-\uFB06]/gu,ch=>ch.normalize('NFKC')):r.text})),scope,original);
+}
 const white=(d,k)=>d[k]===255&&d[k+1]===255&&d[k+2]===255&&d[k+3]===255;
-export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,viewport,before,host,createCanvas,annotations=[],font='Noto Sans CJK TC',blocked,current,onStage}={}){
+// Capture only the actual union of source glyph supports and authored target
+// bounds. The private final buffer is copied, so later callers cannot change
+// a receipt. This is ordinary mounted preview only, not a Save/native token.
+export function captureOrdinaryMountedOwnerScopes({host,final,before=null,original=null,placements,current}={}){
+ try{
+  const W=host?.canvas?.width,H=host?.canvas?.height;if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||final?.length!==W*H*4||!Array.isArray(placements)||!placements.length||typeof current!=='function'||!current())return null;
+  const receipts=new Map();
+  for(const p of placements){
+   if(!Number.isSafeInteger(p.ordinal)||receipts.has(p.ordinal)||!p.sourceSupports?.length||!p.boxes?.length)return null;
+   const scopes=[...p.sourceSupports,...p.boxes];if(scopes.some(q=>!rect(q)||!q.every(Number.isSafeInteger)||q[0]<0||q[1]<0||q[2]>W||q[3]>H))return null;
+   const [l,t,r,b]=union(scopes),w=r-l,h=b-t,mask=new Uint8Array(w*h);
+   // One local readback per owner rather than one canvas call per original
+   // SHOW. Check only the exact union; unrelated pixels in its rectangular
+   // readback envelope are deliberately ignored.
+   for(const q of scopes)for(let y=q[1];y<q[3];y++)mask.fill(1,(y-t)*w+q[0]-l,(y-t)*w+q[2]-l);
+   const capture=plane=>{const bytes=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++){const at=((t+y)*W+l)*4;bytes.set(plane.subarray(at,at+w*4),y*w*4);}return bytes;};
+   const expected=capture(final),originalExpected=before&&original?.length===W*H*4?capture(original):null;
+   if(before&&!originalExpected)return null;
+   const matches=(data,bytes)=>{for(let k=0;k<mask.length;k++)if(mask[k])for(let c=0;c<4;c++)if(data[4*k+c]!==bytes[4*k+c])return false;return true;};let active=true;
+   receipts.set(p.ordinal,()=>{try{return active=active&&host.canvas.width===W&&host.canvas.height===H&&matches(host.getImageData(l,t,w,h).data,expected)&&(!originalExpected||before.width===W&&before.height===H&&matches(before.getContext('2d').getImageData(l,t,w,h).data,originalExpected));}catch{return active=false;}});
+  }
+  let sourceLive=true;const validSource=()=>{try{return sourceLive=sourceLive&&current();}catch{return sourceLive=false;}};const ownerCurrent=ordinal=>validSource()&&receipts.get(ordinal)?.()===true;
+  return Object.freeze({ownerCurrent,current:()=>validSource()&&[...receipts.values()].map(check=>check()).every(Boolean),visualDraftOnly:true,saveAuthority:false});
+ }catch{return null;}
+}
+export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,list,OPS,byUnit,terms,body=null,selectedOrdinals=null,readPrimary=()=>null,approvedReadings=[],viewport,before,host,createCanvas,annotations=[],font='Noto Sans CJK TC',blocked,current,onStage}={}){
  const note=x=>{try{onStage?.(x);}catch{}},hold=x=>{note(x);return null;},held=[],made=[];
  try{
   if(!current?.()||typeof blocked!=='function'||!(byUnit instanceof Map)||doc.sections[section.p-1]!==section||page.pageNumber!==section.p||page.rotate!==0||!same(page.getViewport({scale:viewport.scale}).transform,viewport.transform)||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||before.width!==Math.ceil(viewport.width)||before.height!==Math.ceil(viewport.height))return hold('scene');
@@ -34,25 +69,39 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
   if(!owners||!opCurrent||!trace||trace.modes.length)return hold('source-transcript');
   const rows=[],used=new Set(),allRaw=new Set();
   const retained=body?readCurrentRetainedOrdinaryGroups({doc,page:section.p,body,current,blocked:(p,i)=>blocked(section.units[i],section.units[i].orig)}):[];
-  const ordinary=body?captureCurrentLocalMultilineReadings({section,body:body[section.p-1],current,blocked:u=>blocked(u,u.orig)}):[];
-  for(const [i,u]of section.units.entries()){
-   if(selectedOrdinals&&!selectedOrdinals.includes(i))continue;
-   const token=byUnit.get(u),recovered=prepareExactRecoveredRetainedBodyReading({token,doc,page:section.p,unit:u,terms,current,blocked});
-   const old=retained.find(r=>r.indices.length===1&&r.indices[0]===i&&r.disposition==='reading-complete'),direct=ordinary.find(r=>r.ordinal===i),candidate=old?{source:old.source,text:old.target,current:old.current}:direct?{source:direct.source,text:direct.target,current:direct.current}:null;
-   const reading=recovered??(candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
-   if(!reading)continue;
-   const proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,raw);
-   if(recovered&&!proof||owner?.role!=='native-extraction-source-items-only'||!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices)){held.push({ordinal:i,stage:'raw-owner'});continue;}
+  const ordinary=body?captureCurrentLocalMultilineReadings({section,body:body[section.p-1],current,blocked:u=>blocked(u,u.orig),readPrimary,approvedReadings}):[];
+  const gather=(i,u,requireDamaged)=>{
+   const token=byUnit.get(u),proof=readSplitClipNativeInput(token,doc,section.p,u),owner=owners.rows[i],membership=nativeOwnedLineIndicesForPage(section,i,raw);
+   if(requireDamaged&&!proof||owner?.role!=='native-extraction-source-items-only'||!membership||membership.length!==u.boxes.length||!same(membership.flat(),owner.indices))return {hold:'raw-owner'};
    const lines=[];for(const [j,b]of u.boxes.entries()){
-    const q=scope(b),matches=matchBoundedNativeLineShows(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
+    const q=scope(b),matches=matchOrdinaryRecoveredLatinLine(trace.out,q,b.text),actual=matches?.length===1?matches[0].map(k=>trace.out[k]):null;
     if(!actual?.length||compact(membership[j].map(k=>raw.items[k].str).join(''))!==compact(b.text)||actual.some(r=>!r.style||!rect(r.bounds)||!r.eligible||used.has(r.i)))break;
     const inks=new Set(actual.map(r=>r.style.ink));if(inks.size!==1||!/^#[0-9a-f]{6}$/iu.test(actual[0].style.ink))break;
     const ids=actual.map(r=>r.i),supports=actual.map(r=>project(r.bounds,viewport));lines.push({ids,supports,q:project(q,viewport),style:actual[0].style,styles:actual.map(r=>r.style),text:b.text});
    }
-   if(lines.length!==u.boxes.length||recovered&&(!proof.operators.every(n=>lines.some(r=>r.ids.includes(n)))||proof.rawIndices.some(n=>!owner.indices.includes(n)))){held.push({ordinal:i,stage:'show-owner'});continue;}
-   const supports=lines.flatMap(r=>r.supports),ids=lines.flatMap(r=>r.ids);
-   if(ids.some((n,j)=>j&&n<=ids[j-1]||used.has(n))||owner.indices.some(n=>allRaw.has(n))){held.push({ordinal:i,stage:'shared-owner'});continue;}
-   ids.forEach(n=>used.add(n));owner.indices.forEach(n=>allRaw.add(n));rows.push({ordinal:i,reading,lines,supports,ids,raw:owner.indices,scope:union(lines.map(r=>r.q))});
+   if(lines.length!==u.boxes.length||requireDamaged&&(!proof.operators.every(n=>lines.some(r=>r.ids.includes(n)))||proof.rawIndices.some(n=>!owner.indices.includes(n))))return {hold:'show-owner'};
+   return {lines,raw:owner.indices};
+  };
+  const add=(ordinals,reading,parts)=>{
+   const ordinal=ordinals[0],bad=parts.find(q=>q.hold);if(bad){held.push({ordinal,ordinals,stage:bad.hold});return false;}
+   const lines=parts.flatMap(q=>q.lines),raw=parts.flatMap(q=>q.raw),supports=lines.flatMap(r=>r.supports),ids=lines.flatMap(r=>r.ids);
+   if(ids.some((n,j)=>j&&n<=ids[j-1]||used.has(n))||raw.some(n=>allRaw.has(n))||new Set(raw).size!==raw.length){held.push({ordinal,ordinals,stage:'shared-owner'});return false;}
+   ids.forEach(n=>used.add(n));raw.forEach(n=>allRaw.add(n));rows.push({ordinal,ordinals,reading,lines,supports,ids,raw,scope:union(lines.map(r=>r.q))});return true;
+  };
+  const grouped=new Set();
+  for(const r of prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,current,blocked})){
+   // A whole paragraph cannot remove just its remaining fragment or claim
+   // an already placed neighbour. Existing owner pixels remain unchanged.
+   if(selectedOrdinals&&!r.ordinals.every(i=>selectedOrdinals.includes(i)))continue;
+   r.ordinals.forEach(i=>grouped.add(i));
+   add(r.ordinals,r,r.ordinals.map(i=>gather(i,section.units[i],section.units[i].orig.includes('\ufffd'))));
+  }
+  for(const [i,u]of section.units.entries()){
+   if(grouped.has(i)||selectedOrdinals&&!selectedOrdinals.includes(i))continue;
+   const token=byUnit.get(u),recovered=prepareExactRecoveredRetainedBodyReading({token,doc,page:section.p,unit:u,terms,current,blocked});
+   const old=retained.find(r=>r.indices.length===1&&r.indices[0]===i&&r.disposition==='reading-complete'),direct=ordinary.find(r=>r.ordinal===i),candidate=old?{source:old.source,text:old.target,current:old.current}:direct?{source:direct.source,text:direct.target,current:direct.current}:null;
+   const reading=recovered??(!token&&!u.orig.includes('\ufffd')&&candidate&&printedNumericInvariant(candidate.source,candidate.text).exact&&admitsDomainSentence(candidate.source,candidate.text)&&conditionScreen(candidate.source,candidate.text)&&exactBrandOrder(candidate.source,candidate.text)?candidate:null);
+   if(!reading)continue;add([i],reading,[gather(i,u,!!recovered)]);
   }
   if(!rows.length)return hold('no-source-owners');
   const groups=rows.flatMap(r=>r.lines.map(l=>l.ids)).sort((a,b)=>a[0]-b[0]),hashes=reviewedSingletonSelectedRawSHAs(list,OPS,groups);
@@ -92,11 +141,16 @@ export async function prepareOrdinaryExactRecoveredVisual({doc,section,page,raw,
    }
    if(!target){held.push({ordinal:r.ordinal,stage:'target-fit'});continue;}
    for(const [k,a]of target.ink){for(let c=0;c<3;c++)base[k+c]=Math.round((rgb[c]*a+255*(255-a))/255);}
-   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:[r.ordinal],source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice())});
+   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinal,ordinals:r.ordinals.slice(),source:r.reading.source,target:r.reading.text,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:deltas[i].length,targetPixels:target.ink.length,sourceSupports:r.supports.map(q=>q.slice())});
   }
   if(!placements.length||!live()||!eq(host.getImageData(0,0,W,H).data,prior.data)||!eq(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
-  const final=output.data.slice(),source=old.data.slice();let committedOnce=false;const stillCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source)&&eq(host.getImageData(0,0,W,H).data,committedOnce?final:prior.data);
-  const commit=()=>{if(committedOnce||!stillCurrent()||!eq(output.data,final))return false;host.putImageData(output,0,0);committedOnce=true;if(!stillCurrent()){host.putImageData(prior,0,0);return false;}return true;};
-  return {placements,held,current:stillCurrent,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
+  const final=output.data.slice(),source=old.data.slice();let committedOnce=false,mounted=null;const sourceCurrent=()=>live()&&eq(before.getContext('2d').getImageData(0,0,W,H).data,source);const stillCurrent=()=>committedOnce?mounted?.current()===true:sourceCurrent()&&eq(host.getImageData(0,0,W,H).data,prior.data);
+  const commit=()=>{if(committedOnce||!stillCurrent()||!eq(output.data,final))return false;host.putImageData(output,0,0);committedOnce=true;
+   // Whole-host equality remains mandatory at the atomic commit boundary.
+   // Subsequent independent ordinary paints are checked only against each
+   // actual mounted owner's exact source/target union, not the whole host.
+   if(!sourceCurrent()||!eq(host.getImageData(0,0,W,H).data,final)){host.putImageData(prior,0,0);return false;}
+   mounted=captureOrdinaryMountedOwnerScopes({host,final,before,original:source,placements,current:live});if(!mounted?.current()){host.putImageData(prior,0,0);return false;}return true;};
+  return {placements,held,current:stillCurrent,mountedOwnerCurrent:ordinal=>committedOnce&&mounted?.ownerCurrent(ordinal)===true,commit,visualDraftOnly:true,saveAuthority:false,sourceRenders:0,cleanRenders:1,protectedExteriorDelta:0};
  }catch{return hold('exception');}finally{for(const c of made){c.width=0;c.height=0;}}
 }

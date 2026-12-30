@@ -1,6 +1,7 @@
 // Actual current reconstructed native source plus an exact bundled reviewed
 // complete target: reading only, not a native row, learning or paint grant.
-import {readSplitClipNativeInput,readSplitClipLogicalIdentity} from './native-split-clip-runtime.mjs';
+import knownCatalogue from './known-recovered-retained-reading-catalog.json' with {type:'json'};
+import {readSplitClipNativeInput,readSplitClipLogicalIdentity,prepareAdjacentLogicalReading,readAdjacentLogicalReading} from './native-split-clip-runtime.mjs';
 import {captureReviewedReconstructedTermIntent} from './reconstructed-history-reading.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -18,19 +19,67 @@ const rows=[
  [13,'32b700cd09e7e53a59c855271d735ef3808b8468cbb19c1f5750de9f1bf278bd','855e3f822e7fbbcab717e7a7037d23a80d662efd6118b216116178c5a44159d1','f3db931ba70ba0e9ad66e4b0e36b91b538f8c6389a68b2d6859c42c21cc815bd','初始設定：']
 ];
 const pins=new Map(rows.map(([ordinal,ownerSHA,originalSourceSHA,logicalSourceSHA,text])=>[JSON.stringify([edition,2,ordinal]),Object.freeze({ownerSHA,originalSourceSHA,logicalSourceSHA,text,targetSHA:sha(text)})]));
+const hex=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
+const knownPins=new Map();
+if(knownCatalogue.schema==='exact-reviewed-recovered-retained-body-source-v1'&&knownCatalogue.sourceOnly===true&&knownCatalogue.paintAuthority===false&&knownCatalogue.automaticStore===false){
+ for(const r of knownCatalogue.records??[]){
+  if(!Array.isArray(r)||r.length!==7)continue;
+  const [edition,page,ordinal,originalSourceSHA,logicalSourceSHA,targetSHA,priorReviewedTargetSHA]=r,text=knownCatalogue.targets?.[targetSHA],key=JSON.stringify([edition,page,ordinal]);
+  if(![edition,originalSourceSHA,logicalSourceSHA,targetSHA,priorReviewedTargetSHA].every(hex)||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||typeof text!=='string'||sha(text)!==targetSHA||pins.has(key)||knownPins.has(key))continue;
+  knownPins.set(key,Object.freeze({originalSourceSHA,logicalSourceSHA,text,targetSHA,priorReviewedTargetSHA}));
+ }
+}
+// New source-only readings include independently captured owner provenance.
+// The renderer's owner SHA depends on which PDF pages loaded fonts first;
+// only the fresh token's owner identity can bind this actual current realm.
+// Edition/page/ordinal and original/logical source hashes remain exact.
+for(const r of knownCatalogue.witnessedRecords??[]){
+ if(!Array.isArray(r)||r.length!==8)continue;
+ const [edition,page,ordinal,ownerSHA,originalSourceSHA,logicalSourceSHA,targetSHA,priorSHA]=r,text=knownCatalogue.targets?.[targetSHA],key=JSON.stringify([edition,page,ordinal]);
+ if(![edition,ownerSHA,originalSourceSHA,logicalSourceSHA,targetSHA,priorSHA].every(hex)||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||sha(text)!==targetSHA||pins.has(key)||knownPins.has(key))continue;
+ knownPins.set(key,Object.freeze({witnessedOwnerSHA:ownerSHA,originalSourceSHA,logicalSourceSHA,text,targetSHA}));
+}
 export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked}={}){
  try{
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||!current())return null;
   const proof=readSplitClipNativeInput(token,doc,page,unit),identity=readSplitClipLogicalIdentity(token,doc,page,unit);
   if(!identity||proof?.kind!=='damaged-ligature'||doc.sections[page-1].units[identity.ordinal]!==unit||identity.originalSourceSHA!==sha(unit.orig))return null;
-  const pin=pins.get(JSON.stringify([identity.edition,page,identity.ordinal]));
-  if(!pin||['ownerSHA','originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
+  const key=JSON.stringify([identity.edition,page,identity.ordinal]),pin=pins.get(key)??knownPins.get(key);
+  if(!pin||!hex(identity.ownerSHA)||pin.ownerSHA&&pin.ownerSHA!==identity.ownerSHA||['originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
   const source=proof.source,text=pin.text,termIntent=captureReviewedReconstructedTermIntent(terms,source),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
   if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
   let valid=true;const live=()=>{if(!valid)return false;try{
    const now=readSplitClipLogicalIdentity(token,doc,page,unit),read=readSplitClipNativeInput(token,doc,page,unit);
-   return valid=current()===true&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&['ownerSHA','originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
+   return valid=current()===true&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
   }catch{return valid=false;}};
   return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,current:live}):null;
  }catch{return null;}
+}
+
+// Complete adjacent logical groups, never independent fragmented rows.
+const groupPins=new Map();
+for(const r of knownCatalogue.groups??[]){
+ if(!Array.isArray(r)||r.length!==7)continue;
+ const [edition,page,first,sourceSHA,targetSHA,priorSHA,members]=r,text=knownCatalogue.targets?.[targetSHA];
+ if(![edition,sourceSHA,targetSHA,priorSHA].every(hex)||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(first)||first<0||!Array.isArray(members)||members.length<2||members.length>3||members.some((m,i)=>!Array.isArray(m)||m.length!==4||m[0]!==first+i||!m.slice(1).every(hex))||sha(text)!==targetSHA)continue;
+ const k=JSON.stringify([edition,page,first]);if(groupPins.has(k))continue;
+ groupPins.set(k,Object.freeze({sourceSHA,targetSHA,text,members:Object.freeze(members.map(m=>Object.freeze(m.slice())))}));
+}
+export function prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,current,blocked}={}){
+ const out=[];
+ try{
+  if(!(byUnit instanceof Map)||!(terms instanceof Map)||typeof current!=='function'||typeof blocked!=='function'||!current()||doc.sections[section.p-1]!==section)return out;
+  const claims=[...byUnit.values()],termStamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
+  for(const [first,unit]of section.units.entries()){
+   const pin=groupPins.get(JSON.stringify([doc.fileDigest,section.p,first]));if(!pin)continue;
+   const members=pin.members.map(r=>section.units[r[0]]),token=prepareAdjacentLogicalReading({doc,page:section.p,first,count:members.length,claims,current});
+   const r=token&&readAdjacentLogicalReading(token,doc);
+   if(!r||r.sourceSHA!==pin.sourceSHA||sha(r.source)!==pin.sourceSHA||JSON.stringify(r.members.map(m=>[m.ordinal,m.sourceSHA,m.logicalSourceSHA,m.geometrySHA]))!==JSON.stringify(pin.members))continue;
+   const source=r.source,text=pin.text,intent=captureReviewedReconstructedTermIntent(terms,source);
+   if(!intent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)continue;
+   let valid=true;const live=()=>{if(!valid)return false;try{return valid=current()===true&&intent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===termStamp&&readAdjacentLogicalReading(token,doc)===r&&members.every((u,i)=>section.units[pin.members[i][0]]===u&&!blocked(u,u.orig)&&!blocked(u,source))&&current()===true;}catch{return valid=false;}};
+   if(live())out.push(Object.freeze({ordinal:first,ordinals:Object.freeze(pin.members.map(m=>m[0])),source,text,sourceSHA:pin.sourceSHA,targetSHA:pin.targetSHA,token,current:live,sourceOnly:true,review:true,paintAuthority:false,saveAuthority:false,automaticStore:false}));
+  }
+ }catch{return [];}
+ return Object.freeze(out);
 }

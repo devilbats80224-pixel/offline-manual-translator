@@ -1,3 +1,5 @@
+import {projectMaintenanceRoleTerms} from './maintenance-role-terms.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {currentExactRetainedOperationalSource,projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
 // Deterministic user-approved lexical projection of a *current* reading.
 // Historical target bytes/receipts are not changed. No source replacement,
@@ -161,6 +163,7 @@ const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit P
 export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0||currentExactRetainedOperationalSource(source));
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
  const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);if(corrected!==target)return corrected;
+ const role=projectMaintenanceRoleTerms(source,target,terms,readingOptions);if(role!==target&&printedNumericInvariant(source,role).exact&&exactBrandOrder(source,role)&&conditionScreen(source,role)&&admitsDomainSentence(source,role)&&!translationIssues(source,role,true).some(x=>!translationIssues(source,target,true).includes(x)))return role;
  const kit=currentPmKitField(source);
  if(kit&&target==='PM 套件 PM 套件 P/N: '+kit&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:PM\s+Kit|P\/N|part\s+number)\b/iu.test(k)))){
   const next='保養套件　保養套件料號：'+kit;

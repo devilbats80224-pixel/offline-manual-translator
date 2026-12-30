@@ -942,12 +942,7 @@
       "paintAuthority": false,
       "saveAuthority": false,
       "sourcePixelChanged": 0,
-      "semanticHeldBodyOrdinals": [
-        0,
-        1,
-        2,
-        3
-      ],
+      "semanticHeldBodyOrdinals": [],
       "objects": [
         {
           "operatorIndex": 109,
@@ -1051,7 +1046,16 @@
           "actualInteriorComparedPixels": 54208,
           "actualInteriorChangedPixels": 0
         }
-      ]
+      ],
+      "supersededHeaderReview": {
+        "heldBodyOrdinals": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "actualDirectHeaderFooterReadback": "original URL and printed footer/page retained; title and reference statement visible in Chinese on exact actual output"
+      }
     },
     {
       "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
@@ -1171,11 +1175,7 @@
       "paintAuthority": false,
       "saveAuthority": false,
       "sourcePixelChanged": 0,
-      "semanticHeldBodyOrdinals": [
-        0,
-        1,
-        2
-      ],
+      "semanticHeldBodyOrdinals": [],
       "objects": [
         {
           "operatorIndex": 166,
@@ -1245,7 +1245,15 @@
           "actualInteriorComparedPixels": 53872,
           "actualInteriorChangedPixels": 0
         }
-      ]
+      ],
+      "supersededHeaderReview": {
+        "heldBodyOrdinals": [
+          0,
+          1,
+          2
+        ],
+        "actualDirectHeaderFooterReadback": "original URL and printed footer/page retained; title and reference statement visible in Chinese on exact actual output"
+      }
     }
   ]
 }

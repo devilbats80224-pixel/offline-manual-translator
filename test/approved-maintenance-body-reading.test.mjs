@@ -53,7 +53,7 @@ test('machine label and 3M credit keep exact printed model and registered status
 
 test('remaining reviewed procedure roles preserve visual stop conditions, exact pad and safety exclusion',async()=>{
  for(const [s,want] of [
-  ['2. Scrub chamber walls using HT9874D-10-1 Diamond ScrubPAD™.','2. 使用 HT9874D-10-1 鑽石研磨墊（Diamond ScrubPAD™）刷洗 Chamber 內壁。'],
+  ['2. Scrub chamber walls using HT9874D-10-1 Diamond ScrubPAD™.','2. 使用 HT9874D-10-1 鑽石研磨墊（Diamond ScrubPAD™）刷洗腔室壁。'],
   ['5. Continue wiping until MiraSAT™ shows no visible residue.','5. 持續擦拭，直到 MiraSAT™ 上看不到殘留物。'],
   ['Before area being scrubbed dries out, take the dampened UltraSOLV™ Sponge and wipe off deposition from WxP chamber (See Fig 9)','趁刷洗區域還沒乾，用已沾濕的 UltraSOLV™ 無塵清潔海綿擦掉 WxP Chamber 內的沉積物（見圖 9）。'],
   ['Use a dampened 600 Grit Diamond ScrubPAD™ and gently scrub off deposition from cathode area. Use UltraSOLV™ Sponge to wipe area after scrubbing (See Fig 9)','用已沾濕的 600 Grit 鑽石研磨墊（Diamond ScrubPAD™）輕輕刷掉陰極區的沉積物，刷洗後再用 UltraSOLV™ 無塵清潔海綿擦拭該區（見圖 9）。'],

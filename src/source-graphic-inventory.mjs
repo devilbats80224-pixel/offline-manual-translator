@@ -125,7 +125,14 @@ function nativeRectilinearTableCount(list,ops,nativePage){
    if(args[0]===ops.stroke||args[0]===ops.closeStroke){if(w<typical*4||h<typical||!native.some(u=>u.x>=q[0]&&u.x+u.w<=q[2]+.5&&u.y>=q[1]&&u.y+u.h<=q[3]+.5))return 0;frames.push(q);continue;}
    if(Math.min(w,h)>typical*.5)return 0;fills.push(q);
   }
-  if(stack.length||inText||marked||!norm(stream.join(''))||norm(stream.join(''))!==norm(text.join(''))||fills.length<6)return 0;
+  if(stack.length||inText||marked||!norm(stream.join(''))||norm(stream.join(''))!==norm(text.join(''))||!fills.length)return 0;
+  // A directly authored hairline divider can be assembled from the long
+  // background rectangle plus several seam/corner fills. It is one visual
+  // rule, not independently readable glyphs. Require all actual vector
+  // fills inside a single very thin full-width envelope with a long base.
+  const envelope=[Math.min(...fills.map(q=>q[0])),Math.min(...fills.map(q=>q[1])),Math.max(...fills.map(q=>q[2])),Math.max(...fills.map(q=>q[3]))],wide=envelope[2]-envelope[0],tall=envelope[3]-envelope[1];
+  if(!frames.length&&wide>=(viewBox[2]-viewBox[0])*.55&&tall<=typical*.35&&fills.some(q=>q.every((v,i)=>Math.abs(v-envelope[i])<.001))&&fills.filter(q=>q[2]-q[0]>=wide*.95&&q[3]-q[1]<=typical*.25).length>=2)return fills.length;
+  if(fills.length<6)return 0;
   const touch=(a,b)=>a[0]<=b[2]+.001&&b[0]<=a[2]+.001&&a[1]<=b[3]+.001&&b[1]<=a[3]+.001;
   const pending=new Set(fills.map((_,i)=>i));while(pending.size){const start=pending.values().next().value,pool=[start];pending.delete(start);for(let i=0;i<pool.length;i++)for(const j of [...pending])if(touch(fills[pool[i]],fills[j])){pending.delete(j);pool.push(j);}
    const group=pool.map(i=>fills[i]),horizontal=group.filter(q=>q[2]-q[0]>=typical*3&&q[2]-q[0]>=10*(q[3]-q[1])),vertical=group.filter(q=>q[3]-q[1]>=typical&&q[3]-q[1]>=4*(q[2]-q[0]));

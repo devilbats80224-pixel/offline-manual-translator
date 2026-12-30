@@ -1,3 +1,4 @@
+import {maintenanceRoleMeaningContradiction} from './maintenance-role-terms.mjs';
 // Common exact operational polarity, direction, conditions and printed brand-order
 // checks for independently scoped whole-source readings. No authority or provider.
 import {approvedBrandTerm} from './approved-consumable-brands.mjs';
@@ -295,6 +296,7 @@ function exactParallelTwistPull(source,target){
  return a.length===1&&b.length===1&&[...source.matchAll(/\bwhile\b/giu)].length===1&&(!/\bin\s+and\s+out\b/iu.test(source)||/(?:來回|進出)/u.test(b[0][0]))&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
 }
 export function conditionScreen(source,target){
+ if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
  if(/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)&&/(?:尚未完成|還未完成|未完成時|完成前|完成之前|完成以前)/u.test(target))return false;
  // Explicit inability is not a prohibition. Preserve the established

@@ -1,0 +1,356 @@
+[
+  {
+    "id": "foamtec-21",
+    "page": 2,
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "originalPNGSHA": "c87e7d330f6e596b43f070ae4f2da78d337fd03169b24f70b54a411b1b51a1f0",
+    "priorActualOutputSHA": "f90dacdd69ea2ac17afe557131a3ce96b7ed9470605be42fc18ce481ffbf78ad",
+    "localCandidateOutputSHA": "2faf6b6553c739a558445f959388308a38b39644afabde65fc16290ce51dfc2c",
+    "localCandidateOnly": true,
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pageRenders": 0,
+    "ocrCalls": 0,
+    "modelCalls": 0,
+    "outsideChanged": 0,
+    "crops": [
+      {
+        "ordinal": 9,
+        "source": "Place HT6635B-1 Foam Plug in pressure gauge channel for protection (See Fig 4 & 5)",
+        "target": "將 HT6635B-1 泡棉塞放入壓力計通道內，以提供保護（見圖4、5）。",
+        "pixelBox": [
+          186,
+          860,
+          845,
+          902
+        ],
+        "color": [
+          0,
+          0,
+          0
+        ],
+        "actualLocalChangedPixels": 6285,
+        "sourceFonts": [
+          "Tahoma"
+        ],
+        "inkRuns": [
+          {
+            "text": "將 HT6635B-1 泡棉塞放入壓力計通道內，以提供保護（見圖4、5）。",
+            "box": [
+              5,
+              4,
+              557,
+              22
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": false,
+            "underlined": false
+          }
+        ]
+      }
+    ],
+    "totalChanged": 6285
+  },
+  {
+    "id": "foamtec-21",
+    "page": 5,
+    "edition": "009de74c2d94476e98ae357461c258600b53cdc404b2430caf2502e713240f73",
+    "originalPNGSHA": "dda9445ca86817c118bdd028dc865c2a29041d033a993016a440415a83f326bf",
+    "priorActualOutputSHA": "d4a046f59e83628efbc3b3be5e6790231045cc68b3c8dd5419c8d087bc6ab04b",
+    "localCandidateOutputSHA": "21e92565c040ae09f050499679b98cacc272420e2eb7c954b05b10bf37609256",
+    "localCandidateOnly": true,
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pageRenders": 0,
+    "ocrCalls": 0,
+    "modelCalls": 0,
+    "outsideChanged": 0,
+    "crops": [
+      {
+        "ordinal": 13,
+        "source": "INSIDE RIM OUTSIDE RIM INTERIOR",
+        "target": "內側輪緣\n外側輪緣\n內部",
+        "pixelBox": [
+          664,
+          835,
+          835,
+          903
+        ],
+        "color": [
+          0,
+          0,
+          0
+        ],
+        "actualLocalChangedPixels": 2719,
+        "sourceFonts": [
+          "Arial-BoldMT"
+        ],
+        "inkRuns": [
+          {
+            "text": "內側輪緣",
+            "box": [
+              8,
+              4,
+              76,
+              23
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          },
+          {
+            "text": "外側輪緣",
+            "box": [
+              8,
+              24,
+              76,
+              42
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          },
+          {
+            "text": "內部",
+            "box": [
+              8,
+              44,
+              42,
+              63
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          }
+        ]
+      },
+      {
+        "ordinal": 15,
+        "source": "Fig 14: Area where deposition may be built-up",
+        "target": "圖14：沉積物可能堆積的區域。",
+        "pixelBox": [
+          203,
+          332,
+          395,
+          393
+        ],
+        "color": [
+          0,
+          0,
+          0
+        ],
+        "actualLocalChangedPixels": 2746,
+        "sourceFonts": [
+          "Verdana",
+          "Verdana-Bold"
+        ],
+        "inkRuns": [
+          {
+            "text": "圖14：",
+            "box": [
+              6,
+              4,
+              54,
+              20
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": true
+          },
+          {
+            "text": "沉積物",
+            "box": [
+              53,
+              4,
+              98,
+              20
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": false,
+            "underlined": false
+          },
+          {
+            "text": "可能堆積的區域。",
+            "box": [
+              6,
+              23,
+              126,
+              39
+            ],
+            "color": [
+              0,
+              0,
+              0
+            ],
+            "bold": false,
+            "underlined": false
+          }
+        ]
+      }
+    ],
+    "totalChanged": 5465
+  },
+  {
+    "id": "foamtec-18",
+    "page": 3,
+    "edition": "5964baa3d9536310530967c455013af7833e6d3edd608b4b9112623cdd044931",
+    "originalPNGSHA": "be66ba5fac77303cde2caeb22c1da76660f392d3f3abf1682c45483872493ce5",
+    "priorActualOutputSHA": "1ef8e27395bf41718689d2e5056d8edd67f7492cd715c96f437a21400b2620ad",
+    "localCandidateOutputSHA": "3decb2b377df7929fea79de5cb26355228d2b5e132673c1c5206ede9b42c1b22",
+    "localCandidateOnly": true,
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pageRenders": 0,
+    "ocrCalls": 0,
+    "modelCalls": 0,
+    "outsideChanged": 0,
+    "crops": [
+      {
+        "ordinal": 6,
+        "source": "THIS STEP COMPLETELY ELIMINATES THE USE OF WIPERS NEEDED DURING THE SCRUB PORTION OF SUPER CLEAN",
+        "target": "此步驟可完全省去深度清潔（SUPER CLEAN）刷洗階段所需使用的擦拭布。",
+        "pixelBox": [
+          136,
+          280,
+          450,
+          365
+        ],
+        "color": [
+          255,
+          0,
+          0
+        ],
+        "actualLocalChangedPixels": 11375,
+        "sourceFonts": [
+          "TimesNewRomanPS-BoldItalicMT"
+        ],
+        "inkRuns": [
+          {
+            "text": "此步驟可",
+            "box": [
+              6,
+              5,
+              78,
+              23
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          },
+          {
+            "text": "完全省去",
+            "box": [
+              78,
+              4,
+              150,
+              24
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": true
+          },
+          {
+            "text": "深度清潔（SUPER CLEAN）",
+            "box": [
+              6,
+              27,
+              236,
+              45
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          },
+          {
+            "text": "刷洗階段所需使用的",
+            "box": [
+              6,
+              48,
+              168,
+              68
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          },
+          {
+            "text": "擦拭布",
+            "box": [
+              168,
+              48,
+              222,
+              67
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": true
+          },
+          {
+            "text": "。",
+            "box": [
+              222,
+              55,
+              240,
+              65
+            ],
+            "color": [
+              255,
+              0,
+              0
+            ],
+            "bold": true,
+            "underlined": false
+          }
+        ]
+      }
+    ],
+    "totalChanged": 11375
+  }
+]

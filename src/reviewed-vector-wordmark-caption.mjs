@@ -3,7 +3,11 @@
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {rasterBounds,captureSourceTextGeometry,previewTextBox} from './pdf-image-bounds.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
-const records=Object.freeze([Object.freeze({edition:'6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',page:2,first:4,last:252,operatorSHA:'e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4',paths:67,anchor:Object.freeze([60.9616,713.2494000572204,158.54659996185302,748.222099997139]),rows:Object.freeze([Object.freeze({source:'Foamtec International',translation:'豐美國際',ink:'#005e94'}),Object.freeze({source:'Wilshire Contamination Control Division',translation:'Wilshire 污染管制部',ink:'#141414'})])})]);
+const originalRecord=Object.freeze({edition:'6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7',page:2,first:4,last:252,operatorSHA:'e1fcb3f5094d5dcc6dc9883c59d6c39e5e17faeee9dcea16f053c4921ba674f4',paths:67,anchor:Object.freeze([60.9616,713.2494000572204,158.54659996185302,748.222099997139]),rows:Object.freeze([Object.freeze({source:'Foamtec International',translation:'豐美國際',ink:'#005e94'}),Object.freeze({source:'Wilshire Contamination Control Division',translation:'Wilshire 污染管制部',ink:'#141414'})])});
+// Same exact authored 67-path header repeated on each inspected OXS page;
+// raw document edition and per-page operator snapshot must still match.
+const records=Object.freeze([originalRecord,...[2,3,4,5,6,7].map(page=>Object.freeze({...originalRecord,edition:'74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03',page}))]);
+export const hasReviewedVectorWordmark=(edition,page)=>records.some(r=>r.edition===edition&&r.page===page);
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join(''),rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3],eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
 const project=(q,v)=>{const a=v.convertToViewportPoint(q[0],q[3]),b=v.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0]),Math.floor(a[1]),Math.ceil(b[0]),Math.ceil(b[1])];};

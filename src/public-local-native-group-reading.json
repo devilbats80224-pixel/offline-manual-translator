@@ -23,7 +23,14 @@
         "製程造成的殘留物",
         "製程腔室"
       ],
-      "layout": "separate-physical-rows"
+      "layout": "separate-physical-rows",
+      "priorTargetSHA": [
+        "766c16e0c6512918da9f83ee12b7d31ab4b41117efbc35c80cf2d89f710f325e"
+      ],
+      "priorTargets": [
+        "AMAT QUANTUM® X 高電流製程腔室的製程殘留物。"
+      ],
+      "visualRoute": "exact-ordinary-group"
     },
     {
       "id": "cover-old-method",
@@ -42,14 +49,52 @@
         ", DI water 300+ wipes and IPA"
       ],
       "targetLines": [
-        "8 小時、雙氧水（H2O2）、ScotchBrite™*、去離子水、300+ 片擦拭布及 IPA"
+        "8 小時、雙氧水（原印H202）、ScotchBrite™",
+        "、去離子水、300+ 片擦拭布及 IPA"
       ],
-      "layout": "source-visual-numeric-reproof",
-      "sourceVisualCorrection": {
-        "priorReading": "H202",
-        "actualPrinted": "H₂O₂",
-        "support": "Original exact page 1 visible formula and same-page warning explicitly print hydrogen peroxide (H2O2); no numeric modification to actual source."
+      "layout": "separate-physical-segments",
+      "priorTargetSHA": [
+        "4c2e984565472f5e191da3c45c8e81a88d4ed4649af8f3c926def27095249271",
+        "5fa536f308bc72dee67d09c99258e84a2d6b52279b452717c6d34d19de3db692"
+      ],
+      "priorTargets": [
+        "8 小時、雙氧水（原文 H202）、ScotchBrite™",
+        "、去離子水、300+ 片擦拭布及 IPA"
+      ],
+      "sourceLiteralWitness": {
+        "oldBaselineGlyph": "0",
+        "oldBaselineX": 293.845,
+        "warningBaselineGlyph": "O",
+        "warningBaselineX": 251.102,
+        "printedLiteral": "H202",
+        "sourceOwnerOrdinal": 13,
+        "samePageWarningOrdinal": 15
       }
+    },
+    {
+      "id": "cover-warning",
+      "edition": "9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac",
+      "page": 1,
+      "ordinals": [
+        15
+      ],
+      "sourceSHA": [
+        "72c69d0b642a4253e7efd94ac14b7cfa27886553a61fb452415e7fdce6a4c69b"
+      ],
+      "source": [
+        "(WARNING: USE OF OXIDIZERS SUCH AS HYDROGEN PEROXIDE (H2O2) IN PARTS CLEANING WILL INCREASE THE RISK OF FIRES AND/OR THE RELEASE OF HAZARDOUS CHEMICAL FUMES, POTENTIALLY RESULTING IN PERSONAL INJURY AND PROPERTY DAMAGE!)"
+      ],
+      "targetLines": [
+        "（警告：零件清潔時使用雙氧水（H2O2）等氧化劑會增加火災及／或有害化學煙霧釋放的風險，可能導致人員受傷及財產損失！）"
+      ],
+      "layout": "coherent-warning",
+      "priorTargetSHA": [
+        "c39c59919b044795500912210b85f44f5799d37fa4f7a41e4aa788000965365a"
+      ],
+      "priorTargets": [
+        "（警告：零件清潔時使用雙氧水（H2O2）等氧化劑會增加火災及／或有害化學煙霧釋放的風險，可能導致人員受傷及財產損失！）"
+      ],
+      "visualRoute": "exact-ordinary-group"
     },
     {
       "id": "cover-new-method",
@@ -67,7 +112,14 @@
       "targetLines": [
         "2.5 小時，使用豐美國際保養套件搭配去離子水。"
       ],
-      "layout": "single-row"
+      "layout": "single-row",
+      "priorTargetSHA": [
+        "c6694a835ff4f8b10f479e245248d35a331532fc7a812a03814d3c6867437604"
+      ],
+      "priorTargets": [
+        "2.5 小時，使用豐美國際保養套件搭配去離子水。"
+      ],
+      "visualRoute": "exact-ordinary-group"
     },
     {
       "id": "cover-kit-part",
@@ -85,7 +137,14 @@
       "targetLines": [
         "保養套件料號：HT4500 – AMT1 PM KIT"
       ],
-      "layout": "single-row"
+      "layout": "single-row",
+      "priorTargetSHA": [
+        "d220278c6ff8f45c9e47d89e5d2daffb91aa513141f4d0eb99314ddf7bdbff41"
+      ],
+      "priorTargets": [
+        "保養套件　保養套件料號：HT4500 – AMT1 PM KIT"
+      ],
+      "visualRoute": "exact-ordinary-group"
     },
     {
       "id": "page2-note",
@@ -104,7 +163,13 @@
         "建議在靜電吸盤（ESC）上覆蓋防護罩或防護袋，",
         "以減少預防保養（PM）刷洗期間附著在 ESC 上的微粒（見圖 1）。"
       ],
-      "layout": "coherent-paragraph"
+      "layout": "coherent-paragraph",
+      "priorTargetSHA": [
+        "7b32a10a328cee2327f646caa511ab8ba3404974392619b1fc2555f4fe611141"
+      ],
+      "priorTargets": [
+        "建議在靜電吸盤（ESC）上覆蓋防護罩或防護袋，以減少預防性維護（PM）刷洗期間附著於 ESC 的微粒（見圖 1）。"
+      ]
     },
     {
       "id": "page2-fig2",
@@ -124,7 +189,13 @@
         "置於盛有去離子水的",
         "小容器內。"
       ],
-      "layout": "figure-caption"
+      "layout": "figure-caption",
+      "priorTargetSHA": [
+        "74a0f4a05fda758f801ba06a30539123cd66c7561e861c7483a0137d09d7baea"
+      ],
+      "priorTargets": [
+        "圖 2：豐美國際產品置於盛有去離子水的小容器內。"
+      ]
     },
     {
       "id": "page3-step5",
@@ -143,7 +214,13 @@
         "用沾濕的 UltraSOLV® 無塵清潔海綿擦拭製程腔室，清除鬆動的沉積物或碎屑。",
         "視需要在去離子水容器中重新沾濕 UltraSOLV® 無塵清潔海綿。"
       ],
-      "layout": "coherent-paragraph"
+      "layout": "coherent-paragraph",
+      "priorTargetSHA": [
+        "8c2977e9903f890c8c042020d427983d38d93f61048321af2af78e31f31469e8"
+      ],
+      "priorTargets": [
+        "用已沾濕的 UltraSOLV® 無塵清潔海綿擦拭製程腔室，清除鬆動的沉積物或碎屑。視需要繼續在去離子水容器內重新沾濕 UltraSOLV® 無塵清潔海綿。"
+      ]
     },
     {
       "id": "step12-split",
@@ -162,11 +239,19 @@
         "ESC and the back of the ESC using the 360 Grit Diamond ScrubPAD and the same technique described above (See Fig 10 & 11)"
       ],
       "targetLines": [
-        "步驟 12：製程腔室全部清潔完畢後，拆下 ESC 的防護罩，再使用 360 Grit",
+        "步驟 12：製程腔室全部清潔完畢後，拆下 ESC 的防護罩，再使用 360 Grit ",
         "鑽石研磨墊（Diamond ScrubPAD）依上述相同技巧清潔 ESC 背面",
         "（見圖 10、11）。"
       ],
-      "layout": "grouped-paragraph"
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "cc54ff7c4017a83b2575b7f060a1b643a7e84ca19e14243e4d6120effe52e59f",
+        "c74ffc9a77ea69cd878baa2b8e9604b61cc44c6ad624ef6432c6e60675eae4e1"
+      ],
+      "priorTargets": [
+        "步驟 12：製程腔室全部清潔完畢後，拆下",
+        "ESC 的保護罩，再使用 360 Grit 鑽石研磨墊（Diamond ScrubPAD），依上述相同技巧清潔 ESC 背面（見圖 10 & 11）。"
+      ]
     },
     {
       "id": "combined-fig12-13",
@@ -194,7 +279,19 @@
         "圖 12、13：Quantum® X 製程腔室",
         "完成刷洗保養後的狀態。"
       ],
-      "layout": "grouped-caption"
+      "layout": "grouped-caption",
+      "priorTargetSHA": [
+        "58cb1e4accda7489bcbc877d4cbed3a01397ce937c84ce29469857498230130f",
+        "48fb118ed17666e821812a6d63bb3b7cee583f1a80e92ec1f352b23fd3bf7272",
+        "a9ce6b2c9911f95797de785aab33447168fe0e204d88c436f590d8d0ce4eb8ea",
+        "15fab0c456f57b86f1a8bffaa881ca605589778ff49042f3003b416d77e27b68"
+      ],
+      "priorTargets": [
+        "圖 12、13：Quantum® X 製程",
+        "腔室",
+        "完成下列步驟後：",
+        "保養刷洗階段"
+      ]
     },
     {
       "id": "important-note",
@@ -217,7 +314,15 @@
         "務必完整遵循豐美國際的最終擦拭程序，",
         "以充分提升機台復機效益。"
       ],
-      "layout": "grouped-paragraph"
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "9e6232ac8bdab9dc3a31cd8c0608c91a5b89ad93006e007e3bee0817730e5b06",
+        "30636205e4d45fe42349b2a6f34db4b16ba7ac6b84e1799b4546807c800bed13"
+      ],
+      "priorTargets": [
+        "由於 QUANTUM® X 製程腔室對微粒非常敏感，務必",
+        "完整遵循 Foamtec International 最終擦拭程序，以最大化機台復機效益。"
+      ]
     },
     {
       "id": "brand-note",
@@ -237,7 +342,13 @@
         "能從 Quantum® X 製程腔室去除更多沉積物。因此，使用 MiraWIPE® 高纖無塵布",
         "進行最終擦拭，是預防保養（PM）中最關鍵的步驟（見圖 14a、14b）。"
       ],
-      "layout": "coherent-paragraph"
+      "layout": "coherent-paragraph",
+      "priorTargetSHA": [
+        "62ba23bab4c3cfa82761268e2720c0a12fd99a7ab7cf168555e68f93027a2479"
+      ],
+      "priorTargets": [
+        "圖 12 顯示，相較於廠內標準擦拭布，豐美國際 HT5790S MiraWIPE® 高纖無塵布能從 Quantum® X 製程腔室 去除更多沉積物。因此，使用 MiraWIPE® 高纖無塵布 進行最終擦拭，是保養中最關鍵的步驟（見圖 14a、14b）。"
+      ]
     },
     {
       "id": "yellow-emphasis",
@@ -256,7 +367,79 @@
         "使用 MiraWIPES® 高纖無塵布",
         "是減少缺陷並改善復機的關鍵步驟。"
       ],
-      "layout": "grouped-caption"
+      "layout": "grouped-caption",
+      "priorTargetSHA": [
+        "17d6e226db4c3614afe110ce4b762497201dc5f31330fa3ba0a75d4e7f339217"
+      ],
+      "priorTargets": [
+        "使用高纖無塵布（MiraWIPES®）是減少缺陷並改善復機的關鍵步驟。"
+      ]
+    },
+    {
+      "id": "tel-lithius-8-coherent-12",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 8,
+      "ordinals": [
+        11,
+        12,
+        13
+      ],
+      "sourceSHA": [
+        "666a029e8ee37685df90ecdc165e226446d088b21503c1d5042d1e49c7fb9157",
+        "b7595e2a863957fc6c225ed540d335dd1e859dd3032451c2e11bceb0329defa6",
+        "0a662025fd1641a309e082afebc3932fca6ce6142d296f10c74795359812586c"
+      ],
+      "source": [
+        "Return Developer Module back to normal operating condition and repeat",
+        "steps",
+        "1 – 9 for remaining Developer Modules"
+      ],
+      "targetLines": [
+        "將顯影模組恢復至正常運作狀態，",
+        "並對其餘顯影模組重複步驟 1–9。"
+      ],
+      "layout": "separate-physical-rows",
+      "priorTargets": [
+        "將顯影模組恢復至正常運作狀態，並重複",
+        "步驟",
+        "1–9，以處理其餘顯影模組。"
+      ],
+      "priorTargetSHA": [
+        "c3d566b94300e404bbe6566729a91721cad8cd22adf9b1fa41ce509f3b39bc60",
+        "10673d39f5dde877d0e2090e3cad4aea155a1c7ba25d8f2ded6f8907094f6dad",
+        "cb22884f0d0168ef42a08adac05d8beacad6cb428f74bd491dff66084b8f90d1"
+      ]
+    },
+    {
+      "id": "tel-lithius-9-coherent-11",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 9,
+      "ordinals": [
+        10,
+        11
+      ],
+      "sourceSHA": [
+        "75d17c59de2c7b65b755cd201c72f72ba21ccb8fc0f5fcf67fefec01c4d829da",
+        "e551641242ce7246ae460270ed60105e4c8370fd38b7144debd8688931c703f6"
+      ],
+      "source": [
+        "Fig 25: TEL Lithius Cleantrack BakeOven",
+        "Stack"
+      ],
+      "targetLines": [
+        "圖 25：TEL Lithius",
+        "Cleantrack 烘烤爐",
+        "堆疊模組。"
+      ],
+      "layout": "separate-physical-rows",
+      "priorTargets": [
+        "圖 25：TEL Lithius Cleantrack 烘烤爐",
+        "堆疊模組。"
+      ],
+      "priorTargetSHA": [
+        "ba0a65d11d600c4c4d79cd0a26a9bc4e1ee8a7718bc1b32881c183145fff153d",
+        "71360045cd60145c0c720fbd5b7a6d96f32a82a3e8154248ce34ff597d313b59"
+      ]
     }
   ]
 }

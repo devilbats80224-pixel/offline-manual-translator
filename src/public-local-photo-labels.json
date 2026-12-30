@@ -203,6 +203,125 @@
           ]
         }
       ]
+    },
+    {
+      "id": "tel-lithius-pm",
+      "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+      "page": 2,
+      "groups": [
+        {
+          "id": "tel-lithius:p2:product-package",
+          "ownerKey": "rgba:488x419:fbb4e35b0d182a5868d83c7d5aa317283f1a8abd46cff015331e86a6b5fcb554",
+          "operatorIndex": 56,
+          "ownerBox": [
+            384,
+            553.92,
+            559.92,
+            704.4
+          ],
+          "assetSHA": "3da2345b672887be80640910051b1db86ea36ffee0bde816f5f0753a51018972",
+          "readingOrdinals": [
+            0,
+            1
+          ],
+          "edition": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+          "page": 2,
+          "lines": [
+            "豐美國際｜MiraWIPE® 高纖無塵布"
+          ],
+          "sourceBasis": [
+            "Foamtec International",
+            "MiraWIPE® Wipes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tel-oxs-appnote",
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 3,
+      "groups": [
+        {
+          "id": "oxs:p3:alcohol-814",
+          "ownerKey": "rgba:177x236:b4e8cfca97a1ebdce59d2d1b0d057d3139ad97fd5cd26bd1b284314b661cdd40",
+          "operatorIndex": 414,
+          "ownerBox": [
+            109.4400024,
+            479.0400099,
+            194.4000005,
+            592.3200074
+          ],
+          "assetSHA": "9d7cac56ffc31c374ca27e3e28af33e40b1e4a5203d48b8eb40cace2df1ff063",
+          "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
+          "readingOrdinals": [],
+          "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+          "page": 3,
+          "lines": [
+            "異丙醇（IPA）"
+          ],
+          "sourceBasis": [
+            "Isopropanol"
+          ]
+        },
+        {
+          "id": "oxs:p3:lockout-807",
+          "ownerKey": "rgba:177x236:991f58d9a06b80f253293cdc1700eefe5d313acb4c6a520445056469fe6656b6",
+          "operatorIndex": 347,
+          "ownerBox": [
+            291.8399963,
+            479.0400099,
+            376.7999944,
+            592.3200074
+          ],
+          "assetSHA": "b7c4b7e0de9c18ee2d25f8bdd395841647885567ed749fd464561ecc847a10de",
+          "maskSHA": "a2293f74703e40b20add6639d7448c00553fac6490833b9f46dee1400840a9de",
+          "readingOrdinals": [],
+          "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+          "page": 3,
+          "lines": [
+            "原標籤：設備已上鎖",
+            "請看另一側"
+          ],
+          "sourceBasis": [
+            "EQUIPMENT LOCKED OUT",
+            "See Other Side"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tel-oxs-appnote",
+      "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      "page": 4,
+      "groups": [
+        {
+          "id": "oxs:p4:scrubpad-752",
+          "ownerKey": "rgba:199x265:6e168cb3203b506745ca9e286f81c16c0b7a8ab13e3f4c0e9088dede1f2a2b32",
+          "operatorIndex": 342,
+          "ownerBox": [
+            108.4800034,
+            248.1599882,
+            204.0000013,
+            375.35998539999997
+          ],
+          "assetSHA": "c725ed18147b3e8c5679b95223fe94b4c880b3d7bf65d47c58d2fe1f404422e7",
+          "maskSHA": "9e0882593c55527dd59b8c524ea298c1850132bc2f041009cbef8a5b51491537",
+          "readingOrdinals": [
+            0
+          ],
+          "edition": "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+          "page": 4,
+          "lines": [
+            "UltraSOLV® 研磨墊",
+            "豐美國際｜清潔關鍵表面"
+          ],
+          "sourceBasis": [
+            "UltraSOLV® ScrubPAD",
+            "Foamtec International",
+            "cleaning critical surfaces"
+          ]
+        }
+      ]
     }
   ]
 }

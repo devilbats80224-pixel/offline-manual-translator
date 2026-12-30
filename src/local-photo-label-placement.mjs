@@ -6,7 +6,7 @@ const validRect=(r,w,h)=>Array.isArray(r)&&r.length===4&&r.every(Number.isIntege
 const overlap=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 export function exactPhotoNoteEvidence(claim,scope){
- return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0&&v.length<=120);
+ return !!claim&&!!scope&&digest(claim.edition)&&digest(claim.assetSHA)&&claim.edition===scope.edition&&claim.page===scope.page&&claim.ownerKey===scope.ownerKey&&claim.operatorIndex===scope.operatorIndex&&claim.assetSHA===scope.assetSHA&&(claim.maskSHA??null)===(scope.maskSHA??null)&&(claim.maskSHA==null||digest(claim.maskSHA))&&Array.isArray(claim.ownerBox)&&claim.ownerBox.length===4&&Array.isArray(scope.ownerBox)&&scope.ownerBox.length===4&&claim.ownerBox.every((v,i)=>Number.isFinite(v)&&Math.abs(v-scope.ownerBox[i])<1e-6)&&Array.isArray(claim.lines)&&claim.lines.length>0&&claim.lines.every(v=>typeof v==='string'&&v.length>0&&v.length<=120);
 }
 const intersectArea=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
 export function buildNearPhotoLabelPlan({pixels,width,height,protectedRects=[],groups=[],measureText,fontSize=14,minFontSize=12,margin=6,padding=4,threshold=246}={}){

@@ -150,7 +150,12 @@ test('generic direct native display proof enables independent owner rollback eve
  }
  assert.equal(admit(false,[{kind:'display'}],{}),false);
  assert.equal(admit(true,[],{}),false);
- assert.match(source,/if\(direct\)\{\s*if\(\(originalPage\.rotate\?\?0\)!==0\)return null;/);
+ const rotatedStart=source.indexOf('if((originalPage.rotate??0)!==0){'),rotatedEnd=source.indexOf('const base=originalPage.getViewport',rotatedStart);assert.ok(rotatedStart>=0&&rotatedEnd>rotatedStart);
+ const guard=source.slice(rotatedStart,rotatedEnd).match(/if\((!backgroundOrdinaryVisual[^\n]+)\)return null;/)?.[1];assert.ok(guard);
+ const rotatedAdmit=new Function('backgroundOrdinaryVisual','explicitSave','accepted','scoped','displayRows','genericPageToken','directOriginalLease','artworkControl','return !('+guard+');');
+ const ordinary=[true,false,null,[],[],null,{}, {nativeRetainedOrdinaryBody:[]}];assert.equal(rotatedAdmit(...ordinary),true);
+ for(const [i,value] of [[0,false],[1,true],[2,{}],[3,[{}]],[4,[{}]],[5,{}],[6,null],[7,{}]]){const v=ordinary.slice();v[i]=value;assert.equal(rotatedAdmit(...v),false);}
+ const next=source.indexOf('const atomicScale=',rotatedEnd),rotated=source.slice(rotatedEnd,next);assert.match(rotated,/prepareRotatedOrdinarySourcePlan/);assert.match(rotated,/prepareRotatedOrdinaryVisualPreview/);assert.match(rotated,/previewOnly:true,saveVerified:false/);
 });
 
 

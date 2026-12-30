@@ -84,6 +84,86 @@ export function prepareRotatedOrdinarySourcePlan({doc,section,body,page,raw,list
  }catch{note('source-held');return null;}
 }
 
+// A selected-only, renderer-authenticated omission may have one pixel of
+// raster fringe outside its logical SHOW bounds. Index owner/protection once;
+// only unique, opaque grayscale source ink removed to exact white qualifies.
+// A foreign pixel with no unique owner remains an unproved global failure.
+export function classifyRotatedOrdinarySourceDelta({width:W,height:H,selected,hard,old,cleaned}={}){
+ if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>2000000||old?.length!==W*H*4||cleaned?.length!==old.length||!selected?.length||!Array.isArray(hard))return null;
+ const count=W*H,core=new Int16Array(count),fringe=new Int16Array(count),blocked=new Uint8Array(count),changed=selected.map(()=>[]),fringePixels=selected.map(()=>[]),invalid=new Set(),acceptedFringe=new Int16Array(count),outer=[];
+ const fill=(mask,q,id,pad=0)=>{for(let y=Math.max(0,q[1]-pad);y<Math.min(H,q[3]+pad);y++)for(let x=Math.max(0,q[0]-pad);x<Math.min(W,q[2]+pad);x++){const j=y*W+x,v=mask[j];mask[j]=v===0||v===id?id:-1;}};
+ for(const [i,r]of selected.entries())for(const q of r.supports){fill(core,q,i+1);fill(fringe,q,i+1,1);}
+ for(const q of hard)for(let y=Math.max(0,q[1]);y<Math.min(H,q[3]);y++)for(let x=Math.max(0,q[0]);x<Math.min(W,q[2]);x++)blocked[y*W+x]=1;
+ for(let j=0;j<count;j++){const k=j*4;if(old[k]===cleaned[k]&&old[k+1]===cleaned[k+1]&&old[k+2]===cleaned[k+2]&&old[k+3]===cleaned[k+3])continue;
+  const c=core[j],f=fringe[j],id=c||f;
+  if(id===0){outer.push(j);continue;}
+  if(id<0)return null;
+  const i=id-1;
+  if(blocked[j]||cleaned[k+3]!==255){invalid.add(i);continue;}
+  if(!c){
+   if(old[k+3]!==255||old[k]>=255||old[k]!==old[k+1]||old[k]!==old[k+2]||cleaned[k]!==255||cleaned[k+1]!==255||cleaned[k+2]!==255){invalid.add(i);continue;}
+   fringePixels[i].push(j);acceptedFringe[j]=id;
+  }
+  changed[i].push(k);
+ }
+ // A second physical AA boundary is never a geometric padding: an
+ // opaque, dark→white delta must touch an already independently accepted
+ // first fringe pixel of exactly one owner. This pass is non-recursive;
+ // newly admitted pixels cannot authorize any other pixel.
+ for(const j of outer){
+  const k=j*4,x=j%W,y=Math.floor(j/W),ids=new Set();
+  for(let yy=Math.max(0,y-1);yy<=Math.min(H-1,y+1);yy++)for(let xx=Math.max(0,x-1);xx<=Math.min(W-1,x+1);xx++){
+   const id=acceptedFringe[yy*W+xx];if(id>0)ids.add(id);
+  }
+  if(ids.size!==1)return null;
+  const i=ids.values().next().value-1;
+  if(blocked[j]||old[k+3]!==255||old[k]>=255||old[k]!==old[k+1]||old[k]!==old[k+2]||cleaned[k]!==255||cleaned[k+1]!==255||cleaned[k+2]!==255||cleaned[k+3]!==255){invalid.add(i);continue;}
+  fringePixels[i].push(j);changed[i].push(k);
+ }
+ return {changed,fringePixels,invalid};
+}
+
+// Exact source band fallback, ordinary visual only. The caller supplies the
+// independently selected-only clean backing and protected/foreign geometry.
+// This helper does not confer source or native authority.
+export function fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,min,viewport,font,make,base,forbidden}={}){
+ const white=(data,k)=>data[k]===255&&data[k+1]===255&&data[k+2]===255&&data[k+3]===255;let target=null;
+    const bands=[];
+    for(const b of r.supports.slice().sort((a,b)=>a[1]-b[1]||a[0]-b[0])){
+     const last=bands.at(-1);if(last&&b[1]<last[3]){last[0]=Math.min(last[0],b[0]);last[1]=Math.min(last[1],b[1]);last[2]=Math.max(last[2],b[2]);last[3]=Math.max(last[3],b[3]);}else bands.push(b.slice());
+    }
+    if(bands.length>1&&bands.length<=24){
+     const parts=r.target.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[],obstacles=[...hard,...other,...committed],layer=make(W,H),ctx=layer.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#000000';ctx.textBaseline='alphabetic';
+     const slots=(right)=>bands.map(b=>{
+      let ranges=[[q[0],right]];
+      for(const x of obstacles)if(x[1]<b[3]&&b[1]<x[3])ranges=ranges.flatMap(([l,r])=>x[2]<=l||r<=x[0]?[[l,r]]:[...(l<x[0]?[[l,x[0]]]:[]),...(x[2]<r?[[x[2],r]]:[])]);
+      const center=(b[0]+b[2])/2;return ranges.filter(([l,r])=>r-l>=4).sort((a,c)=>(Number(c[0]<=center&&center<c[1])-Number(a[0]<=center&&center<a[1]))||(c[1]-c[0])-(a[1]-a[0])).map(([l,r])=>[l,b[1],r,b[3],center]);
+     });
+     for(const right of [q[2],Math.min(W,q[2]+Math.min(200*viewport.scale,(q[2]-q[0])*2))]){
+      const rows=slots(right);
+      for(let size=Math.min(nominal,...bands.map(b=>(b[3]-b[1])/1.2));size>=min;size-=viewport.scale){
+       ctx.font=size+'px "'+font+'"';ctx.clearRect(0,0,W,H);const boxes=[],texts=[];let at=0;
+       for(const choices of rows){
+        if(at===parts.length)break;let best=null;
+        for(const slot of choices){const [l,t,rr,b,center]=slot;let line='',end=at;
+         while(end<parts.length){const candidate=line+parts[end];if(ctx.measureText(candidate.trim()).width>rr-l-2)break;line=candidate;end++;}
+         if(end===at||!line.trim())continue;if(!best||end>best.end)best={slot,line:line.trim(),end};
+        }
+        if(!best)continue;
+        const [l,t,rr,b,center]=best.slot,line=best.line,m=ctx.measureText(line),x=Math.max(l+1,Math.min(rr-1-m.width,center-m.width/2)),y=Math.floor((t+b+m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2),bnd=[Math.floor(x-m.actualBoundingBoxLeft),Math.floor(y-m.actualBoundingBoxAscent),Math.ceil(x+m.actualBoundingBoxRight),Math.ceil(y+m.actualBoundingBoxDescent)];
+        if(!valid(bnd)||!inside(bnd,[l,t,rr,b]))continue;ctx.fillText(line,x,y);boxes.push(bnd);texts.push(line);at=best.end;
+       }
+       if(at!==parts.length||parts.join('')!==r.target||!boxes.length)continue;
+       const mask=ctx.getImageData(0,0,W,H).data,ink=[];let bad=false;
+       for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=k/4%W,y=Math.floor(k/4/W);if(forbidden(x,y)||!white(base,k)||!boxes.some(b=>contains(b,x,y))){bad=true;break;}ink.push([k,mask[k+3]]);}
+       if(!bad&&ink.length>=30){target={ink,boxes,size,texts};break;}
+      }
+      if(target)break;
+     }
+    }
+ return target;
+}
+
 // One selected-only clean render for the entire disjoint cohort. Never
 // mutate the host until every committed owner's physical delta is checked.
 export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,viewport,before,host,createCanvas,font='Noto Sans CJK TC',annotations=[],onStage}={}){
@@ -100,8 +180,9 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
   const filter=(i,actual)=>{if(failed)return false;if(!binding){display=actual;binding=bindOrdinaryPreviewDisplayShows({sourceList:list,displayList:actual,ops:OPS,groups:plan.groupsOfShows,hashes:plan.hashes});alpha=binding&&(binding.groups.length===1?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(actual)||!alpha){failed=true;return false;}return alpha.filter(i,actual);};
   try{task=page.render({canvas:clean,viewport,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
   if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,page,clean,viewport,filter,display)||!plan.current())return hold('renderer');
-  const cleaned=g.getImageData(0,0,W,H).data,changed=plan.selected.map(()=>[]),invalid=new Set();
-  for(let k=0;k<cleaned.length;k+=4){if(equal(cleaned.subarray(k,k+4),old.data.subarray(k,k+4)))continue;const x=k/4%W,y=Math.floor(k/4/W),owns=plan.selected.flatMap((r,i)=>r.supports.some(q=>contains(q,x,y))?[i]:[]);if(owns.length!==1)return hold('foreign-source-pixel');if(blocked(x,y)||cleaned[k+3]!==255){invalid.add(owns[0]);continue;}changed[owns[0]].push(k);}
+  const cleaned=g.getImageData(0,0,W,H).data,delta=classifyRotatedOrdinarySourceDelta({width:W,height:H,selected:plan.selected,hard,old:old.data,cleaned});
+  if(!delta)return hold('foreign-source-pixel');
+  const {changed,invalid,fringePixels}=delta;
   const output=host.createImageData(W,H);output.data.set(prior.data);const placements=[],held=plan.held.slice(),committed=[];
   for(const [i,r]of plan.selected.entries()){
    if(invalid.has(i)||!changed[i].length){held.push({ordinals:r.ordinals,stage:'protected-source'});continue;}
@@ -119,9 +200,10 @@ export async function prepareRotatedOrdinaryVisualPreview({plan,page,list,OPS,vi
      if(!bad&&ink.length>=30&&boxes.every(valid)){target={ink,boxes,size};break;}
     }if(target)break;
    }
+   if(!target)target=fitRotatedOrdinarySourceBands({r,q,W,H,hard,other,committed,nominal,min,viewport,font,make,base,forbidden});
    if(!target){held.push({ordinals:r.ordinals,stage:'target-fit'});continue;}
    for(const [k,a]of target.ink){base[k]=base[k+1]=base[k+2]=255-a;}
-   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinals[0],ordinals:r.ordinals.slice(),source:r.source,target:r.target,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:changed[i].length,targetPixels:target.ink.length});
+   output.data.set(base);committed.push(...target.boxes);placements.push({ordinal:r.ordinals[0],ordinals:r.ordinals.slice(),source:r.source,target:r.target,boxes:target.boxes,size:target.size/viewport.scale,sourcePixels:changed[i].length,sourceFringePixels:fringePixels[i],targetPixels:target.ink.length});
   }
   if(!placements.length||!plan.current()||!equal(host.getImageData(0,0,W,H).data,prior.data)||!equal(before.getContext('2d').getImageData(0,0,W,H).data,old.data))return hold('target-current');
   const stamp=output.data.slice(),source=old.data.slice();let committedOnce=false;

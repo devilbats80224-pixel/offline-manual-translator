@@ -1,3 +1,5 @@
+import {clearNativeDecorationOnlyImageReview,noConfirmedImageText} from '../src/image-review.mjs';
+import {readRetrospectiveReviewedPhotoDisposition} from '../src/retrospective-photo-reading.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -92,9 +94,9 @@ test('actual fresh held OCR loop exits as source-only unresolved before generic 
 test('actual saved mixed Yale page revalidates single FOCUS and bulk ELEV independently with one original worker proof',async()=>{
  const raw=await (await import('node:fs/promises')).readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=raw.indexOf('async function revalidatePublicImageSaved('),end=raw.indexOf('async function scanImageRange(',start);
- const calls=[],token={},job={doc:{preparePublicTechnicalImageSource:async()=>{calls.push('worker');return token;}}};
+ const calls=[],token={},job={file:new File(['synthetic'],'fixture.pdf'),doc:{preparePublicTechnicalImageSource:async()=>{calls.push('worker');return token;}}};
  let current=true,singleApproved=true,override=false;
- const bindings={bulkClaimAt:()=>[{source:'ELEV'}],isPublicTechnicalImagePage:()=>true,graphicSourceUnknownAt:()=>0,
+ const bindings={clearNativeDecorationOnlyImageReview,noConfirmedImageText,readRetrospectiveReviewedPhotoDisposition,bulkClaimAt:()=>[{source:'ELEV'}],isPublicTechnicalImagePage:()=>true,graphicSourceUnknownAt:()=>0,
   bulkSourceFence:()=>({current:()=>current,document:job.doc,edition:'edition',rotation:0,overridden:()=>false}),
   publicTechnicalImageOverridden:()=>override,publicTechnicalImageClaimAt:()=>publicTechnicalImageClaims.find(c=>c.source==='FOCUS'),holdPublicTechnicalImageSection,
   revalidateBulkImageSection:(proof,section)=>{calls.push(['bulk',proof===token]);return {...section,bulk:proof===token};},
@@ -112,9 +114,9 @@ test('actual legacy LEVEL saved override and failed source fence remove only aff
  const start=raw.indexOf('async function revalidatePublicImageSaved('),end=raw.indexOf('async function scanImageRange(',start);
  const c=publicTechnicalImageClaims.find(c=>c.source==='LEVEL'),section={label:'PDF 第 6 頁 · 圖片辨識待校（2 段）',lines:[c.source,'Other'],result:[c.target,'其他'],unresolved:[false,false],review:true,caution:false,
   labelBoxes:[{i:1,box:[10,10,20,20],figure:[0,0,30,30]}],publicImageSourceReadings:[{i:0,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}],imageReview:{images:1,labels:2,uncertain:0,untranslated:0,unplaced:1}};
- const job={doc:{preparePublicTechnicalImageSource:async()=>{throw Error('no current proof');}}};
+ const job={file:new File(['synthetic'],'fixture.pdf'),doc:{preparePublicTechnicalImageSource:async()=>{throw Error('no current proof');}}};
  let overridden=true,current=true;
- const bindings={bulkClaimAt:()=>[],isPublicTechnicalImagePage:()=>true,graphicSourceUnknownAt:()=>0,
+ const bindings={clearNativeDecorationOnlyImageReview,noConfirmedImageText,readRetrospectiveReviewedPhotoDisposition,bulkClaimAt:()=>[],isPublicTechnicalImagePage:()=>true,graphicSourceUnknownAt:()=>0,
   bulkSourceFence:()=>({current:()=>current,document:job.doc,edition:c.edition,rotation:c.rotation,overridden:()=>overridden}),
   publicTechnicalImageOverridden:()=>overridden,publicTechnicalImageClaimAt:()=>c,holdPublicTechnicalImageSection,
   revalidateBulkImageSection:()=>{throw Error('not bulk');},revalidatePublicTechnicalImageSection:()=>null};

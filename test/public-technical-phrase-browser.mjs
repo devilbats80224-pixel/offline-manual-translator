@@ -61,7 +61,8 @@ need(!isTelComposite||telCanonical?.targetSHA==='1d0c3387573b099eea7b9d894b9a868
 const groups=isAtomic||isMit||isUrl||isRaster||isReconstructed||isBom?[]:pack.filter(g=>g.edition===row.sha256);const imageClaims=isAtomic||isMit||isUrl||isReconstructed||isBom?[]:[...publicTechnicalImageClaims,...publicImageReadingCatalog].filter(c=>c.edition===row.sha256),reconstructed=isReconstructed?reconstructedPack.filter(g=>g.edition===row.sha256):[];need(isAtomic?row.sha256==='311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9'&&row.pages===11:isMit?row.sha256==='27a4f231981ad978c7444bee3bb00f7639e58ea40c6e3ae715046323bec72b1b'&&row.pages===2:isUrl?!!publicTrailingUrlRows(row.sha256):isBom?hasExactNativeBomLane(reconstructedPack,row.sha256,{fo17:isFo17}):isReconstructed?reconstructed.length>0:isRaster?imageClaims.length>0:groups.length,'expected public technical groups');
 const reconstructedRoles=isReconstructed?exactFoam10ReconstructedRoles(reconstructed):reconstructedReadingRoles(reconstructed);
 let exactCurrentReconstructedRoleStamp=null;
-const htmlPath=path.resolve('dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=await readFile('dist/SHA256SUMS','utf8'),assetSha=manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
+const localCandidate=process.env.CI!=='true'&&process.env.PAPERFLOW_LOCAL_CANDIDATE_HTML;
+const htmlPath=path.resolve(localCandidate||'dist/維修手冊_離線翻譯.html'),html=await readFile(htmlPath),manifest=localCandidate?null:await readFile('dist/SHA256SUMS','utf8'),assetSha=localCandidate?process.env.PAPERFLOW_LOCAL_CANDIDATE_SHA:manifest.split('\n').find(x=>x.endsWith('  維修手冊_離線翻譯.html'))?.split(' ')[0];
 need(assetSha===H(html),'actual package digest');
 const sop=isSop?Buffer.from(localFullSopBundle(html.toString('utf8'),{verifiedHostPreview:true})):null;
 const retainedBundle=isFo17?await buildRetainedIndependentPreview():null;
@@ -84,7 +85,7 @@ server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://1
 let urlHostPreview=0,rasterHeadingPreviewRows=0,rasterHeadingSavedRows=0;
 let mitPreviewStyle=null,mitSavedStyle=null,mitSavedTrace=null,mitSavedBandProofs=[];
 let browser,firstReadingFailure=null,firstVisualFailure=null,firstActionFailure=null,stage='launch',outward=0,bodyRows=0,imageReadings=0,snapshotMatched=false,ordinaryOutputSHA=null,nativeGeometryPages=0,nativeTargetObserved=0,previewRowsChanged=0,savedRowsChanged=0,protectedPreviewRows=0,protectedSavedRows=0,compactPreviewRows=0,compactSavedRows=0,linkedReadingNotes=0,reconstructedReadings=0,telCompositePreview=0,telCompositeSaved=0,telCompositeCarriers=0,telAdjacentNativePreserved=false;
-let previewSchedulingPhases=[];
+let previewSchedulingPhases=[];const wallStart=performance.now(),actualTimes={};
 const previewSchedulingOutside=new WeakMap();
 async function context(){
  const c=await browser.newContext({serviceWorkers:'block',acceptDownloads:true});
@@ -984,7 +985,7 @@ async function verifyUrlCanvasContext(page){
  need(good,'URL real alpha-backed black/blue canvas probe');
 }
 try{
- browser=await chromium.launch();
+ browser=await chromium.launch(localCandidate&&process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const c=await context();let view=null;try{
   const p=await c.newPage();view=p;
   if(!isSop){
@@ -1016,7 +1017,7 @@ try{
    await disableLookup(view);if(isUrl)await verifyUrlCanvasContext(view);
    await view.locator('#go').click({timeout:15000});
   }
-  stage='actual-current-body-and-image-reading';await waitForExactReading(view);
+  stage='actual-current-body-and-image-reading';await waitForExactReading(view);actualTimes.readingReadyMs=Math.round(performance.now()-wallStart);
   bodyRows=await verifyBody(view)+await verifyBomBody(view);imageReadings=await verifyImage(view);
   const reconstructedRows=await verifyReconstructed(view);reconstructedReadings=reconstructedRows;if(isReconstructed){stage='actual-source-only-reading-download';await verifyReconstructedDownload(p,view);}
   if(isAtomic){stage='atomic-primary-original-position-preview';await verifyAtomicPreview(view);}
@@ -1025,12 +1026,14 @@ try{
   else if(isUrl){stage='actual-url-original-position-preview';await verifyUrlPreview(view);}
   else if(!isReconstructed){stage='actual-original-position-preview';await verifyPreview(view,c);}
   if(isRasterHeading){stage='actual-raster-heading-original-position-preview';await verifyRasterHeadingPreview(view);}
+  actualTimes.previewVerifiedMs=Math.round(performance.now()-wallStart);
   if(isMit)await view.evaluate(()=>window.qaMitTraceReset());
-  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');const mitSaveEvents=isMit?await view.evaluate(()=>window.qaMitTraceRead()):undefined;if(isMit)mitSavedTrace=summarizeMitStyleTrace(mitSaveEvents,(await mitRegions()).tiles);ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
+  stage='ordinary-save-and-independent-native-reopen';const output=await downloaded(p,view,'#save');actualTimes.downloadReceivedMs=Math.round(performance.now()-wallStart);const mitSaveEvents=isMit?await view.evaluate(()=>window.qaMitTraceRead()):undefined;if(isMit)mitSavedTrace=summarizeMitStyleTrace(mitSaveEvents,(await mitRegions()).tiles);ordinaryOutputSHA=H(output);if(isFo17)await verifyFo17Output(output);else if(isBom)await verifyBomOutput(output);else if(isUrl){await verifyOutput(output);await verifyUrlOutput(output);}else await verifyOutput(output);
   if(isRasterHeading)await verifyRasterHeadingOutput(output);
   if(isAtomic)await verifyAtomicOutput(output);
   if(isFo13){await verifyFo13Page4Output(output);await verifyFo13Output(output);}
   if(isMit){await verifyMitOutput(output);mitSavedStyle=await mitStyleRead(view,await mitRegions(),'MIT-save-exact-repeated-bold-trace','save',mitSaveEvents);}
+  actualTimes.nativeOutputCheckedMs=Math.round(performance.now()-wallStart);
   if(isTelComposite)need(telCompositePreview===6&&telCompositeSaved===6&&telCompositeCarriers===6&&telAdjacentNativePreserved,'TEL six-owner preview/Save/search and adjacent native acceptance');
   // This is source/body + Save/reopen evidence, not a visual acceptance
   // assertion. Native target visibility is reported independently below.
@@ -1062,6 +1065,6 @@ try{
   if(!previewSchedulingPhases.length&&view)try{previewSchedulingPhases=await Promise.race([view.evaluate(()=>window.__qaPreviewSchedulingPhases?.()??[]),new Promise(resolve=>setTimeout(()=>resolve([]),1000))]);}catch{}
   throw e;
  }finally{await c.close();}
- console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
-}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,previewSchedulingPhases,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
+ console.log(JSON.stringify({stage:'passed-scoped-reading-and-save',lane,actualTimes,document:docId,sourceSHA:row.sha256,assetSha,bodyRows,imageReadings,ordinaryOutputSHA,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,snapshotMatched,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,protectedPixelComparison:isRaster?'exact-channel-equality-outside-one-native-pixel-seam':'not-applicable',sourceRegionAcceptance:isTelComposite?'six-composite-native-scopes-and-adjacent-owner-verified':isFo17?'exact-paired-fo17-compact-tails-and-protected-prefixes':isBom?'exact-paired-bom-descriptors-and-protected-companions':isRaster?'only-compact-control-tested-others-original-preserved':'unknown',visualAcceptance:isFo17?'exact-fo17-compact-tails-only':isBom?'exact-bom-cells-only':'unknown',ownerAuthority:false}));
+}catch(e){console.error(JSON.stringify({lane,document:docId,stage,actualTimes,actual:e.name,firstReadingFailure,firstVisualFailure,firstActionFailure,previewSchedulingPhases,...(e.qaCode==='raster-image-pages-incomplete'?{failureCode:e.qaCode,expectedImagePages:e.expectedImagePages,actualImagePages:e.actualImagePages}:{}),bodyRows,imageReadings,nativeGeometryPages,nativeTargetObserved,previewRowsChanged,savedRowsChanged,protectedPreviewRows,protectedSavedRows,urlHostPreview,compactPreviewRows,compactSavedRows,linkedReadingNotes,reconstructedReadings,telCompositePreview,telCompositeSaved,telCompositeCarriers,telAdjacentNativePreserved,mitPreviewStyle,mitSavedStyle,mitSavedTrace,mitSavedBandProofs,atomicPreview,atomicSaved,atomicNative,rasterHeadingPreviewRows,rasterHeadingSavedRows,outward,sourceRegionAcceptance:'unknown',visualAcceptance:'unknown'}));process.exitCode=1;}
 finally{await browser?.close();server.close();await once(server,'close');}

@@ -783,7 +783,11 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
    return r[0]<r[2]&&r[1]<r[3]?Object.freeze(r):null;
   };
   const boxes=xs=>Array.isArray(xs)?xs.map(rect).filter(Boolean):[],sourceRows=new Map(),used=new Set(),placed=new Map(),result=[];
-  const delta=xs=>xs.some(([l,t,r,b])=>{for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*width+x)*4;for(let c=0;c<4;c++)if(beforePixels[k+c]!==afterPixels[k+c])return true;}return false;});
+  // Source-only erasure is not placement. Likewise a geometrically present
+  // but completely blank rectangle must never be indexed as retained text.
+  // Inspect the already captured local pixels once; no font-shape equality,
+  // additional page render, or English-position constraint is imposed.
+  const visual=xs=>{let changed=false,ink=false;for(const [l,t,r,b] of xs){const lo=[255,255,255],hi=[0,0,0];let opaque=0;for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=(y*width+x)*4;if(!changed)for(let c=0;c<4;c++)if(beforePixels[k+c]!==afterPixels[k+c]){changed=true;break;}if(afterPixels[k+3]===0)continue;opaque++;for(let c=0;c<3;c++){lo[c]=Math.min(lo[c],afterPixels[k+c]);hi[c]=Math.max(hi[c],afterPixels[k+c]);}}if(opaque>1&&lo.some((v,i)=>hi[i]-v>=12))ink=true;if(changed&&ink)break;}return {changed,ink};};
   for(const q of region.rows){
    if(!Number.isSafeInteger(q?.rowId)||q.rowId<0||sourceRows.has(q.rowId)||typeof q.source!=='string'||q.source!==section.units[q.rowId]?.orig)return null;
    sourceRows.set(q.rowId,{rowId:q.rowId,source:q.source,boxes:boxes(q.boxes)});
@@ -801,8 +805,8 @@ export function collectVisualDraftSearchRows({region,section,beforePixels,afterP
    if(old){if(old.source!==p.source||old.translation!==p.translation||JSON.stringify(old.memberOrdinals)!==JSON.stringify(members))return null;old.boxes.push(...target);}
    else placed.set(p.rowId,{rowId:p.rowId,source:p.source,translation:p.translation,memberOrdinals:[...members],boxes:[...target]});
   }
-  for(const p of placed.values())if(delta(p.boxes))result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));
-  for(const p of sourceRows.values())if(!used.has(p.rowId)&&p.source.trim()&&p.boxes.length&&!delta(p.boxes))result.push(Object.freeze({...p,translation:p.source,boxes:Object.freeze(p.boxes)}));
+  for(const p of placed.values()){const v=visual(p.boxes);if(v.changed&&v.ink)result.push(Object.freeze({...p,memberOrdinals:Object.freeze(p.memberOrdinals),boxes:Object.freeze(p.boxes)}));}
+  for(const p of sourceRows.values())if(!used.has(p.rowId)&&p.source.trim()&&p.boxes.length){const v=visual(p.boxes);if(!v.changed&&v.ink)result.push(Object.freeze({...p,translation:p.source,boxes:Object.freeze(p.boxes)}));}
   return Object.freeze(result.sort((a,b)=>a.rowId-b.rowId));
  }catch{return null;}
 }

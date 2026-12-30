@@ -9,8 +9,9 @@ export const noConfirmedImageText='本頁無可確認的圖中文字。';
 export function clearNativeDecorationOnlyImageReview(section,inventory){
  try{
   const r=section?.imageReview;
-  if(!isNativeDecorationOnlyInventory(inventory)||inventory.needsQuickScan!==false||inventory.rasterCount!==0||inventory.annotation!==false||inventory.unboundRaster!==false||!r||r.images!==0||r.labels!==0||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!Array.isArray(section.lines)||section.lines.length!==1||section.lines[0]!==noConfirmedImageText||section.unresolved?.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
-  return {...section,result:['本頁只有原生文字及表格／裝飾線條，沒有獨立圖中文字。'],imageReview:{...r,graphicSourceUnknown:0}};
+  const oldFlag=Array.isArray(section?.lines)&&section.lines.length===2&&section.lines[0]===noConfirmedImageText&&section.lines[1]==='圖像或向量來源範圍尚未完整核對。'&&section.result?.[1]==='仍待核對來源範圍；不能視為全部翻譯完成。'&&r?.uncertain===1;
+  if(!isNativeDecorationOnlyInventory(inventory)||inventory.needsQuickScan!==false||inventory.rasterCount!==0||inventory.annotation!==false||inventory.unboundRaster!==false||!r||r.images!==0||r.labels!==0||r.untranslated!==0||(r.unplaced??0)!==0||!oldFlag&&(r.uncertain??0)!==0||!Array.isArray(section.lines)||!oldFlag&&section.lines.length!==1||section.lines[0]!==noConfirmedImageText||section.unresolved?.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  return {...section,lines:[noConfirmedImageText],result:['本頁只有原生文字及表格／裝飾線條，沒有獨立圖中文字。'],unresolved:[false],imageReview:{...r,uncertain:0,graphicSourceUnknown:0}};
  }catch{return null;}
 }
 // Candidate admission is distinct from painting or replacing the source.

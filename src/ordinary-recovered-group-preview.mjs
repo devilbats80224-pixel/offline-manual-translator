@@ -6,7 +6,7 @@ import {prepareOrdinaryCompleteSupplementSource,readOrdinaryCompleteSupplementSo
 import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript,reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
 import {bindOrdinaryPreviewDisplayShows,recoveredNativeDisplayTaskFinished} from './native-recovered-display-binding.mjs';
-import {bindAdaptiveGroupedAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
+import {bindAdaptiveGroupedAlphaPaintFilter,bindAdaptiveAlphaPaintFilter} from './pdf-native-display-replacement.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
@@ -46,12 +46,23 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
   const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
   const clean=make(),g=clean.getContext('2d',{willReadFrequently:true});let binding=null,alpha=null,display=null,failed=false;
-  const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g);}if(!binding?.sameList(list)||!alpha){failed=true;return false;}return alpha.filter(i,list);};
+  const filter=(i,list)=>{if(failed)return false;if(!binding){display=list;binding=bindOrdinaryPreviewDisplayShows({sourceList:a.list,displayList:list,ops:OPS,groups,hashes});alpha=binding&&(supplement&&binding.groups.length===1&&binding.groups[0].length<=24?bindAdaptiveAlphaPaintFilter(binding.groups[0],binding.count,OPS.showText,g):bindAdaptiveGroupedAlphaPaintFilter(binding.groups,binding.count,OPS.showText,g));}if(!binding?.sameList(list)||!alpha){failed=true;return false;}return alpha.filter(i,list);};
   const lv=a.page.getViewport({scale:viewport.scale,offsetX:-L,offsetY:-T});let task;
   try{task=a.page.render({canvas:clean,viewport:lv,background:'white',operationsFilter:filter});task.onContinue=resume=>{const deadline=Date.now()+3000;const wait=()=>{if(task._internalRenderTask?.operatorList?.lastChunk===true){resume();return;}if(Date.now()>deadline){failed=true;task.cancel();return;}setTimeout(wait,0);};wait();};await task.promise;}finally{alpha?.restore();}
-  if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live())return hold('renderer');
+  if(failed||!binding?.current()||!alpha?.complete()||!recoveredNativeDisplayTaskFinished(task,a.page,clean,lv,filter,display)||!live()){return hold('renderer');}
   const cleaned=g.getImageData(0,0,w,h).data;let removed=0;
-  for(let k=0;k<cleaned.length;k+=4){if(eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;const x=L+k/4%w,y=T+Math.floor(k/4/w);if(!supports.some(q=>contains(q,x,y))||blocked(x,y)||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255)return hold('foreign-source-pixel');base.set(cleaned.subarray(k,k+4),k);removed++;}
+  let retainedForeign=0;
+  for(let k=0;k<cleaned.length;k+=4){
+   if(eq(cleaned.subarray(k,k+4),original.data.subarray(k,k+4)))continue;
+   const x=L+k/4%w,y=T+Math.floor(k/4/w),inSupport=supports.some(q=>contains(q,x,y)),foreign=blocked(x,y);
+   // An independently source-bound local owner may retain a known foreign
+   // neighbour even when crop rasterization differed there. It is outside
+   // every selected SHOW, protected by current independent scene geometry,
+   // and the host is not modified. In overlap, only a known unchanged white original pixel can be retained; never remove an original protected ink pixel.
+   if(proof.exactLocalVisual&&foreign&&(!inSupport||white(original.data,k)&&eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4)))){retainedForeign++;continue;}
+   if(!inSupport||foreign||!eq(original.data.subarray(k,k+4),prior.data.subarray(k,k+4))||cleaned[k+3]!==255){return hold('foreign-source-pixel');}
+   base.set(cleaned.subarray(k,k+4),k);removed++;
+  }
   if(!removed)return hold('empty');note('selected-clean-current');
   const layer=make(),ctx=layer.getContext('2d',{willReadFrequently:true}),measure=(text,size,s)=>{ctx.font=(s.bold?'bold ':'')+(s.italic?'italic ':'')+(size*viewport.scale)+'px '+font;const m=ctx.measureText(text);return {width:m.width/viewport.scale,left:m.actualBoundingBoxLeft/viewport.scale,right:m.actualBoundingBoxRight/viewport.scale,ascent:m.actualBoundingBoxAscent/viewport.scale,descent:m.actualBoundingBoxDescent/viewport.scale};};
   const isVacant=q=>{const [l,t,r,b]=project(q);if(l<L||t<T||r>R||b>B)return false;for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=((y-T)*w+x-L)*4;if(!white(base,k)||blocked(x,y))return false;}return true;};
@@ -60,9 +71,21 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   // For *placement* only, remove conservative foreign envelopes from the
   // available candidate geometry. Do not remove their actual pixels.
   const available=protectedScopes.reduce((rows,p)=>rows.flatMap(q=>cut(q,p)),scopes);
-  const fit=(ss,area)=>planAdaptivePdfParagraph({target:proof.target,sourceScopes:ss,page:viewport.viewBox,area,protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),minSize:8,maxCharsPerLine:proof.target.length,measure,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,authoredInkPolicy:proof.authoredInkPolicy,isVacant,verifyVacancy:isVacant,current:cheap,memoizedMeasurement:true});
-  let plan=fit(available,toPDF(crop));
-  if(!plan&&supplement){
+  const fit=(ss,area,target=proof.target,styles=proof.stylePlan.styles)=>planAdaptivePdfParagraph({target,sourceScopes:ss,page:viewport.viewBox,area,protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),minSize:8,maxCharsPerLine:target.length,measure,baseStyle:proof.stylePlan.baseStyle,styles,authoredInkPolicy:proof.authoredInkPolicy,isVacant,verifyVacancy:isVacant,current:cheap,memoizedMeasurement:true});
+  let plan;
+  if(proof.distinctTargetLines){
+   if(proof.distinctTargetLines.length!==scopes.length)return hold('physical-row-plan');
+   const lines=[],sizes=[];let offset=0;
+   for(const [i,target] of proof.distinctTargetLines.entries()){
+    const row=scopes[i],free=protectedScopes.reduce((rs,p)=>rs.flatMap(q=>cut(q,p)),[row]);
+    const styles=proof.stylePlan.styles.filter(r=>r.start<offset+target.length&&r.end>offset).map(r=>({...r,start:Math.max(0,r.start-offset),end:Math.min(target.length,r.end-offset)}));
+    const one=fit(free,row,target,styles);
+    if(!one?.complete||one.lines.length!==1||one.lines[0].text!==target)return hold('physical-row-fit');
+    const line=one.lines[0];lines.push(Object.freeze({...line,runs:Object.freeze(line.runs.map(r=>Object.freeze({...r,start:r.start+offset,end:r.end+offset})))}));sizes.push(one.size);offset+=target.length;
+   }
+   plan=Object.freeze({complete:true,size:Math.min(...sizes),lines:Object.freeze(lines)});
+  }else plan=fit(available,toPDF(crop));
+  if(!plan&&supplement&&!proof.distinctTargetLines){
    const area=toPDF(crop),foreign=protectedScopes.filter(q=>overlap(q,area));
    const choices=foreign.flatMap(q=>[[Math.max(area[0],q[2]+.75),area[1],area[2],area[3]],[area[0],area[1],area[2],Math.min(area[3],q[1]-.75)]]).filter(rect);
    for(const cand of choices){const ss=available.map(q=>[Math.max(q[0],cand[0]),Math.max(q[1],cand[1]),Math.min(q[2],cand[2]),Math.min(q[3],cand[3])]).filter(rect);if(ss.length&&ss.length<=24){plan=fit(ss,cand);if(plan?.complete)break;}}
@@ -89,6 +112,6 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;
   };
-  note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,plan});
+  note('prepared');return Object.freeze({x:L,y:T,imageData:output,placements:Object.freeze(placements),boxes:Object.freeze([...supports,...members.flat()]),current:preparedCurrent,readbackCurrent,sealMounted,visualDraftOnly:true,paintAuthority:false,saveAuthority:false,removed,retainedForeign,plan});
  }catch{return hold('exception');}finally{for(const c of made)c.width=c.height=1;}
 }

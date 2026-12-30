@@ -525,6 +525,8 @@ test('visual draft selectable rows follow only actual current painted owners, ne
  const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
  const width=12,height=10,beforePixels=new Uint8ClampedArray(width*height*4).fill(255),afterPixels=beforePixels.slice();
  for(const [x,y] of [[1,1],[3,1],[6,1]])afterPixels[(y*width+x)*4]=0;
+ // The retained unchanged literal actually has visible original ink.
+ beforePixels[(1*width+6)*4]=0;afterPixels[(1*width+6)*4]=0;
  const source=['Wear PPE.','Shield eyes.','Edge','Unchanged label','Changed unknown'];
  const section={units:source.map(orig=>({orig}))};
  const region={width,height,rows:source.map((source,rowId)=>({rowId,source,boxes:[[rowId*2,1,rowId*2+2,2]]})),placements:[
@@ -535,7 +537,7 @@ test('visual draft selectable rows follow only actual current painted owners, ne
  // Edge source/target pixels actually changed; the unknown source pixels
  // were changed independently so it must not be indexed as visible text.
  afterPixels[(1*width+4)*4]=0;afterPixels[(1*width+8)*4]=0;
- afterPixels[(1*width+6)*4]=255;
+ afterPixels[(1*width+6)*4]=0;
  const actual=collectVisualDraftSearchRows({region,section,beforePixels,afterPixels,width,height});
  assert.deepEqual(actual.map(r=>[r.rowId,r.translation]),[[0,'穿戴防護具並護眼。'],[2,'邊緣'],[3,'Unchanged label']]);
  assert.equal(actual[0].boxes.length,2);
@@ -885,4 +887,16 @@ test('partial checkpoint cannot poison final live native region when the real ne
  const doc={fileDigest:'d'.repeat(64),sections:[section],openVisualDraftPageWorker({current}){let active=true;return {close:async()=>{active=false;closed++;},async exportPage(page,notes,repairs,canvases,control){const nativeRegion={width:20,height:14,rows,placements,protectedPaint:[]};for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,20,14);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);placements.push({rowId:0,source:units[0].orig,translation:units[0].tr,boxes:[[0,0,10,5]]});const pdf={direct:true,blob:null,nativeRegion,nativeOrdinaryAdaptiveCurrent:()=>active&&current()};assert.equal(await control.nativeOrdinaryProgressFrame(pdf),true);g.fillRect(2,8,4,3);placements.push({rowId:1,source:units[1].orig,translation:units[1].tr,boxes:[[0,7,16,13]]});return pdf;}};}};
  const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},args={job,page:1,allocate,figureRevision:()=>['g'],current:()=>true,onProgress:f=>{old=f;}};
  const final=await scope.captureBackgroundPdfVisualPage(args);assert.ok(old?.partial&&old.current());assert.equal(final?.partial,undefined,'final real region must not reuse previous snapshot graph latch');assert.ok(final?.current());assert.equal(final.rows.length,2);assert.equal(closed,1);assert.equal(scope.readBackgroundPdfVisualPage(job,1),final);assert.notEqual(old.pngSHA,final.pngSHA);assert.equal(old.originalPNGSHA,final.originalPNGSHA);assert.deepEqual(encodes,[1,2],'unchanged original only encoded once, changed target twice');
+});
+
+test('actual visible draft cannot count erased or blank paper as a translated or retained reading',async()=>{
+ const {collectVisualDraftSearchRows}=await import('../src/pdf-preview-scope.mjs');
+ const width=20,height=10,beforePixels=new Uint8ClampedArray(width*height*4).fill(255),afterPixels=beforePixels.slice(),put=(a,x,y,r,g,b)=>a.set([r,g,b,255],(y*width+x)*4);
+ put(beforePixels,1,1,0,0,0); // erased original source, no actual target ink
+ put(beforePixels,9,1,0,0,130);put(afterPixels,9,1,0,0,130); // genuinely retained printed literal
+ for(let y=1;y<4;y++){put(afterPixels,14,y,20,20,20);put(afterPixels,16,y,20,20,20);} // actual translated target
+ const units=['Erased heading','Invisible URL','Printed SKU','Actual text'].map(orig=>({orig})),rows=units.map((u,rowId)=>({rowId,source:u.orig,boxes:[[rowId*4,0,rowId*4+4,4]]}));
+ const region={width,height,rows,placements:[{rowId:0,source:'Erased heading',translation:'已翻標題',boxes:[[0,0,4,4]]},{rowId:3,source:'Actual text',translation:'實際中文',boxes:[[12,0,18,4]]}]};
+ const rowsActual=collectVisualDraftSearchRows({region,section:{units},beforePixels,afterPixels,width,height});
+ assert.deepEqual(rowsActual.map(r=>[r.rowId,r.translation]),[[2,'Printed SKU'],[3,'實際中文']]);
 });

@@ -1,0 +1,476 @@
+[
+  {
+    "page": 2,
+    "sourceSHA": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "originalPNGSHA": "cbf92b117e1e68949b2475d45584171ce92f41f0a9bf12df19beedd26eff0cf7",
+    "priorActualOutputSHA": "f45cea4f76abb98da54f4decda219c0969f3ca784b4d0eabc707a1672e3f67ef",
+    "localOutputSHA": "f3b329a472fd6a8d827985168244b46153dbe157cf5475d38e2e08ed4536280a",
+    "changedPixels": 22473,
+    "outsideChanged": 0,
+    "photoChanged": 0,
+    "crops": [
+      {
+        "ordinals": [
+          5
+        ],
+        "pixelBox": [
+          135,
+          193,
+          568,
+          322
+        ],
+        "sourceSHA": [
+          "bd8b6994afda5d6d05cc692b67b33011f39707862e6b35850a58bd6642805f64"
+        ],
+        "targetLines": [
+          "• (8) HT5790S-25 MiraWIPE® 高纖無塵布 25pk",
+          "• (1) GS4854 Green Sahara 泡棉海綿",
+          "• (1) HT1716 UltraSOLV 泡棉清潔棉棒，12”",
+          "• (1) FT812C MiniMOP 小型拖把，附 18\" 握把",
+          "• (6) FS750 UltraMOP III MiniMOP 拖把頭",
+          "• (1) FT30 LED 照明放大鏡"
+        ],
+        "textBounds": [
+          [
+            3,
+            5,
+            299,
+            22
+          ],
+          [
+            3,
+            25,
+            239,
+            41
+          ],
+          [
+            3,
+            45,
+            289,
+            61
+          ],
+          [
+            3,
+            66,
+            294,
+            81
+          ],
+          [
+            3,
+            86,
+            268,
+            101
+          ],
+          [
+            3,
+            106,
+            174,
+            121
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          10
+        ],
+        "pixelBox": [
+          351,
+          965,
+          575,
+          1013
+        ],
+        "sourceSHA": [
+          "35db531037d6a4e368d3b5021bb551cbdc42772db93a1816868237b377a81717"
+        ],
+        "targetLines": [
+          "圖 4：TEL Lithius Track PRA",
+          "晶圓搬運機械手臂。"
+        ],
+        "textBounds": [
+          [
+            3,
+            5,
+            169,
+            18
+          ],
+          [
+            3,
+            22,
+            120,
+            37
+          ]
+        ]
+      },
+      {
+        "ordinals": [],
+        "pixelBox": [
+          580,
+          366,
+          850,
+          391
+        ],
+        "sourceGraphicXref": 61,
+        "sourceGraphicSHA": "3da2345b672887be80640910051b1db86ea36ffee0bde816f5f0753a51018972",
+        "sourceReading": [
+          "Foamtec International",
+          "MiraWIPE® Wipes"
+        ],
+        "targetLines": [
+          "豐美國際｜MiraWIPE® 高纖無塵布"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            214,
+            20
+          ]
+        ],
+        "sourceOnly": true,
+        "unreadableFinePrintPreserved": true
+      }
+    ],
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "page": 6,
+    "sourceSHA": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "originalPNGSHA": "f3dea9cb925d8bb61ae8be9d9834a5644328d7907d5360f430506c6b955cc434",
+    "priorActualOutputSHA": "b228947a0f3f06f0d5838a2e849a4d1dd3dfec82f21227425faf8688ffd30cf8",
+    "localOutputSHA": "97947c9a29c33dc76a7fcc30ecc3996f0bdeefb30c23bda5d0f0e9eaaed48b0b",
+    "changedPixels": 12540,
+    "outsideChanged": 0,
+    "photoChanged": 0,
+    "crops": [
+      {
+        "ordinals": [
+          5
+        ],
+        "pixelBox": [
+          175,
+          126,
+          780,
+          153
+        ],
+        "sourceSHA": [
+          "4ea2caf3b43e7ab2e13bb3fd5039b724c4967d1c33fe00dd20e3260ef2d03334"
+        ],
+        "targetLines": [
+          "小心將顯影槽總成自顯影模組取出。"
+        ],
+        "textBounds": [
+          [
+            3,
+            3,
+            259,
+            20
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          12
+        ],
+        "pixelBox": [
+          198,
+          984,
+          389,
+          1035
+        ],
+        "sourceSHA": [
+          "2abe42fc6891ea552c40a7ad48bd561915e641d70d0489ec22931fc58fb4f59d"
+        ],
+        "targetLines": [
+          "圖 15：顯影槽總成上的",
+          "顯影液殘留物。"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            148,
+            19
+          ],
+          [
+            3,
+            21,
+            101,
+            37
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          13
+        ],
+        "pixelBox": [
+          538,
+          984,
+          761,
+          1044
+        ],
+        "sourceSHA": [
+          "040fac9f3901fed92012254b63d7efa195934c61ced55f7361e106a4eab15c51"
+        ],
+        "targetLines": [
+          "圖 16：用 MiraWIPE 高纖無塵布",
+          "搭配去離子水，即可輕鬆清除",
+          "顯影槽總成上的顯影液殘留物。"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            173,
+            18
+          ],
+          [
+            3,
+            22,
+            159,
+            36
+          ],
+          [
+            3,
+            40,
+            171,
+            54
+          ]
+        ]
+      }
+    ],
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "page": 8,
+    "sourceSHA": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "originalPNGSHA": "0c511e828550d8a62d39865ec35aa0d111c57a7f1f25a9924a9edd1bc01601d2",
+    "priorActualOutputSHA": "bbcfeacf0bf2fd10962b861a563b13b9fe0eaa58f62557b116c7a767851346da",
+    "localOutputSHA": "a7e0076e50d6c8144894d7fdb2eb5a450bf37ba7f369f72b33c2e5ab73274329",
+    "changedPixels": 25374,
+    "outsideChanged": 0,
+    "photoChanged": 0,
+    "crops": [
+      {
+        "ordinals": [
+          5
+        ],
+        "pixelBox": [
+          175,
+          145,
+          770,
+          172
+        ],
+        "sourceSHA": [
+          "d2fbc62a78515e05c46cb28d5c7f912131496e6e5f69a66fde95312508be4064"
+        ],
+        "targetLines": [
+          "繼續擦拭顯影模組面板的頂部與背面。"
+        ],
+        "textBounds": [
+          [
+            3,
+            3,
+            275,
+            20
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          7
+        ],
+        "pixelBox": [
+          175,
+          419,
+          820,
+          447
+        ],
+        "sourceSHA": [
+          "eadde62b46e7a5f7de22d0aebb87087677d6aeae20b7d9828c710a9817d1b13a"
+        ],
+        "targetLines": [
+          "小心將顯影槽總成裝回顯影模組原位。"
+        ],
+        "textBounds": [
+          [
+            3,
+            3,
+            275,
+            20
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          15
+        ],
+        "pixelBox": [
+          508,
+          589,
+          745,
+          635
+        ],
+        "sourceSHA": [
+          "2d1d9424267933dbec79d83a4675661864ee3e571a5b74128ba0033734b53189"
+        ],
+        "targetLines": [
+          "圖 23：小心將顯影槽總成",
+          "裝回顯影模組原位。"
+        ],
+        "textBounds": [
+          [
+            3,
+            5,
+            162,
+            20
+          ],
+          [
+            3,
+            24,
+            129,
+            38
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          16
+        ],
+        "pixelBox": [
+          179,
+          897,
+          420,
+          959
+        ],
+        "sourceSHA": [
+          "b4821452e3eaf0aae22f165b8adad90d5c189622baf7cfa99575d27fa487cf30"
+        ],
+        "targetLines": [
+          "圖 24：用去離子水稍微沾濕的",
+          "MiraWIPE 高纖無塵布，輕輕",
+          "擦拭晶圓吸盤表面。"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            176,
+            19
+          ],
+          [
+            3,
+            22,
+            167,
+            37
+          ],
+          [
+            3,
+            41,
+            120,
+            55
+          ]
+        ]
+      },
+      {
+        "ordinals": [
+          11,
+          12,
+          13
+        ],
+        "pixelBox": [
+          175,
+          1029,
+          855,
+          1075
+        ],
+        "sourceSHA": [
+          "666a029e8ee37685df90ecdc165e226446d088b21503c1d5042d1e49c7fb9157",
+          "b7595e2a863957fc6c225ed540d335dd1e859dd3032451c2e11bceb0329defa6",
+          "0a662025fd1641a309e082afebc3932fca6ce6142d296f10c74795359812586c"
+        ],
+        "targetLines": [
+          "將顯影模組恢復至正常運作狀態，",
+          "並對其餘顯影模組重複步驟 1–9。"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            243,
+            21
+          ],
+          [
+            3,
+            24,
+            241,
+            40
+          ]
+        ]
+      }
+    ],
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false
+  },
+  {
+    "page": 9,
+    "sourceSHA": "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122",
+    "originalPNGSHA": "e57c57cf9acf9bc87182fd3454e49ee33f93870102bb5a05cc2bff0613552c81",
+    "priorActualOutputSHA": "1d7c3a733b29a9b68993c1138b2bd2082195a19d4c26d60d95ab7d5739d8d16d",
+    "localOutputSHA": "8416e51ba08a4680e5d7a6de774b5a802568628b71264cef4a0146e9ce533611",
+    "changedPixels": 3084,
+    "outsideChanged": 0,
+    "photoChanged": 0,
+    "crops": [
+      {
+        "ordinals": [
+          10,
+          11
+        ],
+        "pixelBox": [
+          362,
+          314,
+          558,
+          374
+        ],
+        "sourceSHA": [
+          "75d17c59de2c7b65b755cd201c72f72ba21ccb8fc0f5fcf67fefec01c4d829da",
+          "e551641242ce7246ae460270ed60105e4c8370fd38b7144debd8688931c703f6"
+        ],
+        "targetLines": [
+          "圖 25：TEL Lithius",
+          "Cleantrack 烘烤爐",
+          "堆疊模組。"
+        ],
+        "textBounds": [
+          [
+            3,
+            4,
+            122,
+            18
+          ],
+          [
+            3,
+            22,
+            118,
+            36
+          ],
+          [
+            3,
+            40,
+            73,
+            54
+          ]
+        ]
+      }
+    ],
+    "semanticApproved": false,
+    "paintAuthority": false,
+    "saveAuthority": false
+  }
+]

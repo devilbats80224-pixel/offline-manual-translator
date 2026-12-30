@@ -1995,6 +1995,7 @@ jobs:
         run: |
           node test/ordinary-rit-shared-clean-live-browser.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
           node test/ordinary-native-table-source-fixture.mjs fixed-public-fixtures/fixtures/rit-asml.pdf
+          node test/ordinary-native-divider-source-fo15.mjs fixed-public-fixtures/fixtures/foamtec-15.pdf
       - name: Actual retained original requested-page preview only
         if: matrix.lane == 'native-mit-precondition-ordinary'
         timeout-minutes: 4

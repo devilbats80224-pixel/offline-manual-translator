@@ -1,7 +1,7 @@
 // Exact source artwork identity, independent of PDF.js/JPEG decoder rounding.
 // Ordinary adjacent reading only: source logo and existing native/graphic
 // owners are retained in their entirety.
-import {PDFDocument,PDFName,PDFDict,PDFRawStream,PDFRef} from 'pdf-lib';
+import {PDFDocument,PDFName,PDFDict,PDFRawStream,PDFRef,PDFArray} from 'pdf-lib';
 import {findCaptionSpace} from './supply-labels.mjs';
 const N=PDFName.of;
 const wordmarkRows=Object.freeze([
@@ -15,7 +15,10 @@ const records=Object.freeze([
  // Actual decoded logo is documented in the exact source-image inspection.
  // Match compressed raw JPEG bytes, not decoder-dependent RGB rounding.
  Object.freeze({width:293,height:144,rawSHA:'ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57',rows:wordmarkRows}),
- Object.freeze({width:352,height:174,rawSHA:'1309344ae67069b3f4460d89c864e4bcf3be04474d2d488fdbec4ac6a751262a',rows:wordmarkRows})
+ Object.freeze({width:352,height:174,rawSHA:'1309344ae67069b3f4460d89c864e4bcf3be04474d2d488fdbec4ac6a751262a',rows:wordmarkRows}),
+ // Actual indexed transparent wordmark: bind all independently decoded raw
+ // source resources, including exact palette and soft-mask stream.
+ Object.freeze({width:703,height:347,rawSHA:'9dbeeb9964d438b5d61dee126a7294365b830a0d3afca7a4e9e9d08e6b8342d7',maskSHA:'25c9debc7a1807167495c9c15019265041f0121eaf28c5bcde68eb3d21d3c20a',paletteSHA:'21aa9138535c68566d34264945ec276756598d577e3c98993bfb4b62503a5287',rows:wordmarkRows})
 ]);
 const docs=new WeakMap();
 const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -24,7 +27,7 @@ const same=(a,b)=>boxOK(a)&&boxOK(b)&&a.every((v,i)=>Math.abs(v-b[i])<.001);
 export const adjacentWordmarkDimensions=(w,h)=>records.some(r=>r.width===w&&r.height===h);
 // Same already parsed immutable PDF: exact named original image stream,
 // separately from the display decoder's RGB rounding.
-export async function readAdjacentRawImageIdentity({source,page,placement,rawImage,raster,current}={}){
+export async function readAdjacentRawImageIdentity({source,page,placement,rawImage,raster,current,expectedMaskSHA=null}={}){
  try{
   if(!(source instanceof ArrayBuffer)||!Number.isSafeInteger(page)||page<1||!current?.()||!boxOK(placement?.anchor)||!Array.isArray(raster)||raster.filter(q=>same(q,placement.anchor)).length!==1||rawImage?.width!==placement.width||rawImage?.height!==placement.height)return null;
   const id=String(rawImage.ref??'').match(/^(\d+)R(?:(\d+))?$/u);if(!id)return null;
@@ -34,8 +37,18 @@ export async function readAdjacentRawImageIdentity({source,page,placement,rawIma
   const x=doc.getPage(page-1).node.Resources()?.lookup(N('XObject'));
   if(!(x instanceof PDFDict)||x.keys().filter(k=>String(x.get(k))===String(ref)).length!==1)return null;
   const image=doc.context.lookup(ref),num=k=>Number(String(image?.dict.get(N(k))));
-  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||String(image.dict.get(N('Filter')))!=='/DCTDecode'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('SMask'))||image.dict.has(N('Mask')))return null;
-  const assetSHA=await hash(image.getContents());return current()?Object.freeze({assetSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:placement.operatorIndex,width:placement.width,height:placement.height}):null;
+  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||String(image.dict.get(N('Filter')))!=='/DCTDecode'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('Mask')))return null;
+  // An exact adjacent-only source note may preserve an original masked
+  // photograph. No image replacement is involved; require the separately
+  // pinned immutable alpha stream, not a relaxed opacity assumption.
+  let maskSHA=null;
+  if(image.dict.has(N('SMask'))){
+   if(!/^[a-f0-9]{64}$/u.test(expectedMaskSHA??''))return null;
+   const maskRef=image.dict.get(N('SMask')),mask=maskRef instanceof PDFRef?doc.context.lookup(maskRef):null,mnum=k=>Number(String(mask?.dict.get(N(k))));
+   if(!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('ColorSpace')))!=='/DeviceGray'||String(mask.dict.get(N('Filter')))!=='/FlateDecode'||mnum('Width')!==placement.width||mnum('Height')!==placement.height||mnum('BitsPerComponent')!==8||mask.dict.has(N('SMask'))||mask.dict.has(N('Mask')))return null;
+   maskSHA=await hash(mask.getContents());if(maskSHA!==expectedMaskSHA)return null;
+  }else if(expectedMaskSHA!==null)return null;
+  const assetSHA=await hash(image.getContents());return current()?Object.freeze({assetSHA,maskSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:placement.operatorIndex,width:placement.width,height:placement.height}):null;
  }catch{return null;}
 }
 export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImage,raster,occupied,current}={}){
@@ -48,9 +61,14 @@ export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImag
   const x=doc.getPage(page-1).node.Resources()?.lookup(N('XObject'));
   if(!(x instanceof PDFDict)||x.keys().filter(k=>String(x.get(k))===String(ref)).length!==1)return null;
   const image=doc.context.lookup(ref),num=k=>Number(String(image?.dict.get(N(k))));
-  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||String(image.dict.get(N('Filter')))!=='/DCTDecode'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('SMask'))||image.dict.has(N('Mask')))return null;
+  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('Mask')))return null;
   const sha=await hash(image.getContents()),record=records.find(r=>r.rawSHA===sha&&r.width===placement.width&&r.height===placement.height);
   if(!record||!current())return null;
+  if(record.maskSHA){
+   const mask=image.dict.lookup(N('SMask')),palette=image.dict.lookup(N('ColorSpace')),numMask=k=>Number(String(mask?.dict?.get(N(k))));
+   if(String(image.dict.get(N('Filter')))!=='/FlateDecode'||!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('Filter')))!=='/FlateDecode'||String(mask.dict.get(N('ColorSpace')))!=='/DeviceGray'||numMask('Width')!==record.width||numMask('Height')!==record.height||numMask('BitsPerComponent')!==8||mask.dict.has(N('SMask'))||mask.dict.has(N('Mask'))||!(palette instanceof PDFArray)||palette.size()!==4||String(palette.get(0))!=='/Indexed'||String(palette.get(1))!=='/DeviceRGB'||Number(String(palette.get(2)))!==9)return null;
+   const colors=palette.lookup(3);if(!(colors instanceof PDFRawStream)||colors.getContents().length!==30||await hash(mask.getContents())!==record.maskSHA||await hash(colors.getContents())!==record.paletteSHA||!current())return null;
+  }else if(String(image.dict.get(N('Filter')))!=='/DCTDecode'||image.dict.has(N('SMask')))return null;
   return Object.freeze({anchor:Object.freeze([...placement.anchor]),rows:record.rows,current:()=>current()===true,sourceOnly:true});
  }catch{return null;}
 }
@@ -99,5 +117,34 @@ export function planAdjacentWordmarkCaption({proof,occupied,pageBounds,measure}=
    }
   }
   return null;
+ }catch{return null;}
+}
+
+// Fallback when the reviewed logo has a narrow but genuinely adjacent
+// whitespace strip. Whole Latin words stay intact, Chinese can wrap at
+// character boundaries, and the source reading order remains fixed.
+export function planAdjacentWordmarkWrappedCaption({proof,occupied,pageBounds,measure}={}){
+ try{
+  if(!proof?.current()||!occupied?.every(boxOK)||!boxOK(pageBounds)||typeof measure!=='function')return null;
+  const [l,b,r,t]=proof.anchor,mid=(b+t)/2,margin=3,overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
+  let best=null;
+  for(const size of [12,11,10,9])for(const side of [-1,1]){
+   let left=side===-1?Math.max(pageBounds[0]+8,l-(r-l)-4):r+4,right=side===-1?l-4:Math.min(pageBounds[2]-8,r+(r-l)+4);
+   for(const q of occupied)if(q[1]<t&&b<q[3]){
+    if(side===-1&&q[2]<=l+1&&q[2]>left)left=q[2]+margin;
+    if(side===1&&q[0]>=r-1&&q[0]<right)right=q[0]-margin;
+   }
+   if(right-left<40)continue;
+   const lines=[];let bad=false;
+   for(const row of proof.rows){const parts=row.translation.match(/[^\s\p{Script=Han}]+|\p{Script=Han}|\s+/gu)??[];let line='';
+    for(const token of parts){const text=(line+token).trim();if(measure(text,size).width>right-left-6){if(!line.trim()||measure(token.trim(),size).width>right-left-6){bad=true;break;}lines.push({...row,text:line.trim()});line=token;}else line+=token;}
+    if(bad)break;if(line.trim())lines.push({...row,text:line.trim()});if(parts.join('')!==row.translation){bad=true;break;}
+   }
+   if(bad||!lines.length)continue;
+   const lh=size*1.35,h=lh*lines.length+4,box=[left,mid-h/2,right,mid+h/2];
+   if(h>t-b||box[1]<pageBounds[1]+8||box[3]>pageBounds[3]-8||occupied.some(q=>overlap(q,box)))continue;
+   if(lines.every(row=>{const m=measure(row.text,size);return Number.isFinite(m?.width)&&m.width<=right-left-6&&Number.isFinite(m.actualBoundingBoxAscent)&&Number.isFinite(m.actualBoundingBoxDescent)&&m.actualBoundingBoxAscent+m.actualBoundingBoxDescent<=lh-1;})){const orphans=lines.filter(row=>/^\p{Script=Han}$/u.test(row.text)).length,choice={box,size,lines,rows:proof.rows,orphans};if(!best||orphans<best.orphans||orphans===best.orphans&&(lines.length<best.lines.length||lines.length===best.lines.length&&size>best.size))best=choice;}
+  }
+  return best;
  }catch{return null;}
 }

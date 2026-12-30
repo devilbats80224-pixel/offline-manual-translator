@@ -67,7 +67,7 @@ export function captureOrdinaryArchiveBody({doc,page,body,readings,terms=null,bl
   const rawCurrent=captureDerivedFigure(body),approved=readings.map(r=>currentApprovedCommittedParagraphReading(r,doc,page)),selected=[],projection=[],groupProofs=[],used=new Set();
   if(typeof blocked==='function'){
    for(const g of currentOrdinaryCompleteSupplementGroups({doc,section,body,terms,current,blocked})){
-    const ids=g.ordinals;if(!g.current()||!ids.some(i=>body.unresolved[i]===true))continue;
+    const ids=g.ordinals;if(g.localVisualOnly===true||!g.current()||!ids.some(i=>body.unresolved[i]===true))continue;
     if(ids.some(i=>used.has(i)||approved.some(r=>r?.ordinals?.includes(i))))return null;
     const source=ids.map(i=>body.lines[i]).join(' ');if(source!==g.source||!printedNumericInvariant(source,g.target).exact||!conditionScreen(source,g.target)||!exactBrandOrder(source,g.target)||!admitsDomainSentence(source,g.target)||guardDomainSenseDraft(source,{text:g.target}).issue)return null;
     const members=Object.freeze(ids.map(i=>Object.freeze({ordinal:i,sourceSHA:sha(body.lines[i]),sourceLength:body.lines[i].length,resultSHA:sha(body.result[i]),unresolved:body.unresolved[i]})));

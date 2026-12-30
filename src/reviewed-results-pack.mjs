@@ -110,6 +110,20 @@ import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
 const sourceImageCorrectionPins=Object.freeze({
  '4f74d88ed8030adbb936d67c044069529dcc050c03f96acb92bef320d00b4e5f':Object.freeze({page:7,sourceCaptureSHA:'ba8da9a97d9f9cc30484d0a88aaf22b349e2af5744d4d0fe96d9c2d6eacf4ab5',correctionSHA:'7a8d700eda4516c3a4771b71519c987fa91df62db6a1d8ac808fadfdf5150208',readingSHA:'1f50b7f8711a4366fe2e730762829d49e5ea847636693ed3eafd97d2ffbf6f2f',originalReceiptSHA:'a834b9fb76f0e3d0592c8f4d1dbb7c01f5d2496c3be6665bc0509d80a2811814',oldRows:31})
 });
+// Exact local caption amendment layered on an already source-bound full
+// body archive. The base package did not generate the new caption: retain
+// its real identity separately from the local source/evidence/after digest.
+const localWordmarkCaptionPins=Object.freeze({'fb13fa4bc3db01823fa9c11b8425efb7b217bf77f2fb5c4f4c368acbede93899':'25034fee453c8f28a4d9a1654fee444e6379b95d1b206b2a0032c5ed72716ebc'});
+export function validateInstalledWordmarkCaptionReview(pack){
+ try{
+  const r=pack?.sourceWordmarkCaptionReview,pin=localWordmarkCaptionPins[pack?.rawSHA],hash=v=>boundedSourceSHA256(JSON.stringify(v));
+  if(!pin)return r===undefined;
+  if(!r||r.schema!=='exact-local-source-wordmark-caption-amendment-v1'||hash(r)!==pin||r.edition!==pack.rawSHA||r.page!==1||r.sourceCaptureSHA!==pack.captureSHA||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||r.sourceRenders!==0||r.outsidePixels!==0||r.originalLogoChangedPixels!==0||!Number.isSafeInteger(r.changedPixels)||r.changedPixels<=0||hash(r.oldImageReceipt)!==r.oldImageReceiptSHA||hash(pack.images?.[0])!==r.newImageReceiptSHA)return false;
+  if(![r.sourceCaptureSHA,r.basePackageSHA,r.baseCaptureRecipe,r.baseIndependentReadbackPackageSHA,r.captionEvidenceSHA,r.beforeSHA,r.priorAfterSHA,r.afterSHA,r.oldImageReceiptSHA,r.newImageReceiptSHA,r.sourceAsset?.rawSHA,r.sourceAsset?.maskSHA,r.sourceAsset?.paletteSHA,r.sourceAsset?.rgbaSHA].every(v=>digest.test(v??''))||!/^[a-f0-9]{40}$/u.test(r.captionSourceCommit)||r.priorAfterSHA===r.afterSHA)return false;
+  const item=pack.figureReadingReview?.pages?.[0]?.items?.find(x=>x.operatorIndex===r.sourceAsset.operatorIndex),image=pack.images[0],q=r.targetPixelBox;
+  return !!item&&item.disposition==='printed-brand-logo-preserve'&&item.rgbaSHA===r.sourceAsset.rgbaSHA&&JSON.stringify(item.box)===JSON.stringify(r.sourceAsset.sourceBox)&&r.sourceAsset.width===703&&r.sourceAsset.height===347&&Array.isArray(q)&&q.length===4&&q.every(Number.isSafeInteger)&&q[0]<q[2]&&q[1]<q[3]&&image.lines.length===3&&image.result.length===3&&image.unresolved.every(v=>v===false)&&image.imageReview?.labels===3&&image.imageReview?.unplaced===0&&image.imageReview?.untranslated===0;
+ }catch{return false;}
+}
 export function validateInstalledImageReadingCorrections(pack){
  try{
   const pin=sourceImageCorrectionPins[pack?.rawSHA],records=pack?.sourceImageReadingCorrections;
@@ -141,6 +155,7 @@ export function validateInstalledImageReadingCorrections(pack){
 // The record is pinned to installed public source and capture bytes. It is
 // never an image mask, native proof, approved translation, or Save token.
 const visualSourceReviewPins=Object.freeze({
+ "1e08aa896827a0c5a06e2613b4bb6e219e44bd714dcf86987429a4cc84d64122":"023c26f076186372a4488c48fa6efbb0a256d0bfd2b8de21c0851c915e350cce",
  '055856c92056b76851d49f2ca0d54e52104967bdfb3f41f4062098bb4cd91e39':'0f3c0a1d46756d8081564ad6392892811464678b24afb90b0065ca277abf994a',
  '9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac':'1d424fc62234b3ffa50ca3f128661d85688a87449ebd2eba11eb9d408a6cc40f',
  'bff1e8332c9d8b8d0adb7d3edeb743a56c362498d70a094d9d7c8c846f9b6b67':'af2de5dcb72b35901cb001dac5b5698cd651446f7053d3264d131ddfe4314465'
@@ -277,7 +292,7 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
  const rows=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&(!source||p.id===source.id&&p.edition===source.key)&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.recipe===recipe&&p.pages===sections.length&&p.automaticStore===false&&p.paintAuthority===false);
  if(rows.length!==1)return null;
  const pack=rows[0];
- if(!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack)||!validateInstalledVisualSourceReview(pack)||!validateInstalledPartialVisualSourceReview(pack))return null;
+ if(!validateInstalledWordmarkCaptionReview(pack)||!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack)||!validateInstalledVisualSourceReview(pack)||!validateInstalledPartialVisualSourceReview(pack))return null;
  try{
   const body=readReceipt(pack.body),images=readReceipt(pack.images);
   if(body.length!==sections.length||images.length!==sections.length||
@@ -379,6 +394,9 @@ function completedFrameMetadata(f){
 export function validateCompletedVisualFrameRecord(f,p,{body,image,geometry,allowLocalCapture=false}={}){
  try{
   if(!completedFrameHeader(f,p,{allowLocalCapture}))return null;
+  const caption=p.sourceWordmarkCaptionReview;
+  if(caption?.page===f.page&&f.localCapture!==true&&(!validateInstalledWordmarkCaptionReview(p)||f.beforeSHA!==caption.beforeSHA||f.afterSHA!==caption.afterSHA||f.afterCaptureSHA!==caption.afterSHA||f.packageSHA!==caption.basePackageSHA||f.captureRecipe!==caption.baseCaptureRecipe))return null;
+
   const sourceGeometry=completedVisualFrameGeometry(p.nativeSkeleton?.[f.page-1]?.view),storedGeometry=completedVisualFrameGeometry(f.geometry),currentGeometry=completedVisualFrameGeometry(geometry??sourceGeometry);
   if(!sourceGeometry||!storedGeometry||!currentGeometry||!exactArray(sourceGeometry.viewBox,storedGeometry.viewBox)||sourceGeometry.rotation!==storedGeometry.rotation||sourceGeometry.userUnit!==storedGeometry.userUnit||!exactArray(currentGeometry.viewBox,storedGeometry.viewBox)||currentGeometry.rotation!==storedGeometry.rotation||currentGeometry.userUnit!==storedGeometry.userUnit)return null;
   const [x,y,r,t]=sourceGeometry.viewBox,rotated=sourceGeometry.rotation%180!==0,w=rotated?t-y:r-x,h=rotated?r-x:t-y;
@@ -462,11 +480,11 @@ const bundledNativeSkeletons=new WeakMap();
 export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPacks,frames}={}){
  const matches=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&p.rawSHA===sha&&p.rawBytes===bytes&&p.recipe===recipe&&p.automaticStore===false&&p.paintAuthority===false&&matchesCanonicalPublicRawOrigin(p,verifiedCanonicalPublicSourceOrigin(sha,bytes,p.pages),p.pages));
  if(matches.length!==1)return null;
- const p=matches[0];if(!validateInstalledImageReadingCorrections(p)||!validateInstalledBodyReadingAmendments(p)||!validateInstalledVisualSourceReview(p)||!validateInstalledPartialVisualSourceReview(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
+ const p=matches[0];if(!validateInstalledWordmarkCaptionReview(p)||!validateInstalledImageReadingCorrections(p)||!validateInstalledBodyReadingAmendments(p)||!validateInstalledVisualSourceReview(p)||!validateInstalledPartialVisualSourceReview(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
  // A legacy first-page bitmap has no current body-target digest. A
  // changed source-only reading must not relabel that historical image as
  // current; preserve the old artifact and start current reading-only.
- const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true||p.sourceVisualReviewAmendment?.pages?.some(r=>r.page===1)===true||p.sourceVisualPartialReadingAmendment?.pages?.some(r=>r.page===1)===true;
+ const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true||p.sourceVisualReviewAmendment?.pages?.some(r=>r.page===1)===true||p.sourceVisualPartialReadingAmendment?.pages?.some(r=>r.page===1)===true||p.sourceWordmarkCaptionReview?.page===1;
  if(frames===undefined)frames=readInstalledDraftFrames();
  const candidates=firstReadingChanged?[]:frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
  if(candidates.length>1||candidates.length===0&&!frames.some(f=>completedFrameHeader(f,p)&&f.page===1)&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;

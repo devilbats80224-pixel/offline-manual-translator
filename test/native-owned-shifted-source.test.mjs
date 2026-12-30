@@ -186,3 +186,6 @@ test('actual source-only cohort retains two exact disjoint authored rows without
  assert.equal(pg.recordedBBoxes,null,'source-only: original canvas never rendered');body.result[19]='其他';assert.deepEqual(await readOrdinaryCompatibleSourceRows(input),[]);
  }finally{await closeAdaptivePreviewSourceSession(session);await task.destroy();}
 });
+
+import './ordinary-local-native-group-fixture.mjs';
+import './ordinary-cover-native-group-fixture.mjs';

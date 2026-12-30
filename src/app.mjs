@@ -6498,6 +6498,7 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
   };
   try{
     if(multi)await runDocumentWork(pending,{...documentResourceOptions(pending),signal,externalActive:()=>ordinaryVisualActiveResources,work:async job=>{try{await processDocument(job);}catch(e){if(signal.aborted||cancelled)throw e;job.translationError=e.message;showQueue();}}});
+    else if(focusPage)return await processDocument(pending[0]);
     else for(const j of pending)await processDocument(j);
     if(one&&pending.some(j=>!finished(j))){status('已完成一頁／區塊。可以存工作快照，或按開始繼續翻下一頁。');return;}
     const completion=liveReader(current,{sync:true,force:true});

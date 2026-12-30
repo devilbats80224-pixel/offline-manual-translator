@@ -1,0 +1,46 @@
+// Ordinary source-oriented preview only. Authenticate the exact existing raw artwork
+// independently of display orientation; a caption never replaces its pixels.
+import {rasterBounds,namedOrthogonalRasterPlacements} from './pdf-image-bounds.mjs';
+import {rotatedOrdinaryRawDisplayRect} from './ordinary-rotated-preview-source.mjs';
+import {adjacentWordmarkDimensions,bindAdjacentWordmarkArtwork,planAdjacentWordmarkCaption,planAdjacentWordmarkWrappedCaption} from './reviewed-adjacent-wordmark.mjs';
+const box=ps=>[Math.min(...ps.map(p=>p[0])),Math.min(...ps.map(p=>p[1])),Math.max(...ps.map(p=>p[0])),Math.max(...ps.map(p=>p[1]))];
+const valid=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+const project=(q,v)=>box([[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]].map(p=>v.convertToViewportPoint(...p)));
+const matrixBox=([a,b,c,d,e,f])=>box([[e,f],[e+a,f+b],[e+c,f+d],[e+a+c,f+b+d]]);
+const read=(objects,name)=>new Promise(resolve=>{try{objects.get(name,resolve);}catch{resolve(null);}});
+export async function prepareOrdinaryAdjacentWordmarkVisual({source,page,list,OPS,viewport,raw,bodyPlacements=[],before,host,createCanvas,current,annotations=[],onStage}={}){
+ const note=s=>{try{onStage?.(s);}catch{}},hold=s=>{note(s);return null;};
+ let local=null,measure=null;
+ try{
+  if(!current?.()||![0,90,180,270].includes(page?.rotate)||!same(viewport.transform,page.getViewport({scale:viewport.scale}).transform)||!(source instanceof ArrayBuffer)||!before||!host||before===host.canvas||before.width!==host.canvas.width||before.height!==host.canvas.height||!Array.isArray(raw?.items)||!Array.isArray(bodyPlacements)||typeof createCanvas!=='function')return hold('current');
+  const rasters=rasterBounds(list,OPS),candidates=namedOrthogonalRasterPlacements(list,OPS).filter(x=>adjacentWordmarkDimensions(x.width,x.height));
+  if(!Array.isArray(rasters)||!rasters.every(valid)||candidates.length!==1)return hold('source-owner');
+  const p=candidates[0],placement={...p,anchor:matrixBox(p.matrix)},rawImage=await read(p.name.startsWith('g_')?page.commonObjs:page.objs,p.name);
+  const proof=await bindAdjacentWordmarkArtwork({source,page:page.pageNumber,placement,rawImage,raster:rasters,occupied:rasters,current});
+  if(!proof?.current())return hold('source-artwork');
+  // Work in the actual displayed coordinate system, still expressed in
+  // point units. Existing native rows, source artwork, annotations and the
+  // current translated placements remain separately protected.
+  const s=viewport.scale,W=before.width,H=before.height,display=(q)=>[q[0]/s,(viewport.height-q[3])/s,q[2]/s,(viewport.height-q[1])/s];
+  const rawBoxes=raw.items.filter(x=>x.str?.trim()).map(x=>rotatedOrdinaryRawDisplayRect(x,viewport));
+  if(!rawBoxes.every(valid)||annotations.some(a=>!valid(a.rect))||bodyPlacements.some(r=>!Array.isArray(r.boxes)||!r.boxes.every(valid)))return hold('source-geometry');
+  const occupied=[...rasters.map(q=>project(q,viewport)),...rawBoxes,...annotations.map(a=>project(a.rect,viewport)),...bodyPlacements.flatMap(r=>r.boxes)].map(display);
+  const displayProof={anchor:display(project(proof.anchor,viewport)),rows:proof.rows,current:proof.current};
+  measure=createCanvas(1,1);const m=measure.getContext('2d'),family='"Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif';
+  const options={proof:displayProof,occupied,pageBounds:[0,0,viewport.width/s,viewport.height/s],measure:(text,size)=>{m.font='bold '+size+'px '+family;return m.measureText(text);}};const fit=planAdjacentWordmarkCaption(options)??planAdjacentWordmarkWrappedCaption(options);
+  if(!fit)return hold('target-fit');
+  const [l,b,r,t]=fit.box,q=[Math.ceil(l*s),Math.ceil(viewport.height-t*s),Math.floor(r*s),Math.floor(viewport.height-b*s)],w=q[2]-q[0],h=q[3]-q[1];
+  if(!valid(q)||q[0]<0||q[1]<0||q[2]>W||q[3]>H)return hold('target-geometry');
+  const orig=before.getContext('2d',{willReadFrequently:true}),prior=host.getImageData(q[0],q[1],w,h),original=orig.getImageData(q[0],q[1],w,h),white=d=>d.every(v=>v===255);
+  if(!white(prior.data)||!white(original.data))return hold('target-backing');
+  local=createCanvas(w,h);const g=local.getContext('2d',{willReadFrequently:true});g.font='bold '+fit.size*s+'px '+family;g.textAlign='center';g.textBaseline='middle';
+  const displayRows=fit.lines??fit.rows.map(r=>({...r,text:r.translation}));for(const [i,row]of displayRows.entries()){g.fillStyle=row.ink;g.fillText(row.text,w/2,h*(i+.5)/displayRows.length);}
+  const mask=g.getImageData(0,0,w,h).data,out=host.createImageData(w,h);out.data.set(prior.data);const counts=displayRows.map(()=>0);
+  for(let k=0;k<mask.length;k+=4){const a=mask[k+3];if(!a)continue;const x=k/4%w,y=Math.floor(k/4/w),i=Math.min(counts.length-1,Math.floor(y*counts.length/h));if(x===0||x===w-1||y===0||y===h-1)return hold('target-clip');counts[i]++;for(let n=0;n<3;n++)out.data[k+n]=Math.round((mask[k+n]*a+255*(255-a))/255);}
+  if(counts.some(n=>n<20)||!proof.current())return hold('target-ink');
+  let committed=false;const expected=out.data.slice(),live=()=>proof.current()&&same(orig.getImageData(q[0],q[1],w,h).data,original.data)&&same(host.getImageData(q[0],q[1],w,h).data,committed?expected:prior.data);
+  const commit=()=>{if(committed||!live())return false;host.putImageData(out,q[0],q[1]);committed=true;if(!live()){host.putImageData(prior,q[0],q[1]);return false;}return true;};
+  return {box:q,sourceAnchor:project(proof.anchor,viewport),rows:fit.rows,counts,commit,current:live,sourceOnly:true,previewOnly:true,saveAuthority:false};
+ }catch{return hold('exception');}finally{if(local)local.width=local.height=0;if(measure)measure.width=measure.height=0;}
+}

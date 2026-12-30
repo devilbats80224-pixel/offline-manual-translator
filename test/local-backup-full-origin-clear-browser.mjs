@@ -6,15 +6,26 @@ import {tmpdir} from 'node:os';
 import {randomUUID,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
+import {build} from 'esbuild';
 const token=randomUUID(),dir=await mkdtemp(join(tmpdir(),'paperflow-physical-fixture-'));
 const profile=await mkdtemp(join(tmpdir(),'paperflow-browser-fixture-'));
 const source=resolve('src');
-const assets=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json','public-draft-first-preview.json','public-draft-result-pack.json','public-historical-draft-catalog.json','public-retained-reading-alignment.json','raster-wordmark-allowlist.json'];
+// Real production modules now share the ordinary source-proof archive
+// dependency graph (including bare pdf-lib). The test-only loopback page
+// cannot resolve Node package specifiers. Bundle exactly these actual
+// entrypoints once, using the same browser module graph and singleton
+// identities instead of introducing a mock or bypassing a source guard.
+const sourceProof=(await build({stdin:{contents:`export {openDocumentHistory} from './src/document-history.mjs';
+export {makeLocalBackup,selectBackupRestore,flushFolderRemovals} from './src/local-document-backup.mjs';
+export {createDurableMemory,indexedMemoryIO} from './src/local-durable-memory.mjs';
+export {readCorrections,serializeCorrections} from './src/translation-memory.mjs';`,resolveDir:process.cwd()},bundle:true,format:'esm',platform:'browser',write:false,logLevel:'silent'})).outputFiles[0].contents;
+const assets=['public-technical-phrase-pack.json','public-reconstructed-body-catalog.json','native-filename-footer-catalog.json','native-connective-outlines.json','reviewed-complete-native-source-groups.json','public-manual-source-manifest.json','reviewed-recovered-native-target.json','reviewed-public-contextual-seed.json','verified-contextual-backfill.json','public-draft-first-preview.json','public-draft-result-pack.json','public-historical-draft-catalog.json','public-retained-reading-alignment.json','public-local-native-group-reading.json','raster-wordmark-allowlist.json'];
 const names=new Set(['paperflow-local-backup-v1.json','paperflow-data-a.v1.json','paperflow-data-b.v1.json']);
 const server=createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/')return res.writeHead(200,{'content-type':'text/html'}).end('<title>Synthetic full origin clear proof</title>');
+  if(req.method==='GET'&&u.pathname==='/src/full-origin-proof.mjs')return res.writeHead(200,{'content-type':'text/javascript'}).end(Buffer.from(sourceProof));
   if(req.method==='GET'&&assets.some(asset=>u.pathname==='/src/'+asset))return res.writeHead(200,{'content-type':'application/json'}).end(await readFile(join(source,u.pathname.slice('/src/'.length))));
   const m=u.pathname.match(/^\/src\/([a-z-]+\.mjs)$/);
   if(m&&req.method==='GET')return res.writeHead(200,{'content-type':'text/javascript'}).end(await readFile(join(source,m[1])));
@@ -39,10 +50,7 @@ async function launch(){
  page=ctx.pages()[0]??await ctx.newPage();await page.goto(origin);
 }
 async function phase(mode,op){return page.evaluate(async ({token,mode,op})=>{
- const {openDocumentHistory}=await import('/src/document-history.mjs');
- const {makeLocalBackup,selectBackupRestore,flushFolderRemovals}=await import('/src/local-document-backup.mjs');
- const {createDurableMemory,indexedMemoryIO}=await import('/src/local-durable-memory.mjs');
- const {readCorrections,serializeCorrections}=await import('/src/translation-memory.mjs');
+ const {openDocumentHistory,makeLocalBackup,selectBackupRestore,flushFolderRemovals,createDurableMemory,indexedMemoryIO,readCorrections,serializeCorrections}=await import('/src/full-origin-proof.mjs');
  const makeMemory=()=>createDurableMemory({move:indexedMemoryIO(indexedDB),seed:()=>({}),validate:x=>({
   automatic:'',glossary:'',corrections:x?.corrections?serializeCorrections(readCorrections(x.corrections)):''})});
  const h=await openDocumentHistory({dbName:'paperflow-proof-'+mode}),key=n=>n.toString(16).padStart(64,'0');
