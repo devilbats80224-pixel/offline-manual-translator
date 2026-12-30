@@ -14,6 +14,10 @@ const etchSource=/\b(?:remove\b[^.;!?]{1,160}\bChamber\s+from|placing\s+back\s+i
 // pages. The fragmented emphasis rows stay exact and preserve their joint meaning;
 // the step/caption use the same unambiguous retract, not extend/retract.
 const exactRetrospective=new Map([
+ ["Using 100% IPA (DI water optional), dampen the HT5790S MiraWIPES® and perform a THOROUGH AND EFFECTIVELY WIPEDOWN of the HDP Chamber",["使用 100% IPA（也可選用去離子水）沾濕 HT5790S MiraWIPES® 高纖無塵布，徹底且有效地擦拭 HDP 腔室。","使用 100% 異丙醇（IPA）（也可選用去離子水）沾濕 HT5790S MiraWIPES® 高纖無塵布，徹底且有效地擦拭 HDP 腔室。",/\b(?:IPA|chamber|MiraWIPES|wipe)\b/iu]],
+ ["Ensure to wipe down all o-ring grooves, pump ports, slit valves and spare parts placed back into the HDP Chamber using additional HT5790S MiraWIPES®",["務必使用額外的 HT5790S MiraWIPES® 高纖無塵布，擦拭 HDP Chamber 內所有 O-ring 溝槽、抽氣口及狹縫閥，以及所有放回 Chamber 的備用零件。","務必使用額外的 HT5790S MiraWIPES® 高纖無塵布，擦拭 HDP 腔室內所有 O-ring 溝槽、抽氣口及狹縫閥，以及所有放回腔室的備用零件。",/\b(?:chamber|MiraWIPES|wipe|O-ring)\b/iu]],
+ ["Plastic bag inside basket",["裡面的塑膠袋","籃子內的塑膠袋",/\b(?:plastic bag|basket)\b/iu]],
+ ["Repeat steps 5 – 10, scrubbing the remaining areas of the Degas Heater, ensuring to rinse UltraSOLV® Sponge and unload 360 Grit Diamond ScrubPAD as necessary",["重複步驟 5～10，刷洗除氣加熱器（Degas Heater）剩下的部位。視需要沖洗無塵清潔海綿（UltraSOLV® Sponge），並清掉沾在360 號鑽石研磨墊（Diamond ScrubPAD）上的沉積物。","重複步驟 5～10，刷洗除氣加熱器（Degas Heater）剩下的部位。視需要沖洗無塵清潔海綿（UltraSOLV® Sponge），並清掉沾在 360 Grit 鑽石研磨墊（Diamond ScrubPAD）上的沉積物。",/\b(?:grit|ScrubPAD|UltraSOLV|heater)\b/iu]],
  ["Close Process Chambers and bring tool back to production using AMAT’s recommended recovery procedure.",["關閉製程室,並使用 AMAT 建議的復原程序,將工具恢復生產。","關閉製程腔室，依照 AMAT 建議的復機程序將機台恢復生產。",/\b(?:chambers?|tool|recovery|production|AMAT)\b/iu]],
  ["a. All robotic movements are initialized.",["一。所有機器人動作均已初始化。","a. 初始化所有機器人動作。",/\b(?:robotic|movements|initialized)\b/iu]],
  ["Ensure to effectively wipe down the entire buffer region using the Foamtec HT5790S MiraWIPES®",["務必使用 Foamtec HT5790S MiraWIPES® 高纖無塵布，有效擦拭整個 Buffer 區域。","務必使用豐美國際 HT5790S MiraWIPES® 高纖無塵布，有效擦拭整個緩衝區。",/\b(?:buffer|foamtec|MiraWIPES)\b/iu]],

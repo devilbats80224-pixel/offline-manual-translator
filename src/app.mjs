@@ -1,5 +1,5 @@
 import {createOrdinaryExactPublicFigureReadiness} from './ordinary-exact-public-figure-readiness.mjs';
-import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading} from './retrospective-photo-reading.mjs';
+import {readRetrospectiveReviewedPhotoDisposition,correctReviewedCameraLiteralReading,reconcileReviewedNativeContamination} from './retrospective-photo-reading.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from './current-zero-raster-vector-reading.mjs';
 import {captureOrdinarySupplementVisualBody,currentOrdinaryCompleteSupplementGroups} from './ordinary-complete-supplement-source.mjs';
 import {resolveRetainedMissingBodyDraft,resolveRetainedKnownBodyReading} from './retained-missing-body-reading.mjs';
@@ -6815,6 +6815,8 @@ async function revalidatePublicImageSaved(job,page,section,terms,retainedReading
  const photo=readRetrospectiveReviewedPhotoDisposition(job.doc,page,{bytes:job.file.size}),review=section?.imageReview;
  const exactCamera=typeof correctReviewedCameraLiteralReading==='function'?correctReviewedCameraLiteralReading(section,photo):null;
  if(exactCamera)return exactCamera;
+ const nativeContamination=typeof reconcileReviewedNativeContamination==='function'?reconcileReviewedNativeContamination(section,photo):null;
+ if(nativeContamination)return nativeContamination;
  if(photo&&review&&review.labels===0&&review.untranslated===0&&(review.unplaced??0)===0&&(review.uncertain??0)===0&&section.lines?.length===1&&section.lines[0]===noConfirmedImageText&&!section.unresolved?.some(Boolean)&&!section.labelBoxes?.length&&!section.publicImageOcrObservations?.length&&!section.publicImageSourceReadings?.length&&!section.imageAnchor){
   return {...section,imageReview:{...review,graphicSourceUnknown:0},result:['已核對原照片可辨內容，保留原圖。']};
  }

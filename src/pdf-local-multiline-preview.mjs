@@ -28,6 +28,7 @@ import {captureReviewedReconstructedTermIntent} from './reconstructed-history-re
 import {nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from './native-item-ownership.mjs';
 import {reconcileOrdinaryLocalOwnerInk,mergeOrdinaryLocalOwnerHost,ordinaryPreviewVacancyIndex} from './ordinary-rendered-page-preview.mjs';
 import {planAdaptivePdfParagraph} from './pdf-paragraph-reflow.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const white=(p,i)=>p[i]===255&&p[i+1]===255&&p[i+2]===255&&p[i+3]===255;
@@ -260,7 +261,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
  const made=[],note=p=>{try{onStage?.("local-multiline-"+p);}catch{}},hold=p=>{note(p+"-held");return null;};try{
   note("begin");
   const orig=unit?.orig;let translated=committedTarget,boxes=unit?.boxes;
-  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>6||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
+  if(!current()||page.rotate!==0||!source||!/^[a-f0-9]{64}$/u.test(edition)||typeof orig!=='string'||typeof translated!=='string'||orig===translated||!/[\p{Script=Han}]/u.test(translated)||!Array.isArray(boxes)||boxes.length<1||boxes.length>(ordinaryVisual?24:6)||boxes.some(b=>b.noOverlay||!b.text||!Number.isFinite(b.h)||b.h<6||!ordinaryVisual&&b.h>20)||boxes.map(b=>b.text).join(' ')!==orig||!printedNumericInvariant(orig,translated).exact||translationIssues(orig,translated,context.maintenanceContext).length||!admitsDomainSentence(orig,translated,context)||!conditionScreen(orig,translated)||!exactBrandOrder(orig,translated)||!acceptsApprovedEtchText(orig,translated)||!acceptsApprovedBrandText(orig,translated,context))return hold("semantic");
   // Ordinary complete uniform authored-color text, not heading, table,
   // diagram, overlapping original glyphs or arbitrary colored authored art.
   if(before===target.canvas||before.width!==target.canvas.width||before.height!==target.canvas.height||viewport.scale>1.8||viewport.rotation!==0)return hold("viewport");
@@ -308,7 +309,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   const annotations=retainedSource?shared.annotations:await page.getAnnotations(),geometry=ordinaryScene&&readOrdinarySourceSceneGeometry(ordinaryScene,new Set(selectedRaw),viewport.viewBox,OPS),links=ordinaryScene?geometry?.links:capturePassivePreviewLinkScopes(annotations,viewport.viewBox);
   const native=ordinaryScene?geometry?.native:atomicSourceProtectedGeometry(raw,new Set(selectedRaw),list,viewport.viewBox,OPS,{fillGeometry:true,records:true,retainOrthogonalVectorText:true}),raster=ordinaryScene?geometry?.raster:rasterBounds(list,OPS);
   if(ordinaryScene&&!geometry)return hold("foreign-geometry");
-  const area=[Math.min(...scopes.map(q=>q[0]))-2,Math.min(...scopes.map(q=>q[1]))-2,Math.max(...scopes.map(q=>q[2]))+2,Math.max(...scopes.map(q=>q[3]))+2];
+  let area=[Math.min(...scopes.map(q=>q[0]))-2,Math.min(...scopes.map(q=>q[1]))-2,Math.max(...scopes.map(q=>q[2]))+2,Math.max(...scopes.map(q=>q[3]))+2];
   // Keep unrelated native glyphs, raster images and links hard blocked.
   // Vector paths are not removed: their actual independently rendered
   // backing is preserved exactly, including genuine underline pixels.
@@ -344,8 +345,13 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // the exact source/target and authored mixed role to be checked without
   // creating a canvas, rendering, or granting any placement authority.
   if(sourceRoleOnly)return ordinaryScene&&membership?.current()&&(mixed?.current()||trailingUrl&&ordinaryRoleProof?.current())&&current()?Object.freeze({current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  const naturalOrdinary=!!(ordinaryScene&&membership?.current()&&!trailingUrl);
+  if(naturalOrdinary){
+   const extended=ordinaryLocalVacantArea({area,sourceScopes:scopes,viewport,before,host:target,foreign,nominalSize:Math.min(...boxes.map(b=>b.h))});
+   if(extended&&links.disjoint([extended]))area=extended;
+  }
   const [l0,t0]=viewport.convertToViewportPoint(area[0],area[3]),[r0,b0]=viewport.convertToViewportPoint(area[2],area[1]),L=Math.floor(l0),T=Math.floor(t0),R=Math.ceil(r0),B=Math.ceil(b0),w=R-L,h=B-T;
-  if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>90000||h>160||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
+  if(L<0||T<0||R>before.width||B>before.height||w<20||h<12||w*h>(naturalOrdinary?180000:90000)||h>(naturalOrdinary?360:160)||allShows.some(s=>s.bounds[0]<area[0]||s.bounds[1]<area[1]||s.bounds[2]>area[2]||s.bounds[3]>area[3]))return hold("crop-geometry");
   const pixelRegions=regions=>regions.filter(q=>overlap(q,area)).map(q=>{const a=viewport.convertToViewportPoint(q[0],q[3]),b=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(a[0])-L,Math.floor(a[1])-T,Math.ceil(b[0])-L,Math.ceil(b[1])-T];});
   const protectedPixels=pixelRegions(foreign),vectorPixels=pixelRegions(vectors);
   const contains=(q,x,y)=>x>=q[0]&&x<q[2]&&y>=q[1]&&y<q[3];
@@ -428,8 +434,13 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   }
   if(!merged||merged.changed<30)return hold('mounted-source');
   note(eq(old,snapshot.data)?'source-exact':'mounted-source-current');
-  const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   let size=0,lines=null,glyphs=null,mixedTarget=null;
+  if(naturalOrdinary){
+   const natural=reflowOrdinaryLocalTarget({target:translated,supports,width:w,height:h,sourceOriginal:snapshot.data,clean,clearedHost:merged.pixels,baseStyle:mixed?.baseStyle??{ink:role.ink,bold:role.bold,italic:role.italic},styles:mixed?.spans??[],nominalSize:Math.min(...boxes.map(b=>b.h))*viewport.scale,blocked,current,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('target canvas');return make();},fontFamily:'"PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif'});
+   if(!natural)return hold('target-fit');
+   mixedTarget=natural;lines=natural.lines;glyphs=true;note('natural-target-current');
+  }else{
+  const c=make(),g=c.getContext('2d');const font=(size,bold=role.bold)=>(role.italic?'italic ':'')+(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",sans-serif';
   const fits=pixels=>{let count=0;for(let k=0;k<pixels.length;k+=4){if(!pixels[k+3])continue;const x=(k/4)%w,y=Math.floor(k/4/w);if(x<1||y<1||x>=w-1||y>=h-1||blocked(x,y)||!white(clean,k)||!white(merged.pixels,k))return false;count++;}return count>=30;};
   // Like the ordinary local owner lane, keep one font size and permit
   // only a tiny baseline move inside the same bounded source crop.
@@ -447,6 +458,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
     const trial=g.getImageData(0,0,w,h).data;if(mixed){const candidate=composeOrdinaryLocalSkuGlyphs({glyphs:trial,clean,merged:merged.pixels,width:w,height:h,roles:targetRoles,blocked});if(candidate?.count>=30){mixedTarget=candidate;glyphs=trial;break;}}else if(fits(trial)){glyphs=trial;break;}
    }
    if(glyphs)break;
+  }
   }
   if(!glyphs||!lines)return hold('target-fit');if(!current())return hold('target-current');
   const rendered=mixedTarget?.pixels??merged.pixels.slice();let ink=mixedTarget?.count??0,[x0,y0,x1,y1]=mixedTarget?.box??[w,h,0,0];

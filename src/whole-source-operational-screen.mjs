@@ -363,6 +363,14 @@ function automaticOrientationOptionalRole(source,target){
  const m=target.match(/(?:載入|裝載)前[，,]?\s*(不必|無須|無需|不需要)(?:先)?(?:對)?晶圓進行定向[，,；]\s*系統(?:會|將)?自動(?:完成|進行)?(?:晶圓)?定向。/u);
  if(!m)return {count:-1,alias:0};return {count:1,alias:m[1]==='不需要'?1:0};
 }
+// Inactivity is a state condition, not an imperative prohibition. The
+// source/target both identify the unused interval and any authored on/off
+// state. Only the corresponding generic Chinese negation count is mapped.
+function inactiveEquipmentCondition(source,target){const en=/\b(?:when|while)\s+(?:(?:it|they)\s+(?:is|are)\s+)?not in use\b/giu,zh=/(?:在)?(?:不使用|未使用|未啟用|閒置|停用)(?:之)?時/gu;const from=[...source.matchAll(en)],to=[...target.matchAll(zh)];if(!from.length)return /\b(?:when|while)\s+(?:(?:it|they)\s+(?:is|are)\s+)?in use\b/iu.test(source)&&to.length?-1:0;if(from.length!==to.length)return -1;const states=[...source.matchAll(/\b(?:left|kept|remain(?:s|ed)?)\s+(on|off)\b/giu)].map(m=>m[1].toLowerCase());if(states.length){const actual=[...target.matchAll(/(?:維持|保持|保留|一般)\s*(?:在)?(關閉|停止|關掉|開啟|開著|運轉|啟動)/gu)].map(m=>/關閉|停止|關掉/u.test(m[1])?'off':'on');if(!sameRoles(states,actual))return -1;}return to.reduce((n,m)=>n+operationalPolarity(m[0],true),0);}
+const sameRoles=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Not reachable is an actual passive inability, distinct from a directive.
+function passiveReachability(source,target){const from=[...source.matchAll(/\b(still\s+)?not reachable\b/giu)],to=[...target.matchAll(/(仍|依然|尚)?無法(?:觸及|接觸|碰觸|到達|抵達)/gu)];if(!from.length)return 0;if(from.length!==to.length||from.some((m,i)=>Boolean(m[1])!==Boolean(to[i][1])))return -1;return to.reduce((n,m)=>n+operationalPolarity(m[0],true),0);}
+
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -377,8 +385,8 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
- const natural=naturalMaintenanceConditions(source,target),orientation=automaticOrientationOptionalRole(source,target);if(natural.invalid||orientation.count<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
+ const natural=naturalMaintenanceConditions(source,target),orientation=automaticOrientationOptionalRole(source,target),inactive=inactiveEquipmentCondition(source,target),unreachable=passiveReachability(source,target);if(natural.invalid||orientation.count<0||inactive<0||unreachable<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -396,13 +404,16 @@ export function conditionScreen(source,target){
  const exactFind=conditionalFindInability(source,target);
  return exactFind>0&&sourceCount===targetCount+exactFind;
 }
+const canonicalBrandToken=printed=>{const canonical=approvedBrandTerm(printed);return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;};
 export const exactBrandOrder=(source,target)=>{
- const tokens=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>{
-  const printed=m[0],canonical=approvedBrandTerm(printed);
-  // The independently reviewed alias table is the only authority here.
-  // Match ASCII casing alone: marks, separators, unknown spellings, token
-  // counts and occurrence order remain exactly as printed.
-  return canonical&&canonical.toLowerCase()===printed.toLowerCase()?canonical:printed;
- });
- return JSON.stringify(tokens(source))===JSON.stringify(tokens(target));
+ const tokenRows=t=>Array.from(t.matchAll(/(?<![A-Za-z0-9-])[A-Za-z][A-Za-z0-9-]{1,}[®™℠](?![A-Za-z0-9-])/gu),m=>({at:m.index,token:canonicalBrandToken(m[0])})),left=tokenRows(source),right=tokenRows(target),tokens=rows=>rows.map(r=>r.token),a=tokens(left),b=tokens(right);
+ // English equipment + attachment is naturally modifier-first Chinese.
+ // Normalize only an independently spelled w/ / with / fitted role and its
+ // exact inverse grammatical construction; neither brand may be swapped in
+ // role, dropped, repeated, or moved across another source brand.
+ const src=[...source.matchAll(/(?<![A-Za-z0-9-])([A-Za-z][A-Za-z0-9-]{1,}[®™℠])[ \t]+(?:w\/|with|equipped with|fitted with)[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])(?![A-Za-z0-9-])/giu)];
+ if(!src.length)return sameRoles(a,b);
+ const expected=src.map(m=>[canonicalBrandToken(m[1]),canonicalBrandToken(m[2])]),recognized=[...target.matchAll(/(?:裝有|配有|搭載|配備|裝配有)[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])[ \t]*的[ \t]*([A-Za-z][A-Za-z0-9-]{1,}[®™℠])(?![A-Za-z0-9-])/gu)];
+ const used=new Set();for(const m of recognized){const pair=[canonicalBrandToken(m[2]),canonicalBrandToken(m[1])],matching=expected.flatMap((q,i)=>sameRoles(q,pair)?[i]:[]);if(matching.length!==1||used.has(matching[0]))return false;const start=right.findIndex(r=>r.at===m.index+m[0].indexOf(m[1])),end=right.findIndex(r=>r.at===m.index+m[0].lastIndexOf(m[2]));if(start<0||end!==start+1)return false;used.add(matching[0]);[b[start],b[end]]=[b[end],b[start]];}
+ return sameRoles(a,b);
 };

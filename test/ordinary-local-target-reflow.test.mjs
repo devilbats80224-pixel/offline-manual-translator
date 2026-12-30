@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCanvas} from '@napi-rs/canvas';
+import {fitNativeLocalLines} from '../src/pdf-local-multiline-preview.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from '../src/ordinary-local-target-reflow.mjs';
+const blank=(w,h)=>new Uint8ClampedArray(w*h*4).fill(255);
+const style={ink:'#000000',bold:false,italic:false};
+test('ordinary source-owned target uses real available writing area, not original English widths or row count',()=>{
+ const width=194,height=109,target='圖 6b：廠內原有的擦拭布擦完後，再用 HT5790S MiraWIPES® 高纖無塵布擦下的微粒。',at=target.indexOf('HT5790S'),supports=[[3,11,186,26],[3,29,145,44],[3,45,141,61],[3,66,178,81],[3,84,135,100]],original=blank(width,height),clean=original.slice(),host=clean.slice();
+ const styles=[{...style,start:0,end:5,bold:true},{...style,start:at,end:at+7,ink:'#0070c0'}];
+ for(const q of [[4,23,57,26],[75,42,144,44]])for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++){const k=(y*width+x)*4;original.set([0,0,0,255],k);clean.set([0,0,0,255],k);host.set([0,0,0,255],k);}
+ const g=createCanvas(1,1).getContext('2d');g.font='15px "Noto Sans CJK TC",sans-serif';
+ assert.equal(fitNativeLocalLines(target,[40,40,40,40,40],s=>g.measureText(s).width),null);
+ const args={target,supports,width,height,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,styles,nominalSize:15,blocked:()=>false,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const p=reflowOrdinaryLocalTarget(args);assert.ok(p);assert.equal(p.lines.join(''),target);assert.equal(p.sourceLineCount,5);assert.ok(p.targetLineCount<5);assert.equal(p.size,15);
+ let blue=0,black=0;for(let k=0;k<p.pixels.length;k+=4){if(host[k]!==255){assert.deepEqual(p.pixels.slice(k,k+4),host.slice(k,k+4));continue;}if(p.pixels[k]===p.pixels[k+1]&&p.pixels[k]===p.pixels[k+2]&&p.pixels[k]<255)black++;if(p.pixels[k]<p.pixels[k+1]&&p.pixels[k+1]<p.pixels[k+2])blue++;}assert.ok(black>100&&blue>20);
+ assert.equal(reflowOrdinaryLocalTarget({...args,current:()=>false}),null);assert.equal(reflowOrdinaryLocalTarget({...args,blocked:()=>true}),null);
+});
+test('contiguous ordinary vacancy does not cross actual picture, previous ink or protected owner',()=>{
+ const before=createCanvas(120,100),ctx=before.getContext('2d'),host=createCanvas(120,100).getContext('2d');for(const g of [ctx,host]){g.fillStyle='white';g.fillRect(0,0,120,100);}ctx.fillStyle='black';ctx.fillRect(85,0,2,100);host.fillStyle='black';host.fillRect(0,77,120,2);const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,100-y],convertToPdfPoint:(x,y)=>[x,100-y]};
+ const got=ordinaryLocalVacantArea({area:[10,50,65,80],sourceScopes:[[12,52,63,78]],viewport,before,host,foreign:[[0,0,120,22]],nominalSize:10});assert.ok(got[2]>65&&got[2]<=85);assert.ok(got[1]<50&&got[1]>=23);assert.equal(got[0],10);assert.equal(got[3],80);
+});

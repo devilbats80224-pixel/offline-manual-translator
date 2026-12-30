@@ -89,8 +89,17 @@ const chineseYearDigits=Object.freeze({'零':'0','〇':'0','○':'0','一':'1','
 const subLengthTarget=/(低於|小於)[ \t]*((?:[1-9]\d*(?:\.\d+)?|0\.\d+|\.\d+))[ \t]*(nm|[μµu]m|mm)(?![A-Za-z0-9])/gu;
 const phase={初期:'early',中期:'mid',末期:'late',晚期:'late',後期:'late'};
 const numericOrdinal=(s,at)=>printedNumericTokens(s.slice(0,at)).length;
+// A trailing + on an explicit source quantity is a lower bound, not a
+// signed number or license to drop the qualifier. A natural Chinese
+// quantity may express the same bound with 以上 or 至少. The exact typed
+// time/count noun and numeric ordinal survive independently of wording.
+const minimumEnglishUnits='hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|wipes?|wafers?|cycles?|parts?|screws?',minimumChineseUnits='小時|分鐘|秒鐘|秒|天|日|(?:片|張)(?:擦拭布|無塵布|晶圓)|(?:次|個)循環|(?:個|件)零件|(?:支|顆|個)螺絲';
+const minimumUnitRole=t=>{const x=t.toLowerCase();if(/^(?:hours?|hrs?|小時)$/u.test(x))return 'hour';if(/^(?:minutes?|mins?|分鐘)$/u.test(x))return 'minute';if(/^(?:seconds?|secs?|秒鐘|秒)$/u.test(x))return 'second';if(/^(?:days?|天|日)$/u.test(x))return 'day';if(/wipes?|擦拭布|無塵布/u.test(x))return 'wipe-count';if(/wafers?|晶圓/u.test(x))return 'wafer-count';if(/cycles?|循環/u.test(x))return 'cycle-count';if(/parts?|零件/u.test(x))return 'part-count';if(/screws?|螺絲/u.test(x))return 'screw-count';return null;};
+function minimumQuantitySource(source){const re=new RegExp('(?<![A-Za-z0-9._/+-])([0-9]+(?:\\.[0-9]+)?)\\+[ \\t]*('+minimumEnglishUnits+')(?![A-Za-z0-9])','giu');return [...source.matchAll(re)].map(m=>({at:m.index,hyphen:m.index+m[1].length,role:['minimum',minimumUnitRole(m[2]),m[1]]}));}
+function minimumQuantityTarget(target){const units='(?:'+minimumEnglishUnits+'|'+minimumChineseUnits+')',value='(?<![A-Za-z0-9._/+-])([0-9]+(?:\\.[0-9]+)?)',re=new RegExp(value+'\\+[ \\t]*('+units+')(?![A-Za-z0-9])','giu'),after=new RegExp(value+'[ \\t]*('+minimumChineseUnits+')[ \\t]*以上','gu'),before=new RegExp('(?:至少|最少)[ \\t]*'+value+'[ \\t]*('+minimumChineseUnits+')','gu'),count=new RegExp(value+'[ \\t]*((?:片|張)|(?:次|個)|(?:個|件)|(?:支|顆))[ \\t]*以上(?:的)?[ \\t]*(擦拭布|無塵布|晶圓|循環|零件|螺絲)','gu');const out=[];for(const m of target.matchAll(re))out.push({at:m.index,plus:m.index+m[1].length,role:['minimum',minimumUnitRole(m[2]),m[1]]});for(const m of target.matchAll(after))out.push({at:m.index,role:['minimum',minimumUnitRole(m[2]),m[1]]});for(const m of target.matchAll(before)){const at=m.index+m[0].indexOf(m[1]);out.push({at,role:['minimum',minimumUnitRole(m[2]),m[1]]});}for(const m of target.matchAll(count)){const item=m[3],allowed=item==='晶圓'||item==='擦拭布'||item==='無塵布'?/^(?:片|張)$/u.test(m[2]):item==='循環'?/^(?:次|個)$/u.test(m[2]):item==='零件'?/^(?:個|件)$/u.test(m[2]):/^(?:支|顆|個)$/u.test(m[2]);if(allowed)out.push({at:m.index,role:['minimum',minimumUnitRole(item),m[1]]});}return out.filter(x=>x.role[1]!==null);}
+
 function lexicalNumericQualification(source,target){
- const found=[];
+ const minimum=minimumQuantitySource(source),found=[...minimum];
  for(const m of source.matchAll(decadeSource))found.push({at:m.index,hyphen:m.index+m[1].length,role:['decade',m[1],m[2]]});
  for(const m of source.matchAll(subLengthSource))if(Number.isFinite(Number(m[1]))&&Number(m[1])>0)found.push({at:m.index,hyphen:m.index+3,role:['strict-below',m[1],m[2]]});
  if(!found.length)return {source,target,match:true};
@@ -100,6 +109,7 @@ function lexicalNumericQualification(source,target){
   found.push({at,hyphen:null,role:['strict-below',m[1],m[2]]});
  }
  const observed=[],targetChars=target.split('');
+ if(minimum.length){for(const q of minimumQuantityTarget(target)){observed.push({at:q.at,role:q.role});if(Number.isInteger(q.plus))targetChars[q.plus]=' ';}}
  for(const m of target.matchAll(decadeTarget))observed.push({at:m.index,role:['decade',phase[m[2]],m[1]]});
  for(const m of target.matchAll(bilingualDecadeTarget)){
   const year=[...m[1]].map(ch=>chineseYearDigits[ch]).join('');

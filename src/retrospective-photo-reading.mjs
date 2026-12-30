@@ -13,7 +13,9 @@ import additionalSourcePhotoReview from './current-photo-source-reading-a1-secon
 import batchSourcePhotoReview from './current-photo-source-reading-a1-third.json' with {type:'json'};
 import soleReviewed from './current-photo-source-reading-sole.json' with {type:'json'};
 import cameraCorrections from './current-camera-source-corrections.json' with {type:'json'};
-const sourcePhotoReceipts=new WeakMap();
+import nativeContamination from './current-photo-native-contamination-corrections.json' with {type:'json'};
+const sourcePhotoReceipts=new WeakMap(),nativeContaminationReceipts=new WeakMap();
+const contaminationRows=nativeContamination.entries.map(x=>x.sourceRecord);
 const cameraRows=cameraCorrections.entries.map(x=>x.sourceRecord);
 const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
@@ -28,9 +30,9 @@ const valid=e=>e.sourceOnly===true&&e.semanticApproved===false&&e.paintAuthority
 // raster bytes; current page inventory and every named owner must match.
 const sourcePhotoRoles=new Set(['equipment-photo-no-independent-readable-text','printed-hardware-identifiers-preserve','existing-chinese-background-label-preserve','equipment-photo-distant-unreadable-background-preserve','printed-camera-timestamp-preserve']);
 function currentPhotoSourceDisposition(doc,page,bytes,inventory){
- const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries,...soleReviewed.entries,...cameraRows].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
+ const edition=doc?.fileDigest,e=[...sourceOnlyPhotoReview.entries,...additionalSourcePhotoReview.entries,...batchSourcePhotoReview.entries,...soleReviewed.entries,...cameraRows,...contaminationRows].find(r=>r.edition===edition&&r.sourceBytes===bytes&&r.page===page);
  const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
- if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||soleReviewed.schema!=='exact-current-photo-source-reading-only-v1'||cameraCorrections.schema!=='exact-source-current-camera-literal-reading-correction-proposal-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
+ if(!e||sourceOnlyPhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||additionalSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||batchSourcePhotoReview.schema!=='exact-current-photo-source-reading-only-v1'||soleReviewed.schema!=='exact-current-photo-source-reading-only-v1'||cameraCorrections.schema!=='exact-source-current-camera-literal-reading-correction-proposal-v1'||nativeContamination.schema!=='exact-source-no-independent-photo-text-with-old-native-ocr-v1'||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||e.rotation!==0||!e.objects.length||e.vectorReview?.disposition!=='native-callout-outline-arrow-underline-only'||!Number.isSafeInteger(e.vectorReview.count)||e.vectorReview.count<1||!sha(e.vectorReview.sourcePathSHA))return null;
  if(!matchesCanonicalPublicRawOrigin({id:e.id,rawSHA:edition,rawBytes:bytes},verifiedCanonicalPublicSourceOrigin(edition,bytes,e.pageCount),e.pageCount)||!inventory||doc.graphicInventoryAt?.(page)!==inventory||Object.entries(e.inventory).some(([k,v])=>inventory[k]!==v)||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.unboundRaster!==false||inventory.rasterCount!==e.objects.length)return null;
  const raster=doc.rasterAt?.(page),named=doc.namedRasterOwnersAt?.(page),rotatedCount=e.objects.filter(o=>o.orthogonalMatrix!==undefined).length,rotated=rotatedCount?doc.orthogonalRasterOwnersAt?.(page):[];
  if(!closed(raster,e.objects.length)||!closed(named,e.objects.length-rotatedCount)||!closed(rotated,rotatedCount))return null;
@@ -56,7 +58,9 @@ function currentPhotoSourceDisposition(doc,page,bytes,inventory){
  const ownerStamp=JSON.stringify([raster,named,rotated]);let valid=true;const current=()=>{try{return valid=valid&&JSON.stringify([raster,named,rotated])===ownerStamp&&doc.fileDigest===edition&&doc.graphicInventoryAt?.(page)===inventory&&doc.rasterAt?.(page)===raster&&doc.namedRasterOwnersAt?.(page)===named&&(!rotatedCount||doc.orthogonalRasterOwnersAt?.(page)===rotated);}catch{return valid=false;}};
  if(!current())return null;
  const proof=Object.freeze({page,sourceOnly:true,semanticApproved:false,automaticStore:false,paintAuthority:false,saveAuthority:false,currentPhotoSourceOnly:true,reviewedCount:e.objects.length,ambiguousOriginal:0,current,...(literal?{printedLiteralRows:Object.freeze(literal.slice())}:{})});
- if(amendment)sourcePhotoReceipts.set(proof,amendment);return proof;
+ if(amendment)sourcePhotoReceipts.set(proof,amendment);
+ const contamination=nativeContamination.entries.find(q=>q.sourceRecord===e);
+ if(contamination&&e.objects.every(o=>o.disposition==='equipment-photo-no-independent-readable-text'))nativeContaminationReceipts.set(proof,contamination);return proof;
 }
 export function readRetrospectiveReviewedPhotoDisposition(doc,page,{bytes,inventory=doc?.graphicInventoryAt?.(page)}={}){
  try{
@@ -85,5 +89,26 @@ export function correctReviewedCameraLiteralReading(section,proof){
   const same=(x,y)=>Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
   if(!a||!proof.current()||a.sourceCorrectionOnly!==true||a.semanticApproved!==false||a.paintAuthority!==false||a.saveAuthority!==false||!same(a.currentExactSourceLiterals,proof.printedLiteralRows)||!same(a.currentExactTargetLiterals,proof.printedLiteralRows)||Number(section?.label?.match(/^PDF 第 (\d+) 頁/u)?.[1])!==proof.page||!r||r.labels!==a.oldLines.length||r.images!==proof.reviewedCount||r.untranslated!==0||(r.unplaced??0)!==0||(r.uncertain??0)!==0||!same(section.lines,a.oldLines)||!same(section.result,a.oldResult)||!Array.isArray(section.unresolved)||section.unresolved.length!==a.oldLines.length||section.unresolved.some(Boolean)||section.labelBoxes?.length||section.publicImageOcrObservations?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
   return {...section,lines:proof.printedLiteralRows.slice(),result:proof.printedLiteralRows.slice(),unresolved:proof.printedLiteralRows.map(()=>false),imageReview:{...r,labels:proof.printedLiteralRows.length,graphicSourceUnknown:0}};
+ }catch{return null;}
+}
+
+
+// Old recognition covered the entire rendered page, so native captions and
+// nontext marks were duplicated into image reading. Only a sealed current
+// full photo + vector roster with no independent text may retire its exact
+// historic section. Current body ownership/placement is not affected.
+export function reconcileReviewedNativeContamination(section,proof){
+ try{
+  const a=nativeContaminationReceipts.get(proof),old=a?.oldSection,r=section?.imageReview;
+  if(!a||!proof.current()||!old||!r||a.sourceOnly!==true||a.semanticApproved!==false||a.paintAuthority!==false||a.saveAuthority!==false||a.automaticStore!==false||r.images!==proof.reviewedCount||section.label!==old.label||section.labelBoxes?.length||section.publicImageSourceReadings?.length||section.imageAnchor)return null;
+  const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  for(const k of ['lines','result','unresolved','publicImageOcrObservations'])if(!same(section[k]??null,old[k]??null))return null;
+  const fields=x=>Object.fromEntries(Object.entries(x).filter(([k])=>k!=='graphicSourceUnknown').sort(([a],[b])=>a.localeCompare(b)));
+  if(!same(fields(r),fields(old.imageReview))||!Array.isArray(a.oldImageRowDisposition)||a.oldImageRowDisposition.length!==r.labels||a.oldImageRowDisposition.some((q,i)=>q.ordinal!==i||!['native-page-text-contamination','nontext-or-damaged-OCR-observation'].includes(q.kind)))return null;
+  // Never promote a source receipt to native, semantic, paint or Save proof.
+  // Archive data stays immutable; the current reading removes only proven
+  // duplicate/noise rows, retaining all true native document rows.
+  const out={...section,label:`PDF 第 ${proof.page} 頁 · 圖片辨識`,lines:['本頁無可確認的圖中文字。'],result:['已核對原照片可辨內容，保留原圖。'],unresolved:[false],review:false,imageReview:{images:proof.reviewedCount,labels:0,uncertain:0,untranslated:0,unplaced:0,graphicSourceUnknown:0}};
+  delete out.publicImageOcrObservations;return out;
  }catch{return null;}
 }
