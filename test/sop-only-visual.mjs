@@ -1,4 +1,4 @@
-import {SOP_CSP} from '../scripts/static-sop-policy.mjs';import {inspectSopOnlyPackage} from './sop-only-package.mjs';
+import {SOP_CSP} from '../scripts/static-sop-policy.mjs';import {verifyGuideLocalActions} from './current-utility-guide-viewport.mjs';import {inspectSopOnlyPackage} from './sop-only-package.mjs';
 // Actual package-only view, both engines, all viewports; no external page requests.
 import assert from 'node:assert/strict';import {chromium,webkit} from '@playwright/test';
 import {createServer} from 'node:http';import {readFile,readdir,lstat} from 'node:fs/promises';import {resolve,join} from 'node:path';
@@ -16,11 +16,7 @@ try{for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){const 
  const images=await page.locator('img').evaluateAll(xs=>xs.map(i=>({complete:i.complete,width:i.naturalWidth,height:i.naturalHeight,rendered:i.getBoundingClientRect().width})));
  assert.ok(images.every(x=>x.complete&&x.width>0&&x.height>0&&x.rendered>100));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
- if(project==='translator'&&guide==='index.html'&&await page.locator('.guide-figure').count()){
-  const captures=JSON.parse(await readFile('illustrated-sop/current-ui-capture.json','utf8')).capture.captures;
-  const observations=await page.evaluate(caps=>{const failures=[];for(const c of caps){const f=[...document.querySelectorAll('figure.guide-figure')].find(q=>q.querySelector('img')?.getAttribute('src')==='images/'+c.name);if(!f){failures.push(c.name+':missing figure');continue;}const im=f.querySelector('img').getBoundingClientRect(),marks=[...f.querySelectorAll('.guide-mark')],key=f.querySelector('.guide-key');if(marks.length!==c.geometry.length||key?.querySelectorAll('.guide-key-item').length!==marks.length||!f.querySelector('.guide-note')){failures.push(c.name+':annotation coverage');continue;}for(const [j,m] of [...marks,...(c.scene==='entry'?[key]:[])].entries()){const a=m.getBoundingClientRect();for(const [k,g] of c.geometry.entries()){const x=im.x+g.x*im.width/c.viewport.width,y=im.y+g.y*im.height/c.viewport.height,r=x+g.width*im.width/c.viewport.width,b=y+g.height*im.height/c.viewport.height;if(Math.min(a.right,r)-Math.max(a.left,x)>.2&&Math.min(a.bottom,b)-Math.max(a.top,y)>.2)failures.push(c.name+':marker '+(j+1)+' obscures control '+(k+1));}}}return failures;},captures);
-  assert.deepEqual(observations,[],'actual guide annotations cover controls or lack adjacent explanation');
- }
+ if(project==='translator'&&guide==='index.html'&&await page.locator('.guide-figure').count())await verifyGuideLocalActions(page,JSON.parse(await readFile('illustrated-sop/current-ui-capture.json','utf8')),JSON.parse(await readFile('illustrated-sop/capture.json','utf8')));
  assert.ok(await page.locator('figcaption').filter({hasText:'手機操作：'}).count()>0);
  const links=await page.locator('a[href]').evaluateAll(xs=>xs.map(x=>({raw:x.getAttribute('href'),target:x.getAttribute('target'),exists:x.hash?!!document.getElementById(x.hash.slice(1)):false})));
  assert.ok(links.some(x=>x.raw===expected));assert.ok(links.every(x=>x.raw===expected||(x.raw.startsWith('#')&&x.exists)||(proof.history&&guide==='index.html'&&x.raw==='history.html')));
