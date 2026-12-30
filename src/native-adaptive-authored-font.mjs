@@ -284,7 +284,7 @@ function selectedAdaptiveShowStates(list,OPS,indices){
 // SHOWs must retain genuine actual source-lease/operator identity and
 // opaque black fill; this explicitly does NOT attest raw font resources
 // or offer native font, omission, paint, reviewed, or Save authority.
-export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current}={}){
+export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false}={}){
  try{
   if(!sourceSession||!Array.isArray(indices)||!indices.length||indices.length>192||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
@@ -296,7 +296,8 @@ export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page
   const fonts=[],rows=[];
   for(const index of chosen){
    const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
-   if(!show?.eligible||state?.ink!=='#000000'||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
+   const rgb=state?.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/u)?.slice(1).map(x=>parseInt(x,16)),blue=typedCallout===true&&rgb&&rgb[2]>rgb[0]+48&&rgb[2]>rgb[1]+20;
+   if(!show?.eligible||state?.ink!=='#000000'&&!blue||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
    const traits=pdfFontTraits(font);if(typeof traits.italic!=='boolean'||typeof traits.bold!=='boolean')return null;
    fonts.push({font,alias:state.font,name:font.name,missingFile:font.missingFile,traits});
    rows.push(Object.freeze({index,text:show.text,ink:state.ink,...traits,renderedFont:state.font}));

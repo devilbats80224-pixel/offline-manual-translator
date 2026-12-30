@@ -12,5 +12,11 @@ test('actual partial archive route schedules only missing ordinary pages and ret
 });
 test('complete archive untouched and changing selection cannot mount another document',async()=>{
  const full=fixture({complete:true});full.schedule();assert.equal(full.calls.length,0);
- const moved=fixture();moved.schedule();moved.selectOther();await moved.entry.pending;assert.equal(moved.state().compareJob,null);assert.ok(!moved.calls.some(x=>Array.isArray(x)||x==='closed'||x==='opened'));
+ const moved=fixture();moved.schedule();moved.selectOther();await moved.entry.pending;assert.equal(moved.state().compareJob,null);assert.ok(!moved.calls.some(x=>x==='closed'||x==='opened'));assert.deepEqual(moved.calls.at(-1),['schedule',moved.job]);
+});
+
+test('unselected partial archives materialize without changing the selected document or global loading and skip all complete archives',async()=>{
+ const entry={prior:{body:[1,2],completedFramePages:[1]},current:()=>true},other={file:{name:'other.pdf'},earlyDraft:entry},full={file:{name:'full.pdf'},earlyDraft:{prior:{body:[1],completedFramePages:[1]},current:()=>true}},selected={doc:{}},calls=[];
+ const make=new Function('other','full','selected','calls',`let current=selected,jobs=[selected,other,full],loading=false,running=null,activeBatch=null,cancelled=false,earlyDraftPreviewJob=null,compareJob=null;const $=()=>({dataset:{}}),setButtons=()=>{},status=()=>calls.push('status'),redraw=()=>calls.push('redraw'),closeComparison=()=>calls.push('close'),scheduleOrdinaryVisualCompletion=j=>calls.push(['visual',j]),openPdfPreview=()=>calls.push('open');async function addOne(...args){const opts=args.at(-1);calls.push(['source',opts.job,opts.quiet,loading]);opts.job.doc={};} ${app.slice(from,to)} return {go:scheduleUnselectedPartialArchives,selected:()=>current,loading:()=>loading};`);
+ const f=make(other,full,selected,calls);f.go();f.go();await new Promise(r=>setTimeout(r,20));assert.equal(f.selected(),selected);assert.equal(f.loading(),false);assert.deepEqual(calls.filter(x=>Array.isArray(x)&&x[0]==='source'),[['source',other,true,false]]);assert.ok(other.doc&&!other.earlyDraft);assert.ok(full.earlyDraft&&!full.doc);assert.ok(!calls.some(x=>x==='status'||x==='open'||x==='close'));
 });

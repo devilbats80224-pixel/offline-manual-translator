@@ -14,3 +14,10 @@ test('actual page evidence records held source row identities without copying do
  assert.deepEqual(proof.bodyPlaced,[0]);assert.deepEqual(proof.bodySearchCovered,[0,1]);assert.deepEqual(proof.bodyUnresolved,[1]);assert.deepEqual(proof.imageUnresolved,[0]);assert.deepEqual(proof.holds,[{state:'unsupported-layout',body:[0],image:[]}]);assert.equal(JSON.stringify(proof).includes('private line'),false);
  assert.equal(ordinaryVisualStageEvidence({stage:'unrecognized private content'},5),null);assert.equal(proof.stages[0].elapsedMs,5);
 });
+test('shared visual work admits a newly ready unselected document without waiting for slow selected page; one global resource window',async()=>{
+ const {runSharedOrdinaryVisualCompletion}=await import('../src/ordinary-visual-completion.mjs');
+ const a={},b={},all=[{job:a,page:1},{job:a,page:2},{job:b,page:1},{job:b,page:2}],done=new Set(),seen=[],barrier=Promise.withResolvers(),change=Promise.withResolvers();let second=false,active=0,peak=0;
+ const control=createAdaptivePageWorkController({pages:4,bytes:1000,cores:12,memory:8,maxWidth:2,readPressure:()=>false,sampleLoopDelay:async()=>0});
+ const r=runSharedOrdinaryVisualCompletion({work:()=>all.filter(x=>!done.has(x)&&(x.job===a||second)).map(x=>({...x,cost:c,priority:x.page,current:()=>true,id:x})),selected:()=>a,controller:control,current:()=>true,maximumActive:()=>second?2:1,waitForChange:()=>second?null:change.promise,capture:async x=>{active++;peak=Math.max(peak,active);seen.push(x.job);if(x.job===a&&x.page===1)await barrier.promise;active--;return {page:x.page,current:()=>true}},onPage:x=>done.add(x.id)});
+ await new Promise(r=>setTimeout(r,5));assert.deepEqual(seen,[a]);second=true;change.resolve();await new Promise(r=>setTimeout(r,10));assert.ok(seen.includes(b));assert.ok(done.has(all[2]));barrier.resolve();await r;assert.equal(done.size,4);assert.equal(peak,2);
+});

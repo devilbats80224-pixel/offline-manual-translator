@@ -107,8 +107,8 @@ test('actual app Save orchestration invokes current generation rather than stale
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('function visualDraftPageTiming('),end=app.indexOf('let sopWarmComparison',start);
  assert.ok(start>=0&&end>start);
- const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave','prepareReviewedDamagedExportCover',app.slice(start,end)+'return exportResult;')
-   (currentDocumentExport,(await import('../src/current-render-generation.mjs')).requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,x)=>x,null,null,(await import('../src/pdf-preview-scope.mjs')).reservePdfPreviewForSave,noReviewedCover);
+ const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__',app.slice(start,end)+'return exportResult;')
+   (currentDocumentExport,(await import('../src/current-render-generation.mjs')).requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,x)=>x,null,null,(await import('../src/pdf-preview-scope.mjs')).reservePdfPreviewForSave,noReviewedCover,false,false);
  const {job,a,calls}=unseen();
  const first=await run(job,generation(job));
  a.tr='量測 23 nm 後記錄';job.sections[0].result[0]=a.tr;
@@ -346,7 +346,7 @@ test('actual progressive preview and explicit Save cannot compete for the same g
  const {job}=unseen(),calls=[];job.doc.export=async(_im,_rep,p,cs)=>{calls.push(p===null?'save':'preview');const receipt=await client(input);return {direct:!!cs,receipt};};
  const {requireCurrentRenderGeneration}=await import('../src/current-render-generation.mjs'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=app.indexOf('function visualDraftPageTiming('),end=app.indexOf('let sopWarmComparison',start);assert.ok(start>=0&&end>start);
  const {reservePdfPreviewForSave}=await import('../src/pdf-preview-scope.mjs');
- const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave','prepareReviewedDamagedExportCover',app.slice(start,end)+'return exportResult;')(currentDocumentExport,requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,v)=>v,null,null,reservePdfPreviewForSave,noReviewedCover);
+ const run=new Function('currentDocumentExport','requireCurrentRenderGeneration','StaleRenderGenerationError','corrections','reviewedRasterNotes','running','halt','reservePdfPreviewForSave','prepareReviewedDamagedExportCover','fullSopOffline','__LITE__',app.slice(start,end)+'return exportResult;')(currentDocumentExport,requireCurrentRenderGeneration,StaleRenderGenerationError,[],async(_j,_p,v)=>v,null,null,reservePdfPreviewForSave,noReviewedCover,false,false);
  const first=getPdfDirectPreview(job,1,allocate);await new Promise(r=>setImmediate(r));assert.equal(starts.length,1);
  let settled=false;const savePromise=run(job,generation(job),()=>true).finally(()=>{settled=true;});savePromise.catch(()=>{});
  try{await new Promise(r=>setImmediate(r));assert.equal(settled,false,'explicit Save must wait for the active, current preview rather than receiving worker-busy');assert.deepEqual(calls,['preview']);replies[0]();assert.ok(isNativeWorkerReceipt((await first).pdf.receipt));await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['preview','save']);assert.equal(starts.length,2);replies[1]();assert.ok(isNativeWorkerReceipt((await savePromise).receipt));}
@@ -445,7 +445,7 @@ test('actual Save click after progressive image completion drains revoked previe
   const client=createNativePdfWorkerClient({version,newChannel:()=>channel={port1:{start(){},close(){}},port2:{close(){}}},start:()=>({terminate(){},postMessage(r){const port=channel.port1;replies.push(()=>port.onmessage?.({data:{kind:'singleton-scoped-reviewed',version,nonce:r.nonce,sourceSha,pageNumber:1,bytes,clean,visible,binding}}));}})});
   job.doc.export=async(images,_rep,p,cs,control)=>{calls.push(p===null?'save':'preview');const receipt=await client({...input,signal:['stale-abort','background-abort'].includes(scenario)?control?.signal:undefined});if(p!==null&&['stale-abort','background-abort'].includes(scenario)){assert.equal(receipt,null);return {direct:!!cs};}assert.ok(isNativeWorkerReceipt(receipt));if(p===null){assert.equal(images[0].result[0],'最新圖字');observed.push(receipt);}return {direct:!!cs,receipt,blob:new Blob([bytes]),layout:[],overflow:[]};};
   const $=id=>{if(!events.has(id))events.set(id,{dataset:{},textContent:''});return events.get(id);};
-  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,$,prepareReviewedDamagedExportCover:noReviewedCover,
+  const env={current:job,jobs:[job],nativeSelectionEpoch:7,cancelled:false,loading:false,running:null,activeBatch:null,queuedExport:null,syntheticPublic:false,syntheticFixtureCurrent:()=>true,fullSopOffline:false,__LITE__:false,$,prepareReviewedDamagedExportCover:noReviewedCover,
    readyDocument:()=>true,captureDocumentRenderGeneration,requireCurrentRenderGeneration,StaleRenderGenerationError,captureOutputCoverageContext,outputCoverageCurrent,coverageRevision:readRevision,
    currentDocumentExport,reservePdfPreviewForSave,corrections:[],reviewedRasterNotes:async(_j,_p,v)=>v,halt:null,
    setButtons:()=>{},redraw:()=>{},retrySettledEvidence:async()=>{},status:(msg,bad)=>{if(bad)observed.push('held');},
@@ -740,11 +740,11 @@ test('actual SOP provisional page whose figures finished during its render recon
  const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('  finally{finishPreviewTiming?.();'),end=app.indexOf('\n}',start);assert.ok(start>=0&&end>start);
  const j={doc:{}},stage={dataset:{ready:'true',page:'2',imagesReady:'false',nativeProofDeferred:'true',updating:'true'}};
- let reconciliations=0;
+ let reconciliations=0,visualWake=0;
  const env={finishPreviewTiming:null,previewTiming:null,activeNativeUiRenderTicket:7,pendingInitialNativePreview:null,ticket:7,compareTicket:7,stage,compareJob:j,current:j,j,p:2,normalReviewReady:false,previewPageWaitingForImages:()=>false,
-  refreshPdfPreviewProgress:q=>{assert.equal(q,j);assert.notEqual(stage.dataset.updating,'true');reconciliations++;},scheduleNativePlacementVerification:()=>{},uiPhase:()=>{}};
+  refreshPdfPreviewProgress:q=>{assert.equal(q,j);assert.notEqual(stage.dataset.updating,'true');reconciliations++;},scheduleOrdinaryVisualCompletion:()=>{assert.notEqual(stage.dataset.updating,'true');visualWake++;},scheduleNativePlacementVerification:()=>{},uiPhase:()=>{}};
  new Function(...Object.keys(env),'try{}'+app.slice(start,end))(...Object.values(env));
- assert.equal(reconciliations,1,'current full inputs cannot leave the selected provisional view stuck when last figure became ready during its render');
+ assert.equal(reconciliations,1,'current full inputs cannot leave the selected provisional view stuck when last figure became ready during its render');assert.equal(visualWake,1);
 });
 
 test('provisional SOP upgrade claim schedules only one actual current full input and rejects foreign or repeated custody',async()=>{

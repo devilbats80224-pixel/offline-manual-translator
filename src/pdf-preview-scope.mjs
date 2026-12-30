@@ -908,17 +908,20 @@ async function retireBackgroundVisualBatch(r){
  try{await Promise.allSettled(r.lanes.map(async lane=>{if(lane.worker)await lane.worker.close();lane.worker=null;}));}finally{r.signal?.removeEventListener('abort',r.abort);if(backgroundVisualPageWork===r)backgroundVisualPageWork=null;r.finish();}
  return r.done;
 }
-export function beginBackgroundPdfVisualBatch({job,current,signal,maximumWorkers=1}={}){
+export function beginBackgroundPdfVisualBatch({job=null,jobCurrent=null,current,signal,maximumWorkers=1}={}){
  try{
-  if(!job?.doc||job.doc.sections?.length>24||typeof current!=='function'||current()!==true||signal?.aborted||backgroundVisualPageWork||backgroundVerification||activePreviewExports.size||savePreviewReservation||![1,2].includes(maximumWorkers))return null;
-  const token=Object.freeze({}),r={job,doc:job.doc,controller:new AbortController(),signal,lanes:Array.from({length:maximumWorkers},()=>({worker:null,page:null})),closing:false};
-  r.done=new Promise(resolve=>{r.finish=resolve;});r.current=()=>{try{return backgroundVisualPageWork===r&&!r.closing&&!r.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&job.doc===r.doc&&current()===true;}catch{return false;}};
-  r.abort=()=>{r.controller.abort();if(!r.lanes.some(l=>l.page!==null))void retireBackgroundVisualBatch(r);};signal?.addEventListener('abort',r.abort,{once:true});
+  if((job?(!job.doc||job.doc.sections?.length>24):typeof jobCurrent!=='function')||typeof current!=='function'||current()!==true||signal?.aborted||backgroundVisualPageWork||backgroundVerification||activePreviewExports.size||savePreviewReservation||![1,2].includes(maximumWorkers))return null;
+  const token=Object.freeze({}),r={job,doc:job?.doc,jobCurrent,controller:new AbortController(),signal,lanes:Array.from({length:maximumWorkers},()=>({worker:null,page:null,job:null,doc:null,operation:null})),closing:false};
+  r.done=new Promise(resolve=>{r.finish=resolve;});r.current=()=>{try{return backgroundVisualPageWork===r&&!r.closing&&!r.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!job||job.doc===r.doc)&&current()===true;}catch{return false;}};
+  r.admits=j=>{try{return r.job?r.job===j&&j.doc===r.doc:jobCurrent(j)===true;}catch{return false;}};
+  r.abort=()=>{r.controller.abort();for(const lane of r.lanes)lane.operation?.controller.abort();if(!r.lanes.some(l=>l.page!==null))void retireBackgroundVisualBatch(r);};signal?.addEventListener('abort',r.abort,{once:true});
   backgroundVisualBatches.set(token,r);backgroundVisualPageWork=r;if(signal?.aborted||!r.current()){r.abort();return null;}return token;
  }catch{return null;}
 }
 export function finishBackgroundPdfVisualBatch(token){const r=backgroundVisualBatches.get(token);if(!r)return null;backgroundVisualBatches.delete(token);if(r.lanes.some(l=>l.page!==null)){r.abort();return r.done;}return retireBackgroundVisualBatch(r);}
-export function cancelBackgroundPdfVisualPages(job=null){const r=backgroundVisualPageWork;if(r&&(!job||r.job===job)){if(r.abort)r.abort();else r.controller.abort();return r.done;}return null;}
+export function backgroundPdfVisualBatchCurrent(token){return backgroundVisualBatches.get(token)?.current()===true;}
+export function cancelBackgroundPdfVisualPages(job=null){const r=backgroundVisualPageWork;if(!r)return null;if(!job||r.job===job){if(r.abort)r.abort();else r.controller.abort();return r.done;}
+ if(!r.job&&r.lanes){const operations=r.lanes.filter(l=>l.job===job&&l.operation).map(l=>l.operation);for(const o of operations)o.controller.abort();return operations.length?Promise.allSettled(operations.map(o=>o.done)):null;}return null;}
 async function drainBackgroundVisualPages(){const draining=cancelBackgroundPdfVisualPages();if(!draining)return true;let timer;try{return await Promise.race([draining.then(()=>true),new Promise(r=>{timer=setTimeout(()=>r(false),9000);})]);}finally{clearTimeout(timer);}}
 export function forgetBackgroundPdfVisualPages(job){cancelBackgroundPdfVisualPages(job);backgroundVisualPages.delete(job);}
 export function readBackgroundPdfVisualPage(job,page,{expectedCover=null,nativeOrdinaryVisualDraftOverlay=true}={}){
@@ -931,10 +934,10 @@ export function readBackgroundPdfVisualPage(job,page,{expectedCover=null,nativeO
  }catch{return null;}
 }
 export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRevision,cover=null,expectedCover=cover,damagedCover=null,current,pageCurrent=()=>true,signal,workerObserve,batchToken=null}={}){
- const batch=batchToken?backgroundVisualBatches.get(batchToken):null,lane=batch?.lanes.find(l=>l.page===null);
- if(batchToken&&(!batch||batch.job!==job||!lane||batch.lanes.some(l=>l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return null;
- let lease,finish,worker,owned=[],result=null,signature;
- const abort=()=>lease?.controller.abort();
+ const batch=batchToken?backgroundVisualBatches.get(batchToken):null,lane=batch?.lanes.find(l=>l.page===null&&l.job===job)??batch?.lanes.find(l=>l.page===null);
+ if(batchToken&&(!batch||!batch.admits(job)||!lane||batch.lanes.some(l=>l.job===job&&l.page===page)||!batch.current())||backgroundVisualPageWork&&backgroundVisualPageWork!==batch||backgroundVerification||activePreviewExports.size||savePreviewReservation||signal?.aborted||typeof allocate!=='function'||typeof current!=='function'||typeof pageCurrent!=='function'||typeof figureRevision!=='function')return null;
+ let lease,finish,worker,laneOperation,owned=[],result=null,signature;
+ const abort=()=>laneOperation?laneOperation.controller.abort():lease?.controller.abort();
  try{
   const doc=job?.doc,section=doc?.sections?.[page-1],body=job?.sections?.[page-1],edition=doc?.fileDigest;
   if(!doc||doc.sections.length>24||job.reviewedAtlas||!Number.isSafeInteger(page)||page<1||section?.p!==page||!section.view?.viewBox||!body||!(/^[a-f0-9]{64}$/u.test(edition??''))||current()!==true||pageCurrent()!==true)return null;
@@ -942,9 +945,13 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   const reader=previewVisualFigureReader(job,page,figureRevision),figure=reader.figure(job,page),generation=capturePdfPageRenderGeneration(job,page,undefined,{figureRevision,visualReader:reader});
   let valid=true;const stable=()=>{try{return valid=valid&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&job.sections[page-1]===body&&generation?.current()===true&&pageCurrent()===true;}catch{return valid=false;}};
   if(!stable()||!current()||cover&&!currentDamagedPreviewCover(cover)||damagedCover&&!currentDamagedPreviewCover(damagedCover))return null;
-  if(batch){lease=batch;lane.page=page;}else{lease={job,controller:new AbortController(),done:new Promise(r=>{finish=r;})};backgroundVisualPageWork=lease;}
+  if(batch){lease=batch;lane.page=page;
+   const prior=lane.worker,changed=lane.job!==job||lane.doc!==doc;
+   lane.job=job;lane.doc=doc;laneOperation={controller:new AbortController(),done:null,finish:null};laneOperation.done=new Promise(r=>{laneOperation.finish=r;});lane.operation=laneOperation;
+   if(changed&&prior){lane.worker=null;await prior.close();}
+  }else{lease={job,controller:new AbortController(),done:new Promise(r=>{finish=r;})};backgroundVisualPageWork=lease;}
   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
-  const operating=()=>backgroundVisualPageWork===lease&&!lease.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!batch||batch.current())&&current()===true&&stable();
+  const operating=()=>backgroundVisualPageWork===lease&&!lease.controller.signal.aborted&&!savePreviewReservation&&!activePreviewExports.size&&(!batch||batch.current()&&batch.admits(job)&&!laneOperation.controller.signal.aborted)&&current()===true&&stable();
   if(!operating())return null;
   const state=directFrames.get(job),cached=state?.cache.get(page);
   let frame=null,regionSeal=null,reused=false,captureCurrent=operating;
@@ -955,11 +962,11 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
   if(!frame){
    signature=deliveredAdaptiveOwnerSignature(cover,page);
    if(signature===null||!deliveredAdaptiveOwnersCover(expectedCover,signature,page)||!operating()||typeof doc.openVisualDraftPageWorker!=='function')return null;
-   worker=lane?.worker??await doc.openVisualDraftPageWorker({current:batch?batch.current:operating});if(lane)lane.worker=worker;
+   worker=lane?.worker??await doc.openVisualDraftPageWorker({current:batch?()=>batch.current()&&batch.admits(job)&&job.doc===doc:operating});if(lane)lane.worker=worker;
    if(!worker||typeof worker.exportPage!=='function'||typeof worker.close!=='function'||!operating())return null;
    const canvases=allocate();if(!Array.isArray(canvases)||canvases.length!==2||!canvases[0]||!canvases[1]||canvases[0]===canvases[1]||canvases.some(c=>c.isConnected===true||committedBackgroundCanvas.has(c)))return null;
    owned=canvases.slice();owned.forEach(c=>committedBackgroundCanvas.add(c));
-   const control={signal:lease.controller.signal,shouldStop:()=>!operating(),nativeScopedPreview:true,nativeReviewedCurrent:operating,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve,nativeOrdinaryAdaptiveObserve:stage=>workerObserve(Object.freeze({phase:'adaptive-stage',page,stage}))}:{})};
+   const control={signal:laneOperation?.controller.signal??lease.controller.signal,shouldStop:()=>!operating(),nativeScopedPreview:true,nativeReviewedCurrent:operating,nativeGraphicReuseGlossary:typeof job.glossary==='string'?job.glossary:null,nativeReviewedDamagedCover:damagedCover,nativeOrdinaryAdaptiveCover:cover,nativeOrdinaryVisualDraftOverlay:true,...(typeof workerObserve==='function'?{nativeVisualDraftObserve:workerObserve,nativeOrdinaryAdaptiveObserve:stage=>workerObserve(Object.freeze({phase:'adaptive-stage',page,stage}))}:{})};
    const pdf=await worker.exportPage(page,previewImageNotes(job,page,figure),job.repairs,canvases,control);
    if(!operating()||pdf?.direct!==true||pdf.blob!==null)return null;
    regionSeal=captureNativeBodyRegion(pdf);if(!regionSeal?.current())return null;frame={pdf,canvases,generation};
@@ -975,7 +982,7 @@ export async function captureBackgroundPdfVisualPage({job,page,allocate,figureRe
  }catch{return null;}finally{
   if(worker&&!batch)try{await worker.close();}catch{}
   for(const c of owned)try{c.width=c.height=1;}catch{}
-  if(lease){signal?.removeEventListener('abort',abort);if(batch){lane.page=null;if(batch.controller.signal.aborted&&!batch.lanes.some(l=>l.page!==null))await retireBackgroundVisualBatch(batch);}else{if(backgroundVisualPageWork===lease)backgroundVisualPageWork=null;finish();}}
+  if(lease){signal?.removeEventListener('abort',abort);if(batch){lane.page=null;lane.operation=null;laneOperation?.finish();if(batch.controller.signal.aborted&&!batch.lanes.some(l=>l.page!==null))await retireBackgroundVisualBatch(batch);}else{if(backgroundVisualPageWork===lease)backgroundVisualPageWork=null;finish();}}
  }
 }
 // The ordinary Save route may use one genuinely mounted original-position

@@ -60,3 +60,33 @@ export function ordinaryVisualStageEvidence(event,elapsedMs){
  const category=known.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;
 }
+
+// A single resource window across documents, not a per-document multiplier.
+// Each dispatch observes newly ready documents; use selected priority for the
+// initial slot, then prefer a document not already using a lane.
+export async function runSharedOrdinaryVisualCompletion({work,refresh=async()=>{},waitForChange,selected,controller,current,maximumActive=()=>2,capture,onPage}={}){
+ const pending=new Map(),served=new Map();let serial=0,peak=0;
+ const live=()=>current()===true&&controller.current()===true;
+ const activeBytes=()=>[...pending.values()].reduce((n,t)=>n+(t.item.cost?.bytes??0),0);
+ try{while(live()){
+  await refresh();if(!live())break;
+  const items=work().filter(t=>t.current()===true&&![...pending.values()].some(x=>x.item.job===t.job&&x.item.page===t.page));
+  const inFlight=j=>[...pending.values()].some(t=>t.item.job===j);
+  const cap=Math.max(1,Math.min(2,maximumActive()));
+  while(items.length&&pending.size<cap&&live()){
+   items.sort((a,b)=>Number(inFlight(a.job))-Number(inFlight(b.job))||((served.get(a.job)??0)-(served.get(b.job)??0))||Number(b.job===selected())-Number(a.job===selected())||a.priority-b.priority);
+   const item=items.shift();if(!item.current())continue;
+   if(!controller.available({first:0,last:0,costAt:()=>item.cost,activeBytes:activeBytes(),activeCount:pending.size}))break;
+   const id=++serial,start=controller.now();served.set(item.job,(served.get(item.job)??0)+1);
+   const promise=Promise.resolve().then(()=>capture(item,()=>live()&&item.current())).then(frame=>({id,item,frame,elapsedMs:controller.now()-start}),()=>({id,item,frame:null,elapsedMs:controller.now()-start}));
+   pending.set(id,{item,promise});
+  }
+  peak=Math.max(peak,pending.size);if(!pending.size)break;
+  const notified=waitForChange?.(),r=await Promise.race([...pending.values()].map(t=>t.promise).concat(notified?[notified.then(()=>null)]:[]));
+  if(!r)continue;
+  pending.delete(r.id);if(!live())break;
+  if(r.item.current()){let frame=r.frame;try{if(frame?.page!==r.item.page||frame.current()!==true)frame=null;}catch{frame=null;}await onPage(r.item,frame,{peak,active:pending.size,elapsedMs:r.elapsedMs});}
+  if(live())await controller.observe({elapsedMs:r.elapsedMs,costs:[r.item.cost],activeBytes:activeBytes()});
+ }}finally{await Promise.allSettled([...pending.values()].map(t=>t.promise));}
+ return {peak,stopped:!live()};
+}

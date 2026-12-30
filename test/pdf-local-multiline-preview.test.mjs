@@ -200,3 +200,25 @@ test('ordinary white paragraph uses real canvas source and target pixels and rej
  assert.deepEqual(ordinaryWhiteParagraphCandidates([a,{...b,ordinal:7}]).map(g=>g.length),[1,1]);
  assert.deepEqual(ordinaryWhiteParagraphCandidates([{...a,source:a.source+'.'},b]).map(g=>g.length),[1,1]);
 });
+
+test('run-in bold heading uses only the exact source prefix and current Chinese target prefix, never inferred partial emphasis',async()=>{
+ const {readOrdinaryRunInBoldPrefix,verifyOrdinaryWhiteParagraphPixels}=await import('../src/pdf-local-multiline-preview.mjs');
+ const s='Reticle Bar Code – The reticle barcode is read as the reticle is removed from the reticle carrier.',t='光罩條碼：光罩從光罩載具取出時會讀取其條碼。';
+ assert.equal(readOrdinaryRunInBoldPrefix(s,t,'Reticle Bar Code'),'光罩條碼');assert.equal(readOrdinaryRunInBoldPrefix(s,t,'Reticle'),null);assert.equal(readOrdinaryRunInBoldPrefix(s,t.replace('：','，'),'Reticle Bar Code'),null);assert.equal(readOrdinaryRunInBoldPrefix(s.replace(' – ',' '),t,'Reticle Bar Code'),null);assert.equal(readOrdinaryRunInBoldPrefix(s,'Reticle Bar Code: rest','Reticle Bar Code'),null);
+ const width=8,height=8,clean=new Uint8ClampedArray(width*height*4).fill(255),original=clean.slice(),target=clean.slice();for(let i=0;i<24;i++)original.set([0,0,0,255],i*4);for(let i=32;i<56;i++)target.set([0,0,0,255],i*4);
+ const args={original,host:original.slice(),clean,width,height,sourceLines:[[0,0,8,4]],target,targetLines:[[0,4,8,8]]};assert.ok(verifyOrdinaryWhiteParagraphPixels(args));const vector=clean.slice();vector.set([255,0,0,255],(3*width+7)*4);assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,clean:vector}),null,'an actual foreign vector pixel under the conservative envelope still rejects the whole local transaction');
+});
+
+test('typed ordinary figure callout keeps exact bold heading, separate colon and two literal SKU colors/underlines, rejects foreign role or changed source/target',async()=>{
+ const {readOrdinaryTypedFigureStyles,matchesOrdinaryTypedOpaqueColor,verifyOrdinaryWhiteParagraphPixels}=await import('../src/pdf-local-multiline-preview.mjs');
+ const source='Fig 67 & 68: FTPEN-1 guiding a saturated MiraWIPE® beneath Degas Heater',target='圖 67、68：用 FTPEN-1 筆身帶動浸濕的 MiraWIPE®，擦拭除氣加熱器下方。',roles=[{index:440,text:'Fig 67 & 68',ink:'#000000',bold:true,italic:false},{index:449,text:': ',ink:'#000000',bold:true,italic:false},{index:456,text:'FTPEN',ink:'#0070c0',bold:false,italic:false},{index:465,text:'-1',ink:'#0000ff',bold:false,italic:false},{index:478,text:'guiding a saturated ',ink:'#000000',bold:false,italic:false},{index:482,text:'MiraWIPE® beneath Degas Heater',ink:'#000000',bold:false,italic:false}],marks=[{show:440,ink:'#000000',offset:.065,thickness:.10},{show:456,ink:'#0070c0',offset:.09,thickness:.06},{show:465,ink:'#0000ff',offset:.09,thickness:.06}];
+ const p=readOrdinaryTypedFigureStyles({source,target,roles,marks});assert.ok(p);assert.deepEqual(p.map(r=>[target.slice(r.start,r.end),r.ink,r.bold,!!r.underlineThickness]),[['圖 67、68','#000000',true,true],['：','#000000',true,false],['FTPEN','#0070c0',false,true],['-1','#0000ff',false,true]]);
+ for(const args of [{target:target.replace('FTPEN-1','FTPEN-2')},{target:target.replace('68','69')},{target:target+' FTPEN-1'},{roles:roles.map(r=>r.index===456?{...r,ink:'#ff0000'}:r)},{marks:marks.slice(0,-1)},{marks:[...marks,{show:449,ink:'#000000',offset:.07,thickness:.07}]}])assert.equal(readOrdinaryTypedFigureStyles({source,target,roles,marks,...args}),null);
+ assert.ok(matchesOrdinaryTypedOpaqueColor(new Uint8ClampedArray([0,112,192,255]),'#0070c0'));assert.equal(matchesOrdinaryTypedOpaqueColor(new Uint8ClampedArray([0,112,193,255]),'#0070c0'),false);
+ const width=8,height=8,clean=new Uint8ClampedArray(width*height*4).fill(255),original=clean.slice(),paint=clean.slice();for(let i=0;i<24;i++)original.set([232,242,250,255],i*4);for(let i=32;i<56;i++)paint.set([0,0,255,255],i*4);
+ const args={original,host:original.slice(),clean,width,height,sourceLines:[[0,0,8,4]],target:paint,targetLines:[[0,4,8,8]],sourceColors:[{box:[0,0,8,4],ink:'#0070c0'}],targetColors:[{box:[0,4,8,8],ink:'#0000ff'}]};
+ // Strong target ink uses ordinary black/blue threshold; add a BLACK
+ // independently typed target pixel patch to satisfy whole-target darkness.
+ for(let i=32;i<40;i++)paint.set([0,0,0,255],i*4);
+ assert.ok(verifyOrdinaryWhiteParagraphPixels(args));const foreign=original.slice();foreign.set([255,0,0,255],0);assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,original:foreign,host:foreign}),null);assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,sourceColors:[]}),null);
+});
