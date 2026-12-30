@@ -450,7 +450,17 @@
     "378d388286733e7a0c0d54414bc8cbac7cc69a3e20a41ef3bf86fc3f864b2e5e": "4.4 氣體盒清潔：將 HT4580DC3-1 Diamond ScrubDISK® 研磨圓片裝到藍色 ErgoSCRUB® 手柄上，搭配正在使用的 HT4754 UltraSOLV® 海綿。使用 800 Grit Diamond ScrubDISK® 以輕至中度壓力畫圈擦洗氣體盒底面，移除沉積物。",
     "8df418249c853e82493f4cc73e9678c1bf2de27736161ad99ed53fc2b66efbf4": "• 減少擦拭布用量＝降低廢棄物清運成本",
     "95afe4b9e0c9f33427545a865c1f7346a3f6effbd21f3004dcdc8b59c28ac92c": "• 免用 IPA 擦拭布，可大幅降低製程中 VOC 暴露與逸散排放。",
-    "fd40961bea2f2fc731cbd5f523a44ec926d26e5323724630018bc192375b2420": "保持表面潔淨、乾燥。▪ 改善第 1 輪 QUAL（驗證）表現－降低測試晶圓成本；▪ 改善微粒控制（PC）－降低機台停機相關成本；▪ 縮短平均清潔時間（MTTC）。"
+    "fd40961bea2f2fc731cbd5f523a44ec926d26e5323724630018bc192375b2420": "保持表面潔淨、乾燥。▪ 改善第 1 輪 QUAL（驗證）表現－降低測試晶圓成本；▪ 改善微粒控制（PC）－降低機台停機相關成本；▪ 縮短平均清潔時間（MTTC）。",
+    "60b9901a41b31f5ce78858c3ae5bf4380c4a07f00b42a44fdfe26073003321ba": "• 免用 IPA 擦拭布，可大幅降低製程中 VOC 暴露及逸散排放所衍生的",
+    "8ce120fa90cb5f346052302d0b4cd3001057a1d1226eca96091b22bbd28cd9d0": "潔淨、乾燥。▪ 改善第 1 輪 QUAL（驗證）表現－降低測試晶圓成本；▪ 改善微粒控制（PC）－降低機台停機相關成本；▪ 縮短平均清潔時間（MTTC）。",
+    "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22": "*TEL OXS® 模組濕式清潔的真空腔室預防保養程序",
+    "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea": "1.0 目的",
+    "31330b30aff21fe0cd500b482da19bbd15c70d0e47a0698aa7c98e1dbf2b3b9c": "本文件旨在說明 TEL OXS（Tokyo Electron Limited Oxide Etch Systems，東京威力科創氧化層蝕刻系統）機台的詳細預防保養（PM）程序，重點為真空腔室清潔，以提升機台正常運轉時間、首次復機成功率與微粒表現。本程序採用豐美國際（Foamtec）的真空腔室清潔產品，以有效率且有效地達成這些目標。",
+    "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736": "機型：TEL OXS ETCH。製程殘留物：蝕刻製程產生的殘留物。真空腔室元件：靜電吸盤（ESC）。",
+    "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5": "清潔前",
+    "48be3b5de1d70e20ba879230d573c8d6e199d399d94f747b734615db750f91f2": "豐美國際（FoamTec）預防保養套件零組件",
+    "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc": "2x HT5723B-1 大型 MiraWIPE® 高纖無塵布 (24”x44”)",
+    "f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd": "本文件說明 TEL OXS（Tokyo Electron Limited Oxide Etch Systems，東京威力科創氧化層蝕刻系統）機台的詳細預防保養（PM）程序，著重真空腔室清潔，以提升機台正常運轉時間、首次復機成功率及微粒控制表現。本程序採用豐美國際（Foamtec）的真空腔室清潔產品，以高效達成上述目標。"
   },
   "groups": [
     [
@@ -650,7 +660,7 @@
       "9798440128308fe0c07cbff802a7280d82e6bd4f24b897a795221d3095391e1e",
       "c28c0f33c0d877487482f26b5a11efb4f4f909df4962f982198826028b4fa1fa",
       "ab7ecc26a60f631991a9e37888dca50af01d7d106c35e15043dd166a1f351755",
-      "95afe4b9e0c9f33427545a865c1f7346a3f6effbd21f3004dcdc8b59c28ac92c",
+      "60b9901a41b31f5ce78858c3ae5bf4380c4a07f00b42a44fdfe26073003321ba",
       "96cf07ed421d417b8b571af4fc1904225ac6141588d701774c9d3c047d4a9c36"
     ],
     [
@@ -660,7 +670,7 @@
       "ebdffd365723af1cc071506839d01e7e31f418146258b30663e94cf553988fcc",
       "e96f1e06f321d4ebacddfba5215af39ae9fe30e5180de2b05faa45f3f4f5174d",
       "c7d4f80be58f88a1e731cf5f260ac8c9737e77d058c9375782c25016c9409134",
-      "fd40961bea2f2fc731cbd5f523a44ec926d26e5323724630018bc192375b2420",
+      "8ce120fa90cb5f346052302d0b4cd3001057a1d1226eca96091b22bbd28cd9d0",
       "9d4749a1673e559be3e330d64d77702ad0b043589a5dfd20238890eeb092b3e5"
     ],
     [
@@ -672,6 +682,104 @@
       "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
       "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
       "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      0,
+      "285ad9bc4917daf7987056c7ff02b3c45f31811de7adb025ae46c31148558b0c",
+      "8106ab8265e66a1e787b2bfd3a6d25a6f7a30e0474326f29b65f543f3668aee1",
+      "120d50550b1a4646822e2c646548c5d70d1021fee84077f28df5c27ee954d866",
+      "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22",
+      "426e981b8f93136da615f417fa6fef272694f40432373063a4564c4321c97d22"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      4,
+      "edf60a2bc967c0d65669f987587200551e6c46ed082d1fc053c25c703dfc799f",
+      "8bd133cfd550642d00ecb79a79b3c7186aa25775005ba1fbd4e9f03d11d0651b",
+      "94910b1979b43c724b10ea2dc2ace23d008dcc3b1cea6653068dc015cb42b05e",
+      "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea",
+      "5fd334f386e66c7c264ea7791c47fbfec56fa72145564f98d5c2864b631674ea"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      5,
+      "b18de6d035eed763a7701df179703625aa89ef5930193286a20a0eca725ad382",
+      "07f6348232fa8fe7781d56d0db77330205eb126c30c5a0f8e5ecbf0f26b282e0",
+      "580fbf18d4232c86c4623a7949b42ca8943dbbd9c769625eb8cd41f631577c27",
+      "f5d7402fe866a9f5aa8c1be168a549747db53606bb374f54987f26f68dc732cd",
+      "29a19ebe9e7c82f80ac5be80e3c782d7612a91591c4a8c62659e84ff996c631e"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      9,
+      "2c625935789984f3970fea8b3b980acf09a015ae055030e9124ac1ff7e88f116",
+      "4d745a714164f1b46bfa8dccd3c471f32952b3eb781b9fc1d9119f4bf8dd3939",
+      "7b68fe5510851da3d89100c569d3265e044d8656d95750c376b7a0972dea7330",
+      "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd",
+      "3a146d30e34e937e42cd17c908f4cb91a8dffe248f4d7ec061a0f66e46bddbbd"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      11,
+      "af867d4b628df5b4a2e20c691b50221e8cddc5e32b240121a0d3521b749738ef",
+      "a10450e47a5eb4b5576be93e5da0c4c33a88078b18d222e3e18d9b45e309d949",
+      "9b9623820f01c15c4e95ce6c89e38b185ecfee7bbb5f6a787ec4398f13145d72",
+      "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736",
+      "3c55d42bdc19c336b92581e346082ad95250bdfee7008ccf0d5e6fe324b42736"
+    ]
+  ],
+  "contextMembers": [
+    [
+      "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      8,
+      12,
+      13,
+      "bcde6928e538c63c2cb8b26055ef80e2d267c4b682d2680ca29aece97ce76f1b",
+      "cb4ad7189f2981378485a6270104b5a7627a11b81e7c84f91bd98f7b29715e66",
+      "costs",
+      "成本。"
+    ],
+    [
+      "6b257c08507a149d252142216543f372a3c835b7af2f9fb9fba6625834a596e7",
+      8,
+      15,
+      14,
+      "5310dd71ce76db851c47a0b0a332359d63f899e78ef9b8ade21a9471c4677593",
+      "08a98e34ec140dff4d0a1f5a257552443be7a52a73ecc59403c0de8733a400f9",
+      "• MiraSAT’s advanced microfiber structure provides superior performance leaving a",
+      "• MiraSAT 的先進超細纖維結構提供優異效能，使表面"
+    ]
+  ],
+  "intactRecords": [
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      8,
+      "9bb725005055412c75a8e8d1fb5a0780595174ac8bbe5a24f768647bd4e4debe",
+      "1338c2d4c9e0eb6f27b869516a11d0d6ecf55d61d9ca311d0b6ad4de7c1aa8e5",
+      "76e519872dc2a5d79d67fce0b5c200dbbf0c1b9b12b75736a8cee132ec65884b"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      12,
+      "b0ba1e49ad1afe8c0ebf9322609851e6b3e735ca73a503f0eefb10a3cd63cbc6",
+      "48be3b5de1d70e20ba879230d573c8d6e199d399d94f747b734615db750f91f2",
+      "5115d1c9de0863207098dce30fda41559db4796cfce9545524490a381043ecc0"
+    ],
+    [
+      "74e5101041acbe79c79ffbb571f20b04756fec4f42e5b6223520d47c49321e03",
+      1,
+      14,
+      "05835ccb253f5efd06b65dbe4955b4976a2bb40d942e6653700062b56bf5dc13",
+      "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc",
+      "7b494f9b0023807580a83ef87aaacd4a666bc18b882cbff91698393f1bec0fdc"
     ]
   ]
 }

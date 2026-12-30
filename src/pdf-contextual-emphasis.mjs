@@ -51,7 +51,13 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
   // including its native neighbor context. A phrase alone is not approval.
   if(!reviewed())return null;
   if(/^WARNING:$/u.test(atom)&&/^\(?WARNING:/u.test(full)&&/^[（(]?警告：/u.test(target))return unique('警告：');
-  if(/^\d+(?:\.\d+)? (?:HOURS?|MINUTES?|SECONDS?)$/u.test(atom)&&unique(atom))return atom;
+  const duration=atom.match(/^(\d+(?:\.\d+)?) (HOURS?|MINUTES?|SECONDS?)$/u);
+  if(duration){const unit=duration[2].startsWith('HOUR')?'小時':duration[2].startsWith('MINUTE')?'分鐘':'秒',localized=duration[1]+' '+unit;
+   // Only the independently current reviewed target may supply the exact
+   // numeric/unit span. Never change the value or invent a role.
+   if(unique(localized)&&printedNumericInvariant(atom,localized).exact)return localized;
+   if(unique(atom))return atom;
+  }
   if(atom==='CRITICAL'&&/\bmost CRITICAL(?: STEP\b|$)/u.test(full))return unique('最重要的');
   if(atom==='STEP'&&/^STEP of the PM procedure\b/iu.test(full))return unique('步驟');
   if(atom==='OR'&&/\bHT[A-Z0-9-]+ OR HT[A-Z0-9-]+\b/u.test(full))return unique('或');

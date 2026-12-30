@@ -14,6 +14,10 @@ const etchSource=/\b(?:remove\b[^.;!?]{1,160}\bChamber\s+from|placing\s+back\s+i
 // pages. The fragmented emphasis rows stay exact and preserve their joint meaning;
 // the step/caption use the same unambiguous retract, not extend/retract.
 const exactRetrospective=new Map([
+ ["APPLIED MATERIALS® XGEN 300 CVD POLY PROCESS INDUCED RESIDUE CHAMBER BODY",["APPLIED MATERIALS® XGEN 300 CVD 多晶矽製程造成的腔室本體殘留物","APPLIED MATERIALS® XGEN 300 CVD\n多晶矽製程所產生的殘留物\n腔室本體",/\b(?:chamber body|poly process|residue)\b/iu]],
+ ["Recovery time: 24 hours + conditioning",["恢復時間:24 小時+體能訓練","復機時間：24 小時＋腔室預處理（conditioning）。",/\b(?:conditioning|recovery time|recovery)\b/iu]],
+ ["PM Kit P/N: HT4500 – XGEN3",["料號：HT4500 – XGEN3","PM 套件料號：HT4500 – XGEN3",/\b(?:PM Kit|P\/N|PM)\b/iu]],
+ ["Fig 4 & 5: Placing HT6635B-1 Foam Plug in channel",["圖 4、5：將 HT6635B-1 泡棉插頭放入通道中","圖 4、5：將 HT6635B-1 泡棉塞放入通道中",/\b(?:foam plug|channel)\b/iu]],
  ["Place HT6635B-1 Foam Plug in pressure gauge channel for protection (See Fig 4 & 5)",["將 HT6635B-1 泡棉插拔式壓力表通道放置於保護中（見圖 4、5）。","將 HT6635B-1 泡棉塞放入壓力計通道內，以提供保護（見圖4、5）。",/\b(?:foam plug|pressure gauge|channel)\b/iu]],
  ["INSIDE RIM OUTSIDE RIM INTERIOR",["林內側外側的內側","內側輪緣\n外側輪緣\n內部",/\b(?:rim|interior)\b/iu]],
  ["Fig 14: Area where deposition may be built-up",["圖 14：可建立沉積區域","圖14：沉積物可能堆積的區域。",/\b(?:deposition|built-up)\b/iu]],
@@ -29,6 +33,8 @@ const exactRetrospective=new Map([
  ["1 – 9 for remaining Developer Modules",["1 – 9 用於剩餘的開發人員模組","1–9，以處理其餘顯影模組。",/\b(?:developer|bowl|wafer chuck|PRA|Robert Handler|MiraWIPE|Foam Sponge|Foam Swab|MiniMOP|UltraMOP|FT30)\b/iu]],
  ["Fig 23: Carefully replace Bowl assembly back within Developer",["圖 23：在開發商內部仔細更換碗組裝","圖 23：小心將顯影槽總成裝回顯影模組原位。",/\b(?:developer|bowl|wafer chuck|PRA|Robert Handler|MiraWIPE|Foam Sponge|Foam Swab|MiniMOP|UltraMOP|FT30)\b/iu]],
  ["Fig 24: Gently wipe wafer chuck surface using MiraWIPE lightly dampened with DI water",["圖 24：用去離子水稍微沾濕的高纖無塵布（MiraWIPE），輕輕擦拭晶圓夾盤表面。","圖 24：用去離子水稍微沾濕的 MiraWIPE 高纖無塵布，輕輕擦拭晶圓吸盤表面。",/\b(?:developer|bowl|wafer chuck|PRA|Robert Handler|MiraWIPE|Foam Sponge|Foam Swab|MiniMOP|UltraMOP|FT30)\b/iu]],
+ ['Simultaneously, use the UltraSOLV® Sponge to wipe both the gas box surface and to unload debris from the Diamond ScrubDISK® during cleaning. This ensures consistent abrasive performance and prevents residue buildup.',['清潔時，同時使用 UltraSOLV® Sponge 無塵清潔海綿擦拭氣體箱表面，並清除 Diamond ScrubDISK® 鑽石研磨盤附著的碎屑。此舉可保持研磨性能一致，並防止殘留物累積。','清潔時，同時使用 UltraSOLV® Sponge 無塵清潔海綿擦拭氣體盒表面，並清除 Diamond ScrubDISK® 鑽石研磨盤附著的碎屑。此舉可保持研磨性能一致，並防止殘留物累積。',/\b(?:gas box|UltraSOLV|ScrubDISK)\b/iu]],
+ ['The use of the UltraSOLV® Sponge eliminates the need for MiraWIPES® during the gross cleaning phase.',['在粗清潔階段，使用無塵清潔海綿（UltraSOLV® Sponge）就不必使用高纖無塵布（MiraWIPES®）。','在粗清潔階段，使用 UltraSOLV® 無塵清潔海綿即可省去 MiraWIPES® 高纖無塵布。',/\b(?:UltraSOLV|Sponge|MiraWIPES|gross cleaning)\b/iu]],
  ['Final Wipedown: Use Black PolyCHECK Wiper (HT5291K) as a “GO/NOGO” test around the load lock chamber, then use a MiraSAT® as a final wipe.',['最終擦拭：使用 Black PolyCHECK 擦拭布（HT5291K）在負載鎖定腔室周圍進行「GO/NOGO」（合格／不合格）檢查，再使用 MiraSAT® 進行最後擦拭。','最終擦拭：使用黑色 PolyCHECK 擦拭布（HT5291K）在裝卸載鎖腔周圍進行「GO/NOGO」測試，再使用 MiraSAT® 進行最後擦拭。',/\b(?:load lock|chamber|PolyCHECK|MiraSAT)\b/iu]],
  ['are the KEY STEPS for DEFECT REDUCTION and',['是減少性向和化度的最大步法','是關鍵步驟，可減少缺陷並',/\b(?:defect reduction|key steps?)\b/iu]],
  ['IMPROVED TOOL RECOVERY',['改善機台恢復','改善機台復機。',/\b(?:tool recovery|recovery)\b/iu]],

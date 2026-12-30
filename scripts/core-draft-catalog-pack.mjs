@@ -33,11 +33,13 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
   // source/geometry, translations, unresolved flags or authority.
   return {...p,recipe};
  });
+ const archiveOrigins={};
  const boundFrames=frames.map(f=>{
   const p=byEdition.get(f.edition);
   if(f.schema==='public-draft-page-frame-v1'){
    const v=p&&validateCompletedVisualFrameRecord(f,p);
    need(v&&hash(v.bodyStamp)===f.bodySHA&&hash(v.imageStamp)===f.imageSHA&&hash(v.before)===f.beforeSHA&&hash(v.after)===f.afterSHA,'complete frame exact source/target/geometry/PNG');
+   if(f.retainedCombinedProofSHA!==undefined||f.retainedSearchableProofSHA!==undefined)archiveOrigins[p.rawSHA]=p.recipe;
    return {...f,recipe};
   }
   need(p&&f.recipe===p.recipe&&f.schema==='public-draft-first-preview-v1'&&f.paintAuthority===false&&f.saveAuthority===false&&digest.test(f.captureRecipe)&&digest.test(f.packageSHA)&&digest.test(f.beforeCaptureSHA)&&digest.test(f.afterCaptureSHA)&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6,'frame edition or authority');
@@ -50,13 +52,15 @@ export function bindCoreDraftRecipe({packs,frames,manifest,recipe}){
  });
  need(new Set(boundFrames.map(f=>f.edition+':'+(f.schema==='public-draft-page-frame-v1'?'complete:'+f.page:'first'))).size===boundFrames.length,'unique frame edition/page/role');
  need(boundPacks.every(p=>p.allowReadingOnly===true||boundFrames.some(f=>f.edition===p.rawSHA&&(f.schema==='public-draft-first-preview-v1'||f.page===1))),'early reading coverage');
- return {packs:boundPacks,frames:boundFrames};
+ return {packs:boundPacks,frames:boundFrames,archiveBinding:{recipe,origins:archiveOrigins}};
 }
 export function coreDraftCataloguePlugin({recipe}={}){
  const allowed=new Set([...coreDraftCatalogues,...(recipe?[framePath]:[])].map(p=>path.resolve(p)));
  let bound;
  const current=()=>bound??=Promise.all([resultPath,framePath,'src/public-manual-source-manifest.json'].map(f=>readFile(f,'utf8').then(JSON.parse))).then(([packs,frames,manifest])=>bindCoreDraftRecipe({packs,frames,manifest,recipe}));
  return {name:'core-lossless-draft-reading-catalogue',setup(api){
+  api.onResolve({filter:/^\.\/retained-archive-build-binding\.mjs$/},args=>recipe&&path.resolve(args.resolveDir,args.path)===path.resolve('src/retained-archive-build-binding.mjs')?{path:'retained-archive-build-binding',namespace:'retained-archive-build-binding'}:undefined);
+  api.onLoad({filter:/.*/,namespace:'retained-archive-build-binding'},async()=>{const binding=(await current()).archiveBinding;return {loader:'js',contents:'export default Object.freeze({recipe:'+JSON.stringify(binding.recipe)+',origins:Object.freeze('+JSON.stringify(binding.origins)+')});'};});
   api.onResolve({filter:/^\.\/public-(?:draft-result-pack|historical-draft-catalog|embedded-image-draft-catalog|draft-first-preview)\.json$/},args=>{const target=path.resolve(args.resolveDir,args.path);return allowed.has(target)?{path:target,namespace:'core-draft-catalog'}:undefined;});
   api.onLoad({filter:/.*/,namespace:'core-draft-catalog'},async args=>{
    if(!allowed.has(args.path))throw Error('Core draft source scope mismatch');

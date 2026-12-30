@@ -107,17 +107,30 @@ function nativeRectilinearTableCount(list,ops,nativePage){
   if(native.length<4)return 0;const sizes=native.map(x=>x.h).sort((a,b)=>a-b),typical=sizes[Math.floor(sizes.length/2)];
   const simple=new Set(['save','restore','transform','setFillRGBColor','setStrokeRGBColor','setLineWidth','setMiterLimit','setLineCap','setLineJoin','clip','eoClip','beginText','endText','showText','setFont','setTextMatrix','setCharSpacing','setWordSpacing','moveText','setLeadingMoveText','setLeading','nextLine','setHScale','setTextRise','beginMarkedContent','beginMarkedContentProps','endMarkedContent','dependency','constructPath'].map(k=>ops[k]).filter(Number.isInteger));
   const typed=a=>a instanceof Float32Array&&Object.getPrototypeOf(a)===Float32Array.prototype&&a.buffer instanceof ArrayBuffer&&a.buffer.resizable!==true;
-  const eq=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);let matrix=[1,1,0,0],inText=false,marked=0;const stack=[],stream=[],fills=[],frames=[];
+  const eq=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);const overlap=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];let matrix=[1,1,0,0],lineWidth=1,inText=false,marked=0,implicitFill=false;const stack=[],stream=[],fills=[],frames=[],dividers=[];
   for(const [i,op]of list.fnArray.entries()){
    if(!simple.has(op))return 0;const args=list.argsArray[i];
-   if(op===ops.save){stack.push(matrix.slice());continue;}if(op===ops.restore){if(!stack.length)return 0;matrix=stack.pop();continue;}
+   if(op===ops.save){stack.push({matrix:matrix.slice(),lineWidth});continue;}if(op===ops.restore){if(!stack.length)return 0;const state=stack.pop();matrix=state.matrix;lineWidth=state.lineWidth;continue;}
+   if(op===ops.setLineWidth){if(!denseOwnDataArray(args)||args.length!==1||!Number.isFinite(args[0])||args[0]<0)return 0;lineWidth=args[0];continue;}
    if(op===ops.transform){if(!denseOwnDataArray(args)||args.length!==6||!args.every(Number.isFinite)||args[0]<=0||args[3]<=0||args[1]!==0||args[2]!==0)return 0;matrix=[matrix[0]*args[0],matrix[1]*args[3],matrix[2]+matrix[0]*args[4],matrix[3]+matrix[1]*args[5]];continue;}
    if(op===ops.beginText){if(inText)return 0;inText=true;continue;}if(op===ops.endText){if(!inText)return 0;inText=false;continue;}
    if(op===ops.beginMarkedContent||op===ops.beginMarkedContentProps){marked++;continue;}if(op===ops.endMarkedContent){if(marked<1)return 0;marked--;continue;}
    if(op===ops.showText){if(!inText||!denseOwnDataArray(args)||args.length!==1||!denseOwnDataArray(args[0]))return 0;for(const g of args[0]){if(typeof g==='number'){if(!Number.isFinite(g))return 0;continue;}const v=data(g,'unicode');if(!v||typeof v!=='string'||bad(v))return 0;stream.push(v);}continue;}
    if(op!==ops.constructPath)continue;
-   if(inText||!denseOwnDataArray(args)||args.length!==3||![ops.fill,ops.eoFill,ops.stroke,ops.closeStroke,ops.endPath].includes(args[0])||!denseOwnDataArray(args[1])||args[1].length!==1||!typed(args[1][0])||args[1][0].length!==13||!typed(args[2])||args[2].length!==4)return 0;
-   const v=Array.from(args[1][0]),r=Array.from(args[2]);if(!v.every(Number.isFinite)||v[0]!==0||v[3]!==1||v[6]!==1||v[9]!==1||v[12]!==4||!boxOK(r))return 0;
+   if(inText||!denseOwnDataArray(args)||args.length!==3||![ops.fill,ops.eoFill,ops.stroke,ops.closeStroke,ops.endPath].includes(args[0])||!denseOwnDataArray(args[1])||args[1].length!==1||!typed(args[1][0])||!typed(args[2])||args[2].length!==4)return 0;
+   const v=Array.from(args[1][0]),r=Array.from(args[2]);if(!v.every(Number.isFinite)||!r.every(Number.isFinite))return 0;
+   // A true thin horizontal page rule is a two-point native stroke, not a
+   // glyph outline. Admit only the exact straight path and matching bbox;
+   // its transformed footprint must be separate from all native text.
+   if(args[0]===ops.stroke&&v.length===6){
+    if(v[0]!==0||v[3]!==1||v[1]>=v[4]||v[2]!==v[5]||!eq(r,[v[1],v[2],v[4],v[5]]))return 0;
+    const half=lineWidth*matrix[1]/2,x0=v[1]*matrix[0]+matrix[2],x1=v[4]*matrix[0]+matrix[2],y=v[2]*matrix[1]+matrix[3];
+    const q=[x0,y-half,x1,y+half];if(half<=0||half*2>typical*.25||x1-x0<(viewBox[2]-viewBox[0])*.55||!boxOK(q)||q[0]<viewBox[0]||q[1]<viewBox[1]||q[2]>viewBox[2]||q[3]>viewBox[3]||native.some(u=>overlap(q,[u.x,u.y-u.h*.23,u.x+u.w,u.y+u.h])))return 0;dividers.push(q);continue;
+   }
+   // PDF fill implicitly closes a four-corner rectangle. Only the mixed
+   // underline/divider route below may use that representation.
+   const implicit=v.length===12&&[ops.fill,ops.eoFill].includes(args[0]);if(implicit)implicitFill=true;
+   if(!(implicit||v.length===13&&v[12]===4)||v[0]!==0||v[3]!==1||v[6]!==1||v[9]!==1||!boxOK(r))return 0;
    const pts=[[v[1],v[2]],[v[4],v[5]],[v[7],v[8]],[v[10],v[11]]],corners=[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]];if(!corners.some((_,j)=>[1,-1].some(dir=>pts.every((q,k)=>eq(q,corners[(j+dir*k+4)%4])))))return 0;
    if(args[0]===ops.endPath)continue;
    const q=[matrix[0]*r[0]+matrix[2],matrix[1]*r[1]+matrix[3],matrix[0]*r[2]+matrix[2],matrix[1]*r[3]+matrix[3]];if(!boxOK(q)||q[0]<viewBox[0]-.001||q[1]<viewBox[1]-.001||q[2]>viewBox[2]+.001||q[3]>viewBox[3]+.001)return 0;
@@ -126,6 +139,15 @@ function nativeRectilinearTableCount(list,ops,nativePage){
    if(Math.min(w,h)>typical*.5)return 0;fills.push(q);
   }
   if(stack.length||inText||marked||!norm(stream.join(''))||norm(stream.join(''))!==norm(text.join(''))||!fills.length)return 0;
+  if(dividers.length){
+   // Mixed rules/underlines: every fill must be a native text underline,
+   // and all long rules stay separate. No grids, arbitrary graphic shapes,
+   // diagonal strokes or unbound native text can enter this branch.
+   if(frames.length||dividers.length<2||dividers.length>8||fills.length>64||dividers.some((q,i)=>dividers.slice(i+1).some(r=>Math.abs((q[1]+q[3])-(r[1]+r[3]))/2<typical)))return 0;
+   for(const q of fills){const thin=q[3]-q[1],hits=native.filter(u=>overlap(q,[u.x,u.y-u.h*.23,u.x+u.w,u.y+u.h]));const owned=hits.filter(u=>{const eps=Math.min(.25,u.h*.02);return q[0]>=u.x-eps&&q[2]<=u.x+u.w+eps&&q[3]<=u.y-u.h*.03&&q[1]>=u.y-u.h*.23&&thin<=u.h*.15;});if(q[2]-q[0]<10*thin||owned.length!==1||hits.some(u=>u!==owned[0]&&!(u.y<owned[0].y&&q[1]>=u.y+u.h*.9&&q[3]<=u.y+u.h+.001)))return 0;}
+   return fills.length+dividers.length;
+  }
+  if(implicitFill)return 0;
   // A directly authored hairline divider can be assembled from the long
   // background rectangle plus several seam/corner fills. It is one visual
   // rule, not independently readable glyphs. Require all actual vector

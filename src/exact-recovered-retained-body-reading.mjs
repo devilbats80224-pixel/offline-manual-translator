@@ -39,6 +39,7 @@ for(const r of knownCatalogue.witnessedRecords??[]){
  if(![edition,ownerSHA,originalSourceSHA,logicalSourceSHA,targetSHA,priorSHA].every(hex)||!Number.isSafeInteger(page)||page<1||!Number.isSafeInteger(ordinal)||ordinal<0||sha(text)!==targetSHA||pins.has(key)||knownPins.has(key))continue;
  knownPins.set(key,Object.freeze({witnessedOwnerSHA:ownerSHA,originalSourceSHA,logicalSourceSHA,text,targetSHA}));
 }
+const contexts=new Map((knownCatalogue.contextMembers??[]).map(r=>[JSON.stringify(r.slice(0,3)),r]));
 export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,terms,current,blocked}={}){
  try{
   if(typeof current!=='function'||typeof blocked!=='function'||!(terms instanceof Map)||!current())return null;
@@ -46,11 +47,13 @@ export function prepareExactRecoveredRetainedBodyReading({token,doc,page,unit,te
   if(!identity||proof?.kind!=='damaged-ligature'||doc.sections[page-1].units[identity.ordinal]!==unit||identity.originalSourceSHA!==sha(unit.orig))return null;
   const key=JSON.stringify([identity.edition,page,identity.ordinal]),pin=pins.get(key)??knownPins.get(key);
   if(!pin||!hex(identity.ownerSHA)||pin.ownerSHA&&pin.ownerSHA!==identity.ownerSHA||['originalSourceSHA','logicalSourceSHA'].some(k=>pin[k]!==identity[k])||sha(proof.source)!==pin.logicalSourceSHA)return null;
+  const context=contexts.get(key),neighbor=context&&doc.sections[page-1].units[context[3]],contextCurrent=()=>!context||neighbor&&doc.sections[page-1].units[context[3]]===neighbor&&neighbor.orig===context[6]&&sha(neighbor.orig)===context[4]&&sha(context[7])===context[5]&&!blocked(neighbor,neighbor.orig);
+  if(!contextCurrent())return null;
   const source=proof.source,text=pin.text,termIntent=captureReviewedReconstructedTermIntent(terms,source),stamp=JSON.stringify([...Map.prototype.entries.call(terms)]);
   if(!termIntent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
   let valid=true;const live=()=>{if(!valid)return false;try{
    const now=readSplitClipLogicalIdentity(token,doc,page,unit),read=readSplitClipNativeInput(token,doc,page,unit);
-   return valid=current()===true&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
+   return valid=current()===true&&contextCurrent()&&termIntent()&&JSON.stringify([...Map.prototype.entries.call(terms)])===stamp&&!blocked(unit,unit.orig)&&!blocked(unit,source)&&now?.edition===identity.edition&&now?.page===page&&now?.ordinal===identity.ordinal&&now.ownerSHA===identity.ownerSHA&&['originalSourceSHA','logicalSourceSHA'].every(k=>now[k]===pin[k])&&read?.source===source&&current()===true;
   }catch{return valid=false;}};
   return live()?Object.freeze({...identity,source,text,sourceSHA:pin.logicalSourceSHA,targetSHA:pin.targetSHA,sourceOnly:true,review:true,semanticAccepted:false,paintAuthority:false,saveAuthority:false,automaticStore:false,oldMemoryEligible:false,current:live}):null;
  }catch{return null;}
@@ -82,4 +85,17 @@ export function prepareExactRecoveredRetainedGroups({doc,section,byUnit,terms,cu
   }
  }catch{return [];}
  return Object.freeze(out);
+}
+
+// Current exact known intact source rows; do not turn a generic Before
+// token into a global cleaning-label dictionary entry. The edition/page/
+// ordinal and exact source, independent live owner/term guard are required.
+export function prepareExactRetainedIntactReading({doc,section,ordinal,unit,terms,current,blocked}={}){
+ try{const records=(knownCatalogue.intactRecords??[]).filter(r=>r[0]===doc.fileDigest&&r[1]===section.p&&r[2]===ordinal);
+ if(records.length!==1||doc.sections[section.p-1]!==section||section.units[ordinal]!==unit||typeof unit.orig!=='string'||unit.orig.includes('\ufffd')||unit.orig!==unit.text||!(terms instanceof Map)||typeof blocked!=='function'||typeof current!=='function')return null;
+ const r=records[0],source=unit.orig,text=knownCatalogue.targets[r[4]],intent=captureReviewedReconstructedTermIntent(terms,source);
+ if(sha(source)!==r[3]||sha(text)!==r[4]||!intent||!printedNumericInvariant(source,text).exact||!admitsDomainSentence(source,text)||!conditionScreen(source,text)||!exactBrandOrder(source,text)||projectRequiredTerminology(source,text,terms)!==text)return null;
+ let live=true;const check=()=>live=live&&current()&&intent()&&doc.sections[section.p-1]===section&&section.units[ordinal]===unit&&unit.orig===source&&unit.text===source&&!blocked(unit,source);
+ return check()?Object.freeze({source,text,sourceOnly:true,visualDraftOnly:true,saveAuthority:false,current:check}):null;
+ }catch{return null;}
 }

@@ -124,6 +124,17 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
 export function retainedAdaptiveUploadPage({directLease,source,edition,page,section}={}){
  try{const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);return !!saved&&saved.edition===edition&&saved.data.page===page&&saved.data.independent===section&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return false;}
 }
+// Borrow only the already parsed, exact page values for same-page ordinary
+// geometry/visual consumers. No new parser, no new target proof, and the
+// immutable source graph is checked again at the composition boundary.
+export function readRetainedAdaptiveUploadPageScene({directLease,source,edition,page,section}={}){
+ try{
+  const pdf=readPdfDirectOriginalLease(directLease,{source,edition}),saved=pdf&&uploadPages.get(pdf)?.get(page?.pageNumber);
+  if(!saved||saved.edition!==edition||saved.data.page!==page||saved.data.independent!==section||!saved.structural())return null;
+  let valid=true;const current=()=>{try{return valid=valid&&saved.structural()&&readPdfDirectOriginalLease(directLease,{source,edition})===pdf;}catch{return valid=false;}};
+  return current()?Object.freeze({raw:saved.data.raw,list:saved.data.list,annotations:saved.data.annotations,current,sourceOnly:true,paintAuthority:false,saveAuthority:false}):null;
+ }catch{return null;}
+}
 // A private upload view may avoid a redundant full ArrayBuffer copy only
 // while the actual selected direct parser holds the exact immutable source.
 // The per-owner session still creates its own fixed-byte seal and rechecks

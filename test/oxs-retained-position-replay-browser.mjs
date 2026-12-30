@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';import {chromium} from 'playwright';import {build} from 'esbuild';import {createServer} from 'node:http';import {readFile,writeFile} from 'node:fs/promises';import path from 'node:path';import {createHash} from 'node:crypto';
+import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import proof from '../src/public-oxs-retained-combined-proof.json' with {type:'json'};
+const [sourcePath,originalDir,combinedDir,output]=process.argv.slice(2),H=x=>createHash('sha256').update(x).digest('hex'),root=path.resolve('node_modules/pdfjs-dist'),files=new Map(),pack=packs.find(x=>x.rawSHA===proof.edition);
+const selected=proof.pages.filter(q=>!process.env.ONLY_PAGE||q.page===Number(process.env.ONLY_PAGE)).map(q=>process.env.ONLY_ORDINAL===undefined?q:{...q,bodyRows:q.bodyRows.filter(r=>r.ordinal===Number(process.env.ONLY_ORDINAL))});
+const source=await readFile(sourcePath);assert.equal(H(source),proof.edition);files.set('/source',source);
+for(const q of selected){
+ const before=await readFile(q.page===1?path.join(combinedDir,'294ed2de-page-1-before.png'):path.join(originalDir,q.beforeSHA+'.png')),after=await readFile(path.join(combinedDir,q.page===1?'oxs-p1-objective-complete-actual.png':'oxs-p'+q.page+'-combined-body-graphics.png'));assert.equal(H(before),q.beforeSHA);assert.equal(H(after),q.combinedSHA);files.set('/before/'+q.page,before);files.set('/after/'+q.page,after);const old=await readFile(q.page===1?path.join(combinedDir,'9a378fea-page-1-after.png'):path.join(originalDir,q.previousVisualSHA+'.png'));assert.equal(H(old),q.previousVisualSHA);files.set('/prior/'+q.page,old);
+}
+const helper=(await build({stdin:{contents:"export {extractNativePdfPageText} from './src/native-page-text.mjs';export {recoverRetainedOrdinaryTargetPositions} from './src/retained-ordinary-target-position-proof.mjs';",resolveDir:process.cwd()},bundle:true,write:false,format:'esm',platform:'browser',logLevel:'silent'})).outputFiles[0].contents;
+const server=createServer(async(q,r)=>{try{const u=new URL(q.url,'http://localhost').pathname;if(u==='/')return r.end('<!doctype html>');if(files.has(u))return r.end(files.get(u));if(u==='/helper.mjs'){r.setHeader('Content-Type','text/javascript');return r.end(helper);}const f=path.resolve(root,u.slice(1));if(!f.startsWith(root+path.sep))return r.writeHead(403).end();r.setHeader('Content-Type',f.endsWith('.mjs')?'text/javascript':'application/octet-stream');return r.end(await readFile(f));}catch{r.writeHead(404).end();}});await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
+try{
+ const browserPage=await browser.newPage();await browserPage.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());await browserPage.goto(origin);
+ const result=await browserPage.evaluate(async({pages,skeleton,onlyPrior})=>{
+  const {getDocument,OPS,GlobalWorkerOptions}=await import('/legacy/build/pdf.mjs'),m=await import('/helper.mjs');GlobalWorkerOptions.workerSrc='/legacy/build/pdf.worker.mjs';const bytes=new Uint8Array(await(await fetch('/source')).arrayBuffer());
+  const task=getDocument({data:bytes,disableFontFace:false,fontExtraProperties:true,useSystemFonts:true,standardFontDataUrl:location.origin+'/standard_fonts/'}),out=[];let renders=0;
+  try{const pdf=await task.promise;for(const spec of pages){
+   const p=await pdf.getPage(spec.page);p.render=()=>{renders++;throw Error('NO ORIGINAL OR CLEAN RENDER ALLOWED');};const raw=await p.getTextContent(),{section}=await m.extractNativePdfPageText({pg:p,raw,view:p.getViewport({scale:1}),p:spec.page,OPS}),list=await p.getOperatorList();if(!section.units.every((u,i)=>u.orig===skeleton[spec.page-1].units[i]?.orig))throw Error('source mismatch');
+   const view=p.getViewport({scale:1}),viewport=p.getViewport({scale:Math.min(1.8,1200/Math.max(view.width,view.height))}),make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d',{alpha:true,colorSpace:'srgb',willReadFrequently:true});return c;},before=make(Math.ceil(viewport.width),Math.ceil(viewport.height)),after=make(before.width,before.height),oldMounted=make(before.width,before.height);
+   for(const [name,c]of [['before',before],['after',after],['prior',oldMounted]]){const bitmap=await createImageBitmap(await(await fetch('/'+name+'/'+spec.page)).blob());if(bitmap.width!==c.width||bitmap.height!==c.height)throw Error('dimensions');c.getContext('2d').drawImage(bitmap,0,0);bitmap.close();}
+   const r=m.recoverRetainedOrdinaryTargetPositions({section,page:p,raw,list,OPS,viewport,before,after,oldMounted,sourceRows:onlyPrior?spec.bodyRows.filter(r=>r.role==='actual-prior-visible-readback'||r.role==='actual-prior-source-catalogue'||spec.page===1&&r.role==='original-literal-unchanged'):spec.bodyRows.filter(r=>r.role!=='actual-p1-cross-renderer'),createCanvas:make,current:()=>true});
+   if(!r)throw Error('no positions '+spec.page);out.push({page:spec.page,...r});before.width=after.width=oldMounted.width=0;p.cleanup();
+  }}finally{await task.destroy();}
+  return {pages:out,renders};
+ },{pages:selected,skeleton:pack.nativeSkeleton,onlyPrior:process.env.PRIOR_ONLY==='1'});
+ assert.equal(result.renders,0);if(output)await writeFile(output,JSON.stringify(result,null,2)+'\n');
+ for(const p of result.pages)console.log(JSON.stringify({page:p.page,verified:p.rows.map(r=>r.ordinal),held:p.held}));
+ const known={'2:10':[[407,455,702,474],[407,477,506,495]],'3:3':[[165,232,800,251],[171,255,645,275]],'5:5':[[165,864,724,881],[165,885,725,903],[166,905,316,924]],'6:7':[[167,785,760,804],[167,807,700,826]],'7:4':[[165,620,737,640],[165,641,601,660]]};
+ for(const [key,boxes] of Object.entries(known)){const [page,ordinal]=key.split(':').map(Number),r=result.pages.find(p=>p.page===page)?.rows.find(r=>r.ordinal===ordinal);console.log('actual-terminal-compare',key,JSON.stringify(r?.boxes??null),JSON.stringify(boxes));if(r)assert.deepEqual(r.boxes,boxes);}
+}finally{await browser.close();await new Promise(r=>server.close(r));}

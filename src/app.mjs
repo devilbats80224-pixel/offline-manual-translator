@@ -95,7 +95,7 @@ import {cassetteFeedProcedureContext,readCassetteFeedLimit} from './procedure-zh
 import {verifiedPageDraft} from './page-draft-revision.mjs';
 import {knownFailedAnchorRetry} from './anchor-retry-proof.mjs';
 import {mixedVisualDraftPages,mixedVisualDraftReport,mixedNativeOutputIncompletePages,mixedFrameRetainsNativeReadings,currentOrdinarySaveRoute} from './mixed-visual-draft-route.mjs';
-import {clearPdfDirectPreview,getPdfDirectPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview,getPdfPreviewOutput,verifyBackgroundPdfPage,noteNativeNormalPreviewFrame,nativeNormalPreviewUpgradeNeeded,admitNativeNormalPreviewFrame,claimNativeBodyOnlyFigureUpgrade,claimProvisionalFigureUpgrade,noteMountedBodyFigureUpgrade,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame,retainNativeGraphicFrameOnRefusal,promotePdfPreview,pdfPreviewSaveReserved,reservePdfPreviewForSave,captureLazyVisualDraftHandoff,claimLazyVisualDraftHandoff,captureMountedGraphicVisualDraftForSave,capturePdfVisualDraftFrameForSave,captureBundledVisualDraftFrameForSave,collectVisualDraftFramesInOrder,beginBackgroundPdfVisualBatch,backgroundPdfVisualBatchCurrent,finishBackgroundPdfVisualBatch,cancelBackgroundPdfVisualPages,captureBackgroundPdfVisualPage,readBackgroundPdfVisualPage,deferPdfPreviewSelection,currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred,capturePdfPageRenderGeneration,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
+import {clearPdfDirectPreview,getPdfDirectPreview,currentSettledFullPreviewInputs,currentSettledMountedFallback,noteSettledMountedPdfPreview,getPdfPreviewOutput,verifyBackgroundPdfPage,noteNativeNormalPreviewFrame,nativeNormalPreviewUpgradeNeeded,admitNativeNormalPreviewFrame,claimNativeBodyOnlyFigureUpgrade,claimProvisionalFigureUpgrade,noteMountedBodyFigureUpgrade,captureCurrentBodyOnlyPreview,retainNativeBodyOnlyFrameOnRefusal,noteMountedNativeGraphicFrame,retainNativeGraphicFrameOnRefusal,promotePdfPreview,pdfPreviewSaveReserved,reservePdfPreviewForSave,captureLazyVisualDraftHandoff,claimLazyVisualDraftHandoff,captureMountedGraphicVisualDraftForSave,capturePdfVisualDraftFrameForSave,captureBundledVisualDraftFrameForSave,captureOrdinaryMixedNativeReuse,collectVisualDraftFramesInOrder,beginBackgroundPdfVisualBatch,backgroundPdfVisualBatchCurrent,finishBackgroundPdfVisualBatch,cancelBackgroundPdfVisualPages,captureBackgroundPdfVisualPage,readBackgroundPdfVisualPage,deferPdfPreviewSelection,currentPdfPreviewRecognitionPage,subscribePdfPreviewRecognitionPriority,notePdfPreviewRecognitionDeferred,capturePdfPageRenderGeneration,hasCommittedPdfPreviewPage,staleOriginalPdfPreview,originalPdfPreviewDisposition} from './pdf-preview-scope.mjs';
 import {reviewedCorpusTerms,verifiedCorpusTermCount,reviewedCorpusRelationRows} from './verified-corpus-terms.mjs';
 import {initPublicCatalog} from './public-catalog-ui.mjs';
 import {lateVerifiedTermPlan,retryLateVerifiedTerms} from './late-verified-term-plan.mjs';
@@ -3213,7 +3213,7 @@ async function ordinaryNativePagePlan({j,doc,current,damagedCover,signal,selecte
  const nativePages=audit.pages.filter(p=>p?.sourceOnly===true&&p.paintAuthority===false&&p.hasStrictIntent===true&&Array.isArray(p.nativeOnlySourceRows)&&p.nativeOnlySourceRows.some(r=>nativeKinds.has(r.kind)&&p.intents?.includes(r.kind)&&Array.isArray(r.ordinals)&&r.ordinals.length>0&&new Set(r.ordinals).size===r.ordinals.length&&r.ordinals.every(i=>Number.isSafeInteger(i)&&i>=0&&p.coveredRows?.some(row=>row.ordinal===i&&typeof row.source==='string'&&typeof row.target==='string'&&row.source!==row.target)))).map(p=>p.page);
  const nativeOnlyPages=Object.freeze([...new Set([...protectedSourcePages,...nativePages])].sort((a,b)=>a-b));
  const plan=currentOrdinarySaveRoute({audit,selectedPage,knownDraft,hasCurrentFrame,images,protectedSourcePages:nativeOnlyPages});
- return plan?Object.freeze({...plan,protectedSourcePages:nativeOnlyPages,parallelFirst:Object.freeze(audit.pages.filter(p=>!p.hasStrictIntent).map(p=>p.page))}):null;
+ return plan?Object.freeze({...plan,protectedSourcePages:nativeOnlyPages,reuseProtectedPages:Object.freeze([...new Set([...nativeOnlyPages,...audit.pages.filter(p=>p.hasStrictIntent).map(p=>p.page)])]),parallelFirst:Object.freeze(audit.pages.filter(p=>!p.hasStrictIntent).map(p=>p.page))}):null;
 }
 // Closed, bounded page timing only. Never store rendered data, source text,
  // model input, filenames or arbitrary observer strings.
@@ -3351,6 +3351,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         if(frame?.current())mixedCached.set(page,frame);
       }
     }
+    const mixedReuse=!fullSopOffline&&!__LITE__&&planned&&mixedCached.size?captureOrdinaryMixedNativeReuse({job:j,reservation,frames:[...mixedCached.values()],protectedSourcePages:planned.reuseProtectedPages,current:mixedLive}):null;
     observe('native-export-entered');
     let nullStage=null;const nullStages=new Set(['native-export-null-atomic-current','native-export-null-bom-current','native-export-null-composite-current','native-export-null-display-current','native-export-null-fallback-empty','native-export-null-fallback-stale','native-export-null-fit-current','native-export-null-initial-current','native-export-null-kla-current','native-export-null-legacy-current','native-export-null-pending-current','native-export-null-pending-stale','native-export-null-retry-stale','native-export-null-scoped-current','native-export-null-tel-current','native-export-null-url-current']);
     const genericStages=new Set(['generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held','generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held','generic-stamp-collector-stage-held','generic-stamp-owner-finish-held','generic-stamp-protected-overlap-held','generic-stamp-exception-held','generic-finalize-entered','generic-collector-freeze','generic-source-prepare','generic-materialize','generic-physical-verify','generic-ledger-seal','generic-join-entered','native-export-fallback-entered']);
@@ -3360,15 +3361,15 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         try{const first=reviewedSingletonCompositionDiagnostic('composition-held',detail);if(!firstComposition&&first&&current()&&reservation.current()){firstComposition=true;observe(stage,first);}}catch{/* passive only */}
       }else if(nullStages.has(stage))nullStage=stage;else if(genericStages.has(stage))observe(stage);
     };
-    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeOrdinarySearchableStamps:!fullSopOffline&&!__LITE__,nativeReviewedCurrent:current,nativeReviewedDamagedCover:prepareReviewedDamagedExportCover(j),nativeGenericObserve:observeNative});
+    const result=await doc.export(notes,j.repairs,null,null,{signal:running===j?halt?.signal:undefined,nativeExplicitSave:true,nativeOrdinarySearchableStamps:!fullSopOffline&&!__LITE__,nativeOrdinaryMixedReuse:mixedReuse?.token,nativeReviewedCurrent:current,nativeReviewedDamagedCover:prepareReviewedDamagedExportCover(j),nativeGenericObserve:observeNative});
     observe('native-export-returned');
     if(result==null)observe(nullStage??'native-export-null-held');
     else if(typeof result==='symbol')observe('native-export-rejected-held');
     else if(typeof result!=='object')observe('native-export-invalid-held');
-    if(!reservation.current())throw new StaleRenderGenerationError();
+    if(!reservation.current()||mixedReuse&&(!mixedReuse.current()||!(result?.blob instanceof Blob)||!Array.isArray(result.layout)||!Array.isArray(result.overflow)))throw new StaleRenderGenerationError();
     if(strictRoute&&mixedCached.size&&result?.blob instanceof Blob&&Array.isArray(result.layout)&&Array.isArray(result.overflow)){
       const reported=mixedVisualDraftPages({pageCount:doc.sections.length,layout:result.layout,overflow:result.overflow,known:!!knownVisualDraft,cachedPages:[...mixedCached.keys()],mountedPage:mountedDraft?.page,protectedSourcePages});
-      const required=reported.filter(p=>mixedCached.has(p));
+      const required=[...new Set([...reported.filter(p=>mixedCached.has(p)),...(mixedReuse?.pages??[])])];
       if(required.length){
         if(!mixedLive()||required.some(p=>!mixedCached.get(p).current()))throw new StaleRenderGenerationError();
         const bytes=new Uint8Array(await result.blob.arrayBuffer()),sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -3386,7 +3387,7 @@ async function exportResult(j,generation,writeCurrent=()=>generation?.current(),
         const expectedImages=j.imageSections.map(entry=>entry.lines.map((source,k)=>({source,target:entry.result[k],unresolved:entry.unresolved?.[k]===true})));
         const incomplete=mixedNativeOutputIncompletePages({nativeText:nativeObservation.pages,body:expectedBody,images:expectedImages,layout:result.layout,protectedSourcePages});
         if(!incomplete||!mixedLive())throw new StaleRenderGenerationError();
-        const pages=[...new Set([...reported,...incomplete.filter(p=>knownVisualDraft||mixedCached.has(p))])].sort((a,b)=>a-b);
+        const pages=[...new Set([...required,...reported,...incomplete.filter(p=>knownVisualDraft||mixedCached.has(p))])].sort((a,b)=>a-b);
         try{$('save').dataset.mixedDraftPlan=JSON.stringify({cached:[...mixedCached.keys()],reported,incomplete,pages,required});}catch{}
         observe('visual-draft-frame-collection-entered');
         const surface=matchMedia('(max-width: 767px)').matches?'mobile':'normal',maximumWorkers=surface==='normal'&&navigator.hardwareConcurrency>=4&&(navigator.deviceMemory??4)>=4?2:1;

@@ -103,7 +103,7 @@
         538.32,
         611.88
       ],
-      "assetSHA": "e6aef6d408af35bdfbf334db9cba9d30019d6265702d9ce57195721903495432",
+      "assetSHA": "8417cc479fa4e8125fe5a40420af65933c0b656d511e82b1c5e57a96fa59d7dc",
       "width": 786,
       "height": 430,
       "labels": [
@@ -167,7 +167,8 @@
           ],
           "mode": "flat-background"
         }
-      ]
+      ],
+      "sourceExtractedAssetSHA": "e6aef6d408af35bdfbf334db9cba9d30019d6265702d9ce57195721903495432"
     },
     {
       "edition": "288d7fb5a12303647d36b8100f719010ce415eb258279bc975275d7723ef76b3",
@@ -180,7 +181,7 @@
         538.32,
         336.41999999999996
       ],
-      "assetSHA": "aa72e26e6af7b4aa1449de87763b8a6f1cd28969c688636f542cb876f7c044e9",
+      "assetSHA": "30e32df1822e9bbde02134af0061d742a3cd1f9315938eb5461dd8c4a370bbf3",
       "width": 769,
       "height": 427,
       "labels": [
@@ -256,7 +257,8 @@
           ],
           "mode": "flat-background"
         }
-      ]
+      ],
+      "sourceExtractedAssetSHA": "aa72e26e6af7b4aa1449de87763b8a6f1cd28969c688636f542cb876f7c044e9"
     }
   ]
 }

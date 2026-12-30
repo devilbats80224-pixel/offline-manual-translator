@@ -295,6 +295,16 @@ function exactParallelTwistPull(source,target){
  const a=[...source.matchAll(/\b(?:continue\s+to\s+)?twist\s+while\s+pulling\b/giu)],b=[...target.matchAll(/(?:一邊|一面)(?:持續)?(?:轉動|旋轉)[、，,]\s*(?:一邊|一面)(?:來回)?(?:抽動|拉動)/gu)];
  return a.length===1&&b.length===1&&[...source.matchAll(/\bwhile\b/giu)].length===1&&(!/\bin\s+and\s+out\b/iu.test(source)||/(?:來回|進出)/u.test(b[0][0]))&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
 }
+// A measured equipment recovery outcome can explicitly require no chamber
+// conditioning. Unlike an instruction to not use a component, the source
+// uses a noun phrase; require the independently meaningful same negative
+// role, not any occurrence of the English word "no".
+function exactNoRecoveryConditioning(source,target){
+ const cue=/\brecovery\s+time\b/iu.test(source)&&/\b(?:particles?|wafer|chamber|machine|tool|equipment)\b/iu.test(source),a=[...source.matchAll(/\bno\s+(?:chamber\s+)?conditioning\b/giu)];
+ if(!cue||!a.length)return 0;
+ if(a.length!==1||[...target.matchAll(/(?:無須|無需|不必)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/gu)].length!==1||/(?:必須|需要|須先)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/u.test(target.replace(/(?:無須|無需|不必)(?:進行)?(?:腔室|設備)(?:預處理|調理|預調理)/gu,'')))return -1;
+ return 1;
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -307,7 +317,8 @@ export function conditionScreen(source,target){
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
+ const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning,targetCount=operationalPolarity(target,true)+aliases;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic

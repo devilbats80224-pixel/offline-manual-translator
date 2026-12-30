@@ -33,6 +33,12 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  assert.ok(!initial.includes(frameBytes),'large preview catalogue must not decode at module bootstrap');
  assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');
  const known=p[0];assert.ok(read({sha:known.rawSHA,bytes:known.rawBytes,recipe:buildRecipe}));assert.equal(lengths.filter(n=>n===frameBytes).length,1,'exact retained match decodes frame catalogue once');
+ // Real compiled current recipe must bind source-derived frames without
+ // changing their separately authenticated capture recipes or original edition.
+ for(const [id,expected] of [['foamtec-04',[1,2,3,4,5,6,7,8,9,10,11]],['tel-oxs-appnote',[2,3,4,5,6,7]]]){
+  const doc=p.find(x=>x.id===id),value=read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:buildRecipe});assert.deepEqual(Array.from(value.completedFramePages??[]),expected);
+  assert.equal(read({sha:doc.rawSHA,bytes:doc.rawBytes,recipe:'0'.repeat(64)}),null);
+ }
  const first=f();assert.equal(f(),first,'the installed array identity must be stable');assert.equal(lengths.filter(n=>n===frameBytes).length,1);
  const actual=JSON.parse(JSON.stringify({p,f:first}));let pages=0;
  for(let i=0;i<packs.length;i++){

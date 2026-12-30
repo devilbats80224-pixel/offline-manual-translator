@@ -10,6 +10,7 @@ import {PDFDocument,PDFName,PDFDict,PDFRawStream,decodePDFRawStream} from 'pdf-l
 import {createCanvas,loadImage} from '@napi-rs/canvas';
 import {getDocument,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {validateCompletedVisualFrameRecord} from '../src/reviewed-results-pack.mjs';
+import {readRetainedGraphicSearchRows} from '../src/retained-graphic-search.mjs';
 import {installPublisherInferenceWitness} from './publisher-inference-witness.mjs';
 const H=x=>createHash('sha256').update(x).digest('hex'),N=PDFName.of;
 const norm=x=>String(x??'').replace(/\s+/gu,'').normalize('NFC');
@@ -111,14 +112,16 @@ try{
   need(w===f.width&&h===f.height&&rgb.length===w*h*3,'exact embedded RGB geometry',{page:f.page});
   const a=await pngPixels(Buffer.from(f.after,'base64'),w,h);let changed=0;for(let i=0,j=0;i<a.length;i+=4,j+=3)if(a[i]!==rgb[j]||a[i+1]!==rgb[j+1]||a[i+2]!==rgb[j+2]||a[i+3]!==255)changed++;
   need(changed===0,'download embedded RGB drift',{page:f.page,changed});
-  rowCount+=verifyExactSearchCarrier(p,f.rows,f.page);const selected=await doc.getPage(f.page),items=(await selected.getTextContent()).items.map(x=>x.str??''),joint=norm(items.join(' '));
-  const missing=f.rows.filter(r=>!joint.includes(norm(r.translation))).map(r=>r.rowId),replacedOld=f.rows.filter(r=>norm(r.source)!==norm(r.translation)&&norm(r.source).length>=10&&joint.includes(norm(r.source))).map(r=>r.rowId),literals=f.rows.filter(r=>r.source===r.translation);
+  const graphic=readRetainedGraphicSearchRows({pack,frame:f,image:pack.images[f.page-1],bodyRows:f.rows,sourceDerivedProofSHA:pack.sourceWordmarkCaptionReview?.page===f.page?pack.sourceWordmarkCaptionReview.captionEvidenceSHA:undefined}),searchRows=[...f.rows,...graphic];
+  need(graphic.length===(f.page===1?3:0),'exact actual graphic caption search rows',{page:f.page,actual:graphic.length});
+  rowCount+=verifyExactSearchCarrier(p,searchRows,f.page);const selected=await doc.getPage(f.page),items=(await selected.getTextContent()).items.map(x=>x.str??''),joint=norm(items.join(' '));
+  const missing=searchRows.filter(r=>!joint.includes(norm(r.translation))).map(r=>r.rowId),replacedOld=searchRows.filter(r=>norm(r.source)!==norm(r.translation)&&norm(r.source).length>=10&&joint.includes(norm(r.source))).map(r=>r.rowId),literals=f.rows.filter(r=>r.source===r.translation);
   need(!missing.length&&!replacedOld.length,'reopened searchable target or old source mismatch',{page:f.page,missing,replacedOld});
   literalCount+=literals.length;
   if(f.page===5){const step=f.rows.find(r=>r.rowId===8);need(step&&H(step.translation)==='bf118b7e9964bf3c31dd69aa4d8f7a5c9e978817ea69db94c2b81ab516b0a322'&&joint.includes(norm(step.translation))&&!/FinallyUtilizeanN2gun/iu.test(joint)&&f.rows.some(r=>r.rowId===20&&r.source==='RPS'&&r.translation==='RPS'),'exact Step9 draft and two retained RPS literals');}
-  const record={page:f.page,pixels:w*h,changed,rows:f.rows.length,literals:literals.length,textSHA:H(items.join(' '))};receipt.pages.push(record);mark('exact-archived-output-page',record);
+  const record={page:f.page,pixels:w*h,changed,rows:searchRows.length,literals:literals.length,textSHA:H(items.join(' '))};receipt.pages.push(record);mark('exact-archived-output-page',record);
  }
- need(rowCount===112&&literalCount===9,'reopened total searchable rows and literals',{expectedRows:112,actualRows:rowCount,expectedLiterals:9,actualLiterals:literalCount});
+ need(rowCount===115&&literalCount===9,'reopened total searchable rows and literals',{expectedRows:115,actualRows:rowCount,expectedLiterals:9,actualLiterals:literalCount});
  receipt.pass=true;mark('cold-six-archive-pass',{pages:6,rows:rowCount,literals:literalCount,readyMs:receipt.readyMs,previewMs:receipt.previewMs,saveMs:receipt.saveMs,model:0,ocr:0,outward:0,nativeEditable:false,saveVerified:false});
 }catch(e){console.error(JSON.stringify({stage,firstFailure:failure??{code:e.name},pass:false,outward:outward.length,pageErrors:pageErrors.length}));process.exitCode=1;}
 finally{if(task)await task.destroy();if(context)await context.close();if(browser)await browser.close();}

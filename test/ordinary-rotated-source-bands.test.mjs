@@ -11,3 +11,12 @@ test('no target when all true backing is occupied, or only one source band remai
  assert.equal(fitRotatedOrdinarySourceBands({...args,base:new Uint8ClampedArray(W*H*4)}),null);
  assert.equal(fitRotatedOrdinarySourceBands({...args,r:{...r,supports:[r.supports[0]]}}),null);
 });
+
+test('same-line registered mark remains between exact Latin brand and translated noun',()=>{
+ const W=400,H=100,q=[10,15,390,85],mark=[205,15,240,85],r={supports:[[10,15,205,85],[240,15,390,85]],target:'AMAT Centura 腔室',literalAnchors:[{text:'Centura',mark:'®*',box:mark,bandBox:[80,15,205,85]}]},got=fitRotatedOrdinarySourceBands({...args,W,H,q,r,hard:[mark],base:new Uint8ClampedArray(W*H*4).fill(255),nominal:40,min:12,forbidden:(x,y)=>contains(mark,x,y)});
+ assert.ok(got);assert.deepEqual(got.texts,['AMAT Centura','腔室']);assert.ok(got.boxes[0][2]<=mark[0]);assert.ok(got.boxes[1][0]>=mark[2]);assert.equal(fitRotatedOrdinarySourceBands({...args,W,H,q,r:{...r,literalAnchors:[{...r.literalAnchors[0],text:'Different'}]},hard:[mark],base:new Uint8ClampedArray(W*H*4).fill(255),nominal:40,min:12,forbidden:(x,y)=>contains(mark,x,y)}),null);
+});
+test('actual authored hyphen split retains the complete Latin token and binds the next word to its original trademark band',()=>{
+ const W=180,H=170,q=[10,10,170,160],mark=[100,75,130,105],r={supports:[[10,10,170,40],[10,42,170,72],[10,75,100,105],[10,108,170,138],[10,140,170,160]],target:'原先以 Scotch-Brite 清潔',literalAnchors:[{text:'Brite',mark:'™',box:mark,bandBox:[10,75,100,105],splitPrefix:'Scotch-',splitBand:[10,42,170,72]}]};
+ const got=fitRotatedOrdinarySourceBands({...args,W,H,q,r,hard:[mark],base:new Uint8ClampedArray(W*H*4).fill(255),nominal:24,min:10,forbidden:(x,y)=>contains(mark,x,y)});assert.ok(got);assert.ok(got.texts.includes('Scotch-'));const i=got.texts.indexOf('Brite');assert.ok(i>=0);assert.ok(got.boxes[i][1]>=75&&got.boxes[i][3]<=105&&got.boxes[i][2]<=100);assert.equal(got.texts.join('').replace(/\s/gu,''),r.target.replace(/\s/gu,''));
+});

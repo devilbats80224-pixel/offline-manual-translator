@@ -27,7 +27,7 @@ const same=(a,b)=>boxOK(a)&&boxOK(b)&&a.every((v,i)=>Math.abs(v-b[i])<.001);
 export const adjacentWordmarkDimensions=(w,h)=>records.some(r=>r.width===w&&r.height===h);
 // Same already parsed immutable PDF: exact named original image stream,
 // separately from the display decoder's RGB rounding.
-export async function readAdjacentRawImageIdentity({source,page,placement,rawImage,raster,current,expectedMaskSHA=null}={}){
+export async function readAdjacentRawImageIdentity({source,page,placement,rawImage,raster,current,expectedMaskSHA=null,expectedOpaqueFlateSHA=null}={}){
  try{
   if(!(source instanceof ArrayBuffer)||!Number.isSafeInteger(page)||page<1||!current?.()||!boxOK(placement?.anchor)||!Array.isArray(raster)||raster.filter(q=>same(q,placement.anchor)).length!==1||rawImage?.width!==placement.width||rawImage?.height!==placement.height)return null;
   const id=String(rawImage.ref??'').match(/^(\d+)R(?:(\d+))?$/u);if(!id)return null;
@@ -37,7 +37,7 @@ export async function readAdjacentRawImageIdentity({source,page,placement,rawIma
   const x=doc.getPage(page-1).node.Resources()?.lookup(N('XObject'));
   if(!(x instanceof PDFDict)||x.keys().filter(k=>String(x.get(k))===String(ref)).length!==1)return null;
   const image=doc.context.lookup(ref),num=k=>Number(String(image?.dict.get(N(k))));
-  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||String(image.dict.get(N('Filter')))!=='/DCTDecode'||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('Mask')))return null;
+  if(!(image instanceof PDFRawStream)||String(image.dict.get(N('Subtype')))!=='/Image'||(String(image.dict.get(N('Filter')))!=='/DCTDecode'&&!(String(image.dict.get(N('Filter')))==='/FlateDecode'&&/^[a-f0-9]{64}$/u.test(expectedOpaqueFlateSHA??'')&&!image.dict.has(N('SMask'))))||num('Width')!==placement.width||num('Height')!==placement.height||num('BitsPerComponent')!==8||image.dict.has(N('Mask')))return null;
   // An exact adjacent-only source note may preserve an original masked
   // photograph. No image replacement is involved; require the separately
   // pinned immutable alpha stream, not a relaxed opacity assumption.
@@ -48,7 +48,7 @@ export async function readAdjacentRawImageIdentity({source,page,placement,rawIma
    if(!(mask instanceof PDFRawStream)||String(mask.dict.get(N('Subtype')))!=='/Image'||String(mask.dict.get(N('ColorSpace')))!=='/DeviceGray'||String(mask.dict.get(N('Filter')))!=='/FlateDecode'||mnum('Width')!==placement.width||mnum('Height')!==placement.height||mnum('BitsPerComponent')!==8||mask.dict.has(N('SMask'))||mask.dict.has(N('Mask')))return null;
    maskSHA=await hash(mask.getContents());if(maskSHA!==expectedMaskSHA)return null;
   }else if(expectedMaskSHA!==null)return null;
-  const assetSHA=await hash(image.getContents());return current()?Object.freeze({assetSHA,maskSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:placement.operatorIndex,width:placement.width,height:placement.height}):null;
+  const assetSHA=await hash(image.getContents());if(expectedOpaqueFlateSHA!==null&&assetSHA!==expectedOpaqueFlateSHA)return null;return current()?Object.freeze({assetSHA,maskSHA,anchor:Object.freeze(placement.anchor.slice()),operatorIndex:placement.operatorIndex,width:placement.width,height:placement.height}):null;
  }catch{return null;}
 }
 export async function bindAdjacentWordmarkArtwork({source,page,placement,rawImage,raster,occupied,current}={}){
@@ -103,12 +103,16 @@ export function planAdjacentWordmarkCaption({proof,occupied,pageBounds,measure}=
   // original artwork or borrowing arbitrary full-page whitespace.
   const candidates=preferred?[preferred]:[],w=r-l,h=45,minX=pageBounds[0]+8,maxX=pageBounds[2]-8,midY=(b+t)/2;
   if(!preferred&&boxOK(proof.anchor)&&w>=95&&t-b>=h&&l>=pageBounds[0]&&r<=pageBounds[2]&&b>=pageBounds[1]&&t<=pageBounds[3]&&occupied.some(q=>same(q,proof.anchor))){
-   for(const gap of [4,8,12,16,20])for(const side of [1,-1]){
-    const right=side===1?Math.min(maxX,r+gap+w):l-gap,left=side===1?r+gap:Math.max(minX,l-gap-w),box=[left,midY-h/2,right,midY+h/2];
+   for(const gap of [4,8,12,16,20])for(const side of [1,-1])for(const offset of [0,-4,4,-8,8,-12,12].filter(v=>Math.abs(v)<=(t-b)/4)){
+    const right=side===1?Math.min(maxX,r+gap+w):l-gap,left=side===1?r+gap:Math.max(minX,l-gap-w),box=[left,midY+offset-h/2,right,midY+offset+h/2];
     if(right-left<95||left<minX||right>maxX||box[1]<pageBounds[1]+8||box[3]>pageBounds[3]-8||occupied.some(q=>Math.min(box[2],q[2])>Math.max(box[0],q[0])&&Math.min(box[3],q[3])>Math.max(box[1],q[1])))continue;
     candidates.push(box);
    }
   }
+  // Some source pages have a second trademark footer immediately beside
+  // their logo. Try the same-size immediately above neighbor last, never
+  // move an original mark or choose a disconnected whitespace region.
+  if(!preferred&&boxOK(proof.anchor)){const box=[l,t+4,r,t+4+h];if(box[0]>=pageBounds[0]+8&&box[2]<=pageBounds[2]-8&&box[1]>=pageBounds[1]+8&&box[3]<=pageBounds[3]-8&&!occupied.some(q=>Math.min(box[2],q[2])>Math.max(box[0],q[0])&&Math.min(box[3],q[3])>Math.max(box[1],q[1])))candidates.push(box);}
   for(const box of candidates){
    const w=box[2]-box[0],h=box[3]-box[1],lineHeight=h/proof.rows.length;
    for(const size of [12,11,10,9]){

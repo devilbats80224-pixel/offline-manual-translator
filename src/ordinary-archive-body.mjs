@@ -33,13 +33,13 @@ export function ordinaryArchiveFrameRowMatches(body,row){
 // flag, ordered source-member digest and exact merged target. History does
 // not store raw body lines; the frame's complete group source is checked
 // against all individual source lengths/digests before use.
-export function projectOrdinaryArchiveBody(raw,projection){
+function projectArchiveBody(raw,projection,groupLimit){
  try{
   if(!Array.isArray(projection)||!projection.length||projection.length>128||!Array.isArray(raw?.result)||!Array.isArray(raw?.unresolved)||raw.result.length!==raw.unresolved.length)return null;
   const result=raw.result.slice(),unresolved=raw.unresolved.slice(),seen=new Set(),groups=[];
   for(const r of projection){
    if(r?.kind===groupKind){
-    if(!exactKeys(r,['kind','ordinals','sourceSHA','targetSHA','target','members'])||!Array.isArray(r.ordinals)||r.ordinals.length<2||r.ordinals.length>6||!Array.isArray(r.members)||r.members.length!==r.ordinals.length||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||r.target.length>8000||!/\p{Script=Han}/u.test(r.target)||sha(r.target)!==r.targetSHA)return null;
+    if(!exactKeys(r,['kind','ordinals','sourceSHA','targetSHA','target','members'])||!Array.isArray(r.ordinals)||r.ordinals.length<2||r.ordinals.length>groupLimit||!Array.isArray(r.members)||r.members.length!==r.ordinals.length||!digest(r.sourceSHA)||!digest(r.targetSHA)||typeof r.target!=='string'||r.target.length>8000||!/\p{Script=Han}/u.test(r.target)||sha(r.target)!==r.targetSHA)return null;
     if(r.ordinals.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=result.length||seen.has(n)||i&&n!==r.ordinals[i-1]+1)||!r.members.some(m=>m?.unresolved===true))return null;
     for(const [i,m] of r.members.entries()){
      const n=r.ordinals[i];if(!exactKeys(m,['ordinal','sourceSHA','sourceLength','resultSHA','unresolved'])||m.ordinal!==n||!digest(m.sourceSHA)||!Number.isSafeInteger(m.sourceLength)||m.sourceLength<1||m.sourceLength>500000||!digest(m.resultSHA)||typeof m.unresolved!=='boolean'||raw.unresolved[n]!==m.unresolved||typeof raw.result[n]!=='string'||sha(raw.result[n])!==m.resultSHA||Array.isArray(raw.lines)&&(typeof raw.lines[n]!=='string'||raw.lines[n].length!==m.sourceLength||sha(raw.lines[n])!==m.sourceSHA))return null;
@@ -60,6 +60,12 @@ export function projectOrdinaryArchiveBody(raw,projection){
   return effective;
  }catch{return null;}
 }
+// Installed retained archive uses the identical private reading marker, but
+// its independently pinned legacy groups may span more than six physical
+// extraction fragments. The public frame reader separately authenticates every
+// group, target, source image and search box; this helper grants no authority.
+export function projectOrdinaryArchiveBody(raw,projection){return projectArchiveBody(raw,projection,6);}
+export function projectExactRetainedArchiveBody(raw,projection){return projectArchiveBody(raw,projection,64);}
 export function captureOrdinaryArchiveBody({doc,page,body,readings,terms=null,blocked,current}={}){
  try{
   const section=doc?.sections?.[page-1],edition=doc?.fileDigest;

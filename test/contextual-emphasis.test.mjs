@@ -150,3 +150,11 @@ test('Fo27 current complete metal etch chamber reading keeps the exact source em
  assert.equal(contextualEmphasisMapper(source,target.replace('不得','可以'),context)('SCRUB – WIPE – RINSE'),null);
  assert.equal(contextualEmphasisMapper(source,target,{...context,nativePageLines:[]})('SCRUB – WIPE – RINSE'),null);
 });
+
+test('current complete duration reading emphasizes the same exact numeric value in Chinese, never the superseded English unit',()=>{
+ const source='2.5 HOURS, Foamtec PM Kit with DI water',target='2.5 小時，使用豐美國際保養套件搭配去離子水。',context={nativePageLines:[source]};
+ assert.equal(contextualEmphasisMapper(source,target,context)('2.5 HOURS'),'2.5 小時');
+ assert.equal(contextualEmphasisMapper(source,target.replace('2.5','3.5'),context)('2.5 HOURS'),null);
+ assert.equal(contextualEmphasisMapper(source,target,{nativePageLines:[]})('2.5 HOURS'),null);
+ assert.equal(contextualEmphasisMapper(source,target.replace('小時','分鐘'),context)('2.5 HOURS'),null);
+});

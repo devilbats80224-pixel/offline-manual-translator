@@ -27,3 +27,13 @@ test('independent actual native output search catches silently untranslated page
  assert.equal(mixedFrameRetainsNativeReadings({page:1,rows:[{source:'native',translation:'原生'},{source:'other',translation:'其他中文'}]},nativeLayout,covers),true);
  covers[1].text='甲乙';assert.deepEqual(mixedNativeOutputIncompletePages({nativeText:covers,body,images,layout:nativeLayout}),[1,2,4,6]);
 });
+
+test('native export can bypass only genuinely captured complete ordinary pages and requires their exact final visual replacement',async()=>{
+ const {readFile}=await import('node:fs/promises'),{ordinaryVisualPageComplete}=await import('../src/ordinary-visual-completion.mjs');
+ const code=await readFile(new URL('../src/pdf-preview-scope.mjs',import.meta.url),'utf8'),a=code.indexOf('const ordinaryMixedNativeReuses='),b=code.indexOf('const visualDraftDigest=',a);assert.ok(a>=0&&b>a,'private mixed reuse token must exist');
+ const doc={fileDigest:'a'.repeat(64),sections:[{p:1},{p:2},{p:3}]},job={doc,sections:Array.from({length:3},()=>({lines:['Source'],result:['中文'],unresolved:[false]})),imageSections:Array.from({length:3},()=>({lines:[],result:[],unresolved:[]}))};let live=true;const reservation={},guard={},leases=new WeakMap([[reservation,{doc,job,reservation:guard,current:()=>live,drained:()=>true}]]),frames=new WeakSet();
+ const api=new Function('draftSaveLeases','savePreviewReservation','activePreviewExports','isCapturedVisualDraftFrame','ordinaryVisualPageComplete',code.slice(a,b).replace(/\bexport /gu,'')+'return {captureOrdinaryMixedNativeReuse,readOrdinaryMixedNativeReuse};')(leases,guard,new Set(),f=>frames.has(f),ordinaryVisualPageComplete);
+ const row={rowId:0,source:'Source',translation:'中文',boxes:[[0,0,20,20]]},make=page=>Object.freeze({page,sourceSHA:doc.fileDigest,current:()=>true,rows:[row],layout:[],overflow:[],saveVerified:false}),f1=make(1),f2=make(2),f3=make(3);frames.add(f1);frames.add(f2); // f3 not actually captured
+ const reuse=api.captureOrdinaryMixedNativeReuse({job,reservation,frames:[f1,f2,f3],protectedSourcePages:[1],current:()=>live});assert.deepEqual(reuse.pages,[2]);assert.equal(api.readOrdinaryMixedNativeReuse(reuse.token,{doc}).pages[0],2);assert.equal(reuse.pageCurrent(1),false);assert.equal(reuse.pageCurrent(2),true);assert.equal(api.readOrdinaryMixedNativeReuse({}, {doc}),null);assert.equal(api.readOrdinaryMixedNativeReuse(reuse.token,{doc:{...doc}}),null);
+ job.sections[1].result[0]='不同';assert.equal(reuse.pageCurrent(2),false);assert.equal(api.readOrdinaryMixedNativeReuse(reuse.token,{doc}),null);job.sections[1].result[0]='中文';assert.equal(api.readOrdinaryMixedNativeReuse(reuse.token,{doc}),null);
+});

@@ -48,7 +48,7 @@ try{
  const remove=()=>p.locator('.remove').first().click();
  const pixels=async()=>{
   await p.locator('#pdf-compare-page').selectOption('2');
-  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="2"]').waitFor({timeout:15000});
+  await p.locator('#pdf-compare-stage[data-ready="true"][data-page="2"][data-images-ready="true"]:not([data-updating="true"])').waitFor({timeout:15000});
   return p.evaluate(()=>['#pdf-compare-before','#pdf-compare-after'].map(id=>document.querySelector(id).toDataURL()));
  };
  await open(await fixture('cold'));
@@ -67,8 +67,8 @@ try{
  await open(await fixture('wrong-context',{manual:true}));
  await expect(p.locator('#results')).not.toContainText(expected);
  const wrong=await pixels();
- assert.equal(wrong[0],cold[0],'wrong context keeps exactly the same page two');
- assert.equal(wrong[1],wrong[0],'manual scope may not inherit verified control paint from unchanged page');
+ assert.ok(wrong[0]===cold[0],'wrong context keeps exactly the same page two');
+ assert.ok(wrong[1]===wrong[0],'manual scope may not inherit verified control paint from unchanged page');
  await remove();
  await open(await fixture('typo-stranger',{typo:true}));
  await expect(p.locator('#results')).not.toContainText(expected);

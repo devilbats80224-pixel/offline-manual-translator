@@ -15,7 +15,7 @@ const frameDirs=inputs.filter(x=>!x.startsWith('--frame=')),explicitFrames=new M
 for(const arg of inputs.filter(x=>x.startsWith('--frame='))){const value=await readFile(arg.slice(8));explicitFrames.set(H(value),value);}
 const replay=frameDirs.length>0||explicitFrames.size>0;
 async function frame(sha){if(explicitFrames.has(sha))return explicitFrames.get(sha);for(const d of frameDirs){try{return await readFile(join(d,sha+'.png'));}catch(e){if(e.code!=='ENOENT')throw e;}}throw Error('exact retained frame missing '+sha);}
-const expected=[['foamtec-28',2,2,[]],['foamtec-28',5,1,[]],['foamtec-21',2,23,[9]],['foamtec-21',5,16,[13,15]],['foamtec-27',5,4,[]],['foamtec-27',7,6,[0,1,2,3]],['foamtec-18',3,4,[6]],['foamtec-18',4,4,[0,1,2]]];
+const expected=[['foamtec-28',2,2,[]],['foamtec-28',5,1,[]],['foamtec-21',2,23,[9]],['foamtec-21',5,16,[13,15]],['foamtec-27',5,4,[]],['foamtec-27',7,6,[]],['foamtec-18',3,4,[6]],['foamtec-18',4,4,[]]];
 assert.deepEqual(review.entries.map(e=>[e.id,e.page,e.objects.length,e.semanticHeldBodyOrdinals]),expected);
 const records=[];
 for(const id of new Set(review.entries.map(e=>e.id))){

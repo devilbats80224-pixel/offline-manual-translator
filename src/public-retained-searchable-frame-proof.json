@@ -1,0 +1,2980 @@
+[
+  {
+    "schema": "exact-retained-searchable-visual-archive-v1",
+    "edition": "d321224692b53902043c190366a761ac219177a4acf0c178db9c4462c36efc9c",
+    "rawBytes": 901876,
+    "recipe": "15278c4a3e10711e37f0774093e93a07c01f3649f590b43477c9f81a5404e97a",
+    "sourceCaptureSHA": "5d8314e9127f514be32d2436722bfee8cab9ac4fb75c7948eaac81e136b38678",
+    "nativeSkeletonSHA": "b7d6c35be18487f5ce9058a392d813e7691e043ee21e603a27d41bed7c9536d3",
+    "basePackageSHA": "5577448ea0b2106ff19942fa1a8c2f797bdf955045b376dc51cb9b2584037bb0",
+    "sourceProofSHA": "10920ea36f7362679b55a39749c0b08c7cb2bc875a3862d347c652efd0c7ee01",
+    "sourceCandidate": "98cda76db9621e5a35d26b3f8db7048cd23647b3",
+    "sourceOnly": true,
+    "automaticStore": false,
+    "paintAuthority": false,
+    "saveAuthority": false,
+    "pages": [
+      {
+        "page": 1,
+        "beforeSHA": "fa42d650e6c3b266a6a39fdd2d531683e213d67a70317c4e8f1e7ba68ae4e292",
+        "afterSHA": "34d4034a5194f913c46823708f05f04268cb7b4930f72cb60f3a70253a573abb",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "source": "AMAT Centura chamber before wet clean.",
+            "target": "AMAT Centura 腔室濕式清潔前。",
+            "boxes": [
+              [
+                111,
+                305,
+                178,
+                324
+              ],
+              [
+                86,
+                337,
+                180,
+                356
+              ],
+              [
+                92,
+                399,
+                196,
+                425
+              ],
+              [
+                92,
+                432,
+                187,
+                458
+              ]
+            ],
+            "ink": [
+              [
+                743,
+                519
+              ],
+              [
+                970,
+                626
+              ],
+              [
+                1661,
+                1108
+              ],
+              [
+                1339,
+                906
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            784,
+            378,
+            851
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "8025aaf5626235c0701d3210684d6b6dc06160d0e639b1c67e490596a9491bbb",
+            "rect": [
+              245,
+              218,
+              966,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b94591d290650515a3c5069620cf139f4204ecee943678851498f92a547e4a68",
+            "rect": [
+              245,
+              286,
+              966,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "643e981b9bd4b9114c06f793351ef8348493ed6a57a1b73e6fc3bd7fbda39959",
+            "rect": [
+              245,
+              402,
+              966,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b9c8f20c16534b1d0826489c8045a786fe97299f6cda9e9e6ce15e2b486b7cb2",
+            "rect": [
+              245,
+              519,
+              966,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ed977269851bd235a6b96d0e95e28f887ac53e12ae4c67453f63ad4001ead350",
+            "rect": [
+              245,
+              636,
+              966,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "87fff9b50953e86f4f00c26b86fdb70d054c36edae0b53925c5694ba112c77c6",
+            "rect": [
+              245,
+              753,
+              966,
+              759
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "90d441c7ac8781a5c7378f535c6f5f903f2a998765785a6afcb23b45d8587ebb"
+        ],
+        "oldBodySHA": "2be03b1be3d95d06ee81beded3bbb64895fbce1cb0c7a9a5cf0c1e5a290139fa",
+        "oldImageSHA": "f0beec88e12aeea3fc8aa7a036dead21af49e37d51ed871174f5632631bf2269"
+      },
+      {
+        "page": 2,
+        "beforeSHA": "c1d34fd0138f6fe13473f982e597ce23ce0008f1700b2f552734fb1df97b62c9",
+        "afterSHA": "94fbb726dfbc53cfc7f1aeb76eb3d46e5020500aaea9a01cadcaa5c67ed41dba",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "source": "AMAT Centura chamber after wet clean.",
+            "target": "AMAT Centura 腔室濕式清潔後。",
+            "boxes": [
+              [
+                108,
+                305,
+                171,
+                323
+              ],
+              [
+                87,
+                337,
+                176,
+                355
+              ],
+              [
+                90,
+                367,
+                188,
+                391
+              ],
+              [
+                91,
+                400,
+                181,
+                424
+              ]
+            ],
+            "ink": [
+              [
+                741,
+                452
+              ],
+              [
+                706,
+                562
+              ],
+              [
+                1505,
+                1001
+              ],
+              [
+                1314,
+                835
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              8
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "352793eec9cda5cff826f5a67f18498e994e73ba18bd66d67377ebc43d1c5768",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "351df6733f7738f170392412e277f1734c87ccc9e1f1a96c3ec0ed465118ff52",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b48dc25ad2de4b31732ebcf1b25fc99e6c026b9e77463359e34c73d1051e7311",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b857290bf7c75709577cd088c16c89d2f3bc2aeac745e52933819f36fa8afa0c",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "2fc6d4bfd9ca06fb2925e77d210c07ae4ca8ec958ed25b2b6257ea3b97e43198",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "0d2db89f7e269f02db21410af08a9c46d95ac779748adbd2c2751e4135b14f7c",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "adc88b745ff94fdbbc13e30c3d448e82b3b5481a7841e35b876f2478e19e51fc",
+          "6efbef8894ee8043c3709fe0089900ec268eba609e43bb394fc5c0341c21e247"
+        ],
+        "oldBodySHA": "ad7d0c6d4f314a9556758818402af207efb166951c8718534b3046bec75b37a6",
+        "oldImageSHA": "caa609db1c3167311dbfca9dfb7eafb750883bc723ccb0c8c4d6231c0ec91e9e"
+      },
+      {
+        "page": 3,
+        "beforeSHA": "20dce1e1048b9807a680fe7cb58ec3d80c35dcb661dcd3fa2ce18732691d167e",
+        "afterSHA": "737265b56af6f55a83b72547282c4f98c78411fffc2193019e398ef3cb0ee6b8",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10
+            ],
+            "source": "Half of chamber is cleaned using current method. Red Scotch-Brite and Anticon Gold wipers.",
+            "target": "使用現行方法清潔一半腔室，耗材為紅色 Scotch-Brite 清潔用品及 Anticon Gold 擦拭布。",
+            "boxes": [
+              [
+                66,
+                291,
+                186,
+                322
+              ],
+              [
+                67,
+                328,
+                186,
+                359
+              ],
+              [
+                67,
+                365,
+                186,
+                396
+              ],
+              [
+                78,
+                402,
+                186,
+                433
+              ],
+              [
+                67,
+                439,
+                210,
+                469
+              ],
+              [
+                68,
+                476,
+                200,
+                507
+              ],
+              [
+                67,
+                514,
+                213,
+                544
+              ],
+              [
+                68,
+                552,
+                210,
+                577
+              ],
+              [
+                67,
+                587,
+                203,
+                618
+              ]
+            ],
+            "ink": [
+              [
+                1952,
+                1404
+              ],
+              [
+                1952,
+                1350
+              ],
+              [
+                1426,
+                1102
+              ],
+              [
+                1532,
+                1131
+              ],
+              [
+                1787,
+                1273
+              ],
+              [
+                1910,
+                1157
+              ],
+              [
+                2396,
+                1614
+              ],
+              [
+                1597,
+                1119
+              ],
+              [
+                1807,
+                1351
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              11
+            ],
+            "source": "Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                254,
+                865,
+                679,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6074,
+                3722
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              12,
+              13,
+              14,
+              15,
+              16
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "b8389d03c5131c8ef4cc9b9036e1fe3095cb81d4990b49a001b0034f9aac9e36",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "6d72b282a23922cb25d69a097ded035d41fb9b4c7387b286db4fa20bb5afaddf",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "859935490c4405e981fa3f7394be182aeaf1486cca09605ac736ec67248d00af",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "7ccbc246b9c1fb9e5a555352fd2872dc446c214a849dd266f2acd1d5a2e351ad",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "8e3e2b1642673f134a2ec2541c1f718e5d9aa1dc4474d397376d5888211ed57f",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "02ac21ce2ffe9794a6b23827435fff50e7ac1a610acfb227fd3d15f484939e12",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "f6c47ac34c7dbf31e89aaf333c1771d0044510c67f5a4994409594467c5b7e15"
+        ],
+        "oldBodySHA": "99de2f34a09a11e470883f720c6693467915ebeb1a7af84106983b7619b7df6a",
+        "oldImageSHA": "68e041b16360810c3051365642e55870e914ac78fabb63c847a76851e4aea12f"
+      },
+      {
+        "page": 4,
+        "beforeSHA": "00cbddc4f3762bd4d2ee73e8aac84afad930eabe643779e8077429f6488fe2c7",
+        "afterSHA": "cb3482845cb31bf326a6a5fd45b32930db91ec91709088fb7b76cb594cfd52fa",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "source": "Amount of waste produced from wet cleaning half of chamber.",
+            "target": "濕式清潔一半腔室所產生的廢棄物量。",
+            "boxes": [
+              [
+                80,
+                322,
+                199,
+                353
+              ],
+              [
+                80,
+                359,
+                199,
+                390
+              ],
+              [
+                79,
+                396,
+                199,
+                427
+              ],
+              [
+                79,
+                433,
+                199,
+                464
+              ],
+              [
+                89,
+                480,
+                99,
+                491
+              ]
+            ],
+            "ink": [
+              [
+                1980,
+                1482
+              ],
+              [
+                1737,
+                1102
+              ],
+              [
+                1941,
+                1388
+              ],
+              [
+                2174,
+                1715
+              ],
+              [
+                69,
+                58
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              9
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "b0ac55a747bbfca406af713f8f23a406c8ab6fc7a5a9b6c3f58d62d0a5f87eaa",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b16fb451301ff19bcb2fc5f47541d260f20dc58db496298a2c65e5a6df2b4eef",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "60676d77db77a53f09e34528ae7a77a07a31ab4371811b3f4f815f1c6adad048",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "dc868572846c592abb3156f09dca226491dfc397da4367500a426256b5401307",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "2e3697d3ffac76cdd064c9a813fd9d5a1b7e09a708123a9d46b5e2766e4af6c3",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "bdc11c0bfc327c296546e9529529a32cff3f715c6ccc3fd0978aa39ca5b9a157",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "870bfbd1f0c7776a41fd559e1dd55acbd5522b093af5cde761f5192c2885affd"
+        ],
+        "oldBodySHA": "276cd6c7adbe5b9a9ca2d055feb1845920278040a76bbb47788c6155d98745d3",
+        "oldImageSHA": "6f4a5af40fc1995b78d4648c9bd7811c33823368c598ed91c532e76a853a6309"
+      },
+      {
+        "page": 5,
+        "beforeSHA": "1930877f768ed3c9ec3bfb1c5512627dc661008c9a06fa01e2e94780c0015063",
+        "afterSHA": "8ed0e1ac503354bbdb8d6b17de9147fed70fd77c51f80354162851dd85eaa10e",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "source": "Half of chamber cleaned using Foamtec’s diamond grit ScrubPAD® and UltraSORB® sponge.",
+            "target": "使用 Foamtec 的鑽石研磨墊（ScrubPAD®）與 UltraSORB® 海綿清潔一半腔室。",
+            "boxes": [
+              [
+                68,
+                290,
+                220,
+                322
+              ],
+              [
+                68,
+                329,
+                215,
+                361
+              ],
+              [
+                69,
+                368,
+                214,
+                400
+              ],
+              [
+                69,
+                409,
+                211,
+                435
+              ],
+              [
+                69,
+                446,
+                211,
+                478
+              ],
+              [
+                69,
+                485,
+                205,
+                517
+              ],
+              [
+                69,
+                524,
+                195,
+                556
+              ],
+              [
+                69,
+                563,
+                185,
+                595
+              ]
+            ],
+            "ink": [
+              [
+                1997,
+                1469
+              ],
+              [
+                2281,
+                1631
+              ],
+              [
+                2113,
+                1562
+              ],
+              [
+                1739,
+                1191
+              ],
+              [
+                2066,
+                1143
+              ],
+              [
+                2156,
+                1332
+              ],
+              [
+                2037,
+                1377
+              ],
+              [
+                1877,
+                1155
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              13
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              14,
+              15,
+              16,
+              17,
+              18
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "f512ae85c3eb111b4c2499e5029743d84e68f965fb2e08ea045aea01a10221f7",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "74fe0e7a03c8fa5fb7e63a715637c7089757f10891a3e706ae697239fd749b72",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "6dd0ed51b7c9c5f4f02d54c446de8c75f406fe775199c81fcc08f7095226d8cb",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "776f775a45f900b80cbde3d0924706ff174ba05a3ae3fb47a694d26df9cba464",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ede5a541cfd173f9e6e2409991acd474bc49ab07b8774b6fa55eefb0b6bbd04f",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "e5247c140f3ae00080a27a004ab0c541de323d079db3794185458efee201fa74",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "1570163deeea4783282e93b949b8261d39ca7cfa6f8d6f06e97cd855475c3dca"
+        ],
+        "oldBodySHA": "3e1e3c4a9d54d12483349a1537ebfa8aeca9add804c9bc981e38a96e6d350e6b",
+        "oldImageSHA": "53e39ca1069585a6066bcdf0b2ae2baf5b12238abb5fb7a7e745dd595f361b58"
+      },
+      {
+        "page": 6,
+        "beforeSHA": "db872a8ccd15a429b0812c0b41837c54007f11aa7c0043a53c3b1ec16439fbd3",
+        "afterSHA": "92f4a3e287471a9b7ccb8c94ae3de68542686218dad9eeb6879aaa5f7ccfa3e8",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "source": "Amount of waste produced using Foamtec’s method of cleaning.",
+            "target": "採用 Foamtec 清潔方式所產生的廢棄物量。",
+            "boxes": [
+              [
+                83,
+                313,
+                200,
+                344
+              ],
+              [
+                85,
+                350,
+                192,
+                381
+              ],
+              [
+                84,
+                387,
+                204,
+                418
+              ],
+              [
+                83,
+                424,
+                204,
+                455
+              ],
+              [
+                84,
+                461,
+                194,
+                492
+              ]
+            ],
+            "ink": [
+              [
+                1685,
+                1163
+              ],
+              [
+                1564,
+                941
+              ],
+              [
+                1893,
+                1321
+              ],
+              [
+                1997,
+                1475
+              ],
+              [
+                1871,
+                1328
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "source": "AMAT Centura®* Chamber",
+            "target": "AMAT Centura®* 腔室",
+            "boxes": [
+              [
+                206,
+                124,
+                672,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                10574,
+                6005
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "80a3ebd51dcb25ab36e5b810b157ac04f091dfb52685f6e2cbe0bb1d20abecf2",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "a5b7213dbfd8bc4c5d539b00a4e18bc5cb717ee77917efaef3b855687484c0e4",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "34ccea6024e74ddde3f123dd553950e327283ee6fc351d20c8c3d1011630e219",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "0d28c6cfbe0f6cc9e5e22c421118ce8a1b75cd617c0598ebb9efd1c663ea6ce5",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "2c0866fb656339f5321cd05847cac596a526e8c09394fb7ea94bdf1d27b01ee0",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "2744c72247b3ff9ff657ab8778fb749ce7606ac2527e69e97c418ca6b58b5f87",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": "unreadable original photo barcode label preserved",
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "0762247fd4f7de1876c78027ab60d2294fbe658af43a74977ba6667775cde68e"
+        ],
+        "oldBodySHA": "58c0963c6f2a3c9b6cadb5acb413475d90703682719df0dcac96435e4411a500",
+        "oldImageSHA": "65a1c11beeba2758c96384c83772960ce463c0d224fec18caad4b36a8a16526f"
+      },
+      {
+        "page": 7,
+        "beforeSHA": "cba41a66d2fd500131172d86019a2ed9c2fbcd4ebeccd957784761cbfd049c52",
+        "afterSHA": "a7608a41d38074d6b9f79be01a67fa3780e568fc14e98c108a8a9653fc8db21c",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2
+            ],
+            "source": "Slit valve area before wet clean.",
+            "target": "狹縫閥區域濕式清潔前。",
+            "boxes": [
+              [
+                72,
+                318,
+                193,
+                342
+              ],
+              [
+                72,
+                348,
+                192,
+                372
+              ],
+              [
+                80,
+                386,
+                88,
+                394
+              ]
+            ],
+            "ink": [
+              [
+                1959,
+                1447
+              ],
+              [
+                1886,
+                1259
+              ],
+              [
+                52,
+                38
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              3
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "source": "AMAT Centura Chamber",
+            "target": "AMAT Centura 腔室",
+            "boxes": [
+              [
+                329,
+                128,
+                642,
+                166
+              ],
+              [
+                724,
+                124,
+                818,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                5698,
+                3731
+              ],
+              [
+                2333,
+                1912
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "6bb322c979897acfcca0c954074773a577b11392c953ab06a3c6b226a1c723e4",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "6095982008c65441333bf79b521495c8c583bfc12bb94c7f7f8b778953f055ff",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "22b6b265fefd3de6c97047571f8f5e50b586ffae6b392198988b38eb3d7ece47",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "0a78067ada6892ab0cc46c256c5ef1b665c63552c1f8892f90000204199d3f4c",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "c50e32e9e40ced6c83e1d1bb0490a5251b2134838b0cb200f66ad004e99167bd",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "95d40e590a0e64d0cbef7fe68d0ee4c82bcde613fb5b6d57ab1f5aca7d44c3be",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "7a3a30f93f22cb6703607d5ee455af03f440d5b5346d4e09d38cc00280d666d1",
+          "6cb864ea25c42130dea4d5fd7d1d80248823c3383c2d18a619bbf80b89dcc2d8"
+        ],
+        "oldBodySHA": "312e994546dcdc1186784ae154cb7e9d2d38349f4b96371f4d6a3ebc7ed57160",
+        "oldImageSHA": "9382c8504f26e7099f23707ed006c3bfccb76367e6e84421d31744483d1964df"
+      },
+      {
+        "page": 8,
+        "beforeSHA": "a8c2f01b2b3aebbb8bcdea173fd48890702934fdc938affe6b34d525e7d8c6ce",
+        "afterSHA": "0c70d401d72cf70b65ff202de1e37a307ce664a70b9e285b0070cc28571acdcf",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "source": "Slit valve area after cleaning with Foamtec products.",
+            "target": "使用 Foamtec 產品清潔後的狹縫閥區域。",
+            "boxes": [
+              [
+                92,
+                364,
+                206,
+                382
+              ],
+              [
+                96,
+                386,
+                204,
+                405
+              ],
+              [
+                92,
+                408,
+                195,
+                427
+              ]
+            ],
+            "ink": [
+              [
+                1089,
+                722
+              ],
+              [
+                1220,
+                936
+              ],
+              [
+                1173,
+                896
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              7
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              8,
+              9,
+              10,
+              11,
+              12
+            ],
+            "source": "AMAT Centura Chamber",
+            "target": "AMAT Centura 腔室",
+            "boxes": [
+              [
+                329,
+                128,
+                642,
+                166
+              ],
+              [
+                724,
+                124,
+                818,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                5698,
+                3731
+              ],
+              [
+                2333,
+                1912
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "ab830739310672acf284209be3a9b3f9daeaf6c25c07a4224c498e811edcb82b",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "f1eafa7576fd697a13b4f036117f7c1d2bf926895604b5418f9dac3625e1d545",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "c7b8580c8ba68a2c37dd98e89d39516208eef3fd6fed462d06463aa711b7a9e2",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "afb1c00ca93d11287705d88f3562b4af161dc7398a86a0f549210c2bae18fea4",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "f8c94af3daaf031c96399dc022c72718bebea563d5f3042597953a73eb0a8db4",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "4f15010abbe56404d1006033091ca9b1bea604545f0ae16f4b088a368f962359",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "7785ec3b09a668c0ed1b2f69a8fc3cb1f9e6adeb8b63f6f6dada4ffef6e66c72",
+          "8680e4eca02ee1e1f103a3a5e66dbd74022d09376e26802318b22247de804b95"
+        ],
+        "oldBodySHA": "c349028644875b5f0d819664471be35cfe1ffd17cdceef0c3b3019a3efaabb87",
+        "oldImageSHA": "b58c57f0c664617f67d401eb03c33722297a69d3957969f0515ca6755899d226"
+      },
+      {
+        "page": 9,
+        "beforeSHA": "fd9934a07686466173a39a1c3d70704268d8811b255966c00d2110a7a5286275",
+        "afterSHA": "d4ef572517db9ff1de6aece37cd085a54cfd134bdd7dd196040a168ca516dff1",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18
+            ],
+            "source": "Area cleaned with Scotch-Brite is re-cleaned using the Foamtec pads. The results are a cleaner chamber containing fewer visible particles or debris.",
+            "target": "原先以 Scotch-Brite 清潔用品清潔過的區域，再以 Foamtec 研磨墊重新清潔。結果是腔室更潔淨，可見微粒與碎屑更少。",
+            "boxes": [
+              [
+                102,
+                255,
+                180,
+                281
+              ],
+              [
+                90,
+                324,
+                179,
+                345
+              ],
+              [
+                73,
+                356,
+                129,
+                376
+              ],
+              [
+                69,
+                386,
+                199,
+                412
+              ],
+              [
+                70,
+                419,
+                199,
+                445
+              ],
+              [
+                105,
+                452,
+                174,
+                476
+              ],
+              [
+                68,
+                485,
+                202,
+                509
+              ],
+              [
+                69,
+                517,
+                199,
+                543
+              ],
+              [
+                70,
+                550,
+                199,
+                576
+              ],
+              [
+                69,
+                582,
+                199,
+                608
+              ],
+              [
+                79,
+                615,
+                199,
+                641
+              ],
+              [
+                70,
+                648,
+                199,
+                674
+              ],
+              [
+                130,
+                690,
+                139,
+                698
+              ]
+            ],
+            "ink": [
+              [
+                1056,
+                713
+              ],
+              [
+                1078,
+                562
+              ],
+              [
+                685,
+                458
+              ],
+              [
+                1989,
+                1422
+              ],
+              [
+                1977,
+                1465
+              ],
+              [
+                918,
+                508
+              ],
+              [
+                1579,
+                974
+              ],
+              [
+                2133,
+                1561
+              ],
+              [
+                1816,
+                1228
+              ],
+              [
+                2054,
+                1439
+              ],
+              [
+                1781,
+                1082
+              ],
+              [
+                1980,
+                1296
+              ],
+              [
+                58,
+                40
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              19
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                248,
+                847,
+                685,
+                872
+              ]
+            ],
+            "ink": [
+              [
+                6144,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              20
+            ],
+            "source": "*Scotch-Brite™ is a trademark of 3M",
+            "target": "* Scotch-Brite™ 是 3M 的商標。",
+            "boxes": [
+              [
+                248,
+                880,
+                592,
+                905
+              ]
+            ],
+            "ink": [
+              [
+                4213,
+                2462
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              21,
+              22,
+              23,
+              24,
+              25
+            ],
+            "source": "AMAT Centura Chamber",
+            "target": "AMAT Centura 腔室",
+            "boxes": [
+              [
+                329,
+                128,
+                642,
+                166
+              ],
+              [
+                724,
+                124,
+                818,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                5698,
+                3731
+              ],
+              [
+                2333,
+                1912
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            82,
+            744,
+            227,
+            812
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            643,
+            1104,
+            930
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            818.0838613636364,
+            227.27272727272728,
+            889.1747677272728
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "4f7564b8913b6b90e431c577d4a32098e8ae1f0a277defa51a64826bd2cbcb5f",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "e370c465423c5e22eefcdd072e7138f73de6b0eb01833b7c2070d30a5f2f8fcc",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "2df42b7738dcf4282f88b4bbca7c8cf97caf752277bf807f7c0932c0ee502d49",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "eefb3855c5b95a71ea4f5f662e460212a97ed2efa1ca7bb3abb2eb2d52849033",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "cd2a6c3aaf4a81ca86f40f7f593be8fb9b24ff870448ad0ec463e686b57290d1",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              818,
+              228,
+              890
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "1f04fe7a0a1c0f4e2069a92d8611d705d68aecc1309aa8a880e05b27cd689f61",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "f90de316ed8ddead2024db1ce765a201bc819403e8b1337e6ea55678c32bb802",
+          "3c99efb929dda358a8ebeb89577ff3ff6c4ab254c507004a5107ef1d2d879c59",
+          "e30eb18f0063c1406bd9bd848956311e5ae04cad015876d7ccac7e2c08ec81f1"
+        ],
+        "oldBodySHA": "e029bef8f5da9b84d8a23dabf8f40c2584edc22ef3af54862166fe2a3766bbef",
+        "oldImageSHA": "f3067688f303e31d8c6ed68805361f9de49e5ed47244fe8ba0e39906e9282263"
+      },
+      {
+        "page": 10,
+        "beforeSHA": "cf19b63a0a8c8faf1f96651338d543cfd3af30b0c8bd57020fc76d461c7f4042",
+        "afterSHA": "65f374f28e63aa334010f16cb6d101d88c7f5818c5008085409136c73913a34c",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "source": "Total amount of waste generated by using Foamtec products for entire chamber clean.",
+            "target": "使用 Foamtec 產品清潔整個腔室所產生的廢棄物總量。",
+            "boxes": [
+              [
+                69,
+                308,
+                203,
+                343
+              ],
+              [
+                72,
+                350,
+                193,
+                385
+              ],
+              [
+                71,
+                392,
+                208,
+                427
+              ],
+              [
+                69,
+                434,
+                208,
+                469
+              ],
+              [
+                70,
+                476,
+                208,
+                511
+              ],
+              [
+                70,
+                518,
+                208,
+                552
+              ],
+              [
+                81,
+                572,
+                92,
+                583
+              ]
+            ],
+            "ink": [
+              [
+                2100,
+                1492
+              ],
+              [
+                1617,
+                1272
+              ],
+              [
+                2654,
+                1968
+              ],
+              [
+                2688,
+                2026
+              ],
+              [
+                2618,
+                1942
+              ],
+              [
+                2467,
+                2115
+              ],
+              [
+                84,
+                68
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              10
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "source": "AMAT Centura Chamber",
+            "target": "AMAT Centura 腔室",
+            "boxes": [
+              [
+                329,
+                128,
+                642,
+                166
+              ],
+              [
+                724,
+                124,
+                818,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                5698,
+                3731
+              ],
+              [
+                2333,
+                1912
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "cb215fda2886788af86cda7ab8b943d521c595fcab9d891dce50fe340b48b3bf",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef10e7ab82d06589bdb0ece980a7f43d861023ce5a44b16d4e2d2f6d7e192e60",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "f8a0f05b1503c217a94b32412be2a690703d307dbb875ff92fef0fac3368410a",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "039a17cbccf40f9c133ea7d0477498322d3d4ffad17bb89f0409a5bb1f62a559",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "8ed0483109afef6af18c62ebaa5ad12aed28dba5d2d6d6c48f7a54c5e3275ead",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "9a0a042b7cb62e2aafb3d8f3879574fc013164aaf1fd3d10e11e05f549362286",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "1cf9789779bbbdcb50fb353337996a0ad0d8f6358f411dec7066943ab821db63",
+          "a267bc786146403cd4360f4b2623214e3e4cc4a0a1a06f2df2d9d7ad21d69791"
+        ],
+        "oldBodySHA": "b9384f97115332fa123d59ee3d9a11250f44b09bcc90f5a91225addcd1714f1f",
+        "oldImageSHA": "9a195b76755a96af0febb1e8e44d187bbbedb3bdf1e3d318513a2fffc5432b25"
+      },
+      {
+        "page": 11,
+        "beforeSHA": "042e72ff9192f909e401bf93e0011bed3c5a258b9fc7ecced70624b60af71056",
+        "afterSHA": "c88d592bcb105b9c2c05cec0289eae3a3fb3d1c9c59f30806d83eec62e6770db",
+        "groups": [
+          {
+            "ordinals": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13
+            ],
+            "source": "MiraWIPE® Wiper after chamber was wiped down with standard clean room wiper. Note the particles removed that the standard wiper left behind.",
+            "target": "腔室先使用標準無塵室擦拭布擦拭後，再使用 MiraWIPE® 高纖無塵布的結果。請注意其清除的微粒為標準擦拭布先前留下的微粒。",
+            "boxes": [
+              [
+                68,
+                284,
+                210,
+                312
+              ],
+              [
+                68,
+                319,
+                212,
+                347
+              ],
+              [
+                69,
+                354,
+                212,
+                382
+              ],
+              [
+                69,
+                389,
+                210,
+                417
+              ],
+              [
+                76,
+                426,
+                201,
+                449
+              ],
+              [
+                68,
+                459,
+                203,
+                487
+              ],
+              [
+                68,
+                494,
+                203,
+                522
+              ],
+              [
+                69,
+                529,
+                212,
+                557
+              ],
+              [
+                70,
+                564,
+                211,
+                592
+              ],
+              [
+                68,
+                599,
+                212,
+                627
+              ],
+              [
+                69,
+                634,
+                211,
+                662
+              ],
+              [
+                68,
+                669,
+                145,
+                697
+              ]
+            ],
+            "ink": [
+              [
+                2255,
+                1576
+              ],
+              [
+                2172,
+                1773
+              ],
+              [
+                2313,
+                1605
+              ],
+              [
+                2033,
+                1330
+              ],
+              [
+                1676,
+                1075
+              ],
+              [
+                2208,
+                1647
+              ],
+              [
+                1943,
+                1278
+              ],
+              [
+                2255,
+                1557
+              ],
+              [
+                2252,
+                1631
+              ],
+              [
+                2125,
+                1633
+              ],
+              [
+                2021,
+                1368
+              ],
+              [
+                1135,
+                750
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              14
+            ],
+            "source": "*Centura® is a registered trademark of Applied Materials, Inc.",
+            "target": "*Centura® 為應用材料公司的註冊商標。",
+            "boxes": [
+              [
+                244,
+                865,
+                681,
+                890
+              ]
+            ],
+            "ink": [
+              [
+                6089,
+                3738
+              ]
+            ]
+          },
+          {
+            "ordinals": [
+              15,
+              16,
+              17,
+              18,
+              19
+            ],
+            "source": "AMAT Centura Chamber",
+            "target": "AMAT Centura 腔室",
+            "boxes": [
+              [
+                329,
+                128,
+                642,
+                166
+              ],
+              [
+                724,
+                124,
+                818,
+                171
+              ]
+            ],
+            "ink": [
+              [
+                5698,
+                3731
+              ],
+              [
+                2333,
+                1912
+              ]
+            ]
+          }
+        ],
+        "logo": {
+          "box": [
+            234,
+            790,
+            378,
+            857
+          ],
+          "rows": [
+            {
+              "source": "Foamtec International",
+              "translation": "豐美國際",
+              "ink": "#005e94"
+            },
+            {
+              "source": "Wilshire Contamination Control Division",
+              "translation": "Wilshire 污染管制部",
+              "ink": "#141414"
+            },
+            {
+              "source": "cleaning critical surfaces",
+              "translation": "清潔關鍵表面",
+              "ink": "#005e94"
+            }
+          ],
+          "inkCounts": [
+            625,
+            1090,
+            947
+          ],
+          "sourceAnchor": [
+            81.81818181818181,
+            781.6363636363636,
+            227.27272727272728,
+            852.7272727272726
+          ]
+        },
+        "photos": [
+          {
+            "assetSHA": "88f171e13def0bf23366a2e32455c71dafdcb803fbee4ce6579a83542dfe2074",
+            "rect": [
+              240,
+              245,
+              960,
+              290
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "17853215bbd94ebbefd0cc875cf3092ad0bdf070df6cdf0bd16e5807fa955621",
+            "rect": [
+              240,
+              285,
+              960,
+              407
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b706ae510352bf74e72e196836437633bba506ececd2f3e07063794293568b9c",
+            "rect": [
+              240,
+              402,
+              960,
+              524
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "d6275507b1da392e5b65933a02c497abbd10cb33d7d3ea620bb1055ca78ba79d",
+            "rect": [
+              240,
+              519,
+              960,
+              640
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "b3901762f022df41ed02139f73d2c8df5dc6385493f383e7e041fc7d63da2939",
+            "rect": [
+              240,
+              636,
+              960,
+              757
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "ef45e5624374a77dd355dfd84385237058f1a3903b8d7d74633f34fcb8d02c57",
+            "rect": [
+              81,
+              781,
+              228,
+              853
+            ],
+            "role": "exact-wordmark",
+            "changedPixels": 0
+          },
+          {
+            "assetSHA": "26bebee7f9e307f0d3bfd30a4f26c582fb93ef2e87bd2c7c8c233667712345e6",
+            "rect": [
+              240,
+              753,
+              960,
+              786
+            ],
+            "role": "preserved-photo-tile",
+            "changedPixels": 0
+          }
+        ],
+        "photoAnnotation": null,
+        "protectedDelta": 0,
+        "exteriorDelta": 0,
+        "receiptChainSHA": [
+          "6e0b47d3e8c08626ee138c40d404fe850371a603846fa59fab010b7ef9ef4c8e",
+          "346ef861299578467ec515637f0d76891994d78c745e70a4df5ebf42b83f1d37"
+        ],
+        "oldBodySHA": "dad8f329d0a2b7b716b00730e222ea3984be981b839a3973d79887610b8ccef8",
+        "oldImageSHA": "64a6d4142e5dfb5bc66aeddcae556ebcf408c4f4d7729f588b83c3303ea6c42e"
+      }
+    ]
+  }
+]

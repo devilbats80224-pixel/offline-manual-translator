@@ -151,3 +151,12 @@ test('Fo13 detached ordinary label cleanup closes opaque source token without di
  await assert.rejects(run(token,release,async()=>{throw failure;}),e=>e===failure);
  assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null);
 });
+
+test('foreground ordinary source scope is held once for local, white and adaptive consumers, while strict native routes remain isolated',async()=>{
+ const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const first=layout.indexOf('const acquireOrdinaryAdaptiveSession='),last=layout.indexOf('// The ordinary phase',first);assert.ok(first>=0&&last>first);
+ const source={id:'same-private-original'},doc={},directLease={},args={source,doc,directLease,page:7,edition:'edition'};
+ const run=(flags)=>{let created=0,closed=0;const tokens=new Map();const functions=new Function('backgroundOrdinaryVisual','explicitSave','exactOwnerLedger','createAdaptivePreviewSourceSession','readAdaptivePreviewSessionSource','closeAdaptivePreviewSourceSession',`let ordinarySharedAdaptiveSource=null;${layout.slice(first,last)}return {acquireOrdinaryAdaptiveSession,releaseOrdinaryAdaptiveSession,shared:()=>ordinarySharedAdaptiveSource};`)(flags.background,flags.save,flags.ledger,a=>{const t={n:++created};tokens.set(t,a);return t;},(t,a)=>{const v=tokens.get(t);return v&&v.doc===a.doc&&v.page===a.page&&v.edition===a.edition?v.source:null;},async t=>{if(tokens.delete(t))closed++;});return {...functions,counts:()=>({created,closed}),argsFor:t=>tokens.get(t)};};
+ const ordinary=run({background:false,save:false,ledger:false}),a=ordinary.acquireOrdinaryAdaptiveSession(args);await ordinary.releaseOrdinaryAdaptiveSession(a);const b=ordinary.acquireOrdinaryAdaptiveSession(args);assert.equal(a,b);assert.equal(ordinary.argsFor(a).ordinaryVisual,false,'foreground strict checks unchanged');assert.deepEqual(ordinary.counts(),{created:1,closed:0});assert.equal(ordinary.acquireOrdinaryAdaptiveSession({...args,page:8}),null);assert.equal(ordinary.acquireOrdinaryAdaptiveSession({...args,source:{}}),null,'foreign source cannot reuse token');assert.equal(ordinary.shared(),a);
+ for(const flags of [{save:true},{ledger:true}]){const isolated=run({background:false,...flags}),x=isolated.acquireOrdinaryAdaptiveSession(args);await isolated.releaseOrdinaryAdaptiveSession(x);const y=isolated.acquireOrdinaryAdaptiveSession(args);assert.notEqual(x,y);assert.deepEqual(isolated.counts(),{created:2,closed:1});}
+});

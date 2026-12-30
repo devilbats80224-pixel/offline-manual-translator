@@ -7,7 +7,8 @@ import reviewed from './retrospective-photo-reading-fo25-33.json' with {type:'js
 import additional from './retrospective-photo-reading-fo28-remaining.json' with {type:'json'};
 import nextReviewed from './retrospective-photo-reading-next.json' with {type:'json'};
 import telLithius from './retrospective-photo-reading-tel-lithius.json' with {type:'json'};
-const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries]);
+import fo21 from './retrospective-photo-reading-fo21.json' with {type:'json'};
+const entries=Object.freeze([...reviewed.entries,...additional.entries,...nextReviewed.entries,...telLithius.entries,...fo21.entries]);
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {matchesCanonicalPublicRawOrigin} from './reviewed-figure-scope.mjs';
 const near=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((x,i)=>Number.isFinite(x)&&Math.abs(x-b[i])<=.0001);

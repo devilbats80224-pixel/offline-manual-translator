@@ -12,6 +12,9 @@ const figureTokens=x=>[...stripCompoundExponents(x).normalize('NFKC').replace(/(
  .replace(/^Step(?=\d+:$)/u,'Step ')
 
  .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+generation\b|\s+代(?:加熱器|產品|機型|設備)|\s*(?:and|&)\s*\d+(?:st|nd|rd|th)\s+generation\b)/giu,'$1')
+ // Operational ordinal before an explicit run, cycle or pass is a printed number,
+ // just as in an ordinal generation; do not classify an arbitrary SKU suffix.
+ .replace(/(?<![A-Za-z0-9])(\d+)(?:st|nd|rd|th)(?=\s+(?:run|cycle|pass)\b)/giu,'$1')
  .replace(/(?<![A-Za-z0-9])(\d+(?:\.\d+)?)(?=(?:nm|mm|cm|µm|um|bar|kPa|MPa|sccm|W|kV|V|mA|Hz)\b)/gu,'$1 ')
  // Printed compact abrasive grade before the exact named diamond tool.
  .replace(/(?<![A-Za-z0-9])(\d{2,4})(?=Grit\s+Diamond\s+Scrub(?:TIP|PAD|DISK|BELT)\b)/giu,'$1 ')

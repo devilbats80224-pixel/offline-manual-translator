@@ -26,9 +26,10 @@ const pins=Object.freeze([
  ['kla-tencor-utah',7,16,'f534328bd2d1f3bbb1f85bcb0f025110e3f38e5dc238742ef100488ecfe1a793','266bb8bb278a8d6766870cf0165f98500945dd817502c10eb7dafeac7fad33fa','30dc92802566957f09703bfa825f2cca2a9268e0f6f6bb331f37d6831db90191','41f610ee2bcdd0f5d1f8393275402aab5fb439be6420832941b0cb3b47dce181','f63c31800a9fc8c55917a27c785438eb219ddcbf69da2b6598a2945a5d3f65c3','6ce012fd1056714b493ab0a7b473923e52b597bdb7cde60a0d97ef6f54e60c4d',false],
  ['foamtec-02',4,11,'0aa5585ccffa3e70552d4dbcc369b586236a35f64cf7c2db72a8575f43b1ff5a','1f44e363cd8c2cb6c5f91b237976e845b01a67a8ec3be55a042602b722d7ed60','4aa201b6a9401633d85543b4d21475d927002419c8d0af6ceb98278306267955','ad2940597fcd654068e8ecacf34d7588c670bdce620b2ec90635261ddc5b75fd','138e703ab7d80a72072e4fb7427fb55fdbb090b7bd4672d5d5fb051f717ef2bb','6e9d5e8ff142a5e45f8a2ef221ee3be334ca7cd6902325ee684a2b8e8f3ade2e',true],
 ]);
-export async function verifyContextualEmphasisSourceFixture(root){
+export async function verifyContextualEmphasisSourceFixture(root,{only=null}={}){
+ if(only!==null&&(!Array.isArray(only)||only.length!==1||!pins.some(p=>p[0]===only[0])))throw Error('unknown exact local fixture subset');
  let positive=0,negative=0;
- for(const id of [...new Set(pins.map(x=>x[0]))]){
+ for(const id of [...new Set(pins.map(x=>x[0]))].filter(id=>only===null||only.includes(id))){
   const rows=pins.filter(x=>x[0]===id),file=path.join(root,'fixtures',id+'.pdf');
   assert.equal(await realpath(file),file);
   const bytes=await readFile(file);assert.equal(H(bytes),rows[0][3]);
@@ -50,12 +51,14 @@ export async function verifyContextualEmphasisSourceFixture(root){
     // source has an independently verified complete required-terminology
     // projection; preserve the original source/style/geometry checks.
     if(currentFo27){assert.equal(H('繼續對 金屬蝕刻 Chamber 其餘部分重複步驟 5 至 8 所述的刷洗、擦拭、沖洗程序。重點是不得讓濕潤的沉積物乾在 Chamber 內壁上。'),targetSHA);assert.equal(H(rawTarget),'6a307cc1860d6d7756b554bb2f0b03ef9adc4f27adc8a47bd63f52cf193a55d9');}
-    const target=currentFo27?projectRequiredTerminology(source,rawTarget):rawTarget,expectedTargetSHA=currentFo27?'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f':targetSHA;
+    const currentFo20=id==='foamtec-20'&&p===1&&ordinal===18&&sourceSHA==='2e461dd8280b5d2b13a6e7a8e37dfbcb259f551c405f93a4e366d56284be14fa';
+    if(currentFo20){assert.equal(H('2.5 HOURS，豐美泰克保養套件搭配去離子水。'),targetSHA);assert.equal(H('2.5 HOURS'),spanSHA);assert.equal(rawTarget,'2.5 小時，使用豐美國際保養套件搭配去離子水。');}
+    const target=currentFo27?projectRequiredTerminology(source,rawTarget):rawTarget,expectedTargetSHA=currentFo27?'46a2bbb75442bc0eb0b41cda62e91ca231b6a8329b4b014fee30b0d5f992655f':currentFo20?'c6694a835ff4f8b10f479e245248d35a331532fc7a812a03814d3c6867437604':targetSHA,expectedSpanSHA=currentFo20?'c56671125c9f132090b31011462effa27dd176513c9859e3bc29e48d73b00dc3':spanSHA;
     assert.equal(H(target),expectedTargetSHA);u.put(target);
     const {pg,lookup}=loaded.get(p),runs=u.boxes.flatMap(b=>b.styleRuns.map(r=>({...r,...pdfFontTraits(pg.commonObjs.get(lookup(r)))})));
     let revision=0;const binding=bindContextualEmphasisRow({sections,section,unit:u,ordinal,revision:()=>revision,current:()=>true});assert.ok(binding?.current());
     const ctx={singleLine:u.boxes.length===1,source,edition,page:p,ordinal,nativePageLines:binding.nativePageLines,nativeAdjacentPageLines:binding.nativeAdjacentPageLines};
-    const plan=pdfEmphasisPlan(runs,target,ctx);assert.equal(plan?.contextual,true);assert.deepEqual(plan.spans.map(x=>[H(x.target),x.bold,x.italic]),[[spanSHA,bold,false]]);
+    const plan=pdfEmphasisPlan(runs,target,ctx);assert.equal(plan?.contextual,true);assert.deepEqual(plan.spans.map(x=>[H(x.target),x.bold,x.italic]),[[expectedSpanSHA,bold,false]]);
     assert.equal(H(u.orig),sourceSHA);assert.equal(H(u.tr),expectedTargetSHA);positive++;
     if(id!=='kla-tencor-utah'&&!(id==='foamtec-17')){assert.equal(pdfEmphasisPlan(runs,target,{...ctx,nativePageLines:[]}),null);negative++;}
     // No caller can turn the style result into durable approval; stale role
@@ -65,6 +68,7 @@ export async function verifyContextualEmphasisSourceFixture(root){
    }
   }finally{await task.destroy();}
  }
+ if(only!==null){assert.equal(positive,pins.filter(x=>only.includes(x[0])).length);return {positive,negative,sourceOnly:true,actualPaint:false};}
  assert.equal(positive,9);return {positive,negative,repeatedPrecondition:await verifyRepeatedReservationPreconditionSourceFixture(root),countedSkuColor:await verifyCountedSkuColorSourceFixture(root),sourceOnly:true,actualPaint:false};
 }
 

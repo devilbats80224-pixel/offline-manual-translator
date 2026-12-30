@@ -1,5 +1,5 @@
 import {captureOrdinarySupplementVisualBody} from './ordinary-complete-supplement-source.mjs';
-import {ordinaryVisualBodyCoverage} from './ordinary-visual-completion.mjs';
+import {ordinaryVisualBodyCoverage,ordinaryVisualPageComplete} from './ordinary-visual-completion.mjs';
 import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 import {readOrdinaryArchiveBody} from './ordinary-archive-body.mjs';
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
@@ -874,6 +874,28 @@ export function currentVisualDraftReport({section,body,rows,layout,overflow,page
 const capturedVisualDraftFrames=new WeakSet();
 function sealCapturedVisualDraftFrame(frame){const value=Object.freeze(frame);capturedVisualDraftFrames.add(value);return value;}
 export const isCapturedVisualDraftFrame=frame=>capturedVisualDraftFrames.has(frame);
+// Native export must not rebuild an ordinary page already physically and
+// completely captured during the same private drained Save reservation.
+// This token merely preserves the original page until the exact visual
+// replacement is assembled. It never supplies native or search authority.
+const ordinaryMixedNativeReuses=new WeakMap();
+export function captureOrdinaryMixedNativeReuse({job,reservation,frames,protectedSourcePages,current}={}){
+ try{
+  const lease=draftSaveLeases.get(reservation),doc=job?.doc;
+  if(!doc||!lease||lease.doc!==doc||lease.job!==job||savePreviewReservation!==lease.reservation||!lease.drained()||!lease.current()||activePreviewExports.size||typeof current!=='function'||!current()||!Array.isArray(frames)||!Array.isArray(protectedSourcePages)||protectedSourcePages.some(p=>!Number.isSafeInteger(p)||p<1||p>doc.sections.length))return null;
+  const selected=[];
+  for(const f of frames){const p=f?.page,body=job.sections[p-1],image=job.imageSections[p-1];if(!Number.isSafeInteger(p)||p<1||p>doc.sections.length||protectedSourcePages.includes(p)||!isCapturedVisualDraftFrame(f)||f.sourceSHA!==doc.fileDigest||f.saveVerified!==false||f.partial===true||!Array.isArray(f.overflow)||f.overflow.length||!ordinaryVisualPageComplete(f,body,image))continue;
+   if(selected.some(r=>r.page===p))return null;selected.push({page:p,frame:f,body,image,section:doc.sections[p-1]});}
+  if(!selected.length)return null;
+  const pages=Object.freeze(selected.map(r=>r.page).sort((a,b)=>a-b)),edition=doc.fileDigest,token=Object.freeze({});let valid=true;
+  const sharedCurrent=()=>{try{return valid=valid&&current()&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&!activePreviewExports.size&&job.doc===doc&&doc.fileDigest===edition;}catch{return valid=false;}};
+  const rowCurrent=r=>{try{return valid=valid&&doc.sections[r.page-1]===r.section&&job.sections[r.page-1]===r.body&&job.imageSections[r.page-1]===r.image&&ordinaryVisualPageComplete(r.frame,r.body,r.image);}catch{return valid=false;}};
+  const pageCurrent=page=>{const r=selected.find(x=>x.page===page);return !!r&&sharedCurrent()&&rowCurrent(r);};
+  const live=()=>sharedCurrent()&&selected.every(rowCurrent);
+  if(!sharedCurrent())return null;const value=Object.freeze({token,pages,current:live,pageCurrent});ordinaryMixedNativeReuses.set(token,{doc,value});return value;
+ }catch{return null;}
+}
+export function readOrdinaryMixedNativeReuse(token,{doc}={}){try{const r=ordinaryMixedNativeReuses.get(token);return r?.doc===doc&&r.value.current()?r.value:null;}catch{return null;}}
 const visualDraftDigest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const visualDraftBytesEqual=(a,b)=>equalReviewedFixedBytes(a,b,a instanceof Uint8ClampedArray,b instanceof Uint8ClampedArray);
 async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true,partial=false,supplementContext=null,ordinaryOriginal=null}){
