@@ -52,7 +52,7 @@ import {resolveReviewedLogicalSource} from './logical-contextual-source.mjs';
 import {reviewedLogicalRolePin,reviewedLogicalRoleProjection} from './logical-role-source.mjs';
 import {resolveReviewedRasterPage,combineReviewedRasterNotes} from './private-reviewed-raster-association.mjs';
 import {verifiedRecoveryForPdfUnit} from './native-unnumbered-recovery.mjs';
-import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows} from './relation-browser.mjs';
+import {mountUtilityPanel,mountRelationBrowser,profileGlossaryRelationRows,filterRelationRows} from './relation-browser.mjs';
 import {customGlossaryRows,updateGlossaryText} from './manual-glossary-editor.mjs';
 import {mountStorageManagement} from './storage-management.mjs';
 import {mountRecyclePanel} from './recycle-panel.mjs';
@@ -71,6 +71,8 @@ import {exactVerifiedEquipmentLabel} from './verified-equipment-lexical-labels.m
 import {chooseLocalBackupDirectory,flushFolderRecycleChanges,backupTermsDigest,makeLocalBackup,openBackupFolderPreference,selectBackupRestore} from './local-document-backup.mjs';
 import {inflateHistory,openDocumentHistory} from './document-history.mjs';
 import {createDurableMemory,indexedMemoryIO} from './local-durable-memory.mjs';
+import {createIndexedDraftApplication} from './indexed-draft-app.mjs';
+import {createPortableBackupV2,openPortableBackupV2} from './local-portable-backup-v2.mjs';
 import {admitSopContextualSession} from './sop-contextual-session.mjs';
 import {acceptedFullSopEnvelope,acceptedFullSopFile,createFullSopOpenGate,fullSopNavigation,fullSopParent,readSopOwnerReviewedFile,readSopContextualFile} from './sop-full-handoff.mjs';
 import {createSopWarmRegion,clipSopWarmRegion} from './sop-warm-region.mjs';
@@ -550,6 +552,7 @@ function loadOptIn(key,parse){
  try{const stored=localStorage.getItem(key);return stored?parse(stored):[];}catch{return [];}
 }
 const memoryOption=storageOption('memory-enabled',memoryKey,{defaultEnabled:true}), learningOption=storageOption('learning-collect',learningKey);
+const indexedDraftApp=!fullSopOffline&&!syntheticPublic?createIndexedDraftApplication():null;
 let corrections=[],automaticMemory=[],onlineDraftMemory=[],automaticMemoryStoredBytes='',automaticMemoryBasis=null,memoryPending=!fullSopOffline&&memoryOption.checkbox.checked;
 let memoryBootstrap=Promise.resolve(),memoryEpoch=0,memoryNeedsRetry=false,contextualBackfillSummary=null;
 function legacyVettedPayload(){
@@ -565,9 +568,9 @@ function validateVettedPayload(value){
    glossary=JSON.stringify({preset:parsed.preset,terms:parsed.terms});
  }catch{}
  return {corrections:clean(value?.corrections,raw=>readCorrections(raw,{contextual:'trusted-local'}),serializeCorrections),
-  automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory),glossary};
+  automatic:clean(value?.automatic,readAutomaticMemory,serializeAutomaticMemory),...(!indexedDraftApp?{drafts:clean(value?.drafts,readOnlineDraftMemory,serializeOnlineDraftMemory)}:{}),glossary};
 }
-const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
+const vettedMemory=fullSopOffline?null:createDurableMemory({move:indexedDraftApp?.approvedMove??indexedMemoryIO(globalThis.indexedDB),seed:legacyVettedPayload,validate:validateVettedPayload});
 const protectStorageOnce=createAutomaticStorageProtection();
 async function memoryProtection(){
  let persisted=false;try{persisted=(await navigator.storage?.persisted?.())===true;}catch{}
@@ -610,7 +613,7 @@ async function loadVettedMemory({mergeSession=false,recoverTimeout=false,retryOp
   }
   automaticMemoryStoredBytes=next.data.automatic??'';automaticMemory=automaticMemoryStoredBytes?readAutomaticMemory(automaticMemoryStoredBytes):[];
   automaticMemoryBasis=Object.freeze({corrections:next.data.corrections??'',glossary:next.data.glossary??''});
-  onlineDraftMemory=next.data.drafts?readOnlineDraftMemory(next.data.drafts):[];
+  if(indexedDraftApp){await indexedDraftApp.status();onlineDraftMemory=[];}else onlineDraftMemory=next.data.drafts?readOnlineDraftMemory(next.data.drafts):[];
   if(next.data.glossary){
    const {preset,terms}=JSON.parse(next.data.glossary);
    $('profile').value=lastPreset='auto';$('terms').value=normalizeAutomaticGlossary(preset,terms);
@@ -682,7 +685,7 @@ function refreshMemory(){
   current.privateSlotMatches.glossary===activeGlossary(current)&&current.privateSlotMatches.catalogue===current.docConsumables&&memoryOption.checkbox.checked
   ?Array.from(current.privateSlotMatches.pages.values()).reduce((a,b)=>a+b,0):0;
  $('memory-count').textContent='本機 '+(ordinary.length-legacy)+' 筆可套用的修正（手動），'+learned.eligible+' 筆自動驗過的句子。'+(slots?' 原文件位置修正已匯入 '+slots+' 筆；這份文件本次已套用 '+matches+' 筆。':'')+(legacy?' '+legacy+' 筆舊記錄缺少機型或文件，只供參考。':'')+(learned.blocked?' '+learned.blocked+' 筆有衝突，不會套用。':'')+(learned.full?' 自動句庫已滿，仍沿用已驗證的句子，但不再新增。':'')+' 共用核對句庫本次精確命中 '+(current?.batchMemoryHits??0)+' 筆；缺少上下文或仍待核對的不自動套用。';
- const localDraftCount=onlineDraftMemory.filter(row=>row?.kind==='local-observed-v1'&&row.status==='draft').length;
+ const localDraftCount=indexedDraftApp?indexedDraftApp.localCount():onlineDraftMemory.filter(row=>row?.kind==='local-observed-v1'&&row.status==='draft').length;
  if(localDraftCount)$('memory-count').textContent+=' '+localDraftCount+' 筆本機草稿（待核，不作核准詞庫）。';
  if(current?.localObservedDraftHits)$('memory-count').textContent+=' 本次相符未核草稿 '+current.localObservedDraftHits+' 筆，可在詞庫檢查。';
  if(current?.localDraftRetentionHeld)$('memory-count').textContent+=' 部分草稿關聯未入庫（版本衝突或容量）；譯文仍保留於文件。';
@@ -925,19 +928,21 @@ async function repairLateCatalogueKits(job,before,after,terms,{currentRetrySourc
  if(fullSopOffline||!memoryOption.checkbox.checked||!vettedMemory||!scope)return;
  const still=()=>!shouldStop()&&onlineDraftMemory===prior&&memoryEpoch===epoch&&job.doc===doc&&job.automaticScope===scope&&job.profile===profile&&memoryOption.checkbox.checked;
  const blocked=item=>{const binding=currentRetrySource(item);return !binding||reviewedMemoryOverride(job,binding.target)||Boolean(sourceConflictFor(item.source,after,terms))||terms.userKeys?.has(item.source.toLowerCase())||findScopedCorrection(corrections,memoryScopeFor(job),item.source)!==null||findScopedCorrection(corrections,fileCorrectionScope(scopeFor(job),doc.fileDigest),item.source)!==null;};
- const plan=await lateVerifiedKitDraftPlan({sections:job.sections,before,after,terms,records:prior,edition:doc.fileDigest,scope,profile,blocked,current:still});
+ let indexed=null;try{if(indexedDraftApp)indexed=await indexedDraftApp.editionRows({scope,profile,area:'body'},doc.fileDigest,{allowed:still});}catch{return;}
+ const plan=await lateVerifiedKitDraftPlan({sections:job.sections,before,after,terms,records:indexed?indexed.rows.map(r=>r.value):prior,edition:doc.fileDigest,scope,profile,blocked,current:still});
  if(!plan.length)return;
  const rowCurrent=item=>{const binding=currentRetrySource(item);return !!binding&&!blocked(item)&&job.sections[item.section]===item.entry&&item.entry.lines[item.unit]===item.source&&item.entry.result[item.unit]===item.oldTarget&&item.entry.unresolved[item.unit]===false&&binding.target.tr===item.oldTarget;};
  const allowed=()=>still()&&plan.every(rowCurrent);if(!allowed())return;
  let next=prior;
+ if(indexed){let token=indexed.token;const committed=[];for(let at=0;at<plan.length;at+=128){const batch=plan.slice(at,at+128),edits=batch.map(item=>({expected:indexed.rows.find(r=>r.key===item.record.key),target:item.target}));try{const result=await indexedDraftApp.editBatch({scope,profile,area:'body'},token,edits,{allowed,terms,maintenance:documentMaintenanceFor(doc)});token=result.token;committed.push(...batch);}catch{break;}}if(!committed.length)return;plan.splice(0,plan.length,...committed);if(!allowed())return;await indexedDraftApp.status();}else{
  for(const item of plan){next=await changeLocalObservedDraft(next,{key:item.record.key,expectedTarget:item.oldTarget,action:'edit',target:item.target,terms,maintenance:documentMaintenanceFor(doc)});if(!next||!allowed())return;}
  const bytes=serializeOnlineDraftMemory(next),previous=serializeOnlineDraftMemory(prior);
  let stored;try{stored=await vettedMemory.save({drafts:bytes},{allowed,expected:{drafts:previous}});}catch{return;}
- if(!allowed()||stored?.data?.drafts!==bytes)return;
+ if(!allowed()||stored?.data?.drafts!==bytes)return;}
  const updates=new Map();
  for(const item of plan){const {section,unit,target}=item;let out=updates.get(section);if(!out){const entry=job.sections[section];out={...entry,result:entry.result.slice(),unresolved:entry.unresolved.slice()};updates.set(section,out);}const binding=currentRetrySource(item);binding.target.put(target);out.result[unit]=target;changedPages.add(section+1);}
  for(const [section,out] of updates)job.sections[section]=out;
- onlineDraftMemory=next;queueFolderBackup();refreshMemory();job.compareExport=null;
+ if(!indexed)onlineDraftMemory=next;queueFolderBackup();refreshMemory();job.compareExport=null;
  if(job===current)refreshReviewedCrossPageCards();
 }
 async function retrySettledEvidence(){
@@ -1141,8 +1146,7 @@ $('portable-backup-export').onclick=async event=>{
   await historyBootstrap;await memoryBootstrap;
   if(!historyStore||!vettedMemory)throw Error('Storage unavailable');
   const history=await historyStore.exportPortable(),memory=await vettedMemory.exportPortable();
-  const raw=await createPortableBackup({history,memory,publicLearned:publicCatalog.exportPortable(),build:historyRecipe()});
-  save(new Blob([raw],{type:'application/json;charset=utf-8'}),'翻譯翻譯_完整本機備份.json');
+  if(indexedDraftApp){const proof=await createPortableBackupV2({store:await indexedDraftApp.start(),history,memory,publicLearned:publicCatalog.exportPortable(),build:historyRecipe()});await indexedDraftApp.registerExport(proof,memory);save(proof.blob,'翻譯翻譯_完整本機備份.json');}else{const raw=await createPortableBackup({history,memory,publicLearned:publicCatalog.exportPortable(),build:historyRecipe()});save(new Blob([raw],{type:'application/json;charset=utf-8'}),'翻譯翻譯_完整本機備份.json');}
   portableStatus('已匯出本機資料；不含未保存在工具中的原始文件。');
  }catch{portableStatus('未能確認完整備份，原資料保留。');}
  finally{portableBusy=false;portableButtons();}
@@ -1151,28 +1155,30 @@ $('portable-backup-import').onchange=async e=>{
  const file=e.target.files?.[0];e.target.value='';
  if(!file||fullSopOffline||portableBusy||loading||running||memoryPending)return;
  portableBusy=true;portableButtons();portableStatus('檢查備份…');
- let historyResult=null,memoryResult=null;
+ let historyResult=null,memoryResult=null,draftResult=null,indexedDecoded=null;
  try{
-  if(file.size>portableBackupLimit)throw Error('Backup too large');
-  const raw=await file.text(),first=JSON.parse(raw);
+  const isIndexedStream=indexedDraftApp&&(await file.slice(0,64).text()).trimStart().startsWith('[');
+  if(!isIndexedStream&&file.size>portableBackupLimit)throw Error('Backup too large');
+  const raw=isIndexedStream?null:await file.text(),first=raw?JSON.parse(raw):null;
   if(first?.schema==='paperflow-corrections-v1'){
    await $('memory-import').onchange({target:{files:[file],value:''}});
    portableStatus('已處理舊版詞句備份。');return;
   }
-  const decoded=await readPortableBackup(raw);
+  indexedDecoded=indexedDraftApp?await openPortableBackupV2(file):null;const decoded=indexedDecoded?indexedDecoded.core:await readPortableBackup(raw);
   await historyBootstrap;await memoryBootstrap;
   if(!historyStore||!vettedMemory)throw Error('Storage unavailable');
   const admitted=decoded.memory?await authorizePortableMemory(decoded.memory,{confirm:({count,documents})=>window.confirm('此備份含 '+documents+' 份原文件、'+count+' 筆已核對原位譯文。確認只還原本機資料？')}):null;
   if(decoded.memory&&!admitted){portableStatus('已取消匯入，原資料保留。');return;}
   memoryPending=true;setButtons();
+  if(indexedDecoded){draftResult=await indexedDraftApp.importDrafts(indexedDecoded);await indexedDraftApp.retireReadback(indexedDecoded,draftResult);}
   const generation=(await historyStore.snapshot()).generation;
   historyResult=await historyStore.importPortable(decoded.history,{generation});
   if(admitted)memoryResult=await vettedMemory.importPortable(admitted.record,{contextualApproval:admitted.capability});
   if(decoded.publicLearned)publicCatalog.importPortable(decoded.publicLearned);
   memoryPending=false;await loadVettedMemory();await refreshHistory();void recycleUI?.refresh();relationUI?.render();
   portableStatus('已合併備份，既有資料不覆蓋。');
- }catch{portableStatus(historyResult||memoryResult?'部分資料已合併，其餘無法確認；既有資料保留。':'無法確認備份，原資料保留。');}
- finally{memoryPending=false;portableBusy=false;setButtons();portableButtons();}
+ }catch{portableStatus(historyResult||memoryResult||draftResult?'部分資料已合併，其餘無法確認；既有資料保留。':'無法確認備份，原資料保留。');}
+ finally{await indexedDecoded?.cancel();memoryPending=false;portableBusy=false;setButtons();portableButtons();}
 };
 const folderDrafts=storageOption('folder-backup-drafts','paperflow.folder-backup-drafts');
 // Distinct selected inventory, explicit actions and automatic save messages.
@@ -1189,6 +1195,9 @@ function publishFolderSaveStatus(backup,result){
  return true;
 }
 let folderBackup=null,folderPref=null,folderBackupId=null,folderBackupQueued=false,folderBackupRunning=false,folderDeleting=false;
+// Legacy folder snapshots have always contained only approved terms/history
+// (termsDTO omits draft rows). Preserve that recovery and deletion-fence path;
+// the visible complete JSON export/import additionally carries indexed drafts.
 const folderCapable=!fullSopOffline&&typeof globalThis.showDirectoryPicker==='function'&&!!globalThis.navigator?.locks&&!!globalThis.indexedDB;
 const folderErrorMessage=e=>e?.name==='NotAllowedError'?'備份資料夾權限已失效。重選原資料夾即可繼續，不影響翻譯。':e?.name==='QuotaExceededError'?'備份空間不足，保留上次確認成功的備份。':'無法確認本機備份；沒有將此操作標為完成。';
 function folderError(e){folderStatus(folderErrorMessage(e));}
@@ -1281,6 +1290,7 @@ async function applyMemoryRecycle(action){
   const backupFence=folderBackupId&&deleting?{folderId:folderBackupId,floor:prior.revision,beforeDigest:await backupTermsDigest(prior)}:null;
   const preset=$('profile').value;
   const result=await vettedMemory.changeRecycle(state=>changeLocalMemoryRecycle(state,action,{parse:parseGlossary,baseline:defaultTerms,preset}),{backupFence});committed=true;
+  if(indexedDraftApp&&action.type==='move-all'){await indexedDraftApp.recycleAll();await indexedDraftApp.status();}
   if(memoryOption.checkbox.checked||action.type==='move-all'){
    const nextCorrections=result.data.corrections?readCorrections(result.data.corrections,{contextual:'trusted-local'}):[];
    const nextAutomatic=memoryOption.checkbox.checked&&result.data.automatic?readAutomaticMemory(result.data.automatic):[];
@@ -4713,9 +4723,10 @@ const pendingOnlineImageDrafts=new WeakMap(),pendingLocalImageDrafts=new WeakMap
 // on a different source. The per-document history remains independently saved.
 async function noteLocalObservedDraftCandidates(j,{doc,section,ordinal,unit,imageOwner,sourceProof,current:sourceCurrent,terms,maintenance=false}){
  const source=unit?.text,scope=j.automaticScope,area=imageOwner?'figure':'body',profile=j.profile;
- if(fullSopOffline||syntheticPublic||!memoryOption.checkbox.checked||!scope||!sourceProof||!onlineDraftMemory.some(r=>r.kind==='local-observed-v1'&&r.status==='draft'&&r.source===source&&r.scope===scope&&r.profile===profile&&r.area===area))return;
- const snapshot=onlineDraftMemory,live=()=>sourceCurrent()&&onlineDraftMemory===snapshot&&memoryOption.checkbox.checked;
+ if(fullSopOffline||syntheticPublic||!memoryOption.checkbox.checked||!scope||!sourceProof||indexedDraftApp&&indexedDraftApp.localCount()===0||!indexedDraftApp&&!onlineDraftMemory.some(r=>r.kind==='local-observed-v1'&&r.status==='draft'&&r.source===source&&r.scope===scope&&r.profile===profile&&r.area===area))return;
+ let snapshot=onlineDraftMemory,indexedSelection=null;const epoch=memoryEpoch,live=()=>sourceCurrent()&&memoryEpoch===epoch&&(indexedDraftApp?(!indexedSelection||indexedSelection.current()):onlineDraftMemory===snapshot)&&memoryOption.checkbox.checked;
  const token=await captureLocalObservedDraftContext({doc,section,ordinal,unit,imageOwner,scope,profile,sourceProof,readRevision:()=>coverageRevision(j),current:live});
+ if(indexedDraftApp&&token){try{indexedSelection=await indexedDraftApp.exactRecord({scope,profile,area},token.key);const row=indexedSelection.row;snapshot=row?.state==='active'?[row.value]:[];}catch{return;}}
  const candidates=token&&await localObservedDraftCandidates(snapshot,token,terms,{current:live,maintenance,accept:target=>printedNumericInvariant(source,target).exact&&!regionIssues(source,target,maintenance).length&&acceptsApprovedEtchText(source,target)&&acceptsApprovedBrandText(source,target),blocked:source=>Boolean(findScopedCorrection(corrections,memoryScopeFor(j),source)||sourceConflictFor(source,j.docConsumables,terms))});
  if(candidates?.some(r=>r.exactContext)&&live()){j.localObservedDraftHits=(j.localObservedDraftHits??0)+1;if(j===current)$('progress').dataset.localObservedDraftHits=String(j.localObservedDraftHits);}
 }
@@ -4736,6 +4747,10 @@ async function saveOnlineDraftProposals(j){
  if(fullSopOffline||!memoryOption.checkbox.checked)return;
  const local=(j.localObservedDraftProposals??[]).filter(localObservedDraftProposalCurrent),online=readyDocument(j)?j.onlineDraftProposals??[]:[];
  if(!local.length&&!online.length)return;
+ if(indexedDraftApp){
+  const epoch=memoryEpoch,allowed=()=>memoryOption.checkbox.checked&&memoryEpoch===epoch&&jobs.includes(j)&&(!online.length||readyDocument(j))&&local.every(localObservedDraftProposalCurrent);
+  try{const result=await indexedDraftApp.observe([...online,...local],{allowed});if(allowed()){j.localDraftRetentionHeld=result.held>0;j.localObservedDraftProposals=(j.localObservedDraftProposals??[]).filter(p=>!local.includes(p));await indexedDraftApp.status();refreshMemory();}}catch{j.localDraftRetentionHeld=true;refreshMemory();}return;
+ }
  const prior=onlineDraftMemory,epoch=memoryEpoch,combined=mergeOnlineDrafts(prior,[...online,...local]),bytes=serializeOnlineDraftMemory(combined);
  const allowed=()=>memoryOption.checkbox.checked&&memoryEpoch===epoch&&onlineDraftMemory===prior&&jobs.includes(j)&&(!online.length||readyDocument(j))&&local.every(localObservedDraftProposalCurrent);
  if(!allowed())return;
@@ -5713,9 +5728,9 @@ async function translateJobs(selection=jobs,{focusPage=0,bodyFigurePrefetch=null
           }
           let onlineDraftCandidate=null,onlineReuseCurrent=null;
           const draftContext=()=>captureOnlineDraftContext({doc:coverageDoc,section:index,ordinal,unit:u,scope:j.automaticScope??scopeFor(j),profile:j.profile});
-          if((!a||a.untranslated)&&!fullSopOffline&&!syntheticPublic&&memoryOption.checkbox.checked&&onlineDraftMemory.length&&remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel&&!documentDisallowsEgress(j)){
-            const snapshot=onlineDraftMemory,context=await draftContext(),candidate=reusableOnlineDraft(snapshot,context,terms);
-            const live=()=>same()&&context?.current()&&onlineDraftMemory===snapshot;
+          if((!a||a.untranslated)&&!fullSopOffline&&!syntheticPublic&&memoryOption.checkbox.checked&&(indexedDraftApp?indexedDraftApp.onlineCount()>0:onlineDraftMemory.length)&&remembered===null&&builtinText===null&&autoHit===null&&!lexicalLabel&&!panelLabel&&!documentDisallowsEgress(j)){
+            const snapshot=onlineDraftMemory,context=await draftContext(),hit=indexedDraftApp?await indexedDraftApp.online(context,terms):null,candidate=indexedDraftApp?hit?.target:reusableOnlineDraft(snapshot,context,terms);
+            const live=()=>same()&&context?.current()&&(indexedDraftApp?hit?.current():onlineDraftMemory===snapshot);
             if(candidate&&live()){a={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};cachedDraft=null;onlineReuseCurrent=live;}
           }
           if((!a||a.untranslated)&&alternatePageContext&&remembered===null&&builtinText===null&&autoHit===null&&!conflict)await noteLocalObservedDraftCandidates(j,{doc:coverageDoc,section:index,ordinal,unit:u,sourceProof:alternatePageContext,current:same,terms,maintenance});
@@ -6584,9 +6599,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
            const same=()=>ownerCurrent()&&sourceLabels[r.ordinal]===r.x&&r.x.text===r.source;
            if(!vectorCurrent()||!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
            let remembered=null;
-           if(!fullSopOffline&&memoryOption.checkbox.checked&&onlineDraftMemory.length&&r.area==='figure'&&!r.x.maskedOwnerGapReading&&!terms.has(r.source.toLowerCase())&&!bulkClaimOverride(j,{source:r.source},terms)&&!documentDisallowsEgress(j)){
+           if(!fullSopOffline&&memoryOption.checkbox.checked&&(indexedDraftApp?indexedDraftApp.onlineCount()>0:onlineDraftMemory.length)&&r.area==='figure'&&!r.x.maskedOwnerGapReading&&!terms.has(r.source.toLowerCase())&&!bulkClaimOverride(j,{source:r.source},terms)&&!documentDisallowsEgress(j)){
             const snapshot=onlineDraftMemory,ctx=await captureOnlineDraftContext({doc:coverageDoc,imageOwner:{page:index,pageSection:coverageDoc.sections[index-1],labels:sourceLabels,ordinal:r.ordinal,unit:r.x,current:same},scope:j.automaticScope??scopeFor(j),profile:j.profile});
-            const candidate=reusableOnlineDraft(snapshot,ctx,terms);if(candidate&&same()&&ctx?.current()&&onlineDraftMemory===snapshot)remembered={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};
+            const hit=indexedDraftApp?await indexedDraftApp.online(ctx,terms):null,candidate=indexedDraftApp?hit?.target:reusableOnlineDraft(snapshot,ctx,terms);if(candidate&&same()&&ctx?.current()&&(indexedDraftApp?hit?.current():onlineDraftMemory===snapshot))remembered={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};
            }
            let localModel=false;const draft=remembered??await renderText(r.source,terms,(y,reason)=>{if(!vectorCurrent()||!same())throw new DOMException('已暫停','AbortError');localModel=true;return batch.request(y,requestMeta(r.area,coverageContext,r.x,reason));},{nativePageLines:localLines});
            requireConfirmation();if(!vectorCurrent()||!same())throw Error('圖中文字辨識來源已變動，請重新辨識。');
@@ -6669,9 +6684,9 @@ async function translateImages(j,prefetch=null,{focusPage=0,focusBody=null,bodyI
           const ordinaryImageEligible=!fullSopOffline&&!syntheticPublic&&!focus&&!reviewedNativeOcrPage(j,index)&&rasterOwnerBound&&x.kind==='label'&&!x.readingOnly&&!x.lowConfidenceSourceObservation&&!x.maskedOwnerGapReading&&!conflict&&domainReading===null&&!approvedEquipment&&!remembered&&!cursorReading&&!lexicalLabel&&!terms.has(x.text.toLowerCase())&&!bulkClaimOverride(j,{source:x.text},terms)&&!documentDisallowsEgress(j);
           const imageDraftContext=()=>captureOnlineDraftContext({doc:coverageDoc,imageOwner,scope:j.automaticScope??scopeFor(j),profile:j.profile});
           let rememberedImageDraft=null;
-          if(ordinaryImageEligible&&memoryOption.checkbox.checked&&onlineDraftMemory.length){
-            const snapshot=onlineDraftMemory,ctx=await imageDraftContext(),candidate=reusableOnlineDraft(snapshot,ctx,terms);
-            if(ctx?.current()&&onlineDraftMemory===snapshot&&alternateSourceCurrent()&&candidate){rememberedImageDraft={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};alternateAccepted=true;}
+          if(ordinaryImageEligible&&memoryOption.checkbox.checked&&(indexedDraftApp?indexedDraftApp.onlineCount()>0:onlineDraftMemory.length)){
+            const snapshot=onlineDraftMemory,ctx=await imageDraftContext(),hit=indexedDraftApp?await indexedDraftApp.online(ctx,terms):null,candidate=indexedDraftApp?hit?.target:reusableOnlineDraft(snapshot,ctx,terms);
+            if(ctx?.current()&&(indexedDraftApp?hit?.current():onlineDraftMemory===snapshot)&&alternateSourceCurrent()&&candidate){rememberedImageDraft={text:candidate,review:true,verifiedProcedure:false,untranslated:false,issue:'online-draft-memory'};alternateAccepted=true;}
           }
           if(ordinaryImageEligible&&!rememberedImageDraft)await noteLocalObservedDraftCandidates(j,{doc:coverageDoc,section:index-1,ordinal:imageOwner.ordinal,unit:x,imageOwner,sourceProof:coverageContext,current:alternateSourceCurrent,terms,maintenance:maintenanceContext(localLines)});
           const figureArea=x.readingOnly||!Array.isArray(x.box)||!Array.isArray(x.figure)?'figure-uncertain':'figure';
@@ -7097,7 +7112,8 @@ async function editLocalRelation(action,relation,values){
 }
 const isLocalObservedRow=row=>row?.kind==='local-observed-v1'&&row.status==='draft';
 async function editLocalObservedRelation(action,relation,values){
- if(!relationEditAllowed()||!memoryOption.checkbox.checked||!isLocalObservedRow(relation.entry)||!onlineDraftMemory.includes(relation.entry))return false;
+ if(!relationEditAllowed()||!memoryOption.checkbox.checked||!isLocalObservedRow(relation.entry)||(!indexedDraftApp&&!onlineDraftMemory.includes(relation.entry)))return false;
+ if(indexedDraftApp){if(!relation.draftEnvelope||action!=='delete'&&values.source!==relation.entry.source)return false;memoryPending=true;setButtons();try{await indexedDraftApp.change(action==='delete'?'recycle':'edit',relation.draftEnvelope,{target:values?.target,terms:parseGlossary(defaultTerms(relation.entry.profile)),maintenance:relation.entry.scope.startsWith('fab:')});await indexedDraftApp.status();refreshMemory();void recycleUI?.refresh();return true;}catch{return false;}finally{memoryPending=false;setButtons();}}
  const entry=relation.entry;
  try{
   if(action==='delete'){await applyMemoryRecycle({type:'move-local-draft',record:entry});$('memory-status').textContent='草稿已移至回收區。';return true;}
@@ -7111,7 +7127,12 @@ async function editLocalObservedRelation(action,relation,values){
  }catch{$('memory-status').textContent='未能確認儲存，原資料保留。';return false;}
  finally{memoryPending=false;setButtons();}
 }
-const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
+const indexedRelationRow=envelope=>{const row=envelope.value;return {source:row.source,target:row.target,kind:'draft',context:relationScopeLabel(row.scope)+' · '+(row.area==='figure'?'圖字':'正文'),processes:relationScopeProcesses(row.scope),pages:[row.occurrence.page],entry:row,draftEnvelope:envelope,editable:relationEditAllowed(),deletable:relationEditAllowed()};};
+const relationUI=mountRelationBrowser({lookup:$,hasIndexedDrafts:()=>!!indexedDraftApp?.localCount(),readDraftPage:indexedDraftApp?async({offset,limit,allowed,query,kind,process})=>{
+ if($('utility-panel').hidden||$('relation-list').closest('[data-utility]')?.hidden)return null;
+ const result=await indexedDraftApp.search({offset,limit,allowed,filter:r=>filterRelationRows([indexedRelationRow(r)],{query,kind,process}).length>0});
+ return {...result,rows:result.rows.map(indexedRelationRow)};
+}:undefined,readRows:()=>[
  ...builtinRelationRows,
  ...onlineDraftMemory.filter(isLocalObservedRow).map(row=>({source:row.source,target:row.target,kind:'draft',context:relationScopeLabel(row.scope)+' · '+(row.area==='figure'?'圖字':'正文'),processes:relationScopeProcesses(row.scope),pages:[row.occurrence.page],entry:row,editable:relationEditAllowed(),deletable:relationEditAllowed()})),
  ...customGlossaryRows($('terms').value,currentGlossaryBaseline(),parseGlossary).map(row=>({...row,context:row.context+(memoryOption.checkbox.checked?'':'（僅本次）'),editable:relationEditAllowed(),deletable:relationEditAllowed()})),
@@ -7120,7 +7141,7 @@ const relationUI=mountRelationBrowser({lookup:$,readRows:()=>[
  onAdd:fullSopOffline?undefined:values=>editCustomTerm('add',values),
  onEdit:fullSopOffline?undefined:(row,values)=>row.kind==='custom'?editCustomTerm('edit',{...values,originalSource:row.source,originalTarget:row.target}):row.kind==='draft'?editLocalObservedRelation('edit',row,values):editLocalRelation('edit',row,values),
  onDelete:fullSopOffline?undefined:row=>row.kind==='custom'?editCustomTerm('delete',{source:row.source,target:row.target}):row.kind==='draft'?editLocalObservedRelation('delete',row):editLocalRelation('delete',row),
- onRetain:fullSopOffline?undefined:row=>row.kind==='custom'?customGlossaryRows($('terms').value,currentGlossaryBaseline(),parseGlossary).some(x=>x.source===row.source&&x.target===row.target):row.kind==='draft'?onlineDraftMemory.includes(row.entry):corrections.includes(row.entry)
+ onRetain:fullSopOffline?undefined:row=>row.kind==='custom'?customGlossaryRows($('terms').value,currentGlossaryBaseline(),parseGlossary).some(x=>x.source===row.source&&x.target===row.target):row.kind==='draft'?(indexedDraftApp?indexedDraftApp.exactRecord({scope:row.entry.scope,profile:row.entry.profile,area:row.entry.area},row.entry.key).then(x=>x.current()&&JSON.stringify(x.row)===JSON.stringify(row.draftEnvelope)):onlineDraftMemory.includes(row.entry)):corrections.includes(row.entry)
 });
 const onlineMirror=$('online-lookup-mirror');
 if(onlineMirror){const auto=$('public-auto');onlineMirror.checked=auto.checked;onlineMirror.disabled=auto.disabled;onlineMirror.onchange=()=>{if(auto.disabled)return;auto.checked=onlineMirror.checked;auto.onchange?.();};auto.addEventListener('change',()=>onlineMirror.checked=auto.checked);}
@@ -7140,10 +7161,11 @@ async function recycleAction(row,type){
   const {generation}=await historyStore.snapshot();const synced=await changeHistoryRecycle(backupFolderId=>type==='restore'?historyStore.restoreRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,backupFolderId}):historyStore.purgeRecycle(row.key,{generation,deletedAt:row.deletedAt,deletedGeneration:row.deletedGeneration,confirmed:true,backupFolderId}),{retireRepeat:type==='purge'?[row.key]:[]});
   await refreshHistory();return (type==='restore'?'已還原譯稿。':'已永久刪除本機回收紀錄。')+(synced?'':' 暫存或備份尚未同步。');
  }
+ if(indexedDraftApp&&row.draftEnvelope){await indexedDraftApp.change(type,row.draftEnvelope,{confirmed:type==='purge'});await indexedDraftApp.status();refreshMemory();return type==='restore'?'已還原草稿。':'已永久刪除本機草稿。';}
  await applyMemoryRecycle({type,id:row.id,deletedAt:row.deletedAt,...(type==='purge'?{confirmed:true}:{})});return type==='restore'?'已還原本機詞句。':'已永久刪除本機回收紀錄。';
 }
-if(!fullSopOffline)recycleUI=mountRecyclePanel({lookup:$,list:listRecycleRows,busy:()=>loading||!!running||memoryPending,restore:row=>recycleAction(row,'restore'),purge:row=>recycleAction(row,'purge')});
-const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage'){void storageUI?.refresh({shared:true});void recycleUI?.refresh();refreshLearning();}if(kind==='settings')syncSavedResults();}});
+if(!fullSopOffline)recycleUI=mountRecyclePanel({lookup:$,list:listRecycleRows,listPage:indexedDraftApp?async({offset,limit,allowed})=>{const result=await indexedDraftApp.search({offset,limit,state:'recycled',localOnly:false,allowed});return {...result,rows:result.rows.map(r=>({kind:'local-draft',id:r.trash.id,deletedAt:r.trash.deletedAt,value:r.value,draftEnvelope:r,title:r.value.source,subtitle:r.value.target+' · 草稿（未核） · '+relationScopeLabel(r.value.scope)}))};}:undefined,busy:()=>loading||!!running||memoryPending,restore:row=>recycleAction(row,'restore'),purge:row=>recycleAction(row,'purge')});
+const utilityUI=mountUtilityPanel({lookup:$,onOpen:kind=>{if(kind==='relations')relationUI?.render();if(kind==='storage'){if(indexedDraftApp)void indexedDraftApp.measureUsage().then(()=>storageUI?.refresh({shared:true})).catch(()=>{});void storageUI?.refresh({shared:true});void recycleUI?.refresh();refreshLearning();}if(kind==='settings')syncSavedResults();}});
 if(globalThis.MutationObserver&&relationUI){
  const memoryNotice=$('memory-status');
  const showNotice=()=>{const text=memoryNotice.textContent.trim();memoryNotice.hidden=!text||text==='已讀回瀏覽器的本機詞句記憶。';};
@@ -7155,7 +7177,7 @@ if(!fullSopOffline){
  void memoryProtection();
  storageUI=mountStorageManagement({lookup:$,getStorage:()=>localStorage,origin:location.origin,
   estimate:()=>navigator.storage?.estimate?.(),
-  usage:()=>({historyBytes:historyStoredBytes,memoryBytes:vettedMemory?.usage()??null}),
+  usage:()=>{const approved=vettedMemory?.usage(),draft=indexedDraftApp?.usage();return {historyBytes:historyStoredBytes,memoryBytes:indexedDraftApp?(Number.isFinite(approved)&&Number.isFinite(draft)?approved+draft:null):approved??null};},
   workingBytes:()=>jobs.length?jobs.reduce((n,j)=>n+(Number.isFinite(j.file?.size)?j.file.size:0),0):null,
   confirmAction:message=>confirm(message),busy:category=>loading||category==='memory'&&memoryPending||category!=='memory'&&!!running,
   groups:{

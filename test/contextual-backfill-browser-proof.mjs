@@ -4,7 +4,7 @@ const expected=pack.rows.map(r=>({key:r.key,targetSHA:r.targetSHA})).sort((a,b)=
 export const contextualSeedCount=expected.length;
 async function readBootStorage(){
  const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
- const db=await new Promise((ok,no)=>{const q=indexedDB.open('paperflow-vetted-memory-v1',1);q.onupgradeneeded=()=>{q.transaction.abort();no(Error('unexpected storage creation'));};q.onerror=()=>no(Error('storage read failed'));q.onsuccess=()=>ok(q.result);});
+ const db=await new Promise((ok,no)=>{const q=indexedDB.open('paperflow-vetted-memory-v1');q.onupgradeneeded=()=>{q.transaction.abort();no(Error('unexpected storage creation'));};q.onerror=()=>no(Error('storage read failed'));q.onsuccess=()=>ok(q.result);});
  try{
   const r=await new Promise((ok,no)=>{const tx=db.transaction('memory','readonly'),q=tx.objectStore('memory').get('vetted');tx.oncomplete=()=>ok(q.result);tx.onerror=tx.onabort=()=>no(Error('storage read failed'));});
   const rows=JSON.parse(r?.data?.automatic??'{"version":1,"rows":[]}').rows;
