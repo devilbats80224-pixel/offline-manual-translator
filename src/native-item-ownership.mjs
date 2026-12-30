@@ -1,3 +1,4 @@
+import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
 import {readNativeTypedRole} from './native-typed-role-source.mjs';
 // Exact item-to-native-row provenance from the existing extraction path.
 // An item is not a visual owner and a bound row is not a translated row.
@@ -16,7 +17,7 @@ export function nativeLineSourceProjection(line){
   if(str&&!/^[®™℠]/u.test(a.str.trim())&&!/\s$/u.test(str)&&!/^\s/u.test(a.str)&&gap>Math.min(.72,Math.max(.20,prev.height*.075)))str+=' ';
   str+=a.str;
  }
- const text=str.trim(),h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
+ const text=nativeTemperatureRangeSource(line)?.source??str.trim(),h=Math.max(...line.map(k=>Math.hypot(k.transform[2],k.transform[3])+Math.max(0,k.transform[5]-start.transform[5])),1);
  const endpos=Math.max(...line.map(k=>k.transform[4]+k.width)),x=Math.min(...line.map(k=>k.transform[4]));
  return {text,orig:text,x,y:start.transform[5],w:Math.max(endpos-x,1),h};
 }

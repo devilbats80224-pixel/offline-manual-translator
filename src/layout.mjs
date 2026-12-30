@@ -4581,6 +4581,20 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             continue;
           }
           if(!t.tr||t.tr===t.orig)continue;
+          // A complete ordinary current source owner must not first receive
+          // an unrelated legacy line stamp (which can erase its neighbor's
+          // actual descender before the natural painter arrives). Offer the
+          // exact source/target and real authored SHOW proof once; all
+          // admitted ordinary owners settle in their current source order
+          // in the common natural route, not the old width/line-count lane.
+          const ordinaryPendingReading=direct&&!explicitSave&&!basePreviewOnly&&!exactOwnerLedger&&!genericPageToken&&!scoped.length&&!displayRows.length&&artworkControl.nativeOrdinaryVisualDraftOverlay===true&&directOriginalLease&&nativeRegion&&canvasViewport?.rotation===0&&exactEdition&&earlyLabelCover?.current()&&(earlyLabelCover.localMultilineRows??[]).find(r=>r.ordinal===rowId&&r.unit===t&&r.source===t.orig&&r.target===t.tr&&r.current());
+          if(ordinaryPendingReading&&!nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId))){
+            const sourceBytes=borrowAdaptivePreviewSource({directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc})??new Uint8Array(documentBuffer.slice(0));
+            const operation=readOrdinaryAdaptiveCoverOperation(earlyLabelCover),live=()=>pendingCurrent()&&!artwork.stopped()&&(operation?operation.current():earlyLabelCover.current())&&ordinaryPendingReading.current()&&!nativeRegion.placements.some(p=>p.rowId===rowId||p.memberOrdinals?.includes(rowId));
+            ordinarySharedAdaptiveSource??=createAdaptivePreviewSourceSession({doc:sourceOwnerDocument,source:sourceBytes,page:s.p,edition:exactEdition,open:(data,extra)=>pdfjs.getDocument({...pipePDF(),...extra,data}),OPS:pdfjs.OPS,signal:artworkControl.signal,directLease:directOriginalLease,borrowedPage:originalPage,ordinaryVisual:true});
+            const role=ordinarySharedAdaptiveSource&&await prepareNativeLocalMultilinePreview({unit:t,committedTarget:ordinaryPendingReading.target,sourceRoleOnly:true,ordinaryVisual:true,source:sourceBytes,sourceSession:ordinarySharedAdaptiveSource,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before:directCanvases[0],target,viewport:canvasViewport,current:live});
+            if(role?.current()&&live()){const record={page:s.p,state:'unsupported-layout',kind:'native-ordinary-current-source-pending',source:t.orig,translation:t.tr,reason:'完整目前譯文使用同一原位置自然排版，不先套印舊行框。'};layout.push(record);overflow.push(record);continue;}
+          }
           const ownerTarget=target,ownerArrays=[layout,overflow,stampedRegions,committedCaptions,nativeRegion?.placements,nativeRegion?.protectedPaint,...(protectSavedOwners?[procedureGuards]:[])].filter(Boolean),ownerLengths=ownerArrays.map(a=>a.length);
           let ownerTransaction=null,ownerFailed=false,pdfOwner=null,genericOwnerRefusal=null,ordinaryStampRow=null,ordinaryStampCommitted=false;
           const rejectGenericOwner=(stage,detail)=>{noteGeneric(stage,detail);genericOwnerRefusal=genericCollector.rejectUnsupportedOwner(pdfOwner);return genericOwnerRefusal==='rejected'?rejected:staleProcedure;};
@@ -5409,13 +5423,12 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // early, shared-white, adaptive and final local consumers never
         // reopen/read the same raw source independently.
         const acquireOrdinaryAdaptiveSession=args=>{
-          // A selected foreground ordinary comparison owns the same live
-          // parser/page for all of its ordinary consumers, without adopting
-          // background's cheap ordinary-only boundary or any Save authority.
-          // A strict carrier ledger and explicit Save keep independent scope.
-          if(!backgroundOrdinaryVisual&&(explicitSave||exactOwnerLedger||!args.directLease))return createAdaptivePreviewSourceSession(args);
+          // Foreground selection and background completion are the same
+          // ordinary current source owner, not differing typography policies.
+          // Strict carrier/explicit Save retain their independent scope.
+          if(!ordinaryLocalVisual&&(explicitSave||exactOwnerLedger||!args.directLease))return createAdaptivePreviewSourceSession(args);
           if(ordinarySharedAdaptiveSource)return readAdaptivePreviewSessionSource(ordinarySharedAdaptiveSource,{doc:args.doc,page:args.page,edition:args.edition})===args.source?ordinarySharedAdaptiveSource:null;
-          return ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession({...args,ordinaryVisual:backgroundOrdinaryVisual===true});
+          return ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession({...args,ordinaryVisual:ordinaryLocalVisual});
         };
         const releaseOrdinaryAdaptiveSession=async token=>{if(token!==ordinarySharedAdaptiveSource)await closeAdaptivePreviewSourceSession(token);};
         // The ordinary phase can carry a prior result or skip a protected
@@ -5423,6 +5436,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
         // current committed BODY safety reading at this common direct
         // continuation, after previous paints and before adaptive owners.
         const localCover=artworkControl.nativeOrdinaryAdaptiveCover,ordinaryLocalOperation=artworkControl.nativeOrdinaryVisualDraftOverlay===true&&!explicitSave&&!exactOwnerLedger&&localCover?readOrdinaryAdaptiveCoverOperation(localCover):null;
+        const ordinaryLocalVisual=backgroundOrdinaryVisual||!!ordinaryLocalOperation&&direct&&!explicitSave&&!exactOwnerLedger&&!genericPageToken;
         // Only an already sealed, real omitted two-line host may accept a
         // late disjoint local owner through its original strict ledger. The
         // reviewed singleton path and all native Save routes stay unchanged.
@@ -5439,7 +5453,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             if(lateLocalLedger&&nativeRegion.rows[rowId]?.boxes?.some(a=>ownerFootprints.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
             const host=directCanvases[1].getContext('2d'),before=directCanvases[0];
             ordinaryAttempt([rowId]);if(backgroundOrdinaryVisual)adaptiveNote('ordinary-owner-'+rowId+'-local-attempted');
-            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:backgroundOrdinaryVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
+            const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
             if(!prepared||!prepared.current()||!live())return false;
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();
             if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
@@ -5573,10 +5587,10 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
               }else proof=await getTextFreeProof();
               const priorGuards=[...adaptivePreviewGuards],ordinaryGuards=[];
               const stable=()=>pendingCurrent()&&!artwork.stopped()&&(ordinaryLocalOperation?ordinaryLocalOperation.current():localCover.current())&&(backgroundOrdinaryVisual||priorGuards.every(check=>check()));
-              for(const group of proof?(backgroundOrdinaryVisual?remaining.map(r=>[r]):ordinaryWhiteParagraphCandidates(remaining)):[]){
+              for(const group of proof?(ordinaryLocalVisual?remaining.map(r=>[r]):ordinaryWhiteParagraphCandidates(remaining)):[]){
                 if(!group.every(pending)||!stable()||!backgroundOrdinaryVisual&&!ordinaryGuards.every(check=>check()))continue;
                 ordinaryAttempt(group.map(r=>r.ordinal));
-                const prepared=await prepareOrdinaryWhiteParagraphPreview({readings:group,doc:sourceOwnerDocument,section:s,sourceSession,page:originalPage,edition:exactEdition,list:opList,OPS:pdfjs.OPS,before:directCanvases[0],host,viewport:canvasViewport,cleanProof:proof,protectedBoxes:retainedPreviewHardBoxes(),createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:stable,onStage:adaptiveNote,ordinarySingleDraw:backgroundOrdinaryVisual});
+                const prepared=await prepareOrdinaryWhiteParagraphPreview({readings:group,doc:sourceOwnerDocument,section:s,sourceSession,page:originalPage,edition:exactEdition,list:opList,OPS:pdfjs.OPS,before:directCanvases[0],host,viewport:canvasViewport,cleanProof:proof,protectedBoxes:retainedPreviewHardBoxes(),createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h}),current:stable,onStage:adaptiveNote,ordinarySingleDraw:ordinaryLocalVisual});
                 if(!prepared?.current()||!group.every(pending)||!stable())continue;
                 host.putImageData(prepared.imageData,prepared.x,prepared.y);
                 if(!prepared.readbackCurrent()||!retainedPreviewProtectedCurrent()||!stable()||!backgroundOrdinaryVisual&&!ordinaryGuards.every(check=>check())){host.putImageData(prepared.backup,prepared.x,prepared.y);continue;}

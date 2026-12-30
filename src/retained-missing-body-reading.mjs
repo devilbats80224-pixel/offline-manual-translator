@@ -32,6 +32,19 @@ for(const g of reviewed.crossPageGroups??[])for(const r of [g.left,g.right])if(r
 export function retainedSpecialRowExcluded(edition,page,ordinal,source){
  return exclusions.get(edition+':'+page+':'+ordinal)?.has(sha(source))===true;
 }
+// The special catalogue also names complete standalone members. A
+// full deterministic grammatical reading may reuse only one such original
+// native owner when its exact installed source and group metadata agree.
+// Never reclassify a partial nativeIndices group or cross-page fragment.
+function completeSpecialStandalone({edition,page,ordinal,source,lines}){
+ const sourceSHA=sha(source);
+ const native=[...reviewed.pages,...(reviewed.sourceShapeVariants??[])].filter(p=>p.edition===edition&&p.page===page).flatMap(p=>p.groups??[]);
+ const exactNeighbor=g=>g.previousSHA===(lines[ordinal-1]===undefined?null:sha(lines[ordinal-1]))&&g.nextSHA===(lines[ordinal+1]===undefined?null:sha(lines[ordinal+1]));
+ const nativeOwn=native.filter(g=>g.rows?.some(r=>r.index===ordinal&&r.sourceSHA===sourceSHA));
+ const rec=reconstructed.filter(p=>p.edition===edition&&p.page===page&&p.nativeGroups===true&&p.affected?.some(r=>r.index===ordinal&&r.sourceSHA===sourceSHA));
+ if(nativeOwn.some(g=>g.rows.length!==1)||rec.some(p=>p.members?.some(m=>m.nativeIndices?.includes(ordinal))))return false;
+ return nativeOwn.some(g=>g.rows.length===1&&g.sourceSHA===sourceSHA&&exactNeighbor(g))||rec.some(p=>p.members.filter(m=>m.index===ordinal&&m.sourceSHA===sourceSHA&&!m.nativeIndices).length===1);
+}
 export async function resolveRetainedMissingBodyDraft({job,doc,section,ordinal,unit,owner,context,revisionKey,unresolved,excluded,recorded,qualityRejected=false,installedSourceCurrent,current,resolve}={}){
  try{
   if(!job||typeof job!=='object'||job.doc!==doc||!unit||!owner||typeof revisionKey!=='string'||typeof current!=='function'||typeof installedSourceCurrent!=='function'||typeof resolve!=='function'||unresolved!==true||excluded!==false)return null;
@@ -80,16 +93,16 @@ export async function resolveRetainedKnownBodyReading({job,doc,section,ordinal,u
   // ordinary visible Chinese on the independently current native owner.
   const method=ordinary===true&&(context?.maintenanceContext||context?.documentMaintenanceContext||context?.chamberScope)?readMaintenanceMethodContinuation(source):null,methodIntent=method?captureReviewedReconstructedTermIntent(terms,source):null;
   const singleton=()=>readOrdinaryReviewedSingletonProcedure({edition,page,ordinal,source,lines:units.map(u=>u.orig===u.text?u.orig:null),terms,ordinary});
-  const special=retainedSpecialRowExcluded(edition,page,ordinal,source),ordinarySingleton=special?singleton():null,ordinarySuffix=special&&!ordinarySingleton?readOrdinaryReviewedCrossPageSuffix({doc,page,ordinal,source,terms,ordinary,blocked:crossPageBlocked}):null;
-  if(typeof source!=='string'||source!==unit.text||!/[A-Za-z]{2}/u.test(source)||/[\ufffd\u0000-\u0008]/u.test(source)||!sourceSHA||unit.tr!=null||section.view?.rotation!==0||!unit.boxes?.length||unit.boxes.some(b=>b.noOverlay===true)||printedLiteralPolicy(source,context).preserve||special&&!ordinarySingleton&&!ordinarySuffix)return null;
-  let revoked=false;const live=()=>{if(revoked)return false;try{const ok=current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr==null&&section.view?.rotation===0&&owner.owner?.role==='native-extraction-source-items-only'&&owner.owner.sourceSHA===sourceSHA&&owner.current()===true&&installedSourceCurrent()===true&&(!ordinarySingleton||singleton()?.text===ordinarySingleton.text)&&(!ordinarySuffix||ordinarySuffix.current())&&(!method||!!methodIntent&&methodIntent());if(!ok)revoked=true;return ok;}catch{revoked=true;return false;}};
+  const special=retainedSpecialRowExcluded(edition,page,ordinal,source),methodStandalone=special&&method&&completeSpecialStandalone({edition,page,ordinal,source,lines:units.map(u=>u.orig===u.text?u.orig:null)}),ordinarySingleton=special?singleton():null,ordinarySuffix=special&&!ordinarySingleton?readOrdinaryReviewedCrossPageSuffix({doc,page,ordinal,source,terms,ordinary,blocked:crossPageBlocked}):null;
+  if(typeof source!=='string'||source!==unit.text||!/[A-Za-z]{2}/u.test(source)||/[\ufffd\u0000-\u0008]/u.test(source)||!sourceSHA||unit.tr!=null||section.view?.rotation!==0||!unit.boxes?.length||unit.boxes.some(b=>b.noOverlay===true)||printedLiteralPolicy(source,context).preserve||special&&!ordinarySingleton&&!ordinarySuffix&&!methodStandalone)return null;
+  let revoked=false;const live=()=>{if(revoked)return false;try{const ok=current()===true&&job.doc===doc&&doc.fileDigest===edition&&doc.sections[page-1]===section&&section.units===units&&units[ordinal]===unit&&unit.orig===source&&unit.text===source&&unit.tr==null&&section.view?.rotation===0&&owner.owner?.role==='native-extraction-source-items-only'&&owner.owner.sourceSHA===sourceSHA&&owner.current()===true&&installedSourceCurrent()===true&&(!ordinarySingleton||singleton()?.text===ordinarySingleton.text)&&(!ordinarySuffix||ordinarySuffix.current())&&(!method||!!methodIntent&&methodIntent())&&(!methodStandalone||completeSpecialStandalone({edition,page,ordinal,source,lines:units.map(u=>u.orig===u.text?u.orig:null)}));if(!ok)revoked=true;return ok;}catch{revoked=true;return false;}};
   if(!live())return null;
   let memo=knownAttempts.get(job);if(!memo)knownAttempts.set(job,memo=new WeakMap());
   const key=JSON.stringify([edition,page,ordinal,sourceSHA,owner.owner.geometrySHA,ordinary===true]);let prior=memo.get(unit);
   if(!prior||prior.key!==key||prior.revisionKey!==revisionKey){
    const promise=(async()=>{
     if(!live())return null;let invoked=false,draft;
-    try{draft=ordinarySingleton??ordinarySuffix??readCompleteRetainedProcedure(source,terms,context)??await renderText(source,terms,()=>{invoked=true;throw Error('deterministic source only');},{...context,allowSentenceRetry:false,allowInstructionRetry:false});}catch{return null;}
+    try{draft=ordinarySingleton??ordinarySuffix??readCompleteRetainedProcedure(source,terms,context)??(method&&methodIntent?.()?{text:method,caution:true,review:true}:null)??await renderText(source,terms,()=>{invoked=true;throw Error('deterministic source only');},{...context,allowSentenceRetry:false,allowInstructionRetry:false});}catch{return null;}
     if(invoked||!live()||!draft||draft.issue||draft.untranslated)return null;
     const text=projectRequiredTerminology(source,draft.text,terms,{retainHeldReading:true});
     if(draft.review&&!(method&&methodIntent?.()&&projectRequiredTerminology(source,method,terms,{retainHeldReading:true})===text))return null;

@@ -42,3 +42,19 @@ test('one current source-qualified IPA/quality/state reading, no English prose o
 test('complete counted supply labels preserve SKU, trademark, product role and every quantity without repeating generic English nouns',()=>{
  const pairs=[['• (2) HT4790-5 UltraSOLV® Wipers (10 wipers)','• (2) HT4790-5 無塵泡棉擦拭片（UltraSOLV® Wipers）（10 片）','• (2) HT4790-5 UltraSOLV® 無塵泡棉擦拭片（10 片）'],['\u0083 (1) HT173228D Diamond ScrubTIP® \u0083 (1) HT1732-50 UltraSOLV® Swabs','• (1) HT173228D 鑽石研磨頭（Diamond ScrubTIP®）；• (1) HT1732-50 UltraSOLV® 無塵泡棉清潔棉棒（Swabs）','• (1) HT173228D ScrubTIP® 鑽石研磨頭；• (1) HT1732-50 UltraSOLV® 無塵泡棉清潔棉棒']];for(const [source,old,expected] of pairs){assert.equal(projectRequiredTerminology(source,old),expected);assert.equal(printedNumericInvariant(source,expected).exact,true);}
 });
+
+// Known complete caption, independent abrasive grade and measured DI-water
+// bath. Traditional Chinese naturally puts the bath before the material.
+test('a complete measured bath caption may move distinct typed quantity roles, never change or swap their values',()=>{
+ const source='Fig 1: 360 Grit Diamond ScrubPAD & UltraSOLV® Sponge in 1-liter DI water';
+ const target='圖 1：1 公升去離子水中的 360 Grit 鑽石研磨墊（ScrubPAD）和無塵清潔海綿（UltraSOLV®）。';
+ assert.equal(printedNumericInvariant(source,target).exact,true);
+ for(const wrong of [target.replace('360 Grit','1 Grit').replace('1 公升','360 公升'),target.replace('1 公升','2 公升'),target.replace('1 公升','1 毫升'),target.replace('360 Grit','360 號'),target.replace('圖 1','圖 2'),target.replace('去離子水中','異丙醇中')])assert.equal(printedNumericInvariant(source,wrong).exact,false,wrong);
+ assert.equal(printedNumericInvariant('Step 1: Use 360 Grit pad, then apply 1 liter water.','步驟 1：使用 1 公升水後使用 360 Grit 研磨墊。').exact,false);
+});
+
+test('the actual PM kit label retains its complete source role and exact identifier',()=>{
+ assert.equal(projectRequiredTerminology('PM Kit P/N: HT4500-VARPC1','料號：HT4500-VARPC1'),'保養套件料號：HT4500-VARPC1');
+ assert.equal(projectRequiredTerminology('P/N: HT4500-VARPC1','料號：HT4500-VARPC1'),'料號：HT4500-VARPC1');
+ assert.equal(projectRequiredTerminology('PM Kit P/N: HT4500-VARPC1','料號：HT4500-WRONG'),'料號：HT4500-WRONG');
+});

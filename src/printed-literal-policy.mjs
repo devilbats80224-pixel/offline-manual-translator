@@ -150,6 +150,16 @@ function protectedNumbers(text){
  return {identifiers:Object.freeze(identifiers),quantities};
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// A complete figure may put a measured bath before its abrasive material in
+// natural Chinese. Independently bind the figure identifier, exact printed
+// grade, and explicit DI-water volume; only these three distinct roles may
+// rearrange. No procedure, comparison, unknown unit, or changed material
+// obtains a numeric-order exception from a bare multiset of numbers.
+function measuredAbrasiveBathCaptionOrder(source,target,expected,actual){
+ const a=source.match(/^Fig\s+(\d+)([a-z]?)\s*:\s*(\d+(?:\.\d+)?)\s*Grit\s+Diamond\s+(?:ScrubPADs?|ScrubTIPs?|ScrubDISKs?)\b[^.!?]{0,160}\bin\s+(\d+(?:\.\d+)?)\s*[-–]?\s*liters?\s+DI water[.]?$/iu);
+ const b=target.match(/^圖\s*(\d+)([a-z]?)\s*[：:]\s*(\d+(?:\.\d+)?)\s*公升\s*去離子水(?:中|內)(?:的)?\s*(\d+(?:\.\d+)?)\s*Grit\s*鑽石[^。！？]{1,180}[。.]?$/iu);
+ return !!a&&!!b&&a[1]===b[1]&&a[2].toLowerCase()===b[2].toLowerCase()&&a[3]===b[4]&&a[4]===b[3]&&same(expected.values,[a[1],a[3],a[4]])&&same(actual.values,[b[1],b[3],b[4]])&&same(expected.unitPairs,actual.unitPairs)&&!expected.operators.length&&!actual.operators.length;
+}
 export function printedNumericInvariant(source,target){
  const lexical=lexicalNumericQualification(source,target),left=protectedNumbers(lexical.source),right=protectedNumbers(lexical.target);
  const witness=({identifiers,quantities})=>Object.freeze({identifiers,values:Object.freeze(printedNumericTokens(stripCompoundExponents(quantities))),operators:Object.freeze(operators(quantities)),measurements:Object.freeze(measurements(quantities)),unitPairs:Object.freeze(explicitNumberUnitPairs(quantities))});
@@ -160,7 +170,7 @@ export function printedNumericInvariant(source,target){
  // ordinary clear-reading admission via the new identifier separation.
  const roleOrderReview=!rawOrderMatch&&/\bthick on part\b/iu.test(source);
  const abrasiveGradesMatch=printedAbrasiveGradesMatch(source,target);
- const identifiersMatch=same(expected.identifiers,actual.identifiers),valuesMatch=same(expected.values,actual.values),operatorsMatch=same(expected.operators,actual.operators),unitPairsMatch=same(expected.unitPairs,actual.unitPairs);
+ const identifiersMatch=same(expected.identifiers,actual.identifiers),valuesMatch=same(expected.values,actual.values)||measuredAbrasiveBathCaptionOrder(source,target,expected,actual),operatorsMatch=same(expected.operators,actual.operators),unitPairsMatch=same(expected.unitPairs,actual.unitPairs);
  // Every source-printed engineering literal must survive in original order.
  // A target may additionally use an explicit canonical symbol only for an
  // already witnessed spelled-out unit pair (e.g. 15 seconds -> 15 s).

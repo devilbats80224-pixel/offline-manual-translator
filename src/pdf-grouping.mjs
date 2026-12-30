@@ -77,10 +77,19 @@ export function isPdfAuthoredCompactCaptionTail(prior,run,{sourceAdjacent=false,
 // A centered authored maintenance statement can wrap a short compound
 // noun into its own line. Do not absorb independent labels or numeric rows.
 export function isPdfAuthoredCenteredCompoundTail(prior,run,{sourceAdjacent=false}={}){
- if(!sourceAdjacent||!/^DEFECTS$/u.test(run?.text??'')||!/\b(?:REMOVING|REMOVAL OF|REDUCING|REDUCTION OF) PARTICLE$/u.test(prior?.text??'')||
+ const defect=/^DEFECTS$/u.test(run?.text??'')&&/\b(?:REMOVING|REMOVAL OF|REDUCING|REDUCTION OF) PARTICLE$/u.test(prior?.text??'');
+ const decel=run?.text==='DECEL COLUMN'&&/\b(?:REMOVE|REMOVING) PARTICLE DEFECTS FROM IMPLANT$/u.test(prior?.text??'');
+ if(!sourceAdjacent||!(defect||decel)||
  !/[A-Z][A-Z ]{12,}/u.test(prior.text)||!sameAuthoredTailFont(prior,run)||![prior.x,prior.y,prior.h,prior.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
  const dy=prior.y-run.y;
- return prior.h>=9&&prior.h<=20&&Math.abs(prior.h-run.h)<=.6&&dy>=prior.h*.96&&dy<=prior.h*1.22&&Math.abs(prior.x+prior.w/2-run.x-run.w/2)<=.8&&run.w>=prior.h*3.2&&run.w<=Math.min(prior.h*6,prior.w*.18)&&prior.w>=prior.h*18;
+ return prior.h>=9&&prior.h<=20&&Math.abs(prior.h-run.h)<=.6&&dy>=prior.h*.96&&dy<=prior.h*1.22&&Math.abs(prior.x+prior.w/2-run.x-run.w/2)<=.8&&run.w>=prior.h*3.2&&run.w<=Math.min(prior.h*(decel?10:6),prior.w*(decel?.25:.18))&&prior.w>=prior.h*18;
+}
+// A separately authored Objective heading after a complete SOP title is
+// not a title continuation. Prove typography and the actual adjacent owner.
+export function isPdfAuthoredStandaloneSopHeading(prior,run,{sourceAdjacent=false}={}){
+ const last=prior?.boxes?.at(-1),title=prior?.text;
+ if(!sourceAdjacent||run?.text!=='Objective'||typeof title!=='string'||!/^Standard Operating Procedure \(SOP\) for .+ (?:Modules|Systems|Equipment|Tools)$/u.test(title)||prior.boxes.length!==2||!last||!sameAuthoredTailFont(last,run)||![last.x,last.y,last.h,last.w,run.x,run.y,run.h,run.w].every(Number.isFinite))return false;
+ const dy=last.y-run.y;return last.h>=15&&last.h<=28&&run.h>=last.h*.72&&run.h<=last.h*.94&&dy>=last.h*1.5&&dy<=last.h*2.2&&Math.abs(last.x-run.x)<=.5&&run.w<=last.w*.35;
 }
 export function isPdfWrappedReference(prior,run){
  const d=prior.y-run.y;

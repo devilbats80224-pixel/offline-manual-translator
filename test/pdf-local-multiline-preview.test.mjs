@@ -150,8 +150,8 @@ test('ordinary local owner loop uses one exact page source session and closes af
  assert.match(loop,/localSourceSession=directOriginalLease\?acquireOrdinaryAdaptiveSession/);
  assert.match(loop,/await paintLocalReading\(reading,localSourceBytes,localSourceSession\)/);
  assert.match(loop,/finally\{await releaseOrdinaryAdaptiveSession\(localSourceSession\);adaptiveNote\('local-multiline-end'\);\}/);
- assert.match(layout,/if\(!backgroundOrdinaryVisual&&\(explicitSave\|\|exactOwnerLedger\|\|!args.directLease\)\)return createAdaptivePreviewSourceSession\(args\)/);
- assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:backgroundOrdinaryVisual===true\}\)/);
+ assert.match(layout,/if\(!ordinaryLocalVisual&&\(explicitSave\|\|exactOwnerLedger\|\|!args.directLease\)\)return createAdaptivePreviewSourceSession\(args\)/);
+ assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:ordinaryLocalVisual\}\)/);
  assert.match(layout,/sourceTerminal=ordinarySharedAdaptiveSource\?await closeAdaptivePreviewSourceSession\(ordinarySharedAdaptiveSource\):true/);
  assert.match(helper,/acquireAdaptivePreviewSourcePage\(sourceSession,/);
  assert.match(helper,/sourceSession:retainedSource\?sourceSession:null/);
@@ -302,4 +302,15 @@ test('actual Fo18 canonical primary current terminology projection obtains local
  assert.equal(captureCurrentLocalMultilineReadings(args).length,0);
  const [r]=captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms});assert.ok(r?.current());assert.equal(r.target,target);assert.equal(unit.tr,null);
  body.result[0]=target.replace('腔室','其他');assert.equal(r.current(),false);assert.equal(captureCurrentLocalMultilineReadings({...args,ordinaryTerms:terms}).length,0);
+});
+
+// The actual selected omission distinguishes an existing neighbor's edge
+// from genuine source conflict. No source RGB quantization classifier.
+test('ordinary current source delta preserves a prior neighbor at an unselected edge, refuses a genuine selected-host conflict',async()=>{
+ const {mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs'),w=8,h=6,k=(x,y)=>(y*w+x)*4;
+ const clean=new Uint8ClampedArray(w*h*4).fill(255),localOriginal=clean.slice(),mounted=clean.slice();
+ const set=(p,x,y,v)=>p.set([...v,255],k(x,y));set(localOriginal,2,2,[1,115,193]);set(mounted,2,2,[4,112,191]);set(mounted,3,3,[7,90,161]);set(mounted,6,4,[133,133,133]);
+ const host=mounted.slice();set(host,3,3,[12,12,12]);const args={mounted,localOriginal,clean,host,width:w,height:h,supports:[[1,1,5,5]]};
+ const q=mergeCurrentOrdinarySelectedSource(args);assert.ok(q);assert.deepEqual(Array.from(q.pixels.slice(k(3,3),k(3,3)+4)),[12,12,12,255]);assert.deepEqual(Array.from(q.pixels.slice(k(6,4),k(6,4)+4)),[133,133,133,255]);assert.deepEqual(Array.from(q.pixels.slice(k(2,2),k(2,2)+4)),[255,255,255,255]);
+ const conflict=host.slice();set(conflict,2,2,[8,8,8]);assert.equal(mergeCurrentOrdinarySelectedSource({...args,host:conflict}),null);assert.equal(mergeCurrentOrdinarySelectedSource({...args,blocked:(x,y)=>x===2&&y===2}),null);
 });

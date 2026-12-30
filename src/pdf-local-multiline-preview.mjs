@@ -146,6 +146,33 @@ export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,h
   return counts.every(c=>c.local>=minInk&&c.mounted>=minInk)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
  }catch{return null;}
 }
+// Current ordinary selected SHOW omission is already bound to the exact raw
+// owner. Use that actual authored change and the genuinely vacant backing,
+// not a reverse RGB/AA model. In a disjoint white source support, mounted
+// source edges may differ from the local renderer; both actually retained
+// original planes own the same glyphs. Foreign text, raster and retained
+// vector backing are never inferred by RGB and never cleared by this rule.
+export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,onHold}={}){
+ const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
+ try{
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||typeof blocked!=='function'||typeof retainedVector!=='function')return null;
+  const counts=supports.map(()=>[0,0]),pixels=host.slice();let changed=0,x0=w,y0=h,x1=0,y1=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const k=(y*w+x)*4,localDelta=!localSkuSame(localOriginal,clean,k),mountedDelta=!localSkuSame(mounted,clean,k),owners=supports.flatMap((q,i)=>localSkuContains(q,x,y)?[i]:[]);
+   if(localDelta){if(owners.length!==1)return fail('local-outside');if(localOriginal[k+3]!==255||clean[k+3]!==255)return fail('opacity');counts[owners[0]][0]++;}
+   if(!mountedDelta)continue;
+   if(owners.length!==1){if(localDelta)return fail('local-outside');continue;}
+   const exactLocal=localDelta&&localSkuSame(mounted,localOriginal,k),safeWhite=!blocked(x,y)&&!retainedVector(x,y)&&white(clean,k)&&mounted[k+3]===255&&(localDelta||white(localOriginal,k));
+   if(!exactLocal&&!safeWhite){if(localDelta)return fail('protected-backing');continue;}
+   // A mounted-only edge with no independently omitted SHOW delta may
+   // belong to a previously committed neighboring translation; keep it.
+   // Real selected source changes remain an uncompromised live host gate.
+   if(!localSkuSame(mounted,host,k)){if(!localDelta)continue;return fail('host-selected-current');}
+   pixels.set(clean.subarray(k,k+4),k);counts[owners[0]][1]++;changed++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
+  }
+  return counts.every(([local,mounted])=>local>0&&mounted>0)?{pixels,changed,box:[x0,y0,x1,y1]}:fail('source-coverage');
+ }catch{return null;}
+}
 export function composeOrdinaryLocalSkuGlyphs({glyphs,clean,merged,width:w,height:h,roles,blocked=()=>false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![glyphs,clean,merged].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(roles)||!roles.length||roles.some(r=>!localSkuRect(r.box,w,h)||!localSkuInk(r.ink))||typeof blocked!=='function')return null;
@@ -394,7 +421,8 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
-   merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
+   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
+   if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the
   // existing exact selected-SHOW local backing reconciler (not white

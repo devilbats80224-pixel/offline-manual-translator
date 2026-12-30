@@ -1,3 +1,4 @@
+import {applyInheritedLocalTerminologyCorrection} from './retained-local-terminology-correction.mjs';
 import exactNativeContamination from './current-photo-native-contamination-corrections.json' with {type:'json'};
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import reviewedLocalPhotoSource from './current-photo-source-reading-sole.json' with {type:'json'};
@@ -126,7 +127,7 @@ function readSourceDerivedPage(pack,p,q){
   return {body,images,rows,concealedOrdinals:dispositions.concealedOrdinals,unreadableImageOrdinals:dispositions.unreadableImageOrdinals,unreadableFinePrint:[...dispositions.unreadableFinePrint,...unreadableRetained],proofSHA:h(q),record:q,basePackageSHA:q.basePackageSHA,...(variant?{effectiveSourceVariant:variant.section}: {})};
  }catch{return null;}
 }
-export function readRetainedSearchablePage(pack,page){
+function readHistoricalRetainedSearchablePage(pack,page){
  try{
   const accepted=readRetainedAcceptedCallbackPage(pack,page);if(accepted)return accepted;
   const p=receipt.find(p=>p.edition===pack?.rawSHA),q=p?.pages.find(q=>q.page===page);
@@ -152,6 +153,9 @@ export function readRetainedSearchablePage(pack,page){
   const images={...oldImage,label:'PDF 第 '+page+' 頁 · 保留原圖與已放置圖字（'+logo.rows.length+' 段）',lines:logo.rows.map(r=>r.source),result:logo.rows.map(r=>r.translation),unresolved:logo.rows.map(()=>false),imageReview:{...oldImage.imageReview,labels:logo.rows.length,untranslated:0,unplaced:0,uncertain:0,graphicSourceUnknown:0}};
   return {body,images,rows,proofSHA:h(q),record:q,basePackageSHA:p.basePackageSHA};
  }catch{return null;}
+}
+export function readRetainedSearchablePage(pack,page){
+ return applyInheritedLocalTerminologyCorrection(pack,page,readHistoricalRetainedSearchablePage(pack,page));
 }
 export function readRetainedSearchableFrameProof(frame,pack){
  try{

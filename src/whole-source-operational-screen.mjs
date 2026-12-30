@@ -371,6 +371,59 @@ const sameRoles=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // Not reachable is an actual passive inability, distinct from a directive.
 function passiveReachability(source,target){const from=[...source.matchAll(/\b(still\s+)?not reachable\b/giu)],to=[...target.matchAll(/(仍|依然|尚)?無法(?:觸及|接觸|碰觸|到達|抵達)/gu)];if(!from.length)return 0;if(from.length!==to.length||from.some((m,i)=>Boolean(m[1])!==Boolean(to[i][1])))return -1;return to.reduce((n,m)=>n+operationalPolarity(m[0],true),0);}
 
+// Natural operational role equivalence is tied to the original clause
+// and its actual action / object, never arbitrary counts or modal inversion.
+const potentialReach=/\bmay not (?:be able to )?(?:effectively )?reach\b/giu;
+const potentialReachZh=/(?:可能|或許|也許)(?:仍)?(?:無法|未能|不能)(?:有效)?(?:觸及|接觸|碰觸|到達)/gu;
+export function projectPotentialReachability(source,target,terms=null){
+ if(typeof source!=='string'||typeof target!=='string'||[...source.matchAll(potentialReach)].length!==1||[...target.matchAll(potentialReachZh)].length||
+  terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:may|reach|able)\b/iu.test(k)))return target;
+ const hits=[...target.matchAll(/無法(?:有效)?(?:觸及|接觸|碰觸|到達)/gu)];
+ if(hits.length!==1||/(?:絕對|必定|一定|完全)無法/u.test(target))return target;
+ const hit=hits[0];return target.slice(0,hit.index)+'可能'+target.slice(hit.index);
+}
+function exactNaturalOperationalRoles(source,target){
+ const result={before:0,after:0,conditional:0,temporal:0,polarity:0,invalid:false};
+ const paired=(en,zh,role,check=()=>true)=>{
+  if(!en.test(source))return;
+  if(!zh.test(target)||!check()){result.invalid=true;return;}
+  result[role]++;
+ };
+ const possible=[...source.matchAll(potentialReach)];
+ if(possible.length){
+  const found=[...target.matchAll(potentialReachZh)];
+  if(found.length!==possible.length||possible.some((m,i)=>/effectively/iu.test(m[0])&&!/有效/u.test(found[i][0]))){result.invalid=true;return result;}
+  result.polarity+=found.reduce((n,m)=>n+operationalPolarity(m[0],true),0);
+ }
+ // A complete operation followed by a named wipe, then a genuinely
+ // optional bake. The source's bare completion is not an extra action.
+ paired(/^When complete,? wipe (?:the )?(?:quartz piece|quartz plate|quartz part) with [^.;!?]+, then bake if possible[.]?$/iu,
+ /^(?:完成後|完畢後)[，,][^。；;]*擦拭[^。；;]*(?:石英零件|石英片|石英部件)[^。；;]*[；;，,]\s*(?:若可行|如果可行|如有可能|若可以)[，,]\s*(?:再|接著)(?:進行)?(?:烘烤|烘焙)/u,'temporal');
+ // Waiting for a named initialization is a prerequisite to selecting
+ // a menu option, not selecting first and subsequently waiting.
+ paired(/^(?:\d+\.\s*)?Wait for the (?:system|controller|software) to initialize before selecting a menu option[.]?$/iu,
+ /^(?:\d+\.\s*)?等待(?:系統|控制器|軟體)(?:完成初始化|初始化完成)後[，,]\s*(?:再|才)(?:選擇|選取)(?:選單|功能表)(?:項目|選項)[。.]?$/u,'before');
+ // Independent physical motion: straight lowering and no tilt.
+ const tilt=/\blower(?:ing)? (?:it|the (?:box|part|component|assembly)) straight down without tilting (?:it|the (?:box|part|component|assembly))\b/iu;
+ if(tilt.test(source)){
+  const noTilt=[...target.matchAll(/(?:切勿|不得|不要|不可|不應|勿)傾斜|(?:保持)?不傾斜/gu)];
+  if(noTilt.length!==1||!/(?:垂直(?:向下|往下)|直直(?:向下|往下))/u.test(target)){result.invalid=true;return result;}
+  result.polarity+=operationalPolarity(noTilt[0][0],true);
+ }
+ // Finished-work condition on actual storage, not pre-operation storage.
+ paired(/\b(?:reticle box|mask box|cassette|protective cover) should be stored on (?:the )?(?:stepper|tool|equipment) when finished[.!]?$/iu,
+ /(?:完成後|作業完畢後)(?:應|要|宜|須)(?:將)?(?:光罩盒|光罩匣|晶圓匣|防護蓋|保護蓋)(?:存放|放置|放回)在(?:步進式曝光機|設備|機台)上/u,'temporal');
+ // A visibility-gated UI choice requires exclusive selection only when
+ // the printed alignment marks are actually visible in the specified area.
+ paired(/\bonly if [^.!?]{0,160}marks will be visible within (?:the )?dark gray areas shown in (?:the )?alignment definition diagram/iu,
+ /(?:僅|只)(?:能)?在[^。；]{0,150}(?:標記|Marks)[^。；]{0,150}(?:深灰色區域)[^。；]{0,80}(?:可見|看得見)時[，,]\s*才(?:可|能)(?:選取|選擇)/u,'conditional');
+ // Repeated deposition every measured 1um is a temporal trigger, not an
+ // inclusive maximum or one isolated cleaning. Whole numeric invariants
+ // separately retain strict comparison and every repeated quantity.
+ paired(/\bmaximum deposition in a single run is \d+(?:\.\d+)?\s*(?:um|μm|µm)\. For depositions greater than \d+(?:\.\d+)?\s*(?:um|μm|µm), the wafer must be removed for a chamber clean after every \d+(?:\.\d+)?\s*(?:um|μm|µm) of deposition[.]?$/iu,
+ /最大沉積(?:厚度)?(?:為|是)\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)[。.]\s*沉積(?:厚度)?超過\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*時[，,]\s*每沉積\s*\d+(?:\.\d+)?\s*(?:um|μm|µm)\s*(?:必須|須)取出晶圓並清潔腔室/u,'after',()=>printedNumericInvariant(source,target).exact);
+ return result;
+}
 export function conditionScreen(source,target){
  if(maintenanceRoleMeaningContradiction(source,target))return false;
  // A completed-work condition is not interchangeable with an unfinished/before condition.
@@ -385,8 +438,8 @@ export function conditionScreen(source,target){
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
- const natural=naturalMaintenanceConditions(source,target),orientation=automaticOrientationOptionalRole(source,target),inactive=inactiveEquipmentCondition(source,target),unreachable=passiveReachability(source,target);if(natural.invalid||orientation.count<0||inactive<0||unreachable<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
+ const natural=naturalMaintenanceConditions(source,target),exactNatural=exactNaturalOperationalRoles(source,target),orientation=automaticOrientationOptionalRole(source,target),inactive=inactiveEquipmentCondition(source,target),unreachable=passiveReachability(source,target);if(natural.invalid||exactNatural.invalid||orientation.count<0||inactive<0||unreachable<0)return false;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -396,7 +449,7 @@ export function conditionScreen(source,target){
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count:0)-(i===6?Math.max(completedWhen,natural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

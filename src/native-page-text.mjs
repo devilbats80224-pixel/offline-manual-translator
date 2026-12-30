@@ -1,10 +1,11 @@
 import {nativeLineSourceProjection,recordNativeItemOwnership,nativeItemOwnershipForPage,nativeOwnedLineIndicesForPage,captureNativeRawGraphLease} from './native-item-ownership.mjs';
+import {nativeTemperatureRangeSource} from './native-temperature-range-source.mjs';
 import {recordNativeRaisedDegreeGroups} from './native-raised-degree-groups.mjs';
 import {recoverNativeRunInCelsiusSourceRows,recordNativeRunInCelsiusSourceGroups,nativeRunInCelsiusSourceGroups} from './native-run-in-celsius-source.mjs';
 import {mayHaveNativeInterleavedBomRows,nativeRepeatedBomGlyphs,recoverNativeInterleavedBomRows} from './pdf-interleaved-bom.mjs';
 import {mayHaveInterleavedSupplyReads,recoverInterleavedSupplyReads} from './pdf-interleaved-supply-rows.mjs';
-import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfLeadingFigureTail,isPdfAuthoredLeadingFigureTail,isPdfAuthoredUnloadingCaptionTail,isPdfAuthoredCompactCaptionTail,isPdfAuthoredCenteredCompoundTail,isPdfCompactNumericCaptionTail,isPdfCompactCaptionModelIdentity,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
-const legacyProjection=new WeakMap(),authoredProseOwners=new WeakMap();
+import {isPdfSuperscriptOrdinal,isPdfRaisedTrademark,isPdfRaisedUnitExponent,pdfRaisedUnitExponentText,isPdfWrappedReference,isPdfFigureTail,isPdfLeadingFigureTail,isPdfAuthoredLeadingFigureTail,isPdfAuthoredUnloadingCaptionTail,isPdfAuthoredCompactCaptionTail,isPdfAuthoredCenteredCompoundTail,isPdfAuthoredStandaloneSopHeading,isPdfCompactNumericCaptionTail,isPdfCompactCaptionModelIdentity,isPdfCaptionContinuation,isPdfBoundedDiCaptionTail,isPdfStackedMaintenanceLabel,isPdfStackedDiamondGritLabel,isPdfMaintenanceTimeRow,isPdfContentsRow,hasPdfColumnBreak,sharesPdfAlignment,isPdfJustifiedWordGap,canJoinPdfSupplyRows,joinPdfDiWaterPlacement,isPdfNumberedContinuation,isPdfRestrictionContinuation,isPdfTechnicalPhraseContinuation,isPdfEliminationContinuation,blocksPdfCrossColumnElimination,isPdfUnfinishedClauseContinuation,recognizesPdfDowntimeContinuation,isPdfCenteredDowntimeObjectiveContinuation,startsPdfIndependentRow,isPdfAuthoredProseContinuation} from './pdf-grouping.mjs';
+const legacyProjection=new WeakMap(),sopHeadingPreviousProjection=new WeakMap(),authoredProseOwners=new WeakMap();
 const latin=t=>/[A-Za-z]/u.test(t);
 export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
  if(!pg||!raw?.items||!view||!Number.isSafeInteger(p))return null;
@@ -30,9 +31,9 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       // A second logical projection is lazy and private: only a caller
       // verifying a prior exact native catalogue can request it. Both
       // projections use the same initially read PDF.js raw items/operators.
-      let authoredExpanded=false;
-      function project(selectedRows,selectedRunIn,authored=true){
-      const units=[],lineBindings=new Map();
+      let authoredExpanded=false,sopHeadingSplit=false;
+      function project(selectedRows,selectedRunIn,authored=true,splitSopHeading=true){
+      const units=[],lineBindings=new Map(),rangeLines=new Set();
       const rawIndices=new Map();
       for(const [i,item] of raw.items.entries())rawIndices.set(item,rawIndices.has(item)?null:i);
       let line=[];
@@ -53,7 +54,10 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         if(proved)return [{proved}];
         return !provedIndices.has(i)&&typeof k.str==='string'&&(k.str.trim()||k.hasEOL)?[k]:[];
       });
-      for(const [runIndex,k] of runs.entries()){
+      for(let runIndex=0;runIndex<runs.length;runIndex++){
+        const k=runs[runIndex],candidate=runs.slice(runIndex,runIndex+5),indices=candidate.map(x=>rawIndices.get(x));
+        const range=authored&&!rotatedPage&&indices.length===5&&indices.every((n,i)=>Number.isSafeInteger(n)&&(!i||n===indices[i-1]+1))&&nativeTemperatureRangeSource(candidate);
+        if(range){flush();line=runs.slice(runIndex,runIndex+5);flush();if(units.at(-1)?.text===range.source){rangeLines.add(units.at(-1));authoredExpanded=true;}runIndex+=4;continue;}
         if(k.proved){
           flush();
           const r=k.proved, sourceRuns=r.indices.map(i=>raw.items[i]);
@@ -87,17 +91,19 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
         const last=paragraph.at(-1), old=last?.boxes.at(-1);
         const dy=old?old.y-line.y:0;
         const downtimeTail=recognizesPdfDowntimeContinuation(last,line);
-        const eligible=old&&!last.exactBathPlacement&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!blocksPdfCrossColumnElimination(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text);
-        const numericCaption=isPdfCompactNumericCaptionTail(line.text);
-        const priorCan=eligible&&!numericCaption&&(downtimeTail?isPdfCenteredDowntimeObjectiveContinuation(paragraph.at(-2),last,line):isPdfUnfinishedClauseContinuation(old,line,last.boxes.length)||last.boxes.length<6&&(isPdfEliminationContinuation(old,line)||isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
-          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!startsPdfIndependentRow(line.text)));
         const exactAdjacent=()=>{const a=lineBindings.get(old),b=lineBindings.get(line);
           return a?.every(Number.isSafeInteger)&&b?.every(Number.isSafeInteger)&&a.length>0&&b.length>0&&a.at(-1)<b[0]&&
             raw.items.slice(a.at(-1)+1,b[0]).every(r=>typeof r.str!=='string'||!r.str.trim());};
+        const standalone=authored&&splitSopHeading&&isPdfAuthoredStandaloneSopHeading(last,line,{sourceAdjacent:!!exactAdjacent()});
+        if(standalone){authoredExpanded=true;sopHeadingSplit=true;}
+        const eligible=old&&!standalone&&!rangeLines.has(old)&&!rangeLines.has(line)&&!last.exactBathPlacement&&!isPdfMaintenanceTimeRow(line.text)&&!/^PM Kit P\/N:/iu.test(line.text)&&canJoinPdfSupplyRows(old,line)&&!blocksPdfCrossColumnElimination(old,line)&&!old.noOverlay&&!line.noOverlay&&!isPdfContentsRow(last.text)&&!isPdfContentsRow(line.text);
+        const numericCaption=isPdfCompactNumericCaptionTail(line.text);
+        const priorCan=eligible&&!numericCaption&&(downtimeTail?isPdfCenteredDowntimeObjectiveContinuation(paragraph.at(-2),last,line):isPdfUnfinishedClauseContinuation(old,line,last.boxes.length)||last.boxes.length<6&&(isPdfEliminationContinuation(old,line)||isPdfNumberedContinuation(old,line)||isPdfRestrictionContinuation(old,line)||isPdfWrappedReference({...old,text:last.text},line)||isPdfCaptionContinuation({...old,text:last.text},line)||isPdfTechnicalPhraseContinuation({...old,text:last.text},line)||isPdfStackedMaintenanceLabel({...old,text:last.text},line)||(last.boxes.length===1&&isPdfStackedDiamondGritLabel(old,line))||!isPdfFigureTail(line.text)&&sharesPdfAlignment(old,line)&&dy>=Math.min(old.h,line.h)*.68&&dy<=Math.max(old.h,line.h)*1.8
+          &&Math.abs(old.h-line.h)<3&&old.w>=48&&line.w>=32&&!/[.!?。:：]$/u.test(last.text.trim())&&!/\b(?:technique|procedure|instructions)$/iu.test(last.text.trim())&&!startsPdfIndependentRow(line.text)));
         const expanded=authored&&eligible&&!priorCan&&exactAdjacent()&&((!numericCaption&&isPdfAuthoredProseContinuation(last,line))||last.boxes.length<6&&(isPdfAuthoredCompactCaptionTail({...old,text:last.text},line,{sourceAdjacent:true,nativePageLines})||isPdfAuthoredCenteredCompoundTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfBoundedDiCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredLeadingFigureTail({...old,text:last.text},line,{sourceAdjacent:true})||isPdfAuthoredUnloadingCaptionTail({...old,text:last.text},line,{sourceAdjacent:true})));
         if(expanded){authoredExpanded=true;expandedOwners.add(last);}
         if(priorCan||expanded){last.boxes.push(line);last.text+=' '+line.text;last.orig=last.text;}
-        else if(latin(line.text))paragraph.push({text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}});
+        else if(latin(line.text)){const unit={text:line.text,orig:line.text,boxes:[line],tr:null,put(v){this.tr=v;}};paragraph.push(unit);if(rangeLines.has(line))expandedOwners.add(unit);}
       }
       const section={label:'PDF 第 '+p+' 頁',p,view,units:paragraph};
       recordNativeRaisedDegreeGroups(raw,section);
@@ -114,6 +120,7 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
       }
       const section=project(provedRows,admittedRunIn);
       const recovery=nativeRunInCelsiusSourceGroups(section);
+      if(sopHeadingSplit)sopHeadingPreviousProjection.set(section,{raw,section,recovery,authored:true,build:()=>project(provedRows,admittedRunIn,true,false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw)});
       if(authoredExpanded||admittedRunIn.length&&recovery.length)legacyProjection.set(section,{raw,section,recovery,authored:authoredExpanded,build:()=>project(legacyRows,[],false),legacy:null,seedRawCurrent:captureNativeRawGraphLease(raw),seedMap:undefined});
       return {section,operatorList};
 }
@@ -121,9 +128,11 @@ export async function extractNativePdfPageText({pg,raw,view,p,OPS}={}){
 // Rebind only an unchanged native raw owner after an independently proved
 // source recovery. Never use the former ordinal, source hash alone, or the
 // changed recovered group's raw members to claim a current owner.
-export function readNativeRecoveredLegacyOwnerMap(raw,section){
+export function readNativeRecoveredLegacyOwnerMap(raw,section){return readNativePreviousOwnerMap(raw,section,legacyProjection);}
+export function readNativePreSopHeadingOwnerMap(raw,section){return readNativePreviousOwnerMap(raw,section,sopHeadingPreviousProjection);}
+function readNativePreviousOwnerMap(raw,section,projection){
  try{
-  const record=legacyProjection.get(section),recovery=nativeRunInCelsiusSourceGroups(section);
+  const record=projection.get(section),recovery=nativeRunInCelsiusSourceGroups(section);
   if(!record||record.raw!==raw||record.section!==section||record.recovery.length&&record.recovery!==recovery||!recovery.length&&!record.authored||record.invalid)return null;
   const groupsCurrent=()=>!record.invalid&&record.section===section&&(record.recovery.length?nativeRunInCelsiusSourceGroups(section)===record.recovery:nativeRunInCelsiusSourceGroups(section).length===0);
   const legacy=record.legacy??=record.build();

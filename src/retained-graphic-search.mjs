@@ -15,7 +15,12 @@ const intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3];
 export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceDerivedProofSHA}={}){
  try{
   if(!valid||!pack||!frame||!image||!Array.isArray(bodyRows)||frame.localCapture===true||frame.edition!==pack.rawSHA)return [];
-  const callback=readReviewedAcceptedCallbackBatchPage(pack,frame.page);
+  const historicalCallback=readReviewedAcceptedCallbackBatchPage(pack,frame.page);
+  // A bound local body-only archive may replace this frame while preserving
+  // every exact prior graphic witness. Read the same current full proof;
+  // never admit the old image/hash as current or create new graphic custody.
+  const callback=historicalCallback?.record.graphics.length?readRetainedSearchablePage(pack,frame.page):historicalCallback;
+  if(historicalCallback?.record.graphics.length&&(!callback||JSON.stringify(callback.record.graphics)!==JSON.stringify(historicalCallback.record.graphics)||callback.proofSHA!==historicalCallback.proofSHA&&callback.record.priorArchiveProofSHA!==historicalCallback.proofSHA))return [];
   if(callback?.record.graphics.length){
    const r=callback.record,graphics=r.graphics;
    if(callback.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==callback.proofSHA||frame.captureRecipe!==callback.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||JSON.stringify(bodyRows)!==JSON.stringify(callback.rows)||graphics.length!==image.lines?.length||graphics.length!==image.result?.length||image.unresolved?.some(Boolean))return [];

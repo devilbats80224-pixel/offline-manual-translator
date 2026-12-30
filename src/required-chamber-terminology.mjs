@@ -1,6 +1,7 @@
 import {repairPrintedAbrasiveGrades} from './printed-abrasive-grade.mjs';
+import {projectReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
 import {projectMaintenanceRoleTerms} from './maintenance-role-terms.mjs';
-import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {conditionScreen,exactBrandOrder,projectPotentialReachability} from './whole-source-operational-screen.mjs';
 import {currentExactRetainedOperationalSource,projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
 // Deterministic user-approved lexical projection of a *current* reading.
 // Historical target bytes/receipts are not changed. No source replacement,
@@ -187,6 +188,11 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
   const hit=[...out.matchAll(/(?<![A-Za-z0-9_./-])IPA(?![A-Za-z0-9_./-])/gu)].find(m=>!/^[ \t]*SE\b/u.test(out.slice(m.index+m[0].length)));
   if(hit)out=out.slice(0,hit.index)+'異丙醇（IPA）'+out.slice(hit.index+hit[0].length);
  }
+ // An actual printed PM kit field specifies a maintenance kit, not just
+ // an arbitrary part number. Keep its exact opaque identifier. Do not
+ // borrow this role for a standalone P/N or a second printed label.
+ const kit=source.match(/^PM Kit P\/N:\s+([A-Z0-9][A-Z0-9-]{2,30}(?:\s+[–—-]\s+[A-Z0-9][A-Z0-9-]{1,30})?)$/iu);
+ if(kit&&!override(/\b(?:PM Kit|P\/N|part number)\b/iu)&&out==='料號：'+kit[1])out='保養套件料號：'+kit[1];
  if(!override(/\bdefects?\b/iu)&&/^defects?[.!]?$/iu.test(source.trim())&&/^防(?:禦|御)[。.]?$/u.test(out.trim()))out='缺陷'+(/[.!]$/u.test(source.trim())?'。':'');
  const done=source.match(/^Fig(?:ure)?\s+(\d+[a-z]?):\s*Cleaned (cathode|anode|chamber|electrode) area[.]?$/iu),names={cathode:'陰極',anode:'陽極',chamber:'腔室',electrode:'電極'};
  if(done&&!override(/\b(?:cleaned|cathode|anode|chamber|electrode)\b/iu)){const name=names[done[2].toLowerCase()];if(out===`圖 ${done[1]}：${name}清潔區域`)out=`圖 ${done[1]}：已清潔的${name}區域`;}
@@ -214,6 +220,9 @@ export function projectRequiredTerminology(source,target,terms=null,readingOptio
  if(grade!==corrected){const before=printedNumericInvariant(source,corrected),after=printedNumericInvariant(source,grade);if(after.abrasiveGradesMatch&&['identifiersMatch','valuesMatch','operatorsMatch','measurementsMatch','unitPairsMatch'].every(k=>!before[k]||after[k])&&!translationIssues(source,grade,true).some(x=>!translationIssues(source,corrected,true).includes(x)))fixed=grade;}
  const nouns=projectRequiredOrdinarySourceNouns(source,fixed,terms);
  if(nouns!==fixed&&printedNumericInvariant(source,nouns).exact&&!translationIssues(source,nouns,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=nouns;
+ const supplierOverride=terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:FoamTec|supplier|Diamond Grit|ScrubPAD|UltraSOLV|PM Kit)\b/iu.test(k));
+ const supplier=supplierOverride?fixed:projectReviewedSupplierMaintenanceRole(source,fixed,{lines:readingOptions.nativePageLines??[]});if(supplier!==fixed&&printedNumericInvariant(source,supplier).exact&&conditionScreen(source,supplier)&&exactBrandOrder(source,supplier)&&!translationIssues(source,supplier,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=supplier;
+ const potential=projectPotentialReachability(source,fixed,terms);if(potential!==fixed&&conditionScreen(source,potential)&&printedNumericInvariant(source,potential).exact&&exactBrandOrder(source,potential)&&!translationIssues(source,potential,true).some(x=>!translationIssues(source,fixed,true).includes(x)))fixed=potential;
  if(corrected!==target)return fixed;
  target=fixed;
  const role=projectMaintenanceRoleTerms(source,target,terms,readingOptions);if(role!==target&&printedNumericInvariant(source,role).exact&&exactBrandOrder(source,role)&&conditionScreen(source,role)&&admitsDomainSentence(source,role)&&!translationIssues(source,role,true).some(x=>!translationIssues(source,target,true).includes(x)))return role;

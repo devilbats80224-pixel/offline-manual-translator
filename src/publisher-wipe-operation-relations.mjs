@@ -89,6 +89,7 @@ export function readPublisherWipeOperationRelation(t,ctx){
  if((m=t.match(/^Rinse out (UltraSOLV® Sponge) in container of DI water\. As loosened deposition begins to build up within HDP dome, take the LIGHTLY DAMPENED (HT4754 UltraSOLV® Sponge) and wipe the HDP dome free of residue \(See Fig (\d+)\)$/u)))return '在去離子水容器內沖洗 '+m[1]+' 無塵清潔海綿。鬆動的沉積物開始在 HDP 圓頂內累積時，取稍微沾濕的 '+m[2]+' 無塵清潔海綿擦拭 HDP 圓頂，清除殘留物'+figure(m[3])+'。';
  if((m=t.match(/^Rinse out (UltraSOLV® Sponge) in fresh DI water(?:\. Prepare| and prepare) Metal ETCH Chamber for FINAL WIPE PROCEDURE by(?: again,)? wiping all areas of chamber(?: completely)? with dampened (UltraSOLV® Sponge)$/u)))return '在新鮮去離子水內沖洗 '+m[1]+' 無塵清潔海綿，並用沾濕的 '+m[2]+' 無塵清潔海綿'+(/again/u.test(t)?'再次':'徹底')+'擦拭金屬蝕刻 Chamber 所有區域，'+prep+'。';
  if(/^NOTE: INITIAL CLEAN MAY REQUIRE THE USE OF ADDITIONAL PRODUCTS TO EFFECTIV(?:E)?LY CLEAN CHAMBER BACK TO BARE METAL[.]?$/u.test(t))return '注意：初次清潔可能需要使用額外產品，才能將 Chamber 有效清潔至露出裸露金屬表面。';
+ if((m=t.match(/^Reduce ETCH chamber heater settings to ([+-]?\d+(?:\.\d+)?)°C to ([+-]?\d+(?:\.\d+)?)°C[.]?$/iu)))return '將蝕刻腔室加熱器設定降至 '+m[1]+'°C 至 '+m[2]+'°C。';
  if((m=t.match(/^Reduce ETCH Chamber heater settings to (\d+) to (\d+) degrees C$/u)))return '將蝕刻 Chamber 加熱器設定降至 '+m[1]+' 至 '+m[2]+' degrees C。';
  if(/^Reduce ETCH chamber heaters to recommended settings$/u.test(t))return '將蝕刻 Chamber 加熱器降至建議設定值。';
  // A real raised degree mark is a separate native row. Preserve those glyphs

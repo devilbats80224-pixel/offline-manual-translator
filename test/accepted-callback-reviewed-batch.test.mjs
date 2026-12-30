@@ -1,10 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
+import localTerminology from '../src/retained-local-terminology-corrections.json' with {type:'json'};
+import {readRetainedSearchablePage} from '../src/retained-searchable-archive.mjs';
 import batch from '../src/public-accepted-callback-batch-proof.json' with {type:'json'};
 import {readReviewedAcceptedCallbackBatchPage} from '../src/retained-accepted-callback-batch.mjs';
 import {readEarlyBundledDraft,readBundledCompletedVisualFrame,readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
-test('all 25 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+function exactCurrentAfter(p,a){
+ const c=localTerminology.find(x=>x.edition===p.rawSHA&&x.page===a.page);if(!c)return a.afterSHA;
+ assert.equal(c.priorAfterSHA,a.afterSHA);assert.equal(c.priorBeforeSHA,a.beforeSHA);
+ const q=readRetainedSearchablePage(p,a.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(c.productMountedAfterCorrection,false);
+ return c.afterSHA;
+}
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
+test('all 26 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -12,7 +20,7 @@ test('all 25 independently reviewed actual callback pages preserve exact immutab
   for(const a of d.pages.filter(x=>!x.localCorrection&&!x.provisionalClosure&&!x.fifthRetainedClosure)){const i=a.page-1,q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q);
    assert.ok(prior.completedFramePages.includes(a.page),p.id+':'+a.page);const body=prior.body[i],image=prior.images[i];let live=true;
    const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});
-   assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+   assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
    assert.equal(f.bodyRows.length,a.rows.length);assert.equal(f.rows.length,a.rows.length+a.graphics.length);
    const proof=readVerifiedInstalledVisualArchive(f,{page:a.page,body,image});assert.ok(proof?.current(),p.id+':'+a.page);assert.equal(proof.bodyMembers.length,a.rows.length);assert.equal(proof.graphicRows,a.graphics.length);
    const wrong=structuredClone(p);wrong.body[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,a.page),null);wrong.body[i].result[0]=p.body[i].result[0];wrong.images[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,a.page),null);
@@ -20,7 +28,7 @@ test('all 25 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[25,326,1,14]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[26,336,1,16]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
@@ -32,14 +40,14 @@ test('Fo05 actual local corrected caption reuses exact source and donor only as 
 
 test('fourteen independently corrected actual retained body candidates preserve old capture and exact source-qualified current logical target, never claiming current product mount',async()=>{
  let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.localCorrection?.kind==='local-corrected-retained-body')){
-  const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);assert.equal(a.localCorrection.productMountedAfterCorrection,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+  const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);assert.equal(a.localCorrection.productMountedAfterCorrection,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
   for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}pages++;
  }}assert.deepEqual([pages,members],[14,25]);
 });
 
 test('prior six provisional captures close only independently reviewed photograph-source uncertainty and are still never new product mounts',async()=>{
  let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.provisionalClosure&&!q.localCorrection&&!q.provisionalClosure.soleSourceClosure)){
-  const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);const c=q.record.provisionalClosure;assert.equal(c.priorAccepted,false);assert.equal(c.priorComplete,false);assert.equal(c.productMountedAfterClosure,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,a.afterSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);pages++;members+=f.bodyRows.length;
+  const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);const c=q.record.provisionalClosure;assert.equal(c.priorAccepted,false);assert.equal(c.priorComplete,false);assert.equal(c.productMountedAfterClosure,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);pages++;members+=f.bodyRows.length;
  }}assert.deepEqual([pages,members],[6,104]);
 });
 
@@ -47,7 +55,7 @@ test('three prior provisional localized corrections retain both exact old nonacc
  const expected={'foamtec-06':4,'foamtec-27':6,'amat-p5000-rit-teos':1};let pages=0,members=0,rows=0;
  for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.localCorrection?.kind==='local-corrected-provisional-body'&&!q.fifthRetainedClosure)){
   assert.equal(a.page,expected[p.id]);const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);assert.equal(q.record.provisionalClosure.priorAccepted,false);assert.equal(q.record.provisionalClosure.priorComplete,false);assert.equal(q.record.provisionalClosure.productMountedAfterClosure,false);assert.equal(q.record.localCorrection.productMountedAfterCorrection,false);
-  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),i=a.page-1,body=prior.body[i],image=prior.images[i];let current=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>current});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,a.afterSHA);assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.beforeSHA,a.localCorrection.proof.priorBeforeSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
+  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),i=a.page-1,body=prior.body[i],image=prior.images[i];let current=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>current});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.beforeSHA,a.localCorrection.proof.priorBeforeSHA);assert.equal(image.imageReview.graphicSourceUnknown,0);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
   for(const r of a.localCorrection.changedRows){const actual=f.bodyRows.find(x=>x.rowId===r.ordinal);assert.equal(actual.translation,r.target);assert.deepEqual(actual.boxes,r.boxes);members++;}
   if(p.id==='amat-p5000-rit-teos'){const disposition=a.provisionalClosure.priorLayoutDisposition;assert.equal(disposition.old.state,'overflow');assert.equal(disposition.old.source,'n/a');assert.equal(f.bodyRows.find(r=>r.rowId===disposition.ordinal).translation,'不適用');assert.equal(f.overflow.length,0);assert.equal(f.layout[disposition.index].state,'preview-only');assert.equal(f.layout[disposition.index].saveVerified,false);}
   const bad=structuredClone(p);bad.body[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);bad.body[i].result[0]=p.body[i].result[0];bad.images[i].result[0]+='改';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,a.page),null);current=false;assert.equal(f.current(),false);pages++;rows+=f.bodyRows.length;
@@ -58,7 +66,7 @@ test('seven actual prior sole-source closure candidates preserve all original PN
  const wanted={'foamtec-05':[3],'foamtec-20':[7],'foamtec-23':[7],'foamtec-30':[4],'foamtec-24':[4,5],'tel-unity-drm':[4]};let pages=0,rows=0,photos=0;
  for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.provisionalClosure?.soleSourceClosure)){
  assert.ok(wanted[p.id]?.includes(a.page));const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);assert.equal(a.provisionalClosure.priorAccepted,false);assert.equal(a.provisionalClosure.priorComplete,false);assert.equal(a.provisionalClosure.productMountedAfterClosure,false);assert.equal(a.localCorrection,undefined);
- const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
+ const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id+':'+a.page);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
  if(p.id==='foamtec-05')assert.deepEqual(image.lines,['01.12.2006 16:00']);
  if(p.id==='foamtec-24'&&a.page===4)assert.deepEqual(image.lines,['21.08.2007 14','21.08.2007 14:10']);
  if(p.id==='foamtec-24'&&a.page===5)assert.deepEqual(image.lines,['21.08.2007 14:17']);
@@ -71,7 +79,7 @@ test('seven actual prior sole-source closure candidates preserve all original PN
 test('actual Arizona accepted and four exact prior local corrected source closure frames retain original custody without native authority',async()=>{
  const wanted={'kla-arizona-p15':2,'foamtec-03':9,'foamtec-19':7,'foamtec-24':2,'foamtec-26':7};let pages=0,rows=0,local=0,members=0,photos=0;
  for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition);for(const a of d.pages.filter(q=>q.fifthRetainedClosure)){
- assert.equal(wanted[p.id],a.page);const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,a.afterSHA);assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
+ assert.equal(wanted[p.id],a.page);const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id);const i=a.page-1,prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[i],image=prior.images[i];let live=true;const f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>live});assert.ok(f?.current(),p.id);assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.equal(f.beforeSHA,a.beforeSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(image.imageReview.graphicSourceUnknown,0);
  if(p.id==='kla-arizona-p15'){assert.equal(a.provisionalClosure,undefined);assert.equal(a.localCorrection,undefined);assert.equal(a.sourceLinkReview.linkCount,2);assert.equal(f.afterSHA,'e0dca2b0f024685170e041b5db6299d4fd206b089a110cce9ce426879451d5c5');}
  else{assert.equal(a.provisionalClosure.priorAccepted,false);assert.equal(a.provisionalClosure.priorComplete,false);assert.equal(a.provisionalClosure.productMountedAfterClosure,false);assert.equal(a.localCorrection.productMountedAfterCorrection,false);assert.notEqual(a.localCorrection.proof.priorAfterSHA,f.afterSHA);for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}local++;}
  if(p.id==='foamtec-19')assert.equal(a.sourceLinkReview.linkCount,2);
@@ -153,4 +161,12 @@ test('tenth Fo24p3 actual original camera literals and printed Grit remain exact
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[2],image=prior.images[2];let live=true;
  const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[2].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'2fb64c848bb7ef8e11298655b16bdb5e1e799ef466d272d88a1c1e26e2cb16e8');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,17);
  const wrong=structuredClone(p);wrong.images[2].lines[0]+='0';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
+});
+
+
+test('eleventh Fo07p9 exact original camera literals and printed 360 Grit stay current',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-07'),page=9,q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,10);assert.equal(q.record.photos.length,3);assert.ok(q.record.photos.every(x=>x.changedPixels===0));
+ assert.deepEqual(q.images.lines,['2007/05/28 16:42','2007/05/28 16:43']);assert.deepEqual(q.images.lines,q.images.result);assert.equal(q.images.imageReview.graphicSourceUnknown,0);assert.ok(q.body.result[6].includes('HT4536D 360 Grit'));
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[8],image=prior.images[8];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[8].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'03f6a8ced3856e9c28b30bdf62b495aef36c4692df43dd71b798ab547d64abfc');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,10);
+ const wrong=structuredClone(p);wrong.images[8].lines[0]+='0';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
 });

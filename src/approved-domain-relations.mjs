@@ -1,3 +1,4 @@
+import {readReviewedSupplierMaintenanceRole} from './reviewed-supplier-maintenance-roles.mjs';
 import {readRetainedIncompletePrintedSource} from './retained-incomplete-printed-source.mjs';
 import {currentNativeRaisedCelsiusLiteral} from './native-raised-degree-groups.mjs';
 import {renderRetainedEnduraMaintenanceTitle} from './maintenance-title-roles.mjs';
@@ -121,6 +122,7 @@ export function readApprovedDomainRelation(source,lines,context={}){
  const transferDescription=verifiedWaferCassetteDescription(source,lines);
  if(transferDescription!==null)return transferDescription;
  const t=norm(source),ctx=rowContext(t,lines);
+ const supplier=readReviewedSupplierMaintenanceRole(source,lines);if(supplier!==null)return supplier;
  const raisedSection=context.nativeSectionRef;
  if(raisedSection&&Array.isArray(lines)&&(source==='o'||/^C[.,;:]?$/u.test(source))){
   const i=Number.isSafeInteger(context.sourceOrdinal)?context.sourceOrdinal:lines.filter(x=>x===source).length===1?lines.indexOf(source):-1;
