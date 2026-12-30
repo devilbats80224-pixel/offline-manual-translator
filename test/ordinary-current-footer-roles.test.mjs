@@ -60,3 +60,19 @@ test('actual Fo10 current source members [6,7] admit complete reviewed whole rea
   section.units[7].tr='Current conflicting user correction';assert.equal(g.current(),false);assert.equal(currentOrdinaryCompleteSupplementGroups(args).some(q=>q.ordinals.join()==='6,7'),false);
  }finally{await task.destroy();}
 });
+test('actual exact paired WXZ/WXP equipment title remains the printed model rather than a missing translation',{skip:!fixtures},async()=>{
+ const bytes=await readFile(fixtures+'/amat-wxp-wxz-correct.pdf'),edition=createHash('sha256').update(bytes).digest('hex');assert.equal(edition,'c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3');
+ const task=getDocument({data:new Uint8Array(bytes),useSystemFonts:true,disableFontFace:true});
+ try{
+  const pg=await(await task.promise).getPage(1),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:1,OPS}),i=4,source=section.units[i].orig;
+  assert.equal(source,'AMAT WXZ/WXP');
+  const ctx={documentDigest:edition,sourcePage:1,sourceOrdinal:i,nativePageLines:section.units.map(u=>u.orig),nativePageUnits:section.units,nativePageRotation:section.view.rotation,nativePageView:section.view,nativeSectionRef:section};
+  assert.equal(printedLiteralPolicy(source,ctx).role,'verified-native-paired-equipment-model');
+  assert.equal(printedLiteralPolicy(source).approved,false);
+  for(const change of [{documentDigest:'f'.repeat(64)},{sourceOrdinal:5},{sourcePage:2},{nativePageLines:ctx.nativePageLines.map((x,i)=>i===6?x.replace('WxZ/WxP','Other Model'):x)}])assert.equal(printedLiteralPolicy(source,{...ctx,...change}).approved,false);
+  const clone=JSON.parse(JSON.stringify(section));assert.equal(printedLiteralPolicy(source,{...ctx,nativeSectionRef:clone,nativePageUnits:clone.units,nativePageView:clone.view}).approved,false);
+  const {inspectOrdinaryVisualPage}=await import('../src/ordinary-visual-completion.mjs'),body={lines:ctx.nativePageLines,result:ctx.nativePageLines.slice(),unresolved:ctx.nativePageLines.map(()=>false)},image={lines:[],result:[],unresolved:[]};
+  const frame={page:1,sourceSHA:edition,current:()=>true,rows:body.lines.map((s,rowId)=>({rowId,source:s,translation:s,boxes:[[0,rowId*12,10,rowId*12+10]]})),layout:[],overflow:[]};assert.ok(!inspectOrdinaryVisualPage({page:1,body,image,frame,nativeSection:section}).evidence.bodyReadingHeld.includes(i));
+  section.units[i].boxes[0].x+=1;assert.equal(printedLiteralPolicy(source,ctx).approved,false);
+ }finally{await task.destroy();}
+});

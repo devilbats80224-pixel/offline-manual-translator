@@ -5,6 +5,7 @@ import {adjacentWordmarkRows} from './reviewed-adjacent-wordmark.mjs';
 import {publicImageReadingCatalog} from './public-technical-image-reading-catalog.mjs';
 import {readReceipt} from './workspace.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview} from './graphic-draft-preview.mjs';
+import {readBoundCurrentInlineControlBodyReading} from './inline-control-native-reading.mjs';
 const isSHA=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
 const sameBox=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===4&&b.length===4&&a.every((x,i)=>Number.isFinite(x)&&Number.isFinite(b[i])&&Math.abs(x-b[i])<1e-5);
 let pages;
@@ -30,12 +31,40 @@ export function readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowU
  }catch{return null;}
 }
 
+// Exact independently observed inline control artwork, on one current
+// original source scene. The original images stay visible. This witness
+// only identifies a control and its adjacent native instruction role.
+const inlineControlEdition='74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c';
+const inlineControlRoles=Object.freeze([
+ Object.freeze({operatorIndex:773,width:33,height:18,rgbaSHA:'9ab2b2c4c6539292e0390875b7e8cd726e8605e9eefacda0a069b2c7bd0f22fd',source:'LEVEL',target:'水平校正',beforeOrdinal:12,bodyOrdinal:13,sourceBefore:'a. Press the',sourceAfter:'button.'}),
+ Object.freeze({operatorIndex:784,width:33,height:18,rgbaSHA:'9ab2b2c4c6539292e0390875b7e8cd726e8605e9eefacda0a069b2c7bd0f22fd',source:'LEVEL',target:'水平校正',beforeOrdinal:15,bodyOrdinal:16,sourceBefore:'c. Press',sourceAfter:'again to save the tilt position.'}),
+ Object.freeze({operatorIndex:796,width:33,height:18,rgbaSHA:'72a450e705141d1e5ebd7f56137aece766330467d8ecd0b49b3ee1a7f1a676ca',source:'STATS',target:'統計',beforeOrdinal:19,bodyOrdinal:20,sourceBefore:'3. Press',sourceAfter:'to view any parameters checked in the recipe dialogue.'}),
+ Object.freeze({operatorIndex:808,width:33,height:18,rgbaSHA:'42a88e9d4d232d0d814d7920d8a4d89664a2d90f5c522e68e57b53f66a31c0af',source:'CALC',target:'計算',beforeOrdinal:21,bodyOrdinal:22,sourceBefore:'a. Press',sourceAfter:'to update STATS after the cursors have been moved.'}),
+ Object.freeze({operatorIndex:844,width:30,height:20,rgbaSHA:'ca18f4bfea2b691d801fa9535b1748ccaf8331544cf7c7d7f8e59dd85922408b',source:'MAN LOAD',target:'手動裝載',beforeOrdinal:32,bodyOrdinal:32,sourceBefore:'3. Press "MAN LOAD (',sourceAfter:')" to bring up the stage to the sample loading position then'})
+]);
+const inlineControlProofs=new WeakSet();
+export function isCurrentInlineControlSourceOwner(proof){try{return inlineControlProofs.has(proof)&&proof.current()===true;}catch{return false;}}
+export function readCurrentInlineControlSourceOwner({doc,section,page,operatorIndex,bytes,current}={}){
+ try{
+  const role=inlineControlRoles.find(r=>r.operatorIndex===operatorIndex),prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),inventory=doc?.graphicInventoryAt?.(page);
+  if(!role||!prior?.current()||doc.fileDigest!==inlineControlEdition||page!==7||section!==doc.sections[page-1]||!Array.isArray(section.units)||!r||r.sourceOwners.length!==10||!Array.isArray(named)||named.length!==10||!Array.isArray(raster)||raster.length!==10||!inventory||inventory.vector!==true||inventory.annotation!==false||inventory.annotationUnknown!==false||inventory.annotationCount!==0||inventory.unboundRaster!==false||inventory.rasterCount!==10||inventory.tiny!==1)return null;
+  const before=section.units[role.beforeOrdinal],after=section.units[role.beforeOrdinal+1];
+  if(before?.orig!==role.sourceBefore||before.text!==role.sourceBefore||after?.orig!==role.sourceAfter||after.text!==role.sourceAfter)return null;
+  const roster=()=>r.sourceOwners.every(o=>{const size=o.key.match(/^rgba:(\d+)x(\d+):([a-f0-9]{64})$/u);return !!size&&named.filter(n=>n.operatorIndex===o.operatorIndex&&n.width===+size[1]&&n.height===+size[2]&&sameBox(n.anchor,o.box)).length===1&&raster.filter(b=>sameBox(b,o.box)).length===1;});
+  const owner=r.sourceOwners.find(o=>o.operatorIndex===operatorIndex&&o.key===`rgba:${role.width}x${role.height}:${role.rgbaSHA}`);
+  if(!owner||!roster())return null;
+  let valid=true;const live=()=>{try{return valid=valid&&prior.current()&&doc.sections[page-1]===section&&section.units[role.beforeOrdinal]===before&&section.units[role.beforeOrdinal+1]===after&&before.orig===role.sourceBefore&&before.text===role.sourceBefore&&after.orig===role.sourceAfter&&after.text===role.sourceAfter&&doc.namedRasterOwnersAt(page)===named&&doc.rasterAt(page)===raster&&doc.graphicInventoryAt(page)===inventory&&roster();}catch{return valid=false;}};
+  const proof=Object.freeze({...role,edition:inlineControlEdition,page,anchor:Object.freeze(owner.box.slice()),sourceOnly:true,paintAuthority:false,saveAuthority:false,current:live});if(!live())return null;inlineControlProofs.add(proof);return proof;
+ }catch{return null;}
+}
+
 // The exact retained, visually inspected raster owners below contain the
 // same three-band wordmark. Old OCR split the first band into two English
 // rows. Project one coherent reading only after exact current document,
 // owner roster and unchanged prior row proof. The physical renderer
 // independently checks the immutable compressed source asset and safe space.
 const knownLogoOwners=new Set([
+ 'rgba:447x220:b3d1154043a9ba5006d1c7b43cae81c66e9b5c85b5ef7635d14dd8a4e78b3752',
  'rgba:355x172:624274a2596c11da50889c0b270b825e3ae057380b3e226bcfbc38299caa96f3',
  'rgba:495x243:c5a1885385973113aef8a9f4cb9a8b02dad914713572a906632bc6db5112a5b7',
  'rgba:517x253:8f5f3278a0430256c7f0c55cacc57695f3303a4fc69755d44de6f97c3e95a99b',
@@ -57,25 +86,28 @@ const knownLogoOwners=new Set([
 function completeWordmarkSourceReview(doc,page,bytes,r,section,named,raster,current){
  try{
   const e=r.wordmarkFullSourceReview,inv=doc.graphicInventoryAt?.(page),review=section.imageReview;
+  const clocks=e?.originalClockRows??[],clockText=clocks.map(o=>o.text),count=clockText.length+adjacentWordmarkRows.length;
+  if(!Array.isArray(clocks)||clocks.some(o=>!Number.isSafeInteger(o.operatorIndex)||!/^(?:[01]?\d|2[0-3]):[0-5]\d$/u.test(o.text))||new Set(clocks.map(o=>o.operatorIndex)).size!==clocks.length)return false;
   if(!e||e.schema!=='exact-original-wordmark-and-photo-source-review-v1'||e.edition!==doc.fileDigest||e.page!==page||e.sourceBytes!==bytes||e.pageCount!==doc.sections.length||e.sourceOnly!==true||e.semanticApproved!==false||e.paintAuthority!==false||e.saveAuthority!==false||e.automaticStore!==false||r.unmatched!==0||
    !inv||doc.graphicInventoryAt(page)!==inv||Object.entries(e.inventory).some(([k,v])=>inv[k]!==v)||inv.annotation!==false||inv.annotationUnknown!==false||inv.unboundRaster!==false||inv.rasterCount!==e.owners.length||
-   !review||review.images!==e.owners.length||review.labels!==3||review.uncertain!==0||review.untranslated!==0||review.graphicSourceUnknown!==1||section.lines.length!==3||section.result.length!==3||section.unresolved.some(Boolean)||!adjacentWordmarkRows.every((v,i)=>section.lines[i]===v.source&&section.result[i]===v.translation)||
+   !review||review.images!==e.owners.length||review.labels!==count||review.uncertain!==0||review.untranslated!==0||review.graphicSourceUnknown!==1||section.lines.length!==count||section.result.length!==count||section.unresolved.some(Boolean)||!clockText.every((v,i)=>section.lines[i]===v&&section.result[i]===v)||!adjacentWordmarkRows.every((v,i)=>section.lines[clocks.length+i]===v.source&&section.result[clocks.length+i]===v.translation)||
    section.imageAnchor||section.labelBoxes?.length||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length||raster.length!==e.owners.length||named.length!==e.owners.length||r.sourceOwners.length!==e.owners.length)return false;
   const vec=e.vectorReview,valid=new Set(['large-rectilinear-border-or-callout','long-straight-divider','prior-reviewed-nontext-vector-shape','new-reviewed-nontext-vector-shape']);
   if(!isSHA(vec?.sourcePathSHA)||!Number.isSafeInteger(vec.count)||vec.count<1||vec.paths?.length!==vec.count||!vec.paths.every((p,i)=>p.pathIndex===i&&valid.has(p.role)&&(!p.role.endsWith('vector-shape')||isSHA(p.shapeSHA))))return false;
-  const exact=new Set(),boxes=new Set(),catalogueOwners=new Set();let mark=0;
+  const exact=new Set(),boxes=new Set(),catalogueOwners=new Set();let mark=0,clockCount=0;
   for(const o of e.owners){
    const key='rgba:'+o.width+'x'+o.height+':'+o.rgbaSHA;
    if(!isSHA(o.rgbaSHA)||!isSHA(o.originalRGBSHA)||o.opaque!==true||o.nonOpaquePixels!==0||
     !Number.isSafeInteger(o.width)||o.width<1||!Number.isSafeInteger(o.height)||o.height<1||!Number.isSafeInteger(o.operatorIndex))return false;
    if(o.role==='exact-existing-wordmark-reading'){if(!knownLogoOwners.has(key)||!isSHA(o.rawSHA))return false;mark++;}
+   else if(o.role==='exact-original-numeric-camera-clock'){if(!isSHA(o.rawSHA)||clocks.filter(x=>x.operatorIndex===o.operatorIndex&&x.text===o.clock).length!==1)return false;clockCount++;}
    else if(o.role!=='verified-no-independent-readable-text')return false;
    const n=named.findIndex((x,i)=>!exact.has(i)&&x.operatorIndex===o.operatorIndex&&x.width===o.width&&x.height===o.height&&sameBox(x.anchor,o.box));
    const b=raster.findIndex((x,i)=>!boxes.has(i)&&sameBox(x,o.box));
    const c=r.sourceOwners.findIndex((x,i)=>!catalogueOwners.has(i)&&x.operatorIndex===o.operatorIndex&&x.key===key&&sameBox(x.box,o.box));
    if(n<0||b<0||c<0)return false;exact.add(n);boxes.add(b);catalogueOwners.add(c);
   }
-  return mark===1&&current()===true&&doc.graphicInventoryAt(page)===inv&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster;
+  return mark===1&&clockCount===clocks.length&&current()===true&&doc.graphicInventoryAt(page)===inv&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster;
  }catch{return false;}
 }
 const adjacentProjectionOrdinals=new WeakMap();
@@ -108,12 +140,14 @@ function reconcileLegacyWordmarkScene({doc,page,bytes,section,current}){
   if(entries.length!==1||!current?.()||!verifiedCanonicalPublicSourceOrigin(doc.fileDigest,bytes,doc.sections?.length))return null;
   const e=entries[0],source=doc.sections[page-1],old=readReceipt([e.oldSection])[0],named=doc.namedRasterOwnersAt?.(page),raster=doc.rasterAt?.(page);
   if(!source||source.p!==page||source.view?.rotation!==0||!Array.isArray(named)||!Array.isArray(raster)||!Array.isArray(source.units)||source.units.length!==e.nativeSource.length||source.units.some((u,i)=>u.orig!==e.nativeSource[i])||!isSHA(e.sourceInventorySHA)||!isSHA(e.sourceAuditSHA)||
-   !Array.isArray(e.oldRowDisposition)||e.oldRowDisposition.length!==old.lines.length||!e.oldRowDisposition.every(x=>['wordmark','wordmark-noise','ocr-noise','native-duplicate','status-only'].includes(x)))return null;
+   !Array.isArray(e.oldRowDisposition)||e.oldRowDisposition.length!==old.lines.length||!e.oldRowDisposition.every(x=>['wordmark','wordmark-noise','ocr-noise','native-duplicate','status-only','printed-camera-literal'].includes(x)))return null;
   // No modified user reading/claim survives as a purported old OCR row.
   const fields=['label','lines','result','unresolved','labelBoxes','publicImageOcrObservations','imageReview','imageAnchor','publicImageSourceReadings','nativeLabelReadings','nativeStepReadings','caution'];
   const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
   if(!fields.every(k=>equal(section[k],old[k])))return null;
-  const projected={label:'PDF 第 '+page+' 頁 · 圖片辨識待校（3 段）',lines:adjacentWordmarkRows.map(x=>x.source),result:adjacentWordmarkRows.map(x=>x.translation),unresolved:[false,false,false],review:true,caution:false,imageReview:{images:e.owners.length,labels:3,uncertain:0,untranslated:0,unplaced:3,graphicSourceUnknown:1}};
+  const clocks=e.originalClockRows??[],clockText=clocks.map(x=>x.text),clockOrdinals=e.oldRowDisposition.flatMap((x,i)=>x==='printed-camera-literal'?[i]:[]);
+  if(clockOrdinals.length!==clocks.length||!clockOrdinals.every((i,j)=>old.lines[i]===clockText[j]&&old.result[i]===clockText[j]&&old.unresolved[i]===false))return null;
+  const count=clockText.length+adjacentWordmarkRows.length,projected={label:'PDF 第 '+page+' 頁 · 圖片辨識待校（'+count+' 段）',lines:[...clockText,...adjacentWordmarkRows.map(x=>x.source)],result:[...clockText,...adjacentWordmarkRows.map(x=>x.translation)],unresolved:Array(count).fill(false),review:true,caution:false,imageReview:{images:e.owners.length,labels:count,uncertain:0,untranslated:0,unplaced:3,graphicSourceUnknown:1}};
   const live=()=>current()===true&&doc.sections[page-1]===source&&source.units.length===e.nativeSource.length&&source.units.every((u,i)=>u.orig===e.nativeSource[i]);
   if(!completeWordmarkSourceReview(doc,page,bytes,{wordmarkFullSourceReview:e,sourceOwners:e.sourceOwners,unmatched:0},projected,named,raster,live))return null;
   return {...projected,imageReview:{...projected.imageReview,graphicSourceUnknown:0}};
@@ -161,12 +195,51 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
  }catch{return section;}
 }
 
+// All ten actual Yale source raster occurrences were independently read:
+// two exact application/organization literals, five readable controls,
+// and three nontext icons. All 81 original vector paths were also reviewed
+// as borders/callouts or rectangles (source path SHA below); no unbound
+// raster or annotation. Preserve original artwork, associate the control
+// reading with the native instruction on the same source line instead of
+// forcing a separate translation into a tiny UI icon.
+const inlineControlScenes=new WeakMap();
+const inlineControlVectorReview=Object.freeze({sourcePathSHA:'86514b5b92342482d84d98920fced9c9b859bf01da1d15d8a12ef7d7f723da6b',count:81,rectilinear:33,previouslyReviewed:29,closedRectangles:19});
+function projectKnownInlineControlScene({doc,page,bytes,section,current}){
+ try{
+  if(doc?.fileDigest!==inlineControlEdition||page!==7||!current?.()||section?.labelBoxes?.length||section?.imageAnchor||section?.publicImageSourceReadings?.length||section?.publicImageOcrObservations?.length)return null;
+  const old=lookup(doc.fileDigest,page)?.section,review=section?.imageReview,native=doc.sections?.[page-1];
+  const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+  if(!old||!review||!same(section.lines,old.lines)||!same(section.result,old.result)||!same(section.unresolved,old.unresolved)||Object.keys(old.imageReview).some(k=>review[k]!==old.imageReview[k])||review.graphicSourceUnknown!==1||inlineControlVectorReview.rectilinear+inlineControlVectorReview.previouslyReviewed+inlineControlVectorReview.closedRectangles!==inlineControlVectorReview.count)return null;
+  const owners=inlineControlRoles.map(role=>readCurrentInlineControlSourceOwner({doc,section:native,page,operatorIndex:role.operatorIndex,bytes,current}));
+  if(!owners.every(isCurrentInlineControlSourceOwner))return null;
+  const rows=new Map([[1,owners[0]],[2,owners[1]],[4,owners[2]],[5,owners[3]],[6,owners[4]]]);
+  const projected={...section,lines:[...section.lines,...owners.slice(2).map(q=>q.source)],result:[...section.result,...owners.slice(2).map(q=>q.target)],unresolved:[...section.unresolved,false,false,false],imageReview:{...review,labels:7,unplaced:5,graphicSourceUnknown:0},label:section.label.replace('4 段','7 段')};
+  const live=()=>owners.every(isCurrentInlineControlSourceOwner)&&[...rows].every(([i,p])=>projected.lines[i]===p.source&&projected.result[i]===p.target&&!projected.unresolved[i]);
+  if(!live())return null;inlineControlScenes.set(projected,{rows,live,native});return projected;
+ }catch{return null;}
+}
+// Completion needs actual current native target search/placement coverage;
+// the source scene alone cannot establish that the Chinese was displayed.
+export function hasCurrentBundledInlineControlReading(section,{edition,page,index,source,target,body,coverage,frame}={}){
+ try{
+  const scene=inlineControlScenes.get(section),p=scene?.rows.get(index);
+  if(!p||!scene.live()||p.edition!==edition||p.page!==page||p.source!==source||p.target!==target||frame?.sourceSHA!==edition||frame.page!==page||frame.current()!==true)return false;
+  const i=p.bodyOrdinal,expectedSource=p.operatorIndex===844?p.sourceBefore:p.sourceAfter,output=body?.result?.[i],placed=coverage?.matched?.get(i);
+  const native=readBoundCurrentInlineControlBodyReading(body,p.operatorIndex);if(!native||native.edition!==edition||native.page!==page||native.bodyOrdinal!==i||native.controlSource!==source||native.controlTarget!==target||native.target!==output)return false;
+  if(body?.lines?.[i]!==expectedSource||body.unresolved?.[i]===true||typeof output!=='string'||!output.includes(p.target)||!placed||typeof placed.translation!=='string'||!placed.translation.includes(p.target)||!coverage.search?.has(i))return false;
+  // Source inline controls remain original artwork. No image-paint result
+  // can be substituted for this exact native target reading.
+  return !(frame.layout??[]).some(q=>q.source===source&&q.translation===target&&q.state==='ocr-image-text-replaced'&&(q.sourceRowOrdinal===index));
+ }catch{return false;}
+}
+
 // Independently reviewed readable photo headings. No unknown small print
 // is removed, and no confidence is upgraded for the old incomplete OCR.
 // The physical painter separately checks the actual current raw source JPEG
 // and only writes the translated headings in adjacent unchanged white space.
 export function projectKnownAdjacentProductReading({doc,page,bytes,section,current}={}){
  try{
+  const inline=projectKnownInlineControlScene({doc,page,bytes,section,current});if(inline)return inline;
   if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
   const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page),projected=adjacentProjectionOrdinals.get(section);
   if(!prior?.current()||!r||r.rotation!==0||!Array.isArray(named)||!Array.isArray(raster)||projected&&(projected.doc!==doc||projected.page!==page||projected.source!==doc.sections[page-1]||!projected.current()))return section;
@@ -180,6 +253,20 @@ export function projectKnownAdjacentProductReading({doc,page,bytes,section,curre
   // in noncontiguous retained rows. The painter rechecks those current
   // targets; leave all original rows/uncertainty and counts untouched.
   if(record.retainExistingOnly===true)return section;
+  if(record.existingTargets){
+   // Correct only independently read existing heading targets; exact
+   // preceding original values and unrelated uncertainty must survive.
+   const old=r.section,review=section.imageReview,indices=[];
+   if(!review||review.graphicSourceUnknown!==old.imageReview?.graphicSourceUnknown||review.graphicSourceUnknown<1||record.existingTargets.length!==record.rows.length)return section;
+   for(const [j,v] of record.rows.entries()){
+    const i=section.lines.indexOf(v.source),k=old.lines.indexOf(v.source);
+    if(i<0||k<0||section.lines.filter(x=>x===v.source).length!==1||old.lines.filter(x=>x===v.source).length!==1||old.result[k]!==record.existingTargets[j]||section.result[i]!==record.existingTargets[j]||old.unresolved[k]!==false||section.unresolved[i]!==false)return section;
+    indices.push(i);
+   }
+   if(!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
+   const result=section.result.slice();for(const [j,i] of indices.entries())result[i]=record.rows[j].translation;
+   const output={...section,result};if(projected)adjacentProjectionOrdinals.set(output,{...projected,lines:section.lines.slice()});return output;
+  }
   if(record.appendObserved===true){
    // The independently read original owner had no old OCR rows. Recheck
    // the entire exact prior projection, including any neighboring literal
@@ -265,6 +352,9 @@ export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,
    const labels=a.rows.map(q=>{const exact=observedLevel(q),[x,y,w,h]=sourceRect(exact?[3/33,9/18,29/33,8/18]:q.box,a),b=[m[4]+x*m[0],m[5]+(1-y-h)*m[3],m[4]+(x+w)*m[0],m[5]+(1-y)*m[3]];const words=Array.isArray(q.wordBoxes)?q.wordBoxes.map(z=>sourceRect(z,a)).map(z=>z&&[z[0],z[1],z[0]+z[2],z[1]+z[3]]):null;const sourceWordRects=words?.length&&words.every(z=>z&&z[0]>=x&&z[1]>=y&&z[2]<=x+w&&z[3]<=y+h)?Object.freeze(words.map(z=>Object.freeze(z))):undefined;return Object.freeze({kind:'label',text:q.visualSource??q.source,confidence:exact?100:q.confidence*100,box:Object.freeze(b),figure:Object.freeze(o.box.slice()),rect:Object.freeze({x,y,w,h}),...(sourceWordRects?{sourceWordRects}:{})});});
    for(const [index,q] of a.rows.entries()){
     const sourceText=q.visualSource??q.source;
+    // A fully source-bound inline control is translated by the adjacent
+    // native instruction; retain its actual original UI pictogram.
+    if(observedLevel(q)&&inlineControlScenes.get(section)?.live())continue;
     if(q.status!=='draft'||q.confidence<.82&&!observedLevel(q)||q.visualSource&&q.visualSource!==q.source&&!isSHA(q.cropSHA)||/logo|wordmark/u.test(q.reason??'')||/partial|packag|product|brand/u.test(q.reason??'')&&!isSHA(q.cropSHA))continue;
     // An identical visible label may occur in multiple real images. The
     // catalogue rows and exact retained page reading share source-order

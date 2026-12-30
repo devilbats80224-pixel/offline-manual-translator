@@ -11,6 +11,7 @@ import {translationIssues} from './translation-quality.mjs';
 import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {readNativeDowntimeObjectiveModel} from './native-contextual-heading.mjs';
 import {knownPrintedEquipmentModel} from './domain-source-sense.mjs';
+import {readPublisherShortLabelRelation} from './publisher-short-labels-relations.mjs';
 
 const normal=s=>s.toLowerCase().replace(/\s+/gu,' ').trim();
 const compounds=new Map([['process chamber','製程腔室'],['source chamber','源腔室'],['vacuum chamber','真空腔室'],['load lock chamber','真空裝載室'],['transfer chamber','傳送腔室'],['degas chamber','除氣腔室'],['buffer chamber','緩衝腔室'],['preclean chamber','預清洗腔室'],['pre-clean chamber','預清洗腔室']]);
@@ -176,13 +177,54 @@ export function projectRequiredCompanyTerminology(source,target,terms=null){
 // English field as part of the SKU or inferring a family use.
 const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit PM Kit P\/N: ([A-Z0-9][A-Z0-9-]{2,30} [–—-] [A-Z0-9][A-Z0-9-]{1,24} PM KIT)$/iu)?.[1]??null:null;
 export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0||currentExactRetainedOperationalSource(source));
+// Printed duration, not a model/UI label or arbitrary bilingual
+// parenthesis. Keep the target's exact printed number, comparison and
+// lower-bound notation; normalize only the redundant time-unit word.
+function naturalTypedHours(source,target,terms){
+ if([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:hours?|hrs?)\b|小時/iu.test(k))))return target;
+ const sourceTime=/(?<![A-Za-z0-9_.\/-])([<>≤≥]\s*)?(\d+(?:\.\d+)?)(\+?)\s+hours?\b/giu;
+ const targetTime=/(?<![A-Za-z0-9_.\/-])(([<>≤≥]\s*)?(\d+(?:\.\d+)?)(\+?))\s+hours?\s*[（(]\s*小時\s*[）)]/giu;
+ const key=(op,n,plus)=>[op?.replace(/\s/gu,'')??'',n,plus].join('|');
+ const known=new Map();
+ for(const m of source.matchAll(sourceTime)){
+  const left=source.slice(Math.max(0,m.index-60),m.index),right=source.slice(m.index+m[0].length,m.index+m[0].length+45);
+  // Avoid a quoted control, filename or ID even if its displayed name
+  // happens to include a number and the word Hour.
+  if(/["“‘']\s*$/u.test(left)||/^\s*["”’']/u.test(right)||/\b(?:model|SKU|part number|ID|label|file ?name|called|named)\s*[:=]?\s*$/iu.test(left))continue;
+  if(!/^\s+(?:with|using|of|to|for|before|after|until)\b/iu.test(right)&&!/\b(?:time|duration|recovery|wait|waiting|soak|soaking|bake|baking|clean|cleaning|PM|elapsed|procedure)\b/iu.test(left))continue;
+  const k=key(m[1],m[2],m[3]);known.set(k,(known.get(k)??0)+1);
+ }
+ const counts=new Map();for(const m of target.matchAll(targetTime)){const k=key(m[2],m[3],m[4]);counts.set(k,(counts.get(k)??0)+1);}
+ const out=target.replace(targetTime,(all,literal,op,n,plus)=>{const k=key(op,n,plus);return known.get(k)===1&&counts.get(k)===1?literal+' 小時':all;});
+ return out;
+}
+// A typed angular quantity has an explicit following angle noun. Never
+// treat degree as temperature, educational credential, or a named control.
+function naturalTypedDegreeAngle(source,target,terms){
+ if([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\b(?:degrees?|angle)\b|度角|角度/iu.test(k))))return target;
+ const src=[...source.matchAll(/(?<![A-Za-z0-9_.\/-])(\d+(?:\.\d+)?)\s*[- ]\s*degrees?\s+angle\b/giu)];
+ const dst=[...target.matchAll(/(?<![A-Za-z0-9_.\/-])(\d+(?:\.\d+)?)\s+degrees?\s*(?:的\s*)?角度/giu)];
+ const admitted=dst.filter(m=>src.filter(q=>q[1]===m[1]).length===1&&dst.filter(q=>q[1]===m[1]).length===1);
+ let out=target;for(const m of admitted.reverse())out=out.slice(0,m.index)+m[1]+' 度角'+out.slice(m.index+m[0].length);
+ return out;
+}
 // Source-qualified solvent abbreviation and isolated equipment quality labels.
 // Preserve exact printed IPA in parentheses, but not as untranslated prose.
 // Never change a model (IPA SE), quoted UI identifier, or user override.
 export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  if(typeof source!=='string'||typeof target!=='string'||source===target||!/\p{Script=Han}/u.test(target))return target;
  const override=rx=>terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&rx.test(k));
- let out=target;
+ let out=naturalTypedDegreeAngle(source,naturalTypedHours(source,target,terms),terms);
+ // A physical maintenance figure already names its translated component.
+ // Remove only the redundant English spelling of the same generic part;
+ // never a menu/control label, manufacturer/model, brand or user term.
+ if(/^Fig(?:ure)?\.?\s/iu.test(source)&&!/\b(?:click|select|press|menu|button)\b/iu.test(source)){
+  for(const [en,zh] of [['slit valve','狹縫閥'],['degas chamber','除氣腔室'],['vacuum chamber','真空腔室'],['process chamber','製程腔室'],['buffer chamber','緩衝腔室'],['transfer chamber','傳送腔室'],['preclean chamber','預清洗腔室']]){
+   const exact=new RegExp('(?<![A-Za-z0-9_./-])'+en+'(?![A-Za-z0-9_./-]|[®™])','iu');
+   if(!exact.test(source)||override(new RegExp(en,'iu')))continue;
+   out=out.replace(new RegExp('('+zh+')[（(]'+en+'[）)]','giu'),'$1');
+  }
+ }
  if(!override(/\bIPA\b|isopropyl alcohol/iu)&&/\bIPA\b/u.test(source)&&!/\bIPA\s+(?:SE|series)\b/iu.test(source)&&
    /\b(?:wip(?:e|es|er|ers|ing|ed)|dampen(?:ed|ing)?|moisten(?:ed|ing)?|saturat(?:e|ed|ing)|scrub(?:bing)?|solvent|rinse|clean(?:ing|ed)?|alcohol|DI water)\b|\b100\s*%\s*IPA\b/iu.test(source)&&!/(?:異丙醇|異丙基醇|2-丙醇)/u.test(out)){
   const hit=[...out.matchAll(/(?<![A-Za-z0-9_./-])IPA(?![A-Za-z0-9_./-])/gu)].find(m=>!/^[ \t]*SE\b/u.test(out.slice(m.index+m[0].length)));
@@ -215,6 +257,13 @@ export function projectRequiredOrdinarySourceNouns(source,target,terms=null){
  return out;
 }
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ // A closed source-qualified maintenance heading is not an adjective.
+ // Repair only the demonstrated stale literal reading, not alternate fluent
+ // terminology or a user's explicitly chosen scoped translation.
+ if(source==='SUPER CLEAN'&&target==='超級乾淨'&&!([terms?.userKeys,terms?.conflicts].some(set=>set instanceof Set&&[...set].some(k=>typeof k==='string'&&/\bsuper clean\b/iu.test(k))))){
+  const lines=readingOptions.nativePageLines??[],at=lines.indexOf(source);
+  if(at>=2&&lines.lastIndexOf(source)===at&&readPublisherShortLabelRelation(source,{prev2:lines[at-2],prev:lines[at-1],next:lines[at+1],next2:lines[at+2]})==='深度清潔')return '深度清潔';
+ }
  // Exact printed letter punctuation is preserved without making the
  // isolated letter itself a valid translated role.
  if(typeof source==='string'&&/^[A-Z][.]$/u.test(source)&&target===source[0]+'。'&&!(terms?.userKeys instanceof Set&&terms.userKeys.has(source.toLowerCase())))return source;

@@ -7,8 +7,8 @@ import fixture from './current-zero-raster-vector-source-fixture.json' with {typ
 import {boundedSourceSHA256 as hash} from '../src/bounded-source-sha.mjs';
 import {sourceGraphicInventory,readZeroRasterVectorFingerprint} from '../src/source-graphic-inventory.mjs';
 import {readReviewedZeroRasterVectorDisposition,clearReviewedZeroRasterVectorImageReview} from '../src/current-zero-raster-vector-reading.mjs';
-test('22 unannotated and four exact navigation-only decoration source records bind current native rows; no complex graphics, old OCR text or approval',()=>{
- assert.equal(records.entries.filter(r=>!r.annotationLinks).length,22);
+test('23 unannotated and four exact navigation-only decoration source records bind current native rows; no complex graphics, old OCR text or approval',()=>{
+ assert.equal(records.entries.filter(r=>!r.annotationLinks).length,23);
  assert.equal(records.entries.filter(r=>r.annotationLinks).length,4);
  for(const row of records.entries){const p=packs.find(p=>p.id===row.id);assert.equal(p.rawSHA,row.edition);assert.equal(p.rawBytes,row.sourceBytes);assert.equal(hash(JSON.stringify(p.body[row.page-1].lines)),row.nativeSourceRowsSHA);assert.equal(p.images[row.page-1].imageReview.labels,0);assert.equal(row.sourceOnly,true);for(const k of ['paintAuthority','saveAuthority','semanticApproved','automaticStore'])assert.equal(row[k],false);}
  for(const [id,page] of [['rit-asml',2],['asml-cornell-stepper-training',13],['amat-wxp-wxz-correct',7]])assert.equal(records.entries.some(q=>q.id===id&&q.page===page),false);
@@ -62,4 +62,16 @@ test('four actual reviewed link-only vector pages retain exact 15 navigation sou
   }finally{await task.destroy();}
  }
  assert.equal(links,15);
+});
+test('actual TEOS page 8 full 130 native table/arrow vector source, zero raster, clears only the old empty graphic source hold',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{dirname,join}=await import('node:path'),{createHash}=await import('node:crypto'),{getDocument,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const p=packs.find(x=>x.id==='amat-p5000-rit-teos'),bytes=new Uint8Array(await readFile(join(dirname(retained),p.id+'.pdf')));assert.equal(createHash('sha256').update(bytes).digest('hex'),p.rawSHA);
+ const task=getDocument({data:bytes,disableFontFace:true,useSystemFonts:false,isEvalSupported:false,verbosity:VerbosityLevel.ERRORS});
+ try{const pdf=await task.promise,pg=await pdf.getPage(8),annotations=await pg.getAnnotations({intent:'any'}),raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:8,OPS});
+  assert.equal(annotations.length,0);const inv=sourceGraphicInventory(list,OPS,[],[],0,{items:raw.items,viewBox:view.viewBox,rotation:view.rotation,annotations});
+  const stamp=readZeroRasterVectorFingerprint(inv);assert.equal(stamp.pathCount,130);assert.equal(stamp.pathSHA,'2eb3189610a55293cc4c90609339c275c0d7530eccc39a7529ed08c718329cd7');assert.equal(stamp.rawSourceSHA,'46b9ff070017ec654a69e9a5daccbc0ae3532264a155fb1735d80050a6315467');
+  const sections=Array.from({length:p.pages},()=>({}));sections[7]=section;let current=inv;const doc={fileDigest:p.rawSHA,sections,graphicInventoryAt:()=>current},old=p.images[7],proof=readReviewedZeroRasterVectorDisposition(doc,8,{bytes:p.rawBytes});
+  assert.ok(proof?.current());assert.equal(clearReviewedZeroRasterVectorImageReview(old,proof).imageReview.graphicSourceUnknown,0);assert.equal(old.imageReview.graphicSourceUnknown,1);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+  const changed=structuredClone(old);changed.imageReview.labels=1;assert.equal(clearReviewedZeroRasterVectorImageReview(changed,proof),null);current={...inv};assert.equal(proof.current(),false);
+ }finally{await task.destroy();}
 });

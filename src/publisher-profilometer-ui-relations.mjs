@@ -9,6 +9,16 @@ const controls=new Map([
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
 export function readPublisherProfilometerUi(t,ctx){
  if(!ctx)return null;let m;
+ // Printed setup/analysis context distinguishes the tool's profile file
+ // from a user's personal profile and its Stage Control button from its
+ // control-stage destination screen. Do not invent an icon label.
+ const profile='a. Right-click on your profile in the analysis workflow (right-side window) to save',plain='plaintext data.';
+ if(t===profile&&ctx.prev==='to load your data in the Apex Analysis Suite.'&&ctx.next===plain&&ctx.next2==='Finishing up:')
+  return 'a. 在分析工作流程（右側視窗）中，以滑鼠右鍵按一下你的設定檔以儲存';
+ if(t===plain&&ctx.prev===profile&&ctx.prev2==='to load your data in the Apex Analysis Suite.'&&ctx.next==='Finishing up:')return '純文字資料。';
+ if(t==='2. Navigate to the Control Stage screen by pressing “Stage Control ( )" button.'&&ctx.prev==='right corner.'&&ctx.prev2==='1. Save the data as desired, then exit the Analysis screen by clicking the X button in the top'&&ctx.next==='3. Press "MAN LOAD (')
+  return '2. 按下平台控制（Stage Control）鍵，進入控制平台畫面。';
+
  // Native text around two independently printed inline controls. Only
  // the visible text pieces are translated here: the image lane owns each
  // actual button and its reading. Never supply an inferred button label.

@@ -80,6 +80,13 @@ const names=new Map([
  ['Click Selection. A new screen will open.','點選 Selection（選取）。將開啟新畫面。'],
 ]);
 export function readPublisherShortLabelRelation(t,ctx){if(!ctx)return null;let m;
+ // Deep clean is a named preventive-maintenance process on this actual
+ // equipment cover, not a general adjective or an unrelated brand name.
+ if(t==='SUPER CLEAN'&&ctx.prev2==='VACUUM CHAMBER PM TECHNIQUE'&&ctx.next==='OBJECTIVE:'&&
+    /^(?:LAM \d{3,5} (?:METAL|OXIDE|POLY) ETCH|AMAT \d{3,5} TXZ[®™*]* CHAMBER)$/iu.test(ctx.prev??'')&&
+    (ctx.next2??'').replace(/\*/gu,'').toUpperCase().startsWith('TO PM THE '+ctx.prev.replace(/\*/gu,'').toUpperCase()+' '))
+  return '深度清潔';
+
  if(t==='BEFORE'&&ctx.prev==='AFTER'&&ctx.prev2==='Diamond Grit ScrubPAD'&&ctx.prev3==='CMP POLISHING HEAD CLEAN:')return '清潔前';
  if((m=t.match(/^(QUANTUM® X|QUANTUM–X™) PROCESS CHAMBER (BEFORE|AFTER)$/u))){const counterpart=m[1]+' PROCESS CHAMBER '+(m[2]==='BEFORE'?'AFTER':'BEFORE');if((m[2]==='BEFORE'?ctx.next:ctx.prev)===counterpart)return m[1]+' 製程腔室（清潔'+(m[2]==='BEFORE'?'前':'後')+'）';}
  if(names.has(t))return names.get(t);

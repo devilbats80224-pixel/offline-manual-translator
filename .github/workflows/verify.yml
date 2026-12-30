@@ -2004,9 +2004,18 @@ jobs:
       - name: Exact multi-owner screenshot label cohorts
         if: matrix.lane == 'raster-yale-ordinary'
         timeout-minutes: 3
+        env:
+          ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
         run: |
-          node test/yale-embedded-image-cohorts-source-fixture.mjs fixed-public-fixtures/fixtures/yale-kla-p7.pdf
-          node test/cornell-job-programming-p2-fragment-source-fixture.mjs fixed-public-fixtures/fixtures/asml-cornell-job-programming.pdf
+          set -euo pipefail
+          { node test/yale-embedded-image-cohorts-source-fixture.mjs fixed-public-fixtures/fixtures/yale-kla-p7.pdf &&
+            node --test test/inline-control-native-reading.test.mjs &&
+            node test/cornell-job-programming-p2-fragment-source-fixture.mjs fixed-public-fixtures/fixtures/asml-cornell-job-programming.pdf; } 2>&1 | tee "$RUNNER_TEMP/ordinary-inline-control.log" || {
+            printf '### Exact ordinary UI source association failed\nExpected: all five actual source controls have their distinct current native reading, retained original image, and current matched translation coverage; missing/foreign/stale and copied owners remain held.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-inline-control.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Exact large canonical original ordinary source reuse
         if: matrix.lane == 'raster-oxs-ordinary'
         timeout-minutes: 3
@@ -2090,7 +2099,7 @@ jobs:
           {
             node test/ordinary-natural-selected-fo22.mjs fixed-public-fixtures/fixtures/foamtec-22.pdf &&
             node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-22 &&
-            node --test test/ordinary-shared-procedure-colon-source.mjs test/ordinary-current-footer-roles.test.mjs test/rit-reticle-whole-source-role.test.mjs
+            node --test test/ordinary-shared-procedure-colon-source.mjs test/ordinary-current-footer-roles.test.mjs test/rit-reticle-whole-source-role.test.mjs test/ordinary-adjacent-artwork-geometry.test.mjs test/public-adjacent-product-source-projection.test.mjs
           } 2>&1 | tee "$RUNNER_TEMP/ordinary-natural-fo22.log" || {
             printf '### Ordinary natural source cohort regression failed\nExpected: two exact translated names and printed specifications at authored readable size, first wraps into natural lines, second remains below, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
             tail -50 "$RUNNER_TEMP/ordinary-natural-fo22.log" >> "$GITHUB_STEP_SUMMARY"

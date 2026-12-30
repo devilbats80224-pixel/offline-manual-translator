@@ -585,6 +585,35 @@
         "6.2.6 若你的光罩不具備條碼，使用 指定（Specify） 按鈕輸入光罩 ID，",
         "再按 套用（Apply） 按鈕確認。每次將光罩裝入機台時都必須執行此步驟。"
       ]
+    },
+    {
+      "id": "finishing-right-corner-complete-native-group",
+      "edition": "74d40a3588a7d5680a89357920155c187bb904dede174113593b8ba2abbe0a7c",
+      "page": 7,
+      "ordinals": [
+        29,
+        30
+      ],
+      "sourceSHA": [
+        "9dae89ba14752e25dc4c9b020cfe7c08f4863101afb927733f7de3b2f3507661",
+        "bf9bf3668efce04d16987057a975454d4ebaf28316e7d9d41b3fe35a714b0b2b"
+      ],
+      "source": [
+        "1. Save the data as desired, then exit the Analysis screen by clicking the X button in the top",
+        "right corner."
+      ],
+      "targetLines": [
+        "1. 依需求儲存資料，再點選右上角的 X 按鈕離開分析畫面。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "68f80fb8bc66d72e0bbc018355a8547d66c7156ae0a41e81b8365de9a6bd6daa",
+        "7b8f6aaf4c27914f797fba3e1278d0d939931cd543cdb917c6397bfef14598cf"
+      ],
+      "priorTargets": [
+        "1. 依需求儲存資料，再點選頂端的 X 按鈕離開分析畫面",
+        "右上角。"
+      ]
     }
   ]
 }

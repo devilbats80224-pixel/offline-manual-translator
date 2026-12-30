@@ -71,3 +71,28 @@ test('existing Fo01 package source independently owns the two already translated
   assert.equal(await labels.bindAdjacentProductLabelArtwork({...args,raster:[...req.raster,placement.anchor]}),null);
  }
 });
+test('three more independently observed source packages reuse exact existing and missing headings without deleting uncertain print',async()=>{
+ const cases=[
+ ['foamtec-26',1,[0,1,7],['MiraWIPE Wiper','UltraSOLV Sponge','UltraSOLV ScrubPAD'],['MiraWIPE 高纖無塵布','UltraSOLV 無塵清潔海綿','UltraSOLV ScrubPAD 研磨墊'],640,480,'62R'],
+ ['foamtec-28',1,[3,4,5],['UltraSOLV Wipers','MiraWIPE Wipers','UltraSOLV Sponge'],['UltraSOLV 無塵泡棉擦拭片','MiraWIPE 高纖無塵布','UltraSOLV 無塵清潔海綿'],535,405,'60R'],
+ ['foamtec-22',2,[0],['Wiper'],['擦拭布'],622,484,'5R']
+ ];
+ const labels=await import('../src/reviewed-adjacent-product-label.mjs');
+ for(const [id,page,indices,sources,targets,w,h,ref] of cases){
+  const req=fixture(id,page),q=reading.projectKnownAdjacentWordmarkReading(req),r=reading.projectKnownAdjacentProductReading({...req,section:q});
+  assert.deepEqual(indices.map(i=>r.lines[i]),sources,id);assert.deepEqual(indices.map(i=>r.result[i]),targets,id);
+  assert.equal(r.imageReview.graphicSourceUnknown,1);assert.ok(indices.every(i=>!r.unresolved[i]));
+  if(id==='foamtec-26'){assert.deepEqual(r.lines,q.lines);assert.deepEqual(r.unresolved,q.unresolved);assert.deepEqual(r.imageReview,q.imageReview);assert.deepEqual(r.result.filter((_,i)=>i!==7),q.result.filter((_,i)=>i!==7));}
+  else assert.equal(r.imageReview.labels,indices.at(-1)+1);
+  assert.equal(labels.adjacentProductLabelDimensions(w,h,r),true);
+  const unrelated={...r,result:r.result.map((t,i)=>i===indices[0]?'未關聯的文字':t)};assert.equal(labels.adjacentProductLabelDimensions(w,h,unrelated),false);
+  const bad=fixture(id,page),old=reading.projectKnownAdjacentWordmarkReading(bad);old.result[0]='使用者修正';assert.equal(reading.projectKnownAdjacentProductReading({...bad,section:old}),old);
+  const altered=fixture(id,page),z=reading.projectKnownAdjacentWordmarkReading(altered);altered.named.find(x=>x.width===w&&x.height===h).operatorIndex++;assert.equal(reading.projectKnownAdjacentProductReading({...altered,section:z}),z);
+  if(process.env.ORDINARY_CURRENT_FOOTER_FIXTURES){
+   const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),bytes=await readFile(process.env.ORDINARY_CURRENT_FOOTER_FIXTURES+'/'+id+'.pdf');assert.equal(createHash('sha256').update(bytes).digest('hex'),req.doc.fileDigest);
+   const placement=req.named.find(x=>x.width===w&&x.height===h),source=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),rawImage={ref,width:w,height:h};
+   const proof=await labels.bindAdjacentProductLabelArtwork({source,page,placement,rawImage,raster:req.raster,current:()=>true});assert.deepEqual(proof?.rows.map(x=>x.translation),targets);assert.equal(proof?.paintAuthority,false);
+   assert.equal(await labels.bindAdjacentProductLabelArtwork({source,page,placement,rawImage:{...rawImage,ref:'99999R'},raster:req.raster,current:()=>true}),null);
+  }
+ }
+});

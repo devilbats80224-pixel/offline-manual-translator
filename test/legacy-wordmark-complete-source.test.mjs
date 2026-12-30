@@ -23,3 +23,8 @@ test('edited OCR and changed current context or owner never close the full sourc
   const q=fixture(id);mutate(q);const r=project(q);assert.notEqual(r.imageReview.graphicSourceUnknown,0,id);if(q.section.lines[0].endsWith(' changed')||q.section.result[0].endsWith(' changed'))assert.equal(r,q.section,id);
  }
 });
+test('exact Fo32 source two camera clocks remain original and all three wordmark readings stay independently pending placement',()=>{
+ const q=fixture('foamtec-32'),r=project(q);
+ assert.deepEqual(r.lines,['9:16','10:19',...adjacentWordmarkRows.map(x=>x.source)]);assert.deepEqual(r.result,['9:16','10:19',...adjacentWordmarkRows.map(x=>x.translation)]);assert.equal(r.imageReview.labels,5);assert.equal(r.imageReview.graphicSourceUnknown,0);assert.equal(r.imageReview.unplaced,3);
+ for(const mutate of [x=>x.section.lines[0]='9:17',x=>x.section.result[1]='10:18',x=>x.named[0].operatorIndex++,x=>x.raster[1][1]++]){const z=fixture('foamtec-32');mutate(z);assert.notEqual(project(z).imageReview.graphicSourceUnknown,0);}
+});

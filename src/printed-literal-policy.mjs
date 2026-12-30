@@ -1,4 +1,5 @@
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
 import {verifiedPublicFilenameFooterLiteral} from './native-filename-footer.mjs';
 // Whole source roles, not a general English/no-English classifier. Only a
@@ -69,11 +70,24 @@ export function verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdi
   return left?.role==='native-extraction-source-items-only'&&right?.role==='native-extraction-source-items-only'&&left.indices.length>0&&right.indices.length>0&&right.indices[0]>left.indices.at(-1)&&right.indices[0]-left.indices.at(-1)<=3;
  }catch{return false;}
 }
+// The exact authored paired AMAT equipment-model identity is preserved as
+// printed, not a translation of a maintenance action or arbitrary Latin
+// abbreviation. The adjacent title/objective and complete original graph
+// remain independently bound to the same physical native text owner.
+function verifiedNativePairedEquipmentModel(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}={}){
+ try{
+  if(source!=='AMAT WXZ/WXP'||documentDigest!=='c3282c495a90aff9f9ef0e6d472a6d5ef61a4e5c272e3e3e30b8fd5284609fb3'||sourcePage!==1||sourceOrdinal!==4||nativePageRotation!==0||nativeSectionRef?.p!==1||nativeSectionRef.units!==nativePageUnits||nativeSectionRef.view!==nativePageView||nativePageView?.rotation!==0||
+   !Array.isArray(nativePageLines)||nativePageLines.length!==26||!Array.isArray(nativePageUnits)||nativePageUnits.length!==26||nativePageUnits.some((u,i)=>u.orig!==nativePageLines[i]||u.text!==u.orig)||nativePageLines[3]!=='VACUUM CHAMBER PM TECHNIQUE'||nativePageLines[4]!==source||nativePageLines[5]!=='OBJECTIVE:'||!nativePageLines[6].startsWith('TO EFFECTIVELY PM THE AMAT WxZ/WxP CHAMBER ')||boundedSourceSHA256(JSON.stringify(nativePageLines))!=='ff1f159ba10a9b9dc20e60cee7a0d31fbc4c70333a2af28e6137f1c8abd1abe5')return false;
+  const unit=nativePageUnits[4],owner=nativeItemOwnershipForPage(nativeSectionRef)?.rows[4];
+  return unit.boxes?.length===1&&unit.boxes[0]?.noOverlay!==true&&owner?.role==='native-extraction-source-items-only'&&owner.indices.length>0&&owner.sourceSHA===boundedSourceSHA256(source);
+ }catch{return false;}
+}
 export function printedLiteralPolicy(source,{maintenanceContext=false,nativePageLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativePageUnits=null,nativePageRotation=null,nativePageView=null,nativeDocumentRef=null,nativeSectionRef=null}={}){
  if(typeof source!=='string'||!source.trim())return Object.freeze({role:null,preserve:false,approved:false});
  const t=source.trim(),label=printedSafeLabelRole(source,{maintenanceContext});
  let role=label,approved=true;
  if(!role&&verifiedScopedCorpusEquipmentLiteral(source,{nativeDocumentRef,nativeSectionRef,nativePageUnits,nativePageLines,documentDigest,sourcePage,sourceOrdinal}))role='verified-scope-equipment-title';
+ if(!role&&verifiedNativePairedEquipmentModel(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-paired-equipment-model';
  if(!role&&verifiedInstitutionHeaderLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines}))role='verified-institution-header';
  if(!role&&verifiedPublicFilenameFooterLiteral(source,{documentDigest,sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-public-filename-footer';
  if(!role&&verifiedNativeChamberSuffixLiteral(source,{sourcePage,sourceOrdinal,nativePageLines,nativePageUnits,nativePageRotation,nativePageView,nativeSectionRef}))role='verified-native-chamber-letter-suffix';

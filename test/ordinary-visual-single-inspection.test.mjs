@@ -5,6 +5,9 @@ import {translationIssues,maintenanceContext} from '../src/translation-quality.m
 import {approvedBrandTerm,acceptsApprovedBrandText} from '../src/approved-consumable-brands.mjs';
 import {conditionScreen} from '../src/whole-source-operational-screen.mjs';
 import {readVerifiedInstalledVisualArchive} from '../src/reviewed-results-pack.mjs';
+import {currentNativeRaisedCelsiusLiteral} from '../src/native-raised-degree-groups.mjs';
+import {projectRequiredTerminology} from '../src/required-chamber-terminology.mjs';
+import {hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading} from '../src/public-embedded-image-draft-reading.mjs';
 const fixture=(p=1)=>{
  const body={lines:['Use part HT1732 at 15 mm.','Clean the chamber.'],result:['使用 HT1732 料件，距離 15 mm。','清潔腔室。'],unresolved:[false,false]},image={lines:['Label','Label'],result:['標籤','標籤'],unresolved:[false,false],imageReview:{uncertain:0,untranslated:0,graphicSourceUnknown:0}};
  const row=(i)=>({rowId:i,source:body.lines[i],translation:body.result[i],boxes:[[0,i*12,10,i*12+10]]}),graphic=(i)=>({page:p,state:'ocr-image-text-replaced',source:'Label',translation:'標籤',sourceBox:[10,i*12,20,i*12+10]});
@@ -13,8 +16,9 @@ const fixture=(p=1)=>{
 };
 test('actual source instrumentation: separate legacy callers classify twice, combined inspection once with identical numeric/figure/row observations',async()=>{
  const src=await readFile(new URL('../src/ordinary-visual-completion.mjs',import.meta.url),'utf8'),a=src.indexOf('const visualNorm='),b=src.indexOf('export function ordinaryVisualStageEvidence',a);assert.ok(a>=0&&b>a);let count=0;
- const code=src.slice(a,b).replace(/\bexport (?=function)/gu,'').replace('function ordinaryVisualBlockStatus(frame,body,image,nativeSection){','function ordinaryVisualBlockStatus(frame,body,image,nativeSection){count();');
- const mod=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','count',code+'\nreturn {ordinaryVisualPageComplete,ordinaryVisualPageEvidence,inspect:typeof inspectOrdinaryVisualPage==="function"?inspectOrdinaryVisualPage:null};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,()=>count++);
+ const signature='function ordinaryVisualBlockStatus(frame,body,image,nativeSection,terms=null){';assert.ok(src.includes(signature));
+ const code=src.slice(a,b).replace(/\bexport (?=function)/gu,'').replace(signature,signature+'count();');
+ const mod=new Function('printedNumericInvariant','printedLiteralPolicy','translationIssues','maintenanceContext','approvedBrandTerm','acceptsApprovedBrandText','conditionScreen','readVerifiedInstalledVisualArchive','currentNativeRaisedCelsiusLiteral','projectRequiredTerminology','hasCurrentBundledPrintedImageLiteral','hasCurrentBundledInlineControlReading','count',code+'\nreturn {ordinaryVisualPageComplete,ordinaryVisualPageEvidence,inspect:typeof inspectOrdinaryVisualPage==="function"?inspectOrdinaryVisualPage:null};')(printedNumericInvariant,printedLiteralPolicy,translationIssues,maintenanceContext,approvedBrandTerm,acceptsApprovedBrandText,conditionScreen,readVerifiedInstalledVisualArchive,currentNativeRaisedCelsiusLiteral,projectRequiredTerminology,hasCurrentBundledPrintedImageLiteral,hasCurrentBundledInlineControlReading,()=>count++);
  const a1=fixture(),expected=mod.ordinaryVisualPageEvidence(a1.page,a1.frame,a1.body,a1.image,a1.elapsedMs,a1.stages);assert.equal(mod.ordinaryVisualPageComplete(a1.frame,a1.body,a1.image),true);assert.equal(count,2);
  assert.equal(typeof mod.inspect,'function','combined single observation needed rather than two full classifications');count=0;
  const observed=mod.inspect(a1);assert.equal(observed.complete,true);assert.deepEqual(observed.evidence,expected);assert.equal(count,1);

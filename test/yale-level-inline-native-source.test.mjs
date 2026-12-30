@@ -15,3 +15,8 @@ test('foreign native control context or duplicated short fragment may not infer 
  for(const i of [12,13,15,16])assert.doesNotMatch(expected.get(i),/LEVEL|水平校正/u);
  assert.equal(expected.get(15)+expected.get(16),'c. 再次按下以儲存傾斜位置。');
 });
+test('actual Stage Control and right-click profile keep printed label and separate original icon/continuation',async()=>{
+ const terms=parseGlossary(glossarySeed),ctx={nativePageLines:b.lines,maintenanceContext:true},cases=[[26,'a. 在分析工作流程（右側視窗）中，以滑鼠右鍵按一下你的設定檔以儲存'],[27,'純文字資料。'],[31,'2. 按下平台控制（Stage Control）鍵，進入控制平台畫面。']];
+ for(const [i,target] of cases){const s=b.lines[i];assert.equal(readApprovedDomainRelation(s,b.lines),target);assert.equal((await renderText(s,terms,()=>assert.fail('no model'),ctx)).text,target);assert.equal(await verifySavedProcedure(s,target,terms,ctx),true);assert.equal(readApprovedDomainRelation(s,[s]),null);}
+ const foreign=b.lines.slice();foreign[25]='Store profile in account';foreign[32]='Press unknown button';assert.equal(readApprovedDomainRelation(b.lines[26],foreign),null);assert.equal(readApprovedDomainRelation(b.lines[31],foreign),null);
+});
