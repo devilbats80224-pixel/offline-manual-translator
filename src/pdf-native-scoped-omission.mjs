@@ -1,4 +1,4 @@
-import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
+import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {readOrdinaryDraftNativeOwner} from './ordinary-native-draft-owner.mjs';
 import {readAdaptiveRecoveredAuthoredColorRoles} from './native-adaptive-authored-font.mjs';
 import {matchRecoveredPhysicalLineShows,matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows} from './native-recovered-line-matching.mjs';
@@ -205,6 +205,20 @@ function capture(page,list,OPS,displayRotation,allowHelveticaDefault=false,style
 export function captureBoundedNativeLogicalOmissionTranscript(page,list,OPS,{glyphGeometry=false}={}){
  try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,false,glyphGeometry):null;}
  catch{return null;}
+}
+// The ordinary visual source scene is already completely leased from the
+// genuine uploaded parser (including large scenes verified in bounded
+// chunks). Read that native source transcript once for coordinate/ink
+// layout only. Strict omission/Save still uses its existing bound.
+const ordinaryVisualTranscripts=new WeakMap();
+export function captureOrdinaryVisualLogicalSourceTranscript(page,list,OPS,scene){
+ try{
+  if(page?.rotate!==0||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
+  const prior=ordinaryVisualTranscripts.get(scene);if(prior)return prior.OPS===OPS?prior.transcript:null;
+  const transcript=capture(page,list,OPS,0,false,false,false);if(!transcript||!currentOrdinaryVisualOperatorScene(scene,{page,list}))return null;
+  const freeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};freeze(transcript);
+  ordinaryVisualTranscripts.set(scene,{OPS,transcript});return transcript;
+ }catch{return null;}
 }
 export function captureBoundedNativeLogicalStyleTranscript(page,list,OPS){
  try{return page?.rotate===0&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000?capture(page,list,OPS,0,false,true):null;}

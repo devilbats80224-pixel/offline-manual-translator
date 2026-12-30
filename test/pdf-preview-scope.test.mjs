@@ -855,3 +855,24 @@ test('shared background batch owns two distinct document page-one canvases, per-
  const cancelled=scope.cancelBackgroundPdfVisualPages(a);barrier.resolve();assert.equal(await left,null);await cancelled;const r=await right;assert.ok(r?.current());assert.equal(r.rows[0].translation,'乙譯文');assert.ok(scope.backgroundPdfVisualBatchCurrent(batch));assert.equal(scope.readBackgroundPdfVisualPage(a,1),null);assert.equal(scope.readBackgroundPdfVisualPage(b,1),r);
  await scope.finishBackgroundPdfVisualBatch(batch);assert.deepEqual(opened,['a','b']);assert.deepEqual(closed.sort(),['a','b']);assert.ok(r.current());assert.equal(scope.backgroundPdfVisualBatchCurrent(batch),false);
 });
+
+test('ordinary group placement retires exact old member and group holds, never missing or ambiguous members',async()=>{
+ const {currentVisualDraftReport}=await import('../src/pdf-preview-scope.mjs'),body={lines:['A','B'],result:['甲','乙'],unresolved:[false,false]},section={units:body.lines.map(orig=>({orig}))},group={rowId:0,memberOrdinals:[0,1],source:'A B',translation:'甲 乙',boxes:[[1,1,10,10]]};
+ const overflow=[{page:1,state:'unsupported-layout',source:'A B',translation:'甲 乙'},{page:1,state:'unsupported-layout',source:'A',translation:'甲'}],run=rows=>currentVisualDraftReport({section,body,rows,layout:overflow,overflow,page:1});
+ assert.equal(run([group]).overflow.length,0);
+ assert.equal(run([group,group]).overflow.length>=2,true);
+ assert.equal(run([{...group,boxes:[]}]).overflow.length>=2,true);
+ assert.equal(run([{...group,translation:'甲 丙'}]).overflow.length>=2,true);
+});
+
+test('ordinary first current partial canvas stays visible after later owner hold without becoming a Save cache or completion',async()=>{
+ const scope=await import('../src/pdf-preview-scope.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const allocate=()=>Array.from({length:2},()=>{const c=createCanvas(12,10);c.toBlob=cb=>cb(new Blob([c.toBuffer('image/png')],{type:'image/png'}));return c;});
+ const unit={orig:'Wear PPE',text:'Wear PPE',tr:'戴防護具',boxes:[{x:0,y:1,w:10,h:2,text:'Wear PPE'}]},section={p:1,view:{viewBox:[0,0,12,10],rotation:0},units:[unit]},body={lines:[unit.orig],result:[unit.tr]};
+ let active=true,closed=0,published=null;const final=Promise.withResolvers(),emitted=Promise.withResolvers();
+ const doc={fileDigest:'c'.repeat(64),sections:[section],openVisualDraftPageWorker({current}){return {close:async()=>{active=false;closed++;},async exportPage(page,notes,repairs,canvases,control){for(const c of canvases){const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,10);}const g=canvases[1].getContext('2d');g.fillStyle='#000';g.fillRect(1,1,3,2);const p={direct:true,blob:null,nativeOrdinaryAdaptiveCurrent:()=>active&&current(),nativeRegion:{width:12,height:10,rows:[{rowId:0,source:unit.orig,boxes:[[0,0,10,4]]}],placements:[{rowId:0,source:unit.orig,translation:unit.tr,boxes:[[0,0,10,4]]}]}};assert.equal(await control.nativeOrdinaryProgressFrame(p),true);emitted.resolve();await final.promise;return null;}};}};
+ const job={doc,sections:[body],imageSections:[],repairs:[],glossary:'g'},args={job,page:1,allocate,figureRevision:()=>['g'],current:()=>true,onProgress:f=>{published=f;}};
+ const pending=scope.captureBackgroundPdfVisualPage(args);await Promise.race([emitted.promise,pending]);assert.ok(published?.current());assert.equal(published.partial,true);assert.equal(published.saveVerified,false);assert.equal(scope.isCapturedVisualDraftFrame(published),false);assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);final.resolve();const result=await pending;assert.equal(result,published);assert.equal(closed,1);assert.ok(result.current());assert.equal(scope.readBackgroundPdfVisualPage(job,1),null);
+ const lease=scope.reservePdfPreviewForSave(job,{current:()=>true},()=>true);assert.ok(lease);assert.equal(await lease.ready(),true);try{assert.equal(await scope.capturePdfVisualDraftFrameForSave({...args,reservation:lease,reuseOnly:true,nativeOrdinaryVisualDraftOverlay:true}),null);}finally{lease.release();}
+ body.result[0]='其他';assert.equal(result.current(),false);body.result[0]=unit.tr;assert.equal(result.current(),false);
+});

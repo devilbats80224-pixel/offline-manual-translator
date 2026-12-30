@@ -8,10 +8,11 @@ import {PDFDocument,PDFDict,PDFName,PDFRef,PDFNumber} from 'pdf-lib';
 import {fo13NativeEdition} from './public-fo13-native-binding.mjs';
 import {readNativePageResourceWitness,attestHorizontalFont} from './pdf-native-resource-witness.mjs';
 import {tokenize,quotedShowOps} from './pdf-native-row-span-pilot.mjs';
-import {captureBoundedNativeLogicalOmissionTranscript} from './pdf-native-scoped-omission.mjs';
+import {captureBoundedNativeLogicalOmissionTranscript,captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
 import {pdfFontTraits} from './pdf-style.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {sourceInkFont} from './native-artwork-source.mjs';
-import {readAdaptivePreviewSourceForRender} from './adaptive-preview-source-session.mjs';
+import {readAdaptivePreviewSourceForRender,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 const N=PDFName.of,s=x=>x?.toString();
@@ -254,11 +255,16 @@ export function attestAdaptiveAuthoredFont({fonts,resources,alias,rendered}={}){
 // imposing the unrelated identity-CTM artwork restriction. No form XObject,
 // unsupported fill, invisible/stroked rendering mode, or unknown face may
 // acquire a role from it. Raw font identity is attested independently.
-function selectedAdaptiveShowStates(list,OPS,indices){
+const ordinaryRenderedShowStateScenes=new WeakMap();
+const ordinaryAuthoredInkProofs=new WeakSet();
+function selectedAdaptiveShowStates(list,OPS,indices,ordinaryScene=null){
  try{
-  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>6000||
+  if(!Array.isArray(list?.fnArray)||!Array.isArray(list?.argsArray)||list.fnArray.length!==list.argsArray.length||list.fnArray.length>6000&&!ordinaryScene||
      !Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length)return null;
   const wanted=new Set(indices),found=new Map(),stack=[];
+  const prior=ordinaryScene&&ordinaryRenderedShowStateScenes.get(ordinaryScene);
+  const select=scene=>{const result=new Map();for(const i of wanted){const state=scene.states.get(i);if(!state)return null;if(!scene.crosschecked.has(i)){const flat=sourceInkFont(list,[i],OPS);if(flat&&!same(flat,{ink:state.ink,font:state.font}))return null;scene.crosschecked.add(i);}result.set(i,state);}return result;};
+  if(prior)return prior.OPS===OPS&&prior.list===list?select(prior):null;
   let state={ink:'#000000',font:null,size:null,mode:0,form:false};
   const unknown=new Set([OPS.setFillColor,OPS.setFillColorN,OPS.setFillColorSpace,OPS.setFillCMYKColor].filter(Number.isInteger));
   for(const [i,op] of list.fnArray.entries()){
@@ -269,41 +275,85 @@ function selectedAdaptiveShowStates(list,OPS,indices){
    else if(unknown.has(op))state.ink=null;
    else if(Number.isInteger(OPS.setTextRenderingMode)&&op===OPS.setTextRenderingMode)state.mode=a?.[0];
    else if(op===OPS.setFont){state.font=typeof a?.[0]==='string'&&a[0]&&Number.isFinite(a?.[1])&&a[1]>0?a[0]:null;state.size=state.font?a[1]:null;}
-   if(wanted.has(i)){
-    if(op!==OPS.showText||state.form||state.mode!==0||!state.font||!state.ink||!Number.isFinite(state.size))return null;
-    const flat=sourceInkFont(list,[i],OPS);
-    if(flat&&(!same(flat,{ink:state.ink,font:state.font})))return null;
-    found.set(i,{font:state.font,ink:state.ink,size:state.size});
+   if(ordinaryScene&&op===OPS.showText||wanted.has(i)){
+    if(op!==OPS.showText||state.form||state.mode!==0||!state.font||!state.ink||!Number.isFinite(state.size)){if(!ordinaryScene)return null;continue;}
+    if(!ordinaryScene){const flat=sourceInkFont(list,[i],OPS);if(flat&&!same(flat,{ink:state.ink,font:state.font}))return null;}
+    found.set(i,Object.freeze({font:state.font,ink:state.ink,size:state.size}));
    }
   }
-  return !stack.length&&found.size===wanted.size?found:null;
+  if(stack.length)return null;
+  if(ordinaryScene){const scene={OPS,list,states:found,crosschecked:new Set()};ordinaryRenderedShowStateScenes.set(ordinaryScene,scene);return select(scene);}
+  return found.size===wanted.size?found:null;
  }catch{return null;}
 }
 
-// Renderer facts for a separate ordinary white-raster draft. All selected
-// SHOWs must retain genuine actual source-lease/operator identity and
-// opaque black fill; this explicitly does NOT attest raw font resources
-// or offer native font, omission, paint, reviewed, or Save authority.
-export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false}={}){
+// Renderer facts for a separate ordinary white-raster draft. The original
+// black/typed-callout policy stays closed by default. A genuine private
+// ordinary scene may explicitly read exact nonwhite solid RGB as source
+// role facts; no arbitrary color/letter mapping or native, paint or Save
+// authority is implied. All original operator/lease guards still apply.
+export async function readOrdinaryWhiteRenderedShowRoles({source,pageNumber,page,list,OPS,indices,edition,sourceSession,current,typedCallout=false,ordinaryAuthoredInk=false}={}){
  try{
   if(!sourceSession||!Array.isArray(indices)||!indices.length||indices.length>192||!indices.every(Number.isSafeInteger)||new Set(indices).size!==indices.length||typeof current!=='function'||!current())return null;
   const lease=await readAdaptivePreviewSourceForRender(sourceSession,{source,page:pageNumber,edition});
   if(!lease?.current()||lease.page!==page||lease.list!==list||page.rotate!==0||!current())return null;
-  const chosen=indices.slice(),snapshot=adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=snapshot&&captureAdjacentOperatorCurrent(list,snapshot);
+  const chosen=indices.slice(),ordinaryScene=currentOrdinaryVisualOperatorScene(lease,{page,list}),snapshot=ordinaryScene?null:adjacentOperatorSnapshot(list,{retainCurrent:true}),operatorCurrent=ordinaryScene?lease.current:snapshot&&captureAdjacentOperatorCurrent(list,snapshot);
   if(!operatorCurrent?.())return null;
-  const trace=captureBoundedNativeLogicalOmissionTranscript(page,snapshot.list,OPS),states=selectedAdaptiveShowStates(snapshot.list,OPS,chosen);
+  const actual=ordinaryScene?list:snapshot.list;
+  const trace=ordinaryScene?captureOrdinaryVisualLogicalSourceTranscript(page,actual,OPS,lease):captureBoundedNativeLogicalOmissionTranscript(page,actual,OPS),states=selectedAdaptiveShowStates(actual,OPS,chosen,ordinaryScene);
   if(!trace||trace.modes.length||!states)return null;
   const fonts=[],rows=[];
   for(const index of chosen){
    const show=trace.out.find(r=>r.i===index),state=states.get(index),font=state?.font&&page.commonObjs.get(state.font);
    const rgb=state?.ink?.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/u)?.slice(1).map(x=>parseInt(x,16)),blue=typedCallout===true&&rgb&&rgb[2]>rgb[0]+48&&rgb[2]>rgb[1]+20;
-   if(!show?.eligible||state?.ink!=='#000000'&&!blue||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
+   const authored=ordinaryAuthoredInk===true&&!!ordinaryScene&&rgb&&rgb.some(v=>v<255);
+   if(!show?.eligible||state?.ink!=='#000000'&&!blue&&!authored||!font||typeof font.name!=='string'||!font.name||typeof font.missingFile!=='boolean')return null;
    const traits=pdfFontTraits(font);if(typeof traits.italic!=='boolean'||typeof traits.bold!=='boolean')return null;
    fonts.push({font,alias:state.font,name:font.name,missingFile:font.missingFile,traits});
    rows.push(Object.freeze({index,text:show.text,ink:state.ink,...traits,renderedFont:state.font}));
   }
   let valid=true;const active=()=>{try{return valid=valid&&current()===true&&lease.current()&&operatorCurrent()&&same(chosen,indices)&&fonts.every(f=>page.commonObjs.get(f.alias)===f.font&&f.font.name===f.name&&f.font.missingFile===f.missingFile&&same(pdfFontTraits(f.font),f.traits));}catch{return valid=false;}};
-  return active()?Object.freeze({roles:Object.freeze(rows),current:active,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false}):null;
+  if(!active())return null;
+  const proof=Object.freeze({roles:Object.freeze(rows),current:active,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
+  if(ordinaryAuthoredInk===true&&ordinaryScene)ordinaryAuthoredInkProofs.add(proof);
+  return proof;
+ }catch{return null;}
+}
+
+// Only independently selected complete printed SKU tokens carry a different
+// authored ink through an ordinary draft. Never infer a missing suffix,
+// color a partial ID, transfer a borrowed/forged role, or apply arbitrary
+// source-word colors to reordered target text. The painter still owns
+// actual target glyph, backdrop and foreign-pixel proof.
+export function readOrdinaryExactSkuInkSpans({source,target,roleProof}={}){
+ try{
+  if(!ordinaryAuthoredInkProofs.has(roleProof)||!roleProof.current()||
+     typeof source!=='string'||typeof target!=='string'||source.length<1||target.length>3000||
+     !/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact)return null;
+  const roles=roleProof.roles;
+  if(!Array.isArray(roles)||!roles.length||roles.some(r=>r.bold||r.italic||typeof r.text!=='string'||!/^#[0-9a-f]{6}$/u.test(r.ink)))return null;
+  // PDF SHOWs may omit spaces that the independently resolved raw text
+  // owner supplies through actual glyph positions. Align *every* nonspace
+  // code unit in order; never derive the SKU boundary from a concatenation
+  // of adjacent SHOWs, nor otherwise normalize or replace any literal.
+  const joined=roles.map(r=>r.text).join(''),inkByShow=roles.flatMap(r=>Array.from({length:r.text.length},()=>r.ink)),sourceColors=[],covered=new Set(),spans=[];
+  if(joined.length>3000)return null;
+  let at=0;
+  for(let i=0;i<source.length;i++){if(/\s/u.test(source[i])){sourceColors.push(null);continue;}while(at<joined.length&&/\s/u.test(joined[at]))at++;if(joined[at]!==source[i])return null;sourceColors.push(inkByShow[at++]);}
+  while(at<joined.length&&/\s/u.test(joined[at]))at++;
+  if(at!==joined.length)return null;
+  const tokens=s=>[...s.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,31}(?![A-Za-z0-9-])/gu)].filter(m=>/\d/u.test(m[0]));
+  const from=tokens(source),to=tokens(target),values=rows=>rows.map(m=>m[0]);
+  if(!same(values(from),values(to))||new Set(values(from)).size!==from.length)return null;
+  for(const [i,word] of from.entries()){
+   const start=word.index,end=start+word[0].length,colors=sourceColors.slice(start,end),ink=colors[0];
+   if(colors.every(c=>c==='#000000'))continue;
+   if(!ink||ink==='#000000'||ink==='#ffffff'||colors.some(c=>c!==ink))return null;
+   for(let j=start;j<end;j++)covered.add(j);
+   spans.push(Object.freeze({start:to[i].index,end:to[i].index+word[0].length,bold:false,italic:false,ink}));
+  }
+  if(spans.length<2||sourceColors.some((c,i)=>c&&c!=='#000000'&&!covered.has(i))||!roleProof.current())return null;
+  return Object.freeze({baseStyle:Object.freeze({bold:false,italic:false,ink:'#000000'}),spans:Object.freeze(spans),current:roleProof.current,sourceOnly:true,visualDraftOnly:true,paintAuthority:false,saveAuthority:false});
  }catch{return null;}
 }
 

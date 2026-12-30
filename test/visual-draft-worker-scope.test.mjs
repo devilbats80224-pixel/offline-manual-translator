@@ -10,15 +10,15 @@ test('stale queued review admission never reaches a raster lane',async()=>{
  const {createVisualDraftAdmissionGate}=await import('../src/visual-draft-worker-scope.mjs'),gate=createVisualDraftAdmissionGate();let current=true;const first=await gate(()=>true),waiting=gate(()=>current);current=false;first.release();assert.equal(await waiting,null);const next=await gate(()=>true);assert.ok(next);let throws=false;const failed=gate(()=>{if(throws)throw Error('retired');return true;});throws=true;next.release();assert.equal(await failed,null);const final=await gate(()=>true);assert.ok(final);final.release();
 });
 
-test('actual direct layout worker creates its own exact source session and isolated caches while preserving shared review admission',async()=>{
+test('actual direct layout worker borrows the exact hydrated source parser and keeps separate page caches/admission',async()=>{
  const {readFile}=await import('node:fs/promises'),s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  const start=s.indexOf('openVisualDraftPageWorker({current}'),stop=s.indexOf('nativeNormalPreviewRevision(',start);assert.ok(start>0&&stop>start);
  const route=s.slice(start,stop);
- assert.match(route,/visualDraftLanes\.size>=2/u);assert.match(route,/pdfDirectSourceSession\(\{open:[\s\S]*sourceBytes:uploadBytes,readEdition:\(\)=>uploadedEdition,uploadIdentity/u);
+ assert.match(route,/visualDraftLanes\.size>=2/u);assert.match(route,/const session=uploadDirect/u);assert.doesNotMatch(route,/pdfDirectSourceSession\(/u);assert.match(route,/other!==lane&&other.page===page/u);
  assert.match(route,/sourcePlanes=createPreviewSourcePlaneCache\(\),graphicOwners=createNativeGraphicOwnerReuse\(\)/u);
  assert.match(route,/acquireVisualDraftAdmission\(live\)/u);assert.match(route,/result\.export\(notes,repairs,page,canvases,\{\.\.\.control,nativeVisualDraftLane:token\}\)/u);
  assert.match(s,/visualLane\.parallel=true;visualLane\.admission\.release\(\)/u);
- assert.match(s,/const session=visualLane\?\.session\?\?directSource/u);
+ assert.match(s,/const session=visualLane\?\.session\?\?directSource/u);assert.match(s,/await session.withDocumentShared\(compose\)/u);
  assert.match(s,/nativeVisualDraftObserve\?\.\(Object\.freeze\(\{phase:'compose-start',page:previewPage,active:visualDraftActivePaints,ordinary:visualLane\.parallel\}\)\)/u);
 });
 
@@ -33,4 +33,18 @@ test('new ordinary worker requires the exact fully direct-extracted original sec
  const route=s.slice(s.indexOf('openVisualDraftPageWorker({current}'),s.indexOf('nativeNormalPreviewRevision('));
  assert.match(route,/!uploadBytes\|\|!uploadDirect\|\|uploadHost\|\|uploadLite\|\|this\.fileDigest!==uploadedEdition\|\|uploadedEdition!==inventoryEdition\|\|!allDirectGeometryCurrent\(\)/u);
  assert.match(route,/control\.nativeExplicitSave===true\|\|control\.nativeOrdinaryVisualDraftOverlay!==true/u);
+});
+
+test('real layout admission defers native worker for a private ordinary visual lane only; explicit routes still dispatch',async()=>{
+ const {readFile}=await import('node:fs/promises'),source=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
+ const expression=name=>{const m=source.slice(source.indexOf('const backgroundOrdinaryVisual=')).match(new RegExp('const '+name+'=([^;]+);'));assert.ok(m,name);return m[1];};
+ const policy=new Function('visualLane','artworkControl','return '+expression('backgroundOrdinaryVisual'));
+ assert.equal(policy(null,{nativeOrdinaryVisualDraftOverlay:true}),false,'caller flag cannot mint private visual lane');assert.equal(policy({},{}),false);assert.equal(policy({},{nativeOrdinaryVisualDraftOverlay:true}),true);
+ const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+ let calls=[];const values={basePreviewOnly:false,fo17Start:[],explicitNative:null,normalChoice:null,checkedNativeReview:async()=>{calls.push('normal');return null;},previewPage:1,direct:true,allowHost:false,explicitSave:false,legacy:null,normalPreviewPending:false,scopedPreview:true,artworkControl:{},scopedDiagnostic:null,checkedScopedSave:async()=>{calls.push('scoped');return null;}};
+ const run=(name,backgroundOrdinaryVisual,parameters=values)=>new AsyncFunction('backgroundOrdinaryVisual',...Object.keys(parameters),'return '+expression(name))(backgroundOrdinaryVisual,...Object.values(parameters));
+ assert.equal(await run('legacy',true),null);assert.equal(await run('scopedPending',true),null);assert.deepEqual(calls,[]);
+ await run('legacy',false);await run('scopedPending',false);assert.deepEqual(calls,['normal','scoped']);
+ calls=[];await run('scopedPending',false,{...values,explicitSave:true,scopedPreview:false});assert.deepEqual(calls,['scoped']);
+ assert.match(source,/const singletonEnabled=!backgroundOrdinaryVisual/u);assert.match(source,/fitRouteEnabled=!backgroundOrdinaryVisual/u);assert.match(source,/const telEligible=!backgroundOrdinaryVisual/u);assert.match(source,/const existingPending=telPending\?\?\(!backgroundOrdinaryVisual/u);
 });

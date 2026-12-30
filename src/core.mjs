@@ -988,6 +988,37 @@ function readAuthoredOperationalRoles(source,terms){
  return first+(m[1].toLowerCase()==='before'?'之前':'之後')+'，'+({verify:'確認',confirm:'確認',check:'檢查'}[m[4].toLowerCase()])+states+'。然後，'+last+'之前，'+middle+'。';
 }
 
+// Closed, non-actuating observation/recording roles. The source grammar is
+// whole-sentence and discards no qualifier; unknown predicates, negation,
+// additional conditions and current explicit term overrides use normal inference.
+// A correct generic reading remains a local draft, never approval.
+function readSimpleOperationalRoles(source,terms){
+ if(typeof source!=='string'||terms.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&k&&source.toLowerCase().includes(k.toLowerCase())))return null;
+ const nouns={chamber:'腔室',equipment:'設備',machine:'機台',tool:'機台',system:'系統','mounting surface':'安裝面','contact surface':'接觸面',pressure:'壓力',temperature:'溫度',voltage:'電壓',inspection:'檢查',maintenance:'保養',operation:'操作'};
+ const noun=x=>{const expected=nouns[x.toLowerCase()];if(!expected)return null;const t=formatTerm(x,terms);return t===x?expected:t.split(/[（(]/u)[0]===expected?t:null;};
+ const text=source.trim().replace(/\.$/u,'');
+ let m=text.match(/^(make sure|ensure|verify|confirm|check) (?:that )?the (chamber|equipment|machine|tool|system|mounting surface|contact surface) is (clean(?: and dry)?|dry(?: and clean)?)$/iu);
+ const state=x=>x.toLowerCase().split(' and ').map(k=>({clean:'清潔',dry:'乾燥'})[k]).join('且');
+ if(m){const n=noun(m[2]);return n?({check:'檢查',verify:'確認',confirm:'確認',ensure:'確認','make sure':'確認'}[m[1].toLowerCase()])+n+state(m[3])+'。':null;}
+ m=text.match(/^keep the (chamber|equipment|machine|tool|system|mounting surface|contact surface) (clean(?: and dry)?|dry(?: and clean)?)$/iu);
+ if(m){const n=noun(m[1]);return n?'保持'+n+state(m[2])+'。':null;}
+ m=text.match(/^record the (?:(chamber|equipment|machine|tool|system) )?(pressure|temperature|voltage)(?: and (?:the )?(inspection|maintenance|operation) results?)?$/iu);
+ if(m){const obj=m[1]?noun(m[1]):'',measure=noun(m[2]),role=m[3]?noun(m[3]):'';if(obj===null||!measure||role===null)return null;return '記錄'+obj+measure+(role?'與'+role+'結果':'')+'。';}
+ return null;
+}
+
+// The same closed safe reading is reusable when an exact installed draft
+// originally held this source. No inference and no verified relation grant.
+export function resolveSimpleOperationalDraft(source,terms,{maintenanceContext=false}={}){
+ try{
+  const indexed=domainCandidateIndex(terms),raw=readSimpleOperationalRoles(source,indexed);if(raw===null)return null;
+  const target=alignWholeSentence(raw,tokens(source,indexed)),caution=preserveInstruction(source);
+  if(target===null||translationIssues(source,target,maintenanceContext).length||!printedNumericInvariant(source,target).exact||!admitsDomainSentence(source,target)||!conditionScreen(source,target)||!exactBrandOrder(source,target))return null;
+  const draft=guardDomainSenseDraft(source,{text:target,caution,review:true,verifiedProcedure:false,untranslated:false,retryKind:'whole-source-operational-roles'});
+  return draft.issue||draft.untranslated?null:draft;
+ }catch{return null;}
+}
+
 async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage=false,documentMaintenanceContext=false,allowSentenceRetry=true,allowInstructionRetry=true,chamberScope=null,cassetteFeedContext=null,verifiedFailedAnchorRetry=null,contextualRetry=null,documentScope=null,nativePageLines=null,nativeDocumentLines=null,documentDigest=null,sourcePage=null,sourceOrdinal=null,nativeAdjacentPageLines=null,nativeDocumentRef=null,nativeSectionRef=null,nativePageUnits=null,nativePageView=null,nativePageRotation=null,modelFailureProbe=null,authoredWholeSource=false,[compactRetryBudgetKey]:compactBudget}={}) {
   const exactModel=exactCatalogModelLabel(source);
   if(exactModel!==null)return {text:exactModel,caution:false,review:false};
@@ -1216,6 +1247,7 @@ async function renderTextInternal(source,terms,call,{maintenanceContext:fromPage
   }
   const lockedTerminology=lockedModel||spans.some(({old})=>approvedBrandTerm(old)||approvedEtchEquipmentTerm(old)||approvedDomainTerm(old,terms)||!scanLimit&&approvedMechanicalTerm(old));
   const modelIssues=target=>{const issues=translationIssues(source,target,fromPage);if(!printedNumericInvariant(source,target).exact)issues.push('printed-numeric-order-screen');if(lockedModel&&modelProseEcho(source,target,modelSpans,spans))issues.push('printed-model-prose-echo');return issues;};
+  const simpleDraft=resolveSimpleOperationalDraft(source,terms,{maintenanceContext:fromPage});if(simpleDraft&&!modelIssues(simpleDraft.text).length)return simpleDraft;
   // A physically authenticated complete native owner already is the
   // intended model input. Do not replace its action/conditions with an
   // invented marker language, or keep invoking failed marker variants.

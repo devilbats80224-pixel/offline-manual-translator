@@ -74,7 +74,7 @@ export function readPdfDirectOriginalLease(token,{source,edition}={}){
  try{const r=directOriginalLeases.get(token);return r&&r.edition===edition&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed)&&r.current()?r.doc:null;}catch{return null;}
 }
 export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,openSource=null,uploadIdentity=null}){
-  let task=null,epoch=0,tail=Promise.resolve(),edition=null;
+  let task=null,epoch=0,tail=Promise.resolve(),edition=null;const sharedPaints=new Set();
   const provided=uploadIdentity!==null,identity=provided?uploadedPdfIdentities.get(uploadIdentity):null;
   const qualified=reviewedFixedBytes(sourceBytes)&&typeof readEdition==='function'&&typeof openSource==='function';
   const sealed=qualified?(provided?(identity?.current()&&identity.edition()&&equalReviewedFixedBytes(sourceBytes,identity.fixed)?identity.fixed:null):copyReviewedFixedBytes(sourceBytes)):null;
@@ -90,39 +90,56 @@ export function pdfDirectSourceSession({open,sourceBytes=null,readEdition=null,o
     task=null;edition=null;
     if(old)await Promise.allSettled([Promise.resolve().then(()=>old.destroy())]);
   }
+  async function acquire(ticket){
+    if(ticket!==epoch||!exactSource())return null;
+    if(!task){
+      if(sealed){
+        const expected=readEdition();
+        if(!/^[a-f0-9]{64}$/u.test(expected??'')){if(provided)return null;task=open();}
+        else{
+          const observed=provided?(identity?.current()?identity.edition():null):await hash(sealed);
+          if(observed!==expected||ticket!==epoch||!exactSource()||readEdition()!==expected||!exactSource())return null;
+          edition=expected;task=openSource(copyReviewedFixedBytes(sealed));
+        }
+      }else task=open();
+    }
+    const held=task,doc=await held.promise;
+    if(ticket!==epoch||!exactSource()||edition!==null&&readEdition()!==edition||!exactSource())return null;
+    let lease=null;
+    if(sealed&&edition!==null){lease=Object.freeze({});let valid=true;directOriginalLeases.set(lease,{doc,sealed,edition,current:()=>valid=valid&&ticket===epoch&&task===held&&readEdition()===edition&&exactSource()});}
+    return {doc,lease};
+  }
+  async function perform(ticket,paint,entry){
+    const {doc,lease}=entry;
+    try{const result=await paint(doc,lease);return ticket===epoch&&exactSource()?result:null;}
+    finally{if(lease)directOriginalLeases.delete(lease);}
+  }
   function withDocument(paint){
     const ticket=epoch;
     return enqueue(async()=>{
       if(ticket!==epoch)return null;
       try{
-        if(!exactSource())return null;
-        if(!task){
-          if(sealed){
-            const expected=readEdition();
-            if(!/^[a-f0-9]{64}$/u.test(expected??'')){if(provided)return null;task=open();}
-            else{
-             const observed=provided?(identity?.current()?identity.edition():null):await hash(sealed);
-             if(observed!==expected||ticket!==epoch||!exactSource()||readEdition()!==expected||!exactSource())return null;
-             edition=expected;task=openSource(copyReviewedFixedBytes(sealed));
-            }
-          }else task=open();
-        }
-        const held=task,doc=await held.promise;
-        if(ticket!==epoch||!exactSource()||edition!==null&&readEdition()!==edition||!exactSource())return null;
-        let lease=null;
-        if(sealed&&edition!==null){lease=Object.freeze({});let valid=true;directOriginalLeases.set(lease,{doc,sealed,edition,current:()=>valid=valid&&ticket===epoch&&task===held&&readEdition()===edition&&exactSource()});}
-        try{const result=await paint(doc,lease);return ticket===epoch&&exactSource()?result:null;}
-        finally{if(lease)directOriginalLeases.delete(lease);}
-      }catch(e){
-        await release();
-        if(ticket!==epoch)return null;
-        throw e;
-      }
+        // Explicit/strict users keep exclusive custody of the parser.
+        if(sharedPaints.size)await Promise.allSettled([...sharedPaints]);
+        const entry=await acquire(ticket);return entry?await perform(ticket,paint,entry):null;
+      }catch(e){await release();if(ticket!==epoch)return null;throw e;}
     });
+  }
+  function withDocumentShared(paint){
+    const ticket=epoch;
+    // Serialize admission and actual PDF.js opening only; the private
+    // visual owner supplies distinct page admission separately. Closing
+    // drains all admitted work before destroying the one original task.
+    return enqueue(async()=>{
+      if(ticket!==epoch||!sealed)return null;
+      const entry=await acquire(ticket);if(!entry?.lease)return null;
+      let work;work=Promise.resolve().then(()=>perform(ticket,paint,entry)).finally(()=>sharedPaints.delete(work));
+      sharedPaints.add(work);return {work};
+    }).then(entry=>entry?.work??null);
   }
   function close(){
     epoch++;
-    return enqueue(release);
+    return enqueue(async()=>{if(sharedPaints.size)await Promise.allSettled([...sharedPaints]);await release();});
   }
-  return {withDocument,close};
+  return {withDocument,withDocumentShared,close};
 }

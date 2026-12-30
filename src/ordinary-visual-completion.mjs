@@ -1,3 +1,4 @@
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -22,19 +23,64 @@ export async function runOrdinaryVisualCompletion({pages,controller,costAt,captu
  }finally{await Promise.allSettled(pending.values());}
  return {results,peak,stopped:!live()};
 }
-// Visual completion and readable text completion are distinct. A page with
-// visible Chinese but pending search alone is still a visible draft; missing
-// readable body or image content prevents a full visual completion claim.
+// Only genuine captured region search rows are supplied by the current frame.
+// Exact joined members may represent a single translated paragraph. Reject
+// ambiguous/overlapping membership and empty or malformed physical boxes.
+const visualNorm=x=>String(x??'').normalize('NFC').replace(/\s+/gu,'');
+const physicalBoxes=boxes=>Array.isArray(boxes)&&boxes.length>0&&boxes.every(b=>Array.isArray(b)&&b.length===4&&b.every(Number.isFinite)&&b[0]<b[2]&&b[1]<b[3]);
+export function ordinaryVisualBodyCoverage(rows,body){
+ const matched=new Map(),search=new Set(),valid=i=>Number.isSafeInteger(i)&&i>=0&&i<(body?.lines?.length??0);
+ for(const row of rows??[]){
+  const members=row?.memberOrdinals??[row?.rowId];
+  if(!Array.isArray(members)||!members.length||new Set(members).size!==members.length||!members.includes(row.rowId)||!members.every(valid)||!physicalBoxes(row.boxes)||typeof row.source!=='string'||typeof row.translation!=='string'||visualNorm(row.source)!==visualNorm(members.map(i=>body.lines[i]).join(' ')))continue;
+  members.forEach(i=>search.add(i));
+  if(visualNorm(row.translation)!==visualNorm(members.map(i=>body.result?.[i]).join(' ')))continue;
+  for(const i of members)matched.set(i,matched.has(i)?null:row);
+ }
+ return {matched,search};
+}
+function ordinaryVisualBlockStatus(frame,body,image){
+ const coverage=ordinaryVisualBodyCoverage(frame?.rows,body),layout=Array.isArray(frame?.layout)?frame.layout:[],overflow=Array.isArray(frame?.overflow)?frame.overflow:[],bodyMissing=[],bodyPlaced=[],bodyUnknown=[],bodyReadingHeld=[],imageMissing=[],imageUnknown=[],imageReadingHeld=[];
+ const readingHeld=(source,target)=>{if(typeof target!=='string'||!visualNorm(target))return true;if(visualNorm(source)===visualNorm(target))return false;if(/[A-Za-z]/u.test(source)&&!/\p{Script=Han}/u.test(target))return true;const w=printedNumericInvariant(source,target);return !w.identifiersMatch||!w.valuesMatch||!w.operatorsMatch||!w.unitPairsMatch||!w.measurementsMatch;};
+ const aligned=s=>Array.isArray(s?.lines)&&Array.isArray(s?.result)&&s.lines.length===s.result.length;
+ const isUnknown=(s,i)=>s.unresolved?.[i]===true&&/[A-Za-z]/u.test(s.lines[i]??'');
+ const pending=(source,target)=>overflow.filter(r=>r.page===frame?.page&&r.source===source&&r.translation===target&&r.state==='search-pending').length===1&&layout.filter(r=>r.page===frame?.page&&r.source===source&&r.translation===target&&r.state==='preview-only').length===1;
+ if(aligned(body))for(const [i,source] of body.lines.entries()){
+  const target=body.result[i];if(isUnknown(body,i)){bodyUnknown.push(i);continue;}
+  if(!visualNorm(source))continue;
+  const owner=coverage.matched.get(i),translated=visualNorm(source)!==visualNorm(target)&&/\p{Script=Han}/u.test(target??'');
+  if(owner){if(readingHeld(owner.source,owner.translation)){bodyReadingHeld.push(i);continue;}if(visualNorm(owner.source)!==visualNorm(owner.translation)&&/\p{Script=Han}/u.test(owner.translation))bodyPlaced.push(i);continue;}
+  if(frame?.hiddenBodyOrdinals?.includes(i))continue;
+  if(readingHeld(source,target)){bodyReadingHeld.push(i);continue;}
+  if(translated&&body.lines.filter((s,k)=>s===source&&body.result[k]===target).length===1&&pending(source,target)){bodyPlaced.push(i);continue;}
+  bodyMissing.push(i);
+ }
+ const imageGroups=new Map();
+ if(aligned(image))for(const [i,source] of image.lines.entries()){
+  const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
+  if(!/[A-Za-z]/u.test(source)||source===target)continue;
+  if(readingHeld(source,target)){imageReadingHeld.push(i);continue;}
+  if(!/\p{Script=Han}/u.test(target??''))continue;
+  const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);
+ }
+ for(const [key,ordinals] of imageGroups){
+  const [source,target]=JSON.parse(key),placed=layout.filter(r=>r.page===frame?.page&&['ocr-image-text-replaced','image-caption','verified-native-figure-caption'].includes(r.state)&&r.source===source&&r.translation===target);
+  // One placement cannot satisfy two independent equal source labels. For
+  // duplicates require distinct actual geometry (snapshot retains boxes).
+  const owners=new Set(placed.flatMap(r=>physicalBoxes([r.sourceBox??r.box])?[JSON.stringify(r.sourceBox??r.box)]:[]));
+  if(ordinals.length===1?placed.length<1:owners.size!==ordinals.length)imageMissing.push(...ordinals);
+ }
+ const review=image?.imageReview,reviewHeld=!!review&&(review.uncertain>0||review.untranslated>0||review.graphicSourceUnknown>0);
+ const holds=overflow.filter(r=>r.state!=='search-pending'||!pending(r.source,r.translation));
+ return {aligned:aligned(body)&&aligned(image),bodyMissing,bodyPlaced,bodyUnknown,bodyReadingHeld,imageMissing,imageUnknown,imageReadingHeld,coverage,reviewHeld,holds};
+}
+// Visible completion is not approval or native Save. Search-only pending
+// requires the unique current visible record, not merely desired text.
 export function ordinaryVisualPageComplete(frame,body,image){
  try{
-  if(!frame||frame.current()!==true||!Array.isArray(frame.rows)||!Array.isArray(frame.overflow)||!body||!image)return false;
-  if(frame.overflow.some(r=>r.state!=='search-pending'||!(frame.layout??[]).some(x=>x.page===frame.page&&x.source===r.source&&x.translation===r.translation&&x.state==='preview-only')))return false;
-  if(body.unresolved?.some((v,i)=>v===true&&/[A-Za-z]/u.test(body.lines?.[i]??'')))return false;
-  if(image.unresolved?.some((v,i)=>v===true&&/[A-Za-z]/u.test(image.lines?.[i]??'')))return false;
-  const review=image.imageReview;if(review&&(review.uncertain>0||review.untranslated>0||review.graphicSourceUnknown>0))return false;
-  const placed=(frame.layout??[]).filter(r=>['ocr-image-text-replaced','image-caption','image-caption-unplaced','verified-native-figure-caption'].includes(r.state)&&r.state!=='image-caption-unplaced');
-  if(image.lines?.some((source,i)=>/[A-Za-z]/u.test(source)&&/\p{Script=Han}/u.test(image.result?.[i]??'')&&source!==image.result[i]&&!placed.some(r=>r.source===source&&r.translation===image.result[i])))return false;
-  return true;
+  if(!frame||frame.partial===true||frame.current()!==true||!Array.isArray(frame.rows)||!Array.isArray(frame.overflow))return false;
+  const b=ordinaryVisualBlockStatus(frame,body,image);
+  return b.aligned&&!b.reviewHeld&&!b.holds.length&&!b.bodyMissing.length&&!b.bodyUnknown.length&&!b.bodyReadingHeld.length&&!b.imageMissing.length&&!b.imageUnknown.length&&!b.imageReadingHeld.length;
  }catch{return false;}
 }
 
@@ -47,46 +93,46 @@ export function ordinaryVisualPageEvidence(page,frame,body,image,elapsedMs,stage
  const match=(section,r)=>{if(!Array.isArray(section?.lines)||typeof r?.source!=='string')return [];return section.lines.flatMap((s,i)=>s===r.source&&section.result?.[i]===r.translation?[i]:[]);};
  const state=r=>['search-pending','output-reading-pending','unsupported-layout','image-overlap','style-unresolved','unresolved','image-caption-unplaced','native-paper-safety-unplaced'].includes(r?.state)?r.state:'other';
  const holdCount=Array.isArray(frame?.overflow)?frame.overflow.length:0,holds=Array.isArray(frame?.overflow)?frame.overflow.slice(0,256).map(r=>({state:state(r),body:match(body,r).slice(0,256),image:match(image,r).slice(0,256)})):[];
- const validOrdinal=i=>Number.isSafeInteger(i)&&i>=0&&i<(body?.lines?.length??0),norm=s=>String(s??'').normalize('NFC').replace(/\s+/gu,'');
- const covered=Array.isArray(frame?.rows)?[...new Set(frame.rows.flatMap(r=>r.memberOrdinals??[r.rowId]).filter(validOrdinal))].sort((a,b)=>a-b):[];
- const placed=Array.isArray(frame?.rows)?[...new Set(frame.rows.flatMap(r=>{const members=r.memberOrdinals??[r.rowId];return members.length&&members.every(validOrdinal)&&Array.isArray(r.boxes)&&r.boxes.length&&r.source!==r.translation&&/\p{Script=Han}/u.test(r.translation??'')&&norm(r.source)===norm(members.map(i=>body.lines[i]).join(' '))&&norm(r.translation)===norm(members.map(i=>body.result?.[i]).join(' '))?members:[];}))].sort((a,b)=>a-b):[];
- const bodyUnknown=unknown(body),imageUnknown=unknown(image);return {page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:!!frame,...(frame&&/^[a-f0-9]{64}$/u.test(frame.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(frame.originalPNGSHA??'')?{pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:frame.canvasWidth,height:frame.canvasHeight}:{}),bodyUnresolved:bodyUnknown.slice(0,256),imageUnresolved:imageUnknown.slice(0,256),bodyPlaced:placed.slice(0,256),bodySearchCovered:covered.slice(0,256),counts:{bodyUnresolved:bodyUnknown.length,imageUnresolved:imageUnknown.length,bodyPlaced:placed.length,bodySearchCovered:covered.length,holds:holdCount},holds,stages:stages.slice(0,48)};
+ const blocks=ordinaryVisualBlockStatus(frame,body,image),bodyUnknown=unknown(body),imageUnknown=unknown(image),covered=[...blocks.coverage.search].sort((a,b)=>a-b),placed=blocks.bodyPlaced;return {page,elapsedMs:Number.isFinite(elapsedMs)?Math.max(0,Math.round(elapsedMs)):null,rendered:!!frame,partial:frame?.partial===true,...(frame&&/^[a-f0-9]{64}$/u.test(frame.pngSHA??'')&&/^[a-f0-9]{64}$/u.test(frame.originalPNGSHA??'')?{pngSHA:frame.pngSHA,originalPNGSHA:frame.originalPNGSHA,width:frame.canvasWidth,height:frame.canvasHeight}:{}),bodyUnresolved:bodyUnknown.slice(0,256),imageUnresolved:imageUnknown.slice(0,256),bodyPlaced:placed.slice(0,256),bodySearchCovered:covered.slice(0,256),bodyPlacementMissing:blocks.bodyMissing.slice(0,256),bodyReadingHeld:blocks.bodyReadingHeld.slice(0,256),imageReadingHeld:blocks.imageReadingHeld.slice(0,256),imagePlacementMissing:blocks.imageMissing.slice(0,256),imageReviewHeld:blocks.reviewHeld,counts:{bodyUnresolved:bodyUnknown.length,imageUnresolved:imageUnknown.length,bodyPlaced:placed.length,bodySearchCovered:covered.length,holds:holdCount},holds,stages:stages.slice(0,48)};
 }
 export function ordinaryVisualStageEvidence(event,elapsedMs){
  const stage=event?.stage??event?.phase;
  if(typeof stage!=='string'||!Number.isFinite(elapsedMs))return null;
- const known=/^ui-layout-(?:enter|host-admitted|legacy-start|legacy-end|admission-end|compose-start|original-ready|ordinary-start|ordinary-end|compose-end|damaged-prepare-start|damaged-prepare-end|damaged-merge-start|damaged-merge-end)$/u;
+ const known=/^ui-layout-(?:enter|host-admitted|legacy-start|legacy-end|native-deferred|admission-end|compose-start|original-ready|ordinary-start|ordinary-end|compose-end|damaged-prepare-start|damaged-prepare-end|damaged-merge-start|damaged-merge-end)$/u;
  // Accept only closed categories; do not copy adaptive diagnostic payloads.
- const category=known.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
+ const local=/^(?:ordinary-host-clean-(?:start|end|held)|ordinary-(?:progress-snapshot-(?:end|held)|final-(?:source|procedure|owner|worker|region|snapshot)-held)|white-paragraph-(?:ready|committed|target-ink-held|target-repeat-held|target-optical-(?:shape|backing|color-or-protected|source-scope|target-scope|counts|current)-held)|adaptive-target-fit(?:-current|-held)?|adaptive-owner-(?:prepare-current|prepare-held|compose-current|compose-held))$/u;
+ const category=known.test(stage)||local.test(stage)?stage:stage==='compose-start'||stage==='compose-end'?stage:/(?:source|owner)-(?:held|prepare|ready|current|start|end)/u.test(stage)?'source-owner':/(?:target|fit)-(?:held|ready|current|start|end)/u.test(stage)?'target-fit':/(?:commit|compose|paint)-(?:held|ready|current|start|end)/u.test(stage)?'paint-commit':null;
  return category?{stage:category,elapsedMs:Math.max(0,Math.round(elapsedMs))}:null;
 }
 
 // A single resource window across documents, not a per-document multiplier.
 // Each dispatch observes newly ready documents; use selected priority for the
 // initial slot, then prefer a document not already using a lane.
-export async function runSharedOrdinaryVisualCompletion({work,refresh=async()=>{},waitForChange,selected,controller,current,maximumActive=()=>2,capture,onPage}={}){
+export async function runSharedOrdinaryVisualCompletion({work,refresh=async()=>{},waitForChange,waitWhenEmpty,selected,controller,current,maximumActive=()=>2,capture,onPage,onActive=()=>{}}={}){
  const pending=new Map(),served=new Map();let serial=0,peak=0;
  const live=()=>current()===true&&controller.current()===true;
  const activeBytes=()=>[...pending.values()].reduce((n,t)=>n+(t.item.cost?.bytes??0),0);
  try{while(live()){
   await refresh();if(!live())break;
-  const items=work().filter(t=>t.current()===true&&![...pending.values()].some(x=>x.item.job===t.job&&x.item.page===t.page));
+  const items=work().filter(t=>![...pending.values()].some(x=>x.item.job===t.job&&x.item.page===t.page));
   const inFlight=j=>[...pending.values()].some(t=>t.item.job===j);
-  const cap=Math.max(1,Math.min(2,maximumActive()));
+  const cap=Math.max(0,Math.min(controller.snapshot().ceiling,maximumActive()));
   while(items.length&&pending.size<cap&&live()){
    items.sort((a,b)=>Number(inFlight(a.job))-Number(inFlight(b.job))||((served.get(a.job)??0)-(served.get(b.job)??0))||Number(b.job===selected())-Number(a.job===selected())||a.priority-b.priority);
-   const item=items.shift();if(!item.current())continue;
+   const item=items.shift();if(!item.current()||[...pending.values()].filter(t=>t.item.job===item.job).length>=2)continue;
    if(!controller.available({first:0,last:0,costAt:()=>item.cost,activeBytes:activeBytes(),activeCount:pending.size}))break;
    const id=++serial,start=controller.now();served.set(item.job,(served.get(item.job)??0)+1);
    const promise=Promise.resolve().then(()=>capture(item,()=>live()&&item.current())).then(frame=>({id,item,frame,elapsedMs:controller.now()-start}),()=>({id,item,frame:null,elapsedMs:controller.now()-start}));
-   pending.set(id,{item,promise});
+   pending.set(id,{item,promise});onActive({count:pending.size,bytes:activeBytes()});
   }
-  peak=Math.max(peak,pending.size);if(!pending.size)break;
+  peak=Math.max(peak,pending.size);if(!pending.size){const loading=waitWhenEmpty?.();if(!loading)break;await loading;continue;}
   const notified=waitForChange?.(),r=await Promise.race([...pending.values()].map(t=>t.promise).concat(notified?[notified.then(()=>null)]:[]));
   if(!r)continue;
-  pending.delete(r.id);if(!live())break;
+  pending.delete(r.id);onActive({count:pending.size,bytes:activeBytes()});if(!live())break;
   if(r.item.current()){let frame=r.frame;try{if(frame?.page!==r.item.page||frame.current()!==true)frame=null;}catch{frame=null;}await onPage(r.item,frame,{peak,active:pending.size,elapsedMs:r.elapsedMs});}
   if(live())await controller.observe({elapsedMs:r.elapsedMs,costs:[r.item.cost],activeBytes:activeBytes()});
- }}finally{await Promise.allSettled([...pending.values()].map(t=>t.promise));}
+ }}finally{await Promise.allSettled([...pending.values()].map(t=>t.promise));onActive({count:0,bytes:0});}
  return {peak,stopped:!live()};
 }
+
+export {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';

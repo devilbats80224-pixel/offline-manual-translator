@@ -63,7 +63,7 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=96,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null}={}){
+  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=96,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.length>3000||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
@@ -71,7 +71,7 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
    !Array.isArray(protectedScopes)||protectedScopes.some(q=>!rect(q))||
    sourceScopes.some(q=>protectedScopes.some(p=>overlap(q,p)))||
    !finite(nominalSize)||!finite(minSize)||minSize<5||nominalSize<minSize||nominalSize>72||
-   !Number.isSafeInteger(maxCharsPerLine)||maxCharsPerLine<1||maxCharsPerLine>3000||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||typeof current!=='function'||current()!==true)return null;
+   !Number.isSafeInteger(maxCharsPerLine)||maxCharsPerLine<1||maxCharsPerLine>3000||typeof measure!=='function'||typeof isVacant!=='function'||verifyVacancy!==null&&typeof verifyVacancy!=='function'||targetVacant!==null&&typeof targetVacant!=='function'||targetInkVacant!==null&&typeof targetInkVacant!=='function'||typeof current!=='function'||current()!==true)return null;
   const authored=authoredInkPolicy?readRecoveredAuthoredInkPolicy(authoredInkPolicy,target):null;if(authoredInkPolicy&&!authored)return null;
   const base=union(sourceScopes),bounds=area??base;
   if(!rect(bounds)||!inside(base,bounds)||!inside(bounds,page))return null;
@@ -134,10 +134,15 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
      }
      if(!best)break;
      const asc=Math.max(best.ascent,size*.9),desc=Math.max(best.descent,size*.2);
-     const x=region[0]+.75-best.left,y=top-asc;
-     const scope=[x+best.left-.75,y-desc-.75,x+best.right+.75,y+asc+.75];
-     if(!rect(scope)||!inside(scope,region)||protectedScopes.some(p=>overlap(p,scope))||
-        lines.some(l=>overlap(l.scope,scope))||unowned(scope,sourceScopes).some(q=>isVacant(q)!==true))break;
+     const x=region[0]+.75-best.left,baseline=top-asc;let y=baseline,scope=null;
+     // Ordinary local geometry may choose the first vacant actual glyph
+     // bounds within the available line. No repeated canvas paint occurs.
+     for(const dy of targetInkVacant?[0,-.5,-1,-1.5,-2,.5,1,1.5,2]:[0]){
+      const b=baseline+dy,q=[x+best.left-.75,b-desc-.75,x+best.right+.75,b+asc+.75],ink=[x+best.left,b-best.descent,x+best.right,b+best.ascent];
+      if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||targetInkVacant&&(!rect(ink)||targetInkVacant(ink)!==true)||unowned(q,sourceScopes).some(q=>isVacant(q)!==true))continue;
+      y=b;scope=q;break;
+     }
+     if(!scope)break;
      const {next,...line}=best;lines.push({...line,x,y,size,scope});at=next;
      top=y-desc-Math.max(1.5,size*(leading-1));
     }

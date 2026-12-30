@@ -156,3 +156,16 @@ test('upload identity observes mutation in in-flight exact hash input or origina
   assert.equal(await session.withDocument(()=>assert.fail('held digest painted')),null);
  }finally{if(own)Object.defineProperty(crypto.subtle,'digest',own);else delete crypto.subtle.digest;}
 });
+
+test('ordinary shared leases borrow one exact original task, overlap distinct work, then drain before strict or close',async()=>{
+ const {pdfDirectSourceSession,readPdfDirectOriginalLease,beginPdfUploadIdentity}=await import('../src/pdf-preview-session.mjs');
+ const {createHash}=await import('node:crypto');const source=new TextEncoder().encode('%PDF-1.7\nprivate original source bytes'),edition=createHash('sha256').update(source).digest('hex'),identity=beginPdfUploadIdentity(source);assert.equal(await identity.digest,edition);
+ const doc={pages:7};let opens=0,closes=0;const open=()=>{opens++;return {promise:Promise.resolve(doc),destroy:async()=>{closes++;}};};
+ const session=pdfDirectSourceSession({open,sourceBytes:source,readEdition:()=>edition,openSource:open,uploadIdentity:identity.token});
+ let initialLease;assert.equal(await session.withDocument((d,l)=>{assert.equal(d,doc);initialLease=l;assert.equal(readPdfDirectOriginalLease(l,{source,edition}),doc);return 7;}),7);assert.equal(readPdfDirectOriginalLease(initialLease,{source,edition}),null);
+ const entered=[],finished=[];let active=0,peak=0;const a=Promise.withResolvers(),b=Promise.withResolvers();
+ const paint=(id,wait)=>async(d,l)=>{assert.equal(readPdfDirectOriginalLease(l,{source,edition}),doc);entered.push(id);active++;peak=Math.max(peak,active);await wait;active--;finished.push(id);return id;};
+ const one=session.withDocumentShared(paint(1,a.promise)),two=session.withDocumentShared(paint(2,b.promise));await new Promise(r=>setTimeout(r,0));assert.deepEqual(entered,[1,2]);assert.equal(peak,2);assert.equal(opens,1);
+ let exclusive=false;const strict=session.withDocument(()=>{exclusive=true;assert.equal(active,0);return 'strict';});await new Promise(r=>setTimeout(r,0));assert.equal(exclusive,false);a.resolve();assert.equal(await one,1);assert.equal(exclusive,false);b.resolve();assert.equal(await two,2);assert.equal(await strict,'strict');
+ const c=Promise.withResolvers();const pending=session.withDocumentShared(paint(3,c.promise));await new Promise(r=>setTimeout(r,0));const closing=session.close();await new Promise(r=>setTimeout(r,0));assert.equal(closes,0);c.resolve();assert.equal(await pending,null,'close revokes but drains current shared paint');await closing;assert.equal(closes,1);assert.deepEqual(finished,[1,2,3]);
+});

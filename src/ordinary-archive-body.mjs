@@ -1,8 +1,11 @@
 // Ordinary completed visual draft reading only. Raw native body, verified
 // SOP groups, model memory, paint authority and native Save are unchanged.
-import {currentApprovedCommittedParagraphReading} from './source-semantic-group.mjs';
+import {currentApprovedCommittedParagraphReading,currentCommittedNativeWholeCandidate} from './source-semantic-group.mjs';
 import {captureDerivedFigure} from './current-render-generation.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import {printedNumericInvariant} from './printed-literal-policy.mjs';
+import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
+import {guardDomainSenseDraft,admitsDomainSentence} from './domain-candidate-admission.mjs';
 const privateBodies=new WeakMap();
 const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
 // Stored transport contains no approval. It can reconstruct only the
@@ -45,4 +48,26 @@ export function readOrdinaryArchiveBody(token,{doc,page,body}={}){
 }
 export function readOrdinaryArchiveBodyForStore(token,{page,body,edition}={}){
  try{const r=privateBodies.get(token);return r&&r.doc.fileDigest===edition&&r.page===page&&r.effective===body&&r.current()===true?r:null;}catch{return null;}
+}
+
+// Visible reading only: independently committed source-owned whole groups
+// can be counted only when the actual frame matches that exact whole target.
+// This does not mutate native units, promote model drafts, or grant Save.
+export function captureOrdinaryVisualReadingBody({doc,page,body,readings,current}={}){
+ try{
+  const section=doc?.sections?.[page-1];if(!section||!Array.isArray(readings)||!Array.isArray(body?.lines)||!Array.isArray(body.result)||!Array.isArray(body.unresolved)||!current()||section.units.length!==body.lines.length)return null;
+  const normalize=s=>String(s??'').normalize('NFC').replace(/\s+/gu,''),rawCurrent=captureDerivedFigure(body),refs=readings.slice(),result=body.result.slice(),unresolved=body.unresolved.slice(),picked=[],used=new Set();
+  for(const reading of refs){
+   const approved=currentApprovedCommittedParagraphReading(reading,doc,page),candidate=approved??currentCommittedNativeWholeCandidate(reading,doc,page);
+   if(!candidate?.current())continue;
+   const members=candidate.ordinals,source=candidate.source,target=approved?.text??candidate.target;
+   if(!Array.isArray(members)||!members.length||!members.every((i,k)=>Number.isSafeInteger(i)&&i>=0&&i<body.lines.length&&(!k||i===members[k-1]+1)&&body.unresolved[i]===true&&body.result[i]===body.lines[i]&&section.units[i]?.orig===body.lines[i]&&section.units[i]?.tr==null)||normalize(source)!==normalize(members.map(i=>body.lines[i]).join(' '))||typeof target!=='string'||!/\p{Script=Han}/u.test(target)||!printedNumericInvariant(source,target).exact||!conditionScreen(source,target)||!exactBrandOrder(source,target)||!admitsDomainSentence(source,target)||guardDomainSenseDraft(source,{text:target}).issue)continue;
+   if(members.some(i=>used.has(i)))return null;
+   members.forEach((i,k)=>{used.add(i);result[i]=k?'':target;unresolved[i]=false;});picked.push(candidate);
+  }
+  if(!picked.length)return null;
+  const effective={...body,result,unresolved},effectiveCurrent=captureDerivedFigure(effective);
+  let valid=true;const live=()=>{try{return valid=valid&&current()===true&&doc.sections[page-1]===section&&rawCurrent()&&effectiveCurrent()&&readings.length===refs.length&&refs.every((r,i)=>r===readings[i])&&picked.every(r=>r.current());}catch{return valid=false;}};
+  return live()?Object.freeze({effective,current:live,sourceOnly:true,paintAuthority:false,automaticStore:false}):null;
+ }catch{return null;}
 }

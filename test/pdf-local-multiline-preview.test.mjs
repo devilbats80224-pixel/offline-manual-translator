@@ -147,9 +147,12 @@ test('exact selected multiline delta restores real foreground backing at a prote
 test('ordinary local owner loop uses one exact page source session and closes after all independent rows',async()=>{
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),helper=await readFile(new URL('../src/pdf-local-multiline-preview.mjs',import.meta.url),'utf8');
  const a=layout.indexOf('let lateLocalCommitted=false'),b=layout.indexOf('if(lateLocalCommitted)',a),loop=layout.slice(a,b);
- assert.match(loop,/localSourceSession=directOriginalLease\?createAdaptivePreviewSourceSession/);
+ assert.match(loop,/localSourceSession=directOriginalLease\?acquireOrdinaryAdaptiveSession/);
  assert.match(loop,/await paintLocalReading\(reading,localSourceBytes,localSourceSession\)/);
- assert.match(loop,/finally\{await closeAdaptivePreviewSourceSession\(localSourceSession\);\}/);
+ assert.match(loop,/finally\{await releaseOrdinaryAdaptiveSession\(localSourceSession\);\}/);
+ assert.match(layout,/if\(!backgroundOrdinaryVisual\)return createAdaptivePreviewSourceSession\(args\)/);
+ assert.match(layout,/ordinarySharedAdaptiveSource=createAdaptivePreviewSourceSession\(\{\.\.\.args,ordinaryVisual:true\}\)/);
+ assert.match(layout,/sourceTerminal=ordinarySharedAdaptiveSource\?await closeAdaptivePreviewSourceSession\(ordinarySharedAdaptiveSource\):true/);
  assert.match(helper,/acquireAdaptivePreviewSourcePage\(sourceSession,/);
  assert.match(helper,/sourceSession:retainedSource\?sourceSession:null/);
 });
@@ -221,4 +224,21 @@ test('typed ordinary figure callout keeps exact bold heading, separate colon and
  // independently typed target pixel patch to satisfy whole-target darkness.
  for(let i=32;i<40;i++)paint.set([0,0,0,255],i*4);
  assert.ok(verifyOrdinaryWhiteParagraphPixels(args));const foreign=original.slice();foreign.set([255,0,0,255],0);assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,original:foreign,host:foreign}),null);assert.equal(verifyOrdinaryWhiteParagraphPixels({...args,sourceColors:[]}),null);
+});
+
+test('ordinary one-draw alpha restores exact selected source on a coloured backing and preserves unrelated nonwhite art',async()=>{
+ const {composeOrdinaryNaturalOwner}=await import('../src/pdf-local-multiline-preview.mjs');const {ordinaryPreviewVacancyIndex}=await import('../src/ordinary-rendered-page-preview.mjs');
+ const w=20,h=10,background=[200,150,80,255],ink=[0,80,180],clean=new Uint8ClampedArray(w*h*4),sourceBox=[1,1,6,9],targetBoxes=[[7,1,13,9]];
+ for(let k=0;k<clean.length;k+=4)clean.set(background,k);clean.set([250,0,0,255],(5*w+15)*4);
+ const original=clean.slice(),alpha=new Uint8ClampedArray(clean.length);for(let y=1;y<9;y++)for(let x=1;x<6;x++)original.set([...ink,255],(y*w+x)*4);for(let y=1;y<9;y++)for(let x=7;x<13;x++)alpha.set([...ink,255],(y*w+x)*4);
+ const args={original,host:original.slice(),clean,alpha,width:w,height:h,sourceBox,targetBoxes,background,ink},out=composeOrdinaryNaturalOwner(args);assert.ok(out);assert.equal(out.sourceInk,40);assert.equal(out.targetInk,48);assert.deepEqual(out.pixels.subarray((5*w+15)*4,(5*w+15)*4+4),new Uint8ClampedArray([250,0,0,255]));
+ const mixed=alpha.slice(),alternate=[10,20,30];for(let y=1;y<9;y++)for(let x=10;x<13;x++)mixed.set([...alternate,255],(y*w+x)*4);const targetInkRoles=[{box:[7,1,10,9],ink},{box:[10,1,13,9],ink:alternate}];assert.ok(composeOrdinaryNaturalOwner({...args,alpha:mixed,targetInkRoles}));assert.equal(composeOrdinaryNaturalOwner({...args,alpha:mixed}),null);const wrong=mixed.slice();wrong.set([200,0,0,255],(2*w+11)*4);assert.equal(composeOrdinaryNaturalOwner({...args,alpha:wrong,targetInkRoles}),null);
+ const foreign=alpha.slice();foreign.set([...ink,255],(5*w+15)*4);assert.equal(composeOrdinaryNaturalOwner({...args,alpha:foreign}),null,'cannot obscure a different physical mark');
+ const dirty=clean.slice();dirty.set([250,0,0,255],(2*w+8)*4);assert.equal(composeOrdinaryNaturalOwner({...args,clean:dirty}),null,'target glyph cannot cross a different underlying pixel');
+ const stale=original.slice();stale[0]=0;assert.equal(composeOrdinaryNaturalOwner({...args,host:stale}),null);
+ const index=ordinaryPreviewVacancyIndex(original,clean,w,h,background);assert.equal(index([7,1,13,9]),true);assert.equal(index([1,1,6,9]),false);assert.equal(index([15,5,16,6]),false);
+});
+test('ordinary natural delta receipt ignores untouched crop fringe but refuses source or chosen target changes permanently',async()=>{
+ const {captureOrdinaryNaturalDelta}=await import('../src/pdf-local-multiline-preview.mjs');const a=new Uint8ClampedArray(16).fill(255),b=a.slice();b.set([0,0,0,255],4);
+ const proof=captureOrdinaryNaturalDelta(a,b);assert.ok(proof.current(b));const c=b.slice();c.set([100,0,0,255],12);assert.ok(proof.current(c),'legitimate later disjoint owner in untouched rectangle margin');c[4]=9;assert.equal(proof.current(c),false);c[4]=0;assert.equal(proof.current(c),false,'owner drift sticky');
 });

@@ -320,12 +320,12 @@ export function nativeSingleLineRawSourceMatches(doc,page,ordinal,items){
 // preimages. Current reads still rebind every actual selected raw run, page
 // owner, native line geometry and ordered membership. Literal equality is
 // strictly at least as strong as repeating the same bounded digest.
-function verifyNativeOwnedMultiline(doc,page,ordinal,includeLines=false,allowSingle=false,prior=null,allowWide=false){
+function verifyNativeOwnedMultiline(doc,page,ordinal,includeLines=false,allowSingle=false,prior=null,allowWide=false,initial=null){
  try{
   if(!Number.isSafeInteger(ordinal)||ordinal<0)return null;
-  const selected=prior?selectedNativeOwnershipForMembership(doc,page,ordinal,prior):null;
-  if(prior&&!selected)return null;
-  const proof=prior?null:nativeItemOwnershipForDocument(doc,page),section=selected?.section??doc?.sections?.[page-1],r=selected?.r??evidence.get(section),row=selected?.row??proof?.rows[ordinal],saved=r?.rows[ordinal],itemCount=selected?.itemCount??proof?.itemCount,single=allowSingle&&row?.lineItemSHAs.length===1,raw=single?r?.nativeRaw:r?.multilineRaw;
+  const selected=prior||initial?selectedNativeOwnershipForMembership(doc,page,ordinal,prior??initial):null;
+  if((prior||initial)&&!selected)return null;
+  const proof=prior||initial?null:nativeItemOwnershipForDocument(doc,page),section=selected?.section??doc?.sections?.[page-1],r=selected?.r??evidence.get(section),row=selected?.row??proof?.rows[ordinal],saved=r?.rows[ordinal],itemCount=selected?.itemCount??proof?.itemCount,single=allowSingle&&row?.lineItemSHAs.length===1,raw=single?r?.nativeRaw:r?.multilineRaw;
   if(row?.role!=='native-extraction-source-items-only'||!saved||!raw||own(raw.raw,'items')!==raw.items||!Array.isArray(raw.items)||Object.getPrototypeOf(raw.items)!==Array.prototype||raw.items.length!==itemCount||
     row.lineItemSHAs.length<(allowSingle?1:2)||row.lineItemSHAs.length>(allowWide?itemCount:20)||saved.boxReceipts.length!==row.lineItemSHAs.length)return null;
   const stable=[],lines=includeLines?[]:null,preimages=includeLines&&!prior?[]:null;
@@ -359,9 +359,9 @@ export function nativeOwnedMultilineAnchorForDocument(doc,page,ordinal){
 // ownership or approval. Only the private live receipt can be re-read;
 // copied arrays/objects or a foreign document cannot supply authority.
 const nativeMultilineLineReceipts=new WeakMap();
-function captureNativeOwnedLineMembership(doc,page,ordinal,allowSingle,allowWide=false){
+function captureNativeOwnedLineMembership(doc,page,ordinal,allowSingle,allowWide=false,initial=null){
  try{
-  const value=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle,null,allowWide);if(!value)return null;
+  const value=verifyNativeOwnedMultiline(doc,page,ordinal,true,allowSingle,null,allowWide,initial);if(!value)return null;
   const {anchorSHA,lines,section,unit,preimages}=value,stamp=JSON.stringify([anchorSHA,lines]);if(!preimages)return null;let valid=true;
   // The same private reproof already reads the full current owner row
   // while verifying selected raw line membership. Return that exact row
@@ -381,6 +381,20 @@ export function nativeOwnedMultilineLineIndicesForDocument(doc,page,ordinal){ret
 export function nativeOwnedPrimaryLineIndicesForDocument(doc,page,ordinal){return captureNativeOwnedLineMembership(doc,page,ordinal,true);}
 // Ordinary complete source uses actual selected raw item count, not a fixed line count.
 export function nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal){return captureNativeOwnedLineMembership(doc,page,ordinal,true,true);}
+// Ordinary page roster: the same independently checked native source census
+// is acquired once; each selected owner still verifies its own live raw
+// runs, geometry, ordered membership and stable hashes. No caller-supplied
+// proof, no paint/approval authority, no changed strict singleton path.
+export function captureNativeOwnedOrdinaryLineMemberships(doc,page,ordinals){
+ try{
+  if(!Array.isArray(ordinals)||ordinals.length>1500||ordinals.some(i=>!Number.isSafeInteger(i)||i<0)||new Set(ordinals).size!==ordinals.length)return null;
+  const section=currentNativeOwnershipDocumentSection(doc,page),r=section&&currentNativeOwnershipPage(section),proof=section&&nativeItemOwnershipForPage(section);if(!r||!proof)return null;
+  const result=new Map();for(const ordinal of ordinals){const row=r.rows[ordinal],owner=proof.rows[ordinal];if(!row||row.oriented!==false||owner?.role!=='native-extraction-source-items-only')continue;
+   const initial=Object.freeze({section,evidence:r,row,owner}),membership=captureNativeOwnedLineMembership(doc,page,ordinal,true,true,initial);if(membership)result.set(ordinal,membership);
+  }return result;
+ }catch{return null;}
+}
+
 export function readNativeOwnedMultilineLineIndices(receipt,{doc,page,ordinal}={}){
  try{const r=nativeMultilineLineReceipts.get(receipt);return r?.doc===doc&&r.page===page&&r.ordinal===ordinal&&r.current()?receipt:null;}catch{return null;}
 }

@@ -758,3 +758,12 @@ test('provisional SOP upgrade claim schedules only one actual current full input
  assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),true);
  assert.equal(claimProvisionalFigureUpgrade(job,1,before,after,readRevision),false);
 });
+
+test('ordinary queue never walks unrelated native pages at each owner boundary; actual page lease still rejects same-page mutation and full Save remains strict',async()=>{
+ const {captureOrdinaryVisualQueueGeneration,captureDocumentRenderGeneration}=await import('../src/current-render-generation.mjs'),{capturePdfPageRenderGeneration}=await import('../src/pdf-preview-scope.mjs');
+ const {job}=unseen();job.file={name:'x.pdf'};const revision=['same'];const queue=captureOrdinaryVisualQueueGeneration(job,()=>revision),page=capturePdfPageRenderGeneration(job,1),whole=captureDocumentRenderGeneration(job,()=>revision);
+ assert.ok(queue?.current()&&page?.current()&&whole?.current());const second=job.doc.sections[1],units=second.units;let reads=0;Object.defineProperty(second,'units',{configurable:true,get(){reads++;return units;}});
+ for(let i=0;i<100;i++)assert.equal(queue.current(),true);assert.equal(reads,0,'no whole-document walk in queue');assert.ok(page.current());
+ job.sections[0].result[0]='變更譯文';assert.equal(page.current(),false);assert.equal(whole.current(),false);assert.equal(queue.current(),true);
+ job.repairs=[{page:1}];assert.equal(queue.current(),false);
+});

@@ -6,7 +6,7 @@ test('ordinary pages complete independently and reuse the resource-derived windo
  assert.equal(result.peak,2);assert.equal(peak,2);assert.equal(result.results.size,4);assert.deepEqual([...published].sort(),[1,2,3,4]);assert.equal(published[0],1,'a slow earlier page never hides a real finished later snapshot');
 });
 test('stop drains admitted pages and cannot mark aborted or held snapshots ready',async()=>{let live=true,admitted=0,completed=0;const control=createAdaptivePageWorkController({pages:4,bytes:1000,cores:2,memory:2,maxWidth:2,readPressure:()=>false});const r=await runOrdinaryVisualCompletion({pages:[1,2,3,4],controller:control,costAt:()=>c,current:()=>live,capture:async page=>{admitted++;live=false;await Promise.resolve();return {page,current:()=>true};},onPage:()=>completed++});assert.equal(admitted,1);assert.equal(completed,0);assert.equal(r.stopped,true);});
-test('real visible status cannot count missing text, uncertain image or held search row as complete',()=>{const frame={page:1,current:()=>true,rows:[],overflow:[],layout:[]},body={lines:['test'],result:['測試'],unresolved:[false]},image={lines:[],result:[],imageReview:{uncertain:0,untranslated:0}};assert.equal(ordinaryVisualPageComplete(frame,body,image),true);assert.equal(ordinaryVisualPageComplete({...frame,overflow:[{state:'output-reading-pending'}]},body,image),false);assert.equal(ordinaryVisualPageComplete(frame,{...body,unresolved:[true]},image),false);assert.equal(ordinaryVisualPageComplete(frame,body,{...image,imageReview:{uncertain:1}}),false);});
+test('real visible status cannot count missing text, uncertain image or held search row as complete',()=>{const frame={page:1,current:()=>true,rows:[{rowId:0,source:'test',translation:'測試',boxes:[[0,0,1,1]]}],overflow:[],layout:[]},body={lines:['test'],result:['測試'],unresolved:[false]},image={lines:[],result:[],imageReview:{uncertain:0,untranslated:0}};assert.equal(ordinaryVisualPageComplete(frame,body,image),true);assert.equal(ordinaryVisualPageComplete({...frame,partial:true},body,image),false);assert.equal(ordinaryVisualPageComplete({...frame,overflow:[{state:'output-reading-pending'}]},body,image),false);assert.equal(ordinaryVisualPageComplete(frame,{...body,unresolved:[true]},image),false);assert.equal(ordinaryVisualPageComplete(frame,body,{...image,imageReview:{uncertain:1}}),false);});
 test('actual page evidence records held source row identities without copying document text',async()=>{
  const {ordinaryVisualPageEvidence,ordinaryVisualStageEvidence}=await import('../src/ordinary-visual-completion.mjs');
  const body={lines:['private line','second'],result:['私密內容','第二'],unresolved:[false,true]},image={lines:['image contents'],result:['圖字'],unresolved:[true]};
@@ -20,4 +20,45 @@ test('shared visual work admits a newly ready unselected document without waitin
  const control=createAdaptivePageWorkController({pages:4,bytes:1000,cores:12,memory:8,maxWidth:2,readPressure:()=>false,sampleLoopDelay:async()=>0});
  const r=runSharedOrdinaryVisualCompletion({work:()=>all.filter(x=>!done.has(x)&&(x.job===a||second)).map(x=>({...x,cost:c,priority:x.page,current:()=>true,id:x})),selected:()=>a,controller:control,current:()=>true,maximumActive:()=>second?2:1,waitForChange:()=>second?null:change.promise,capture:async x=>{active++;peak=Math.max(peak,active);seen.push(x.job);if(x.job===a&&x.page===1)await barrier.promise;active--;return {page:x.page,current:()=>true}},onPage:x=>done.add(x.id)});
  await new Promise(r=>setTimeout(r,5));assert.deepEqual(seen,[a]);second=true;change.resolve();await new Promise(r=>setTimeout(r,10));assert.ok(seen.includes(b));assert.ok(done.has(all[2]));barrier.resolve();await r;assert.equal(done.size,4);assert.equal(peak,2);
+});
+test('strong measured resource pool grows across distinct documents beyond two; pressure falls back without discarding current work',async()=>{
+ const {runSharedOrdinaryVisualCompletion}=await import('../src/ordinary-visual-completion.mjs');
+ const docs=Array.from({length:5},()=>({})),items=docs.flatMap(job=>Array.from({length:3},(_,i)=>({job,page:i+1}))),done=new Set();let active=0,peak=0,clock=0;
+ const control=createAdaptivePageWorkController({pages:15,bytes:1000,cores:12,memory:8,maxWidth:6,capacityKind:'shared-visual',now:()=>clock,readPressure:()=>false,sampleLoopDelay:async()=>0});
+ const r=await runSharedOrdinaryVisualCompletion({work:()=>items.filter(x=>!done.has(x)).map(x=>({...x,cost:c,priority:x.page,current:()=>true,id:x})),selected:()=>docs[0],controller:control,current:()=>true,maximumActive:()=>control.snapshot().ceiling,capture:async x=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,3));active--;clock+=20;return {page:x.page,current:()=>true}},onPage:x=>done.add(x.id)});
+ assert.equal(done.size,15);assert.ok(peak>=3&&peak<=6);assert.equal(r.peak,peak);
+});
+
+test('ordinary visual completion requires exact unique body placement and independent duplicate graphic ownership',()=>{
+ const body={lines:['A','B'],result:['甲','乙'],unresolved:[false,false]},image={lines:['Label','Label'],result:['標籤','標籤'],unresolved:[false,false]},base={page:1,current:()=>true,overflow:[],layout:[]},group={rowId:0,memberOrdinals:[0,1],source:'A B',translation:'甲 乙',boxes:[[0,0,10,10]]},graphic=box=>({page:1,state:'ocr-image-text-replaced',source:'Label',translation:'標籤',sourceBox:box});
+ const done={...base,rows:[group],layout:[graphic([0,12,10,20]),graphic([0,22,10,30])]};
+ assert.equal(ordinaryVisualPageComplete(done,body,image),true);
+ for(const frame of [{...done,rows:[]},{...done,rows:[{...group,boxes:[]} ]},{...done,rows:[group,group]},{...done,rows:[{...group,translation:'甲'}]},{...done,layout:done.layout.slice(0,1)},{...done,layout:[done.layout[0],done.layout[0]]},{...done,current:()=>false}])assert.equal(ordinaryVisualPageComplete(frame,body,image),false);
+ assert.equal(ordinaryVisualPageComplete(done,{...body,unresolved:[true,false]},image),false);
+ assert.equal(ordinaryVisualPageComplete(done,body,{...image,imageReview:{graphicSourceUnknown:1}}),false);
+});
+
+test('actual visual owner cannot pass a changed printed dimension or part number merely because its target row exists',()=>{
+ const frame={page:1,current:()=>true,overflow:[],layout:[]},image={lines:[],result:[]};
+ for(const [source,target,expected] of [['Use part HT1732 at 15 mm.','使用 HT1732 料件，距離 15 mm。',true],['Use part HT1732 at 15 mm.','使用 HT1733 料件，距離 15 mm。',false],['Use part HT1732 at 15 mm.','使用 HT1732 料件，距離 15 nm。',false]]){
+  const body={lines:[source],result:[target],unresolved:[false]},row={rowId:0,source,translation:target,boxes:[[0,0,10,10]]};assert.equal(ordinaryVisualPageComplete({...frame,rows:[row]},body,image),expected);
+ }
+});
+test('first document begins visual work while another source preparation is still pending, even if the queue initially has no renderable pages',async()=>{
+ const {runSharedOrdinaryVisualCompletion}=await import('../src/ordinary-visual-completion.mjs');
+ const a={},b={},fast=Promise.withResolvers(),slow=Promise.withResolvers(),prepared=new Set(),done=new Set();let wake;let changed=new Promise(r=>wake=r),loading=2,started=false;
+ const notify=()=>{wake();changed=new Promise(r=>wake=r);};
+ const prepare=()=>{if(started)return;started=true;for(const [job,gate] of [[a,fast],[b,slow]])void gate.promise.then(()=>{prepared.add(job);loading--;notify();});};
+ const control=createAdaptivePageWorkController({pages:2,bytes:1000,cores:8,memory:8,maxWidth:2,readPressure:()=>false,sampleLoopDelay:async()=>0});
+ const run=runSharedOrdinaryVisualCompletion({work:()=>[...prepared].filter(j=>!done.has(j)).map(job=>({job,page:1,cost:c,priority:1,current:()=>true})),refresh:prepare,waitForChange:()=>changed,waitWhenEmpty:()=>loading?changed:null,selected:()=>a,controller:control,current:()=>true,capture:async x=>({page:x.page,current:()=>true}),onPage:x=>done.add(x.job)});
+ await new Promise(r=>setTimeout(r,1));assert.equal(done.size,0);fast.resolve();await new Promise(r=>setTimeout(r,5));assert.deepEqual([...done],[a]);slow.resolve();await run;assert.deepEqual([...done],[a,b]);
+});
+
+test('ordinary visual synchronous glyph checks share one exact boundary, but terminal never accepts a stale nested page',async()=>{
+ const {createOrdinaryVisualBoundaryCheck}=await import('../src/ordinary-visual-completion.mjs');let structural=true,body='actual',checks=0;
+ const op=createOrdinaryVisualBoundaryCheck({cheap:()=>structural,exact:()=>{checks++;return body==='actual';}});
+ for(let i=0;i<500;i++)assert.equal(op.current(),true);assert.equal(checks,1);
+ await Promise.resolve();assert.ok(op.current());assert.equal(checks,2);
+ body='changed';assert.equal(op.terminal(),false);assert.equal(checks,3);body='actual';assert.equal(op.current(),false);
+ const stop=createOrdinaryVisualBoundaryCheck({cheap:()=>structural,exact:()=>true});assert.ok(stop.current());structural=false;assert.equal(stop.current(),false);structural=true;assert.equal(stop.terminal(),false);
 });

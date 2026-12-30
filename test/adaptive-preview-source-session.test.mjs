@@ -97,7 +97,7 @@ test('actual selected source parser/IR reused across owners and independent orig
  assert.equal(old.opens,4);assert.equal(now.opens,1);assert.equal(old.text,3);assert.equal(now.text,1);assert.equal(old.ops,3);assert.equal(now.ops,1);assert.equal(now.renders,old.renders+1);assert.equal(now.destroy,1);
 });
 
- test('actual uploaded layout routes every bounded exact identity to the same private original task without catalogue gating',async()=>{const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),part=code.slice(code.indexOf('const uploadLite='),code.indexOf('const hydratedNativePages=new Set(),missing=[]'));assert.match(part,/canShareAdaptiveUploadSource\(\{identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost\}\)/u);assert.doesNotMatch(part,/publicReconstructedBodyPages|bundledReviewedPairSourcePins|uploadPairPages/u);assert.match(code,/const useUpload=Boolean\(uploadLease\);/u);});
+ test('actual uploaded layout routes every bounded exact identity to the same private original task without catalogue gating',async()=>{const {readFile}=await import('node:fs/promises'),code=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),part=code.slice(code.indexOf('const uploadLite='),code.indexOf('const hydratedNativePages=new Set(),'));assert.match(part,/canShareAdaptiveUploadSource\(\{identify,edition:uploadedEdition,byteLength:documentBuffer.byteLength,lite:uploadLite,host:uploadHost\}\)/u);assert.doesNotMatch(part,/publicReconstructedBodyPages|bundledReviewedPairSourcePins|uploadPairPages/u);assert.match(code,/const useUpload=Boolean\(uploadLease\);/u);});
 
 test('ordinary selected owner loops reuse only the current exact borrowed source view and allocate no empty owner sessions',async()=>{
  const {borrowAdaptivePreviewSource}=await import('../src/adaptive-preview-source-session.mjs');
@@ -123,7 +123,7 @@ test('ordinary selected owner loops reuse only the current exact borrowed source
  assert.equal(destroys,1);
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(layout,/localCover\.localMultilineRows\?\.some\(reading=>!nativeRegion\.placements\.some\(p=>p\.rowId===reading\.ordinal\)\)/u);
- assert.match(layout,/adaptiveRowsNeedingSource&&directOriginalLease\?createAdaptivePreviewSourceSession/u);
+ assert.match(layout,/adaptiveRowsNeedingSource&&directOriginalLease\?acquireOrdinaryAdaptiveSession/u);
  assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:exactEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
  assert.match(layout,/borrowAdaptivePreviewSource\(\{directLease:directOriginalLease,source:uploadBytes,edition:inventoryEdition,owner:sourceDoc\}\)\?\?new Uint8Array\(documentBuffer\.slice\(0\)\)/u);
 });
@@ -136,16 +136,18 @@ test('Fo13 detached ordinary label cleanup closes opaque source token without di
  const start=layout.indexOf('try{overlay=sourceSession&&await composeDetachedOrdinaryNativeLabels('),end=layout.indexOf('if(overlay?.current())',start);
  assert.ok(start>=0&&end>start);const block=layout.slice(start,end),i=block.indexOf('finally{');assert.ok(i>=0);
  const cleanup=block.slice(i).trim();
- const run=new Function('sourceSession','closeAdaptivePreviewSourceSession','work','return (async()=>{try{return await work();}'+cleanup+'})()');
+ const releaseSource=layout.slice(layout.indexOf('const releaseOrdinaryAdaptiveSession='),layout.indexOf('// The ordinary phase',layout.indexOf('const releaseOrdinaryAdaptiveSession=')));
+ const release=new Function('ordinarySharedAdaptiveSource','backgroundOrdinaryVisual','closeAdaptivePreviewSourceSession',releaseSource+'return releaseOrdinaryAdaptiveSession;')(null,false,closeAdaptivePreviewSourceSession);
+ const run=new Function('sourceSession','releaseOrdinaryAdaptiveSession','work','return (async()=>{try{return await work();}'+cleanup+'})()');
  const source=new TextEncoder().encode('%PDF-1.7\ncontrolled exact source data'),edition=H(source),section={p:1,view:{rotation:0}},doc={fileDigest:edition,sections:[section]};
  const issue=()=>createAdaptivePreviewSourceSession({doc,source,page:1,edition,open:()=>assert.fail('cleanup cannot reopen source'),OPS:{}});
  for(const result of [null,Object.freeze({current:()=>true,previewOnly:true,saveVerified:false})]){
   const token=issue();assert.ok(token);assert.equal(Object.isFrozen(token),true);assert.equal(Object.hasOwn(token,'close'),false);assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),source);
-  assert.equal(await run(token,closeAdaptivePreviewSourceSession,async()=>result),result);
+  assert.equal(await run(token,release,async()=>result),result);
   assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null,'closed private source token revoked');
  }
- assert.equal(await run(null,closeAdaptivePreviewSourceSession,async()=>null),null);
+ assert.equal(await run(null,release,async()=>null),null);
  const token=issue(),failure=Error('independent overlay held by exception');assert.ok(token);
- await assert.rejects(run(token,closeAdaptivePreviewSourceSession,async()=>{throw failure;}),e=>e===failure);
+ await assert.rejects(run(token,release,async()=>{throw failure;}),e=>e===failure);
  assert.equal(readAdaptivePreviewSessionSource(token,{doc,page:1,edition}),null);
 });

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {getDocument,OPS} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {extractNativePdfPageText} from '../src/native-page-text.mjs';
-import {bindNativeItemOwnershipDocument} from '../src/native-item-ownership.mjs';
+import {bindNativeItemOwnershipDocument,captureNativeOwnedOrdinaryLineMemberships,nativeOwnedOrdinaryLineIndicesForDocument,readNativeOwnedMultilineLineIndicesAndOwner} from '../src/native-item-ownership.mjs';
 import {captureOrdinaryDraftNativeOwner,readOrdinaryDraftNativeOwner} from '../src/ordinary-native-draft-owner.mjs';
 test('actual current ordinary native draft owner requires current real extracted source and committed Chinese, no approval or Save',async()=>{
  const pdf=await PDFDocument.create(),page=pdf.addPage([600,800]),font=await pdf.embedFont(StandardFonts.Helvetica);
@@ -20,7 +20,8 @@ test('actual current ordinary native draft owner requires current real extracted
   const context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:view.rotation,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(q=>q.text),maintenanceContext:true,documentDigest:fileDigest});
   const target='操作設備前，確認外蓋已關閉。';u.tr=target;body.result[ordinal]=target;let live=true;
   const args={doc,section,body,ordinal,terms,context,current:()=>live},read={doc,section,ordinal,target,terms,context};
-  const owner=captureOrdinaryDraftNativeOwner(args);assert.ok(owner);
+  const roster=captureNativeOwnedOrdinaryLineMemberships(doc,1,section.units.map((_,i)=>i));assert.ok(roster?.get(ordinal));const direct=nativeOwnedOrdinaryLineIndicesForDocument(doc,1,ordinal);assert.equal(roster.get(ordinal).anchorSHA,direct.anchorSHA);assert.deepEqual(readNativeOwnedMultilineLineIndicesAndOwner(roster.get(ordinal),{doc,page:1,ordinal}).owner,readNativeOwnedMultilineLineIndicesAndOwner(direct,{doc,page:1,ordinal}).owner);assert.equal(captureOrdinaryDraftNativeOwner({...args,membership:{...roster.get(ordinal)}}),null);
+  const owner=captureOrdinaryDraftNativeOwner({...args,membership:roster.get(ordinal)});assert.ok(owner);
   const proof=readOrdinaryDraftNativeOwner(owner,read);assert.ok(proof);assert.equal(proof.membership.lines.length,2);
   assert.equal(proof.previewOnly,true);assert.equal(proof.paintAuthority,false);assert.equal(proof.semanticApproved,false);assert.equal(proof.saveVerified,false);
   assert.equal(readOrdinaryDraftNativeOwner({...owner},read),null);assert.equal(readOrdinaryDraftNativeOwner(owner,{...read,doc:{...doc}}),null);
@@ -76,4 +77,16 @@ test('actual current single native line draft has distinct private admission, no
   const fresh=capture();assert.ok(fresh);live=false;assert.equal(readOrdinaryDraftNativeOwner(fresh,read),null);live=true;assert.equal(readOrdinaryDraftNativeOwner(fresh,read),null);
   body.unresolved[ordinal]=true;assert.equal(capture(),null);body.unresolved[ordinal]=false;u.boxes[0].noOverlay=true;assert.equal(capture(),null);
  }finally{await task.destroy();}
+});
+
+test('ordinary operation uses selected owner but terminal retains all independent owner checks and sticky structure',async()=>{
+ const {bindOrdinaryAdaptiveCoverOperation,readOrdinaryAdaptiveCoverOperation}=await import('../src/ordinary-native-draft-owner.mjs');
+ const a=Object.freeze({ordinal:1}),b=Object.freeze({ordinal:2}),rows=Object.freeze([a,b]);let structural=true,foreign=true,reads=[];
+ const check=r=>(reads.push(r.ordinal),r===a||foreign);
+ const cover=Object.freeze({rows,current:()=>rows.every(check)});
+ assert.equal(bindOrdinaryAdaptiveCoverOperation(cover,{structureCurrent:()=>structural,rowCurrent:check}),cover);
+ const op=readOrdinaryAdaptiveCoverOperation(cover);assert.ok(op);assert.equal(readOrdinaryAdaptiveCoverOperation({...cover}),null);
+ assert.equal(op.selected(a),true);assert.deepEqual(reads,[1]);assert.equal(op.selected({...a}),false);
+ foreign=false;assert.equal(op.selected(a),true);assert.equal(op.terminal(),false);assert.deepEqual(reads,[1,1,1,2]);
+ structural=false;assert.equal(op.current(),false);structural=true;assert.equal(op.current(),false);assert.equal(op.terminal(),false);
 });

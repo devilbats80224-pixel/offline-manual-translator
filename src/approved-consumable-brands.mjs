@@ -1,4 +1,4 @@
-import {publisherPrintedWarningBrandTarget} from './publisher-liquid-warning-relations.mjs';
+import {publisherPrintedWarningBrandSource,publisherPrintedWarningBrandTarget} from './publisher-liquid-warning-relations.mjs';
 import {repeatedPrintedConsumablePackConflict,readMeasuredLargeWiperPack} from './measured-consumable-pack.mjs';
 // Reviewed consumable aliases, not a list of forbidden Chinese words.
 // Preserve the brand's identity and the printed trademark mark.
@@ -34,6 +34,12 @@ export function acceptsApprovedBrandText(source,candidate,context=null) {
  if(!expected.length)return true;
  if(typeof candidate!=='string')return false;
  const actual=scan(candidate).map(x=>x.spelling);
+ // A reviewed brand alias may itself be the exact trademark spelling as
+ // printed by this publisher. Preserve it without requiring a different
+ // hyphen or separator. This separate path requires the complete ordered
+ // literal list, including the trademark marks; the old canonical path
+ // remains unchanged for existing approved general terminology.
+ if(!publisherPrintedWarningBrandSource(source)&&actual.length===expected.length&&expected.every((r,i)=>actual[i]===r.spelling))return true;
  for(const {canonical} of expected){
   const i=actual.indexOf(canonical);
   if(i===-1)return false;

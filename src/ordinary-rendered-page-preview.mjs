@@ -41,10 +41,11 @@ const project=(q,vp)=>{const a=[[q[0],q[1]],[q[0],q[3]],[q[2],q[1]],[q[2],q[3]]]
 // group. Build their common occupancy once instead of rescanning the same
 // proposed extension area for every line/size/location trial. The exact
 // original+clean white predicate and half-open pixel boundary are unchanged.
-export function ordinaryPreviewVacancyIndex(original,clean,W,H){
+export function ordinaryPreviewVacancyIndex(original,clean,W,H,background=[255,255,255,255]){
+ if(!Array.isArray(background)||background.length!==4||background[3]!==255||background.some(v=>!Number.isInteger(v)||v<0||v>255))return null;
  if(!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>1440000||!reviewedFixedBytes(original,true)||!reviewedFixedBytes(clean,true)||original.length!==W*H*4||clean.length!==original.length)return null;
- const stride=W+1,index=new Uint32Array(stride*(H+1));
- for(let y=0;y<H;y++){let count=0;const offset=y*W;for(let x=0;x<W;x++){const k=(offset+x)*4;if(!opaqueWhite(original,k)||!opaqueWhite(clean,k))count++;const at=(y+1)*stride+x+1;index[at]=index[at-stride]+count;}}
+ const stride=W+1,index=new Uint32Array(stride*(H+1)),[r,g,b,a]=background;
+ for(let y=0;y<H;y++){let count=0;const offset=y*W;for(let x=0;x<W;x++){const k=(offset+x)*4;if(original[k]!==r||original[k+1]!==g||original[k+2]!==b||original[k+3]!==a||clean[k]!==r||clean[k+1]!==g||clean[k+2]!==b||clean[k+3]!==a)count++;const at=(y+1)*stride+x+1;index[at]=index[at-stride]+count;}}
  return q=>{if(!Array.isArray(q)||q.length!==4||q.some(v=>!Number.isSafeInteger(v))||!inside(q,[0,0,W,H])||q[0]>q[2]||q[1]>q[3])return false;const [l,t,r,b]=q;return index[b*stride+r]-index[t*stride+r]-index[b*stride+l]+index[t*stride+l]===0;};
 }
 const equivalent=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
@@ -343,7 +344,11 @@ export async function renderOrdinaryDisjointOwnerPage({doc,section,rows,terms,so
    if(!hex(facts.anchorSha)||!hex(facts.geometrySha)||!hex(beforeRegionSha)||!hex(afterRegionSha)||beforeRegionSha===afterRegionSha||!Number.isSafeInteger(facts.changedPixels)||facts.changedPixels<=0){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}
    observations.push(Object.freeze({...facts,beforeRegionSha,afterRegionSha,kind:'adaptive-owner-region',draftOnly:true,semanticApproved:false,previewOnly:true,saveVerified:false}));
   }
-  const record=Object.freeze({before,edition,page,current:receiptCurrent,rows:Object.freeze(observations)});if(!receiptCurrent()){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}fastFrames.set(after,record);
+  const prior=allowExactAuthoredLiteral===true?fastFrames.get(after):null;
+  const priorCurrent=prior?.before===before&&prior.edition===edition&&prior.page===page&&prior.current()===true&&!prior.rows.some(q=>observations.some(o=>o.ordinal===q.ordinal))?prior:null;
+  if(prior&&!priorCurrent){afterCtx.putImageData(base,0,0);committed=false;return hold('host-prior-receipt');}
+  const combined=()=>receiptCurrent()&&(!priorCurrent||priorCurrent.current());
+  const record=Object.freeze({before,edition,page,current:combined,rows:Object.freeze([...(priorCurrent?.rows??[]),...observations])});if(!combined()){afterCtx.putImageData(base,0,0);committed=false;return hold('host-receipt');}fastFrames.set(after,record);
   note('committed');return Object.freeze({placements:Object.freeze(placements),current:receiptCurrent,previewOnly:true,saveVerified:false,sourceCount:sourceCounts.length,targetCount:targetCounts.length});
  }catch{if(committed&&afterCtx&&base)try{afterCtx.putImageData(base,0,0);}catch{}return hold('exception');}
  finally{for(const c of made)try{c.width=c.height=1;}catch{}}

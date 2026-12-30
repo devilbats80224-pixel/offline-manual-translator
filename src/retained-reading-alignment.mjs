@@ -1,3 +1,4 @@
+import {projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
 // Exact source-only projection of existing translated contiguous source rows
 // across a historical extraction boundary. No per-row inferred target,
 // no learning pair, no native ink, and no Save authority.
@@ -12,14 +13,14 @@ import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 const norm=x=>typeof x==='string'?x.replace(/\s+/gu,' ').trim():'';
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
-const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),currentRetainedMarkers=new WeakSet();
+const byEditionPage=new Map(),existingByPage=new Map(),directByPage=new Map(),clearanceByPage=new Map(),correctionByPage=new Map(),currentRetainedMarkers=new WeakSet();
 const push=(map,r)=>{const k=r.edition+':'+r.page,a=map.get(k)??[];a.push(r);map.set(k,a);};
 const needsReview=(source,target,prior=false,conditionEvidence=null)=>{
  const conditionMatched=conditionEvidence?.reviewOnly===true&&conditionEvidence.sourceSHA===sha(source)&&conditionEvidence.targetSHA===sha(target)&&typeof conditionEvidence.source==='string'&&typeof conditionEvidence.target==='string'&&source.includes(conditionEvidence.source)&&target.includes(conditionEvidence.target);
  return prior||!printedNumericInvariant(source,target).exact||translationIssues(source,target,true).length>0||!admitsDomainSentence(source,target)||!conditionScreen(source,target)&&!conditionMatched||!exactBrandOrder(source,target)||!acceptsApprovedEtchText(source,target)||!acceptsApprovedBrandText(source,target);
 };
 if(catalog.schema==='public-exact-retained-source-alignment-v1'&&catalog.sourceOnly===true&&catalog.semanticApproved===false&&catalog.automaticStore===false&&catalog.paintAuthority===false&&hex(catalog.sourceIndexSHA)){
- for(const r of catalog.rows)push(byEditionPage,r);for(const r of catalog.existingRecoveredGroups??[])push(existingByPage,r);for(const r of catalog.directRows??[])push(directByPage,r);
+ for(const r of catalog.rows)push(byEditionPage,r);for(const r of catalog.existingRecoveredGroups??[])push(existingByPage,r);for(const r of catalog.directRows??[])push(directByPage,r);for(const r of catalog.currentRecoveredReadingClearances??[])push(clearanceByPage,r);for(const r of catalog.currentRetainedOperationalCorrections??[])push(correctionByPage,r);
 }
 export function readRetainedSourceAlignment({edition,page,sources}={}){
  try{
@@ -36,6 +37,18 @@ export function readRetainedSourceAlignment({edition,page,sources}={}){
   return Object.freeze(out.filter(r=>r.indices.every(i=>counts.get(i)===1)));
  }catch{return [];}
 }
+// Current, reading-only re-screen of an explicitly selected historical
+// recovered group. The historical provisional review flag and its exact
+// source/target evidence remain untouched. Never grants original-position
+// paint, learning or native Save, even when every current screen clears.
+export function currentRecoveredReadingClearance({record,alignment,group,sources}={}){
+ try{
+  if(record?.schema!=='current-exact-recovered-reading-clearance-v1'||!hex(record.edition)||!Number.isSafeInteger(record.page)||record.page<1||record.reviewOnlyAtCapture!==true||record.sourceOnly!==true||record.semanticApproved!==false||record.automaticStore!==false||record.paintAuthority!==false||record.saveAuthority!==false||group?.sourceOnly!==true||group.manualReadingOnly!==true||group.reviewOnly!==true||alignment?.sourceOnly!==true||alignment.semanticApproved!==false||alignment.automaticStore!==false||alignment.paintAuthority!==false||!Array.isArray(sources)||record.edition!==alignment.edition||record.edition!==group.edition||record.page!==alignment.page||record.page!==group.page||record.legacyPageSHA!==alignment.legacyPageSHA||record.legacyPageSHA!==sha(JSON.stringify(sources))||record.recoveredSourceSHA!==alignment.recoveredSourceSHA||record.recoveredSourceSHA!==group.sourceSHA||record.recoveredSourceSHA!==sha(group.source)||record.recoveredTargetSHA!==alignment.recoveredTargetSHA||record.recoveredTargetSHA!==group.targetSHA||record.recoveredTargetSHA!==sha(group.target)||record.historicalGroupSHA!==sha(JSON.stringify(group))||record.legacyMembersSHA!==sha(JSON.stringify(alignment.legacyMembers))||!Array.isArray(alignment.legacyMembers)||!alignment.legacyMembers.length||alignment.legacyMembers.length!==group.members.length)return false;
+  const members=alignment.legacyMembers,indices=members.map(m=>m.ordinal);
+  if(new Set(indices).size!==indices.length||members.some((m,k)=>!Number.isSafeInteger(m.ordinal)||m.ordinal<0||m.ordinal>=sources.length||sha(sources[m.ordinal])!==m.sourceSHA||m.sourceSHA!==group.members[k].sourceSHA)||!/\p{Script=Han}/u.test(group.target))return false;
+  return !needsReview(group.source,group.target,false);
+ }catch{return false;}
+}
 function readExistingRecoveredAlignment({edition,page,sources}){
  const rows=existingByPage.get(edition+':'+page);if(!rows?.length)return [];
  const pageSHA=sha(JSON.stringify(sources)),out=[];
@@ -46,22 +59,28 @@ function readExistingRecoveredAlignment({edition,page,sources}){
   if(indices.length!==g.members.length||new Set(indices).size!==indices.length||indices.some((i,k)=>!Number.isSafeInteger(i)||i<0||i>=sources.length||sha(sources[i])!==r.legacyMembers[k].sourceSHA||r.legacyMembers[k].sourceSHA!==g.members[k].sourceSHA)||sha(g.source)!==g.sourceSHA||sha(g.target)!==g.targetSHA)continue;
   const numeric=printedNumericInvariant(g.source,g.target),literal=g.literalGroup===true&&g.source===g.target&&/^www\.[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/u.test(g.source);
   if(!literal&&(!/\p{Script=Han}/u.test(g.target)||!numeric.exact&&!(g.manualReadingOnly===true&&g.reviewOnly===true&&numeric.valuesMatch&&numeric.identifiersMatch&&numeric.operatorsMatch&&numeric.rawOrderMatch)))continue;
-  out.push(Object.freeze({source:g.source,target:g.target,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,indices:Object.freeze(indices),kind:literal?'literal-group':'existing-recovered-group',needsReview:!literal&&needsReview(g.source,g.target,g.reviewOnly===true),sourceOnly:true,review:!literal,semanticApproved:false,automaticStore:false,paintAuthority:false}));
+  const candidates=(clearanceByPage.get(edition+':'+page)??[]).filter(q=>q.recoveredSourceSHA===g.sourceSHA&&q.recoveredTargetSHA===g.targetSHA),cleared=candidates.length===1&&currentRecoveredReadingClearance({record:candidates[0],alignment:r,group:g,sources});
+  out.push(Object.freeze({source:g.source,target:g.target,sourceSHA:g.sourceSHA,targetSHA:g.targetSHA,indices:Object.freeze(indices),kind:literal?'literal-group':'existing-recovered-group',needsReview:!literal&&needsReview(g.source,g.target,g.reviewOnly===true&&!cleared),sourceOnly:true,review:!literal,semanticApproved:false,automaticStore:false,paintAuthority:false}));
  }return out;
+}
+// Exact current deterministic source-only correction supplements a historic
+// captured target. No rewrite of the original ledger or paint/Save authority.
+export function currentRetainedOperationalCorrection({record,alignment,sources}={}){
+ try{const i=alignment?.ordinal,s=sources?.[i];if(record?.schema!=='current-exact-retained-operational-correction-v1'||record.sourceOnly!==true||record.semanticApproved!==false||record.automaticStore!==false||record.paintAuthority!==false||record.saveAuthority!==false||alignment?.sourceOnly!==true||alignment.status!=='draft'||record.edition!==alignment.edition||record.page!==alignment.page||record.ordinal!==i||record.legacyPageSHA!==alignment.legacyPageSHA||record.legacyPageSHA!==sha(JSON.stringify(sources))||record.historicalDirectRecordSHA!==sha(JSON.stringify(alignment))||record.sourceSHA!==alignment.sourceSHA||record.sourceSHA!==sha(s)||record.oldTargetSHA!==alignment.targetSHA||record.oldTargetSHA!==sha(record.oldTarget)||record.correctedTargetSHA!==sha(record.correctedTarget)||record.correctedTargetSHA===record.oldTargetSHA||projectCurrentExactRetainedOperationalCorrection(s,record.oldTarget)!==record.correctedTarget)return null;return record.correctedTarget;}catch{return null;}
 }
 function readDirectRetainedAlignment({edition,page,sources,result}){
  const rows=directByPage.get(edition+':'+page);if(!rows?.length||!Array.isArray(result))return [];
  const pageSHA=sha(JSON.stringify(sources)),out=[];
  for(const r of rows){
-  const i=r.ordinal,source=sources[i],emptyPrintedFragment=r.status==='literal'&&r.targetSHA===sha('')&&r.previousTargetSHA===sha('')&&typeof source==='string'&&/^[A-Za-z°®™]$/u.test(source);
-  if(r.legacyPageSHA!==pageSHA||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||!Number.isSafeInteger(i)||i<0||i>=sources.length||sha(source)!==r.sourceSHA||typeof result[i]!=='string'||![r.previousTargetSHA,r.targetSHA,...(emptyPrintedFragment?[r.sourceSHA]:[])].includes(sha(result[i])))continue;
+  const i=r.ordinal,source=sources[i],corrections=(correctionByPage.get(edition+':'+page)??[]).filter(q=>q.ordinal===i&&q.sourceSHA===r.sourceSHA),corrected=corrections.length===1?currentRetainedOperationalCorrection({record:corrections[0],alignment:r,sources}):null,emptyPrintedFragment=r.status==='literal'&&r.targetSHA===sha('')&&r.previousTargetSHA===sha('')&&typeof source==='string'&&/^[A-Za-z°®™]$/u.test(source);
+  if(r.legacyPageSHA!==pageSHA||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||!Number.isSafeInteger(i)||i<0||i>=sources.length||sha(source)!==r.sourceSHA||typeof result[i]!=='string'||![r.previousTargetSHA,r.targetSHA,...(corrected?[sha(corrected)]:[]),...(emptyPrintedFragment?[r.sourceSHA]:[])].includes(sha(result[i])))continue;
   // Single printed glyph fragments were intentionally left blank by the
   // original terminal literal disposition. Retain the exact original glyph
   // as such; do not present an empty target as a completed translation.
-  const target=emptyPrintedFragment?source:r.target??result[i],targetSHA=emptyPrintedFragment?r.sourceSHA:r.targetSHA;if(sha(target)!==targetSHA)continue;
+  const target=emptyPrintedFragment?source:corrected??r.target??result[i],targetSHA=emptyPrintedFragment?r.sourceSHA:corrected?sha(corrected):r.targetSHA;if(sha(target)!==targetSHA)continue;
   const literal=r.status==='literal'&&target===source,numeric=printedNumericInvariant(source,target);
   if(!literal&&(r.status!=='draft'||!/\p{Script=Han}/u.test(target)||!numeric.exact&&!(numeric.valuesMatch&&numeric.identifiersMatch&&numeric.operatorsMatch&&numeric.rawOrderMatch)))continue;
-  out.push(Object.freeze({source,target,sourceSHA:r.sourceSHA,targetSHA,indices:Object.freeze([i]),kind:literal?'literal':'direct-draft',needsReview:!literal&&needsReview(source,target,r.reviewOnly===true),sourceOnly:true,review:!literal,semanticApproved:false,automaticStore:false,paintAuthority:false}));
+  out.push(Object.freeze({source,target,sourceSHA:r.sourceSHA,targetSHA,indices:Object.freeze([i]),kind:literal?'literal':'direct-draft',needsReview:!literal&&needsReview(source,target,r.reviewOnly===true&&!corrected),sourceOnly:true,review:!literal,semanticApproved:false,automaticStore:false,paintAuthority:false}));
  }return out;
 }
 function groupsForRow(edition,page,row){

@@ -50,10 +50,11 @@ export function readPublisherLiquidWarningRelation(t,ctx){if(!ctx)return null;le
 // The exact reviewed split warning has a printed trademark spelling rather
 // than a generic catalogue alias. It is only usable in its complete source
 // neighborhood. The generic brand gate must not authorize a different target.
+export const publisherPrintedWarningBrandSource=source=>source==='8 hours, H202, ScotchBrite™';
 export function publisherPrintedWarningBrandTarget(source,context){
  try{
   const lines=context?.nativePageLines,i=context?.sourceOrdinal;
-  if(source!=='8 hours, H202, ScotchBrite™'||!Array.isArray(lines)||!Number.isSafeInteger(i)||i<0||lines[i]!==source||lines.filter(x=>x===source).length!==1||lines[i+1]!==', DI water 300+ wipes and IPA'||lines[i+2]!==warning)return null;
+  if(!publisherPrintedWarningBrandSource(source)||!Array.isArray(lines)||!Number.isSafeInteger(i)||i<0||lines[i]!==source||lines.filter(x=>x===source).length!==1||lines[i+1]!==', DI water 300+ wipes and IPA'||lines[i+2]!==warning)return null;
   return readPublisherLiquidWarningRelation(source,{next:lines[i+1],next2:lines[i+2]});
  }catch{return null;}
 }

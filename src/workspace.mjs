@@ -6,7 +6,10 @@ const decoder=new TextDecoder();
 export const schema='paperflow-workspace-v1';
 export const fileLimit=60*1024*1024;
 export const workspaceLimit=125*1024*1024;
-const entriesLimit=6;
+// Queue capacity is independent of active workers; the same structural bound
+// covers the complete installed 51-document corpus and one-file imports.
+export const workspaceEntriesLimit=64;
+const entriesLimit=workspaceEntriesLimit;
 // Bounded internal receipt diagnostics. No source, target, filename or
 // exception text is included in the closed diagnostic returned to UI tests.
 const receiptDiagnostics=new WeakMap();
@@ -18,7 +21,7 @@ const receiptErrorCodes=new Map([
  ['快照的公開圖字閱讀來源不符。','public-image-source'],['快照的原生標籤閱讀格式不符。','native-label'],
  ['快照的原生操作句閱讀格式不符。','native-step'],['快照的未確認圖字辨識觀察不符。','image-observation'],
  ['快照內的閱讀來源不符。','retained-reading'],['快照內的圖片辨識狀態不符。','image-review'],
- ['工作快照可存 1 至 6 份。','job-count'],['文件超過快照的每檔上限。','file-size'],['快照超過 125 MB，請分批儲存。','workspace-size']
+ ['工作快照可存 1 至 64 份。','job-count'],['文件超過快照的每檔上限。','file-size'],['快照超過 125 MB，請分批儲存。','workspace-size']
 ]);
 export function workspaceReceiptFailure(error){
  const d=receiptDiagnostics.get(error)??{},bounded=(n,max)=>Number.isSafeInteger(n)&&n>=1&&n<=max?n:null;
@@ -78,7 +81,7 @@ export function exportImageReceipt(sections){
 }
 // Length-prefixed JSON followed by original-file bytes, no base64 memory overhead.
 export async function makeWorkspace(jobs, glossary, preset){
-  if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 6 份。');
+  if(!jobs.length||jobs.length>entriesLimit)throw Error('工作快照可存 1 至 64 份。');
   const header={schema,preset,glossary:clean(glossary,85000),jobs:jobs.map((j,i)=>{
     if(!j.file||j.file.size>fileLimit)throw Error('文件超過快照的每檔上限。');
     const receipt=(area,read)=>{try{return read();}catch(error){throw tagReceiptError(error,{area,job:i+1});}};

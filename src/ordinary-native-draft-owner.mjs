@@ -12,11 +12,11 @@ const owners=new WeakMap(),own=(o,k)=>{const d=o&&Object.getOwnPropertyDescripto
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
 export function captureOrdinaryDraftNativeOwner(args={}){return captureOrdinaryNativeOwner(args,false);}
 export function captureOrdinarySingleLineDraftNativeOwner(args={}){return captureOrdinaryNativeOwner(args,true);}
-function captureOrdinaryNativeOwner({doc,section,body,ordinal,terms,context,current}={},single=false){
+function captureOrdinaryNativeOwner({doc,section,body,ordinal,terms,context,current,membership:providedMembership}={},single=false){
  try{
   const page=section?.p,u=section?.units?.[ordinal],source=own(u,'orig'),target=own(u,'tr');
   if(!doc||doc.sections?.[page-1]!==section||!u||!body||!Number.isSafeInteger(ordinal)||ordinal<0||typeof source!=='string'||typeof target!=='string'||source===target||!/\p{Script=Han}/u.test(target)||own(u,'text')!==source||own(u,'noOverlay')===true||!Array.isArray(u.boxes)||(single?u.boxes.length!==1:u.boxes.length<2)||u.boxes.some(b=>b.noOverlay===true)||section.view?.rotation!==0||typeof current!=='function'||context?.nativeDocumentRef!==doc||context.nativeSectionRef!==section||context.sourcePage!==page||context.sourceOrdinal!==ordinal||context.nativePageUnits!==section.units||context.nativePageView!==section.view)return null;
-  const membership=nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal),checked=membership&&readNativeOwnedMultilineLineIndicesAndOwner(membership,{doc,page,ordinal}),sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target);
+  const membership=providedMembership??nativeOwnedOrdinaryLineIndicesForDocument(doc,page,ordinal),checked=membership&&readNativeOwnedMultilineLineIndicesAndOwner(membership,{doc,page,ordinal}),sourceSHA=boundedSourceSHA256(source),targetSHA=boundedSourceSHA256(target);
   if(!checked||checked.owner.sourceSHA!==sourceSHA||!sourceSHA||!targetSHA||membership.lines.length!==u.boxes.length||single&&membership.lines.length!==1||!same(membership.lines.flatMap(x=>x.indices),checked.owner.indices))return null;
   const bodyLines=own(body,"lines"),bodyResult=own(body,"result"),unresolved=own(body,"unresolved"),sourceUnits=section.units,view=section.view,edition=doc.fileDigest,contextLines=own(context,"nativePageLines"),canonicalLines=sourceUnits.map(q=>q.text),maintenance=own(context,"maintenanceContext"),contextRevision=["documentDigest","sourcePage","sourceOrdinal","nativeDocumentRef","nativeSectionRef","nativePageUnits","nativePageView","nativePageRotation","documentScope","maintenanceContext","documentMaintenanceContext","chamberScope","cassetteFeedContext"].map(k=>[k,own(context,k)]);
   // BODY's compact representation deliberately omits unresolved when
@@ -41,3 +41,16 @@ function captureOrdinaryNativeOwner({doc,section,body,ordinal,terms,context,curr
 export function readOrdinaryDraftNativeOwner(token,{doc,section,ordinal,target,terms,context}={}){
  const r=owners.get(token);return r&&r.doc===doc&&r.section===section&&r.ordinal===ordinal&&r.target===target&&r.terms===terms&&r.context===context&&r.current()?r:null;
 }
+
+// A private ordinary operation may recheck the selected owner instead of
+// rechecking all foreign owners for every boundary. The public full cover
+// current() remains the exact terminal gate and all strict routes use it.
+const ordinaryCoverOperations=new WeakMap();
+export function bindOrdinaryAdaptiveCoverOperation(cover,{structureCurrent,rowCurrent}={}){
+ if(!cover||typeof cover.current!=='function'||typeof structureCurrent!=='function'||typeof rowCurrent!=='function'||!Array.isArray(cover.rows)||!Object.isFrozen(cover.rows))return null;
+ const rows=cover.rows,full=cover.current;let valid=true;
+ const current=()=>{try{return valid=valid&&cover.rows===rows&&cover.current===full&&structureCurrent()===true;}catch{return valid=false;}};
+ const selected=row=>{try{return current()&&rows.includes(row)&&rowCurrent(row)===true&&current();}catch{return false;}};
+ if(!current())return null;ordinaryCoverOperations.set(cover,Object.freeze({current,selected,terminal:()=>current()&&full()===true&&current()}));return cover;
+}
+export function readOrdinaryAdaptiveCoverOperation(cover){try{const r=ordinaryCoverOperations.get(cover);return r?.current()?r:null;}catch{return null;}}

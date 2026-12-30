@@ -1942,6 +1942,68 @@ jobs:
               exit 1
             }
           done
+      - name: Actual five-file resource-adaptive page translation
+        if: matrix.lane == 'native-fo13-ordinary'
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          node test/multi-document-resource-browser.mjs "$pkg" "$pkg_sha" "$RUNNER_TEMP/multi-document-resource" 2>&1 | tee "$RUNNER_TEMP/multi-document-resource.log" || {
+            printf '### Five-file resource regression failed\nExpected: five independently translated sources, 16 unselected real PDF page snapshots, exact source ownership and one model worker.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/multi-document-resource.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual complete ordinary visual quality without repeated generic model requests
+        if: matrix.lane == 'native-fo13-ordinary'
+        timeout-minutes: 4
+        run: |
+          set -euo pipefail
+          pkg='dist/維修手冊_離線翻譯.html'
+          pkg_sha="$(sha256sum "$pkg" | cut -d' ' -f1)"
+          node test/first-ready-known-source-browser.mjs "$pkg" "$pkg_sha" synthetic fixed-public-fixtures/fixtures "$RUNNER_TEMP/ordinary-complete-page" 2>&1 | tee "$RUNNER_TEMP/ordinary-complete-page.log" || {
+            printf '### Ordinary complete-page regression failed\nExpected: actual full Chinese source-owner coverage, zero unresolved or missing placement, no repeated model requests for exact generic readings.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-complete-page.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual seven-page ordinary source scene single-parser reuse
+        if: matrix.lane == 'reconstructed-foam10-ordinary'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node test/ordinary-source-scene-real.mjs fixed-public-fixtures/fixtures/foamtec-10.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-source-scene.log" || {
+            printf '### Ordinary source scene regression failed\nExpected: one exact original parser, seven raw/operator reads, seven independent current page leases, zero re-read and zero render, no strict source grant.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-source-scene.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual Foamtec authored ordinary source roles
+        if: matrix.lane == 'native-bom-foam11-ordinary'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node test/ordinary-authored-ink-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf 2>&1 | tee "$RUNNER_TEMP/ordinary-authored-ink.log" || {
+            printf '### Ordinary authored source role regression failed\nExpected: exact source roles, complete SKU spans, foreign and stale refusal, one source parser and zero render.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-authored-ink.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual ordinary selected neighboring label group
+        if: matrix.lane == 'native-bom-foam11-ordinary'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          {
+            node test/ordinary-recovered-group-fo11-source.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+            node test/ordinary-selected-label-group-fo11.mjs fixed-public-fixtures/fixtures/foamtec-11.pdf
+          } 2>&1 | tee "$RUNNER_TEMP/ordinary-neighbor-label.log" || {
+            printf '### Ordinary neighboring label regression failed\nExpected: exact recovered source-only group and five complete independently placed labels, one original and one local source clean, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -60 "$RUNNER_TEMP/ordinary-neighbor-label.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:

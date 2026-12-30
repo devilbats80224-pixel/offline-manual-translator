@@ -7,6 +7,7 @@ import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated
 import {extractNativePdfPageText} from './native-page-text.mjs';
 import {nativeItemOwnershipForPage} from './native-item-ownership.mjs';
 import {readPdfDirectOriginalLease} from './pdf-preview-session.mjs';
+import {createOrdinaryVisualBoundaryCheck} from './ordinary-visual-boundary.mjs';
 const sessions=new WeakMap(),uploadPages=new WeakMap();
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -52,6 +53,28 @@ function uploadNativeSectionCurrent(section,view,proofRows,page){
   }catch{return valid=false;}};
  }catch{return null;}
 }
+// A large genuine ordinary source scene must not require a second raw
+// extraction merely because the strict single operator graph cannot fit
+// one proof buffer. Split its exact own-data graph into independently
+// bounded chunks while binding every original array entry and order.
+// This is ordinary source custody only, never strict native authority.
+function captureOrdinaryChunkedOperatorScene(list){
+ try{
+  const fn=own(list,'fnArray'),args=own(list,'argsArray');if(!Array.isArray(fn)||!Array.isArray(args)||fn.length!==args.length||!fn.length)return null;
+  const count=fn.length,chunks=[];const add=(start,end)=>{
+   const view={fnArray:fn.slice(start,end),argsArray:args.slice(start,end)},snap=adjacentOperatorSnapshot(view,{retainCurrent:true}),current=snap&&captureAdjacentOperatorCurrent(view,snap);
+   if(current){chunks.push({start,end,view,current});return true;}
+   if(end-start<=1)return false;const mid=start+Math.floor((end-start)/2);return add(start,mid)&&add(mid,end);
+  };
+  for(let start=0;start<count;start+=512)if(!add(start,Math.min(count,start+512)))return null;
+  let valid=true;const current=()=>{try{return valid=valid&&own(list,'fnArray')===fn&&own(list,'argsArray')===args&&fn.length===count&&args.length===count&&chunks.every(c=>c.current()&&c.view.fnArray.every((v,i)=>Object.is(own(fn,String(c.start+i)),v)&&Object.is(own(args,String(c.start+i)),c.view.argsArray[i])));}catch{return valid=false;}};
+  return current()?Object.freeze({current,chunkCount:chunks.length,operatorCount:count,sourceOnly:true}):null;
+ }catch{return null;}
+}
+const ordinaryOperatorScenes=new WeakSet();
+export function currentOrdinaryVisualOperatorScene(artifact,{page,list}={}){
+ try{return ordinaryOperatorScenes.has(artifact)&&artifact.page===page&&artifact.list===list&&artifact.current()===true?artifact:null;}catch{return null;}
+}
 // Only the actual live direct-source lease can read the initial upload page.
 // No caller-supplied native text, operator list, section or owner metadata is
 // accepted. The private registry is tied to the original PDF.js document, not
@@ -80,13 +103,13 @@ export async function readAdaptiveUploadSourcePage({directLease,source,edition,p
   let annotations=null;try{annotations=await pg.getAnnotations({intent:'any'});}catch{/* Unsupported annotation state keeps old selected route. */}
   if(!current())return null;
   let retained=false;
-  if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)&&list.fnArray.length<=6000){
-   const operator=adjacentOperatorSnapshot(list,{retainCurrent:true}),rawOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),proofRows=nativeItemOwnershipForPage(independent)?.rows;
+  if(pg.rotate===0&&rawCurrent?.()===true&&Array.isArray(raw?.items)&&Array.isArray(annotations)&&Array.isArray(list?.fnArray)){
+   const operator=list.fnArray.length<=6000?adjacentOperatorSnapshot(list,{retainCurrent:true}):null,strictOperatorCurrent=operator&&captureAdjacentOperatorCurrent(list,operator),ordinaryScene=strictOperatorCurrent?null:captureOrdinaryChunkedOperatorScene(list),rawOperatorCurrent=strictOperatorCurrent??ordinaryScene?.current,proofRows=nativeItemOwnershipForPage(independent)?.rows;
    const items=raw.items,viewBox=view.viewBox,transform=view.transform,listFn=own(list,'fnArray'),listArgs=own(list,'argsArray'),viewportFields=['rotation','scale','userUnit','offsetX','offsetY','width','height'].map(k=>[k,own(view,k)]),metadata=ownSourceGraphCurrent([viewBox,transform]),linkProof=capturePassivePreviewLinkScopes(annotations,viewBox),extractedCurrent=proofRows&&uploadNativeSectionCurrent(independent,view,proofRows,page);
    if(rawOperatorCurrent&&metadata&&linkProof?.current()&&extractedCurrent&&proofRows.some(r=>r?.role==='native-extraction-source-items-only'&&r.indices?.length)){
     let valid=true;const structural=()=>{if(!valid)return false;try{return valid=pg.pageNumber===page&&pg.rotate===0&&own(raw,'items')===items&&own(view,'viewBox')===viewBox&&own(view,'transform')===transform&&viewportFields.every(([k,v])=>Object.is(own(view,k),v))&&rawCurrent()&&metadata()&&linkProof.current()&&own(list,'fnArray')===listFn&&own(list,'argsArray')===listArgs&&rawOperatorCurrent()&&extractedCurrent();}catch{return valid=false;}};
     if(current()&&structural()){
-     const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal});
+     const data=Object.freeze({task:null,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator?.seal??null,ordinarySceneOnly:!!ordinaryScene,operatorChunkCount:ordinaryScene?.chunkCount??1});
      pages.set(page,Object.freeze({edition,sections,data,structural}));retained=true;
     }
    }
@@ -107,14 +130,16 @@ export function retainedAdaptiveUploadPage({directLease,source,edition,page,sect
 export function borrowAdaptivePreviewSource({directLease,source,edition,owner}={}){
  try{return owner&&readPdfDirectOriginalLease(directLease,{source,edition})===owner?source:null;}catch{return null;}
 }
-export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null}={}){
+export function createAdaptivePreviewSourceSession({doc,source,page,edition,open,OPS,signal,directLease=null,borrowedPage=null,ordinaryVisual=false}={}){
  try{
   if(!doc||doc.fileDigest!==edition||!(/^[a-f0-9]{64}$/u.test(edition??''))||!Number.isSafeInteger(page)||page<1||page>24||!reviewedFixedBytes(source)||source.length<14||source.length>8*1024*1024||typeof open!=='function'||!OPS||signal?.aborted)return null;
   const section=doc.sections?.[page-1],sections=doc.sections;if(!section||section.p!==page||section.view?.rotation!==0||sections.length>24)return null;
   const sealed=copyReviewedFixedBytes(source),borrowed=directLease?readPdfDirectOriginalLease(directLease,{source,edition}):null;
   if(directLease&&(!borrowed||!borrowedPage||borrowedPage.pageNumber!==page))return null;
-  const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null};
-  r.current=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page&&equalReviewedFixedBytes(source,sealed)&&(!borrowed||readPdfDirectOriginalLease(directLease,{source,edition})===borrowed);}catch{return r.valid=false;}};
+  const token=Object.freeze({}),r={doc,source,sealed,page,edition,open,OPS,signal,section,sections,borrowed,borrowedPage,directLease,valid:true,closed:false,task:null,pending:null,artifact:null,ordinaryVisual:ordinaryVisual===true&&!!borrowed};
+  const structure=()=>{try{return r.valid=r.valid&&!r.closed&&!signal?.aborted&&doc.fileDigest===edition&&doc.sections===sections&&sections[page-1]===section&&section.p===page;}catch{return r.valid=false;}};
+  r.exact=()=>{try{return r.valid=r.valid&&structure()&&equalReviewedFixedBytes(source,sealed)&&(!borrowed||readPdfDirectOriginalLease(directLease,{source,edition})===borrowed);}catch{return r.valid=false;}};
+  const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:structure,exact:r.exact}):null;r.current=boundary?.current??r.exact;
   if(!r.current())return null;sessions.set(token,r);return token;
  }catch{return null;}
 }
@@ -122,7 +147,7 @@ export function createAdaptivePreviewSourceSession({doc,source,page,edition,open
 export function readAdaptivePreviewSessionSource(token,{doc,page,edition}={}){
  try{const r=sessions.get(token);return r?.doc===doc&&r.page===page&&r.edition===edition&&r.current()?r.source:null;}catch{return null;}
 }
-function matches(r,source,page,edition,doc){return !!r&&r.current()&&r.page===page&&r.edition===edition&&(!doc||r.doc===doc)&&reviewedFixedBytes(source)&&equalReviewedFixedBytes(source,r.sealed);}
+function matches(r,source,page,edition,doc){return !!r&&r.current()&&r.page===page&&r.edition===edition&&(!doc||r.doc===doc)&&reviewedFixedBytes(source)&&(r.ordinaryVisual&&source===r.source||equalReviewedFixedBytes(source,r.sealed));}
 export async function acquireAdaptivePreviewSourcePage(token,{source,page,edition,doc}={}){
  const r=sessions.get(token);
  try{
@@ -139,8 +164,10 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
     // Known but stale upload artifacts cannot fall back to a second parse
     // under the same original task. A genuinely absent/unsupported page
     // retains the independent existing source route below.
-    if(initial.edition!==edition||initial.sections!==r.sections||initial.data.page!==pg||initial.data.independent!==r.section||!initial.structural()||!r.current())return null;
-    const artifact=Object.freeze({...initial.data,leaseCurrent:r.current,current:()=>{try{return r.valid=r.valid&&r.current()&&initial.structural();}catch{return r.valid=false;}}});
+    if(initial.edition!==edition||initial.sections!==r.sections||initial.data.page!==pg||initial.data.independent!==r.section||initial.data.ordinarySceneOnly&&!r.ordinaryVisual||!initial.structural()||!r.current())return null;
+    const terminal=()=>{try{return r.valid=r.valid&&r.exact()&&initial.structural();}catch{return r.valid=false;}};
+    const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:r.current,exact:terminal}):null;
+    const artifact=Object.freeze({...initial.data,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
     return artifact.current()?artifact:null;
    }
    const raw=await pg.getTextContent(),list=await pg.getOperatorList(),view=pg.getViewport({scale:1}),annotations=await pg.getAnnotations({intent:'any'});
@@ -153,11 +180,13 @@ export async function acquireAdaptivePreviewSourcePage(token,{source,page,editio
    const units=own(independent,'units'),independentView=own(independent,'view'),sectionMetadata=ownSourceGraphCurrent([units,proofRows],{retainFunctions:true});
    if(independentView!==view||!sectionMetadata)return null;
    const extractedCurrent=()=>own(independent,'p')===page&&own(independent,'view')===independentView&&own(independent,'units')===units&&sectionMetadata();
-   const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal,leaseCurrent:r.current,current:()=>{try{return r.valid=r.valid&&r.current()&&exact()&&extractedCurrent();}catch{return r.valid=false;}}});
+   const terminal=()=>{try{return r.valid=r.valid&&r.exact()&&exact()&&extractedCurrent();}catch{return r.valid=false;}};
+   const boundary=r.ordinaryVisual?createOrdinaryVisualBoundaryCheck({cheap:r.current,exact:terminal}):null;
+   const artifact=Object.freeze({task,pdf,page:pg,raw,list,view,annotations,independent,proofRows,operatorSeal:operator.seal,leaseCurrent:r.current,current:boundary?.current??terminal,terminal});if(r.ordinaryVisual)ordinaryOperatorScenes.add(artifact);
    return artifact.current()?artifact:null;
   })().catch(()=>null);
   const artifact=await r.pending;
-  if(!matches(r,source,page,edition,doc)||!artifact?.current()){r.valid=false;return null;}
+  if(!matches(r,source,page,edition,doc)||!(r.ordinaryVisual?artifact?.terminal():artifact?.current())){r.valid=false;return null;}
   r.artifact=artifact;return artifact;
  }catch{if(r)r.valid=false;return null;}
 }
@@ -168,6 +197,6 @@ export async function readAdaptivePreviewSourceForRender(token,{source,page,edit
  const r=sessions.get(token);if(!r?.artifact||!matches(r,source,page,edition)||!r.artifact.current())return null;return r.artifact;
 }
 export async function closeAdaptivePreviewSourceSession(token){
- const r=sessions.get(token);if(!r||r.closed)return;r.closed=true;r.valid=false;sessions.delete(token);
- try{await r.pending;}catch{}finally{const task=r.task;r.task=null;r.artifact=null;await task?.destroy().catch(()=>{});}
+ const r=sessions.get(token);if(!r||r.closed)return;const terminal=r.ordinaryVisual&&r.artifact?r.artifact.terminal():true;r.closed=true;r.valid=false;sessions.delete(token);
+ try{await r.pending;}catch{}finally{const task=r.task;r.task=null;r.artifact=null;await task?.destroy().catch(()=>{});}return terminal;
 }

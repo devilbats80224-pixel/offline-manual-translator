@@ -266,3 +266,38 @@ test('ordinary page original/clean occupancy is measured once and exact for ever
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)for(const [r,z] of [[x+1,y+1],[w,h],[Math.min(w,x+5),Math.min(h,y+8)]])assert.equal(indexed([x,y,r,z]),exact([x,y,r,z]));
  assert.equal(indexed([-1,0,2,2]),false);assert.equal(indexed([0,0,w+1,1]),false);assert.equal(indexed([0,0,.1,2]),false);assert.equal(ordinaryPreviewVacancyIndex(a,b,w+1,h),null);
 });
+
+test('ordinary bounded cohorts preserve both actual disjoint source/target receipts across separate shared cleans',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();
+ try{
+  const args={...f.input,allowExactAuthoredLiteral:true};
+  const a=await renderOrdinaryDisjointOwnerPage({...args,rows:[args.rows[0]]});assert.ok(a,f.stages.join(','));
+  const b=await renderOrdinaryDisjointOwnerPage({...args,rows:[args.rows[1]],protectedBoxes:a.placements.flatMap(p=>p.boxes)});assert.ok(b,f.stages.join(','));
+  assert.ok(a.current());assert.ok(b.current());
+  const evidence={before:args.before,after:args.after,edition:f.edition,page:1};
+  assert.deepEqual(readOrdinaryFastPagePlacementObservation(evidence)?.rows.map(r=>r.ordinal),args.rows.map(r=>r.ordinal));
+  f.body.result[args.rows[0].ordinal]='不同譯文';assert.equal(readOrdinaryFastPagePlacementObservation(evidence),null);
+ }finally{await f.close();globalThis.ImageData=old;}
+});
+
+test('ordinary local page reuses one true host-scale clean plane and one target draw per disjoint source owner',async()=>{
+ const old=globalThis.ImageData;globalThis.ImageData=ImageData;const f=await fixture();
+ try{
+  const {captureCurrentLocalMultilineReadings,prepareOrdinaryWhiteParagraphPreview}=await import('../src/pdf-local-multiline-preview.mjs');
+  const {readAdaptivePreviewSessionSource,acquireAdaptivePreviewSourcePage}=await import('../src/adaptive-preview-source-session.mjs');
+  const {doc,section,sourceSession,before,after,viewport}=f.input,source=readAdaptivePreviewSessionSource(sourceSession,{doc,page:1,edition:f.edition}),shared=await acquireAdaptivePreviewSourcePage(sourceSession,{source,doc,page:1,edition:f.edition});assert.ok(shared?.current());
+  const primary=f.input.rows[0],u=primary.unit;u.tr=null;
+  const marker=Object.freeze({primaryOnly:true,nativeOnly:false,literal:false,sourceOnly:true,review:true,paintAuthority:false,ownerApproved:false,text:primary.target,sourceSHA:sha(u.orig),targetSHA:sha(primary.target)});
+  const readings=captureCurrentLocalMultilineReadings({section,body:f.body,current:()=>true,readPrimary:q=>q===u?marker:null});assert.equal(readings.length,2);assert.equal(readings[0].primaryReading,marker);
+
+  const clean=canvas(before.width,before.height),textOps=new Set([OPS.showText,OPS.showSpacedText,OPS.nextLineShowText,OPS.nextLineSetSpacingShowText]);
+  const render=shared.page.render({canvas:clean,viewport,background:'white',operationsFilter:(i,l)=>!textOps.has(l.fnArray[i])});await render.promise;
+  const proof={pv:viewport,clean:{canvas:clean,context:clean.getContext('2d')}},host=after.getContext('2d'),original=pix(before).slice(),protectedBoxes=[],receipts=[];
+  const oldRoute=await prepareOrdinaryWhiteParagraphPreview({readings:[readings[0]],doc,section,sourceSession,page:shared.page,edition:f.edition,list:shared.list,OPS,before,host,viewport,cleanProof:proof,protectedBoxes:[],createCanvas:canvas,current:()=>true,onStage:f.input.onStage});assert.equal(oldRoute,null);assert.equal(f.stages.at(-1),'white-paragraph-reading-held');
+
+  for(const reading of readings){const draws=[];const allocate=(w,h)=>{const c=canvas(w,h),g=c.getContext('2d'),fill=g.fillText.bind(g);g.fillText=(...a)=>{draws.push([w,h]);return fill(...a);};return c;};
+   const p=await prepareOrdinaryWhiteParagraphPreview({readings:[reading],doc,section,sourceSession,page:shared.page,edition:f.edition,list:shared.list,OPS,before,host,viewport,cleanProof:proof,protectedBoxes:protectedBoxes.slice(),createCanvas:allocate,current:()=>true,onStage:f.input.onStage,ordinarySingleDraw:true});assert.ok(p,f.stages.join(','));assert.equal(draws.filter(([w,h])=>w===p.imageData.width&&h===p.imageData.height).length,p.placements[0].boxes.length,'one actual crop draw for every target line');host.putImageData(p.imageData,p.x,p.y);assert.ok(p.readbackCurrent());protectedBoxes.push(...p.placements.flatMap(x=>x.boxes));receipts.push(p);
+  }
+  assert.ok(receipts.every(r=>r.readbackCurrent()));const changed=pix(after);let n=0;for(let i=0;i<changed.length;i+=4){const x=i/4%before.width,y=Math.floor(i/4/before.width),inside=receipts.some(r=>x>=r.x&&y>=r.y&&x<r.x+r.imageData.width&&y<r.y+r.imageData.height);if(!inside)assert.deepEqual(changed.subarray(i,i+4),original.subarray(i,i+4));else if(changed[i]!==original[i])n++;}assert.ok(n>100);
+ }finally{await f.close();globalThis.ImageData=old;}
+});

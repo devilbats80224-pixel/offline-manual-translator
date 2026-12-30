@@ -23,7 +23,7 @@ const operationalPolarity=(s,zh)=>[...s.matchAll(zh?
  /\b(?:do\s+not|never|must\s+not|shall\s+not|should\s+not|need\s+not|no\s+need\s+to|not\s+able\s+to|cannot|can['’]t)\b/giu)].length;
 const directionRoles=(s,zh)=>{
  const re=zh? /逆時針|順時針|向左|往左|向右|往右|向內|往內|向外|往外|由上往下|由上而下|向上|往上|向下|往下|由後往前|由後向前|從後到前/gu:
- /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|down)|down)|back[- ](?:to[- ])?front|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
+ /\b(?:counter[ -]?clockwise|anti[ -]?clockwise|clockwise|(?:move|turn|slide|push|pull)\s+(?:to\s+the\s+)?(?:left|right)|inwards?|outwards?|upwards?|downwards?|top[- ]\s*(?:to[- ]\s*(?:bottom|down)|down)|back[- ](?:to[- ])?front|(?:slide\s+(?:[A-Za-z0-9-]+[®™]?\s+){1,5}down\s+into|scrub\s+down\s+into|work(?:ing)?\s+from\s+(?:the\s+)?highest\s+point\s+down)|(?:lift(?:ing)?|lower(?:ing)?|tilt(?:ing)?|turn(?:ing)?|rotat(?:e|ing)|mov(?:e|ing)|scroll(?:ing)?)\s+(?:the\s+)?(?:[A-Za-z]+\s+){0,3}(?:straight\s+)?(?:up|down))\b/giu;
  return Array.from(s.matchAll(re),m=>{
  const x=m[0].toLowerCase();
  if(/逆時針|counter|anti/u.test(x))return 'ccw';if(/順時針|clockwise/u.test(x))return 'cw';
@@ -253,6 +253,47 @@ function completedUiWhenCondition(source,target){
   }return count;
  }catch{return 0;}
 }
+// Optional necessity, preference and availability are distinct conditional
+// roles. Credit only the corresponding affirmative alias and a matching
+// action in the same actual sentence. Do not convert arbitrary if clauses.
+function exactOptionalIfAliasCount(source,target){
+ try{
+  if(source.length>2400||target.length>4800||typeof Intl.Segmenter!=='function')return 0;
+  const parts=(lang,s)=>Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(s),v=>v.segment.trim()).filter(Boolean),left=parts('en',source),right=parts('zh-Hant',target);
+  if(!left.length||left.length!==right.length||left.length>64)return 0;
+  const actions=[[/\b(?:use|used|using)\b/iu,/(?:使用|採用|運用)/u],[/\brecommend\b/iu,/建議/u],[/\bremove\b/iu,/(?:清除|去除|移除)/u],[/\bedit\b/iu,/(?:編輯|修改)/u],[/\bcover\b/iu,/覆蓋/u],[/\b(?:increase|expanding|expand|widen)\b/iu,/(?:增加|加大|擴大)/u]];
+  const aliases={needed:/(?:如有需要|有需要時|必要時)/gu,necessary:/(?:必要時|如有需要|有需要時)/gu,desired:/(?:視需要|如有需要|依需要)/gu,available:/如有可用/gu};let count=0;
+  for(const [i,a]of left.entries()){const b=right[i],hits=[...a.matchAll(/\bif\s+(needed|necessary|desired|available)\b/giu)];if(hits.length!==1||[...a.matchAll(/\bif\b/giu)].length!==1||[...b.matchAll(/(?:如果|若|假如|倘若)/gu)].length||[...b.matchAll(aliases[hits[0][1].toLowerCase()])].length!==1||!actions.some(([u,v])=>u.test(a)&&v.test(b))||!printedNumericInvariant(a,b).exact||!exactBrandOrder(a,b)||operationalPolarity(a,false)!==operationalPolarity(b,true))continue;count++;}
+  return count;
+ }catch{return 0;}
+}
+// Complete source work followed by a new action is expressed naturally as
+// 完成…後 or …刷洗完畢後. Independently pair the FIRST named operation,
+// object, exact printed quantities/IDs and the new-action boundary. Never
+// infer unspecified cleaning from a bare finished-with-equipment phrase.
+function exactCompletedOperationPrefix(source,target){
+ try{
+  if(source.length>2400||target.length>4800)return 0;
+  const a=source.match(/^(?:(?:step\s+)?\d+(?:\.\d+)*[.:)]?\s+)?when\s+([^,]{2,240}),\s*\S/iu),b=target.match(/^([^，,。；]{2,180}後)[，,]\s*\S/u);if(!a||!b)return 0;
+  const condition=a[1],zh=b[1];if(/\b(?:not|never|before|unless|until|if|while)\b/iu.test(condition)||/(?:尚未|仍未|還未|沒有|不得|不必|未完成|未清除|未去除|之前|以前|完成前)/u.test(zh)||/(?:當|之時|期間|同時)/u.test(zh))return 0;
+  const roles=[[/\b(?:scrub|scrubbed|scrubbing)\b/iu,/刷洗/u],[/\b(?:clean|cleaned|cleaning)\b/iu,/清潔|清洗/u],[/\b(?:wipe|wiped|wiping|wipe[- ]down)\b/iu,/擦拭/u],[/\bPM\b/u,/(?:PM|保養)/u],[/\breinstalled\b/iu,/(?:裝回|重新安裝)/u],[/\bscan\b/iu,/掃描/u],[/\bdeposition\b/iu,/沉積/u],[/\bremoved\b/iu,/(?:去除|清除|移除)/u]];
+  const explicit=/^(?:finished|completed)\s+with\b/iu.test(condition)||/\b(?:is|are)\s+(?:complete|completed|finished|done)\b/iu.test(condition)||/\b(?:has|have)\s+been\s+(?:(?:entirely|properly|thoroughly|sufficiently)\s+)?(?:scrubbed|cleaned|wiped|reinstalled|removed)\b/iu.test(condition);
+  const named=roles.filter(([u])=>u.test(condition));
+  if(!explicit||!named.length||!named.every(([,v])=>v.test(zh)))return 0;
+  const owners=[[/\bchamber\b/iu,/腔室/u],[/\bdome\b/iu,/圓頂/u],[/\bcool\s+ring\b/iu,/冷卻環/u],[/\bdegas\s+heater\b/iu,/除氣加熱器/u],[/\bdecel\s+column\b/iu,/減速柱/u],[/\bceramic\b/iu,/陶瓷/u],[/\bhot\s+plate\b/iu,/加熱板/u],[/\bwafer\b/iu,/晶圓/u],[/\bentire\b/iu,/(?:整個|整支|整根|全部|完整|完全)/u]];
+  if(owners.some(([u,v])=>u.test(condition)&&!v.test(zh)))return 0;
+  const prefix=a[0].slice(0,a[0].lastIndexOf(',')),tokens=x=>[...x.matchAll(/(?<![A-Za-z0-9-])[A-Z][A-Z0-9-]{2,}(?![A-Za-z0-9-])/gu)].map(m=>m[0]);
+  if(JSON.stringify(tokens(condition))!==JSON.stringify(tokens(zh))||!printedNumericInvariant(prefix,zh).exact||!exactBrandOrder(condition,zh)||operationalPolarity(condition,false)!==operationalPolarity(zh,true)||JSON.stringify(directionRoles(condition,false))!==JSON.stringify(directionRoles(zh,true)))return 0;
+  return 1;
+ }catch{return 0;}
+}
+// Exact simultaneous twist-and-pull motion, not sequential twisting then
+// pulling, and never an unspecified while clause. Keep original in/out
+// action and exact current quantities/brand order independently checked.
+function exactParallelTwistPull(source,target){
+ const a=[...source.matchAll(/\b(?:continue\s+to\s+)?twist\s+while\s+pulling\b/giu)],b=[...target.matchAll(/(?:一邊|一面)(?:持續)?(?:轉動|旋轉)[、，,]\s*(?:一邊|一面)(?:來回)?(?:抽動|拉動)/gu)];
+ return a.length===1&&b.length===1&&[...source.matchAll(/\bwhile\b/giu)].length===1&&(!/\bin\s+and\s+out\b/iu.test(source)||/(?:來回|進出)/u.test(b[0][0]))&&printedNumericInvariant(source,target).exact&&exactBrandOrder(source,target)?1:0;
+}
 export function conditionScreen(source,target){
  // A completed-work condition is not interchangeable with an unfinished/before condition.
  if(/\bwhen\s+(?:(?:you|the\s+operator)\s+(?:are|is)\s+)?finished\b/iu.test(source)&&/(?:尚未完成|還未完成|未完成時|完成前|完成之前|完成以前)/u.test(target))return false;
@@ -265,8 +306,8 @@ export function conditionScreen(source,target){
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
  const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
  const sourceCount=operationalPolarity(source,false)+fit+ceased-preference,targetCount=operationalPolarity(target,true)+aliases;
- const completedWhen=completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target);
- const necessaryWidth=necessaryMarkerWidthCondition(source,target);
+ const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
+ const necessaryWidth=Math.max(necessaryMarkerWidthCondition(source,target),exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target);
  const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference:0)-(i===6?completedWhen:0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target):i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&

@@ -20,3 +20,15 @@ test('unselected partial archives materialize without changing the selected docu
  const make=new Function('other','full','selected','calls',`let current=selected,jobs=[selected,other,full],loading=false,running=null,activeBatch=null,cancelled=false,earlyDraftPreviewJob=null,compareJob=null;const $=()=>({dataset:{}}),setButtons=()=>{},status=()=>calls.push('status'),redraw=()=>calls.push('redraw'),closeComparison=()=>calls.push('close'),scheduleOrdinaryVisualCompletion=j=>calls.push(['visual',j]),openPdfPreview=()=>calls.push('open');async function addOne(...args){const opts=args.at(-1);calls.push(['source',opts.job,opts.quiet,loading]);opts.job.doc={};} ${app.slice(from,to)} return {go:scheduleUnselectedPartialArchives,selected:()=>current,loading:()=>loading};`);
  const f=make(other,full,selected,calls);f.go();f.go();await new Promise(r=>setTimeout(r,20));assert.equal(f.selected(),selected);assert.equal(f.loading(),false);assert.deepEqual(calls.filter(x=>Array.isArray(x)&&x[0]==='source'),[['source',other,true,false]]);assert.ok(other.doc&&!other.earlyDraft);assert.ok(full.earlyDraft&&!full.doc);assert.ok(!calls.some(x=>x==='status'||x==='open'||x==='close'));
 });
+test('actual ordinary source preparation shares one immutable same-document hydrate across foreground/background runs',async()=>{
+ const start=app.indexOf('async function ensureOrdinaryVisualSource('),end=app.indexOf('async function prepareSharedOrdinaryVisualJob(',start);assert.ok(start>=0&&end>start);
+ const ready=Promise.withResolvers(),calls=[],doc={sections:[1,2]},j={doc,lazyDraftPrior:{},lazyPreparedPages:new Set()};
+ const make=new Function('j','calls','ready',`const ordinaryVisualSourcePreparations=new WeakMap(),ordinaryVisualPreparationActive=new Set();let sharedOrdinaryVisualRun=null,current=j;const $=()=>({value:'1',querySelectorAll:()=>[]});const prepareLazyDraftPage=async(job,page,options)=>{calls.push([job,page,options]);await ready.promise;job.lazyPreparedPages=new Set([1,2]);return true;};${app.slice(start,end)}return ensureOrdinaryVisualSource;`);
+ const read=make(j,calls,ready),one=read(j,doc),two=read(j,doc);assert.equal(calls.length,1);assert.deepEqual(calls[0][2],{all:true,maxWidth:1});ready.resolve();assert.deepEqual(await Promise.all([one,two]),[true,true]);assert.equal(await read(j,doc),true);assert.equal(calls.length,1);
+});
+
+test('actual passive source preparation reporter never accesses a nonexistent job source during initial upload',()=>{
+ const at=app.indexOf('if(j.ordinaryVisualPrepare&&'),end=app.indexOf('\n',at);assert.ok(at>=0&&end>at);const run=new Function('j','b',app.slice(at,end));
+ const b={dataset:{}};assert.doesNotThrow(()=>run({file:{name:'first.pdf'}},b));assert.deepEqual(b.dataset,{});
+ const doc={},live={dataset:{}};run({doc,ordinaryVisualPrepare:{doc,state:'source-ready',elapsed:74}},live);assert.deepEqual(live.dataset,{visualPrepare:'source-ready',visualPrepareMs:'74'});
+});

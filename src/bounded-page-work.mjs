@@ -7,14 +7,14 @@ const safePositive=n=>Number.isFinite(n)&&n>0;
 const safeCost=c=>c&&safePositive(c.bytes)&&safePositive(c.work)&&typeof c.known==='boolean'?c:DEFAULT_COST;
 const maxNativeWidth=6;
 function resourceLimits({pages,bytes,cores,memory,maxWidth=maxNativeWidth,capacityKind='page'}={}){
- const vector=capacityKind==='owner-vector'; // one serialized model transport, not additional model workers
+ const vector=capacityKind==='owner-vector',shared=capacityKind==='shared-visual'||capacityKind==='document'; // one serialized model transport, not additional model workers
  const valid=Number.isSafeInteger(pages)&&pages>=1&&safePositive(bytes),cap=Number.isSafeInteger(maxWidth)&&maxWidth>=1?Math.min(vector?8:maxNativeWidth,maxWidth):1;
  const known=safePositive(memory),cpu=Number.isFinite(cores)?Math.max(1,Math.floor(cores/(vector?1:2))):1;
  // Reserve source/parser copies on the same device, but do not classify an
  // entire PDF as the per-page active working set. Actual page costs below
  // account for text, boxes and potential decoded raster resources.
- const reserve=valid?bytes*3:Infinity,budget=known?Math.max(0,memory*GiB*.12-reserve):Math.max(0,192*MiB-reserve);
- const ceiling=valid&&cpu>=2&&(!known||memory>=4)?Math.max(1,Math.min(pages,cap,cpu,known?(vector?8:maxNativeWidth):2)):1;
+ const reserve=valid?bytes*3:Infinity,budget=known?Math.max(0,memory*GiB*(capacityKind==='document'?.10:.12)-reserve):Math.max(0,192*MiB-reserve);
+ const ceiling=valid&&cpu>=2&&(!known||memory>=4)?Math.max(1,Math.min(pages,cap,cpu,known?(vector?8:maxNativeWidth):shared?Math.min(maxNativeWidth,Math.floor(budget/(48*MiB))):2)):1;
  return {known,budget,ceiling};
 }
 export function chooseNativePagePreparationWidth(options={}){
@@ -78,9 +78,10 @@ export function createAdaptivePageWorkController(options={}){
   const slow=baseline!==null&&rate>baseline*1.75&&elapsedMs>80,overBudget=bytes+activeBytes>budget;
   if(pressured()||!Number.isFinite(lag)||lag>=48||slow||overBudget){down();return;}
   if(rate>0)baseline=baseline===null?rate:baseline*.75+rate*.25;
-  // Unknown RAM permits only a second-slot probe after two actual light,
+  // Unknown RAM permits bounded slot probes after two actual light,
   // fully bounded completed pages. The absence of heat/battery/free-RAM
-  // APIs is not evidence of spare capacity. No speculative further ramp.
+  // APIs is not evidence of spare capacity. The existing single-document page controller stays capped at two; shared
+  // pools also obey their conservative measured active-byte budget.
   const light=measured.every(c=>c.known&&c.bytes<=64*MiB),stable=Number.isFinite(lag)&&lag<=16&&safePositive(elapsedMs)&&(!baseline||rate<=baseline*1.25);
   if(cooldown){cooldown--;good=0;return;}if(!stable||!known&&!light){good=0;return;}
   good+=measured.length;if(good>=2&&width<ceiling&&bytes/measured.length*(width+1)+activeBytes<=budget){width++;good=0;}

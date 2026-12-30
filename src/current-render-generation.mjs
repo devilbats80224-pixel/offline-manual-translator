@@ -167,6 +167,21 @@ export function publishLazyPreparedDraftRows(job,plans,images,priorPrepared){
  return continuing;
 }
 
+// Ordinary visual scheduling is not native Save. The file, document and
+// exact lexical/repair revision own the queue; each delivered page retains
+// its own independent capturePageRenderGeneration source/target/figure seal.
+// Do not reserialize all other pages at every selected owner's boundary.
+export function captureOrdinaryVisualQueueGeneration(job,readRevision){
+ try{
+  const doc=job?.doc,file=job?.file,edition=doc?.fileDigest,sections=doc?.sections,repairs=job?.repairs,glossary=job?.glossary;
+  if(!doc||!Array.isArray(sections)||typeof readRevision!=='function')return null;
+  const count=sections.length,revision=readRevision(job),repairStamp=encode(repairs);
+  if(!Array.isArray(revision))return null;
+  const current=latch(()=>job.doc===doc&&job.file===file&&doc.fileDigest===edition&&doc.sections===sections&&sections.length===count&&job.repairs===repairs&&encode(repairs)===repairStamp&&job.glossary===glossary&&exactRefs(revision,readRevision(job)));
+  return current()?Object.freeze({doc,current}):null;
+ }catch{return null;}
+}
+
 // Whole-document Save uses all source/reading pages, live native placement
 // targets, current correction/term revision and exact repair metadata.
 export function captureDocumentRenderGeneration(job,readRevision){

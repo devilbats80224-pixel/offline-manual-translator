@@ -21,3 +21,17 @@ test('unknown, contradictory scope or lost source syntax cannot claim closed rol
   let calls=0;const r=await renderText(input,new Map(),async()=>{calls++;return incorrect;},opts);assert.equal(calls,1);assert.notEqual(r.retryKind,'whole-source-operational-roles');
  }
 });
+
+test('actual repeated basic reading roles use complete current source grammar across fab and litho, without model, approval or re-translation',async()=>{
+ const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const pairs=[['Make sure the chamber is clean and dry.','確認腔室清潔且乾燥。'],['Record the equipment temperature and inspection result.','記錄設備溫度與檢查結果。'],['Keep the tool dry and clean.','保持機台乾燥且清潔。'],['Record the chamber pressure and operation result.','記錄腔室壓力與操作結果。'],['Record the system voltage.','記錄系統電壓。']];
+ for(const profile of ['fab','litho'])for(const [source,target] of pairs){let calls=0;const r=await renderText(source,parseGlossary(defaultTerms(profile)),async()=>{calls++;return source;},{maintenanceContext:true});assert.equal(calls,0);assert.equal(r.text,target);assert.equal(r.review,true);assert.equal(r.verifiedProcedure,false);assert.equal(r.untranslated,false);assert.equal(conditionScreen(source,target),true);assert.equal(printedNumericInvariant(source,target).exact,true);}
+});
+test('a simple reading role cannot discard negation, unknown predicate, measurement or user terminology',async()=>{
+ const {parseGlossary}=await import('../src/core.mjs'),{defaultTerms}=await import('../src/glossary.mjs');
+ const terms=parseGlossary(defaultTerms('fab'));
+ for(const source of ['Make sure the chamber is not clean and dry.','Make sure the chamber is clean and dry before opening the valve.','Record the equipment temperature and inspection result at 15 °C.','Record the software configuration and inspection result.']){
+  let calls=0;const r=await renderText(source,terms,async()=>{calls++;return source;},{authoredWholeSource:true,maintenanceContext:true});assert.ok(calls>0);assert.notEqual(r.retryKind,'whole-source-operational-roles');
+ }
+ const custom=new Map(terms);custom.set('chamber','腔體');custom.userKeys=new Set(['chamber']);let calls=0;const r=await renderText('Make sure the chamber is clean and dry.',custom,async()=>{calls++;return '確認腔體清潔且乾燥。'},{authoredWholeSource:true});assert.ok(calls>0);assert.notEqual(r.retryKind,'whole-source-operational-roles');
+});

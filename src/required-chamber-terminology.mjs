@@ -1,3 +1,4 @@
+import {currentExactRetainedOperationalSource,projectCurrentExactRetainedOperationalCorrection} from './current-exact-retained-operational-correction.mjs';
 // Deterministic user-approved lexical projection of a *current* reading.
 // Historical target bytes/receipts are not changed. No source replacement,
 // model inference, authority over identifiers or arbitrary English rewriting.
@@ -157,8 +158,9 @@ export function projectRequiredCompanyTerminology(source,target,terms=null){
 // opaque. Both printed labels remain, rather than treating the duplicate
 // English field as part of the SKU or inferring a family use.
 const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit PM Kit P\/N: ([A-Z0-9][A-Z0-9-]{2,30} [–—-] [A-Z0-9][A-Z0-9-]{1,24} PM KIT)$/iu)?.[1]??null:null;
-export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0);
+export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source)||printedChamberControls(source).length>0||currentExactRetainedOperationalSource(source));
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
+ const corrected=projectCurrentExactRetainedOperationalCorrection(source,target,terms);if(corrected!==target)return corrected;
  const kit=currentPmKitField(source);
  if(kit&&target==='PM 套件 PM 套件 P/N: '+kit&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:PM\s+Kit|P\/N|part\s+number)\b/iu.test(k)))){
   const next='保養套件　保養套件料號：'+kit;
