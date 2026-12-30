@@ -324,3 +324,16 @@ test('ordinary authentic nonwhite selected source restores independently omitted
  const host=mounted.slice();host.set([1,2,3,255],k(3,3));assert.equal(mergeCurrentOrdinarySelectedSource({...args,host,authoredBacking:true,foreignTextBlocked:()=>false}),null);
  assert.equal(mergeCurrentOrdinarySelectedSource({...args,authoredBacking:true,foreignTextBlocked:()=>true}),null);
 });
+test('ordinary local rectangles may touch prior whitespace, but actual existing translated ink and protected source cannot change',async()=>{
+ const {ordinaryRetainedOverlapConflict}=await import('../src/pdf-local-multiline-preview.mjs'),w=6,h=6,k=(x,y)=>(y*w+x)*4;
+ const original=new Uint8ClampedArray(w*h*4).fill(255),host=original.slice(),next=host.slice();host[k(2,2)]=0;next[k(2,2)]=0;next[k(3,3)]=0;
+ const args={original,host,next,width:w,height:h,priorText:[[1,1,5,5]],protectedBoxes:[[4,4,6,6]]};
+ assert.equal(ordinaryRetainedOverlapConflict(args),false);
+ const overwrite=next.slice();overwrite[k(2,2)]=255;assert.equal(ordinaryRetainedOverlapConflict({...args,next:overwrite}),true);
+ const protectedWrite=next.slice();protectedWrite[k(5,5)]=0;assert.equal(ordinaryRetainedOverlapConflict({...args,next:protectedWrite}),true);
+});
+test('a real independently selected authored SHOW may restore its own raised ink at a nominal foreign envelope edge',async()=>{
+ const {mergeCurrentOrdinarySelectedSource}=await import('../src/pdf-local-multiline-preview.mjs'),w=8,h=6,k=(x,y)=>(y*w+x)*4,clean=new Uint8ClampedArray(w*h*4).fill(255),mounted=clean.slice(),localOriginal=clean.slice();
+ mounted.set([31,31,31,255],k(3,2));localOriginal.set([40,40,40,255],k(3,2));const args={mounted,localOriginal,clean,host:mounted.slice(),width:w,height:h,supports:[[2,1,6,5]],blocked:()=>true,authoredBacking:true,foreignTextBlocked:()=>true};
+ assert.equal(mergeCurrentOrdinarySelectedSource(args),null);const got=mergeCurrentOrdinarySelectedSource({...args,selectedInkAt:(x,y)=>x===3&&y===2});assert.ok(got);assert.equal(got.pixels[k(3,2)],255);
+});

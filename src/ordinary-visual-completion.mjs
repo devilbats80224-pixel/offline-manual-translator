@@ -4,6 +4,7 @@ import {printedNumericInvariant,printedLiteralPolicy} from './printed-literal-po
 import {translationIssues,maintenanceContext} from './translation-quality.mjs';
 import {approvedBrandTerm,acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
 import {conditionScreen} from './whole-source-operational-screen.mjs';
+import {hasCurrentBundledPrintedImageLiteral} from './public-embedded-image-draft-reading.mjs';
 // Scheduling only: snapshots and current source custody are supplied by the
 // independent page renderer. No translation, paint, or native Save authority.
 export async function runOrdinaryVisualCompletion({pages,controller,costAt,capture,current,onPage}={}){
@@ -81,6 +82,7 @@ function ordinaryVisualBlockStatus(frame,body,image,nativeSection){
  if(aligned(image))for(const [i,source] of image.lines.entries()){
   const target=image.result[i];if(isUnknown(image,i)){imageUnknown.push(i);continue;}
   if(!/[A-Za-z]/u.test(source))continue;
+  if(hasCurrentBundledPrintedImageLiteral(image,{edition:frame?.sourceSHA,page:frame?.page,index:i,source,target}))continue;
   if(readingHeld(source,target)){imageReadingHeld.push(i);continue;}
   if(source===target||!/\p{Script=Han}/u.test(target??''))continue;
   const key=JSON.stringify([source,target]);if(!imageGroups.has(key))imageGroups.set(key,[]);imageGroups.get(key).push(i);

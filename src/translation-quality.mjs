@@ -1,3 +1,4 @@
+import {conditionalAbsentPrintedBarcode} from './conditional-printed-barcode.mjs';
 import {printedAbrasiveGradesMatch} from './printed-abrasive-grade.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {unrelatedDomainSenseIssues} from './domain-source-sense.mjs';
@@ -135,7 +136,7 @@ export function translationIssues(source,candidate,fromPage=false){
    }
  }
 
- if(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/iu.test(source)&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
+ if([...source.matchAll(/\b(?:do\s+not|never|must\s+not|shall\s+not)\b/giu)].length>Math.max(0,conditionalAbsentPrintedBarcode(source,candidate))&&readExactSampleRemovalInterlock(source)!==candidate&&!/不|勿|禁止|嚴禁|切忌|(?<![A-Za-z])never\b|\bdo\s+not\b/iu.test(candidate))out.push('missing-prohibition');
  // A source trademark is an identifier even if it was not in the selected glossary.
  const trademarks=new Map();
  const approvedBrandMatch=acceptsApprovedBrandText(source,candidate);

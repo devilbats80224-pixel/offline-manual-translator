@@ -16,7 +16,7 @@ import {readOwnedCountedSkuGlyphAnchor,planCountedBomProtectedTop,countedBomTrim
 import {prepareOrdinaryRecoveredGroupPreview,prepareOrdinaryCompleteSupplementPreview} from './ordinary-recovered-group-preview.mjs';
 import {readNativeRunInCelsiusPhysicalGroup} from './native-run-in-celsius-source.mjs';
 import {ordinaryAdjacentSelectedLabelCohorts,prepareOrdinarySelectedLabelGroupPreview} from './ordinary-selected-label-group-preview.mjs';
-import {prepareNativeLocalMultilinePreview,renderOrdinarySharedCleanPlane,commitProtectedLocalMultilinePreview,deferredOrdinaryLocalOwner,prepareOrdinaryWhiteParagraphPreview,ordinaryWhiteParagraphCandidates} from './pdf-local-multiline-preview.mjs';
+import {prepareNativeLocalMultilinePreview,ordinaryRetainedOverlapConflict,renderOrdinarySharedCleanPlane,commitProtectedLocalMultilinePreview,deferredOrdinaryLocalOwner,prepareOrdinaryWhiteParagraphPreview,ordinaryWhiteParagraphCandidates} from './pdf-local-multiline-preview.mjs';
 import {createVisualDraftAdmissionGate} from './visual-draft-worker-scope.mjs';
 import {pdfSeparatedFooterNumberPlan,prepareSeparatedFooterLocalPreview} from './pdf-separated-footer-preview.mjs';
 import {createAdaptivePageWorkController,estimateNativePageWork,nativePageWorkCost,boundedOrderedPageWork} from './bounded-page-work.mjs';
@@ -5415,7 +5415,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           layout.push({page:s.p,state:'adjusted',kind:'native-searchable-review',source:accepted.unit.orig,
             translation:accepted.unit.tr,anchor:{x:accepted.box[0],y:accepted.box[1]}});
         }
-        const retainedPreviewHardBoxes=()=>collectReviewedPreviewHardFootprints({stampedRegions,placements:nativeRegion.placements,protectedPaint:nativeRegion.protectedPaint,
+        const retainedPreviewHardBoxes=(includeText=true)=>collectReviewedPreviewHardFootprints({stampedRegions:includeText?stampedRegions:[],placements:includeText?nativeRegion.placements:[],protectedPaint:nativeRegion.protectedPaint,
           displayRows,compositeProtected,directProtectedHalos,fo13PageRasters:fo13Page?fo13PageRasters:[],mixedScopes:displayPage?.mixedScopes??[],scoped,scopedRanges:scopedDirect?.ranges??[],
           bands:[...(displayRows.some(r=>r.kind==='fo17-compact')?[fo17CompactProtectedBand()]:[]),...(displayRows.some(r=>r.kind==='public-bom')?[dualBomProtectedBand()]:[])],physical});
         const retainedPreviewProtectedCurrent=()=>!displayRows.length||verifyProtectedOwners();
@@ -5456,7 +5456,11 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
             const prepared=await prepareNativeLocalMultilinePreview({unit,committedTarget:translation,ordinaryVisual:ordinaryLocalVisual,ordinaryCleanToken:ordinaryHostCleanProof?.token,source:sourceBytes,sourceSession,sourceDocument:sourceOwnerDocument,sourceSection:s,sourceOrdinal:rowId,edition:exactEdition,page:originalPage,list:opList,OPS:pdfjs.OPS,before,target:host,viewport:canvasViewport,current:live,onStage:adaptiveNote,createCanvas:(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})});
             if(!prepared||!prepared.current()||!live())return false;
             const tiles=prepared.boxes,hard=retainedPreviewHardBoxes();
-            if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){adaptiveNote('local-multiline-prior-overlap-held');return false;}
+            if(tiles.some(a=>hard.some(b=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3]))){
+              if(!ordinaryLocalVisual||lateLocalLedger){adaptiveNote('local-multiline-prior-overlap-held');return false;}
+              const p=prepared.imageData,hostPixels=host.getImageData(prepared.x,prepared.y,p.width,p.height).data,originalPixels=before.getContext('2d').getImageData(prepared.x,prepared.y,p.width,p.height).data;
+              if(ordinaryRetainedOverlapConflict({original:originalPixels,host:hostPixels,next:p.data,width:p.width,height:p.height,x:prepared.x,y:prepared.y,priorText:hard,protectedBoxes:retainedPreviewHardBoxes(false)})){adaptiveNote('local-multiline-prior-overlap-held');return false;}
+            }
             if(lateLocalLedger){
               if(!commitProtectedLocalMultilinePreview({prepared,host,ledger:lateLocalLedger,current:live,verify:retainedPreviewProtectedCurrent})){adaptiveNote('local-multiline-host-protection-held');return false;}
               lateLocalCommitted=true;

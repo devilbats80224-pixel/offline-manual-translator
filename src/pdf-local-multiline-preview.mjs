@@ -146,13 +146,25 @@ export function mergeOrdinaryMixedLocalSkuBacking({mounted,localOriginal,clean,h
   return counts.every(c=>c.local>=minInk&&c.mounted>=minInk)?{pixels,changed,box:[x0,y0,x1,y1]}:null;
  }catch{return null;}
 }
+// Ordinary prior text placements can overlap only in geometric whitespace.
+// Compare actual changed cells in the already-current local owner operation;
+// never reject a mere rectangle touching, nor overwrite prior translated ink.
+export function ordinaryRetainedOverlapConflict({original,host,next,width:w,height:h,x=0,y=0,priorText=[],protectedBoxes=[]}={}){
+ try{
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![original,host,next].every(a=>a instanceof Uint8ClampedArray&&a.length===w*h*4)||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||!Array.isArray(priorText)||!Array.isArray(protectedBoxes))return true;
+  const contains=(q,X,Y)=>Array.isArray(q)&&q.length===4&&X>=q[0]&&X<q[2]&&Y>=q[1]&&Y<q[3];
+  for(let k=0;k<next.length;k+=4){if(localSkuSame(next,host,k))continue;const X=x+(k/4%w),Y=y+Math.floor(k/(w*4));
+   if(protectedBoxes.some(q=>contains(q,X,Y))||!localSkuSame(original,host,k)&&priorText.some(q=>contains(q,X,Y)))return true;
+  }return false;
+ }catch{return true;}
+}
 // Current ordinary selected SHOW omission is already bound to the exact raw
 // owner. Use that actual authored change and the genuinely vacant backing,
 // not a reverse RGB/AA model. In a disjoint white source support, mounted
 // source edges may differ from the local renderer; both actually retained
 // original planes own the same glyphs. Foreign text, raster and retained
 // vector backing are never inferred by RGB and never cleared by this rule.
-export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,authoredBacking=false,foreignTextBlocked=blocked,onHold}={}){
+export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,host,width:w,height:h,supports,blocked=()=>false,retainedVector=()=>false,authoredBacking=false,foreignTextBlocked=blocked,selectedInkAt=()=>false,onHold}={}){
  const fail=reason=>{try{onHold?.(reason);}catch{}return null;};
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||![mounted,localOriginal,clean,host].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||!Array.isArray(supports)||!supports.length||supports.some(q=>!localSkuRect(q,w,h))||typeof blocked!=='function'||typeof retainedVector!=='function')return null;
@@ -167,7 +179,7 @@ export function mergeCurrentOrdinarySelectedSource({mounted,localOriginal,clean,
    // original underlay with ONLY its selected SHOW removed. Reuse that
    // underlay inside the exact current source support, including different
    // renderer antialias edges. Never restore elsewhere or over prior ink.
-   const exactAuthored=authoredBacking&&!foreignTextBlocked(x,y)&&mounted[k+3]===255&&clean[k+3]===255&&(localDelta||!white(clean,k)&&localSkuSame(mounted,host,k));
+   const exactAuthored=authoredBacking&&(!foreignTextBlocked(x,y)||localDelta&&selectedInkAt(x,y))&&mounted[k+3]===255&&clean[k+3]===255&&(localDelta||!white(clean,k)&&localSkuSame(mounted,host,k));
    if(!exactLocal&&!safeWhite&&!exactAuthored){if(localDelta)return fail('protected-backing');continue;}
    // A mounted-only edge with no independently omitted SHOW delta may
    // belong to a previously committed neighboring translation; keep it.
@@ -404,6 +416,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   // the shared blank gap at its midpoint. Both original rows remain owned.
   for(let i=1;i<supports.length;i++)if(supports[i-1][3]>supports[i][1]){const y=Math.floor((supports[i-1][3]+supports[i][1])/2);supports[i-1][3]=supports[i][1]=y;}
   if(trailingUrl){const [edge]=viewport.convertToViewportPoint(urlPlan.prefixEnd,urlPlan.baseline);supports[0][2]=Math.min(supports[0][2],Math.ceil(edge)-L+1);if(supports[0][2]<=supports[0][0])return hold('crop-geometry');}
+  const selectedShowPixels=pixelRegions(allShows.map(show=>show.bounds));
   const mixedInk=mixed&&authored.roles.some(r=>r.ink!==role.ink);
   const mixedSourceRoles=mixedInk?allShows.map((show,i)=>{const b=show.bounds,[x,y]=viewport.convertToViewportPoint(b[0],b[3]),[X,Y]=viewport.convertToViewportPoint(b[2],b[1]);return {box:[Math.max(1,Math.floor(x)-L-1),Math.max(1,Math.floor(y)-T-1),Math.min(w-1,Math.ceil(X)-L+1),Math.min(h-1,Math.ceil(Y)-T+1)],ink:authored.roles[i].ink.slice(1).match(/../g).map(v=>parseInt(v,16))};}):null;
   let urlSearchBox=null,urlBefore=null,readUrl=null;
@@ -426,7 +439,7 @@ export async function prepareNativeLocalMultilinePreview({unit,committedTarget=u
   if(!merged){
    old=await plane(false);if(!old||!current())return hold('local-original');
    clean=await plane(true);if(!clean||!current()||!eq(read(originalCtx).data,snapshot.data))return hold('local-clean');
-   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
+   if(naturalOrdinary&&current()){merged=mergeCurrentOrdinarySelectedSource({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,blocked,retainedVector,authoredBacking:true,foreignTextBlocked:(x,y)=>foreignTextPixels.some(q=>contains(q,x,y)),selectedInkAt:(x,y)=>selectedShowPixels.some(q=>contains(q,x,y)),onHold:r=>note('selected-omission-'+r+'-held')});if(merged)note('selected-omission-source-current');}
    if(!merged)merged=mixedInk?mergeOrdinaryMixedLocalSkuBacking({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,roles:mixedSourceRoles,blocked}):mergeMountedNativeMultilinePixels({mounted:snapshot.data,localOriginal:old,clean,host:host.data,width:w,height:h,supports,ink:rgb,blocked,retainedVector});
   }
   // When actual glyph anti-alias touches a retained underline, use the

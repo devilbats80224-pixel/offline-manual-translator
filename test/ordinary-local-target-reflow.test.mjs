@@ -31,3 +31,17 @@ test('ordinary exact selected label may use its authentic highlight or photo bac
  const conflict=clean.slice();for(let y=5;y<30;y++)for(let x=5;x<88;x++)conflict.set([1,2,3,255],(y*w+x)*4);
  assert.equal(reflowOrdinaryLocalTarget({...args,selectedAuthoredBacking:true,clearedHost:conflict}),null);
 });
+test('ordinary line can use genuine next-column vacancy when upper crop padding touches prior text',()=>{
+ const before=createCanvas(120,100),ctx=before.getContext('2d'),host=createCanvas(120,100).getContext('2d');for(const g of [ctx,host]){g.fillStyle='white';g.fillRect(0,0,120,100);}
+ host.fillStyle='black';host.fillRect(64,20,24,2);ctx.fillStyle='black';ctx.fillRect(94,0,2,100);
+ const viewport={scale:1,convertToViewportPoint:(x,y)=>[x,100-y],convertToPdfPoint:(x,y)=>[x,100-y]};
+ const got=ordinaryLocalVacantArea({area:[10,50,65,80],sourceScopes:[[12,53,63,76]],viewport,before,host,nominalSize:10});
+ assert.ok(got[2]>88&&got[2]<=94);assert.equal(got[0],10);assert.equal(got[3],80);
+});
+test('ordinary current paragraph finds an actual lower baseline beyond old fixed offsets, with complete text and authentic source size',()=>{
+ const w=220,h=80,supports=[[7,9,202,50]],text='繼續重複此程序，直到無塵清潔海綿不再去除沉積物。',clean=blank(w,h),original=clean.slice(),base=clean.slice();
+ // Unrelated earlier target uses upper edge only; a measured clear writing band remains below.
+ for(let y=8;y<25;y++)for(let x=7;x<202;x++)base.set([0,0,0,255],(y*w+x)*4);
+ const args={target:text,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:base,baseStyle:style,nominalSize:15,blocked:()=>false,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true};
+ const result=reflowOrdinaryLocalTarget(args);assert.ok(result);assert.equal(result.lines.join(''),text);assert.ok(result.box[1]>=25);assert.ok(result.size>=14);
+});

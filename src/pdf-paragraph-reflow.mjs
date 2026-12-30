@@ -63,7 +63,7 @@ function recoveredWritingAreas(regions,sourceScopes,protectedScopes,page){
  return [...new Map(options.map(q=>[JSON.stringify(q),q])).values()];
 }
 export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScopes=[],area=null,
-  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false}={}){
+  nominalSize,minSize=Math.max(5,Math.min(8,nominalSize*.85)),maxCharsPerLine=target?.length??3000,measure,styles=[],baseStyle,isVacant=()=>false,verifyVacancy=null,targetVacant=null,targetInkVacant=null,current=()=>false,memoizedMeasurement=false,fullVacantOwnerArea=false,authoredInkPolicy=null,ordinaryActualInkVacancy=false,ordinaryStartTop=null}={}){
  try{
   if(typeof target!=='string'||target.length<1||target.length>3000||target.trim()!==target||
    /[\r\n\u2028\u2029]/u.test(target)||!rect(page)||!Array.isArray(sourceScopes)||
@@ -122,17 +122,34 @@ export function planAdaptivePdfParagraph({target,sourceScopes,page,protectedScop
     const strip=[left,b,l,t];if(rect(strip)&&!protectedScopes.some(q=>overlap(q,strip))&&isVacant(strip)===true&&verifyVacancy(strip)===true)regions.push([left,b,r,t]);
    }
    return authored?recoveredWritingAreas(regions,sourceScopes,protectedScopes,page):regions;})())for(const leading of [1.35,1.2,1.1]){
-    let at=0,top=region[3]-.75;const lines=[];
+    let at=0,top=ordinaryActualInkVacancy&&finite(ordinaryStartTop)?Math.min(region[3]-.75,ordinaryStartTop):region[3]-.75;const lines=[];
     while(at<atoms.length&&lines.length<96){
      if(current()!==true)return null;
-     let best=null;
+     let best=null;const ordinaryCandidates=[];
      for(let end=at+1;end<=atoms.length;end++){
       if(offsets[end]-offsets[at]>maxCharsPerLine)break;const m=fit(at,end,size);if(!m)return null;if(m.width>region[2]-region[0]-1.5)break;
       if(end!==atoms.length&&(opening.test(m.text)||closing.test(atoms[end])||/^\s/u.test(atoms[end])))continue;
       if(!m.text.trim())continue;
-      best={...m,next:end};
+      best={...m,next:end};if(ordinaryActualInkVacancy&&targetInkVacant)ordinaryCandidates.push(best);
      }
      if(!best)break;
+     // Ordinary placement searches the actual free writing band, not a
+     // fixed two-pixel baseline offset or the longest original line. All
+     // occupied target ink still has to pass current source/host vacancy.
+     let ordinaryChosen=null;
+     if(ordinaryActualInkVacancy&&targetInkVacant){
+      const rowBottom=region[1]+.75;let firstGap=null;
+      for(let gap=0;gap<=Math.max(0,Math.ceil(top-rowBottom))&&(firstGap===null||gap<=firstGap+Math.ceil(size));gap++){
+       for(const m of ordinaryCandidates.slice().reverse()){
+        const asc=Math.max(m.ascent,size*.9),desc=Math.max(m.descent,size*.2),x=region[0]+.75-m.left,y=top-asc-gap,
+          q=[x+m.left-.75,y-desc-.75,x+m.right+.75,y+asc+.75],ink=[x+m.left,y-m.descent,x+m.right,y+m.ascent];
+        if(!rect(q)||!inside(q,region)||protectedScopes.some(p=>overlap(p,q))||lines.some(l=>overlap(l.scope,q))||targetVacant&&targetVacant(q)!==true||!rect(ink)||targetInkVacant(ink)!==true)continue;
+        if(firstGap===null)firstGap=gap;if(!ordinaryChosen||m.next>ordinaryChosen.m.next)ordinaryChosen={m,x,y,q,desc};break;
+       }
+       if(ordinaryChosen?.m.next===atoms.length)break;
+      }
+      if(!ordinaryChosen)break;const {m,x,y,q,desc}=ordinaryChosen,{next,...line}=m;lines.push({...line,x,y,size,scope:q});at=next;top=y-desc-Math.max(1.5,size*(leading-1));continue;
+     }
      const asc=Math.max(best.ascent,size*.9),desc=Math.max(best.descent,size*.2);
      const x=region[0]+.75-best.left,baseline=top-asc;let y=baseline,scope=null;
      // Ordinary local geometry may choose the first vacant actual glyph

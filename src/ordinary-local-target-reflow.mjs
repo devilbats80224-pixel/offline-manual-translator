@@ -26,9 +26,9 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
   const rEdge=Math.min(W-1,L+Math.floor(180000/(B-T)));
   let right=R,bottom=B;
   if(sr<rEdge){
-   const l=Math.max(L,sr),w=rEdge-l,h=B-T,a=original.getImageData(l,T,w,h).data,b=host.getImageData(l,T,w,h).data;
+   const l=Math.max(L,sr),t=Math.max(T,st),w=rEdge-l,h=Math.min(B,sb)-t,a=original.getImageData(l,t,w,h).data,b=host.getImageData(l,t,w,h).data;
    for(let x=0;x<w;x++){
-    let open=true;for(let y=0;y<h;y++){const k=(y*w+x)*4;if(protectedAt(l+x,T+y)||!white(a,k)||!white(b,k)){open=false;break;}}
+    let open=true;for(let y=0;y<h;y++){const k=(y*w+x)*4;if(protectedAt(l+x,t+y)||!white(a,k)||!white(b,k)){open=false;break;}}
     if(!open)break;right=Math.max(right,l+x+1);
    }
   }
@@ -48,7 +48,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,startY=null,minimumSize=null}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<8||h<8||w*h>180000||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -75,7 +75,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!g||maskCanvas.width!==w||maskCanvas.height!==h)return null;
   const font=(size,style)=>(style.italic?'italic ':'')+(style.bold?'bold ':'')+size+'px '+fontFamily;
   const measure=(text,size,style)=>{g.font=font(size,style);const m=g.measureText(text);return {width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};};
-  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking});
+  const plan=planAdaptivePdfParagraph({target,sourceScopes:supports.map(up),page,area:[1,1,w-1,h-1],nominalSize,minSize:finite(minimumSize)?Math.min(nominalSize,minimumSize):Math.min(nominalSize,8),maxCharsPerLine:target.length,measure,baseStyle,styles,isVacant:q=>actualVacant(q,true),targetInkVacant:q=>actualVacant(q),current,memoizedMeasurement:true,ordinaryActualInkVacancy:selectedAuthoredBacking,ordinaryStartTop:finite(startY)?h-startY:null});
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length)return null;

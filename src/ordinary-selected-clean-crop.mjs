@@ -2,6 +2,7 @@ import {exactSelectedSourceDelta,reconcileRetainedSelectedSourceCrop} from './or
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
 import {currentSelectedLabelTarget} from './ordinary-selected-label-targets.mjs';
+import {mergeCurrentOrdinarySelectedSource} from './pdf-local-multiline-preview.mjs';
 // Exact ordinary draft-only source crop. Keep advance and unrelated paint;
 // no native output or target-paint authority is established by this receipt.
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
@@ -61,8 +62,21 @@ export async function prepareOrdinarySelectedCleanCrop({doc,section,source,editi
    // independently rasterized pixels or compare any old Chinese target.
    authored=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:flat,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
    const inkRows=authored?.current()?rows.map(r=>{const colors=r.shows.map(id=>authored.roles.find(x=>x.index===id)?.ink);return colors.length&&colors.every(c=>c&&c===colors[0])?{scope:project(r.scope),supports:r.bounds.map(project),ink:colors[0]}:null;}):[];
-   if(inkRows.length!==rows.length||inkRows.some(r=>!r)||!live()||!a.terminal())return hold('foreign-pixel');
-   delta=reconcileRetainedSelectedSourceCrop({original:old,clean:next,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...protectedPixels,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
+   if(!authored?.current()||!live()||!a.terminal())return hold('foreign-pixel');
+   if(inkRows.length===rows.length&&inkRows.every(Boolean))delta=reconcileRetainedSelectedSourceCrop({original:old,clean:next,width:w,height:h,L,T,rows:inkRows,protectedPixels:[...protectedPixels,...native.filter(r=>r.kind==='vector').map(r=>project(r.scope))]});
+   if(!delta){
+    // A genuine current selected cohort may contain mixed authored colors.
+    // Independently sample its local original through the same source
+    // renderer and use each exact SHOW removal, never reverse RGB inference.
+    const local=createCanvas(w,h),ctx=local?.getContext('2d',{willReadFrequently:true});if(!ctx||local===clean||local===before)return hold('foreign-pixel');
+    try{
+     const localTask=a.page.render({canvas:local,viewport:localViewport,background:'white'});await localTask.promise;if(!live()||!a.terminal())return hold('foreign-pixel');
+     const cropRows=rows.map(r=>{const q=project(r.scope);return [Math.max(1,q[0]-L-1),Math.max(1,q[1]-T-1),Math.min(w-1,q[2]-L+1),Math.min(h-1,q[3]-T+1)];});
+     for(let i=1;i<cropRows.length;i++)if(cropRows[i-1][3]>cropRows[i][1]){const y=Math.floor((cropRows[i-1][3]+cropRows[i][1])/2);cropRows[i-1][3]=cropRows[i][1]=y;}
+     const contains=(q,x,y)=>x+L>=q[0]&&x+L<q[2]&&y+T>=q[1]&&y+T<q[3],blocked=(x,y)=>protectedPixels.some(q=>contains(q,x,y));
+     delta=mergeCurrentOrdinarySelectedSource({mounted:old,localOriginal:ctx.getImageData(0,0,w,h).data,clean:next,host:old,width:w,height:h,supports:cropRows,blocked,foreignTextBlocked:blocked,authoredBacking:true,selectedInkAt:(x,y)=>supports.some(q=>contains(q,x,y))});
+    }finally{local.width=local.height=1;}
+   }
    if(!delta||!authored.current()||!live())return hold('foreign-pixel');
    const normalized=g.createImageData(w,h);normalized.data.set(delta.pixels);g.putImageData(normalized,0,0);next=g.getImageData(0,0,w,h).data;if(!eq(next,delta.pixels))return hold('normalized-source');
    note('retained-owner-source-current');

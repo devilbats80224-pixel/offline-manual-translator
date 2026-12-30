@@ -440,6 +440,151 @@
         "ba0a65d11d600c4c4d79cd0a26a9bc4e1ee8a7718bc1b32881c183145fff153d",
         "71360045cd60145c0c720fbd5b7a6d96f32a82a3e8154248ce34ff597d313b59"
       ]
+    },
+    {
+      "id": "shared-procedure-colon-foamtec-26",
+      "edition": "dc6fb99874c296f7c1da9aec8709c98fc355fa925f63466d8fbe76a14b5aac7b",
+      "page": 1,
+      "ordinals": [
+        14,
+        15
+      ],
+      "sourceSHA": [
+        "2e025093d2015592424b91d56b78565fb4d8d0c2d6fcc6dc3e12e9a0a541f83c",
+        "2f26b903eed7a537d2c8efa7deca192d78d9e2a8dd4a79964b6441bbd84281ea"
+      ],
+      "source": [
+        "Old Procedure:",
+        "6 HOURS, THREE TECHS, using ScotchBrite®, DI water, 150+ wipes & IPA"
+      ],
+      "targetLines": [
+        "舊版流程：6 小時、三名技術員，使用 ScotchBrite® 研磨布、去離子水、150 片以上擦拭布及異丙醇（IPA）。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "01049b60f60e1f717e399823ec9d0bae5ac062b8613dc1b3c1323b1893a4da26",
+        "a7d418624b7999b004491b389a5acbf175aa00d3726df963e34da23ab4a27a17"
+      ],
+      "priorTargets": [
+        "舊版流程：",
+        "6 小時、三名技術員，使用 ScotchBrite® 研磨布、去離子水、150 片以上擦拭布及異丙醇（IPA）。"
+      ]
+    },
+    {
+      "id": "shared-procedure-colon-foamtec-22",
+      "edition": "f0d40bf22a3232151c25116b5c7320b775e0e84d4df0f60b9272a90547036c04",
+      "page": 1,
+      "ordinals": [
+        13,
+        14
+      ],
+      "sourceSHA": [
+        "2e025093d2015592424b91d56b78565fb4d8d0c2d6fcc6dc3e12e9a0a541f83c",
+        "aefbd053fb31c52f1ac9483c5f162d7aa38b05bdb8f0d6f8f66139f5a78a5d77"
+      ],
+      "source": [
+        "Old Procedure:",
+        "> 4 hours with Scotch-Brite™ & DI water PROBLEMS: Not able to remove by-product in a timely manner and particle issues due to the use of Scotch-Brite™"
+      ],
+      "targetLines": [
+        "舊版流程：使用 Scotch-Brite™ 與去離子水，作業時間 > 4 hours（小時）。問題：無法及時清除製程副產物，而且使用 Scotch-Brite™ 會造成微粒問題。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "01049b60f60e1f717e399823ec9d0bae5ac062b8613dc1b3c1323b1893a4da26",
+        "f3cfdc908af1b2e962a6efa2ac9a8a766d8f33e92b279638b4e44c3ad6989bca"
+      ],
+      "priorTargets": [
+        "舊版流程：",
+        "使用 Scotch-Brite™ 與去離子水，作業時間 > 4 hours（小時）。問題：無法及時清除製程副產物，而且使用 Scotch-Brite™ 會造成微粒問題。"
+      ]
+    },
+    {
+      "id": "reticle-contiguous-numbered-step-9",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 5,
+      "ordinals": [
+        9,
+        10
+      ],
+      "sourceSHA": [
+        "139b4ae5ca15679e319d2c1d1577b7f266e500dd024939e6a8ce500830033295",
+        "4967ab873f2ab3672e545a40531ee1ad7cf55a4f0e2c92248b9b4f7750f7354e"
+      ],
+      "source": [
+        "6.2.2 Remove the box by lifting straight up 2 cm, tilting the front up and moving it away",
+        "from the stepper at a 45 degree angle. Always support the reticle box on the bottom to prevent reticles from falling out."
+      ],
+      "targetLines": [
+        "6.2.2 將光罩盒垂直向上提起 2 cm，讓前端向上傾斜，以 45 degree 的角度移離步進式曝光機。務必托住光罩盒底部，避免光罩掉出。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "79575d21763d19a369543f9b3d3ec7afbfe0bb69f1dd02433d06671029178035",
+        "f8a2a84fe7da2c7d87a08cdf8c1b5f1b8b50e9edd34d144f15fbca274b0bfa21"
+      ],
+      "priorTargets": [
+        "6.2.2 將光罩盒垂直提高 2 cm，讓前端向上傾斜，再",
+        "以 45 degree 的角度移離步進式曝光機。務必托住光罩盒底部，避免光罩掉出。"
+      ]
+    },
+    {
+      "id": "reticle-contiguous-numbered-step-11",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 5,
+      "ordinals": [
+        11,
+        12
+      ],
+      "sourceSHA": [
+        "ea399dfff4ce8ac88392cefe264f7739f2cf51badf11369e0c80e36367b1ec68",
+        "e93627ed941edfb33fe505e218b7ae4d7ae1d9c5a1118d5788c3e6c03d9f0a56"
+      ],
+      "source": [
+        "6.2.3 Carefully open the reticle box. The clear top is released from the base by sliding",
+        "the 4 clamps underneath the base. Load the reticles chrome side down with the pre- alignment stars facing out. Never touch the surface of a reticle. Close the reticle box and make sure it is secured before lifting. Do not remove the Combi Reticle from the top slot. The bar that holds the reticles in place must be in the down position or an error will result."
+      ],
+      "targetLines": [
+        "6.2.3 小心開啟光罩盒。滑動底座下方的 4 個夾具，將透明上蓋與底座分離。裝入光罩時，鉻膜面朝下，預對準星形標記朝外。切勿觸碰光罩表面。提起光罩盒前，必須關閉光罩盒並確認固定。不得從最上層槽位取出 Combi 光罩。固定光罩的桿件必須處於下方位置，否則會發生錯誤。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "fada04f85bf9725791833d4e5c63c1b9724fcc32bb92c28ab43f62275a4e074a",
+        "a71c7e9dd63d914da6b749e2865424580a7f50a66cb9c9ee1375898a1f4c4d8f"
+      ],
+      "priorTargets": [
+        "6.2.3 小心開啟光罩盒。藉由滑動夾具將透明上蓋與底座分離：",
+        "底座下方的 4 個夾具。裝入光罩時，鉻膜面朝下，預對準星形標記朝外。切勿觸碰光罩表面。關閉光罩盒並確認固定後才可提起。不得從最上層槽位取出 Combi 光罩。固定光罩的桿件必須處於下方位置，否則會發生錯誤。"
+      ]
+    },
+    {
+      "id": "reticle-contiguous-numbered-step-15",
+      "edition": "311eb23235d25c57912cfc20ee2da7ae811d9ce074e8abdb2bb16e2fa25973d9",
+      "page": 5,
+      "ordinals": [
+        15,
+        16
+      ],
+      "sourceSHA": [
+        "8a1672a2a6dfd5cbf3d8f0fd6ee2c1e55f73db414b76153656805d9050d40aa5",
+        "e57e2d007042c47f2c89fb5b22953600764a6caf4abfef058713e4957e3f5b69"
+      ],
+      "source": [
+        "6.2.6 If your reticles do not have bar codes, use the Specify button to enter reticle IDs",
+        "and then the Apply button to confirm. This will have to be done each time the reticles are loaded into the machine."
+      ],
+      "targetLines": [
+        "6.2.6 若光罩沒有條碼，使用指定（Specify）按鈕輸入光罩 ID，再按套用（Apply）按鈕確認。每次將光罩裝入機台時都必須執行此步驟。"
+      ],
+      "layout": "grouped-paragraph",
+      "priorTargetSHA": [
+        "5cf47c82b33062355f29a934bf9e34d9afc029e568054f1434f8be50b02ddee9",
+        "29547b95db68f794169bda4adaef149cd6f321794f6d497def58f04fd785f647"
+      ],
+      "priorTargets": [
+        "6.2.6 若你的光罩不具備條碼，使用 指定（Specify） 按鈕輸入光罩 ID，",
+        "再按 套用（Apply） 按鈕確認。每次將光罩裝入機台時都必須執行此步驟。"
+      ]
     }
   ]
 }

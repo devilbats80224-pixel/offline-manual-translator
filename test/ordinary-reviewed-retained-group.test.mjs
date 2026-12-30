@@ -16,6 +16,13 @@ import {projectRequiredTerminology} from '../src/required-chamber-terminology.mj
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
 test('actual LAM 9600 final spare parts wipe retains the one material-action relation and printed model/SKU order',()=>{
  const row=packs.find(x=>x.id==='foamtec-32').body[5],source=row.lines[5],old=row.result[5],terms=parseGlossary(glossarySeed),target=projectRequiredTerminology(source,old,terms,{retainHeldReading:true});
- assert.notEqual(target,old);assert.match(target,/LAM 9600 金屬蝕刻腔室的備用零件，用額外以 IPA 沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭乾淨/u);assert.equal(printedNumericInvariant(source,target).exact,true);
- assert.equal(projectRequiredTerminology(source+' while dry',old,terms),old);
+ assert.notEqual(target,old);assert.match(target,/LAM 9600 金屬蝕刻腔室的備用零件，用額外以\s*異丙醇（IPA）\s*沾濕的 HT5790S MiraWIPES® 高纖無塵布擦拭乾淨/u);assert.equal(printedNumericInvariant(source,target).exact,true);
+ assert.equal(projectRequiredTerminology(source+' while dry',old,terms),old.replace(' IPA ',' 異丙醇（IPA） '));
+});
+
+test('existing exact reconstructed native whole groups include actual Fo10 two-member final wipe without approving either fragment alone',()=>{
+ const p=packs.find(x=>x.id==='foamtec-10'),page=7,raw=p.body[page-1],section={p:page,units:raw.lines.map(orig=>({orig,text:orig}))},sections=Array.from({length:p.pages},(_,i)=>i+1===page?section:{p:i+1}),doc={fileDigest:p.rawSHA,sections},body={...raw,result:raw.result.slice(),unresolved:raw.unresolved.slice()},terms=parseGlossary(glossarySeed),args={doc,section,body,terms,current:()=>true};
+ const group=readOrdinaryReviewedRetainedGroupClaims(args).find(g=>JSON.stringify(g.ordinals)==='[6,7]');assert.ok(group?.current());assert.equal(group.source.join(' '),raw.lines[6]+' '+raw.lines[7]);assert.match(group.targetLines.join(''),/重點清潔未使用 UltraSOLV® 泡棉擦拭片/u);assert.equal(group.paintAuthority,false);
+ assert.equal(readOrdinaryReviewedRetainedGroupClaims({...args,installedGroups:[{ordinals:[7]}]}).length,0);
+ section.units[7].orig=section.units[7].text='Wrong fragment';assert.equal(group.current(),false);
 });

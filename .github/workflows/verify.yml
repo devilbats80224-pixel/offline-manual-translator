@@ -2080,6 +2080,22 @@ jobs:
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
+      - name: Actual ordinary neighboring consumable group with natural readable wrapping
+        if: matrix.lane == 'raster-foam22-ordinary'
+        timeout-minutes: 3
+        env:
+          ORDINARY_CURRENT_FOOTER_FIXTURES: fixed-public-fixtures/fixtures
+        run: |
+          set -euo pipefail
+          {
+            node test/ordinary-natural-selected-fo22.mjs fixed-public-fixtures/fixtures/foamtec-22.pdf &&
+            node --test test/ordinary-shared-procedure-colon-source.mjs test/ordinary-current-footer-roles.test.mjs test/rit-reticle-whole-source-role.test.mjs
+          } 2>&1 | tee "$RUNNER_TEMP/ordinary-natural-fo22.log" || {
+            printf '### Ordinary natural source cohort regression failed\nExpected: two exact translated names and printed specifications at authored readable size, first wraps into natural lines, second remains below, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -50 "$RUNNER_TEMP/ordinary-natural-fo22.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
       - name: Actual ordinary or authenticated SOP body, Save and reopen
         if: "!startsWith(matrix.lane, 'novel-novellus-')"
         env:

@@ -6,7 +6,7 @@ import {nativeOwnedPrimaryLineIndicesForDocument,readNativeOwnedMultilineLineInd
 import {acquireAdaptivePreviewSourcePage,currentOrdinaryVisualOperatorScene} from './adaptive-preview-source-session.mjs';
 import {captureOrdinaryVisualLogicalSourceTranscript} from './pdf-native-scoped-omission.mjs';
 import {matchBoundedNativeLineShows,matchOwnedShiftedNativeLineShows,matchOwnedAlignedMixedRunShows} from './native-recovered-line-matching.mjs';
-import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
+import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
 import localCatalogue from './public-local-native-group-reading.json' with {type:'json'};
@@ -30,7 +30,7 @@ function currentLocalCompleteSupplementGroups({doc,section,body,terms,current,bl
    const reviewed=g.id?.startsWith('reviewed-retained-ordinary-')===true;if(reviewed&&!isOrdinaryReviewedRetainedGroupClaim(g))continue;
    const local=readExactLocalNativeGroup(g,{edition:doc.fileDigest,page:section.p,lines:body.lines,current:()=>current()===true&&(!reviewed||g.current())});
    if(!local?.current()||sourceHasUserKey(whole,terms)||!Array.isArray(g.priorTargetSHA)||g.priorTargetSHA.length!==ids.length||!Array.isArray(g.priorTargets)||g.priorTargets.length!==ids.length||g.priorTargets.some((t,i)=>typeof t!=='string'||sha(t)!==g.priorTargetSHA[i])||units.some((u,i)=>!u||blocked(u)||u.text!==sources[i]||sources[i]!==g.source[i]))continue;
-   const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms))):values[i][0]===values[i][2]&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)));
+   const values=ids.map(n=>[body.result[n],body.unresolved[n],section.units[n].tr]),allowed=(n,i)=>body.lines[n]===sources[i]&&(values[i][1]===true?values[i][2]===null&&(values[i][0]===sources[i]||reviewed&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms))):(values[i][0]===values[i][2]||reviewed&&values[i][2]===null)&&(sha(values[i][0])===g.priorTargetSHA[i]||values[i][0]===projectRequiredTerminology(sources[i],g.priorTargets[i],terms)));
    if(!ids.every(allowed))continue;
    const receipts=ids.map(n=>memberships.get(n)),owners=receipts.map((r,i)=>readNativeOwnedMultilineLineIndicesAndOwner(r,{doc,page:section.p,ordinal:ids[i]})?.owner);
    if(owners.some((o,i)=>!o||o.sourceSHA!==sha(sources[i])||!same(o,census.rows[ids[i]])))continue;
@@ -122,7 +122,12 @@ function localPhysicalRows(rows,raw){
   const out=[];
   for(const q of rows){
    const prior=out.at(-1),b=q.b,a=prior?.b,first=q.indices[0],last=prior?.indices.at(-1);
-   const sameBaseline=a&&Math.abs(a.y-b.y)<.025&&Math.abs(a.h-b.h)<.025&&a.x+a.w<=b.x+.025&&last<first;
+   // A raised trademark increases the extractor's *row* height even
+   // though both adjacent source owners start on the same authored
+   // baseline and font scale. Use their genuine raw start glyphs, not
+   // inflated aggregate height, to establish the shared native row.
+   const ra=raw[prior?.indices[0]],rb=raw[first],sameRawBaseline=ra&&rb&&Array.isArray(ra.transform)&&Array.isArray(rb.transform)&&ra.transform.slice(0,4).every((v,i)=>v===rb.transform[i])&&Math.abs(ra.transform[5]-rb.transform[5])<.025&&ra.fontName===rb.fontName;
+   const sameBaseline=a&&Math.abs(a.y-b.y)<.025&&(Math.abs(a.h-b.h)<.025||sameRawBaseline)&&a.x+a.w<=b.x+.025&&last<first;
    const gap=sameBaseline&&raw[last]?.hasEOL!==true&&raw.slice(last+1,first).every(r=>typeof r?.str==='string'&&!normal(r.str));
    if(!gap){out.push({b,indices:q.indices.slice(),joined:false});continue;}
    const merged={...a,text:a.text+' '+b.text,orig:a.orig+' '+b.orig,w:b.x+b.w-a.x,h:Math.max(a.h,b.h)};
@@ -185,7 +190,7 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const actualRows=local?localPhysicalRows(physical,a.raw.items):physical;if(!actualRows)return null;
   for(const {b,indices,joined} of actualRows){
     let scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88],refusal,detail,matched=matchBoundedNativeLineShows(trace.out,scope,b.text,{microIdentity:true,onRefusal:(x,y)=>{refusal=x;detail=y;}});
-    if(!joined&&matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
+    if(matched?.length===0&&refusal==='m7'&&detail==='n10'){const shifted=matchOwnedShiftedNativeLineShows(trace.out,scope,b,a.raw.items,indices)??matchOwnedAlignedMixedRunShows(trace.out,scope,b,a.raw.items,indices);if(shifted){scope=shifted.scope;matched=shifted.matches;}}
     if(matched?.length!==1){return null;}
     rows.push(Object.freeze({scope:freeze(scope),original:b.text,indices:freeze(indices),shows:freeze(matched[0].map(k=>trace.out[k].i)),h:b.h,y:b.y}));
   }
@@ -194,7 +199,9 @@ export async function prepareOrdinaryCompleteSupplementSource({doc,section,body,
   const first=authored?.roles[0];if(!first||authored.roles.length!==chosen.length||authored.roles.some((r,i)=>r.index!==chosen[i])||!authored.current())return null;
   const uniform=authored.roles.every(r=>r.ink===first.ink&&r.bold===first.bold&&r.italic===first.italic);
   const rolePlan=local?exactLocalLiteralRolePlan(whole,target,authored.roles):null;
-  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??rolePlan):null;
+  const flexible=local&&!uniform?readOrdinaryFlexibleAuthoredSpans({source:whole,target,roleProof:authored}):null;
+  const flexiblePlan=flexible?.current()&&Array.isArray(flexible.spans)?Object.freeze({baseStyle:flexible.baseStyle,styles:flexible.spans}):null;
+  const stylePlan=uniform?Object.freeze({baseStyle:Object.freeze({ink:first.ink,bold:first.bold,italic:first.italic}),styles:Object.freeze([])}):local?(exactLocalHeadingStylePlan(whole,target,authored.roles)??rolePlan??flexiblePlan):null;
   if(!stylePlan||!authored.current()){return null;}
   const live=()=>{try{return valid=Boolean(logicalCurrent()&&a.current()&&memberships.every(m=>m.current())&&authored.current());}catch{return valid=false;}};
   const token=Object.freeze({}),data=Object.freeze({token,members,rows:freeze(rows),source:whole,sourceSHA,target,memberTargets:null,selectedRawIndices:freeze(selected),selectedShows:freeze(chosen),stylePlan,exactLocalVisual:Boolean(localProof),distinctTargetLines:["separate-physical-rows","separate-physical-segments"].includes(localProof?.layout)&&localProof.targetLines.join("")===target&&localProof.targetLines.length===rows.length?localProof.targetLines:null,authoredInkPolicy:null,current:live,mountedLogicalCurrent:logicalCurrent,sourceOnly:true,paintAuthority:false,saveAuthority:false});

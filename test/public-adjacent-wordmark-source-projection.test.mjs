@@ -21,6 +21,20 @@ test('same authenticated existing source artwork propagates to distinct document
  for(const id of ['foamtec-23','foamtec-28','foamtec-34','foamtec-01','foamtec-06','foamtec-07','foamtec-17','foamtec-19','foamtec-21','foamtec-22']){const v=fixture(id),at=v.section.lines.indexOf('Foamtec'),q=reading.projectKnownAdjacentWordmarkReading(v);assert.notEqual(q,v.section,id);assert.equal(q.result[at],'豐美國際',id);}
 });
 
+test('actual Fo22 exact pre-wordmark sibling claim does not suppress the independently known logo',()=>{
+ const v=fixture('foamtec-22'),claim={i:0,owner:'bc8acbc30e2c4c55b0ced292d88a2262b1894017f51e4adb5fbff940ab891e18',box:[409.4530595482546,101.69414634146341,470.03581108829565,109.55443902439025]};
+ v.section.publicImageSourceReadings=[claim];v.section.imageReview.graphicSourceUnknown=0;
+ const old=structuredClone(v.section),q=reading.projectKnownAdjacentWordmarkReading(v);
+ assert.notEqual(q,v.section);assert.deepEqual(q.lines,['4", Flexible Medium Tip','Foamtec International','Wilshire Contamination Control Division','cleaning critical surfaces']);
+ assert.deepEqual(q.result,['4" 可彎曲中型棉棒頭','豐美國際','Wilshire 污染管制部','清潔關鍵表面']);
+ assert.deepEqual(q.publicImageSourceReadings,[claim]);assert.equal(q.imageReview.graphicSourceUnknown,0);assert.deepEqual(v.section,old);
+ for(const change of [x=>x.i=1,x=>x.owner='0'.repeat(64),x=>x.box[0]++]){
+  const k=fixture('foamtec-22');k.section.publicImageSourceReadings=[structuredClone(claim)];
+  change(k.section.publicImageSourceReadings[0]);assert.equal(reading.projectKnownAdjacentWordmarkReading(k),k.section);
+ }
+ const moved=fixture('foamtec-22');moved.section.publicImageSourceReadings=[structuredClone(claim)];moved.named[1].operatorIndex++;assert.equal(reading.projectKnownAdjacentWordmarkReading(moved),moved.section);
+ const edited=fixture('foamtec-22');edited.section.publicImageSourceReadings=[structuredClone(claim)];edited.section.result[0]='不同值';assert.equal(reading.projectKnownAdjacentWordmarkReading(edited),edited.section);
+});
 test('actual restore projects known logo only after current image override reconciliation, before publishing and binding',async()=>{
  const {readFile}=await import('node:fs/promises'),app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8');
  const start=app.indexOf('const images=await Promise.all(prior.images.map'),end=app.indexOf('publishLazyPreparedDraftRows(j,plans,images,priorPrepared)',start),part=app.slice(start,end);

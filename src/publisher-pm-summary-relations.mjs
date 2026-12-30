@@ -46,6 +46,12 @@ function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY
 export function readPublisherPmSummaryRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ // A printed bullet wraps the material/component compound onto the next
+ // physical row. Preserve its order and translate both halves only when
+ // the exact neighboring material and component are independently present.
+ const graphite='• FOLLOW APPLICATION NOTE FOR CLEANING OF GRAPHITE';
+ if(t===graphite&&ctx.next==='ELECTRODE')return '• 依照應用說明清潔石墨';
+ if(t==='ELECTRODE'&&ctx.prev===graphite)return '電極。';
  // Complete PM evaluation recommendation repeated in independently reviewed
  // maintenance editions. The preceding original cleaning note establishes
  // preventive-maintenance (not project-management) context. Preserve the

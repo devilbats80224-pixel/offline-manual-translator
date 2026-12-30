@@ -2,6 +2,7 @@ import catalogue from './public-embedded-image-draft-catalog.json' with {type:'j
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 import {adjacentProductLabelReading} from './reviewed-adjacent-product-label.mjs';
 import {adjacentWordmarkRows} from './reviewed-adjacent-wordmark.mjs';
+import {publicImageReadingCatalog} from './public-technical-image-reading-catalog.mjs';
 import {readReceipt} from './workspace.mjs';
 import {prepareGraphicDraftPreviewWithReason,bindGraphicDraftPreview} from './graphic-draft-preview.mjs';
 const isSHA=s=>typeof s==='string'&&/^[a-f0-9]{64}$/u.test(s);
@@ -98,10 +99,10 @@ function projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,pri
 
 export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,current}={}){
  try{
-  if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageSourceReadings?.length||section.publicImageOcrObservations?.length)return section;
+  if(!current?.()||!Array.isArray(section?.lines)||!Array.isArray(section.result)||!Array.isArray(section.unresolved)||section.labelBoxes?.length||section.imageAnchor||section.publicImageOcrObservations?.length)return section;
   const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),named=doc?.namedRasterOwnersAt?.(page),raster=doc?.rasterAt?.(page);
   if(!prior?.current()||!r||!Array.isArray(named)||!Array.isArray(raster)||r.rotation!==0)return section;
-  if(r.additionalWordmarkSource)return projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
+  if(r.additionalWordmarkSource)return section.publicImageSourceReadings?.length?section:projectAdditionalReviewedWordmark({doc,page,bytes,section,current,r,prior,named,raster})??section;
   const logos=r.sourceOwners.filter(o=>knownLogoOwners.has(o.key));
   if(logos.length!==1)return section;
   const owner=logos[0],size=owner.key.match(/^rgba:(\d+)x(\d+):/u);
@@ -109,6 +110,24 @@ export function projectKnownAdjacentWordmarkReading({doc,page,bytes,section,curr
   const quartet=['Foamtec','International','Wilshire Contamination Control Division','cleaning critical surfaces'];
   const at=section.lines.findIndex((s,i)=>quartet.every((x,k)=>section.lines[i+k]===x));
   if(at<0||quartet.some(s=>section.lines.filter(x=>x===s).length!==1)||r.section.lines.length!==section.lines.length||r.section.lines.some((s,i)=>s!==section.lines[i])||section.result.length!==section.lines.length||section.unresolved.length!==section.lines.length||quartet.some((_,k)=>section.unresolved[at+k]!==false||r.section.unresolved[at+k]!==false||section.result[at+k]!==r.section.result[at+k]))return section;
+  // A verified sibling image source reading before the quartet keeps its
+  // original ordinal when the split logo rows become one complete phrase.
+  // Recheck the exact independent source claim, current roster and target;
+  // do not move an existing claim, infer a new source, or borrow the logo.
+  const siblingClaims=section.publicImageSourceReadings??[];
+  if(!Array.isArray(siblingClaims))return section;
+  const seen=new Set();
+  for(const row of siblingClaims){
+   const i=row?.i;
+   if(!Number.isSafeInteger(i)||i<0||i>=at||seen.has(i)||section.unresolved[i]!==false||r.section.unresolved[i]!==false||section.result[i]!==r.section.result[i])return section;
+   const claims=publicImageReadingCatalog.filter(c=>c.edition===doc.fileDigest&&c.page===page&&c.rotation===r.rotation&&c.rgbaSHA===row.owner&&c.source===section.lines[i]&&c.target===section.result[i]&&sameBox(c.sourceReadingBox,row.box));
+   if(claims.length!==1)return section;
+   const c=claims[0],key='rgba:'+c.width+'x'+c.height+':'+c.rgbaSHA;
+   const siblings=r.sourceOwners.filter(o=>o!==owner&&o.operatorIndex===c.operatorIndex&&o.key===key&&sameBox(o.box,c.anchor));
+   if(siblings.length!==1||named.filter(q=>q.operatorIndex===c.operatorIndex&&q.width===c.width&&q.height===c.height&&sameBox(q.anchor,c.anchor)).length!==1||raster.filter(b=>sameBox(b,c.anchor)).length!==1)return section;
+   const a=c.anchor,b=owner.box;if(Math.min(a[2],b[2])>Math.max(a[0],b[0])&&Math.min(a[3],b[3])>Math.max(a[1],b[1]))return section;
+   seen.add(i);
+  }
   if(!prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
   const replace=(a,b)=>[...a.slice(0,at),...b,...a.slice(at+4)],lines=replace(section.lines,adjacentWordmarkRows.map(x=>x.source)),result=replace(section.result,adjacentWordmarkRows.map(x=>x.translation)),unresolved=replace(section.unresolved,[false,false,false]);
   const imageReview=section.imageReview?{...section.imageReview,labels:lines.length,unplaced:Math.min(lines.length,(section.imageReview.unplaced??0)+1)}:section.imageReview;
@@ -134,6 +153,20 @@ export function projectKnownAdjacentProductReading({doc,page,bytes,section,curre
   if(owners.length!==1)return section;
   const owner=owners[0],record=adjacentProductLabelReading(owner.key);
   if(raster.filter(b=>sameBox(b,owner.box)).length!==1||named.filter(q=>q.operatorIndex===owner.operatorIndex&&q.width===record.width&&q.height===record.height&&sameBox(q.anchor,owner.box)).length!==1)return section;
+  if(record.appendObserved===true){
+   // Independent original product owner had no corresponding old OCR
+   // rows. Only append the separately read headings to the unedited
+   // exact preceding wordmark projection, never a guessed missing row.
+   const old=r.section,review=section.imageReview;
+   if(!projected||projected.at!==0||old.lines.length!==4||old.lines.some((line,i)=>line!==['Foamtec','International','Wilshire Contamination Control Division','cleaning critical surfaces'][i])||
+    section.lines.length!==adjacentWordmarkRows.length||!adjacentWordmarkRows.every((v,i)=>section.lines[i]===v.source&&section.result[i]===v.translation&&section.unresolved[i]===false)||
+    !review||review.labels!==section.lines.length||review.graphicSourceUnknown!==old.imageReview?.graphicSourceUnknown||review.graphicSourceUnknown<1||
+    !prior.current()||doc.namedRasterOwnersAt?.(page)!==named||doc.rasterAt?.(page)!==raster)return section;
+   const lines=[...section.lines,...record.rows.map(x=>x.source)],result=[...section.result,...record.rows.map(x=>x.translation)],unresolved=[...section.unresolved,...record.rows.map(()=>false)];
+   const output={...section,lines,result,unresolved,imageReview:{...review,labels:lines.length,unplaced:(review.unplaced??0)+record.rows.length}};
+   adjacentProjectionOrdinals.set(output,{...projected,lines:lines.slice()});
+   return output;
+  }
   const at=r.section.lines.findIndex((s,i)=>record.old.every((x,k)=>r.section.lines[i+k]===x));
   if(at<0||record.old.some(s=>r.section.lines.filter(x=>x===s).length!==1)||projected&&at<projected.at+4&&at+record.old.length>projected.at)return section;
   const offset=projected&&at>=projected.at+4?-1:0,j=at+offset;
@@ -152,19 +185,44 @@ export function projectKnownAdjacentProductReading({doc,page,bytes,section,curre
 const sourceRect=(b,a)=>{if(!Array.isArray(b)||b.length!==4||!b.every(Number.isFinite)||b[2]<=0||b[3]<=0||!Number.isSafeInteger(a.width)||!Number.isSafeInteger(a.height)||a.width<1||a.height<1||b[0]<-1/a.width||b[1]<-1/a.height||b[0]+b[2]>1+1/a.width||b[1]+b[3]>1+1/a.height)return null;const x=Math.max(0,b[0]),y=Math.max(0,b[1]),w=Math.min(1,b[0]+b[2])-x,h=Math.min(1,b[1]+b[3])-y;return w>0&&h>0?[x,y,w,h]:null;};
 let assets;
 const assetAt=key=>{assets??=new Map(catalogue.assets.map(a=>[a.key,a]));return assets.get(key);};
+// These three exact original raster readings were independently observed:
+// Fo01 product package UltraSOLV, and the Yale institution/application
+// wordmarks. They are preserved original literals, not OCR painting or
+// any generic rule for English products, identifiers, or instructions.
+const verifiedGraphicLiteralRows=new Map([
+ ['rgba:451x424:ea9b932d7a11bc71208905422cc74308120965fe3968a79678f7bb484c7aef59',Object.freeze({source:'UltraSOLV',sha:'f0cf96e889807a211c66c9e6180e9ae2d43f83e0d5fd611b39a8fb676acfc543'})],
+ ['rgba:60x60:66150b66afd456b71d5e8feb9ce28cfc5a23658e4b016433965c31ebd4155e9b',Object.freeze({source:'Yale',sha:'c31bc980f6615e28c8c49509d2ecb434852af9e85882e70d21ae3eba26429eb2'})],
+ ['rgba:106x125:11671d4f4b27b14456290ea5ad3d3b82de2005671e43439283c4d2dd5cc8ee01',Object.freeze({source:'Profiler 9.0',sha:'7517f3b1b3e869cd724261b170ed156fb52234f77c0f1d8784226d55086da51c'})]
+]);
+const currentPrintedGraphicLiterals=new WeakMap();
+export function hasCurrentBundledPrintedImageLiteral(section,{edition,page,index,source,target}={}){
+ try{
+  const proof=currentPrintedGraphicLiterals.get(section),row=proof?.rows.get(index);
+  return !!row&&proof.edition===edition&&proof.page===page&&row.source===source&&source===target&&section.lines[index]===source&&section.result[index]===target&&section.unresolved[index]===false&&proof.current()&&row.current();
+ }catch{return false;}
+}
 export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,maintenance}={}){
  try{
+  if(section&&typeof section==='object')currentPrintedGraphicLiterals.delete(section);
   const prior=readBundledEmbeddedImageDraftPage({doc,page,bytes,current,allowUnmatched:true}),r=lookup(doc?.fileDigest,page),source=doc?.sections?.[page-1];
   if(!prior?.current()||!r||r.rotation!==0||!section||section.imageAnchor||section.labelBoxes?.length||section.publicImageSourceReadings?.length||!Array.isArray(section.unresolved)||!Array.isArray(section.lines)||!Array.isArray(section.result))return false;
   const named=doc.namedRasterOwnersAt?.(page),raster=doc.rasterAt?.(page);
   if(!Array.isArray(named)||!Array.isArray(raster)||!named.length)return false;
   const live=()=>prior.current()&&doc.sections[page-1]===source&&doc.namedRasterOwnersAt?.(page)===named&&doc.rasterAt?.(page)===raster&&current()===true;
-  const items=[];
+  const items=[],literalRows=new Map();
   for(const o of r.sourceOwners){
    const a=assetAt(o.key),m=o.matrix;
    if(!a||o.sub!==null||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite)||m[0]<=0||m[3]<=0||Math.abs(m[1])+Math.abs(m[2])>=1e-7||!sameBox(o.box,[m[4],m[5],m[4]+m[0],m[5]+m[3]])||!Array.isArray(a.rows)||!a.rows.length||a.rows.some(q=>!sourceRect(q.box,a)))continue;
    const actual=named.filter(q=>q.operatorIndex===o.operatorIndex&&q.width===a.width&&q.height===a.height&&sameBox(q.anchor,o.box));
    if(actual.length!==1||raster.filter(b=>sameBox(b,o.box)).length!==1)continue;
+   const literal=verifiedGraphicLiteralRows.get(o.key);
+   if(literal&&r.sourceOwners.filter(x=>x.key===o.key).length===1){
+    const q=a.rows.filter(x=>x.status==='literal'&&x.source===literal.source&&x.target===literal.source&&x.sourceSHA===literal.sha&&x.targetSHA===literal.sha&&(!x.visualSource||x.visualSource===x.source)&&x.confidence===1);
+    const indices=r.section.lines.flatMap((v,i)=>v===literal.source&&r.section.result[i]===v&&r.section.unresolved[i]===false?[i]:[]);
+    const i=indices[0];let ownerValid=true;const currentOwner=()=>ownerValid=ownerValid&&live()&&named.filter(x=>x.operatorIndex===o.operatorIndex&&x.width===a.width&&x.height===a.height&&sameBox(x.anchor,o.box)).length===1&&raster.filter(b=>sameBox(b,o.box)).length===1;
+    if(q.length===1&&indices.length===1&&section.lines.filter(x=>x===literal.source).length===1&&section.lines[i]===literal.source&&section.result[i]===literal.source&&section.unresolved[i]===false&&currentOwner())literalRows.set(i,{source:literal.source,current:currentOwner});
+   }
+
    const labels=a.rows.map(q=>{const [x,y,w,h]=sourceRect(q.box,a),b=[m[4]+x*m[0],m[5]+(1-y-h)*m[3],m[4]+(x+w)*m[0],m[5]+(1-y)*m[3]];const words=Array.isArray(q.wordBoxes)?q.wordBoxes.map(z=>sourceRect(z,a)).map(z=>z&&[z[0],z[1],z[0]+z[2],z[1]+z[3]]):null;const sourceWordRects=words?.length&&words.every(z=>z&&z[0]>=x&&z[1]>=y&&z[2]<=x+w&&z[3]<=y+h)?Object.freeze(words.map(z=>Object.freeze(z))):undefined;return Object.freeze({kind:'label',text:q.visualSource??q.source,confidence:q.confidence*100,box:Object.freeze(b),figure:Object.freeze(o.box.slice()),rect:Object.freeze({x,y,w,h}),...(sourceWordRects?{sourceWordRects}:{})});});
    for(const [index,q] of a.rows.entries()){
     const sourceText=q.visualSource??q.source;
@@ -188,6 +246,7 @@ export function bindBundledEmbeddedImagePreview({doc,page,bytes,section,current,
     if(res.token)items.push(res.token);
    }
   }
+  if(literalRows.size&&live())currentPrintedGraphicLiterals.set(section,{edition:doc.fileDigest,page,rows:literalRows,current:live});
   return items.length>0&&live()&&bindGraphicDraftPreview(section,items);
  }catch{return false;}
 }

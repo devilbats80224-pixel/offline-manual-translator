@@ -1,3 +1,4 @@
+import {conditionalAbsentPrintedBarcode} from './conditional-printed-barcode.mjs';
 import {maintenanceRoleMeaningContradiction} from './maintenance-role-terms.mjs';
 // Common exact operational polarity, direction, conditions and printed brand-order
 // checks for independently scoped whole-source readings. No authority or provider.
@@ -435,11 +436,11 @@ export function conditionScreen(source,target){
  const fit=[...source.matchAll(physicalFitInability)].length,inability=[...source.matchAll(/\bnot\s+able\s+to\b/giu)].length+ceased,aliases=inability+fit?[...target.matchAll(/未能|不能/gu)].length:0;
  if(fit&&[...target.matchAll(/(?:無法|未能|不能)[ \t]*(?:進入|穿過|放入|置入|裝入|嵌入)/gu)].length<fit)return false;
  if(inability+fit&&[...target.matchAll(/無法|未能|不能/gu)].length<inability+fit)return false;
- const preference=conditionalNoVariationPreference(source,target);if(preference<0)return false;
+ const preference=conditionalNoVariationPreference(source,target),absentBarcode=conditionalAbsentPrintedBarcode(source,target);if(preference<0||absentBarcode<0)return false;
  const noConditioning=exactNoRecoveryConditioning(source,target);if(noConditioning<0)return false;
  const eliminatedUse=exactEliminatedMaterialUse(source,target);if(eliminatedUse<0)return false;
  const natural=naturalMaintenanceConditions(source,target),exactNatural=exactNaturalOperationalRoles(source,target),orientation=automaticOrientationOptionalRole(source,target),inactive=inactiveEquipmentCondition(source,target),unreachable=passiveReachability(source,target);if(natural.invalid||exactNatural.invalid||orientation.count<0||inactive<0||unreachable<0)return false;
- const sourceCount=operationalPolarity(source,false)+fit+ceased-preference+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
+ const sourceCount=operationalPolarity(source,false)+fit+ceased-preference-absentBarcode+noConditioning+eliminatedUse+natural.polarity+inactive+unreachable+exactNatural.polarity,targetCount=operationalPolarity(target,true)+aliases+orientation.alias;
  const completedWhen=Math.max(completedWhenAfterCondition(source,target)+completedUiWhenCondition(source,target),exactCompletedOperationPrefix(source,target))+exactParallelTwistPull(source,target);
  const markerWidth=necessaryMarkerWidthCondition(source,target);
  // The exact marker-width role was already separately specified. A generic
@@ -449,7 +450,7 @@ export function conditionScreen(source,target){
  if(markerWidthPresent&&!markerWidth)return false;
  const necessaryWidth=Math.max(markerWidth,exactOptionalIfAliasCount(source,target));
  const inquiryIf=verificationQuestionIfCount(source,target)+operationalChoiceIfCount(source,target);
- const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional:0))&&
+ const otherExact=JSON.stringify(directionRoles(source,false))===JSON.stringify(directionRoles(target,true))&&conditions.every(([en,zh],i)=>[...source.matchAll(en)].length-(i===conditions.length-1?preference+orientation.count+absentBarcode:0)-(i===6?Math.max(completedWhen,natural.temporal,exactNatural.temporal):0)<=[...target.matchAll(zh)].length+(i===0?exactSequentialBeforeCount(source,target)+exactNatural.before:i===1?exactNatural.after:i===2?exactNegativeUntilBeforeCount(source,target):i===5?necessaryWidth+inquiryIf+natural.conditional+exactNatural.conditional:0))&&
  !(/\bbefore\b/iu.test(source)&&!/\bafter\b/iu.test(source)&&/之後|以後/u.test(target))&&
  !(/\bafter\b/iu.test(source)&&!/\bbefore\b/iu.test(source)&&/之前|以前/u.test(target));
  if(!otherExact)return false;

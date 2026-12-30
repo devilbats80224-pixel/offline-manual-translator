@@ -11,8 +11,8 @@ function exactCurrentAfter(p,a){
  const q=readRetainedSearchablePage(p,a.page);assert.equal(q.record.priorArchiveProofSHA,c.priorArchiveProofSHA);assert.equal(q.record.afterSHA,c.afterSHA);assert.equal(c.productMountedAfterCorrection,false);
  return c.afterSHA;
 }
-const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5,7],'foamtec-15':[1,4],'foamtec-17':[3],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14]};
-test('all 27 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
+const wanted={'foamtec-01':[2,3,4],'foamtec-05':[5],'foamtec-07':[9,13],'foamtec-34':[5,7],'foamtec-15':[1,4],'foamtec-17':[3,4],'foamtec-18':[2],'foamtec-19':[3],'foamtec-20':[3],'foamtec-22':[3,4,5],'foamtec-23':[4,6,9],'foamtec-24':[3],'foamtec-27':[3],'foamtec-28':[3,4],'foamtec-30':[6],'tel-oxs-sop':[3],'foamtec-32':[6],'asml-cornell-stepper-training':[14],'amat-wxp-wxz-correct':[2]};
+test('all 30 independently reviewed actual callback pages preserve exact immutable source, actual pixels, reading and search without granting native authority',async()=>{
  let count=0,bodyCount=0,graphics=0,amendments=0;
  for(const d of batch){
   const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});
@@ -28,7 +28,7 @@ test('all 27 independently reviewed actual callback pages preserve exact immutab
    count++;bodyCount+=a.rows.length;graphics+=a.graphics.length;amendments+=a.bodyAmendments.length;
   }
  }
- assert.deepEqual([count,bodyCount,graphics,amendments],[27,353,1,18]);
+ assert.deepEqual([count,bodyCount,graphics,amendments],[30,401,1,28]);
  for(const [id,page]of[['foamtec-09',3]])assert.equal(readReviewedAcceptedCallbackBatchPage(packs.find(p=>p.id===id),page),null,'held/duplicate excluded '+id+':'+page);
 });
 
@@ -176,4 +176,18 @@ test('twelfth Fo34p7 actual original images, 1350 and 280 Grit, first IPA and po
  assert.match(q.body.result[6],/可能無法觸及/);assert.match(q.body.result[12],/異丙醇（IPA）/);assert.ok(q.body.result.some(x=>x.includes('1350 Grit'))&&q.body.result.some(x=>x.includes('280 Grit')));
  const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[6],image=prior.images[6];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[6].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'1e769e991541bfb51bb9baa534f9f9442efbdaab9da9567add290715856c2cd3');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,17);
  const wrong=structuredClone(p);wrong.body[6].lines[6]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
+});
+
+test('twelfth Fo17p4 preserved original unobstructing rules and WXPp2 visible original source URL are exact retained current frames',async()=>{
+ for(const [id,page,count,photos,after] of [['foamtec-17',4,24,0,'26a091a7c830b549d4b3ef100c8409f5dc6f75ef95ff500e2fc42f451857ca83'],['amat-wxp-wxz-correct',2,13,2,'4a15c661ac616b1013ed1db9cb5da0ff1feaf6eb6dfd4d25624e14750ff2e3e4']]){
+ const p=packs.find(x=>x.id===id),q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,count);assert.equal(q.record.photos.length,photos);assert.ok(q.record.photos.every(x=>x.changedPixels===0));assert.equal(q.images.imageReview.graphicSourceUnknown,0);
+ if(id==='foamtec-17'){assert.equal(q.record.sourcePhotoKind,'zero-raster-catalog-review');assert.match(q.body.result[21],/HT4790 或 HT4794 擦拭片/);assert.match(q.body.result[21],/小心清潔與地面平行的粗糙表面/);assert.match(q.body.result[21],/直到擦拭片上不再沾有可見的污染物/);}
+ else {assert.equal(q.record.sourcePhotoKind,'current-native-contamination-source-correction');assert.equal(q.body.lines[0],'www.foamtecintlwcc.com');assert.equal(q.body.result[0],q.body.lines[0]);assert.ok(q.record.sourceSearchSupport.find(x=>x.rowId===0).witnesses.every(x=>x.changedPixels===0));assert.match(q.body.result[11],/360 Grit/);}
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[page-1],image=prior.images[page-1];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[page-1].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,after);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,count);const wrong=structuredClone(p);wrong.body[page-1].lines[0]+=' changed';assert.equal(readReviewedAcceptedCallbackBatchPage(wrong,page),null);live=false;assert.equal(f.current(),false);
+ }
+});
+
+test('thirteenth Fo30p6 exact nonzero original view, 1350 Grit and conditional bake actual retained source frame',async()=>{
+ const p=packs.find(x=>x.id==='foamtec-30'),page=6,q=readReviewedAcceptedCallbackBatchPage(p,page);assert.ok(q);assert.equal(q.rows.length,11);assert.equal(q.record.photos.length,0);assert.deepEqual(q.record.geometry.viewBox,[0,5807.11,612,6599.11]);assert.match(q.body.result[8],/HT4513PD-10-1 1350 Grit/);assert.match(q.body.result[10],/異丙醇（IPA）/);assert.match(q.body.result[10],/若可以則進行烘烤/);
+ const prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),body=prior.body[5],image=prior.images[5];let live=true;const f=await readBundledCompletedVisualFrame(prior,page,{body,image,geometry:p.nativeSkeleton[5].view,current:()=>live});assert.ok(f?.current());assert.equal(f.afterSHA,'3b88e90ef97b494c8a483bdbb511014c91755de8fca6dc1daa59f41013272ee5');assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);assert.equal(f.bodyRows.length,11);live=false;assert.equal(f.current(),false);
 });

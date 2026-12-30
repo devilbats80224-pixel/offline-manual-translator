@@ -2,6 +2,7 @@
 // readings. It supplies ordinary local candidate data, not ink, a native
 // owner, memory approval or authority to splice source text. The existing
 // local supplement route separately proves current actual native owners.
+import reconstructed from './public-reconstructed-body-catalog.json' with {type:'json'};
 import reviewed from './reviewed-complete-native-source-groups.json' with {type:'json'};
 import packs from './public-draft-result-pack.json' with {type:'json'};
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
@@ -24,6 +25,34 @@ const pins=new Map([
 const known=new Map();
 for(const p of [...reviewed.pages,...(reviewed.sourceShapeVariants??[])]){
  for(const g of p.groups){const pin=pins.get(g.sourceSHA);if(!pin||g.targetSHA!==pin[0]||sha(g.target)!==pin[0]||g.rows.length!==pin[1].length)continue;const k=p.edition+':'+p.page,rows=known.get(k)??[];rows.push({p,g,pin});known.set(k,rows);}
+}
+// Existing independently reviewed native-member reconstruction groups
+// already contain exact whole-source and target hashes. Admit their
+// complete contiguous source reading as a *local candidate*, not native
+// approval; the ordinary supplement route separately proves actual raw
+// current source ownership and geometry before any physical placement.
+for(const p of reconstructed){
+ if(p.nativeGroups!==true||!Array.isArray(p.members)||!Array.isArray(p.affected)||!p.rawSHA||!p.nativeSHA||p.primaryGroups)continue;
+ const pack=packs.find(r=>r.rawSHA===p.edition&&r.pages===p.pageCount),body=pack?.body[p.page-1];if(!body)continue;
+ const affected=new Map(p.affected.map(r=>[r.index,r.sourceSHA]));
+ if(affected.size!==p.affected.length||p.affected.some(r=>sha(body.lines[r.index])!==r.sourceSHA))continue;
+ const used=new Set(),members=[];
+ for(const m of p.members){
+  const ids=m.nativeIndices??[m.index];
+  if(!Array.isArray(ids)||!ids.length||ids.some((n,i)=>!Number.isSafeInteger(n)||n<0||n>=body.lines.length||i&&n!==ids[i-1]+1||used.has(n))){members.length=0;break;}
+  ids.forEach(n=>used.add(n));if(m.targetSHA!==null){if(!ids.every(n=>affected.has(n))||sha(ids.map(n=>body.lines[n]).join(' '))!==m.sourceSHA||typeof m.target!=='string'||sha(m.target)!==m.targetSHA){members.length=0;break;}members.push({m,ids});}
+ }
+ if(!members.length||!same(members.flatMap(x=>x.ids),p.affected.map(r=>r.index)))continue;
+ for(const {m,ids} of members){
+  if(!m.nativeIndices||ids.length<2||ids.length>6||ids[0]<1||ids.at(-1)>=body.lines.length-1)continue;
+  const whole=ids.map(n=>body.lines[n]).join(' ');
+  // Specialized typed degree/formula rows retain their independent
+  // source bridge; only an intact normal prose clause may use this route.
+  if(whole.length<45||/[\ufffd°º℃]/u.test(whole)||!/(?:\b(?:wipe|wiped|clean|cleaning|remove|removing|scrub|scrubbing|install|place|use|using|select|expose|verify|check)\b)/iu.test(whole))continue;
+  const g={sourceSHA:m.sourceSHA,targetSHA:m.targetSHA,target:m.target,rows:ids.map(index=>({index,sourceSHA:affected.get(index)})),previousSHA:sha(body.lines[ids[0]-1]),nextSHA:sha(body.lines[ids.at(-1)+1])},pin=[m.targetSHA,ids.map(n=>sha(body.result[n]))],key=p.edition+':'+p.page,rows=known.get(key)??[];
+  if(rows.some(x=>x.g.rows.some(r=>ids.includes(r.index))))continue;
+  rows.push({p,g,pin});known.set(key,rows);
+ }
 }
 const issued=new WeakSet();
 export const isOrdinaryReviewedRetainedGroupClaim=r=>issued.has(r)&&r.current()===true;

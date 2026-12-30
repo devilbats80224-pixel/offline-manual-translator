@@ -3,7 +3,7 @@ import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.
 // natural size, and all current label targets placed together or no write.
 import {prepareOrdinarySelectedCleanCrop,readOrdinarySelectedCleanCrop} from './ordinary-selected-clean-crop.mjs';
 import {acquireAdaptivePreviewSourcePage} from './adaptive-preview-source-session.mjs';
-import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
+import {readOrdinaryWhiteRenderedShowRoles,readOrdinaryFlexibleAuthoredSpans} from './native-adaptive-authored-font.mjs';
 import {scopedCjkGlyphCoverage} from './pdf-native-chinese-carrier.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -11,6 +11,7 @@ import {admitsDomainSentence} from './domain-candidate-admission.mjs';
 import {conditionScreen,exactBrandOrder} from './whole-source-operational-screen.mjs';
 import {acceptsApprovedEtchText} from './etch-equipment-terms.mjs';
 import {acceptsApprovedBrandText} from './approved-consumable-brands.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {currentSelectedLabelTarget,readOrdinarySelectedLabelTargets} from './ordinary-selected-label-targets.mjs';
 export {readOrdinarySelectedLabelTargets} from './ordinary-selected-label-targets.mjs';
 const rect=q=>Array.isArray(q)&&q.length===4&&q.every(Number.isFinite)&&q[0]<q[2]&&q[1]<q[3];
@@ -41,53 +42,51 @@ export async function prepareOrdinarySelectedLabelGroupPreview({doc,section,sour
   if(!a?.current()||!proof.current())return hold('scene');
   const authored=proof.sourceRoleProof??await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:proof.selectedShows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
   if(!authored?.current())return hold('roles');
-  const style=proof.rows.map(r=>{
-   const roles=r.shows.map(id=>authored.roles.find(x=>x.index===id));if(roles.some(x=>!x||x.italic||x.ink!==roles[0].ink||x.bold!==roles[0].bold))return null;
-   return {ink:roles[0].ink,bold:roles[0].bold};
-  });if(style.some(s=>!s))return hold('uniform-role');
-  const [L,T,SR,B]=proof.rect,R=Math.min(before.width-1,SR+(SR-L)),w=R-L,h=B-T;
-  if(w*h>180000||R<SR)return hold('extent');
-  const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),base=new Uint8ClampedArray(prior.data);
-  const cleaned=proof.clean.getContext('2d').getImageData(0,0,SR-L,h).data;
+  // Every exact local source member may use the same flexible ordinary
+  // reading roles. No whole-cohort uniform font/color/one-line contract.
+  const styles=[];
+  for(const [i,r] of proof.rows.entries()){
+   const role=await readOrdinaryWhiteRenderedShowRoles({source,pageNumber:section.p,page:a.page,list:a.list,OPS,indices:r.shows,edition,sourceSession,current:live,ordinaryAuthoredInk:true});
+   const mapped=role&&readOrdinaryFlexibleAuthoredSpans({source:sources[i],target:targets[i],roleProof:role});if(!mapped?.current())return hold('roles');styles.push(mapped);
+  }
+  const [SL,ST,SR,SB]=proof.rect,sourceScopes=proof.rows.map(r=>r.scope);
   const project=q=>{const [l,t]=viewport.convertToViewportPoint(q[0],q[3]),[r,b]=viewport.convertToViewportPoint(q[2],q[1]);return [Math.floor(l),Math.floor(t),Math.ceil(r),Math.ceil(b)];};
+  const unproject=q=>{const [l,b]=viewport.convertToPdfPoint(q[0],q[3]),[r,t]=viewport.convertToPdfPoint(q[2],q[1]);return [l,b,r,t];};
   const geometry=readOrdinarySourceSceneGeometry(a,new Set(proof.selectedRawIndices),viewport.viewBox,OPS),native=geometry?.native,rasters=geometry?.raster,links=geometry?.links;
   if(!native||!links?.current())return hold('occupancy');
-  const hard=[...protect,...native.filter(q=>q.kind!=='vector').map(q=>project(q.scope)),...rasters.map(project),...links.scopes.map(project)];
-  const blocked=(x,y)=>hard.some(q=>within(q,x,y));
-  // Restore only independently changed actual source glyphs. Prior host
-  // modifications cannot be overwritten, even within the group crop.
-  for(let y=0;y<h;y++)for(let x=0;x<SR-L;x++){
-   const k=(y*w+x)*4,j=(y*(SR-L)+x)*4;if(eq(original.data.subarray(k,k+4),cleaned.subarray(j,j+4)))continue;
-   if(blocked(x+L,y+T)||!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');
-   base.set(cleaned.subarray(j,j+4),k);
+  const foreign=[...native.filter(q=>q.kind!=='vector').map(q=>q.scope),...rasters,...links.scopes,...protect.map(unproject)];
+  const area=ordinaryLocalVacantArea({area:unproject(proof.rect),sourceScopes,viewport,before,host,foreign,nominalSize:Math.max(...units.map(u=>u.boxes[0].h))});
+  const [L,T,initialRight,B]=project(area),h=B-T;
+  // A cohort can have a real photo beside its upper rows but a wider
+  // vacant line below it. Keep actual photo geometry blocked per line,
+  // rather than forcing every target line into the narrowest crop width.
+  const R=Math.max(initialRight,Math.min(before.width-1,L+Math.floor(180000/h))),w=R-L;if(w*h>180000||L>SL||T>ST||R<SR||B<SB||w<=0||h<=0)return hold('extent');
+  const original=before.getContext('2d').getImageData(L,T,w,h),prior=host.getImageData(L,T,w,h),clean=new Uint8ClampedArray(original.data);let base=new Uint8ClampedArray(prior.data);
+  const cleaned=proof.clean.getContext('2d').getImageData(0,0,SR-SL,SB-ST).data,hard=foreign.map(project);
+  const blocked=(x,y)=>hard.some(q=>within(q,L+x,T+y));
+  // The cohort has exact independent source membership; restore its original
+  // selected source backing only, never another prior target or photograph.
+  for(let y=ST;y<SB;y++)for(let x=SL;x<SR;x++){
+   const k=((y-T)*w+x-L)*4,j=((y-ST)*(SR-SL)+x-SL)*4;
+   if(eq(original.data.subarray(k,k+4),cleaned.subarray(j,j+4)))continue;
+   if(!eq(prior.data.subarray(k,k+4),original.data.subarray(k,k+4)))return hold('source-host');
+   clean.set(cleaned.subarray(j,j+4),k);base.set(cleaned.subarray(j,j+4),k);
   }
-  const baselines=units.map(u=>viewport.convertToViewportPoint(u.boxes[0].x,u.boxes[0].y)),lanes=baselines.map(([x,y],i)=>[L, i?Math.floor((baselines[i-1][1]+y)/2):T, R, i+1<baselines.length?Math.floor((y+baselines[i+1][1])/2):B]);
-  if(lanes.some(q=>!rect(q)))return hold('lanes');
-  const make=()=>{const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
-  const layer=make(),g=layer.getContext('2d',{willReadFrequently:true}),sizeMax=Math.min(...units.map(u=>u.boxes[0].h));
-  let chosen=null;
-  for(let size=Math.floor(sizeMax*4)/4;size>=8;size-=.25){
-   g.clearRect(0,0,w,h);const plans=[];let ok=true;
-   for(const [i,t] of targets.entries()){
-    const lane=lanes[i],[x,y]=baselines[i];g.font=(style[i].bold?'bold ':'')+(size*viewport.scale)+'px '+font;g.fillStyle=style[i].ink;g.textBaseline='alphabetic';
-    const m=g.measureText(t);if(![m.width,m.actualBoundingBoxLeft,m.actualBoundingBoxRight,m.actualBoundingBoxAscent,m.actualBoundingBoxDescent].every(Number.isFinite)){ok=false;break;}
-    const gx=Math.max(x,lane[0]+1+m.actualBoundingBoxLeft),gy=Math.max(lane[1]+1+m.actualBoundingBoxAscent,Math.min(y,lane[3]-1-m.actualBoundingBoxDescent));
-    const q=[Math.floor(gx-m.actualBoundingBoxLeft),Math.floor(gy-m.actualBoundingBoxAscent),Math.ceil(gx+m.actualBoundingBoxRight),Math.ceil(gy+m.actualBoundingBoxDescent)];
-    if(!rect(q)||q[0]<lane[0]||q[1]<lane[1]||q[2]>lane[2]||q[3]>lane[3]){ok=false;break;}
-    g.fillText(t,gx-L,gy-T);plans.push({ordinal:ordinals[i],target:t,boxes:[q],size});
-   }
-   if(!ok)continue;
-   const mask=g.getImageData(0,0,w,h).data,counts=plans.map(()=>0);
-   for(let k=0;k<mask.length;k+=4){if(!mask[k+3])continue;const x=L+k/4%w,y=T+Math.floor(k/4/w),i=lanes.findIndex(q=>within(q,x,y));if(i<0||!within(plans[i].boxes[0],x,y)||blocked(x,y)||!white(base,k)){ok=false;break;}counts[i]++;}
-   if(ok&&counts.every(n=>n>=12)){chosen={plans,mask,counts};break;}
+  const supports=sourceScopes.map(q=>{const [l,t,r,b]=project(q);return [l-L,t-T,r-L,b-T];});
+  const make=(W,H)=>{if(W!==w||H!==h)throw Error('size');const c=createCanvas(w,h);if(c===before||c===host.canvas||made.includes(c)||c.width!==w||c.height!==h)throw Error('canvas');made.push(c);return c;};
+  const plans=[];let startY=null;
+  for(const [i,t] of targets.entries()){
+   const baseline=units[i].boxes[0].y,actualBase=proof.rows[i].raw.map(n=>a.raw.items[n]).filter(r=>Math.abs(r.transform[5]-baseline)<=.025).map(r=>r.height),nominalSize=(actualBase.length?Math.max(...actualBase):units[i].boxes[0].h)*viewport.scale;
+   const natural=reflowOrdinaryLocalTarget({target:t,supports,width:w,height:h,sourceOriginal:original.data,clean,clearedHost:base,baseStyle:styles[i].baseStyle,styles:styles[i].spans,nominalSize,minimumSize:nominalSize,selectedAuthoredBacking:true,startY,blocked,current:live,createCanvas:make,fontFamily:font});
+   if(!natural||natural.lines.join('')!==t)return hold('natural-fit');
+   const [l,t0,r,b]=natural.box;plans.push({ordinal:ordinals[i],target:t,boxes:[[l+L,t0+T,r+L,b+T]],size:natural.size/viewport.scale});base=natural.pixels;startY=b+2;
   }
-  if(!chosen||!live()||!proof.current()||!authored.current())return hold('target-fit');
+  if(!live()||!proof.current()||!authored.current()||!styles.every(s=>s.current()))return hold('current');
   const output=host.createImageData(w,h);output.data.set(base);
-  for(let k=0;k<chosen.mask.length;k+=4){const alpha=chosen.mask[k+3];if(!alpha)continue;for(let i=0;i<3;i++)output.data[k+i]=Math.round((chosen.mask[k+i]*alpha+255*(255-alpha))/255);}
-  const outputStamp=new Uint8ClampedArray(output.data),oldStamp=new Uint8ClampedArray(prior.data),placements=chosen.plans.map((r,i)=>Object.freeze({...r,boxes:Object.freeze(r.boxes.map(q=>Object.freeze(q.slice()))),source: sources[i],sourceScope:proof.rows[i].scope}));
-  let validPrepared=true;const preparedCurrent=()=>{try{return validPrepared=Boolean(validPrepared&&live()&&proof.current()&&authored.current()&&links.current()&&eq(output.data,outputStamp)&&eq(host.getImageData(L,T,w,h).data,oldStamp));}catch{return validPrepared=false;}};
-  const readbackCurrent=()=>{try{return live()&&proof.current()&&authored.current()&&links.current()&&eq(host.getImageData(L,T,w,h).data,outputStamp);}catch{return false;}};
-  const delta=[];for(let k=0;k<outputStamp.length;k+=4)if(chosen.mask[k+3]||!eq(oldStamp.subarray(k,k+4),outputStamp.subarray(k,k+4)))delta.push([k,outputStamp[k],outputStamp[k+1],outputStamp[k+2],outputStamp[k+3]]);
+  const outputStamp=new Uint8ClampedArray(output.data),oldStamp=new Uint8ClampedArray(prior.data),placements=plans.map((r,i)=>Object.freeze({...r,boxes:Object.freeze(r.boxes.map(q=>Object.freeze(q.slice()))),source: sources[i],sourceScope:proof.rows[i].scope}));
+  let validPrepared=true;const preparedCurrent=()=>{try{return validPrepared=Boolean(validPrepared&&live()&&proof.current()&&authored.current()&&styles.every(s=>s.current())&&links.current()&&eq(output.data,outputStamp)&&eq(host.getImageData(L,T,w,h).data,oldStamp));}catch{return validPrepared=false;}};
+  const delta=[];for(let k=0;k<outputStamp.length;k+=4)if(!eq(oldStamp.subarray(k,k+4),outputStamp.subarray(k,k+4)))delta.push([k,outputStamp[k],outputStamp[k+1],outputStamp[k+2],outputStamp[k+3]]);
+  const readbackCurrent=()=>{try{if(!live()||!proof.current()||!authored.current()||!styles.every(s=>s.current())||!links.current())return false;const now=host.getImageData(L,T,w,h).data;return delta.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return false;}};
   let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
    const originalStamp=new Uint8ClampedArray(original.data);let mounted=true;const currentMounted=()=>{try{if(!mounted||current()!==true||section!==doc.sections[section.p-1]||!reading.current()||!eq(before.getContext('2d').getImageData(L,T,w,h).data,originalStamp))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=delta.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return currentMounted()?Object.freeze({current:currentMounted,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;

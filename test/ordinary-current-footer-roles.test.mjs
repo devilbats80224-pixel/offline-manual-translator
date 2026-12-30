@@ -46,3 +46,17 @@ test('actual accumulated waste label mistranslation is corrected without guessin
  const row=packs.find(p=>p.id==='foamtec-10').body[6],i=row.lines.indexOf('WASTE ACCUMULATED');assert.ok(i>=0);const terms=parseGlossary(glossarySeed);assert.equal(projectRequiredTerminology(row.lines[i],'廢棄物已濫用',terms),'累積的廢棄物');assert.equal(projectRequiredTerminology('WASTE ACCUMULATED IN THE PUMP','廢棄物已濫用',terms),'廢棄物已濫用');
  Object.defineProperty(terms,'userKeys',{value:new Set(['waste'])});assert.equal(projectRequiredTerminology(row.lines[i],'廢棄物已濫用',terms),'廢棄物已濫用');
 });
+
+test('actual Fo10 current source members [6,7] admit complete reviewed whole reading without requiring a fabricated fragment translation', {skip:!fixtures},async()=>{
+ const bytes=await readFile(fixtures+'/foamtec-10.pdf'),edition=createHash('sha256').update(bytes).digest('hex');assert.equal(edition,'e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf');
+ const {default:packs}=await import('../src/public-draft-result-pack.json',{with:{type:'json'}}),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{currentOrdinaryCompleteSupplementGroups}=await import('../src/ordinary-complete-supplement-source.mjs'),{projectRequiredTerminology}=await import('../src/required-chamber-terminology.mjs'),{parseGlossary,glossarySeed}=await import('../src/core.mjs');
+ const p=packs.find(x=>x.rawSHA===edition),old=p.body[6],terms=parseGlossary(glossarySeed),task=getDocument({data:new Uint8Array(bytes),useSystemFonts:true,disableFontFace:true});try{
+  const pg=await (await task.promise).getPage(7),raw=await pg.getTextContent(),{section}=await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:7,OPS}),sections=Array.from({length:p.pages},(_,i)=>i===6?section:{p:i+1}),doc={fileDigest:edition,sections,renderComparison(){assert.fail('source-only test never renders');},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)};
+  const body={...old,lines:old.lines.slice(),result:old.result.map((t,i)=>projectRequiredTerminology(old.lines[i],t,terms,{retainHeldReading:true})),unresolved:old.unresolved.slice()};
+  assert.equal(section.units[6].tr,null);assert.equal(section.units[7].tr,null);
+  const args={doc,section,body,terms,current:()=>true},g=currentOrdinaryCompleteSupplementGroups(args).find(q=>q.ordinals.join()==='6,7');
+  assert.ok(g?.current());assert.equal(g.source,old.lines[6]+' '+old.lines[7]);assert.match(g.target,/未使用 UltraSOLV® 泡棉擦拭片/u);
+  assert.equal(currentOrdinaryCompleteSupplementGroups({...args,blocked:u=>u===section.units[7]}).some(q=>q.ordinals.join()==='6,7'),false);
+  section.units[7].tr='Current conflicting user correction';assert.equal(g.current(),false);assert.equal(currentOrdinaryCompleteSupplementGroups(args).some(q=>q.ordinals.join()==='6,7'),false);
+ }finally{await task.destroy();}
+});
