@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises
 import {getDocument,OPS,VerbosityLevel} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {readCanonicalReviewedImageOwnerBatch,exactReviewedImageOwnerClaim} from '../src/reviewed-image-owner-canonical.mjs';
 import {publicImageReadingCatalog} from '../src/public-technical-image-reading-catalog.mjs';
-const claims=publicImageReadingCatalog.filter(c=>c.photoAdjacentReading===true);assert.equal(claims.length,3);
-for(const c of claims){
+const claims=publicImageReadingCatalog.filter(c=>c.photoAdjacentReading===true);assert.equal(claims.length,5);
+for(const c of claims.filter(c=>!process.argv[3]||c.document===process.argv[3])){
  const source=new Uint8Array(await readFile(join(process.argv[2],c.document+'.pdf')));
  const records=await readCanonicalReviewedImageOwnerBatch({source,edition:c.edition,OPS,open:(data,options)=>getDocument({data,...options,verbosity:VerbosityLevel.ERRORS})});
  assert.equal(records.filter(r=>exactReviewedImageOwnerClaim(r,c)).length,1);

@@ -45,3 +45,11 @@ test('ordinary current paragraph finds an actual lower baseline beyond old fixed
  const args={target:text,supports,width:w,height:h,sourceOriginal:original,clean,clearedHost:base,baseStyle:style,nominalSize:15,blocked:()=>false,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif',selectedAuthoredBacking:true};
  const result=reflowOrdinaryLocalTarget(args);assert.ok(result);assert.equal(result.lines.join(''),text);assert.ok(result.box[1]>=25);assert.ok(result.size>=14);
 });
+test('complete supplement target needs actual occupied ink search and receipt, not a full clear margin',()=>{
+ const width=240,height=90,original=blank(width,height),clean=original.slice(),host=clean.slice(),target='舊版流程：使用 Scotch-Brite™ 與去離子水，作業時間超過 4 小時。',supports=[[5,4,235,26],[5,34,224,51]];
+ // A true foreign underline and fixed neighbor make a whole rectangular
+ // margin unavailable, but a readable complete target still fits.
+ for(let x=3;x<236;x++)for(const y of [26,27]){const k=(y*width+x)*4;for(const v of [original,clean,host])v.set([0,0,0,255],k);}
+ const args={target,supports,width,height,sourceOriginal:original,clean,clearedHost:host,baseStyle:style,nominalSize:16,selectedAuthoredBacking:true,includeTargetProof:true,blocked:(x,y)=>y===26||y===27,current:()=>true,createCanvas,fontFamily:'"Noto Sans CJK TC",sans-serif'};
+ const p=reflowOrdinaryLocalTarget(args);assert.ok(p?.targetProof);assert.equal(p.lines.join(''),target);assert.ok(p.targetProof.plan.lines.length>=2);assert.ok(p.targetProof.ink.some(x=>x===1));for(const y of [26,27])for(let x=3;x<236;x++){const k=(y*width+x)*4;assert.deepEqual(p.pixels.slice(k,k+4),host.slice(k,k+4));assert.equal(p.targetProof.ink[k/4],0);}
+});

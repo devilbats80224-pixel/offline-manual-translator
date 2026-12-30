@@ -1,4 +1,4 @@
-import {ordinaryLocalVacantArea} from './ordinary-local-target-reflow.mjs';
+import {ordinaryLocalVacantArea,reflowOrdinaryLocalTarget} from './ordinary-local-target-reflow.mjs';
 import {reconcileRetainedSelectedSourceCrop} from './ordinary-selected-source-delta.mjs';
 import {readOrdinaryWhiteRenderedShowRoles} from './native-adaptive-authored-font.mjs';
 import {readOrdinarySourceSceneGeometry} from './ordinary-source-scene-geometry.mjs';
@@ -82,6 +82,44 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    retainedForeign=delta.ignoredExteriorPixels;note('retained-owner-source-current');
   }
   if(!removed)return hold('empty');note('selected-clean-current');
+  let plan,members,counts,output,inkAt;
+  if(supplement&&!proof.distinctTargetLines){
+   // Whole ordinary groups share the same actual-ink reflow path as
+   // individual source owners. Native SHOW custody/selected-clean proof
+   // above is unchanged. Do not require a wholly empty rectangular margin
+   // around the new target or reproduce original English row count.
+   const localScopes=scopes.map(project).map(q=>[q[0]-L,q[1]-T,q[2]-L,q[3]-T]);
+   const vector=native.filter(r=>r.kind==='vector').map(r=>project(r.scope));
+   const pixelSame=(a,b,k)=>a[k]===b[k]&&a[k+1]===b[k+1]&&a[k+2]===b[k+2]&&a[k+3]===b[k+3];
+   const targetBlocked=(x,y)=>{
+    const px=L+x,py=T+y,k=(y*w+x)*4;
+    return blocked(px,py)||vector.some(q=>contains(q,px,py))&&!white(base,k)||
+      !pixelSame(prior.data,original.data,k);
+   };
+   // The already reconciled source delta is the only permitted changed
+   // backing. Keep unrelated original/host ink and all graphic/link
+   // obstacles; a crop-wide independent renderer difference cannot grant
+   // permission to overwrite a foreign pixel.
+   const exactClean=new Uint8ClampedArray(original.data);
+   for(let k=0;k<base.length;k+=4)if(!pixelSame(base,prior.data,k))exactClean.set(base.subarray(k,k+4),k);
+   const natural=reflowOrdinaryLocalTarget({target:proof.target,supports:localScopes,width:w,height:h,sourceOriginal:original.data,
+    clean:exactClean,clearedHost:base,baseStyle:proof.stylePlan.baseStyle,styles:proof.stylePlan.styles,
+    nominalSize:Math.min(...proof.rows.map(r=>r.h))*viewport.scale,selectedAuthoredBacking:true,
+    blocked:targetBlocked,current:live,createCanvas:(W,H)=>{if(W!==w||H!==h)throw Error('canvas size');return make();},
+    fontFamily:font,includeTargetProof:true});
+   if(!natural?.targetProof||natural.lines.join('')!==proof.target||!live())return hold('natural-fit');
+   const p=natural.targetProof.plan,scale=viewport.scale;
+   // Preserve the existing PDF-point plan/row interface. Ink ownership
+   // comes from actual measured and drawn alpha, not guessed line boxes.
+   plan=Object.freeze({...p,size:p.size/scale,lines:Object.freeze(p.lines.map(l=>{
+    const [x,y]=viewport.convertToPdfPoint(L+l.x,T+h-l.y);
+    return Object.freeze({...l,x,y,size:l.size/scale,scope:toPDF([L+l.scope[0],T+h-l.scope[3],L+l.scope[2],T+h-l.scope[1]]),
+     runs:Object.freeze(l.runs.map(r=>Object.freeze({...r,advance:r.advance/scale,width:r.width/scale})))});
+   }))});
+   const [x0,y0,x1,y1]=natural.box;members=[[[L+x0,T+y0,L+x1,T+y1]]];counts=[natural.count];
+   output=host.createImageData(w,h);output.data.set(natural.pixels);inkAt=k=>natural.targetProof.ink[k/4]===1;
+   note('natural-target-current');
+  }else{
   const layer=make(),ctx=layer.getContext('2d',{willReadFrequently:true}),measure=(text,size,s)=>{ctx.font=(s.bold?'bold ':'')+(s.italic?'italic ':'')+(size*viewport.scale)+'px '+font;const m=ctx.measureText(text);return {width:m.width/viewport.scale,left:m.actualBoundingBoxLeft/viewport.scale,right:m.actualBoundingBoxRight/viewport.scale,ascent:m.actualBoundingBoxAscent/viewport.scale,descent:m.actualBoundingBoxDescent/viewport.scale};};
   const isVacant=q=>{const [l,t,r,b]=project(q);if(l<L||t<T||r>R||b>B)return false;for(let y=t;y<b;y++)for(let x=l;x<r;x++){const k=((y-T)*w+x-L)*4;if(!white(base,k)||blocked(x,y))return false;}return true;};
   const cut=(q,p)=>{const i=[Math.max(q[0],p[0]),Math.max(q[1],p[1]),Math.min(q[2],p[2]),Math.min(q[3],p[3])];return !rect(i)?[q]:[[q[0],q[1],i[0],q[3]],[i[2],q[1],q[2],q[3]],[i[0],q[1],i[2],i[1]],[i[0],i[3],i[2],q[3]]].filter(rect);};
@@ -90,7 +128,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
   // available candidate geometry. Do not remove their actual pixels.
   const available=protectedScopes.reduce((rows,p)=>rows.flatMap(q=>cut(q,p)),scopes);
   const fit=(ss,area,target=proof.target,styles=proof.stylePlan.styles)=>planAdaptivePdfParagraph({target,sourceScopes:ss,page:viewport.viewBox,area,protectedScopes,nominalSize:Math.min(...proof.rows.map(r=>r.h)),minSize:8,maxCharsPerLine:target.length,measure,baseStyle:proof.stylePlan.baseStyle,styles,authoredInkPolicy:proof.authoredInkPolicy,isVacant,verifyVacancy:isVacant,current:cheap,memoizedMeasurement:true});
-  let plan;
+
   if(proof.distinctTargetLines){
    if(proof.distinctTargetLines.length!==scopes.length)return hold('physical-row-plan');
    const lines=[],sizes=[];let offset=0;
@@ -109,7 +147,7 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    for(const cand of choices){const ss=available.map(q=>[Math.max(q[0],cand[0]),Math.max(q[1],cand[1]),Math.min(q[2],cand[2]),Math.min(q[3],cand[3])]).filter(rect);if(ss.length&&ss.length<=24){plan=fit(ss,cand);if(plan?.complete)break;}}
   }
   if(!plan?.complete||plan.lines.map(r=>r.text).join('')!==proof.target||!live())return hold('natural-fit');
-  const members=supplement?[[]]:[[],[]],boundary=targets[0].length,offsets=[0,boundary+1];ctx.textBaseline='alphabetic';
+  members=supplement?[[]]:[[],[]];const boundary=targets[0].length,offsets=[0,boundary+1];ctx.textBaseline='alphabetic';
   for(const line of plan.lines)for(const run of line.runs){
    const split=[run.start,...(supplement?[]:[boundary,boundary+1].filter(n=>n>run.start&&n<run.end)),run.end];let advance=run.advance;
    for(let i=0;i+1<split.length;i++){
@@ -119,13 +157,14 @@ async function prepareMeasuredWholeGroup({doc,section,ordinal,body,ordinals,targ
    }
   }
   if(members.some(q=>!q.length))return hold('target-member');
-  const mask=ctx.getImageData(0,0,w,h).data,counts=members.map(()=>0),output=host.createImageData(w,h);output.data.set(base);
+  const mask=ctx.getImageData(0,0,w,h).data;counts=members.map(()=>0);output=host.createImageData(w,h);output.data.set(base);inkAt=k=>mask[k+3]!==0;
   for(let k=0;k<mask.length;k+=4){const alpha=mask[k+3];if(!alpha)continue;const x=L+k/4%w,y=T+Math.floor(k/4/w),m=members.flatMap((qs,i)=>qs.some(q=>contains(q,x,y))?[i]:[]);if(m.length!==1||blocked(x,y)||!white(base,k))return hold('foreign-target-pixel');counts[m[0]]++;for(let c=0;c<3;c++)output.data[k+c]=Math.round((mask[k+c]*alpha+255*(255-alpha))/255);}
+  }
   if(counts.some(n=>n<30)||!live()||!eq(host.getImageData(L,T,w,h).data,prior.data))return hold('current');
   const stamp=output.data.slice(),priorStamp=prior.data.slice(),readbackCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(host.getImageData(L,T,w,h).data,stamp);}catch{return false;}};
   const preparedCurrent=()=>{try{return live()&&(!fallbackRoles||fallbackRoles.current())&&links.current()&&eq(output.data,stamp)&&eq(host.getImageData(L,T,w,h).data,priorStamp);}catch{return false;}};
   const placements=supplement?[Object.freeze({ordinal:proof.members[0],ordinals:proof.members,source:proof.source,target:proof.target,boxes:Object.freeze(members[0].map(q=>Object.freeze(q.slice()))),size:plan.size})]:proof.members.map((o,i)=>Object.freeze({ordinal:o,source:sources[i],target:targets[i],boxes:Object.freeze(members[i].map(q=>Object.freeze(q.slice()))),size:plan.size}));
-  const owned=[];for(let k=0;k<stamp.length;k+=4)if(mask[k+3]||!eq(priorStamp.subarray(k,k+4),stamp.subarray(k,k+4)))owned.push([k,stamp[k],stamp[k+1],stamp[k+2],stamp[k+3]]);
+  const owned=[];for(let k=0;k<stamp.length;k+=4)if(inkAt(k)||!eq(priorStamp.subarray(k,k+4),stamp.subarray(k,k+4)))owned.push([k,stamp[k],stamp[k+1],stamp[k+2],stamp[k+3]]);
   let sealed=false;const sealMounted=()=>{if(sealed||!readbackCurrent())return null;sealed=true;
    const old=new Uint8ClampedArray(original.data);let mounted=true;const mountedCurrent=()=>{try{if(!mounted||current()!==true||fallbackRoles&&!fallbackRoles.current()||supplement&&proof.mountedLogicalCurrent?.()!==true||section!==doc.sections[section.p-1]||!units.every((u,i)=>section.units[proof.members[i]]===u&&u.orig===sources[i]&&u.tr===originalTranslations[i])||!eq(before.getContext('2d').getImageData(L,T,w,h).data,old))return mounted=false;const now=host.getImageData(L,T,w,h).data;return mounted=owned.every(([k,r,g,b,a])=>now[k]===r&&now[k+1]===g&&now[k+2]===b&&now[k+3]===a);}catch{return mounted=false;}};
    return mountedCurrent()?Object.freeze({current:mountedCurrent,placements:Object.freeze(placements),visualDraftOnly:true,saveAuthority:false}):null;

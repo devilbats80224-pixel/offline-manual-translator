@@ -2089,10 +2089,22 @@ jobs:
           set -euo pipefail
           {
             node test/ordinary-natural-selected-fo22.mjs fixed-public-fixtures/fixtures/foamtec-22.pdf &&
+            node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-22 &&
             node --test test/ordinary-shared-procedure-colon-source.mjs test/ordinary-current-footer-roles.test.mjs test/rit-reticle-whole-source-role.test.mjs
           } 2>&1 | tee "$RUNNER_TEMP/ordinary-natural-fo22.log" || {
             printf '### Ordinary natural source cohort regression failed\nExpected: two exact translated names and printed specifications at authored readable size, first wraps into natural lines, second remains below, no exterior changes or Save authority.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
             tail -50 "$RUNNER_TEMP/ordinary-natural-fo22.log" >> "$GITHUB_STEP_SUMMARY"
+            printf '```\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+      - name: Actual independently reviewed concentration photo source
+        if: matrix.lane == 'raster-foam33-ordinary'
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          node test/verified-photo-caption-fallback-actual-source.mjs fixed-public-fixtures/fixtures foamtec-33 2>&1 | tee "$RUNNER_TEMP/ordinary-photo-concentration.log" || {
+            printf '### Ordinary concentration photo source regression failed\nExpected: exact independently verified original photo and concentration reading, with no foreign source match.\nActual / first failed stage:\n```\n' >> "$GITHUB_STEP_SUMMARY"
+            tail -50 "$RUNNER_TEMP/ordinary-photo-concentration.log" >> "$GITHUB_STEP_SUMMARY"
             printf '```\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }

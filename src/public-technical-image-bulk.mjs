@@ -241,7 +241,7 @@ export function verifiedBulkSavedReadings(token,section,edition,page,rotation){
 export function verifiedBulkAdjacentPhotoReadings(token,section,edition,page,rotation){
  const claims=pageClaims(edition,page,rotation);
  return verifiedBulkSavedMembers(token,section,edition,page,rotation,()=>false).filter(({c,i})=>
-  c.photoAdjacentReading===true&&!c.group&&!c.proofKind&&rotation===0&&claims.filter(q=>same(q.anchor,c.anchor)).length===1&&
+  c.photoAdjacentReading===true&&(!c.group||groupSizes[c.group]===1&&claims.filter(q=>q.group===c.group).length===1)&&!c.proofKind&&rotation===0&&claims.filter(q=>same(q.anchor,c.anchor)).length===1&&
   section.lines[i]===c.source&&section.result[i]===c.target&&section.unresolved?.[i]===false&&
   !(section.labelBoxes??[]).some(q=>q.i===i)
  ).map(({c,i})=>Object.freeze({page,ordinal:i,source:c.source,translation:c.target,sourceBox:c.sourceReadingBox,anchor:c.anchor}));

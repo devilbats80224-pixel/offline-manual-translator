@@ -9,6 +9,27 @@ const controls=new Map([
 const label=x=>controls.has(x)?controls.get(x)+'（'+x+'）':null;
 export function readPublisherProfilometerUi(t,ctx){
  if(!ctx)return null;let m;
+ // Native text around two independently printed inline controls. Only
+ // the visible text pieces are translated here: the image lane owns each
+ // actual button and its reading. Never supply an inferred button label.
+ const levelText='1. Before performing analysis, level the data.',levelA='a. Press the',levelButton='button.',levelDrag='b. Drag the level cursors to two points you know are level.',levelC='c. Press',levelSave='again to save the tilt position.';
+ if(t===levelText&&ctx.prev==='Analyzing the data:'&&ctx.next===levelA&&ctx.next2===levelButton&&ctx.next3===levelDrag)
+  return '1. 進行分析前，先對資料進行水平校正。';
+ if(t===levelA&&ctx.prev===levelText&&ctx.next===levelButton&&ctx.next2===levelDrag)return 'a. 按下';
+ if(t===levelButton&&ctx.prev===levelA&&ctx.prev2===levelText&&ctx.next===levelDrag)return '按鈕。';
+ if(t===levelDrag&&ctx.prev===levelButton&&ctx.prev2===levelA&&ctx.next===levelC&&ctx.next2===levelSave)
+  return 'b. 將水平校正游標拖曳到兩個已知為同一水平高度的點。';
+ if(t===levelC&&ctx.prev===levelDrag&&ctx.prev2===levelButton&&ctx.next===levelSave)return 'c. 再次按下';
+ if(t===levelSave&&ctx.prev===levelC&&ctx.prev2===levelDrag&&/^2\. Analyze data by dragging the measurement cursors\b/u.test(ctx.next??''))
+  return '以儲存傾斜位置。';
+
+ // Actual native save vs plaintext export are different file roles.
+ // Preserve non-plaintext readability and future analysis without
+ // inventing encryption or a new export step, and bind the next action.
+ if((m=t.match(/^(\d+)\. To save your data, use the “File” menu to save the scan to the computer\. The file cannot be read plaintext but will be available for future analysis\.$/u))&&
+    ctx.next===String(Number(m[1])+1)+'. To save data plaintext, press'&&
+    /\b(?:STATS|scan data|measurement|cursors)\b/iu.test(ctx.prev??''))
+  return m[1]+'. 若要儲存資料，使用「檔案（File）」選單將掃描結果儲存到電腦。檔案無法以純文字讀取，但可供日後分析。';
  if((m=t.match(/^(\d+\.) Click on “(Scan Recipe|XY)”$/u)))return m[1]+' 點選 '+label(m[2])+'。';
  if((m=t.match(/^(\d+\.) Click on “(Man Load)” to move the stage to the load\/unload position$/u)))return m[1]+' 點選 '+label(m[2])+'，將載台移至裝載／卸載位置。';
  if((m=t.match(/^(\d+\.) Click on “(Man Load)” again to move the sample to the scan position\.\\?$/u)))return m[1]+' 再次點選 '+label(m[2])+'，將樣品移至掃描位置。';

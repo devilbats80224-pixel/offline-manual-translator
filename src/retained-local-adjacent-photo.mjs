@@ -1,0 +1,14 @@
+// Exact source-derived local caption repair, never a new product acceptance.
+import catalog from './public-embedded-image-draft-catalog.json' with {type:'json'};
+import {publicImageReadingCatalog} from './public-technical-image-reading-catalog.mjs';
+import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+const h=x=>sha(JSON.stringify(x)), same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/u.test(x);
+export function validateRetainedLocalAdjacentPhoto({q,p,raw,native,oldImage}){
+ try{
+  const l=q.localAdjacentPhoto,c=catalog.pages.find(x=>x.edition===p.edition&&x.page===q.page),s=publicImageReadingCatalog.filter(x=>x.edition===p.edition&&x.page===q.page&&x.photoAdjacentReading===true);
+  if(!l||!c||s.length!==1||l.schema!=='exact-retained-local-adjacent-photo-caption-v1'||l.priorAccepted!==false||l.priorComplete!==false||l.productMountedAfterCorrection!==false||l.sourceOnly!==true||l.automaticStore!==false||l.paintAuthority!==false||l.saveAuthority!==false||!hex(l.actualCaptureSHA)||!hex(l.priorAfterSHA)||l.priorAfterSHA===q.afterSHA||l.beforeSHA!==q.beforeSHA||l.afterSHA!==q.afterSHA||l.sourceRowsSHA!==h(raw.lines)||l.bodyTargetSHA!==h(q.groups.map(g=>g.target))||!same(q.groups.map(g=>g.ordinals),raw.lines.map((_,i)=>[i]))||q.groups.some(g=>g.positionEvidenceSHA!==l.actualCaptureSHA)||!q.receiptChainSHA.includes(l.actualCaptureSHA)||!q.receiptChainSHA.includes(h(l))||!q.receiptChainSHA.includes(l.positionEvidenceSHA)||!hex(l.positionEvidenceSHA)||l.sourceCatalogPageSHA!==h(c)||!same(l.sourceReviewOwners,c.sourceOwners)||!same(native.view.viewBox,[0,0,612,792])||native.view.rotation!==0||native.view.userUnit!==1||q.photos.length!==c.sourceOwners.length||!same(c.section.lines,[l.source])||!same(c.section.result,[l.target])||!same(oldImage.lines,[l.source])||!same(oldImage.result,[l.target]))return false;
+  const r=s[0],owner=c.sourceOwners.filter(x=>x.operatorIndex===l.sourceOwnerIndex),g=q.graphics[0],scale=q.height/792;
+  if(owner.length!==1||r.operatorIndex!==l.sourceOwnerIndex||r.rgbaSHA!==l.sourceOwnerSHA||r.source!==l.source||r.target!==l.target||!same(r.sourceReadingBox,l.sourceReadingBox)||!same(owner[0].box,r.anchor)||owner[0].key.split(':').at(-1)!==r.rgbaSHA||q.photos.some((f,i)=>{const o=c.sourceOwners[i],b=o.box;return f.operatorIndex!==o.operatorIndex||f.assetSHA!==o.key.split(':').at(-1)||f.changedPixels!==0||f.role!=='preserved-photo-tile'||!same(f.rect,[Math.ceil(b[0]*scale),Math.ceil((792-b[3])*scale),Math.floor(b[2]*scale),Math.floor((792-b[1])*scale)]);})||l.exteriorChanged!==0||!Number.isSafeInteger(l.changedPixels)||l.changedPixels<=0||!hex(l.priorWhiteCropSHA)||q.graphics.length!==1||g.source!==r.source||g.target!==r.target||!same(g.region,l.priorWhiteRegion)||g.positionEvidenceSHA!==h(l)||g.changedInkPixels.reduce((a,b)=>a+b,0)>l.changedPixels)return false;
+  return true;
+ }catch{return false;}
+}

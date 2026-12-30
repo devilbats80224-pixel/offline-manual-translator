@@ -50,3 +50,10 @@ test('actual scanImageRange buffered known image reading survives normal produce
  assert.equal(data.bundledSourceReading.current(),false,'real selected lexical revision must invalidate');
  }finally{await prefetch.close();}
 });
+
+test('two independently read LEVEL controls rebind their real source occurrence rather than low-confidence OCR',()=>{
+ const p=catalogue.pages.find(r=>r.id==='yale-kla-p7'&&r.page===7),m=manifest.rows.find(r=>r.sha256===p.edition),assets=new Map(catalogue.assets.map(r=>[r.key,r])),raster=p.sourceOwners.map(o=>o.box),named=p.sourceOwners.filter(o=>assets.has(o.key)).map(o=>({operatorIndex:o.operatorIndex,width:assets.get(o.key).width,height:assets.get(o.key).height,anchor:o.box}));
+ const doc={fileDigest:p.edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1,view:{rotation:p.rotation}})),rasterAt:()=>raster,namedRasterOwnersAt:()=>named};let live=true;const section=structuredClone(p.section),req={doc,page:p.page,bytes:m.bytes,section,current:()=>live};
+ assert.ok(bindBundledEmbeddedImagePreview(req));const rows=readGraphicDraftPreview(section).rows.filter(r=>section.lines[r.i]==='LEVEL');assert.deepEqual(rows.map(r=>r.i),[1,2]);assert.equal(new Set(rows.map(r=>JSON.stringify(r.figure))).size,2);assert.ok(rows.every(r=>r.box[1]>=r.figure[1]&&r.box[3]<=r.figure[3]));assert.equal(section.labelBoxes,undefined);assert.equal(section.imageReview.graphicSourceUnknown,1);live=false;assert.equal(readGraphicDraftPreview(section),null);
+ const changed=structuredClone(p.section);changed.result[1]='評估';live=true;bindBundledEmbeddedImagePreview({...req,section:changed});assert.ok(!readGraphicDraftPreview(changed)?.rows.some(r=>r.i===1));
+});

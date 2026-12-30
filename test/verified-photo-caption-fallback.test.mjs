@@ -6,7 +6,7 @@ test('only verified actual photo label roles are eligible, foreign/edited/duplic
  const token={},code=(await readFile(new URL('../src/public-technical-image-bulk.mjs',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replace(/export /g,'');
  const readVerifiedPublicImageOwner=(t,c)=>t===token&&catalog.includes(c);
  const api=new Function('catalog','groupSizes','publicGraphicSourceUnknown','publicGraphicHeldRegions','publicImageProtectedContexts','readVerifiedPublicImageOwner','readPublicImageOcrObservations',code+';return verifiedBulkAdjacentPhotoReadings;')(catalog,groupSizes,publicGraphicSourceUnknown,publicGraphicHeldRegions,publicImageProtectedContexts,readVerifiedPublicImageOwner,readPublicImageOcrObservations);
- const claims=catalog.filter(c=>c.photoAdjacentReading===true);assert.deepEqual(claims.map(c=>c.source).sort(),['100% IPA','CushionPAD','TOP']);
+ const claims=catalog.filter(c=>c.photoAdjacentReading===true);assert.deepEqual(claims.map(c=>c.source).sort(),['100% IPA','4\", Flexible Medium Tip','99% IPA','CushionPAD','TOP']);
  for(const c of claims){
   const section={lines:[c.source],result:[c.target],unresolved:[false],publicImageSourceReadings:[{i:0,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()}]};
   const args=[section,c.edition,c.page,c.rotation];
@@ -42,7 +42,7 @@ test('local nearby rendering commits only blank paper and never modifies the pho
 test('ordinary final image route calls verified nearby fallback after checked fragment placement; strict Save never enters',async()=>{
  const s=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.ok(s.indexOf('if(adjacentPhotoWitness?.current())')>s.indexOf("adaptiveNote('graphic-fragment-attempt')"));
- assert.match(s,/if\(backgroundOrdinaryVisual&&direct&&!explicitSave&&live\(\)&&sourcePlaneInputCurrent\(\)&&bulkImageClaimsAt/);
+ assert.match(s,/if\(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!exactOwnerLedger&&live\(\)&&sourcePlaneInputCurrent\(\)&&bulkImageClaimsAt/);
  assert.match(s,/overflow\.filter\(r=>pending\(r,c\)\)\.length===1/);
  assert.match(s,/for\(const rows of \[overflow,layout\]\)for\(let n=rows\.length-1;n>=0;n--\)if\(pending\(rows\[n\],c\)\)rows\.splice\(n,1\)/);
 });

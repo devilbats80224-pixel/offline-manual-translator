@@ -3,7 +3,7 @@ import * as reading from '../src/public-embedded-image-draft-reading.mjs';
 import * as visual from '../src/ordinary-adjacent-wordmark-visual.mjs';
 import catalogue from '../src/public-embedded-image-draft-catalog.json' with {type:'json'};
 import manifest from '../src/public-manual-source-manifest.json' with {type:'json'};
-const fixture=(id='foamtec-02')=>{const p=catalogue.pages.find(r=>r.id===id&&r.page===1),m=manifest.rows.find(x=>x.sha256===p.edition),named=p.sourceOwners.map(o=>{const [w,h]=o.key.match(/rgba:(\d+)x(\d+):/u).slice(1).map(Number);return {operatorIndex:o.operatorIndex,width:w,height:h,anchor:o.box.slice()};}),raster=p.sourceOwners.map(o=>o.box.slice());return {doc:{fileDigest:p.edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1,view:{rotation:p.rotation}})),namedRasterOwnersAt:()=>named,rasterAt:()=>raster},page:1,bytes:m.bytes,section:structuredClone(p.section),current:()=>true,named,raster};};
+const fixture=(id='foamtec-02',page=1)=>{const p=catalogue.pages.find(r=>r.id===id&&r.page===page),m=manifest.rows.find(x=>x.sha256===p.edition),named=p.sourceOwners.map(o=>{const [w,h]=o.key.match(/rgba:(\d+)x(\d+):/u).slice(1).map(Number);return {operatorIndex:o.operatorIndex,width:w,height:h,anchor:o.box.slice()};}),raster=p.sourceOwners.map(o=>o.box.slice());return {doc:{fileDigest:p.edition,sections:Array.from({length:m.pages},(_,i)=>({p:i+1,view:{rotation:p.rotation}})),namedRasterOwnersAt:()=>named,rasterAt:()=>raster},page,bytes:m.bytes,section:structuredClone(p.section),current:()=>true,named,raster};};
 test('complete actual photo title source and all retained unknown tiny labels survive independent same-owner safe caption projection',()=>{
  assert.equal(typeof reading.projectKnownAdjacentProductReading,'function');assert.equal(typeof visual.prepareOrdinaryAdjacentProductVisual,'function');
  const req=fixture(),q=reading.projectKnownAdjacentWordmarkReading(req),r=reading.projectKnownAdjacentProductReading({...req,section:q});
@@ -33,4 +33,41 @@ test('actual Fo23 independently observed package headings supplement only the pr
 test('actual source route projects product after verified wordmark and checks current reading before protected adjacent paint',async()=>{
  const {readFile}=await import('node:fs/promises');const app=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8');
  assert.match(app,/const projected=projectKnownAdjacentWordmarkReading\(.*?\);\s*return projectKnownAdjacentProductReading\(/u);const at=layout.indexOf('const product=await prepareOrdinaryAdjacentProductVisual'),end=layout.indexOf('reviewed-adjacent-product-label',at),part=layout.slice(at,end);assert.ok(at>=0&&end>at);assert.match(part,/nativeRegion\.protectedPaint\.map/u);assert.match(part,/completeCurrentReading&&product\.commit\(\)&&product\.current\(\)/u);
+});
+
+test('three independently visible original package owners supplement old OCR without closing residual source uncertainty',()=>{
+ const cases=[
+ ['foamtec-03',1,['DGAS Kit','UltraSOLV ScrubPAD'],['DGAS 套件','UltraSOLV ScrubPAD 研磨墊'],3],
+ ['foamtec-07',1,['MiraWIPE Wiper','UltraSOLV Sponge','UltraSOLV ScrubPAD'],['MiraWIPE 高纖無塵布','UltraSOLV 無塵清潔海綿','UltraSOLV ScrubPAD 研磨墊'],4],
+ ['foamtec-34',2,['FoamTIP Swab'],['FoamTIP 泡棉棉棒'],0]
+ ];
+ for(const [id,page,src,target,prefix] of cases){
+  const req=fixture(id,page),q=reading.projectKnownAdjacentWordmarkReading(req),r=reading.projectKnownAdjacentProductReading({...req,section:q});
+  assert.deepEqual(r.lines.slice(prefix),src,id);assert.deepEqual(r.result.slice(prefix),target,id);
+  assert.equal(r.imageReview.graphicSourceUnknown,1);assert.equal(r.imageReview.labels,prefix+src.length);
+  assert.equal(r.imageReview.unplaced,(prefix?q.imageReview.unplaced??0:0)+src.length);
+  if(prefix)assert.deepEqual(r.lines.slice(0,prefix),q.lines);
+  assert.equal(reading.projectKnownAdjacentProductReading({...req,section:r}),r);
+  const bad=fixture(id,page),b=reading.projectKnownAdjacentWordmarkReading(bad);
+  b.result[0]='user edit';assert.equal(reading.projectKnownAdjacentProductReading({...bad,section:b}),b);
+ }
+});
+
+test('existing Fo01 package source independently owns the two already translated noncontiguous rows; unresolved print remains held',async()=>{
+ const labels=await import('../src/reviewed-adjacent-product-label.mjs');
+ const req=fixture('foamtec-01'),q=reading.projectKnownAdjacentWordmarkReading(req),old=structuredClone(q),record=labels.adjacentProductLabelReading('rgba:451x424:ea9b932d7a11bc71208905422cc74308120965fe3968a79678f7bb484c7aef59');
+ assert.ok(record?.retainExistingOnly);assert.equal(labels.adjacentProductLabelDimensions(451,424),true);
+ assert.deepEqual(record.rows.map(r=>[r.source,r.translation]),[1,3].map(i=>[q.lines[i],q.result[i]]));
+ assert.equal(reading.projectKnownAdjacentProductReading({...req,section:q}),q);assert.deepEqual(q,old);
+ assert.equal(q.lines[0],'UltraSOLV');assert.equal(q.lines[2],'Mira…');assert.equal(q.unresolved[2],true);assert.equal(q.imageReview.graphicSourceUnknown,1);assert.equal(q.imageReview.untranslated,1);
+ assert.equal(labels.adjacentProductLabelReading('rgba:451x424:'+'0'.repeat(64)),null);
+ if(process.env.FO01_PRODUCT_SOURCE_FIXTURE){
+  const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),bytes=await readFile(process.env.FO01_PRODUCT_SOURCE_FIXTURE);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),req.doc.fileDigest);
+  const i=req.named.findIndex(x=>x.width===451&&x.height===424),placement=req.named[i],source=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),rawImage={ref:'675R',width:451,height:424},args={source,page:1,placement,rawImage,raster:req.raster,current:()=>true};
+  const proof=await labels.bindAdjacentProductLabelArtwork(args);assert.deepEqual(proof?.rows,record.rows);assert.equal(proof.current(),true);assert.equal(proof.paintAuthority,false);assert.equal(proof.saveAuthority,false);
+  assert.equal(await labels.bindAdjacentProductLabelArtwork({...args,rawImage:{...rawImage,ref:'674R'}}),null);
+  assert.equal(await labels.bindAdjacentProductLabelArtwork({...args,current:()=>false}),null);
+  assert.equal(await labels.bindAdjacentProductLabelArtwork({...args,raster:[...req.raster,placement.anchor]}),null);
+ }
 });

@@ -3612,7 +3612,7 @@ async function pdf(buffer,progress,allowOcr,identify,digest,reviewedReplacement,
           if(live())for(const record of verifiedBulkSavedReadings(token,notes,exactEdition,s.p,originalPage.rotate??0)){
             overflow.push(record);layout.push(record);
           }
-          if(backgroundOrdinaryVisual&&direct&&!explicitSave&&live()&&sourcePlaneInputCurrent()&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).some(c=>c.photoAdjacentReading===true)){
+          if(artworkControl.nativeOrdinaryVisualDraftOverlay===true&&direct&&!explicitSave&&!exactOwnerLedger&&live()&&sourcePlaneInputCurrent()&&bulkImageClaimsAt(exactEdition,s.p,originalPage.rotate??0).some(c=>c.photoAdjacentReading===true)){
             adjacentPhotoWitness={token,current:()=>live()&&pendingCurrent()&&sourcePlaneInputCurrent()&&ocrNotes[s.p-1]===notes};
           }
         }

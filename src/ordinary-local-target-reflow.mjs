@@ -48,7 +48,7 @@ export function ordinaryLocalVacantArea({area,sourceScopes,viewport,before,host,
 // Existing paragraph planner works in y-up coordinates. It measures real
 // glyph metrics once per style/size and changes line count as needed,
 // before any actual target paint happens.
-export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,startY=null,minimumSize=null}={}){
+export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sourceOriginal,clean,clearedHost,baseStyle,styles=[],nominalSize,blocked=()=>false,current,createCanvas,fontFamily,selectedAuthoredBacking=false,startY=null,minimumSize=null,includeTargetProof=false}={}){
  try{
   if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<8||h<8||w*h>180000||
     ![sourceOriginal,clean,clearedHost].every(p=>p instanceof Uint8ClampedArray&&p.length===w*h*4)||
@@ -79,7 +79,7 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
   if(!plan?.complete||plan.lines.map(l=>l.text).join('')!==target||!current())return null;
   const runs=plan.lines.flatMap(l=>l.runs.map(r=>({r,x:l.x+r.advance,y:h-l.y,size:l.size}))),colors=[...new Set(runs.filter(q=>q.r.text.trim()).map(q=>q.r.ink))],out=clearedHost.slice();
   if(!colors.length)return null;
-  let count=0,x0=w,y0=h,x1=0,y1=0;
+  const inkCoverage=includeTargetProof===true?new Uint8Array(w*h):null;let count=0,x0=w,y0=h,x1=0,y1=0;
   // The coverage mask is monochrome independent of authored ink. Draw
   // each exact color role once; its actual alpha is then composited using
   // the authoritative RGB. This avoids reverse-engineering platform RGB
@@ -97,9 +97,9 @@ export function reflowOrdinaryLocalTarget({target,supports,width:w,height:h,sour
    for(let k=0;k<coverage.length;k+=4){const alpha=coverage[k+3];if(!alpha)continue;const x=k/4%w,y=Math.floor(k/4/w);
     if(x<1||y<1||x>=w-1||y>=h-1||!targetWritable(x,y,k))return null;
     for(let c=0;c<3;c++)out[k+c]=Math.round((rgb[c]*alpha+out[k+c]*(255-alpha))/255);
-    count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
+    if(inkCoverage)inkCoverage[k/4]=1;count++;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x+1);y1=Math.max(y1,y+1);
    }
   }
-  return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount}:null;
+  return count>=8&&current()?{pixels:out,count,box:[x0,y0,x1,y1],lines:plan.lines.map(l=>l.text),size:plan.size,sourceLineCount:plan.sourceLineCount,targetLineCount:plan.targetLineCount,...(inkCoverage?{targetProof:{plan,ink:inkCoverage}}:{})}:null;
  }catch{return null;}
 }

@@ -58,6 +58,14 @@ export function readPublisherFigureRelation(t,ctx){
  if(t==='diamond grit'&&ctx.prev==='Foamtec’s'&&ctx.next==='ScrubPAD®'&&
    (ctx.next2==='andand'&&ctx.next3==='UltraSORB®'||ctx.next2==='and'&&ctx.next3==='and'&&ctx.near?.[ctx.near.indexOf(t)+4]==='UltraSORB®'))return '鑽石磨料';
  const caption=t.match(fig);
+ // A caption describes the final wipe. The independently printed
+ // preceding instruction and matching figure identify the solvent/tool;
+ // never import its other steps or infer a different pictured material.
+ if(caption&&/^\d{1,3}[a-z]?$/iu.test(caption[1])&&/^Taking remaining MiraWIPES® and performing a FINAL WIPE PROCEDURE using IPA[.]?$/iu.test(caption[2])){
+  const anchor=ctx.prev?.match(/\bsaturate a (MiraWIPES®) with IPA and perform a FINAL WIPE PROCEDURE of the [^()]+ \(See Fig (\d{1,3}[a-z]?)\)[.]?$/iu);
+  if(anchor&&anchor[2]===caption[1])return '圖 '+caption[1]+'：取用剩餘的 '+anchor[1]+' 高纖無塵布，以異丙醇（IPA）進行最終擦拭。';
+ }
+
  if(caption){const p='圖 '+num(caption[1])+'：',body=caption[2];if(body==='MiraWIPE® Clean gas inlet cover and install. N2 gun to blow dry the inlet cover'&&ctx.prev==='Fig 10: MiraWIPE® w/string cleaning. Same technique using Linear MiraWIPE® sponge.'&&ctx.prev2==='Utilize lightly dampened MiraWIPE® w/DI water to clean the RPS gas inlet cover. Utilize an N2 gun to blow dry the inlet cover before installing.')return p+'使用 MiraWIPE® 高纖無塵布清潔氣體入口蓋，以 N2 氣槍吹乾入口蓋後再安裝。';if(full.has(body))return p+full.get(body);const pair=split.get(body);if(pair&&ctx.next===pair[0])return p+pair[1];}
  const prev=ctx.prev?.match(fig),tail=prev&&split.get(prev[2]);if(tail&&t===tail[0])return tail[2];
  if(t===compare&&ctx.next===comparisonTail)return '下圖顯示，相較於標準無塵室擦拭布，Foamtec International MiraWIPE® 高纖無塵布能從關鍵表面清除更多沉積物，因此 MiraWIPE® 高纖無塵布最終擦拭程序是';

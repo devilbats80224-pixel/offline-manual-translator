@@ -46,6 +46,14 @@ function objective(t){const m=t?.match(/^TO EFFECTIVELY PM THE (.+?) IN A TIMELY
 export function readPublisherPmSummaryRelation(t,ctx){
  if(!ctx)return null;
  let m;
+ // The real maintenance cover uses a complete equipment-generation title.
+ // Preserve the printed model and ordinal, and require its own objective.
+ if((m=t.match(/^(AMAT ENDURA[®™*]* PVD) DEGAS CHAMBER ([1-9]\d?)(ST|ND|RD|TH) GENERATION HEATER$/iu))&&
+    /^VACUUM CHAMBER PM TECHNIQUE$/iu.test(ctx.prev??'')&&/^OBJECTIVE:$/iu.test(ctx.next??'')&&
+    (ctx.next2??'').toUpperCase().includes('ENDURA® PVD DEGAS CHAMBER '+m[2]+m[3].toUpperCase()+' GENERATION HEATER')){
+  const n=Number(m[2]),v=n%100>=11&&n%100<=13?'TH':({1:'ST',2:'ND',3:'RD'}[n%10]??'TH');
+  if(m[3].toUpperCase()===v)return m[1]+' 除氣腔室第 '+m[2]+' 代加熱器';
+ }
  // A printed bullet wraps the material/component compound onto the next
  // physical row. Preserve its order and translate both halves only when
  // the exact neighboring material and component are independently present.

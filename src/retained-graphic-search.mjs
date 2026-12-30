@@ -21,6 +21,15 @@ export function readRetainedGraphicSearchRows({pack,frame,image,bodyRows,sourceD
   // never admit the old image/hash as current or create new graphic custody.
   const callback=historicalCallback?.record.graphics.length?readRetainedSearchablePage(pack,frame.page):historicalCallback;
   if(historicalCallback?.record.graphics.length&&(!callback||JSON.stringify(callback.record.graphics)!==JSON.stringify(historicalCallback.record.graphics)||callback.proofSHA!==historicalCallback.proofSHA&&callback.record.priorArchiveProofSHA!==historicalCallback.proofSHA))return [];
+  // New actual, independently source-bound adjacent three-row wordmark
+  // captures carry their exact graphic custody in the same page proof.
+  // No separate legacy graphic manifest or second drawing is necessary.
+  const actualWordmark=!historicalCallback&&sourceDerivedProofSHA&&image.lines?.length?readRetainedSearchablePage(pack,frame.page):null;
+  if(actualWordmark?.record.actualWordmarkReview||actualWordmark?.record.localAdjacentPhoto){
+   const r=actualWordmark.record,graphics=r.graphics;
+   if(actualWordmark.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==actualWordmark.proofSHA||frame.captureRecipe!==actualWordmark.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||bodyRows.length!==actualWordmark.rows.length||bodyRows.some((b,i)=>{const a=actualWordmark.rows[i];return b.rowId!==a.rowId||b.source!==a.source||b.translation!==a.translation||JSON.stringify(b.memberOrdinals)!==JSON.stringify(a.memberOrdinals)||JSON.stringify(b.boxes)!==JSON.stringify(a.boxes);})||graphics.length!==image.lines.length||graphics.length!==image.result.length||image.unresolved?.some(Boolean)||graphics.some((g,i)=>g.source!==image.lines[i]||g.target!==image.result[i]))return [];
+   return graphics.map((g,i)=>({rowId:'graphic:'+i,source:g.source,translation:g.target,boxes:g.boxes.map(b=>b.slice())}));
+  }
   if(callback?.record.graphics.length){
    const r=callback.record,graphics=r.graphics;
    if(callback.proofSHA!==sourceDerivedProofSHA||frame.retainedSearchableProofSHA!==callback.proofSHA||frame.captureRecipe!==callback.proofSHA||frame.beforeSHA!==r.beforeSHA||frame.afterSHA!==r.afterSHA||frame.packageSHA!==r.basePackageSHA||JSON.stringify(bodyRows)!==JSON.stringify(callback.rows)||graphics.length!==image.lines?.length||graphics.length!==image.result?.length||image.unresolved?.some(Boolean))return [];
