@@ -73,6 +73,7 @@ function actualReading(report,row){
 async function visibleDraft(page){
  await page.locator('[data-open-utility="relations"]').click({timeout:5000});await page.locator('#relation-search').fill(novel);
  const rows=page.locator('#relation-list .relation-row');
+ await rows.filter({hasText:novel}).first().waitFor({state:'visible',timeout:5000});
  for(let i=0;i<await rows.count();i++){const row=rows.nth(i);if(!(await row.textContent())?.includes(novel))continue;await row.click();
   const text=await page.locator('#relation-detail').textContent(),actions=await page.locator('#relation-detail button').allTextContents();
   if(text?.includes('本機草稿（未核）')&&actions.includes('編輯')&&actions.includes('刪除'))return true;

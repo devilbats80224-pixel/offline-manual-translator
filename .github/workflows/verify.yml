@@ -395,8 +395,8 @@ jobs:
       - name: Actual local unverified draft retention, scoped reuse and Chromium restart
         id: local-observed-draft-package
         if: matrix.runner == 'ubuntu-24.04'
-        timeout-minutes: 4
-        run: set -o pipefail; (node test/indexed-draft-capacity-browser.mjs && node test/indexed-draft-app-browser.mjs && node test/local-observed-draft-package-browser.mjs) 2>&1 | tee local-observed-draft-package.log
+        timeout-minutes: 5
+        run: set -o pipefail; (node test/indexed-draft-capacity-browser.mjs && node test/indexed-draft-app-browser.mjs && node test/indexed-draft-legacy-package-browser.mjs && node test/local-observed-draft-package-browser.mjs) 2>&1 | tee local-observed-draft-package.log
       - name: Run cold Office files, retained public Lite, shared synthetic regression and paired PDF previews
         id: cold-formats
         if: matrix.lane == 'all' || matrix.lane == 'formats'
