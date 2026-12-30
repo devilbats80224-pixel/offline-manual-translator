@@ -10,9 +10,10 @@ const pair=(stem,label)=>'<div class="operation-pair">'+['desktop','mobile'].map
  const device=mode==='desktop'?'電腦':'手機',title=device+'操作：'+label,zoom='ui-zoom-'+stem+'-'+mode;
  return '<figure class="'+mode+'"><figcaption>'+title+'</figcaption><input class="context-zoom" type="checkbox" id="'+zoom+'"><label class="context-zoom-label" for="'+zoom+'">放大'+device+'畫面（左右滑動）</label><div class="operation-context"><img src="images/'+stem+'-'+mode+'.png" alt="'+title+'"></div></figure>';
 }).join('')+'</div>';
+const nativePicker=manifest.nativePicker?'<p>以下為正式版實際原生電腦選檔與選取結果；手機會使用自己的系統選檔視窗。</p>'+manifest.nativePicker.capture.captures.map((r,i)=>'<figure class="desktop"><figcaption>電腦操作：'+(i?'選取後顯示檔名與處理進度':'選擇實際公開手冊並開啟')+'</figcaption><div class="operation-context"><img src="images/'+r.name+'" alt="實際電腦選檔操作"></div></figure>').join(''):'';
 const step=(id,title,body)=>'<section class="step" id="'+id+'"><h2>'+title+'</h2>'+body+'</section>';
 const sections=[
- ['current-entry','1. 選檔後自動翻譯','<p>選擇 PDF、Word、PowerPoint 或 Excel，不需要另外按開始。原檔不會改寫。</p>'+pair('current-entry','選擇文件')],
+ ['current-entry','1. 選檔後自動翻譯','<p>選擇 PDF、Word、PowerPoint 或 Excel，不需要另外按開始。原檔不會改寫。</p>'+pair('current-entry','選擇文件')+nativePicker],
  ['current-reading','2. 閱讀和比較','<p>翻譯完成的頁面直接預覽。拖曳分隔線：左邊原文、右邊繁中。</p>'+pair('current-reading-entry','新版公開手冊預覽與分隔線')],
  ['current-region','3. 框選需要補譯的位置','<p>按「框選翻譯」，拖曳文字所在範圍；不正確可修正或還原。</p><p class="small">歷史框選示範（舊介面，操作相同）：</p>'+pair('05-page-original','歷史同頁原文 100%')+pair('05-page-translated','歷史同頁原文 0%')+pair('03-region-drag','歷史框選位置')+pair('03-region-result','歷史框選結果')],
  ['current-export','4. 下載譯稿','<p>核對內容後按「下載譯稿」，再開啟下載檔確認。</p><p>需中英對照、儲存進度或相關資料報表時，使用「本文件的其他操作」。</p>'+pair('current-export','下載譯稿與預覽入口')],

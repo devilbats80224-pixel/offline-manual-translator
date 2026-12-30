@@ -1,4 +1,4 @@
-import {currentGuideNames,minimalGuideNames,guideNamesForManifest,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
+import {currentGuideNames,minimalGuideNames,nativePickerGuideNames,guideNamesForManifest,guideHistoricalScenes,validateCurrentUtilityManifest,verifyGuideScreenshot} from './current-utility-guide-manifest.mjs';
 import {assertStaticSop} from './static-sop-policy.mjs';
 import {retinaNames,validateRetinaGuideManifest,verifiedPriorCaptureRuntime} from './retina-guide-manifest.mjs';
 import {createHash} from 'node:crypto';
@@ -19,6 +19,7 @@ export const guideFiles=Object.freeze(['sop/index.html','sop/style.css',...CURRE
 export const retinaGuideFiles=Object.freeze(['sop/index.html','sop/style.css',...retinaNames.map(n=>'sop/images/'+n)]);
 export const currentUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...currentGuideNames.map(n=>'sop/images/'+n)]);
 export const minimalUtilityGuideFiles=Object.freeze([...retinaGuideFiles,'sop/history.html',...minimalGuideNames.map(n=>'sop/images/'+n)]);
+export const minimalNativePickerGuideFiles=Object.freeze([...minimalUtilityGuideFiles,...nativePickerGuideNames.map(n=>'sop/images/'+n)]);
 const H=b=>createHash('sha256').update(b).digest('hex'),root=fileURLToPath(new URL('../',import.meta.url));
 export function validateUnobscuredPresentation(r){
  const q=r?.presentation;if(q?.schema!=='translator-actual-unobscured-guide-v1'||q.commit!=='949b50c49af4207673165b1eef4190b4f2f95fc6'||q.htmlSHA!==expectedCapture||q.syntheticOnly!==true||q.physicalPhone!==false||q.outwardRequests!==0||q.errors!==0||q.visibilityDiagnosticSHA!=='5d88784fe7c7c4e3e52128f28a41100fcf2c665a34d4e97b2911fea0c495c037'||q.verifiedTranslation!==true||q.regionPreviewOnly!==true||q.downloadNotClaimed!==true||!/^[0-9a-f]{64}$/.test(q.artifactSHA??'')||!/^[0-9a-f]{64}$/.test(q.originalSHA??'')||q.captures?.length!==ALL_NAMES.length)throw Error('Actual unobscured guide receipt missing');
@@ -140,7 +141,7 @@ export async function verifyIllustratedGuideReadback(output,base,{fetcher=fetch}
  const expected=JSON.parse(await readFile(join(output,'build.json'),'utf8'));
  const get=async name=>{const r=await fetcher(base.replace(/\/$/,'')+'/'+name+'?v='+expected.commit,{redirect:'error'});if(!r.ok)throw Error('Guide HTTP '+r.status+' '+name);return Buffer.from(await r.arrayBuffer());};
  const live=JSON.parse((await get('build.json')).toString()),m=expected.illustrated_sop;
- const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
+ const names=m&&Object.keys(m).sort(),matched=[guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,minimalNativePickerGuideFiles].find(list=>JSON.stringify(names)===JSON.stringify([...list].sort()));
  if(live.commit!==expected.commit||!m||!matched||JSON.stringify(live.illustrated_sop)!==JSON.stringify(m))throw Error('Guide live release manifest mismatch');
  for(const name of matched){const local=await readFile(join(output,name)),shown=await get(name);if(H(local)!==m[name]||!shown.equals(local))throw Error('Guide deployed bytes mismatch: '+name);}
  return matched.length;

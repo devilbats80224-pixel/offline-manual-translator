@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,writeFile,readFile,link,rm} from 'node:fs/promises';import {join} from 'node:path';import {createHash} from 'node:crypto';
-import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
+import {stageIllustratedGuide,guideRuntimeForOutput,verifyIllustratedGuideReadback,guideFiles,retinaGuideFiles,currentUtilityGuideFiles,minimalUtilityGuideFiles,minimalNativePickerGuideFiles,guideContents,validateUnobscuredPresentation,validateCurrentPublicManual} from '../scripts/stage-illustrated-sop.mjs';
 import {currentGuideNames,guideNamesForManifest,validateCurrentUtilityManifest,verifyGuideScreenshot} from '../scripts/current-utility-guide-manifest.mjs';
 const H=b=>createHash('sha256').update(b).digest('hex');
 const receipt=JSON.parse(await readFile(new URL('../illustrated-sop/capture.json',import.meta.url),'utf8'));
@@ -38,7 +38,7 @@ if(isRetina)test('actual Retina guide native screenshot, explicit comparison and
    await link(join(process.env.SOP_RUNTIME_STAGE,'index.html'),join(dir,'index.html'));
   }
   const compatible=await guideRuntimeForOutput(dir);const files=await guideContents(undefined,{expectedRuntime:compatible});assert.equal(files.size,40);
-  const current=JSON.parse(await readFile(new URL('../illustrated-sop/current-ui-capture.json',import.meta.url),'utf8')),currentFiles=current.schema==='translator-current-utility-guide-manifest-v2'?minimalUtilityGuideFiles:currentUtilityGuideFiles;const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,currentFiles.length);assert.equal(currentUtilityGuideFiles.length,53);assert.equal(minimalUtilityGuideFiles.length,59);
+  const current=JSON.parse(await readFile(new URL('../illustrated-sop/current-ui-capture.json',import.meta.url),'utf8')),currentFiles=current.schema==='translator-current-utility-guide-manifest-v2'?(current.nativePicker?minimalNativePickerGuideFiles:minimalUtilityGuideFiles):currentUtilityGuideFiles;const staged=await stageIllustratedGuide(dir);assert.equal(Object.keys(staged).length,currentFiles.length);assert.equal(currentUtilityGuideFiles.length,53);assert.equal(minimalUtilityGuideFiles.length,59);
   const historical=await readFile(join(dir,'sop/history.html'),'utf8');assert.match(historical,/歷史畫面：保留既有公開手冊實際操作/);assert.equal(historical.replace('<p class="warn">歷史畫面：保留既有公開手冊實際操作與來源版本；本頁不是現行介面。</p>','').replace('以下保留當時工具的操作','以下說明現行工具的操作'),html,'exact original guide retained except explicit historical label');assert.equal(await readFile(join(dir,'sop/index.html'),'utf8'),await readFile(new URL('../illustrated-sop/current-ui.html',import.meta.url),'utf8'));assert.equal(JSON.parse(await readFile(join(dir,'build.json'))).index_sha256,mark.index_sha256);
   const serve=async url=>new Response(await readFile(join(dir,new URL(url).pathname.slice(1))));
   assert.equal(await verifyIllustratedGuideReadback(dir,'https://fixture.invalid',{fetcher:serve}),currentFiles.length);
@@ -53,6 +53,13 @@ if(isRetina)test('historical guide does not block an independently verified newe
  for(const name of names){
   const raw=await readFile(new URL('../illustrated-sop/images/'+name,import.meta.url));assert.equal(verifyGuideScreenshot(name,raw,rows.get(name)),raw);
   const broken=Buffer.from(raw);broken[broken.length-1]^=1;assert.throws(()=>verifyGuideScreenshot(name,broken,rows.get(name)),/screenshot mismatch/);
+ }
+ if(manifest.manualCurrentAnnotations)for(const mutate of [v=>v.rows[0].screenshotSHA='f'.repeat(64),v=>v.rows[0].regions[1].box[0]=0,v=>v.rows[1].regions[0].role='delete']){const bad=structuredClone(manifest);mutate(bad.manualCurrentAnnotations);assert.throws(()=>validateCurrentUtilityManifest(bad),/subcontrol annotations/);}
+ if(manifest.nativePicker){
+  assert.equal(minimalNativePickerGuideFiles.length,61);
+  for(const mutate of [v=>v.capture.realNativeChooser=false,v=>v.capture.actualSelected=false,v=>v.capture.selected.picked[0].size++,v=>v.capture.pageErrors=1,v=>v.capture.physicalPhone=true,v=>v.capture.captures[0].windowTitle='web picker',v=>v.capture.captures[0].dimensions=[1440,999],v=>v.capture.sourceSHA='f'.repeat(64),v=>v.annotations.rows[0].regions[0].box[0]=-1]){
+   const bad=structuredClone(manifest);mutate(bad.nativePicker);bad.nativePicker.provenance.receiptSHA=H(JSON.stringify(bad.nativePicker.capture,null,2)+'\n');assert.throws(()=>validateCurrentUtilityManifest(bad),/native picker receipt/);
+  }
  }
  for(const mutate of [v=>v.capture.actual[0].translationClaimed=true,v=>v.capture.actual[1].modelLoaded=true,v=>v.capture.captures[0].geometry[0].actualHit=false,v=>v.capture.captures.pop()]){
   const bad=structuredClone(manifest);mutate(bad);bad.provenance.receiptSHA=H(JSON.stringify(bad.capture,null,2)+'\n');assert.throws(()=>validateCurrentUtilityManifest(bad),/Current utility guide receipt/);

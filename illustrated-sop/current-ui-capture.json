@@ -726,5 +726,209 @@
         ]
       }
     ]
+  },
+  "nativePicker": {
+    "provenance": {
+      "workflow": "actual-formal-picker-once.yml",
+      "producerCommit": "a17f49cfeca0ffc4a68bf16c2d585a4364b36f50",
+      "runId": 52689437485,
+      "artifactId": 18215401360,
+      "bytes": 179047,
+      "artifactSHA": "48a0206a062e75445d4084e176701d1740ea3f1d1372db96ab5a1b4c3173af40",
+      "receiptSHA": "d512be2ddb3d76b14e6490303d10b19d06928df25a774b4e3e51819b75a82d96",
+      "capturedAt": "2026-12-30T05:48:27Z",
+      "formalCommit": "7735b6bbf49f2532a873618bc376fa68ea3c55d2",
+      "htmlSHA": "6b95b136324d8c38ec855de1ceb12a672ee973f3b0c72b85577b63eea3535cb3"
+    },
+    "capture": {
+      "schema": "translator-actual-formal-native-picker-v1",
+      "producerCommit": "a17f49cfeca0ffc4a68bf16c2d585a4364b36f50",
+      "formalCommit": "7735b6bbf49f2532a873618bc376fa68ea3c55d2",
+      "htmlSHA": "6b95b136324d8c38ec855de1ceb12a672ee973f3b0c72b85577b63eea3535cb3",
+      "sourceSHA": "4431086f75505db82509604209c2d959cff6cc6fc897aa3b67170e91cb85fc61",
+      "sourceBytes": 2892117,
+      "sourcePages": 8,
+      "sourceName": "amat-dps-200mm-chamber.pdf",
+      "fixtureCommit": "6716439664290cd205ae47d219b0c349fd14972f",
+      "actualDesktop": true,
+      "physicalPhone": false,
+      "isolatedHome": true,
+      "noPrivateFiles": true,
+      "noProviderRequests": true,
+      "captures": [
+        {
+          "name": "translator-native-picker-desktop.png",
+          "kind": "native-picker",
+          "sha256": "365ed203b854c49c6569ef9c95879e69eb3c51102f0624950cad2fcabdc23f38",
+          "bytes": 66684,
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "windowTitle": "Open Files",
+          "windowGeometry": "WINDOW=6291463\nX=159\nY=117\nWIDTH=1124\nHEIGHT=822\nSCREEN=0"
+        },
+        {
+          "name": "translator-native-selected-desktop.png",
+          "kind": "actual-selection-result",
+          "sha256": "1312c886f156c99982730e3e2fbb2712f203b014195ce2b7242979c254404139",
+          "bytes": 124556,
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "windowTitle": "翻譯翻譯 · 設備手冊本機翻譯 - Google Chrome for Testing",
+          "windowGeometry": "WINDOW=4194307\nX=1\nY=1\nWIDTH=1439\nHEIGHT=999\nSCREEN=0"
+        }
+      ],
+      "realNativeChooser": true,
+      "typedRealPublicFile": true,
+      "selected": {
+        "picked": [
+          {
+            "name": "amat-dps-200mm-chamber.pdf",
+            "size": 2892117
+          }
+        ],
+        "queueHasFile": true,
+        "control": {
+          "x": 290.5,
+          "y": 272.1875,
+          "width": 850,
+          "height": 46.390625,
+          "top": 272.1875,
+          "right": 1140.5,
+          "bottom": 318.578125,
+          "left": 290.5
+        }
+      },
+      "actualSelected": true,
+      "blockedExternal": 3,
+      "pageErrors": 0
+    },
+    "annotations": {
+      "schema": "actual-desktop-native-picker-manual-annotations-v1",
+      "rows": [
+        {
+          "name": "translator-native-picker-desktop.png",
+          "regions": [
+            {
+              "role": "file-location",
+              "box": [
+                382,
+                103,
+                1276,
+                137
+              ]
+            },
+            {
+              "role": "open-button",
+              "box": [
+                1190,
+                879,
+                1276,
+                914
+              ]
+            }
+          ]
+        },
+        {
+          "name": "translator-native-selected-desktop.png",
+          "regions": [
+            {
+              "role": "selected-filename",
+              "box": [
+                296,
+                360,
+                1082,
+                407
+              ]
+            },
+            {
+              "role": "processing-progress",
+              "box": [
+                296,
+                557,
+                670,
+                607
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "manualCurrentAnnotations": {
+    "schema": "actual-current-control-detail-v1",
+    "rows": [
+      {
+        "name": "current-relation-local-desktop.png",
+        "screenshotSHA": "67ee114f63e018abf3f8235dcd1318cb29506848aa061075847cff4bfb89cb76",
+        "parentControl": "#relation-detail .relation-row-actions",
+        "regions": [
+          {
+            "role": "edit",
+            "box": [
+              239,
+              317.5,
+              285,
+              352.5
+            ]
+          },
+          {
+            "role": "retain",
+            "box": [
+              292.5,
+              317.5,
+              339,
+              352.5
+            ]
+          },
+          {
+            "role": "delete",
+            "box": [
+              347,
+              317.5,
+              393,
+              352.5
+            ]
+          }
+        ]
+      },
+      {
+        "name": "current-relation-local-mobile.png",
+        "screenshotSHA": "7fa8a6909d3536203a9bab6b241108bcb70fb89c92f86b3d02c2a29ecca4321e",
+        "parentControl": "#relation-detail .relation-row-actions",
+        "regions": [
+          {
+            "role": "edit",
+            "box": [
+              51.33,
+              324,
+              97,
+              360
+            ]
+          },
+          {
+            "role": "retain",
+            "box": [
+              105,
+              324,
+              151,
+              360
+            ]
+          },
+          {
+            "role": "delete",
+            "box": [
+              159,
+              324,
+              205,
+              360
+            ]
+          }
+        ]
+      }
+    ]
   }
 }
