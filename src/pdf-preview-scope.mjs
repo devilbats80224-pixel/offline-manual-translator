@@ -845,6 +845,11 @@ export function currentVisualDraftReport({section,body,rows,layout,overflow,page
  }
  return result;
 }
+// Only these real Save snapshots own a private byte seal. Generic callers retain
+// the composer's original all-frame guard at each boundary.
+const capturedVisualDraftFrames=new WeakSet();
+function sealCapturedVisualDraftFrame(frame){const value=Object.freeze(frame);capturedVisualDraftFrames.add(value);return value;}
+export const isCapturedVisualDraftFrame=frame=>capturedVisualDraftFrames.has(frame);
 const visualDraftDigest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
 const visualDraftBytesEqual=(a,b)=>equalReviewedFixedBytes(a,b,a instanceof Uint8ClampedArray,b instanceof Uint8ClampedArray);
 async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,edition,page,live,reusedCurrentPreview,captureCurrent=()=>true}){
@@ -869,7 +874,7 @@ async function snapshotCurrentVisualDraftFrame({frame,regionSeal,section,body,ed
   // supply ongoing draft custody.
   let valid=true;const current=()=>{try{return valid=valid&&live()&&visualDraftBytesEqual(seal,png)&&visualDraftBytesEqual(originalSeal,originalPNG);}catch{return valid=false;}};
   const report=currentVisualDraftReport({section,body,rows,layout:frame.pdf.layout,overflow:frame.pdf.overflow,page});
-  return current()?Object.freeze({page,width,height,rotation,canvasWidth,canvasHeight,png,pngSHA,originalPNG,originalPNGSHA,rows,current,layout:metadata(report.layout),overflow:metadata(report.overflow),sourceSHA:edition,sourceOnly:true,saveVerified:false,reusedCurrentPreview}):null;
+  return current()?sealCapturedVisualDraftFrame({page,width,height,rotation,canvasWidth,canvasHeight,png,pngSHA,originalPNG,originalPNGSHA,rows,current,layout:metadata(report.layout),overflow:metadata(report.overflow),sourceSHA:edition,sourceOnly:true,saveVerified:false,reusedCurrentPreview}):null;
  }catch{return null;}
 }
 // The ordinary Save route may use one genuinely mounted original-position
@@ -947,7 +952,7 @@ function consumeLazyVisualDraftPage(claim,page,job,reservation,workCurrent,expec
   const current=()=>{try{return valid=valid&&workCurrent()===true&&q.h.writeCurrent()===true&&lease.current()&&lease.drained()&&savePreviewReservation===lease.reservation&&slot.selected()&&visualDraftBytesEqual(slot.seal,slot.captured.png)&&visualDraftBytesEqual(slot.originalSeal,slot.captured.originalPNG);}catch{return valid=false;}};
   // Current selected native source and reading are separately exact. The old
   // primary/renderer proof is not read or transferred after hydration.
-  return current()?Object.freeze({...slot.captured,current,sourceOnly:true,saveVerified:false,reusedCurrentPreview:true}):null;
+  return current()?sealCapturedVisualDraftFrame({...slot.captured,current,sourceOnly:true,saveVerified:false,reusedCurrentPreview:true}):null;
  }catch{return null;}
 }
 // This operation is admitted solely by the real drained Save reservation;
@@ -982,7 +987,7 @@ export async function captureBundledVisualDraftFrameForSave({job,page,reservatio
   const v=f?.geometry?.viewBox;
   if(!f?.current()||!live()||f.edition!==edition||f.rawBytes!==bytes||f.recipe!==prior.revision||f.sourceOnly!==true||f.paintAuthority!==false||f.saveAuthority!==false||!Array.isArray(f.rows)||!Array.isArray(v)||v[0]!==0||v[1]!==0||f.geometry.userUnit!==1)return null;
   const current=()=>valid=valid&&live()&&f.current()===true;
-  return current()?Object.freeze({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,rows:f.rows,current,layout:f.layout,overflow:f.overflow,sourceSHA:edition,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false,reusedCurrentPreview:true,reusedArchive:true}):null;
+  return current()?sealCapturedVisualDraftFrame({page,width:v[2]-v[0],height:v[3]-v[1],rotation:f.geometry.rotation,canvasWidth:f.width,canvasHeight:f.height,png:f.after,pngSHA:f.afterSHA,originalPNG:f.before,originalPNGSHA:f.beforeSHA,rows:f.rows,current,layout:f.layout,overflow:f.overflow,sourceSHA:edition,sourceOnly:true,paintAuthority:false,saveAuthority:false,saveVerified:false,reusedCurrentPreview:true,reusedArchive:true}):null;
  }catch{return null;}
 }
 export async function capturePdfVisualDraftFrameForSave({job,page,reservation,allocate,figureRevision,cover=null,expectedCover=cover,damagedCover=null,reuseOnly=false,worker=null,workCurrent=()=>true,workerObserve=null,handoff=null,nativeOrdinaryVisualDraftOverlay}={}){

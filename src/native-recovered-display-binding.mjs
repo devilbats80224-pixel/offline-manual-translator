@@ -4,6 +4,7 @@ import {reviewedFixedBytes,copyReviewedFixedBytes,equalReviewedFixedBytes} from 
 // the existing independent resource graph and full raw pixel proof remain.
 import {adjacentOperatorSnapshot,captureAdjacentOperatorCurrent} from './rotated-native-frame.mjs';
 import {reviewedSingletonSelectedRawSHAs} from './pdf-native-scoped-omission.mjs';
+import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {projectPdfjsDisplayPathFolds} from './native-pdfjs-display-path-fold.mjs';
 const own=(o,k)=>{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&Object.hasOwn(d,'value')?d.value:undefined;};
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -23,6 +24,44 @@ export function bindRecoveredNativeDisplayShows({sourceList,displayList,ops,grou
   let valid=true;const current=()=>{try{return valid=valid&&own(sourceList,'fnArray')===sourceRefs[0]&&own(sourceList,'argsArray')===sourceRefs[1]&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1]&&sourceCurrent()&&displayCurrent();}catch{return valid=false;}};
   const sameList=list=>{try{return valid=valid&&list===displayList&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1];}catch{return valid=false;}};
   return current()?Object.freeze({groups:Object.freeze(mapped),count:b.list.fnArray.length,current,sameList,sourceOnly:true,paintAuthority:false}):null;
+ }catch{return null;}
+}
+// Ordinary visual Preview only. A genuine exact source/display object pair
+// may serve several distinct owners on the same retained parser. The complete
+// source/display state and both sticky operand-graph guards are established
+// once; the selected SHOW hashes remain independently computed each time.
+// Strict native callers keep bindRecoveredNativeDisplayShows unchanged.
+const ordinaryDisplayPairs=new WeakMap();
+function selectedDetachedShowHashes(list,show,groups){
+ const out=[];for(const g of groups){const row=[];for(const i of g){
+  if(!Number.isSafeInteger(i)||i<0||list.fnArray[i]!==show)return null;
+  const snap=adjacentOperatorSnapshot({fnArray:[list.fnArray[i]],argsArray:[list.argsArray[i]]}),digest=snap&&boundedSourceSHA256(snap.seal);
+  if(!digest)return null;row.push(digest);
+ }out.push(row);}return out;
+}
+export function bindOrdinaryPreviewDisplayShows({sourceList,displayList,ops,groups,hashes}={}){
+ try{
+  if(!sourceList||!displayList||!ops||!Array.isArray(groups)||!groups.length||groups.length>24||groups.some(g=>!Array.isArray(g)||!g.length)||new Set(groups.flat()).size!==groups.flat().length)return null;
+  const show=own(ops,'showText'),names=['dependency','paintImageXObject','paintInlineImageXObject','paintImageMaskXObject','paintImageXObjectRepeat','paintInlineImageXObjectGroup','paintImageMaskXObjectGroup','paintImageMaskXObjectRepeat'],skip=new Set(names.map(k=>own(ops,k)));
+  if(!Number.isSafeInteger(show)||skip.size!==names.length||[...skip].some(x=>!Number.isSafeInteger(x))||skip.has(show))return null;
+  let displays=ordinaryDisplayPairs.get(sourceList);if(!displays){displays=new WeakMap();ordinaryDisplayPairs.set(sourceList,displays);}
+  let pair=displays.get(displayList);
+  if(!pair){
+   const a=adjacentOperatorSnapshot(sourceList,{retainCurrent:true}),b=adjacentOperatorSnapshot(displayList,{retainCurrent:true});
+   if(!a||!b||a.list.fnArray.length>6000||b.list.fnArray.length>6000)return null;
+   const state=(list,fold=false)=>{const p=fold?projectPdfjsDisplayPathFolds(list,ops):{list,orig:list.fnArray.map((_,i)=>i)};if(!p)return null;const orig=[],fnArray=[],argsArray=[];for(const [i,n] of p.list.fnArray.entries())if(!skip.has(n)){orig.push(p.orig[i]);fnArray.push(n);argsArray.push(p.list.argsArray[i]);}return {orig,seal:adjacentOperatorSnapshot({fnArray,argsArray})?.seal};};
+   let sa=state(a.list),sb=state(b.list);if(!sa?.seal||sa.seal!==sb?.seal){sa=state(a.list,true);sb=state(b.list,true);}if(!sa?.seal||sa.seal!==sb?.seal)return null;
+   const sourceCurrent=captureAdjacentOperatorCurrent(sourceList,a),displayCurrent=captureAdjacentOperatorCurrent(displayList,b);if(!sourceCurrent||!displayCurrent)return null;
+   const opKeys=Reflect.ownKeys(ops),opEntries=opKeys.map(k=>[k,own(ops,k)]),map=new Map(sa.orig.map((n,i)=>[n,sb.orig[i]])),sourceRefs=[own(sourceList,'fnArray'),own(sourceList,'argsArray')],displayRefs=[own(displayList,'fnArray'),own(displayList,'argsArray')];
+   let valid=true;const current=()=>{try{return valid=valid&&Reflect.ownKeys(ops).length===opKeys.length&&opEntries.every(([k,v])=>Object.hasOwn(ops,k)&&Object.is(own(ops,k),v))&&own(sourceList,'fnArray')===sourceRefs[0]&&own(sourceList,'argsArray')===sourceRefs[1]&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1]&&sourceCurrent()&&displayCurrent();}catch{return valid=false;}};
+   const sameList=list=>list===displayList&&own(displayList,'fnArray')===displayRefs[0]&&own(displayList,'argsArray')===displayRefs[1];
+   pair={ops,a:a.list,b:b.list,current,sameList,map};if(!current())return null;displays.set(displayList,pair);
+  }
+  if(pair.ops!==ops||!pair.current())return null;const selected=selectedDetachedShowHashes(pair.a,show,groups);if(!selected||!equal(selected,hashes))return null;
+  const mapped=groups.map(g=>Object.freeze(g.map(n=>pair.map.get(n))));
+  if(mapped.flat().some((n,i,q)=>!Number.isSafeInteger(n)||i&&n<=q[i-1]))return null;const mappedHashes=selectedDetachedShowHashes(pair.b,show,mapped);if(!mappedHashes||!equal(mappedHashes,hashes))return null;
+  let valid=true;const current=()=>{try{return valid=valid&&pair.current();}catch{return valid=false;}},sameList=list=>{try{return valid=valid&&pair.sameList(list);}catch{return valid=false;}};
+  return current()?Object.freeze({groups:Object.freeze(mapped),count:pair.b.fnArray.length,current,sameList,sourceOnly:true,paintAuthority:false}):null;
  }catch{return null;}
 }
 export function recoveredNativeDisplayTaskFinished(task,page,canvas,vp,filter,list){

@@ -21,7 +21,16 @@ export function projectRequiredChamberTerminology(source,target,terms=null,{reta
   // Do not reinterpret a user-authored glossary override. Ordinary exact
   // displayed translations use the explicit global default Chamber=腔室.
   if(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\bchambers?\b/iu.test(k)))return target;
-  const printed=readNativeDowntimeObjectiveModel(source),quoted=[...source.matchAll(/["“‘']chambers?["”’']/giu)].map(m=>m[0]),sourceProtected=[...ranges(source,printed),...quoted.flatMap(l=>ranges(source,l))],targetProtected=[...ranges(target,printed),...quoted.flatMap(l=>ranges(target,l))];
+  const printed=readNativeDowntimeObjectiveModel(source);
+  // A complete run-in PM objective provides a stronger, exact role than
+  // a standalone printed model/title. The historical verified literal is
+  // unchanged, but its generic PROCESS CHAMBER suffix is not the brand or
+  // model identifier. Translate that one occurrence only when the actual
+  // same source-registered manufacturer/model and marks are still intact.
+  const identity=printed?.replace(/\s+PROCESS CHAMBER$/iu,'')??null;
+  if(printed&&(!identity||identity===printed||ranges(source,printed).length!==1||ranges(target,identity).length!==1))return target;
+  const quoted=[...source.matchAll(/["“‘']chambers?["”’']/giu)].map(m=>m[0]),sourceProtected=[...ranges(source,identity),...quoted.flatMap(l=>ranges(source,l))],targetProtected=[...ranges(target,identity),...quoted.flatMap(l=>ranges(target,l))];
+  if(printed&&!ranges(target,printed).length)return target;
   const sourceHits=[...source.matchAll(sourceChamber)].filter(m=>!isIdentifier(source,m.index,m.index+m[0].length)&&!overlaps(m.index,m.index+m[0].length,sourceProtected));
   if(!sourceHits.length)return target;
   const genericSource=normal(source),edits=[];
@@ -125,6 +134,33 @@ export function projectRequiredCompanyTerminology(source,target,terms=null){
 }
 // All ordinary render paths share the same user-approved display projection;
 // historical review hashes/wordmark literals remain immutable.
+// Exact repeated PM kit source roles keep the model/part designation
+// opaque. Both printed labels remain, rather than treating the duplicate
+// English field as part of the SKU or inferring a family use.
+const currentPmKitField=source=>typeof source==='string'?source.match(/^PM Kit PM Kit P\/N: ([A-Z0-9][A-Z0-9-]{2,30} [–—-] [A-Z0-9][A-Z0-9-]{1,24} PM KIT)$/iu)?.[1]??null:null;
+export const currentExactRetainedTerminologySource=source=>typeof source==='string'&&(/^Vacuum Chamber Components?:?$/iu.test(source.trim())||!!readNativeDowntimeObjectiveModel(source)||!!currentPmKitField(source));
 export function projectRequiredTerminology(source,target,terms=null,readingOptions={}){
- return projectRequiredCompanyTerminology(source,projectRequiredChamberTerminology(source,target,terms,readingOptions),terms);
+ const kit=currentPmKitField(source);
+ if(kit&&target==='PM 套件 PM 套件 P/N: '+kit&&!(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:PM\s+Kit|P\/N|part\s+number)\b/iu.test(k)))){
+  const next='保養套件　保養套件料號：'+kit;
+  if(printedNumericInvariant(source,next).exact&&admitsDomainSentence(source,next)&&!translationIssues(source,next,true).some(x=>!translationIssues(source,target,true).includes(x)))return next;
+ }
+
+ // The installed glossary's exact generic components field is not a
+ // proper name. Remove only its redundant identical English or partially
+ // translated parenthesis, never a model, different label, extra text,
+ // user-authored term, colon, or otherwise distinct source occurrence.
+ if(typeof source==='string'&&typeof target==='string'&&/^Vacuum Chamber Components?:?$/iu.test(source.trim())&&
+    !(terms?.userKeys instanceof Set&&[...terms.userKeys].some(k=>typeof k==='string'&&/\b(?:chambers?|components?)\b/iu.test(k)))){
+  const heading=target.match(/^真空腔室零組件(?:（(?:Vacuum Chamber Components?|真空腔室 Components?)）|\((?:Vacuum Chamber Components?|真空腔室 Components?)\))([：:]?)$/iu);
+  if(heading&&Boolean(heading[1])===source.trim().endsWith(':')){
+   const next='真空腔室零組件'+(heading[1]?'：':'');
+   if(printedNumericInvariant(source,next).exact&&admitsDomainSentence(source,next)&&!translationIssues(source,next,true).some(x=>!translationIssues(source,target,true).includes(x)))return next;
+  }
+ }
+ const chamber=projectRequiredChamberTerminology(source,target,terms,readingOptions);
+ // The exact downtime objective carries a manufacturer/model identity as
+ // one literal. A company alias usable in ordinary prose must not rewrite
+ // that model prefix (including an unmarked manufacturer spelling).
+ return typeof source==='string'&&readNativeDowntimeObjectiveModel(source)?chamber:projectRequiredCompanyTerminology(source,chamber,terms);
 }

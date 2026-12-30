@@ -24,9 +24,17 @@ test('formal actual recipe reuses all 51 exact retained reading editions without
  const buildRecipe=await new Function('lite','mozilla','syntheticPublic','codec','nativeSerif','readFile','createHash','build','return (async()=>{'+script.slice(sf,end)+'return recipe;})()')(false,false,false,codec,nativeSerif,readFile,createHash,build);
  assert.match(buildRecipe,/^[a-f0-9]{64}$/);
  assert.ok(script.indexOf('const recipe=')<script.indexOf('const out=await build({entryPoints:'));
- const bundled=await build({stdin:{contents:"import p from './public-draft-result-pack.json';import f from './public-draft-first-preview.json';globalThis.exact={p,f};",resolveDir:path.resolve('src')},plugins:[coreDraftCataloguePlugin({recipe:buildRecipe})],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
- const context={atob,TextDecoder,TextEncoder,Uint8Array};runInNewContext(bundled.outputFiles[0].text,context);
- const actual=JSON.parse(JSON.stringify(context.exact));let pages=0;
+ const bundled=await build({stdin:{contents:"import p from './public-draft-result-pack.json' with {type:'json'};import f from './public-draft-first-preview.json' with {type:'json'};import {readEarlyBundledDraft as read} from './reviewed-results-pack.mjs';globalThis.exact={p,f,read};",resolveDir:path.resolve('src')},plugins:[coreDraftCataloguePlugin({recipe:buildRecipe})],bundle:true,write:false,format:'iife',platform:'browser',logLevel:'silent'});
+ const lengths=[];
+ const context={atob:s=>{lengths.push(s.length);return atob(s);},TextDecoder,TextEncoder,URL,structuredClone};runInNewContext('Object.defineProperty(Uint8Array,"fromBase64",{value:undefined,configurable:true});\n'+bundled.outputFiles[0].text,context);
+ const initial=lengths.slice();
+ const {p,f,read}=context.exact;assert.equal(typeof f,'function');
+ const frameBytes=encodeLiteReadingCatalogue(JSON.stringify(frames.map(r=>({...r,recipe:buildRecipe})))).length;
+ assert.ok(!initial.includes(frameBytes),'large preview catalogue must not decode at module bootstrap');
+ assert.equal(read({sha:'0'.repeat(64),bytes:123,recipe:buildRecipe}),null);assert.deepEqual(lengths,initial,'unrecognised document must not decode any preview catalogue');
+ const known=p[0];assert.ok(read({sha:known.rawSHA,bytes:known.rawBytes,recipe:buildRecipe}));assert.equal(lengths.filter(n=>n===frameBytes).length,1,'exact retained match decodes frame catalogue once');
+ const first=f();assert.equal(f(),first,'the installed array identity must be stable');assert.equal(lengths.filter(n=>n===frameBytes).length,1);
+ const actual=JSON.parse(JSON.stringify({p,f:first}));let pages=0;
  for(let i=0;i<packs.length;i++){
   const p=packs[i],bound=actual.p[i];
   assert.deepEqual(bound,{...p,recipe:buildRecipe},p.id+' exact retained source, target, geometry and provenance');

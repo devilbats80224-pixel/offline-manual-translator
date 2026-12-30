@@ -99,3 +99,37 @@ test('independent raw DCT decoding has no browser worker dependency; rejects for
  const ambiguous=await jpegPdf(async(doc,page)=>{const other=await doc.embedJpg(whiteJpeg);page.drawImage(other,{x:5,y:5,width:2,height:2});});assert.equal(await run(ambiguous),null);
  const unsupported=await jpegPdf(async(doc,page,image)=>{doc.context.lookup(image.ref).dict.set(PDFName.of('Decode'),doc.context.obj([1,0,1,0,1,0]));});assert.equal(await run(unsupported),null);
 });
+
+import {prepareCompositedGraphicFragmentLease,readCurrentCompositedGraphicFragment} from '../src/exact-graphic-fragment-intake.mjs';
+import {publicCompositedSourceGroups} from '../src/public-composited-source-claims.mjs';
+import {exactAlphaCompositedRegion} from '../src/public-composited-source-reader.mjs';
+import {bulkImageClaimsAt} from '../src/public-technical-image-bulk.mjs';
+import {publicGraphicHeldRegions,publicImageProtectedContexts} from '../src/public-technical-image-reading-catalog.mjs';
+import {exactPublicTechnicalImageClaim,publicTechnicalControlPaintBlocked} from '../src/public-technical-image-claim.mjs';
+import {namedUprightRasterPlacements,sameUprightRasterPlacement} from '../src/pdf-image-bounds.mjs';
+import {boundedSourceSHA256} from '../src/bounded-source-sha.mjs';
+import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
+
+test('only independently source-verified current opaque composited fragment may enter private ordinary preview; no caller marker or transparent claim can grant authority',()=>{
+ const group=publicCompositedSourceGroups.find(g=>g.id==='oxs-package-composited'),c=group.claims[0],{edition,page,rotation}=c;
+ const [x0,y0,x1,y1]=c.anchor,OPS={transform:1,paintImageXObject:2,save:3,restore:4,paintFormXObjectBegin:5,paintFormXObjectEnd:6,paintInlineImageXObject:7,paintImageMaskXObject:8};
+ const fnArray=Array(c.operatorIndex+1).fill(0),argsArray=fnArray.map(()=>[]);fnArray[0]=OPS.transform;argsArray[0]=[x1-x0,0,0,y1-y0,x0,y0];fnArray[c.operatorIndex]=OPS.paintImageXObject;argsArray[c.operatorIndex]=['local-owner',c.width,c.height];
+ const operatorList={fnArray,argsArray},originalPage={pageNumber:page,rotate:rotation,view:[0,0,612,792]},section={lines:group.claims.map(c=>c.source),result:group.claims.map(c=>c.target),unresolved:[false,false],publicImageSourceReadings:group.claims.map((c,i)=>({i,owner:c.rgbaSHA,box:c.sourceReadingBox.slice()})),labelBoxes:[]};
+ const token={},args={edition,page,originalPage,operatorList,OPS,section,sourceToken:token,current:()=>true};
+ assert.ok(publicTechnicalControlPaintBlocked(edition,page,rotation,c.sourceReadingBox),'ordinary bulk guard remains closed');
+ assert.equal(prepareCompositedGraphicFragmentLease(args),null,'a caller marker with forged worker token never becomes a fragment');
+ assert.equal(readCurrentCompositedGraphicFragment({source:c.source},edition,page,rotation),null);
+ // Controlled source-only fixture supplies the *existing* complete-group
+ // verifier output; real physical worker/crop evidence is a separate test.
+ const source=readFileSync(new URL('../src/exact-graphic-fragment-intake.mjs',import.meta.url),'utf8').replace(/^import .*;$/gmu,'').replace(/\bexport /gu,'');
+ let complete=true;
+ const api=new Function('installed','shaText','namedUprightRasterPlacements','sameUprightRasterPlacement','printedNumericInvariant','publicCompositedSourceGroups','exactAlphaCompositedRegion','bulkImageClaimsAt','verifiedBulkSavedMarkers','publicGraphicHeldRegions','publicImageProtectedContexts','exactPublicTechnicalImageClaim',source+';return {prepareCompositedGraphicFragmentLease,readCurrentCompositedGraphicFragment,readExactGraphicFragmentHostFrame};')(claims,boundedSourceSHA256,namedUprightRasterPlacements,sameUprightRasterPlacement,printedNumericInvariant,publicCompositedSourceGroups,exactAlphaCompositedRegion,bulkImageClaimsAt,t=>t===token&&complete?section.publicImageSourceReadings:[],publicGraphicHeldRegions,publicImageProtectedContexts,exactPublicTechnicalImageClaim);
+ const lease=api.prepareCompositedGraphicFragmentLease(args);assert.ok(lease?.current());assert.equal(lease.rows.length,1);const fragment=lease.rows[0];
+ assert.equal(fragment.source,'ScrubPAD');assert.equal(fragment.target,'清潔研磨墊（ScrubPAD）');assert.equal(lease.paintAuthority,false);assert.equal(lease.saveAuthority,false);
+ assert.equal(api.readCurrentCompositedGraphicFragment(fragment,edition,page,rotation),c);
+ const view={scale:2,rotation:0,offsetX:0,offsetY:0,transform:[2,0,0,-2,0,1584],convertToViewportPoint:(x,y)=>[x*2,1584-y*2],convertToPdfPoint:(x,y)=>[x/2,(1584-y)/2]};
+ assert.ok(api.readExactGraphicFragmentHostFrame(fragment,fragment.frame,fragment.box,view));assert.equal(api.readExactGraphicFragmentHostFrame({...fragment},fragment.frame,fragment.box,view),null);
+ assert.equal(api.readCurrentCompositedGraphicFragment(fragment,edition,3,rotation),null);
+ section.result[0]='覆寫';assert.equal(lease.current(),false);section.result[0]=c.target;assert.equal(lease.current(),false,'ABA cannot renew a fragment');
+ complete=false;assert.equal(api.prepareCompositedGraphicFragmentLease(args),null,'incomplete current group source proof remains held');
+});

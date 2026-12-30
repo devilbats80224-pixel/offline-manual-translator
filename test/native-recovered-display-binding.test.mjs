@@ -53,3 +53,14 @@ test('actual pinned worker affine path fold preserves exact selected native and 
   display.argsArray[showIndex][0][0].width+=1;assert.equal(receipt.current(),false);display.argsArray[showIndex][0][0].width-=1;assert.equal(receipt.current(),false,'observed mutation/restore invalidates both raw seals');
  }finally{if(canvas)canvas.width=canvas.height=1;await task?.destroy().catch(()=>{});}
 });
+
+test('ordinary preview shares genuine display correspondence across distinct owners but observed source drift is sticky across the pair',async()=>{
+ const api=await import('../src/native-recovered-display-binding.mjs'),ordinary=api.bindOrdinaryPreviewDisplayShows??bind,f=fixture(),one={...f.args,groups:[[2]],hashes:hashes(f.a,ops,[[2]])},two={...f.args,groups:[[4]],hashes:hashes(f.a,ops,[[4]])};
+ const a=ordinary(one),b=ordinary(two);assert.ok(a&&b);assert.deepEqual(a.groups,[[4]]);assert.deepEqual(b.groups,[[5]]);
+ assert.equal(ordinary({...one,hashes:two.hashes}),null);assert.equal(ordinary({...one,groups:[[1]],hashes:null}),null);
+ assert.equal(ordinary({...two,groups:[[2]]}),null);
+ const old=f.b.argsArray[5][0][0].width;f.b.argsArray[5][0][0].width++;assert.equal(a.current(),false);f.b.argsArray[5][0][0].width=old;
+ assert.equal(b.current(),false,'all owners of the same observed stale actual renderer must hold');
+ assert.equal(ordinary(one),null);assert.equal(ordinary(two),null,'no second correspondence may silently reseal a restored live pair');
+ const other=fixture();assert.ok(ordinary(other.args),'a genuine independent parser pair is not poisoned');
+});

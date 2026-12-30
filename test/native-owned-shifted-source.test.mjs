@@ -146,3 +146,40 @@ test('actual Fo16 exact authored literal draft owner uses independently mapped D
   live=false;assert.equal(admitted(proof),false);live=true;assert.equal(admitted(proof),false,'sticky stale lease');
  }finally{await closeAdaptivePreviewSourceSession(session);await task.destroy();}
 });
+
+test('contiguous authored product-code blocks and exact duration unit translation preserve distinct roles',()=>{
+ const blue='#0070c0',source='PM Kit PM Kit P/N: HT4500 – AMT1 PM KIT',target='保養套件料號：HT4500 – AMT1 PM KIT',runs=[r('PM Kit ','#000000',true),r('PM Kit P/','#000000',true),r('N: ','#000000',true),r('HT4500 – AMT1 PM KIT',blue,true)];
+ const result=style.projectExactAuthoredLiteralStyles({source,target,runs});assert.ok(result);assert.equal(result.baseStyle.ink,'#000000');assert.equal(target.slice(result.styles[0].start,result.styles[0].end),'HT4500 – AMT1 PM KIT');assert.equal(result.styles[0].ink,blue);
+ for(const t of [target.replace('HT4500','HT4501'),target+' HT4500 – AMT1 PM KIT',target.replace('HT4500','XHT4500')])assert.equal(style.projectExactAuthoredLiteralStyles({source,target:t,runs}),null);
+ const duration='2.5 HOURS, Foamtec PM Kit with DI water',translation='2.5 小時，使用 Foamtec 保養套件搭配去離子水。',roles=[r('2.5 ',blue,true),r('HOURS',blue,true),r(', Foamtec PM Kit with DI water',blue)];
+ const p=style.projectExactAuthoredLiteralStyles({source:duration,target:translation,runs:roles});assert.ok(p);assert.equal(p.baseStyle.bold,false);assert.equal(translation.slice(p.styles[0].start,p.styles[0].end),'2.5 小時');assert.equal(p.styles[0].bold,true);
+ for(const t of [translation.replace('2.5','2.6'),translation.replace('小時','分鐘'),translation+' 2.5 小時'])assert.equal(style.projectExactAuthoredLiteralStyles({source:duration,target:t,runs:roles}),null);
+});
+
+test('actual Fo16 retained heading and completed duration source roles map current full target with no render',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{proveAdaptiveAuthoredShowFonts}=await import('../src/native-adaptive-authored-font.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs');
+ const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');const task=getDocument({data:source.slice(),disableFontFace:true,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS});
+ try{const pg=await(await task.promise).getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),list=await pg.getOperatorList(),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS}),pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(x=>x.rawSHA===edition).body[0];
+ for(const [ordinal,indices,focus,target] of [[19,[771,774,776,780],'HT4500 – AMT1 PM KIT','保養套件料號：HT4500 – AMT1 PM KIT'],[16,[692,697,702,709,712,718,722,726,730],'2.5 小時',pack.result[16]]]){
+  const u=section.units[ordinal],b=u.boxes[0],scope=[b.x,b.y-b.h*.22,b.x+b.w,b.y+b.h*.88];assert.equal(u.orig,pack.lines[ordinal]);let live=true;
+  const authored=await proveAdaptiveAuthoredShowFonts({source,sourceSha:edition,pageNumber:1,page:pg,list,OPS,indices,adaptiveDecorationResources:false,retainOriginalMode:false,retainOriginalTargets:[{original:u.orig,scope}],current:()=>live});assert.ok(authored);
+  const proved=style.resolveExactAuthoredLiteralStyles({source:u.orig,target,authoredProof:authored,current:()=>live});assert.ok(proved,JSON.stringify({ordinal,roles:authored.roles.map(r=>[r.text,r.ink,r.bold]),direct:style.projectExactAuthoredLiteralStyles({source:u.orig,target,runs:authored.roles}),target}));assert.equal(proved.plan.styles.length,1);const q=proved.plan.styles[0];assert.equal(target.slice(q.start,q.end),focus);assert.equal(q.ink,'#0070c0');assert.equal(q.bold,true);assert.equal(style.readRecoveredAuthoredInkPolicy(proved.token,target)?.paintAuthority,false);
+  assert.equal(style.readRecoveredAuthoredInkPolicy(proved.token,target+'x'),null);live=false;assert.equal(style.readRecoveredAuthoredInkPolicy(proved.token,target),null);
+ }
+ }finally{await task.destroy();}
+});
+
+test('actual source-only cohort retains two exact disjoint authored rows without rendering shifted owner',{skip:!retained},async()=>{
+ const {readFile}=await import('node:fs/promises'),{createHash}=await import('node:crypto'),{getDocument,OPS,VerbosityLevel}=await import('pdfjs-dist/legacy/build/pdf.mjs'),{extractNativePdfPageText}=await import('../src/native-page-text.mjs'),{bindNativeItemOwnershipDocument}=await import('../src/native-item-ownership.mjs'),{captureOrdinarySingleLineDraftNativeOwner}=await import('../src/ordinary-native-draft-owner.mjs'),{createAdaptivePreviewSourceSession,closeAdaptivePreviewSourceSession}=await import('../src/adaptive-preview-source-session.mjs'),{readOrdinaryCompatibleSourceRows}=await import('../src/ordinary-rendered-page-preview.mjs');
+ const source=new Uint8Array(await readFile(retained)),edition=createHash('sha256').update(source).digest('hex');assert.equal(edition,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
+ const open=(data,extra={})=>getDocument({data:new Uint8Array(data),disableFontFace:false,fontExtraProperties:true,verbosity:VerbosityLevel.ERRORS,...extra}),task=open(source);let session;
+ try{const pdf=await task.promise,pg=await pdf.getPage(1),raw=await pg.getTextContent(),view=pg.getViewport({scale:1}),{section}=await extractNativePdfPageText({pg,raw,view,p:1,OPS}),sections=[section,...Array.from({length:pdf.numPages-1},()=>null)],doc={sections,fileDigest:edition,nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},body=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.rawSHA===edition).body[0],terms=new Map(),rows=[];body.result[19]='保養套件　保養套件料號：HT4500 – AMT1 PM KIT';
+ for(const ordinal of [13,16,19]){const u=section.units[ordinal],target=body.result[ordinal],context=Object.freeze({nativeDocumentRef:doc,nativeSectionRef:section,nativePageUnits:section.units,nativePageView:view,nativePageRotation:0,sourcePage:1,sourceOrdinal:ordinal,nativePageLines:section.units.map(u=>u.text),maintenanceContext:true,documentDigest:edition});u.tr=target;const owner=captureOrdinarySingleLineDraftNativeOwner({doc,section,body,ordinal,terms,context,current:()=>true});assert.ok(owner);rows.push({unit:u,ordinal,target,context,ordinaryDraftOwner:owner});}
+ session=createAdaptivePreviewSourceSession({doc,source,page:1,edition,open,OPS});assert.ok(session);
+ const input={doc,section,rows,terms,sourceSession:session,viewport:pg.getViewport({scale:50/33}),protectedBoxes:[],OPS,current:()=>true};
+ const picked=await readOrdinaryCompatibleSourceRows(input);assert.deepEqual(picked.map(r=>r.ordinal),[16,19]);
+ assert.deepEqual(await readOrdinaryCompatibleSourceRows({...input,rows:[{...rows[0],ordinaryDraftOwner:{}},...rows.slice(1)]}),[]);
+ const locked=await readOrdinaryCompatibleSourceRows({...input,protectedBoxes:[[0,850,928,900]]});assert.ok(!locked.some(r=>r.ordinal===16));
+ assert.equal(pg.recordedBBoxes,null,'source-only: original canvas never rendered');body.result[19]='其他';assert.deepEqual(await readOrdinaryCompatibleSourceRows(input),[]);
+ }finally{await closeAdaptivePreviewSourceSession(session);await task.destroy();}
+});

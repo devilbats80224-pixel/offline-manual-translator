@@ -1,6 +1,7 @@
 import {equalReviewedFixedBytes} from './native-reviewed-fixed-bytes.mjs';
 import {boundedSourceSHA256} from './bounded-source-sha.mjs';
 import {projectRetainedDraftAlignment} from './retained-reading-alignment.mjs';
+import {projectRequiredTerminology,currentExactRetainedTerminologySource} from './required-chamber-terminology.mjs';
 // Build-time, source-authorized translations only. Never load a pack from an
 // uploaded document, query parameter, remote search result or browser storage.
 import {repairNotes} from './region-repair.mjs';
@@ -134,15 +135,38 @@ export function validateInstalledImageReadingCorrections(pack){
  }catch{return false;}
 }
 
+// Current source-only deterministic terminology receipts extend (never
+// rewrite) prior historical draft amendment provenance. They may change
+// a displayed reading, not the native skeleton, original capture, review,
+// source/physical placement/Save, or automatic memory authority.
+export function validateInstalledBodyReadingAmendments(pack){
+ try{
+  const r=pack?.draftAmendmentProvenance;if(r===undefined)return true;
+  const sha=boundedSourceSHA256;
+  if(!r||r.schema!=='current-exact-retained-terminology-v1'||r.edition!==pack.rawSHA||r.previousDraftAmendmentSHA!==null&&!digest.test(r.previousDraftAmendmentSHA??'')||!digest.test(r.previousRowsSHA??'')||r.sourceOnly!==true||r.semanticApproved!==false||r.automaticStore!==false||r.paintAuthority!==false||r.saveAuthority!==false||pack.automaticStore!==false||pack.paintAuthority!==false||!Array.isArray(r.rows)||!r.rows.length||r.rows.length>64||!Array.isArray(pack.draftAmendments)||pack.draftAmendments.length<r.rows.length||sha(JSON.stringify(r))!==pack.draftAmendmentSHA)return false;
+  const n=pack.draftAmendments.length-r.rows.length;
+  if(sha(JSON.stringify(pack.draftAmendments.slice(0,n)))!==r.previousRowsSHA)return false;
+  const seen=new Set();
+  for(const [i,row] of r.rows.entries()){
+   const {page,ordinal,sourceSHA,oldTargetSHA,targetSHA,oldTarget}=row??{},key=page+':'+ordinal;
+   if(!Number.isSafeInteger(page)||page<1||page>pack.pages||!Number.isSafeInteger(ordinal)||ordinal<0||seen.has(key)||![sourceSHA,oldTargetSHA,targetSHA].every(x=>digest.test(x??''))||oldTargetSHA===targetSHA||typeof oldTarget!=='string'||sha(oldTarget)!==oldTargetSHA)return false;seen.add(key);
+   const body=pack.body?.[page-1],native=pack.nativeSkeleton?.[page-1]?.units?.[ordinal],source=body?.lines?.[ordinal],target=body?.result?.[ordinal];
+   if(typeof source!=='string'||typeof target!=='string'||native?.text!==source||native.orig!==source||!Array.isArray(native.boxes)||!native.boxes.length||sha(source)!==sourceSHA||sha(target)!==targetSHA||!currentExactRetainedTerminologySource(source)||projectRequiredTerminology(source,oldTarget)!==target||JSON.stringify(pack.draftAmendments[n+i])!==JSON.stringify([page,ordinal,sourceSHA,targetSHA]))return false;
+  }
+  return true;
+ }catch{return false;}
+}
+
 // Only the installed, canonical raw-edition reader may attest saved
 // source-only rows. An uploaded history/workspace or mutable caller-provided
 // pack cannot mint this capability. It is not physical image authority.
 const retainedImageEvidence=new WeakMap(),retainedBodyEvidence=new WeakMap();
-function installedReadingResult(value,pack,packs,frames=installedDraftFrames){
+function installedReadingResult(value,pack,packs,frames){
  if(packs===installedDraftPacks){
   retainedImageEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,rows:value.images.map(row=>({lines:[...row.lines],result:[...row.result],flags:row.unresolved?.slice()??row.lines.map(()=>false)}))});
   retainedBodyEvidence.set(value,{edition:pack.rawSHA,recipe:pack.recipe,lines:pack.body.map(row=>Object.freeze([...row.lines])),targets:pack.body.map(row=>Object.freeze([...row.result])),flags:pack.body.map(row=>Object.freeze(row.unresolved?.slice()??row.lines.map(()=>false)))});
-  if(frames===installedDraftFrames)registerCompletedVisualFrames(value,pack,frames);
+  const installed=readInstalledDraftFrames();
+  if(frames===undefined||frames===installed)registerCompletedVisualFrames(value,pack,installed);
  }
  return value;
 }
@@ -183,7 +207,7 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
  const rows=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&(!source||p.id===source.id&&p.edition===source.key)&&matchesCanonicalPublicRawOrigin(p,origin,p.pages)&&p.recipe===recipe&&p.pages===sections.length&&p.automaticStore===false&&p.paintAuthority===false);
  if(rows.length!==1)return null;
  const pack=rows[0];
- if(!validateInstalledImageReadingCorrections(pack))return null;
+ if(!validateInstalledImageReadingCorrections(pack)||!validateInstalledBodyReadingAmendments(pack))return null;
  try{
   const body=readReceipt(pack.body),images=readReceipt(pack.images);
   if(body.length!==sections.length||images.length!==sections.length||
@@ -194,6 +218,9 @@ export function readBundledDraftResult({source,origin,sections,recipe,packs=inst
 }
 
 import installedDraftFrames from './public-draft-first-preview.json' with {type:'json'};
+// Direct source tests import the original JSON array; the product build
+// supplies one memoized decoder with the exact same array identity.
+const readInstalledDraftFrames=()=>typeof installedDraftFrames==='function'?installedDraftFrames():installedDraftFrames;
 import {verifiedCanonicalPublicSourceOrigin} from './verified-public-query.mjs';
 // v2 is a sparse archive of actual complete visual drafts, not a
 // reviewed/native placement ledger. A v1 image remains the old reading-only
@@ -357,11 +384,16 @@ export async function readBundledCompletedVisualFrame(prior,page,{current,body,i
 // An authenticated exact raw edition can read its prior draft without a PDF
 // parser. This is a reading/bitmap preview only; never a live native frame.
 const bundledNativeSkeletons=new WeakMap();
-export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPacks,frames=installedDraftFrames}={}){
+export function readEarlyBundledDraft({sha,bytes,recipe,packs=installedDraftPacks,frames}={}){
  const matches=packs.filter(p=>p.schema==='public-draft-reading-v1'&&p.distribution==='draft'&&p.rawSHA===sha&&p.rawBytes===bytes&&p.recipe===recipe&&p.automaticStore===false&&p.paintAuthority===false&&matchesCanonicalPublicRawOrigin(p,verifiedCanonicalPublicSourceOrigin(sha,bytes,p.pages),p.pages));
  if(matches.length!==1)return null;
- const p=matches[0];if(!validateInstalledImageReadingCorrections(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
- const candidates=frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
+ const p=matches[0];if(!validateInstalledImageReadingCorrections(p)||!validateInstalledBodyReadingAmendments(p))return null;if(publishedReviewedResults.some(r=>r.id===p.id&&r.edition===p.edition&&r.distribution==='approved'))return null;
+ // A legacy first-page bitmap has no current body-target digest. A
+ // changed source-only reading must not relabel that historical image as
+ // current; preserve the old artifact and start current reading-only.
+ const firstReadingChanged=p.draftAmendmentProvenance?.rows.some(r=>r.page===1)===true;
+ if(frames===undefined)frames=readInstalledDraftFrames();
+ const candidates=firstReadingChanged?[]:frames.filter(f=>f.schema==='public-draft-first-preview-v1'&&f.edition===sha&&f.recipe===recipe&&f.paintAuthority===false&&f.saveAuthority===false&&Number.isSafeInteger(f.width)&&Number.isSafeInteger(f.height)&&f.width>0&&f.height>0&&f.width*f.height<=12e6&&digest.test(f.beforeSHA)&&digest.test(f.afterSHA)&&typeof f.before==='string'&&typeof f.after==='string'&&f.before.length+f.after.length<5e6);
  if(candidates.length>1||candidates.length===0&&!frames.some(f=>completedFrameHeader(f,p)&&f.page===1)&&!(p.allowReadingOnly===true&&p.nativeSkeletonRole==='source-metadata-only-no-native-ownership'&&digest.test(p.nativeSkeletonSHA)&&p.nativeSkeleton?.length===p.pages))return null;
  try{const body=readReceipt(p.body),images=readReceipt(p.images);if(body.length!==p.pages||images.length!==p.pages)return null;const lazySource=Object.freeze({});bundledNativeSkeletons.set(lazySource,p);return installedReadingResult({body:projectRetainedDraftAlignment({edition:sha,body}),images,revision:p.recipe,frame:candidates[0]??null,lazySource,distribution:'draft',automaticStore:false,paintAuthority:false},p,packs,frames);}catch{return null;}
 }

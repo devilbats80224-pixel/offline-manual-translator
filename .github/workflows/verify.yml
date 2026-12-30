@@ -1865,7 +1865,9 @@ jobs:
         if: matrix.lane == 'ordinary'
         env:
           FO16_RESOURCE_FIXTURE: fixed-public-fixtures/fixtures/foamtec-16.pdf
-        run: node test/native-authored-literal-local-browser.mjs
+        run: |
+          node test/native-authored-literal-local-browser.mjs
+          node test/ordinary-grouped-authored-role-browser.mjs
       - name: Actual reviewed singleton carrier with five-scale and independent Poppler proof
         if: matrix.lane == 'ordinary' || matrix.lane == 'sop'
         env:

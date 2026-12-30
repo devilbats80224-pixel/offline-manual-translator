@@ -192,7 +192,7 @@ function variedGraphicMask({pixels,width,height,frame,source,words=[],paperWordF
  const [l,t,r,b]=frame,w=r-l,h=b-t,n=w*h,original=new Uint8ClampedArray(n*4),lum=new Uint16Array(n),insideOwner=new Uint8Array(n),wordMembership=new Uint8Array(n),free=[],freePixels=[],channels=[[],[],[]];
  // Exact existing word geometry, once per source cell (not a new margin).
  for(const q of words)for(let y=q[1];y<q[3];y++)wordMembership.fill(1,(y-t)*w+q[0]-l,(y-t)*w+q[2]-l);
- const luminance=(a,i)=>Math.round((54*a[i]+183*a[i+1]+19*a[i+2])/256),offset=(x,y)=>(y*width+x)*4;
+ let lightInk=false;const rawLuminance=(a,i)=>Math.round((54*a[i]+183*a[i+1]+19*a[i+2])/256),luminance=(a,i)=>lightInk?255-rawLuminance(a,i):rawLuminance(a,i),offset=(x,y)=>(y*width+x)*4;
  for(let y=t;y<b;y++)for(let x=l;x<r;x++){
   const i=offset(x,y),j=(y-t)*w+x-l;if(pixels[i+3]!==255)return held('alpha');
   original.set(pixels.subarray(i,i+4),j*4);lum[j]=luminance(pixels,i);insideOwner[j]=inside(source,x,y)?1:0;
@@ -210,8 +210,17 @@ function variedGraphicMask({pixels,width,height,frame,source,words=[],paperWordF
  // Byte-valued populations use the exact same sorted-rank statistic. One
  // fixed histogram per distribution replaces repeated allocation/sorting.
  const byteRanks=(a,ps)=>{const counts=new Uint32Array(256);for(const v of a)counts[v]++;return ps.map(p=>{const rank=Math.floor((a.length-1)*p);let total=0;for(let v=0;v<256;v++){total+=counts[v];if(total>rank)return v;}return undefined;});};
+ // Measure actual foreground polarity from every printed word versus the
+ // independent free-background population. Choose light ink only when a
+ // substantial bright population dominates any darker source contrast.
+ // Invert the luminance *classification*, never the original RGB/alpha,
+ // sampled ink, neighboring pixels, or reconstructed background.
+ const [backgroundMedian,backgroundHigh]=byteRanks(free,[.5,.975]);
+ const wordLight=words.map(q=>{const observed=[];for(let y=q[1];y<q[3];y++)for(let x=q[0];x<q[2];x++)observed.push(lum[(y-t)*w+x-l]);const [lo,hi]=byteRanks(observed,[.1,.9]);return hi-backgroundHigh>=25&&hi-backgroundMedian>=Math.max(45,backgroundMedian-lo+25);});
+ lightInk=wordLight.length>0&&wordLight.every(Boolean);
+ if(lightInk){for(let j=0;j<n;j++)lum[j]=255-lum[j];for(let j=0;j<free.length;j++)free[j]=255-free[j];}
  const background=channels.map(a=>byteRanks(a,[.5])[0]),[freeFloor,freeMedian,freeShoulder]=byteRanks(free,[.025,.5,.1]);
- // Darker source cores must be distinct from the actually observed free
+ // Polarity-normalized source cores must be distinct from the actually observed free
  // population, not from an ideal white or an arbitrary margin.
  let darkest=-1;for(let j=0;j<n;j++)if(insideOwner[j]&&wordMembership[j]&&(darkest<0||lum[j]<lum[darkest]))darkest=j;
  if(darkest<0||lum[darkest]>=freeFloor||freeShoulder<=lum[darkest])return held('ink-unresolved');

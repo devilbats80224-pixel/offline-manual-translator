@@ -276,3 +276,23 @@ test('independent source viewports reconcile only actual same glyph support, nev
  host.put(17,5,0);const hostForeign=review.proveOwnedGraphicMaskPair(args);assert.equal(hostForeign.host.value,null);
  assert.equal(review.proveOwnedGraphicMaskPair({...args,current:()=>false}),null);
 });
+
+test('bright printed glyphs on varied dark raster are owned in their true polarity, with original colour and protected neighbors unchanged',()=>{
+ const width=40,height=24,frame=[1,1,39,23],source=[4,4,36,21],words=[[4,4,14,21],[24,4,36,21]],pixels=new Uint8ClampedArray(width*height*4),bright=[243,195,92,255];
+ const put=(x,y,c)=>pixels.set(c,(y*width+x)*4);
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){const v=24+(x+y)%23;put(x,y,[v+9,v,v-7,255]);}
+ const glyph=[];for(let y=6;y<19;y++)for(const x of [6,7,8,28,29,30]){put(x,y,bright);glyph.push([x,y]);}
+ put(11,5,[3,3,3,255]); // one darker photo fleck, not the gold lettering
+ for(let y=8;y<14;y++)put(19,y,[255,100,35,255]); // distinct neighboring brand artwork
+ const before=pixels.slice(),args={pixels,width,height,frame,source,words,paperWordFit:true};
+ const proof=proveOwnedVariedGraphicMask(args);assert.ok(proof);
+ const ix=(x,y)=>(y-1)*proof.w+x-1;
+ assert.ok(glyph.every(([x,y])=>proof.mask[ix(x,y)]===1),'every actual gold source glyph must be owned, not the dark speck');
+ assert.equal(proof.mask[ix(11,5)],0);assert.equal(proof.mask[ix(19,9)],0);assert.equal(proof.available[ix(19,9)],0);
+ assert.deepEqual(proof.ink,bright.slice(0,3));assert.deepEqual(pixels,before);
+ for(let j=0;j<proof.mask.length;j++)if(!proof.mask[j])assert.deepEqual(proof.replacement.slice(j*4,j*4+4),proof.original.slice(j*4,j*4+4));
+ // A gold connected continuation leaves the actual selected word/source;
+ // the same protected-edge rule must reject in bright polarity.
+ for(let x=3;x<=6;x++)put(x,12,bright);
+ let refusal;assert.equal(proveOwnedVariedGraphicMask({...args,note:r=>refusal=r}),null);assert.equal(refusal,'connected-foreign');
+});

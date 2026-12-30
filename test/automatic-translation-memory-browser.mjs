@@ -249,9 +249,19 @@ try{
   assert.ok(done.historySaved&&stored.records===1&&[title,phrase].every((source,i)=>stored.receipts.some(r=>r.page===1&&r.ordinal===i&&r.sourceSHA===sha(source)&&r.targetSHA===sha(i?zh:headingTarget)&&r.storedTargetSHA===r.targetSHA)),'actual saved source/target receipts for each exact row');
   const reopened=await make(title,'different PDF with verified heading '+index,{phrase}),reopenedEdition=sha(reopened);
   await translate(reopened,zh);
-  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='1',null,{timeout:10000});
-  await waitTerminal(page,reopenedEdition);
-  assert.deepEqual((await page.evaluate(readAssociationStorage,reopenedEdition)).rows,stored.rows,'repeat exact scoped context and phrase cannot create new durable rows');
+  // The page has exactly two printed units. The scoped contextual heading
+  // and independent generic phrase are both current stored hits, not two
+  // generic hits (the forbidden generic heading key is checked above).
+  await page.waitForFunction(()=>document.querySelector('#progress').dataset.autoMemoryHits==='2',null,{timeout:10000}).catch(async cause=>{
+   throw Error(JSON.stringify({phase:'exact scoped contextual heading and generic phrase reopen',family:title,expectedHits:2,actualHits:await page.locator('#progress').getAttribute('data-auto-memory-hits')}),{cause});
+  });
+  const reopenedTerminal=await waitTerminal(page,reopenedEdition),reopenedStorage=await page.evaluate(readAssociationStorage,reopenedEdition);
+  const visible=await page.locator('#results pre[data-side=translation]').textContent();
+  assert.ok(visible.includes(headingTarget)&&visible.includes(zh),'both exact printed owners must show their correct current target');
+  assert.ok(reopenedTerminal.historySaved&&reopenedStorage.records===1&&reopenedTerminal.state!=='readback-confirmed'&&!(reopenedTerminal.batch?.newPairs>0),'distinct reopened edition must save without claiming fresh authority');
+  assert.equal(reopenedStorage.revision,stored.revision,'existing source/context hits must not rewrite approved memory');
+  assert.deepEqual(reopenedStorage.rows,stored.rows,'repeat exact scoped context and phrase cannot create new durable rows');
+  console.log(JSON.stringify({stage:'actual-family-context-and-generic-reopen',family:title,hits:2,contextualKey,genericKey,historySaved:true,freshCredit:false}));
  }
  // Reopen a full bank at the current existing backup envelope. The old 240
  // row subset must no longer report full.

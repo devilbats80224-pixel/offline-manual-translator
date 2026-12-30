@@ -27,6 +27,7 @@ import {exactJoinedOccurrenceAnchor} from '../scripts/reviewed-pair-occurrence-r
 import {bundledContextualLabelSourcePins} from '../src/reviewed-pair-contextual-label-source-pins.mjs';
 import {bundledFinalFiniteSourcePins} from '../src/reviewed-pair-final-finite-source-pins.mjs';
 import {bundledNavigationSourcePins} from '../src/reviewed-pair-navigation-source-pins.mjs';
+import {currentReviewedLexicalTargetSHA} from '../src/reviewed-current-lexical-target.mjs';
 import {bundledEquipmentNounSourcePins} from '../src/reviewed-pair-equipment-noun-source-pins.mjs';
 import {bundledRecoveryTimeSourcePins} from '../src/reviewed-pair-recovery-time-source-pins.mjs';
 import {bundledClosedLabelSourcePins} from '../src/reviewed-pair-closed-label-source-pins.mjs';
@@ -146,10 +147,10 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
   try{const pdf=await task.promise;assert.equal(pdf.numPages,m.pages);
    for(let page=1;page<=pdf.numPages;page++){
     const pg=await pdf.getPage(page),raw=await pg.getTextContent();sections.push((await extractNativePdfPageText({pg,raw,view:pg.getViewport({scale:1}),p:page,OPS})).section);pages++;
-    if([...bundledApprovedCompletePins,...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins].some(r=>r.edition===edition&&r.page===page)){const items=nativeItems(raw,pg.getViewport({scale:2}));occurrenceNative.set(page,{items,native:J(items),geometry:J([pg.view,pg.rotate])});}
+    if([...pins.filter(r=>currentReviewedLexicalTargetSHA(r)),...bundledApprovedCompletePins,...bundledOccurrenceSourcePins,...bundledClosedLabelSourcePins,...bundledRecoveryTimeSourcePins,...bundledEquipmentNounSourcePins,...bundledNavigationSourcePins,...bundledFinalFiniteSourcePins,...bundledContextualLabelSourcePins].some(r=>r.edition===edition&&r.page===page)){const items=nativeItems(raw,pg.getViewport({scale:2}));occurrenceNative.set(page,{items,native:J(items),geometry:J([pg.view,pg.rotate])});}
    }
   }finally{await task.destroy();}
-  const doc={fileDigest:edition,sections,renderComparison(){}},profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScope(sections);
+  const doc={fileDigest:edition,sections,renderComparison(){},nativeSourceItemAt:bindNativeItemOwnershipDocument(sections,edition)},profile=detectDocumentProfile(sections),scope=detectAutomaticMemoryScope(sections);
   if(reviewedNativeParagraphPins.some(p=>p.edition===edition))reviewedWholeParagraphs=await verifyReviewedNativeParagraphSource(doc,app,bytes);
   const terms=parseGlossary(defaultTerms(profile)),documentLines=sections.slice(0,2).flatMap(s=>s.units.map(u=>u.orig));
   const approvedCatalogue=pins.some(r=>r.edition===edition&&(approvedComplete.has(r)||isFallback(r)))?applyCatalogFacts(deriveConsumableTerms(sections),sections,[]):null;
@@ -222,7 +223,14 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     const receipt=receipts.get(u);
     if(r.state==='source-only'){assert.equal(receipt,undefined);held++;continue;}
     assert.ok(receipt,'active native relation must hit '+r.edition.slice(0,8)+':'+r.page+':'+r.ordinal+':'+r.state);
-    const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),r.targetSHA);
+    const currentTargetSHA=currentReviewedLexicalTargetSHA(r),expectedTargetSHA=currentTargetSHA??r.targetSHA;
+    const draft=contextBatchDraft(receipt,u);assert.equal(H(draft.a.text),expectedTargetSHA);
+    if(currentTargetSHA){
+     assert.equal(receipt.targetSHA,currentTargetSHA);assert.equal(receipt.priorTargetSHA,r.targetSHA);assert.notEqual(receipt.reviewEvidenceSHA,r.reviewEvidenceSHA);assert.ok(receipt.current());
+     const native=occurrenceNative.get(page);assert.equal(native.native,r.sourceNativeSHA);assert.equal(native.geometry,r.sourceGeometrySHA);assert.equal(exactSourceAnchor(native.items,u.orig),r.nativeAnchorSHA);
+     const foreign={...doc,fileDigest:'e'.repeat(64)};const rejected=await prepareContextBatchPage(index,{...args,doc:foreign,units:[u],context:{...context,documentDigest:foreign.fileDigest,nativeDocumentRef:foreign}});assert.equal(rejected.has(u),false);
+     const override=new Map(terms);override.userKeys=new Set([r.role==='wafer-workpiece-noun'?'wafer':'chamber']);override.set([...override.userKeys][0],'其他');assert.equal((await prepareContextBatchPage(index,{...args,units:[u],terms:override})).has(u),false);
+    }
     assert.equal(draft.a.pageBoundRecovery,true);assert.equal(receipt.automaticStore,false);assert.equal(receipt.paintAuthority,false);hits++;
     if(bulk.has(r)){
      bulkHits++;assert.equal(draft.a.verifiedProcedure,true);
@@ -318,7 +326,7 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
       for(const mode of ['ordinary','sop']){
        assert.match(app,mode==='sop'?/translateJobs\(\[job\],\{focusPage:page\}\)/u:/async function runBatch\(eligible\)[\s\S]*?translateJobs\(/u);
        let provider=0;const resolved=await invoke(receipts,()=>false,contextBatchDraft,u,()=>{provider++;return null;});
-       assert.equal(provider,0);assert.equal(H(resolved.a.text),r.targetSHA);roleModeHits[mode]++;
+       assert.equal(provider,0);assert.equal(H(resolved.a.text),expectedTargetSHA);roleModeHits[mode]++;
        assert.throws(()=>invoke(receipts,v=>v===u,contextBatchDraft,u,()=>{provider++;return null;}),/已核對句庫/u);assert.equal(provider,0);
       }
       const overridden=await prepareContextBatchPage(index,{...args,overridden:v=>v===u});assert.equal(overridden.has(u),false);
@@ -373,14 +381,14 @@ export async function verifyReviewedPairAppPublicFixture(root,{occurrenceOnly=fa
     durableProofRows.push({page,ordinal:rows.findIndex(r=>r.disposition==='existing-reviewed-context'),row:rows.find(r=>r.disposition==='existing-reviewed-context')});
     assert.equal(await sealTranslationAssociationPage({doc,section,entry,rows,token,revision,readRevision:()=>revision,current:()=>durableLive,verify:()=>false}),true);
    }
-   if(!approvedCompleteOnly&&!contextualLabelOnly&&!finalFiniteOnly&&!navigationOnly&&!equipmentOnly&&!recoveryOnly&&!newOnly&&!closedOnly&&!occurrenceOnly&&!novel&&[...receipts.values()].some(r=>r.state!=='approved-complete')){
+   if(!approvedCompleteOnly&&!contextualLabelOnly&&!finalFiniteOnly&&!navigationOnly&&!equipmentOnly&&!recoveryOnly&&!newOnly&&!closedOnly&&!occurrenceOnly&&!novel&&[...receipts.values()].some(r=>r.state!=='approved-complete'&&!r.priorTargetSHA)){
     // A distinct document with genuinely identical source context must
     // qualify without borrowing the first document's physical coordinates.
     // Use a different edition with cloned source rows/coordinates; its own
     // live graph is captured independently (no fabricated product fixture).
     const other={...doc,fileDigest:'e'.repeat(64),sections:sections.map(s=>({...s,units:s.units.map(u=>({...u,boxes:u.boxes.map(b=>({...b}))}))}))};
     const otherUnits=other.sections[page-1].units;
-    const original=[...receipts.values()].find(r=>r.state!=='approved-complete'),position=units.indexOf(original.unit);
+    const original=[...receipts.values()].find(r=>r.state!=='approved-complete'&&!r.priorTargetSHA),position=units.indexOf(original.unit);
     otherUnits[position].boxes[0].x+=2; // independently bound synthetic different physical geometry
     const nextArgs={...args,doc:other,units:otherUnits,context:{...context,documentDigest:other.fileDigest,nativeDocumentRef:other,nativeSectionRef:other.sections[page-1],nativePageUnits:otherUnits}};
     const fresh=await prepareContextBatchPage(index,nextArgs);

@@ -32,7 +32,10 @@ test('ordinary generic compound and labelled nouns, not printed equipment identi
  ])assert.equal(project(source,prior,terms),wanted,source);
  const printed='APPLIED MATERIALS® QUANTUM® X PROCESS CHAMBER',source='To effectively PM the '+printed+' in a timely manner, while improving particle performance, tool recovery, and minimizing tool downtime.';
  const literal='及時有效地對 '+printed+' 進行預防保養，改善微粒表現、設備復機與縮短停機時間。';
- assert.equal(project(source,literal,terms),literal);
+ assert.equal(project(source,literal,terms),literal.replace('PROCESS CHAMBER ','製程腔室'),'current objective translates the generic process-chamber suffix while retaining the registered manufacturer/model');
+ assert.equal(project(printed,printed,terms),printed,'pure printed product identity remains literal');
+ const other='APPLIED MATERIALS QUANTUM – X™ PROCESS CHAMBER',otherSource=source.replace(printed,other),otherTarget=literal.replace(printed,other);assert.equal(project(otherSource,otherTarget,terms),otherTarget.replace('PROCESS CHAMBER ','製程腔室'),'manufacturer is part of complete source model even without a registered mark');
+ assert.equal(project(source,literal.replace('QUANTUM® X','QUANTUM® Y'),terms),literal.replace('QUANTUM® X','QUANTUM® Y'),'a foreign model cannot receive the source-bound correction');
  const customized=new Map(terms);Object.defineProperty(customized,'userKeys',{value:new Set(['Chamber'])});
  assert.equal(project('Inspect the chamber.','檢查 Chamber。',customized),'檢查 Chamber。');
 });
@@ -73,4 +76,25 @@ test('actual prior Fo01 preview projects generic Chamber in a held reading witho
  const caption='Fig 1: Foamtec International products staged for source chamber clean',old='圖 1：為清潔 Source 腔室備妥的豐美泰克國際（Foamtec International）用品。';
  assert.equal(projectRequiredTerminology(caption,old),'圖 1：為清潔源腔室備妥的豐美國際用品。');
  assert.equal(projectRequiredTerminology('Foamtec International logo','豐美泰克國際（Foamtec International）標誌'),'豐美泰克國際（Foamtec International）標誌');
+});
+
+// Exact retained ordinary Fo16 rows are the RED baseline. The current
+// display projection may change generic words, never source/old target bytes.
+test('exact retained Fo16 process chamber objective and component field use complete Traditional Chinese with literal product identity',async()=>{
+ const {createHash}=await import('node:crypto');const H=x=>createHash('sha256').update(x).digest('hex');
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');const {admitsDomainSentence}=await import('../src/domain-candidate-admission.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.id==='foamtec-16');assert.equal(pack.rawSHA,'9cc7212b1dedfa326e8af25b61a2944b3e675587e27ac4bf5da8cdf9694a41ac');
+ const examples=[[6,'e73e1bd462d08b0536ce0f4b2db873eb94173f1fb1f0fac4612cbb28c01d15c1','1cf7dfa3a23c6f67a951912e8d4ffc47653880f3b3ee5472ef2cf6158913bfca','及時且有效地對 APPLIED MATERIALS®* QUANTUM® X 製程腔室做預防保養，同時改善微粒控制與機台復機表現，並盡可能縮短機台停機時間。'],[9,'3a024e854b4bcdd9a22bf8370cd78936c7f0866ed195152558d0792d09801c92','6b97667312da5bc3b647faf6c789a1541a6fbc992edcb81e474ab8b609cab236','真空腔室零組件：']];
+ for(const [i,sourceSha,oldSha,wanted] of examples){const source=pack.body[0].lines[i],current=pack.body[0].result[i],receipt=pack.draftAmendmentProvenance.rows.find(r=>r.page===1&&r.ordinal===i),old=receipt.oldTarget;assert.equal(H(source),sourceSha);assert.equal(H(old),oldSha);assert.equal(H(current),receipt.targetSHA);assert.equal(current,wanted);const next=project(source,old,terms);assert.equal(next,wanted);assert.ok(printedNumericInvariant(source,next).exact);assert.equal(admitsDomainSentence(source,next),true);assert.equal(project(source,next,terms),next);assert.equal(H(old),oldSha);}
+ const title='Vacuum Chamber Components:',heading='真空腔室零組件（Vacuum Chamber Components）：';assert.equal(project(title,heading,terms),'真空腔室零組件：');assert.equal(project('Vacuum Chamber Components','真空腔室零組件（真空腔室 Components）',terms),'真空腔室零組件');
+ assert.equal(project('Vacuum Chamber Components: Model X-1','真空腔室零組件（真空腔室 Components）：Model X-1',terms),'真空腔室零組件（真空腔室 Components）：Model X-1');
+ const custom=new Map(terms);custom.userKeys=new Set(['Vacuum Chamber Components']);assert.equal(project(title,heading,custom),heading);
+});
+
+test('exact repeated PM kit field keeps both printed label roles and verbatim designation with no inferred family use',async()=>{
+ const p=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.id==='foamtec-16'),i=19,s=p.body[0].lines[i],receipt=p.draftAmendmentProvenance.rows.find(r=>r.page===1&&r.ordinal===i),old=receipt.oldTarget,code='HT4500 – AMT1 PM KIT',wanted='保養套件　保養套件料號：'+code;
+ assert.equal(p.nativeSkeleton[0].units[i].orig,s);assert.equal(p.body[0].result[i],wanted);assert.equal(project(s,old,terms),wanted);
+ for(const [source,target] of [[s,old.replace('HT4500','HT4501')],[s.replace('PM Kit PM Kit','PM Kit'),old],[s+' and related kits',old],[s,old+' （其他用途）']])assert.equal(project(source,target,terms),target);
+ const custom=new Map(terms);custom.userKeys=new Set(['PM Kit']);assert.equal(project(s,old,custom),old);
+ const {printedNumericInvariant}=await import('../src/printed-literal-policy.mjs');assert.ok(printedNumericInvariant(s,wanted).exact);assert.ok(wanted.endsWith(code));
 });

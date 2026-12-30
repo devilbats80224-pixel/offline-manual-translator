@@ -2,6 +2,7 @@
 // the existing reviewed relation; this module does not translate, approve,
 // store, paint, or change numerical/geometry safeguards.
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
+import {projectRequiredTerminology} from './required-chamber-terminology.mjs';
 import {readProtectedOperationalRelation} from './protected-operational-relations.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 import {translationIssues} from './translation-quality.mjs';
@@ -29,8 +30,8 @@ export function contextualEmphasisMapper(source,target,{nativePageLines,edition,
  const reviewed=()=>{
   if(verified!==undefined)return verified;
   try{verified=Array.isArray(nativePageLines)&&nativePageLines.length<=1500&&nativePageLines.every(x=>typeof x==='string')&&
-   nativePageLines.filter(x=>normalize(x)===full).length===1&&
-   readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:page,nativeAdjacentPageLines})===target;}
+   nativePageLines.filter(x=>normalize(x)===full).length===1;
+   if(verified){const reading=readApprovedDomainRelation(source,nativePageLines,{documentDigest:edition,sourcePage:page,nativeAdjacentPageLines});verified=typeof reading==='string'&&(reading===target||projectRequiredTerminology(source,reading)===target);}}
   catch{verified=false;}return verified;
  };
  const unique=t=>once(target,t)?t:null;

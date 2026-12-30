@@ -72,7 +72,24 @@ test('generic tile observed actual and replay pre-fill states classify exact dif
  assert.equal(detail.first,'target-glyph-or-state');assert.equal(detail.drawState,'metrics');assert.equal(detail.targetPixels,1);
  assert.equal(reviewedGenericTilePixelDiagnostic({...base,actual:target,actualDrawState:original,replayedDrawState:capture()}).drawState,undefined);
  const {readFile}=await import('node:fs/promises'),layout=await readFile(new URL('../src/layout.mjs',import.meta.url),'utf8'),tile=await readFile(new URL('../src/native-generic-target-tile.mjs',import.meta.url),'utf8');
- assert.match(layout,/genericActualDrawState=captureReviewedGenericDrawState\(g,genericMeasuredMetrics,run\.at\+shift,inkBaseline\);\s*g\.fillText\(run\.v,run\.at\+shift,inkBaseline\);/u);
- assert.match(tile,/replayedDrawState=captureReviewedGenericDrawState\(expected\.g,metrics,\.2,baseline\);expected\.g\.fillText\(target,\.2,baseline\);/u);
+ assert.match(layout,/paintCanonicalReviewedGenericTarget\(\{canvas:stampCanvas,backing,run:inkRuns\[0\]\?\?null,baseline:inkBaseline,maxWidth:box\.w\*scale\}\)/u);
+ assert.match(tile,/paintCanonicalReviewedGenericTarget\(\{canvas:expectedCanvas,backing:cleanPixels,run,baseline,maxWidth:box\.w\*scale,/u);
+ assert.match(tile,/drawState=captureReviewedGenericDrawState\(g,metrics,\.2,baseline\);g\.fillText\(run\.v,\.2,baseline\);/u);
+ assert.match(tile,/if\(!sameRGBA\(actualFrame\.backing,cleanPixels\)\)return hold\('clean-ink'\);/u);
  assert.match(tile,/if\(!sameRGBA\(target,actual\)\)return hold\('target-pixels'\);/u);
+});
+
+// Actual target and independent replay require separate fresh canonical
+// readback contexts and independently supplied backing pixels. A reused
+// measurement canvas or changed source/target cannot borrow this result.
+test('canonical generic target draw uses separate fresh explicit readback contexts and retains exact metric and backing proof',async()=>{
+ const {paintCanonicalReviewedGenericTarget,reviewedGenericTileDrawStateDiagnostic}=await import('../src/native-generic-target-tile.mjs'),{createCanvas}=await import('@napi-rs/canvas');
+ const width=120,height=34,backing=new Uint8ClampedArray(width*height*4).fill(255),measure=createCanvas(1,1).getContext('2d'),type='18px sans-serif',target='測試';measure.font=type;const run={v:target,type,at:.2,width:measure.measureText(target).width,ink:'#000000'},baseline=height*.79,maxWidth=width-.4;
+ const a=createCanvas(width,height),b=createCanvas(width,height),first=paintCanonicalReviewedGenericTarget({canvas:a,backing:backing.slice(),run,baseline,maxWidth}),second=paintCanonicalReviewedGenericTarget({canvas:b,backing:backing.slice(),run,baseline,maxWidth});
+ assert.ok(first&&second);assert.notEqual(a,b);assert.equal(a.getContext('2d').getContextAttributes().willReadFrequently,true);assert.equal(b.getContext('2d').getContextAttributes().willReadFrequently,true);assert.deepEqual(a.getContext('2d').getImageData(0,0,width,height).data,b.getContext('2d').getImageData(0,0,width,height).data);
+ assert.equal(reviewedGenericTileDrawStateDiagnostic(first.drawState,second.drawState),'captured-state-equal');
+ assert.equal(paintCanonicalReviewedGenericTarget({canvas:a,backing,run,baseline,maxWidth}),null,'reused actual canvas refused');
+ const foreign=createCanvas(width,height);assert.equal(paintCanonicalReviewedGenericTarget({canvas:foreign,backing,run:{...run,width:run.width+1},baseline,maxWidth}),null,'metric drift refused');
+ const changed=backing.slice();changed[3]=0;assert.equal(paintCanonicalReviewedGenericTarget({canvas:createCanvas(width,height),backing:changed,run,baseline,maxWidth}),null,'nonopaque independent backing refused');
+ for(const c of [a,b,foreign])c.width=c.height=0;
 });

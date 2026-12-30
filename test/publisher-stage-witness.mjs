@@ -65,7 +65,7 @@ export function publisherSaveStageWitness(){
  const dataset=control.dataset??{},stages=new Set([
   'preview-reservation-held','preview-reservation-acquired','preview-drain-wait','preview-drain-current-held','preview-drained',
   'native-export-entered','native-export-returned','native-export-invalid-held','native-export-rejected-held','native-export-null-held',
-  'visual-draft-frame-collection-entered','visual-draft-compose-held','visual-draft-current','visual-draft-frame-held',
+  'visual-draft-frame-collection-entered','visual-draft-frame-collection-completed','visual-draft-pdf-compose-entered','visual-draft-compose-held','visual-draft-current','visual-draft-frame-held',
   'native-export-result-ready','native-output-receipt-entered','native-output-coverage-entered','native-output-layout-entered','native-download-entered','download-issued',
   'generic-plan-entered','generic-vector-source','generic-document-bind','generic-stamp-page','generic-stamp-owner-bind-held','generic-stamp-legacy-paint-held',
   'generic-stamp-source-raster','generic-stamp-source-raster-held','generic-stamp-fit-held','generic-stamp-group-held','generic-stamp-tile-shape-held','generic-stamp-tile-proof-held',
@@ -79,7 +79,8 @@ export function publisherSaveStageWitness(){
    if(Array.isArray(rows)&&rows.length<=100)timing=rows.filter(r=>r&&Number.isSafeInteger(r.page)&&r.page>=1&&r.page<=400&&Number.isSafeInteger(r.elapsed)&&r.elapsed>=0&&r.elapsed<=600000&&(phases.has(r.phase)||r.phase==='layout-stage'&&layouts.has(r.stage)||r.phase==='adaptive-stage'&&adaptives.has(r.stage))).slice(-24).map(r=>({page:r.page,phase:r.phase,elapsed:r.elapsed,...(r.phase==='layout-stage'||r.phase==='adaptive-stage'?{stage:r.stage}:{})}));
   }
  }catch{}
- return {available:true,disabled:control.disabled===true,stage:stages.has(dataset.exportStage)?dataset.exportStage:null,failure:['stale','exception'].includes(dataset.exportFailure)?dataset.exportFailure:null,timing};
+ let assemblyTiming=null;try{const q=JSON.parse(dataset.visualDraftAssemblyTiming??'null');if(q&&Object.keys(q).every(k=>['collection','historyWriteMs','compose','finalCheck'].includes(k))&&Object.values(q).every(v=>Number.isSafeInteger(v)&&v>=0&&v<=600000))assemblyTiming=q;}catch{}
+ return {available:true,disabled:control.disabled===true,stage:stages.has(dataset.exportStage)?dataset.exportStage:null,failure:['stale','exception'].includes(dataset.exportFailure)?dataset.exportFailure:null,timing,...(assemblyTiming?{assemblyTiming}:{})};
 }
 const reported=new Set(['image-overlap','overflow','style-unresolved','unsupported-layout','adjusted','decoration-aligned',
  'not-visible','native-paper-safety-unplaced','verified-native-figure-caption','verified-native-paper-island','ocr-image-text-replaced']);
