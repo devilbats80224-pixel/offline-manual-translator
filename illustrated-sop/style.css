@@ -29,3 +29,84 @@ figure.desktop .focus{position:relative;overflow:hidden;aspect-ratio:var(--ratio
 
 /* Native 2x desktop / 3x mobile captures; enlarge the same actual image in place. */
 .context-zoom{display:inline-block;margin:7px 4px 8px 10px;vertical-align:middle}.context-zoom-label{display:inline;font-size:13px;color:#334155;cursor:pointer}.context-zoom:focus-visible{outline:2px solid #0f766e;outline-offset:2px}.context-zoom:checked~.operation-context{overflow-x:auto;overscroll-behavior-x:contain}.desktop .context-zoom:checked~.operation-context img{width:1280px;min-width:100%;max-width:none}.mobile .context-zoom:checked~.operation-context img{width:780px;min-width:100%;max-width:none}
+
+/* Guided actual screenshots: originals are unchanged, precise numbered controls and a red action key remain in the same frame. */
+.guide-plane{position:relative;width:100%;margin:0;padding:0;overflow:hidden;background:#fff}
+.guide-plane img{width:100%;height:auto;min-width:0;max-width:none;display:block}
+.guide-mark{position:absolute;z-index:2;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:14px;height:14px;border:1px solid #fff;border-radius:50%;background:#b91c1c;color:#fff;font-size:10px;font-weight:900;line-height:1;pointer-events:none}
+.guide-outline{position:absolute;z-index:1;box-sizing:border-box;border:2px solid #b91c1c;border-radius:3px;pointer-events:none}
+.guide-key{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;justify-content:flex-start;background:#fff7f7;color:#a31515;border-top:2px solid #b91c1c;padding:8px 10px;box-sizing:border-box;font-size:13px;font-weight:800}
+.guide-key-item{display:inline-flex;align-items:center;gap:4px;white-space:normal}
+.guide-key-dot{display:inline-flex;align-items:center;justify-content:center;background:#b91c1c;color:white;border-radius:50%;width:18px;height:18px;font-size:12px;flex-shrink:0}
+.guide-note{font-size:14px;line-height:1.65;margin:0;padding:10px 12px;background:#fff;color:#334155;border-top:1px solid #d1d5db}
+.guide-figure .context-zoom:checked~.operation-context .guide-plane{width:1280px;min-width:100%}
+.guide-figure.mobile .context-zoom:checked~.operation-context .guide-plane{width:780px;min-width:100%}
+.guide-figure .context-zoom:checked~.operation-context .guide-plane img{width:100%;min-width:0;max-width:none}
+/* Coordinates refer only to original image height, not the added red key. */
+
+.guide-shot{position:relative;width:100%;line-height:0}
+.guide-mark-current-entry-desktop-1{left:10.15625%;top:8.93717%}
+.guide-mark-current-entry-desktop-2{left:68.35938%;top:1.49902%}
+.guide-mark-current-entry-desktop-3{left:84.84375%;top:1.49902%}
+.guide-mark-current-entry-mobile-1{left:0.76923%;top:8.41232%}
+.guide-mark-current-entry-mobile-2{left:64.10256%;top:1.06635%}
+.guide-mark-current-entry-mobile-3{left:88.46154%;top:6.27962%}
+.guide-mark-current-reading-entry-desktop-1{left:11.01562%;top:83.40007%}
+.guide-mark-current-reading-entry-desktop-2{left:10.85938%;top:72.12728%}
+.guide-mark-current-reading-entry-mobile-1{left:3.58974%;top:47.51185%}
+.guide-mark-current-reading-entry-mobile-2{left:3.07692%;top:29.85782%}
+.guide-mark-05-page-original-desktop-1{left:20.37648%;top:43.68187%}
+.guide-outline-05-page-original-desktop-1{left:27.01711%;top:43.68187%;width:46.34883%;height:22.59720%}
+.guide-mark-05-page-original-mobile-1{left:13.52343%;top:49.08866%}
+.guide-outline-05-page-original-mobile-1{left:19.16446%;top:49.08866%;width:62.08554%;height:11.87913%}
+.guide-mark-05-page-translated-desktop-1{left:20.37648%;top:43.68187%}
+.guide-outline-05-page-translated-desktop-1{left:27.01711%;top:43.68187%;width:46.34883%;height:22.59720%}
+.guide-mark-05-page-translated-mobile-1{left:13.52343%;top:49.08866%}
+.guide-outline-05-page-translated-mobile-1{left:19.16446%;top:49.08866%;width:62.08554%;height:11.87913%}
+.guide-mark-03-region-drag-desktop-1{left:20.37648%;top:43.72465%}
+.guide-outline-03-region-drag-desktop-1{left:27.01711%;top:43.72465%;width:46.34883%;height:22.59720%}
+.guide-mark-03-region-drag-mobile-1{left:13.52343%;top:49.17573%}
+.guide-outline-03-region-drag-mobile-1{left:19.16446%;top:49.17573%;width:62.08554%;height:11.87913%}
+.guide-mark-03-region-result-desktop-1{left:20.37648%;top:43.72465%}
+.guide-outline-03-region-result-desktop-1{left:27.01711%;top:43.72465%;width:46.34883%;height:22.59720%}
+.guide-mark-03-region-result-mobile-1{left:13.52343%;top:49.17573%}
+.guide-outline-03-region-result-mobile-1{left:19.16446%;top:49.17573%;width:62.08554%;height:11.87913%}
+.guide-mark-current-export-desktop-1{left:10.15625%;top:42.87272%}
+.guide-mark-current-export-desktop-2{left:20.46875%;top:61.10840%}
+.guide-mark-current-export-mobile-1{left:0.76923%;top:47.15640%}
+.guide-mark-current-export-mobile-2{left:34.61538%;top:70.73460%}
+.guide-mark-current-relations-desktop-1{left:10.00000%;top:14.97884%}
+.guide-mark-current-relations-desktop-2{left:83.67188%;top:15.54036%}
+.guide-mark-current-relations-desktop-3{left:83.67188%;top:9.45801%}
+.guide-mark-current-relations-mobile-1{left:0.76923%;top:16.06746%}
+.guide-mark-current-relations-mobile-2{left:94.61538%;top:15.52133%}
+.guide-mark-current-relations-mobile-3{left:94.61538%;top:9.24171%}
+.guide-mark-current-relation-detail-desktop-1{left:10.00000%;top:27.67415%}
+.guide-mark-current-relation-detail-mobile-1{left:0.76923%;top:30.33175%}
+.guide-mark-current-relation-edit-desktop-1{left:10.46875%;top:30.12695%}
+.guide-mark-current-relation-edit-desktop-2{left:10.46875%;top:36.28255%}
+.guide-mark-current-relation-edit-desktop-3{left:10.46875%;top:40.61035%}
+.guide-mark-current-relation-edit-mobile-1{left:2.30769%;top:35.18957%}
+.guide-mark-current-relation-edit-mobile-2{left:2.30769%;top:42.12641%}
+.guide-mark-current-relation-edit-mobile-3{left:2.30769%;top:47.04902%}
+.guide-mark-current-relation-local-desktop-1{left:12.03125%;top:32.99642%}
+.guide-mark-current-relation-local-mobile-1{left:7.43590%;top:38.38863%}
+.guide-mark-current-settings-desktop-1{left:10.00000%;top:15.51432%}
+.guide-mark-current-settings-desktop-2{left:10.00000%;top:19.99349%}
+.guide-mark-current-settings-desktop-3{left:10.00000%;top:24.47266%}
+.guide-mark-current-settings-desktop-4{left:83.67188%;top:36.81641%}
+.guide-mark-current-settings-mobile-1{left:0.76923%;top:16.11374%}
+.guide-mark-current-settings-mobile-2{left:0.76923%;top:21.20853%}
+.guide-mark-current-settings-mobile-3{left:0.76923%;top:26.30332%}
+.guide-mark-current-settings-mobile-4{left:94.61538%;top:40.28436%}
+.guide-mark-current-storage-desktop-1{left:10.00000%;top:14.10807%}
+.guide-mark-current-storage-desktop-2{left:10.00000%;top:31.87500%}
+.guide-mark-current-storage-mobile-1{left:0.76923%;top:14.45498%}
+.guide-mark-current-storage-mobile-2{left:0.76923%;top:34.47867%}
+
+.guide-mark-current-entry-mobile-3{width:11px;height:11px;font-size:9px}
+
+/* On phones show their own actual operation first. The desktop image stays complete and independently zoomable. */
+@media(max-width:900px){.operation-pair .mobile.guide-figure{order:-1}}
+#current-entry .guide-plane .guide-key{position:absolute;left:5%;right:5%;top:34%;z-index:3;border:2px solid #b91c1c;border-radius:7px;width:90%}
+#current-entry .guide-figure.mobile .guide-plane .guide-key{top:35%}
