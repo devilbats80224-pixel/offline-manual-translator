@@ -60,6 +60,18 @@ async function migrationPlan(legacy){
  const global={schema:indexedDraftSchema,revision:0,epoch:0,clearBarrier:0,legacySHA,legacyBytes:encoded.byteLength,legacyCleared:snapshot?.cleared===true||snapshot?.draftsCleared===true};
  return {snapshot,present,global,rows:out,scopes:[...scopes],backup:{present,record:snapshot,sha:legacySHA,bytes:encoded.byteLength}};
 }
+// Portable v1 is independently validated before becoming a source-only
+// import stream. No legacy approved record is rewritten or promoted here.
+export async function legacyIndexedDraftSnapshot(record){
+ const plan=await migrationPlan(record===null?undefined:record),byScope=new Map(plan.scopes.map(key=>[key,[]]));
+ for(const row of plan.rows)byScope.get(row.scopeKey).push(row);
+ return {global:{clearBarrier:0,legacyCleared:plan.global.legacyCleared},scopes:[...byScope].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([scopeKey,rows])=>({scopeKey,clearBarrier:0,rows:rows.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)}))};
+}
+function parseScopeKey(key){let x;try{x=JSON.parse(key);}catch{throw invalid('草稿用語範圍不符。');}if(!Array.isArray(x)||x.length!==3||scopeKey({scope:x[0],profile:x[1],area:x[2]})!==key)throw invalid('草稿用語範圍不符。');return key;}
+export async function validateIndexedDraftTransportRow(value,key){
+ const r=clone(value);await checkedRead(r,parseScopeKey(key));
+ const canonical=await wrap(r.value,r.state,r.trash);if(!exact(canonical,r))throw invalid('備份草稿欄位或來源不符。');return canonical;
+}
 // A native transaction body may issue only IDB requests; no promises or
 // external asynchronous work may suspend its auto-commit boundary.
 function transaction(db,names,mode,body){
@@ -202,6 +214,65 @@ export async function openIndexedDraftStore({factory=globalThis.indexedDB,keyRan
   }));
   const status=await readStatus();if(status.token.epoch!==result.g.epoch||status.token.revision!==result.g.revision||status.counts.active||status.counts.recycled)throw conflict();return {...status,changed:result.changed};
  }
+ // Stage an entire independently parsed portable input in bounded durable
+ // chunks. Only the final same-database transaction can expose its rows;
+ // cancellation, duplicate, corruption or quota cannot leave partial active
+ // data. The temporary namespace is never included in scope enumeration.
+ async function importDrafts(stream,token,{allowed=()=>true}={}){
+  assertAllowed(allowed);const start=globalTokens.get(token);if(!start||!stream?.[Symbol.asyncIterator])throw conflict();
+  const id=crypto.randomUUID(),prefix='stage:'+id+':',scopePrefix=prefix+'scope:',rowPrefix=prefix+'row:';
+  const stageRange=p=>keyRange.bound(p,p+'\uffff');
+  const clean=()=>transaction(db,[meta],'readwrite',({os,guard,done})=>{const q=os(meta).openCursor(stageRange(prefix));q.onsuccess=guard(()=>{const c=q.result;if(!c){done(true);return;}const del=c.delete();del.onsuccess=guard(()=>c.continue());});});
+  async function stage(entries){assertAllowed(allowed);await transaction(db,[meta],'readwrite',({os,guard,done})=>{for(const [key,value] of entries)os(meta).add(value,key);allGets(os(meta),entries.map(x=>x[0]),guard,values=>{assertAllowed(allowed);if(!values.every((v,i)=>same(v,entries[i][1])))throw invalid('備份暫存讀回不符。');done(true);});});}
+  let scope=null,lastScope='',lastRow='',scopeCount=0,rowCount=0,end=null;
+  try{
+   for await(const item of stream){assertAllowed(allowed);if(end||!item||typeof item!=='object')throw invalid('備份草稿區段不符。');
+    if(item.type==='scope'){
+     const key=parseScopeKey(item.scopeKey);if(key<=lastScope||!integer(item.clearBarrier))throw invalid('備份草稿用語範圍不符。');
+     scope=key;lastScope=key;lastRow='';scopeCount++;await stage([[scopePrefix+key,{scopeKey:key,clearBarrier:item.clearBarrier}]]);
+    }else if(item.type==='rows'){
+     if(item.scopeKey!==scope||!Array.isArray(item.rows)||!item.rows.length||item.rows.length>indexedDraftBatch)throw invalid('備份草稿批次不符。');
+     const values=await Promise.all(item.rows.map(r=>validateIndexedDraftTransportRow(r,scope)));assertAllowed(allowed);
+     for(const r of values){if(r.key<=lastRow)throw invalid('備份草稿身分順序不符。');lastRow=r.key;}rowCount+=values.length;
+     await stage(values.map(r=>[rowPrefix+r.key,r]));
+    }else if(item.type==='end'){
+     if(item.scopes!==scopeCount||item.rows!==rowCount||!integer(item.global?.clearBarrier)||typeof item.global?.legacyCleared!=='boolean')throw invalid('備份草稿總數或刪除標記不符。');
+     end=clone(item.global);
+    }else throw invalid('備份草稿區段不符。');
+   }
+   if(!end)throw invalid('備份草稿未完整結束。');assertAllowed(allowed);
+   const result=await transaction(db,[meta,rows],'readwrite',({os,guard,done})=>one(os(meta),globalKey,guard,g=>{
+    checkedGlobal(g);assertAllowed(allowed);if(g.epoch!==start.epoch||g.revision!==start.revision)throw conflict();
+    const states=new Map(),sc=os(meta).openCursor(stageRange(scopePrefix));let added=0,skipped=0,readRows=0;
+    const finish=()=>{
+     assertAllowed(allowed);if(readRows!==rowCount||states.size!==scopeCount)throw invalid('備份暫存資料總數不符。');
+     const updates=[];for(const [key,v] of states){const barrier=v.incoming.clearBarrier>0&&v.before.clearBarrier===0;if(v.added||barrier){const revision=next(v.before.revision),record={...v.before,revision,clearBarrier:barrier?revision:v.before.clearBarrier};updates.push([metaScope(key),record]);}}
+     const addBarrier=end.clearBarrier>0&&g.clearBarrier===0,addLegacy=end.legacyCleared&&!g.legacyCleared,changed=updates.length>0||addBarrier||addLegacy;
+     const revision=changed?next(g.revision):g.revision,current={...g,revision,epoch:addBarrier?next(g.epoch):g.epoch,clearBarrier:addBarrier?revision:g.clearBarrier,legacyCleared:g.legacyCleared||end.legacyCleared};
+     if(changed){for(const [key,value] of updates)os(meta).put(value,key);os(meta).put(current,globalKey);}
+     allGets(os(meta),[globalKey,...updates.map(x=>x[0])],guard,values=>{assertAllowed(allowed);if(!same(values[0],current)||!updates.every((x,i)=>same(x[1],values[i+1])))throw invalid('備份草稿版本讀回不符。');
+      const temp=os(meta).openCursor(stageRange(prefix));temp.onsuccess=guard(()=>{assertAllowed(allowed);const c=temp.result;if(!c){done({g:current,added,skipped});return;}const d=c.delete();d.onsuccess=guard(()=>c.continue());});
+     });
+    };
+    const merge=()=>{const q=os(meta).openCursor(stageRange(rowPrefix));q.onsuccess=guard(()=>{
+     assertAllowed(allowed);const c=q.result;if(!c){finish();return;}const r=c.value,v=states.get(r.scopeKey);if(!v||c.key!==rowPrefix+r.key)throw invalid('備份暫存草稿身分不符。');checkedEnvelope(r,r.scopeKey);readRows++;
+     one(os(rows),r.key,guard,old=>{
+      assertAllowed(allowed);if(old!==undefined){checkedEnvelope(old,r.scopeKey);skipped++;c.continue();return;}
+      // Existing local clear/recycle/tombstone/current state wins. Incoming
+      // fences may record an absent old key; they never delete local live data.
+      if(r.state!=='tombstone'&&(g.clearBarrier||g.legacyCleared||v.before.clearBarrier)){skipped++;c.continue();return;}
+      const request=os(rows).add(r);request.onsuccess=guard(()=>one(os(rows),r.key,guard,actual=>{assertAllowed(allowed);if(!same(actual,r))throw invalid('備份草稿讀回不符。');added++;v.added++;c.continue();}));
+     });
+    });};
+    sc.onsuccess=guard(()=>{assertAllowed(allowed);const c=sc.result;if(!c){merge();return;}const key=parseScopeKey(c.value.scopeKey);if(c.key!==scopePrefix+key||states.has(key)||!integer(c.value.clearBarrier))throw invalid('備份暫存用語範圍不符。');one(os(meta),metaScope(key),guard,s=>{states.set(key,{before:checkedScope(s,key),incoming:c.value,added:0});c.continue();});});
+   }));
+   const status=await readStatus();if(status.token.epoch!==result.g.epoch||status.token.revision!==result.g.revision)throw conflict();return {...status,added:result.added,skipped:result.skipped};
+  }finally{
+   // Independent cleanup after an aborted import. Never touch another
+   // session's staging keys, existing active rows or approved records.
+   await clean();
+  }
+ }
  async function migrationBackup(){active();const [g,b]=await transaction(db,[meta],'readonly',({os,guard,done})=>allGets(os(meta),[globalKey,backupKey],guard,done));checkedGlobal(g);if(!b||b.sha!==g.legacySHA||await hash(bytes(b.record))!==b.sha||bytes(b.record).byteLength!==b.bytes)throw invalid('草稿移轉備份指紋不符。');return clone(b);}
- return Object.freeze({readScope,listScopes,readStatus,append,change,clearScope,clearAll,migrationBackup,close:()=>{closed=true;db.close();}});
+ return Object.freeze({readScope,listScopes,readStatus,append,change,clearScope,clearAll,importDrafts,migrationBackup,close:()=>{closed=true;db.close();}});
 }
