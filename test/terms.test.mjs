@@ -1170,3 +1170,42 @@ test('exact verified MAN LOAD positive interlock clears the negative-clause scre
   assert.ok(translationIssues(source,unsafe,true).includes('missing-prohibition'));
  assert.ok(translationIssues('Do not remove the sample before the process finishes.',target,true).includes('missing-prohibition'));
 });
+
+test('repeated mask references retain the same positively identified optical role, but mixed roles are never collapsed',async()=>{
+ const {contextualTerms,contextualIssues}=await import('../src/contextual-terms.mjs');
+ const {protect}=await import('../src/core.mjs');
+ const base=new Map();
+ for(const s of ['Insert the mask into the mask holder and verify the mask is clamped.','Check that the mask is held in place by vacuum.','Bring the wafer into contact with the mask.']){
+  const terms=contextualTerms(s,base);assert.equal(terms.get('mask'),'光罩',s);
+  assert.ok(protect(s,terms).seq.some(([,value])=>value==='光罩'),s);
+  assert.ok(contextualIssues(s,'請將遮罩固定。').includes('wrong-mask-domain'),s);
+ }
+ assert.equal(contextualTerms('Wear a protective mask and insert the mask into the mask holder.',base).has('mask'),false);
+ assert.equal(contextualTerms('Wear a mask in the exposure room.',base).get('mask'),'口罩');
+ assert.equal(contextualTerms('Mask exposed surfaces before painting.',base).get('mask'),'遮蔽');
+ assert.equal(contextualTerms('A hard mask is installed near the mask holder.',base).has('mask'),false);
+});
+
+test('specific optical control and motion terms preserve the actual key label, spring role and vacuum direction',async()=>{
+ const {contextualTerms}=await import('../src/contextual-terms.mjs');const {protect}=await import('../src/core.mjs');
+ const e='Press ENTER key to switch mask vacuum on. Hold the leaf spring near the mechanical mask clamp.';
+ const m=contextualTerms(e,new Map());
+ assert.equal(m.get('enter key'),'ENTER 鍵');assert.equal(m.get('switch mask vacuum on'),'開啟光罩真空吸附');assert.equal(m.get('leaf spring'),'彈片');
+ assert.ok(protect(e,m).seq.some(([,v])=>v==='開啟光罩真空吸附'));
+ assert.equal(contextualTerms('The leaf spring supports the vehicle suspension.',new Map()).has('leaf spring'),false);
+ assert.equal(contextualTerms('Enter the exposure time in milliseconds.',new Map()).has('enter'),false);
+ assert.equal(contextualTerms('Turn off mask vacuum.',new Map()).get('turn off mask vacuum'),'關閉光罩真空吸附');
+ assert.equal(contextualTerms('Press LAMP TEST to check the lamp power reading.',new Map()).get('lamp test'),'光源測試（LAMP TEST）');
+});
+
+test('optical positioning and supply-status phrases keep real orientation and indicated state rather than unrelated meanings',async()=>{
+ const {contextualTerms}=await import('../src/contextual-terms.mjs');
+ const a=contextualTerms('Place the mask in the mask holder between pins, chrome side up.',new Map());
+ assert.equal(a.get('between pins'),'在定位銷之間');assert.equal(a.get('chrome side up'),'鉻面朝上');
+ assert.equal(contextualTerms('Place the mask chrome side down in the mask holder.',new Map()).get('chrome side down'),'鉻面朝下');
+ assert.equal(contextualTerms('The contact light should illuminate.',new Map()).get('contact light'),'接觸指示燈');
+ assert.equal(contextualTerms('The green mask detected light illuminates.',new Map()).get('mask detected light'),'光罩偵測指示燈');
+ assert.equal(contextualTerms('Turn off the power to the equipment.',new Map()).get('turn off the power'),'關閉電源');
+ assert.equal(contextualTerms('The mask is held in place by the vacuum.',new Map()).get('held in place by the vacuum'),'由真空吸附固定');
+ assert.equal(contextualTerms('The object is between pins.',new Map()).has('between pins'),false);
+});
