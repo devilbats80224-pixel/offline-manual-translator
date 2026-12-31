@@ -2,6 +2,7 @@
 // owners. The captured original pack and whole-document skeleton/archives
 // remain immutable. This is not native source, paint, learning or Save authority.
 import {boundedSourceSHA256 as sha} from './bounded-source-sha.mjs';
+import ritOutlinePins from './exact-authored-rit-outline-source-pins.json' with {type:'json'};
 import outlinePin from './exact-authored-outline-source-pin.json' with {type:'json'};
 import {readApprovedDomainRelation} from './approved-domain-relations.mjs';
 import {nativeAuthoredOutlinePrefixes} from './native-outline-prefix.mjs';
@@ -23,7 +24,7 @@ const pins=[
  {"edition":"fc1db5e63dbbd88707c247779d1a218aec441c8764069e7e9646553e3f3d0e1f","identity":"eeef45b1c54e55e1d2bdc76078497122e48cb0b0cce0c656fff8b44c4eb90de3","bytes":342075,"page":3,"count":4,"oldPage":"79b0c1cf725a2eda756a03be4fa2637212a96904a2307f644490f421c32ecf06","oldSkeleton":"78e7ba36a39a76614fadd2ae148af63abf71917776ef660cea72e2eb60b52504","oldSource":"20108e1e1a624631a94d045338ce4cc46c048eb2e986b6dae43a51b54aa706cf","currentSource":"728f9be1b461c84c2928584e6ccd230c06fa319024f9af01a8a2e1257ad5c045","ordinal":10,"oldCount":20,"rawCount":102,"rawGraph":"049713248445fa26469608549c4392a4513546c6078940507517a01a3d013102","oldOwners":[[31,32,33,34],[35]],"owner":[31,32,33,34,35],"tail":{"str":"DEFECTS","transform":[11.2898,0,0,11.2898,280.08073254,447.83919768000004],"width":50.5037913199999,"height":11.2898},"tailBoxWidth":50.50379131999989,"oldTargets":["在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒的關鍵步驟。","防禦"],"target":"在程序最後一道擦拭中使用 HT5790S MIRAWIPES® 高纖無塵布，是有效去除微粒缺陷的關鍵步驟。"}
 ];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),digest=a=>sha(JSON.stringify(a));
-const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin];
+const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin,...ritOutlinePins];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
 export const exactAuthoredTailPages=edition=>allPins.filter(p=>p.edition===edition).map(p=>p.page);
 export function hasExactAuthoredTailVariant(edition,page){return !!selected(edition,page);}

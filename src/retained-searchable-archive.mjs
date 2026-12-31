@@ -1,3 +1,4 @@
+import visibleOutlineRebinds from './retained-visible-outline-prefix-rebind.json' with {type:'json'};
 import exactOutlinePin from './exact-authored-outline-source-pin.json' with {type:'json'};
 import zeroRasterReview from './current-zero-raster-vector-reading.json' with {type:'json'};
 import {readRetainedLocalWholeSourceArchive} from './retained-local-whole-source-archive.mjs';
@@ -44,7 +45,10 @@ function readSourceDerivedPage(pack,p,q){
   const page=q.page,historical=pack.body[page-1],oldImage=pack.images[page-1],historicalNative=pack.nativeSkeleton[page-1],W=q.width,H=q.height;
   if(!historical||!historicalNative||historicalNative.units.length!==historical.lines.length||historicalNative.units.some((u,i)=>u.orig!==historical.lines[i]||u.text!==historical.lines[i])||h(historical)!==q.oldBodySHA)return null;
   const tail=q.effectiveTailArchive,variant=tail?readExactAuthoredTailVariant(pack,page):null;
-  if(hasExactAuthoredTailVariant(pack.rawSHA,page)!==!!tail||tail&&(!variant||variant.page!==page||variant.paintAuthority!==false||variant.saveAuthority!==false||variant.automaticStore!==false||tail.effectiveBodySHA!==h(variant.body)||tail.effectiveNativeSHA!==h(variant.section)||tail.historicalNativeSHA!==h(historicalNative)))return null;
+  const rebind=visibleOutlineRebinds.find(r=>r.edition===pack.rawSHA&&r.page===page&&h(r)==='01325d2d5638881bc6d3e4ce2ea20fa1805fc58d4430a183b524ec74b03e366b');
+  const restored=rebind?readExactAuthoredTailVariant(pack,page):null;
+  if(rebind&&(!restored||tail||rebind.schema!=='exact-retained-visible-outline-prefix-rebind-v1'||rebind.sourceOnly!==true||rebind.automaticStore!==false||rebind.paintAuthority!==false||rebind.saveAuthority!==false||rebind.oldProofSHA!==h(q)||rebind.beforeSHA!==q.beforeSHA||rebind.afterSHA!==q.afterSHA||rebind.effectiveNativeSHA!==h(restored.section)||rebind.effectiveBodySHA!==h(restored.body)||rebind.historicalNativeSHA!==h(historicalNative)||rebind.originalPrefixCropSHA!==rebind.targetPrefixCropSHA||!hex(rebind.originalPrefixCropSHA)||!rebind.retainedOriginalInk||!(rebind.inkPixels>0)))return null;
+  if(hasExactAuthoredTailVariant(pack.rawSHA,page)!==!!(tail||rebind)||tail&&(!variant||variant.page!==page||variant.paintAuthority!==false||variant.saveAuthority!==false||variant.automaticStore!==false||tail.effectiveBodySHA!==h(variant.body)||tail.effectiveNativeSHA!==h(variant.section)||tail.historicalNativeSHA!==h(historicalNative)))return null;
   const raw=variant?.body??historical,native=variant?.section??historicalNative;
   if(!raw||!oldImage||!native||h(oldImage)!==q.oldImageSHA||native.units.length!==raw.lines.length||native.units.some((u,i)=>u.orig!==raw.lines[i]||u.text!==raw.lines[i])||q.sourceMemberCount!==raw.lines.length||q.protectedDelta!==0||q.exteriorDelta!==0||!Number.isSafeInteger(W)||!Number.isSafeInteger(H)||W<1||H<1||W*H>12e6||![q.beforeSHA,q.afterSHA,q.basePackageSHA].every(hex)||!Array.isArray(q.receiptChainSHA)||!q.receiptChainSHA.length||!q.receiptChainSHA.every(hex))return null;
   const bounded=b=>box(b)&&b.every(Number.isSafeInteger)&&b[2]<=W&&b[3]<=H,intersects=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],contains=(a,b)=>a[0]<=b[0]&&a[1]<=b[1]&&a[2]>=b[2]&&a[3]>=b[3],area=b=>(b[2]-b[0])*(b[3]-b[1]);
@@ -210,6 +214,15 @@ function readSourceDerivedPage(pack,p,q){
    const clocks=q.localTypedCorrection.originalClockRows.map(x=>x.text);images.lines=[...clocks,...images.lines];images.result=[...clocks,...images.result];images.unresolved=images.lines.map(()=>false);images.imageReview.labels=images.lines.length;
   }
   if(q.localTypedCorrection?.sourceReviewKind==='legacy-wordmark-full-source'||q.actualWordmarkReview?.sourceReview?.kind==='exact-installed-legacy-wordmark-full-source-role'){delete images.publicImageOcrObservations;delete images.labelBoxes;delete images.imageAnchor;}
+  if(rebind){
+   const i=rebind.ordinal,r=rows.find(x=>x.rowId===i),oldProjection=projection.find(x=>same(x.ordinals,[i]));
+   if(!r||!oldProjection||!same(r.memberOrdinals,[i])||r.source!==rebind.oldSource||r.translation!==rebind.oldTarget||rebind.source!==restored.body.lines[i]||rebind.target!==restored.body.result[i]||rebind.source!==rebind.prefix+' '+r.source||rebind.target!==rebind.prefix+' '+r.translation||!bounded(rebind.prefixBox)||occupied.some(b=>intersects(b,rebind.prefixBox))||q.photos.some(f=>intersects(f.rect,rebind.prefixBox))||restored.body.lines.some((s,j)=>j!==i&&(s!==effectiveRaw.lines[j]||restored.body.result[j]!==effectiveRaw.result[j]||restored.body.unresolved[j]!==effectiveRaw.unresolved[j]))||!printedNumericInvariant(rebind.source,rebind.target).exact||!conditionScreen(rebind.source,rebind.target))return null;
+   const nextProjection=projection.map(x=>same(x.ordinals,[i])?{...x,sourceSHA:sha(rebind.source),targetSHA:sha(rebind.target),target:rebind.target,members:[{ordinal:i,sourceSHA:sha(rebind.source),sourceLength:rebind.source.length,resultSHA:sha(restored.body.result[i]),unresolved:restored.body.unresolved[i]}]}:x);
+   const nextBody=projectExactRetainedSourceDerivedBody(restored.body,nextProjection,{edition:pack.rawSHA,page});if(!nextBody)return null;
+   const nextRows=rows.map(x=>x.rowId===i?{...x,source:rebind.source,translation:rebind.target,boxes:[rebind.prefixBox,...x.boxes]}:x);
+   const record={...q,retainedOutlineRebind:rebind,effectiveTailArchive:{kind:'exact-current-authored-outline-local-archive-v1',effectiveBodySHA:rebind.effectiveBodySHA,effectiveNativeSHA:rebind.effectiveNativeSHA,historicalNativeSHA:rebind.historicalNativeSHA}};
+   return {body:nextBody,images,rows:nextRows,concealedOrdinals:dispositions.concealedOrdinals,unreadableImageOrdinals:dispositions.unreadableImageOrdinals,unreadableFinePrint:[...dispositions.unreadableFinePrint,...unreadableRetained],proofSHA:h(record),record,basePackageSHA:q.basePackageSHA,inlineCoveredImageOrdinals:localWholeSource?.inlineRows.map(r=>r.index)??[],effectiveSourceVariant:restored.section};
+  }
   return {body,images,rows,concealedOrdinals:dispositions.concealedOrdinals,unreadableImageOrdinals:dispositions.unreadableImageOrdinals,unreadableFinePrint:[...dispositions.unreadableFinePrint,...unreadableRetained],proofSHA:h(q),record:q,basePackageSHA:q.basePackageSHA,inlineCoveredImageOrdinals:localWholeSource?.inlineRows.map(r=>r.index)??[],...(variant?{effectiveSourceVariant:variant.section}: {})};
  }catch{return null;}
 }

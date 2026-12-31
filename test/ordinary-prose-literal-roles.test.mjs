@@ -9,3 +9,10 @@ test('running a test wafer preference must not become an imperative prohibition'
 test('a wipe that ceases to remove deposition is an actual stop condition',()=>{const s='Continue to wipe-down repeatedly until all MiraWIPES® no longer remove any more deposition.';assert(conditionScreen(s,'反覆擦拭，直到所有 MiraWIPES® 高纖無塵布都無法再擦下沉積物為止。'));assert(!conditionScreen(s,'反覆擦拭，直到所有 MiraWIPES® 仍能擦下沉積物為止。'));});
 test('do not expect heavy visible deposits is not a prohibition on cleaning',()=>{const s='BECAUSE POLYMER IN LAM POLY ETCH CHAMBER IS NOT VERY THICK, DO NOT EXPECT SCRUBPAD AND SPONGE TO APPEAR LOADED WITH DEPOSITION, BUT IT IS STILL IMPORTANT TO UNLOAD SCRUBPAD AND SPONGE ACCORDINGLY';assert(conditionScreen(s,'由於 LAM 多晶矽蝕刻腔室中的聚合物並不很厚，SCRUBPAD 研磨墊及海綿看起來未必會附著大量沉積物，但仍務必依程序清除 SCRUBPAD 研磨墊及海綿上附著的沉積物。'));assert(!conditionScreen(s,'由於聚合物不厚，研磨墊及海綿不必清除沉積物。'));});
 test('eliminated material use admits natural target action-first order, not a reversal',()=>{const s='• Diamond ScrubPAD – Eliminates the use of Scotch-Brite™ and/or ceramic scrappers to remove slurry build up from CMP equipment';assert(conditionScreen(s,'• 鑽石研磨墊（Diamond ScrubPAD）：清除 CMP 設備的研磨液沉積物，不再需要使用 Scotch-Brite™ 和／或陶瓷刮刀。'));assert(!conditionScreen(s,'• 鑽石研磨墊（Diamond ScrubPAD）：清除 CMP 設備的研磨液沉積物，仍需要使用 Scotch-Brite™ 和／或陶瓷刮刀。'));});
+test('negative equipment restrictions and jobless tests retain real role rather than count English surface negation',()=>{
+ for(const [s,t,bad] of [
+ ['7.1 No backside coated wafers, only wafers with clean backs may be processed in this tool.','7.1 禁止使用背面有鍍膜的晶圓；此設備僅能處理背面乾淨的晶圓。','7.1 可以使用背面有鍍膜的晶圓；此設備也能處理背面乾淨的晶圓。'],
+ ['7.2 No polyimide or SU8 may be processed in this tool.','7.2 此設備禁止處理聚醯亞胺或 SU8。','7.2 此設備允許處理聚醯亞胺或 SU8。'],
+ ['8.1.1 This is a quick test that is done without a job. A mask is optional and can be','8.1.1 這是不使用作業即可執行的快速測試。光罩為選用項目，可以','8.1.1 這是必須先建立作業才可執行的快速測試。光罩為選用項目，可以']]){
+ assert(conditionScreen(s,t));assert(!conditionScreen(s,bad));}
+});

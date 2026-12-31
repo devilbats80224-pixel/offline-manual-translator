@@ -526,6 +526,18 @@ function descriptiveProseRoles(source,target){
   if(/僅在透明層厚度(?:超過|大於)[^，。；]+[，、]?\s*或基材本身透明(?:之)?時/u.test(target))conditional+=2;
   else invalid=true;
  }
+ if(/\bNo backside coated wafers, only wafers with clean backs may be processed in this tool\b/iu.test(source)){
+  if(/(?:禁止|不可|不得)使用背面有鍍膜的晶圓[^。；]*[。；][^。；]*(?:僅能|只能)處理背面乾淨的晶圓/u.test(target))polarity++;
+  else invalid=true;
+ }
+ if(/\bNo polyimide or SU8 may be processed in this tool\b/iu.test(source)){
+  if(/(?:禁止|不可|不得)處理聚醯亞胺或 SU8/u.test(target))polarity++;
+  else invalid=true;
+ }
+ if(/\bquick test that is done without a job\b/iu.test(source)){
+  if(/(?:不使用|不用|無須|不必)(?:建立)?作業即可執行[^。；]*快速測試/u.test(target))polarity+=operationalPolarity(target.match(/(?:不使用|不用|無須|不必)(?:建立)?作業/u)?.[0]??'',true);
+  else invalid=true;
+ }
  if(/\bdo not expect scrubpad and sponge to appear loaded with deposition\b/iu.test(source)){
   if(/研磨墊及海綿看起來(?:未必|不一定)會附著大量沉積物/u.test(target)&&/仍(?:務必|應|須)[^。；]{0,40}清除[^。；]{0,45}沉積物/u.test(target))preference++;
   else invalid=true;
