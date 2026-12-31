@@ -1,3 +1,4 @@
+import {readApprovedDomainRelation} from '../src/approved-domain-relations.mjs';
 import {readExactAuthoredTailVariant} from '../src/exact-authored-tail-variant.mjs';
 import {projectCurrentExactRetainedOperationalCorrection} from '../src/current-exact-retained-operational-correction.mjs';
 import {printedNumericInvariant} from '../src/printed-literal-policy.mjs';
@@ -91,7 +92,11 @@ test('all 487 legacy unresolved rows have exact retained reading coverage, count
   const baseline=readRetainedReadingCoverage({edition:pack.rawSHA,body:projectRetainedDraftAlignment({edition:pack.rawSHA,body:pack.body})});
   const missing=baseline.exclusions.filter(x=>!coverage.exclusions.some(y=>y.section===x.section&&y.unit===x.unit));
   assert.equal(baseline.members-coverage.members,missing.length,pack.id+' exact raw reading coverage');
-  for(const x of missing){const page=x.section,i=x.unit-1,q=readRetainedSearchablePage(pack,page)??readRetainedOxsCombinedPage(pack,page);assert.ok(q&&retained.completedFramePages.includes(page)&&pack.body[page-1].unresolved?.[i]===true&&out[page-1].unresolved?.[i]===false&&q.body.lines[i]===(readExactAuthoredTailVariant(pack,page)?.body.lines[i]??pack.body[page-1].lines[i])&&q.body.result[i]===out[page-1].result[i]&&(q.rows??q.searchRows??[]).some(r=>(r.memberOrdinals??[r.rowId]).includes(i)),pack.id+':'+page+':'+i+' independently exact current archive projection');}
+  for(const x of missing){const page=x.section,i=x.unit-1,variant=readExactAuthoredTailVariant(pack,page),q=readRetainedSearchablePage(pack,page)??readRetainedOxsCombinedPage(pack,page);
+   if(!q&&variant&&variant.body.lines[i]!==pack.body[page-1].lines[i]&&pack.body[page-1].unresolved[i]===true&&variant.body.unresolved[i]===false){
+    assert.equal(readApprovedDomainRelation(variant.body.lines[i],variant.body.lines),variant.body.result[i]);assert.equal(out[page-1].result[i],variant.body.result[i]);assert.equal(out[page-1].unresolved[i],false);assert.equal(variant.paintAuthority,false);assert.equal(variant.saveAuthority,false);assert.ok(!retained.completedFramePages.includes(page));continue;
+   }
+   assert.ok(q&&retained.completedFramePages.includes(page)&&pack.body[page-1].unresolved?.[i]===true&&out[page-1].unresolved?.[i]===false&&q.body.lines[i]===(readExactAuthoredTailVariant(pack,page)?.body.lines[i]??pack.body[page-1].lines[i])&&q.body.result[i]===out[page-1].result[i]&&(q.rows??q.searchRows??[]).some(r=>(r.memberOrdinals??[r.rowId]).includes(i)),pack.id+':'+page+':'+i+' independently exact current archive projection');}
   assert.ok(baseline.groups>=coverage.groups);projectedArchiveMembers.push(...missing);projectedArchiveGroups+=baseline.groups-coverage.groups;
   if(['tel-oxs-appnote','foamtec-04'].includes(pack.id)){const expected=pack.id==='foamtec-04'?{members:162,groups:22,pages:[1,2,3,4,5,6,7,8,9,10,11]}:{members:3,groups:3,pages:[1,2,3,4,5,6,7]};assert.equal(missing.length,expected.members);assert.equal(baseline.groups-coverage.groups,expected.groups);assert.equal(retained.paintAuthority,false);assert.equal(retained.automaticStore,false);assert.deepEqual(retained.completedFramePages,expected.pages);}
 

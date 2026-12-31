@@ -62,3 +62,16 @@ test('adjacent figure continuation survives a raised trademark without losing re
  assert.equal(renderCleaningProcedure(source),expected);assert.equal(readApprovedDomainRelation(source,['Step 12:',source]),expected);
  assert.equal(readApprovedDomainRelation(source.replace('DI water','unknown fluid'),[]),null);
 });
+
+test('existing Fo03 exact archive reuses unchanged source owners while recovering the actual trailing figure reference',async()=>{
+ const {readFile}=await import('node:fs/promises'),{readExactAuthoredTailVariant}=await import('../src/exact-authored-tail-variant.mjs');
+ const pack=JSON.parse(await readFile(new URL('../src/public-draft-result-pack.json',import.meta.url))).find(p=>p.rawSHA==='7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451');
+ const v=readExactAuthoredTailVariant(pack,5);assert.ok(v);
+ assert.ok(v.body.lines[10].endsWith('(See Fig 10 & 11)'));
+ assert.ok(v.body.result[10].endsWith('（見圖 10、11）。'));
+ assert.equal(v.section.units[10].boxes.at(-1).text,'& 11)');
+ assert.deepEqual(v.body.lines.filter((_,i)=>i!==10),pack.body[4].lines.filter((_,i)=>i!==10));
+ assert.deepEqual(v.body.result.filter((_,i)=>i!==10),pack.body[4].result.filter((_,i)=>i!==10));
+ assert.equal(v.paintAuthority,false);assert.equal(v.saveAuthority,false);
+ const wrong={...pack,body:structuredClone(pack.body)};wrong.body[4].result[10]+='。';assert.equal(readExactAuthoredTailVariant(wrong,5),null);
+});

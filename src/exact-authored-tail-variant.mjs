@@ -15,6 +15,7 @@ import {nativeLineSourceProjection,nativeItemOwnershipForPage,nativeOwnedLineInd
 import {readNativeRecoveredLegacyOwnerMap,readNativePreSopHeadingOwnerMap,readNativePreClockOwnerMap,readNativePreOutlineOwnerMap,readNativePreOutlineRawLease} from './native-page-text.mjs';
 import {printedNumericInvariant} from './printed-literal-policy.mjs';
 const pins=[
+ {"edition":"7aa52f4996f7c78b6d61d3768cba3408fa5bb1f2b7af23d18c473ad967b6c451","identity":"45d501cf953bed856e4a859c750309ea870f5ec49e6c48e4a3bab0bde9283d21","bytes":1082374,"page":5,"count":9,"oldPage":"9d0bb45f3f786520c2c5306a8999252b93ec680bf8bf1ffd0af21e13f303c828","oldSkeleton":"c7d4027104a753c1d0a164f3d79f6010fa829911ca76704cc343aedb8ad57b89","oldSource":"00a9b3bd4062aeccc5181f1d0fe27eff56775bd3a8923236a572df04a3975ee9","currentSource":"b130df56670170b4335f38cd2e740902c3369d0919c9502f73683cc7ae57dc44","ordinal":10,"oldCount":14,"rawCount":69,"rawGraph":"c2e4e827c4d792c2a73eb141b8fe0cc0d05544bdc7e619a4c8adaaa7e733518e","oldOwners":[[46,48,50,51,52,53,55,56]],"owner":[46,48,50,51,52,53,55,56,57],"tail":{"str":"& 11)","transform":[12,0,0,12,107.99999999999997,414.96000000000004],"width":29.54760000000001,"height":12},"tailBoxWidth":29.547600000000017,"oldTargets":["完成 HDP 圓頂刷洗後，將 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®）套於 FTPEN-1 上，並以去離子水稍微沾濕（見圖 10）。"],"target":"完成 HDP 圓頂刷洗後，取 HT4536DW 360 Grit 鑽石研磨帶（Diamond ScrubBELT®），裝到 FTPEN-1 上。以去離子水稍微潤濕（見圖 10、11）。","oldUnresolved":[true],"shareUnchangedReading":true},
  {edition:'e39aad0ef6b51cc4a807fc5705a3cc2367cd511fea639813693fff9104ed5ee3',identity:'0864348a288f0ec17afa224e7e00eb60b0a8893b84d012264f9d1dfeef291394',bytes:1433086,page:5,count:9,oldPage:'d967cc8ac8baa06f1f428cbdb1e265300f09e51f92bbc18af3b50428a7224e3e',oldSkeleton:'2e60e165b8ae4c97ecb3207568001c0f2965614e82032548b196f9c2b96bf214',oldSource:'87191298c54f1424b167000914e60ff55787f1276b6cfcd615ccfae1f3ed6350',currentSource:'fed6d3a3367f3fdc6fa1a215d83bd4c9e0aea18f90d9cc492ff386d7a67b6b2e',ordinal:5,oldCount:13,rawCount:48,rawGraph:'72eee8422f6ba42ae8d84f76b6023e7f35b51bcabfab6f5af68cd4c27ee4dac1',oldOwners:[[12,14,16,17]],owner:[12,14,16,17,18],tail:{str:'& 16)',transform:[12,0,0,12,126,662.2199999999999],width:29.559600000000035,height:12},oldTargets:['持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件 其餘區域（見圖 14、15）。'],target:'持續重複步驟 4 至 7 所述的刷洗、擦拭、沖洗程序，處理 LAM 2300 氧化物蝕刻零件其餘區域（見圖 14、15、16）。'},
  {edition:'cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178',identity:'24a16b786a480dc1ee1de0244bfea41472ffc1eec9b8354c98f2cf7b55c4d8c7',bytes:1315898,page:4,count:10,oldPage:'e406b2d2fdb0d9b2cccae5f59079b41703e251ebbe3d7b61ac52722cee69c49b',oldSkeleton:'99e844c479b9e2e270676d864de8f60f82a2b3863c4330594150f54b59a3df46',oldSource:'f14c7b5ff86b16af04b20295071c753c5c705d0396b271a190da00f16b9939bd',currentSource:'9b88ea2f1902ff85295e46afc39e9c778a2187d6b95c54df9476ba4f28e38fb3',ordinal:14,oldCount:19,rawCount:90,rawGraph:'c7fa5e6779a3637211ebd48f88480762d5a0367da95ba79449195f1fef8fbf61',oldOwners:[[67,68,70,71,72,73],[74]],owner:[67,68,70,71,72,73,74],tail:{str:'water',transform:[10.02,0,0,10.02,83.93955,328.740132],width:28.384656000000007,height:10.02},oldTargets:['圖 8：用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。','水'],target:'圖 8：用去離子水清除 UltraSOLV® 無塵清潔海綿上的沉積物。'},
  {"edition":"cdbbb2b056c4b96c6743f881d3f8bfde0c1ede949a8d6f70f1948b507b293178","identity":"24a16b786a480dc1ee1de0244bfea41472ffc1eec9b8354c98f2cf7b55c4d8c7","bytes":1315898,"page":9,"count":10,"oldPage":"ba80b60c0007641ef55cc6ed7ffd230baca1aeb1e77c9ab7c0d1183300c57f7b","oldSkeleton":"99e844c479b9e2e270676d864de8f60f82a2b3863c4330594150f54b59a3df46","oldSource":"eabdd14d47ee0c1007d6cd79ab3c5b2b71fe13efeae1978a8fd128ce90d42f9a","currentSource":"c7aeafa228b469da2e5551b1e4a125487efbf67fc2cf7f828adddca09ac27bbc","ordinal":17,"oldCount":19,"rawCount":118,"rawGraph":"c76e5c2e81df76d072046d98641d61985b64878f0401e20e006d736a4a1ec224","oldOwners":[[102,103,104,105,106,107]],"owner":[102,103,104,105,106,107,108],"tail":{"str":"9600","transform":[10.02,0,0,10.02,50.39960400000001,200.63880000000006],"width":25.460820000000005,"height":10.02},"tailBoxWidth":25.460820000000012,"oldTargets":["圖 22a：擦遍 LAM 後，原本使用的廠內擦拭布。"],"target":"圖 22a：完全擦拭 LAM 9600 後的廠內原有擦拭布。"},
@@ -26,6 +27,13 @@ const allPins=[...pins,...temperaturePins,...supplierPins,clockPin,outlinePin];
 const selected=(edition,page)=>allPins.find(p=>p.edition===edition&&(page===undefined||p.page===page));
 export const exactAuthoredTailPages=edition=>allPins.filter(p=>p.edition===edition).map(p=>p.page);
 export function hasExactAuthoredTailVariant(edition,page){return !!selected(edition,page);}
+// A verified same-cardinality source correction can retain other archived
+// reading groups. The caller still checks each original member's source and
+// target; this does not admit changed members or confer paint/Save authority.
+export function matchesExactTailUnchangedReadingPage(edition,page,oldSHA,sources){
+ const p=selected(edition,page);
+ return !!(p?.shareUnchangedReading===true&&p.oldOwners.length===1&&!p.split&&Array.isArray(sources)&&sources.length===p.oldCount&&oldSHA===p.oldSource&&digest(sources)===p.currentSource);
+}
 // Only this installed source capture and the changed original member(s)
 // match. Copy old boxes unchanged and append exactly the authored new line.
 export function readExactAuthoredTailVariant(pack,page){
@@ -34,7 +42,7 @@ export function readExactAuthoredTailVariant(pack,page){
   const old=pack.nativeSkeleton?.[p.page-1],body=pack.body?.[p.page-1];
   if(p.schema==='exact-authored-outline-source-v1')return effectiveOutlineVariant(p,old,body);
   const n=p.ordinal,d=p.oldOwners.length;
-  if(!old||!body||old.p!==p.page||old.label!==body.label||digest(old)!==p.oldPage||digest(body.lines)!==p.oldSource||old.units.length!==p.oldCount||!same(old.units.map(u=>u.orig),body.lines)||old.units.some(u=>u.orig!==u.text)||!Array.isArray(body.unresolved)||body.unresolved.length!==p.oldCount||!same(body.result.slice(n,n+d),p.oldTargets)||body.unresolved.slice(n,n+d).some(Boolean))return null;
+  if(!old||!body||old.p!==p.page||old.label!==body.label||digest(old)!==p.oldPage||digest(body.lines)!==p.oldSource||old.units.length!==p.oldCount||!same(old.units.map(u=>u.orig),body.lines)||old.units.some(u=>u.orig!==u.text)||!Array.isArray(body.unresolved)||body.unresolved.length!==p.oldCount||!same(body.result.slice(n,n+d),p.oldTargets)||!same(body.unresolved.slice(n,n+d),p.oldUnresolved??Array(d).fill(false)))return null;
   const section=structuredClone(old),next=structuredClone(body),u=section.units[n],last=u.boxes.at(-1);
   if(p.split){
    const q=p.split;
@@ -75,7 +83,7 @@ export function readExactAuthoredTailVariant(pack,page){
   }
   u.boxes.push(box);u.text=u.orig=u.orig+' '+p.tail.str;
   section.units.splice(n,d,u);next.lines.splice(n,d,u.orig);next.result.splice(n,d,p.target);next.unresolved.splice(n,d,false);
-  if(digest(next.lines)!==p.currentSource||!same(section.units.map(x=>x.orig),next.lines)||!printedNumericInvariant(u.orig,p.target).exact)return null;
+  if(digest(next.lines)!==p.currentSource||!same(section.units.map(x=>x.orig),next.lines)||!printedNumericInvariant(u.orig,p.target).exact||p.oldUnresolved?.some(Boolean)&&readApprovedDomainRelation(u.orig,next.lines)!==p.target)return null;
   return Object.freeze({page:p.page,section,body:next,sourceOnly:true,semanticApproved:false,paintAuthority:false,automaticStore:false,saveAuthority:false});
  }catch{return null;}
 }
