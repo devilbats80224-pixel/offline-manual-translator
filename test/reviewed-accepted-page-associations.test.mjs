@@ -59,3 +59,10 @@ test('recovered HDP page automatically links complete correctly retained Step 7 
  assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'body',source:'Step 7:'})?.translation,'步驟 7：');
  assert.equal(readAcceptedPageAssociation({edition,page:3,kind:'image',source:'本頁無可確認的圖中文字。'}),null);
 });
+test('two independently completed restored caption pages link their original exact figure numbers and correct values',()=>{
+ for(const [edition,n] of [['e0d1ddd1ce70631d6b9eec37859238098472c962a8028444de849a10c5d07acf',7],['d91b449cd105527989b10349ce1ebc5486de0777a5581ad6c44d63d6eb163286',8]]){
+  const source='Fig '+n+': Pull & twist ScrubDISK® across UltraSOLV® Sponge';
+  const hit=readAcceptedPageAssociation({edition,page:4,kind:'body',source});assert.equal(hit?.translation,'圖 '+n+'：在 UltraSOLV® 無塵清潔海綿表面拉動並轉動 ScrubDISK® 研磨盤。');
+  assert.equal(readAcceptedPageAssociation({edition,page:4,kind:'body',source:source.replace(String(n),String(n+2))}),null);
+ }
+});
