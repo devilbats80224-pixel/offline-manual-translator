@@ -924,6 +924,21 @@ async function waitForSelectedOrdinarySavePages(j){
  }
  return false;
 }
+// A verified terminal source-reading gap cannot be made correct by
+// another Save layout or source-role probe. The background producer owns
+// the missing reading. Pure placement holds can still use the native route.
+function currentOrdinarySourceHeldForSave(j){
+ try{
+  const q=ordinaryVisualCompletionStates.get(j),doc=j?.doc;
+  if(!doc||q?.doc!==doc||q.generation?.current()!==true)return [];
+  const sourceFields=['bodyTranslationMissing','bodyReadingHeld','bodyRequiredReadingCorrections','imageReadingHeld','imageRequiredReadingCorrections','bodyUnresolved','imageUnresolved'];
+  return doc.sections.map(s=>s.p).filter(p=>{
+   if(!q.attempted.has(p)||q.complete.has(p))return false;
+   const e=q.pageEvidence.get(p);
+   return e&&e.partial!==true&&(e.imageReviewHeld===true||sourceFields.some(k=>Array.isArray(e[k])&&e[k].length>0));
+  });
+ }catch{return [];}
+}
 async function stopOrdinaryVisualCompletion(j,{finishCurrent=false}={}){
  // Save joins the already-dispatched current pages instead of throwing away
  // their work. Stop new admission; drain actual active workers, not all pages
@@ -7559,7 +7574,13 @@ $('ocr-save').onclick=()=>{if(syntheticPublic)return;const j=current;if(j?.image
 $('save').onclick=async()=>{
  if(ordinarySaveHandoffPending||ordinarySaveWaitingJob||current?.ordinaryExactFigureReadiness?.blocked(current.imageSections))return;
  const selectedOrdinaryJob=current;
+ delete $('save').dataset.exportFailure;delete $('save').dataset.exportStage;
  if(selectedOrdinaryJob){ordinarySaveWaitingJob=selectedOrdinaryJob;try{if(!await waitForSelectedOrdinarySavePages(selectedOrdinaryJob)||current!==selectedOrdinaryJob)return;}finally{ordinarySaveWaitingJob=null;}}
+ const sourceHeld=currentOrdinarySourceHeldForSave(selectedOrdinaryJob);
+ if(sourceHeld.length){
+  $('save').dataset.exportStage='visual-draft-frame-held';$('save').dataset.exportFailure='exception';
+  status('第 '+sourceHeld.join('、')+' 頁仍有原文或譯文待補處理，已保留現有結果。',true);return;
+ }
  ordinarySaveHandoffPending=true;try{
  if(typeof stopOrdinaryVisualCompletion==='function'&&selectedOrdinaryJob){await stopOrdinaryVisualCompletion(selectedOrdinaryJob,{finishCurrent:true});if(current!==selectedOrdinaryJob)return;}
  if(current?.earlyDraft&&!current.doc){const selected=current;if(await downloadEarlyCompletedVisualDraft(selected))return;if(activeBatch?.multiDocument)return;

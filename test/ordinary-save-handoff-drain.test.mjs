@@ -28,3 +28,11 @@ test('Save joins the current document background translation before pausing admi
  q.attempted.add(3);release();await waiting;assert.equal(done,true);assert.equal(run.pauseForSave,undefined);
  assert.match(src,/await waitForSelectedOrdinarySavePages\(selectedOrdinaryJob\)/u);
 });
+
+test('terminal source-reading holds are reported before Save reopens a parser or enters a full native routing audit',async()=>{
+ const src=await readFile(new URL('../src/app.mjs',import.meta.url),'utf8'),start=src.indexOf('function currentOrdinarySourceHeldForSave('),end=src.indexOf('async function stopOrdinaryVisualCompletion(',start);assert.ok(start>=0&&end>start);
+ let live=true;const doc={sections:[{p:1},{p:2},{p:3},{p:4}]},j={doc},q={doc,generation:{current:()=>live},attempted:new Set([1,2,3,4]),complete:new Set([1]),pageEvidence:new Map([[1,{imageReviewHeld:true}],[2,{imageReviewHeld:true}],[3,{bodyPlacementMissing:[2]}],[4,{bodyTranslationMissing:[0]}]])};
+ const states=new WeakMap([[j,q]]),held=new Function('ordinaryVisualCompletionStates',src.slice(start,end)+'return currentOrdinarySourceHeldForSave;')(states);
+ assert.deepEqual(held(j),[2,4]);live=false;assert.deepEqual(held(j),[]);
+ const click=src.slice(src.indexOf("$('save').onclick=async()=>{"));assert.ok(click.indexOf('currentOrdinarySourceHeldForSave(selectedOrdinaryJob)')<click.indexOf('reserveDocumentExport(observe)'));
+});
