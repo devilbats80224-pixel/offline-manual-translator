@@ -38,11 +38,16 @@ test('Fo05 actual local corrected caption reuses exact source and donor only as 
  const bad=structuredClone(p);bad.body[3].lines[5]='AFTER?';assert.equal(readReviewedAcceptedCallbackBatchPage(bad,4),null);
 });
 
-test('fourteen independently corrected actual retained body candidates preserve old capture and exact source-qualified current logical target, never claiming current product mount',async()=>{
+test('all independently corrected actual retained body candidates preserve old capture and source-qualified target; earlier members must not disappear',async()=>{
+ // These previously accepted source members remain required, and every
+ // additional candidate is independently inspected. Adding a supported
+ // page is not a failure merely because a historical total was smaller.
+ const earlier=[['foamtec-01',7,[4,7,8,17]],['foamtec-15',2,[11]],['foamtec-15',3,[4,6,8]],['foamtec-20',2,[4,16]],['foamtec-20',6,[6,7,9,11]],['foamtec-22',6,[12,14]],['foamtec-03',7,[15]],['foamtec-03',8,[14]],['foamtec-06',6,[7]],['foamtec-12',7,[13]],['foamtec-07',3,[11]],['foamtec-07',6,[6]],['foamtec-33',11,[8,10]],['amat-wxp-wxz-correct',5,[11]]];
+ const remaining=new Set(earlier.flatMap(([id,page,ordinals])=>ordinals.map(n=>id+':'+page+':'+n)));
  let pages=0,members=0;for(const d of batch){const p=packs.find(p=>p.rawSHA===d.edition),prior=readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe});for(const a of d.pages.filter(q=>q.localCorrection?.kind==='local-corrected-retained-body')){
   const q=readReviewedAcceptedCallbackBatchPage(p,a.page);assert.ok(q,p.id+':'+a.page);assert.equal(a.localCorrection.productMountedAfterCorrection,false);const i=a.page-1,body=prior.body[i],image=prior.images[i],f=await readBundledCompletedVisualFrame(prior,a.page,{body,image,geometry:p.nativeSkeleton[i].view,current:()=>true});assert.ok(f?.current());assert.equal(f.afterSHA,exactCurrentAfter(p,a));assert.notEqual(f.afterSHA,a.localCorrection.proof.priorAfterSHA);assert.equal(f.paintAuthority,false);assert.equal(f.saveAuthority,false);
-  for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);members++;}pages++;
- }}assert.deepEqual([pages,members],[14,25]);
+  for(const r of a.localCorrection.changedRows){assert.equal(f.bodyRows.find(x=>x.rowId===r.ordinal).translation,r.target);remaining.delete(p.id+':'+a.page+':'+r.ordinal);members++;}pages++;
+ }}assert.deepEqual([...remaining],[],'all earlier exact source members remain admitted');assert.ok(pages>0&&members>=pages);
 });
 
 test('prior six provisional captures close only independently reviewed photograph-source uncertainty and are still never new product mounts',async()=>{

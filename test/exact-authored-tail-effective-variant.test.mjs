@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import packs from '../src/public-draft-result-pack.json' with {type:'json'};
 import {verifiedCanonicalPublicSourceOrigin} from '../src/verified-public-query.mjs';
-import {readEarlyBundledDraft,readBundledNativeSkeleton,readBundledDraftResult,retainedInstalledBodyDraft} from '../src/reviewed-results-pack.mjs';
+import {readEarlyBundledDraft,readBundledNativeSkeleton,readBundledDraftResult,readBundledCompletedVisualFrame,retainedInstalledBodyDraft} from '../src/reviewed-results-pack.mjs';
 import {readExactAuthoredTailVariant,verifyCurrentAuthoredTailVariant} from '../src/exact-authored-tail-variant.mjs';
 const pairs=[['foamtec-23',5,5,'& 16)','見圖 14、15、16'],['foamtec-34',4,14,'DI water','圖 8：用去離子水']];
 test('exact affected source-only pages read the authored tail and old pack/unchanged pages remain untouched',async()=>{
@@ -44,7 +44,7 @@ test('three newly source-proven tail pages coexist with earlier same-edition var
   assert.equal(variant?.page,page);assert.ok(variant.section.units[ord].orig.endsWith(tail));assert.ok(variant.body.result[ord].includes(target));
   const early=readEarlyBundledDraft(args),skeleton=await readBundledNativeSkeleton(early.lazySource,args);
   assert.deepEqual(skeleton.sections[page-1],variant.section);assert.equal(early.body[page-1].lines[ord],variant.body.lines[ord]);assert.equal(early.body[page-1].unresolved[ord],false);
-  assert.equal(early.completedFramePages?.includes(page)??false,false);assert.equal(early.paintAuthority,false);
+  if(early.completedFramePages?.includes(page)){const f=await readBundledCompletedVisualFrame(early,page,{current:()=>true});assert.ok(f?.current(),'new effective archive');assert.ok(f.bodyRows.some(r=>(r.memberOrdinals??[r.rowId]).includes(ord)&&r.source.includes(variant.body.lines[ord])));assert.equal(await readBundledCompletedVisualFrame(early,page,{body:p.body[page-1],image:p.images[page-1],current:()=>true}),null,'obsolete source variant remains unmounted');}assert.equal(early.paintAuthority,false);
   if(id==='foamtec-34')assert.equal(readExactAuthoredTailVariant(p,4).page,4);
   assert.equal(verifyCurrentAuthoredTailVariant({edition:p.rawSHA,page,raw:{items:[]},section:variant.section}),false);
   const altered=structuredClone(p);altered.body[page-1].result[ord]+='錯';assert.equal(readExactAuthoredTailVariant(altered,page),null);

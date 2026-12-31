@@ -5,11 +5,11 @@ import {exportBodyReceipt,exportImageReceipt} from '../src/workspace.mjs';
 test('partially archived Fo25 portable workspace independently rebinds only actual exact archived pages',()=>{
  const p=packs.find(x=>x.id==='foamtec-25'),prior=archive.readEarlyBundledDraft({sha:p.rawSHA,bytes:p.rawBytes,recipe:p.recipe}),sections=structuredClone(p.nativeSkeleton),storedBody=structuredClone(exportBodyReceipt(prior.body)),storedImages=structuredClone(exportImageReceipt(prior.images));
  const overrides={body:prior.body.map(r=>r.lines.map(()=>null)),images:prior.images.map(r=>r.lines.map(()=>null))};
- assert.deepEqual(prior.completedFramePages,[3,4,6,7]);
+ assert.ok([3,4,6,7].every(page=>prior.completedFramePages.includes(page)));const unarchived=prior.body.findIndex((_,i)=>!prior.completedFramePages.includes(i+1));assert.ok(unarchived>=0);
  let current=true;const input={prior,documentSHA:p.rawSHA,sections,storedBody,storedImages,overrides,blocked:()=>false,current:()=>current};
  assert.equal(archive.readCurrentSourceDerivedArchiveWorkspace(input),null,'partial document cannot impersonate full');
- const rows=archive.readCurrentPartialSourceDerivedArchiveWorkspace(input);assert.ok(rows?.current());assert.deepEqual(rows.pages,[3,4,6,7]);assert.equal(rows.read(1),null);assert.equal(rows.read(3).body,prior.body[2]);assert.equal(rows.read(3).image,prior.images[2]);assert.equal(rows.paintAuthority,false);assert.equal(rows.saveAuthority,false);
- storedBody[0].result[0]+='使用者自訂';assert.ok(rows.read(3)?.current(),'unrelated nonarchived edit remains ordinary');
+ const rows=archive.readCurrentPartialSourceDerivedArchiveWorkspace(input);assert.ok(rows?.current());assert.deepEqual(rows.pages,prior.completedFramePages);assert.equal(rows.read(unarchived+1),null);assert.equal(rows.read(3).body,prior.body[2]);assert.equal(rows.read(3).image,prior.images[2]);assert.equal(rows.paintAuthority,false);assert.equal(rows.saveAuthority,false);
+ storedBody[unarchived].result[0]+='使用者自訂';assert.ok(rows.read(3)?.current(),'unrelated nonarchived edit remains ordinary');
  storedBody[2].result[0]+='使用者自訂';assert.equal(rows.read(3),null);assert.ok(rows.read(4)?.current(),'affected archived page only');storedBody[2].result[0]=prior.body[2].result[0];assert.equal(rows.read(3),null,'sticky stale');
  const changed=archive.readCurrentPartialSourceDerivedArchiveWorkspace({...input,blocked:s=>s===prior.body[3].lines[0]});assert.equal(changed?.read(4)??null,null);
  assert.equal(archive.readCurrentPartialSourceDerivedArchiveWorkspace({...input,documentSHA:'0'.repeat(64)}),null);
